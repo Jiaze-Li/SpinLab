@@ -227,6 +227,22 @@ extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
         let deviceMode = ingestionResult?.deviceMode ?? "single"
         let devices = ingestionResult?.devices ?? []
 
+        // Best-effort source-measurement provenance (Adj-lib1): links this
+        // saved Scaling Law run back to the raw file it was fit from, so a
+        // later Applied Measurement deletion can prove ownership and cascade
+        // rather than guessing from device/angle/method substrings. Only set
+        // when it can be determined unambiguously — never fabricated.
+        let sourceMeasurementFileName: String? = {
+            if let matched = ingestionResult?.fieldSweeps.first(where: { $0.device == device })?.sourceFilePath {
+                return URL(fileURLWithPath: matched).lastPathComponent
+            }
+            let distinctPaths = Set((ingestionResult?.fieldSweeps ?? []).compactMap(\.sourceFilePath))
+            if distinctPaths.count == 1, let only = distinctPaths.first {
+                return URL(fileURLWithPath: only).lastPathComponent
+            }
+            return nil
+        }()
+
         var entries: [PendingMetricEntry] = []
         for seg in scaling.segments {
             var segConditions: [String: String] = [
@@ -240,6 +256,9 @@ extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
                 }
             } else if !device.isEmpty {
                 segConditions["device"] = device
+            }
+            if let sourceMeasurementFileName {
+                segConditions["sourcemeasurement"] = sourceMeasurementFileName
             }
 
             entries.append(PendingMetricEntry(sampleKey: sampleKey, metric: "alpha", value: seg.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor, canonicalUnit: "Ω·μm³·cm²·V⁻²·S⁻²", conditions: segConditions))

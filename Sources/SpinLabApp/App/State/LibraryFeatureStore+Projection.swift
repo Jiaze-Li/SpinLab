@@ -65,6 +65,12 @@ extension LibraryFeatureStore {
         }
         let rootURL = URL(fileURLWithPath: rootPath)
         let resolver = LibraryPathResolver(libraryRootURL: rootURL)
+        // Clean up derived 3ω Scaling Law remnants left behind by measurements
+        // the user already deleted, before projecting the sample's data for
+        // display. Deterministic/idempotent/fail-safe — a failure here just
+        // leaves the prior on-disk state untouched (logged, non-fatal to the
+        // read that follows).
+        ReconcileThreeOmegaScalingDataUseCase().execute(sampleKey: sampleKey, rootURL: rootURL)
         measurementData = LoadMeasurementDataUseCase(pathResolver: resolver).execute(sampleKey: sampleKey)
         // Alias config is library-level; nil on any failure is non-fatal (Adj-5).
         let aliasConfigURL = rootURL.appending(path: "_spinlab/condition_aliases.json")
@@ -82,6 +88,28 @@ extension LibraryFeatureStore {
 
         guard LibraryDiskCleanupService.deleteMetricRecordOnDisk(identityKey: identityKey, sampleKey: sampleKey, rootURL: rootURL) else {
             librarySampleEditError = "Failed to delete metric record."
+            return
+        }
+
+        loadMeasurementDataForCurrentSelection()
+    }
+
+    // MARK: - Scaling run deletion (catalog-backed hard delete)
+
+    /// Hard-deletes one complete 3ω Scaling Law run (or one legacy/incomplete
+    /// record group) given its exact backing recordIDs. True hard delete: all
+    /// matching records and any latestIndex entries pointing at them are
+    /// removed atomically. No automatic replacement selection is made — if
+    /// this run was selected in Scaling vs Angle, that angle becomes
+    /// unselected/missing on the next refresh.
+    func deleteScalingRun(recordIDs: Set<String>) {
+        guard canMutateLibraryDetailSelection,
+              let sampleKey = librarySelectedSampleId,
+              let rootPath = librarySettings.rootPath else { return }
+        let rootURL = URL(fileURLWithPath: rootPath)
+
+        guard LibraryDiskCleanupService.deleteScalingRunOnDisk(recordIDs: recordIDs, sampleKey: sampleKey, rootURL: rootURL) else {
+            librarySampleEditError = "Failed to delete Scaling run."
             return
         }
 

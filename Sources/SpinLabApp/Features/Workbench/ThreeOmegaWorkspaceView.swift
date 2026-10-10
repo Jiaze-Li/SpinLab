@@ -79,6 +79,13 @@ private struct ThreeOmegaActionBarTabPicker: View {
             tabLabel: { $0.rawValue },
             onChange: { oldValue, newValue in
                 print("[PERF][tabs] activeTab changed old=\(oldValue) new=\(newValue)")
+                if newValue == .scalingVsAngle {
+                    // Switching into this tab is itself a discovery action: reconcile
+                    // against the current Library run catalog so a Scaling Law just
+                    // saved from another tab appears immediately, without requiring
+                    // the user to first touch a coefficient/method/range control.
+                    store._refreshScalingVsAngleResult()
+                }
                 store.rerenderForStyleChange()
                 appState.scheduleInteractionSnapshotFlush(source: "threeOmegaTabSwitch")
             }
@@ -906,9 +913,22 @@ private struct ThreeOmegaRTPopover: View {
 private struct ThreeOmegaScalingVsAngleControlsPanel: View {
     @Environment(SpinLabAppState.self) private var appState
 
+    private static func overrideMessage(for run: ThreeOmegaScalingRun, defaultMethod: String, defaultFitRange: String?) -> String {
+        var lines: [String] = []
+        if run.method != defaultMethod {
+            lines.append("Method: \(run.method) instead of \(defaultMethod)")
+        }
+        if let defaultFitRange, run.fitRange != defaultFitRange {
+            lines.append("Fit range: \(run.fitRange) instead of \(defaultFitRange)")
+        } else if defaultFitRange == nil {
+            lines.append("Fit range: \(run.fitRange) (no default set)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
     var body: some View {
         @Bindable var store = appState.workbench.threeOmegaWorkspace
-        let result = store.scalingVsAngleResult
+        let selectionResult = store.scalingAngleSelectionResult
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
@@ -933,45 +953,39 @@ private struct ThreeOmegaScalingVsAngleControlsPanel: View {
                     .frame(minWidth: 60, maxWidth: 80)
                 }
 
-                // Method Picker: constrained to exactly the applicable HFE / WA choices,
-                // independent of whatever method strings appear in the records.
-                if result != nil {
-                    let methods = ThreeOmegaScalingVsAngleResult.applicableMethods
-                    HStack(spacing: 6) {
-                        Text("Method")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Picker("", selection: Binding<String>(
-                            get: {
-                                let current = store.scalingAngleMethod ?? "HFE"
-                                return methods.contains(current) ? current : "HFE"
-                            },
-                            set: {
-                                store.updateScalingAngleMethod($0)
-                                appState.scheduleInteractionSnapshotFlush(source: "threeOmegaScalingAngleMethodChange")
-                            }
-                        )) {
-                            ForEach(methods, id: \.self) { method in
-                                Text(method).tag(method)
-                            }
+                // Default Method Picker: the plot-wide extraction-method default.
+                // A per-angle run that differs requires explicit override approval.
+                HStack(spacing: 6) {
+                    Text("Default Method")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Picker("", selection: Binding<String>(
+                        get: { store.scalingAngleDefaultMethod },
+                        set: {
+                            store.updateScalingAngleDefaultMethod($0)
+                            appState.scheduleInteractionSnapshotFlush(source: "threeOmegaScalingAngleDefaultMethodChange")
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .frame(minWidth: 80, maxWidth: 110)
+                    )) {
+                        ForEach(ThreeOmegaScalingVsAngleResult.applicableMethods, id: \.self) { method in
+                            Text(method).tag(method)
+                        }
                     }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(minWidth: 80, maxWidth: 110)
                 }
 
-                // Fit Range Picker
-                if let fitRanges = result?.availableFitRanges, !fitRanges.isEmpty {
+                // Default Fit Range Picker
+                if let fitRanges = store.scalingVsAngleResult?.availableFitRanges, !fitRanges.isEmpty {
                     HStack(spacing: 6) {
-                        Text("Fit Range")
+                        Text("Default Fit Range")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         Picker("", selection: Binding<String>(
-                            get: { store.scalingAngleFitRange ?? fitRanges.first ?? "" },
+                            get: { store.scalingAngleDefaultFitRange ?? fitRanges.first ?? "" },
                             set: {
-                                store.updateScalingAngleFitRange($0)
-                                appState.scheduleInteractionSnapshotFlush(source: "threeOmegaScalingAngleFitRangeChange")
+                                store.updateScalingAngleDefaultFitRange($0)
+                                appState.scheduleInteractionSnapshotFlush(source: "threeOmegaScalingAngleDefaultFitRangeChange")
                             }
                         )) {
                             ForEach(fitRanges, id: \.self) { range in
@@ -983,36 +997,77 @@ private struct ThreeOmegaScalingVsAngleControlsPanel: View {
                         .frame(minWidth: 100, maxWidth: 140)
                     }
                 }
+            }
 
-                // Per-angle Candidate pickers: one picker per angle that, under the
-                // selected method + fit-range condition, resolves to more than one
-                // distinct Scaling fit/run. Resolving one angle never filters the
-                // others — each angle carries its own selection.
-                if let ambiguous = result?.ambiguousAnglesByKey, !ambiguous.isEmpty {
-                    ForEach(ambiguous.keys.sorted { (Double($0) ?? 0) < (Double($1) ?? 0) }, id: \.self) { angleKey in
-                        let options = ambiguous[angleKey] ?? []
+            // Per-angle explicit run pickers: every angle that needs (or offers)
+            // an explicit choice — zero/multiple matches under the current
+            // defaults, or a persisted selection whose run disappeared.
+            if let allCandidatesByAngle = selectionResult?.allCandidatesByAngleKey, !allCandidatesByAngle.isEmpty {
+                let selectedRunIDByAngle: [String: String] = Dictionary(
+                    uniqueKeysWithValues: (selectionResult?.points ?? []).map {
+                        (ThreeOmegaScalingVsAngleResult.angleKey($0.angleDeg), $0.run.id)
+                    }
+                )
+                // Only offer a picker when there is more than one candidate to choose
+                // from, or the angle still needs an explicit resolution.
+                let visibleAngleKeys = allCandidatesByAngle.keys.filter { key in
+                    (allCandidatesByAngle[key]?.count ?? 0) > 1 || selectionResult?.candidatesByAngleKey[key] != nil
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(visibleAngleKeys.sorted { (Double($0) ?? 0) < (Double($1) ?? 0) }, id: \.self) { angleKey in
+                        let candidates = (allCandidatesByAngle[angleKey] ?? []).sorted { $0.run.candidateID < $1.run.candidateID }
+                        let isMissing = selectionResult?.missingSelectionAngleKeys.contains(angleKey) ?? false
                         HStack(spacing: 6) {
                             Text("\(angleKey)° run")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
+                            if isMissing {
+                                Text("missing — select again")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
+                            }
                             Picker("", selection: Binding<String>(
-                                get: { store.scalingAngleCandidateSelections[angleKey] ?? "All" },
-                                set: {
-                                    store.updateScalingAngleCandidate(angleKey: angleKey, candidateID: $0 == "All" ? nil : $0)
-                                    appState.scheduleInteractionSnapshotFlush(source: "threeOmegaScalingAngleCandidateChange")
+                                get: { selectedRunIDByAngle[angleKey] ?? "" },
+                                set: { runID in
+                                    guard !runID.isEmpty else { return }
+                                    store.selectScalingAngleRun(angleKey: angleKey, candidateRunID: runID)
+                                    appState.scheduleInteractionSnapshotFlush(source: "threeOmegaScalingAngleSelectionChange")
                                 }
                             )) {
-                                Text("All").tag("All")
-                                ForEach(options, id: \.self) { candidate in
-                                    Text(candidate).tag(candidate)
+                                if selectedRunIDByAngle[angleKey] == nil {
+                                    Text("Select…").tag("")
+                                }
+                                ForEach(candidates) { candidate in
+                                    Text("\(candidate.run.method) · \(candidate.run.fitRange) · \(candidate.run.runID.prefix(8))")
+                                        .tag(candidate.run.id)
                                 }
                             }
                             .labelsHidden()
                             .pickerStyle(.menu)
-                            .frame(minWidth: 120, maxWidth: 220)
+                            .frame(minWidth: 160, maxWidth: 260)
                         }
                     }
                 }
+            }
+        }
+        .confirmationDialog(
+            "This result differs from the plot defaults.",
+            isPresented: Binding<Bool>(
+                get: { store.pendingScalingAngleOverride != nil },
+                set: { if !$0 { store.cancelPendingScalingAngleOverride() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Add anyway") {
+                store.confirmPendingScalingAngleOverride()
+                appState.scheduleInteractionSnapshotFlush(source: "threeOmegaScalingAngleOverrideApproved")
+            }
+            Button("Cancel", role: .cancel) {
+                store.cancelPendingScalingAngleOverride()
+            }
+        } message: {
+            if let pending = store.pendingScalingAngleOverride {
+                Text(Self.overrideMessage(for: pending.candidate.run, defaultMethod: store.scalingAngleDefaultMethod, defaultFitRange: store.scalingAngleDefaultFitRange))
             }
         }
     }
@@ -1039,6 +1094,11 @@ private struct ThreeOmegaScalingVsAngleResultPanel: View {
             cell(r.rSquared.map { String(format: "%.4f", $0) } ?? "—", width: 60)
             cell(r.fitRange.isEmpty ? "—" : r.fitRange, width: 80)
             cell(r.method.isEmpty ? "—" : r.method, width: 52)
+            if r.isOverride {
+                Text("⚠ Override")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+            }
         }
         .padding(.vertical, 1)
     }

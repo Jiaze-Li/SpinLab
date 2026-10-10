@@ -99,6 +99,17 @@ struct LibraryDetailView: View {
                             )
 
                             Divider()
+                            ThreeOmegaScalingLibrarySectionView(
+                                measurementData: appState.library.measurementData,
+                                onDeleteRun: appState.library.canMutateLibraryDetailSelection ? { recordIDs in
+                                    appState.library.deleteScalingRun(recordIDs: recordIDs)
+                                } : nil,
+                                onDeleteLegacy: appState.library.canMutateLibraryDetailSelection ? { recordIDs in
+                                    appState.library.deleteScalingRun(recordIDs: recordIDs)
+                                } : nil
+                            )
+
+                            Divider()
                             LibraryMeasurementsDoneSection(
                                 measurements: sample.appliedMeasurements,
                                 measurementSets: sample.measurementSets,

@@ -235,8 +235,8 @@ extension ThreeOmegaWorkspaceStore {
         case .scalingVsAngle:
             let coeff = scalingAngleCoefficient
             let yAxisField = coeff == .beta ? "β (Ω·μm³·V⁻²)" : "α (Ω·μm³·cm²·V⁻²·S⁻²)"
-            let methodTag = scalingAngleMethod ?? (v3Method == .highField ? "HFE" : "WA")
-            let rangeTag = scalingAngleFitRange ?? ""
+            let methodTag = scalingAngleDefaultMethod
+            let rangeTag = scalingAngleDefaultFitRange ?? ""
             return makePayload(
                 title: resolveTitle("Scaling vs Angle (\(coeff.rawValue))") + " (\(methodTag))",
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle),

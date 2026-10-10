@@ -357,6 +357,10 @@ final class WorkbenchFeatureStore {
         threeOmegaRTSidecarPath: String? = nil,
         threeOmegaFitRanges: [ThreeOmegaFitRange]? = nil,
         threeOmegaPlotLegendPoints: [String: [Double]]? = nil,
+        threeOmegaScalingAngleDefaultMethod: String? = nil,
+        threeOmegaScalingAngleDefaultFitRange: String? = nil,
+        threeOmegaScalingAngleSelections: [String: String]? = nil,
+        threeOmegaScalingAngleForceExplicitKeys: [String]? = nil,
         aheTitleTemplate: String? = nil,
         aheStackOffsetMultiplier: Double? = nil,
         aheMinGapFraction: Double? = nil,
@@ -410,6 +414,22 @@ final class WorkbenchFeatureStore {
                     threeOmegaWorkspace.tabs.tabStates[tab] = state
                 }
             }
+        }
+        if let m = threeOmegaScalingAngleDefaultMethod { threeOmegaWorkspace.scalingAngleDefaultMethod = m }
+        threeOmegaWorkspace.scalingAngleDefaultFitRange = threeOmegaScalingAngleDefaultFitRange
+        if let raw = threeOmegaScalingAngleSelections {
+            let decoder = JSONDecoder()
+            var restored: [String: ThreeOmegaScalingAngleSelection] = [:]
+            for (angleKey, json) in raw {
+                if let data = json.data(using: .utf8),
+                   let selection = try? decoder.decode(ThreeOmegaScalingAngleSelection.self, from: data) {
+                    restored[angleKey] = selection
+                }
+            }
+            threeOmegaWorkspace.scalingAngleSelections = restored
+        }
+        if let keys = threeOmegaScalingAngleForceExplicitKeys {
+            threeOmegaWorkspace.scalingAngleForceExplicitKeys = Set(keys)
         }
         if let t = aheTitleTemplate { aheWorkspace.titleTemplate = t }
         if let v = aheStackOffsetMultiplier { aheWorkspace.stackOffsetMultiplier = v }
@@ -505,6 +525,22 @@ final class WorkbenchFeatureStore {
                 snapshot.threeOmegaPlotLegendPoints = legendMap
             }
         }
+        snapshot.threeOmegaScalingAngleDefaultMethod = threeOmegaWorkspace.scalingAngleDefaultMethod
+        snapshot.threeOmegaScalingAngleDefaultFitRange = threeOmegaWorkspace.scalingAngleDefaultFitRange
+        if !threeOmegaWorkspace.scalingAngleSelections.isEmpty {
+            let encoder = JSONEncoder()
+            var encoded: [String: String] = [:]
+            for (angleKey, selection) in threeOmegaWorkspace.scalingAngleSelections {
+                if let data = try? encoder.encode(selection), let json = String(data: data, encoding: .utf8) {
+                    encoded[angleKey] = json
+                }
+            }
+            snapshot.threeOmegaScalingAngleSelections = encoded
+        } else {
+            snapshot.threeOmegaScalingAngleSelections = nil
+        }
+        snapshot.threeOmegaScalingAngleForceExplicitKeys = threeOmegaWorkspace.scalingAngleForceExplicitKeys.isEmpty
+            ? nil : Array(threeOmegaWorkspace.scalingAngleForceExplicitKeys)
         snapshot.aheTitleTemplate = aheWorkspace.titleTemplate
         snapshot.aheStackOffsetMultiplier = aheWorkspace.stackOffsetMultiplier
         snapshot.aheMinGapFraction = aheWorkspace.minGapFraction

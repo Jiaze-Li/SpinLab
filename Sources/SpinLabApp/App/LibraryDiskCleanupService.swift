@@ -87,6 +87,125 @@ enum LibraryDiskCleanupService {
         return true
     }
 
+    // MARK: - Scaling run deletion (atomic multi-record hard delete)
+
+    /// Hard-deletes a complete 3ω Scaling Law run: every backing
+    /// `WorkbenchMetricRecord` in `recordIDs` (alpha, beta, r_squared — or a
+    /// legacy/incomplete record group's partial set) is removed from
+    /// `records`, and any `latestIndex` entry pointing at a removed recordID
+    /// is removed too. Written back atomically; reports success only if the
+    /// on-disk mutation actually completed. Leaves the prior file untouched
+    /// on any failure (fail-closed, no partial rewrite).
+    @discardableResult
+    nonisolated static func deleteScalingRunOnDisk(
+        recordIDs: Set<String>,
+        sampleKey: String,
+        rootURL: URL
+    ) -> Bool {
+        guard !recordIDs.isEmpty else { return false }
+        let resolver = LibraryPathResolver(libraryRootURL: rootURL)
+        let layout = LibraryArtifactLayout(pathResolver: resolver)
+        let dataStore = LibraryMeasurementDataStore(layout: layout)
+
+        guard let absURL = try? layout.measurementDataURL(sampleKey: sampleKey) else { return false }
+
+        var store: WorkbenchMeasurementDataStore
+        do {
+            guard let loaded = try dataStore.loadStrict(sampleKey: sampleKey) else { return false }
+            store = loaded
+        } catch {
+            fputs("[SpinLab] deleteScalingRun: measurement_data.json unreadable for \(sampleKey), aborting: \(error)\n", stderr)
+            return false
+        }
+
+        store.records.removeAll { recordIDs.contains($0.recordID) }
+        let removedKeys = store.latestIndex.filter { recordIDs.contains($0.value.recordID) }.map(\.key)
+        for key in removedKeys {
+            store.latestIndex.removeValue(forKey: key)
+        }
+
+        let encoded: Data
+        do {
+            encoded = try dataStore.encode(store)
+        } catch {
+            fputs("[SpinLab] deleteScalingRun: encode failed for \(sampleKey): \(error)\n", stderr)
+            return false
+        }
+
+        let writer = AtomicFileWriter()
+        do {
+            try writer.commit([AtomicWriteEntry(destinationURL: absURL, data: encoded)])
+        } catch {
+            fputs("[SpinLab] deleteScalingRun: write failed: \(error)\n", stderr)
+            return false
+        }
+
+        return true
+    }
+
+    /// Removes every 3ω Scaling Law run (and legacy/incomplete record group)
+    /// that is PROVABLY owned by `sourceFileName` via the `sourcemeasurement`
+    /// provenance condition set at save time — never by heuristic
+    /// device/angle/method matching. Runs/records that lack this provenance
+    /// key are left untouched (they are not provably linked). Missing
+    /// `measurement_data.json` is not an error — nothing to cascade. Written
+    /// back atomically in a single commit; fail-closed on a corrupt file.
+    @discardableResult
+    nonisolated static func cascadeDeleteScalingDataOnDisk(
+        sourceFileName: String,
+        sampleKey: String,
+        rootURL: URL
+    ) -> Bool {
+        let resolver = LibraryPathResolver(libraryRootURL: rootURL)
+        let layout = LibraryArtifactLayout(pathResolver: resolver)
+        let dataStore = LibraryMeasurementDataStore(layout: layout)
+
+        guard let absURL = try? layout.measurementDataURL(sampleKey: sampleKey) else { return true }
+
+        var store: WorkbenchMeasurementDataStore
+        do {
+            guard let loaded = try dataStore.loadStrict(sampleKey: sampleKey) else { return true }
+            store = loaded
+        } catch {
+            fputs("[SpinLab] cascadeDeleteScalingData: measurement_data.json unreadable for \(sampleKey), aborting: \(error)\n", stderr)
+            return false
+        }
+
+        let catalog = BuildThreeOmegaScalingRunCatalogUseCase().execute(records: store.records)
+        var recordIDsToRemove: Set<String> = []
+        for run in catalog.runs where run.sourceMeasurement == sourceFileName {
+            recordIDsToRemove.formUnion(run.recordIDs)
+        }
+        for legacy in catalog.legacy where legacy.sourceMeasurement == sourceFileName {
+            recordIDsToRemove.formUnion(legacy.recordIDs)
+        }
+        guard !recordIDsToRemove.isEmpty else { return true }
+
+        store.records.removeAll { recordIDsToRemove.contains($0.recordID) }
+        let removedKeys = store.latestIndex.filter { recordIDsToRemove.contains($0.value.recordID) }.map(\.key)
+        for key in removedKeys {
+            store.latestIndex.removeValue(forKey: key)
+        }
+
+        let encoded: Data
+        do {
+            encoded = try dataStore.encode(store)
+        } catch {
+            fputs("[SpinLab] cascadeDeleteScalingData: encode failed for \(sampleKey): \(error)\n", stderr)
+            return false
+        }
+
+        let writer = AtomicFileWriter()
+        do {
+            try writer.commit([AtomicWriteEntry(destinationURL: absURL, data: encoded)])
+        } catch {
+            fputs("[SpinLab] cascadeDeleteScalingData: write failed: \(error)\n", stderr)
+            return false
+        }
+
+        return true
+    }
+
     // MARK: - Workbench Results deletion (V3.4.3)
 
     /// Removes `ref` from every sample's `results_index.json`, then deletes the chart files.
@@ -396,6 +515,14 @@ enum LibraryDiskCleanupService {
             }
         }
         // measurement_plot_index absent → no charts to cascade (not an error).
+
+        // --- Step 1b: Cascade-delete derived 3ω Scaling Law data provably
+        // owned by this measurement (via `sourcemeasurement` provenance —
+        // never heuristic device/angle/method matching). ---
+        guard cascadeDeleteScalingDataOnDisk(sourceFileName: sourceFileName, sampleKey: sampleKey, rootURL: rootURL) else {
+            fputs("[SpinLab] deleteAppliedMeasurement: scaling data cascade failed for \(sampleKey), aborting\n", stderr)
+            return false
+        }
 
         // --- Step 2: Delete sidecar (missing = non-fatal, delete failure = fatal) ---
 

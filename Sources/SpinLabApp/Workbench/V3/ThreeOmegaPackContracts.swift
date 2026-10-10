@@ -47,6 +47,16 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
     /// Absent in older packs — legacy `scalingAngleCandidate` is migrated best-effort.
     var scalingAngleCandidateSelections: [String: String]?
 
+    // --- Explicit per-angle Library-run selection model (v5.3.8 SVA redesign) ---
+    // Supersedes the fields above, which are retained only for legacy pack decode.
+    // Never treated as authoritative on their own — restore always reconciles
+    // against the current Library via ResolveThreeOmegaScalingVsAngleSelectionUseCase.
+    var scalingAngleDefaultMethod: String?
+    var scalingAngleDefaultFitRange: String?
+    /// angleKey -> JSON-encoded `ThreeOmegaScalingAngleSelection`.
+    var scalingAngleSelections: [String: String]?
+    var scalingAngleForceExplicitKeys: [String]?
+
     init(device: String, geometry: ThreeOmegaGeometry, fitRanges: [ThreeOmegaFitRange],
          v3Method: String, rahe1Method: String, rahe3Method: String, rtFilePath: String?,
          sampleBatchAndSubstrate: String, activeTab: String, titleTemplate: String,
@@ -59,7 +69,10 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
          selectedRTHit: WorkflowMeasurementSearchHit? = nil, rtQuery: String = "", searchQueryText: String = "",
          scalingAngleCoefficient: String? = nil, scalingAngleMethod: String? = nil,
          scalingAngleFitRange: String? = nil, scalingAngleCandidate: String? = nil,
-         scalingAngleCandidateSelections: [String: String]? = nil) {
+         scalingAngleCandidateSelections: [String: String]? = nil,
+         scalingAngleDefaultMethod: String? = nil, scalingAngleDefaultFitRange: String? = nil,
+         scalingAngleSelections: [String: String]? = nil,
+         scalingAngleForceExplicitKeys: [String]? = nil) {
         self.device = device; self.geometry = geometry; self.fitRanges = fitRanges
         self.v3Method = v3Method; self.rahe1Method = rahe1Method; self.rahe3Method = rahe3Method
         self.rtFilePath = rtFilePath; self.sampleBatchAndSubstrate = sampleBatchAndSubstrate
@@ -77,6 +90,10 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
         self.scalingAngleFitRange = scalingAngleFitRange
         self.scalingAngleCandidate = scalingAngleCandidate
         self.scalingAngleCandidateSelections = scalingAngleCandidateSelections
+        self.scalingAngleDefaultMethod = scalingAngleDefaultMethod
+        self.scalingAngleDefaultFitRange = scalingAngleDefaultFitRange
+        self.scalingAngleSelections = scalingAngleSelections
+        self.scalingAngleForceExplicitKeys = scalingAngleForceExplicitKeys
     }
 
     // Backward-compatible decode: fields added after initial release default safely.
@@ -110,6 +127,10 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
         scalingAngleFitRange    = try c.decodeIfPresent(String.self, forKey: .scalingAngleFitRange)
         scalingAngleCandidate   = try c.decodeIfPresent(String.self, forKey: .scalingAngleCandidate)
         scalingAngleCandidateSelections = try c.decodeIfPresent([String: String].self, forKey: .scalingAngleCandidateSelections)
+        scalingAngleDefaultMethod = try c.decodeIfPresent(String.self, forKey: .scalingAngleDefaultMethod)
+        scalingAngleDefaultFitRange = try c.decodeIfPresent(String.self, forKey: .scalingAngleDefaultFitRange)
+        scalingAngleSelections = try c.decodeIfPresent([String: String].self, forKey: .scalingAngleSelections)
+        scalingAngleForceExplicitKeys = try c.decodeIfPresent([String].self, forKey: .scalingAngleForceExplicitKeys)
     }
 }
 

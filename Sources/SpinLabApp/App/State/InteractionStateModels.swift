@@ -378,6 +378,17 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
     var threeOmegaFitRanges: [ThreeOmegaFitRange]?
     /// Per-tab legend positions keyed by ThreeOmegaWorkbenchTab.stableKey.
     var threeOmegaPlotLegendPoints: [String: [Double]]?
+    // Scaling vs Angle: explicit per-angle run selection model. Persisted here
+    // (rather than only in a manually-saved Analysis Pack) so selections and
+    // approved overrides survive an app relaunch automatically.
+    var threeOmegaScalingAngleDefaultMethod: String?
+    var threeOmegaScalingAngleDefaultFitRange: String?
+    /// angleKey -> JSON-encoded `ThreeOmegaScalingAngleSelection`.
+    var threeOmegaScalingAngleSelections: [String: String]?
+    /// angleKeys whose selection was invalidated (its run was deleted) and
+    /// must keep requiring an explicit re-choice rather than being silently
+    /// repopulated by the default-match auto-preselect rule.
+    var threeOmegaScalingAngleForceExplicitKeys: [String]?
     var aheTitleTemplate: String?
     var aheStackOffsetMultiplier: Double?
     var aheMinGapFraction: Double?

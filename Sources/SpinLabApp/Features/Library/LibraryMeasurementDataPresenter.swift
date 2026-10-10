@@ -24,6 +24,44 @@ struct MeasurementDataDeviceGroup: Identifiable {
     var cards: [MeasurementDataMethodCard]
 }
 
+// MARK: - 3ω Scaling Law run management (catalog-backed)
+
+struct ScalingRunRow: Identifiable, Hashable {
+    var id: String
+    var runID: String
+    var device: String
+    var method: String
+    var fitRange: String
+    var alpha: Double
+    var beta: Double
+    var rSquared: Double
+    var generatedAt: Date?
+    var recordIDs: Set<String>
+}
+
+struct ScalingRunGroup: Identifiable, Hashable {
+    var id: String
+    var device: String
+    var method: String
+    var fitRange: String
+    var runs: [ScalingRunRow]
+}
+
+struct ScalingLegacyRow: Identifiable, Hashable {
+    var id: String
+    var device: String
+    var method: String
+    var fitRange: String
+    var missingMetrics: [String]
+    var generatedAt: Date?
+    var recordIDs: Set<String>
+}
+
+struct ThreeOmegaScalingLibrarySections {
+    var groups: [ScalingRunGroup] = []
+    var legacy: [ScalingLegacyRow] = []
+}
+
 enum LibraryMeasurementDataPresenter {
     private struct ResolvedRecord {
         var identityKey: String
@@ -116,5 +154,73 @@ enum LibraryMeasurementDataPresenter {
             ))
         }
         return groups
+    }
+
+    /// Builds the 3ω Scaling Law run-management sections from the shared
+    /// catalog — grouped by device/angle → method → fit range, with every
+    /// run individually visible (never collapsed to just `latestIndex`), plus
+    /// a separate Legacy/Unlinked/Incomplete bucket for anything the catalog
+    /// could not safely reconstruct into a complete run.
+    static func buildScalingRunSections(from store: WorkbenchMeasurementDataStore?) -> ThreeOmegaScalingLibrarySections {
+        guard let store else { return ThreeOmegaScalingLibrarySections() }
+        let catalog = BuildThreeOmegaScalingRunCatalogUseCase().execute(records: store.records)
+        var sections = ThreeOmegaScalingLibrarySections()
+        guard !catalog.runs.isEmpty || !catalog.legacy.isEmpty else { return sections }
+
+        let byGroupKey = Dictionary(grouping: catalog.runs, by: { "\($0.device)|\($0.method)|\($0.fitRange)" })
+        let deviceOrder = ThreeOmegaScalingDeviceSortKey.sort(Array(Set(catalog.runs.map(\.device))))
+        var deviceRank: [String: Int] = [:]
+        for (index, device) in deviceOrder.enumerated() { deviceRank[device] = index }
+
+        let sortedKeys = byGroupKey.keys.sorted { lhsKey, rhsKey in
+            guard let lhs = byGroupKey[lhsKey]?.first, let rhs = byGroupKey[rhsKey]?.first else { return lhsKey < rhsKey }
+            let lRank = deviceRank[lhs.device] ?? Int.max
+            let rRank = deviceRank[rhs.device] ?? Int.max
+            if lRank != rRank { return lRank < rRank }
+            if lhs.method != rhs.method { return lhs.method < rhs.method }
+            return lhs.fitRange < rhs.fitRange
+        }
+
+        for key in sortedKeys {
+            guard let runsInGroup = byGroupKey[key] else { continue }
+            let sortedRuns = runsInGroup.sorted { ($0.generatedAt ?? .distantPast) > ($1.generatedAt ?? .distantPast) }
+            guard let first = sortedRuns.first else { continue }
+            sections.groups.append(ScalingRunGroup(
+                id: key,
+                device: first.device,
+                method: first.method,
+                fitRange: first.fitRange,
+                runs: sortedRuns.map { run in
+                    ScalingRunRow(
+                        id: run.id,
+                        runID: run.runID,
+                        device: run.device,
+                        method: run.method,
+                        fitRange: run.fitRange,
+                        alpha: run.alpha,
+                        beta: run.beta,
+                        rSquared: run.rSquared,
+                        generatedAt: run.generatedAt,
+                        recordIDs: run.recordIDs
+                    )
+                }
+            ))
+        }
+
+        sections.legacy = catalog.legacy
+            .sorted { ($0.generatedAt ?? .distantPast) > ($1.generatedAt ?? .distantPast) }
+            .map { legacy in
+                ScalingLegacyRow(
+                    id: legacy.id,
+                    device: legacy.device,
+                    method: legacy.method,
+                    fitRange: legacy.fitRange,
+                    missingMetrics: legacy.missingMetrics,
+                    generatedAt: legacy.generatedAt,
+                    recordIDs: legacy.recordIDs
+                )
+            }
+
+        return sections
     }
 }

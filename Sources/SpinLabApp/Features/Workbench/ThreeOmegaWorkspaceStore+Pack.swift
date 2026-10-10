@@ -83,8 +83,24 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             scalingAngleMethod: scalingAngleMethod,
             scalingAngleFitRange: scalingAngleFitRange,
             scalingAngleCandidate: scalingAngleCandidate,
-            scalingAngleCandidateSelections: scalingAngleCandidateSelections
+            scalingAngleCandidateSelections: scalingAngleCandidateSelections,
+            scalingAngleDefaultMethod: scalingAngleDefaultMethod,
+            scalingAngleDefaultFitRange: scalingAngleDefaultFitRange,
+            scalingAngleSelections: Self._encodeScalingAngleSelections(scalingAngleSelections),
+            scalingAngleForceExplicitKeys: scalingAngleForceExplicitKeys.isEmpty ? nil : Array(scalingAngleForceExplicitKeys)
         )
+    }
+
+    static func _encodeScalingAngleSelections(_ selections: [String: ThreeOmegaScalingAngleSelection]) -> [String: String]? {
+        guard !selections.isEmpty else { return nil }
+        let encoder = JSONEncoder()
+        var encoded: [String: String] = [:]
+        for (angleKey, selection) in selections {
+            if let data = try? encoder.encode(selection), let json = String(data: data, encoding: .utf8) {
+                encoded[angleKey] = json
+            }
+        }
+        return encoded
     }
 
 
@@ -248,22 +264,46 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         } else {
             scalingAngleCoefficient = .beta
         }
+        // Legacy fields retained for old-pack decode compatibility only; they
+        // are not authoritative for the current selection model.
         scalingAngleMethod = config.scalingAngleMethod
         scalingAngleFitRange = config.scalingAngleFitRange
         scalingAngleCandidate = config.scalingAngleCandidate
         scalingAngleCandidateSelections = config.scalingAngleCandidateSelections ?? [:]
-        if let restoredAngleResult = result.scalingVsAngleResult {
-            // Lossless restore of the displayed Scaling vs Angle aggregate: the
-            // persisted signed points, provenance, diagnostics, and duplicate
-            // candidates are used verbatim — no recomputation, averaging, or
-            // normalization.
-            scalingVsAngleResult = restoredAngleResult
+
+        // Explicit per-angle Library-run selection model: restore exact
+        // selection identities, never the persisted aggregate. A persisted
+        // `result.scalingVsAngleResult` snapshot is legacy decode material
+        // only and is never treated as authoritative over the current
+        // Library — the aggregate below is always rebuilt by reconciling
+        // these selections against the Library run catalog, so a deleted
+        // source result can never be resurrected by restoring a pack.
+        scalingAngleDefaultMethod = config.scalingAngleDefaultMethod ?? config.scalingAngleMethod ?? "HFE"
+        scalingAngleDefaultFitRange = config.scalingAngleDefaultFitRange ?? config.scalingAngleFitRange
+        if let raw = config.scalingAngleSelections {
+            let decoder = JSONDecoder()
+            var restored: [String: ThreeOmegaScalingAngleSelection] = [:]
+            for (angleKey, json) in raw {
+                if let data = json.data(using: .utf8),
+                   let selection = try? decoder.decode(ThreeOmegaScalingAngleSelection.self, from: data) {
+                    restored[angleKey] = selection
+                }
+            }
+            scalingAngleSelections = restored
         } else {
-            // Legacy pack (saved before the aggregate was persisted): rebuild from
-            // the already-computed per-device scaling artifacts. This does not
-            // recompute scaling physics across devices.
-            _refreshScalingVsAngleResult()
+            // No new-format selections in this pack. Legacy per-angle candidate
+            // hints use a different, incompatible candidate-ID scheme and are
+            // not remapped — fabricating a match against them would risk
+            // selecting a run the user never explicitly approved, so every
+            // angle simply requires an explicit re-choice instead.
+            scalingAngleSelections = [:]
         }
+        scalingAngleForceExplicitKeys = Set(config.scalingAngleForceExplicitKeys ?? [])
+
+        // Rebuild the aggregate from the current Library plus the restored
+        // selections. This never recomputes scaling physics across devices —
+        // it only re-resolves which already-saved runs are selected.
+        _refreshScalingVsAngleResult()
 
         // Re-render all tabs respecting restored per-tab state and refreshing library tokens.
         // _rerenderAllTabs() does not apply per-tab overrides (titleOverride, legendPoint, etc.),

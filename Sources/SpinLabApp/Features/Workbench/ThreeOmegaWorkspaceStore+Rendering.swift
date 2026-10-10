@@ -410,8 +410,8 @@ extension ThreeOmegaWorkspaceStore {
                 }
                 return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: scalingVsAngleResult?.warnings ?? [])
             }
-            let method = scalingAngleMethod ?? (v3Method == .highField ? "HFE" : "WA")
-            let fitRange = scalingAngleFitRange ?? ""
+            let method = scalingAngleDefaultMethod
+            let fitRange = scalingAngleDefaultFitRange ?? ""
             guard let payload = renderer.makeScalingVsAnglePayload(
                 result: scalingAngleResult,
                 device: ingestion.device,

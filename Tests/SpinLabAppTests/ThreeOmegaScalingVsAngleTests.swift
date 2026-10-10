@@ -803,56 +803,144 @@ struct ThreeOmegaScalingVsAngleTests {
     // MARK: - Data-lifecycle: real restoreFromPack path (step 6)
 
     @MainActor
-    @Test("ThreeOmegaWorkspaceStore.restoreFromPack restores the active Scaling vs Angle workflow verbatim")
-    func restoreFromPackRestoresActiveScalingVsAngleWorkflow() throws {
-        let original = makeRichAngleResult()
+    @Test("ThreeOmegaWorkspaceStore.restoreFromPack reconciles explicit selections against the current Library and never resurrects a stale persisted aggregate")
+    func restoreFromPackReconcilesAgainstLibraryNotStaleAggregate() throws {
+        let (resolver, root) = try makeLibraryFixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        // Real, on-disk Library runs — the only legitimate restore source.
+        let persistUseCase = PersistMeasurementDataUseCase(writer: AtomicFileWriter(), pathResolver: resolver)
+        for rec in makeMetricRecord(sampleKey: "s1", runID: "run-neg", device: "dev_-30deg",
+                                     alpha: -8.8e5, beta: -2.5e3, rSquared: 0.95) {
+            try persistUseCase.execute(sampleKey: "s1", record: rec)
+        }
+        for rec in makeMetricRecord(sampleKey: "s2", runID: "run-30b", device: "dev_B_30deg",
+                                     alpha: 6.6e5, beta: 2.4e3, rSquared: 0.93) {
+            try persistUseCase.execute(sampleKey: "s2", record: rec)
+        }
+
+        // Explicit per-angle selections referencing those exact real runs —
+        // the new persistence format restoreFromPack must honor.
+        let selections: [String: ThreeOmegaScalingAngleSelection] = [
+            ThreeOmegaScalingVsAngleResult.angleKey(-30.0): ThreeOmegaScalingAngleSelection(
+                runID: "run-neg", device: "dev_-30deg", method: "HFE", fitRange: "30K–110K", isOverride: false),
+            ThreeOmegaScalingVsAngleResult.angleKey(30.0): ThreeOmegaScalingAngleSelection(
+                runID: "run-30b", device: "dev_B_30deg", method: "HFE", fitRange: "30K–110K", isOverride: false)
+        ]
+        var config = makeRichAngleConfig()
+        config.scalingAngleDefaultMethod = "HFE"
+        config.scalingAngleDefaultFitRange = "30K–110K"
+        config.scalingAngleSelections = ThreeOmegaWorkspaceStore._encodeScalingAngleSelections(selections)
+
+        // A stale persisted aggregate carrying FABRICATED values that do not
+        // exist in the Library (e.g. a since-deleted third point at 30°, and
+        // different numbers for the surviving angles). Restoring must never
+        // resurrect this verbatim — it is legacy decode material only.
+        let stalePackResult = ThreeOmegaPackResult(
+            ingestionResult: ThreeOmegaIngestionResult(fieldSweeps: [], rtResult: nil, device: "angle_sweep"),
+            scalingResult: nil,
+            scalingVsAngleResult: makeRichAngleResult()
+        )
+        let pack = try AnalysisPack(
+            label: "AngleSweep", workflowID: "3w",
+            filePaths: ["/a.lvm"], sampleKeys: ["s1", "s2"],
+            config: config, result: stalePackResult
+        )
+        let decodedResult = try JSONDecoder().decode(
+            ThreeOmegaPackResult.self, from: JSONEncoder().encode(stalePackResult))
+
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.lastLibraryRootPath = root.path
+        store.cachedSampleKeys = ["s1", "s2"]
+        store.restoreFromPack(config: config, result: decodedResult, pack: pack,
+            restoreSearchState: { _, _ in },
+            seedSelection: { _, _ in })
+
+        #expect(store.scalingAngleCoefficient == .alpha)
+        #expect(store.scalingAngleDefaultMethod == "HFE")
+        #expect(store.scalingAngleDefaultFitRange == "30K–110K")
+
+        let restored = try #require(store.scalingVsAngleResult)
+        // Reconciled against the Library: exactly the two selected real runs,
+        // not the stale aggregate's fabricated third point at 30°.
+        #expect(restored.points.map(\.angleDeg).sorted() == [-30.0, 30.0])
+        let byAngle = Dictionary(uniqueKeysWithValues: restored.points.map { ($0.angleDeg, $0) })
+        #expect(byAngle[-30.0]?.alpha == -8.8e5)
+        #expect(byAngle[-30.0]?.beta == -2.5e3)
+        #expect(byAngle[30.0]?.alpha == 6.6e5)
+        #expect(byAngle[30.0]?.beta == 2.4e3)
+        // The fabricated candidate/point from the stale aggregate never appears.
+        #expect(!restored.points.contains { $0.sourceID == "run-30a" })
+        #expect(store.scalingAngleSelections[ThreeOmegaScalingVsAngleResult.angleKey(-30.0)]?.runID == "run-neg")
+        #expect(store.scalingAngleSelections[ThreeOmegaScalingVsAngleResult.angleKey(30.0)]?.runID == "run-30b")
+    }
+
+    @MainActor
+    @Test("restoreFromPack: a selected run deleted from the Library after pack save invalidates on restore with no fallback")
+    func restoreFromPackInvalidatesDeletedSelectedRun() throws {
+        let (resolver, root) = try makeLibraryFixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        for rec in makeMetricRecord(sampleKey: "s1", runID: "run-neg", device: "dev_-30deg",
+                                     alpha: -8.8e5, beta: -2.5e3, rSquared: 0.95) {
+            try PersistMeasurementDataUseCase(writer: AtomicFileWriter(), pathResolver: resolver)
+                .execute(sampleKey: "s1", record: rec)
+        }
+        // A second, surviving run at a different angle — proves it is untouched.
+        for rec in makeMetricRecord(sampleKey: "s2", runID: "run-30b", device: "dev_B_30deg",
+                                     alpha: 6.6e5, beta: 2.4e3, rSquared: 0.93) {
+            try PersistMeasurementDataUseCase(writer: AtomicFileWriter(), pathResolver: resolver)
+                .execute(sampleKey: "s2", record: rec)
+        }
+
+        let selections: [String: ThreeOmegaScalingAngleSelection] = [
+            ThreeOmegaScalingVsAngleResult.angleKey(-30.0): ThreeOmegaScalingAngleSelection(
+                runID: "run-neg", device: "dev_-30deg", method: "HFE", fitRange: "30K–110K", isOverride: false),
+            ThreeOmegaScalingVsAngleResult.angleKey(30.0): ThreeOmegaScalingAngleSelection(
+                runID: "run-30b", device: "dev_B_30deg", method: "HFE", fitRange: "30K–110K", isOverride: false)
+        ]
+        var config = makeRichAngleConfig()
+        config.scalingAngleDefaultMethod = "HFE"
+        config.scalingAngleDefaultFitRange = "30K–110K"
+        config.scalingAngleSelections = ThreeOmegaWorkspaceStore._encodeScalingAngleSelections(selections)
         let packResult = ThreeOmegaPackResult(
             ingestionResult: ThreeOmegaIngestionResult(fieldSweeps: [], rtResult: nil, device: "angle_sweep"),
             scalingResult: nil,
-            scalingVsAngleResult: original
+            scalingVsAngleResult: nil
         )
-        let config = makeRichAngleConfig()
         let pack = try AnalysisPack(
             label: "AngleSweep", workflowID: "3w",
             filePaths: ["/a.lvm"], sampleKeys: ["s1", "s2"],
             config: config, result: packResult
         )
 
-        // Exercise the real decode + restore path.
-        let decodedResult = try JSONDecoder().decode(
-            ThreeOmegaPackResult.self, from: JSONEncoder().encode(packResult))
+        // Simulate the pack-save-time selection referencing "run-neg" having
+        // since been deleted from the Library (via the real deletion path)
+        // before the pack is restored.
+        guard let loaded = LoadMeasurementDataUseCase(pathResolver: resolver).execute(sampleKey: "s1") else {
+            Issue.record("fixture setup failed"); return
+        }
+        let recordIDsToDelete = Set(loaded.records.filter { $0.runID == "run-neg" }.map(\.recordID))
+        #expect(LibraryDiskCleanupService.deleteScalingRunOnDisk(
+            recordIDs: recordIDsToDelete, sampleKey: "s1", rootURL: root))
 
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.restoreFromPack(config: config, result: decodedResult, pack: pack,
+        store.lastLibraryRootPath = root.path
+        store.cachedSampleKeys = ["s1", "s2"]
+        store.restoreFromPack(config: config, result: packResult, pack: pack,
             restoreSearchState: { _, _ in },
             seedSelection: { _, _ in })
 
-        // Scalar selection restored.
-        #expect(store.scalingAngleCoefficient == .alpha)
-        #expect(store.scalingAngleMethod == "HFE")
-        #expect(store.scalingAngleFitRange == "30K–110K")
-        #expect(store.scalingAngleCandidate == "s2")
-
         let restored = try #require(store.scalingVsAngleResult)
-        // Whole-aggregate equality: nothing recomputed, reordered, averaged, or normalized.
-        #expect(restored == original)
-        #expect(restored.selectedCoefficient == .alpha)
-        #expect(restored.selectedMethod == "HFE")
-        #expect(restored.selectedFitRange == "30K–110K")
-        #expect(restored.selectedCandidate == "s2")
-        #expect(restored.points.map(\.angleDeg) == [-30.0, 30.0, 30.0])
-        #expect(restored.points.map(\.beta) == [-2.5e3, 1.2e3, 2.4e3])
-        #expect(restored.points.map(\.alpha) == [-8.8e5, 4.5e5, 6.6e5])
-        // Provenance survives.
-        #expect(restored.points.map(\.sourceID) == ["run-neg", "run-30a", "run-30b"])
-        #expect(restored.points.map(\.generatedAt) == original.points.map(\.generatedAt))
-        // Distinct duplicate candidates for the colliding angle.
-        #expect(Set(restored.points.filter { $0.angleDeg == 30.0 }.map(\.candidateID)) == ["s1", "s2"])
-        #expect(restored.availableCandidates == ["s1", "s2"])
-        // Diagnostics survive and still partition.
-        #expect(restored.diagnostics.conflicting.contains { $0.contains("30°") })
-        // Table projection over the restored aggregate keeps order + signs.
-        #expect(restored.tableRows(coefficient: .alpha).map(\.coefficientValue) == [-8.8e5, 4.5e5, 6.6e5])
+        // The deleted selection's angle is gone entirely — never silently
+        // substituted by another candidate at that angle (there is none here,
+        // but the invariant is that it must not resurrect from the stale pack
+        // data either).
+        #expect(!restored.points.contains { $0.angleDeg == -30.0 })
+        #expect(store.scalingAngleSelections[ThreeOmegaScalingVsAngleResult.angleKey(-30.0)] == nil)
+        // The unrelated angle's selection survives untouched.
+        #expect(restored.points.contains { $0.angleDeg == 30.0 && $0.alpha == 6.6e5 })
+        #expect(store.scalingAngleSelections[ThreeOmegaScalingVsAngleResult.angleKey(30.0)]?.runID == "run-30b")
     }
 
     @MainActor
@@ -894,8 +982,8 @@ struct ThreeOmegaScalingVsAngleTests {
 
         // Library already holds saved single-device Scaling results at 0° and 30°.
         let persistUseCase = PersistMeasurementDataUseCase(writer: AtomicFileWriter(), pathResolver: resolver)
-        for rec in makeMetricRecord(sampleKey: "SK", runID: "runA", device: "dev_0deg", beta: 10.0, rSquared: 0.99)
-            + makeMetricRecord(sampleKey: "SK", runID: "runB", device: "dev_30deg", beta: 20.0, rSquared: 0.98) {
+        for rec in makeMetricRecord(sampleKey: "SK", runID: "runA", device: "dev_0deg", alpha: 1.0, beta: 10.0, rSquared: 0.99)
+            + makeMetricRecord(sampleKey: "SK", runID: "runB", device: "dev_30deg", alpha: 2.0, beta: 20.0, rSquared: 0.98) {
             try persistUseCase.execute(sampleKey: "SK", record: rec)
         }
 
@@ -904,6 +992,8 @@ struct ThreeOmegaScalingVsAngleTests {
         store.cachedSampleKeys = ["SK"]
         store.tabs.activeTab = .scalingVsAngle
         store.scalingAngleCoefficient = .beta
+        store.scalingAngleDefaultMethod = "HFE"
+        store.scalingAngleDefaultFitRange = "30K–110K"
         store._refreshScalingVsAngleResult()
 
         let before = try #require(store.scalingVsAngleResult)
@@ -929,7 +1019,7 @@ struct ThreeOmegaScalingVsAngleTests {
         let scalingRows = reloaded.records.filter {
             $0.workflowID == "3w" && ["alpha", "beta", "r_squared"].contains($0.metric)
         }
-        #expect(scalingRows.count == 4)   // 2 beta + 2 r_squared, exactly what we seeded
+        #expect(scalingRows.count == 6)   // 2 alpha + 2 beta + 2 r_squared, exactly what we seeded
 
         store._refreshScalingVsAngleResult()
         let after = try #require(store.scalingVsAngleResult)
@@ -993,7 +1083,7 @@ struct ThreeOmegaScalingVsAngleTests {
 
         // Library: only 0° saved.
         let persistUseCase = PersistMeasurementDataUseCase(writer: AtomicFileWriter(), pathResolver: resolver)
-        for rec in makeMetricRecord(sampleKey: "SK", runID: "run0", device: "dev_0deg", beta: 1.0) {
+        for rec in makeMetricRecord(sampleKey: "SK", runID: "run0", device: "dev_0deg", alpha: 0.5, beta: 1.0, rSquared: 0.9) {
             try persistUseCase.execute(sampleKey: "SK", record: rec)
         }
 
@@ -1001,6 +1091,8 @@ struct ThreeOmegaScalingVsAngleTests {
         store.lastLibraryRootPath = root.path
         store.cachedSampleKeys = ["SK"]
         store.scalingAngleCoefficient = .beta
+        store.scalingAngleDefaultMethod = "HFE"
+        store.scalingAngleDefaultFitRange = "30K–110K"
         // A 30° result exists only in memory (not yet saved to Library).
         store.scalingResult = ThreeOmegaScalingResult(
             points: [],
@@ -1015,7 +1107,7 @@ struct ThreeOmegaScalingVsAngleTests {
         #expect(result.points.map(\.angleDeg) == [0.0])
 
         // After the 30° result is actually saved, it appears.
-        for rec in makeMetricRecord(sampleKey: "SK", runID: "run30", device: "dev_30deg", beta: 2.0) {
+        for rec in makeMetricRecord(sampleKey: "SK", runID: "run30", device: "dev_30deg", alpha: 1.0, beta: 2.0, rSquared: 0.9) {
             try persistUseCase.execute(sampleKey: "SK", record: rec)
         }
         store._refreshScalingVsAngleResult()

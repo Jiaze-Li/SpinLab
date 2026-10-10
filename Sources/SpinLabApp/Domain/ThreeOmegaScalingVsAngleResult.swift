@@ -33,6 +33,10 @@ struct ThreeOmegaScalingAnglePoint: Identifiable, Hashable, Codable, Sendable {
     var fitRange: String
     var generatedAt: Date?
     var candidateID: String
+    /// True when this point's method and/or fit range differs from the plot's
+    /// current defaults and the user explicitly approved it. Defaults to
+    /// `false` so packs saved before override tracking existed decode cleanly.
+    var isOverride: Bool
 
     init(
         id: String = UUID().uuidString,
@@ -46,7 +50,8 @@ struct ThreeOmegaScalingAnglePoint: Identifiable, Hashable, Codable, Sendable {
         method: String = "",
         fitRange: String = "",
         generatedAt: Date? = nil,
-        candidateID: String = ""
+        candidateID: String = "",
+        isOverride: Bool = false
     ) {
         self.id = id
         self.sourceID = sourceID
@@ -60,6 +65,26 @@ struct ThreeOmegaScalingAnglePoint: Identifiable, Hashable, Codable, Sendable {
         self.fitRange = fitRange
         self.generatedAt = generatedAt
         self.candidateID = candidateID.isEmpty ? sampleKey : candidateID
+        self.isOverride = isOverride
+    }
+
+    // Backward-compatible decode: packs saved before override tracking existed
+    // have no `isOverride` key and must default to false rather than throw.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        sourceID = try c.decodeIfPresent(String.self, forKey: .sourceID) ?? ""
+        sampleKey = try c.decodeIfPresent(String.self, forKey: .sampleKey) ?? ""
+        device = try c.decodeIfPresent(String.self, forKey: .device) ?? ""
+        angleDeg = try c.decode(Double.self, forKey: .angleDeg)
+        alpha = try c.decodeIfPresent(Double.self, forKey: .alpha)
+        beta = try c.decodeIfPresent(Double.self, forKey: .beta)
+        rSquared = try c.decodeIfPresent(Double.self, forKey: .rSquared)
+        method = try c.decodeIfPresent(String.self, forKey: .method) ?? ""
+        fitRange = try c.decodeIfPresent(String.self, forKey: .fitRange) ?? ""
+        generatedAt = try c.decodeIfPresent(Date.self, forKey: .generatedAt)
+        candidateID = try c.decodeIfPresent(String.self, forKey: .candidateID) ?? ""
+        isOverride = try c.decodeIfPresent(Bool.self, forKey: .isOverride) ?? false
     }
 }
 
@@ -180,6 +205,9 @@ struct ThreeOmegaScalingAngleTableRow: Identifiable, Hashable, Sendable {
     var fitRange: String
     var method: String
     var generatedAt: Date?
+    /// True when this row's method and/or fit range diverges from the plot's
+    /// current defaults and the user explicitly approved it.
+    var isOverride: Bool = false
 }
 
 /// Diagnostic warnings partitioned so the result panel can group missing-data,
@@ -236,7 +264,8 @@ extension ThreeOmegaScalingVsAngleResult {
                 rSquared: point.rSquared,
                 fitRange: point.fitRange,
                 method: point.method,
-                generatedAt: point.generatedAt
+                generatedAt: point.generatedAt,
+                isOverride: point.isOverride
             )
         }
     }

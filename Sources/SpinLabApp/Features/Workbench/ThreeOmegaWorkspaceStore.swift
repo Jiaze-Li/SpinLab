@@ -156,6 +156,37 @@ final class ThreeOmegaWorkspaceStore {
     /// resolving one ambiguous angle never filters out the others.
     var scalingAngleCandidateSelections: [String: String] = [:]
     var scalingVsAngleResult: ThreeOmegaScalingVsAngleResult? = nil
+
+    // MARK: - Explicit per-angle run selection (Library-run-catalog-backed)
+    //
+    // Redesigned Scaling vs Angle selection model: each angle resolves to at
+    // most one explicit, user-selected Library run (see
+    // `ResolveThreeOmegaScalingVsAngleSelectionUseCase`). Defaults encourage
+    // scientifically comparable selections; a run that differs from the
+    // defaults requires explicit override approval (see
+    // `pendingScalingAngleOverride`) before it participates in the plot.
+
+    /// Default extraction method applied across angles unless a per-angle
+    /// override was explicitly approved.
+    var scalingAngleDefaultMethod: String = "HFE"
+    /// Default fitting temperature range applied across angles. `nil` means
+    /// "no default range constraint yet" — angle resolution then only
+    /// requires a method match.
+    var scalingAngleDefaultFitRange: String? = nil
+    /// angleKey -> the exact selected run identity (+ whether it was an
+    /// explicitly approved override of the current defaults). Persisted
+    /// across restart via the interaction snapshot.
+    var scalingAngleSelections: [String: ThreeOmegaScalingAngleSelection] = [:]
+    /// angleKey set for angles whose explicit selection was invalidated (its
+    /// run was deleted) — once an angle required a human decision, it must
+    /// keep requiring one; it is never silently repopulated by the
+    /// "single default match" auto-preselect rule.
+    var scalingAngleForceExplicitKeys: Set<String> = []
+    var scalingAngleSelectionResult: ThreeOmegaScalingAngleSelectionResult? = nil
+    /// A candidate awaiting explicit user approval because it differs from
+    /// the current plot defaults (method and/or fit range). Set by
+    /// `selectScalingAngleRun`; cleared by confirm/cancel.
+    var pendingScalingAngleOverride: (angleKey: String, candidate: ThreeOmegaScalingAngleCandidate)? = nil
     var transportDerivedStatus: ThreeOmegaTransportDerivedStatus = .idle
     var isRefreshingTransportDerivedPlots: Bool = false
     var currentRunTrace: WorkbenchRunTraceProjection?
