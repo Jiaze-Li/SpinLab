@@ -273,8 +273,8 @@ struct InboxSelectionWorkbenchPanel: View {
         }
         // Apply records per-target progress (stored, finished, source unavailable) in the workspace state;
         // the local draft must follow it, otherwise the next edit would write the stale progress back.
-        .onChange(of: appState.interactionEntryValue(for: pending.id, in: \.inboxWorkspaceByPendingID)?.draft.v2Targets) { _, recorded in
-            if let recorded, recorded != draft.v2Targets { draft.v2Targets = recorded }
+        .onChange(of: appState.applyProgressState.isRunning) { _, running in
+            if !running { syncTargetProgressFromWorkspace() }
         }
         .onChange(of: routingDraft) { _, _ in
             persistDraftState()
@@ -291,6 +291,12 @@ struct InboxSelectionWorkbenchPanel: View {
         } message: {
             Text(tagsMissingConfirmMessage)
         }
+    }
+
+    private func syncTargetProgressFromWorkspace() {
+        guard let recorded = appState.interactionEntryValue(for: pending.id, in: \.inboxWorkspaceByPendingID)?.draft.v2Targets,
+              recorded != draft.v2Targets else { return }
+        draft.v2Targets = recorded
     }
 
     private func restoreDraftState() {
