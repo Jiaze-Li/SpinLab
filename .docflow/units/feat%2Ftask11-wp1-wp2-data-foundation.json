@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-28T17:01:30.396Z",
+  "updatedAt": "2026-11-28T17:07:03.869Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/task11-wp1-wp2-data-foundation",
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
-    "current": "Show an unavailable Library copy in Source status; start the time correction from the guessed time",
+    "current": "Offer the context sheet while the measurement time is still a file-time guess",
     "next": "Review the final acceptance report and decide whether to mark the pull request ready for review",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-11-29T00:55:31+08:00",
         "text": "Refresh Inbox target progress when an apply run finishes"
+      },
+      {
+        "at": "2026-11-29T01:06:45+08:00",
+        "text": "Show an unavailable Library copy in Source status; start the time correction from the guessed time"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "feat/task11-wp1-wp2-data-foundation",
         "timestamp": "2026-11-29T00:55:31+08:00",
         "message": "Show an unavailable Library copy in Source status; start the time correction from the guessed time"
+      },
+      {
+        "sha": "c37ededd52ec22820376e671385159d270fcd796",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T01:06:45+08:00",
+        "message": "Offer the context sheet while the measurement time is still a file-time guess"
       }
     ],
     "pr": {
