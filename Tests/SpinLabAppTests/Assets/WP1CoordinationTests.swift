@@ -345,11 +345,16 @@ extension WP1CoordinationTests {
         }
         let guessed = try ingest("g", origin: .fallback)
         let mtime = try #require(try e.s.service.sourceContext(sourceID: guessed, rootURL: e.s.root)?.sourceMTime)
+        func listedOrigin() throws -> ContextOrigin? {
+            try e.s.service.sourceStatusSummaries(forSampleUID: e.s.uidA, rootURL: e.s.root).first { $0.sourceID == guessed }?.measuredAtOrigin
+        }
+        #expect(try listedOrigin() == .fallback)   // the Library offers the correction while the time is a guess
         try e.s.service.amendSourceContext(
             sourceID: guessed, operationID: "fix", changes: SourceContextAmendment(measuredAt: "2026-10-30T08:00:00Z"), rootURL: e.s.root
         )
         let fixed = try #require(try e.s.service.sourceContext(sourceID: guessed, rootURL: e.s.root))
         #expect(fixed.measuredAt == "2026-10-30T08:00:00Z" && fixed.measuredAtOrigin == .manual && fixed.sourceMTime == mtime)
+        #expect(try listedOrigin() == .manual)
         #expect(try e.s.service.contextAmendmentCount(sourceID: guessed, rootURL: e.s.root) == 1)
         // A time that was confirmed (rule or manual) is not overwritten.
         #expect(throws: LibraryAssetError.self) {

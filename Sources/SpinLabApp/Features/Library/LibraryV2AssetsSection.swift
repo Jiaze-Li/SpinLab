@@ -312,7 +312,7 @@ struct LibraryV2AssetsSection: View {
     private func needsContext(_ status: SourceStatusSummary, source: AssetRecord) -> Bool {
         let unknownWorkflow = !(status.workflowOrigin.isConfirmed && status.workflowID != nil)
         let isDAT = ((source.originalFilename ?? "") as NSString).pathExtension.lowercased() == "dat"
-        return unknownWorkflow || (isDAT && status.effectiveChannels == nil)
+        return unknownWorkflow || (isDAT && status.effectiveChannels == nil) || status.measuredAtOrigin == .fallback
     }
 
     private func restandardize(_ source: AssetRecord) {
