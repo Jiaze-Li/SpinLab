@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-28T14:35:55.944Z",
+  "updatedAt": "2026-11-28T16:34:43.877Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/task11-wp1-wp2-data-foundation",
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
-    "current": "Fix stuck Inbox retries: stored targets ignore later edits, unreadable LVM is a refusal",
+    "current": "Close finished plot follow-ups, allow leaving unavailable Sources, correct guessed measurement time",
     "next": "补做 Inbox 多目标和补录界面的真实操作验收，并处理审查剩余的低优先级项，然后由你验收这个草稿 PR",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-11-28T22:35:03+08:00",
         "text": "Send one Inbox file to several Samples with per-target recovery; show Source status in Library"
+      },
+      {
+        "at": "2026-11-29T00:34:27+08:00",
+        "text": "Fix stuck Inbox retries: stored targets ignore later edits, unreadable LVM is a refusal"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "feat/task11-wp1-wp2-data-foundation",
         "timestamp": "2026-11-28T22:35:03+08:00",
         "message": "Fix stuck Inbox retries: stored targets ignore later edits, unreadable LVM is a refusal"
+      },
+      {
+        "sha": "eb263f6cbf4b418db96139a20ff5bbe6be866bb0",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T00:34:27+08:00",
+        "message": "Close finished plot follow-ups, allow leaving unavailable Sources, correct guessed measurement time"
       }
     ],
     "pr": {
