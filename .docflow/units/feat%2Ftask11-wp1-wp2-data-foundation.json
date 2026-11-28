@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-28T16:49:37.485Z",
+  "updatedAt": "2026-11-28T16:55:42.094Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/task11-wp1-wp2-data-foundation",
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
-    "current": "Refresh Inbox target progress when an apply run finishes",
+    "current": "Show an unavailable Library copy in Source status; start the time correction from the guessed time",
     "next": "Review the acceptance report for the Inbox and Source fixes, then decide whether to mark the pull request ready",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-11-29T00:41:12+08:00",
         "text": "Keep the Inbox draft in step with per-target apply progress so unavailable copies show up"
+      },
+      {
+        "at": "2026-11-29T00:55:31+08:00",
+        "text": "Refresh Inbox target progress when an apply run finishes"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "feat/task11-wp1-wp2-data-foundation",
         "timestamp": "2026-11-29T00:41:12+08:00",
         "message": "Refresh Inbox target progress when an apply run finishes"
+      },
+      {
+        "sha": "0cdc016bf179863348c9fd752e7a0c06c868757c",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T00:55:31+08:00",
+        "message": "Show an unavailable Library copy in Source status; start the time correction from the guessed time"
       }
     ],
     "pr": {
