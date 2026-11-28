@@ -227,7 +227,7 @@ struct WP1CoordinationTests {
 
     // MARK: Unavailable copy, applicability, draft migration
 
-    @Test("A damaged Library copy is reported as pending technical state, never as a refusal")
+    @Test("A damaged Library copy is reported as an unavailable Source, never as a refusal")
     func damagedCopyIsNotRefusal() throws {
         let e = try makeEnv(); defer { cleanup(e) }
         let url = try WP1SourceIngestTests.writeFile(Data(WP2StandardizationTests.ppms.utf8), name: "run.dat")
@@ -240,7 +240,8 @@ struct WP1CoordinationTests {
         try Data("tampered".utf8).write(to: e.s.root.appending(path: "storage/\(sourceID)/payload.bin"))
         let second = try apply(e, item, d)
         #expect(second.isIncompleteV2)
-        guard case .pending = second.v2TargetResults[0].standardize else { Issue.record("expected pending"); return }
+        guard case .sourceUnavailable = second.v2TargetResults[0].standardize else { Issue.record("expected sourceUnavailable"); return }
+        #expect(second.v2TargetResults[0].isSourceUnavailable && second.v2TargetResults[0].problem?.hasPrefix("Source unavailable") == true)
         #expect(try e.s.service.sourceStatusSummaries(forSampleUID: e.s.uidA, rootURL: e.s.root).first?.standardization == .pending)
     }
 
@@ -295,5 +296,66 @@ extension WP1CoordinationTests {
         let result = try apply(e, pending(url, workflow: nil), draft(workflow: "", targets: [V2IngestTarget(sampleUID: e.s.uidA)]))
         #expect(!result.isIncompleteV2)
         guard case .notStandardized = result.v2TargetResults[0].standardize else { Issue.record("expected refusal"); return }
+    }
+
+    // MARK: Wrap-up fixes
+
+    @Test("A published automatic plot closes its follow-up; nothing stays pending")
+    func followupDoneAfterPublish() throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let preset = try enablePreset(e)
+        let url = try T.writeFixture(name: "run.ibw")
+        let result = try apply(e, pending(url, workflow: "afm"), draft(workflow: "afm", targets: [V2IngestTarget(sampleUID: e.s.uidA, ingestOperationID: "op")]))
+        let sourceID = try #require(result.v2TargetResults[0].sourceID)
+        let trigger = try #require(result.autoPlotTriggers.first)
+        #expect(try e.s.service.followupStates(sourceID: sourceID, rootURL: e.s.root).values.allSatisfy { $0 == "pending" })
+        let begun = try #require(try e.s.service.beginAutoPlotRun(rootURL: e.s.root))
+        guard case .published = AFMAutoPlotService(assetService: e.s.service).run(
+            datasetID: trigger.datasetIDs[0], expectedRevision: trigger.datasetRevision, rootURL: e.s.root,
+            context: begun.context, preset: begun.preset
+        ) else { Issue.record("expected published"); return }
+        #expect(try e.s.service.pendingAutoPlotIntents(presetVersionID: preset.presetVersionID, format: AFMDatasetCodec().datasetFormat, rootURL: e.s.root).isEmpty)
+        #expect(try e.s.service.followupStates(sourceID: sourceID, rootURL: e.s.root).values.allSatisfy { $0 == "done" })
+    }
+
+    @Test("A Source with Datasets but no outcome row (older development Library) is not shown as pending")
+    func legacyStatusNotPending() throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let url = try WP1SourceIngestTests.writeFile(Data(WP2StandardizationTests.ppms.utf8), name: "run.dat")
+        let result = try apply(e, pending(url, workflow: nil), draft(workflow: "", targets: [V2IngestTarget(sampleUID: e.s.uidA)]))
+        let sourceID = try #require(result.v2TargetResults[0].sourceID)
+        let db = try #require(try LibraryAssetDatabase.open(rootURL: e.s.root, createIfMissing: false, upgrade: true, fileManager: .default))
+        try db.execute("DELETE FROM standardization_outcome WHERE source_id = ?;", [.text(sourceID)])
+        let status = try #require(try e.s.service.sourceStatusSummaries(forSampleUID: e.s.uidA, rootURL: e.s.root).first)
+        #expect(status.datasetCount == 1)
+        if case .standardized = status.standardization {} else { Issue.record("expected standardized, got \(status.standardization)") }
+    }
+
+    @Test("A guessed (file-time) measurement time can be corrected by the user; the file mtime stays separate and a confirmed time cannot")
+    func measuredAtCorrection() throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let url = try WP1SourceIngestTests.writeFile(Data(WP2StandardizationTests.ppms.utf8), name: "run.dat")
+        func ingest(_ op: String, origin: ContextOrigin) throws -> String {
+            try e.s.service.ingestSource(
+                SourceIngestRequest(
+                    sourceFileURL: url, targetSampleUID: e.s.uidA, operationID: op,
+                    context: SourceContextInput(measuredAt: "2026-11-01T10:00:00Z", measuredAtOrigin: origin)
+                ), rootURL: e.s.root
+            ).sourceID
+        }
+        let guessed = try ingest("g", origin: .fallback)
+        let mtime = try #require(try e.s.service.sourceContext(sourceID: guessed, rootURL: e.s.root)?.sourceMTime)
+        try e.s.service.amendSourceContext(
+            sourceID: guessed, operationID: "fix", changes: SourceContextAmendment(measuredAt: "2026-10-30T08:00:00Z"), rootURL: e.s.root
+        )
+        let fixed = try #require(try e.s.service.sourceContext(sourceID: guessed, rootURL: e.s.root))
+        #expect(fixed.measuredAt == "2026-10-30T08:00:00Z" && fixed.measuredAtOrigin == .manual && fixed.sourceMTime == mtime)
+        #expect(try e.s.service.contextAmendmentCount(sourceID: guessed, rootURL: e.s.root) == 1)
+        // A time that was confirmed (rule or manual) is not overwritten.
+        #expect(throws: LibraryAssetError.self) {
+            try e.s.service.amendSourceContext(
+                sourceID: guessed, operationID: "again", changes: SourceContextAmendment(measuredAt: "2026-10-31T08:00:00Z"), rootURL: e.s.root
+            )
+        }
     }
 }

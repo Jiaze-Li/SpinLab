@@ -225,7 +225,29 @@ extension SpinLabAppState {
             guard let index = state.draft.v2Targets.firstIndex(where: { $0.sampleUID == result.sampleUID }) else { continue }
             if let sourceID = result.sourceID { state.draft.v2Targets[index].ingestedSourceID = sourceID }
             if result.isFinished { state.draft.v2Targets[index].standardizationFinished = true }
+            if case let .sourceUnavailable(reason) = result.standardize {
+                state.draft.v2Targets[index].sourceUnavailableReason = reason
+            } else {
+                state.draft.v2Targets[index].sourceUnavailableReason = nil
+            }
         }
         updateInteractionEntryValue(for: pendingID, in: \.inboxWorkspaceByPendingID, value: state, source: "v2TargetProgress")
+    }
+
+    /// Whether the user may drop this entry from the queue: it has a stored target whose copy is
+    /// unavailable, and every other target is either finished or unavailable too.
+    func canMoveOutOfQueue(pendingID: UUID) -> Bool {
+        let key = InteractionSnapshotKeyCodec.dictionaryKey(for: pendingID)
+        guard let targets = interactionValue(\.inboxWorkspaceByPendingID)[key]?.draft.v2Targets,
+              targets.contains(where: { $0.sourceUnavailableReason != nil }) else { return false }
+        return targets.allSatisfy { $0.standardizationFinished || $0.sourceUnavailableReason != nil }
+    }
+
+    /// Removes the entry from the queue. Stored Sources are untouched; the Library keeps showing them.
+    func moveOutOfQueue(pendingID: UUID) {
+        guard canMoveOutOfQueue(pendingID: pendingID) else { return }
+        inboxFeatureStore.applyPending(processedIDs: [pendingID])
+        updateInteractionEntryValue(for: pendingID, in: \.inboxWorkspaceByPendingID, value: nil, source: "moveOutOfQueue")
+        bumpAppStateRevision()
     }
 }

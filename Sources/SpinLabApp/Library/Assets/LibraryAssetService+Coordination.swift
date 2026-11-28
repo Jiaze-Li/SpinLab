@@ -120,6 +120,28 @@ extension LibraryAssetService {
             );
             """
         )
+        // A successful standardization whose every Dataset already has its committed publish receipt
+        // at the receipted revision is finished: the intent has been fulfilled.
+        try db.execute(
+            """
+            UPDATE coordinator_followup SET state = 'done'
+            WHERE state = 'pending' AND kind = 'auto_plot' AND EXISTS (
+                SELECT 1 FROM asset_operations o
+                WHERE o.operation_id = coordinator_followup.standardize_operation_id AND o.op_type = 'standardize'
+                  AND o.state = 'committed' AND json_extract(o.payload_json, '$.result.standardized') IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM json_each(o.payload_json, '$.result.standardized.datasetIDs') j
+                      WHERE NOT EXISTS (
+                          SELECT 1 FROM asset_operations r
+                          WHERE r.op_type = 'plot_publish' AND r.state = 'committed'
+                            AND r.operation_id = ? || j.value || '-r'
+                                || json_extract(o.payload_json, '$.result.standardized.datasetRevision')
+                      )
+                  )
+            );
+            """,
+            [.text(AutoPlotIdentity.operationPrefix)]
+        )
     }
 
     func followupStates(sourceID: String, rootURL: URL) throws -> [String: String] {
@@ -170,7 +192,10 @@ extension LibraryAssetService {
             switch row.string("o_state") {
             case "standardized": state = .standardized(adapterID: row.string("o_adapter"))
             case "not_standardized": state = .notStandardized(code: row.string("o_code") ?? "", detail: row.string("o_detail") ?? "")
-            default: state = .pending
+            default:
+                // A Source from an older development Library has Datasets but no outcome row:
+                // it was evidently standardized, so never show it as "pending".
+                state = (row.int("dataset_count") ?? 0) > 0 ? .standardized(adapterID: nil) : .pending
             }
             return SourceStatusSummary(
                 sourceID: id, originalFileName: row.string("file_name") ?? "", sampleUID: sampleUID,

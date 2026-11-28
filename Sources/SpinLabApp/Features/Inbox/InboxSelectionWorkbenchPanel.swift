@@ -411,11 +411,20 @@ struct InboxSelectionWorkbenchPanel: View {
                 Text(label).font(AppFontScale.groupHeader)
                 Spacer()
                 if target.isIngested {
-                    Text(target.standardizationFinished ? "Stored · standardization finished" : "Stored · standardization pending")
+                    Text(target.sourceUnavailableReason != nil ? "Stored · copy unavailable"
+                        : target.standardizationFinished ? "Stored · standardization finished" : "Stored · standardization pending")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
                     Button("Remove") { draft.v2Targets.removeAll { $0.sampleUID == target.sampleUID } }
+                }
+            }
+            if let reason = target.sourceUnavailableReason {
+                Text("The stored copy is unavailable (\(reason)). Retrying cannot fix it.")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                if appState.canMoveOutOfQueue(pendingID: pending.id) {
+                    Button("Move out of queue (Source is kept)") { appState.moveOutOfQueue(pendingID: pending.id) }
                 }
             }
             if !v2ChannelCandidates.isEmpty {

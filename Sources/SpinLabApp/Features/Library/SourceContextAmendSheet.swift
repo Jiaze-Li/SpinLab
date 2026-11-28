@@ -13,13 +13,21 @@ struct SourceContextAmendSheet: View {
     @State private var known: SourceContextRecord?
     @State private var knownChannels: [EffectiveChannel]?
     @State private var errorMessage: String?
+    @State private var setMeasuredAt = false
+    @State private var measuredAtDate = Date()
 
     private var channelCandidates: [String] {
         ((source.originalFilename ?? "") as NSString).pathExtension.lowercased() == "dat" ? ["ch1", "ch2", "ch3"] : []
     }
     private var workflowIsKnown: Bool { known?.workflowOrigin.isConfirmed == true && known?.workflowID != nil }
+    /// Only a rule/manual time is a confirmed fact; a file-modification-time guess may be corrected.
+    private var measuredAtIsConfirmed: Bool {
+        guard known?.measuredAt != nil, let origin = known?.measuredAtOrigin else { return false }
+        return origin == .rule || origin == .manual
+    }
     private var canSave: Bool {
         (!workflowIsKnown && !workflowID.isEmpty) || (knownChannels == nil && !channels.isEmpty)
+            || (!measuredAtIsConfirmed && setMeasuredAt)
     }
 
     var body: some View {
@@ -71,6 +79,23 @@ struct SourceContextAmendSheet: View {
                         }
                     }
                 }
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("Measurement time").font(AppFontScale.groupHeader)
+                    if measuredAtIsConfirmed, let value = known?.measuredAt {
+                        Text("Confirmed: \(value)").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        if known?.measuredAtOrigin == .fallback, let guess = known?.measuredAt {
+                            Text("Currently a guess from the file's modification time (\(guess)). The original file time stays recorded separately.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                        Toggle("Set the measurement time", isOn: $setMeasuredAt)
+                            .toggleStyle(.checkbox)
+                        if setMeasuredAt {
+                            DatePicker("Measured at", selection: $measuredAtDate)
+                                .labelsHidden()
+                        }
+                    }
+                }
                 if let errorMessage {
                     Text(errorMessage).font(.callout).foregroundStyle(.red)
                 }
@@ -95,7 +120,8 @@ struct SourceContextAmendSheet: View {
     private func save() {
         let changes = SourceContextAmendment(
             workflowID: workflowIsKnown ? nil : (workflowID.isEmpty ? nil : workflowID),
-            effectiveChannels: knownChannels == nil && !channels.isEmpty ? channels.sorted().map { EffectiveChannel(id: $0) } : nil
+            effectiveChannels: knownChannels == nil && !channels.isEmpty ? channels.sorted().map { EffectiveChannel(id: $0) } : nil,
+            measuredAt: !measuredAtIsConfirmed && setMeasuredAt ? ISO8601DateFormatter().string(from: measuredAtDate) : nil
         )
         switch appState.amendV2SourceContext(sourceID: source.id, changes: changes) {
         case .success:

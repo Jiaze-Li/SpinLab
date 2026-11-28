@@ -32,6 +32,8 @@ struct V2IngestTarget: Codable, Equatable, Identifiable {
     var ingestedSourceID: String?
     /// Set once standardization reached a final answer (`standardized` or `not standardized`).
     var standardizationFinished: Bool
+    /// Set when the stored copy failed verification; the entry may then be moved out of the queue.
+    var sourceUnavailableReason: String?
 
     var id: String { sampleUID }
     var isIngested: Bool { ingestedSourceID != nil }
@@ -47,6 +49,7 @@ struct V2IngestTarget: Codable, Equatable, Identifiable {
         self.reuseSourceID = reuseSourceID
         self.ingestedSourceID = ingestedSourceID
         self.standardizationFinished = standardizationFinished
+        self.sourceUnavailableReason = nil
     }
 }
 

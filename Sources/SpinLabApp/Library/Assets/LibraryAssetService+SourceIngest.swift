@@ -375,12 +375,20 @@ extension LibraryAssetService {
         }
         var newMeasuredAt: String?
         if let measuredAt = normalized.measuredAt {
-            if let known = current?.measuredAt, current?.measuredAtOrigin.isConfirmed == true {
+            // A file-modification-time guess (`fallback`) is not a confirmed fact, so the user's own value
+            // replaces it; the guessed value stays in the audit row and the file mtime stays in `source_mtime`.
+            if let known = current?.measuredAt, let origin = current?.measuredAtOrigin, origin == .rule || origin == .manual {
                 if known != measuredAt { throw LibraryAssetError.contextConflict("measurement time is already confirmed as '\(known)'") }
+            } else if let known = current?.measuredAt, current?.measuredAtOrigin == .fallback, known == measuredAt {
+                // Same value as the guess: nothing to correct.
             } else {
                 newMeasuredAt = measuredAt
                 changed.append("measuredAt")
-                before["measuredAt"] = "unknown"
+                if let known = current?.measuredAt, current?.measuredAtOrigin == .fallback {
+                    before["measuredAt"] = "fallback:\(known)"
+                } else {
+                    before["measuredAt"] = "unknown"
+                }
             }
         }
 

@@ -22,6 +22,9 @@ struct V2TargetApplyResult: Equatable {
         case notStandardized(code: String)
         /// A technical problem; the Source is safe and only this step is retried.
         case pending(String)
+        /// The stored copy is missing or failed verification. Retrying cannot help; the user may move the
+        /// entry out of the queue (the Source stays and the Library shows it as unavailable).
+        case sourceUnavailable(String)
         /// Not reached because the original file was not stored.
         case notReached
     }
@@ -40,7 +43,7 @@ struct V2TargetApplyResult: Equatable {
         guard case .applied = ingest else { return false }
         switch standardize {
         case .standardized, .notStandardized: return true
-        case .pending, .notReached: return false
+        case .pending, .sourceUnavailable, .notReached: return false
         }
     }
 
@@ -52,7 +55,13 @@ struct V2TargetApplyResult: Equatable {
     var problem: String? {
         if case let .failed(message) = ingest { return message }
         if case let .pending(message) = standardize { return message }
+        if case let .sourceUnavailable(message) = standardize { return "Source unavailable: \(message)" }
         return nil
+    }
+
+    var isSourceUnavailable: Bool {
+        if case .sourceUnavailable = standardize { return true }
+        return false
     }
 }
 
@@ -628,6 +637,13 @@ private extension InboxArchiveApplyService {
                 writeAuditEvent(
                     pending: pending, sourceURL: sourceURL, targetDrawers: [uid], result: "applied",
                     metadata: ["stage": "standardize", "sourceID": sourceID, "outcome": "\(outcome.result)"],
+                    libraryRootURL: libraryRootURL
+                )
+            } catch let LibraryAssetError.sourceUnavailable(reason) {
+                result.standardize = .sourceUnavailable(reason)
+                writeAuditEvent(
+                    pending: pending, sourceURL: sourceURL, targetDrawers: [uid], result: "failed",
+                    metadata: ["stage": "standardize", "sourceID": sourceID, "reason": "source unavailable: \(reason)"],
                     libraryRootURL: libraryRootURL
                 )
             } catch {
