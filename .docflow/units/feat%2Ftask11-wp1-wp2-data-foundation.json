@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-28T16:55:48.124Z",
+  "updatedAt": "2026-11-28T17:01:30.396Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -9,7 +9,7 @@
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
     "current": "Show an unavailable Library copy in Source status; start the time correction from the guessed time",
-    "next": "Review the acceptance report for the Inbox and Source fixes, then decide whether to mark the pull request ready",
+    "next": "Review the final acceptance report and decide whether to mark the pull request ready for review",
     "history": [
       {
         "at": "2026-11-28T21:49:59+08:00",
