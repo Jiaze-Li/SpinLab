@@ -13,6 +13,22 @@ import Foundation
 final class LibraryAssetService: @unchecked Sendable {
     static let commitLock = NSRecursiveLock()
 
+    /// Latest *known* integrity failure per Source (`rootPath|sourceID`), fed by the full hash check that
+    /// `readSource` already performs. Library lists reuse it instead of hashing every file on refresh.
+    /// A later successful read clears it; it is not persisted, so after a restart a damaged copy is shown
+    /// as damaged only if it is missing or has the wrong size, until the next full check.
+    private static let integrityLock = NSLock()
+    nonisolated(unsafe) private static var integrityFailures: [String: String] = [:]
+    static func noteIntegrity(rootURL: URL, sourceID: String, failure: String?) {
+        integrityLock.lock(); defer { integrityLock.unlock() }
+        let key = rootURL.standardizedFileURL.path + "|" + sourceID
+        if let failure { integrityFailures[key] = failure } else { integrityFailures.removeValue(forKey: key) }
+    }
+    static func knownIntegrityFailure(rootURL: URL, sourceID: String) -> String? {
+        integrityLock.lock(); defer { integrityLock.unlock() }
+        return integrityFailures[rootURL.standardizedFileURL.path + "|" + sourceID]
+    }
+
     let libraryStore: LibraryStore
     let fileManager: FileManager
     /// Test hook: a thrown error behaves like a crash at that point.

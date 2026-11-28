@@ -286,6 +286,9 @@ struct LibraryV2AssetsSection: View {
     }
 
     private func statusText(_ status: SourceStatusSummary) -> String {
+        if let issue = status.copyIssue {
+            return "Original file unavailable (\(issue)) · standardization cannot be repeated"
+        }
         switch status.standardization {
         case .pending:
             return "Original file stored · not standardized yet"

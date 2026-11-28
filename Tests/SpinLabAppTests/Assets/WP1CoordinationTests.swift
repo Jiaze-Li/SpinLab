@@ -358,4 +358,32 @@ extension WP1CoordinationTests {
             )
         }
     }
+
+    @Test("Library status tells an unavailable copy from a not-yet-standardized one without hashing every file")
+    func copyIssueInStatus() throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        func status(_ uid: String) throws -> SourceStatusSummary {
+            try #require(try e.s.service.sourceStatusSummaries(forSampleUID: uid, rootURL: e.s.root).first)
+        }
+        let url = try WP1SourceIngestTests.writeFile(Data(WP2StandardizationTests.ppms.utf8), name: "run.dat")
+        // Not standardized yet, copy intact: no copy issue.
+        e.s.service.faultHook = { if $0 == .standardizeBeforeCommit { throw T.Crash() } }
+        let first = try apply(e, pending(url, workflow: "ahe"), draft(workflow: "ahe", targets: [V2IngestTarget(sampleUID: e.s.uidA, ingestOperationID: "x")]))
+        e.s.service.faultHook = nil
+        let sourceID = try #require(first.v2TargetResults[0].sourceID)
+        #expect(try status(e.s.uidA).copyIssue == nil && (try status(e.s.uidA).standardization) == .pending)
+        // Same-size corruption is invisible to a stat; the full check that apply performs is remembered.
+        let payload = e.s.root.appending(path: "storage/\(sourceID)/payload.bin")
+        var bytes = try Data(contentsOf: payload); bytes[0] ^= 0xFF; try bytes.write(to: payload)
+        #expect(try status(e.s.uidA).copyIssue == nil)
+        _ = try apply(e, pending(url, workflow: "ahe"), draft(workflow: "ahe", targets: [V2IngestTarget(sampleUID: e.s.uidA, ingestOperationID: "x", ingestedSourceID: sourceID)]))
+        #expect(try status(e.s.uidA).copyIssue != nil)
+        // Wrong size and missing file are conclusive from a stat alone.
+        try Data("x".utf8).write(to: payload)
+        #expect(try status(e.s.uidA).copyIssue != nil)
+        LibraryAssetService.noteIntegrity(rootURL: e.s.root, sourceID: sourceID, failure: nil)
+        #expect(try status(e.s.uidA).copyIssue == "the stored copy has the wrong size")
+        try FileManager.default.removeItem(at: payload)
+        #expect(try status(e.s.uidA).copyIssue == "the stored copy is missing")
+    }
 }

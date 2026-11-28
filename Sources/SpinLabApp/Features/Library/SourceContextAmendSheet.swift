@@ -114,6 +114,11 @@ struct SourceContextAmendSheet: View {
             let loaded = appState.loadV2SourceContext(sourceID: source.id)
             known = loaded.context
             knownChannels = loaded.channels
+            // Correcting an existing guess starts from that guess, not from "now".
+            if loaded.context?.measuredAtOrigin == .fallback, let guess = loaded.context?.measuredAt,
+               let date = ISO8601DateFormatter().date(from: guess) {
+                measuredAtDate = date
+            }
         }
     }
 

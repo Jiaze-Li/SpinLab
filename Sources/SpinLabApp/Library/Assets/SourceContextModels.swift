@@ -202,4 +202,7 @@ struct SourceStatusSummary: Equatable, Sendable {
     let workflowOrigin: ContextOrigin
     let effectiveChannels: [EffectiveChannel]?
     let hasContextRow: Bool
+    /// Why the Library copy cannot be used (missing, wrong size, or a failed hash check seen earlier);
+    /// `nil` = no problem is *known*. This is a separate question from the standardization state.
+    var copyIssue: String? = nil
 }

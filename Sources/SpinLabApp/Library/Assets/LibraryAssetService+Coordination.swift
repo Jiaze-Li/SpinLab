@@ -171,7 +171,7 @@ extension LibraryAssetService {
         }
         let rows = try db.query(
             """
-            SELECT a.asset_id AS source_id, a.original_filename AS file_name, l.effective_channels_json AS channels,
+            SELECT a.asset_id AS source_id, a.original_filename AS file_name, a.storage_rel_path AS rel, a.byte_size AS size, l.effective_channels_json AS channels,
                    (SELECT COUNT(*) FROM asset_dependencies d JOIN assets x ON x.asset_id = d.consumer_asset_id
                       WHERE d.upstream_asset_id = a.asset_id AND d.dependency_kind = 'dataset_source'
                         AND x.kind = 'dataset' AND x.status = 'ready') AS dataset_count,
@@ -197,13 +197,25 @@ extension LibraryAssetService {
                 // it was evidently standardized, so never show it as "pending".
                 state = (row.int("dataset_count") ?? 0) > 0 ? .standardized(adapterID: nil) : .pending
             }
+            // Cheap, conclusive checks only (missing file, wrong size) plus any earlier full-hash failure.
+            var copyIssue = Self.knownIntegrityFailure(rootURL: rootURL, sourceID: id)
+            if copyIssue == nil, let rel = row.string("rel"),
+               let url = try? storageURL(rootURL: rootURL, relativePath: rel + "/payload.bin") {
+                if let attrs = try? fileManager.attributesOfItem(atPath: url.path) {
+                    if let expected = row.int("size"), let actual = attrs[.size] as? NSNumber, actual.int64Value != expected {
+                        copyIssue = "the stored copy has the wrong size"
+                    }
+                } else {
+                    copyIssue = "the stored copy is missing"
+                }
+            }
             return SourceStatusSummary(
                 sourceID: id, originalFileName: row.string("file_name") ?? "", sampleUID: sampleUID,
                 datasetCount: Int(row.int("dataset_count") ?? 0), standardization: state,
                 workflowID: row.string("workflow_id"),
                 workflowOrigin: ContextOrigin(rawValue: row.string("workflow_origin") ?? "") ?? .unknown,
                 effectiveChannels: try row.string("channels").map { try decodeJSON([EffectiveChannel].self, $0) },
-                hasContextRow: row.string("c_id") != nil
+                hasContextRow: row.string("c_id") != nil, copyIssue: copyIssue
             )
         }
     }

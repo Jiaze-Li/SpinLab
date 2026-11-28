@@ -472,6 +472,17 @@ extension LibraryAssetService {
     }
 
     func readSource(_ db: LibraryAssetDatabase, sourceID: String, rootURL: URL) throws -> SourceContent {
+        do {
+            let content = try verifiedSourceContent(db, sourceID: sourceID, rootURL: rootURL)
+            Self.noteIntegrity(rootURL: rootURL, sourceID: sourceID, failure: nil)
+            return content
+        } catch let LibraryAssetError.sourceUnavailable(reason) {
+            Self.noteIntegrity(rootURL: rootURL, sourceID: sourceID, failure: reason)
+            throw LibraryAssetError.sourceUnavailable(reason)
+        }
+    }
+
+    private func verifiedSourceContent(_ db: LibraryAssetDatabase, sourceID: String, rootURL: URL) throws -> SourceContent {
         guard let source = try assetRecord(db, id: sourceID), source.kind == "source" else {
             throw LibraryAssetError.assetNotFound(sourceID)
         }
