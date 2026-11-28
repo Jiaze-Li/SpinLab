@@ -271,6 +271,11 @@ struct InboxSelectionWorkbenchPanel: View {
         .onChange(of: draft) { _, _ in
             persistDraftState()
         }
+        // Apply records per-target progress (stored, finished, source unavailable) in the workspace state;
+        // the local draft must follow it, otherwise the next edit would write the stale progress back.
+        .onChange(of: appState.interactionEntryValue(for: pending.id, in: \.inboxWorkspaceByPendingID)?.draft.v2Targets) { _, recorded in
+            if let recorded, recorded != draft.v2Targets { draft.v2Targets = recorded }
+        }
         .onChange(of: routingDraft) { _, _ in
             persistDraftState()
         }
