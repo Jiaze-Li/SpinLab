@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-28T16:38:54.805Z",
+  "updatedAt": "2026-11-28T16:41:22.734Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/task11-wp1-wp2-data-foundation",
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
-    "current": "Keep the Inbox draft in step with per-target apply progress so unavailable copies show up",
+    "current": "Refresh Inbox target progress when an apply run finishes",
     "next": "补做 Inbox 多目标和补录界面的真实操作验收，并处理审查剩余的低优先级项，然后由你验收这个草稿 PR",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-11-29T00:38:40+08:00",
         "text": "Close finished plot follow-ups, allow leaving unavailable Sources, correct guessed measurement time"
+      },
+      {
+        "at": "2026-11-29T00:41:12+08:00",
+        "text": "Keep the Inbox draft in step with per-target apply progress so unavailable copies show up"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "feat/task11-wp1-wp2-data-foundation",
         "timestamp": "2026-11-29T00:38:40+08:00",
         "message": "Keep the Inbox draft in step with per-target apply progress so unavailable copies show up"
+      },
+      {
+        "sha": "516ea2cbbb4e5b4b3feb954fc745ffd5ef3ae0e4",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T00:41:12+08:00",
+        "message": "Refresh Inbox target progress when an apply run finishes"
       }
     ],
     "pr": {
