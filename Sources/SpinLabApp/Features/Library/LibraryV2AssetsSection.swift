@@ -237,6 +237,15 @@ struct LibraryV2AssetsSection: View {
                                 }
                             }
 
+                            if let root = appState.v2LibraryRootURL, !group.source.storageRelPath.isEmpty {
+                                Button("Show stored copy in Finder") {
+                                    let dir = root.appending(path: group.source.storageRelPath, directoryHint: .isDirectory)
+                                    NSWorkspace.shared.activateFileViewerSelecting([dir])
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("library.revealSource")
+                            }
+
                             if group.datasets.isEmpty {
                                 Text("No standardized datasets registered for this source.")
                                     .font(.callout)
