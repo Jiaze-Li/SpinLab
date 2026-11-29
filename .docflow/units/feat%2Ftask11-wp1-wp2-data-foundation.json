@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-28T17:07:03.869Z",
+  "updatedAt": "2026-11-29T13:30:23.715Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/task11-wp1-wp2-data-foundation",
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
-    "current": "Offer the context sheet while the measurement time is still a file-time guess",
+    "current": "Record isolated GUI acceptance evidence for the source-ingest batch",
     "next": "Review the final acceptance report and decide whether to mark the pull request ready for review",
     "history": [
       {
@@ -46,6 +46,14 @@
       {
         "at": "2026-11-29T01:06:45+08:00",
         "text": "Show an unavailable Library copy in Source status; start the time correction from the guessed time"
+      },
+      {
+        "at": "2026-11-29T21:20:03+08:00",
+        "text": "Offer the context sheet while the measurement time is still a file-time guess"
+      },
+      {
+        "at": "2026-11-29T21:27:36+08:00",
+        "text": "Let deletion previews upgrade an older Library; scope design-page no-code notes to #248"
       }
     ],
     "commits": [
@@ -108,6 +116,18 @@
         "branch": "feat/task11-wp1-wp2-data-foundation",
         "timestamp": "2026-11-29T01:06:45+08:00",
         "message": "Offer the context sheet while the measurement time is still a file-time guess"
+      },
+      {
+        "sha": "a097a5c5d0112011c05daca29091f59ec47b0ca0",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T21:20:03+08:00",
+        "message": "Let deletion previews upgrade an older Library; scope design-page no-code notes to #248"
+      },
+      {
+        "sha": "d1959a80a31dd0c498bc5a536fc7d66858f075c1",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T21:27:36+08:00",
+        "message": "Record isolated GUI acceptance evidence for the source-ingest batch"
       }
     ],
     "pr": {
