@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T13:42:18.318Z",
+  "updatedAt": "2026-11-29T14:01:55.206Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/task11-wp1-wp2-data-foundation",
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
-    "current": "Keep LVM temp-file write failures retryable instead of a terminal parse refusal",
+    "current": "Record GUI acceptance on the delivery build, including the new Source locate entry",
     "next": "Review the final acceptance report and decide whether to mark the pull request ready for review",
     "history": [
       {
@@ -58,6 +58,14 @@
       {
         "at": "2026-11-29T21:41:59+08:00",
         "text": "Record isolated GUI acceptance evidence for the source-ingest batch"
+      },
+      {
+        "at": "2026-11-29T21:56:36+08:00",
+        "text": "Keep LVM temp-file write failures retryable instead of a terminal parse refusal"
+      },
+      {
+        "at": "2026-11-29T22:01:40+08:00",
+        "text": "Let the Source details offer to show the stored copy in Finder"
       }
     ],
     "commits": [
@@ -138,6 +146,18 @@
         "branch": "feat/task11-wp1-wp2-data-foundation",
         "timestamp": "2026-11-29T21:41:59+08:00",
         "message": "Keep LVM temp-file write failures retryable instead of a terminal parse refusal"
+      },
+      {
+        "sha": "4f6433c8d65979533af27825ac0ff807f7e14b54",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T21:56:36+08:00",
+        "message": "Let the Source details offer to show the stored copy in Finder"
+      },
+      {
+        "sha": "29aa7e5ac0c6743077a7c98135a77375a44b2365",
+        "branch": "feat/task11-wp1-wp2-data-foundation",
+        "timestamp": "2026-11-29T22:01:40+08:00",
+        "message": "Record GUI acceptance on the delivery build, including the new Source locate entry"
       }
     ],
     "pr": {
