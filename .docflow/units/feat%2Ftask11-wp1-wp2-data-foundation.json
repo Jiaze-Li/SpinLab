@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T13:42:11.843Z",
+  "updatedAt": "2026-11-29T13:42:18.318Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -146,7 +146,7 @@
       "title": "feat(task11-wp1-wp2): independent Source ingestion and standard Dataset foundation",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/249",
       "merged": false,
-      "updatedAt": "2026-11-29T13:30:15Z"
+      "updatedAt": "2026-11-29T13:42:05Z"
     },
     "completed": null,
     "outcome": null
