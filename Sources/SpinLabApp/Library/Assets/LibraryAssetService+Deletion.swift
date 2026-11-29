@@ -32,7 +32,7 @@ extension LibraryAssetService {
         for uid in uids {
             try requireTrashed(uid, rootURL: rootURL)
         }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
+        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, upgrade: true, fileManager: fileManager) else {
             return Self.emptyPlan(sampleUIDs: uids)
         }
         let pending = try db.query("SELECT COUNT(*) AS n FROM asset_operations WHERE state = 'pending';").first?.int("n") ?? 0
@@ -254,7 +254,7 @@ extension LibraryAssetService {
         try requireV2(rootURL)
         Self.commitLock.lock()
         defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
+        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, upgrade: true, fileManager: fileManager) else {
             throw LibraryAssetError.assetNotFound(target.assetID)
         }
         let pending = try db.query("SELECT COUNT(*) AS n FROM asset_operations WHERE state = 'pending';").first?.int("n") ?? 0

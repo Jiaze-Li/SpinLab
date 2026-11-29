@@ -2,7 +2,7 @@
 
 基线：`main@5f8831a43589c7211a29f33c042beecccc0636b2`，总体设计 [PR #247](https://github.com/Jiaze-Li/SpinLab/pull/247) 已合并。2026-11-28 用户授权基于 #247 开启设计 Draft，随后明确要求避免将工作包机械拆成约 20 个 PR；本 PR #248 扩展为 WP1–WP4 统一设计，按 [design-11 §4.3](design-11-v2-migration-readiness.md#43-pr-交付计划2026-11-28-用户确认) 的八 PR 目标组织交付。
 
-**阶段：设计，不实施。** 以 [design-11 §4.2 WP1–WP4、§5.1–5.1c](design-11-v2-migration-readiness.md)、[brief-11](brief-11-v2-migration.md)、[SKELETON K5/K7/K12/K13](SKELETON.md) （同时适用 K8–K11）与 [AGENTS](../../../../AGENTS.md) 为合同；不重做 Task 11 总体设计。本页是 WP1–WP4 的统一设计（2026-11-28；已按用户 P1–P4 与「入库/标准化/分析互不调用」决定修订，见 §3.0、§6；独立审查状态见 §8）；不是已实现功能。
+**阶段：设计（#248 已合并）；批次 A（WP1–2）的实施记录见 §5.1（PR #249）。以下「不实施 / 零改动 / 未运行」均指 #248 设计 PR 本身。** 以 [design-11 §4.2 WP1–WP4、§5.1–5.1c](design-11-v2-migration-readiness.md)、[brief-11](brief-11-v2-migration.md)、[SKELETON K5/K7/K12/K13](SKELETON.md) （同时适用 K8–K11）与 [AGENTS](../../../../AGENTS.md) 为合同；不重做 Task 11 总体设计。本页是 WP1–WP4 的统一设计（2026-11-28；已按用户 P1–P4 与「入库/标准化/分析互不调用」决定修订，见 §3.0、§6；独立审查状态见 §8）；不是已实现功能。
 
 ## 1. 统一设计目标与边界（WP1–WP4）
 
@@ -162,7 +162,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 | AC8 AHE 闭环（WP4） | 隔离 V2 库：新文件多目标正确入库→重启查询→使用标准 Dataset 分析→正式 Plot 保存/替换/列出/重开/导出→用户明确确认后按 UID 写 Sample Result→删除/恢复与依赖保护；同一夹具 V1 科研计算结果与日常行为不回归。 |
 | AC9 设计收口 | 一次按 Deliver 完成 WP1–WP4 统一设计的独立审查；明确实际源码事实、未验证项、两批实施范围和验收归属，后续代码 PR 另行授权，按 AGENTS 验收。Task 11 仍未完成，设计不改版本。 |
 
-所有开发/运行证据只使用隔离合成夹具；真实 Library 不读取、不修改、不迁移。设计 PR 不修改 Swift、schema 或 AppVersion，不自动合并。WP0 技术上不依赖本包，计划与 WP8 作为后续迁移安全交付；不阻塞公共架构设计。
+所有开发/运行证据只使用隔离合成夹具；真实 Library 不读取、不修改、不迁移。#248 设计 PR 不修改 Swift、schema 或 AppVersion（批次 A 的 schema 2→3 与版本变更由 #249 实施，见 §5.1），不自动合并。WP0 技术上不依赖本包，计划与 WP8 作为后续迁移安全交付；不阻塞公共架构设计。
 ### 4.1 夹具与测试入口（后续实施使用；均为合成数据，隔离临时库）
 
 | 验收 | 夹具 / 入口 | 预期 |
@@ -181,7 +181,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 | AC5++ | 自动出图恢复与不可用副本 | 多目标 AHE/PPMS 入库后不产生 followup 行也不自动出图；AFM：在标准化提交后、出图发布前及发布成功后、followup 标记完成前分别崩溃重启 → `coordinator_followup` 绑定对应标准化回执恢复，且只出一份；同一 Source 的其他标准化操作不得误触发旧 followup；对应标准化被拒 → followup 记 done、不出图；破坏 Library 副本使哈希失败 → 报“Source 不可用”，可移出队列且 Source 保留；`coordinator_followup` 随 Source 删除不留行 |
 | AC5+ | 多目标分阶段 | 两目标：A 入库+标准化成功、B 入库成功但标准化技术错误 → 条目留队列，重试只补 B 的标准化；B 标准化被拒 → 终态，条目出队，B 为 Source-only；任一目标入库失败 → 留队列、已提交目标不重复 |
 | AC2+ | 通道隔离负向夹具 | Sample A 的读取结果不含 ch2/ch3 列；以 ch2 为 A 发布 AHE Plot 被拒绝；AFM Plot 在 `effective_channels_json=NULL` 时仍可发布（AC5 回归） |
-| AC9 | 本页 §8 | 独立审查结论与处置已记录；Swift/schema/版本零改动 |
+| AC9 | 本页 §8 | 独立审查结论与处置已记录；#248 本身 Swift/schema/版本零改动（#249 的批次 A 实施另见 §5.1） |
 
 ## 5. 两批实施顺序与归属
 
@@ -214,7 +214,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 
 ## 7. 未验证项（均为实施首步核对，不作为已证事实）
 
-- 未运行 App、测试或构建；本设计与代码事实均来自静态读码。
+- （#248 设计时）未运行 App、测试或构建；批次 A 的运行证据见 §5.1/#249；本设计与代码事实均来自静态读码。
 - `ApplyCoordinator` 如何据 `InboxArchiveApplyResult` 将条目出队、V2 多目标是否需要新的结果类型，未逐行核对。
 - Inbox 确认面板是否已有可复用的“按 workflow 声明通道列表”的数据源（`WorkflowDefinition` 是否声明桥/通道），未核对；若无，通道候选先来自该 workflow 现有的通道映射（如 `PPMSBridgeChannelMapping`）。
 - `PhysicalQuantityUnitTag`/`PhysicalQuantityID` 的完整取值与可逆字符串映射；`MeasurementDiagnostic` 在 LVM 新增诊断后各 LVM 消费者（3ω/IV/XY/RT）是否把诊断当警告显示。
