@@ -16,9 +16,12 @@ enum MeasurementTableAdapterSupport {
         defer { try? FileManager.default.removeItem(at: directory) }
         let safeName = originalFileName.replacingOccurrences(of: "/", with: "_")
         let url = directory.appending(path: safeName.isEmpty ? "source.dat" : safeName, directoryHint: .notDirectory)
-        try bytes.write(to: url)
+        do { try bytes.write(to: url) } catch { throw TemporaryFileError(underlying: error) }
         return try body(url)
     }
+
+    /// The scratch file could not be created or written: environmental, so callers must not treat it as a refusal.
+    struct TemporaryFileError: Error { let underlying: Error }
 
     static func item(from measurement: LoadedMeasurement) throws -> [StandardizedDatasetItem] {
         [StandardizedDatasetItem(content: try MeasurementTableCodec.encode(measurement), signalLocators: [])]
@@ -55,6 +58,8 @@ struct ZurichLVMStandardizationAdapter: AssetStandardizationAdapter {
             }
         } catch let error as ZurichLVMLoader.LoadError {
             throw StandardizationRejected(code: "unsupported_layout", detail: error.localizedDescription)
+        } catch let error as MeasurementTableAdapterSupport.TemporaryFileError {
+            throw error.underlying   // retryable technical error, not a refusal
         } catch {
             // Unreadable bytes (e.g. not UTF-8) fail the same way on every retry: a refusal, not a retryable error.
             throw StandardizationRejected(code: "parse_error", detail: error.localizedDescription)
