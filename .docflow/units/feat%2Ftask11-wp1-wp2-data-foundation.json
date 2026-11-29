@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T14:02:32.230Z",
+  "updatedAt": "2026-11-29T16:13:45.555Z",
   "task": {
     "id": "feat/task11-wp1-wp2-data-foundation",
     "branch": "feat/task11-wp1-wp2-data-foundation",
@@ -9,7 +9,7 @@
     "started": "2026-11-28T21:36:43+08:00",
     "status": "In progress",
     "current": "Record GUI acceptance on the delivery build, including the new Source locate entry",
-    "next": "审查额度已用完，需要 Jack 人工验收或拆分 PR 后再审，通过后决定是否合并",
+    "next": "审查预算已用尽，需要你决定是手动验收这个 PR，还是拆分后继续",
     "history": [
       {
         "at": "2026-11-28T21:49:59+08:00",
