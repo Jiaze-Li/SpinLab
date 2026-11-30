@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T14:16:42.758Z",
+  "updatedAt": "2026-11-30T14:16:52.746Z",
   "task": {
     "id": "implementation/growth-data-foundation",
     "branch": "implementation/growth-data-foundation",
@@ -8,12 +8,16 @@
     "task": "Development branch: implementation/growth-data-foundation",
     "started": "2026-11-30T21:19:18+08:00",
     "status": "In progress",
-    "current": "Add Growth foundation: Tag Dictionary, single rule authority and shared commit boundary",
+    "current": "Stop legacy Batch writes overwriting corrupt files and make Rules Book obey the Tag Dictionary",
     "next": "等待审查，确认后合并 Growth 数据基础",
     "history": [
       {
         "at": "2026-11-30T21:43:23+08:00",
         "text": "docs: establish approved growth foundation implementation entry"
+      },
+      {
+        "at": "2026-11-30T22:16:39+08:00",
+        "text": "Add Growth foundation: Tag Dictionary, single rule authority and shared commit boundary"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "implementation/growth-data-foundation",
         "timestamp": "2026-11-30T21:43:23+08:00",
         "message": "Add Growth foundation: Tag Dictionary, single rule authority and shared commit boundary"
+      },
+      {
+        "sha": "3538c46c8030c72280124fcd93385c411585607a",
+        "branch": "implementation/growth-data-foundation",
+        "timestamp": "2026-11-30T22:16:39+08:00",
+        "message": "Stop legacy Batch writes overwriting corrupt files and make Rules Book obey the Tag Dictionary"
       }
     ],
     "pr": {
