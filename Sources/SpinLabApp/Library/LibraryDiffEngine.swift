@@ -136,21 +136,10 @@ final class LibraryDiffEngine {
     }
 
     private func fieldChanges(old: LibrarySample, new: LibrarySample) -> [LibraryFieldChange] {
-        var changes = metadataFieldChanges(old: old.metadata, new: new.metadata)
-        changes.append(contentsOf: numericFieldChanges(old: old.numericDisplay, new: new.numericDisplay))
-        return changes
-    }
-
-    private func numericFieldChanges(old: [String: String], new: [String: String]) -> [LibraryFieldChange] {
-        var changes: [LibraryFieldChange] = []
-        let keys = Set(old.keys).union(new.keys)
-        for key in keys.sorted() {
-            let oldValue = old[key]
-            let newValue = new[key]
-            guard oldValue != newValue else { continue }
-            changes.append(LibraryFieldChange(key: "numeric.\(key)", oldValue: oldValue, newValue: newValue, isNumeric: true))
-        }
-        return changes
+        // Sample-level numeric tags are not Registry-owned: the parser keeps them empty and the Batch is the
+        // growth-parameter authority (Task 10b). Comparing them would flag every legacy sample that still carries
+        // numeric tags as "changed" against the empty incoming ones. Growth edits show up as Batch / metadata changes.
+        metadataFieldChanges(old: old.metadata, new: new.metadata)
     }
 
     private func batchFieldChanges(old: LibraryBatch, new: LibraryBatch, nativeSampleKeys: Set<String> = []) -> [LibraryFieldChange] {

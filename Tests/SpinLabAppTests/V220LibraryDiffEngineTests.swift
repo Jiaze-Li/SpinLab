@@ -103,6 +103,21 @@ struct V220LibraryDiffEngineTests {
         #expect(diff.changedSamples[0].fieldChanges[0].isNumeric)
     }
 
+    @Test("legacy sample-level numeric display is not Registry-owned and yields no change")
+    func legacySampleNumericDisplayIsNotDiffed() {
+        let engine = LibraryDiffEngine()
+        let sampleID = "PN5|o|STO|001"
+        var stored = makeSample(id: sampleID, batchId: "PN5", metadata: ["氧压": "50mT"])
+        stored.numericTags = ["氧压": 50, "温度": 680]
+        stored.numericDisplay = ["氧压": "50 mT", "温度": "680 °C"]
+        // The Registry parser keeps Sample numeric empty (Batch is the growth authority).
+        let incoming = makeSample(id: sampleID, batchId: "PN5", metadata: ["氧压": "50mT"])
+
+        let diff = engine.diff(current: makeIndex(sample: stored), updated: makeIndex(sample: incoming))
+
+        #expect(diff.changedSamples.isEmpty)
+    }
+
     @Test("non-empty to empty still reports change")
     func nonEmptyToEmptyReportsChange() {
         let engine = LibraryDiffEngine()
