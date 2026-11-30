@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T11:49:51.043Z",
+  "updatedAt": "2026-11-30T11:49:54.512Z",
   "task": {
     "id": "fix/registry-diff-ignore-sample-numeric",
     "branch": "fix/registry-diff-ignore-sample-numeric",
@@ -19,7 +19,14 @@
         "message": "Stop Registry sync from flagging every old sample as changed over stale Sample-level numeric tags"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 252,
+      "state": "open",
+      "title": "fix(library): Registry sync no longer flags old samples over stale Sample-level numeric tags",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/252",
+      "merged": false,
+      "updatedAt": "2026-11-30T11:49:43Z"
+    },
     "completed": null,
     "outcome": null
   }
