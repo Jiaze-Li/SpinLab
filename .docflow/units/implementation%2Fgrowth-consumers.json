@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:10:05.989Z",
+  "updatedAt": "2026-11-30T15:14:19.417Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Add desktop New Sample first-growth form, Add Layer, Edit Growth and layered Detail",
+    "current": "Accept phone New Sample, Add Layer and Edit as Growth submissions with confirm-or-discard holds",
     "next": "继续阶段 B：手机页面的新建、追加、编辑，Registry 预填，然后是搜索比较和网页导出",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-11-30T23:09:46+08:00",
         "text": "Add shared Growth form definition and Growth Type configuration to the Rules Book"
+      },
+      {
+        "at": "2026-11-30T23:14:07+08:00",
+        "text": "Add desktop New Sample first-growth form, Add Layer, Edit Growth and layered Detail"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-11-30T23:09:46+08:00",
         "message": "Add desktop New Sample first-growth form, Add Layer, Edit Growth and layered Detail"
+      },
+      {
+        "sha": "954c1421ded15310a8b904443d5a18a2f61fcd41",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-11-30T23:14:07+08:00",
+        "message": "Accept phone New Sample, Add Layer and Edit as Growth submissions with confirm-or-discard holds"
       }
     ],
     "pr": {
