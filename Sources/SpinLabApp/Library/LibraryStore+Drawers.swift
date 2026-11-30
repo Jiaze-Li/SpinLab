@@ -9,6 +9,7 @@ enum LibraryDrawerError: LocalizedError, Equatable {
     case unsafePath(path: String)
     case deletionDisabled
     case growthContractBatchRejectsLegacyWrite(batchId: String)
+    case batchFileUnreadable(batchId: String)
 
     /// Shown whenever a batch delete is refused. Batch deletion remains closed.
     static let deletionDisabledMessage = "删除功能暂未开放"
@@ -19,6 +20,8 @@ enum LibraryDrawerError: LocalizedError, Equatable {
             return Self.deletionDisabledMessage
         case let .growthContractBatchRejectsLegacyWrite(batchId):
             return "Batch '\(batchId)' keeps its growth parameters in Growth records; the old Batch-level growth fields can no longer be written."
+        case let .batchFileUnreadable(batchId):
+            return "Batch '\(batchId)' could not be read, so it was not overwritten."
         case let .nativeSampleConflict(sampleId, path):
             return "Cannot overwrite existing native sample '\(sampleId)' at '\(path)'. Registry cannot silently overwrite native sample scientific data."
         case let .batchUpdateFailedAfterSampleDeletion(sampleId, batchId, underlyingError):

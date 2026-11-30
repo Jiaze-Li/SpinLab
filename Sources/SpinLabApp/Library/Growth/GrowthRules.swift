@@ -127,6 +127,11 @@ struct GrowthRules: Sendable {
             let key = GrowthTagDictionary.normalizedHeader(header)
             guard !key.isEmpty else { throw GrowthRulesError.emptyHeader }
             try validate(target: target, header: header)
+            // A Tag's own ID and English label always mean that Tag; no alias may repoint them.
+            if let own = canonicalTag(forHeaderKey: key), target != .tag(own) {
+                throw GrowthRulesError.aliasConflict(header: header, growthType: context == "*" ? nil : context,
+                                                     targets: [own, target.token].sorted())
+            }
             if let existing = table[context]?[key], existing != target {
                 throw GrowthRulesError.aliasConflict(header: header, growthType: context == "*" ? nil : context,
                                                      targets: [existing.token, target.token].sorted())
@@ -180,8 +185,7 @@ struct GrowthRules: Sendable {
         }
         for (id, value) in config.defaults {
             guard let tag = GrowthTagDictionary.tag(id), config.tagIDs.contains(id),
-                  value != .unknown || tag.kind == .boolean,
-                  value.coerced(to: tag.kind) != nil else {
+                  GrowthNormalizer.isValidStoredValue(value, for: tag) else {
                 throw GrowthRulesError.defaultNotValid(typeID: config.id, tagID: id)
             }
         }
@@ -194,12 +198,14 @@ struct GrowthRules: Sendable {
     /// Returns `.failure` only when two rules disagree (cannot happen for a validated rule set).
     func resolve(header: String, growthTypeID: String) -> GrowthAliasTarget? {
         let key = GrowthTagDictionary.normalizedHeader(header)
-        if let target = aliasTable[growthTypeID]?[key] ?? aliasTable["*"]?[key] { return target }
-        for tag in GrowthTagDictionary.tags
-        where GrowthTagDictionary.normalizedHeader(tag.id) == key || GrowthTagDictionary.normalizedHeader(tag.label) == key {
-            return .tag(tag.id)
-        }
-        return nil
+        if let own = Self.canonicalTag(forHeaderKey: key) { return .tag(own) }
+        return aliasTable[growthTypeID]?[key] ?? aliasTable["*"]?[key]
+    }
+
+    private static func canonicalTag(forHeaderKey key: String) -> String? {
+        GrowthTagDictionary.tags.first {
+            GrowthTagDictionary.normalizedHeader($0.id) == key || GrowthTagDictionary.normalizedHeader($0.label) == key
+        }?.id
     }
 
     func config(for growthTypeID: String) -> GrowthTypeConfig? { types[growthTypeID] }

@@ -339,12 +339,21 @@ extension LibraryStore {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
         let payloadData = try encoder.encode(payload)
-        guard let payloadObject = (try? JSONSerialization.jsonObject(with: payloadData)) as? [String: Any],
-              fileManager.fileExists(atPath: url.path),
-              let existingData = try? Data(contentsOf: url),
-              let existing = (try? JSONSerialization.jsonObject(with: existingData)) as? [String: Any] else {
+        guard let payloadObject = (try? JSONSerialization.jsonObject(with: payloadData)) as? [String: Any] else {
             try writeJSONChecked(payload, to: url)
             return
+        }
+        // Same lock as Growth commits: a legacy Batch write can never interleave with one.
+        GrowthCommitLock.lock.lock()
+        defer { GrowthCommitLock.lock.unlock() }
+        // A missing file may be created; an unreadable existing one is never overwritten.
+        guard fileManager.fileExists(atPath: url.path) else {
+            try writeJSONChecked(payload, to: url)
+            return
+        }
+        guard let existingData = try? Data(contentsOf: url),
+              let existing = (try? JSONSerialization.jsonObject(with: existingData)) as? [String: Any] else {
+            throw LibraryDrawerError.batchFileUnreadable(batchId: batchID)
         }
         if existing[Self.growthSchemaKey] != nil {
             for key in Self.legacyGrowthKeys {

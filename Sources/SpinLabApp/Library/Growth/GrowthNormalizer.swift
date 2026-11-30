@@ -250,7 +250,7 @@ enum GrowthNormalizer {
         let converted = number * factor
         let doubleValue = NSDecimalNumber(decimal: converted).doubleValue
         guard doubleValue.isFinite else { return .issue(.nonFiniteValue, "\(tag.label) must be a finite number.") }
-        if let minimum = tag.minimum, tag.minimumIsExclusive ? doubleValue <= minimum : doubleValue < minimum {
+        if !tag.satisfiesMinimum(doubleValue) {
             return .issue(.belowMinimum, "\(tag.label) is below the allowed range.")
         }
         let provenance = GrowthProvenance(kind: unit.isEmpty ? .entered : .converted, raw: raw, rule: nil)
@@ -400,6 +400,29 @@ enum GrowthNormalizer {
             } else if builder.candidates[tagID] == nil {
                 builder.assign(tagID, defaultCandidate(value, rule: "rules:\(rules.version)"), key: tagID)
             }
+        }
+    }
+
+    // MARK: - Stored-value validation
+
+    /// Whether an already-typed value (a Rules Book default) satisfies the same contract that
+    /// interactive and file input must satisfy: finite, in range, whole where required, a real
+    /// calendar date in canonical form.
+    static func isValidStoredValue(_ value: GrowthValue, for tag: GrowthTagDefinition) -> Bool {
+        guard let typed = value.coerced(to: tag.kind) else { return false }
+        switch typed {
+        case .double(let number):
+            return number.isFinite && tag.satisfiesMinimum(number)
+        case .integer(let number):
+            return tag.satisfiesMinimum(Double(number))
+        case .text(let text):
+            guard tag.kind == .date else { return true }
+            if case .value(.text(let canonical), _) = parseDate(raw: text), canonical == text { return true }
+            return false
+        case .boolean:
+            return true
+        case .unknown:
+            return false
         }
     }
 

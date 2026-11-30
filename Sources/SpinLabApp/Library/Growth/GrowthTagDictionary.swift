@@ -51,6 +51,12 @@ struct GrowthTagDefinition: Hashable, Sendable {
         self.minimum = minimum
         self.minimumIsExclusive = minimumIsExclusive
     }
+
+    /// The one range rule for numbers, used by interactive/file parsing and by Rules Book defaults alike.
+    func satisfiesMinimum(_ number: Double) -> Bool {
+        guard let minimum else { return true }
+        return minimumIsExclusive ? number > minimum : number >= minimum
+    }
 }
 
 /// Where a header alias points: a single Tag, or one of the two historical composite columns whose

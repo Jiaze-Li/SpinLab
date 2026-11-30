@@ -359,6 +359,16 @@ struct GrowthCommitBoundaryTests {
         #expect(try record(w).growths.count == 1)
     }
 
+    @Test("A corrupt existing batch.json is never overwritten by the legacy writer; a missing one may be created")
+    func legacyWriteRefusesCorruptBatch() throws {
+        let w = try makeWorld(); defer { cleanup(w) }
+        _ = try append(w, op: "g1", uids: [w.uidA])
+        let batch = try #require(w.store.decodeBatch(from: w.batchJSON))
+        try Data("{ not json".utf8).write(to: w.batchJSON)
+        #expect(throws: LibraryDrawerError.batchFileUnreadable(batchId: "PN140")) { try w.store.updateBatch(batch, rootURL: w.root) }
+        #expect(try Data(contentsOf: w.batchJSON) == Data("{ not json".utf8))
+    }
+
     @Test("Result / Notes / Sample metadata writes leave Growths and identity untouched")
     func unrelatedSampleWritesKeepGrowths() throws {
         let w = try makeWorld(); defer { cleanup(w) }

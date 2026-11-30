@@ -106,6 +106,35 @@ struct GrowthRulesAuthorityTests {
         #expect(RegistryGrowthPulseMapper.parseDetailed("1000 (2Hz)/3000 (5Hz)")?.preHzOmitted == false)
         #expect(RegistryGrowthPulseMapper.defaultHz == 2)
     }
+
+    @Test("A user alias cannot repoint a Tag's own ID or label; the dictionary stays the authority")
+    func aliasCannotRepointCanonicalTag() {
+        #expect(throws: GrowthRulesError.self) {
+            try GrowthRules.make(increment: increment([.init(header: "growthTemperature", growthType: nil, target: "oxygenPressure")]))
+        }
+        #expect(throws: GrowthRulesError.self) {
+            try GrowthRules.make(increment: increment([.init(header: "Growth Temperature", growthType: GrowthTypeID.pld, target: "@energy")]))
+        }
+        #expect(GrowthRules.builtin.resolve(header: "growthTemperature", growthTypeID: GrowthTypeID.pld) == .tag("growthTemperature"))
+    }
+
+    @Test("Rules Book defaults obey the same range, whole-number and date rules as typed input")
+    func defaultsUseTheSameContract() {
+        func config(_ tag: String, _ value: GrowthValue) -> GrowthTypeConfig {
+            GrowthTypeConfig(id: "custom", label: "Custom", tagIDs: [tag], defaults: [tag: value])
+        }
+        let bad: [(String, GrowthValue)] = [
+            ("growthPulseFrequency", .double(0)), ("oxygenPressure", .double(-1)), ("growthTemperature", .double(-300)),
+            ("growthPulseCount", .double(2.5)), ("growthPulseCount", .integer(-1)), ("growthTemperature", .double(.infinity)),
+            (GrowthTagDictionary.growthDateTagID, .text("2026-02-30")), (GrowthTagDictionary.growthDateTagID, .text("6/1"))
+        ]
+        for (tag, value) in bad {
+            #expect(throws: GrowthRulesError.self, "\(tag)=\(value)") { try GrowthRules.make(increment: increment(types: [config(tag, value)])) }
+        }
+        #expect(throws: Never.self) {
+            try GrowthRules.make(increment: increment(types: [config("growthPulseFrequency", .double(2)), config("growthPulseCount", .integer(100))]))
+        }
+    }
 }
 
 @MainActor
