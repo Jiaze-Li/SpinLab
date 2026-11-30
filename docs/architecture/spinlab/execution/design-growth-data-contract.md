@@ -293,6 +293,21 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 - **验收**：阶段 A 覆盖 AC1/AC2 的标准化和提交底层夹具、AC4/AC5 的关系及幂等/过期/失败恢复部分、AC6、AC10 的持久化/删除恢复保护、AC11 的规则权威底层与绕过拒绝；使用合成夹具测试正反例和重启读回。AC3、AC4/AC5 的完整 Desktop/HTML 交互、AC8 消费者、AC11 的 Registry 预填与 Web 等接入留阶段 B；AC7/AC9 及真实规则迁移留阶段 C。不得用本阶段测试替代后续完整验收。保持 V1、Source/Dataset、AHE、AFM、Result 等既有行为回归；按 AGENTS 和 Deliver 完成实际检查、构建及适用验收。
 - **交付边界**：每个实施 PR 同步修订其实际改变的现行权威合同（§9.1）；不提前宣称后续功能完成，不勾选 Task 11，不增加第二套 Tag/Result 权威。阶段 B 的完整 Rules Book、动态表单、手机/Registry 及 Search/Compare/Web 消费者另行接入；若基础与某个最小消费者不可分，限于证明共享能力且说明范围。禁止真实 Library/真实规则文件的迁移、重复样品合并、Result 大重构与无关 UI 修复。保持 Draft 直至验收；版本及正式发布按 AGENTS，major 另行明确授权。
 
+### 9.4 阶段 B 实施入口（#253 已合并，2026-11-30）
+
+**本决策来自 Jack：** 阶段 A 已合并，从 main `ac25cd60` 继续实施阶段 B（首个完整消费者），不重新进行总体设计。复用 #253 已实现的 Tag Dictionary、Growth 记录、规则解析、统一归一化和提交边界；实际代码与合同不一致时按 C1–C15 修正。仅使用隔离合成 Library 与临时 Rules Book、测试手机待收环境；禁止写入真实库、升级真实规则、发布真实 Web 快照或执行正式迁移。
+
+**实施顺序（同一交付内的依赖顺序，不是新增设计关卡）：**
+
+1. **补齐创建闭环与 Rules Book。** 复用 Growth 提交边界，补齐阶段 A 明确留到 B 的 New Sample 与首次 Growth 的原子/可确定恢复提交，失败或重试不能留下半建样品、半条 Growth 或重复 UID；选择已有 Batch 时明确本次新建/实际参与的 Growth，不自动加入所有历史 Growth、不复制共享参数。Rules Book 支持 Growth Type 对已有 Tag 的组合、顺序、必填、合法默认及别名增量；有效配置只有一份语义权威，保存/加载/应用共用校验，版本 1 与 V1 正常使用不受影响。保留用户自定义选项和历史字段；不改真实用户规则文件。核查版本 2 规则读写及发布路径，禁止旧工具覆盖新字段或回填内置别名。
+2. **桌面完整闭环。** New Sample、Add Layer、Edit 复用由 Tag Dictionary + Growth Type 驱动的动态表单及统一提交契约；PLD/Sputtering 按已定义字段呈现，支持多衬底/多 Sample 选择。Add Layer 为独立追加操作；Edit 能修正参数和参与 UID，确认影响范围，拒绝失效或过期请求。Detail 显示实际层次、英文标签/单位、历史及待确认原文；Sample 身份、测量、Result、Plot 不随新增/更正层而重分配。未确认具体科学语义不猜测；不新增 Layer 表或重复数据权威。
+3. **手机与 Excel 入口。** HTML 使用同一发布表单定义与提交字段，不复制一套 Tag/规则语义；New Sample/Add Layer/Edit 均经现有 pending → 桌面正式提交，明确已提交、待收、已入库及待确认状态。旧 pending 不丢失；请求重复/离线重发、编辑基线冲突、后来 Growth 导致顺序不确定必须可见且可确认/放弃，不以到达顺序代替真实生长顺序。Registry 在 V2 只预填或核对统一表单，明确用户选择后才创建/更正；PN122 型疑似重复提示已有 Sample，保留 UID、历史映射及原始 Excel，不自动合并或删除，不经 Registry 独立写 Growth。V1 Registry 同步行为保持。
+4. **消费侧收敛。** Library Detail、Search、Compare、Workbench 生长参数搜索与 Web/Python 导出使用同一权威 Growth → Sample 查询/投影、稳定 Tag ID 和英文 Label，不在不同消费者重新实现别名或单位解析；按 Growth Type/层或明确选择的范围匹配，多层同名 Tag 不扁平化成任意值。单层各入口等义数据可比较，缺失/歧义可见；保留未采用 Growth 契约的旧 Batch 的必要过渡读取直至阶段 C，不能使其旧字段成为已采用 Growth 的第二权威。不得修改科研算法或扩大至 RT/3ω 等 Workflow V2 适配及 Result 重构。PN 展开收起的独立 UI 缺陷不在本 PR。
+
+**验收与交付：** 兑现 AC1–AC6、AC8、AC10、AC11 中阶段 B 的完整消费链路和阶段 A 回归；为跨入口等义、PLD/Sputtering 切换、A/B/C 共长 SRO 后仅 A/B 加 Co、参与更正、日期/类型等字段过期、重发与顺序冲突、原子创建与故障恢复、PN122 型预填、防绕过、多层检索/比较、重启与 Web 投影准备可重复的独立夹具。真实 GUI 使用仓库规定的隔离合成库与最终交付 HEAD，桌面和 HTML 都要验证，不以底层单元测试冒充完整 UI 验收；全量回归、构建及相关检查按 AGENTS/Deliver 执行。手机外部部署与真实 Web 发布不在授权范围；如外部环境无法验证，明确证据边界，不能声称已部署。每个实施 PR 同步修订其实际涉及的 §9.1 权威合同（尤其 Task 8 手机 Edit/Add Layer、Registry 权威及消费者语义）。AC7/AC9、规则文件的一次性实际迁移及全库历史清洗留阶段 C / Task 11 WP8、WP9，不勾选 Task 11、不提前切换真实 Library。
+
+按以上顺序实施，优先在一个 PR 交付完整能力，不为每个模块机械拆 PR；只有实际规模或可验证性确有必要时才按独立可验收的完整能力提出拆分，清楚标注剩余消费者，不开放不安全的半成品入口。具体实现细节由执行者按已批准合同决定，不重复向用户询问已经确认的科研规则。保持 Draft，完成后报告并验收；不得自行 Ready/merge。版本按 AGENTS，major 和真实迁移另行授权。
+
 ## 10. 验收矩阵（必须可重复验证）
 
 | ID | 必须提供的证据 |
