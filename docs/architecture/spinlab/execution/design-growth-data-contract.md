@@ -1,0 +1,260 @@
+# SpinLab — 样品、生长记录与统一入库合同 v0.1
+
+**状态：Design 候审稿（产品方向已确认；技术设计待独立审查）**  
+**日期：2026-11-30**  
+**代码核查基线：** `Jiaze-Li/SpinLab` `main` / `4e1b789dab4557905b0d0b0a7267e8475b6370dc`  
+**范围：** Batch、Sample、Growth、New Sample、Edit、Add Layer、Rules Book、相关数据消费和一次性历史迁移。  
+**权限：** 本文不授权生产代码实施、真实库写入、正式迁移、重复样品合并或发布。文中 [C] 为用户已确认的产品决定，[D] 为建议的技术设计，[O] 为未决事项。
+
+## 1. 为什么做这项建设
+
+据本地 Agent 的 `spinlab_library_audit_report.md`（2026-11-30，§A–I），真实 V1 Library 有 260 个 Batch、363 个 Sample；磁盘记录、索引和 Web 导出的核心字段一致，但历史 Registry 与 Native 样品使用不同数据表达，当前表单 Schema 又有字段名称漂移。296 个 Sample 的历史 `厚度` 实为脉冲数；11 个 Sample 涉及可能丢失电阻单位量级的字段；报告按现有 Compare 逻辑判断 17/17 个 Native Sample 被排除。另发现疑似重复建档，报告正文的 6/7 Batch 口径需复核，不能据此直接合并。报告称 4529 个文件审计前后哈希、大小及 mtime 不变，本设计未独立读取真实库或复验该结论。
+
+根本问题不是 JSON 格式错误，而是输入、科研语义、存储、显示没有稳定分离。目标不是建立更复杂的兼容层，而是建立一套可长期使用的数据契约并完成一次性迁移。
+
+## 2. 产品决定与不变量
+
+| 编号 | 决定 | 状态 |
+|---|---|---|
+| C1 | Tag Dictionary 是独立于表单、UI、Excel 和文件格式的唯一科研字段字典。Tag ID、语义、类型、标准单位、归属由代码或受版本控制的 Schema 保护。 | [C] |
+| C2 | Rules Book 中的 Growth Type 组合已有 Tag，管理表单字段、顺序、业务必填项、输入别名和经确认的默认规则；App 不允许随意增删或改写底层 Tag 定义。 | [C] |
+| C3 | Desktop 与 HTML 是同一 SpinLab 产品的不同窗口，共用表单定义、提交语义和入库契约。UI 渲染可分别采用 SwiftUI 与 HTML。 | [C] |
+| C4 | New Sample 记录首次生长；Add Layer 独立追加新的生长记录；Edit 更正已有记录。三者复用通用表单与写入逻辑。 | [C] |
+| C5 | 一次生长可作用于一个或多个 Sample，选择参与样品后只记录一次参数；后续各 Sample 可以有不同的生长历史。 | [C] |
+| C6 | 每次生长独立保留实际发生时间和顺序；不把所有历史测量默认解释为最终薄膜结构。 | [C] |
+| C7 | 所有 Batch/Sample/Growth 正式写入经过统一标准化、校验和提交边界。无歧义转换自动完成；不确定信息原样保留、待确认；不猜测。 | [C] |
+| C8 | 系统字段及界面英文；用户自由文本及历史原文可保留任意语言。 | [C] |
+| C9 | 存量数据一次性安全迁移，避免长期维护旧格式；与 Storage V2 的正式切换协调。Inbox 与 Workbench 的科学计算和资产存储不做无关重构。 | [C] |
+| C10 | Web 分组展开收起是独立 UI 缺陷，记录后置；Search/Compare/Export 因数据契约变化而需要的正确性适配仍属于本设计验收。 | [C] |
+
+## 3. 科研对象与唯一权威
+
+### 3.1 对原有模型的最小修订
+
+旧 `execution/SKELETON.md` §“Batch 与 Sample 是什么”把 Batch 定义为一次 PLD 生长，`design-10-storage-v2.md` §2.2 规定 Growth 参数以 Batch 上的单组字段为权威。这无法表示在同一 Batch 中选择部分样品追加不同工艺层。以下为本设计对该旧约束的**明确替换**，不是与旧模型并存的第二套定义：
+
+| 对象 | 科研含义及权威 |
+|---|---|
+| Batch | 同批样品的组织单位，通常由初次共同生长建立；保留现有 Batch ID 与 Sample 归属。一次后续生长不会自动创建新 Batch。 |
+| Sample | 有永久 Sample UID 的已登记样品；保留衬底、备注、自身 Result 等。新增 Layer 不改变 UID、旧引用或测量归属。 |
+| Growth | 一次实际发生的生长操作，拥有唯一稳定 ID、生长类型、时间、顺序、标准参数及参与的 Sample UID 集合。参数仅保存一次。 |
+| Growth Type | Rules Book 中可配置的生长类型，例如 PLD、Sputtering；引用已有 Tag，不定义其科研含义。 |
+| Layer | 对某个 Sample 的一次 Growth 的界面表达。由该 Sample 实际参与的生长操作按顺序推导，不另存一份 Layer 参数。 |
+
+[D] 建议把 Growth 集合保存在该 Batch 的既有权威 `records/batches/<batchID>/batch.json` 中。沿用 `records/samples/<sampleUID>/sample.json` 和 `Sample.batchId`。Batch 成员仍由 Sample 归属查询得出；Growth 的参与 UID 是独立的真实科研关系，**不是 Batch 成员表的重复副本**。不新增 Growth SQLite 表、独立 Layer 表、Batch UID 或跨 Batch 生长能力。物理 JSON 具体形状可由实施设计调整，但不可改变单一权威与关系不变量。
+
+示意（非已冻结序列化 Schema）：
+
+```json
+{
+  "id": "PN140",
+  "growths": [
+    {
+      "id": "grw_example_1",
+      "growthTypeId": "pld",
+      "occurredOn": "2026-11-30",
+      "sampleUIDs": ["smp_A", "smp_B", "smp_C"],
+      "parameters": {"material": "SRO", "frontEnergy": 60, "growthPulseCount": 2000}
+    },
+    {
+      "id": "grw_example_2",
+      "growthTypeId": "sputtering",
+      "occurredOn": "2026-11-30",
+      "sampleUIDs": ["smp_A", "smp_B"],
+      "parameters": {"material": "Co", "sputterPower": 40, "filmThickness": 7}
+    }
+  ]
+}
+```
+
+样品 A/B 的结构为 STO → SRO → Co，样品 C 为 STO → SRO。`smp_A` 等仅为示意，不是实际 UID。
+
+### 3.2 关系和时间的约束
+
+- 每个 Growth 必须关联至少一个真实存在、属于该 Batch 且可操作的 Sample；以明确 UID 选择，不用名称、衬底或目录推断对象。
+- Growth 记录自身的稳定 ID 和确定顺序；每个 Sample 的 Layer 序号由其实际参与的操作过滤后派生。不会因为另一个 Sample 新增长层而改变其薄膜结构。
+- 实验发生日期/时间与系统记录时间分开。时间精度不足时保留日期级或未知状态，不编造时分秒；同日顺序由明确生长顺序表达。追加不隐式重排历史。
+- Edit 修改共享参数前显示受影响 Sample；普通更正不新建 Growth、不改变身份。追加与更正使用不同操作语义。改参与范围、历史插层、删除/合并不能作为普通字段编辑的副作用；若后续需要，单独定义并审查影响范围。
+- 保留现有 Sample 身份、Trash 与 Source/Result/Plot 关联契约。Add Layer 不重分配测量。现有删除/恢复路径必须保护 Growth 关联；未适配的危险操作 fail-closed，不扩大既有删除权限。
+- 已有 Batch 中补建 Sample 不默认加入所有历史 Growth；需明确它实际参与的生长。不能仅凭 Batch+Substrate 合并两个已有 UID。
+- 本轮只保存生长时间及顺序，提供未来测量时态判定所需事实；不重写 Measurement 模型，也不在时间不确定时自动判断测量对应哪层结构。
+
+## 4. Tag Dictionary：稳定的科研定义
+
+[D] 由受版本控制、随 App 发布的一个权威字典提供每项 Tag 的稳定英文 ID、英文 Label、含义、值类型、标准单位、适用对象、必要约束；允许配置展示但不得改变存储语义。可以是一个 Schema 文件或代码定义，不要求额外数据库。ID 不由 Label 计算。`numericDisplay`、排序、格式化文本均为派生信息，不能再次成为独立科研权威。
+
+### 4.1 首批 PLD 字段
+
+下表的科研含义与确认的历史映射已确定；英文 ID/Label 的具体拼写、范围校验细节是 [D]，在设计审查通过时冻结。生长参数归属 Growth，而非独立 Sample 复制值。
+
+| Tag ID | English Label | Type | Canonical Unit |
+|---|---|---|---|
+| `growthDate` | Growth Date | Date（发生时间容器的一部分） | — |
+| `lab` | Lab | Enum / controlled string | — |
+| `material` | Material | Enum / controlled string | — |
+| `growthTemperature` | Growth Temperature | Double | °C |
+| `oxygenPressure` | Oxygen Pressure | Double | mTorr |
+| `sampleHeight` | Sample Height | Double | mm |
+| `frontEnergy` | Front Energy | Double | mJ |
+| `laserOutputEnergy` | Laser Output Energy | Double | mJ |
+| `laserVoltage` | Laser Voltage | Double | kV |
+| `attenuator` | Attenuator | Boolean | — |
+| `prePulseCount` | Pre-ablation Pulses | Integer | pulses |
+| `prePulseFrequency` | Pre-ablation Frequency | Double | Hz |
+| `growthPulseCount` | Growth Pulses | Integer | pulses |
+| `growthPulseFrequency` | Growth Pulse Frequency | Double | Hz |
+| `rheedGrid`, `rheedFocus`, `rheedX1`, `rheedY1`, `rheedX2`, `rheedY2` | RHEED Grid / Focus / X1 / Y1 / X2 / Y2 | Double | 依设备约定；未确认不编造单位 |
+
+`growthDate` 与操作发生时间必须使用同一权威，不能各存一份日期。材料、Lab 等选项仍可由 Rules Book 增补，不把每个材料名称硬编码成独立 Tag；删除选项不应让历史有效值消失。
+
+### 4.2 Sputtering / 其他工艺
+
+[D] 首批支持 `material`、`lab`、`growthTemperature` 等真正共义字段，新增 `sputterPower`（W）、`workingPressure`（mTorr）、`depositionTime`（s）、`filmThickness`（nm）。Working Pressure 不等于 Oxygen Pressure；Film Thickness 不等于 Growth Pulses。MBE 以后可组合已有字段；例如 Beam Equivalent Pressure 这类独立概念需要受控新增定义。
+
+旧 Sputtering 的 buffer/capping layer、多层配方、前退火、被借用的 R-H/M-H/EDS/AFM 列，应按来源语境解释。只有材料、参数、层次及参与样品都有明确证据时才转成 Growth；否则保留完整原文及待确认原因，不默认认定旧文本描述了某一次独立生长。非沉积工艺暂时自由记录，不提前建设通用工艺编排系统。
+
+### 4.3 类型及未知状态
+
+- 数值必须有限，整数不得截断小数，单位转换必须有物理量语境。不能以提取首个数字替代完整解析。
+- 布尔值明确区分 true/false/unknown；未知可以是缺失或明确未知状态，必须具有固定语义，不冒充 false/0。非法值与未知不同。
+- 只有用户明确确认的实验惯例可以补默认值；保留原始记录、解析/默认来源及规则版本。显式值优先；错误或冲突值不能用默认值掩盖。
+- 自由文本、原始历史值可保留；未知字段不得成为任意新结构化 Tag。科研对象身份、必要关系和受影响不变量不合法时不得入库；可选字段不明时允许其它合法数据入库并标注待确认。
+
+## 5. Rules Book 与统一动态表单
+
+[D] 在现有 Rules Book 中增加或整合一个英文 `Growth Type` 管理区域。配置仅引用字典中的 Tag ID：
+
+- PLD / Sputtering 等稳定类型身份及显示名称、可用 Tag、显示分组、顺序、业务必填与合法默认值。
+- Registry 列名、来源/Sheet/工艺语境、输入文本别名映射；映射目标必须是有效 Tag，禁止多义无提示覆盖、任意创建 Tag 或改变标准单位。
+- 复用已有 Lab、Material、Substrate 选项；从 Registry Import 中移出属于生长类型的职责时进行一次配置迁移，不复制两份选项。
+- 增删 Profile 字段不改历史数据；已有记录的合法性不因最新表单新增必填项而被追溯否定。保存前验证配置，未知 ID、类型不符的默认值、破坏必要关系的配置拒绝生效。
+
+Form Definition = Tag Dictionary + Growth Type 配置 + 当前操作上下文。`New Sample`、`Edit`、`Add Layer` 共用它；字段控件按 Date/Boolean/Enum/Integer/Double/String 生成，而非按 PLD 字段逐项 switch。
+
+| 操作 | 界面与语义 |
+|---|---|
+| New Sample | 批次、衬底（可多块）、Growth Type 与首次生长参数；一次提交按明确意图创建 Sample 并登记首次 Growth。 |
+| Add Layer | 在已有 Batch/Growth 区域独立按钮，选择一个或多个 Sample，选择 Growth Type，显示动态字段；追加一次 Growth。 |
+| Edit | 在对应 Growth 记录上操作，显示实际已记录字段及参与样品；修改共享参数提示影响范围，不把 Add Layer 混为更正。 |
+| View | 以实际存储的字段和 Growth 关系展示，即使当前 Growth Type 配置已移除该字段，也不得隐藏历史事实。 |
+
+Desktop 与 HTML 共用发布的表单定义和字段提交契约，分别渲染。手机提交进入现有待收机制，桌面仍为 Library 正式写入者。建议请求包含稳定操作 ID、操作类型、目标 UID/Growth ID、表单/规则版本及原始输入；桌面重新标准化校验，陈旧修改须核对目标版本。重发不能重复建样或增长层，未知配置/冲突保留待处理，不把手机“已提交”当作正式入库成功。新增手机 Add Layer/Edit 可扩展现有队列，不另建第二个科研数据库。旧 pending 提交在切换前有明确消费/转换/保留策略，不静默丢弃。
+
+## 6. 统一入库边界
+
+```
+Desktop / HTML / Excel / Sync / Edit / Migration
+                 ↓  各来源适配器：保留原文、来源、意图
+             Canonical normalization
+                 ↓  标准 Tag、类型、单位、默认来源
+              Domain validation
+                 ↓  身份、归属、冲突、操作/修订校验
+            Shared formal commit
+                 ↓  复用现有单写者、写租约和安全事务
+              Library authoritative records
+                 ↓  派生查询 / Detail / Search / Compare / Web
+```
+
+[C] 统一的是正式 Batch/Sample/Growth 数据的契约和不可绕过的提交边界，不把 Inbox 文件解析和 Workbench 科研算法塞进同一个巨型函数。
+
+[D] 普通业务写入仅能提交已校验的领域变更；底层 Store 对直接调用也必须执行必要校验或仅接受受控提交上下文。不能仅靠 UI 验证或 `JSONEncoder`。保留 existing write lease / single writer 的安全能力；不新建全局事务框架。写入前基于当前权威记录核验，冲突拒绝；身份、关联、Growth 与必要提交回执必须同提交或可确定恢复。失败不得留下半个样品或半条生长记录。
+
+需要封闭/盘点的现有生产路径：`NewSampleFields`、`NativeSampleCreationService`、`RegistrySampleCreator`、`LibraryRegistryParser`、`LibrarySyncService`、`LibraryMutationService` 数值刷新、`EditBatchGrowthSheetView`、`LibrarySampleEditService`、`LibraryStore+Drawers`、历史迁移/UID 回填，以及其它直接重写 Batch/Sample JSON 的路径（Result、Notes、Trash 等）。Result/Notes/Trash 的既有职责不改，但修改其字段不得覆盖、删除或重新解释 Growth/身份等无关事实；保存 Result 仍由既有权威服务负责。
+
+不允许 `draft.registrySample` / `registryBatch` 原样覆盖标准字段，不允许 Registry 更新绕过校验直接注入原始表头；原始 Excel 仅是输入/历史证据。旧 `RegistryGrowthEnergyMapper`、`RegistryGrowthPulseMapper` 已有经过历史验证的语义解析，优先复用其能力并收敛至共同规则，不另造三套 regex。需要修正的缺陷包括频率拆分、衰减镜明确状态、单位量级、含糊字符串和重复别名冲突。
+
+## 7. 一次性历史映射与数据保护
+
+### 7.1 已确认的 PLD 科研规则
+
+| 输入（在已确认 PLD/Registry 语境内） | 转换结果 |
+|---|---|
+| 靶机距 / 衬底高度 / 样品高度 | `sampleHeight`，mm |
+| 能量 / 镜前能量（历史裸主能量） | `frontEnergy`，mJ |
+| 镜前60mJ，激光252mJ (22.1kV) | 分拆 `frontEnergy=60`、`laserOutputEnergy=252`、`laserVoltage=22.1` |
+| 厚度 / 2000 ps（旧 PLD 脉冲计数列） | `growthPulseCount=2000`，不得解释为 nm 或 picosecond |
+| 1000 (2Hz) / 2000 (5Hz) | 预打/生长次数及对应频率四个独立字段 |
+| 未记频率 | 预打、生长频率各默认 2 Hz（仅明确适用的 PLD 规则，记录默认来源；显式频率优先） |
+| 未提衰减镜 | 已确认 PLD 历史惯例：`attenuator=false`；明确提到则按原文判断，不把否定当肯定 |
+| 100mT / 100 mt / 0.1 Torr（氧压） | `oxygenPressure=100` mTorr；磁场 mT 不适用此转换 |
+| 面上30k欧（明确电阻语境） | 30000 Ω，并保留“面上”限定；不能只取数字 30。具体归属不由生长字段字典猜测。 |
+
+同一个概念的多个来源若转换后相等可合并表达；若不等必须列出冲突及证据。缺年份日期、能源复合文本中的多余数值、PLD 以外的别名、原生旧 `frequency` 究竟适用于哪一阶段、混合 Sheet 的生长/操作者等尚需按证据判定。频率默认不能覆盖显式旧记录，不能把单一旧值无依据复制为两个独立的显式测量值。原始记录与已有人工修改不能被旧 Excel 静默覆盖。
+
+### 7.2 迁移策略
+
+与 Task 11 WP8/WP9 合并安排真实数据的**一次正式转换**：V1 → 已使用新 Growth 合同的 V2 副本。不要先在真实 V1 全量清洗、再重新迁移，也不要维持两个可写的正式库。沿用原计划的冻结写入、备份、哨兵、对账、切换和回退保护。
+
+1. 基于最新真实库生成只读全量计划，枚举所有 Batch/Sample/UID、字段和来源；核实真实 Registry 与 Rules Book、索引、Web 快照、pending 提交。没有重新读取原始数据的权限时不得宣称已生成实际迁移计划。
+2. 每个旧记录/字段及关联有明确去向：自动无损转换、用户确认转换、原文保留待确认、已验证的派生信息可重建。记录冲突和转换来源，保留不能再生的原始科研信息。
+3. 历史 Batch 的首次共同生长可在成员/参数一致且有证据时重建一条 Growth；同名参数在 Batch/Sample 的不同值、不同日期、Native/Registry 碰撞不得按固定优先级静默选边。PN122 的日期等须对账确认。
+4. 疑似重复建档的 6/7 Batch、11 Sample 报告口径先复核。相同衬底不证明同一物理对象；当前 Task 11 原设计明确不包含重复样品合并。本稿不授权归并，默认保留所有 UID 与关联。确有物理同一性时单独提出合并计划、资产引用映射、人工批准及验证；未批准不得删除记录。
+5. 先在合成夹具验证完整迁移，再经授权在真实库副本预演。正式迁移须覆盖原定 Task 11 的 Sample 身份、Source 原始字节/文件名/mtime、条件、Result、手工值、Trash、规则等不可替代事实；旧 Plot/Pack 等按已有已确认取舍处理，不借本任务改变。核对源文件哈希、对象数量（批准差异单列）、UID 和引用、参数单位和来源；索引与 Web 由权威重建。
+6. 真实正式切换另行授权。源 V1 作为静态完整安全备份；切换后新库不得由旧版 App 或旧写入路径修改；出现失败依现有迁移回退合同执行，不能将旧备份直接覆盖已有新写入。新库采用明确且可验证的记录 Schema 版本；布局 V2 不自动意味着 Growth 合同已经升级。
+
+[O] 过渡期：原 Task 11 要求 V1 在切换前可继续使用，本轮又要求阻止污染继续发生。建议优先封住已证实会产生冲突的 Registry Apply / 数值刷新等路径（拒绝或只读预览），保留合法日常记录能力；如无法保证正常写入安全，明确待确认/暂存而非写入错误数据。是否暂停特定旧入口、何时切换由负责人确认，不暗中禁用现有功能，不引入长期双写格式。正式 Growth 能力应先在隔离 V2 验证，未通过全部放行条件前不得升级真实库。
+
+## 8. 统一数据消费、英文 UI 与非目标
+
+Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export 使用同一套规范 Tag、单位与 Growth → Sample 关系。详情显示实际各层生长记录，按层/时间组织，不将多层同名 Tag 合并成一个不明确的“当前值”。Web 应发布同一权威的可查询投影；不能靠每个页面自行维护旧中文字段别名来弥补数据契约。Search 应明确匹配到哪一 Growth；Compare 必须明确所比较的生长类型/层或用户选择的范围，不把多个不同工艺值默认为等价；缺失条件不能静默排除并误报覆盖范围。具体 Compare 多层交互设计另行确定；最小验收是单层 Native/Registry/手机样品可按同一字段比较，多层不发生错误比较。
+
+统一英文 Label（例如 Growth Temperature、Front Energy），不要把 ID 或历史中文 Key 直接当 UI 名称。用户输入的自由备注、原文及待确认信息原样可见。无需引入全新的本地化系统。
+
+非目标：重写 Inbox/Workbench 的科学算法、改变 Source 单归属与 Dataset/Plot/Result 合同、建设跨设备直接写入/同步系统、引入通用流程引擎、为每种材料新建独立模型、扩展删除/合并权限、修复所有 Web UI 问题。已记录 Web `app.js` 搜索时强制展开分组（`searching || state.openGroups.has(prefix)`）的问题，后置独立处理。
+
+## 9. 与现有 V2 计划的衔接及交付
+
+### 9.1 必须更新的现行权威文件
+
+| 现有文件 | 需要的修订 |
+|---|---|
+| `docs/architecture/spinlab/execution/SKELETON.md` | 修订 Batch 定义、生长归属、Growth 关系和 V2 权威位置；保留 UID、单写者、资产依赖等不受影响的不变量。避免新旧定义同时有效。 |
+| `.../execution/design-10-storage-v2.md` §2.2、10B | 从“Batch 单组生长字段 + NewSampleFormSchema 为物理定义”改为“独立 Tag Dictionary + Batch 内 Growth 单权威 + 参与 UID”。10B 已合并的实现不等于新合同已实现。 |
+| `.../execution/brief-8-phone-new-sample.md` / `design-8-phone-new-sample.md` | 保留桌面正式写入、幂等、待收；明确本次设计有意扩展旧 Task 8 的“不编辑已有样品”边界，增加 Add Layer/Edit 请求能力。 |
+| `.../execution/design-11-v2-migration-readiness.md` §3–§7 / WP8、WP9 | 将 Growth 清洗、参与关系、默认来源、歧义对账、旧 pending、消费者适配列为正式迁移前置条件。保留真实迁移独立授权。 |
+| `.../library/contracts/spinlab-g0-identity-association-v1.4.md` | 作为历史候审/身份保护参考，不直接改写冻结历史。明确继续保留 UID、明确创建意图、保守对账及旧引用保护；不借新增 Growth 重启整个身份重构。 |
+
+实际任务板及最新未合并 PR 在执行前重新核对；本次未能从 `docs/TASK_BOARD.md` 获取可读内容，不虚构其状态。以当前权威文档和已确认任务计划为准，更新既有文档而非长期再维护一份并行总架构。
+
+### 9.2 建议交付顺序
+
+| 阶段 | 范围 / 验收边界 |
+|---|---|
+| Design | 独立审核本稿；冻结 Tag 定义与旧合同修订点，确认 V1 过渡措施。只改必要设计文档。 |
+| A：基础 | Tag Dictionary、Growth 模型、统一归一化/校验与提交边界；利用隔离库证明 Native/Registry/直接 Store 等同义输入输出一致，并封住非规范写入。 |
+| B：首个完整消费者 | Rules Book Growth Type、Desktop/HTML New Sample、Edit/Add Layer、英文 Detail、Search/Compare 与 Web 投影；按真实消费需求复用，不为 UI 额外建第二套语义。若改动过大可按完整可验收能力分开交付。 |
+| C：迁移 | 在 Task 11 WP8 内增加 Growth 迁移预检、冲突报告、合成夹具和恢复证明；WP9 经授权副本预演、人工核实、正式切换。 |
+| D：收口 | 确认只有一个当前权威、清理已不需要的旧字段/消费者兼容分支，完成原有 Task 11 放行后再恢复后置工作；单独登记 PN 展开收起 UI 缺陷。 |
+
+现有 WP1–WP7 测量/Workbench 公共基础可按依赖继续，避免无关改动；不得在缺少新 Growth 合同、消费者适配、WP0/WP8 等原有迁移条件时切换真实 Library。考虑 PR Bot 的审查容量，交付按完整可验收功能划分，不将整个项目打进一个超大 PR；也不机械为每个小模块创建 PR。具体 PR 数、基线、并行范围由执行时任务板和独立审查决定。
+
+## 10. 验收矩阵（必须可重复验证）
+
+| ID | 必须提供的证据 |
+|---|---|
+| AC1 | Desktop / HTML / Excel 表达同一个 PLD 生长事实时，标准字段、类型、单位和关系语义一致；身份与来源标记不要求字节相同。 |
+| AC2 | mTorr 单位变体、kΩ、能量三分量、不同预打/生长频率、历史脉冲厚度、缺省衰减镜的正反例；未知/歧义原文保留，非有限值、非法整数、冲突别名不能悄悄通过。 |
+| AC3 | Rules Book 选择 PLD/Sputtering 动态生成对应表单；修改配置不重写或隐藏历史值；系统 Label 英文，用户原文保留。无第二套 PLD 字段 switch 作为语义权威。 |
+| AC4 | 创建 A/B/C 三个 Sample 共用 SRO Growth，再只向 A/B 追加 Co：只新增一次 Growth，C 不受影响；重启、Web 与桌面一致；共享参数 Edit 正确提示影响范围。 |
+| AC5 | 手机离线/重发/重复拉取、过期编辑、错误 UID、已删除/非本 Batch 目标、失败注入：不能重复生长、覆盖较新的记录或留下部分提交；明确状态，不丢用户原始输入。 |
+| AC6 | 底层直接写入和 Registry 刷新不能绕过契约；Notes/Result/Trash 等已存在入口不抹掉新字段或不相关科学事实。索引/Export 不是独立可写权威。 |
+| AC7 | 旧 V1 合成多来源数据迁移到新 V2，字段对账、时间精度、原文/默认来源、UID 与 Source 关联完整；重复候选不自动合并。存在未裁决冲突时明确阻塞相应提交/放行。 |
+| AC8 | 单层同语义样品可正确搜索与比较；多层数据不会被错误扁平化、单位误读或静默排除；显示配置不影响科研数据。测量/分析原有回归不退化。 |
+| AC9 | 真实库预演和正式迁移分别授权；备份/恢复、原始文件与必要人工事实的逐项证据，迁移前后完整性可核对。未执行真实验证必须明确披露，不用合成测试替代。 |
+
+## 11. 尚待处理的问题（不重复询问已确认事项）
+
+- [O] 历史异常中的具体日期冲突、重复 Sample 物理同一性、Sputtering 借用表头和未知层序：依据全量预览逐项给出可确认证据；不预先猜测，不必阻塞基础设计。
+- [O] 旧单个频率字段适用范围、带两种能量数值的非典型历史文本、衰减镜片数等超出 Boolean 的原文保留，须按具体记录判定。已确认的 2 Hz/无衰减镜默认不重新讨论。
+- [O] V1 过渡期风险控制与实际切换时机；Sputtering 可用字段的实验室具体语义；多层 Compare 的选择交互。实施时按真实使用需要确定，避免提前建设通用平台。
+
+## 12. 证据索引与设计限制
+
+- 本地审计报告：`spinlab_library_audit_report.md`，§A–I（用户提供，2026-11-30）；真实数量及风险为报告结论，未独立复验。
+- [SKELETON.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/SKELETON.md) §Batch 与 Sample、Storage V2、K5。
+- [design-10-storage-v2.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/design-10-storage-v2.md#L55-L65) §2.2。
+- [design-11-v2-migration-readiness.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/design-11-v2-migration-readiness.md) §0、§4、WP8/WP9。
+- [brief-8-phone-new-sample.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/brief-8-phone-new-sample.md#L10-L52) 原手机提交合同。
+- 代码证据：`Library/NewSampleFields.swift`（固定字段、频率默认），`Library/NewSampleFormSchema.swift`（表单定义），`Library/NativeSampleCreationService.swift`（§250–295 Registry 分支），`Library/LibraryRegistryParser.swift`（§267–386 数值提取及单位），`Library/LibraryStore+Drawers.swift`（§538–573 持久化），`Registry/RegistryGrowthEnergyMapper.swift` 与 `RegistryGrowthPulseMapper.swift`（可复用语义映射），`Features/Library/LibraryViewComputationService.swift`（§30–83 字段展示），`Resources/WebLibraryTemplate/app.js`、`compare.js`、`scripts/web_library_export/builders.py`（Web 消费）。
+
+本稿是基于用户决策及 GitHub 固定基线的静态架构研究；建议的 `batch.json.growths`、ID 形态、Tag 拼写、交付分组均未实施。没有运行 GUI、没有读取或改变真实 Library、没有提交 GitHub PR。独立 Design 审查应核对当前生产调用链、已有安全约束和具体迁移证据，而非把本文当成通过验收的实现。
