@@ -476,9 +476,9 @@ struct SearchWorkspaceSectionView: View {
                     Text("Numeric Conditions")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    numericInputRow(label: "氧压", text: $oxygenText, toleranceText: $oxygenToleranceText)
-                    numericInputRow(label: "生长温度", text: $temperatureText, toleranceText: $temperatureToleranceText)
-                    numericInputRow(label: "能量", text: $energyText, toleranceText: $energyToleranceText)
+                    numericInputRow(label: "Oxygen Pressure", text: $oxygenText, toleranceText: $oxygenToleranceText)
+                    numericInputRow(label: "Growth Temperature", text: $temperatureText, toleranceText: $temperatureToleranceText)
+                    numericInputRow(label: "Energy", text: $energyText, toleranceText: $energyToleranceText)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
@@ -536,6 +536,11 @@ struct SearchWorkspaceSectionView: View {
                                         Text(result.sample.displayName)
                                             .font(.subheadline)
                                         Spacer()
+                                        if let layer = result.matchedLayer {
+                                            Text("Layer \(layer)")
+                                                .font(WorkbenchUIStyle.controlHintFont)
+                                                .foregroundStyle(.secondary)
+                                        }
                                         Text("\(result.prefix)/\(result.sample.batchId)")
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)

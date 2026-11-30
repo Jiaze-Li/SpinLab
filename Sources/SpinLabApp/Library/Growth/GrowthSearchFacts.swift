@@ -43,4 +43,25 @@ enum GrowthSearchFacts {
         }
         return sawValue ? false : nil
     }
+
+    struct Condition: Sendable {
+        var tagIDs: [String]
+        var expected: Double
+        var tolerance: Double?
+    }
+
+    /// Index (0-based, record order) of the first layer that satisfies *every* condition on its own values.
+    /// Conditions are never answered by different layers: a Sample with 700 °C in one layer and 200 mTorr
+    /// in another does not match "700 °C and 200 mTorr". A missing value never matches.
+    static func firstLayerSatisfying(_ conditions: [Condition], layers: [[String: Double]]) -> Int? {
+        guard !conditions.isEmpty else { return nil }
+        return layers.firstIndex { layer in
+            conditions.allSatisfy { condition in
+                condition.tagIDs.contains { tag in
+                    guard let actual = layer[tag] else { return false }
+                    return abs(actual - condition.expected) <= max(condition.tolerance ?? 0, 1e-9)
+                }
+            }
+        }
+    }
 }

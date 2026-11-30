@@ -133,7 +133,8 @@ function normalizeNumericUnit(unit) {
   if (compact === "c" || compact === "°c") {
     return "c";
   }
-  if (compact === "mt") {
+  if (compact === "mt" || compact === "mtorr") {
+    // Standard Growth displays "200 mTorr"; the query vocabulary stays "200mt".
     return "mt";
   }
   if (compact === "mj") {

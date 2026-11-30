@@ -146,6 +146,15 @@ struct LibraryViewComputationService {
         return sampleHighlights + batchHighlights
     }
 
+    /// The growth filters as Tag conditions (empty when none is set).
+    func growthConditions(_ filters: LibrarySearchFilters) -> [GrowthSearchFacts.Condition] {
+        var result: [GrowthSearchFacts.Condition] = []
+        if let v = filters.oxygen { result.append(.init(tagIDs: ["oxygenPressure"], expected: v, tolerance: filters.oxygenTolerance)) }
+        if let v = filters.temperature { result.append(.init(tagIDs: ["growthTemperature"], expected: v, tolerance: filters.temperatureTolerance)) }
+        if let v = filters.energy { result.append(.init(tagIDs: ["frontEnergy", "laserOutputEnergy"], expected: v, tolerance: filters.energyTolerance)) }
+        return result
+    }
+
     /// `growthLayers`: per-layer numeric Tag values of the Sample's Growth records (V2). When given, the growth
     /// filters match per layer on Tag IDs and the old Batch/Sample numerics are not consulted.
     func matchesSearch(sample: LibrarySample, batch: LibraryBatch? = nil, filters: LibrarySearchFilters, growthLayers: [[String: Double]]? = nil) -> Bool {
@@ -200,25 +209,28 @@ struct LibraryViewComputationService {
             return nil
         }
 
-        func growthMatches(tagIDs: [String], legacyKeys: [String], expected: Double, tolerance: Double?) -> Bool {
-            if let growthLayers {
-                return GrowthSearchFacts.matches(tagIDs: tagIDs, expected: expected, tolerance: tolerance, layers: growthLayers) ?? false
+        if let growthLayers {
+            // Standard Growth: all growth conditions must hold in ONE layer (never mixed across layers).
+            let conditions = growthConditions(filters)
+            if !conditions.isEmpty,
+               GrowthSearchFacts.firstLayerSatisfying(conditions, layers: growthLayers) == nil {
+                return false
             }
-            return numericMatches(growthNumeric(legacyKeys), expected: expected, tolerance: tolerance)
+            return true
         }
 
         if let oxygen = filters.oxygen,
-           !growthMatches(tagIDs: ["oxygenPressure"], legacyKeys: NumericFieldOrder.oxygenFilterKeys, expected: oxygen, tolerance: filters.oxygenTolerance) {
+           !numericMatches(growthNumeric(NumericFieldOrder.oxygenFilterKeys), expected: oxygen, tolerance: filters.oxygenTolerance) {
             return false
         }
 
         if let temperature = filters.temperature,
-           !growthMatches(tagIDs: ["growthTemperature"], legacyKeys: NumericFieldOrder.temperatureFilterKeys, expected: temperature, tolerance: filters.temperatureTolerance) {
+           !numericMatches(growthNumeric(NumericFieldOrder.temperatureFilterKeys), expected: temperature, tolerance: filters.temperatureTolerance) {
             return false
         }
 
         if let energy = filters.energy,
-           !growthMatches(tagIDs: ["frontEnergy", "laserOutputEnergy"], legacyKeys: NumericFieldOrder.energyFilterKeys, expected: energy, tolerance: filters.energyTolerance) {
+           !numericMatches(growthNumeric(NumericFieldOrder.energyFilterKeys), expected: energy, tolerance: filters.energyTolerance) {
             return false
         }
 

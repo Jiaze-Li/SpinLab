@@ -37,4 +37,23 @@ struct GrowthSearchFactsTests {
         let onlyCo = [["sputterPower": 40.0]]
         #expect(!SearchWorkflowMeasurementsUseCase.numericTermsSatisfied([(value: 100, field: "氧压", fallbackToken: "100mt")], sampleNumericTags: [:], tokens: [], growthLayers: onlyCo))
     }
+
+    @Test("Several conditions must hold in one layer; mixed-layer samples do not match and the matched layer is reported")
+    func singleLayerConditions() {
+        let layers: [[String: Double]] = [["growthTemperature": 700, "oxygenPressure": 100], ["growthTemperature": 650, "oxygenPressure": 200]]
+        let both700and200 = [GrowthSearchFacts.Condition(tagIDs: ["growthTemperature"], expected: 700, tolerance: 1),
+                             GrowthSearchFacts.Condition(tagIDs: ["oxygenPressure"], expected: 200, tolerance: 1)]
+        #expect(GrowthSearchFacts.firstLayerSatisfying(both700and200, layers: layers) == nil)
+        let second = [GrowthSearchFacts.Condition(tagIDs: ["growthTemperature"], expected: 650, tolerance: 1),
+                      GrowthSearchFacts.Condition(tagIDs: ["oxygenPressure"], expected: 200, tolerance: 1)]
+        #expect(GrowthSearchFacts.firstLayerSatisfying(second, layers: layers) == 1)
+        #expect(GrowthSearchFacts.firstLayerSatisfying([], layers: layers) == nil)
+        // Library filter uses the same rule.
+        let sample = LibrarySample(id: "s", displayName: "PN1", batchId: "PN1", substrateRaw: "", substrateDisplay: "", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date())
+        var filters = LibrarySearchFilters(batchText: "", substrateText: "", keywordText: "", oxygen: 200, temperature: 700, energy: nil,
+                                           oxygenTolerance: 1, temperatureTolerance: 1, energyTolerance: nil)
+        #expect(!LibraryViewComputationService().matchesSearch(sample: sample, filters: filters, growthLayers: layers))
+        filters.temperature = 650
+        #expect(LibraryViewComputationService().matchesSearch(sample: sample, filters: filters, growthLayers: layers))
+    }
 }

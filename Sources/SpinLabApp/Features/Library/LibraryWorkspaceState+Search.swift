@@ -62,8 +62,15 @@ extension LibraryWorkspaceState {
             guard let record else { return nil }
             return GrowthSearchFacts.layerNumbers(forSampleUID: sample.sampleUID ?? sample.id, in: record)
         }
-        searchMatchedResults = allExistingDrawerSamples(appState).filter {
-            service.matchesSearch(sample: $0.sample, batch: batchesByID[$0.sample.batchId], filters: filters, growthLayers: layers(for: $0.sample))
+        let conditions = service.growthConditions(filters)
+        searchMatchedResults = allExistingDrawerSamples(appState).compactMap { item in
+            let sampleLayers = layers(for: item.sample)
+            guard service.matchesSearch(sample: item.sample, batch: batchesByID[item.sample.batchId], filters: filters, growthLayers: sampleLayers) else { return nil }
+            var matched = item
+            if let sampleLayers, let index = GrowthSearchFacts.firstLayerSatisfying(conditions, layers: sampleLayers) {
+                matched.matchedLayer = index + 1
+            }
+            return matched
         }
         searchHasExecuted = true
         reconcileSearchPreview(appState: appState)
