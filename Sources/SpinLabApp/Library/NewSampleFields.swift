@@ -166,6 +166,34 @@ struct NewSampleFields: Codable, Equatable, Sendable {
         return .success(drafts)
     }
 
+    /// Drafts for the Growth-contract path (V2): batch and substrates only. Every growth value is carried by the
+    /// Growth form (`GrowthFormDefinition`), never by Sample/Batch fields, so nothing growth-shaped is built here.
+    func makeSubstrateOnlyDrafts(
+        sampleUID: String,
+        choices: NativeSampleSubstrateChoices,
+        displayName: String? = nil
+    ) -> Result<[CreateNativeSampleDraft], CreateNativeSampleError> {
+        let batchId = batch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !batchId.isEmpty else { return .failure(.invalidInput("Batch is required.")) }
+        let first = Substrate(treatment: substrateTreatment, material: substrateMaterial, orientation: substrateOrientation)
+        let extras = extraSubstrates.filter { !$0.isEmpty }
+        var drafts: [CreateNativeSampleDraft] = []
+        for (index, substrate) in ([first] + extras).enumerated() {
+            guard let text = choices.composeDescription(material: substrate.material, orientation: substrate.orientation, treatment: substrate.treatment) else {
+                return .failure(.invalidInput("Substrate material and orientation are required."))
+            }
+            var metadata: [String: String] = [:]
+            for (key, value) in [("purpose", purpose), ("note", note)] {
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { metadata[key] = trimmed }
+            }
+            drafts.append(CreateNativeSampleDraft(
+                batchId: batchId, substrateDescription: text, displayName: extras.isEmpty ? displayName : nil,
+                metadata: metadata, sampleUID: Self.sampleUID(base: sampleUID, index: index)))
+        }
+        return .success(drafts)
+    }
+
     private func makeDraft(
         substrate: Substrate,
         sampleUID: String,

@@ -29,6 +29,10 @@ struct CreateNativeSampleSheetView: View {
     @State private var rheedTexts: [String: String] = [:]
     @State private var showsRheed: Bool = false
     @State private var errorMessage: String? = nil
+    /// V2 Libraries: the first Growth is a dynamic form (Tag Dictionary + Growth Type), one operation per form.
+    @State private var growthTypeID: String = GrowthTypeID.pld
+    @State private var growthInputs: [String: String] = [:]
+    @State private var growthOperationID: String = UUID().uuidString.lowercased()
     @State private var isSaving: Bool = false
     /// Fixed when the form opens so a repeated submit returns the same sample instead of creating another.
     @State private var pendingSampleUID: String = NativeSampleCreationService.makeSampleUID()
@@ -120,8 +124,23 @@ struct CreateNativeSampleSheetView: View {
         return !existingBatchReadOnlyCells(existingBatch).isEmpty
     }
 
+    private var usesGrowthContract: Bool { appState.isV2LibraryLayout }
+    private var growthRulesResult: Result<GrowthRules, Error> { appState.growthRulesResult() }
+    private var growthDefinition: GrowthFormDefinition? {
+        guard case let .success(rules) = growthRulesResult else { return nil }
+        return appState.growthFormDefinition(typeID: growthTypeID, rules: rules)
+    }
+    private var growthRequiredMissing: Bool {
+        guard let definition = growthDefinition else { return true }
+        return definition.fields.contains { $0.isRequired && (growthInputs[$0.tagID] ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
     private var isCreateDisabled: Bool {
-        effectiveBatchId.isEmpty ||
+        if usesGrowthContract {
+            return effectiveBatchId.isEmpty || newBatchNumberIsInvalid || growthRequiredMissing
+                || substrateDescription == nil || hasHalfFilledExtraRow || isSaving
+        }
+        return effectiveBatchId.isEmpty ||
         newBatchNumberIsInvalid ||
         (!usesReadOnlyExistingBatchGrowth && growthMaterial.isEmpty) ||
         substrateDescription == nil ||
@@ -301,6 +320,9 @@ struct CreateNativeSampleSheetView: View {
 
                 // Growth: editable for a new batch (or legacy V1 batch without recorded growth info);
                 // read-only from the batch when adding to an existing batch that already has growth info.
+                if usesGrowthContract {
+                    growthContractBox
+                } else {
                 GroupBox {
                     VStack(alignment: .leading, spacing: AppSpacing.md) {
                         if usesReadOnlyExistingBatchGrowth, let batch = existingBatch {
@@ -321,6 +343,7 @@ struct CreateNativeSampleSheetView: View {
                 } label: {
                     Text(usesReadOnlyExistingBatchGrowth ? "Growth (from existing batch)" : "Growth")
                         .font(AppFontScale.groupHeader)
+                }
                 }
 
                 // Error banner if any
@@ -360,6 +383,65 @@ struct CreateNativeSampleSheetView: View {
         }
         .onAppear {
             setupInitialState()
+            if usesGrowthContract { growthInputs = growthDefinition?.initialInputs ?? [:] }
+        }
+    }
+
+    @ViewBuilder
+    private var growthContractBox: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                switch growthRulesResult {
+                case let .failure(error):
+                    Text("The Rules Book Growth configuration is invalid: \(error.localizedDescription)")
+                        .font(WorkbenchUIStyle.controlValueFont).foregroundStyle(WorkbenchUIStyle.errorColor)
+                case let .success(rules):
+                    HStack(spacing: AppSpacing.md) {
+                        Text("Growth Type").font(WorkbenchUIStyle.controlLabelFont)
+                        Picker("", selection: $growthTypeID) {
+                            ForEach(GrowthFormDefinition.availableTypes(rules: rules), id: \.id) { Text($0.label).tag($0.id) }
+                        }
+                        .labelsHidden().fixedSize()
+                        .accessibilityIdentifier("CreateSampleSheet.GrowthTypePicker")
+                        .onChange(of: growthTypeID) { _, _ in growthInputs = growthDefinition?.initialInputs ?? [:] }
+                    }
+                    if let definition = growthDefinition {
+                        GrowthFormFieldsView(definition: definition, inputs: $growthInputs, idPrefix: "CreateSampleSheet.Growth")
+                        if existingBatch != nil {
+                            Text("This growth applies only to the samples created now; earlier growths in this batch are not changed.")
+                                .font(WorkbenchUIStyle.controlHintFont)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(AppSpacing.md)
+        } label: {
+            Text("First growth").font(AppFontScale.groupHeader)
+        }
+    }
+
+    private func createSampleWithGrowth() {
+        guard case let .success(rules) = growthRulesResult, let definition = growthDefinition else { return }
+        var fields = NewSampleFields()
+        fields.batch = effectiveBatchId
+        let first = resolvedSubstrate(substrateRows[0])
+        fields.substrateTreatment = first.treatment
+        fields.substrateMaterial = first.material
+        fields.substrateOrientation = first.orientation
+        fields.extraSubstrates = substrateRows.dropFirst().map(resolvedSubstrate)
+        let drafts: [CreateNativeSampleDraft]
+        switch fields.makeSubstrateOnlyDrafts(sampleUID: pendingSampleUID, choices: substrateChoices) {
+        case let .success(made): drafts = made
+        case let .failure(error): errorMessage = error.localizedDescription; return
+        }
+        isSaving = true
+        defer { isSaving = false }
+        let request = FirstGrowthRequest(operationID: growthOperationID, growthTypeID: growthTypeID,
+                                         fields: definition.rawFields(from: growthInputs))
+        switch appState.createNativeSamplesWithGrowth(drafts: drafts, growth: request, rules: rules) {
+        case .success: isPresented = false
+        case let .failure(error): errorMessage = error.localizedDescription
         }
     }
 
@@ -531,6 +613,7 @@ struct CreateNativeSampleSheetView: View {
     private func createSample() {
         guard !isSaving else { return }
         errorMessage = nil
+        if usesGrowthContract { createSampleWithGrowth(); return }
 
         let fields: NewSampleFields
         do {

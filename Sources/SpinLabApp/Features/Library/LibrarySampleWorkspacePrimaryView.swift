@@ -15,6 +15,7 @@ struct LibrarySampleWorkspacePrimaryView: View {
     @State private var isMenuPresented = false
     @State private var isShowingCreateSampleSheet = false
     @State private var isShowingEditBatchSheet = false
+    @State private var isShowingBatchGrowthSheet = false
 
     private var lib: LibraryFeatureStore { appState.library }
 
@@ -63,6 +64,11 @@ struct LibrarySampleWorkspacePrimaryView: View {
                 initialBatchId: batchIdentity?.batchId
             )
         }
+        .sheet(isPresented: $isShowingBatchGrowthSheet) {
+            if let batchId = batchIdentity?.batchId {
+                BatchGrowthSheetView(isPresented: $isShowingBatchGrowthSheet, batchID: batchId, samples: batchSamples)
+            }
+        }
         .sheet(isPresented: $isShowingEditBatchSheet) {
             if let batchId = batchIdentity?.batchId,
                let batch = lib.libraryExistingBatchesByID[batchId] {
@@ -88,6 +94,16 @@ struct LibrarySampleWorkspacePrimaryView: View {
                 if let batchId = batchIdentity?.batchId,
                    lib.libraryExistingBatchesByID[batchId] != nil,
                    !lib.isLibraryReadOnly {
+                    if appState.isV2LibraryLayout {
+                        Button {
+                            isShowingBatchGrowthSheet = true
+                        } label: {
+                            Label("Growth", systemImage: "slider.horizontal.3")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("SampleWorkspace.GrowthButton")
+                    } else {
                     Button {
                         isShowingEditBatchSheet = true
                     } label: {
@@ -96,6 +112,7 @@ struct LibrarySampleWorkspacePrimaryView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .accessibilityIdentifier("SampleWorkspace.EditBatchButton")
+                    }
                 }
                 Button {
                     isShowingCreateSampleSheet = true

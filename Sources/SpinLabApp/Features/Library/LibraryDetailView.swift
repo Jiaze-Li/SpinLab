@@ -117,6 +117,11 @@ struct LibraryDetailView: View {
                                 )
                             }
 
+                            if appState.isV2LibraryLayout {
+                                SampleGrowthLayersSection(sample: sample)
+                                    .id(sample.id)
+                            }
+
                             Divider()
                             sampleNotesSection(for: sample)
 
