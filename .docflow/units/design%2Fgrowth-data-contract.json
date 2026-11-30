@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T12:54:40.333Z",
+  "updatedAt": "2026-11-30T13:02:49.480Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -9,7 +9,7 @@
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
     "current": "design: record C14/C15 as confirmed; clarify historical thickness as growth pulses",
-    "next": "Design review decides how to keep a single rule source and whether to take Excel sample registration offline.",
+    "next": "Jack 验收 Growth 数据合同设计稿（含规则唯一来源与 Registry 预填方案）；通过后决定是否进入正式 review",
     "history": [
       {
         "at": "2026-11-30T17:06:19+08:00",
