@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T11:15:54.612Z",
+  "updatedAt": "2026-11-30T11:15:56.680Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -76,7 +76,7 @@
       "title": "design(library): unified growth data contract and ingestion boundary",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/251",
       "merged": false,
-      "updatedAt": "2026-11-30T09:06:27Z"
+      "updatedAt": "2026-11-30T11:15:45Z"
     },
     "completed": null,
     "outcome": null
