@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T09:06:30.139Z",
+  "updatedAt": "2026-11-30T09:06:36.097Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -8,12 +8,20 @@
     "task": "Development branch: design/growth-data-contract",
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
-    "current": "docs: record confirmed data governance principles in SKELETON.md",
+    "current": "docs: record confirmed data governance principles in design-growth-data-contract.md",
     "next": "",
     "history": [
       {
         "at": "2026-11-30T17:06:19+08:00",
         "text": "design: propose unified growth data contract and ingestion boundary"
+      },
+      {
+        "at": "2026-11-30T17:06:22+08:00",
+        "text": "docs: record confirmed data governance principles in SKELETON.md"
+      },
+      {
+        "at": "2026-11-30T17:06:26+08:00",
+        "text": "docs: record confirmed data governance principles in brief-4-parameters.md"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "design/growth-data-contract",
         "timestamp": "2026-11-30T17:06:19+08:00",
         "message": "docs: record confirmed data governance principles in SKELETON.md"
+      },
+      {
+        "sha": "c5daae9d64e9669a601acdc0f56c878b4c89fcbb",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T17:06:22+08:00",
+        "message": "docs: record confirmed data governance principles in brief-4-parameters.md"
+      },
+      {
+        "sha": "e25a39dddf966db45c7b4d55669430b195158812",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T17:06:26+08:00",
+        "message": "docs: record confirmed data governance principles in design-growth-data-contract.md"
       }
     ],
     "pr": {
