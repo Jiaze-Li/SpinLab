@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:30:42.293Z",
+  "updatedAt": "2026-11-30T15:35:32.133Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -9,7 +9,7 @@
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
     "current": "Registry rows only pre-fill New Sample in a V2 Library, with a PN122-style existing-sample hint",
-    "next": "继续阶段 B：手机页面的新建、追加、编辑，Registry 预填，然后是搜索比较和网页导出",
+    "next": "继续阶段 B：搜索、比较、工作台生长参数搜索和网页导出统一读取标准生长记录，然后补文档和桌面/网页真实验收",
     "history": [
       {
         "at": "2026-11-30T22:48:43+08:00",
