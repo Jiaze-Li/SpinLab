@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:09:49.902Z",
+  "updatedAt": "2026-11-30T15:10:04.369Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Add shared Growth form definition and Growth Type configuration to the Rules Book",
+    "current": "Add desktop New Sample first-growth form, Add Layer, Edit Growth and layered Detail",
     "next": "继续阶段 B：手机页面的新建、追加、编辑，Registry 预填，然后是搜索比较和网页导出",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-11-30T23:02:09+08:00",
         "text": "Create new Samples and their shared first Growth as one recoverable step"
+      },
+      {
+        "at": "2026-11-30T23:09:46+08:00",
+        "text": "Add shared Growth form definition and Growth Type configuration to the Rules Book"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-11-30T23:02:09+08:00",
         "message": "Add shared Growth form definition and Growth Type configuration to the Rules Book"
+      },
+      {
+        "sha": "bde8f00966c8ad2ade1d9df927d8c66ec0accb00",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-11-30T23:09:46+08:00",
+        "message": "Add desktop New Sample first-growth form, Add Layer, Edit Growth and layered Detail"
       }
     ],
     "pr": {
