@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T12:32:20.846Z",
+  "updatedAt": "2026-11-30T12:35:56.962Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/growth-data-contract",
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
-    "current": "docs: clarify rule-authority wording, option A conflict with V1 decisions, AC11 placement",
+    "current": "design: clarify rules file version upgrade at WP9",
     "next": "Design review decides how to keep a single rule source and whether to take Excel sample registration offline.",
     "history": [
       {
@@ -50,6 +50,22 @@
       {
         "at": "2026-11-30T20:32:05+08:00",
         "text": "docs: record stale Sample-level numeric diff as evidence for single growth authority"
+      },
+      {
+        "at": "2026-11-30T20:34:18+08:00",
+        "text": "docs: clarify rule-authority wording, option A conflict with V1 decisions, AC11 placement"
+      },
+      {
+        "at": "2026-11-30T20:35:10+08:00",
+        "text": "design: converge rule authority and Registry registration into proposed design v0.2"
+      },
+      {
+        "at": "2026-11-30T20:35:29+08:00",
+        "text": "design: address review round 1 on rule authority and Registry prefill design"
+      },
+      {
+        "at": "2026-11-30T20:35:43+08:00",
+        "text": "design: settle rules file versioning and seeding scope (review round 2)"
       }
     ],
     "commits": [
@@ -118,6 +134,30 @@
         "branch": "design/growth-data-contract",
         "timestamp": "2026-11-30T20:32:05+08:00",
         "message": "docs: clarify rule-authority wording, option A conflict with V1 decisions, AC11 placement"
+      },
+      {
+        "sha": "68a08ec8ba369fae42d9ad6cf99a386baf28a754",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T20:34:18+08:00",
+        "message": "design: converge rule authority and Registry registration into proposed design v0.2"
+      },
+      {
+        "sha": "0903d0724512df37c57aa463a1335afff8a02840",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T20:35:10+08:00",
+        "message": "design: address review round 1 on rule authority and Registry prefill design"
+      },
+      {
+        "sha": "1179b0da9a89a1f2412c0c02ec0a527c63c149e0",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T20:35:29+08:00",
+        "message": "design: settle rules file versioning and seeding scope (review round 2)"
+      },
+      {
+        "sha": "8e8a0806777a9a40bdb0a35f797ff5ae8a78be3f",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T20:35:43+08:00",
+        "message": "design: clarify rules file version upgrade at WP9"
       }
     ],
     "pr": {
