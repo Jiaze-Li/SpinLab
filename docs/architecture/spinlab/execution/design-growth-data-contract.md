@@ -156,6 +156,8 @@ Desktop 与 HTML 共用发布的表单定义和字段提交契约，分别渲染
 - App 启动时的 `RulesBootstrapper` 会把内置规则中缺失的字段合并进用户 Rules Book（2026-10-12 日志可见 `merged missing fields into library_import_rules.json`）。这个机制本身就是两份规则会逐渐漂移的来源。
 - 这与 §1 中“296 个 Sample 的历史 `厚度` 实为脉冲数”是同一根因：表头到科研字段的映射没有单一权威。
 
+同类遗留（本地只读观察）：Task 10b 之后 Registry 解析让 Sample 的数值字段保持为空、生长数值只落在 Batch 上，但 Registry 同步对比仍逐字段比较 Sample 层数值，因此 312 个仍带旧 Sample 层数值的老样品全部被判为“已改动”（形如 `氧压 50 mT -> ∅`），待应用队列全黄；确认应用会清空这些旧值。这说明“生长数值只有 Batch 一个权威”落地后，旧的 Sample 层数值与消费它的路径没有一并收敛，实施与迁移须逐一清点（AC6/AC11）。该对比缺陷已另开小 PR 单独修正，不属于本设计 PR。
+
 [D] 设计阶段需明确：Registry 表头 → Tag 的映射归并入 §5 的 Growth Type 配置，Tag Dictionary 仍由代码/受版本控制的 Schema 持有（C1/C2）；`library_import_rules.json` 中的 `numericKeyAliases` 不再作为独立的第二份定义，而是被该唯一来源取代或由其生成；明确内置规则与用户 Rules Book 的关系（谁是真相、谁只是默认种子、种子是否还能写回用户文件）、已有 Rules Book 的一次性迁移与备份。收敛方式在设计审查中决定，不预设。
 
 ## 6. 统一入库边界
