@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T09:06:48.234Z",
+  "updatedAt": "2026-11-30T11:15:54.612Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/growth-data-contract",
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
-    "current": "docs: record confirmed data governance principles in design-growth-data-contract.md",
+    "current": "docs: fold round 2 review wording into growth data contract design",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-11-30T17:06:26+08:00",
         "text": "docs: record confirmed data governance principles in brief-4-parameters.md"
+      },
+      {
+        "at": "2026-11-30T19:15:22+08:00",
+        "text": "docs: record confirmed data governance principles in design-growth-data-contract.md"
+      },
+      {
+        "at": "2026-11-30T19:15:41+08:00",
+        "text": "docs: revise growth data contract design after independent review round 1"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "design/growth-data-contract",
         "timestamp": "2026-11-30T17:06:26+08:00",
         "message": "docs: record confirmed data governance principles in design-growth-data-contract.md"
+      },
+      {
+        "sha": "87bb0ae0cf765d73cc746e04d165f477866ad292",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T19:15:22+08:00",
+        "message": "docs: revise growth data contract design after independent review round 1"
+      },
+      {
+        "sha": "0c171b84964d2f40d615c8cb89109a6326146d39",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T19:15:41+08:00",
+        "message": "docs: fold round 2 review wording into growth data contract design"
       }
     ],
     "pr": {
