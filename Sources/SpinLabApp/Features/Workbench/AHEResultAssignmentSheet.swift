@@ -218,8 +218,15 @@ struct AHEResultAssignmentSheet: View {
         }
         let first = candidates[0]
         do {
-            let sample = try resolved.service.resolveV1AssignmentTarget(
-                batchID: first.sourceBatchID, sampleKey: first.sourceSampleKey, rootURL: resolved.rootURL)
+            let sample: LibrarySample
+            if let uid = first.sourceSampleUID, let datasetID = first.sourceDatasetID, let revision = first.sourceDatasetRevision {
+                // A standard input is bound by Sample UID and Dataset revision, never by a name.
+                sample = try resolved.service.resolveV2AssignmentTarget(
+                    sampleUID: uid, datasetID: datasetID, datasetRevision: revision, rootURL: resolved.rootURL)
+            } else {
+                sample = try resolved.service.resolveV1AssignmentTarget(
+                    batchID: first.sourceBatchID, sampleKey: first.sourceSampleKey, rootURL: resolved.rootURL)
+            }
             switch resolved.service.loadCatalog(rootURL: resolved.rootURL) {
             case .missing:
                 context = Context(service: resolved.service, rootURL: resolved.rootURL, sample: sample,
@@ -249,6 +256,13 @@ struct AHEResultAssignmentSheet: View {
         }
     }
 
+    /// Set only for a standard input: re-verified against the live Library right before the write.
+    private var v2Binding: ResultWriteGuard.V2Binding? {
+        guard let first = candidates.first, let uid = first.sourceSampleUID,
+              let datasetID = first.sourceDatasetID, let revision = first.sourceDatasetRevision else { return nil }
+        return ResultWriteGuard.V2Binding(sampleUID: uid, datasetID: datasetID, datasetRevision: revision)
+    }
+
     private func confirm() {
         guard canConfirm, let context,
               let definition = selectedDefinition, let value = conversion?.writableValue else { return }
@@ -266,7 +280,8 @@ struct AHEResultAssignmentSheet: View {
                     rootURL: context.rootURL,
                     leaseSessionID: context.leaseSessionID,
                     definition: definition,
-                    targetBatchID: context.sample.batchId))
+                    targetBatchID: context.sample.batchId,
+                    v2Binding: v2Binding))
             appState.refreshLibraryAfterResultChange()
             store.noteResultAssigned(metric: metric, definitionLabel: definition.displayLabel, value: value)
             onClose()

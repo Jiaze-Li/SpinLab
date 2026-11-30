@@ -26,6 +26,18 @@ struct AHEPlotSelectionItem: Codable, Hashable, Sendable {
     /// One hit fans out into one `AHEPlotSelectionItem` per channel; all of a hit's channel
     /// selections share this same hitID — the explicit 1-hit-to-many representation.
     var hitID: String
+    /// Set for a standard (V2) Dataset input. Then `sourceFilePath` is empty: the Dataset ID is the
+    /// identity and the Library supplies the data (never a path).
+    var inputRef: WorkbenchInputRef?
+
+    /// Identity of the input behind the series: the Dataset ID for a V2 input, else the source file path.
+    var inputKey: String { inputRef?.stableID ?? sourceFilePath }
+
+    /// File name for messages and summaries.
+    var displayFileName: String {
+        if case let .datasetV2(_, _, _, originalFileName, _)? = inputRef { return originalFileName }
+        return URL(fileURLWithPath: sourceFilePath).lastPathComponent
+    }
 
     init(
         sampleKey: String,
@@ -35,7 +47,8 @@ struct AHEPlotSelectionItem: Codable, Hashable, Sendable {
         workflowID: String = "AHE",
         sampleSubstrate: String = "",
         batchID: String = "",
-        hitID: String = ""
+        hitID: String = "",
+        inputRef: WorkbenchInputRef? = nil
     ) {
         self.sampleKey = sampleKey
         self.sourceFilePath = sourceFilePath
@@ -45,6 +58,7 @@ struct AHEPlotSelectionItem: Codable, Hashable, Sendable {
         self.sampleSubstrate = sampleSubstrate
         self.batchID = batchID
         self.hitID = hitID
+        self.inputRef = inputRef
     }
 }
 

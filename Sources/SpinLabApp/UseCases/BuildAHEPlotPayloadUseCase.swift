@@ -71,7 +71,22 @@ struct BuildAHEPlotPayloadUseCase {
                 stackingPolicy: .uniformGapVertical(gapFraction: minGapFraction)
             )
         )
+        return payloads(
+            plan: plan, fieldUnit: fieldUnit, workflowID: workflowID, workflowDisplayName: workflowDisplayName,
+            title: title, styleParams: styleParams
+        )
+    }
 
+    /// The axis/payload half of `executePayloads`, for a plan already made by `SeriesVisualPlanner`
+    /// (also what redrawing a stored formal Plot uses). Nothing here changes a value.
+    func payloads(
+        plan: SeriesVisualPlan,
+        fieldUnit: MagneticFieldUnit,
+        workflowID: String = "AHE",
+        workflowDisplayName: String = "AHE",
+        title: String,
+        styleParams: [String: String] = [:]
+    ) -> AHEPlotPayloads {
         // Post-correction, the plotted quantity is the anomalous Hall signal R_AHE, not raw
         // R_H — same physical-quantity family as 3ω's R_AHE^{1ω}/R_AHE^{3ω}
         // (WorkbenchPlotDisplayVocabulary.raheCombined). Manifest gets plain text; the

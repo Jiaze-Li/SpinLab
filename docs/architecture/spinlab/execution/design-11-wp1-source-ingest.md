@@ -2,7 +2,7 @@
 
 基线：`main@5f8831a43589c7211a29f33c042beecccc0636b2`，总体设计 [PR #247](https://github.com/Jiaze-Li/SpinLab/pull/247) 已合并。2026-11-28 用户授权基于 #247 开启设计 Draft，随后明确要求避免将工作包机械拆成约 20 个 PR；本 PR #248 扩展为 WP1–WP4 统一设计，按 [design-11 §4.3](design-11-v2-migration-readiness.md#43-pr-交付计划2026-11-28-用户确认) 的八 PR 目标组织交付。
 
-**阶段：设计（#248 已合并）；批次 A（WP1–2）的实施记录见 §5.1（PR #249）。以下「不实施 / 零改动 / 未运行」均指 #248 设计 PR 本身。** 以 [design-11 §4.2 WP1–WP4、§5.1–5.1c](design-11-v2-migration-readiness.md)、[brief-11](brief-11-v2-migration.md)、[SKELETON K5/K7/K12/K13](SKELETON.md) （同时适用 K8–K11）与 [AGENTS](../../../../AGENTS.md) 为合同；不重做 Task 11 总体设计。本页是 WP1–WP4 的统一设计（2026-11-28；已按用户 P1–P4 与「入库/标准化/分析互不调用」决定修订，见 §3.0、§6；独立审查状态见 §8）；不是已实现功能。
+**阶段：设计（#248 已合并）；批次 A（WP1–2，#249 已合并）的实施记录见 §5.1；批次 B（WP3–4）的实施入口见 §5.2。以下「不实施 / 零改动 / 未运行」均指 #248 设计 PR 本身。** 以 [design-11 §4.2 WP1–WP4、§5.1–5.1c](design-11-v2-migration-readiness.md)、[brief-11](brief-11-v2-migration.md)、[SKELETON K5/K7/K12/K13](SKELETON.md) （同时适用 K8–K11）与 [AGENTS](../../../../AGENTS.md) 为合同；不重做 Task 11 总体设计。本页是 WP1–WP4 的统一设计（2026-11-28；已按用户 P1–P4 与「入库/标准化/分析互不调用」决定修订，见 §3.0、§6；独立审查状态见 §8）；不是已实现功能。
 
 ## 1. 统一设计目标与边界（WP1–WP4）
 
@@ -198,6 +198,25 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 - 先核对 §7 与实际调用方，在同一 PR 内分阶段实现并测试：①资产 schema/Source 入库/补录；②独立标准化及表格 codec/三适配器；③Inbox 协调、分目标重试、既有 AFM 自动图恢复、Sample 最小 UI；④回归/故障注入/隔离 GUI。技术步骤不拆为新的 PR、不要求用户逐阶段确认。只在实质合同冲突或无法安全实施时提出具体问题。
 - 原始 Source 与标准化 Dataset 是独立提交单元，协调层负责调用与后续动作；保留现有事务、删除/恢复、AFM 和 V1 行为，避免增加通用任务引擎或重复模块。确保 schema 2→3 的开发/测试库路径与真实 V1 Library 完全隔离；严禁本批读取、修改或迁移真实库。未取得 WP9 单独授权之前，不得触发真实库升级或切换。
 - 按 AGENTS、Deliver 现行工程要求完成实际验证、版本处理、代码审查和交付报告。此为代码实施 PR，不以 no-release 规避版本检查；正式 Library major 与切换批准仍留 WP9，不提前加 major-approved。Task 11 保持未完成。保持 Draft 至完整验收，用户决定合并；不重复创建设计文件或任务看板。
+
+### 5.2 批次 B 实施入口（#249 合并后，2026-11-30）
+
+本决策来自 Jack：授权基于已合并的 #248 设计与 #249 数据基础直接联合实施 WP3–WP4。基线 `main@4e1b789dab4557905b0d0b0a7267e8475b6370dc`（#249 merge）；本节为既有设计的执行入口，不重新启动设计审查、不另拆 WP3 和 WP4 的 PR。
+
+**范围与交付：** 实施 §3.4–§3.6 中 WP3/WP4 相关合同，完整兑现 AC7、AC8、AC2+ 的读取与 Plot 通道隔离负向夹具；保持 AC1–AC6 已交付行为与 AFM/V1 回归。以已实现的 WP1–WP2 API、SQLite schema 3、`measurement_table_v1` 为事实基线，先核实 §7 尚适用的源码问题。按同一 PR 内的阶段逐步建设并验证：
+
+1. **公共查询与读取：** 复用资产关系、上下文、表格 codec 和 AFM 现有读取；目录按 Sample UID、Workflow、条件、有效通道、测量时间等返回稳定身份。区分可保存的 Source、已标准化的 Dataset、当前 Workbench 实际可用的输入；不把 Source-only 或未适配 workflow 冒充可分析数据。未知条件不猜，未知有效通道仅阻止需要该语义的分析；严格防止跨 Sample 通道误读。保留 V1 已有路径与行为，不把 V1 兼容逻辑扩散成第二套公共服务。
+2. **AHE 消费者：** 用真实已标准化的 V2 Dataset 验证来源入口，按 Dataset ID / Source ID / Sample UID 和有效通道正确定位数据。复用现有 AHE 科研算法，不另写分析算法；同一合成夹具的 V1 与 V2 曲线、指标、单位与条件语义逐值对照。列/条件工具只在存在真实重复、行为证据和消费者需要时收敛；不重构所有 workflow。
+3. **正式 Plot：** 以 AHE 为首个非 AFM 曲线图消费者，按 §3.5 的 `xy_curves_plot_v1` 合同建设保存、替换、查询、重开、导出与依赖保护，复用既有渲染/资产提交/更新/删除机制。多通道同 Dataset 的输入身份、revision 绑定及重复输入、stale 和删除保护均有正反例；科研处理配置变化走重算，纯显示配置只重绘。AFM 正式图格式、自动图及现有行为不回归；不建设非 AFM 自动出图。
+4. **Sample Result：** 复用 Task 12 的显式确认赋值路径与唯一数值权威，V2 按 Sample UID 定位目标；保护错误 Sample、过期候选、未确认、回收站与缺失目标等边界；不新增第二份 Result 或后台自动同步。
+5. **端到端验收：** 在隔离合成 V2 库真实导入 AHE DAT（包含一份多目标多通道文件），重启后经公共目录检索、分析、调整显示与科研参数、保存/重开/替换/导出 Plot、确认 Result、检查删除/恢复与依赖保护。做同夹具 V1 对照以及 AFM、WP1–WP2 回归；负向验证未知通道、跨样品通道、Source-only、未适配 workflow、重复操作与失效引用。GUI 实际操作必须基于最终交付 HEAD 构建的隔离测试 App；若后续修复影响已验证路径，针对性重验。单元测试、构建、CI 和 GUI 分别如实报告，不能以测试替代 GUI，不能把未执行项写成 PASS。
+
+**职责与安全边界：** 入库不知标准化，标准化不知分析，分析不反向调用入库或标准化；V2 Workbench 只消费标准 Dataset，源文件路径不是科研身份。通过独立的数据合同和现有协调层组织流程；不要为统一而预建框架。不得提前实施 WP5–WP9、重写 AFM 或既有科研算法、改变 P1–P4、提前做真实库迁移。只用隔离合成夹具；不得读写真实科研 Library 或迁移其数据；GUI 前后基线取证与主机构建/测试分开，实际差异如实报告。Task 11 保持未完成，major 及真实库操作仍另行授权。
+
+**执行授权与收口：** 在本 Draft PR 内，正常实施、提交、推送、构建、测试、GUI 验收、必要修复与按 Deliver 进行代码审查属于同一次授权；不逐步请示、不新增 PR、不另做总体设计审查。仅真实产品/科研语义冲突、无法安全实施或超出既定范围的决定才提交用户。按 AGENTS 完成版本处理与交付报告；不以 no-release 规避代码交付，不提前加 major-approved；更新本节验收证据、PR 描述与实际 HEAD 一致。完成验收后报告实质阻塞和未验证项，由用户决定 Ready/合并；不自动合并。
+
+
+**批次 B 实施记录（PR #250，AppVersion v6.14.0）：** 已实现 `MeasurementCatalog`（`listMeasurementCatalog`，按 Sample UID/workflow/条件/有效通道/时间过滤；Source-only 另列）、`MeasurementInputResolver`（`resolveMeasurementInput`，期望 Sample/revision 不符即拒绝）、`WorkbenchV2InputRegistry`（AFM、AHE；未登记 workflow 不出命中）、AHE 来源缝（`IngestAHESelectionsUseCase.executeResolvingInputs`，V1 路径不变，通道以所属 Sample 的当前有效通道为准）、`PlotFormatRegistry` + `xy_curves_plot_v1`（同一 Dataset 多通道为一条 `live_input` 依赖、`signal_locator` 存通道列表；唯一性改为 (Dataset, 通道)）、`resolveV2AssignmentTarget`（按 Sample UID + Dataset revision，写入时再核对）。列/条件工具未做收敛：差异表未显示需要合并的真实重复，保持各 workflow 原逻辑。实施证据（测试与 GUI）见 PR 描述；Task 11 未勾选。
 
 ## 6. 决策分类
 

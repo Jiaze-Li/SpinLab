@@ -27,6 +27,11 @@ struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     let runToken: UInt64
     /// Only for `.manualOverride`: the override revision it was built from.
     let overrideRevision: UInt64?
+    /// Standard (V2) inputs only: the Sample UID, Dataset and Dataset revision the value was computed from.
+    /// The target Sample is resolved from the UID, never from names; a changed revision makes it stale.
+    var sourceSampleUID: String? = nil
+    var sourceDatasetID: String? = nil
+    var sourceDatasetRevision: Int? = nil
 
     var id: String {
         let originKey: String
@@ -52,4 +57,7 @@ struct AHECandidateBase: Equatable, Sendable {
     let conditions: [String: String]
     let hc: Double
     let rAHE: Double
+    var sourceSampleUID: String? = nil
+    var sourceDatasetID: String? = nil
+    var sourceDatasetRevision: Int? = nil
 }

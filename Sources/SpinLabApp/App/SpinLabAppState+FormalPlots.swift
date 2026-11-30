@@ -29,16 +29,28 @@ extension SpinLabAppState {
         commitV2AssetDeletion(target: .plot(plotID), plan: plan, operationPrefix: "delete-plot-\(plotID)")
     }
 
-    /// Redraws a stored Plot as PDF from its matrix alone and asks where to save it.
+    /// Redraws a stored Plot as PDF from its stored numbers alone and asks where to save it.
     func exportFormalPlotPDF(plotID: String, suggestedName: String) -> String? {
         guard let rootURL = v2LibraryRootURL else { return "No standard Library is open." }
         do {
             let loaded = try formalPlotService.loadPlot(plotID: plotID, rootURL: rootURL)
-            let stored = try AFMPlotCodec.decode(files: loaded.files)
-            let pdf = try AFMPlotCodec.render(stored: stored, styleDefaults: workbench.globalPlotDefaults).pdfData
+            let pdf: Data
+            let fallbackName: String
+            switch loaded.row.record.format {
+            case AFMPlotCodec.format:
+                let stored = try AFMPlotCodec.decode(files: loaded.files)
+                pdf = try AFMPlotCodec.render(stored: stored, styleDefaults: workbench.globalPlotDefaults).pdfData
+                fallbackName = "AFM Plot.pdf"
+            case XYCurvesPlotCodec.format:
+                let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
+                pdf = try XYCurvesPlotCodec.render(stored: stored, styleDefaults: workbench.globalPlotDefaults).pdfData
+                fallbackName = "AHE Plot.pdf"
+            default:
+                return "This plot format cannot be exported."
+            }
             let panel = NSSavePanel()
             panel.allowedContentTypes = [.pdf]
-            panel.nameFieldStringValue = suggestedName.isEmpty ? "AFM Plot.pdf" : suggestedName + ".pdf"
+            panel.nameFieldStringValue = suggestedName.isEmpty ? fallbackName : suggestedName + ".pdf"
             guard panel.runModal() == .OK, let url = panel.url else { return nil }
             try pdf.write(to: url, options: .atomic)
             return nil
@@ -47,39 +59,71 @@ extension SpinLabAppState {
         }
     }
 
-    /// Opens a stored Plot in the AFM Workbench: restores the Dataset selection and the effective science and
-    /// display settings, re-runs the shared analysis on the Dataset's current revision, and makes this Plot the
+    /// Opens a stored Plot in its Workbench: restores the Dataset selection and the effective science and
+    /// display settings, re-runs the shared analysis on the Datasets' current revisions, and makes this Plot the
     /// explicit replace target. Returns an error message, or nil on success.
     @discardableResult
     func openFormalPlotInWorkbench(plotID: String) -> String? {
         guard let rootURL = v2LibraryRootURL else { return "No standard Library is open." }
         let service = formalPlotService
-        let afm = workbench.afmWorkspace
         do {
             let loaded = try service.loadPlot(plotID: plotID, rootURL: rootURL)
-            let stored = try AFMPlotCodec.decode(files: loaded.files)
-            let manifest = stored.manifest
-            guard let summary = try service.listAnalysisDatasets(format: AFMDatasetCodec.format, rootURL: rootURL)
-                .first(where: { $0.datasetID == manifest.input.datasetID }) else {
-                return "The data behind this plot is no longer available (its sample may be in the Trash)."
-            }
-            let hit = SearchWorkflowMeasurementsUseCase.standardHit(summary: summary, displayName: "AFM")
-            let wf = afm.workflowID
-            afm.prepareToOpenFormalPlot(
-                manifest: manifest,
-                target: FormalPlotReplaceTarget(
-                    plotID: plotID, expectedRevision: loaded.row.record.currentRevision, expectedInputs: loaded.row.inputs
-                ),
-                libraryRootPath: rootURL.path
+            let target = FormalPlotReplaceTarget(
+                plotID: plotID, expectedRevision: loaded.row.record.currentRevision, expectedInputs: loaded.row.inputs
             )
-            workbench.restoreSearchState(results: [hit], queryText: "afm", for: wf)
-            workbench.seedSelection([hit.id], hits: [hit], for: wf)
-            navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: wf)]))
-            afm.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
-            return nil
+            switch loaded.row.record.format {
+            case AFMPlotCodec.format: return try openAFMPlot(loaded: loaded, target: target, rootURL: rootURL, service: service)
+            case XYCurvesPlotCodec.format: return try openAHEPlot(loaded: loaded, target: target, rootURL: rootURL, service: service)
+            default: return "This plot format cannot be opened."
+            }
         } catch {
             return error.localizedDescription
         }
+    }
+
+    private func openAFMPlot(
+        loaded: (row: PlotAssetRow, files: [String: Data]), target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
+    ) throws -> String? {
+        let afm = workbench.afmWorkspace
+        let stored = try AFMPlotCodec.decode(files: loaded.files)
+        let manifest = stored.manifest
+        guard let summary = try service.listAnalysisDatasets(format: AFMDatasetCodec.format, rootURL: rootURL)
+            .first(where: { $0.datasetID == manifest.input.datasetID }) else {
+            return "The data behind this plot is no longer available (its sample may be in the Trash)."
+        }
+        let hit = SearchWorkflowMeasurementsUseCase.standardHit(summary: summary, displayName: "AFM")
+        let wf = afm.workflowID
+        afm.prepareToOpenFormalPlot(manifest: manifest, target: target, libraryRootPath: rootURL.path)
+        workbench.restoreSearchState(results: [hit], queryText: "afm", for: wf)
+        workbench.seedSelection([hit.id], hits: [hit], for: wf)
+        navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: wf)]))
+        afm.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
+        return nil
+    }
+
+    private func openAHEPlot(
+        loaded: (row: PlotAssetRow, files: [String: Data]), target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
+    ) throws -> String? {
+        let ahe = workbench.aheWorkspace
+        let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
+        let manifest = stored.manifest
+        let wanted = Set(manifest.inputs.map(\.datasetID))
+        let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
+        let entries = catalog.datasets.filter { wanted.contains($0.datasetID) }
+        guard Set(entries.map(\.datasetID)) == wanted, let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: "ahe"),
+              entries.allSatisfy({ registration.accepts($0) }) else {
+            return "The data behind this plot is no longer available (a sample may be in the Trash)."
+        }
+        let hits = entries.map {
+            SearchWorkflowMeasurementsUseCase.standardHit(entry: $0, registration: registration, displayName: "AHE")
+        }
+        let wf = ahe.workflowID
+        ahe.prepareToOpenFormalPlot(manifest: manifest, target: target, libraryRootPath: rootURL.path)
+        workbench.restoreSearchState(results: hits, queryText: "ahe", for: wf)
+        workbench.seedSelection(Set(hits.map(\.id)), hits: hits, for: wf)
+        navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: wf)]))
+        ahe.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
+        return nil
     }
 }
 

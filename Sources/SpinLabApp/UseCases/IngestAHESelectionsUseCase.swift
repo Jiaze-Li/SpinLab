@@ -1,14 +1,43 @@
 import Foundation
 
+/// A standard Dataset an AHE run actually read: what a later formal Plot and Result assignment bind to.
+struct AHEResolvedInput: Equatable, Sendable {
+    let datasetID: String
+    let revision: Int
+    let sourceID: String
+    let sampleUID: String
+    /// Channels confirmed for the owning Sample; `nil` = unconfirmed. A bridge outside this list is never read.
+    let effectiveChannelIDs: [String]?
+}
+
 struct IngestAHESelectionsUseCase {
+
+    /// Reads one standard Dataset for AHE (the Library-side seam). Throws when the Dataset cannot be used.
+    typealias StandardInputResolver = @Sendable (_ ref: WorkbenchInputRef) throws -> (loaded: LoadedMeasurement, input: AHEResolvedInput)
 
     func execute(
         selections: [AHEPlotSelectionItem],
         numericDisplayBySample: [String: [String: String]] = [:],
         parseFile: (URL) throws -> LoadedMeasurement = { url in try PPMSDATLoader().load(fileURL: url) }
     ) throws -> AHEIngestionResult {
+        try executeResolvingInputs(
+            selections: selections, numericDisplayBySample: numericDisplayBySample,
+            parseFile: parseFile, resolveStandardInput: nil
+        ).result
+    }
+
+    /// Same science as `execute`. Selections with a V2 `inputRef` get their `LoadedMeasurement` from
+    /// `resolveStandardInput`; the rest keep the path loader. Series identity is the input key
+    /// (Dataset ID for V2), never a path.
+    func executeResolvingInputs(
+        selections: [AHEPlotSelectionItem],
+        numericDisplayBySample: [String: [String: String]] = [:],
+        parseFile: (URL) throws -> LoadedMeasurement = { url in try PPMSDATLoader().load(fileURL: url) },
+        resolveStandardInput: StandardInputResolver?
+    ) throws -> (result: AHEIngestionResult, resolvedInputs: [String: AHEResolvedInput]) {
+        var resolvedInputs: [String: AHEResolvedInput] = [:]
         guard !selections.isEmpty else {
-            return AHEIngestionResult(
+            return (AHEIngestionResult(
                 defaultAxisMapping: WorkbenchAxisMapping(
                     xField: AHEAxisDetector.displayXField,
                     yField: AHEAxisDetector.displayYField
@@ -16,14 +45,18 @@ struct IngestAHESelectionsUseCase {
                 series: [],
                 sourceFiles: [],
                 warnings: []
-            )
+            ), [:])
         }
 
         // Collect unique file paths in selection order
         var seenPaths = Set<String>()
         var orderedPaths: [String] = []
-        for s in selections where seenPaths.insert(s.sourceFilePath).inserted {
-            orderedPaths.append(s.sourceFilePath)
+        var refByKey: [String: WorkbenchInputRef] = [:]
+        var nameByKey: [String: String] = [:]
+        for s in selections where seenPaths.insert(s.inputKey).inserted {
+            orderedPaths.append(s.inputKey)
+            nameByKey[s.inputKey] = s.displayFileName
+            if let ref = s.inputRef { refByKey[s.inputKey] = ref }
         }
 
         // Parse each unique file exactly once
@@ -31,17 +64,27 @@ struct IngestAHESelectionsUseCase {
         var warnings: [String] = []
 
         for path in orderedPaths {
-            let url = URL(fileURLWithPath: path)
+            let fileName = nameByKey[path] ?? URL(fileURLWithPath: path).lastPathComponent
             do {
-                let loaded = try parseFile(url)
+                let loaded: LoadedMeasurement
+                if let ref = refByKey[path] {
+                    guard let resolveStandardInput else {
+                        throw LibraryAssetError.v2Required
+                    }
+                    let resolved = try resolveStandardInput(ref)
+                    loaded = resolved.loaded
+                    resolvedInputs[path] = resolved.input
+                } else {
+                    loaded = try parseFile(URL(fileURLWithPath: path))
+                }
                 parsedFiles[path] = loaded
                 // Loader-observed facts (e.g. a padded/truncated malformed row) — computed by
                 // PPMSDATLoader but previously discarded (Phase 4a diagnostics wiring).
                 warnings.append(contentsOf: loaded.diagnostics.map {
-                    $0.asWorkflowWarning(fileName: url.lastPathComponent)
+                    $0.asWorkflowWarning(fileName: fileName)
                 })
             } catch {
-                warnings.append("Parse failed [\(url.lastPathComponent)]: \(error.localizedDescription)")
+                warnings.append("Parse failed [\(fileName)]: \(error.localizedDescription)")
             }
         }
 
@@ -51,18 +94,34 @@ struct IngestAHESelectionsUseCase {
         var series: [WorkbenchPlotSeries] = []
 
         for selection in selections {
-            guard let file = parsedFiles[selection.sourceFilePath] else {
+            guard let file = parsedFiles[selection.inputKey] else {
                 warnings.append(
                     "Skipped [\(selection.sampleKey) \(selection.channel.rawValue)]: file could not be parsed."
                 )
                 continue
             }
 
+            if selection.inputRef != nil {
+                // The authoritative, current channel list of the owning Sample (not the hit's possibly old copy).
+                guard let confirmed = resolvedInputs[selection.inputKey]?.effectiveChannelIDs else {
+                    warnings.append(
+                        "Skipped [\(selection.sampleKey) \(selection.channel.rawValue)]: the channels of this Sample are not confirmed for \(selection.displayFileName)."
+                    )
+                    continue
+                }
+                guard confirmed.contains(selection.channel.rawValue) else {
+                    warnings.append(
+                        "Skipped [\(selection.sampleKey) \(selection.channel.rawValue)]: this channel does not belong to this Sample in \(selection.displayFileName)."
+                    )
+                    continue
+                }
+            }
+
             let bridgeIndex = selection.channel.bridgeIndex
 
             guard let resolvedYCol = detector.yColumnName(from: file, bridgeIndex: bridgeIndex) else {
                 warnings.append(
-                    "Skipped [\(selection.sampleKey) \(selection.channel.rawValue)]: Bridge \(bridgeIndex) has no data in \(URL(fileURLWithPath: selection.sourceFilePath).lastPathComponent)."
+                    "Skipped [\(selection.sampleKey) \(selection.channel.rawValue)]: Bridge \(bridgeIndex) has no data in \(selection.displayFileName)."
                 )
                 continue
             }
@@ -98,7 +157,7 @@ struct IngestAHESelectionsUseCase {
                 workflowID: selection.workflowID,
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.ahe,
                 seriesRole: "channel-\(bridgeIndex)",
-                stableSemanticID: selection.sourceFilePath
+                stableSemanticID: selection.inputKey
             )
             meta[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] = seriesIdentityKey
             if !selection.hitID.isEmpty {
@@ -109,7 +168,7 @@ struct IngestAHESelectionsUseCase {
                 label: label,
                 x: xs,
                 y: ys,
-                sourceRef: selection.sourceFilePath,
+                sourceRef: selection.inputKey,
                 sampleID: selection.sampleKey,
                 metadata: meta
             ))
@@ -118,12 +177,12 @@ struct IngestAHESelectionsUseCase {
         let defaultAxisMapping = detector.defaultAxisMapping()
         let sourceFiles = orderedPaths.filter { parsedFiles[$0] != nil }
 
-        return AHEIngestionResult(
+        return (AHEIngestionResult(
             defaultAxisMapping: defaultAxisMapping,
             series: series,
             sourceFiles: sourceFiles,
             warnings: warnings
-        )
+        ), resolvedInputs)
     }
 
     /// Adapts an AHE selection into the shape `WorkbenchSeriesMetadataBuilder` expects.

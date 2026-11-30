@@ -117,9 +117,30 @@ struct SearchWorkflowMeasurementsUseCase {
         )
     }
 
-    /// V2 AFM hits: identity is the Dataset ID. Text matching uses only the workflow aliases, Sample key,
-    /// batch and original file name; there are no conditions, and numeric terms do not apply (they
-    /// need sidecar-era numeric tags), so a numeric query never matches a standard Dataset.
+    /// A V2 hit from the public catalog. Workflow, conditions, channels and time come from the stored
+    /// Source context (never from a path or file name); identity stays the Dataset ID.
+    static func standardHit(
+        entry: MeasurementCatalogEntry, registration: WorkbenchV2InputRegistration, displayName: String
+    ) -> WorkflowMeasurementSearchHit {
+        let channels = registration.channels(of: entry)
+        return WorkflowMeasurementSearchHit(
+            sidecarPath: "", measurementFilePath: "", sourceFilePath: "",
+            workflowID: registration.workflowID, workflowDisplayName: displayName,
+            workflowCanonicalID: registration.workflowID,
+            batchID: entry.batchID, sampleKey: entry.sampleDisplayName, sampleSubstrate: entry.substrate,
+            conditions: entry.conditionValues.filter { entry.conditions[$0.key]?.origin.isConfirmed == true },
+            channels: channels, appliedAt: entry.measuredAtDate ?? .distantPast,
+            inputRef: .datasetV2(
+                datasetID: entry.datasetID, sourceID: entry.sourceID, sampleUID: entry.sampleUID,
+                originalFileName: entry.originalFileName, channelIDs: channels
+            )
+        )
+    }
+
+    /// V2 hits: identity is the Dataset ID. Only Datasets of a workflow the Workbench has registered
+    /// (`WorkbenchV2InputRegistry`) are offered; Source-only Sources and unregistered workflows never
+    /// appear. Text matching uses the workflow aliases, Sample key, batch, file name, conditions and
+    /// channels; numeric terms follow the V1 rule against the owning Sample's numeric tags.
     func standardDatasetHits(
         rootURL: URL,
         libraryAccess: any LibraryAccessCapability,
@@ -128,23 +149,47 @@ struct SearchWorkflowMeasurementsUseCase {
         displayNameByID: [String: String]
     ) throws -> [WorkflowMeasurementSearchHit] {
         let service = LibraryAssetService(libraryStore: LibraryStore())
-        let summaries = try service.listAnalysisDatasets(format: AFMDatasetCodec.format, rootURL: rootURL)
-        let displayName = displayNameByID["afm"] ?? "AFM"
+        let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         var hits: [WorkflowMeasurementSearchHit] = []
-        for summary in summaries {
-            let hit = Self.standardHit(summary: summary, displayName: displayName)
-            guard numericTerms.isEmpty else { continue }
+        for entry in catalog.datasets {
+            guard let registration = WorkbenchV2InputRegistry.registration(for: entry) else { continue }
+            let displayName = displayNameByID[registration.workflowID] ?? registration.defaultDisplayName
+            let hit = Self.standardHit(entry: entry, registration: registration, displayName: displayName)
             var tokens: Set<String> = []
-            for value in ["afm", displayName, summary.batchID, summary.sampleDisplayName, summary.substrate,
-                          hit.sampleBatchAndSubstrate, summary.originalFileName] {
+            for value in [registration.workflowID, displayName, entry.batchID, entry.sampleDisplayName, entry.substrate,
+                          hit.sampleBatchAndSubstrate, entry.originalFileName] + hit.channels {
                 appendSearchTokens(from: value, to: &tokens)
             }
-            let ok = textTokens.allSatisfy { token in
+            for (key, value) in hit.conditions {
+                appendSearchTokens(from: key, to: &tokens)
+                appendSearchTokens(from: value, to: &tokens)
+            }
+            let textOK = textTokens.allSatisfy { token in
                 token.count >= 2 ? tokens.contains(where: { $0.hasPrefix(token) }) : tokens.contains(token)
             }
-            if ok { hits.append(hit) }
+            guard textOK, Self.numericTermsSatisfied(numericTerms, sampleNumericTags: entry.sampleNumericTags, tokens: tokens) else { continue }
+            hits.append(hit)
         }
         return hits
+    }
+
+    /// Each numeric term must match the Sample tag within tolerance; a missing tag falls back to a text token.
+    static func numericTermsSatisfied(
+        _ terms: [(value: Double, field: String, fallbackToken: String)],
+        sampleNumericTags: [String: Double], tokens: Set<String>
+    ) -> Bool {
+        for term in terms {
+            let tol = NumericUnitMap.tolerance(for: term.value)
+            let actual: Double? = sampleNumericTags[term.field]
+                ?? (term.field == "生长温度" ? sampleNumericTags["温度"] : nil)
+            if let actual {
+                if abs(actual - term.value) <= tol { continue }
+                return false
+            }
+            if tokens.contains(term.fallbackToken) { continue }
+            return false
+        }
+        return true
     }
 
     private func buildHit(sidecar: SpinLabFileSidecar, sidecarURL: URL, displayNameByID: [String: String]) -> (hit: WorkflowMeasurementSearchHit, resolvedWorkflowID: String) {
@@ -238,19 +283,7 @@ struct SearchWorkflowMeasurementsUseCase {
         guard textOK else { return false }
 
         // Numeric terms: each must match via tolerance OR fall back to text matching
-        for term in numericTerms {
-            let tol = NumericUnitMap.tolerance(for: term.value)
-            let actual: Double? = sampleNumericTags[term.field]
-                ?? (term.field == "生长温度" ? sampleNumericTags["温度"] : nil)
-            if let actual {
-                // Tag exists — numeric match is authoritative; skip fallback
-                if abs(actual - term.value) <= tol { continue }
-                return false
-            }
-            // Tag missing — fall back to text token
-            if searchableTokens.contains(term.fallbackToken) { continue }
-            return false
-        }
+        guard Self.numericTermsSatisfied(numericTerms, sampleNumericTags: sampleNumericTags, tokens: searchableTokens) else { return false }
 
         return true
     }
