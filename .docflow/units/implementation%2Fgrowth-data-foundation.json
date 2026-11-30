@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T13:19:28.062Z",
+  "updatedAt": "2026-11-30T13:19:50.277Z",
   "task": {
     "id": "implementation/growth-data-foundation",
     "branch": "implementation/growth-data-foundation",
@@ -19,7 +19,14 @@
         "message": "docs: establish approved growth foundation implementation entry"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 253,
+      "state": "open",
+      "title": "feat(library): implement growth data contract foundation (phase A)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/253",
+      "merged": false,
+      "updatedAt": "2026-11-30T13:19:38Z"
+    },
     "completed": null,
     "outcome": null
   }
