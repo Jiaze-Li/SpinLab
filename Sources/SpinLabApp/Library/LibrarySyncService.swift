@@ -241,6 +241,8 @@ final class LibrarySyncService {
         rootURL: URL,
         settings: LibrarySettings
     ) throws -> LibraryApplyBatchResult? {
+        // C15: in a V2 Library the Registry never refreshes samples or Growth by itself.
+        if libraryStore.resolveLayout(at: rootURL).isV2 { throw LibrarySyncRefusal.v2RegistryIsPrefillOnly }
         // A Library Root that does not exist yet is created (as before); an existing one is only verified.
         libraryStore.ensureRoot(at: rootURL)
         // 1. Non-destructive preflight validation: verify Library completeness before any mutation
@@ -393,6 +395,8 @@ final class LibrarySyncService {
 
     @discardableResult
     func applyAll(preview: LibraryPreview, rootURL: URL, settings: LibrarySettings) throws -> LibraryApplyAllResult {
+        // C15: in a V2 Library the Registry never refreshes samples or Growth by itself.
+        if libraryStore.resolveLayout(at: rootURL).isV2 { throw LibrarySyncRefusal.v2RegistryIsPrefillOnly }
         // A Library Root that does not exist yet is created (as before); an existing one is only verified.
         libraryStore.ensureRoot(at: rootURL)
         // 1. Non-destructive preflight validation: verify Library completeness before any mutation
@@ -541,4 +545,10 @@ final class LibrarySyncService {
         }
         return LibraryApplyAllResult(succeeded: succeeded, failures: failures, indexError: indexError)
     }
+}
+
+/// Raised when a Registry apply is attempted against a V2 Library (design-growth-data-contract §6.1).
+enum LibrarySyncRefusal: LocalizedError {
+    case v2RegistryIsPrefillOnly
+    var errorDescription: String? { "In a V2 Library the Registry only pre-fills New Sample; it does not register or refresh samples." }
 }

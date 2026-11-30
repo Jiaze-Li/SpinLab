@@ -287,7 +287,9 @@ struct BatchGrowthAuthorityTests {
             warnings: []
         )
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
-        _ = try syncService.applyBatch(batchId: "LNO1", preview: preview, rootURL: root, settings: settings)
+        // C15: a V2 Registry apply is refused outright; nothing is refreshed from the Registry.
+        #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyBatch(batchId: "LNO1", preview: preview, rootURL: root, settings: settings) }
+        #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyAll(preview: preview, rootURL: root, settings: settings) }
 
         // Also test direct updateSample persistence boundary
         try store.updateSample(modifiedSample, rootURL: root)

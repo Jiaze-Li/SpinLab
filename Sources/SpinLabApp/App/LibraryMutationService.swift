@@ -131,6 +131,9 @@ struct LibraryMutationService {
         guard let rootPath else {
             return .failure(message: "Select a Library Root first.")
         }
+        if libraryStore.resolveLayout(at: URL(fileURLWithPath: rootPath)).isV2 {
+            return .failure(message: "In a V2 Library the Registry only pre-fills New Sample; it does not register or refresh samples.")
+        }
         let rootURL = URL(fileURLWithPath: rootPath)
         libraryStore.ensureRoot(at: rootURL)
         // An unreadable existing Library must never be treated as an empty one.
@@ -213,6 +216,9 @@ struct LibraryMutationService {
             return .failure(message: "Select a batch or sample.")
         }
 
+        if libraryStore.resolveLayout(at: URL(fileURLWithPath: rootPath)).isV2 {
+            return .failure(message: "In a V2 Library the Registry only pre-fills New Sample; it does not register or refresh samples.")
+        }
         let rootURL = URL(fileURLWithPath: rootPath)
         libraryStore.ensureRoot(at: rootURL)
         let completeIndex: LibraryIndex
