@@ -127,7 +127,8 @@ struct URLSessionPendingSampleTransport: PendingSampleTransport {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 submissionId = try c.decode(String.self, forKey: .submissionId)
                 fields = try? c.decode(NewSampleFields.self, forKey: .fields)
-                if let raw = try? c.decode(AnyJSON.self, forKey: .fields), let data = try? JSONSerialization.data(withJSONObject: raw.value) {
+                if let raw = try? c.decode(AnyJSON.self, forKey: .fields), JSONSerialization.isValidJSONObject(raw.value),
+                   let data = try? JSONSerialization.data(withJSONObject: raw.value) {
                     envelope = PhoneGrowthEnvelope.decode(fromFields: data)
                 }
             }

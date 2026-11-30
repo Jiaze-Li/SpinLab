@@ -7,6 +7,8 @@ struct CreateNativeSampleSheetView: View {
     @Environment(SpinLabAppState.self) private var appState
     @Binding var isPresented: Bool
     var initialBatchId: String? = nil
+    /// Registry/Excel row that pre-fills the form (V2). Only fills fields; saving still needs the user's confirmation.
+    var prefill: RegistryPrefill? = nil
 
     /// Full batch id typed when the prefix is "Other".
     @State private var newBatchId: String = ""
@@ -320,6 +322,7 @@ struct CreateNativeSampleSheetView: View {
 
                 // Growth: editable for a new batch (or legacy V1 batch without recorded growth info);
                 // read-only from the batch when adding to an existing batch that already has growth info.
+                prefillNotice
                 if usesGrowthContract {
                     growthContractBox
                 } else {
@@ -384,6 +387,7 @@ struct CreateNativeSampleSheetView: View {
         .onAppear {
             setupInitialState()
             if usesGrowthContract { growthInputs = growthDefinition?.initialInputs ?? [:] }
+            if let prefill { applyPrefill(prefill) }
         }
     }
 
@@ -418,6 +422,43 @@ struct CreateNativeSampleSheetView: View {
             .padding(AppSpacing.md)
         } label: {
             Text("First growth").font(AppFontScale.groupHeader)
+        }
+    }
+
+    private func applyPrefill(_ prefill: RegistryPrefill) {
+        growthTypeID = prefill.growthTypeID
+        var inputs = growthDefinition?.initialInputs ?? [:]
+        for (tag, text) in prefill.inputs { inputs[tag] = text }
+        growthInputs = inputs
+        func row(_ s: NewSampleFields.Substrate) -> SubstrateRow {
+            var r = SubstrateRow()
+            func pick(_ value: String, in options: [String]) -> (String, String) {
+                value.isEmpty ? ("", "") : options.contains(value) ? (value, "") : (Self.otherTag, value)
+            }
+            (r.treatmentChoice, r.treatmentOther) = pick(s.treatment, in: substrateChoices.treatments)
+            (r.materialChoice, r.materialOther) = pick(s.material, in: substrateChoices.materials)
+            (r.orientationChoice, r.orientationOther) = pick(s.orientation, in: substrateChoices.orientations)
+            return r
+        }
+        if !prefill.substrates.isEmpty { substrateRows = prefill.substrates.map(row) }
+    }
+
+    @ViewBuilder
+    private var prefillNotice: some View {
+        if let prefill {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                Text("Pre-filled from the Registry. Nothing is saved until you press Create Sample.")
+                    .font(WorkbenchUIStyle.controlHintFont)
+                if !prefill.possibleExisting.isEmpty {
+                    Text("May already exist in this batch: \(prefill.possibleExisting.map(\.displayName).joined(separator: ", ")). Use Edit or Add Layer on the batch's Growth to change those; Create Sample makes new samples.")
+                        .font(WorkbenchUIStyle.controlValueFont).foregroundStyle(WorkbenchUIStyle.errorColor)
+                        .accessibilityIdentifier("CreateSampleSheet.PossibleExistingHint")
+                }
+                if !prefill.pending.isEmpty {
+                    Text("Registry text to decide on: " + prefill.pending.map { "\($0.key) = \($0.raw)" }.joined(separator: "; "))
+                        .font(WorkbenchUIStyle.controlHintFont)
+                }
+            }
         }
     }
 

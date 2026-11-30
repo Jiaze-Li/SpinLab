@@ -140,6 +140,9 @@ struct RegistryWorkspaceSectionView: View {
     let onSyncRegistry: () -> Void
     let onApplyAll: () -> Void
     let onApplySelected: () -> Void
+    /// V2 Library: the Registry only pre-fills the New Sample form (C15); Apply is closed.
+    var registryIsPrefillOnly: Bool = false
+    var onPrefillNewSample: () -> Void = {}
 
     let obsidianVaultPath: String?
     let onChooseObsidianVault: () -> Void
@@ -252,11 +255,21 @@ struct RegistryWorkspaceSectionView: View {
                                 Button("Apply All") {
                                     onApplyAll()
                                 }
-                                .disabled(review.totalChangesCount == 0)
+                                .disabled(review.totalChangesCount == 0 || registryIsPrefillOnly)
                                 Button("Apply Selected") {
                                     onApplySelected()
                                 }
-                                .disabled(review.totalChangesCount == 0 || selectedBatchId == nil)
+                                .disabled(review.totalChangesCount == 0 || selectedBatchId == nil || registryIsPrefillOnly)
+                            }
+                        }
+
+                        if registryIsPrefillOnly {
+                            HStack(spacing: AppSpacing.md) {
+                                Button("Pre-fill New Sample from selected batch") { onPrefillNewSample() }
+                                    .disabled(selectedBatchId == nil)
+                                    .accessibilityIdentifier("Registry.PrefillNewSampleButton")
+                                Text("In a V2 Library the Registry fills in the New Sample form; you confirm before anything is saved.")
+                                    .font(WorkbenchUIStyle.controlHintFont)
                             }
                         }
 

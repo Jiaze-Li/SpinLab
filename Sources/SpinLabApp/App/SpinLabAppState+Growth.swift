@@ -75,4 +75,15 @@ extension SpinLabAppState {
             return .failure(.batchUnreadable(submission.batchID))
         }
     }
+
+    /// Pre-fill of the New Sample form from the Registry preview of one batch. Read-only: it writes nothing.
+    func registryPrefill(forBatch batchID: String) -> RegistryPrefill? {
+        guard let preview = libraryFeatureStore.libraryPreview?.index,
+              let batch = preview.batches.first(where: { $0.id == batchID }),
+              case let .success(rules) = growthRulesResult() else { return nil }
+        let samples = preview.samples.filter { $0.batchId == batchID }
+        let existing = growthRootURL.flatMap { try? libraryFeatureStore.libraryStore.readOnlyCompleteIndex(rootURL: $0) }
+        return RegistryPrefill.make(registrySamples: samples, registryBatch: batch, existing: existing, rules: rules,
+                                    classifier: SubstrateSemanticClassifier(compiled: SpinLabRuleProvider.shared.ruleSet().compiled))
+    }
 }

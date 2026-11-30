@@ -213,6 +213,11 @@ struct NativeSampleCreationService {
         }
 
         let isV2 = libraryStore.resolveLayout(at: rootURL).isV2
+        // C15: in a V2 Library a Registry/Excel row never creates a Sample or writes Growth by itself; it can only
+        // prefill the New Sample form, and the user's confirmation goes through the shared Growth commit.
+        if isV2 && draft.origin == "registry" {
+            return .failure(error: .invalidInput("In a V2 Library a Registry row pre-fills New Sample; it is not registered directly."))
+        }
 
         let sampleMetadata: [String: String]
         let sampleNumericTags: [String: Double]

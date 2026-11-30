@@ -20,6 +20,7 @@ struct LibraryPrimaryView: View {
     }
 
     @State var isShowingCreateSampleSheet = false
+    @State var registryPrefill: RegistryPrefill?
 
     // Persisted interaction fields live in LibraryWorkspaceState (stable owner);
     // forwarded here so the page code reads/writes them unchanged.
@@ -40,10 +41,11 @@ struct LibraryPrimaryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Lifecycle, selection sync, projection loading, persistence and global
         // dialogs live in LibraryWorkspaceHost, not here.
-        .sheet(isPresented: $isShowingCreateSampleSheet) {
+        .sheet(isPresented: $isShowingCreateSampleSheet, onDismiss: { registryPrefill = nil }) {
             CreateNativeSampleSheetView(
                 isPresented: $isShowingCreateSampleSheet,
-                initialBatchId: selectedBatchId
+                initialBatchId: registryPrefill?.batchId ?? selectedBatchId,
+                prefill: registryPrefill
             )
         }
     }
@@ -212,6 +214,12 @@ struct LibraryPrimaryView: View {
             },
             onApplySelected: {
                 state.viewModel.applySelectedRegistryDiff(batchId: browserSelectedBatchId)
+            },
+            registryIsPrefillOnly: appState.isV2LibraryLayout,
+            onPrefillNewSample: {
+                guard let batchId = browserSelectedBatchId, let prefill = appState.registryPrefill(forBatch: batchId) else { return }
+                registryPrefill = prefill
+                isShowingCreateSampleSheet = true
             },
             obsidianVaultPath: lib.librarySettings.obsidianExperimentVaultPath,
             onChooseObsidianVault: {
