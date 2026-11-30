@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T11:45:07.049Z",
+  "updatedAt": "2026-11-30T11:47:31.033Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/growth-data-contract",
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
-    "current": "docs: add single rule source and Registry registration options to growth data contract design",
+    "current": "docs: record stale Sample-level numeric diff as evidence for single growth authority",
     "next": "Design review decides how to keep a single rule source and whether to take Excel sample registration offline.",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-11-30T19:44:48+08:00",
         "text": "docs: fold round 3 review wording into growth data contract design"
+      },
+      {
+        "at": "2026-11-30T19:47:12+08:00",
+        "text": "docs: add single rule source and Registry registration options to growth data contract design"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "design/growth-data-contract",
         "timestamp": "2026-11-30T19:44:48+08:00",
         "message": "docs: add single rule source and Registry registration options to growth data contract design"
+      },
+      {
+        "sha": "c4e46eabea5de2a664d242d656f1f83fc6e8bbaa",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T19:47:12+08:00",
+        "message": "docs: record stale Sample-level numeric diff as evidence for single growth authority"
       }
     ],
     "pr": {
