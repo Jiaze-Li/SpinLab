@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:35:55.374Z",
+  "updatedAt": "2026-11-30T15:41:36.967Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -9,7 +9,7 @@
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
     "current": "Refuse Registry apply and drawer creation in a V2 Library; rewrite old V2 Registry authority tests",
-    "next": "继续阶段 B：搜索、比较、工作台生长参数搜索和网页导出统一读取标准生长记录，然后补文档和桌面/网页真实验收",
+    "next": "第 4 步已完成。接下来更新权威文档和版本号，然后跑全量检查和桌面/网页真实验收",
     "history": [
       {
         "at": "2026-11-30T22:48:43+08:00",
