@@ -104,7 +104,7 @@ function batchValue() {
 // Dropdown choices (lab, material, batch prefix, substrates) are remembered on this phone, so a run of
 // samples like PN120, PN121 only needs the number and the typed values again. Typed fields start empty.
 const CHOICES_KEY = "spinlab-new-sample-choices";
-const CHOICE_IDS = ["lab", "growthMaterial", "batchPrefix"];
+const CHOICE_IDS = ["lab", "growthMaterial", "batchPrefix", "growthType"];
 
 function saveChoices() {
   try {
@@ -146,7 +146,66 @@ function restoreChoices() {
   }
 }
 
+// Growth contract (V2 Library): the growth section is the published Growth form, not a PLD field list.
+function usesGrowthContract() {
+  return state.form && state.form.growthContract === 2 && Array.isArray(state.form.growthForms) && state.form.growthForms.length > 0;
+}
+
+function currentGrowthForm() {
+  const select = byId("growthType");
+  const forms = state.form.growthForms;
+  return forms.find((form) => form.growthType === (select ? select.value : "")) ?? forms[0];
+}
+
+function renderGrowthFields() {
+  window.GrowthForm.render(byId("growth-fields"), currentGrowthForm(), {});
+}
+
+function renderGrowthContractForm() {
+  const form = state.form;
+  state.extraSubstrates = 0;
+  els.fields.innerHTML = `
+    <div class="field">
+      <span class="field-label">Batch *</span>
+      <div class="batch-row">
+        <select id="batchPrefix" aria-label="Batch prefix">${(form.batchPrefixes ?? [])
+          .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+          .join("")}<option value="${OTHER_PREFIX}">${OTHER_PREFIX}</option></select>
+        <input id="batchNumber" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Number, e.g. 117" aria-label="Batch number" />
+        <input id="batchFull" type="text" autocapitalize="characters" placeholder="Full batch id, e.g. 106/SRO1" aria-label="Full batch id" hidden />
+      </div>
+    </div>
+    <fieldset class="field-group">
+      <legend>Substrate</legend>
+      <div id="substrate-rows">${substrateRowHtml(0)}</div>
+      <button type="button" id="add-substrate" class="add-substrate">+ Add substrate</button>
+      <p class="field-hint">Each substrate becomes its own sample in this batch.</p>
+    </fieldset>
+    <fieldset class="field-group">
+      <legend>First growth</legend>
+      <label class="field">
+        <span class="field-label">Growth Type</span>
+        <select id="growthType">${form.growthForms
+          .map((item) => `<option value="${escapeHtml(item.growthType)}">${escapeHtml(item.label)}</option>`)
+          .join("")}</select>
+      </label>
+      <div id="growth-fields"></div>
+    </fieldset>
+    <label class="field">
+      <span class="field-label">Purpose</span>
+      <input id="purpose" type="text" />
+    </label>
+    <label class="field">
+      <span class="field-label">Note</span>
+      <input id="note" type="text" />
+    </label>`;
+  restoreChoices();
+  renderGrowthFields();
+  syncBatchInputs();
+}
+
 function renderForm() {
+  if (usesGrowthContract()) return renderGrowthContractForm();
   const form = state.form;
   state.extraSubstrates = 0;
   els.fields.innerHTML = `
@@ -233,7 +292,46 @@ function numberValue(id, label) {
   return { value };
 }
 
+// The Growth-contract submission: raw text only. SpinLab (the only formal writer) normalizes and validates it again.
+function collectGrowthContractFields() {
+  const batch = batchValue();
+  if (batch.error) return { error: batch.error };
+  if (!batch.batch) return { error: "Batch required." };
+  const first = substrateAt(0);
+  if (!first.material || !first.orientation) return { error: "Material, Orientation required." };
+  const extras = [];
+  for (const row of document.querySelectorAll(".substrate-row")) {
+    const index = Number(row.dataset.row);
+    if (index === 0) continue;
+    const sub = substrateAt(index);
+    if (!sub.treatment && !sub.material && !sub.orientation) continue;
+    if (!sub.material || !sub.orientation) return { error: "Each added substrate needs a material and an orientation." };
+    extras.push(sub);
+  }
+  const growthForm = currentGrowthForm();
+  const read = window.GrowthForm.read(byId("growth-fields"), growthForm);
+  if (read.missing.length > 0) return { error: `${read.missing.join(", ")} required.` };
+  const fields = {
+    kind: "newSample",
+    growthContract: 2,
+    batch: batch.batch,
+    growthType: growthForm.growthType,
+    growth: read.growth,
+    rulesVersion: growthForm.rulesVersion,
+    substrateTreatment: first.treatment,
+    substrateMaterial: first.material,
+    substrateOrientation: first.orientation,
+    purpose: textValue("purpose"),
+    note: textValue("note"),
+    // The cloud queue still checks these four legacy keys; SpinLab reads the Growth fields above.
+    growthMaterial: read.growth.material ?? "-",
+  };
+  if (extras.length > 0) fields.extraSubstrates = extras;
+  return { fields };
+}
+
 function collectFields() {
+  if (usesGrowthContract()) return collectGrowthContractFields();
   const batch = batchValue();
   if (batch.error) return { error: batch.error };
   const first = substrateAt(0);
@@ -306,6 +404,7 @@ async function submit(event) {
       throw new Error(`Server answered ${response.status}`);
     }
     state.submitted = true;
+    if (usesGrowthContract()) window.GrowthForm.remember({ id: state.submissionId, kind: "newSample", batch: collected.fields.batch, at: Date.now() });
     setStatus("ok", "Submitted");
     // Start over with a fresh page: cleared form and the latest options. The notice is shown again after the reload.
     try { sessionStorage.setItem("spinlab-just-submitted", "1"); } catch {}
@@ -360,6 +459,7 @@ async function main() {
   }
   void showSyncInfo();
   renderForm();
+  if (usesGrowthContract()) byId("growth-link").hidden = false;
   try {
     if (sessionStorage.getItem("spinlab-just-submitted")) {
       sessionStorage.removeItem("spinlab-just-submitted");
@@ -368,6 +468,7 @@ async function main() {
   } catch {}
   byId("sample-form").addEventListener("change", (event) => {
     if (event.target && event.target.id === "batchPrefix") syncBatchInputs();
+    if (event.target && event.target.id === "growthType") renderGrowthFields();
     if (event.target instanceof HTMLSelectElement) saveChoices();
   });
   byId("sample-form").addEventListener("submit", submit);

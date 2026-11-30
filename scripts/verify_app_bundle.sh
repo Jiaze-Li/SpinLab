@@ -57,6 +57,9 @@ for required_script in \
   "WebLibraryTemplate/styles.css" \
   "WebLibraryTemplate/new-sample.html" \
   "WebLibraryTemplate/new-sample.css" \
+  "WebLibraryTemplate/growth-form.js" \
+  "WebLibraryTemplate/growth.html" \
+  "WebLibraryTemplate/growth.js" \
   "WebLibraryTemplate/new-sample.js" \
   "WebLibraryTemplate/compare.js" \
   "WebLibraryTemplate/compare.css" \

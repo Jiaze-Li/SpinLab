@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Add Layer - SpinLab</title>
+    <link rel="stylesheet" href="./styles.css?v=__ASSET_VERSION__" />
+    <link rel="stylesheet" href="./new-sample.css?v=__ASSET_VERSION__" />
+  </head>
+  <body class="new-sample-body">
+    <main class="new-sample">
+      <header class="new-sample-head">
+        <h1>Add Layer / Edit</h1>
+        <a class="new-sample-back" href="./new-sample.html">New Sample</a>
+        <a class="new-sample-back" href="./">Library</a>
+      </header>
+
+      <form id="growth-page-form" class="new-sample-form" autocomplete="off" novalidate>
+        <div id="growth-page-fields"></div>
+        <div id="submit-status" class="submit-status" role="status" aria-live="polite"></div>
+        <div class="submit-row">
+          <button type="submit" id="submit-button" class="submit-button">Submit</button>
+        </div>
+      </form>
+      <section id="recent" class="field-group" hidden>
+        <h2>Submitted from this phone</h2>
+        <ul id="recent-list"></ul>
+      </section>
+    </main>
+    <script src="./growth-form.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./growth.js?v=__ASSET_VERSION__" defer></script>
+  </body>
+</html>
