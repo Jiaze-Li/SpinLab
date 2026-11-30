@@ -54,6 +54,8 @@
 
 ### 2.2 Growth Parameter 唯一定义与兼容映射
 
+> **已被部分取代（Growth 数据契约 §3.1/§4，阶段 A）：** 对已采用 Growth 契约的 Batch，Growth Parameter 的物理定义改由独立的 Tag Dictionary（`GrowthTagDictionary`）给出，权威为 `batch.json.growths` 内的 Growth 记录及其参与 UID，而不再是“Batch 单组生长字段 + NewSampleFormSchema”。10B 已合并的实现不等于新合同已完全接入；未采用的 Batch 在阶段 C 迁移前仍按下文。
+
 1. **唯一物理字段定义**：以 `NewSampleFormSchema` / `NewSampleFields`（新建样品表单）的规范 Growth Parameter 集合为唯一物理定义（日期、实验室、生长材料、生长温度、氧压、样品高度、前端能量、激光电压、激光输出能量、衰减器、预打脉冲数、生长脉冲数、生长脉冲频率、RHEED）。
 2. **兼容映射层（非第二套定义）**：
    - `Sources/SpinLabApp/Library/LibraryFieldOwnership.swift`（`LibraryFieldOwnershipRuleBook`）与 `Sources/SpinLabApp/config/library_import_rules.json`（`numericKeyAliases`）保留旧 Registry Excel 列名（如 `靶机距`、`预打`、`生长次数`、`氧压`、`能量`、`生长温度`）到规范 Growth Parameter 的**单向兼容映射**，保障旧 Excel 与 V1 旧库可读。

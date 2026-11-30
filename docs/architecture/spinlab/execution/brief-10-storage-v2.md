@@ -14,6 +14,8 @@ Library/
     library.sqlite          # 任务 5 开始实现资产关系
 ```
 
+> **已被部分取代（Growth 数据契约 §3.1，阶段 A）：** 下文“Batch 是一次 PLD 生长”“生长参数只在 Batch 上修改”对已采用 Growth 契约的 Batch 不再成立——其权威为 `batch.json.growths`；未采用的旧 Batch 在迁移前仍按本文。
+
 1. **科研逻辑不变**：Batch 是一次 PLD 生长、沿用 Batch ID；Sample 永久 UID 不含批次语义，以 `sample.batchId` 归属 Batch。目录平级，UI 仍按 Batch → Sample 展示。一个 Sample 只能有一个可写 `sample.json`，`batch.json.sampleKeys` 不再是第二份成员权威。
 2. **Growth Parameter 只有 Batch 权威，且只有一份定义**：以“新建样品”表单为准——日期、实验室、生长材料，以及生长温度、氧压、样品高度、前端能量、激光电压、激光输出能量、衰减器、预打/生长脉冲数、生长脉冲频率、RHEED，都是同一次生长的共同事实，由 `batch.json` 持有；Sample 通过 `batchId` 读取，不另存拷贝。衬底（处理/材料/取向）属于 Sample：每个 Sample 记录自己的 `batchId` 和衬底，`batch.json` 不记录“衬底—样品”对应表；界面上“批次 → 各衬底及其样品”的视图由查询得出。一次提交的每个明确创建的 Sample 拥有独立 UID，共用同一个 Batch；同一 Batch、同类衬底允许由用户决定是否分别建档，程序不强制物理衬底与 Sample 一一对应（见 K3）。
    - **唯一定义与兼容映射**：只保留一份物理字段定义（以新建样品表单的规范 Growth Parameter 定义为唯一权威）；`LibraryFieldOwnershipRuleBook` 与 `config/library_import_rules.json` 中的旧 Registry Excel 列名/数值别名不再作为独立的一套物理字段定义，而是收口为**指向该规范定义的兼容映射**，确保旧 Excel 列名和历史 V1 库数据仍能正确读取与归属，不因清理配置而丢失旧数据。**清理是验收项**：实施完成后，代码和配置里不得残留第二套独立维护的“Batch 物理字段定义”，过时注释一并清理；已废弃的错误条目（如把“厚度”映射到预打/生长次数的旧别名，以及样品过滤里的厚度条件）一并去掉，不留半截定义。

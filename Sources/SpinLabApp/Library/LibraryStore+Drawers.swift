@@ -8,6 +8,8 @@ enum LibraryDrawerError: LocalizedError, Equatable {
     case permanentDeleteRequiresTrash(sampleId: String)
     case unsafePath(path: String)
     case deletionDisabled
+    case growthContractBatchRejectsLegacyWrite(batchId: String)
+    case batchFileUnreadable(batchId: String)
 
     /// Shown whenever a batch delete is refused. Batch deletion remains closed.
     static let deletionDisabledMessage = "删除功能暂未开放"
@@ -16,6 +18,10 @@ enum LibraryDrawerError: LocalizedError, Equatable {
         switch self {
         case .deletionDisabled:
             return Self.deletionDisabledMessage
+        case let .growthContractBatchRejectsLegacyWrite(batchId):
+            return "Batch '\(batchId)' keeps its growth parameters in Growth records; the old Batch-level growth fields can no longer be written."
+        case let .batchFileUnreadable(batchId):
+            return "Batch '\(batchId)' could not be read, so it was not overwritten."
         case let .nativeSampleConflict(sampleId, path):
             return "Cannot overwrite existing native sample '\(sampleId)' at '\(path)'. Registry cannot silently overwrite native sample scientific data."
         case let .batchUpdateFailedAfterSampleDeletion(sampleId, batchId, underlyingError):
@@ -548,7 +554,11 @@ extension LibraryStore {
     func writeBatch(_ batch: LibraryBatch, to batchURL: URL) {
         let url = batchURL.appending(path: "batch.json")
         if isV2BatchDirectory(batchURL) {
-            writeJSON(V2BatchDiskPayload(batch), to: url)
+            do {
+                try writeV2BatchPayload(V2BatchDiskPayload(batch), to: url, batchID: batch.id)
+            } catch {
+                fputs("[SpinLab] LibraryStore: V2 batch write refused for \(batch.id): \(error)\n", stderr)
+            }
         } else {
             writeJSON(batch, to: url)
         }
@@ -557,7 +567,7 @@ extension LibraryStore {
     func writeBatchChecked(_ batch: LibraryBatch, to batchURL: URL) throws {
         let url = batchURL.appending(path: "batch.json")
         if isV2BatchDirectory(batchURL) {
-            try writeJSONChecked(V2BatchDiskPayload(batch), to: url)
+            try writeV2BatchPayload(V2BatchDiskPayload(batch), to: url, batchID: batch.id)
         } else {
             try writeJSONChecked(batch, to: url)
         }

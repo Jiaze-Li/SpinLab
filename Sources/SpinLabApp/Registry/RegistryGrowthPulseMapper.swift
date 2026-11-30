@@ -27,6 +27,13 @@ enum RegistryGrowthPulseMapper {
     /// string cannot be safely parsed, preserve current fail-safe
     /// behavior; do not guess equivalence").
     static func parse(_ raw: String) -> Pulse? {
+        parseDetailed(raw)?.pulse
+    }
+
+    /// Same parse, also reporting which frequencies were omitted in the text (and so came from
+    /// `defaultHz`), so the Growth normaliser can record the default's source instead of presenting
+    /// it as an entered value.
+    static func parseDetailed(_ raw: String) -> (pulse: Pulse, preHzOmitted: Bool, growthHzOmitted: Bool)? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = #"^(\d+)\s*(?:\(\s*(\d+)\s*Hz\s*\))?\s*/\s*(\d+)\s*(?:\(\s*(\d+)\s*Hz\s*\))?$"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
@@ -41,7 +48,11 @@ enum RegistryGrowthPulseMapper {
         guard let preCount = intGroup(1), let growthCount = intGroup(3) else { return nil }
         let preHz = intGroup(2) ?? defaultHz
         let growthHz = intGroup(4) ?? defaultHz
-        return Pulse(preCount: preCount, preHz: preHz, growthCount: growthCount, growthHz: growthHz)
+        return (
+            Pulse(preCount: preCount, preHz: preHz, growthCount: growthCount, growthHz: growthHz),
+            intGroup(2) == nil,
+            intGroup(4) == nil
+        )
     }
 
     /// The canonical Registry write-facing string for a semantic pulse
