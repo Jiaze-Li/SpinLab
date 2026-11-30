@@ -6,6 +6,7 @@ extension RulesBootstrapper {
     ///
     /// - Missing file: seeds from bundled `library_import_rules.json`.
     /// - Incomplete file (any field empty): backs up existing file then merges defaults.
+    /// - File at Growth rules version (>= 2): never touched.
     /// - Corrupt/empty file: logs and skips — UI surfaces a "Repair" action instead.
     static func seedLibraryImportRulesIfNeeded(paths: RulesConfigPaths) {
         let fm = FileManager.default
@@ -48,6 +49,12 @@ extension RulesBootstrapper {
                 metadata: ["error": error.localizedDescription])
             return
         }
+
+        // Growth rules (design-growth-data-contract §5.1): a file at the Growth rules version owns its own
+        // content. The launcher no longer backfills defaults or "empty" fields into it, so built-in
+        // aliases are never copied into a user file and a deliberately emptied field stays empty.
+        // Files still at version 1 keep the V1 behaviour below, unchanged.
+        if let fileVersion = existingPartial.version, fileVersion >= GrowthRules.minimumRulesFileVersion { return }
 
         let mergedExisting = existingPartial.materialized(using: bundleDraft)
         let needsFieldFill = existingPartial.hasMissingFields || LegacyRegistryImportRulesDefaults.hasEmptyFields(mergedExisting)
