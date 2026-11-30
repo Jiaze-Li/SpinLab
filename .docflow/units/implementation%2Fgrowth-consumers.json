@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T14:38:20.874Z",
+  "updatedAt": "2026-11-30T14:48:54.914Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -9,7 +9,7 @@
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
     "current": "docs: establish growth consumers phase B implementation entry",
-    "next": "",
+    "next": "继续阶段 B：配置生长类型的规则、桌面新建/追加/编辑表单，然后是手机和搜索比较",
     "history": [],
     "commits": [
       {
