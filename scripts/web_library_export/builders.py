@@ -57,7 +57,9 @@ def batch_prefix_entries(rules_book_dir: Path) -> list[dict[str, Any]]:
     return [m for m in matches if isinstance(m, dict)]
 
 
-def build_new_sample_form(rules_book_dir: Path, schema_path: Path | None = None) -> dict[str, Any]:
+def build_new_sample_form(
+    rules_book_dir: Path, schema_path: Path | None = None, growth_projection: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Options for the phone New Sample page, read from the Rules Book (the only copy of these lists)."""
     registry = read_json(rules_book_dir / "library_import_rules.json").get("registry", {})
     substrate = read_json(rules_book_dir / "sample_identification.json").get("substrate", {})
@@ -104,13 +106,38 @@ def build_new_sample_form(rules_book_dir: Path, schema_path: Path | None = None)
             f"Rules Book at {rules_book_dir} has no {', '.join(missing)}. "
             "Open SpinLab once so it fills in the new options, then export again."
         )
+    if growth_projection is not None:
+        form["growthContract"] = 2
+        form["growthForms"] = growth_projection["forms"]
     return form
+
+
+GROWTH_PROJECTION_NAME = "growth_projection.json"
+
+
+def load_growth_projection(library_root: Path) -> dict[str, Any] | None:
+    """The derived Growth projection SpinLab writes beside the index (V2 Libraries only).
+
+    This module never interprets Growth: Tag IDs, English labels, units, per-sample layers and the published
+    form definitions are copied exactly as SpinLab produced them, so there is no second alias/unit authority.
+    """
+    path = library_root / "index" / GROWTH_PROJECTION_NAME
+    if not path.exists():
+        return None
+    projection = read_json(path)
+    if not isinstance(projection, dict) or projection.get("schemaVersion") != 1:
+        raise RuntimeError(f"Unsupported Growth projection in {path}")
+    for key in ("forms", "batches", "growths"):
+        if not isinstance(projection.get(key), list):
+            raise RuntimeError(f"Growth projection {path} has no '{key}' list")
+    return projection
 
 
 def build_library_export(
     index: dict[str, Any],
     asset_records: list[AssetRecord],
     source_root: Path,
+    growth_projection: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     batches = index.get("batches", [])
     samples = index.get("samples", [])
@@ -135,7 +162,7 @@ def build_library_export(
     chart_bytes = sum(record.size_bytes for record in asset_records)
     chart_count = len(asset_records)
 
-    return {
+    export = {
         "schemaVersion": 1,
         "sourceSummary": {
             "sourceRootName": source_root.name,
@@ -159,6 +186,14 @@ def build_library_export(
             "assetGroups": asset_groups,
         },
     }
+    if growth_projection is not None:
+        # Same projection the desktop reads: one authority, never re-derived from per-page legacy keys.
+        export["growth"] = {
+            "rulesVersion": growth_projection.get("rulesVersion"),
+            "batches": growth_projection["batches"],
+            "growths": growth_projection["growths"],
+        }
+    return export
 
 
 def build_report(

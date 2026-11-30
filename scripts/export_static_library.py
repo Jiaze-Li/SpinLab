@@ -25,6 +25,7 @@ from web_library_export import (
     batch_prefix_entries,
     build_asset_records,
     build_library_export,
+    load_growth_projection,
     build_new_sample_form,
     build_report,
     build_warnings_and_errors,
@@ -117,7 +118,8 @@ def main() -> int:
         rules_book_dir = Path(args.rules_book_dir).expanduser() if args.rules_book_dir else default_rules_book_dir()
         schema_path = Path(args.schema_path).expanduser().resolve() if args.schema_path else None
         template_dir = web_library_template_dir(args.template_dir)
-        new_sample_form = build_new_sample_form(rules_book_dir, schema_path=schema_path)
+        growth_projection = load_growth_projection(library_root)
+        new_sample_form = build_new_sample_form(rules_book_dir, schema_path=schema_path, growth_projection=growth_projection)
     except (RuntimeError, OSError, ValueError) as error:
         print(f"[spinlab-export] cannot build the new sample form: {error}", file=sys.stderr)
         return 2
@@ -148,7 +150,7 @@ def main() -> int:
         record.destination_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(record.source_path, record.destination_path)
 
-    library_export = build_library_export(index, asset_records, library_root)
+    library_export = build_library_export(index, asset_records, library_root, growth_projection)
     write_json(output_dir / "data" / "library.json", library_export)
     write_json(output_dir / "data" / "new_sample_form.json", new_sample_form)
     write_json(report_path, report)
