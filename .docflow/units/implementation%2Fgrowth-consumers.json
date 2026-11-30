@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:50:17.688Z",
+  "updatedAt": "2026-11-30T16:31:32.745Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Update Growth authority docs for phase B and bump to v6.15.0",
+    "current": "Search matches growth conditions in one layer, shows it, uses English labels; Web finds mTorr",
     "next": "阶段 B 已实现并等待验收；还需补测分层详情、手机页面的真实界面验收",
     "history": [
       {
@@ -50,6 +50,14 @@
       {
         "at": "2026-11-30T23:42:08+08:00",
         "text": "Search, Workbench search, Compare and Web export read per-layer Growth values by Tag ID"
+      },
+      {
+        "at": "2026-12-01T00:01:04+08:00",
+        "text": "Update Growth authority docs for phase B and bump to v6.15.0"
+      },
+      {
+        "at": "2026-12-01T00:18:00+08:00",
+        "text": "Refresh Detail growth layers after Add Layer, Edit, New Sample and phone confirmation"
       }
     ],
     "commits": [
@@ -118,6 +126,18 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-11-30T23:42:08+08:00",
         "message": "Update Growth authority docs for phase B and bump to v6.15.0"
+      },
+      {
+        "sha": "4302d02dd2e163c41b365f04a32d4fdc30502222",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-12-01T00:01:04+08:00",
+        "message": "Refresh Detail growth layers after Add Layer, Edit, New Sample and phone confirmation"
+      },
+      {
+        "sha": "2f3f222c04c3feff462c853469b2584227515284",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-12-01T00:18:00+08:00",
+        "message": "Search matches growth conditions in one layer, shows it, uses English labels; Web finds mTorr"
       }
     ],
     "pr": {
