@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T11:47:30.485Z",
+  "updatedAt": "2026-11-30T12:32:17.938Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/growth-data-contract",
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
-    "current": "docs: record stale Sample-level numeric diff as evidence for single growth authority",
+    "current": "docs: clarify rule-authority wording, option A conflict with V1 decisions, AC11 placement",
     "next": "Design review decides how to keep a single rule source and whether to take Excel sample registration offline.",
     "history": [
       {
@@ -46,6 +46,10 @@
       {
         "at": "2026-11-30T19:47:12+08:00",
         "text": "docs: add single rule source and Registry registration options to growth data contract design"
+      },
+      {
+        "at": "2026-11-30T20:32:05+08:00",
+        "text": "docs: record stale Sample-level numeric diff as evidence for single growth authority"
       }
     ],
     "commits": [
@@ -108,6 +112,12 @@
         "branch": "design/growth-data-contract",
         "timestamp": "2026-11-30T19:47:12+08:00",
         "message": "docs: record stale Sample-level numeric diff as evidence for single growth authority"
+      },
+      {
+        "sha": "6f8f1a3a048b58170fc438c19b50cecbc4a8adbf",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T20:32:05+08:00",
+        "message": "docs: clarify rule-authority wording, option A conflict with V1 decisions, AC11 placement"
       }
     ],
     "pr": {
