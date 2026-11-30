@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:19:29.697Z",
+  "updatedAt": "2026-11-30T15:30:32.539Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Add phone Add Layer/Edit page and Growth form on the phone New Sample page",
+    "current": "Registry rows only pre-fill New Sample in a V2 Library, with a PN122-style existing-sample hint",
     "next": "继续阶段 B：手机页面的新建、追加、编辑，Registry 预填，然后是搜索比较和网页导出",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-11-30T23:19:08+08:00",
         "text": "Publish one derived Growth projection to the Web export and phone forms"
+      },
+      {
+        "at": "2026-11-30T23:30:16+08:00",
+        "text": "Add phone Add Layer/Edit page and Growth form on the phone New Sample page"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-11-30T23:19:08+08:00",
         "message": "Add phone Add Layer/Edit page and Growth form on the phone New Sample page"
+      },
+      {
+        "sha": "bcb62e02c87b5cafc0422b7ee32ef179c4133371",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-11-30T23:30:16+08:00",
+        "message": "Registry rows only pre-fill New Sample in a V2 Library, with a PN122-style existing-sample hint"
       }
     ],
     "pr": {
