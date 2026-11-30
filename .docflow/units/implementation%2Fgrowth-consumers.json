@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:14:26.542Z",
+  "updatedAt": "2026-11-30T15:19:23.402Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Accept phone New Sample, Add Layer and Edit as Growth submissions with confirm-or-discard holds",
+    "current": "Add phone Add Layer/Edit page and Growth form on the phone New Sample page",
     "next": "继续阶段 B：手机页面的新建、追加、编辑，Registry 预填，然后是搜索比较和网页导出",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-11-30T23:14:07+08:00",
         "text": "Add desktop New Sample first-growth form, Add Layer, Edit Growth and layered Detail"
+      },
+      {
+        "at": "2026-11-30T23:17:46+08:00",
+        "text": "Accept phone New Sample, Add Layer and Edit as Growth submissions with confirm-or-discard holds"
+      },
+      {
+        "at": "2026-11-30T23:19:08+08:00",
+        "text": "Publish one derived Growth projection to the Web export and phone forms"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-11-30T23:14:07+08:00",
         "message": "Accept phone New Sample, Add Layer and Edit as Growth submissions with confirm-or-discard holds"
+      },
+      {
+        "sha": "408983ef053d352302f2c6c47d92fe611f76c1a3",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-11-30T23:17:46+08:00",
+        "message": "Publish one derived Growth projection to the Web export and phone forms"
+      },
+      {
+        "sha": "fa1a8b6805dee59de3e5fcbd742011d6ad63ba9b",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-11-30T23:19:08+08:00",
+        "message": "Add phone Add Layer/Edit page and Growth form on the phone New Sample page"
       }
     ],
     "pr": {
