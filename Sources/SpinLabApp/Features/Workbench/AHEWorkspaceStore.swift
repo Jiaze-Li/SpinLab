@@ -105,6 +105,22 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     var warningLog: WorkbenchWarningLog = WorkbenchWarningLog()
 
+    // MARK: - Standard (V2) inputs and formal Plot (WP3–WP4)
+
+    /// What the last successful run read from the Library (V2 only; nil for V1 or mixed input).
+    /// Formal Plot saving and Sample Result assignment bind to these identities and revisions.
+    private(set) var analysisCapture: AHEAnalysisCapture?
+    /// The Plot the user explicitly opened from the Library; dropped when the data it was made from changes.
+    var openedFormalPlotTarget: FormalPlotReplaceTarget?
+    var isSavingFormalPlot: Bool = false
+    @ObservationIgnored var pendingFormalPlotSave: (fingerprint: String, operationID: String)?
+    /// True while a display-only redraw is in flight; a Plot is never saved from a figure older than the controls.
+    private(set) var isDisplayRendering: Bool = false
+    /// Test seam: how a V2 selection is read. Default: `LibraryAssetService.resolveMeasurementInput`.
+    @ObservationIgnored var standardInputResolverFactory: ((String) -> IngestAHESelectionsUseCase.StandardInputResolver)?
+    /// Why selected V2 hits were not turned into curves (shown with the run's warnings).
+    @ObservationIgnored private var preflightWarnings: [String] = []
+
     // MARK: - Ingestion cache (for style-only re-render)
 
     private(set) var ingestionResult: AHEIngestionResult?
@@ -262,6 +278,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         plotTask?.cancel()
         _renderRevision &+= 1
         let revision = _renderRevision
+        isDisplayRendering = true
         plotTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -275,10 +292,12 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
                     manifestPayload: payloads.manifestPayload,
                     for: .ahe
                 )
+                self.isDisplayRendering = false
             } catch is CancellationError {
                 // cancelled — no-op
             } catch {
                 guard self._renderRevision == revision else { return }
+                self.isDisplayRendering = false
                 self.plotMessage = "Re-render failed: \(error.localizedDescription)"
             }
         }
@@ -308,6 +327,9 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         currentRunTrace = nil
         warningLog.clear()
         ingestionResult = nil
+        analysisCapture = nil
+        openedFormalPlotTarget = nil
+        isDisplayRendering = false
         persistenceOutcome = nil
         pendingMetricOverride = nil
         pendingRAHEOverride = nil
@@ -445,9 +467,20 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     private func buildAHESelections(fromSelectedHits hits: [WorkflowMeasurementSearchHit]) -> [AHEPlotSelectionItem] {
         var selections: [AHEPlotSelectionItem] = []
+        preflightWarnings = []
         for hit in hits {
             let channels: [AHEChannel]
-            if hit.channels.isEmpty {
+            if hit.inputRef != nil {
+                // A standard input never defaults to ch1: only the channels confirmed for the owning Sample count.
+                let mapped = hit.channels.compactMap { AHEChannel(rawValue: $0.lowercased()) }
+                guard !mapped.isEmpty else {
+                    preflightWarnings.append(
+                        "Skipped [\(hit.sampleKey)]: no channel is confirmed for this Sample in this file. Add the channels from the Library first."
+                    )
+                    continue
+                }
+                channels = mapped
+            } else if hit.channels.isEmpty {
                 channels = [.ch1]
             } else {
                 let mapped = hit.channels.compactMap { AHEChannel(rawValue: $0.lowercased()) }
@@ -462,13 +495,49 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
                     workflowID: hit.workflowID,
                     sampleSubstrate: hit.sampleSubstrate,
                     batchID: hit.batchID,
-                    hitID: hit.id
+                    hitID: hit.id,
+                    inputRef: hit.inputRef
                 ))
             }
         }
         return selections
     }
 
+    /// Default read of a standard Dataset for AHE: through the Library's single input seam, then only a
+    /// confirmed AHE PPMS table qualifies. The owning Sample and revision are returned for later binding.
+    nonisolated static func defaultStandardInputResolver(rootPath: String) -> IngestAHESelectionsUseCase.StandardInputResolver {
+        return { ref in
+            guard case let .datasetV2(datasetID, _, sampleUID, _, _) = ref else { throw LibraryAssetError.v2Required }
+            guard !rootPath.isEmpty else { throw LibraryAssetError.v2Required }
+            let service = LibraryAssetService(libraryStore: LibraryStore())
+            let resolved = try service.resolveMeasurementInput(
+                datasetID: datasetID, expectedSampleUID: sampleUID, rootURL: URL(fileURLWithPath: rootPath, isDirectory: true)
+            )
+            if resolved.isSampleTrashed {
+                throw LibraryAssetError.ownershipViolation("the owning sample of '\(datasetID)' is in the Trash")
+            }
+            guard resolved.workflowID?.lowercased() == "ahe" else {
+                throw LibraryAssetError.invalidPayload("this file is not confirmed as an AHE measurement")
+            }
+            guard resolved.loaded.format == .ppmsDAT else {
+                throw LibraryAssetError.invalidPayload("this dataset is not a PPMS measurement table")
+            }
+            return (resolved.loaded, AHEResolvedInput(
+                datasetID: datasetID, revision: resolved.identity.revision, sourceID: resolved.identity.sourceID,
+                sampleUID: resolved.identity.sampleUID, effectiveChannelIDs: resolved.effectiveChannels?.map(\.id)
+            ))
+        }
+    }
+
+}
+
+/// What one AHE run read from the Library: the exact Dataset revisions and channels behind each curve.
+struct AHEAnalysisCapture: Equatable, Sendable {
+    let libraryRootPath: String
+    /// One per (Dataset, channel) that produced a curve, at the revision that was read.
+    let inputs: [PlotInputRef]
+    let sampleUIDsByDataset: [String: String]
+    let bindings: [XYCurvesPlotCodec.CurveBinding]
 }
 
 // MARK: - WorkbenchCartesianXYPlottingStore conformance
@@ -556,6 +625,8 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
     typealias PackResult = AHEPackResult
 
     var packWorkflowID: String { workflowID }
+    /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold paths/series, not Library identity).
+    var packSupported: Bool { analysisCapture == nil }
     var packInputFiles: [String] { cachedInputFiles }
     var packSampleKeys: [String] { lastRenderedSampleKeys }
     var hasAnalysisResult: Bool { tabs.activeImageData != nil }
@@ -681,7 +752,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         sourceHits: [WorkflowMeasurementSearchHit]
     ) {
         guard !selections.isEmpty else {
-            plotMessage = "Select at least one AHE measurement to plot."
+            plotMessage = preflightWarnings.first ?? "Select at least one AHE measurement to plot."
             return
         }
         let capturedTemplate = titleTemplate
@@ -711,6 +782,12 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         }()
 
         let capturedNumericDisplay = cachedSampleNumericDisplay
+        let runPreflightWarnings = preflightWarnings
+        let hasStandardInput = selections.contains { $0.inputRef != nil }
+        let resolver: IngestAHESelectionsUseCase.StandardInputResolver? = hasStandardInput
+            ? (standardInputResolverFactory ?? { AHEWorkspaceStore.defaultStandardInputResolver(rootPath: $0) })(lastLibraryRootPath)
+            : nil
+        let capturedLibraryRoot = lastLibraryRootPath
 
         invalidateResultCandidates()
         let runLibrarySession = librarySessionProvider()
@@ -734,10 +811,11 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             do {
                 // Stage 1 (detached, off the main actor): ingestion + payload assembly.
                 // I/O- and CPU-heavy; does not touch `tabs` and needs no display-override state.
-                let (ingestion, payload, extractedMetrics, candidateVerdicts) = try await Task.detached(priority: .userInitiated) {
-                    let ingestion = try IngestAHESelectionsUseCase().execute(
+                let (ingestion, payload, extractedMetrics, candidateVerdicts, resolvedInputs) = try await Task.detached(priority: .userInitiated) {
+                    let (ingestion, resolvedInputs) = try IngestAHESelectionsUseCase().executeResolvingInputs(
                         selections: selections,
-                        numericDisplayBySample: capturedNumericDisplay
+                        numericDisplayBySample: capturedNumericDisplay,
+                        resolveStandardInput: resolver
                     )
                     // Metrics must come from the ordinary-Hall-background-corrected series,
                     // never the raw or stacked/display-offset one — see
@@ -761,9 +839,10 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                     let verdicts = BuildAHEResultCandidatesUseCase().execute(
                         selections: selections,
                         correctedSeries: correctedSeries,
-                        metrics: extractedMetrics
+                        metrics: extractedMetrics,
+                        resolvedInputs: resolvedInputs
                     )
-                    return (ingestion, payloads, extractedMetrics, verdicts)
+                    return (ingestion, payloads, extractedMetrics, verdicts, resolvedInputs)
                 }.value
                 guard !Task.isCancelled, self._renderRevision == revision else { return }
 
@@ -795,9 +874,18 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                 for w in pipelineOutput.warnings {
                     self.appendWarning(source: "Legend", message: w)
                 }
-                for w in ingestion.warnings {
+                for w in runPreflightWarnings + ingestion.warnings {
                     self.appendWarning(source: "Ingestion", message: w)
                 }
+                self.analysisCapture = Self.makeCapture(
+                    selections: selections, ingestion: ingestion, resolvedInputs: resolvedInputs, libraryRootPath: capturedLibraryRoot
+                )
+                // Opening a different set of data or channels ends the explicit replace target.
+                if let opened = self.openedFormalPlotTarget,
+                   Set(self.analysisCapture?.inputs.map { PlotInputKey(datasetID: $0.datasetID, channelID: $0.channelID) } ?? []) != Set(opened.expectedInputs) {
+                    self.openedFormalPlotTarget = nil
+                }
+                self.isDisplayRendering = false
                 self.lastExtractedMetrics = extractedMetrics
                 self.invalidateResultCandidates()
                 self.candidateVerdicts = candidateVerdicts
@@ -806,7 +894,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                 self.candidateLibrarySession = runLibrarySession
                 self.lastRenderedSampleKeys = snapshotSampleKeys
                 self.lastRenderedConditionsBySampleKey = snapshotConditions
-                self.cachedInputFiles = selections.map(\.sourceFilePath)
+                self.cachedInputFiles = selections.map(\.inputKey)
                 self.commitRunTrace()
                 self.isPlotRendering = false
                 self.plotMessage = "Rendered \(seriesCount) series."
@@ -819,6 +907,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                 guard self._renderRevision == revision else { return }
                 self.invalidateResultCandidates()
                 self.tabs.clearOutputs()
+                self.analysisCapture = nil
                 self.isPlotRendering = false
                 self.plotMessage = "Plot failed: \(error.localizedDescription)"
             }

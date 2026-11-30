@@ -116,33 +116,40 @@ enum FormalPlotRanker {
 // MARK: - Registered Plots -> summaries
 
 /// Reads registered Plots and their small manifests into display summaries. Workflow-neutral at the
-/// call site (the Plot Selector and Library list share it); today only `afm_plot_v1` exists.
+/// call site (the Plot Selector and Library list share it); each format's manifest is read through
+/// `PlotFormatRegistry`, so a new format needs a registry entry, not a new list.
 struct FormalPlotLibrary {
     let service: LibraryAssetService
 
     func summaries(rootURL: URL) throws -> [FormalPlotSummary] {
         let rows = try service.listPlots(rootURL: rootURL)
-        let datasets = try service.listAnalysisDatasets(format: AFMDatasetCodec.format, rootURL: rootURL)
-        let byDataset = Dictionary(datasets.map { ($0.datasetID, $0) }, uniquingKeysWith: { a, _ in a })
+        let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
+        let byDataset = Dictionary(catalog.datasets.map { ($0.datasetID, $0) }, uniquingKeysWith: { a, _ in a })
         return rows.map { row in
-            let manifest = (try? service.readPlotFile(plotID: row.id, name: AFMPlotCodec.manifestName, rootURL: rootURL))
-                .flatMap { try? AFMPlotCodec.decodeManifest($0) }
-            let info = row.inputs.compactMap { byDataset[$0.datasetID] }
+            let descriptor = PlotFormatRegistry.descriptor(for: row.record.format)
+            let summary = descriptor.flatMap { descriptor in
+                (try? service.readPlotFile(plotID: row.id, name: descriptor.manifestName, rootURL: rootURL))
+                    .flatMap { try? descriptor.decodeSummary($0) }
+            }
+            let info = Set(row.inputs.map(\.datasetID)).sorted().compactMap { byDataset[$0] }
             return FormalPlotSummary(
                 plotID: row.id, revision: row.record.currentRevision, isStale: row.record.liveState == "stale",
-                title: manifest?.resolvedTitle.isEmpty == false ? manifest!.resolvedTitle : (manifest?.title ?? "Unreadable plot"),
-                workflowLabel: "AFM", savedAt: manifest?.savedAt ?? .distantPast, inputs: row.inputs,
-                sampleUIDs: row.sampleUIDs,
+                title: summary.map { $0.title } ?? "Unreadable plot",
+                workflowLabel: descriptor?.workflowLabel ?? "Plot", savedAt: summary?.savedAt ?? .distantPast,
+                inputs: row.inputs, sampleUIDs: row.sampleUIDs,
                 sampleLabels: Array(Set(info.map(\.sampleDisplayName))).sorted(),
                 batchLabels: Array(Set(info.map(\.batchID))).sorted(),
                 fileNames: info.map(\.originalFileName),
-                channelSummary: manifest?.channelLabel ?? ""
+                channelSummary: summary?.channelSummary ?? ""
             )
         }
     }
 
     /// One Plot's stored figure for a thumbnail or preview.
     func png(plotID: String, rootURL: URL) -> Data? {
-        try? service.readPlotFile(plotID: plotID, name: AFMPlotCodec.pngName, rootURL: rootURL)
+        for name in Set(PlotFormatRegistry.descriptors.map(\.pngName)).sorted() {
+            if let data = try? service.readPlotFile(plotID: plotID, name: name, rootURL: rootURL) { return data }
+        }
+        return nil
     }
 }

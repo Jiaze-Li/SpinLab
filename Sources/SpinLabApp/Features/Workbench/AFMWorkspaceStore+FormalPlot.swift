@@ -25,6 +25,8 @@ protocol FormalPlotSaving: AnyObject {
     /// Plain-language description of what is being saved, for the Plot Selector's old → new summary.
     var formalPlotSubjectDescription: String { get }
     var formalPlotSaveMessage: String? { get }
+    /// Whether the shell shows the formal Save (and hides the legacy one) for the current result.
+    func usesFormalPlotSave(isV2Library: Bool) -> Bool
     func saveFormalPlot(
         mode: FormalPlotSaveMode, currentRootURL: URL?, service: LibraryAssetService?, onComplete: (() -> Void)?
     )
@@ -33,6 +35,8 @@ protocol FormalPlotSaving: AnyObject {
 extension AFMWorkspaceStore: FormalPlotSaving {
 
     var formalPlotSaveMessage: String? { saveMessage }
+
+    func usesFormalPlotSave(isV2Library: Bool) -> Bool { true }
 
     var formalPlotSubjectDescription: String {
         let file: String

@@ -19,7 +19,7 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 hasAnalysisResult: store.hasAnalysisResult,
                 hasActiveImageData: store.activeImageData != nil,
                 hasActiveManifestPayload: store.activeChartManifestPayload != nil,
-                usesFormalPlotSave: store is any FormalPlotSaving,
+                usesFormalPlotSave: (store as? any FormalPlotSaving)?.usesFormalPlotSave(isV2Library: appState.isV2LibraryLayout) ?? false,
                 onClearPlot: { store.clearPlot() },
                 onSaveAnalysis: {
                     store.saveAnalysis(searchQueryText: queryText)
@@ -32,7 +32,7 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 }
             )
 
-            if let formal = store as? any FormalPlotSaving {
+            if let formal = store as? any FormalPlotSaving, formal.usesFormalPlotSave(isV2Library: appState.isV2LibraryLayout) {
                 FormalPlotSaveBar(store: formal)
             }
 

@@ -103,6 +103,15 @@ struct ResultWriteGuard: Equatable {
     var definition: ResultDefinition
     /// Batch of the target Sample, resolved from disk by the caller; must match the stored Sample.
     var targetBatchID: String
+    /// Standard (V2) input only: the Sample UID and the exact Dataset revision the value was computed from.
+    /// When set, the live Library must still be V2 and still hold that Dataset, owned by that Sample, unchanged.
+    var v2Binding: V2Binding? = nil
+
+    struct V2Binding: Equatable {
+        var sampleUID: String
+        var datasetID: String
+        var datasetRevision: Int
+    }
 }
 
 /// Single write authority for the Result Definition Catalog and Sample Result values.
@@ -302,6 +311,9 @@ struct LibraryResultService {
             guard disk.batchId == writeGuard.targetBatchID, !writeGuard.targetBatchID.isEmpty else {
                 throw LibraryResultError.libraryChanged("target Sample identity")
             }
+            if let binding = writeGuard.v2Binding, (disk.sampleUID ?? disk.id) != binding.sampleUID {
+                throw LibraryResultError.libraryChanged("target Sample identity")
+            }
         }
         guard disk.results?[definitionID]?.value == expectedCurrent else { throw LibraryResultError.staleValue }
 
@@ -368,6 +380,63 @@ struct LibraryResultService {
         return sample
     }
 
+    /// Resolves the Sample behind a standard (V2) AHE input by its **Sample UID** (never by a name or batch),
+    /// from the Sample's own `sample.json`. The Sample must exist, not be in the Trash, and still own the very
+    /// Dataset revision the value was computed from; anything else is refused and nothing is guessed.
+    func resolveV2AssignmentTarget(
+        sampleUID: String, datasetID: String, datasetRevision: Int, rootURL: URL
+    ) throws -> LibrarySample {
+        switch libraryStore.resolveLayout(at: rootURL) {
+        case .v2: break
+        case .v1:
+            throw LibraryResultError.targetUnavailable("This measurement comes from a standard Library, but the open Library is a V1 Library.")
+        case .uninitialized:
+            throw LibraryResultError.targetUnavailable("The Library is not initialised.")
+        case let .invalid(error):
+            throw LibraryResultError.libraryChanged(error.localizedDescription)
+        }
+        guard !sampleUID.isEmpty else {
+            throw LibraryResultError.targetUnavailable("The measurement has no Sample UID, so the target Sample cannot be determined.")
+        }
+        let url = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID).appending(path: "sample.json")
+        guard fileManager.fileExists(atPath: url.path) else {
+            throw LibraryResultError.targetUnavailable("No Sample with this UID was found in the Library.")
+        }
+        let sample: LibrarySample
+        do {
+            sample = try Self.makeDecoder().decode(LibrarySample.self, from: Data(contentsOf: url))
+        } catch {
+            throw LibraryResultError.sampleUnreadable(error.localizedDescription)
+        }
+        guard (sample.sampleUID ?? sample.id) == sampleUID else {
+            throw LibraryResultError.targetUnavailable("The Library Sample does not match the measurement source.")
+        }
+        guard sample.deletedAt == nil else { throw LibraryResultError.sampleInTrash }
+        try verifyV2Binding(.init(sampleUID: sampleUID, datasetID: datasetID, datasetRevision: datasetRevision), rootURL: rootURL)
+        return sample
+    }
+
+    /// The Dataset must be listed for exactly this Sample at exactly this revision (the Library, not the UI, is asked).
+    private func verifyV2Binding(_ binding: ResultWriteGuard.V2Binding, rootURL: URL) throws {
+        let catalog: MeasurementCatalog
+        do {
+            catalog = try LibraryAssetService(libraryStore: libraryStore).listMeasurementCatalog(
+                query: MeasurementCatalogQuery(datasetID: binding.datasetID), rootURL: rootURL
+            )
+        } catch {
+            throw LibraryResultError.libraryChanged(error.localizedDescription)
+        }
+        guard let entry = catalog.datasets.first else {
+            throw LibraryResultError.targetUnavailable("The measurement behind this value is no longer available for an active Sample.")
+        }
+        guard entry.sampleUID == binding.sampleUID else {
+            throw LibraryResultError.targetUnavailable("The measurement now belongs to a different Sample; nothing was written.")
+        }
+        guard entry.revision == binding.datasetRevision else {
+            throw LibraryResultError.libraryChanged("the measurement data changed after this value was computed")
+        }
+    }
+
     /// Value currently stored for a Definition on the target Sample, read from disk (not the index cache).
     func currentValueOnDisk(sample: LibrarySample, definitionID: String, rootURL: URL) throws -> Double? {
         let url = libraryStore.drawerRootURL(for: sample, rootURL: rootURL).appending(path: "sample.json")
@@ -391,8 +460,15 @@ struct LibraryResultService {
         guard let session = LibraryWriteLease.shared.sessionID, session == writeGuard.leaseSessionID else {
             throw LibraryResultError.libraryChanged("the Library was reopened")
         }
-        guard libraryStore.resolveLayout(at: rootURL) == .v1 else {
-            throw LibraryResultError.libraryChanged("Library layout is not a supported V1 layout")
+        if let binding = writeGuard.v2Binding {
+            guard libraryStore.resolveLayout(at: rootURL) == .v2 else {
+                throw LibraryResultError.libraryChanged("Library layout is not a standard (V2) layout")
+            }
+            try verifyV2Binding(binding, rootURL: rootURL)
+        } else {
+            guard libraryStore.resolveLayout(at: rootURL) == .v1 else {
+                throw LibraryResultError.libraryChanged("Library layout is not a supported V1 layout")
+            }
         }
     }
 

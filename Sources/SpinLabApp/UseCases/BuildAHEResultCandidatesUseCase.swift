@@ -12,7 +12,8 @@ struct BuildAHEResultCandidatesUseCase {
     func execute(
         selections: [AHEPlotSelectionItem],
         correctedSeries: [WorkbenchPlotSeries],
-        metrics: [String: AHEExtractedMetric]
+        metrics: [String: AHEExtractedMetric],
+        resolvedInputs: [String: AHEResolvedInput] = [:]
     ) -> [String: AHECandidateAvailability] {
         var verdicts: [String: AHECandidateAvailability] = [:]
         let sampleKeys = Set(correctedSeries.compactMap(\.sampleID))
@@ -36,14 +37,22 @@ struct BuildAHEResultCandidatesUseCase {
                 verdicts[key] = .unavailable(reason: "The input behind this curve cannot be identified uniquely, so it cannot be assigned.")
                 continue
             }
-            let fileName = URL(fileURLWithPath: selection.sourceFilePath).lastPathComponent
+            let v2Input = selection.inputRef == nil ? nil : resolvedInputs[selection.inputKey]
+            if selection.inputRef != nil, v2Input == nil {
+                verdicts[key] = .unavailable(reason: "The standard dataset behind this curve was not read, so it cannot be assigned.")
+                continue
+            }
+            let fileName = selection.displayFileName
             verdicts[key] = .available(AHECandidateBase(
                 sourceSampleKey: key,
                 sourceBatchID: selection.batchID,
                 inputSummary: "\(fileName) · \(selection.channel.rawValue)",
                 conditions: selection.conditions,
                 hc: metric.hc,
-                rAHE: metric.rAHE
+                rAHE: metric.rAHE,
+                sourceSampleUID: v2Input?.sampleUID,
+                sourceDatasetID: v2Input?.datasetID,
+                sourceDatasetRevision: v2Input?.revision
             ))
         }
         return verdicts
@@ -60,7 +69,7 @@ struct BuildAHEResultCandidatesUseCase {
         let identity = curve.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey]
         let hitID = curve.metadata[WorkbenchSeriesOrderKeyResolver.sourceHitIDMetadataKey]
         let matches = selections.filter { selection in
-            guard selection.sampleKey == key, selection.sourceFilePath == sourceRef else { return false }
+            guard selection.sampleKey == key, selection.inputKey == sourceRef else { return false }
             if let identity, Self.seriesIdentityKey(for: selection) != identity { return false }
             if let hitID, selection.hitID != hitID { return false }
             return true
@@ -74,7 +83,7 @@ struct BuildAHEResultCandidatesUseCase {
             workflowID: selection.workflowID,
             tabKey: WorkbenchPlotSeriesIdentityTabKey.ahe,
             seriesRole: "channel-\(selection.channel.bridgeIndex)",
-            stableSemanticID: selection.sourceFilePath
+            stableSemanticID: selection.inputKey
         )
     }
 }

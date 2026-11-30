@@ -43,7 +43,8 @@ struct PlotAssetRow: Equatable, Sendable {
 }
 
 extension LibraryAssetService {
-    static let supportedPlotFormats: Set<String> = ["afm_plot_v1"]
+    /// Registered Plot formats (see `PlotFormatRegistry`); a format is supported exactly when it is registered.
+    static var supportedPlotFormats: Set<String> { PlotFormatRegistry.formats }
 
     struct PlotOpPayload: Codable {
         var kind: String                      // "publish" | "update"
@@ -141,7 +142,7 @@ extension LibraryAssetService {
         try db.transaction {
             try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(operationID)])
             try requirePlotWriteContext(captured: capturedRootURL, rootURL: rootURL)
-            try validatePlotInputs(db, inputs: inputs, rootURL: rootURL)
+            try validatePlotInputs(db, inputs: inputs, format: content.format, rootURL: rootURL)
             let now = Self.timestamp()
             try insertAsset(
                 db, id: plotID, kind: "plot", format: content.format, status: "staging", relPath: relPath, revision: 1,
@@ -167,7 +168,7 @@ extension LibraryAssetService {
         do {
             try db.transaction {
                 try requirePlotWriteContext(captured: capturedRootURL, rootURL: rootURL)
-                try validatePlotInputs(db, inputs: inputs, rootURL: rootURL)
+                try validatePlotInputs(db, inputs: inputs, format: content.format, rootURL: rootURL)
                 try commitGuard?()
                 let now = Self.timestamp()
                 let changed = try db.execute(
@@ -175,10 +176,11 @@ extension LibraryAssetService {
                     [.text(now), .text(plotID)]
                 )
                 guard changed == 1 else { throw LibraryAssetError.assetNotReady(plotID) }
-                for input in inputs.sorted(by: { $0.datasetID < $1.datasetID }) {
+                // One dependency row per Dataset; several channels of one Dataset share it (locator = channel list).
+                for (datasetID, channels) in Self.channelsByDataset(inputs).sorted(by: { $0.key < $1.key }) {
                     try db.execute(
                         "INSERT INTO asset_dependencies(consumer_asset_id, upstream_asset_id, dependency_kind, signal_locator) VALUES (?, ?, 'live_input', ?);",
-                        [.text(plotID), .text(input.datasetID), .text(try encodeJSON([input.channelID]))]
+                        [.text(plotID), .text(datasetID), .text(try encodeJSON(channels))]
                     )
                 }
                 payload.result = PlotCommitResult(plotID: plotID, revision: 1)
@@ -251,7 +253,7 @@ extension LibraryAssetService {
             payload.oldFiles = record.files
             try requireUpstream(db, plotID: plotID, equals: expectedUpstream)
             try validateUpdateInputs(newInputs: newInputs, expected: expectedUpstream, mode: mode)
-            try validatePlotInputs(db, inputs: newInputs, rootURL: rootURL)
+            try validatePlotInputs(db, inputs: newInputs, format: content.format, rootURL: rootURL)
             try insertOperation(db, id: operationID, type: "plot_update", state: "pending", payload: try encodeJSON(payload))
         }
 
@@ -273,7 +275,7 @@ extension LibraryAssetService {
             try requirePlotWriteContext(captured: capturedRootURL, rootURL: rootURL)
             _ = try requireUpdatablePlot(db, plotID: plotID, format: content.format, expectedRevision: expectedPlotRevision)
             try requireUpstream(db, plotID: plotID, equals: expectedUpstream)
-            try validatePlotInputs(db, inputs: newInputs, rootURL: rootURL)
+            try validatePlotInputs(db, inputs: newInputs, format: content.format, rootURL: rootURL)
             guard !fileManager.fileExists(atPath: targetURL.path) else {
                 throw LibraryAssetError.cleanupFailed("revision directory '\(payload.targetRelPath)' already exists")
             }
@@ -291,7 +293,7 @@ extension LibraryAssetService {
                 try requirePlotWriteContext(captured: capturedRootURL, rootURL: rootURL)
                 _ = try requireUpdatablePlot(db, plotID: plotID, format: content.format, expectedRevision: expectedPlotRevision)
                 try requireUpstream(db, plotID: plotID, equals: expectedUpstream)
-                try validatePlotInputs(db, inputs: newInputs, rootURL: rootURL)
+                try validatePlotInputs(db, inputs: newInputs, format: content.format, rootURL: rootURL)
                 let now = Self.timestamp()
                 if mode == .manualSwap {
                     try applyInputSwap(db, plotID: plotID, newInputs: newInputs)
@@ -440,17 +442,29 @@ extension LibraryAssetService {
 
     // MARK: - Internals
 
+    /// The Plot's inputs as `(Dataset, channel)` keys: one key per channel stored on each `live_input` row.
+    /// A row whose locator is missing, undecodable or empty yields a nil channel (a corrupt registration).
     func plotInputs(_ db: LibraryAssetDatabase, plotID: String) throws -> [PlotInputKey] {
         try db.query(
             "SELECT upstream_asset_id, signal_locator FROM asset_dependencies WHERE consumer_asset_id = ? AND dependency_kind = 'live_input' ORDER BY upstream_asset_id;",
             [.text(plotID)]
-        ).compactMap { row in
-            guard let id = row.string("upstream_asset_id") else { return nil }
+        ).flatMap { row -> [PlotInputKey] in
+            guard let id = row.string("upstream_asset_id") else { return [] }
             let channels: [String]? = row.string("signal_locator").flatMap {
                 try? JSONDecoder().decode([String].self, from: Data($0.utf8))
             }
-            return PlotInputKey(datasetID: id, channelID: (channels?.count == 1) ? channels?.first : nil)
+            guard let channels, !channels.isEmpty, channels.allSatisfy({ !$0.isEmpty }),
+                  Set(channels).count == channels.count else {
+                return [PlotInputKey(datasetID: id, channelID: nil)]
+            }
+            return channels.sorted().map { PlotInputKey(datasetID: id, channelID: $0) }
         }
+    }
+
+    static func channelsByDataset(_ inputs: [PlotInputRef]) -> [String: [String]] {
+        var result: [String: [String]] = [:]
+        for input in inputs { result[input.datasetID, default: []].append(input.channelID) }
+        return result.mapValues { $0.sorted() }
     }
 
     private func plotSampleUIDs(_ db: LibraryAssetDatabase, plotID: String) throws -> [String] {
@@ -470,8 +484,12 @@ extension LibraryAssetService {
         guard Self.supportedPlotFormats.contains(format) else {
             throw LibraryAssetError.invalidPayload("unsupported plot format '\(format)'")
         }
-        guard !inputs.isEmpty, Set(inputs.map(\.datasetID)).count == inputs.count, inputs.allSatisfy({ !$0.channelID.isEmpty }) else {
-            throw LibraryAssetError.invalidPayload("a plot needs at least one distinct dataset input with a channel")
+        // The same Dataset may appear with several channels (one PPMS file, several bridges); the same
+        // (Dataset, channel) pair twice is a duplicate input, and one Dataset may not carry two revisions.
+        let pairs = inputs.map { PlotInputKey(datasetID: $0.datasetID, channelID: $0.channelID) }
+        guard !inputs.isEmpty, Set(pairs).count == inputs.count, inputs.allSatisfy({ !$0.channelID.isEmpty }),
+              Dictionary(grouping: inputs, by: \.datasetID).values.allSatisfy({ Set($0.map(\.revision)).count == 1 }) else {
+            throw LibraryAssetError.invalidPayload("a plot needs at least one distinct dataset channel input; one dataset must use a single revision")
         }
     }
 
@@ -515,12 +533,15 @@ extension LibraryAssetService {
 
     /// Every input must be a ready Dataset still at the captured revision, offer the channel, and belong to
     /// a Source with active ownership by a Sample that is not in the Trash.
-    func validatePlotInputs(_ db: LibraryAssetDatabase, inputs: [PlotInputRef], rootURL: URL) throws {
+    func validatePlotInputs(_ db: LibraryAssetDatabase, inputs: [PlotInputRef], format: String, rootURL: URL) throws {
         for input in inputs {
             guard let record = try assetRecord(db, id: input.datasetID), record.kind == "dataset" else {
                 throw LibraryAssetError.assetNotFound(input.datasetID)
             }
             guard record.status == "ready" else { throw LibraryAssetError.assetNotReady(input.datasetID) }
+            guard PlotFormatRegistry.descriptor(for: format)?.inputDatasetFormats.contains(record.format) == true else {
+                throw LibraryAssetError.invalidPayload("plot format '\(format)' cannot take a '\(record.format)' dataset")
+            }
             guard record.currentRevision == input.revision else {
                 throw LibraryAssetError.staleRevision(datasetID: input.datasetID, expected: input.revision, current: record.currentRevision)
             }
@@ -530,7 +551,14 @@ extension LibraryAssetService {
             ).first, let sourceID = link.string("upstream_asset_id") else {
                 throw LibraryAssetError.ownershipViolation("dataset '\(input.datasetID)' has no source relation")
             }
-            let channels = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
+            let channels: [String]
+            if record.format == MeasurementTableCodec.format {
+                // Table Datasets keep every column; the usable channels are the ones confirmed for the owning
+                // Sample on the Source link (unconfirmed = none). A channel of another Sample is never valid.
+                channels = try storedChannels(db, sourceID: sourceID)?.map(\.id) ?? []
+            } else {
+                channels = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
+            }
             guard channels.contains(input.channelID) else {
                 throw LibraryAssetError.invalidPayload("dataset '\(input.datasetID)' has no channel '\(input.channelID)'")
             }
@@ -547,15 +575,15 @@ extension LibraryAssetService {
     /// where the Dataset stays, insert new. No intermediate state is ever visible.
     private func applyInputSwap(_ db: LibraryAssetDatabase, plotID: String, newInputs: [PlotInputRef]) throws {
         let current = Set(try plotInputs(db, plotID: plotID).map(\.datasetID))
-        let wanted = Dictionary(uniqueKeysWithValues: newInputs.map { ($0.datasetID, $0.channelID) })
+        let wanted = Self.channelsByDataset(newInputs)
         for removed in current.subtracting(wanted.keys) {
             try db.execute(
                 "DELETE FROM asset_dependencies WHERE consumer_asset_id = ? AND upstream_asset_id = ? AND dependency_kind = 'live_input';",
                 [.text(plotID), .text(removed)]
             )
         }
-        for (datasetID, channelID) in wanted.sorted(by: { $0.key < $1.key }) {
-            let locator = SQLValue.text(try encodeJSON([channelID]))
+        for (datasetID, channels) in wanted.sorted(by: { $0.key < $1.key }) {
+            let locator = SQLValue.text(try encodeJSON(channels))
             if current.contains(datasetID) {
                 try db.execute(
                     "UPDATE asset_dependencies SET signal_locator = ? WHERE consumer_asset_id = ? AND upstream_asset_id = ? AND dependency_kind = 'live_input';",

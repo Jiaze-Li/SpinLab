@@ -215,6 +215,9 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 
 **执行授权与收口：** 在本 Draft PR 内，正常实施、提交、推送、构建、测试、GUI 验收、必要修复与按 Deliver 进行代码审查属于同一次授权；不逐步请示、不新增 PR、不另做总体设计审查。仅真实产品/科研语义冲突、无法安全实施或超出既定范围的决定才提交用户。按 AGENTS 完成版本处理与交付报告；不以 no-release 规避代码交付，不提前加 major-approved；更新本节验收证据、PR 描述与实际 HEAD 一致。完成验收后报告实质阻塞和未验证项，由用户决定 Ready/合并；不自动合并。
 
+
+**批次 B 实施记录（PR #250，AppVersion v6.14.0）：** 已实现 `MeasurementCatalog`（`listMeasurementCatalog`，按 Sample UID/workflow/条件/有效通道/时间过滤；Source-only 另列）、`MeasurementInputResolver`（`resolveMeasurementInput`，期望 Sample/revision 不符即拒绝）、`WorkbenchV2InputRegistry`（AFM、AHE；未登记 workflow 不出命中）、AHE 来源缝（`IngestAHESelectionsUseCase.executeResolvingInputs`，V1 路径不变，通道以所属 Sample 的当前有效通道为准）、`PlotFormatRegistry` + `xy_curves_plot_v1`（同一 Dataset 多通道为一条 `live_input` 依赖、`signal_locator` 存通道列表；唯一性改为 (Dataset, 通道)）、`resolveV2AssignmentTarget`（按 Sample UID + Dataset revision，写入时再核对）。列/条件工具未做收敛：差异表未显示需要合并的真实重复，保持各 workflow 原逻辑。实施证据（测试与 GUI）见 PR 描述；Task 11 未勾选。
+
 ## 6. 决策分类
 
 **用户已确认（继承 #247 与 #248 评论）**：一库升级；Source 字节/文件名/mtime 无损；每目标 Sample 各存完整 Source，不跨样品去重；Source-only 合法；MR 仅数据分类与 Source-only，不建 Workbench/解析器；Measurement Set 不迁移；统一生命周期不统一数据形态；复用优先；非 AFM 手工 Plot 保存必须有；Result 赋值需用户明确确认。**2026-11-28（本 PR 评论，基线 `6ab6238b`）**：
