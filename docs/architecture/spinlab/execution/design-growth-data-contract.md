@@ -146,19 +146,25 @@ Form Definition = Tag Dictionary + Growth Type 配置 + 当前操作上下文。
 
 Desktop 与 HTML 共用发布的表单定义和字段提交契约，分别渲染。手机提交进入现有待收机制，桌面仍为 Library 正式写入者。建议请求包含稳定操作 ID、操作类型、目标 UID/Growth ID、表单/规则版本及原始输入；桌面重新标准化校验，并核对目标仍存在、属于该 Batch 且可操作，并做简单的过期检查（见下）；这不是多写者协调。新建 Growth 的 ID 由操作 ID 确定性派生（与现有由提交 ID 派生 Sample UID 的幂等方式一致），重放无需查找即可识别。重发不能重复建样或增长层，未知配置/冲突保留待处理，不把手机“已提交”当作正式入库成功。**手机 Add Layer/Edit 为 [C11]**，扩展现有队列并同时核对云端 pending 数据结构；不另建第二个科研数据库。**过期检查（[D]）**：Edit 请求携带其所基于的目标 Growth 的内容指纹（对规范化参数、已存储的 `sampleUIDs` 原样集合与顺序位置求哈希，不保存历史；Trash/恢复不修改 `sampleUIDs`，故不改变指纹，永久删除写入墓碑会改变指纹，此时显示为过期属可接受）；桌面提交时重算，不一致即说明桌面已较新，该请求保留为待处理并显示“基于旧版本”，不覆盖；用户可查看差异后基于当前值重新确认或丢弃。Add Layer 是追加，无需指纹，只检查目标 Sample 有效。桌面 Edit 同样经共享提交重新读取该 Growth，过期的编辑窗口以同一状态被拒绝。检查是同进程内的一次比较，不引入修订号链、合并算法或多写者协调。手机 New Sample 的幂等与待收保持原合同。旧 pending 提交在切换前有明确消费/转换/保留策略，不静默丢弃。
 
-### 5.1 规则只保留一个权威来源（2026-11-30 用户方向，尚未编号为 C 决定）
+### 5.1 规则只保留一个权威来源（用户方向 2026-11-30；设计 v0.2 [D]）
 
-用户方向：最终只保留**一个**说了算的规则来源，不接受"两份规则长期并存、靠保持一致来避免出错"。目标是收敛成唯一权威，不是把两份对齐。
+用户方向：最终只保留**一个**说了算的规则来源，不接受“两份规则长期并存、靠保持一致来避免出错”。目标是收敛成唯一权威，不是把两份对齐。
 
-本地观察到的现状（只读核对，尚待独立审查复验）：
+**代码核实的现状：**
 
-- 用户 Rules Book 中的 `library_import_rules.json`（2026-11-15）把列名含“预打”“生长次数”的值归为 `厚度`；同一类信息在 App 内置规则里使用 `生长温度`、`生长脉冲频率` 等名称，且**不含** `厚度`。两份各自定义“哪个表头属于哪个数值”，写法不同。
-- App 启动时的 `RulesBootstrapper`（代码证据：`Sources/SpinLabApp/` 下 `RulesBootstrapper+LibraryRegistrySeed.swift` 的 `seedLibraryImportRulesIfNeeded`，由 `RulesBookSettings` 启动调用；内置 `numericKeyAliases` 在 `config/library_import_rules.json`）会把内置规则中缺失的字段合并进用户 Rules Book（2026-10-12 日志可见 `merged missing fields into library_import_rules.json`）。这个机制本身就是两份规则会逐渐漂移的来源。
-- 这与 §1 中“296 个 Sample 的历史 `厚度` 实为脉冲数”是同一根因：表头到科研字段的映射没有单一权威。
+- 表头 → 字段的映射现在存在于 `library_import_rules.json` 的 `registry.numericKeyAliases`，内置默认在 `Sources/SpinLabApp/config/library_import_rules.json`（键为 `生长温度`、`氧压`、`能量` 等中文名，另含 `电阻`、`磁场` 等非生长量），用户副本在 Rules Book 目录，可在 Rules 面板编辑，由 `LibraryRegistryParser` 读取。
+- 启动时 `RulesBootstrapper+LibraryRegistrySeed.seedLibraryImportRulesIfNeeded` 在用户文件缺失或有空字段时备份并用内置值补齐缺失字段（`fillMissing`）；它不覆盖用户已有值，但会把内置默认复制成用户文件的一部分，于是“默认”与“用户修改”无法区分，内置版本更新后用户文件也不会跟随。这是两份规则漂移的机制。
+- 另一处独立映射：`RegistryGrowthEnergyMapper`、`RegistryGrowthPulseMapper` 有各自的语义解析。
+- 本地真实库观察（未复验，仅提示，不作验收依据）：用户 Rules Book 把“预打”“生长次数”类表头归为 `厚度`，与 §1 的“296 个 `厚度` 实为脉冲数”同根。
 
-同类遗留（本地只读观察）：Task 10b 之后 Registry 解析让 Sample 的数值字段保持为空、生长数值只落在 Batch 上，但 Registry 同步对比仍逐字段比较 Sample 层数值，因此 312 个仍带旧 Sample 层数值的老样品全部被判为“已改动”（形如 `氧压 50 mT -> ∅`），待应用队列全黄；确认应用会清空这些旧值。这说明“生长数值只有 Batch 一个权威”落地后，旧的 Sample 层数值与消费它的路径没有一并收敛，实施与迁移须逐一清点（AC6/AC11）。该对比缺陷已另开小 PR 单独修正，不属于本设计 PR。
+**设计：**
 
-[D] 设计阶段需明确：Registry 表头 → Tag 的映射归并入 §5 的 Growth Type 配置，Tag Dictionary 仍由代码/受版本控制的 Schema 持有（C1/C2）；`library_import_rules.json` 中的 `numericKeyAliases` 不再作为独立的第二份定义，而是被该唯一来源取代或由其生成；明确内置规则与用户 Rules Book 的关系（谁是真相、谁只是默认种子、种子是否还能写回用户文件）、已有 Rules Book 的一次性迁移与备份。收敛方式在设计审查中决定，不预设。
+1. **三层，职责不重叠。** (a) Tag Dictionary（代码，受版本控制）持有 Tag 身份、类型、标准单位，以及**内置默认表头别名**，随 App 发布更新；(b) Rules Book 的 Growth Type 配置只保存用户的**增量**（额外别名、字段显示/顺序/必填/默认），不保存内置默认的副本；(c) 生效别名表在读取时计算 = 内置默认 ⊕ 用户增量，任何地方都不把它落盘成第三份。
+2. **取代而非并存。** `numericKeyAliases` 不再作为独立权威：Tag 相关的映射改为以 Tag ID 为目标；`RulesBootstrapper` 不再向用户文件写入任何 Tag/别名默认值（只保留用户拥有的选项，如 Lab、Material，首次创建时的种子）；Registry 解析、旧 Energy/Pulse mapper 都读同一个生效别名表，mapper 的语义解析作为 Tag 的归一化规则复用，不另建 regex。
+3. **冲突在保存与加载时拒绝**：同一表头映射到两个不同 Tag、别名指向未知 Tag、改变标准单位，均不生效并明确提示（沿用现有 Rules 面板的保存校验位置）。
+4. **非生长键**（如 `电阻`、`磁场`）不进入 Growth 别名表；它们属于 Result/测量语境，迁移时原样保留为历史规则证据，不丢失、不冒充 Growth Tag。
+5. **一次性迁移用户 Rules Book**：先备份；用户的每条旧别名逐条分为“与内置默认相同（丢弃）/ 用户增量（保留）/ 与 Tag 语义矛盾（如 `厚度` ← 预打次数，仅作历史证据，进入待确认，不自动沿用）/ 非生长键”，输出对账清单，经确认后写入；不静默改写用户配置。
+6. **V1 不变（C13）。** 以上随新 Growth 合同在隔离 V2 落地；V1 现行规则文件与种子行为在切换前不改动。
 
 ## 6. 统一入库边界
 
@@ -185,21 +191,20 @@ Desktop / HTML / Excel / Sync / Edit / Migration
 
 不允许 `draft.registrySample` / `registryBatch` 原样覆盖标准字段，不允许 Registry 更新绕过校验直接注入原始表头；原始 Excel 仅是输入/历史证据。旧 `RegistryGrowthEnergyMapper`、`RegistryGrowthPulseMapper` 已有经过历史验证的语义解析，优先复用其能力并收敛至共同规则，不另造三套 regex。需要修正的缺陷包括频率拆分、衰减镜明确状态、单位量级、含糊字符串和重复别名冲突。
 
-### 6.1 Registry 样品登记与 HTML / Desktop 新建并存的冲突（待比较的可选方案）
+### 6.1 Registry 登记与 Desktop / HTML 新建并存的冲突（设计 v0.2 [D]，产品影响待 Jack 确认）
 
-现已有 Desktop New Sample 与 HTML New Sample 两个登记入口（C3/C4）。Excel Registry 同时还能“登记”样品，两条路会重复。
+现已有 Desktop New Sample 与 HTML New Sample 两个登记入口（C3/C4）；Excel Registry 同步还能“登记”样品，两条路会重复。
 
-本地观察到的实例（只读探测，未写入真实库）：PN122 先在 SpinLab 中用 New Sample 建好（2 个 Sample，`origin=native`，`smp_` 身份，无 `legacySampleKey`），Excel 实验记录中也写有 PN122（STO 001 与 STO 110）。Registry 同步无法把两者认成同一对象，于是提出 2 个“新增”Sample（`PN122||STO|001`、`PN122||STO|110`），并要把该 Batch 的 `sampleKeys` 改为四个。确认应用将产生重复样品。其余 Sample 在该次探测中无差异或删除。
+本地观察到的实例（只读探测，未写入真实库，未复验）：PN122 先在 SpinLab 中用 New Sample 建好（2 个 Sample，`origin=native`，`smp_` 身份，无 `legacySampleKey`），Excel 实验记录中也写有 PN122（STO 001 与 STO 110）。Registry 同步无法把两者认成同一对象，于是提出 2 个“新增”Sample 并要把该 Batch 的 `sampleKeys` 改为四个；确认应用会产生重复样品。
 
-[O] 以下方案供设计阶段比较，本稿不选择：
+**推荐设计（V2；V1 不变，C13 无需修订）：**
 
-| 方案 | 内容 | 利弊 |
-|---|---|---|
-| A. Registry 登记下架 | 保留代码，下架对应交互（Sync Registry / Apply 等入口不再暴露给日常使用）；新样品只走统一的 New Sample（Desktop/HTML）。已有 Registry 来源样品保持不变；Excel 仅作历史输入/证据（与 §6 一致）。 | 最直接地消除冲突和第二个登记入口，也减少需要保持契约的写入路径；但 Excel 中后补的新行、对旧行的手工修改将不再入库，需要另行决定是否保留只读的“导入历史/补录”入口。 |
-| B. 保留，但补 Native ↔ Registry 对应 | 为 Registry 同步增加按批次/衬底等识别已存在 Native 样品的规则。 | 保留 Excel 路径；但本质上是“重复样品合并”，受 C 范围限制，需 Jack 单独确认，且识别规则有误判风险。 |
-| C. 维持现状 | 不处理。 | 用户须避免同一 Batch 同时用两条路登记；冲突仍会重复出现。 |
-
-**与既有决定的关系：** 方案 A 与 C13（不禁用旧功能）及 design-11 §2.5（V1 切换前完整读写）冲突；若选 A，须同时显式修订 C13 与 design-11 §2.5，并说明只适用于 V2 还是也适用于 V1 过渡期。方案 B 属重复样品合并，已超出本设计范围，须 Jack 单独确认。
+1. **正式创建 Sample/Growth 只有一个入口**：统一的 New Sample / Add Layer / Edit（Desktop 与 HTML），共用 §6 的提交边界。Registry/Excel 不再直接创建 Sample 或写 Growth 参数，原始 Excel 仅作输入与历史证据（与 §6 一致）。
+2. **Registry 变为“预填与核对”，不是第二个登记入口**：读取 Excel 行后，只生成对统一表单的预填（同一标准化与校验）或只读对照；用户在表单中确认后才经同一提交边界入库。这保留了 Excel 中后补新行的使用场景，又不保留第二条写入路径。
+3. **预填时先识别已存在对象**：同一 Batch 内按衬底等明确信息找到已有 Sample 时，提示“已存在：改为 Edit / Add Layer”，默认不新建；识别只是提示，不自动合并、不改变既有 UID，是否新建由用户明确选择（不引入重复样品合并，保持 Task 11 范围）。
+4. **Sample 层不再保留生长数值**：生长数值只存在于 Growth；Registry 对比不再逐字段比较 Sample 层数值，从根上消除“老样品全部判为已改动”这一类（该 V1 对比缺陷已另开小 PR 单独修正，不属本设计 PR）。迁移时旧 Sample 层数值先与 Growth 对账再清除，不静默丢弃。
+5. **产品影响（须 Jack 确认）**：V2 中“在 Excel 里加一行就自动出现样品”将变为“Excel 行预填表单后确认”。若你更希望保持自动登记，只能走重复样品识别（原方案 B，含误判风险，且属重复样品合并范围，需单独批准）。
+6. **V1 过渡**：切换前 Registry 同步按现状保留（C13）；重复风险靠既有冲突提示与用户操作，不在 V1 增加新入口限制。
 
 任一方案都要确保：不静默产生重复 Sample，不自动合并，用户原始 Excel 与已有 Registry 来源样品不受损。
 
@@ -284,14 +289,14 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 | AC7 | 旧 V1 合成多来源数据迁移到新 V2，字段对账、时间精度、原文/默认来源、UID 与 Source 关联完整；重复候选不自动合并。存在未裁决冲突时明确阻塞相应提交/放行。 |
 | AC8 | 单层同语义样品可正确搜索与比较；多层数据不会被错误扁平化、单位误读或静默排除；显示配置不影响科研数据。测量/分析原有回归不退化。 |
 | AC10 | 过期 `LibraryBatch` 副本整体保存不清除或覆盖 `growths`；未知 JSON 字段往返行为明确；Sample 的 Trash/恢复/永久删除不留下悬空 Growth 引用；同日多条 Growth 重启后顺序不变；请求中重复 UID 被拒绝或去重并明确提示；Edit 重选参与样品的确认、层序重算与测量归属不变。实施 brief 须为每个子场景命名独立夹具。 |
-| AC11 | 只有一个规则来源：表头到 Tag 的映射不存在第二份可独立修改的定义；内置规则与用户 Rules Book 的关系有明确测试（含已有 Rules Book 迁移与备份）。§6.1 的方案选定后（在此之前本项的这一半不可验收），同一 Batch/衬底不产生重复 Sample，PN122 型场景有夹具覆盖。 |
+| AC11 | 只有一个规则来源：生效别名表由 Tag Dictionary 内置默认与用户增量在读取时计算，不落盘第三份；`RulesBootstrapper` 不再写入 Tag/别名默认；同表头映射到两个 Tag 被拒绝；用户 Rules Book 迁移有备份与逐条对账（含 `厚度` ← 预打次数这类矛盾项进入待确认）。Registry 行只能预填统一表单，不能直接创建 Sample 或写 Growth；PN122 型场景（Native 已存在、Excel 又有同 Batch 同衬底）预填时提示 Edit/Add Layer 而非新建，不产生重复 Sample；Sample 层不再保留生长数值。夹具为合成数据。 |
 | AC9 | 真实库预演和正式迁移分别授权；备份/恢复、原始文件与必要人工事实的逐项证据，迁移前后完整性可核对。未执行真实验证必须明确披露，不用合成测试替代。 |
 
 ## 11. 尚待处理的问题（不重复询问已确认事项）
 
 - [O] 历史异常中的具体日期冲突、重复 Sample 物理同一性、Sputtering 借用表头和未知层序：依据全量预览逐项给出可确认证据；不预先猜测，不必阻塞基础设计。
 - [O] 旧单个频率字段适用范围、带两种能量数值的非典型历史文本、衰减镜片数等超出 Boolean 的原文保留，须按具体记录判定。已确认的 2 Hz/无衰减镜默认不重新讨论。
-- [O] §5.1 规则唯一来源的具体收敛形态；§6.1 Registry 登记下架（方案 A/B/C）的选择，以及下架后 Excel 是否保留只读补录入口。须先比较，再由 Jack 决定。
+- [O] §6.1 第 5 点的产品影响（Excel 行从“自动登记”变为“预填表单确认”）待 Jack 确认；§5.1 内置默认别名的具体初始内容与迁移对账细节在实施设计中确定。
 - [O] 实际切换时机；Sputtering 可用字段的实验室具体语义；多层 Compare 的选择交互。实施时按真实使用需要确定，避免提前建设通用平台。
 
 ## 12. 证据索引与设计限制
