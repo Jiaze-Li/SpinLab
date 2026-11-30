@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T14:16:56.922Z",
+  "updatedAt": "2026-11-30T14:36:28.633Z",
   "task": {
     "id": "implementation/growth-data-foundation",
     "branch": "implementation/growth-data-foundation",
     "title": "implementation/growth-data-foundation",
     "task": "Development branch: implementation/growth-data-foundation",
     "started": "2026-11-30T21:19:18+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Stop legacy Batch writes overwriting corrupt files and make Rules Book obey the Tag Dictionary",
     "next": "等待审查，确认后合并 Growth 数据基础",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 253,
-      "state": "open",
+      "state": "closed",
       "title": "feat(library): implement growth data contract foundation (phase A)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/253",
-      "merged": false,
-      "updatedAt": "2026-11-30T14:16:43Z"
+      "merged": true,
+      "mergedAt": "2026-11-30T14:36:16Z",
+      "closedAt": "2026-11-30T14:36:16Z",
+      "updatedAt": "2026-11-30T14:36:17Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-11-30T14:36:16Z",
+    "outcome": "Merged"
   }
 }
