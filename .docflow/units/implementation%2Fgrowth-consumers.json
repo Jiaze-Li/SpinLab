@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:41:50.299Z",
+  "updatedAt": "2026-11-30T15:42:19.834Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Search, Workbench search, Compare and Web export read per-layer Growth values by Tag ID",
+    "current": "Update Growth authority docs for phase B and bump to v6.15.0",
     "next": "第 4 步已完成。接下来更新权威文档和版本号，然后跑全量检查和桌面/网页真实验收",
     "history": [
       {
@@ -46,6 +46,10 @@
       {
         "at": "2026-11-30T23:41:33+08:00",
         "text": "Refuse Registry apply and drawer creation in a V2 Library; rewrite old V2 Registry authority tests"
+      },
+      {
+        "at": "2026-11-30T23:42:08+08:00",
+        "text": "Search, Workbench search, Compare and Web export read per-layer Growth values by Tag ID"
       }
     ],
     "commits": [
@@ -108,6 +112,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-11-30T23:41:33+08:00",
         "message": "Search, Workbench search, Compare and Web export read per-layer Growth values by Tag ID"
+      },
+      {
+        "sha": "c5f76e7a47582cce11af52f77a97cdab1000df2f",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-11-30T23:42:08+08:00",
+        "message": "Update Growth authority docs for phase B and bump to v6.15.0"
       }
     ],
     "pr": {
