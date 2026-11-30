@@ -293,7 +293,7 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 - **验收**：阶段 A 覆盖 AC1/AC2 的标准化和提交底层夹具、AC4/AC5 的关系及幂等/过期/失败恢复部分、AC6、AC10 的持久化/删除恢复保护、AC11 的规则权威底层与绕过拒绝；使用合成夹具测试正反例和重启读回。AC3、AC4/AC5 的完整 Desktop/HTML 交互、AC8 消费者、AC11 的 Registry 预填与 Web 等接入留阶段 B；AC7/AC9 及真实规则迁移留阶段 C。不得用本阶段测试替代后续完整验收。保持 V1、Source/Dataset、AHE、AFM、Result 等既有行为回归；按 AGENTS 和 Deliver 完成实际检查、构建及适用验收。
 - **交付边界**：每个实施 PR 同步修订其实际改变的现行权威合同（§9.1）；不提前宣称后续功能完成，不勾选 Task 11，不增加第二套 Tag/Result 权威。阶段 B 的完整 Rules Book、动态表单、手机/Registry 及 Search/Compare/Web 消费者另行接入；若基础与某个最小消费者不可分，限于证明共享能力且说明范围。禁止真实 Library/真实规则文件的迁移、重复样品合并、Result 大重构与无关 UI 修复。保持 Draft 直至验收；版本及正式发布按 AGENTS，major 另行明确授权。
 
-### 9.4 阶段 B 实施入口（#253 已合并，2026-11-30）
+### 9.4 阶段 B 实施入口（#253 已合并，2026-11-30；实施 PR #254）
 
 **本决策来自 Jack：** 阶段 A 已合并，从 main `ac25cd60` 继续实施阶段 B（首个完整消费者），不重新进行总体设计。复用 #253 已实现的 Tag Dictionary、Growth 记录、规则解析、统一归一化和提交边界；实际代码与合同不一致时按 C1–C15 修正。仅使用隔离合成 Library 与临时 Rules Book、测试手机待收环境；禁止写入真实库、升级真实规则、发布真实 Web 快照或执行正式迁移。
 
