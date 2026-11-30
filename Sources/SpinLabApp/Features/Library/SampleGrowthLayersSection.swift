@@ -7,6 +7,7 @@ struct SampleGrowthLayersSection: View {
     let sample: LibrarySample
 
     var body: some View {
+        let _ = appState.library.growthRevision   // re-read after any Growth commit
         let uid = sample.sampleUID ?? sample.id
         let rules = (try? appState.growthRulesResult().get()) ?? .builtin
         if let record = appState.loadGrowthRecord(batchID: sample.batchId), record.usesGrowthContract {

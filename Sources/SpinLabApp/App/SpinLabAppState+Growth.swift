@@ -35,6 +35,7 @@ extension SpinLabAppState {
             settings: libraryFeatureStore.librarySettings, rules: rules)
         switch outcome {
         case let .success(result):
+            libraryFeatureStore.growthRevision += 1
             applyExistingIndex(result.index)
             if let first = result.samples.first {
                 navigate(to: .libraryDrawer(prefix: LibrarySort.batchSortKey(result.batch.id).prefix, batchId: result.batch.id, sampleId: first.id))
@@ -50,6 +51,7 @@ extension SpinLabAppState {
         guard let root = growthRootURL else { return .failure(.requiresV2Library) }
         do {
             let receipt = try libraryFeatureStore.libraryStore.commitGrowthAppend(submission, rootURL: root, rules: rules)
+            libraryFeatureStore.growthRevision += 1
             loadExistingDrawers()
             libraryFeatureStore.libraryDrawerMessage = "Added growth layer."
             return .success(receipt)
@@ -65,6 +67,7 @@ extension SpinLabAppState {
         guard let root = growthRootURL else { return .failure(.requiresV2Library) }
         do {
             let receipt = try libraryFeatureStore.libraryStore.commitGrowthEdit(submission, rootURL: root, rules: rules)
+            libraryFeatureStore.growthRevision += 1
             loadExistingDrawers()
             libraryFeatureStore.libraryDrawerMessage = "Saved growth changes."
             return .success(receipt)

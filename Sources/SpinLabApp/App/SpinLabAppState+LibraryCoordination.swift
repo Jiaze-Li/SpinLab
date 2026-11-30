@@ -458,6 +458,7 @@ extension SpinLabAppState {
                     )
                 }
                 if let index = summary.lastIndex { applyExistingIndex(index) }
+                libraryFeatureStore.growthRevision += 1
                 heldPhoneSubmissions = summary.held
                 if summary.created > 0 || summary.hasProblems || manual {
                     if summary.hasProblems {

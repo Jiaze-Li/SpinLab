@@ -15,6 +15,7 @@ extension SpinLabAppState {
         guard held.reason.isConfirmable, let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) else { return }
         switch applier.apply(submissionId: held.submissionId, envelope: held.envelope, decision: .confirmed) {
         case .applied:
+            libraryFeatureStore.growthRevision += 1
             loadExistingDrawers()
             heldPhoneSubmissions.removeAll { $0.id == held.id }
             libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
