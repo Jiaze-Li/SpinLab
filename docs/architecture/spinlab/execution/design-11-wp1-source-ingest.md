@@ -2,7 +2,7 @@
 
 基线：`main@5f8831a43589c7211a29f33c042beecccc0636b2`，总体设计 [PR #247](https://github.com/Jiaze-Li/SpinLab/pull/247) 已合并。2026-11-28 用户授权基于 #247 开启设计 Draft，随后明确要求避免将工作包机械拆成约 20 个 PR；本 PR #248 扩展为 WP1–WP4 统一设计，按 [design-11 §4.3](design-11-v2-migration-readiness.md#43-pr-交付计划2026-11-28-用户确认) 的八 PR 目标组织交付。
 
-**阶段：设计，不实施。** 以 [design-11 §4.2 WP1–WP4、§5.1–5.1c](design-11-v2-migration-readiness.md)、[brief-11](brief-11-v2-migration.md)、[SKELETON K5/K7/K12/K13](SKELETON.md) （同时适用 K8–K11）与 [AGENTS](../../../../AGENTS.md) 为合同；不重做 Task 11 总体设计。本页是 WP1–WP4 的统一设计（2026-11-28；已按用户 P1–P4 与「入库/标准化/分析互不调用」决定修订，见 §3.0、§6；独立审查状态见 §8）；不是已实现功能。
+**阶段：设计（#248 已合并）；批次 A（WP1–2）的实施记录见 §5.1（PR #249）。以下「不实施 / 零改动 / 未运行」均指 #248 设计 PR 本身。** 以 [design-11 §4.2 WP1–WP4、§5.1–5.1c](design-11-v2-migration-readiness.md)、[brief-11](brief-11-v2-migration.md)、[SKELETON K5/K7/K12/K13](SKELETON.md) （同时适用 K8–K11）与 [AGENTS](../../../../AGENTS.md) 为合同；不重做 Task 11 总体设计。本页是 WP1–WP4 的统一设计（2026-11-28；已按用户 P1–P4 与「入库/标准化/分析互不调用」决定修订，见 §3.0、§6；独立审查状态见 §8）；不是已实现功能。
 
 ## 1. 统一设计目标与边界（WP1–WP4）
 
@@ -12,7 +12,7 @@
 - 一份多通道文件涉及多个样品时，每个目标 Sample 各保存一份完整 Source 字节并登记各自有效通道；不共享跨样品所有权，不为节省少量磁盘空间跨样品去重。原始文件不改写，不将其他样品的信号暴露为本样品可分析通道。
 - 合法且可保存的原始文件**永远先作为 Source 入库**；是否有适配器、能否标准化与能否分析，是入库之后各自独立步骤的结果。无 Dataset 的 Source（Source-only）仍受通用身份、归属、完整性、查询及删除/恢复机制管理，原因与可分析性明确，不伪造 Dataset。MR 只保留数据分类，不另建 MR Workbench、解析器或兼容逻辑；旧 Measurement Set 不迁移、不新增集合字段。
 
-**WP2–WP4 本次纳入详细设计，不实施。** WP2 复用 PPMS DAT、Zurich LVM、RSM TXT loaders 与现有 AFM 矩阵能力；WP3 统一检索、读取和列/通道定位；WP4 用 AHE 验证公共 Workbench 来源入口、正式手工 Plot 保存和 Sample Result 显式赋值。各 Workflow 的物理处理独立，科研配置变更与纯显示重绘分开。后续 RT/XY/3ω/IV/RSM 适配不在本 PR 实施范围；仅用现有消费者的真实差异验证公共合同是否成立，不能预造未来接口。
+**WP2–WP4 本次纳入详细设计（#248 为设计 PR；WP1–2 已在 #249 实施，见 §5.1）。** WP2 复用 PPMS DAT、Zurich LVM、RSM TXT loaders 与现有 AFM 矩阵能力；WP3 统一检索、读取和列/通道定位；WP4 用 AHE 验证公共 Workbench 来源入口、正式手工 Plot 保存和 Sample Result 显式赋值。各 Workflow 的物理处理独立，科研配置变更与纯显示重绘分开。后续 RT/XY/3ω/IV/RSM 适配不在本 PR 实施范围；仅用现有消费者的真实差异验证公共合同是否成立，不能预造未来接口。
 
 WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立；WP9 真实库预演/切换另行授权。保留 V1 正常使用、AFM 标准化/自动出图现有功能。只有实际共同合同变化才调整 SKELETON，不另设并行权威或任务看板。
 
@@ -91,7 +91,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 5. **重试/补生成**：同一 Source 可再次标准化；已有 Dataset 且同适配器 → 返回现有结果，幂等；`standardization_outcome` 由 `not_standardized` 变 `standardized` 只发生在本步骤内。适配器按容器格式选择，补录 workflow 主要影响分析/出图，不是“补录后才有适配器”；仅当已确认分类变为 MR 等明确无适配器，协调层不再自动标准化，**已生成的 Dataset 保留**（忠实表格，无科研语义，不删除）。请求哈希 = (sourceID, adapter 标识与版本)。
 6. 现有 `standardize`/`AssetStandardizationAdapter` 接口改为接受 `readSource` 给出的字节，不再由入库同时读取。
 
-**④ 协调**（`InboxArchiveApplyService` + `ApplyCoordinator`，现有；可同步执行）。对每个目标顺序做：`ingestSource` → 按**容器格式**选适配器（`standardizationAdapter(forWorkflowID:)` 改为按容器格式登记：PPMS DAT、Zurich LVM、RSM TXT、AFM；**已确认的 workflow 为 MR 或其他明确无适配器的分类 → nil**；workflow 未知不阻止选择——标准化只做格式忠实转换，不需要科研语义）→ `standardizeSource` → **（仅当该 workflow 的现有自动处理设置要求，且标准化成功时）** 由协调层发起自动出图。自动出图的触发归协调层：入库、标准化模块都不含该意图。**意图与崩溃恢复**：现状把意图存在已提交的 ingest 操作里，重启时由 `pendingAutoPlotIntents` 扫描 `$.result.autoPlotIntent`/`datasetIDs`（`LibraryAssetService+AutoPlot.swift:247–273`，`AFMAutoPlotRunner.recover`）。拆分后，协调层在**调用标准化之前**于自己的小表 `coordinator_followup(standardize_operation_id PK, source_id→assets, kind, request_json, state pending/done/failed)` 写一行（属协调层，入库/标准化模块不读不写），恢复查询改为：`followup.state=pending` 且该 Source 的 `standardization_outcome=standardized` → 重新发起出图；outcome 为 `not_standardized` → 记 done（不出图）；无 outcome → 保持 pending 等待重试。该表在删除闭包中随 Source 删除（与另三表同处）。**自动出图范围明确：本设计只保留现有 AFM 自动出图；批次 A/B 中 AHE 与其他非 AFM 容器/workflow 不进入 `coordinator_followup`，也不存在通用自动出图触发（非 AFM 自动出图不在范围，需另行授权）**，协调层对非 AFM 目标不写 followup 行；**自动出图仍沿用现有 `AFMAutoPlotRunner`（异步）**，协调层只负责“何时触发、何时恢复”，因此“同步顺序调用”指入库→标准化的先后与结果汇总，不要求出图同步完成。出图走公共 Plot 保存路径，**出图失败只报告，不回滚 Dataset 或 Source，也不阻止出队**（用户可手工以同一能力重试；代理技术决定，见 §7 对现有 AFM 失败处理的核对项）。
+**④ 协调**（`InboxArchiveApplyService` + `ApplyCoordinator`，现有；可同步执行）。对每个目标顺序做：`ingestSource` → 按**容器格式**选适配器（`standardizationAdapter(forWorkflowID:)` 改为按容器格式登记：PPMS DAT、Zurich LVM、RSM TXT、AFM；**已确认的 workflow 为 MR 或其他明确无适配器的分类 → nil**；workflow 未知不阻止选择——标准化只做格式忠实转换，不需要科研语义）→ `standardizeSource` → **（仅当该 workflow 的现有自动处理设置要求，且标准化成功时）** 由协调层发起自动出图。自动出图的触发归协调层：入库、标准化模块都不含该意图。**意图与崩溃恢复**：现状把意图存在已提交的 ingest 操作里，重启时由 `pendingAutoPlotIntents` 扫描 `$.result.autoPlotIntent`/`datasetIDs`（`LibraryAssetService+AutoPlot.swift:247–273`，`AFMAutoPlotRunner.recover`）。拆分后，协调层在**调用标准化之前**于自己的小表 `coordinator_followup(standardize_operation_id PK, source_id→assets, kind, request_json, state pending/done/failed)` 写一行（属协调层，入库/标准化模块不读不写），恢复查询改为：`followup.state=pending` 且其 `standardize_operation_id` 对应的已提交标准化回执为成功、对应 Dataset 仍有效 → 以该次回执的 Dataset 与既有幂等发布标识恢复出图；该次操作被明确拒绝 → 记 done（不出图）；该次操作未提交 → 保持 pending 等待重试。不得只按 Source 最新 outcome 触发或将另一轮标准化的 Dataset 混入旧意图；发布已成功但 followup 未标记完成时重启不得重复出图。该表在删除闭包中随 Source 删除（与另三表同处）。**自动出图范围明确：本设计只保留现有 AFM 自动出图；批次 A/B 中 AHE 与其他非 AFM 容器/workflow 不进入 `coordinator_followup`，也不存在通用自动出图触发（非 AFM 自动出图不在范围，需另行授权）**，协调层对非 AFM 目标不写 followup 行；**自动出图仍沿用现有 `AFMAutoPlotRunner`（异步）**，协调层只负责“何时触发、何时恢复”，因此“同步顺序调用”指入库→标准化的先后与结果汇总，不要求出图同步完成。出图走公共 Plot 保存路径，**出图失败只报告，不回滚 Dataset 或 Source，也不阻止出队**（用户可手工以同一能力重试；代理技术决定，见 §7 对现有 AFM 失败处理的核对项）。
 - **AFM 正常成功路径**对用户不变：入库 → 标准化 → 自动出图，三步之间只有短暂的 Source 已存/Dataset 尚无状态；现有 AFM 测试须全绿（AC5）。AFM 解析失败改为 Source 保留 + `not_standardized`，不生成伪 Dataset、不出图（P2）。
 - `ingestAsset` 现有调用方迁到协调层；若保留同名包装，它位于协调层，**不在入库模块内**。
 
@@ -154,7 +154,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 |---|---|
 | AC1 上下文 | 确认的 workflow、有效通道/角色、条件及来源、时间、mtime、原名、旧路径按值往返；未知不猜；批量查询可用，单一权威，无重复存储；旧 AFM 记录处理明确；未知字段可受审计补录（只补未知、不覆盖已确认、Source ID/字节/归属不变，重放幂等）。 |
 | AC2 多目标 | 同一多通道文件归两个样品，两个 Source ID、完整字节相同，各自有效通道与归属正确；无跨样品共享/误读；部分失败与重试不会重复、错写或遗失待处理目标。 |
-| AC3 入库独立与 Source-only | 入库模块不依赖适配器/Dataset/Workbench/自动出图（接口与依赖检查证明）；MR/无适配器、标准化被拒（含 AFM 失败）、未知 workflow/通道的可保存原始文件都先成功入库，零 Dataset，原因由标准化结果报告；重启后归属/内容/状态可读；不可分析、不出图；原始字节不可读/不可保存、Sample 无效、完整性/租约失败仍是入库失败且不报告成功。 |
+| AC3 入库独立与 Source-only | 入库模块不依赖适配器/Dataset/Workbench/自动出图（接口与依赖检查证明）；MR/无适配器、标准化被拒（含 AFM 失败）的可保存原始文件都先成功入库，零 Dataset，原因由标准化结果报告；未知 workflow/通道不阻止入库及按容器格式忠实标准化，有效格式可生成 Dataset，只在需要该语义的分析/出图入口阻止使用；重启后归属/内容/状态可读；原始字节不可读/不可保存、Sample 无效、完整性/租约失败仍是入库失败且不报告成功。 |
 | AC4 生命周期与恢复 | 入库与标准化各有独立提交/恢复边界：Source 已提交后标准化失败/崩溃/重试，不回滚、不重复登记 Source；沿用资产事务、写保护、删除/恢复与依赖规则；故障注入覆盖两步各自的提交中断、重放、重复请求与请求冲突，无半状态或孤立关系；跨库/只读拒写；补生成 Dataset 保持同一 Source 身份。 |
 | AC5 回归与交互 | V1 日常路径和 AFM 入库→标准化→自动出图的成功路径不回归（AFM 失败改为保留 Source，见 AC3）；多目标部分成功与出队判定；隔离 V2 库 GUI 验证多目标确认、Source-only 显示/查看、失败反馈、重启读回及删除/恢复；不新增旧分组机制，不为 MR 建专项分析。 |
 | AC6 标准 Dataset（WP2） | PPMS DAT、LVM、RSM TXT 代表性合成夹具按原始列值/顺序/单位/NaN/诊断往返；解析异常不静默丢行；DAT 列重排仍可正确映射；确认 MR 不因容器是 DAT 而生成可分析 Dataset；LVM 丢行不生成 Dataset 且 Source 保留；对已有 Source 重新标准化的身份/重试合同可验证。 |
@@ -162,7 +162,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 | AC8 AHE 闭环（WP4） | 隔离 V2 库：新文件多目标正确入库→重启查询→使用标准 Dataset 分析→正式 Plot 保存/替换/列出/重开/导出→用户明确确认后按 UID 写 Sample Result→删除/恢复与依赖保护；同一夹具 V1 科研计算结果与日常行为不回归。 |
 | AC9 设计收口 | 一次按 Deliver 完成 WP1–WP4 统一设计的独立审查；明确实际源码事实、未验证项、两批实施范围和验收归属，后续代码 PR 另行授权，按 AGENTS 验收。Task 11 仍未完成，设计不改版本。 |
 
-所有开发/运行证据只使用隔离合成夹具；真实 Library 不读取、不修改、不迁移。设计 PR 不修改 Swift、schema 或 AppVersion，不自动合并。WP0 技术上不依赖本包，计划与 WP8 作为后续迁移安全交付；不阻塞公共架构设计。
+所有开发/运行证据只使用隔离合成夹具；真实 Library 不读取、不修改、不迁移。#248 设计 PR 不修改 Swift、schema 或 AppVersion（批次 A 的 schema 2→3 与版本变更由 #249 实施，见 §5.1），不自动合并。WP0 技术上不依赖本包，计划与 WP8 作为后续迁移安全交付；不阻塞公共架构设计。
 ### 4.1 夹具与测试入口（后续实施使用；均为合成数据，隔离临时库）
 
 | 验收 | 夹具 / 入口 | 预期 |
@@ -178,10 +178,10 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 | AC4+ | 删除闭包与编辑锁定 | 永久删除含 `source_context`/`standardization_outcome`/`context_amendment` 的 Source（含 Source-only）在 `foreign_keys=ON` 下成功且不留行；注入删除中断后恢复；已提交目标的通道/上下文直接改动被拒绝或被界面锁定；复用时上下文不一致 → `contextConflict` |
 | AC1++ | 重放与复用 | 已提交 ingest 以同 operationID 重放，外部文件已删/已换 → 返回原回执（不读文件）；未提交时换文件 → SHA 不一致被发现；补录后以“未知”值复用 → 不冲突；以与已确认值不同的值复用 → `contextConflict`；新 Source 的 `assets.format` 为 `source_file_v1`，既有 `ibw_v5` 不变 |
 | AC1+ | 补录（P4） | 对未知 workflow / `NULL` 通道的 Source 补录 → 值变为 manual 已确认、`context_amendment` 有记录、Source ID/哈希/归属不变；再改已确认值 → `contextConflict`；补录请求同 operationID 重放幂等、不同内容 → `operationRequestMismatch`；补录后原入库 operationID 重放仍返回原回执；补录后重新标准化/读取通道才可用 |
-| AC5++ | 自动出图恢复与不可用副本 | 多目标 AHE/PPMS 入库后不产生 followup 行也不自动出图；AFM：在标准化提交后、出图发布前崩溃重启 → `coordinator_followup` 触发恢复出图且只出一份；标准化被拒 → followup 记 done、不出图；破坏 Library 副本使哈希失败 → 报“Source 不可用”，可移出队列且 Source 保留；`coordinator_followup` 随 Source 删除不留行 |
+| AC5++ | 自动出图恢复与不可用副本 | 多目标 AHE/PPMS 入库后不产生 followup 行也不自动出图；AFM：在标准化提交后、出图发布前及发布成功后、followup 标记完成前分别崩溃重启 → `coordinator_followup` 绑定对应标准化回执恢复，且只出一份；同一 Source 的其他标准化操作不得误触发旧 followup；对应标准化被拒 → followup 记 done、不出图；破坏 Library 副本使哈希失败 → 报“Source 不可用”，可移出队列且 Source 保留；`coordinator_followup` 随 Source 删除不留行 |
 | AC5+ | 多目标分阶段 | 两目标：A 入库+标准化成功、B 入库成功但标准化技术错误 → 条目留队列，重试只补 B 的标准化；B 标准化被拒 → 终态，条目出队，B 为 Source-only；任一目标入库失败 → 留队列、已提交目标不重复 |
 | AC2+ | 通道隔离负向夹具 | Sample A 的读取结果不含 ch2/ch3 列；以 ch2 为 A 发布 AHE Plot 被拒绝；AFM Plot 在 `effective_channels_json=NULL` 时仍可发布（AC5 回归） |
-| AC9 | 本页 §8 | 独立审查结论与处置已记录；Swift/schema/版本零改动 |
+| AC9 | 本页 §8 | 独立审查结论与处置已记录；#248 本身 Swift/schema/版本零改动（#249 的批次 A 实施另见 §5.1） |
 
 ## 5. 两批实施顺序与归属
 
@@ -189,6 +189,15 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 2. **批次 B（WP3–4，PR 3）**：目录查询与命中泛化；来源缝；AHE 接入；`PlotFormatRegistry` 与 `xy_curves_plot_v1`；V2 Sample Result 目标解析；列/条件工具按差异表有证据地收敛。验收 AC7–AC8。
 3. 批次间依赖：B 只依赖 A 的 `source_context` 与表格 Dataset；AHE 之前不改 RT/XY/3ω/IV/RSM（它们在 WP5–7 继承本合同直接适配；只有出现实质合同缺陷或新的科研选择才补设计）。
 4. WP0/WP8（备份/迁移）按 design-11 §4.3 另行设计：WP0 备份范围须包含 `source_context` 与 schema 3；WP8 的 Source 登记必须经 `ingestSource`（标准化另经 `standardizeSource`，不与入库合并）并带 `legacy_path`、mtime 与原始文件名。
+
+### 5.1 批次 A 实施入口（#248 合并后，2026-11-28）
+
+用户授权按已合并的 WP1–WP4 设计直接实施 WP1–WP2（本决策来自 Jack）。基线 `main@42b9e54a6f2a1687b0c627a3b6ebe1468b9ab423`；本节只明确本批实施与验收边界，不重新开启总体设计。
+
+- 本批完整交付 §5 批次 A 及 AC1–AC6、§4.1 对应夹具（含 AC1+/AC1++、AC2+ 中属于本批的入库/通道归属及 AFM 回归、AC4+、AC5+/AC5++）。WP3–4 的 AHE 分析输入过滤、Plot 校验与 Result 等消费者验收仍留批次 B；本批不伪造消费者验证。AC3 已澄清：未知语义不阻止标准化。AFM 自动出图恢复以对应 standardize 操作回执和既有幂等发布标识为依据，而不是 Source 的最新 outcome。
+- 先核对 §7 与实际调用方，在同一 PR 内分阶段实现并测试：①资产 schema/Source 入库/补录；②独立标准化及表格 codec/三适配器；③Inbox 协调、分目标重试、既有 AFM 自动图恢复、Sample 最小 UI；④回归/故障注入/隔离 GUI。技术步骤不拆为新的 PR、不要求用户逐阶段确认。只在实质合同冲突或无法安全实施时提出具体问题。
+- 原始 Source 与标准化 Dataset 是独立提交单元，协调层负责调用与后续动作；保留现有事务、删除/恢复、AFM 和 V1 行为，避免增加通用任务引擎或重复模块。确保 schema 2→3 的开发/测试库路径与真实 V1 Library 完全隔离；严禁本批读取、修改或迁移真实库。未取得 WP9 单独授权之前，不得触发真实库升级或切换。
+- 按 AGENTS、Deliver 现行工程要求完成实际验证、版本处理、代码审查和交付报告。此为代码实施 PR，不以 no-release 规避版本检查；正式 Library major 与切换批准仍留 WP9，不提前加 major-approved。Task 11 保持未完成。保持 Draft 至完整验收，用户决定合并；不重复创建设计文件或任务看板。
 
 ## 6. 决策分类
 
@@ -205,7 +214,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 
 ## 7. 未验证项（均为实施首步核对，不作为已证事实）
 
-- 未运行 App、测试或构建；本设计与代码事实均来自静态读码。
+- （#248 设计时）未运行 App、测试或构建；批次 A 的运行证据见 §5.1/#249；本设计与代码事实均来自静态读码。
 - `ApplyCoordinator` 如何据 `InboxArchiveApplyResult` 将条目出队、V2 多目标是否需要新的结果类型，未逐行核对。
 - Inbox 确认面板是否已有可复用的“按 workflow 声明通道列表”的数据源（`WorkflowDefinition` 是否声明桥/通道），未核对；若无，通道候选先来自该 workflow 现有的通道映射（如 `PPMSBridgeChannelMapping`）。
 - `PhysicalQuantityUnitTag`/`PhysicalQuantityID` 的完整取值与可逆字符串映射；`MeasurementDiagnostic` 在 LVM 新增诊断后各 LVM 消费者（3ω/IV/XY/RT）是否把诊断当警告显示。
@@ -223,6 +232,7 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 - **第 2 轮（NOT CONVERGED，1 major）**：通道校验未豁免 AFM。**处置**：采纳，校验仅适用于登记了通道→列映射的 workflow（现仅 AHE）。
 - **第 3 轮（CONVERGED）**：无新 blocker/major；遗留提示：Plot 校验经 `source_context.workflow_id` 判定，无上下文行的旧 Source 按未知归入豁免分支。
 - 审查者仅提供意见，决策与修改由交付代理完成。
+- **隔离 GUI 验收证据（AC5，2026-11-29；测试包 `4f6433c8d659` = 代码 HEAD `4f6433c8`，此后提交只改文档；合成隔离库，生产内容哈希前后一致）**：Inbox 多目标——同一 CSV 经「Add target sample」选两个 Sample 后 Apply，两个 Sample 各得一份 Source（`not_standardized/no_adapter`），条目出队；AFM `.ibw` 单目标 Apply → Source+Dataset 均生成；Library Sample 详情显示 Source 状态行（“Original file stored · not standardized (…)”与“· standardized”）；Source 的 Details 展开后显示 Source ID/格式/原文件名，并提供「Show stored copy in Finder」入口（本批新增，用于 AC5“定位”；该按钮存在已验证，**未点击**——点击会把 Finder 带到前台，违反后台验收约束）；「Fill in missing info…」补录测量时间 → 写入 `context_amendment`、面板关闭；「Standardize again」被拒后 Source 保留并仍显示原因；重启后状态读回一致；删除 Source-only 测量只移除该 Source，其他 Source 不受影响。**未覆盖**：补录面板的 Workflow 下拉（后台自动化无法选择弹出菜单）；AFM 自动出图（该隔离库未配置出图意图，由单元/故障注入测试覆盖）；Sample 软删除→恢复的 GUI 路径；真实键盘/IME。
 
 **本次修订（用户 P1–P4 + 职责隔离，2026-11-28）**：重写 §3.0–§3.2，并同步 §2、§3.1、§3.3–§3.6、§4、§4.1、§5、§6、§7。对入库/标准化/出图接口与事务边界属实质修改，旧三轮不覆盖。用户随后明确批准**最后一次聚焦复审**（数据安全与恢复，第 4 轮）：
 - **第 4 轮（NOT CONVERGED，3 major + 6 minor，对照源码）**：M1 拆分后自动出图意图/崩溃恢复丢失（现存于 ingest 操作，`LibraryAssetService+AutoPlot.swift:247–273`）；M2 重放规则自相矛盾（SHA 需读外部文件）；M3 `assets.format` 现由适配器提供，入库缺格式来源；m1 `recoverPending` 需新增 `standardize` 类型；m2 补录 MR 与按容器选适配器的矛盾；m3 补录后复用误报冲突；m4 哈希损坏的队列项无出口；m5 `not_standardized` 重放语义；m6 Dataset 删除与 outcome 行。已确认无问题：删除闭包顺序与 `foreign_keys=ON`、`abortIngest` 只删 staging、归属触发器兼容、无重复 Source。
