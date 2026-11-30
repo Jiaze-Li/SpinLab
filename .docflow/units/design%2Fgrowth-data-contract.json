@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T11:44:51.987Z",
+  "updatedAt": "2026-11-30T11:45:03.328Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/growth-data-contract",
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
-    "current": "docs: fold round 3 review wording into growth data contract design",
+    "current": "docs: add single rule source and Registry registration options to growth data contract design",
     "next": "Design review decides how to keep a single rule source and whether to take Excel sample registration offline.",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-11-30T19:40:21+08:00",
         "text": "docs: record confirmed phone edit, participant correction and V1 transition decisions"
+      },
+      {
+        "at": "2026-11-30T19:44:48+08:00",
+        "text": "docs: fold round 3 review wording into growth data contract design"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "design/growth-data-contract",
         "timestamp": "2026-11-30T19:40:21+08:00",
         "message": "docs: fold round 3 review wording into growth data contract design"
+      },
+      {
+        "sha": "51c5e3607701fc2c374886e905e4b50abb57c998",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T19:44:48+08:00",
+        "message": "docs: add single rule source and Registry registration options to growth data contract design"
       }
     ],
     "pr": {
