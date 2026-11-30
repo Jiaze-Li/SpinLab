@@ -114,6 +114,7 @@ struct LibrarySampleWorkspacePrimaryView: View {
                     .accessibilityIdentifier("SampleWorkspace.EditBatchButton")
                     }
                 }
+                PhoneHeldSubmissionsButton()
                 Button {
                     isShowingCreateSampleSheet = true
                 } label: {

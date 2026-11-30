@@ -81,6 +81,8 @@ struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
 struct PendingPhoneSample: Equatable, Sendable {
     var submissionId: String
     var fields: NewSampleFields?
+    /// Present for Growth-contract submissions (`kind` in `fields`); nil for the legacy New Sample payload.
+    var envelope: PhoneGrowthEnvelope? = nil
 }
 
 enum PhonePickupTransportError: LocalizedError, Equatable {
@@ -117,6 +119,7 @@ struct URLSessionPendingSampleTransport: PendingSampleTransport {
         struct Item: Decodable {
             var submissionId: String
             var fields: NewSampleFields?
+            var envelope: PhoneGrowthEnvelope?
 
             enum CodingKeys: String, CodingKey { case submissionId = "submission_id", fields }
 
@@ -124,6 +127,9 @@ struct URLSessionPendingSampleTransport: PendingSampleTransport {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 submissionId = try c.decode(String.self, forKey: .submissionId)
                 fields = try? c.decode(NewSampleFields.self, forKey: .fields)
+                if let raw = try? c.decode(AnyJSON.self, forKey: .fields), let data = try? JSONSerialization.data(withJSONObject: raw.value) {
+                    envelope = PhoneGrowthEnvelope.decode(fromFields: data)
+                }
             }
         }
         var submissions: [Item]
@@ -133,7 +139,7 @@ struct URLSessionPendingSampleTransport: PendingSampleTransport {
         let data = try await send(method: "GET", body: nil)
         do {
             let list = try JSONDecoder().decode(ListResponse.self, from: data)
-            return list.submissions.map { PendingPhoneSample(submissionId: $0.submissionId, fields: $0.fields) }
+            return list.submissions.map { PendingPhoneSample(submissionId: $0.submissionId, fields: $0.fields, envelope: $0.envelope) }
         } catch {
             throw PhonePickupTransportError.unexpectedResponse("the pending list could not be read")
         }
@@ -178,6 +184,20 @@ struct URLSessionPendingSampleTransport: PendingSampleTransport {
     }
 }
 
+/// Any JSON value, only used to hand `fields` on to `PhoneGrowthEnvelope.decode`.
+struct AnyJSON: Decodable {
+    let value: Any
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { value = NSNull() }
+        else if let v = try? c.decode(Bool.self) { value = v }
+        else if let v = try? c.decode(Double.self) { value = v }
+        else if let v = try? c.decode(String.self) { value = v }
+        else if let v = try? c.decode([AnyJSON].self) { value = v.map(\.value) }
+        else { value = try c.decode([String: AnyJSON].self).mapValues(\.value) }
+    }
+}
+
 struct PhonePickupSummary: Equatable {
     var created = 0
     /// Submissions left waiting because their content is invalid (listed with the reason).
@@ -187,17 +207,20 @@ struct PhonePickupSummary: Equatable {
     /// Samples that were saved but could not be marked received (picked up again next time, skipped by id).
     var markFailures = 0
     var lastIndex: LibraryIndex?
+    /// Growth submissions waiting for the user's confirmation or discard. They stay in the cloud queue.
+    var held: [HeldPhoneSubmission] = []
 
     var message: String {
         var parts: [String] = []
         if created > 0 { parts.append("Collected \(created) phone sample\(created == 1 ? "" : "s").") }
         if !rejected.isEmpty { parts.append("Left waiting (invalid): \(rejected.joined(separator: "; ")).") }
         if !failed.isEmpty { parts.append("Left waiting (not saved): \(failed.joined(separator: "; ")).") }
+        if !held.isEmpty { parts.append("\(held.count) phone submission\(held.count == 1 ? "" : "s") need\(held.count == 1 ? "s" : "") your confirmation.") }
         if markFailures > 0 { parts.append("\(markFailures) could not be marked received; they will be skipped next time.") }
         return parts.isEmpty ? "No new phone samples." : parts.joined(separator: " ")
     }
 
-    var hasProblems: Bool { !rejected.isEmpty || !failed.isEmpty || markFailures > 0 }
+    var hasProblems: Bool { !rejected.isEmpty || !failed.isEmpty || markFailures > 0 || !held.isEmpty }
 }
 
 enum PhoneSamplePickup {
@@ -215,6 +238,7 @@ enum PhoneSamplePickup {
         transport: any PendingSampleTransport,
         choices: NativeSampleSubstrateChoices,
         knownSampleIDs: () -> Set<String> = { [] },
+        applyGrowth: ((String, PhoneGrowthEnvelope) -> PhoneGrowthOutcome)? = nil,
         create: (CreateNativeSampleDraft) -> CreateNativeSampleOutcome
     ) async throws -> PhonePickupSummary {
         var summary = PhonePickupSummary()
@@ -222,6 +246,25 @@ enum PhoneSamplePickup {
         // after a partial failure does not report earlier samples as newly collected.
         var known: Set<String>?
         for item in try await transport.fetchPending() {
+            if let envelope = item.envelope {
+                // Growth-contract submission: one atomic apply; replays are no-ops, so re-sends are safe.
+                guard let applyGrowth else {
+                    summary.failed.append("\(item.submissionId): Growth submissions need a V2 Library")
+                    continue
+                }
+                switch applyGrowth(item.submissionId, envelope) {
+                case let .applied(created, index):
+                    if known != nil && created > 0 { known = nil }
+                    summary.created += created
+                    if let index { summary.lastIndex = index }
+                    do { try await transport.markReceived(submissionId: item.submissionId) } catch { summary.markFailures += 1 }
+                case let .held(reason):
+                    summary.held.append(HeldPhoneSubmission(submissionId: item.submissionId, envelope: envelope, reason: reason))
+                case let .failed(message):
+                    summary.failed.append("\(item.submissionId): \(message)")
+                }
+                continue
+            }
             guard let fields = item.fields else {
                 summary.rejected.append("\(item.submissionId): content could not be read")
                 continue
