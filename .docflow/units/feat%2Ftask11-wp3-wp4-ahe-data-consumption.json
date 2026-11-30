@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T03:15:07.219Z",
+  "updatedAt": "2026-11-30T03:15:24.258Z",
   "task": {
     "id": "feat/task11-wp3-wp4-ahe-data-consumption",
     "branch": "feat/task11-wp3-wp4-ahe-data-consumption",
@@ -19,7 +19,14 @@
         "message": "docs(task11): authorize WP3–WP4 implementation and AHE closed-loop acceptance"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 250,
+      "state": "open",
+      "title": "feat(task11-wp3-wp4): common dataset consumption and AHE closed loop",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/250",
+      "merged": false,
+      "updatedAt": "2026-11-30T03:15:15Z"
+    },
     "completed": null,
     "outcome": null
   }
