@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T15:42:25.956Z",
+  "updatedAt": "2026-11-30T15:50:17.688Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -9,7 +9,7 @@
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
     "current": "Update Growth authority docs for phase B and bump to v6.15.0",
-    "next": "第 4 步已完成。接下来更新权威文档和版本号，然后跑全量检查和桌面/网页真实验收",
+    "next": "阶段 B 已实现并等待验收；还需补测分层详情、手机页面的真实界面验收",
     "history": [
       {
         "at": "2026-11-30T22:48:43+08:00",
