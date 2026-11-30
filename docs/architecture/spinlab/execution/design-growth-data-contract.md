@@ -162,11 +162,11 @@ Desktop 与 HTML 共用发布的表单定义和字段提交契约，分别渲染
 
 1. **三层，职责不重叠。** (a) Tag Dictionary（代码，受版本控制）持有 Tag 身份、类型、标准单位，以及**内置默认表头别名**，随 App 发布更新；(b) Rules Book 的 Growth Type 配置只保存用户的**增量**（额外别名、字段显示/顺序/必填/默认），不保存内置默认的副本；(c) 生效别名表在读取时计算 = 内置默认 ⊕ 用户增量，任何地方都不把它落盘成第三份。
 2. **取代而非并存。** `numericKeyAliases` 不再作为独立权威：Tag 相关的映射改为以 Tag ID 为目标；`RulesBootstrapper` 不再向用户文件写入任何 Tag/别名默认值（只保留用户拥有的选项，如 Lab、Material，首次创建时的种子）；Registry 解析、旧 Energy/Pulse mapper 都读同一个生效别名表，mapper 的语义解析作为 Tag 的归一化规则复用，不另建 regex。
-3. **范围界定：** Tag 别名权威只覆盖“表头 → Tag”。结构性表头别名和 `metadataLookupAliases` 不是 Tag，仍由 Rules Book 单一持有（不再另有内置副本被补写）；Lab/Material 选项仍是用户拥有的选项，但 Web 导出等所有读取者须通过同一读取入口，不各自直读文件。Web/Python 消费端的数值键须随之改用 Tag ID（见 §8、AC8/AC11），否则旧中文键在消费端继续成为第二权威。
+3. **范围界定：** Tag 别名权威只覆盖“表头 → Tag”。结构性表头别名和 `metadataLookupAliases` 不是 Tag，仍由 Rules Book 单一持有；新合同下 `RulesBootstrapper` 对这些字段也只在 Rules Book 首次创建时给一次种子，之后不再按“空字段”反复补写（避免用户删空后被悄悄回填）；Lab/Material 选项仍是用户拥有的选项，但 Web 导出等所有读取者须通过同一读取入口，不各自直读文件。Web/Python 消费端的数值键须随之改用 Tag ID（见 §8、AC8/AC11），否则旧中文键在消费端继续成为第二权威。
 4. **冲突在保存与加载时拒绝**：同一表头映射到两个不同 Tag、别名指向未知 Tag、改变标准单位，均不生效并明确提示（沿用现有 Rules 面板的保存校验位置）。
 5. **非生长键**（如 `电阻`、`磁场`）不进入 Growth 别名表；它们属于 Result/测量语境，迁移时原样保留为历史规则证据，不丢失、不冒充 Growth Tag。
 6. **一次性迁移用户 Rules Book**：先备份；用户的每条旧别名逐条分为“与内置默认相同（丢弃）/ 用户增量（保留）/ 与 Tag 语义矛盾（如 `厚度` ← 预打次数，仅作历史证据，进入待确认，不自动沿用）/ 非生长键”，输出对账清单，经确认后写入；不静默改写用户配置。
-7. **V1 不变（C13）。** 以上随新 Growth 合同落地，由 Library 记录 Schema 版本（§7.2 第 6 点的可验证版本）区分：V1 库继续现行规则文件与种子行为；新 Growth 合同库使用本节机制。切换前 V1 不改动。
+7. **V1 不变（C13），且按谁来区分。** Rules Book 是应用级、Library 是按根目录的，而 `RulesBootstrapper` 在应用启动、尚未打开任何 Library 时运行。因此规则文件自带独立的版本号（当前文件 `version: 1`；新机制用新版本），启动器只按**规则文件版本**决定行为，不去读 Library。规则文件的一次性迁移（点 6）只在 WP9 正式切换时执行；隔离 V2 试验期间使用规则文件副本/临时 Rules Book，不改动用户当前使用的 V1 规则文件，避免两种模式共用一份文件。切换前 V1 与现行种子行为不变。
 8. 现有固定当前行为的测试（`V541*`、`V515*`、`NewSampleFieldsTests`、`BatchGrowthAuthorityTests` 等）须在实施中随合同改写，实施 brief 逐项列出。
 
 ## 6. 统一入库边界
@@ -294,7 +294,7 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 | AC8 | 单层同语义样品可正确搜索与比较；多层数据不会被错误扁平化、单位误读或静默排除；显示配置不影响科研数据。测量/分析原有回归不退化。 |
 | AC9 | 真实库预演和正式迁移分别授权；备份/恢复、原始文件与必要人工事实的逐项证据，迁移前后完整性可核对。未执行真实验证必须明确披露，不用合成测试替代。 |
 | AC10 | 过期 `LibraryBatch` 副本整体保存不清除或覆盖 `growths`；未知 JSON 字段往返行为明确；Sample 的 Trash/恢复/永久删除不留下悬空 Growth 引用；同日多条 Growth 重启后顺序不变；请求中重复 UID 被拒绝或去重并明确提示；Edit 重选参与样品的确认、层序重算与测量归属不变。实施 brief 须为每个子场景命名独立夹具。 |
-| AC11 | 只有一个规则来源：生效别名表由 Tag Dictionary 内置默认与用户增量在读取时计算，不落盘第三份；`RulesBootstrapper` 不再写入 Tag/别名默认；同表头映射到两个 Tag 被拒绝；用户 Rules Book 迁移有备份与逐条对账（含 `厚度` ← 预打次数这类矛盾项进入待确认）。Registry 行只能预填统一表单，不能直接创建 Sample 或写 Growth；PN122 型场景（Native 已存在、Excel 又有同 Batch 同衬底）预填时提示 Edit/Add Layer 而非新建，不产生重复 Sample；Sample 层不再保留生长数值。夹具为合成数据。Web/Python 导出与 Compare/Search 使用 Tag ID，不再以中文旧键作独立权威。 |
+| AC11 | 只有一个规则来源：生效别名表由 Tag Dictionary 内置默认与用户增量在读取时计算，不落盘第三份；`RulesBootstrapper` 不再写入 Tag/别名默认，且结构性字段不再按空字段反复补写；规则文件版本决定启动器行为；同表头映射到两个 Tag 被拒绝；用户 Rules Book 迁移有备份与逐条对账（含 `厚度` ← 预打次数这类矛盾项进入待确认）。Registry 行只能预填统一表单，不能直接创建 Sample 或写 Growth；PN122 型场景（Native 已存在、Excel 又有同 Batch 同衬底）预填时提示 Edit/Add Layer 而非新建，不产生重复 Sample；Sample 层不再保留生长数值。夹具为合成数据。Web/Python 导出与 Compare/Search 使用 Tag ID，不再以中文旧键作独立权威。 |
 
 ## 11. 尚待处理的问题（不重复询问已确认事项）
 
