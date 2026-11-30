@@ -146,6 +146,18 @@ Form Definition = Tag Dictionary + Growth Type 配置 + 当前操作上下文。
 
 Desktop 与 HTML 共用发布的表单定义和字段提交契约，分别渲染。手机提交进入现有待收机制，桌面仍为 Library 正式写入者。建议请求包含稳定操作 ID、操作类型、目标 UID/Growth ID、表单/规则版本及原始输入；桌面重新标准化校验，并核对目标仍存在、属于该 Batch 且可操作，并做简单的过期检查（见下）；这不是多写者协调。新建 Growth 的 ID 由操作 ID 确定性派生（与现有由提交 ID 派生 Sample UID 的幂等方式一致），重放无需查找即可识别。重发不能重复建样或增长层，未知配置/冲突保留待处理，不把手机“已提交”当作正式入库成功。**手机 Add Layer/Edit 为 [C11]**，扩展现有队列并同时核对云端 pending 数据结构；不另建第二个科研数据库。**过期检查（[D]）**：Edit 请求携带其所基于的目标 Growth 的内容指纹（对规范化参数、已存储的 `sampleUIDs` 原样集合与顺序位置求哈希，不保存历史；Trash/恢复不修改 `sampleUIDs`，故不改变指纹，永久删除写入墓碑会改变指纹，此时显示为过期属可接受）；桌面提交时重算，不一致即说明桌面已较新，该请求保留为待处理并显示“基于旧版本”，不覆盖；用户可查看差异后基于当前值重新确认或丢弃。Add Layer 是追加，无需指纹，只检查目标 Sample 有效。桌面 Edit 同样经共享提交重新读取该 Growth，过期的编辑窗口以同一状态被拒绝。检查是同进程内的一次比较，不引入修订号链、合并算法或多写者协调。手机 New Sample 的幂等与待收保持原合同。旧 pending 提交在切换前有明确消费/转换/保留策略，不静默丢弃。
 
+### 5.1 规则只保留一个权威来源（2026-11-30 用户方向）
+
+[C] 最终只保留**一个**说了算的规则来源，不接受"两份规则长期并存、靠保持一致来避免出错"。目标是收敛成唯一权威，不是把两份对齐。
+
+本地观察到的现状（只读核对，尚待独立审查复验）：
+
+- 用户 Rules Book 中的 `library_import_rules.json`（2026-11-15）把列名含“预打”“生长次数”的值归为 `厚度`；同一类信息在 App 内置规则里使用 `生长温度`、`生长脉冲频率` 等名称，且**不含** `厚度`。两份各自定义“哪个表头属于哪个数值”，写法不同。
+- App 启动时的 `RulesBootstrapper` 会把内置规则中缺失的字段合并进用户 Rules Book（2026-10-12 日志可见 `merged missing fields into library_import_rules.json`）。这个机制本身就是两份规则会逐渐漂移的来源。
+- 这与 §1 中“296 个 Sample 的历史 `厚度` 实为脉冲数”是同一根因：表头到科研字段的映射没有单一权威。
+
+[D] 设计阶段需明确：Registry 表头 → Tag 的映射归并入 §5 的 Growth Type 配置，Tag Dictionary 仍由代码/受版本控制的 Schema 持有（C1/C2）；`library_import_rules.json` 中的 `numericKeyAliases` 不再作为独立的第二份定义，而是被该唯一来源取代或由其生成；明确内置规则与用户 Rules Book 的关系（谁是真相、谁只是默认种子、种子是否还能写回用户文件）、已有 Rules Book 的一次性迁移与备份。收敛方式在设计审查中决定，不预设。
+
 ## 6. 统一入库边界
 
 ```
@@ -170,6 +182,22 @@ Desktop / HTML / Excel / Sync / Edit / Migration
 **整对象覆盖风险**：现有 `LibraryStore+Drawers.updateBatch` 把调用方内存中的 `LibraryBatch` 整体写盘，`EditBatchGrowthSheetView`、`LibraryMutationService`、`LibrarySyncService` 都可能持有过期副本，显式 CodingKeys 往返还会丢弃未知字段。因此 `growths` 只能经共享提交边界写入（提交时重新读取磁盘权威）；`updateBatch` 须保留磁盘上的 `growths` 或不再作为通用写入口。这只是同进程内过期副本保护，不是多写者冲突处理。
 
 不允许 `draft.registrySample` / `registryBatch` 原样覆盖标准字段，不允许 Registry 更新绕过校验直接注入原始表头；原始 Excel 仅是输入/历史证据。旧 `RegistryGrowthEnergyMapper`、`RegistryGrowthPulseMapper` 已有经过历史验证的语义解析，优先复用其能力并收敛至共同规则，不另造三套 regex。需要修正的缺陷包括频率拆分、衰减镜明确状态、单位量级、含糊字符串和重复别名冲突。
+
+### 6.1 Registry 样品登记与 HTML / Desktop 新建并存的冲突（待比较的可选方案）
+
+现已有 Desktop New Sample 与 HTML New Sample 两个登记入口（C3/C4）。Excel Registry 同时还能“登记”样品，两条路会重复。
+
+本地观察到的实例（只读探测，未写入真实库）：PN122 先在 SpinLab 中用 New Sample 建好（2 个 Sample，`origin=native`，`smp_` 身份，无 `legacySampleKey`），Excel 实验记录中也写有 PN122（STO 001 与 STO 110）。Registry 同步无法把两者认成同一对象，于是提出 2 个“新增”Sample（`PN122||STO|001`、`PN122||STO|110`），并要把该 Batch 的 `sampleKeys` 改为四个。确认应用将产生重复样品。其余 Sample 在该次探测中无差异或删除。
+
+[O] 以下方案供设计阶段比较，本稿不选择：
+
+| 方案 | 内容 | 利弊 |
+|---|---|---|
+| A. Registry 登记下架 | 保留代码，下架对应交互（Sync Registry / Apply 等入口不再暴露给日常使用）；新样品只走统一的 New Sample（Desktop/HTML）。已有 Registry 来源样品保持不变；Excel 仅作历史输入/证据（与 §6 一致）。 | 最直接地消除冲突和第二个登记入口，也减少需要保持契约的写入路径；但 Excel 中后补的新行、对旧行的手工修改将不再入库，需要另行决定是否保留只读的“导入历史/补录”入口。 |
+| B. 保留，但补 Native ↔ Registry 对应 | 为 Registry 同步增加按批次/衬底等识别已存在 Native 样品的规则。 | 保留 Excel 路径；但本质上是“重复样品合并”，受 C 范围限制，需 Jack 单独确认，且识别规则有误判风险。 |
+| C. 维持现状 | 不处理。 | 用户须避免同一 Batch 同时用两条路登记；冲突仍会重复出现。 |
+
+任一方案都要确保：不静默产生重复 Sample，不自动合并，用户原始 Excel 与已有 Registry 来源样品不受损。
 
 ## 7. 一次性历史映射与数据保护
 
@@ -252,12 +280,14 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 | AC7 | 旧 V1 合成多来源数据迁移到新 V2，字段对账、时间精度、原文/默认来源、UID 与 Source 关联完整；重复候选不自动合并。存在未裁决冲突时明确阻塞相应提交/放行。 |
 | AC8 | 单层同语义样品可正确搜索与比较；多层数据不会被错误扁平化、单位误读或静默排除；显示配置不影响科研数据。测量/分析原有回归不退化。 |
 | AC10 | 过期 `LibraryBatch` 副本整体保存不清除或覆盖 `growths`；未知 JSON 字段往返行为明确；Sample 的 Trash/恢复/永久删除不留下悬空 Growth 引用；同日多条 Growth 重启后顺序不变；请求中重复 UID 被拒绝或去重并明确提示；Edit 重选参与样品的确认、层序重算与测量归属不变。实施 brief 须为每个子场景命名独立夹具。 |
+| AC11 | 只有一个规则来源：表头到 Tag 的映射不存在第二份可独立修改的定义；内置规则与用户 Rules Book 的关系有明确测试（含已有 Rules Book 迁移与备份）。Registry 登记与 Desktop/HTML 新建并存时（§6.1 选定方案下），同一 Batch/衬底不产生重复 Sample，PN122 型场景有夹具覆盖。 |
 | AC9 | 真实库预演和正式迁移分别授权；备份/恢复、原始文件与必要人工事实的逐项证据，迁移前后完整性可核对。未执行真实验证必须明确披露，不用合成测试替代。 |
 
 ## 11. 尚待处理的问题（不重复询问已确认事项）
 
 - [O] 历史异常中的具体日期冲突、重复 Sample 物理同一性、Sputtering 借用表头和未知层序：依据全量预览逐项给出可确认证据；不预先猜测，不必阻塞基础设计。
 - [O] 旧单个频率字段适用范围、带两种能量数值的非典型历史文本、衰减镜片数等超出 Boolean 的原文保留，须按具体记录判定。已确认的 2 Hz/无衰减镜默认不重新讨论。
+- [O] §5.1 规则唯一来源的具体收敛形态；§6.1 Registry 登记下架（方案 A/B/C）的选择，以及下架后 Excel 是否保留只读补录入口。须先比较，再由 Jack 决定。
 - [O] 实际切换时机；Sputtering 可用字段的实验室具体语义；多层 Compare 的选择交互。实施时按真实使用需要确定，避免提前建设通用平台。
 
 ## 12. 证据索引与设计限制
@@ -269,4 +299,4 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 - [brief-8-phone-new-sample.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/brief-8-phone-new-sample.md#L10-L52) 原手机提交合同。
 - 代码证据：`Library/NewSampleFields.swift`（固定字段、频率默认），`Library/NewSampleFormSchema.swift`（表单定义），`Library/NativeSampleCreationService.swift`（§250–295 Registry 分支），`Library/LibraryRegistryParser.swift`（§267–386 数值提取及单位），`Library/LibraryStore+Drawers.swift`（§538–573 持久化），`Registry/RegistryGrowthEnergyMapper.swift` 与 `RegistryGrowthPulseMapper.swift`（可复用语义映射），`Features/Library/LibraryViewComputationService.swift`（§30–83 字段展示），`Resources/WebLibraryTemplate/app.js`、`compare.js`、`scripts/web_library_export/builders.py`（Web 消费）。
 
-本稿是基于用户决策及 GitHub 固定基线的静态架构研究；建议的 `batch.json.growths`、ID 形态、Tag 拼写、交付分组均未实施。没有运行 GUI、没有读取或改变真实 Library、没有提交 GitHub PR。独立 Design 审查应核对当前生产调用链、已有安全约束和具体迁移证据，而非把本文当成通过验收的实现。
+本稿是基于用户决策及 GitHub 固定基线的静态架构研究；建议的 `batch.json.growths`、ID 形态、Tag 拼写、交付分组均未实施。没有运行 GUI、没有改变真实 Library、没有提交 GitHub PR。§5.1 与 §6.1 的实例来自一次对本地真实 Library 和 Rules Book 的只读核对（未写入、未复验），其余部分未读取真实库。独立 Design 审查应核对当前生产调用链、已有安全约束和具体迁移证据，而非把本文当成通过验收的实现。
