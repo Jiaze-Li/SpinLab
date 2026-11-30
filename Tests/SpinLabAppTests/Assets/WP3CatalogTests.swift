@@ -222,6 +222,31 @@ struct WP3CatalogTests {
         _ = ahe
     }
 
+    @Test("Growth parameters live on the Batch: numeric search finds the Dataset through batch.json, wrong values and other Batches do not match")
+    func numericTermsReadBatchGrowth() throws {
+        let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }
+        let a = try Self.store(e, uid: e.s.uidA)
+        let b = try Self.store(e, uid: e.s.uidB, name: "AHE_B.dat")
+        // Batch A (PN501) records growth temperature 800 and oxygen pressure 5; Batch B has none.
+        let batchURL = e.s.store.v2BatchDirectoryURL(e.s.root, batchID: e.s.sampleA.batchId).appending(path: "batch.json")
+        var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: batchURL)) as? [String: Any])
+        json["numericTags"] = ["生长温度": 800.0, "氧压": 5.0]
+        try JSONSerialization.data(withJSONObject: json).write(to: batchURL)
+        let useCase = SearchWorkflowMeasurementsUseCase()
+        func ids(_ terms: [(value: Double, field: String, fallbackToken: String)]) throws -> Set<String> {
+            Set(try useCase.standardDatasetHits(rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [], numericTerms: terms, displayNameByID: [:]).map(\.id))
+        }
+        #expect(try ids([(value: 800, field: "生长温度", fallbackToken: "800c")]) == Set(a.datasetIDs))
+        #expect(try ids([(value: 810, field: "生长温度", fallbackToken: "810c")]) == Set(a.datasetIDs), "inside the default tolerance")
+        #expect(try ids([(value: 300, field: "生长温度", fallbackToken: "300c")]).isEmpty)
+        #expect(try ids([(value: 800, field: "生长温度", fallbackToken: "800c"), (value: 5, field: "氧压", fallbackToken: "5pa")]) == Set(a.datasetIDs))
+        // The other Batch's data never matches Batch A's parameters.
+        #expect(try ids([(value: 800, field: "生长温度", fallbackToken: "800c")]).isDisjoint(with: Set(b.datasetIDs)))
+        // The catalog entry carries the merged tags.
+        let entry = try #require(try e.service.listMeasurementCatalog(query: MeasurementCatalogQuery(datasetID: a.datasetIDs[0]), rootURL: e.s.root).datasets.first)
+        #expect(entry.sampleNumericTags["生长温度"] == 800)
+    }
+
     @Test("A Source ingested with an unconfirmed workflow is a table Dataset but not an AHE hit until the workflow is amended")
     func amendmentTurnsOnTheHit() throws {
         let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }

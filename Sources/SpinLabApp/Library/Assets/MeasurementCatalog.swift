@@ -135,6 +135,17 @@ extension LibraryAssetService {
             return loaded
         }
 
+        // Growth parameters belong to the Batch in a standard Library (design: Sample keeps none); the Batch
+        // overrides a Sample value of the same key exactly as the V1 search does.
+        var batchTagCache: [String: [String: Double]] = [:]
+        func batchNumericTags(_ batchID: String) -> [String: Double] {
+            if let cached = batchTagCache[batchID] { return cached }
+            let url = libraryStore.v2BatchDirectoryURL(rootURL, batchID: batchID).appending(path: "batch.json")
+            let tags = libraryStore.decodeBatch(from: url)?.numericTags ?? [:]
+            batchTagCache[batchID] = tags
+            return tags
+        }
+
         let datasetRows = try db.query(
             """
             SELECT d.asset_id AS dataset_id, d.format AS dataset_format, d.current_revision AS revision,
@@ -168,7 +179,7 @@ extension LibraryAssetService {
                 measuredAt: row.string("measured_at"),
                 measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
                 sampleDisplayName: owner.displayName, batchID: owner.batchId, substrate: owner.substrateDisplay,
-                sampleNumericTags: owner.numericTags
+                sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch }
             )
             if query.matches(entry) { datasets.append(entry) }
         }
