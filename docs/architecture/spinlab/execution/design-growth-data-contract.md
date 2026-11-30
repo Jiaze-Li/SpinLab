@@ -153,18 +153,21 @@ Desktop 与 HTML 共用发布的表单定义和字段提交契约，分别渲染
 **代码核实的现状：**
 
 - 表头 → 字段的映射现在存在于 `library_import_rules.json` 的 `registry.numericKeyAliases`，内置默认在 `Sources/SpinLabApp/config/library_import_rules.json`（键为 `生长温度`、`氧压`、`能量` 等中文名，另含 `电阻`、`磁场` 等非生长量），用户副本在 Rules Book 目录，可在 Rules 面板编辑，由 `LibraryRegistryParser` 读取。
-- 启动时 `RulesBootstrapper+LibraryRegistrySeed.seedLibraryImportRulesIfNeeded` 在用户文件缺失或有空字段时备份并用内置值补齐缺失字段（`fillMissing`）；它不覆盖用户已有值，但会把内置默认复制成用户文件的一部分，于是“默认”与“用户修改”无法区分，内置版本更新后用户文件也不会跟随。这是两份规则漂移的机制。
-- 另一处独立映射：`RegistryGrowthEnergyMapper`、`RegistryGrowthPulseMapper` 有各自的语义解析。
+- 启动时 `RulesBootstrapper+LibraryRegistrySeed.seedLibraryImportRulesIfNeeded` 在用户文件缺失或有空字段时备份并用内置值补齐缺失字段（`fillMissing`）；`fillMissing`（`LegacyRegistryImportRulesDefaults`）按**整个字段**判断：字段为空才整体取内置值。因此只要用户文件的 `numericKeyAliases` 非空，内置后来新增的键就永远不会进入用户文件；同时内置默认被复制成用户文件的一部分，“默认”与“用户修改”无法区分。这是两份规则漂移的机制。
+- 别名有两处读取：`LibraryRegistryParser` 实例持有的副本（:26）与静态 `Self.ruleProvider`（:290）。`RegistryGrowthEnergyMapper`、`RegistryGrowthPulseMapper` 不接收规则，有各自独立的语义解析。
+- 同一规则文件里还有其他映射：`metadataLookupAliases`（`ExtensionPoints` 读取）与 `sampleHeaderAliases`/`batchHeaderAliases`/`substrateHeaderAliases`（结构性表头，非 Tag）；`labOptions`/`growthMaterialOptions` 除桌面外，`scripts/web_library_export/builders.py` 与 `scripts/tests/test_new_sample_form.py` 也直接读用户文件。Web 导出 `builders.py` 还以中文键消费 `numericTags`。
 - 本地真实库观察（未复验，仅提示，不作验收依据）：用户 Rules Book 把“预打”“生长次数”类表头归为 `厚度`，与 §1 的“296 个 `厚度` 实为脉冲数”同根。
 
 **设计：**
 
 1. **三层，职责不重叠。** (a) Tag Dictionary（代码，受版本控制）持有 Tag 身份、类型、标准单位，以及**内置默认表头别名**，随 App 发布更新；(b) Rules Book 的 Growth Type 配置只保存用户的**增量**（额外别名、字段显示/顺序/必填/默认），不保存内置默认的副本；(c) 生效别名表在读取时计算 = 内置默认 ⊕ 用户增量，任何地方都不把它落盘成第三份。
 2. **取代而非并存。** `numericKeyAliases` 不再作为独立权威：Tag 相关的映射改为以 Tag ID 为目标；`RulesBootstrapper` 不再向用户文件写入任何 Tag/别名默认值（只保留用户拥有的选项，如 Lab、Material，首次创建时的种子）；Registry 解析、旧 Energy/Pulse mapper 都读同一个生效别名表，mapper 的语义解析作为 Tag 的归一化规则复用，不另建 regex。
-3. **冲突在保存与加载时拒绝**：同一表头映射到两个不同 Tag、别名指向未知 Tag、改变标准单位，均不生效并明确提示（沿用现有 Rules 面板的保存校验位置）。
-4. **非生长键**（如 `电阻`、`磁场`）不进入 Growth 别名表；它们属于 Result/测量语境，迁移时原样保留为历史规则证据，不丢失、不冒充 Growth Tag。
-5. **一次性迁移用户 Rules Book**：先备份；用户的每条旧别名逐条分为“与内置默认相同（丢弃）/ 用户增量（保留）/ 与 Tag 语义矛盾（如 `厚度` ← 预打次数，仅作历史证据，进入待确认，不自动沿用）/ 非生长键”，输出对账清单，经确认后写入；不静默改写用户配置。
-6. **V1 不变（C13）。** 以上随新 Growth 合同在隔离 V2 落地；V1 现行规则文件与种子行为在切换前不改动。
+3. **范围界定：** Tag 别名权威只覆盖“表头 → Tag”。结构性表头别名和 `metadataLookupAliases` 不是 Tag，仍由 Rules Book 单一持有（不再另有内置副本被补写）；Lab/Material 选项仍是用户拥有的选项，但 Web 导出等所有读取者须通过同一读取入口，不各自直读文件。Web/Python 消费端的数值键须随之改用 Tag ID（见 §8、AC8/AC11），否则旧中文键在消费端继续成为第二权威。
+4. **冲突在保存与加载时拒绝**：同一表头映射到两个不同 Tag、别名指向未知 Tag、改变标准单位，均不生效并明确提示（沿用现有 Rules 面板的保存校验位置）。
+5. **非生长键**（如 `电阻`、`磁场`）不进入 Growth 别名表；它们属于 Result/测量语境，迁移时原样保留为历史规则证据，不丢失、不冒充 Growth Tag。
+6. **一次性迁移用户 Rules Book**：先备份；用户的每条旧别名逐条分为“与内置默认相同（丢弃）/ 用户增量（保留）/ 与 Tag 语义矛盾（如 `厚度` ← 预打次数，仅作历史证据，进入待确认，不自动沿用）/ 非生长键”，输出对账清单，经确认后写入；不静默改写用户配置。
+7. **V1 不变（C13）。** 以上随新 Growth 合同落地，由 Library 记录 Schema 版本（§7.2 第 6 点的可验证版本）区分：V1 库继续现行规则文件与种子行为；新 Growth 合同库使用本节机制。切换前 V1 不改动。
+8. 现有固定当前行为的测试（`V541*`、`V515*`、`NewSampleFieldsTests`、`BatchGrowthAuthorityTests` 等）须在实施中随合同改写，实施 brief 逐项列出。
 
 ## 6. 统一入库边界
 
@@ -201,10 +204,11 @@ Desktop / HTML / Excel / Sync / Edit / Migration
 
 1. **正式创建 Sample/Growth 只有一个入口**：统一的 New Sample / Add Layer / Edit（Desktop 与 HTML），共用 §6 的提交边界。Registry/Excel 不再直接创建 Sample 或写 Growth 参数，原始 Excel 仅作输入与历史证据（与 §6 一致）。
 2. **Registry 变为“预填与核对”，不是第二个登记入口**：读取 Excel 行后，只生成对统一表单的预填（同一标准化与校验）或只读对照；用户在表单中确认后才经同一提交边界入库。这保留了 Excel 中后补新行的使用场景，又不保留第二条写入路径。
-3. **预填时先识别已存在对象**：同一 Batch 内按衬底等明确信息找到已有 Sample 时，提示“已存在：改为 Edit / Add Layer”，默认不新建；识别只是提示，不自动合并、不改变既有 UID，是否新建由用户明确选择（不引入重复样品合并，保持 Task 11 范围）。
-4. **Sample 层不再保留生长数值**：生长数值只存在于 Growth；Registry 对比不再逐字段比较 Sample 层数值，从根上消除“老样品全部判为已改动”这一类（该 V1 对比缺陷已另开小 PR 单独修正，不属本设计 PR）。迁移时旧 Sample 层数值先与 Growth 对账再清除，不静默丢弃。
-5. **产品影响（须 Jack 确认）**：V2 中“在 Excel 里加一行就自动出现样品”将变为“Excel 行预填表单后确认”。若你更希望保持自动登记，只能走重复样品识别（原方案 B，含误判风险，且属重复样品合并范围，需单独批准）。
-6. **V1 过渡**：切换前 Registry 同步按现状保留（C13）；重复风险靠既有冲突提示与用户操作，不在 V1 增加新入口限制。
+3. **预填时先识别已存在对象**：同一 Batch 内按衬底等明确信息找到疑似已有 Sample 时，只作为**提示**（“可能已存在：Edit / Add Layer”），默认不新建；这不是 §3.2 所禁止的“凭 Batch+Substrate 合并 UID”，因为不自动合并、不改变既有 UID，且任何匹配都不能跳过用户明确的“新建 / 编辑”选择（不引入重复样品合并，保持 Task 11 范围）。
+4. **已有 Registry 来源 Sample 的刷新与删除**：现有 `RegistrySampleCreator`、`createDrawersFromPreview/ForSelection`、`LibrarySyncService.applyAll` 也会更新甚至删除 Registry 来源 Sample 的非生长元数据。V2 中这类写入同样只能经 §6 提交边界，且不得触及 Growth；非生长元数据是否仍由 Excel 刷新、`legacySampleKey` 身份如何保持，是实施前须明确的 [O]（默认：保留既有身份与元数据，不删除、不借刷新改写 Growth）。
+5. **Sample 层不再保留生长数值**：生长数值只存在于 Growth；Registry 对比不再逐字段比较 Sample 层数值，从根上消除“老样品全部判为已改动”这一类（该 V1 对比缺陷已另开小 PR 单独修正，不属本设计 PR）。迁移时旧 `sample.numericTags` 等 Sample 层数值先与 Growth 对账再清除，不静默丢弃；Compare/Search/Web 的消费路径同步改读 Growth（§8）。
+6. **产品影响（须 Jack 确认）**：V2 中“在 Excel 里加一行就自动出现样品”将变为“Excel 行预填表单后确认”。若你更希望保持自动登记，只能走重复样品识别（原方案 B，含误判风险，且属重复样品合并范围，需单独批准）。
+7. **V1 过渡**：切换前 Registry 同步按现状保留（C13）；重复风险靠既有冲突提示与用户操作，不在 V1 增加新入口限制。
 
 任一方案都要确保：不静默产生重复 Sample，不自动合并，用户原始 Excel 与已有 Registry 来源样品不受损。
 
@@ -288,9 +292,9 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 | AC6 | 底层直接写入和 Registry 刷新不能绕过契约；Notes/Result/Trash 等已存在入口不抹掉新字段或不相关科学事实。索引/Export 不是独立可写权威。 |
 | AC7 | 旧 V1 合成多来源数据迁移到新 V2，字段对账、时间精度、原文/默认来源、UID 与 Source 关联完整；重复候选不自动合并。存在未裁决冲突时明确阻塞相应提交/放行。 |
 | AC8 | 单层同语义样品可正确搜索与比较；多层数据不会被错误扁平化、单位误读或静默排除；显示配置不影响科研数据。测量/分析原有回归不退化。 |
-| AC10 | 过期 `LibraryBatch` 副本整体保存不清除或覆盖 `growths`；未知 JSON 字段往返行为明确；Sample 的 Trash/恢复/永久删除不留下悬空 Growth 引用；同日多条 Growth 重启后顺序不变；请求中重复 UID 被拒绝或去重并明确提示；Edit 重选参与样品的确认、层序重算与测量归属不变。实施 brief 须为每个子场景命名独立夹具。 |
-| AC11 | 只有一个规则来源：生效别名表由 Tag Dictionary 内置默认与用户增量在读取时计算，不落盘第三份；`RulesBootstrapper` 不再写入 Tag/别名默认；同表头映射到两个 Tag 被拒绝；用户 Rules Book 迁移有备份与逐条对账（含 `厚度` ← 预打次数这类矛盾项进入待确认）。Registry 行只能预填统一表单，不能直接创建 Sample 或写 Growth；PN122 型场景（Native 已存在、Excel 又有同 Batch 同衬底）预填时提示 Edit/Add Layer 而非新建，不产生重复 Sample；Sample 层不再保留生长数值。夹具为合成数据。 |
 | AC9 | 真实库预演和正式迁移分别授权；备份/恢复、原始文件与必要人工事实的逐项证据，迁移前后完整性可核对。未执行真实验证必须明确披露，不用合成测试替代。 |
+| AC10 | 过期 `LibraryBatch` 副本整体保存不清除或覆盖 `growths`；未知 JSON 字段往返行为明确；Sample 的 Trash/恢复/永久删除不留下悬空 Growth 引用；同日多条 Growth 重启后顺序不变；请求中重复 UID 被拒绝或去重并明确提示；Edit 重选参与样品的确认、层序重算与测量归属不变。实施 brief 须为每个子场景命名独立夹具。 |
+| AC11 | 只有一个规则来源：生效别名表由 Tag Dictionary 内置默认与用户增量在读取时计算，不落盘第三份；`RulesBootstrapper` 不再写入 Tag/别名默认；同表头映射到两个 Tag 被拒绝；用户 Rules Book 迁移有备份与逐条对账（含 `厚度` ← 预打次数这类矛盾项进入待确认）。Registry 行只能预填统一表单，不能直接创建 Sample 或写 Growth；PN122 型场景（Native 已存在、Excel 又有同 Batch 同衬底）预填时提示 Edit/Add Layer 而非新建，不产生重复 Sample；Sample 层不再保留生长数值。夹具为合成数据。Web/Python 导出与 Compare/Search 使用 Tag ID，不再以中文旧键作独立权威。 |
 
 ## 11. 尚待处理的问题（不重复询问已确认事项）
 
