@@ -167,7 +167,7 @@ struct SearchWorkflowMeasurementsUseCase {
             let textOK = textTokens.allSatisfy { token in
                 token.count >= 2 ? tokens.contains(where: { $0.hasPrefix(token) }) : tokens.contains(token)
             }
-            guard textOK, Self.numericTermsSatisfied(numericTerms, sampleNumericTags: entry.sampleNumericTags, tokens: tokens) else { continue }
+            guard textOK, Self.numericTermsSatisfied(numericTerms, sampleNumericTags: entry.sampleNumericTags, tokens: tokens, growthLayers: entry.growthLayers) else { continue }
             hits.append(hit)
         }
         return hits
@@ -176,10 +176,16 @@ struct SearchWorkflowMeasurementsUseCase {
     /// Each numeric term must match the Sample tag within tolerance; a missing tag falls back to a text token.
     static func numericTermsSatisfied(
         _ terms: [(value: Double, field: String, fallbackToken: String)],
-        sampleNumericTags: [String: Double], tokens: Set<String>
+        sampleNumericTags: [String: Double], tokens: Set<String>, growthLayers: [[String: Double]] = []
     ) -> Bool {
         for term in terms {
             let tol = NumericUnitMap.tolerance(for: term.value)
+            // Standard Growth records: per-layer match on Tag IDs (any single layer may satisfy the term).
+            if !growthLayers.isEmpty,
+               let layered = GrowthSearchFacts.matches(tagIDs: GrowthSearchFacts.tagIDs(forField: term.field), expected: term.value, tolerance: tol, layers: growthLayers) {
+                if layered { continue }
+                return false
+            }
             let actual: Double? = sampleNumericTags[term.field]
                 ?? (term.field == "生长温度" ? sampleNumericTags["温度"] : nil)
             if let actual {

@@ -30,6 +30,8 @@ struct MeasurementCatalogEntry: Equatable, Sendable {
     let batchID: String
     let substrate: String
     let sampleNumericTags: [String: Double]
+    /// Per-layer numeric Growth values (Tag IDs) of the owner Sample; never flattened across layers.
+    var growthLayers: [[String: Double]] = []
 
     var effectiveChannelIDs: [String]? { effectiveChannels?.map(\.id) }
 
@@ -146,6 +148,16 @@ extension LibraryAssetService {
             return tags
         }
 
+        var growthRecordCache: [String: GrowthBatchRecord?] = [:]
+        func growthLayers(_ uid: String, batchID: String) -> [[String: Double]] {
+            let record: GrowthBatchRecord?
+            if let cached = growthRecordCache[batchID] { record = cached } else {
+                record = try? libraryStore.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
+                growthRecordCache[batchID] = record
+            }
+            return record.map { GrowthSearchFacts.layerNumbers(forSampleUID: uid, in: $0) } ?? []
+        }
+
         let datasetRows = try db.query(
             """
             SELECT d.asset_id AS dataset_id, d.format AS dataset_format, d.current_revision AS revision,
@@ -179,7 +191,8 @@ extension LibraryAssetService {
                 measuredAt: row.string("measured_at"),
                 measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
                 sampleDisplayName: owner.displayName, batchID: owner.batchId, substrate: owner.substrateDisplay,
-                sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch }
+                sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch },
+                growthLayers: growthLayers(uid, batchID: owner.batchId)
             )
             if query.matches(entry) { datasets.append(entry) }
         }

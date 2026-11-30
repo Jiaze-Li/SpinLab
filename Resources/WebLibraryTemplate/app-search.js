@@ -180,6 +180,19 @@ function parseSearchToken(token) {
   };
 }
 
+// Standard Growth records (library.growth, the same projection the desktop reads). Layers are listed per
+// Sample in real growth order and never merged into one value.
+function growthLayersForSample(sample) {
+  const growth = state.library?.growth;
+  if (!growth || !Array.isArray(growth.growths)) {
+    return null;
+  }
+  const uid = sample.sampleUID || sample.id;
+  return growth.growths
+    .filter((g) => g.batchId === sample.batchId && (g.participants ?? []).some((p) => p.uid === uid))
+    .sort((a, b) => a.order - b.order);
+}
+
 function sampleSearchIndex(sample) {
   const index = {
     tokens: new Set(),
@@ -210,11 +223,22 @@ function sampleSearchIndex(sample) {
   for (const [key, value] of Object.entries(sample.metadata ?? {})) {
     textValues.push(key, value);
   }
-  for (const [key, value] of Object.entries(sample.numericDisplay ?? {})) {
-    textValues.push(key, value);
+  if (!growthLayersForSample(sample)?.length) {
+    for (const [key, value] of Object.entries(sample.numericDisplay ?? {})) {
+      textValues.push(key, value);
+    }
+    for (const [key, value] of Object.entries(sample.numericTags ?? {})) {
+      textValues.push(key, value);
+    }
   }
-  for (const [key, value] of Object.entries(sample.numericTags ?? {})) {
-    textValues.push(key, value);
+
+  // Growth layers: each Tag value is matched on its own layer; labels are English Tag labels.
+  const layers = growthLayersForSample(sample);
+  for (const layer of layers ?? []) {
+    textValues.push(layer.typeLabel, layer.occurredOn ?? "");
+    for (const parameter of layer.parameters ?? []) {
+      textValues.push(parameter.label, parameter.display);
+    }
   }
 
   for (const value of textValues) {

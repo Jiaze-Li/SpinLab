@@ -154,6 +154,14 @@ def build_library_export(
     numeric_tag_names = gather_string_list(
         key for sample in samples for key in (sample.get("numericTags") or {}).keys()
     )
+    if growth_projection is not None:
+        # Standard Growth: the facet names are the English Tag labels, never legacy Chinese numeric keys.
+        numeric_tag_names = gather_string_list(
+            parameter["label"]
+            for growth in growth_projection["growths"]
+            for parameter in growth.get("parameters", [])
+            if isinstance(parameter.get("value"), (int, float)) and not isinstance(parameter.get("value"), bool)
+        )
     metadata_keys = gather_string_list(
         key for sample in samples for key in (sample.get("metadata") or {}).keys()
     )

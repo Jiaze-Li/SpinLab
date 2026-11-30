@@ -146,7 +146,9 @@ struct LibraryViewComputationService {
         return sampleHighlights + batchHighlights
     }
 
-    func matchesSearch(sample: LibrarySample, batch: LibraryBatch? = nil, filters: LibrarySearchFilters) -> Bool {
+    /// `growthLayers`: per-layer numeric Tag values of the Sample's Growth records (V2). When given, the growth
+    /// filters match per layer on Tag IDs and the old Batch/Sample numerics are not consulted.
+    func matchesSearch(sample: LibrarySample, batch: LibraryBatch? = nil, filters: LibrarySearchFilters, growthLayers: [[String: Double]]? = nil) -> Bool {
         let batchText = filters.batchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let substrateText = filters.substrateText.trimmingCharacters(in: .whitespacesAndNewlines)
         let keywordText = filters.keywordText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -198,18 +200,25 @@ struct LibraryViewComputationService {
             return nil
         }
 
+        func growthMatches(tagIDs: [String], legacyKeys: [String], expected: Double, tolerance: Double?) -> Bool {
+            if let growthLayers {
+                return GrowthSearchFacts.matches(tagIDs: tagIDs, expected: expected, tolerance: tolerance, layers: growthLayers) ?? false
+            }
+            return numericMatches(growthNumeric(legacyKeys), expected: expected, tolerance: tolerance)
+        }
+
         if let oxygen = filters.oxygen,
-           !numericMatches(growthNumeric(NumericFieldOrder.oxygenFilterKeys), expected: oxygen, tolerance: filters.oxygenTolerance) {
+           !growthMatches(tagIDs: ["oxygenPressure"], legacyKeys: NumericFieldOrder.oxygenFilterKeys, expected: oxygen, tolerance: filters.oxygenTolerance) {
             return false
         }
 
         if let temperature = filters.temperature,
-           !numericMatches(growthNumeric(NumericFieldOrder.temperatureFilterKeys), expected: temperature, tolerance: filters.temperatureTolerance) {
+           !growthMatches(tagIDs: ["growthTemperature"], legacyKeys: NumericFieldOrder.temperatureFilterKeys, expected: temperature, tolerance: filters.temperatureTolerance) {
             return false
         }
 
         if let energy = filters.energy,
-           !numericMatches(growthNumeric(NumericFieldOrder.energyFilterKeys), expected: energy, tolerance: filters.energyTolerance) {
+           !growthMatches(tagIDs: ["frontEnergy", "laserOutputEnergy"], legacyKeys: NumericFieldOrder.energyFilterKeys, expected: energy, tolerance: filters.energyTolerance) {
             return false
         }
 

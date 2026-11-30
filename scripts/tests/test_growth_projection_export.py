@@ -24,6 +24,17 @@ PROJECTION = {
 }
 
 
+def _find(obj, key):
+    if isinstance(obj, dict):
+        if key in obj:
+            return obj[key]
+        for v in obj.values():
+            r = _find(v, key)
+            if r is not None:
+                return r
+    return None
+
+
 def test_projection_is_copied_verbatim_into_library_and_form(tmp_path: Path) -> None:
     (tmp_path / "index").mkdir()
     (tmp_path / "index" / "growth_projection.json").write_text(json.dumps(PROJECTION), encoding="utf-8")
@@ -33,6 +44,11 @@ def test_projection_is_copied_verbatim_into_library_and_form(tmp_path: Path) -> 
     assert library["growth"]["batches"] == PROJECTION["batches"]
     # Tag IDs and English labels arrive as SpinLab produced them; no legacy Chinese key is involved.
     assert library["growth"]["growths"][0]["parameters"][0]["tag"] == "oxygenPressure"
+    sample = {"id": "s", "batchId": "B", "numericTags": {"氧压": 100.0}, "metadata": {}}
+    with_growth = export.build_library_export({"batches": [], "samples": [sample]}, [], tmp_path, projection)
+    names = json.dumps(with_growth, ensure_ascii=False)
+    assert "氧压" not in json.dumps(_find(with_growth, "numericTagNames"), ensure_ascii=False)
+    assert any(isinstance(n, str) and n.isascii() for n in _find(with_growth, "numericTagNames"))
 
 
 def test_v1_library_has_no_growth_block(tmp_path: Path) -> None:

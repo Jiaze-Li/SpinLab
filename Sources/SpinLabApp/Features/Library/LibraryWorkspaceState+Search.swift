@@ -51,8 +51,19 @@ extension LibraryWorkspaceState {
         let service = LibraryViewComputationService()
         let filters = searchFilters
         let batchesByID = appState.library.libraryExistingBatchesByID
+        var recordCache: [String: GrowthBatchRecord?] = [:]
+        func layers(for sample: LibrarySample) -> [[String: Double]]? {
+            guard appState.isV2LibraryLayout else { return nil }
+            let record: GrowthBatchRecord?
+            if let cached = recordCache[sample.batchId] { record = cached } else {
+                record = appState.loadGrowthRecord(batchID: sample.batchId)
+                recordCache[sample.batchId] = record
+            }
+            guard let record else { return nil }
+            return GrowthSearchFacts.layerNumbers(forSampleUID: sample.sampleUID ?? sample.id, in: record)
+        }
         searchMatchedResults = allExistingDrawerSamples(appState).filter {
-            service.matchesSearch(sample: $0.sample, batch: batchesByID[$0.sample.batchId], filters: filters)
+            service.matchesSearch(sample: $0.sample, batch: batchesByID[$0.sample.batchId], filters: filters, growthLayers: layers(for: $0.sample))
         }
         searchHasExecuted = true
         reconcileSearchPreview(appState: appState)
