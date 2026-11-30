@@ -229,6 +229,9 @@ struct WorkflowFileDraft: Codable {
 struct LibraryRegistryFileDraft: Codable {
     var version: Int
     var registry: RegistryDraft
+    /// Growth Type configuration (rules file version >= 2). Carried through every load/save so the
+    /// Rules panel and the seeding code can never drop it; nil for version-1 files.
+    var growthRules: GrowthRulesIncrement?
 
     struct RegistryDraft: Codable {
         var sampleHeaderAliases: [String]
@@ -457,6 +460,12 @@ final class RulesManagementStore {
             return .failure(AppError.state("No Rules Book configured"))
         }
         let url = p.libraryImportRulesURL
+        // A file that already holds Growth rules is never replaced by the (version 1) bundled defaults.
+        if let existing = try? Data(contentsOf: url),
+           let object = try? JSONSerialization.jsonObject(with: existing) as? [String: Any],
+           let version = object["version"] as? Int, version >= GrowthRules.minimumRulesFileVersion {
+            return .failure(AppError.state("This Rules Book file holds Growth Type configuration and cannot be reset to the version 1 defaults."))
+        }
         if FileManager.default.fileExists(atPath: url.path) {
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyyMMdd-HHmmss"

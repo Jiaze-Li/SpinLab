@@ -113,11 +113,20 @@ struct LibraryRegistrySection: View {
             onChange: { v in patch(d) { $0.registry.sampleCellSeparators = v } }
         )
 
-        numericKeyAliasesEditor(
-            aliases: d.registry.numericKeyAliases,
-            saveErrors: saveErrors.wrappedValue,
-            onChange: { v in patch(d) { $0.registry.numericKeyAliases = v } }
-        )
+        if d.version >= GrowthRules.minimumRulesFileVersion {
+            // Growth Rules file: header → Tag mapping lives in the Tag Dictionary + the increment below.
+            GrowthTypesEditor(
+                increment: d.growthRules ?? GrowthRulesIncrement(),
+                saveErrors: saveErrors.wrappedValue,
+                onChange: { v in patch(d) { $0.growthRules = v } }
+            )
+        } else {
+            numericKeyAliasesEditor(
+                aliases: d.registry.numericKeyAliases,
+                saveErrors: saveErrors.wrappedValue,
+                onChange: { v in patch(d) { $0.registry.numericKeyAliases = v } }
+            )
+        }
 
         metadataLookupAliasesEditor(
             aliases: d.registry.metadataLookupAliases,
