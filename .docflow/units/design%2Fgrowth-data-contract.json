@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T12:36:03.626Z",
+  "updatedAt": "2026-11-30T12:54:39.766Z",
   "task": {
     "id": "design/growth-data-contract",
     "branch": "design/growth-data-contract",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/growth-data-contract",
     "started": "2026-11-30T14:23:52+08:00",
     "status": "In progress",
-    "current": "design: clarify rules file version upgrade at WP9",
+    "current": "design: record C14/C15 as confirmed; clarify historical thickness as growth pulses",
     "next": "Design review decides how to keep a single rule source and whether to take Excel sample registration offline.",
     "history": [
       {
@@ -66,6 +66,10 @@
       {
         "at": "2026-11-30T20:35:43+08:00",
         "text": "design: settle rules file versioning and seeding scope (review round 2)"
+      },
+      {
+        "at": "2026-11-30T20:54:25+08:00",
+        "text": "design: clarify rules file version upgrade at WP9"
       }
     ],
     "commits": [
@@ -158,6 +162,12 @@
         "branch": "design/growth-data-contract",
         "timestamp": "2026-11-30T20:35:43+08:00",
         "message": "design: clarify rules file version upgrade at WP9"
+      },
+      {
+        "sha": "9d55f6cc061cf1bdedacf78940b73a7ebaa78f79",
+        "branch": "design/growth-data-contract",
+        "timestamp": "2026-11-30T20:54:25+08:00",
+        "message": "design: record C14/C15 as confirmed; clarify historical thickness as growth pulses"
       }
     ],
     "pr": {
