@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T02:20:01.268Z",
+  "updatedAt": "2026-12-01T02:35:24.629Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Search matches growth conditions in one layer, shows it, uses English labels; Web finds mTorr",
+    "current": "Workbench and Web search match numeric terms in one Growth layer, no legacy fallback",
     "next": "Accept stage B of the growth data work; remaining gaps are listed in the pull request",
     "history": [
       {
@@ -58,6 +58,10 @@
       {
         "at": "2026-12-01T00:18:00+08:00",
         "text": "Refresh Detail growth layers after Add Layer, Edit, New Sample and phone confirmation"
+      },
+      {
+        "at": "2026-12-01T10:35:12+08:00",
+        "text": "Search matches growth conditions in one layer, shows it, uses English labels; Web finds mTorr"
       }
     ],
     "commits": [
@@ -138,6 +142,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-12-01T00:18:00+08:00",
         "message": "Search matches growth conditions in one layer, shows it, uses English labels; Web finds mTorr"
+      },
+      {
+        "sha": "03ed299e01a794845b8823b46aaa79e02acc05b5",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-12-01T10:35:12+08:00",
+        "message": "Workbench and Web search match numeric terms in one Growth layer, no legacy fallback"
       }
     ],
     "pr": {
