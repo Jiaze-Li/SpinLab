@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T02:35:53.159Z",
+  "updatedAt": "2026-12-01T03:00:51.613Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Workbench and Web search match numeric terms in one Growth layer, no legacy fallback",
+    "current": "Search numeric labels sit above their fields so English Tag names do not wrap",
     "next": "Accept stage B of the growth data work; search now matches within one layer",
     "history": [
       {
@@ -62,6 +62,10 @@
       {
         "at": "2026-12-01T10:35:12+08:00",
         "text": "Search matches growth conditions in one layer, shows it, uses English labels; Web finds mTorr"
+      },
+      {
+        "at": "2026-12-01T11:00:39+08:00",
+        "text": "Workbench and Web search match numeric terms in one Growth layer, no legacy fallback"
       }
     ],
     "commits": [
@@ -148,6 +152,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-12-01T10:35:12+08:00",
         "message": "Workbench and Web search match numeric terms in one Growth layer, no legacy fallback"
+      },
+      {
+        "sha": "65b8344145d50c9daed7049966479922a394622f",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-12-01T11:00:39+08:00",
+        "message": "Search numeric labels sit above their fields so English Tag names do not wrap"
       }
     ],
     "pr": {
