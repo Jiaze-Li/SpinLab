@@ -127,7 +127,7 @@ def load_growth_projection(library_root: Path) -> dict[str, Any] | None:
     projection = read_json(path)
     if not isinstance(projection, dict) or projection.get("schemaVersion") != 1:
         raise RuntimeError(f"Unsupported Growth projection in {path}")
-    for key in ("forms", "batches", "growths"):
+    for key in ("tags", "forms", "batches", "growths"):
         if not isinstance(projection.get(key), list):
             raise RuntimeError(f"Growth projection {path} has no '{key}' list")
     return projection
@@ -198,6 +198,7 @@ def build_library_export(
         # Same projection the desktop reads: one authority, never re-derived from per-page legacy keys.
         export["growth"] = {
             "rulesVersion": growth_projection.get("rulesVersion"),
+            "tags": growth_projection["tags"],
             "batches": growth_projection["batches"],
             "growths": growth_projection["growths"],
         }

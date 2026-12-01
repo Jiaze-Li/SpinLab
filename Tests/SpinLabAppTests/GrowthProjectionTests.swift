@@ -29,6 +29,11 @@ struct GrowthProjectionTests {
         #expect(first.parameters.first { $0.tag == "growthPulseCount" }?.label == "Growth Pulses")
         #expect(first.operationIds == ["op1"] && !first.fingerprint.isEmpty)
         #expect(projection.layers(forSampleUID: ids[0]).map(\.layer) == [1, 2] && projection.layers(forSampleUID: ids[2]).map(\.layer) == [1])
+        // The whole Tag Dictionary is published, even for Tags no Sample has a value for (no laser energy here).
+        #expect(projection.tags.count == GrowthTagDictionary.tags.count)
+        #expect(projection.tags.first { $0.id == "frontEnergy" } == .init(id: "frontEnergy", label: "Front Energy", kind: "double", unit: "mJ"))
+        #expect(projection.tags.first { $0.id == "laserOutputEnergy" }?.label == "Laser Output Energy")
+        #expect(GrowthSearchFacts.tagIDs(forField: "能量") == ["frontEnergy"])
         let pld = try #require(projection.forms.first { $0.growthType == "pld" })
         #expect(pld.fields.first { $0.tag == "material" }?.options == ["SRO"] && pld.fields.first { $0.tag == "lab" }?.options == ["Lab A"])
 

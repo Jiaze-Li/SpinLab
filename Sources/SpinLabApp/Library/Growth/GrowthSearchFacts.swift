@@ -10,7 +10,7 @@ enum GrowthSearchFacts {
         switch field {
         case "生长温度", "温度", "growthTemperature": return ["growthTemperature"]
         case "氧压", "oxygenPressure": return ["oxygenPressure"]
-        case "能量": return ["frontEnergy", "laserOutputEnergy"]
+        case "能量": return ["frontEnergy"]  // the historical energy field; Laser Output Energy is a different quantity
         case "电压": return ["laserVoltage"]
         default: return GrowthTagDictionary.tag(field) != nil ? [field] : []
         }

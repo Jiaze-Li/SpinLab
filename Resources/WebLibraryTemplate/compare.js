@@ -6,7 +6,7 @@ const COMPARE_MIN_GROUP_SIZE = 4;
 const COMPARE_DIMENSIONS = [
   { key: "material", type: "text", growthTags: ["material"], legacyName: "Material" },
   { key: "substrate", type: "text", legacyName: "Substrate" },
-  { key: "energy", type: "number", growthTags: ["laserOutputEnergy", "frontEnergy"], legacyTag: "能量" },
+  { key: "energy", type: "number", growthTags: ["frontEnergy"], legacyTag: "能量" },
   { key: "oxygen", type: "number", growthTags: ["oxygenPressure"], legacyTag: "氧压" },
   { key: "temperature", type: "number", growthTags: ["growthTemperature"], legacyTag: "温度" },
   { key: "thickness", type: "number", growthTags: ["growthPulseCount"], legacyTag: "厚度" },
@@ -17,16 +17,11 @@ const COMPARE_DIMENSIONS = [
   },
 }));
 
-// The first of this dimension's Tags (declared order) that the Growth projection carries: its label and unit.
+// Label and unit of the dimension's Tag, from the published Tag Dictionary (present whether or not any Sample has a value).
 function compareTagInfo(dimension) {
-  const parameters = (state.library?.growth?.growths ?? []).flatMap((growth) => growth.parameters ?? []);
-  for (const tag of dimension.growthTags ?? []) {
-    const parameter = parameters.find((item) => item.tag === tag);
-    if (parameter) {
-      return { label: parameter.label, unit: parameter.unit ?? "" };
-    }
-  }
-  return null;
+  const tags = state.library?.growth?.tags ?? [];
+  const tag = tags.find((item) => item.id === (dimension.growthTags ?? [])[0]);
+  return tag ? { label: tag.label, unit: tag.unit ?? "" } : null;
 }
 
 state.compare = {

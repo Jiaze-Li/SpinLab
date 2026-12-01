@@ -84,7 +84,11 @@ def test_compare_shows_tag_units_not_shorthand():
     n = {"unit": "pulses", "tag": "growthPulseCount", "label": "Growth Pulses", "value": 2000, "display": "2000 pulses"}
     g = layer(1, 700, 100)
     g["parameters"] = [dict(p), dict(n)]
-    library = {"samples": [sample()], "growth": {"growths": [g]}}
+    library = {"samples": [sample()], "growth": {"growths": [g], "tags": [
+        {"id": "oxygenPressure", "label": "Oxygen Pressure", "unit": "mTorr"},
+        {"id": "growthPulseCount", "label": "Growth Pulses", "unit": "pulses"},
+        {"id": "frontEnergy", "label": "Front Energy", "unit": "mJ"},
+    ]}}
     out = subprocess.run(["node", "-e", harness, str(ROOT / "Resources" / "WebLibraryTemplate"), json.dumps(library)],
                          capture_output=True, text=True, check=True)
     got = json.loads(out.stdout)
@@ -98,3 +102,33 @@ def test_compare_defines_no_unit_or_name_of_its_own():
     src = (ROOT / "Resources" / "WebLibraryTemplate" / "compare.js").read_text()
     for forbidden in ('"mTorr"', '"pulses"', '"mJ"', '"°C"', "Oxygen Pressure", "Growth Pulses", "Growth Temperature"):
         assert forbidden not in src, forbidden
+
+
+def test_compare_names_come_from_published_tags_without_data_and_energy_is_front_energy_only():
+    harness = textwrap.dedent(
+        """
+        const fs = require("fs"), vm = require("vm");
+        const [, dir, payload] = process.argv;
+        const ctx = {state: {library: JSON.parse(payload), report: null, filters: {}}, Intl, console, document: {}, registerFeature() {}};
+        vm.createContext(ctx);
+        const src = ["app-search.js", "compare.js"].map((f) => fs.readFileSync(dir + "/" + f, "utf8")).join("\\n");
+        vm.runInContext(src + "\\nthis.val = compareNumericValue; this.dims = COMPARE_DIMENSIONS;", ctx);
+        const s = ctx.state.library.samples[0];
+        const energy = ctx.dims.find((d) => d.key === "energy");
+        console.log(JSON.stringify({labels: ctx.dims.map((d) => d.label), energy: ctx.val(s, energy)?.display ?? null, tags: energy.growthTags}));
+        """
+    )
+    g = layer(1, 700, 100)
+    g["parameters"] = [
+        {"unit": "mJ", "tag": "laserOutputEnergy", "label": "Laser Output Energy", "value": 252, "display": "252 mJ"},
+    ]
+    library = {"samples": [sample()], "growth": {"growths": [g], "tags": [
+        {"id": "oxygenPressure", "label": "Oxygen Pressure", "unit": "mTorr"},
+        {"id": "frontEnergy", "label": "Front Energy", "unit": "mJ"},
+    ]}}
+    out = subprocess.run(["node", "-e", harness, str(ROOT / "Resources" / "WebLibraryTemplate"), json.dumps(library)],
+                         capture_output=True, text=True, check=True)
+    got = json.loads(out.stdout)
+    assert "Oxygen Pressure" in got["labels"] and "Front Energy" in got["labels"]  # no sample has oxygen data
+    assert got["tags"] == ["frontEnergy"]
+    assert got["energy"] is None  # a Laser Output Energy value is never compared as Energy

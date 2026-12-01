@@ -14,6 +14,7 @@ import export_static_library as export  # noqa: E402
 PROJECTION = {
     "schemaVersion": 1,
     "rulesVersion": "growth-tags-1+builtin",
+    "tags": [{"id": "oxygenPressure", "label": "Oxygen Pressure", "kind": "double", "unit": "mTorr"}, {"id": "frontEnergy", "label": "Front Energy", "kind": "double", "unit": "mJ"}],
     "forms": [{"growthType": "pld", "label": "PLD", "rulesVersion": "x", "fields": [{"tag": "material", "label": "Material", "kind": "text", "required": True}]}],
     "batches": [{"batchId": "PN400", "tailGrowthId": "grw_b"}],
     "growths": [
@@ -42,6 +43,8 @@ def test_projection_is_copied_verbatim_into_library_and_form(tmp_path: Path) -> 
     library = export.build_library_export({"batches": [], "samples": []}, [], tmp_path, projection)
     assert library["growth"]["growths"] == PROJECTION["growths"]
     assert library["growth"]["batches"] == PROJECTION["batches"]
+    # The whole Tag Dictionary is published, including Tags no Sample has a value for yet.
+    assert library["growth"]["tags"] == PROJECTION["tags"]
     # Tag IDs and English labels arrive as SpinLab produced them; no legacy Chinese key is involved.
     assert library["growth"]["growths"][0]["parameters"][0]["tag"] == "oxygenPressure"
     sample = {"id": "s", "batchId": "B", "numericTags": {"氧压": 100.0}, "metadata": {}}
@@ -59,7 +62,7 @@ def test_v1_library_has_no_growth_block(tmp_path: Path) -> None:
 
 def test_malformed_projection_stops_the_export(tmp_path: Path) -> None:
     (tmp_path / "index").mkdir()
-    (tmp_path / "index" / "growth_projection.json").write_text(json.dumps({"schemaVersion": 1, "forms": []}), encoding="utf-8")
+    (tmp_path / "index" / "growth_projection.json").write_text(json.dumps({"schemaVersion": 1, "tags": [], "forms": []}), encoding="utf-8")
     with pytest.raises(RuntimeError):
         export.load_growth_projection(tmp_path)
     (tmp_path / "index" / "growth_projection.json").write_text(json.dumps({"schemaVersion": 9}), encoding="utf-8")

@@ -66,8 +66,18 @@ struct GrowthProjection: Codable, Equatable, Sendable {
         }
     }
 
+    /// One published Tag definition (the Tag Dictionary's name, kind and canonical unit). The whole dictionary is
+    /// published, whether or not any Sample has a value for the Tag yet.
+    struct TagDefinition: Codable, Equatable, Sendable {
+        var id: String
+        var label: String
+        var kind: String
+        var unit: String?
+    }
+
     var schemaVersion = 1
     var rulesVersion: String
+    var tags: [TagDefinition]
     var forms: [TypeForm]
     var batches: [BatchTail]
     var growths: [Growth]
@@ -119,7 +129,8 @@ struct GrowthProjection: Codable, Equatable, Sendable {
                     operationIds: [growth.creation.id] + growth.appliedEdits.map(\.id)))
             }
         }
-        return GrowthProjection(rulesVersion: rules.version, forms: forms, batches: tails, growths: growths)
+        let tags = GrowthTagDictionary.tags.map { TagDefinition(id: $0.id, label: $0.label, kind: $0.kind.rawValue, unit: $0.canonicalUnit) }
+        return GrowthProjection(rulesVersion: rules.version, tags: tags, forms: forms, batches: tails, growths: growths)
     }
 
     static let fileName = "growth_projection.json"

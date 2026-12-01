@@ -151,7 +151,7 @@ struct LibraryViewComputationService {
         var result: [GrowthSearchFacts.Condition] = []
         if let v = filters.oxygen { result.append(.init(tagIDs: ["oxygenPressure"], expected: v, tolerance: filters.oxygenTolerance)) }
         if let v = filters.temperature { result.append(.init(tagIDs: ["growthTemperature"], expected: v, tolerance: filters.temperatureTolerance)) }
-        if let v = filters.energy { result.append(.init(tagIDs: ["frontEnergy", "laserOutputEnergy"], expected: v, tolerance: filters.energyTolerance)) }
+        if let v = filters.energy { result.append(.init(tagIDs: ["frontEnergy"], expected: v, tolerance: filters.energyTolerance)) }
         return result
     }
 
