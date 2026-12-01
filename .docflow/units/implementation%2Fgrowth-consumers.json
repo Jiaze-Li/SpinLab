@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T02:35:34.319Z",
+  "updatedAt": "2026-12-01T02:35:53.159Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -9,7 +9,7 @@
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
     "current": "Workbench and Web search match numeric terms in one Growth layer, no legacy fallback",
-    "next": "Accept stage B of the growth data work; remaining gaps are listed in the pull request",
+    "next": "Accept stage B of the growth data work; search now matches within one layer",
     "history": [
       {
         "at": "2026-11-30T22:48:43+08:00",
