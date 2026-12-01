@@ -63,3 +63,31 @@ def test_batch_without_growth_keeps_legacy_search():
     legacy = sample(numericDisplay={"温度": "800 °C"})
     library = {"samples": [legacy], "growth": {"growths": []}}
     assert run({"library": library, "queries": ["800c"]}) == [True]
+
+
+def test_compare_shows_tag_units_not_shorthand():
+    harness = textwrap.dedent(
+        """
+        const fs = require("fs"), vm = require("vm");
+        const [, dir, payload] = process.argv;
+        const ctx = {state: {library: JSON.parse(payload), report: null, filters: {}}, Intl, console, document: {}, registerFeature() {}};
+        vm.createContext(ctx);
+        const src = ["app-search.js", "compare.js"].map((f) => fs.readFileSync(dir + "/" + f, "utf8")).join("\\n");
+        vm.runInContext(src + "\\nthis.val = compareNumericValue; this.dims = COMPARE_DIMENSIONS;", ctx);
+        const s = ctx.state.library.samples[0];
+        const out = {};
+        for (const d of ctx.dims) out[d.key] = [d.label, ctx.val(s, d)?.display ?? null];
+        console.log(JSON.stringify(out));
+        """
+    )
+    p = {"unit": "mTorr", "tag": "oxygenPressure", "label": "Oxygen Pressure", "value": 100, "display": "100 mTorr"}
+    n = {"unit": "pulses", "tag": "growthPulseCount", "label": "Growth Pulses", "value": 2000, "display": "2000 pulses"}
+    g = layer(1, 700, 100)
+    g["parameters"] = [dict(p), dict(n)]
+    library = {"samples": [sample()], "growth": {"growths": [g]}}
+    out = subprocess.run(["node", "-e", harness, str(ROOT / "Resources" / "WebLibraryTemplate"), json.dumps(library)],
+                         capture_output=True, text=True, check=True)
+    got = json.loads(out.stdout)
+    assert got["oxygen"] == ["Oxygen Pressure", "100 mTorr"]
+    assert got["thickness"] == ["Growth Pulses", "2,000 pulses"]
+    assert "O₂" not in out.stdout and " ps" not in out.stdout and " mT\"" not in out.stdout

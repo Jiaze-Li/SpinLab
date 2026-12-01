@@ -4,9 +4,10 @@ const COMPARE_DIMENSIONS = [
   { key: "material", label: "Material", type: "text" },
   { key: "substrate", label: "Substrate", type: "text" },
   { key: "energy", label: "Energy", type: "number", tag: "能量", unit: "mJ" },
-  { key: "oxygen", label: "O₂", type: "number", tag: "氧压", unit: "mT" },
-  { key: "temperature", label: "Temperature", type: "number", tag: "温度", unit: "°C" },
-  { key: "thickness", label: "Thickness", type: "number", tag: "厚度", unit: "ps" },
+  { key: "oxygen", label: "Oxygen Pressure", type: "number", tag: "氧压", unit: "mTorr" },
+  { key: "temperature", label: "Growth Temperature", type: "number", tag: "温度", unit: "°C" },
+  // The legacy "thickness" slot is the growth pulse count (historical "ps" means pulses, not picoseconds).
+  { key: "thickness", label: "Growth Pulses", type: "number", tag: "厚度", unit: "pulses" },
 ];
 
 state.compare = {
@@ -81,6 +82,18 @@ const COMPARE_GROWTH_TAGS = {
   thickness: ["growthPulseCount"],
 };
 
+// Unit of a Growth value comes from the Tag itself (canonical unit in the projection), never a hard-coded guess.
+function compareGrowthUnit(sample, dimension, fallback) {
+  for (const layer of growthLayersForSample(sample) ?? []) {
+    for (const parameter of layer.parameters ?? []) {
+      if ((COMPARE_GROWTH_TAGS[dimension.key] ?? []).includes(parameter.tag) && parameter.unit) {
+        return parameter.unit;
+      }
+    }
+  }
+  return fallback;
+}
+
 function compareGrowthValues(sample, dimension) {
   const layers = growthLayersForSample(sample);
   if (layers === null) {
@@ -111,7 +124,7 @@ function compareNumericValue(sample, dimension) {
     }
     const value = Number(growthValues[0]);
     return Number.isFinite(value)
-      ? { key: value, display: `${value.toLocaleString()} ${dimension.unit}`, sort: value }
+      ? { key: value, display: `${value.toLocaleString()} ${compareGrowthUnit(sample, dimension, dimension.unit)}`, sort: value }
       : null;
   }
   const raw = sample.numericTags?.[dimension.tag];
