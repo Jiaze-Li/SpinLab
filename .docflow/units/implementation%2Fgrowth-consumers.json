@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T03:00:56.970Z",
+  "updatedAt": "2026-12-01T03:16:30.389Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Search numeric labels sit above their fields so English Tag names do not wrap",
+    "current": "Web Compare shows Growth units from the Tag (mTorr, pulses) and English dimension names",
     "next": "Accept stage B of the growth data work; search now matches within one layer",
     "history": [
       {
@@ -66,6 +66,10 @@
       {
         "at": "2026-12-01T11:00:39+08:00",
         "text": "Workbench and Web search match numeric terms in one Growth layer, no legacy fallback"
+      },
+      {
+        "at": "2026-12-01T11:16:17+08:00",
+        "text": "Search numeric labels sit above their fields so English Tag names do not wrap"
       }
     ],
     "commits": [
@@ -158,6 +162,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-12-01T11:00:39+08:00",
         "message": "Search numeric labels sit above their fields so English Tag names do not wrap"
+      },
+      {
+        "sha": "b4a01d812d340f9244c9c131c784d6fd04113b53",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-12-01T11:16:17+08:00",
+        "message": "Web Compare shows Growth units from the Tag (mTorr, pulses) and English dimension names"
       }
     ],
     "pr": {
