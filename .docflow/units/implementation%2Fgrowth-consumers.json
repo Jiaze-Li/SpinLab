@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T03:21:09.519Z",
+  "updatedAt": "2026-12-01T05:51:39.448Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Web Compare declares Tag IDs only; names and units come from the published Growth Tags",
+    "current": "Publish the whole Tag Dictionary in the Growth projection; Energy means Front Energy only",
     "next": "Accept stage B of the growth data work; search now matches within one layer",
     "history": [
       {
@@ -74,6 +74,10 @@
       {
         "at": "2026-12-01T11:20:53+08:00",
         "text": "Web Compare shows Growth units from the Tag (mTorr, pulses) and English dimension names"
+      },
+      {
+        "at": "2026-12-01T13:51:26+08:00",
+        "text": "Web Compare declares Tag IDs only; names and units come from the published Growth Tags"
       }
     ],
     "commits": [
@@ -178,6 +182,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-12-01T11:20:53+08:00",
         "message": "Web Compare declares Tag IDs only; names and units come from the published Growth Tags"
+      },
+      {
+        "sha": "d37ab9a6d0f0f280180b3d44479fc43d10d7783e",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-12-01T13:51:26+08:00",
+        "message": "Publish the whole Tag Dictionary in the Growth projection; Energy means Front Energy only"
       }
     ],
     "pr": {
