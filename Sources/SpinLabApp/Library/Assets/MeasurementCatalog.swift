@@ -31,7 +31,8 @@ struct MeasurementCatalogEntry: Equatable, Sendable {
     let substrate: String
     let sampleNumericTags: [String: Double]
     /// Per-layer numeric Growth values (Tag IDs) of the owner Sample; never flattened across layers.
-    var growthLayers: [[String: Double]] = []
+    /// `nil` when the Batch has no Growth record (legacy values still apply); non-nil means the Batch adopted the contract.
+    var growthLayers: [[String: Double]]? = nil
 
     var effectiveChannelIDs: [String]? { effectiveChannels?.map(\.id) }
 
@@ -149,13 +150,15 @@ extension LibraryAssetService {
         }
 
         var growthRecordCache: [String: GrowthBatchRecord?] = [:]
-        func growthLayers(_ uid: String, batchID: String) -> [[String: Double]] {
+        func growthLayers(_ uid: String, batchID: String) -> [[String: Double]]? {
             let record: GrowthBatchRecord?
             if let cached = growthRecordCache[batchID] { record = cached } else {
                 record = try? libraryStore.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
                 growthRecordCache[batchID] = record
             }
-            return record.map { GrowthSearchFacts.layerNumbers(forSampleUID: uid, in: $0) } ?? []
+            // A Batch without any Growth record has not adopted the contract: legacy values still answer.
+            guard let record, !record.growths.isEmpty else { return nil }
+            return GrowthSearchFacts.layerNumbers(forSampleUID: uid, in: record)
         }
 
         let datasetRows = try db.query(

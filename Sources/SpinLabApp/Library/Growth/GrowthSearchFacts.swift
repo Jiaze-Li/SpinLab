@@ -1,7 +1,8 @@
 import Foundation
 
 /// Numeric Growth facts for search/compare, read per layer from the standard Growth records (Tag IDs).
-/// Layers are never flattened into one Sample value: a query matches when any single layer satisfies it.
+/// Layers are never flattened into one Sample value: a query matches when one single layer satisfies all of its
+/// numeric conditions. A Batch that has Growth records is answered by them alone (legacy values are no second authority).
 /// Unknown / pending / non-numeric values are simply absent, so "missing" stays distinguishable from "0".
 enum GrowthSearchFacts {
     /// Query field (the UI/search vocabulary) → Tag IDs that answer it.

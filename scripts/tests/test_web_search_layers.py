@@ -1,0 +1,65 @@
+"""Web Library search must answer numeric terms from ONE Growth layer (same rule as the desktop Library)."""
+import json
+import shutil
+import subprocess
+import textwrap
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SEARCH_JS = ROOT / "Resources" / "WebLibraryTemplate" / "app-search.js"
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+
+
+def run(cases):
+    harness = textwrap.dedent(
+        """
+        const fs = require("fs"), vm = require("vm");
+        const [, jsPath, payload] = process.argv;
+        const {library, queries} = JSON.parse(payload);
+        const ctx = {state: {library, report: null, filters: {}}, Intl, console};
+        vm.createContext(ctx);
+        vm.runInContext(fs.readFileSync(jsPath, "utf8") + "\\nthis.match = sampleSearchQueryMatches;", ctx);
+        const sample = library.samples[0];
+        console.log(JSON.stringify(queries.map((q) => ctx.match(sample, q))));
+        """
+    )
+    out = subprocess.run(["node", "-e", harness, str(SEARCH_JS), json.dumps(cases)], capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+def layer(order, temp, pressure):
+    return {
+        "batchId": "PN1", "order": order, "typeLabel": "PLD", "occurredOn": "2026-11-01",
+        "participants": [{"uid": "u1"}],
+        "parameters": [
+            {"label": "Growth Temperature", "display": f"{temp} °C"},
+            {"label": "Oxygen Pressure", "display": f"{pressure} mTorr"},
+        ],
+    }
+
+
+def sample(**extra):
+    base = {"id": "s1", "sampleUID": "u1", "displayName": "PN1 - STO", "batchId": "PN1", "metadata": {}}
+    base.update(extra)
+    return base
+
+
+def test_numeric_terms_must_hold_in_one_layer():
+    library = {"samples": [sample()], "growth": {"growths": [layer(1, 700, 100), layer(2, 650, 200)]}}
+    got = run({"library": library, "queries": ["700c 200mt", "650c 200mt", "700c 100mt", "700c", "200mt"]})
+    assert got == [False, True, True, True, True]
+
+
+def test_adopted_batch_ignores_legacy_numbers():
+    legacy = sample(numericDisplay={"温度": "800 °C"}, numericTags={"温度": 800}, metadata={"note": "800c"})
+    library = {"samples": [legacy], "growth": {"growths": [layer(1, 700, 100)]}}
+    assert run({"library": library, "queries": ["800c", "700c"]}) == [False, True]
+
+
+def test_batch_without_growth_keeps_legacy_search():
+    legacy = sample(numericDisplay={"温度": "800 °C"})
+    library = {"samples": [legacy], "growth": {"growths": []}}
+    assert run({"library": library, "queries": ["800c"]}) == [True]

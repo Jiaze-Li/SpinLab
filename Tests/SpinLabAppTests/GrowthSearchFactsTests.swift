@@ -56,4 +56,24 @@ struct GrowthSearchFactsTests {
         filters.temperature = 650
         #expect(LibraryViewComputationService().matchesSearch(sample: sample, filters: filters, growthLayers: layers))
     }
+
+    @Test("Workbench: numeric terms are answered by one layer; adopted Batches never fall back to legacy values")
+    func workbenchSingleLayerNoFallback() {
+        let layers: [[String: Double]] = [["growthTemperature": 700, "oxygenPressure": 100], ["growthTemperature": 650, "oxygenPressure": 200]]
+        func ok(_ terms: [(value: Double, field: String, fallbackToken: String)], legacy: [String: Double] = [:], tokens: Set<String> = [], _ layers: [[String: Double]]?) -> Bool {
+            SearchWorkflowMeasurementsUseCase.numericTermsSatisfied(terms, sampleNumericTags: legacy, tokens: tokens, growthLayers: layers)
+        }
+        let t700 = (value: 700.0, field: "生长温度", fallbackToken: "700c")
+        let p200 = (value: 200.0, field: "氧压", fallbackToken: "200mt")
+        let t650 = (value: 650.0, field: "生长温度", fallbackToken: "650c")
+        #expect(!ok([t700, p200], layers))
+        #expect(ok([t650, p200], layers))
+        #expect(ok([t700], layers))
+        // Adopted but this Sample has no layer value: legacy numbers and text tokens must not answer.
+        #expect(!ok([t700], legacy: ["生长温度": 700], tokens: ["700c"], []))
+        #expect(!ok([t700], legacy: ["生长温度": 700], tokens: ["700c"], [["sputterPower": 40]]))
+        // No Growth record (legacy Batch): old behaviour is unchanged.
+        #expect(ok([t700], legacy: ["生长温度": 700], nil))
+        #expect(ok([t700], tokens: ["700c"], nil))
+    }
 }

@@ -59,7 +59,7 @@ extension LibraryWorkspaceState {
                 record = appState.loadGrowthRecord(batchID: sample.batchId)
                 recordCache[sample.batchId] = record
             }
-            guard let record else { return nil }
+            guard let record, !record.growths.isEmpty else { return nil }
             return GrowthSearchFacts.layerNumbers(forSampleUID: sample.sampleUID ?? sample.id, in: record)
         }
         let conditions = service.growthConditions(filters)
