@@ -91,3 +91,10 @@ def test_compare_shows_tag_units_not_shorthand():
     assert got["oxygen"] == ["Oxygen Pressure", "100 mTorr"]
     assert got["thickness"] == ["Growth Pulses", "2,000 pulses"]
     assert "O₂" not in out.stdout and " ps" not in out.stdout and " mT\"" not in out.stdout
+
+
+def test_compare_defines_no_unit_or_name_of_its_own():
+    """Names and units are published Tag data; a changed Tag label/unit flows through, V1 shows the recorded text."""
+    src = (ROOT / "Resources" / "WebLibraryTemplate" / "compare.js").read_text()
+    for forbidden in ('"mTorr"', '"pulses"', '"mJ"', '"°C"', "Oxygen Pressure", "Growth Pulses", "Growth Temperature"):
+        assert forbidden not in src, forbidden

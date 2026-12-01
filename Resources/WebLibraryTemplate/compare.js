@@ -1,14 +1,33 @@
 const COMPARE_MIN_GROUP_SIZE = 4;
 
+// Compare only declares WHICH Tags it compares. Names and units come from the published Growth projection
+// (the Tag Dictionary's label and canonical unit), never from this file. `legacyTag` is the V1 numeric key and
+// can go once V1 Libraries are migrated.
 const COMPARE_DIMENSIONS = [
-  { key: "material", label: "Material", type: "text" },
-  { key: "substrate", label: "Substrate", type: "text" },
-  { key: "energy", label: "Energy", type: "number", tag: "能量", unit: "mJ" },
-  { key: "oxygen", label: "Oxygen Pressure", type: "number", tag: "氧压", unit: "mTorr" },
-  { key: "temperature", label: "Growth Temperature", type: "number", tag: "温度", unit: "°C" },
-  // The legacy "thickness" slot is the growth pulse count (historical "ps" means pulses, not picoseconds).
-  { key: "thickness", label: "Growth Pulses", type: "number", tag: "厚度", unit: "pulses" },
-];
+  { key: "material", type: "text", growthTags: ["material"], legacyName: "Material" },
+  { key: "substrate", type: "text", legacyName: "Substrate" },
+  { key: "energy", type: "number", growthTags: ["laserOutputEnergy", "frontEnergy"], legacyTag: "能量" },
+  { key: "oxygen", type: "number", growthTags: ["oxygenPressure"], legacyTag: "氧压" },
+  { key: "temperature", type: "number", growthTags: ["growthTemperature"], legacyTag: "温度" },
+  { key: "thickness", type: "number", growthTags: ["growthPulseCount"], legacyTag: "厚度" },
+].map((dimension) => ({
+  ...dimension,
+  get label() {
+    return compareTagInfo(dimension)?.label ?? dimension.legacyName ?? dimension.legacyTag;
+  },
+}));
+
+// The first of this dimension's Tags (declared order) that the Growth projection carries: its label and unit.
+function compareTagInfo(dimension) {
+  const parameters = (state.library?.growth?.growths ?? []).flatMap((growth) => growth.parameters ?? []);
+  for (const tag of dimension.growthTags ?? []) {
+    const parameter = parameters.find((item) => item.tag === tag);
+    if (parameter) {
+      return { label: parameter.label, unit: parameter.unit ?? "" };
+    }
+  }
+  return null;
+}
 
 state.compare = {
   mode: "samples",
@@ -36,7 +55,7 @@ function compareNormalizeText(value) {
 }
 
 function compareMaterialValue(sample) {
-  const growthValues = compareGrowthValues(sample, { key: "material" });
+  const growthValues = compareGrowthValues(sample, COMPARE_DIMENSIONS[0]);
   if (growthValues !== undefined) {
     if (growthValues.length > 1) {
       state.compare.ambiguous = (state.compare.ambiguous ?? 0) + 1;
@@ -74,35 +93,15 @@ function compareSubstrateValue(sample) {
 // Standard Growth records: a dimension takes its value from the Sample's layers by Tag ID. Exactly one distinct
 // value across layers is used; none is "missing" and several is "ambiguous" (the Sample is excluded and counted,
 // never averaged or picked). Only the value source changes; the grouping algorithm is untouched.
-const COMPARE_GROWTH_TAGS = {
-  material: ["material"],
-  energy: ["laserOutputEnergy", "frontEnergy"],
-  oxygen: ["oxygenPressure"],
-  temperature: ["growthTemperature"],
-  thickness: ["growthPulseCount"],
-};
-
-// Unit of a Growth value comes from the Tag itself (canonical unit in the projection), never a hard-coded guess.
-function compareGrowthUnit(sample, dimension, fallback) {
-  for (const layer of growthLayersForSample(sample) ?? []) {
-    for (const parameter of layer.parameters ?? []) {
-      if ((COMPARE_GROWTH_TAGS[dimension.key] ?? []).includes(parameter.tag) && parameter.unit) {
-        return parameter.unit;
-      }
-    }
-  }
-  return fallback;
-}
-
 function compareGrowthValues(sample, dimension) {
   const layers = growthLayersForSample(sample);
-  if (layers === null) {
+  if (layers === null || !sampleHasGrowthContract(sample)) {
     return undefined;
   }
   const found = new Map();
   for (const layer of layers) {
     for (const parameter of layer.parameters ?? []) {
-      if ((COMPARE_GROWTH_TAGS[dimension.key] ?? []).includes(parameter.tag) && parameter.value !== null && parameter.value !== "unknown") {
+      if ((dimension.growthTags ?? []).includes(parameter.tag) && parameter.value !== null && parameter.value !== "unknown") {
         found.set(JSON.stringify(parameter.value), parameter.value);
       }
     }
@@ -124,17 +123,18 @@ function compareNumericValue(sample, dimension) {
     }
     const value = Number(growthValues[0]);
     return Number.isFinite(value)
-      ? { key: value, display: `${value.toLocaleString()} ${compareGrowthUnit(sample, dimension, dimension.unit)}`, sort: value }
+      ? { key: value, display: `${value.toLocaleString()} ${compareTagInfo(dimension)?.unit ?? ""}`.trim(), sort: value }
       : null;
   }
-  const raw = sample.numericTags?.[dimension.tag];
+  const raw = sample.numericTags?.[dimension.legacyTag];
   const value = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(value)) {
     return null;
   }
   return {
     key: value,
-    display: `${value.toLocaleString()} ${dimension.unit}`,
+    // V1 compatibility: show the Sample's own recorded text; this file defines no unit.
+    display: String(sample.numericDisplay?.[dimension.legacyTag] ?? value.toLocaleString()),
     sort: value,
   };
 }
