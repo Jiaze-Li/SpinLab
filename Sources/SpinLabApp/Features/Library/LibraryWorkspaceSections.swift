@@ -577,19 +577,21 @@ struct SearchWorkspaceSectionView: View {
     }
 
     private func numericInputRow(label: String, text: Binding<String>, toleranceText: Binding<String>) -> some View {
-        HStack(spacing: 6) {
+        // English Tag labels are long: the label sits above the fields so it never wraps mid-word.
+        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(width: 36, alignment: .leading)
-            TextField("value", text: text)
-                .textFieldStyle(.roundedBorder)
-            Text("±")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TextField("tol", text: toleranceText)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 52)
+            HStack(spacing: AppSpacing.sm) {
+                TextField("value", text: text)
+                    .textFieldStyle(.roundedBorder)
+                Text("±")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("tol", text: toleranceText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 52)
+            }
         }
     }
 }
