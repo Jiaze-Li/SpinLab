@@ -90,6 +90,7 @@ function collect() {
   const picked = Array.from(document.querySelectorAll(".pick:checked")).map((el) => el.value);
   const editing = state.mode === "edit";
   const growth = editing ? batchGrowths(batch).find((g) => g.id === byId("growth").value) : null;
+  if (editing && !growth) return { error: "This batch has no growth to edit." };
   // Participants kept as they are (Trash/deleted) stay in the list of an edit.
   const kept = growth ? growth.participants.filter((p) => !batchSamples(batch).some((s) => uidOf(s) === p.uid)).map((p) => p.uid) : [];
   const uids = editing ? growth.participants.map((p) => p.uid).filter((u) => picked.includes(u) || kept.includes(u)).concat(picked.filter((u) => !growth.participants.some((p) => p.uid === u))) : picked;

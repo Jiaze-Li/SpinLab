@@ -53,8 +53,7 @@
     "small-text": 11
   },
   "Library/LibraryWorkspaceSections.swift": {
-    "cjk-ui-literal": 3,
-    "numeric-spacing": 27,
+    "numeric-spacing": 26,
     "small-text": 33
   },
   "Library/MeasurementConditionDetailView.swift": {

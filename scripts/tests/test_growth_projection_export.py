@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import export_static_library as export  # noqa: E402
+from test_new_sample_form import _rules_book  # noqa: E402
 
 PROJECTION = {
     "schemaVersion": 1,
@@ -36,7 +37,7 @@ def _find(obj, key):
     return None
 
 
-def test_projection_is_copied_verbatim_into_library_and_form(tmp_path: Path) -> None:
+def test_projection_is_copied_verbatim_into_library(tmp_path: Path) -> None:
     (tmp_path / "index").mkdir()
     (tmp_path / "index" / "growth_projection.json").write_text(json.dumps(PROJECTION), encoding="utf-8")
     projection = export.load_growth_projection(tmp_path)
@@ -68,3 +69,12 @@ def test_malformed_projection_stops_the_export(tmp_path: Path) -> None:
     (tmp_path / "index" / "growth_projection.json").write_text(json.dumps({"schemaVersion": 9}), encoding="utf-8")
     with pytest.raises(RuntimeError):
         export.load_growth_projection(tmp_path)
+
+
+def test_projection_forms_reach_the_phone_form(tmp_path: Path) -> None:
+    rules = _rules_book(tmp_path, [{"displayName": "o"}])
+    form = export.build_new_sample_form(rules, growth_projection=PROJECTION)
+    assert form["growthContract"] == 2
+    assert form["growthForms"] == PROJECTION["forms"]
+    legacy = export.build_new_sample_form(rules)
+    assert "growthContract" not in legacy and "growthForms" not in legacy

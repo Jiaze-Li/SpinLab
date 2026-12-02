@@ -11,20 +11,30 @@ extension SpinLabAppState {
     }
 
     /// The user saw the held reason and confirmed it: apply with the confirmation, then mark received.
-    func confirmHeldPhoneSubmission(_ held: HeldPhoneSubmission) {
-        guard held.reason.isConfirmable, let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) else { return }
-        switch applier.apply(submissionId: held.submissionId, envelope: held.envelope, decision: .confirmed) {
-        case .applied:
-            libraryFeatureStore.growthRevision += 1
-            loadExistingDrawers()
-            heldPhoneSubmissions.removeAll { $0.id == held.id }
-            libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
-            markPhoneSubmissionReceived(held.submissionId)
-        case let .held(reason):
-            libraryFeatureStore.libraryDrawerError = reason.message
-        case let .failed(message):
-            libraryFeatureStore.libraryDrawerError = message
+    /// Returns why nothing was applied (the submission keeps waiting), or nil once applied.
+    @discardableResult
+    func confirmHeldPhoneSubmission(_ held: HeldPhoneSubmission) -> String? {
+        guard held.reason.isConfirmable else { return nil }
+        let problem: String
+        if let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) {
+            switch applier.apply(submissionId: held.submissionId, envelope: held.envelope, decision: .confirmed) {
+            case .applied:
+                libraryFeatureStore.growthRevision += 1
+                loadExistingDrawers()
+                heldPhoneSubmissions.removeAll { $0.id == held.id }
+                libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
+                markPhoneSubmissionReceived(held.submissionId)
+                return nil
+            case let .held(reason):
+                problem = reason.message
+            case let .failed(message):
+                problem = message
+            }
+        } else {
+            problem = "Not applied: open a V2 Library with a valid Rules Book Growth configuration. The submission keeps waiting."
         }
+        libraryFeatureStore.libraryDrawerError = problem
+        return problem
     }
 
     /// The user chose to drop it: nothing is applied; it is marked received so it stops coming back.

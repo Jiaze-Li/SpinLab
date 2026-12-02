@@ -21,6 +21,7 @@ struct PhoneHeldSubmissionsButton: View {
 struct PhoneHeldSubmissionsSheetView: View {
     @Environment(SpinLabAppState.self) private var appState
     @Binding var isPresented: Bool
+    @State private var confirmProblem: String?
 
     private func title(_ held: HeldPhoneSubmission) -> String {
         switch held.envelope.kind {
@@ -41,6 +42,11 @@ struct PhoneHeldSubmissionsSheetView: View {
         } content: {
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
                 if appState.heldPhoneSubmissions.isEmpty { Text("Nothing is waiting.").font(WorkbenchUIStyle.controlHintFont) }
+                if let confirmProblem {
+                    Text(confirmProblem).font(WorkbenchUIStyle.controlValueFont).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("PhoneHeld.Problem")
+                }
                 ForEach(appState.heldPhoneSubmissions) { held in
                     GroupBox {
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
@@ -52,7 +58,7 @@ struct PhoneHeldSubmissionsSheetView: View {
                                 Button("Discard", role: .destructive) { appState.discardHeldPhoneSubmission(held) }
                                     .accessibilityIdentifier("PhoneHeld.Discard.\(held.submissionId)")
                                 if held.reason.isConfirmable {
-                                    Button("Confirm and apply") { appState.confirmHeldPhoneSubmission(held) }
+                                    Button("Confirm and apply") { confirmProblem = appState.confirmHeldPhoneSubmission(held) }
                                         .buttonStyle(.borderedProminent)
                                         .accessibilityIdentifier("PhoneHeld.Confirm.\(held.submissionId)")
                                 }
