@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-02T15:49:10.343Z",
+  "task": {
+    "id": "implementation/task11-wp5-wp6-transport",
+    "branch": "implementation/task11-wp5-wp6-transport",
+    "title": "implementation/task11-wp5-wp6-transport",
+    "task": "Development branch: implementation/task11-wp5-wp6-transport",
+    "started": "2026-12-02T23:48:53+08:00",
+    "status": "In progress",
+    "current": "docs(task11): authorize WP5-WP6 transport implementation",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b9d2463a65ee996bb5128f728998662a6a312c32",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-02T23:48:53+08:00",
+        "message": "docs(task11): authorize WP5-WP6 transport implementation"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
