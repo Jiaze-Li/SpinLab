@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-02T15:49:27.226Z",
+  "updatedAt": "2026-12-02T16:07:26.909Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,15 +8,26 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "docs(task11): authorize WP5-WP6 transport implementation",
+    "current": "docs(task11): require format-independent scientific dataset contracts in WP5-WP6",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-03T00:07:12+08:00",
+        "text": "docs(task11): authorize WP5-WP6 transport implementation"
+      }
+    ],
     "commits": [
       {
         "sha": "b9d2463a65ee996bb5128f728998662a6a312c32",
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-02T23:48:53+08:00",
         "message": "docs(task11): authorize WP5-WP6 transport implementation"
+      },
+      {
+        "sha": "798bba246d789fd8597268af4e4795f4d3c7f1dc",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T00:07:12+08:00",
+        "message": "docs(task11): require format-independent scientific dataset contracts in WP5-WP6"
       }
     ],
     "pr": {
