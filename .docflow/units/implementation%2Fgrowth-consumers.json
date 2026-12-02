@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-02T11:51:25.330Z",
+  "updatedAt": "2026-12-02T12:15:47.435Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
     "status": "In progress",
-    "current": "Phone Growth edit and confirm now say why nothing happened",
+    "current": "A broken Growth configuration no longer blocks publishing a V1 Library",
     "next": "Accept stage B of the growth data work; search now matches within one layer",
     "history": [
       {
@@ -82,6 +82,10 @@
       {
         "at": "2026-12-02T19:44:10+08:00",
         "text": "Publish the whole Tag Dictionary in the Growth projection; Energy means Front Energy only"
+      },
+      {
+        "at": "2026-12-02T20:11:37+08:00",
+        "text": "Phone Growth edit and confirm now say why nothing happened"
       }
     ],
     "commits": [
@@ -198,6 +202,12 @@
         "branch": "implementation/growth-consumers",
         "timestamp": "2026-12-02T19:44:10+08:00",
         "message": "Phone Growth edit and confirm now say why nothing happened"
+      },
+      {
+        "sha": "4f88710b05134bb91f0cff4d70023818a8e37013",
+        "branch": "implementation/growth-consumers",
+        "timestamp": "2026-12-02T20:11:37+08:00",
+        "message": "A broken Growth configuration no longer blocks publishing a V1 Library"
       }
     ],
     "pr": {
