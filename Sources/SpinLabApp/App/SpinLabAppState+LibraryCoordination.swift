@@ -438,6 +438,7 @@ extension SpinLabAppState {
         Task { @MainActor in
             defer { phonePickupInFlight = false }
             do {
+                let applier = phoneGrowthApplier(choices: choices)
                 let summary = try await PhoneSamplePickup.pickUp(
                     transport: transport,
                     choices: choices,
@@ -446,7 +447,8 @@ extension SpinLabAppState {
                               let index = try? libraryFeatureStore.libraryStore.readOnlyCompleteIndex(
                                   rootURL: URL(fileURLWithPath: rootPath)) else { return [] }
                         return Set(index.samples.flatMap { [$0.id] + ($0.sampleUID.map { [$0] } ?? []) })
-                    }
+                    },
+                    applyGrowth: applier.map { applier in { id, envelope in applier.apply(submissionId: id, envelope: envelope) } }
                 ) { draft in
                     libraryMutationService.createNativeSample(
                         draft: draft,
@@ -456,6 +458,8 @@ extension SpinLabAppState {
                     )
                 }
                 if let index = summary.lastIndex { applyExistingIndex(index) }
+                libraryFeatureStore.growthRevision += 1
+                heldPhoneSubmissions = summary.held
                 if summary.created > 0 || summary.hasProblems || manual {
                     if summary.hasProblems {
                         libraryFeatureStore.libraryDrawerError = summary.message

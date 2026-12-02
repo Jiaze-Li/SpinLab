@@ -116,3 +116,16 @@ Optional `Double` values inside `fields.rheed`:
 4. `Resources/WebLibraryTemplate/app.js` (note API contract)
 
 Any field addition, rename, or removal that is not synchronized across the schema, Swift model, and phone script fails the test suite.
+
+
+## Growth submissions (contract 2, phase B)
+
+When `new_sample_form.json` has `growthContract: 2`, the form is driven by `growthForms` (Tag IDs, English labels, units; one entry per Growth Type). The page submits through the same `/api/samples` queue with `fields.kind`:
+
+| `kind` | Meaning |
+|---|---|
+| `newSample` | New Sample(s) plus their first Growth, written as one recoverable step. |
+| `addLayer` | One new Growth for the chosen existing Samples of a Batch. |
+| `editGrowth` | Correct one existing Growth (parameters / participants), carrying the fingerprint it was based on. |
+
+Growth parameters are sent by Tag ID. The unchanged cloud queue still requires `batch`, `growthMaterial`, `substrateMaterial`, `substrateOrientation`, so the page also fills `growthMaterial`, `substrateMaterial` and `substrateOrientation` with compatibility values; the desktop ignores them for Growth. The desktop re-validates every submission. A repeated submission is a no-op. An uncertain order, a stale edit, a changed participant set or an invalid target is held (not marked received) until the user confirms or discards it on the desktop. Legacy contract-1 submissions are unchanged.

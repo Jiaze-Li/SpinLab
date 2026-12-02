@@ -203,8 +203,8 @@ struct BatchGrowthAuthorityTests {
         #expect(conflicts[0].sampleValue == 700)
     }
 
-    @Test("V2 real XLSX Registry import stores growth parameters only on Batch and strips all Registry growth columns from Sample")
-    func v2RegistryImportStripsGrowthMetadataFromSample() throws {
+    @Test("V2: a Registry row is never registered directly (C15); it can only pre-fill New Sample, and nothing is written")
+    func v2RegistryRowIsNotRegisteredDirectly() throws {
         let (root, store) = try makeV2Root()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -219,43 +219,17 @@ struct BatchGrowthAuthorityTests {
         }
         let sample = try #require(parsed.index.samples.first { $0.batchId == "LNO1" })
         let batch = try #require(parsed.index.batches.first { $0.id == "LNO1" })
-
-        // Parser itself keeps Sample numericTags/numericDisplay empty
+        // The parser still reads the row (it is the pre-fill source) and keeps the growth values off the Sample.
         #expect(sample.numericTags.isEmpty)
-        #expect(sample.numericDisplay.isEmpty)
         #expect(batch.numericTags["生长温度"] == 650)
 
-        let creator = RegistrySampleCreator(libraryStore: store, settings: settings)
-        let outcome = creator.create(sample, batch: batch, rootURL: root)
-        guard case let .success(createdSample, createdBatch, _) = outcome else {
-            Issue.record("Expected Registry sample creation on V2 to succeed: \(String(describing: outcome))")
+        let outcome = RegistrySampleCreator(libraryStore: store, settings: settings).create(sample, batch: batch, rootURL: root)
+        guard case .failure(.invalidInput) = outcome else {
+            Issue.record("A V2 Registry row must be refused as a direct registration, got \(outcome)")
             return
         }
-
-        // Batch holds all Registry growth metadata and numeric projections
-        #expect(createdBatch.metadata["生长温度"] == "650")
-        #expect(createdBatch.metadata["氧压"] == "100")
-        #expect(createdBatch.metadata["靶机距"] == "45")
-        #expect(createdBatch.metadata["预打/生长次数"] != nil)
-        #expect(createdBatch.numericTags["生长温度"] == 650)
-
-        // Sample on disk has ZERO Registry growth columns in metadata/orderedMetadata and ZERO numericTags
-        let growthColumns = ["日期", "生长温度", "靶机距", "氧压", "能量", "预打/生长次数", "靶", "生长"]
-        for col in growthColumns {
-            #expect(createdSample.metadata[col] == nil, "Sample metadata must not duplicate Batch growth column '\(col)'")
-            #expect(!createdSample.orderedMetadata.contains(where: { $0.key == col }), "Sample orderedMetadata must not duplicate '\(col)'")
-        }
-        #expect(createdSample.numericTags.isEmpty)
-        #expect(createdSample.numericDisplay.isEmpty)
-
-        // Reload from disk to verify persisted JSON
-        let reloaded = try store.readOnlyCompleteIndex(rootURL: root)
-        let diskSample = try #require(reloaded.samples.first(where: { $0.id == createdSample.id }))
-        for col in growthColumns {
-            #expect(diskSample.metadata[col] == nil)
-        }
-        #expect(diskSample.numericTags.isEmpty)
-        #expect(diskSample.legacySampleKey == sample.id)
+        #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "records/batches/LNO1").path))
     }
 
     @Test("V2 Registry re-sync via LibrarySyncService / updateSample never re-writes Batch growth parameters onto Sample")
@@ -275,10 +249,11 @@ struct BatchGrowthAuthorityTests {
         let sample = try #require(parsed.index.samples.first { $0.batchId == "LNO1" })
         let batch = try #require(parsed.index.batches.first { $0.id == "LNO1" })
 
-        // 1. First import
-        let creator = RegistrySampleCreator(libraryStore: store, settings: settings)
-        guard case let .success(createdSample, _, _) = creator.create(sample, batch: batch, rootURL: root) else {
-            Issue.record("Expected initial Registry sample creation to succeed")
+        // 1. The Sample exists natively (a V2 Registry row cannot register it); it answers to the old Registry key.
+        var seed = CreateNativeSampleDraft(batchId: "LNO1", substrateDescription: sample.substrateRaw)
+        seed.legacySampleKey = sample.id
+        guard case let .success(createdSample, _, _) = NativeSampleCreationService().createSample(draft: seed, rootURL: root, libraryStore: store, settings: settings) else {
+            Issue.record("Expected the native seed Sample to be created")
             return
         }
 
@@ -312,7 +287,9 @@ struct BatchGrowthAuthorityTests {
             warnings: []
         )
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
-        _ = try syncService.applyBatch(batchId: "LNO1", preview: preview, rootURL: root, settings: settings)
+        // C15: a V2 Registry apply is refused outright; nothing is refreshed from the Registry.
+        #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyBatch(batchId: "LNO1", preview: preview, rootURL: root, settings: settings) }
+        #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyAll(preview: preview, rootURL: root, settings: settings) }
 
         // Also test direct updateSample persistence boundary
         try store.updateSample(modifiedSample, rootURL: root)

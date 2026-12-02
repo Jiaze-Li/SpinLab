@@ -47,6 +47,8 @@ final class SpinLabAppState {
     var lastLibraryCacheValidationRootPath: String?
     var lastLibraryCacheValidationAt: Date?
     var phonePickupInFlight = false
+    /// Phone Growth submissions waiting for the user's confirmation or discard (they stay in the cloud queue).
+    var heldPhoneSubmissions: [HeldPhoneSubmission] = []
     let dataActor: any SpinLabDataActing
     let registryLifecycleService = RegistryLifecycleService()
     @ObservationIgnored

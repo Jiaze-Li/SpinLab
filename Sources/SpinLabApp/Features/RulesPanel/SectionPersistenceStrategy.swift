@@ -209,6 +209,14 @@ struct LibraryRegistryStrategy: SectionPersistenceStrategy {
         for name in draft.registry.growthMaterialOptions where name.isEmpty {
             errors.append(.init(field: "registry.growthMaterialOptions", message: "Growth material option must not be empty"))
         }
+        if let increment = draft.growthRules {
+            if draft.version < GrowthRules.minimumRulesFileVersion {
+                errors.append(.init(field: "growthRules", message: "Growth Type configuration needs a version \(GrowthRules.minimumRulesFileVersion) Rules Book"))
+            } else {
+                do { _ = try GrowthRules.make(increment: increment) }
+                catch { errors.append(.init(field: "growthRules", message: error.localizedDescription)) }
+            }
+        }
         for (key, aliases) in draft.registry.numericKeyAliases {
             if key.isEmpty {
                 errors.append(.init(field: "registry.numericKeyAliases", message: "Numeric key must not be empty"))

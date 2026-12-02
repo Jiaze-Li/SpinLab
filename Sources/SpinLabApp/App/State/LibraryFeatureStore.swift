@@ -152,6 +152,8 @@ final class LibraryFeatureStore {
     /// file is readable. Drives the recovery confirmation; nothing is written until confirmed.
     var libraryIndexRecoveryRootPath: String?
     var librarySelectionVersion: Int = 0
+    /// Bumped after every Growth commit so views that read Growth records from disk (Detail layers) refresh.
+    var growthRevision: Int = 0
     var libraryDrawerMessage: String?
     var libraryDrawerError: String?
     var libraryRefreshReview: LibraryRefreshReview?

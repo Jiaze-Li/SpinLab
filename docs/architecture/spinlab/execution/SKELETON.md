@@ -21,7 +21,7 @@
 
 这一节定义词的含义，是本仓库对 Batch / Sample / Substrate 的唯一权威说法；其他文档不得另写定义，只引用这里。
 
-- **Batch = 同批样品的组织单位。** 通常由初次共同生长建立，如 `PN122`、`SRO xxx`；保留 Batch ID 与 Sample 归属，后续生长不会自动新建 Batch。**生长本身是 Growth**（见 [Growth 数据契约](design-growth-data-contract.md) §3）：一次实际发生的生长操作，拥有稳定 ID、类型、发生日期、顺序、规范参数与参与的 Sample UID 集合，参数只保存一次；一个 Sample 的 Layer 由其实际参与的 Growth 按顺序推导。本条替换旧“Batch = 一次 PLD 生长”的说法。**现状（阶段 A，2026-11-30）**：Growth 的存储与提交边界已在 V2 `batch.json` 中实现，尚未接入 UI、Registry 预填、手机与消费者；未采用 Growth 记录的 Batch 在迁移前仍按下文旧 Batch 级生长条件读取（V1 不变）。
+- **Batch = 同批样品的组织单位。** 通常由初次共同生长建立，如 `PN122`、`SRO xxx`；保留 Batch ID 与 Sample 归属，后续生长不会自动新建 Batch。**生长本身是 Growth**（见 [Growth 数据契约](design-growth-data-contract.md) §3）：一次实际发生的生长操作，拥有稳定 ID、类型、发生日期、顺序、规范参数与参与的 Sample UID 集合，参数只保存一次；一个 Sample 的 Layer 由其实际参与的 Growth 按顺序推导。本条替换旧“Batch = 一次 PLD 生长”的说法。**现状（阶段 B，2026-11-30）**：Growth 的存储与提交边界、桌面 New Sample/Add Layer/Edit、分层 Detail、手机 New Sample/Add Layer/Edit（经待收队列）、Registry 预填及 Search/Compare/Workbench/Web 消费者已接入（V2 Library）；真实库迁移（阶段 C）尚未实现；未采用 Growth 记录的 Batch 在迁移前仍按下文旧 Batch 级生长条件读取（V1 不变）。
 - **Substrate 信息有三项：** 处理方式（`o` 原始未处理、`b` 烘烤过〈backed〉、`HF` 酸洗过）、衬底种类（如 `STO`）、取向（如 `001`、`110`）。没有写处理方式，等同于 `o`；写不写对用户没区别。
 - **Sample = 同一个 Batch 内、Substrate 信息相同的衬底，算一个样品。** 定位一个样品需要 `Batch + Substrate`，只靠 Batch 不够，因为一炉里有很多衬底。Sample 是物理层面的"不可区分类"，不是物质层面的一片：同炉里两片相同的衬底，现实中不同，但在现有实验条件下无法区分，记录里算一个 Sample。
 - **Batch 不需要另外造不含意义的 UID**，以用户的 Batch ID 表示一次 PLD 生长的归属。Growth Parameters（生长温度、氧压、激光能量等已确认的共同生长条件）科研权威在 Batch；Sample 只通过 `batchId` 使用，不能独立修改同一生长事实。V1 的 `LibraryBatch.numericTags` 与 `LibrarySample.numericTags` 可能重复记载相同 Registry 值，这是兼容实现，**不等于两个权威**。Numeric Tag 只是旧字段容器，非所有 Numeric Tag 都是 Growth Parameter；字段归属参照 `LibraryFieldOwnershipRuleBook`，未知保持未知。任务 10 收敛新路径及读写权威；任务 11 迁移真实重复值，发现冲突须报告而非自动选边。
@@ -34,7 +34,7 @@
 
 **输入可以多样，科研语义必须统一；严格约束格式与物理含义，宽松处理实验条件与科研判断，只做有实际价值的结构化。** 标准化的目标是降低数据熵、提高科研效率和下游复用性，而不是穷尽记录、制造更多分类或建立统一的超级模块。
 
-- Growth：桌面、手机 HTML、Excel 等来源通过共同的字段定义、类型、单位、归属与写入契约形成正式生长记录。具体 Growth 模型见 [Growth 数据契约](design-growth-data-contract.md)。阶段 A 已落地 Tag Dictionary、V2 `batch.json.growths` 存储与统一提交边界（`LibraryStore+Growth`）；Desktop/HTML 表单、Rules Book 管理、Registry 预填、手机待收及 Search/Compare/Web 消费者属阶段 B，真实库迁移属阶段 C，尚未实现。
+- Growth：桌面、手机 HTML、Excel 等来源通过共同的字段定义、类型、单位、归属与写入契约形成正式生长记录。具体 Growth 模型见 [Growth 数据契约](design-growth-data-contract.md)。阶段 A 已落地 Tag Dictionary、V2 `batch.json.growths` 存储与统一提交边界（`LibraryStore+Growth`）；阶段 B 已接入 Desktop/HTML 表单、Rules Book Growth Type、Registry 预填（V2 中 Registry 只预填 New Sample，不直接创建样品、不写 Growth）、手机待收（确认/放弃）及 Search/Compare/Workbench/Web 消费者；外部手机云端与 Web 的部署不在本交付范围，真实库迁移属阶段 C，尚未实现。
 - Measurement：原始 Source 不改写；独立标准化入口只负责忠实解析、结构及有依据的单位表达，未知保留未知。Workbench 和自动化消费标准 Dataset；平滑、背景扣除、拟合等属于独立分析步骤（K7、K12）。
 - Result：人工录入与 Workbench 输出遵守共同的指标含义、规范单位与确认写入契约。实验条件、拟合范围及分析配置可作参考或留在科研过程记录中，不强制成为 Result 身份、不自动生成新 Definition。一个 Sample 在一个 Definition 下仍只有一个人工确认的当前值（K8–K10）。物理量及模型不同必须区分，单位可在已知兼容时规范换算；代表性与可比性由人判断。后续标准指标的具体接入见 [brief-4 补充原则](brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。
 - 同一科研事实只保留一份正式权威；Notebook、Workbench、Compare、Web、AI 等通过共同查询/投影消费，不各自定义或重复维护权威。来源适配、标准化、校验、正式写入及分析各自负责，共用真正可复用的底层能力，不要求不同业务使用相同存储形态。

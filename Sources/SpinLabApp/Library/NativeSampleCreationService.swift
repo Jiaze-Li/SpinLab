@@ -37,6 +37,7 @@ enum CreateNativeSampleError: LocalizedError, Equatable {
     case orphanArtifactCollision(String)
     case writeFailed(String)
     case indexSyncFailed(String)
+    case growthRejected(GrowthCommitError)
     case rollbackFailed(primaryError: String, rollbackErrors: [String])
 
     var errorDescription: String? {
@@ -59,6 +60,8 @@ enum CreateNativeSampleError: LocalizedError, Equatable {
             return "Failed to save sample: \(reason)"
         case let .indexSyncFailed(reason):
             return "Sample was saved but index could not be updated: \(reason)"
+        case let .growthRejected(error):
+            return "Growth was not saved: \(error.localizedDescription) Nothing was created."
         case let .rollbackFailed(primaryError, rollbackErrors):
             return "Failed to save sample (\(primaryError)) and rollback failed: \(rollbackErrors.joined(separator: "; ")). Manual inspection required."
         }
@@ -210,6 +213,11 @@ struct NativeSampleCreationService {
         }
 
         let isV2 = libraryStore.resolveLayout(at: rootURL).isV2
+        // C15: in a V2 Library a Registry/Excel row never creates a Sample or writes Growth by itself; it can only
+        // prefill the New Sample form, and the user's confirmation goes through the shared Growth commit.
+        if isV2 && draft.origin == "registry" {
+            return .failure(error: .invalidInput("In a V2 Library a Registry row pre-fills New Sample; it is not registered directly."))
+        }
 
         let sampleMetadata: [String: String]
         let sampleNumericTags: [String: Double]

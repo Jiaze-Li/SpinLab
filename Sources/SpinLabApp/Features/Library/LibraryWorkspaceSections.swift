@@ -140,6 +140,9 @@ struct RegistryWorkspaceSectionView: View {
     let onSyncRegistry: () -> Void
     let onApplyAll: () -> Void
     let onApplySelected: () -> Void
+    /// V2 Library: the Registry only pre-fills the New Sample form (C15); Apply is closed.
+    var registryIsPrefillOnly: Bool = false
+    var onPrefillNewSample: () -> Void = {}
 
     let obsidianVaultPath: String?
     let onChooseObsidianVault: () -> Void
@@ -252,11 +255,21 @@ struct RegistryWorkspaceSectionView: View {
                                 Button("Apply All") {
                                     onApplyAll()
                                 }
-                                .disabled(review.totalChangesCount == 0)
+                                .disabled(review.totalChangesCount == 0 || registryIsPrefillOnly)
                                 Button("Apply Selected") {
                                     onApplySelected()
                                 }
-                                .disabled(review.totalChangesCount == 0 || selectedBatchId == nil)
+                                .disabled(review.totalChangesCount == 0 || selectedBatchId == nil || registryIsPrefillOnly)
+                            }
+                        }
+
+                        if registryIsPrefillOnly {
+                            HStack(spacing: AppSpacing.md) {
+                                Button("Pre-fill New Sample from selected batch") { onPrefillNewSample() }
+                                    .disabled(selectedBatchId == nil)
+                                    .accessibilityIdentifier("Registry.PrefillNewSampleButton")
+                                Text("In a V2 Library the Registry fills in the New Sample form; you confirm before anything is saved.")
+                                    .font(WorkbenchUIStyle.controlHintFont)
                             }
                         }
 
@@ -463,9 +476,9 @@ struct SearchWorkspaceSectionView: View {
                     Text("Numeric Conditions")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    numericInputRow(label: "氧压", text: $oxygenText, toleranceText: $oxygenToleranceText)
-                    numericInputRow(label: "生长温度", text: $temperatureText, toleranceText: $temperatureToleranceText)
-                    numericInputRow(label: "能量", text: $energyText, toleranceText: $energyToleranceText)
+                    numericInputRow(label: "Oxygen Pressure", text: $oxygenText, toleranceText: $oxygenToleranceText)
+                    numericInputRow(label: "Growth Temperature", text: $temperatureText, toleranceText: $temperatureToleranceText)
+                    numericInputRow(label: "Energy", text: $energyText, toleranceText: $energyToleranceText)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
@@ -523,6 +536,11 @@ struct SearchWorkspaceSectionView: View {
                                         Text(result.sample.displayName)
                                             .font(.subheadline)
                                         Spacer()
+                                        if let layer = result.matchedLayer {
+                                            Text("Layer \(layer)")
+                                                .font(WorkbenchUIStyle.controlHintFont)
+                                                .foregroundStyle(.secondary)
+                                        }
                                         Text("\(result.prefix)/\(result.sample.batchId)")
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
@@ -559,19 +577,21 @@ struct SearchWorkspaceSectionView: View {
     }
 
     private func numericInputRow(label: String, text: Binding<String>, toleranceText: Binding<String>) -> some View {
-        HStack(spacing: 6) {
+        // English Tag labels are long: the label sits above the fields so it never wraps mid-word.
+        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(width: 36, alignment: .leading)
-            TextField("value", text: text)
-                .textFieldStyle(.roundedBorder)
-            Text("±")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TextField("tol", text: toleranceText)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 52)
+            HStack(spacing: AppSpacing.sm) {
+                TextField("value", text: text)
+                    .textFieldStyle(.roundedBorder)
+                Text("±")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("tol", text: toleranceText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 52)
+            }
         }
     }
 }

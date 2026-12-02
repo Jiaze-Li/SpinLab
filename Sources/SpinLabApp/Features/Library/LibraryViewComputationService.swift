@@ -146,7 +146,18 @@ struct LibraryViewComputationService {
         return sampleHighlights + batchHighlights
     }
 
-    func matchesSearch(sample: LibrarySample, batch: LibraryBatch? = nil, filters: LibrarySearchFilters) -> Bool {
+    /// The growth filters as Tag conditions (empty when none is set).
+    func growthConditions(_ filters: LibrarySearchFilters) -> [GrowthSearchFacts.Condition] {
+        var result: [GrowthSearchFacts.Condition] = []
+        if let v = filters.oxygen { result.append(.init(tagIDs: ["oxygenPressure"], expected: v, tolerance: filters.oxygenTolerance)) }
+        if let v = filters.temperature { result.append(.init(tagIDs: ["growthTemperature"], expected: v, tolerance: filters.temperatureTolerance)) }
+        if let v = filters.energy { result.append(.init(tagIDs: ["frontEnergy"], expected: v, tolerance: filters.energyTolerance)) }
+        return result
+    }
+
+    /// `growthLayers`: per-layer numeric Tag values of the Sample's Growth records (V2). When given, the growth
+    /// filters match per layer on Tag IDs and the old Batch/Sample numerics are not consulted.
+    func matchesSearch(sample: LibrarySample, batch: LibraryBatch? = nil, filters: LibrarySearchFilters, growthLayers: [[String: Double]]? = nil) -> Bool {
         let batchText = filters.batchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let substrateText = filters.substrateText.trimmingCharacters(in: .whitespacesAndNewlines)
         let keywordText = filters.keywordText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -196,6 +207,16 @@ struct LibraryViewComputationService {
                 if let val = sample.numericTags[key] { return val }
             }
             return nil
+        }
+
+        if let growthLayers {
+            // Standard Growth: all growth conditions must hold in ONE layer (never mixed across layers).
+            let conditions = growthConditions(filters)
+            if !conditions.isEmpty,
+               GrowthSearchFacts.firstLayerSatisfying(conditions, layers: growthLayers) == nil {
+                return false
+            }
+            return true
         }
 
         if let oxygen = filters.oxygen,

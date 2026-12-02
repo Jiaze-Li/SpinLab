@@ -1,0 +1,75 @@
+import SwiftUI
+
+/// Phone Growth submissions that need the user: confirm (apply once, with the confirmation) or discard.
+/// Nothing here is applied automatically, and arrival order never stands in for the real growth order.
+struct PhoneHeldSubmissionsButton: View {
+    @Environment(SpinLabAppState.self) private var appState
+    @State private var isShowing = false
+
+    var body: some View {
+        if !appState.heldPhoneSubmissions.isEmpty {
+            Button { isShowing = true } label: {
+                Label("Phone (\(appState.heldPhoneSubmissions.count))", systemImage: "iphone")
+            }
+            .buttonStyle(.bordered).controlSize(.small)
+            .accessibilityIdentifier("Library.PhoneHeldButton")
+            .sheet(isPresented: $isShowing) { PhoneHeldSubmissionsSheetView(isPresented: $isShowing) }
+        }
+    }
+}
+
+struct PhoneHeldSubmissionsSheetView: View {
+    @Environment(SpinLabAppState.self) private var appState
+    @Binding var isPresented: Bool
+    @State private var confirmProblem: String?
+
+    private func title(_ held: HeldPhoneSubmission) -> String {
+        switch held.envelope.kind {
+        case .newSample: return "New Sample · \(held.envelope.batch)"
+        case .addLayer: return "Add Layer · \(held.envelope.batch)"
+        case .editGrowth: return "Edit Growth · \(held.envelope.batch)"
+        }
+    }
+
+    var body: some View {
+        AdaptiveSheet(minWidth: 640) {
+            HStack {
+                Text("Phone submissions to confirm").font(AppFontScale.groupHeader)
+                Spacer()
+                Button { isPresented = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).font(.title3) }
+                    .buttonStyle(.plain)
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                if appState.heldPhoneSubmissions.isEmpty { Text("Nothing is waiting.").font(WorkbenchUIStyle.controlHintFont) }
+                if let confirmProblem {
+                    Text(confirmProblem).font(WorkbenchUIStyle.controlValueFont).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("PhoneHeld.Problem")
+                }
+                ForEach(appState.heldPhoneSubmissions) { held in
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                            Text(held.reason.message).font(WorkbenchUIStyle.controlValueFont).fixedSize(horizontal: false, vertical: true)
+                            Text(held.envelope.growth.keys.sorted().map { "\($0): \(held.envelope.growth[$0] ?? "")" }.joined(separator: " · "))
+                                .font(WorkbenchUIStyle.controlHintFont)
+                            HStack {
+                                Spacer()
+                                Button("Discard", role: .destructive) { appState.discardHeldPhoneSubmission(held) }
+                                    .accessibilityIdentifier("PhoneHeld.Discard.\(held.submissionId)")
+                                if held.reason.isConfirmable {
+                                    Button("Confirm and apply") { confirmProblem = appState.confirmHeldPhoneSubmission(held) }
+                                        .buttonStyle(.borderedProminent)
+                                        .accessibilityIdentifier("PhoneHeld.Confirm.\(held.submissionId)")
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.md)
+                    } label: { Text(title(held)).font(AppFontScale.groupHeader) }
+                }
+            }
+        } actions: {
+            HStack { Spacer(); Button("Close") { isPresented = false }.keyboardShortcut(.cancelAction) }
+        }
+    }
+}

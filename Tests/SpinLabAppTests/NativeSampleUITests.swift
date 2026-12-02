@@ -31,6 +31,24 @@ struct NativeSampleUITests {
         )
     }
 
+    @Test("Confirming a held phone submission with no usable Library says why and keeps it waiting")
+    func confirmHeldPhoneSubmissionWithoutApplier() throws {
+        let root = try makeTempLibrary()
+        defer { cleanup(root) }
+        let appState = makeAppState(root: root)
+        let held = HeldPhoneSubmission(
+            submissionId: "held-1",
+            envelope: PhoneGrowthEnvelope(kind: .addLayer, batch: "PN1", growthType: "pld", growth: [:]),
+            reason: .staleEdit(currentFingerprint: "f"))
+        appState.heldPhoneSubmissions = [held]
+
+        let problem = appState.confirmHeldPhoneSubmission(held)
+
+        #expect(problem?.contains("Not applied") == true)
+        #expect(appState.library.libraryDrawerError == problem)
+        #expect(appState.heldPhoneSubmissions == [held])
+    }
+
     // MARK: - AC1: Creation Without XLSX & Navigation in UI
 
     @Test("Create native sample without XLSX via appState, auto-navigate, and browse in Sample Workspace")

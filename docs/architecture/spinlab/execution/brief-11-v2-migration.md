@@ -67,3 +67,6 @@ Audit A（真实库只读数据可再生性；脱敏汇总见 [`audit-11-real-li
 ## 不做
 
 不改 Swift、算法、存储 schema、原始文件、正式 Library 或真实科研数据；不搬迁、不清理旧文件、不改 AppVersion、不新建重复任务看板、不自动合并。隔离合成夹具可用于证实疑点，真实数据及其副本须另行授权。文档只定义项目范围与验收，通用工作流程由 Deliver 管理。
+
+
+> **阶段 B 说明（Growth 数据契约，2026-11-30）：** V2 中 Registry/Excel 只预填统一 New Sample 表单，不再直接创建样品、刷新样品或写 Growth/旧 Batch 生长数值；Search/Compare/Workbench/Web 读取标准 Growth 投影。真实库迁移、Growth 清洗与歧义对账仍属阶段 C（Task 11 WP8/WP9），未实现、未授权。

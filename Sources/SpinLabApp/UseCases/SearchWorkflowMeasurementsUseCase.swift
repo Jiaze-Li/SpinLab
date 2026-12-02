@@ -167,7 +167,7 @@ struct SearchWorkflowMeasurementsUseCase {
             let textOK = textTokens.allSatisfy { token in
                 token.count >= 2 ? tokens.contains(where: { $0.hasPrefix(token) }) : tokens.contains(token)
             }
-            guard textOK, Self.numericTermsSatisfied(numericTerms, sampleNumericTags: entry.sampleNumericTags, tokens: tokens) else { continue }
+            guard textOK, Self.numericTermsSatisfied(numericTerms, sampleNumericTags: entry.sampleNumericTags, tokens: tokens, growthLayers: entry.growthLayers) else { continue }
             hits.append(hit)
         }
         return hits
@@ -176,8 +176,18 @@ struct SearchWorkflowMeasurementsUseCase {
     /// Each numeric term must match the Sample tag within tolerance; a missing tag falls back to a text token.
     static func numericTermsSatisfied(
         _ terms: [(value: Double, field: String, fallbackToken: String)],
-        sampleNumericTags: [String: Double], tokens: Set<String>
+        sampleNumericTags: [String: Double], tokens: Set<String>, growthLayers: [[String: Double]]? = nil
     ) -> Bool {
+        // Adopted Growth contract: every numeric term must hold in ONE layer; the legacy tags and text tokens are
+        // no longer a second authority, so a missing Growth value never matches.
+        if let growthLayers {
+            guard !terms.isEmpty else { return true }
+            let conditions = terms.map {
+                GrowthSearchFacts.Condition(tagIDs: GrowthSearchFacts.tagIDs(forField: $0.field), expected: $0.value,
+                                            tolerance: NumericUnitMap.tolerance(for: $0.value))
+            }
+            return GrowthSearchFacts.firstLayerSatisfying(conditions, layers: growthLayers) != nil
+        }
         for term in terms {
             let tol = NumericUnitMap.tolerance(for: term.value)
             let actual: Double? = sampleNumericTags[term.field]

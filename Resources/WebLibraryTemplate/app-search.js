@@ -133,7 +133,8 @@ function normalizeNumericUnit(unit) {
   if (compact === "c" || compact === "°c") {
     return "c";
   }
-  if (compact === "mt") {
+  if (compact === "mt" || compact === "mtorr") {
+    // Standard Growth displays "200 mTorr"; the query vocabulary stays "200mt".
     return "mt";
   }
   if (compact === "mj") {
@@ -180,6 +181,19 @@ function parseSearchToken(token) {
   };
 }
 
+// Standard Growth records (library.growth, the same projection the desktop reads). Layers are listed per
+// Sample in real growth order and never merged into one value.
+function growthLayersForSample(sample) {
+  const growth = state.library?.growth;
+  if (!growth || !Array.isArray(growth.growths)) {
+    return null;
+  }
+  const uid = sample.sampleUID || sample.id;
+  return growth.growths
+    .filter((g) => g.batchId === sample.batchId && (g.participants ?? []).some((p) => p.uid === uid))
+    .sort((a, b) => a.order - b.order);
+}
+
 function sampleSearchIndex(sample) {
   const index = {
     tokens: new Set(),
@@ -210,11 +224,22 @@ function sampleSearchIndex(sample) {
   for (const [key, value] of Object.entries(sample.metadata ?? {})) {
     textValues.push(key, value);
   }
-  for (const [key, value] of Object.entries(sample.numericDisplay ?? {})) {
-    textValues.push(key, value);
+  if (!growthLayersForSample(sample)?.length) {
+    for (const [key, value] of Object.entries(sample.numericDisplay ?? {})) {
+      textValues.push(key, value);
+    }
+    for (const [key, value] of Object.entries(sample.numericTags ?? {})) {
+      textValues.push(key, value);
+    }
   }
-  for (const [key, value] of Object.entries(sample.numericTags ?? {})) {
-    textValues.push(key, value);
+
+  // Growth layers: each Tag value is matched on its own layer; labels are English Tag labels.
+  const layers = growthLayersForSample(sample);
+  for (const layer of layers ?? []) {
+    textValues.push(layer.typeLabel, layer.occurredOn ?? "");
+    for (const parameter of layer.parameters ?? []) {
+      textValues.push(parameter.label, parameter.display);
+    }
   }
 
   for (const value of textValues) {
@@ -226,6 +251,34 @@ function sampleSearchIndex(sample) {
   }
 
   return index;
+}
+
+// A Batch that has Growth records has adopted the contract: numeric terms are answered by Growth layers only.
+function sampleHasGrowthContract(sample) {
+  const growth = state.library?.growth;
+  return Boolean(growth && Array.isArray(growth.growths) && growth.growths.some((g) => g.batchId === sample.batchId));
+}
+
+function numericTokenMatchesValue(token, candidate) {
+  if (candidate.unit !== token.unit) {
+    return false;
+  }
+  const isFuzzyUnit = token.unit === "mt" || token.unit === "mj";
+  return isFuzzyUnit
+    ? Math.abs(candidate.amount - token.amount) <= 8
+    : candidate.amount === token.amount;
+}
+
+// All numeric terms must hold within ONE layer (never mixed across layers); a missing value never matches.
+function layerSatisfiesNumericTokens(layer, numericTokens) {
+  const values = [];
+  for (const parameter of layer.parameters ?? []) {
+    const parsed = parseNumericValue(parameter.display);
+    if (parsed) {
+      values.push(parsed);
+    }
+  }
+  return numericTokens.every((token) => values.some((candidate) => numericTokenMatchesValue(token, candidate)));
 }
 
 function sampleSearchQueryMatches(sample, search) {
@@ -240,18 +293,24 @@ function sampleSearchQueryMatches(sample, search) {
     return true;
   }
 
+  const adopted = sampleHasGrowthContract(sample);
+  if (adopted) {
+    const numericTokens = queryTokens.map(parseSearchToken).filter((token) => token.kind === "numeric");
+    if (numericTokens.length > 0) {
+      const layers = growthLayersForSample(sample) ?? [];
+      if (!layers.some((layer) => layerSatisfiesNumericTokens(layer, numericTokens))) {
+        return false;
+      }
+    }
+  }
+
   for (const rawToken of queryTokens) {
     const token = parseSearchToken(rawToken);
     if (token.kind === "numeric") {
-      const isFuzzyUnit = token.unit === "mt" || token.unit === "mj";
-      const numericMatch = numericValues.some((candidate) => {
-        if (candidate.unit !== token.unit) {
-          return false;
-        }
-        return isFuzzyUnit
-          ? Math.abs(candidate.amount - token.amount) <= 8
-          : candidate.amount === token.amount;
-      });
+      if (adopted) {
+        continue; // already answered per layer above; the legacy text/number index is not a second authority
+      }
+      const numericMatch = numericValues.some((candidate) => numericTokenMatchesValue(token, candidate));
       if (numericMatch) {
         continue;
       }

@@ -1,13 +1,28 @@
 const COMPARE_MIN_GROUP_SIZE = 4;
 
+// Compare only declares WHICH Tags it compares. Names and units come from the published Growth projection
+// (the Tag Dictionary's label and canonical unit), never from this file. `legacyTag` is the V1 numeric key and
+// can go once V1 Libraries are migrated.
 const COMPARE_DIMENSIONS = [
-  { key: "material", label: "Material", type: "text" },
-  { key: "substrate", label: "Substrate", type: "text" },
-  { key: "energy", label: "Energy", type: "number", tag: "能量", unit: "mJ" },
-  { key: "oxygen", label: "O₂", type: "number", tag: "氧压", unit: "mT" },
-  { key: "temperature", label: "Temperature", type: "number", tag: "温度", unit: "°C" },
-  { key: "thickness", label: "Thickness", type: "number", tag: "厚度", unit: "ps" },
-];
+  { key: "material", type: "text", growthTags: ["material"], legacyName: "Material" },
+  { key: "substrate", type: "text", legacyName: "Substrate" },
+  { key: "energy", type: "number", growthTags: ["frontEnergy"], legacyTag: "能量" },
+  { key: "oxygen", type: "number", growthTags: ["oxygenPressure"], legacyTag: "氧压" },
+  { key: "temperature", type: "number", growthTags: ["growthTemperature"], legacyTag: "温度" },
+  { key: "thickness", type: "number", growthTags: ["growthPulseCount"], legacyTag: "厚度" },
+].map((dimension) => ({
+  ...dimension,
+  get label() {
+    return compareTagInfo(dimension)?.label ?? dimension.legacyName ?? dimension.legacyTag;
+  },
+}));
+
+// Label and unit of the dimension's Tag, from the published Tag Dictionary (present whether or not any Sample has a value).
+function compareTagInfo(dimension) {
+  const tags = state.library?.growth?.tags ?? [];
+  const tag = tags.find((item) => item.id === (dimension.growthTags ?? [])[0]);
+  return tag ? { label: tag.label, unit: tag.unit ?? "" } : null;
+}
 
 state.compare = {
   mode: "samples",
@@ -35,6 +50,13 @@ function compareNormalizeText(value) {
 }
 
 function compareMaterialValue(sample) {
+  const growthValues = compareGrowthValues(sample, COMPARE_DIMENSIONS[0]);
+  if (growthValues !== undefined) {
+    if (growthValues.length > 1) {
+      state.compare.ambiguous = (state.compare.ambiguous ?? 0) + 1;
+    }
+    return growthValues.length === 1 ? compareMaterialValueFromGrowth(growthValues) : null;
+  }
   const raw = sample.metadata?.["靶"] ?? sample.metadata?.target ?? sample.metadata?.material ?? "";
   const display = compareNormalizeText(raw);
   if (!display) {
@@ -63,15 +85,51 @@ function compareSubstrateValue(sample) {
   };
 }
 
+// Standard Growth records: a dimension takes its value from the Sample's layers by Tag ID. Exactly one distinct
+// value across layers is used; none is "missing" and several is "ambiguous" (the Sample is excluded and counted,
+// never averaged or picked). Only the value source changes; the grouping algorithm is untouched.
+function compareGrowthValues(sample, dimension) {
+  const layers = growthLayersForSample(sample);
+  if (layers === null || !sampleHasGrowthContract(sample)) {
+    return undefined;
+  }
+  const found = new Map();
+  for (const layer of layers) {
+    for (const parameter of layer.parameters ?? []) {
+      if ((dimension.growthTags ?? []).includes(parameter.tag) && parameter.value !== null && parameter.value !== "unknown") {
+        found.set(JSON.stringify(parameter.value), parameter.value);
+      }
+    }
+  }
+  return Array.from(found.values());
+}
+
+function compareMaterialValueFromGrowth(values) {
+  const display = compareNormalizeText(values[0]);
+  return display ? { key: display.toUpperCase(), display, sort: display.toUpperCase() } : null;
+}
+
 function compareNumericValue(sample, dimension) {
-  const raw = sample.numericTags?.[dimension.tag];
+  const growthValues = compareGrowthValues(sample, dimension);
+  if (growthValues !== undefined) {
+    if (growthValues.length !== 1) {
+      state.compare.ambiguous = (state.compare.ambiguous ?? 0) + (growthValues.length > 1 ? 1 : 0);
+      return null;
+    }
+    const value = Number(growthValues[0]);
+    return Number.isFinite(value)
+      ? { key: value, display: `${value.toLocaleString()} ${compareTagInfo(dimension)?.unit ?? ""}`.trim(), sort: value }
+      : null;
+  }
+  const raw = sample.numericTags?.[dimension.legacyTag];
   const value = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(value)) {
     return null;
   }
   return {
     key: value,
-    display: `${value.toLocaleString()} ${dimension.unit}`,
+    // V1 compatibility: show the Sample's own recorded text; this file defines no unit.
+    display: String(sample.numericDisplay?.[dimension.legacyTag] ?? value.toLocaleString()),
     sort: value,
   };
 }
@@ -161,6 +219,7 @@ function rebuildCompareGroups() {
   const records = new Map();
   const buckets = new Map();
   let excludedCount = 0;
+  state.compare.ambiguous = 0;
 
   for (const sample of samples) {
     const record = buildCompareRecord(sample);
@@ -202,6 +261,7 @@ function rebuildCompareGroups() {
   state.compare.groups = groups;
   state.compare.scannedCount = samples.length;
   state.compare.excludedCount = excludedCount;
+  state.compare.ambiguousCount = state.compare.ambiguous ?? 0;
   state.compare.selectedGroupKey =
     selectedStrictKey === null ? null : (groups.find((group) => group.key === selectedStrictKey)?.id ?? null);
 }
@@ -356,7 +416,8 @@ function syncCompareChrome() {
   const excluded = state.compare.excludedCount;
   panel.querySelector("#compare-scan-status").textContent =
     `${state.compare.scannedCount} matched · ${state.compare.groups.length} groups found` +
-    (excluded ? ` · ${excluded} incomplete excluded` : "");
+    (excluded ? ` · ${excluded} incomplete excluded` : "") +
+    (state.compare.ambiguousCount ? ` (${state.compare.ambiguousCount} value${state.compare.ambiguousCount === 1 ? "" : "s"} differ between layers)` : "");
 
   const group = selectedCompareGroup();
   const selection = panel.querySelector("#compare-selection-summary");

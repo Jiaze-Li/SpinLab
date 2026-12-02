@@ -12,6 +12,8 @@ struct SearchResultItem: Identifiable, Hashable {
     var id: String { "\(prefix)|\(sample.id)" }
     let prefix: String
     let sample: LibrarySample
+    /// 1-based Growth layer that satisfied the growth conditions (nil when no growth condition was set).
+    var matchedLayer: Int? = nil
 }
 
 struct SampleDetailSections {
