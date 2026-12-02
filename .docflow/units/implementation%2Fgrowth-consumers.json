@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-02T12:21:57.731Z",
+  "updatedAt": "2026-12-02T12:24:51.798Z",
   "task": {
     "id": "implementation/growth-consumers",
     "branch": "implementation/growth-consumers",
     "title": "implementation/growth-consumers",
     "task": "Development branch: implementation/growth-consumers",
     "started": "2026-11-30T22:37:50+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "A broken Growth configuration no longer blocks publishing a V1 Library",
     "next": "审查已通过，决定是否合并阶段 B，并在合并前后留意手机待确认列表尚未做界面验收",
     "history": [
@@ -212,13 +212,15 @@
     ],
     "pr": {
       "number": 254,
-      "state": "open",
+      "state": "closed",
       "title": "feat(library): integrate Growth workflows and consumers (phase B)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/254",
-      "merged": false,
-      "updatedAt": "2026-12-02T12:15:35Z"
+      "merged": true,
+      "mergedAt": "2026-12-02T12:24:39Z",
+      "closedAt": "2026-12-02T12:24:39Z",
+      "updatedAt": "2026-12-02T12:24:39Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-02T12:24:39Z",
+    "outcome": "Merged"
   }
 }
