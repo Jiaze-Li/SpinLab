@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-02T16:07:26.909Z",
+  "updatedAt": "2026-12-02T16:09:26.559Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -33,10 +33,10 @@
     "pr": {
       "number": 255,
       "state": "open",
-      "title": "feat(task11-wp5-wp6): adapt transport workflows to standard V2 datasets",
+      "title": "feat(task11-wp5-wp6): unify scientific inputs and adapt transport workflows",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/255",
       "merged": false,
-      "updatedAt": "2026-12-02T15:49:11Z"
+      "updatedAt": "2026-12-02T16:07:42Z"
     },
     "completed": null,
     "outcome": null
