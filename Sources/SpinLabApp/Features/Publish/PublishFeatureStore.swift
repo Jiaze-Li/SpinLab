@@ -294,8 +294,7 @@ final class PublishFeatureStore {
             }
             do {
                 // Rebuild the derived Growth projection the export reads (V2 only; never a second authority).
-                let rules = try GrowthRulesSource.current().get()
-                try GrowthProjection.write(rootURL: libraryRootURL, store: LibraryStore(), rules: rules,
+                try GrowthProjection.write(rootURL: libraryRootURL, store: LibraryStore(), rules: GrowthRulesSource.current().get(),
                                            labOptions: NewSampleFields.labOptions(), materialOptions: NewSampleFields.growthMaterialOptions())
                 let exitCode = try await publisher.publishWebLibrary(
                     publishRootURL: publishRootURL,

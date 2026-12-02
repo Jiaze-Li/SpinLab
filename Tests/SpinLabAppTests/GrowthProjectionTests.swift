@@ -44,4 +44,20 @@ struct GrowthProjectionTests {
         let v1Store = LibraryStore(); v1Store.ensureRoot(at: v1)
         #expect(try GrowthProjection.write(rootURL: v1, store: v1Store, rules: .builtin) == nil)
     }
+
+    @Test("A V1 Library never reads the Growth rules, so a broken configuration cannot block its publish")
+    func v1IgnoresBrokenRules() throws {
+        struct Broken: Error {}
+        func broken() throws -> GrowthRules { throw Broken() }
+        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_ProjV1_\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = LibraryStore()
+        store.ensureRoot(at: root)
+        #expect(try GrowthProjection.write(rootURL: root, store: store, rules: broken()) == nil)
+        let v2 = root.appending(path: "v2", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: v2, withIntermediateDirectories: true)
+        try store.initializeV2Library(at: v2)
+        #expect(throws: Broken.self) { try GrowthProjection.write(rootURL: v2, store: store, rules: broken()) }
+    }
 }
