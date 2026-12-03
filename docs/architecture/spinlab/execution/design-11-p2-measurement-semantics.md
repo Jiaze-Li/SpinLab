@@ -22,13 +22,13 @@
 |---|---|---|
 | [PhysicalQuantityID.swift](../../../Sources/SpinLabApp/Domain/PhysicalQuantity/PhysicalQuantityID.swift#L14-L29) | 枚举已含 `externalMagneticField`、`temperature`、`current`、`voltage`、`deviceAngle`、`angleOffset`、`rxx`、`rxy`、`resistance1omega`、`resistance3omega` 等 14 项 | `rawValue` 已用于 Sidecar 与 `WorkbenchMetricRecord`，不可破坏；但同时混有基础量与“已含角色/谐波”的电阻枚举，必须定清唯一权威 |
 | [PhysicalQuantityRegistry.swift](../../../Sources/SpinLabApp/Domain/PhysicalQuantity/PhysicalQuantityRegistry.swift#L7-L67) & [PhysicalQuantityUnitTag.swift](../../../Sources/SpinLabApp/Domain/PhysicalQuantity/PhysicalQuantityUnitTag.swift#L19-L25) | 仅 `magneticField`（`T`）、`temperature`（`K`）、`current`（`mA`）有类型化单位族与规范单位；电阻/电压/角度为 `.untyped` | 需补齐电阻（`ohm`）、电压（`volt`）、角度（`degree`）、频率（`hertz`）单位族与规范换算 |
-| [LoadedMeasurement.swift](../../../Sources/SpinLabApp/Domain/Measurement/LoadedMeasurement.swift#L25-L70) & [MeasurementColumn.swift](../../../Sources/SpinLabApp/Domain/Measurement/MeasurementColumn.swift#L25-L49) | #257 已新增 `MeasurementRawMetadata`（`rawHeaderText`、`firstColumnHeaderName`、`declaredColumnNames`、`detectedDataColumnCount`、`hasTableauMarker`）；`MeasurementColumn` 仅含 `stableSourceKey`、`rawLabel`、`sourceColumnIndex`、`values`、`sourceUnit`、`physicalQuantityID`、`instrumentChannelLabel` | Parser 已具备布局识别所需元信息，但列模型尚无语义属性（角色、谐波、分量、口径、来源） |
+| [LoadedMeasurement.swift](../../../Sources/SpinLabApp/Domain/Measurement/LoadedMeasurement.swift#L25-L70), [MeasurementColumn.swift](../../../Sources/SpinLabApp/Domain/Measurement/MeasurementColumn.swift#L25-L49) & [ZurichLVMLoader.swift](../../../Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift#L192-L210) | #257 已新增 `MeasurementRawMetadata`（`rawHeaderText`、`firstColumnHeaderName`、`declaredColumnNames`、`detectedDataColumnCount`、`hasTableauMarker`）；`ZurichLVMLoader` 将表头列名存于 `rawMetadata.declaredColumnNames`，单列 `MeasurementColumn.rawLabel` 仍为 `nil`；`MeasurementColumn` 仅含原始字段 | Parser 已具备布局识别所需元信息；LVM 映射需结合 `sourceColumnIndex` 与 `rawMetadata.declaredColumnNames` 匹配，且列模型尚无语义属性 |
 | [MeasurementTableCodec.swift](../../../Sources/SpinLabApp/Library/Assets/MeasurementTableCodec.swift#L11-L59) | `format = "measurement_table_v1"`，`codecVersion = 1`，持久化 `StoredTable`（含 `rawMetadata`）+ 列主序 `values.bin`；解码器拒绝未知 `codecVersion` | 可保持 `format = "measurement_table_v1"`，升级至 `codecVersion = 2` 并在解码器同时兼容 `v1`/`v2` |
 | [LibraryAssetService+Standardize.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Standardize.swift#L20-L73) & [MeasurementTableAdapters.swift](../../../Sources/SpinLabApp/Library/Assets/MeasurementTableAdapters.swift#L32-L60) | `requestHash` 仅哈希 `sourceID | adapterID`；`outcome.state == "standardized" && adapter_id == adapterID` 时直接返回旧 Dataset；`AssetStandardizationAdapter.standardize` 不接收 `SourceContext` 与 `MappingProfile` | **核心缺口**：改规则会静默返回旧 Dataset；Standardizer 无法读取已确认工作流/条件/通道 |
 | [LibraryAssetService+Revise.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Revise.swift#L24-L66) | `reviseDataset` 已实现同 ID 递增 `revision`、`expectedRevision` 乐观并发检查、使依赖 Live 过期、不动 Snapshot/Result；生产代码尚无调用方 | 可直接复用为“同一信号显式更正”的底层持久化边界 |
 | [LibraryAssetService+SourceIngest.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+SourceIngest.swift#L309-L390) & [SourceContextModels.swift](../../../Sources/SpinLabApp/Library/Assets/SourceContextModels.swift#L10-L34) | `amendSourceContext` 只允许 `unknown -> confirmed`（对 `measuredAt` 额外允许 `.fallback` 被覆盖，但 `ContextOrigin.isConfirmed` 对 `.fallback` 返回 `true`） | 需统一复核 `.fallback` 资格，并补充“已确认值/映射的显式更正”安全路径 |
 | [LibraryAssetService+Plot.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Plot.swift#L536-L564) & [MeasurementInputResolver.swift](../../../Sources/SpinLabApp/Library/Assets/MeasurementInputResolver.swift#L38-L68) | `validatePlotInputs`（由 `validatePlotRequest` 调用）对 `measurement_table_v1` 校验 `storedChannels(db, sourceID:)`；`InboxSelectionWorkbenchPanel` 的 `v2ChannelCandidates` 仅对 `.dat` 生成通道 | 新入库 LVM 的 `storedChannels` 为空，必须通过 SQLite 落盘的 `deviceScope` 与统一的读取时 `file` 通道派生打通目录、Resolver 与 Plot 校验 |
-| [AnalyzeRTWorkflowUseCase.swift](../../../Sources/SpinLabApp/UseCases/AnalyzeRTWorkflowUseCase.swift#L66-L83) & [AHEAxisDetector.swift](../../../Sources/SpinLabApp/UseCases/AHEAxisDetector.swift#L17-L41) | RT 仍按 `.dat`/`.lvm` 分叉走 `RTPPMSDatParser` / `ThreeOmegaLVMParser`；AHE V2 已走 `MeasurementTableCodec`，但按硬编码列名 `"Magnetic Field (Oe)"` / `"Bridge N Resistance (Ohms)"` 取列 | P2b 先把 RT 迁到语义读取；AHE V2 在 P2 保持 `codecVersion = 1` 兼容，P3 再归位 |
+| [AnalyzeRTWorkflowUseCase.swift](../../../Sources/SpinLabApp/UseCases/AnalyzeRTWorkflowUseCase.swift#L66-L83), [IngestAHESelectionsUseCase.swift](../../../Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift#L129-L136) & [AHEAxisDetector.swift](../../../Sources/SpinLabApp/UseCases/AHEAxisDetector.swift#L17-L41) | RT 仍按 `.dat`/`.lvm` 分叉走 `RTPPMSDatParser` / `ThreeOmegaLVMParser`；AHE V2 已走 `MeasurementTableCodec`（`v1`），按硬编码列名取列并显式执行 `Oe -> T` 换算 | P2b 按 Workflow 开关先将 RT 迁入新路线；未迁入的 AHE V2 在 P2 保持 `v1` 兼容并**禁止**误读 `v2` 标准数值（防二次 `Oe -> T` 换算） |
 
 ---
 
@@ -46,16 +46,15 @@
 2. **列级语义由 `MeasurementColumnSemantics` 补齐正交属性**：
    - `quantity: PhysicalQuantityID`
    - `role: SignalRole?` — `sweepAxis | longitudinal | transverse | reference | excitation | frequency | auxiliary`
-   - `harmonic: Int?` — `nil`（直流/未指定）或正整数（`1`, `3`, ...）
+   - `harmonic: HarmonicSpec` — 显式枚举：`dc`（直流/非调制，如 PPMS 常规电阻或 RT） | `order(Int)`（锁相谐波阶数，如 `1`、`3`） | `unspecified`（不适用谐波的标量轴如温度/磁场/角度）；**禁止用 `nil` 同时表示“直流”和“未知”**
    - `component: SignalComponent?` — `x | y | r | theta`（用于锁相解调分量；直接电阻/标量轴为 `nil`）
    - `amplitudeBasis: AmplitudeBasis?` — `rms | peak | dc`（**`current` / `voltage` 作科学分析输入时必填**；电阻/温度/磁场/角度为 `nil`）
    - `valueOrigin: SignalValueOrigin` — `measured | setpoint | instrumentComputed`
    - `channelSlot: String?` — 映射目标通道槽位（如 `"ch1"`, `"ch2"`, `"ch3"` 或 `"file"`）
-3. **单一权威互斥校验（Validator 硬规则）**：
-   - `quantity == .rxx` 时，`role` 必须为 `.longitudinal`（若省略则规范化为 `.longitudinal`），禁止 `role == .transverse`；
-   - `quantity == .rxy` 时，`role` 必须为 `.transverse`（禁止 `.longitudinal`）；
-   - `quantity == .resistance1omega` 仅允许 `harmonic == 1`（或 `nil` 规范化为 `1`），`resistance3omega` 仅允许 `harmonic == 3`；
-   - 不再新增“既可用 `rxx` 又可用 `genericResistance + longitudinal`”的并行表达；未来若需要通用电阻，须在统一迁移下取代旧枚举，当前不双轨并存。
+3. **单一权威规范表达与兼容（Validator 硬规则）**：
+   - 新 Mapping 中的电阻类科研列统一使用 `rxx`（强制 `role = .longitudinal`）与 `rxy`（强制 `role = .transverse`），并由 `harmonic` 明确区分 `.dc`、`.order(1)`、`.order(3)`（例如 3ω 纵向谐波电阻为 `quantity: .rxx, role: .longitudinal, harmonic: .order(3)`）；
+   - `resistance1omega`、`resistance3omega` **仅作为历史 `PhysicalQuantityID` 兼容标识保留**（供既有 Sidecar / `WorkbenchMetricRecord` 读取）；**新 `MappingProfile` 禁止以 `resistance1omega` / `resistance3omega` 作为目标 `quantity`**，彻底消除 `rxx + harmonic: .order(1)` 与 `resistance1omega` 的双重表达；
+   - `rxx` 禁止配 `role: .transverse`，`rxy` 禁止配 `role: .longitudinal`。
 
 #### 2.1.2 单位族扩展与口径语义
 
@@ -83,18 +82,27 @@
 ### 2.3 Dataset 持久化契约（`measurement_table_v1` `codecVersion = 2`）
 
 - 保持 `MeasurementTableCodec.format == "measurement_table_v1"`（`reviseDataset` 与 `PlotFormatRegistry` 均绑定该格式名）。
-- **保持 Loader 与 Standardizer 类型边界清晰**：`LoadedMeasurement` 与 `MeasurementColumn` 继续作为纯 Loader 输出类型，**不在 `MeasurementColumn` 上新增语义或规范值字段**（遵守 `MeasurementColumn.swift:22-24`）。`MeasurementTableCodec.decode` 返回 `DecodedTableDataset`（包含 `measurement: LoadedMeasurement`、`mappingProvenance: MappingProvenanceSnapshot?`、`effectiveContextSnapshot: EffectiveContextSnapshot?`、`columnSemantics: [String: MeasurementColumnSemantics]` 按 `stableSourceKey` 索引，以及 `isSemanticallyMapped: Bool`），由 `ResolvedMeasurement` 统一承载给消费者。
-- `codecVersion` 升级为 `2`，`MeasurementTableCodec.decode` 同时支持 `v1` 与 `v2`：
+- **原始数据接口与标准科研数据接口严格隔离（防止单位混淆与 10000× 二次换算）**：
+  - `LoadedMeasurement` / `MeasurementColumn`（`raw` 数值 + `sourceUnit`）是**纯原始未映射接口**，仅用于 Parser 输出及 `codecVersion = 1` 旧表格（如 P3 迁入前的 AHE V2）。
+  - `codecVersion = 2`（已映射标准 Dataset）**不得**将已换算的标准数值（如 `1.0 T`）塞回标着 `sourceUnit = Oe` 的 `LoadedMeasurement` 中。`MeasurementTableCodec.decode` 对 `v1` 与 `v2` 返回明确区分的解码结果：
+    - `v1` → `.legacyUnmapped(LoadedMeasurement)`（数值与 `sourceUnit` 保持原始未换算，如 `10000 Oe`）；
+    - `v2` → `.standardized(StandardizedTableDataset)`，内含 `mappingProvenance`、`effectiveContextSnapshot`、`rawMetadata` 及 `[SemanticDatasetColumn]`（每列仅存一份 `values: [Double]` 与其对应的 `valueUnit`——已映射列存规范单位数值与 `canonicalUnit`，未映射辅助列存原始数值与 `sourceUnit`——**数值与实际单位在类型与存储上始终 1:1 一致，不存两份数值**）。
+  - 既有旧消费者（如 [IngestAHESelectionsUseCase.swift](../../../Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift#L129-L136)）调用旧原始接口时，若遇到 `v2` 标准 Dataset **直接拒绝**（`requiresSemanticConsumer`），从类型系统上杜绝“对已换算成 `1.0 T` 的数据再做一次 `Oe -> T` 换算”的错误。
+- `codecVersion = 2` 持久化结构：
   - `StoredTable`（`v2`）保留 `v1` 全部字段（`codecVersion`, `loaderFormat`, `rowCount`, `columns`, `diagnostics`, `rawMetadata`），新增：
     - `mappingProvenance: MappingProvenanceSnapshot`（`profileID`, `profileVersion`, `profileContentHash`, `profileSnapshotJSON`, `contextDigest`, `appliedAt`）
     - `effectiveContextSnapshot: EffectiveContextSnapshot`（标准化时生效的 `workflowID`、关键条件及来源、`effectiveChannels`、`deviceScope`）
-  - `StoredColumn`（`v2`）保留 `stableSourceKey`, `sourceColumnIndex`, `rawLabel`, `unit: StoredUnit`（原单位）, `physicalQuantityID`, `instrumentChannelLabel`，新增：
-    - `semantics: MeasurementColumnSemantics?`（未映射辅助列为 `nil`）
-    - `canonicalUnit: String?`（换算后的标准单位编码，仅 `semantics != nil` 时非空）
-  - `values.bin`：对已映射列保存**规范单位下的 `Float64` 列主序数组**；对未映射辅助列保留原始数值。原始字节始终由 `Source` 完整保存，不重复解析 `Source`。
-- **旧 `codecVersion = 1` 表格 Dataset 识别与过渡**：
-  - 解码 `v1` 时，`mappingProvenance == nil`、`columnSemantics` 为空，`isSemanticallyMapped == false`。
-  - 所有新语义消费者（P2b RT 及后续）只接受 `isSemanticallyMapped == true`；既有 AHE V2（P3 迁入前）仍可读取 `v1` 以保持兼容，不误将未映射 `v1` 伪装为已映射科研输入。真实库当前为 V1（无真实 V2 数据），无需自动迁移；开发/测试 `v1` 夹具可通过显式更正路径升级为 `v2`。
+  - `StoredColumn`（`v2`）保留 `stableSourceKey`, `sourceColumnIndex`, `rawLabel`, `physicalQuantityID`, `instrumentChannelLabel`：
+    - `unit: StoredUnit`：**始终表示 `values.bin` 中实际数值的当前单位**（已映射列为 `canonicalUnit`，未映射辅助列为 `sourceUnit`）；
+    - `sourceUnit: StoredUnit?`：仅记录来源原始单位作溯源审计；
+    - `semantics: MeasurementColumnSemantics?`（未映射辅助列为 `nil`）。
+  - `values.bin`：只保存一份列主序 `Float64` 数组（已映射列为规范单位数值，未映射辅助列为原始数值）；原始字节始终由 `Source` 完整保存。
+- **过渡期与旧 `codecVersion = 1` 兼容性**：
+  - `v1` 解码为 `.legacyUnmapped`（`isSemanticallyMapped == false`）。
+  - **按 Workflow 逐步启用新标准化路线（禁止未迁入工作流受阻）**：
+    - 维护明确的**已启用 Mapping 工作流集合**（P2b 为 `["RT"]`；后续 P3 启用 `AHE`，P4 `XY`，P5 `3omega`，P6 `IV`；`RSM` 沿用独立 WP7 路线）。
+    - **已迁入的工作流（P2b 起为 `RT`）**：入库标准化**强制走 Mapping + Selector → `codecVersion = 2`**；缺少或冲突 Mapping、缺必要信号一律 `not_standardized` 失败，**绝不回退到旧 `v1` 或旧位置解析器**。
+    - **尚未迁入的工作流（P2 期间的 `AHE` 等）**：继续沿用现有 `codecVersion = 1` 忠实表格标准化与既有消费路径，保证 P2a/P2b 上线后 AHE 等现有功能正常接收与分析新数据。真实库为 V1（无真实 V2 库），无需自动迁移；开发/测试 `v1` 夹具在对应工作流迁入后通过显式更正路径升级为 `v2`。
 
 ---
 
@@ -134,7 +142,7 @@
           "quantity": "temperature",
           "sourceUnit": "K",
           "role": "sweepAxis",
-          "harmonic": null,
+          "harmonic": { "kind": "unspecified" },
           "component": null,
           "amplitudeBasis": null,
           "valueOrigin": "measured",
@@ -146,7 +154,7 @@
           "quantity": "rxx",
           "sourceUnit": "ohm",
           "role": "longitudinal",
-          "harmonic": null,
+          "harmonic": { "kind": "dc" },
           "component": null,
           "amplitudeBasis": null,
           "valueOrigin": "instrumentComputed",
@@ -178,7 +186,9 @@
 
 ### 3.2 确定性 Selector 与校验失败策略
 
-**适用范围隔离**：`MappingBook` 与 Selector **仅作用于表格类 `measurement_table_v1` 适配器**（`ppms_dat`、`zurich_lvm` 及未来 `csv`）。非表格适配器（如 `AFMIBWStandardizationAdapter` / `afm_ibw@1`）与 `FilenameRuleSet` 的 Inbox 工作流识别完全解耦，不受 `measurement_mappings.json` 缺失或损坏影响。
+**适用范围隔离与按 Workflow 渐进启用**：
+- `MappingBook` 与 Selector **仅作用于表格类 `measurement_table_v1` 适配器**（`ppms_dat`、`zurich_lvm` 及未来 `csv`），且**仅对已启用 Mapping 的工作流**（P2b 为 `["RT"]`）生效；非表格适配器（`afm_ibw@1`）与尚未迁入的工作流（P2 期间的 `AHE`）不受影响，`FilenameRuleSet` 的 Inbox 工作流识别保持独立。
+- 已启用 Mapping 的工作流严格执行 Selector 与校验，**失败后禁止回退到旧 `v1` 或旧位置解析器**。
 
 Selector 输入：`(LoadedMeasurement, originalFileName, FilenameRuleSet, confirmedSourceContext, MappingBook)`。
 
@@ -227,7 +237,7 @@ Selector 输入：`(LoadedMeasurement, originalFileName, FilenameRuleSet, confir
 struct SemanticColumnQuery: Sendable {
     var quantity: PhysicalQuantityID
     var role: SignalRole? = nil
-    var harmonic: Int? = nil
+    var harmonic: HarmonicSpec? = nil
     var component: SignalComponent? = nil
     var channelID: String? = nil   // nil = 自动限定在当前 Sample 有效通道内；多通道时须显式指定
 }
@@ -257,31 +267,34 @@ enum SemanticColumnLookupError: Error, Equatable {
 
 升级 `LibraryAssetService+Standardize.swift` 中的标准化请求绑定：
 
-- **上下文摘要（`contextDigest`）**：对标准化时读取的 `SourceContextRecord`（`workflowID`, `workflowOrigin`, `conditions` 中 `isConfirmed` 项, `effectiveChannels`）做确定性 SHA-256。
-- **扩展 `requestHash`**：
+- **上下文摘要（`contextDigest`）与 `.fallback` 排除**：对标准化时读取的 `SourceContextRecord` 计算确定性 SHA-256，但**只纳入真正已确认的科研事实（`origin == .rule || origin == .manual`）**；`.fallback` 推断值（如文件 mtime 推断或回退默认值）**严禁**作为已确认科研事实参与 Mapping 选择或 `contextDigest`。
+- **扩展 `requestHash` 与快照绑定**：
   `requestHash = sha256(sourceID | adapterID | mappingProfileID | mappingContentHash | contextDigest)`
+  同时将选中的 `MappingProfile` 快照（`profileSnapshotJSON`）写入 `StandardizeOpPayload`，确保同 `operationID` 的恢复/重试始终使用当时绑定的快照，而不是重新读取已修改的规则本。
 - **`LibraryAssetDatabase` Schema 增量升级（`schema_version` `"3"` → `"4"`）**：
   - 当前 [LibraryAssetDatabase.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetDatabase.swift#L143-L147) 严格校验 `schema_version == "3"`。P2a 将 `schemaVersion` 升至 `"4"`（`previousSchemaVersion = "3"`）并提供 `upgradeFromVersion3` 迁移：在 `standardization_outcome` 新增可空列 `mapping_id TEXT`、`mapping_hash TEXT`、`context_digest TEXT`、`device_scope TEXT CHECK (device_scope IN ('channelScoped', 'singleDevice'))`。真实库为 V1（无真实 V2 库），仅开发/测试 V2 库平滑升级。
 - **行为矩阵**：
 
 | 场景 | 行为 |
 |---|---|
-| 同 `operationID` + 同 `requestHash` 重放 | 直接返回已提交的 `StandardizationResult`（无论当时是 `standardized` 还是 `not_standardized`，严格遵守 K4） |
+| 同 `operationID` + 同 `requestHash` 重放 / 中断恢复 | 直接返回已提交的 `StandardizationResult`（或以 `StandardizeOpPayload` 中已绑定的 `profileSnapshotJSON` 完成恢复，绝不重新读可变规则本） |
 | 同 `operationID` + 规则本或上下文已变（`requestHash` 不同） | 拒绝：`operationRequestMismatch`（防静默用新规则覆盖旧操作语义） |
-| 新 `operationID` + Source 为 `not_standardized`（补齐规则或上下文后重试） | 允许重新运行 Selector + Standardizer；注：正常 `.notStandardized` 提交时 `settleFollowups`（[LibraryAssetService+Coordination.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Coordination.swift#L115)）已把关联 followup 标为 `'done'`；若因中断残留了旧 `operationID` 的 `'pending'` followup，重试提交时一并清理/作废该 `source_id` 的过期 `'pending'` 行，避免重复触发 |
+| 新 `operationID` + Source 为 `not_standardized`（补齐规则或上下文后重试） | 允许以新 `operationID` 重新运行 Selector + Standardizer；正常 `.notStandardized` 提交时 `settleFollowups`（[LibraryAssetService+Coordination.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Coordination.swift#L115)）已把关联 followup 标为 `'done'`；若因中断残留了旧 `operationID` 的 `'pending'` followup，重试提交时一并清理/作废该 `source_id` 的过期 `'pending'` 行 |
 | 新 `operationID` + Source 已为 `standardized`，且 `(adapterID, mappingHash, contextDigest)` 完全一致 | 幂等返回现有 Dataset ID 与当前 revision |
 | 新 `operationID` + Source 已为 `standardized`，但 `mappingHash` 或 `contextDigest` 变化 | **`standardizeSource` 直接抛出类型化错误**（如 `LibraryAssetError.alreadyStandardizedWithDifferentMapping`），**严禁**走 `recordNotStandardized`（后者会检查既有 Dataset 并静默返回 `.standardized(...)`），也不得新建第二批重复 Dataset；提示调用显式更正路径 |
 | 已存在正式 Dataset 时，一次显式更正/重新校验失败 | 保留原正式 Dataset、`standardization_outcome = standardized` 及 Live 依赖保护，**绝不**把旧 Dataset 标成新映射成果 |
 
-### 5.2 安全显式更正路径（替代“删除重入”）
+### 5.2 安全显式更正路径（Dataset 生成前 vs 生成后严格分界）
 
-1. **区分两类变更**：
-   - **A. 未确认补录（继续走 `amendSourceContext`）**：仅限 `unknown -> confirmed`。保持 `ContextOrigin.isConfirmed`（`self != .unknown`）对现有 `MeasurementCatalog` / `MeasurementInputResolver` 的语义不变；在 `amendSourceContext` 中将 `.fallback` 对 `workflow`、`conditions`、`measuredAt` 统一视为可被 `manual`/`rule` 覆盖的推断值（保留 `context_amendment` 审计记录），并修复 `normalizedChannels` / `amendSourceContext`（`SourceIngest.swift:368`）：空数组 `[]` 与 `nil` 同等视为“未确认通道”，避免后续补录通道报 `contextConflict`。
-   - **B. 已确认上下文 / 映射配置显式更正（P2 新增底层服务契约）**：
-     - 提供 `correctSourceAndReviseDataset(sourceID:expectedRevision:contextCorrection:mappingProfile:operationID:rootURL:)`（底层复用 `LibraryAssetService` 串行事务 + `reviseDataset`）：
+1. **区分 Dataset 生成前补录与生成后更正（防止绕过 `reviseDataset`）**：
+   - **A. Dataset 生成前（仅 Source-only / `not_standardized`）→ `amendSourceContext`**：
+     - 允许将 `unknown` 与 `.fallback`（`workflow`、`conditions`、`measuredAt`）补录为 `manual`（留 `context_amendment` 审计记录），并修复 `normalizedChannels` / `amendSourceContext`（`SourceIngest.swift:368`）：空数组 `[]` 与 `nil` 同等视为“未确认通道”。
+   - **B. Dataset 生成后（已存在 ready Dataset）→ 锁定 `amendSourceContext` 科研字段，强制走显式更正**：
+     - 一旦 Source 已存在 ready Dataset，`amendSourceContext` **必须拒绝**任何会改变 `workflowID`、`effectiveChannels` 或影响科研含义/进入 `contextDigest` 的 `conditions` 的补录或修改（抛出 `LibraryAssetError.contextCorrectionRequiresDatasetRevision`），防止出现“`SourceContext` 已变但 `Dataset revision` 未变”的不一致。
+     - 所有生成 Dataset 后的科研上下文/映射修正，必须调用 **`correctSourceAndReviseDataset(sourceID:expectedRevision:contextCorrection:mappingProfile:operationID:rootURL:)`**：
        1. 在写锁内校验 `source_context` 变更（写 `context_amendment` 审计记录，标明 `before -> after`）与目标 `MappingProfile`；
        2. 重新读取 `Source` 原始字节并执行 Standardizer；若失败，**事务中止，原上下文与原 Dataset 均不改**；
-       3. 若成功且仍为同一物理信号集合：在**同一提交事务边界内**完成 `reviseDataset`（更新 `assets`、`live_state`）并同步更新 `standardization_outcome`（`mapping_id`, `mapping_hash`, `context_digest`, `device_scope`, `attempted_at`），防止后续 `standardizeSource` 重放读到过期结果元数据：
+       3. 若成功且仍为同一物理信号集合：在**同一提交事务边界内**完成 `reviseDataset`（更新 `assets`、`live_state`）并同步更新 `standardization_outcome`（`mapping_id`, `mapping_hash`, `context_digest`, `device_scope`, `attempted_at`）：
           - 同 `datasetID`，`revision` 递增；
           - `expectedRevision` 不匹配（并发/晚到提交）→ `staleRevision` 拒绝；
           - 自动把依赖该 Dataset 的 `Live Plot` 标为 `stale`；
@@ -305,7 +318,7 @@ enum SemanticColumnLookupError: Error, Equatable {
   - 标准化列：`temperature`（`role: sweepAxis`, `canonicalUnit: K`, `[300.0, 10.0]`）与 `rxx`（`role: longitudinal`, `canonicalUnit: ohm`, `channelSlot: ch2`, `[120.5, 45.2]`）。
 - **合成 RT-LVM**（`S001_RT_0deg_1mA_0T.lvm`）：
   - 入库上下文：`workflow = RT`（`rule`），`effectiveChannels = nil`（Inbox 未提供 `.lvm` 通道）；
-  - Parser fact：`loaderFormat = zurichLVM`，`rawMetadata.firstColumnHeaderName = "Temp"`，`detectedDataColumnCount = 11`，`hasTableauMarker = false`（L4 回退首数值行），列 `col0`（`rawLabel = "Temp"`, `sourceUnit = .undeclared`）、`col9`（`rawLabel = "1st R_H"`, `sourceUnit = .undeclared`）；假设该合成 Profile 已按待决占位确认 `Temp` 为 `K`、`1st R_H` 为 `rxx`（`ohm`）；行 `[300.0, 120.5]`、`[10.0, 45.2]`；
+  - Parser fact（对应 `ZurichLVMLoader.swift:192-210`）：`loaderFormat = zurichLVM`，`rawMetadata.firstColumnHeaderName = "Temp"`，`rawMetadata.declaredColumnNames` 含两段表头列名（第 0 项 `"Temp"`、第 9 项 `"1st R_H"`），`detectedDataColumnCount = 11`，`hasTableauMarker = false`（L4 回退首数值行）；**各 `MeasurementColumn` 的 `rawLabel` 均为 `nil`**、`sourceUnit = .undeclared`、`stableSourceKey` 为 `"col0"`..`"col10"`；Selector 与列映射按 `sourceColumnIndex`（`0`、`9`）结合 `rawMetadata.declaredColumnNames` 匹配；假设该合成 Profile 已按待决占位确认 `Temp` 为 `K`、`1st R_H` 为 `rxx`（`ohm`, `harmonic: .dc`）；行 `[300.0, 120.5]`、`[10.0, 45.2]`；
   - Selector 命中：`rt_zurich_lvm_standard`（`deviceScope = singleDevice`）；
   - 标准化列：`temperature`（`role: sweepAxis`, `canonicalUnit: K`, `[300.0, 10.0]`）与 `rxx`（`role: longitudinal`, `canonicalUnit: ohm`, `channelSlot: file`, `[120.5, 45.2]`）。
 
@@ -379,7 +392,7 @@ enum SemanticColumnLookupError: Error, Equatable {
 ### 阶段拆分
 
 1. **P2a：公共语义、Mapping 基础与安全机制**
-   - 预计改动模块：`PhysicalQuantityID`/`Registry`/`UnitTag`、`MeasurementColumnSemantics`、`DecodedTableDataset`/`MeasurementTableCodec`（`v2` + `v1` 兼容）、`RuleLoader`/`MappingBook`、`MappingSelector`、`LibraryAssetDatabase`（`standardization_outcome` 扩展）、`LibraryAssetService+Standardize`/`SourceIngest`/`Revise`/`Plot`/`MeasurementCatalog`/`MeasurementInputResolver`。
+   - 预计改动模块：`PhysicalQuantityID`/`Registry`/`UnitTag`、`MeasurementColumnSemantics`（含 `HarmonicSpec`）、`StandardizedTableDataset`/`MeasurementTableCodec`（`v2` + `v1` 严格隔离解码）、`RuleLoader`/`MappingBook`、`MappingSelector`、`LibraryAssetDatabase`（`schemaVersion` `"3" -> "4"`）、`LibraryAssetService+Standardize`/`SourceIngest`/`Revise`/`Plot`/`MeasurementCatalog`/`MeasurementInputResolver`。
    - 独立验收：全部用**合成夹具**跑通 D-AC2 与 D-AC3 全矩阵（含合成 CSV 仅配置接入用例），以及新入库 LVM 通过 `file` 通道保存正式 Plot。
    - 主要风险：公共契约一次定错会波及后续 P3–P6，因此 P2a 必须先用合成端到端用例锁死语义查询接口与 `requestHash` 边界。
 
@@ -399,5 +412,6 @@ enum SemanticColumnLookupError: Error, Equatable {
 
 - **方式**：只读 fresh-context 子代理（`research`），对照 `brief-11-p2-measurement-semantics.md`、`SKELETON.md`、`design-11 §4.4` 与当前 HEAD（`113418bd`）源码逐项核验，不编辑、不提交。
 - **第 1 轮（`NEEDS_REVISION`）**：提出 4 项 P1（`MeasurementCatalog` 纯 SQLite 与 `deviceScope` 落盘、`LibraryAssetDatabase` `schemaVersion` 3→4 与 `standardizeSource`/`correctSourceAndReviseDataset` 同步、`.fallback`/`[]` 在 `amendSourceContext` 的处理、`LoadedMeasurement`/`MeasurementColumn` 边界与 `knownAuxiliary` 白名单）、3 项 P2（`AFMIBWStandardizationAdapter` 隔离、`amplitudeBasis` 校验时机、`coordinator_followup` 重试对齐 `settleFollowups`）及 2 项 P3 命名核对。已全部采纳并修订。
-- **第 2 轮（`PASS`）**：复核上述全部 P1/P2/P3 均已解决且无新阻塞项；仅附一项非阻塞文字建议（§9 模块清单去掉无需修改的 `MeasurementColumn`），已同步微调。
+- **第 2 轮（`PASS`）**：复核上述全部 P1/P2/P3 均已解决且无新阻塞项。
+- **第 3 轮（`PASS`，达到上限）**：纳入用户补充审查的四项收口要求（按 Workflow 渐进启用、原始/标准单位接口隔离防二次换算、Dataset 生成后锁定 `amendSourceContext` 与 `.fallback` 排除及快照绑定重试、`rxx`/`rxy` + `HarmonicSpec` 统一表达与 LVM `rawLabel == nil` 对齐）后复审通过，无新阻塞项。
 
