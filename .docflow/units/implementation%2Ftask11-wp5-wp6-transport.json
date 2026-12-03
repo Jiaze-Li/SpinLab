@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T11:47:06.155Z",
+  "updatedAt": "2026-12-03T11:47:12.930Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "Correct the audit: the LVM header does name all columns of the 21-column files",
+    "current": "Record the decision that XY channel order follows the file name",
     "next": "XY 通道顺序已定为跟随文件名，等你回答 3ω 两组数据和三个桥接线两个问题",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-03T17:26:04+08:00",
         "text": "Report what real DAT and LVM files prove and propose a mapping-based standardization"
+      },
+      {
+        "at": "2026-12-03T19:46:53+08:00",
+        "text": "Correct the audit: the LVM header does name all columns of the 21-column files"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-03T17:26:04+08:00",
         "message": "Correct the audit: the LVM header does name all columns of the 21-column files"
+      },
+      {
+        "sha": "68de1b20f61eb45a67540f578e5d3f9168f7d549",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T19:46:53+08:00",
+        "message": "Record the decision that XY channel order follows the file name"
       }
     ],
     "pr": {
