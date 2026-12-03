@@ -15,6 +15,8 @@ const state = {
   publishVersion: null,
   draftBaseline: null,
   confirmedRecord: null,
+  restoringDraft: false,
+  restoreEpoch: 0,
   mode: "add",
   sending: false,
   submissionId: null,
@@ -216,7 +218,7 @@ function restoreDraft(draft) {
 }
 
 async function saveDraftNow() {
-  if (!M || state.confirmedRecord) return;
+  if (!M || state.confirmedRecord || state.restoringDraft) return;
   const draft = snapshotDraft();
   if (!draft) return;
   try {
@@ -229,8 +231,13 @@ async function saveDraftNow() {
 
 async function restoreDraftForCurrentTarget() {
   if (!M) return;
+  const epoch = ++state.restoreEpoch;
+  state.restoringDraft = true;
+  const submitBtn = byId("submit-button");
+  if (submitBtn) submitBtn.disabled = true;
   try {
     const existing = await M.loadDraft(currentDraftKey());
+    if (epoch !== state.restoreEpoch) return;
     if (existing) {
       restoreDraft(existing);
     } else {
@@ -238,6 +245,11 @@ async function restoreDraftForCurrentTarget() {
     }
   } catch (err) {
     showStorageError(err?.message || "storage unavailable");
+  } finally {
+    if (epoch === state.restoreEpoch) {
+      state.restoringDraft = false;
+      if (submitBtn) submitBtn.disabled = Boolean(state.confirmedRecord);
+    }
   }
 }
 
@@ -304,7 +316,7 @@ function collect() {
 
 async function submit(event) {
   event.preventDefault();
-  if (state.sending) return;
+  if (state.sending || state.restoringDraft) return;
 
   // If already confirmed locally, never mint a new operation_id; retry uploading the exact confirmed record.
   if (state.confirmedRecord) {
@@ -454,8 +466,11 @@ async function main() {
   }
   await recent();
   const formEl = byId("growth-page-form");
-  formEl.addEventListener("input", () => {
-    if (!state.draftBaseline) state.draftBaseline = captureCurrentBaseline();
+  formEl.addEventListener("input", (event) => {
+    const id = event.target?.id;
+    // Target selectors fire `input` before `change` while the form still holds the previous target's values.
+    if (id === "mode" || id === "batch" || id === "growth") return;
+    if (!state.restoringDraft && !state.draftBaseline) state.draftBaseline = captureCurrentBaseline();
     void saveDraftNow();
   });
   formEl.addEventListener("change", (event) => {

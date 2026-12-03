@@ -316,22 +316,26 @@ try {
     if (input) { input.value = '777'; input.dispatchEvent(new Event('input', {bubbles:true})); }
   })()`);
   await new Promise((r) => setTimeout(r, 250));
-  // Switch to add mode and save a different draft
+  // Switch to add mode firing real browser order (input THEN change) and verify '777' does not leak into add!
   await cdp.evalExpr(tabGrowth.sessionId, `(function(){
     const mode = document.getElementById('mode');
     mode.value = 'add';
+    mode.dispatchEvent(new Event('input', {bubbles:true}));
     mode.dispatchEvent(new Event('change', {bubbles:true}));
   })()`);
   await new Promise((r) => setTimeout(r, 250));
+  const addTempOnSwitch = await cdp.evalExpr(tabGrowth.sessionId, `document.getElementById('gf-temp')?.value`);
+  assert.notEqual(addTempOnSwitch, '777', 'Switching target must not leak old target values into new target');
   await cdp.evalExpr(tabGrowth.sessionId, `(function(){
     const input = document.getElementById('gf-temp');
     if (input) { input.value = '666'; input.dispatchEvent(new Event('input', {bubbles:true})); }
   })()`);
   await new Promise((r) => setTimeout(r, 250));
-  // Switch back to edit mode -> must restore '777', not overwrite with '666' or blank!
+  // Switch back to edit mode firing input THEN change -> must restore '777', not overwrite with '666'!
   await cdp.evalExpr(tabGrowth.sessionId, `(function(){
     const mode = document.getElementById('mode');
     mode.value = 'edit';
+    mode.dispatchEvent(new Event('input', {bubbles:true}));
     mode.dispatchEvent(new Event('change', {bubbles:true}));
   })()`);
   await new Promise((r) => setTimeout(r, 300));
