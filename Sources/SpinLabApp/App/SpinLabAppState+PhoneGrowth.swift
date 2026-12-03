@@ -33,6 +33,33 @@ extension SpinLabAppState {
                 return msg
             }
         }
+        if let unifiedOp = held.unifiedOperation, unifiedOp.kind == "resultSet" {
+            guard let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty else {
+                let msg = "Not applied: no Library is currently open."
+                libraryFeatureStore.libraryDrawerError = msg
+                return msg
+            }
+            let rootURL = URL(fileURLWithPath: path, isDirectory: true)
+            let applier = PhoneResultApplier(rootURL: rootURL, store: libraryFeatureStore.libraryStore)
+            switch applier.apply(op: unifiedOp, decision: .confirmed) {
+            case let .applied(sample, appliedAt), let .alreadyApplied(sample, appliedAt):
+                let iso = ISO8601DateFormatter()
+                loadExistingDrawers()
+                heldPhoneSubmissions.removeAll { $0.id == held.id }
+                libraryFeatureStore.libraryDrawerMessage = "Applied the phone Result."
+                ackUnifiedResultToCloud(op: unifiedOp, sample: sample, appliedAt: iso.string(from: appliedAt))
+                return nil
+            case let .held(reason, _):
+                libraryFeatureStore.libraryDrawerError = reason.message
+                return reason.message
+            case let .rejected(_, message):
+                libraryFeatureStore.libraryDrawerError = message
+                return message
+            case let .failed(message):
+                libraryFeatureStore.libraryDrawerError = message
+                return message
+            }
+        }
         let problem: String
         if let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) {
             switch applier.apply(submissionId: held.submissionId, envelope: held.envelope, decision: .confirmed) {
@@ -161,6 +188,45 @@ extension SpinLabAppState {
                         operationId: op.operationId,
                         ackedAt: ISO8601DateFormatter().string(from: Date()),
                         libraryStore: store
+                    )
+                }
+            } catch {
+                libraryFeatureStore.libraryDrawerError =
+                    "Saved locally, but cloud ACK failed (\(error.localizedDescription)); it will sync on next pickup."
+            }
+        }
+    }
+
+    private func ackUnifiedResultToCloud(
+        op: PhonePendingOperation,
+        sample: LibrarySample,
+        appliedAt: String
+    ) {
+        guard let token = KeychainPhoneAccessTokenStore().token() else {
+            libraryFeatureStore.libraryDrawerError = "Saved locally, but desktop pickup token is missing so cloud ACK was not sent."
+            return
+        }
+        let transport = URLSessionPhoneOperationTransport(token: token)
+        let store = libraryFeatureStore.libraryStore
+        let rootPath = libraryFeatureStore.librarySettings.rootPath
+        Task { @MainActor in
+            do {
+                try await transport.ackOperation(
+                    operationId: op.operationId,
+                    status: .applied,
+                    receipt: PhoneOperationReceipt(
+                        reasonCode: nil,
+                        message: "Applied after desktop confirmation.",
+                        appliedAt: appliedAt,
+                        desktopVersion: AppVersion.current
+                    )
+                )
+                if let rootPath, !rootPath.isEmpty {
+                    let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
+                    try? LibraryResultService(libraryStore: store).markPhoneOpCloudAcked(
+                        sample: sample,
+                        operationId: op.operationId,
+                        rootURL: rootURL
                     )
                 }
             } catch {

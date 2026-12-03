@@ -192,6 +192,7 @@ extension LibraryStore {
             if sampleToWrite.notes == nil {
                 sampleToWrite.notes = previous.notes
             }
+            sampleToWrite.appliedPhoneOps = Self.mergedAppliedPhoneOps(previous.appliedPhoneOps, sampleToWrite.appliedPhoneOps)
         }
 
         if layout.isV2 {
@@ -599,5 +600,31 @@ extension LibraryStore {
         } catch {
             fputs("[SpinLab] LibraryStore: write failed for \(url.lastPathComponent): \(error)\n", stderr)
         }
+    }
+
+    static func mergedAppliedPhoneOps(
+        _ existing: [AppliedPhoneOperation]?,
+        _ incoming: [AppliedPhoneOperation]?
+    ) -> [AppliedPhoneOperation]? {
+        let combined = (existing ?? []) + (incoming ?? [])
+        guard !combined.isEmpty else { return nil }
+        var seen: [String: AppliedPhoneOperation] = [:]
+        var ordered: [AppliedPhoneOperation] = []
+        for entry in combined {
+            if let prior = seen[entry.operationId] {
+                if prior.cloudAckedAt == nil, let acked = entry.cloudAckedAt {
+                    var updated = prior
+                    updated.cloudAckedAt = acked
+                    seen[entry.operationId] = updated
+                    if let idx = ordered.firstIndex(where: { $0.operationId == entry.operationId }) {
+                        ordered[idx] = updated
+                    }
+                }
+                continue
+            }
+            seen[entry.operationId] = entry
+            ordered.append(entry)
+        }
+        return ordered
     }
 }

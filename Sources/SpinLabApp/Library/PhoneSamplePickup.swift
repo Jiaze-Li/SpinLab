@@ -373,8 +373,8 @@ enum PhoneSamplePickup {
                 continue
             }
 
-            // Phase 1 only executes newSample, addLayer, editGrowth; leave resultSet/noteSet untouched.
-            guard op.kind == "newSample" || op.kind == "addLayer" || op.kind == "editGrowth" else {
+            // Phase 1 + Phase 2: newSample, addLayer, editGrowth, resultSet (noteSet remains Phase 3).
+            guard op.kind == "newSample" || op.kind == "addLayer" || op.kind == "editGrowth" || op.kind == "resultSet" else {
                 continue
             }
 
@@ -406,6 +406,76 @@ enum PhoneSamplePickup {
                             desktopVersion: AppVersion.current
                         )
                     )
+                }
+                continue
+            }
+
+            if op.kind == "resultSet" {
+                let applier = PhoneResultApplier(rootURL: rootURL, store: libraryStore)
+                switch applier.apply(op: op, decision: .normal) {
+                case let .applied(sample, appliedAt), let .alreadyApplied(sample, appliedAt):
+                    let appliedAtString = iso.string(from: appliedAt)
+                    do {
+                        try await transport.ackOperation(
+                            operationId: op.operationId,
+                            status: .applied,
+                            receipt: PhoneOperationReceipt(
+                                reasonCode: nil,
+                                message: "Saved in SpinLab.",
+                                appliedAt: appliedAtString,
+                                desktopVersion: AppVersion.current
+                            )
+                        )
+                        try? LibraryResultService(libraryStore: libraryStore).markPhoneOpCloudAcked(
+                            sample: sample,
+                            operationId: op.operationId,
+                            rootURL: rootURL
+                        )
+                    } catch {
+                        summary.markFailures += 1
+                    }
+                case let .held(reason, detail):
+                    let placeholder = PhoneGrowthEnvelope(kind: .newSample, batch: detail?.sampleUID ?? "-", growthType: "resultSet", growth: [:])
+                    await recordAndSurfaceHeld(
+                        op: op,
+                        envelope: placeholder,
+                        reason: reason,
+                        resultDetail: detail,
+                        transport: transport,
+                        summary: &summary
+                    )
+                case let .rejected(reasonCode, message):
+                    summary.rejected.append("\(op.operationId): \(message)")
+                    let now = iso.string(from: Date())
+                    let entry = PhoneOpJournalEntry(
+                        operationId: op.operationId,
+                        operationHash: op.operationHash,
+                        kind: op.kind,
+                        status: "rejected",
+                        reasonCode: reasonCode,
+                        message: message,
+                        recordedAt: now,
+                        cloudAckedAt: nil
+                    )
+                    try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryStore)
+                    journal.entries[op.operationId] = entry
+                    do {
+                        try await transport.ackOperation(
+                            operationId: op.operationId,
+                            status: .rejected,
+                            receipt: PhoneOperationReceipt(
+                                reasonCode: reasonCode,
+                                message: message,
+                                appliedAt: nil,
+                                desktopVersion: AppVersion.current
+                            )
+                        )
+                        try? PhoneOpsJournal.markCloudAcked(rootURL: rootURL, operationId: op.operationId, ackedAt: iso.string(from: Date()), libraryStore: libraryStore)
+                    } catch {
+                        summary.markFailures += 1
+                    }
+                case let .failed(message):
+                    summary.failed.append("\(op.operationId): \(message)")
                 }
                 continue
             }
@@ -588,6 +658,7 @@ enum PhoneSamplePickup {
         op: PhonePendingOperation,
         envelope: PhoneGrowthEnvelope,
         reason: PhoneHoldReason,
+        resultDetail: PhoneHeldResultDetail? = nil,
         transport: any PhoneOperationTransport,
         summary: inout PhonePickupSummary
     ) async {
@@ -595,7 +666,8 @@ enum PhoneSamplePickup {
             submissionId: op.operationId,
             envelope: envelope,
             reason: reason,
-            unifiedOperation: op
+            unifiedOperation: op,
+            resultDetail: resultDetail
         ))
         if op.status != "held" || op.receipt?.reasonCode != reason.reasonCode {
             try? await transport.ackOperation(

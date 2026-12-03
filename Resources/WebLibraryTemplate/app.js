@@ -41,8 +41,11 @@ function registerFeature(feature) {
 }
 
 function runFeatureHook(hook, base, args) {
-  const feature = features.find((item) => typeof item[hook] === "function");
-  return feature ? feature[hook](base, ...args) : base(...args);
+  const wrapped = features.reduce(
+    (next, item) => (typeof item[hook] === "function" ? (...callArgs) => item[hook](next, ...callArgs) : next),
+    base,
+  );
+  return wrapped(...args);
 }
 
 function byId(id) {

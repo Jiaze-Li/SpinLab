@@ -52,10 +52,14 @@ enum PhoneHoldReason: Equatable, Sendable {
     case targetInvalid(String)
     /// Invalid or unconfigured input: waits (visible) until rules change or the user discards.
     case invalidInput(String)
+    /// The Sample's Result value changed on desktop after the phone read its baseline.
+    case staleResultValue(currentValue: Double?, baselineValue: Double?)
+    /// The Result Definition's unit or qualifier changed after the phone read it.
+    case resultDefinitionChanged(detail: String)
 
     var isConfirmable: Bool {
         switch self {
-        case .orderUncertain, .staleEdit, .participantChange: return true
+        case .orderUncertain, .staleEdit, .participantChange, .staleResultValue, .resultDefinitionChanged: return true
         case .targetInvalid, .invalidInput: return false
         }
     }
@@ -67,6 +71,8 @@ enum PhoneHoldReason: Equatable, Sendable {
         case let .participantChange(added, removed): return "The sample list changes (added \(added.count), removed \(removed.count)); confirm the change."
         case let .targetInvalid(reason): return reason
         case let .invalidInput(reason): return reason
+        case .staleResultValue: return "This Result value changed on the desktop after the phone read it."
+        case let .resultDefinitionChanged(detail): return detail
         }
     }
 
@@ -77,6 +83,8 @@ enum PhoneHoldReason: Equatable, Sendable {
         case .participantChange: return "participantChange"
         case .targetInvalid: return "targetInvalid"
         case .invalidInput: return "invalidInput"
+        case .staleResultValue: return "staleValue"
+        case .resultDefinitionChanged: return "definitionChanged"
         }
     }
 }
@@ -94,12 +102,25 @@ enum PhoneGrowthOutcome: Sendable {
     case failed(String)
 }
 
+struct PhoneHeldResultDetail: Equatable, Sendable {
+    var sampleUID: String
+    var sampleDisplayName: String
+    var definitionID: String
+    var definitionLabel: String
+    var currentValue: Double?
+    var baselineValue: Double?
+    var requestedValue: Double?
+    var unit: String
+    var qualifier: String
+}
+
 struct HeldPhoneSubmission: Equatable, Sendable, Identifiable {
     var id: String { submissionId }
     var submissionId: String
     var envelope: PhoneGrowthEnvelope
     var reason: PhoneHoldReason
     var unifiedOperation: PhonePendingOperation? = nil
+    var resultDetail: PhoneHeldResultDetail? = nil
 }
 
 /// Applies one phone Growth submission through the shared commit boundary. Replays are no-ops (the Growth

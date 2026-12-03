@@ -24,11 +24,20 @@ struct PhoneHeldSubmissionsSheetView: View {
     @State private var confirmProblem: String?
 
     private func title(_ held: HeldPhoneSubmission) -> String {
+        if let result = held.resultDetail {
+            return "Result · \(result.sampleDisplayName) · \(result.definitionLabel)"
+        }
         switch held.envelope.kind {
         case .newSample: return "New Sample · \(held.envelope.batch)"
         case .addLayer: return "Add Layer · \(held.envelope.batch)"
         case .editGrowth: return "Edit Growth · \(held.envelope.batch)"
         }
+    }
+
+    private func formatResultValue(_ value: Double?, unit: String) -> String {
+        guard let value else { return "(empty)" }
+        let suffix = unit.isEmpty ? "" : " \(unit)"
+        return "\(String(value))\(suffix)"
     }
 
     var body: some View {
@@ -51,8 +60,14 @@ struct PhoneHeldSubmissionsSheetView: View {
                     GroupBox {
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             Text(held.reason.message).font(WorkbenchUIStyle.controlValueFont).fixedSize(horizontal: false, vertical: true)
-                            Text(held.envelope.growth.keys.sorted().map { "\($0): \(held.envelope.growth[$0] ?? "")" }.joined(separator: " · "))
-                                .font(WorkbenchUIStyle.controlHintFont)
+                            if let result = held.resultDetail {
+                                Text("Sample: \(result.sampleUID) · Current: \(formatResultValue(result.currentValue, unit: result.unit)) · Phone baseline: \(formatResultValue(result.baselineValue, unit: result.unit)) · Requested: \(formatResultValue(result.requestedValue, unit: result.unit))")
+                                    .font(WorkbenchUIStyle.controlHintFont)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text(held.envelope.growth.keys.sorted().map { "\($0): \(held.envelope.growth[$0] ?? "")" }.joined(separator: " · "))
+                                    .font(WorkbenchUIStyle.controlHintFont)
+                            }
                             HStack {
                                 Spacer()
                                 Button("Discard", role: .destructive) { appState.discardHeldPhoneSubmission(held) }

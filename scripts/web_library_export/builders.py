@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
+import math
 from pathlib import Path
 from typing import Any
 
 from .chart_assets import AssetRecord, summarize_thresholds
-from .common import gather_string_list, read_json, unique_names
+from .common import gather_string_list, read_json, short_hash, unique_names
 
 
 def default_new_sample_schema_path() -> Path:
@@ -158,6 +160,139 @@ def load_growth_projection(library_root: Path) -> dict[str, Any] | None:
     return projection
 
 
+RESULT_DEFINITIONS_NAME = "result_definitions.json"
+
+
+def load_layout_version(library_root: Path) -> int:
+    """Reads `_spinlab/layout_version.json` (defaulting to 1 if absent and no `records/` exists)."""
+    marker_path = library_root / "_spinlab" / "layout_version.json"
+    if marker_path.exists():
+        try:
+            data = read_json(marker_path)
+        except (OSError, ValueError) as error:
+            raise RuntimeError(f"Corrupt layout_version.json in {marker_path}: {error}") from error
+        if not isinstance(data, dict) or data.get("version") not in (1, 2):
+            raise RuntimeError(f"Unsupported layout version in {marker_path}")
+        return int(data["version"])
+    if (library_root / "records").exists():
+        raise RuntimeError(
+            f"Library contains 'records/' without '_spinlab/layout_version.json' at {library_root}"
+        )
+    return 1
+
+
+def load_result_catalog(library_root: Path) -> dict[str, Any]:
+    """Reads `_spinlab/result_definitions.json`. Absent = empty catalog; unreadable/invalid = fail-closed."""
+    path = library_root / "_spinlab" / RESULT_DEFINITIONS_NAME
+    if not path.exists():
+        return {"version": 1, "definitions": []}
+    try:
+        data = read_json(path)
+    except (OSError, ValueError) as error:
+        raise RuntimeError(f"Result Definitions file is unreadable ({path}): {error}") from error
+    if not isinstance(data, dict):
+        raise RuntimeError(f"Result Definitions file must be a JSON object ({path})")
+    version = data.get("version", 1)
+    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        raise RuntimeError(f"Result Definitions file has invalid version ({path})")
+    raw_defs = data.get("definitions")
+    if not isinstance(raw_defs, list):
+        raise RuntimeError(f"Result Definitions file has no 'definitions' list ({path})")
+    seen: set[str] = set()
+    definitions: list[dict[str, str]] = []
+    for entry in raw_defs:
+        if not isinstance(entry, dict):
+            raise RuntimeError(f"Result Definition entry must be an object ({path})")
+        def_id = entry.get("definitionID")
+        name = entry.get("name")
+        unit = entry.get("unit")
+        qualifier = entry.get("qualifier")
+        if (
+            not isinstance(def_id, str)
+            or not def_id.strip()
+            or not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(unit, str)
+            or not isinstance(qualifier, str)
+        ):
+            raise RuntimeError(f"Invalid Result Definition entry in {path}")
+        if def_id in seen:
+            raise RuntimeError(f"Duplicate definitionID '{def_id}' in {path}")
+        seen.add(def_id)
+        definitions.append(
+            {
+                "definitionID": def_id,
+                "name": name,
+                "unit": unit,
+                "qualifier": qualifier,
+            }
+        )
+    return {"version": version, "definitions": definitions}
+
+
+def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[str, dict[str, Any]]:
+    """Reads authoritative `sampleUID` and `results` directly from disk `sample.json` files."""
+    if layout_version == 2:
+        sample_files = sorted((library_root / "records" / "samples").glob("*/sample.json"))
+    else:
+        sample_files = sorted((library_root / "batches").glob("*/samples/*/sample.json"))
+
+    by_key: dict[str, dict[str, Any]] = {}
+    for sample_path in sample_files:
+        try:
+            sample = read_json(sample_path)
+        except (OSError, ValueError) as error:
+            raise RuntimeError(f"Sample record is unreadable ({sample_path}): {error}") from error
+        if not isinstance(sample, dict):
+            raise RuntimeError(f"Sample record is not a JSON object ({sample_path})")
+        if sample.get("deletedAt") is not None:
+            continue
+
+        raw_uid = sample.get("sampleUID")
+        sample_uid = raw_uid.strip() if isinstance(raw_uid, str) and raw_uid.strip() else None
+        raw_id = sample.get("id")
+        sample_id = raw_id.strip() if isinstance(raw_id, str) and raw_id.strip() else None
+
+        raw_results = sample.get("results")
+        normalized_results: dict[str, dict[str, Any]] = {}
+        if raw_results is not None:
+            if not isinstance(raw_results, dict):
+                raise RuntimeError(f"Sample 'results' must be a JSON object ({sample_path})")
+            for def_id, slot in raw_results.items():
+                if not isinstance(def_id, str) or not isinstance(slot, dict):
+                    raise RuntimeError(f"Invalid result slot '{def_id}' in {sample_path}")
+                val = slot.get("value")
+                if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):
+                    raise RuntimeError(f"Invalid numeric result value for '{def_id}' in {sample_path}")
+                entry: dict[str, Any] = {"value": float(val)}
+                if slot.get("updatedAt") is not None:
+                    entry["updatedAt"] = slot.get("updatedAt")
+                normalized_results[def_id] = entry
+
+        record = {
+            "sampleUID": sample_uid,
+            "results": normalized_results,
+        }
+        if sample_uid:
+            by_key[sample_uid] = record
+        if sample_id:
+            by_key[sample_id] = record
+    return by_key
+
+
+def result_projection_digest(
+    layout_version: int,
+    result_catalog: dict[str, Any],
+    disk_samples_by_id: dict[str, dict[str, Any]],
+) -> str:
+    payload = {
+        "layoutVersion": layout_version,
+        "resultCatalog": result_catalog,
+        "samples": {k: disk_samples_by_id[k] for k in sorted(disk_samples_by_id)},
+    }
+    return short_hash(json.dumps(payload, sort_keys=True, ensure_ascii=False))
+
+
 def build_library_export(
     index: dict[str, Any],
     asset_records: list[AssetRecord],
@@ -166,9 +301,27 @@ def build_library_export(
     library_id: str | None = None,
     exported_at: str | None = None,
     publish_version: str | None = None,
+    layout_version: int = 1,
+    result_catalog: dict[str, Any] | None = None,
+    disk_samples_by_id: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     batches = index.get("batches", [])
-    samples = index.get("samples", [])
+    raw_samples = index.get("samples", [])
+    samples: list[dict[str, Any]] = []
+    for raw_sample in raw_samples:
+        sample = dict(raw_sample)
+        if disk_samples_by_id is not None:
+            disk_entry = (
+                disk_samples_by_id.get(sample.get("sampleUID") or "")
+                or disk_samples_by_id.get(sample.get("id") or "")
+            )
+            if disk_entry is not None:
+                if disk_entry["sampleUID"] is not None:
+                    sample["sampleUID"] = disk_entry["sampleUID"]
+                sample["results"] = disk_entry["results"]
+            else:
+                sample.pop("results", None)
+        samples.append(sample)
 
     batch_ids = gather_string_list(batch.get("id", "") for batch in batches if batch.get("id"))
     sheet_names = gather_string_list(
@@ -200,9 +353,11 @@ def build_library_export(
 
     export = {
         "schemaVersion": 1,
+        "layoutVersion": layout_version,
         "libraryId": library_id,
         "exportedAt": exported_at,
         "publishVersion": publish_version,
+        "resultCatalog": result_catalog if result_catalog is not None else {"version": 1, "definitions": []},
         "sourceSummary": {
             "sourceRootName": source_root.name,
             "libraryId": library_id,
