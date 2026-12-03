@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T16:08:11.905Z",
+  "updatedAt": "2026-12-03T16:08:26.185Z",
   "task": {
     "id": "feat/mobile-phase2-result-writeback",
     "branch": "feat/mobile-phase2-result-writeback",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T23:33:08+08:00",
     "status": "In progress",
     "current": "Register app-results.js in web library validator template list",
-    "next": "",
+    "next": "Review Draft PR #261 and authorize Ready for review when ready",
     "history": [
       {
         "at": "2026-12-03T23:49:38+08:00",
