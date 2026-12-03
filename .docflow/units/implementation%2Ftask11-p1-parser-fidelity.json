@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T09:40:00.443Z",
+  "updatedAt": "2026-12-03T09:40:17.582Z",
   "task": {
     "id": "implementation/task11-p1-parser-fidelity",
     "branch": "implementation/task11-p1-parser-fidelity",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T17:19:07+08:00",
     "status": "In progress",
     "current": "Preserve DAT and LVM parser fidelity, block undeclared 21-col layouts, and bump to v6.15.1",
-    "next": "",
+    "next": "Review and accept Draft PR #257 for Task 11 P1 parser fidelity",
     "history": [
       {
         "at": "2026-12-03T17:36:27+08:00",
