@@ -183,7 +183,7 @@ try {
   // Select Sample A (smp_a) and verify draft isolation + finite validation
   const pageState1 = await cdp.evalExpr(tab1.sessionId, `
     (() => {
-      const firstRow = document.querySelector('[data-sample-id="PN100 - STO"]');
+      const firstRow = document.querySelector('[data-sample-key="PN100 - STO"]');
       if (firstRow) firstRow.click();
       return {
         hasResultSlot: Boolean(document.querySelector('[data-result-input="rdef_rxx"]')),
@@ -242,7 +242,7 @@ try {
   }, tab2.sessionId);
   await cdp.evalExpr(tab2.sessionId, `
     (() => {
-      document.querySelector('[data-sample-id="PN100 - STO"]')?.click();
+      document.querySelector('[data-sample-key="PN100 - STO"]')?.click();
     })()
   `);
   await new Promise((r) => setTimeout(r, 200));
@@ -301,7 +301,7 @@ try {
   }, tab2.sessionId);
   await cdp.evalExpr(tab2.sessionId, `
     (() => {
-      document.querySelector('[data-sample-id="PN100 - MgO"]')?.click();
+      document.querySelector('[data-sample-key="PN100 - MgO"]')?.click();
     })()
   `);
   await new Promise((r) => setTimeout(r, 200));
