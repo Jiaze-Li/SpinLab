@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T03:05:41.384Z",
+  "updatedAt": "2026-12-03T09:16:29.403Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/mobile-unified-writeback",
     "started": "2026-12-03T10:08:01+08:00",
     "status": "In progress",
-    "current": "Address design review feedback on op retention, full hash, offline shell, and Notes freeze",
+    "current": "Require permanent retention of compact operation identity records and post-retention replay test",
     "next": "Review the updated unified write-back design in PR #256 and authorize Ready for bot review",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-03T11:04:32+08:00",
         "text": "Complete SpinLab Mobile unified write-back and durable field records design"
+      },
+      {
+        "at": "2026-12-03T17:15:58+08:00",
+        "text": "Address design review feedback on op retention, full hash, offline shell, and Notes freeze"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "design/mobile-unified-writeback",
         "timestamp": "2026-12-03T11:04:32+08:00",
         "message": "Address design review feedback on op retention, full hash, offline shell, and Notes freeze"
+      },
+      {
+        "sha": "5f766f8f4cdb17e9f43650a3255330d2c6a6b449",
+        "branch": "design/mobile-unified-writeback",
+        "timestamp": "2026-12-03T17:15:58+08:00",
+        "message": "Require permanent retention of compact operation identity records and post-retention replay test"
       }
     ],
     "pr": {
