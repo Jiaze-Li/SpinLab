@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T09:40:17.582Z",
+  "updatedAt": "2026-12-03T12:25:43.932Z",
   "task": {
     "id": "implementation/task11-p1-parser-fidelity",
     "branch": "implementation/task11-p1-parser-fidelity",
@@ -8,12 +8,16 @@
     "task": "Development branch: implementation/task11-p1-parser-fidelity",
     "started": "2026-12-03T17:19:07+08:00",
     "status": "In progress",
-    "current": "Preserve DAT and LVM parser fidelity, block undeclared 21-col layouts, and bump to v6.15.1",
+    "current": "Block mixed-width LVM truncation, restrict DAT 41->23 omission, and parse 2-segment LVM headers",
     "next": "Review and accept Draft PR #257 for Task 11 P1 parser fidelity",
     "history": [
       {
         "at": "2026-12-03T17:36:27+08:00",
         "text": "docs(task11): dispatch independent parser fidelity implementation"
+      },
+      {
+        "at": "2026-12-03T20:22:12+08:00",
+        "text": "Preserve DAT and LVM parser fidelity, block undeclared 21-col layouts, and bump to v6.15.1"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "implementation/task11-p1-parser-fidelity",
         "timestamp": "2026-12-03T17:36:27+08:00",
         "message": "Preserve DAT and LVM parser fidelity, block undeclared 21-col layouts, and bump to v6.15.1"
+      },
+      {
+        "sha": "ed7287e45adb5cf2f1009bdee8608bdfad0ad936",
+        "branch": "implementation/task11-p1-parser-fidelity",
+        "timestamp": "2026-12-03T20:22:12+08:00",
+        "message": "Block mixed-width LVM truncation, restrict DAT 41->23 omission, and parse 2-segment LVM headers"
       }
     ],
     "pr": {
