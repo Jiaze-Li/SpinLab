@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-03T09:19:17.820Z",
+  "task": {
+    "id": "implementation/task11-p1-parser-fidelity",
+    "branch": "implementation/task11-p1-parser-fidelity",
+    "title": "implementation/task11-p1-parser-fidelity",
+    "task": "Development branch: implementation/task11-p1-parser-fidelity",
+    "started": "2026-12-03T17:19:07+08:00",
+    "status": "In progress",
+    "current": "docs(task11): dispatch independent parser fidelity implementation",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5f8a8940282439cbb8ce62915537532fcfd19161",
+        "branch": "implementation/task11-p1-parser-fidelity",
+        "timestamp": "2026-12-03T17:19:07+08:00",
+        "message": "docs(task11): dispatch independent parser fidelity implementation"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
