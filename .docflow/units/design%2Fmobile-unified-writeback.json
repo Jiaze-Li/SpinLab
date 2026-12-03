@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-03T02:08:11.349Z",
+  "task": {
+    "id": "design/mobile-unified-writeback",
+    "branch": "design/mobile-unified-writeback",
+    "title": "design/mobile-unified-writeback",
+    "task": "Development branch: design/mobile-unified-writeback",
+    "started": "2026-12-03T10:08:01+08:00",
+    "status": "In progress",
+    "current": "docs: open mobile unified write-back design review",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "26cc250afab0f86ae109a44c146320ced7154fa9",
+        "branch": "design/mobile-unified-writeback",
+        "timestamp": "2026-12-03T10:08:01+08:00",
+        "message": "docs: open mobile unified write-back design review"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
