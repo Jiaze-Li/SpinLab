@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T03:00:25.548Z",
+  "updatedAt": "2026-12-03T03:00:38.629Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T10:08:01+08:00",
     "status": "In progress",
     "current": "Complete SpinLab Mobile unified write-back and durable field records design",
-    "next": "",
+    "next": "Review the unified write-back design draft in PR #256 and confirm phasing, V1 Result/Notes scope, access control split, and Notes migration timing",
     "history": [
       {
         "at": "2026-12-03T10:59:43+08:00",
