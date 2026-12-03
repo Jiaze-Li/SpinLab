@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:18:44.652Z",
+  "updatedAt": "2026-12-03T13:18:50.548Z",
   "task": {
     "id": "design/task11-p2-measurement-semantics",
     "branch": "design/task11-p2-measurement-semantics",
@@ -36,7 +36,7 @@
       "title": "design(task11-p2): measurement semantics and mapping foundation",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/259",
       "merged": false,
-      "updatedAt": "2026-12-03T13:01:26Z"
+      "updatedAt": "2026-12-03T13:18:36Z"
     },
     "completed": null,
     "outcome": null
