@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:01:24.952Z",
+  "updatedAt": "2026-12-03T13:01:37.300Z",
   "task": {
     "id": "design/task11-p2-measurement-semantics",
     "branch": "design/task11-p2-measurement-semantics",
@@ -19,7 +19,14 @@
         "message": "docs(task11): dispatch measurement semantics architecture design"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 259,
+      "state": "open",
+      "title": "design(task11-p2): measurement semantics and mapping foundation",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/259",
+      "merged": false,
+      "updatedAt": "2026-12-03T13:01:26Z"
+    },
     "completed": null,
     "outcome": null
   }
