@@ -69,6 +69,16 @@ enum PhoneHoldReason: Equatable, Sendable {
         case let .invalidInput(reason): return reason
         }
     }
+
+    var reasonCode: String {
+        switch self {
+        case .orderUncertain: return "orderUncertain"
+        case .staleEdit: return "staleEdit"
+        case .participantChange: return "participantChange"
+        case .targetInvalid: return "targetInvalid"
+        case .invalidInput: return "invalidInput"
+        }
+    }
 }
 
 enum PhoneGrowthDecision: Equatable, Sendable {
@@ -89,6 +99,7 @@ struct HeldPhoneSubmission: Equatable, Sendable, Identifiable {
     var submissionId: String
     var envelope: PhoneGrowthEnvelope
     var reason: PhoneHoldReason
+    var unifiedOperation: PhonePendingOperation? = nil
 }
 
 /// Applies one phone Growth submission through the shared commit boundary. Replays are no-ops (the Growth

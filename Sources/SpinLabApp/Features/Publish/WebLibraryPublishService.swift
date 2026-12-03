@@ -67,6 +67,9 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         if let missingToolMessage = checkSystemTools() {
             throw AppError.notFound(missingToolMessage)
         }
+        if LibraryWriteLease.shared.allowsWrite(to: libraryRootURL) {
+            _ = try? LibraryIdentityService.ensureLibraryId(rootURL: libraryRootURL, libraryStore: LibraryStore())
+        }
 
         let templateDirURL: URL = {
             let bundled = publishRootURL.appending(path: "WebLibraryTemplate")

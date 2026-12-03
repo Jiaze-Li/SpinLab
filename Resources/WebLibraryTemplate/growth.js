@@ -4,7 +4,20 @@
 // validates it again and may ask on the desktop before applying (order, older version, changed samples).
 
 const G = window.GrowthForm;
-const state = { forms: [], samples: [], batches: [], growths: [], tails: {}, mode: "add", sending: false, submissionId: null };
+const M = window.SpinLabMobileStore;
+const DRAFT_KEY = "growth";
+const state = {
+  forms: [],
+  samples: [],
+  batches: [],
+  growths: [],
+  tails: {},
+  libraryId: "default",
+  publishVersion: null,
+  mode: "add",
+  sending: false,
+  submissionId: null,
+};
 
 function byId(id) {
   return document.getElementById(id);
@@ -14,6 +27,16 @@ function setStatus(kind, text) {
   const el = byId("submit-status");
   el.className = `submit-status ${kind}`;
   el.textContent = text;
+}
+
+function showStorageError(message) {
+  const banner = byId("storage-error");
+  if (banner) {
+    banner.textContent = `Cannot save locally on this device (${message}). Use Export JSON to keep your record.`;
+    banner.hidden = false;
+  }
+  const exportBtn = byId("export-draft-button");
+  if (exportBtn) exportBtn.hidden = false;
 }
 
 function batchSamples(batch) {
@@ -75,12 +98,80 @@ function render() {
 
 let els_fields;
 
-function recent() {
-  const list = G.remembered();
-  byId("recent").hidden = list.length === 0;
-  byId("recent-list").innerHTML = list
-    .map((e) => `<li>${G.esc(e.kind === "addLayer" ? "Add Layer" : e.kind === "editGrowth" ? "Edit" : "New Sample")} · ${G.esc(e.batch)} — ${G.esc(G.statusOf(e, state.growths))}</li>`)
-    .join("");
+async function recent() {
+  let outbox = [];
+  if (M) {
+    try {
+      outbox = await M.pollStatuses();
+    } catch {
+      // Handled via storage error banner if needed.
+    }
+  }
+  const legacy = G.remembered().filter((e) => !outbox.some((o) => o.operation_id === e.id));
+  byId("recent").hidden = outbox.length === 0 && legacy.length === 0;
+  const outboxHtml = outbox.map((item) => {
+    const canRetry = item.status === "local_confirmed";
+    const canDismiss = item.status === "applied" || item.status === "discarded" || item.status === "conflict" || item.status === "rejected";
+    const retryBtn = canRetry ? ` <button type="button" class="another-button" data-op-retry="${G.esc(item.operation_id)}">Retry</button>` : "";
+    const exportBtn = ` <button type="button" class="another-button" data-op-export="${G.esc(item.operation_id)}">Export JSON</button>`;
+    const dismissBtn = canDismiss ? ` <button type="button" class="another-button" data-op-dismiss="${G.esc(item.operation_id)}">Clear</button>` : "";
+    return `<li><strong>${G.esc(item.summary || item.kind)}</strong> — ${G.esc(M.statusLabel(item))}${retryBtn}${exportBtn}${dismissBtn}</li>`;
+  });
+  const legacyHtml = legacy.map(
+    (e) => `<li>${G.esc(e.kind === "addLayer" ? "Add Layer" : e.kind === "editGrowth" ? "Edit" : "New Sample")} · ${G.esc(e.batch)} — ${G.esc(G.statusOf(e, state.growths))}</li>`,
+  );
+  byId("recent-list").innerHTML = outboxHtml.concat(legacyHtml).join("");
+}
+
+function snapshotDraft() {
+  const formEl = byId("growth-page-form");
+  if (!formEl) return null;
+  const growthValues = {};
+  for (const el of formEl.querySelectorAll("#growth-values input, #growth-values select")) {
+    if (el.id) growthValues[el.id] = el.value;
+  }
+  return {
+    mode: state.mode,
+    batch: byId("batch")?.value ?? "",
+    growth: byId("growth")?.value ?? "",
+    growthType: byId("growthType")?.value ?? "",
+    picked: Array.from(formEl.querySelectorAll(".pick:checked")).map((el) => el.value),
+    growthValues,
+  };
+}
+
+function restoreDraft(draft) {
+  if (!draft) return;
+  if (draft.mode === "add" || draft.mode === "edit") state.mode = draft.mode;
+  render();
+  if (draft.batch && byId("batch")) byId("batch").value = draft.batch;
+  render();
+  if (draft.growth && byId("growth")) byId("growth").value = draft.growth;
+  if (draft.growthType && byId("growthType")) byId("growthType").value = draft.growthType;
+  render();
+  if (Array.isArray(draft.picked)) {
+    const set = new Set(draft.picked);
+    for (const el of document.querySelectorAll(".pick")) {
+      el.checked = set.has(el.value);
+    }
+  }
+  if (draft.growthValues && typeof draft.growthValues === "object") {
+    for (const [id, val] of Object.entries(draft.growthValues)) {
+      const el = byId(id);
+      if (el) el.value = val;
+    }
+  }
+}
+
+async function saveDraftNow() {
+  if (!M) return;
+  const draft = snapshotDraft();
+  if (!draft) return;
+  try {
+    await M.saveDraft(DRAFT_KEY, draft);
+  } catch (err) {
+    showStorageError(err?.message || "storage unavailable");
+  }
 }
 
 function collect() {
@@ -125,30 +216,65 @@ async function submit(event) {
   if (collected.error) return setStatus("error", `Not submitted. ${collected.error}`);
   state.sending = true;
   byId("submit-button").disabled = true;
-  setStatus("pending", "Submitting…");
+  setStatus("pending", "Saving on phone…");
+
+  const f = collected.fields;
+  const envelope = {
+    operation_id: state.submissionId,
+    kind: f.kind,
+    schema_version: 1,
+    target_library_id: state.libraryId,
+    target: {
+      batch_id: f.batch,
+      ...(f.growthId ? { growth_id: f.growthId } : {}),
+    },
+    baseline: {
+      ...(state.publishVersion ? { publish_version: state.publishVersion } : {}),
+      ...(f.kind === "addLayer" ? { observed_tail: f.observedTail ?? null } : {}),
+      ...(f.kind === "editGrowth" ? { based_on_fingerprint: f.basedOnFingerprint ?? null } : {}),
+    },
+    payload: f,
+    client_created_at: new Date().toISOString(),
+  };
+
+  let record;
   try {
-    const response = await fetch("./api/samples", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ submission_id: state.submissionId, fields: collected.fields }),
-    });
-    if (!response.ok) throw new Error(`Server answered ${response.status}`);
-    G.remember({ id: state.submissionId, kind: collected.fields.kind, batch: collected.fields.batch, at: Date.now() });
+    const label = `${f.kind === "editGrowth" ? "Edit" : "Add Layer"} · ${f.batch}`;
+    record = await M.confirmToOutbox(envelope, DRAFT_KEY, label);
+    // Once atomically saved in IndexedDB outbox, mint a fresh ID for the next submission.
     state.submissionId = G.makeSubmissionId();
-    setStatus("ok", "Submitted. SpinLab will apply it on the desktop; it may ask you to confirm there.");
-    recent();
+  } catch (err) {
+    showStorageError(err?.message || "IndexedDB failed");
+    setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
+    state.sending = false;
+    byId("submit-button").disabled = false;
+    return;
+  }
+
+  setStatus("pending", "Saved on phone. Uploading…");
+  try {
+    const result = await M.postOperation(record);
+    if (result.conflict) {
+      setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or submit a new entry.");
+    } else {
+      setStatus("ok", "Received by cloud. SpinLab will apply it on the desktop.");
+    }
   } catch {
-    // Everything typed stays; tapping Submit again resends the same submission (it is never applied twice).
-    setStatus("error", "Not submitted. Your entries are still here — tap Submit again when you have signal.");
+    setStatus("pending", "Saved on phone (not uploaded yet). Tap Retry when online or Export JSON.");
   } finally {
     state.sending = false;
     byId("submit-button").disabled = false;
+    await recent();
   }
 }
 
 async function main() {
   els_fields = byId("growth-page-fields");
   state.submissionId = G.makeSubmissionId();
+  if (M) {
+    M.registerServiceWorker();
+    void M.requestPersistence();
+  }
   try {
     const [formResponse, libraryResponse] = await Promise.all([fetch("./data/new_sample_form.json"), fetch("./data/library.json")]);
     if (!formResponse.ok || !libraryResponse.ok) throw new Error("load failed");
@@ -156,6 +282,8 @@ async function main() {
     const library = await libraryResponse.json();
     if (form.growthContract !== 2) throw new Error("not available");
     state.forms = form.growthForms;
+    state.libraryId = library.libraryId || form.libraryId || "default";
+    state.publishVersion = library.publishVersion || form.publishVersion || null;
     state.samples = (library.samples ?? []).filter((s) => !s.deletedAt);
     state.growths = library.growth?.growths ?? [];
     state.tails = Object.fromEntries((library.growth?.batches ?? []).map((b) => [b.batchId, b.tailGrowthId]));
@@ -163,20 +291,56 @@ async function main() {
   } catch {
     setStatus("error", "Add Layer / Edit is not available for this Library yet. Reload the page, or publish from SpinLab again.");
     byId("submit-button").disabled = true;
+    await recent();
     return;
   }
   render();
-  recent();
+  if (M) {
+    try {
+      const savedDraft = await M.loadDraft(DRAFT_KEY);
+      restoreDraft(savedDraft);
+    } catch (err) {
+      showStorageError(err?.message || "storage unavailable");
+    }
+  }
+  await recent();
   const formEl = byId("growth-page-form");
+  formEl.addEventListener("input", () => void saveDraftNow());
   formEl.addEventListener("change", (event) => {
     const id = event.target?.id;
     if (id === "mode") state.mode = event.target.value;
     if (id === "mode" || id === "batch" || id === "growth" || id === "growthType") {
-      // Typed values survive a plain type change only for Add Layer; switching action/batch/growth reloads the form.
       render();
     }
+    void saveDraftNow();
   });
   formEl.addEventListener("submit", submit);
+  byId("export-draft-button")?.addEventListener("click", () => {
+    const collected = collect();
+    M?.exportJsonBlob(collected.fields || snapshotDraft(), `spinlab-growth-backup-${Date.now()}.json`);
+  });
+  byId("recent-list")?.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !M) return;
+    const retryId = target.dataset.opRetry;
+    const exportId = target.dataset.opExport;
+    const dismissId = target.dataset.opDismiss;
+    const list = await M.listOutbox();
+    if (retryId) {
+      const item = list.find((o) => o.operation_id === retryId);
+      if (item) {
+        try { await M.postOperation(item); } catch {}
+        await recent();
+      }
+    } else if (exportId) {
+      const item = list.find((o) => o.operation_id === exportId);
+      if (item) M.exportJsonBlob(item, `spinlab-op-${exportId}.json`);
+    } else if (dismissId) {
+      await M.removeOutboxRecord(dismissId);
+      await recent();
+    }
+  });
+  window.addEventListener("online", () => void recent());
 }
 
 main();

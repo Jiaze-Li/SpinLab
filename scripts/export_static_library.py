@@ -26,6 +26,7 @@ from web_library_export import (
     build_asset_records,
     build_library_export,
     load_growth_projection,
+    load_library_identity,
     build_new_sample_form,
     build_report,
     build_warnings_and_errors,
@@ -119,18 +120,32 @@ def main() -> int:
         schema_path = Path(args.schema_path).expanduser().resolve() if args.schema_path else None
         template_dir = web_library_template_dir(args.template_dir)
         growth_projection = load_growth_projection(library_root)
-        new_sample_form = build_new_sample_form(rules_book_dir, schema_path=schema_path, growth_projection=growth_projection)
+        library_id = load_library_identity(library_root)
+        exported_at = utc_now_iso()
+        index = read_json(index_path)
+        publish_seed = (
+            f"{library_id or library_root.name}:"
+            f"{index.get('updatedAt') or ''}:"
+            f"{len(index.get('samples', []))}:"
+            f"{len(growth_projection.get('growths', [])) if growth_projection else 0}"
+        )
+        publish_version = f"pub_{short_hash(publish_seed)}"
+        new_sample_form = build_new_sample_form(
+            rules_book_dir,
+            schema_path=schema_path,
+            growth_projection=growth_projection,
+            library_id=library_id,
+            publish_version=publish_version,
+        )
     except (RuntimeError, OSError, ValueError) as error:
         print(f"[spinlab-export] cannot build the new sample form: {error}", file=sys.stderr)
         return 2
 
-    index = read_json(index_path)
     active_sources, active_warnings = collect_active_chart_sources(library_root)
     asset_records = build_asset_records(library_root, output_dir, active_sources)
     asset_records = sort_asset_records(library_root, asset_records)
     warnings, errors = build_warnings_and_errors(asset_records)
     warnings = active_warnings + warnings
-    exported_at = utc_now_iso()
     report = build_report(asset_records, warnings, errors, force, exported_at)
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -150,7 +165,14 @@ def main() -> int:
         record.destination_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(record.source_path, record.destination_path)
 
-    library_export = build_library_export(index, asset_records, library_root, growth_projection)
+    library_export = build_library_export(
+        index,
+        asset_records,
+        library_root,
+        growth_projection,
+        library_id=library_id,
+        publish_version=publish_version,
+    )
     write_json(output_dir / "data" / "library.json", library_export)
     write_json(output_dir / "data" / "new_sample_form.json", new_sample_form)
     write_json(report_path, report)

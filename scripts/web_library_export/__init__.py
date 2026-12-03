@@ -7,6 +7,7 @@ from .builders import (
     batch_prefix_entries,
     build_library_export,
     load_growth_projection,
+    load_library_identity,
     build_new_sample_form,
     build_report,
     default_new_sample_schema_path,

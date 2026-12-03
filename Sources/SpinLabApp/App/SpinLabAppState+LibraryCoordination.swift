@@ -416,7 +416,8 @@ extension SpinLabAppState {
     func pickUpPhoneSamples(
         manual: Bool,
         tokenProvider: any PhoneAccessTokenProviding = KeychainPhoneAccessTokenStore(),
-        makeTransport: (PhoneAccessToken) -> any PendingSampleTransport = { URLSessionPendingSampleTransport(token: $0) }
+        makeTransport: (PhoneAccessToken) -> any PendingSampleTransport = { URLSessionPendingSampleTransport(token: $0) },
+        makeOpsTransport: (PhoneAccessToken) -> any PhoneOperationTransport = { URLSessionPhoneOperationTransport(token: $0) }
     ) {
         guard !phonePickupInFlight else { return }
         guard let rootPath = libraryFeatureStore.librarySettings.rootPath, !rootPath.isEmpty else { return }
@@ -434,22 +435,26 @@ extension SpinLabAppState {
         }
         phonePickupInFlight = true
         let transport = makeTransport(token)
+        let opsTransport = makeOpsTransport(token)
         let choices = NativeSampleSubstrateChoices.current()
+        let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
         Task { @MainActor in
             defer { phonePickupInFlight = false }
             do {
+                let libraryId = try LibraryIdentityService.ensureLibraryId(
+                    rootURL: rootURL,
+                    libraryStore: libraryFeatureStore.libraryStore
+                )
                 let applier = phoneGrowthApplier(choices: choices)
-                let summary = try await PhoneSamplePickup.pickUp(
-                    transport: transport,
-                    choices: choices,
-                    knownSampleIDs: { [libraryFeatureStore] in
-                        guard let rootPath = libraryFeatureStore.librarySettings.rootPath,
-                              let index = try? libraryFeatureStore.libraryStore.readOnlyCompleteIndex(
-                                  rootURL: URL(fileURLWithPath: rootPath)) else { return [] }
-                        return Set(index.samples.flatMap { [$0.id] + ($0.sampleUID.map { [$0] } ?? []) })
-                    },
-                    applyGrowth: applier.map { applier in { id, envelope in applier.apply(submissionId: id, envelope: envelope) } }
-                ) { draft in
+                let knownIDs: () -> Set<String> = { [libraryFeatureStore] in
+                    guard let rootPath = libraryFeatureStore.librarySettings.rootPath,
+                          let index = try? libraryFeatureStore.libraryStore.readOnlyCompleteIndex(
+                              rootURL: URL(fileURLWithPath: rootPath)) else { return [] }
+                    return Set(index.samples.flatMap { [$0.id] + ($0.sampleUID.map { [$0] } ?? []) })
+                }
+                let applyGrowthClosure: ((String, PhoneGrowthEnvelope) -> PhoneGrowthOutcome)? =
+                    applier.map { applier in { id, envelope in applier.apply(submissionId: id, envelope: envelope) } }
+                let createClosure: (CreateNativeSampleDraft) -> CreateNativeSampleOutcome = { [libraryMutationService, libraryFeatureStore] draft in
                     libraryMutationService.createNativeSample(
                         draft: draft,
                         rootPath: libraryFeatureStore.librarySettings.rootPath,
@@ -457,6 +462,37 @@ extension SpinLabAppState {
                         settings: libraryFeatureStore.librarySettings
                     )
                 }
+
+                var summary = PhonePickupSummary()
+                do {
+                    summary = try await PhoneSamplePickup.pickUpOperations(
+                        transport: opsTransport,
+                        rootURL: rootURL,
+                        libraryStore: libraryFeatureStore.libraryStore,
+                        libraryId: libraryId,
+                        choices: choices,
+                        knownSampleIDs: knownIDs,
+                        applyGrowth: applyGrowthClosure,
+                        create: createClosure
+                    )
+                } catch PhonePickupTransportError.unexpectedResponse(let msg) where msg == "status 404" {
+                    // Un-upgraded server without /api/desktop/ops: fall through to legacy /api/samples.
+                }
+
+                let legacySummary = try await PhoneSamplePickup.pickUp(
+                    transport: transport,
+                    choices: choices,
+                    knownSampleIDs: knownIDs,
+                    applyGrowth: applyGrowthClosure,
+                    create: createClosure
+                )
+                summary.created += legacySummary.created
+                summary.rejected.append(contentsOf: legacySummary.rejected)
+                summary.failed.append(contentsOf: legacySummary.failed)
+                summary.markFailures += legacySummary.markFailures
+                summary.held.append(contentsOf: legacySummary.held)
+                if let legacyIndex = legacySummary.lastIndex { summary.lastIndex = legacyIndex }
+
                 if let index = summary.lastIndex { applyExistingIndex(index) }
                 libraryFeatureStore.growthRevision += 1
                 heldPhoneSubmissions = summary.held

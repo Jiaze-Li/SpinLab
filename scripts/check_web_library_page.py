@@ -63,6 +63,12 @@ class _PageCheckServer(http.server.ThreadingHTTPServer):
     request_queue_size = 64
     daemon_threads = True
 
+    def handle_error(self, request: object, client_address: object) -> None:
+        _, exc, _ = sys.exc_info()
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
+            return
+        super().handle_error(request, client_address)
+
 
 def dump_dom(chrome: str, url: str, profile_dir: Path) -> str:
     completed = subprocess.run(

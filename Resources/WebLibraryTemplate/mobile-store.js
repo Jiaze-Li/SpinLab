@@ -1,0 +1,277 @@
+// Durable IndexedDB drafts + transactional immutable outbox + explicit receipt polling for SpinLab Mobile.
+(function () {
+  const DB_NAME = "spinlab-mobile-v1";
+  const DB_VERSION = 1;
+  const DRAFTS_STORE = "drafts";
+  const OUTBOX_STORE = "outbox";
+
+  let dbPromise = null;
+  let storageBlockedReason = null;
+
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("IndexedDB is not available in this browser."));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains(DRAFTS_STORE)) {
+          db.createObjectStore(DRAFTS_STORE, { keyPath: "pageKey" });
+        }
+        if (!db.objectStoreNames.contains(OUTBOX_STORE)) {
+          const outbox = db.createObjectStore(OUTBOX_STORE, { keyPath: "operation_id" });
+          outbox.createIndex("by_status", "status", { unique: false });
+          outbox.createIndex("by_created", "client_created_at", { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("Failed to open IndexedDB."));
+    }).catch((err) => {
+      storageBlockedReason = err?.message || "Local storage unavailable.";
+      dbPromise = null;
+      throw err;
+    });
+    return dbPromise;
+  }
+
+  async function requestPersistence() {
+    try {
+      if (navigator.storage?.persist) {
+        await navigator.storage.persist();
+      }
+    } catch {
+      // Best-effort only.
+    }
+  }
+
+  async function saveDraft(pageKey, data) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([DRAFTS_STORE], "readwrite");
+      tx.objectStore(DRAFTS_STORE).put({ pageKey, data, updatedAt: new Date().toISOString() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Could not save local draft."));
+      tx.onabort = () => reject(tx.error || new Error("Draft transaction aborted."));
+    });
+  }
+
+  async function loadDraft(pageKey) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([DRAFTS_STORE], "readonly");
+      const req = tx.objectStore(DRAFTS_STORE).get(pageKey);
+      req.onsuccess = () => resolve(req.result?.data ?? null);
+      req.onerror = () => reject(req.error || new Error("Could not read local draft."));
+    });
+  }
+
+  async function deleteDraft(pageKey) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([DRAFTS_STORE], "readwrite");
+      tx.objectStore(DRAFTS_STORE).delete(pageKey);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Could not clear local draft."));
+    });
+  }
+
+  async function confirmToOutbox(envelope, pageKey, summary) {
+    const hash = await window.SpinLabOpCrypto.computeOperationHash(envelope);
+    const now = new Date().toISOString();
+    const record = {
+      operation_id: envelope.operation_id,
+      kind: envelope.kind,
+      schema_version: envelope.schema_version,
+      target_library_id: envelope.target_library_id,
+      target: envelope.target ?? {},
+      baseline: envelope.baseline ?? {},
+      payload: envelope.payload ?? {},
+      operation_hash: hash,
+      client_created_at: envelope.client_created_at || now,
+      status: "local_confirmed",
+      receipt: null,
+      updated_at: now,
+      summary: summary || envelope.kind,
+    };
+
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction([OUTBOX_STORE, DRAFTS_STORE], "readwrite");
+      tx.objectStore(OUTBOX_STORE).put(record);
+      if (pageKey) {
+        tx.objectStore(DRAFTS_STORE).delete(pageKey);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Could not save confirmation locally."));
+      tx.onabort = () => reject(tx.error || new Error("Confirmation transaction aborted."));
+    });
+    return record;
+  }
+
+  async function listOutbox() {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([OUTBOX_STORE], "readonly");
+      const req = tx.objectStore(OUTBOX_STORE).getAll();
+      req.onsuccess = () => {
+        const list = (req.result || []).slice().sort((a, b) => (b.client_created_at || "").localeCompare(a.client_created_at || ""));
+        resolve(list);
+      };
+      req.onerror = () => reject(req.error || new Error("Could not read outbox."));
+    });
+  }
+
+  async function updateOutboxRecord(operationId, patch) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([OUTBOX_STORE], "readwrite");
+      const store = tx.objectStore(OUTBOX_STORE);
+      const getReq = store.get(operationId);
+      getReq.onsuccess = () => {
+        const existing = getReq.result;
+        if (!existing) return;
+        store.put({ ...existing, ...patch, updated_at: new Date().toISOString() });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Could not update outbox record."));
+    });
+  }
+
+  async function removeOutboxRecord(operationId) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([OUTBOX_STORE], "readwrite");
+      tx.objectStore(OUTBOX_STORE).delete(operationId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Could not remove outbox record."));
+    });
+  }
+
+  async function postOperation(record) {
+    const wireEnvelope = {
+      operation_id: record.operation_id,
+      kind: record.kind,
+      schema_version: record.schema_version,
+      target_library_id: record.target_library_id,
+      target: record.target,
+      baseline: record.baseline,
+      payload: record.payload,
+      operation_hash: record.operation_hash,
+      client_created_at: record.client_created_at,
+    };
+    const response = await fetch("./api/ops", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(wireEnvelope),
+    });
+    if (response.status === 409) {
+      const body = await response.json().catch(() => ({}));
+      await updateOutboxRecord(record.operation_id, {
+        status: "conflict",
+        receipt: { reason_code: body.error || "operation_id_hash_mismatch", message: "Operation ID conflict on server. Export JSON or create a new submission." },
+      });
+      return { ok: false, conflict: true, status: 409 };
+    }
+    if (!response.ok) {
+      throw new Error(`Server answered ${response.status}`);
+    }
+    const body = await response.json();
+    await updateOutboxRecord(record.operation_id, {
+      status: body.status || "accepted",
+      receipt: body.receipt || null,
+    });
+    return { ok: true, status: body.status || "accepted", body };
+  }
+
+  async function pollStatuses() {
+    let items;
+    try {
+      items = await listOutbox();
+    } catch {
+      return [];
+    }
+    const pollable = items.filter((item) => item.status === "accepted" || item.status === "held");
+    if (pollable.length === 0) return items;
+
+    for (let i = 0; i < pollable.length; i += 50) {
+      const chunk = pollable.slice(i, i + 50);
+      const ids = chunk.map((item) => encodeURIComponent(item.operation_id)).join(",");
+      try {
+        const res = await fetch(`./api/ops/status?ids=${ids}`, { cache: "no-store" });
+        if (!res.ok) continue;
+        const data = await res.json();
+        for (const op of data.operations || []) {
+          await updateOutboxRecord(op.operation_id, {
+            status: op.status,
+            receipt: op.receipt ?? null,
+          });
+        }
+      } catch {
+        // Offline or transient error: keep existing local state.
+      }
+    }
+    return listOutbox();
+  }
+
+  function exportJsonBlob(recordOrArray, filename) {
+    const jsonText = JSON.stringify(recordOrArray, null, 2);
+    const blob = new Blob([jsonText], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename || `spinlab-backup-${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function statusLabel(item) {
+    switch (item.status) {
+      case "local_confirmed":
+        return "Saved on phone (not uploaded)";
+      case "accepted":
+        return "Received by cloud (waiting for SpinLab)";
+      case "held":
+        return `Needs desktop confirmation${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "applied":
+        return `Saved in SpinLab${item.receipt?.applied_at ? ` (${item.receipt.applied_at.slice(0, 16).replace("T", " ")})` : ""}`;
+      case "rejected":
+        return `Rejected${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "discarded":
+        return "Discarded on desktop";
+      case "conflict":
+        return `Conflict${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      default:
+        return item.status;
+    }
+  }
+
+  function registerServiceWorker() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {
+        // SW registration failure does not block online form usage.
+      });
+    }
+  }
+
+  window.SpinLabMobileStore = {
+    requestPersistence,
+    saveDraft,
+    loadDraft,
+    deleteDraft,
+    confirmToOutbox,
+    listOutbox,
+    updateOutboxRecord,
+    removeOutboxRecord,
+    postOperation,
+    pollStatuses,
+    exportJsonBlob,
+    statusLabel,
+    registerServiceWorker,
+    getStorageBlockedReason: () => storageBlockedReason,
+  };
+})();

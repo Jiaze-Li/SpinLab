@@ -23,7 +23,11 @@ extension SpinLabAppState {
                 loadExistingDrawers()
                 heldPhoneSubmissions.removeAll { $0.id == held.id }
                 libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
-                markPhoneSubmissionReceived(held.submissionId)
+                if let unifiedOp = held.unifiedOperation {
+                    recordAndAckUnifiedHeld(op: unifiedOp, status: .applied, reasonCode: nil, message: "Applied after desktop confirmation.")
+                } else {
+                    markPhoneSubmissionReceived(held.submissionId)
+                }
                 return nil
             case let .held(reason):
                 problem = reason.message
@@ -40,7 +44,11 @@ extension SpinLabAppState {
     /// The user chose to drop it: nothing is applied; it is marked received so it stops coming back.
     func discardHeldPhoneSubmission(_ held: HeldPhoneSubmission) {
         heldPhoneSubmissions.removeAll { $0.id == held.id }
-        markPhoneSubmissionReceived(held.submissionId)
+        if let unifiedOp = held.unifiedOperation {
+            recordAndAckUnifiedHeld(op: unifiedOp, status: .discarded, reasonCode: held.reason.reasonCode, message: "Discarded on desktop.")
+        } else {
+            markPhoneSubmissionReceived(held.submissionId)
+        }
         libraryFeatureStore.libraryDrawerMessage = "Discarded the phone submission."
     }
 
@@ -48,5 +56,54 @@ extension SpinLabAppState {
         guard let token = KeychainPhoneAccessTokenStore().token() else { return }
         let transport = URLSessionPendingSampleTransport(token: token)
         Task { try? await transport.markReceived(submissionId: submissionId) }
+    }
+
+    private func recordAndAckUnifiedHeld(
+        op: PhonePendingOperation,
+        status: PhoneOperationAckStatus,
+        reasonCode: String?,
+        message: String
+    ) {
+        let iso = ISO8601DateFormatter()
+        let now = iso.string(from: Date())
+        if let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty {
+            let rootURL = URL(fileURLWithPath: path, isDirectory: true)
+            let entry = PhoneOpJournalEntry(
+                operationId: op.operationId,
+                operationHash: op.operationHash,
+                kind: op.kind,
+                status: status.rawValue,
+                reasonCode: reasonCode,
+                message: message,
+                recordedAt: now,
+                cloudAckedAt: nil
+            )
+            try? PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryFeatureStore.libraryStore)
+        }
+        guard let token = KeychainPhoneAccessTokenStore().token() else { return }
+        let transport = URLSessionPhoneOperationTransport(token: token)
+        let store = libraryFeatureStore.libraryStore
+        let rootPath = libraryFeatureStore.librarySettings.rootPath
+        Task {
+            try? await transport.ackOperation(
+                operationId: op.operationId,
+                status: status,
+                receipt: PhoneOperationReceipt(
+                    reasonCode: reasonCode,
+                    message: message,
+                    appliedAt: status == .applied ? now : nil,
+                    desktopVersion: AppVersion.current
+                )
+            )
+            if let rootPath, !rootPath.isEmpty {
+                let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
+                try? PhoneOpsJournal.markCloudAcked(
+                    rootURL: rootURL,
+                    operationId: op.operationId,
+                    ackedAt: iso.string(from: Date()),
+                    libraryStore: store
+                )
+            }
+        }
     }
 }

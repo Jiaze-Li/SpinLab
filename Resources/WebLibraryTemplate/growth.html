@@ -16,11 +16,14 @@
         <a class="new-sample-back" href="./">Library</a>
       </header>
 
+      <div id="storage-error" class="submit-status error" role="alert" hidden></div>
+
       <form id="growth-page-form" class="new-sample-form" autocomplete="off" novalidate>
         <div id="growth-page-fields"></div>
         <div id="submit-status" class="submit-status" role="status" aria-live="polite"></div>
         <div class="submit-row">
           <button type="submit" id="submit-button" class="submit-button">Submit</button>
+          <button type="button" id="export-draft-button" class="another-button" hidden>Export JSON</button>
         </div>
       </form>
       <section id="recent" class="field-group" hidden>
@@ -29,6 +32,8 @@
       </section>
     </main>
     <script src="./growth-form.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./op-crypto.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./mobile-store.js?v=__ASSET_VERSION__" defer></script>
     <script src="./growth.js?v=__ASSET_VERSION__" defer></script>
   </body>
 </html>
