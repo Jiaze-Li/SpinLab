@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:08:52.419Z",
+  "updatedAt": "2026-12-03T12:14:31.691Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -9,7 +9,7 @@
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
     "current": "Record the reference-bridge decision and the request for import-time missing-data warnings",
-    "next": "导入实验数据时让软件自动检查缺测并提醒，同时修好 XY 通道顺序和参考样品那组数据的读取",
+    "next": "做映射式标准化时让缺任一路数据的文件直接转换失败，另需决定读反的那组 XY 是否先单独修",
     "history": [
       {
         "at": "2026-12-03T00:07:12+08:00",
