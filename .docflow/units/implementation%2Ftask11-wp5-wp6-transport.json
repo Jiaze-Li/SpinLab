@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T03:16:48.887Z",
+  "updatedAt": "2026-12-03T09:26:19.047Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "Report what real DAT and LVM files prove and propose a mapping-based standardization",
+    "current": "Correct the audit: the LVM header does name all columns of the 21-column files",
     "next": "等你确认三处疑似错误结果和审计里的待确认问题，再决定是否先修错误并开始标准化实施",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-03T11:07:35+08:00",
         "text": "docs(task11): scope PR 255 to read-only measurement semantics audit"
+      },
+      {
+        "at": "2026-12-03T17:26:04+08:00",
+        "text": "Report what real DAT and LVM files prove and propose a mapping-based standardization"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-03T11:07:35+08:00",
         "message": "Report what real DAT and LVM files prove and propose a mapping-based standardization"
+      },
+      {
+        "sha": "684804fb4ace4435a4360bac4a6349d4b9f75023",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T17:26:04+08:00",
+        "message": "Correct the audit: the LVM header does name all columns of the 21-column files"
       }
     ],
     "pr": {
