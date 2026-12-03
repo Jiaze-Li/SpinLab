@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-03T13:48:41.986Z",
+  "task": {
+    "id": "implementation/task11-p2a-measurement-foundation",
+    "branch": "implementation/task11-p2a-measurement-foundation",
+    "title": "implementation/task11-p2a-measurement-foundation",
+    "task": "Development branch: implementation/task11-p2a-measurement-foundation",
+    "started": "2026-12-03T21:48:27+08:00",
+    "status": "In progress",
+    "current": "docs(task11-p2a): dispatch measurement foundation implementation",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6b34119c99f4389de791cf72f7284d24222cc10e",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-03T21:48:27+08:00",
+        "message": "docs(task11-p2a): dispatch measurement foundation implementation"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
