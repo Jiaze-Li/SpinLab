@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T09:26:24.008Z",
+  "updatedAt": "2026-12-03T09:36:24.491Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -9,7 +9,7 @@
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
     "current": "Correct the audit: the LVM header does name all columns of the 21-column files",
-    "next": "等你确认三处疑似错误结果和审计里的待确认问题，再决定是否先修错误并开始标准化实施",
+    "next": "等你看本机确认材料后回答 XY 两路信号、21 列两组和三桥接线三个问题",
     "history": [
       {
         "at": "2026-12-03T00:07:12+08:00",
