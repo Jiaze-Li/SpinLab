@@ -61,7 +61,7 @@ struct PhoneHeldSubmissionsSheetView: View {
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             Text(held.reason.message).font(WorkbenchUIStyle.controlValueFont).fixedSize(horizontal: false, vertical: true)
                             if let result = held.resultDetail {
-                                Text("Sample: \(result.sampleUID) · Current: \(formatResultValue(result.currentValue, unit: result.unit)) · Phone baseline: \(formatResultValue(result.baselineValue, unit: result.unit)) · Requested: \(formatResultValue(result.requestedValue, unit: result.unit))")
+                                Text("Sample: \(result.sampleUID) · Current: \(formatResultValue(result.currentValue, unit: result.unit)) · Phone baseline: \(formatResultValue(result.baselineValue, unit: result.phoneUnit)) · Requested: \(formatResultValue(result.requestedValue, unit: result.phoneUnit))")
                                     .font(WorkbenchUIStyle.controlHintFont)
                                     .fixedSize(horizontal: false, vertical: true)
                             } else {

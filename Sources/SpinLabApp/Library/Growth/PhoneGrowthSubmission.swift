@@ -113,6 +113,8 @@ struct PhoneHeldResultDetail: Equatable, Sendable {
     var requestedValue: Double?
     var unit: String
     var qualifier: String
+    var phoneUnit: String = ""
+    var phoneQualifier: String = ""
 }
 
 struct HeldPhoneSubmission: Equatable, Sendable, Identifiable {

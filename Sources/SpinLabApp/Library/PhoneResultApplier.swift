@@ -112,7 +112,9 @@ struct PhoneResultApplier {
             baselineValue: expectedValue,
             requestedValue: requestedValue,
             unit: definition.unit,
-            qualifier: definition.qualifier
+            qualifier: definition.qualifier,
+            phoneUnit: expectedUnit,
+            phoneQualifier: expectedQualifier
         )
 
         if decision == .normal {
@@ -129,7 +131,10 @@ struct PhoneResultApplier {
                     detail
                 )
             }
-        } else if let confirmedDetail {
+        } else {
+            guard let confirmedDetail else {
+                return .failed("Missing confirmation snapshot for resultSet.")
+            }
             let confirmedNameChanged = !confirmedDetail.definitionName.isEmpty && confirmedDetail.definitionName != definition.name
             if confirmedNameChanged || confirmedDetail.unit != definition.unit || confirmedDetail.qualifier != definition.qualifier {
                 return .held(
@@ -141,7 +146,7 @@ struct PhoneResultApplier {
             }
         }
 
-        let expectedForWrite = (decision == .confirmed) ? (confirmedDetail?.currentValue ?? expectedValue) : expectedValue
+        let expectedForWrite: Double? = (decision == .confirmed) ? confirmedDetail!.currentValue : expectedValue
         let phoneOp = AppliedPhoneOperation(
             operationId: op.operationId,
             operationHash: op.operationHash,
@@ -177,7 +182,9 @@ struct PhoneResultApplier {
                 baselineValue: expectedValue,
                 requestedValue: requestedValue,
                 unit: definition.unit,
-                qualifier: definition.qualifier
+                qualifier: definition.qualifier,
+                phoneUnit: expectedUnit,
+                phoneQualifier: expectedQualifier
             )
             return .held(
                 .staleResultValue(currentValue: refreshedDetail.currentValue, baselineValue: expectedValue),

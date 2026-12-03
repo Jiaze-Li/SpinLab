@@ -457,6 +457,72 @@ struct PhoneResultWritebackTests {
         #expect(defReason.reasonCode == "definitionChanged")
     }
 
+    @Test("Desktop confirm preserves nil seen currentValue without falling back to phone baseline, and keeps separate phone/desktop units")
+    func desktopConfirmPreservesNilAndSeparateUnits() throws {
+        let (rootURL, store, libraryId, sample, def) = try makeV2Library()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        // Desktop changes unit from Ω to kΩ while sample slot is empty (nil)
+        let service = LibraryResultService(libraryStore: store)
+        try service.updateDefinition(
+            definitionID: def.definitionID,
+            name: "Rxx",
+            unit: "kΩ",
+            qualifier: "300 K",
+            confirmedMeaningChange: true,
+            rootURL: rootURL
+        )
+
+        let phoneOp = makeResultOp(
+            id: "op-nil-unit-1",
+            hash: "sha256:nilunit1",
+            libraryId: libraryId,
+            sampleUID: "smp_11111111111141118111111111111111",
+            definitionID: def.definitionID,
+            expectedValue: 5.0,
+            expectedName: "Rxx",
+            expectedUnit: "Ω",
+            newValue: 520.0
+        )
+        let applier = PhoneResultApplier(rootURL: rootURL, store: store)
+        guard case let .held(reason, heldDetail) = applier.apply(op: phoneOp, decision: .normal),
+              let seenEmptyDetail = heldDetail else {
+            Issue.record("Expected definitionChanged hold")
+            return
+        }
+        #expect(reason.reasonCode == "definitionChanged")
+        #expect(seenEmptyDetail.currentValue == nil)
+        #expect(seenEmptyDetail.phoneUnit == "Ω")
+        #expect(seenEmptyDetail.unit == "kΩ")
+
+        // Missing confirmedDetail must fail closed instead of falling back to expectedValue
+        let missingSnapOutcome = applier.apply(op: phoneOp, decision: .confirmed, confirmedDetail: nil)
+        guard case .failed = missingSnapOutcome else {
+            Issue.record("Expected fail-closed when confirmedDetail is nil")
+            return
+        }
+
+        // Desktop fills 99.0 after the held sheet showed currentValue == nil
+        try service.setValue(
+            sample: sample,
+            definitionID: def.definitionID,
+            newValue: 99.0,
+            expectedCurrent: nil,
+            rootURL: rootURL
+        )
+        let reheld = applier.apply(op: phoneOp, decision: .confirmed, confirmedDetail: seenEmptyDetail)
+        guard case let .held(reheldReason, refreshed) = reheld else {
+            Issue.record("Expected confirm with seen nil to re-hold when disk became 99.0")
+            return
+        }
+        #expect(reheldReason.reasonCode == "staleValue")
+        #expect(refreshed?.currentValue == 99.0)
+        #expect(refreshed?.phoneUnit == "Ω")
+        #expect(refreshed?.unit == "kΩ")
+        let disk = try readSampleFromDisk(store: store, rootURL: rootURL, sampleUID: "smp_11111111111141118111111111111111")
+        #expect(disk.results?[def.definitionID]?.value == 99.0)
+    }
+
     @Test("appliedPhoneOps survives updateSample and restoreSampleFromTrash, and trashed sample replay never resurrects")
     func appliedPhoneOpsPreservedAcrossPaths() async throws {
         let (rootURL, store, libraryId, _, def) = try makeV2Library()
