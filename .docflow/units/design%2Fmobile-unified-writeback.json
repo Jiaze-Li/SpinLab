@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T03:00:38.629Z",
+  "updatedAt": "2026-12-03T03:05:09.409Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
@@ -8,12 +8,16 @@
     "task": "Development branch: design/mobile-unified-writeback",
     "started": "2026-12-03T10:08:01+08:00",
     "status": "In progress",
-    "current": "Complete SpinLab Mobile unified write-back and durable field records design",
+    "current": "Address design review feedback on op retention, full hash, offline shell, and Notes freeze",
     "next": "Review the unified write-back design draft in PR #256 and confirm phasing, V1 Result/Notes scope, access control split, and Notes migration timing",
     "history": [
       {
         "at": "2026-12-03T10:59:43+08:00",
         "text": "docs: open mobile unified write-back design review"
+      },
+      {
+        "at": "2026-12-03T11:04:32+08:00",
+        "text": "Complete SpinLab Mobile unified write-back and durable field records design"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "design/mobile-unified-writeback",
         "timestamp": "2026-12-03T10:59:43+08:00",
         "message": "Complete SpinLab Mobile unified write-back and durable field records design"
+      },
+      {
+        "sha": "9ee693d7421721dd1fed67e94cbc2176e9b4c2f4",
+        "branch": "design/mobile-unified-writeback",
+        "timestamp": "2026-12-03T11:04:32+08:00",
+        "message": "Address design review feedback on op retention, full hash, offline shell, and Notes freeze"
       }
     ],
     "pr": {
