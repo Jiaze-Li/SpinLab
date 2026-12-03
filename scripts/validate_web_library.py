@@ -25,6 +25,7 @@ WEB_TEMPLATE_FILES = [
     "app-search.js",
     "app-notes-report.js",
     "app.js",
+    "app-results.js",
     "new-sample.html",
     "new-sample.css",
     "growth-form.js",
