@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-02T16:09:26.559Z",
+  "updatedAt": "2026-12-03T02:00:17.264Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,12 +8,16 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "docs(task11): require format-independent scientific dataset contracts in WP5-WP6",
+    "current": "docs(task11): scope PR 255 to read-only measurement semantics audit",
     "next": "",
     "history": [
       {
         "at": "2026-12-03T00:07:12+08:00",
         "text": "docs(task11): authorize WP5-WP6 transport implementation"
+      },
+      {
+        "at": "2026-12-03T10:00:06+08:00",
+        "text": "docs(task11): require format-independent scientific dataset contracts in WP5-WP6"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-03T00:07:12+08:00",
         "message": "docs(task11): require format-independent scientific dataset contracts in WP5-WP6"
+      },
+      {
+        "sha": "b891bab733f3bed8a191bd2ddb67feaf275718d7",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T10:00:06+08:00",
+        "message": "docs(task11): scope PR 255 to read-only measurement semantics audit"
       }
     ],
     "pr": {
