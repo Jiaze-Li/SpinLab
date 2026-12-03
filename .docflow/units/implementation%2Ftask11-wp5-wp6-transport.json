@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T11:47:15.030Z",
+  "updatedAt": "2026-12-03T11:55:41.591Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -9,7 +9,7 @@
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
     "current": "Record the decision that XY channel order follows the file name",
-    "next": "XY 通道顺序已定为跟随文件名，等你回答 3ω 两组数据和三个桥接线两个问题",
+    "next": "并联测试的那批 3ω 数据先放下，等你回答三个桥接线的问题",
     "history": [
       {
         "at": "2026-12-03T00:07:12+08:00",
