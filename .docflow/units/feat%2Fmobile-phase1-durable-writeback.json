@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:11:24.452Z",
+  "updatedAt": "2026-12-03T13:26:45.082Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/mobile-phase1-durable-writeback",
     "started": "2026-12-03T20:37:23+08:00",
     "status": "In progress",
-    "current": "Implement Phase 1 mobile durable write-back and unified desktop pickup",
+    "current": "Fix Phase 1 duplicate submit, draft baseline binding, library switch race, and held ACK safety",
     "next": "在 Draft PR #258 与配套 PR #2 上完成人工验收，随后授权进入 review",
     "history": [
       {
         "at": "2026-12-03T21:07:24+08:00",
         "text": "docs: authorize Phase 1 mobile durable write-back implementation scope"
+      },
+      {
+        "at": "2026-12-03T21:21:24+08:00",
+        "text": "Implement Phase 1 mobile durable write-back and unified desktop pickup"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/mobile-phase1-durable-writeback",
         "timestamp": "2026-12-03T21:07:24+08:00",
         "message": "Implement Phase 1 mobile durable write-back and unified desktop pickup"
+      },
+      {
+        "sha": "6c0adfbcefc09bcfbe5bbfa1b9361215a04b65d6",
+        "branch": "feat/mobile-phase1-durable-writeback",
+        "timestamp": "2026-12-03T21:21:24+08:00",
+        "message": "Fix Phase 1 duplicate submit, draft baseline binding, library switch race, and held ACK safety"
       }
     ],
     "pr": {
