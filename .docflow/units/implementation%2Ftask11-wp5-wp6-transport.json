@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:14:31.691Z",
+  "updatedAt": "2026-12-03T12:18:21.839Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "Record the reference-bridge decision and the request for import-time missing-data warnings",
+    "current": "Decide that a missing configured channel fails the conversion under mapping",
     "next": "做映射式标准化时让缺任一路数据的文件直接转换失败，另需决定读反的那组 XY 是否先单独修",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-03T20:08:28+08:00",
         "text": "Set aside the parallel-instrument 3w files as likely unusable"
+      },
+      {
+        "at": "2026-12-03T20:18:09+08:00",
+        "text": "Record the reference-bridge decision and the request for import-time missing-data warnings"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-03T20:08:28+08:00",
         "message": "Record the reference-bridge decision and the request for import-time missing-data warnings"
+      },
+      {
+        "sha": "4264dca47d8742349b2466b6ba7b24eb545b5bb7",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T20:18:09+08:00",
+        "message": "Decide that a missing configured channel fails the conversion under mapping"
       }
     ],
     "pr": {
