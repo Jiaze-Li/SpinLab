@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:25:56.634Z",
+  "updatedAt": "2026-12-03T12:41:47.009Z",
   "task": {
     "id": "implementation/task11-p1-parser-fidelity",
     "branch": "implementation/task11-p1-parser-fidelity",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T17:19:07+08:00",
     "status": "In progress",
     "current": "Block mixed-width LVM truncation, restrict DAT 41->23 omission, and parse 2-segment LVM headers",
-    "next": "Review updated Draft PR #257 (HEAD ed7287e4) for Task 11 P1 parser fidelity",
+    "next": "Review updated Draft PR #257 (HEAD 79291ef1) for Task 11 P1 parser fidelity",
     "history": [
       {
         "at": "2026-12-03T17:36:27+08:00",
