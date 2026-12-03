@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T16:44:47.117Z",
+  "updatedAt": "2026-12-03T16:50:46.854Z",
   "task": {
     "id": "feat/mobile-phase2-result-writeback",
     "branch": "feat/mobile-phase2-result-writeback",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T23:33:08+08:00",
     "status": "In progress",
     "current": "Preserve nil seen baseline on desktop confirm and show separate phone/desktop units",
-    "next": "Re-accept Draft PR #261 P1 fixes and authorize Ready for review when ready",
+    "next": "PR #261 is READY; review and authorize merge when ready",
     "history": [
       {
         "at": "2026-12-03T23:49:38+08:00",
