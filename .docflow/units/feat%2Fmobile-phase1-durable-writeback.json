@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:37:53.133Z",
+  "updatedAt": "2026-12-03T13:11:15.853Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/mobile-phase1-durable-writeback",
     "started": "2026-12-03T20:37:23+08:00",
     "status": "In progress",
-    "current": "docs: authorize Phase 1 mobile durable write-back implementation scope",
+    "current": "Implement Phase 1 mobile durable write-back and unified desktop pickup",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-03T21:07:24+08:00",
+        "text": "docs: authorize Phase 1 mobile durable write-back implementation scope"
+      }
+    ],
     "commits": [
       {
         "sha": "8788a71f72a87d82a4950f1a87684c512fe6df41",
         "branch": "feat/mobile-phase1-durable-writeback",
         "timestamp": "2026-12-03T20:37:23+08:00",
         "message": "docs: authorize Phase 1 mobile durable write-back implementation scope"
+      },
+      {
+        "sha": "d6f74ed332d6026132b4774b5ea2dc36800017c1",
+        "branch": "feat/mobile-phase1-durable-writeback",
+        "timestamp": "2026-12-03T21:07:24+08:00",
+        "message": "Implement Phase 1 mobile durable write-back and unified desktop pickup"
       }
     ],
     "pr": {
