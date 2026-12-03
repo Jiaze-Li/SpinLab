@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:18:28.583Z",
+  "updatedAt": "2026-12-03T12:21:33.099Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -9,7 +9,7 @@
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
     "current": "Decide that a missing configured channel fails the conversion under mapping",
-    "next": "做映射式标准化时让缺任一路数据的文件直接转换失败，另需决定读反的那组 XY 是否先单独修",
+    "next": "验收收口后的审计文档，之后再决定映射实施以及读反的那组 XY 是否先单独修",
     "history": [
       {
         "at": "2026-12-03T00:07:12+08:00",
