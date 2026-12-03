@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:37:35.625Z",
+  "updatedAt": "2026-12-03T12:37:53.133Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
@@ -19,7 +19,14 @@
         "message": "docs: authorize Phase 1 mobile durable write-back implementation scope"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 258,
+      "state": "open",
+      "title": "feat(mobile-phase1): durable field records and unified write-back foundation",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/258",
+      "merged": false,
+      "updatedAt": "2026-12-03T12:37:42Z"
+    },
     "completed": null,
     "outcome": null
   }
