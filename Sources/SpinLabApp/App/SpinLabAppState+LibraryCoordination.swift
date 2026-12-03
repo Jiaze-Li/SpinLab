@@ -504,19 +504,23 @@ extension SpinLabAppState {
                 }
 
                 if verifyTargetLibrary() == nil {
-                    let legacySummary = try await PhoneSamplePickup.pickUp(
-                        transport: transport,
-                        choices: choices,
-                        knownSampleIDs: knownIDs,
-                        applyGrowth: applyGrowthClosure,
-                        create: createClosure
-                    )
-                    summary.created += legacySummary.created
-                    summary.rejected.append(contentsOf: legacySummary.rejected)
-                    summary.failed.append(contentsOf: legacySummary.failed)
-                    summary.markFailures += legacySummary.markFailures
-                    summary.held.append(contentsOf: legacySummary.held)
-                    if let legacyIndex = legacySummary.lastIndex { summary.lastIndex = legacyIndex }
+                    do {
+                        let legacySummary = try await PhoneSamplePickup.pickUp(
+                            transport: transport,
+                            choices: choices,
+                            knownSampleIDs: knownIDs,
+                            applyGrowth: applyGrowthClosure,
+                            create: createClosure
+                        )
+                        summary.created += legacySummary.created
+                        summary.rejected.append(contentsOf: legacySummary.rejected)
+                        summary.failed.append(contentsOf: legacySummary.failed)
+                        summary.markFailures += legacySummary.markFailures
+                        summary.held.append(contentsOf: legacySummary.held)
+                        if let legacyIndex = legacySummary.lastIndex { summary.lastIndex = legacyIndex }
+                    } catch {
+                        summary.failed.append("Legacy queue: \(error.localizedDescription)")
+                    }
                 }
 
                 guard verifyTargetLibrary() == nil else { return }
