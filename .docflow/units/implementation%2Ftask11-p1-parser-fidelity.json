@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:41:55.972Z",
+  "updatedAt": "2026-12-03T12:49:50.954Z",
   "task": {
     "id": "implementation/task11-p1-parser-fidelity",
     "branch": "implementation/task11-p1-parser-fidelity",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T17:19:07+08:00",
     "status": "In progress",
     "current": "Reject any truncated non-empty LVM columns uniformly without +5 threshold",
-    "next": "Review updated Draft PR #257 (HEAD 79291ef1) for Task 11 P1 parser fidelity",
+    "next": "Merge PR #257 after human confirmation",
     "history": [
       {
         "at": "2026-12-03T17:36:27+08:00",
