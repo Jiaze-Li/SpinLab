@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:54:56.485Z",
+  "updatedAt": "2026-12-03T12:55:09.199Z",
   "task": {
     "id": "implementation/task11-p1-parser-fidelity",
     "branch": "implementation/task11-p1-parser-fidelity",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T17:19:07+08:00",
     "status": "Completed",
     "current": "Reject any truncated non-empty LVM columns uniformly without +5 threshold",
-    "next": "Merge PR #257 after human confirmation",
+    "next": "",
     "history": [
       {
         "at": "2026-12-03T17:36:27+08:00",
