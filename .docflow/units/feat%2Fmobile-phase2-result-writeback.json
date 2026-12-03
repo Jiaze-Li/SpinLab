@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T16:08:33.208Z",
+  "updatedAt": "2026-12-03T16:29:22.920Z",
   "task": {
     "id": "feat/mobile-phase2-result-writeback",
     "branch": "feat/mobile-phase2-result-writeback",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/mobile-phase2-result-writeback",
     "started": "2026-12-03T23:33:08+08:00",
     "status": "In progress",
-    "current": "Register app-results.js in web library validator template list",
+    "current": "Switch to PN100 - MgO via selectSample in mobile Result E2E harness",
     "next": "Review Draft PR #261 and authorize Ready for review when ready",
     "history": [
       {
@@ -18,6 +18,18 @@
       {
         "at": "2026-12-04T00:00:50+08:00",
         "text": "Add Mobile Sample Result entry, disk projection, and atomic desktop write-back"
+      },
+      {
+        "at": "2026-12-04T00:11:20+08:00",
+        "text": "Register app-results.js in web library validator template list"
+      },
+      {
+        "at": "2026-12-04T00:15:06+08:00",
+        "text": "Fix P1 draft baseline, outbox preservation, definition name check, and conflict confirm guard"
+      },
+      {
+        "at": "2026-12-04T00:22:21+08:00",
+        "text": "Fix sample row selector in mobile Result E2E harness"
       }
     ],
     "commits": [
@@ -38,6 +50,24 @@
         "branch": "feat/mobile-phase2-result-writeback",
         "timestamp": "2026-12-04T00:00:50+08:00",
         "message": "Register app-results.js in web library validator template list"
+      },
+      {
+        "sha": "3ef66ab1d0b2272054182a80261b7341d0beff61",
+        "branch": "feat/mobile-phase2-result-writeback",
+        "timestamp": "2026-12-04T00:11:20+08:00",
+        "message": "Fix P1 draft baseline, outbox preservation, definition name check, and conflict confirm guard"
+      },
+      {
+        "sha": "28390b8fff942fe0158000849f44c634bd35508d",
+        "branch": "feat/mobile-phase2-result-writeback",
+        "timestamp": "2026-12-04T00:15:06+08:00",
+        "message": "Fix sample row selector in mobile Result E2E harness"
+      },
+      {
+        "sha": "60f40f01ec79e2a10cca401dd9dc8db1ccf5d814",
+        "branch": "feat/mobile-phase2-result-writeback",
+        "timestamp": "2026-12-04T00:22:21+08:00",
+        "message": "Switch to PN100 - MgO via selectSample in mobile Result E2E harness"
       }
     ],
     "pr": {
