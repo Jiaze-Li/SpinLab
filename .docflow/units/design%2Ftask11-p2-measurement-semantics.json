@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:18:50.548Z",
+  "updatedAt": "2026-12-03T13:19:02.551Z",
   "task": {
     "id": "design/task11-p2-measurement-semantics",
     "branch": "design/task11-p2-measurement-semantics",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T21:01:05+08:00",
     "status": "In progress",
     "current": "Add Task 11 P2 measurement semantics and mapping design",
-    "next": "",
+    "next": "Review the Task 11 P2 measurement semantics design in PR #259 and confirm RT scientific questions before starting P2a implementation.",
     "history": [
       {
         "at": "2026-12-03T21:18:10+08:00",
