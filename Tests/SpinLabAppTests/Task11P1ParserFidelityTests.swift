@@ -116,32 +116,34 @@ struct Task11P1ParserFidelityTests {
         }
     }
 
-    @Test("P1-AC2: mixed-width LVM (11, 11, 21) is blocked from silent truncation in V2 and V1")
+    @Test("P1-AC2: mixed-width LVM (11/11/12, 11/11/14, 11/11/21) is blocked from silent truncation in V2 and V1")
     func mixedWidth11And21Blocked() throws {
         let header = "Field 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_HFrequency_after is zurichField 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_H"
-        let content = "\(header)\n\nTableau:\n\(makeRow(11, start: 0.1))\n\(makeRow(11, start: 0.2))\n\(makeRow(21, start: 0.3))\n"
-        let url = try writeTempFile(name: "mixed_11_21_293K.lvm", content: content)
-        defer { cleanup(url) }
+        for extraWidth in [12, 14, 21] {
+            let content = "\(header)\n\nTableau:\n\(makeRow(11, start: 0.1))\n\(makeRow(11, start: 0.2))\n\(makeRow(extraWidth, start: 0.3))\n"
+            let url = try writeTempFile(name: "mixed_11_\(extraWidth)_293K.lvm", content: content)
+            defer { cleanup(url) }
 
-        let loaded = try ZurichLVMLoader().load(fileURL: url)
-        #expect(loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
+            let loaded = try ZurichLVMLoader().load(fileURL: url)
+            #expect(loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
 
-        let bytes = try Data(contentsOf: url)
-        do {
-            _ = try ZurichLVMStandardizationAdapter().standardize(sourceBytes: bytes, originalFileName: "mixed.lvm")
-            Issue.record("Expected ZurichLVMStandardizationAdapter to reject mixed 11/21-column LVM")
-        } catch let rejected as StandardizationRejected {
-            #expect(rejected.code == "unsupported_layout")
-        }
+            let bytes = try Data(contentsOf: url)
+            do {
+                _ = try ZurichLVMStandardizationAdapter().standardize(sourceBytes: bytes, originalFileName: "mixed_\(extraWidth).lvm")
+                Issue.record("Expected ZurichLVMStandardizationAdapter to reject mixed 11/\(extraWidth)-column LVM")
+            } catch let rejected as StandardizationRejected {
+                #expect(rejected.code == "unsupported_layout")
+            }
 
-        #expect(throws: ThreeOmegaLVMParser.ParseError.self) {
-            _ = try ThreeOmegaLVMParser().parse(fileURL: url, temperatureOverride: 293, kindOverride: .fieldSweep)
-        }
-        #expect(throws: IVLVMParser.ParseError.self) {
-            _ = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293, fieldOverride: 0)
-        }
-        #expect(throws: XYRotationLVMParser.ParseError.self) {
-            _ = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 293)
+            #expect(throws: ThreeOmegaLVMParser.ParseError.self) {
+                _ = try ThreeOmegaLVMParser().parse(fileURL: url, temperatureOverride: 293, kindOverride: .fieldSweep)
+            }
+            #expect(throws: IVLVMParser.ParseError.self) {
+                _ = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293, fieldOverride: 0)
+            }
+            #expect(throws: XYRotationLVMParser.ParseError.self) {
+                _ = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 293)
+            }
         }
     }
 

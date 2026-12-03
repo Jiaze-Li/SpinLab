@@ -138,11 +138,11 @@ struct ZurichLVMLoader {
                 columnKey: "col\(Self.maximumColumnCount)",
                 rowIndex: nil
             ))
-        } else if maxObservedWidth > Self.maximumColumnCount && maxObservedWidth >= columnCount + 5 {
+        } else if maxObservedWidth > columnCount {
             diagnostics.append(MeasurementDiagnostic(
                 code: "layout.unsupportedLayout",
-                message: "Detected mixed-width rows up to \(maxObservedWidth) data columns in a \(columnCount)-column file (supported for analysis: \(Self.maximumColumnCount)); extra columns cannot be silently truncated or analyzed.",
-                columnKey: "col\(Self.maximumColumnCount)",
+                message: "Detected mixed-width rows up to \(maxObservedWidth) non-empty data columns in a \(columnCount)-column file (supported for analysis: \(Self.maximumColumnCount)); extra non-empty columns cannot be silently truncated or analyzed.",
+                columnKey: "col\(columnCount)",
                 rowIndex: nil
             ))
         }
