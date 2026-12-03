@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T11:55:41.591Z",
+  "updatedAt": "2026-12-03T11:55:47.147Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "Record the decision that XY channel order follows the file name",
+    "current": "Set aside the parallel-instrument 3w files as likely unusable",
     "next": "并联测试的那批 3ω 数据先放下，等你回答三个桥接线的问题",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-03T19:46:53+08:00",
         "text": "Correct the audit: the LVM header does name all columns of the 21-column files"
+      },
+      {
+        "at": "2026-12-03T19:55:30+08:00",
+        "text": "Record the decision that XY channel order follows the file name"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-03T19:46:53+08:00",
         "message": "Record the decision that XY channel order follows the file name"
+      },
+      {
+        "sha": "342ed5824073c4b43d6c3ef8a437f0a76a059836",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T19:55:30+08:00",
+        "message": "Set aside the parallel-instrument 3w files as likely unusable"
       }
     ],
     "pr": {
