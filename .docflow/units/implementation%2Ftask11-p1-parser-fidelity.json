@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T09:19:43.367Z",
+  "updatedAt": "2026-12-03T09:39:57.433Z",
   "task": {
     "id": "implementation/task11-p1-parser-fidelity",
     "branch": "implementation/task11-p1-parser-fidelity",
@@ -8,15 +8,26 @@
     "task": "Development branch: implementation/task11-p1-parser-fidelity",
     "started": "2026-12-03T17:19:07+08:00",
     "status": "In progress",
-    "current": "docs(task11): dispatch independent parser fidelity implementation",
+    "current": "Preserve DAT and LVM parser fidelity, block undeclared 21-col layouts, and bump to v6.15.1",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-03T17:36:27+08:00",
+        "text": "docs(task11): dispatch independent parser fidelity implementation"
+      }
+    ],
     "commits": [
       {
         "sha": "5f8a8940282439cbb8ce62915537532fcfd19161",
         "branch": "implementation/task11-p1-parser-fidelity",
         "timestamp": "2026-12-03T17:19:07+08:00",
         "message": "docs(task11): dispatch independent parser fidelity implementation"
+      },
+      {
+        "sha": "87ecb7f8620ed2a58cb0c79202d596fc96639444",
+        "branch": "implementation/task11-p1-parser-fidelity",
+        "timestamp": "2026-12-03T17:36:27+08:00",
+        "message": "Preserve DAT and LVM parser fidelity, block undeclared 21-col layouts, and bump to v6.15.1"
       }
     ],
     "pr": {
