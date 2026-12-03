@@ -58,7 +58,12 @@ def batch_prefix_entries(rules_book_dir: Path) -> list[dict[str, Any]]:
 
 
 def build_new_sample_form(
-    rules_book_dir: Path, schema_path: Path | None = None, growth_projection: dict[str, Any] | None = None
+    rules_book_dir: Path,
+    schema_path: Path | None = None,
+    growth_projection: dict[str, Any] | None = None,
+    library_id: str | None = None,
+    exported_at: str | None = None,
+    publish_version: str | None = None,
 ) -> dict[str, Any]:
     """Options for the phone New Sample page, read from the Rules Book (the only copy of these lists)."""
     registry = read_json(rules_book_dir / "library_import_rules.json").get("registry", {})
@@ -109,7 +114,27 @@ def build_new_sample_form(
     if growth_projection is not None:
         form["growthContract"] = 2
         form["growthForms"] = growth_projection["forms"]
+    if library_id is not None:
+        form["libraryId"] = library_id
+    if exported_at is not None:
+        form["exportedAt"] = exported_at
+    if publish_version is not None:
+        form["publishVersion"] = publish_version
     return form
+
+
+def load_library_identity(library_root: Path) -> str | None:
+    """Reads the stable Library UUID from `_spinlab/library_identity.json` if present."""
+    path = library_root / "_spinlab" / "library_identity.json"
+    if not path.exists():
+        return None
+    data = read_json(path)
+    if not isinstance(data, dict) or data.get("schemaVersion") != 1:
+        raise RuntimeError(f"Unsupported library_identity.json in {path}")
+    lib_id = data.get("libraryId")
+    if not isinstance(lib_id, str) or not lib_id.strip():
+        raise RuntimeError(f"Missing libraryId in {path}")
+    return lib_id.strip()
 
 
 GROWTH_PROJECTION_NAME = "growth_projection.json"
@@ -138,6 +163,9 @@ def build_library_export(
     asset_records: list[AssetRecord],
     source_root: Path,
     growth_projection: dict[str, Any] | None = None,
+    library_id: str | None = None,
+    exported_at: str | None = None,
+    publish_version: str | None = None,
 ) -> dict[str, Any]:
     batches = index.get("batches", [])
     samples = index.get("samples", [])
@@ -172,8 +200,14 @@ def build_library_export(
 
     export = {
         "schemaVersion": 1,
+        "libraryId": library_id,
+        "exportedAt": exported_at,
+        "publishVersion": publish_version,
         "sourceSummary": {
             "sourceRootName": source_root.name,
+            "libraryId": library_id,
+            "exportedAt": exported_at,
+            "publishVersion": publish_version,
             "indexVersion": index.get("version", 1),
             "indexCreatedAt": index.get("createdAt"),
             "indexUpdatedAt": index.get("updatedAt"),

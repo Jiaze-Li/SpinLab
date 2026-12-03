@@ -5,11 +5,33 @@
 // This page only collects raw numbers; SpinLab converts them and adds units when it receives the sample.
 // The unit shown next to a number is a label only.
 
+const M = window.SpinLabMobileStore;
 const els = {};
-const state = { form: null, submissionId: null, submitted: false, sending: false, extraSubstrates: 0 };
+const state = { form: null, submissionId: null, submitted: false, confirmedRecord: null, sending: false, extraSubstrates: 0 };
+
+function draftKey() {
+  return `new-sample:${state.form?.libraryId || "default"}`;
+}
+
+function setFormLocked(locked) {
+  if (!els.fields) return;
+  for (const el of els.fields.querySelectorAll("input, select, textarea, button")) {
+    el.disabled = locked;
+  }
+}
 
 function byId(id) {
   return document.getElementById(id);
+}
+
+function showStorageError(message) {
+  const banner = byId("storage-error");
+  if (banner) {
+    banner.textContent = `Cannot save locally on this device (${message}). Use Export JSON to keep your record.`;
+    banner.hidden = false;
+  }
+  const exportBtn = byId("export-draft-button");
+  if (exportBtn) exportBtn.hidden = false;
 }
 
 function escapeHtml(value) {
@@ -383,9 +405,111 @@ function setStatus(kind, text) {
   els.status.textContent = text;
 }
 
+function snapshotNewSampleDraft() {
+  const formEl = byId("sample-form");
+  if (!formEl) return null;
+  const inputs = {};
+  for (const el of formEl.querySelectorAll("input, select, textarea")) {
+    if (!el.id) continue;
+    if (el.type === "checkbox") inputs[el.id] = el.checked;
+    else inputs[el.id] = el.value;
+  }
+  return {
+    libraryId: state.form?.libraryId || "default",
+    publishVersion: state.form?.publishVersion || null,
+    extraSubstrates: document.querySelectorAll(".substrate-row").length,
+    inputs,
+  };
+}
+
+function restoreNewSampleDraft(draft) {
+  if (!draft || !draft.inputs) return;
+  if (draft.libraryId && state.form?.libraryId && draft.libraryId !== state.form.libraryId) {
+    showStorageError(`Saved draft belongs to another Library (${draft.libraryId}); not restored here`);
+    return;
+  }
+  const targetRows = Number(draft.extraSubstrates || 1);
+  while (document.querySelectorAll(".substrate-row").length < targetRows) {
+    addSubstrateRow();
+  }
+  if (draft.inputs.batchPrefix && byId("batchPrefix")) {
+    byId("batchPrefix").value = draft.inputs.batchPrefix;
+    syncBatchInputs();
+  }
+  if (draft.inputs.growthType && byId("growthType")) {
+    byId("growthType").value = draft.inputs.growthType;
+    renderGrowthFields();
+  }
+  for (const [id, val] of Object.entries(draft.inputs)) {
+    const el = byId(id);
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = Boolean(val);
+    else el.value = String(val);
+  }
+}
+
+async function saveNewSampleDraftNow() {
+  if (!M || state.confirmedRecord) return;
+  const draft = snapshotNewSampleDraft();
+  if (!draft) return;
+  try {
+    await M.saveDraft(draftKey(), draft);
+  } catch (err) {
+    showStorageError(err?.message || "storage unavailable");
+  }
+}
+
+async function renderOutbox() {
+  const section = byId("outbox-section");
+  const listEl = byId("outbox-list");
+  if (!section || !listEl || !M) return;
+  let items = [];
+  try {
+    items = await M.pollStatuses();
+  } catch {
+    return;
+  }
+  const mine = items.filter((item) => item.kind === "newSample");
+  section.hidden = mine.length === 0;
+  listEl.innerHTML = mine
+    .map((item) => {
+      const canRetry = item.status === "local_confirmed";
+      const canDismiss = item.status === "applied" || item.status === "discarded" || item.status === "conflict" || item.status === "rejected";
+      const retryBtn = canRetry ? ` <button type="button" class="another-button" data-op-retry="${escapeHtml(item.operation_id)}">Retry</button>` : "";
+      const exportBtn = ` <button type="button" class="another-button" data-op-export="${escapeHtml(item.operation_id)}">Export JSON</button>`;
+      const dismissBtn = canDismiss ? ` <button type="button" class="another-button" data-op-dismiss="${escapeHtml(item.operation_id)}">Clear</button>` : "";
+      return `<li><strong>${escapeHtml(item.summary || item.kind)}</strong> — ${escapeHtml(M.statusLabel(item))}${retryBtn}${exportBtn}${dismissBtn}</li>`;
+    })
+    .join("");
+}
+
 async function submit(event) {
   event.preventDefault();
   if (state.sending) return;
+
+  // If already confirmed locally, never mint a new operation_id; retry uploading the exact confirmed record.
+  if (state.confirmedRecord) {
+    state.sending = true;
+    els.submit.disabled = true;
+    setStatus("pending", "Retrying upload…");
+    try {
+      const result = await M.postOperation(state.confirmedRecord);
+      state.submitted = true;
+      if (result.conflict) {
+        setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or start a new entry.");
+      } else {
+        setStatus("ok", "Received by cloud. SpinLab will collect it shortly.");
+      }
+    } catch {
+      setStatus("pending", "Saved on phone (not uploaded yet). Tap Retry when online or Export JSON.");
+      els.submit.disabled = false;
+    } finally {
+      state.sending = false;
+      await renderOutbox();
+    }
+    return;
+  }
+
   const collected = collectFields();
   if (collected.error) {
     setStatus("error", `Not submitted. ${collected.error}`);
@@ -393,37 +517,63 @@ async function submit(event) {
   }
   state.sending = true;
   els.submit.disabled = true;
-  setStatus("pending", "Submitting…");
+  setStatus("pending", "Saving on phone…");
+
+  const libraryId = state.form?.libraryId || "default";
+  const publishVersion = state.form?.publishVersion || null;
+  const envelope = {
+    operation_id: state.submissionId,
+    kind: "newSample",
+    schema_version: 1,
+    target_library_id: libraryId,
+    target: { batch_id: collected.fields.batch },
+    baseline: publishVersion ? { publish_version: publishVersion } : {},
+    payload: collected.fields,
+    client_created_at: new Date().toISOString(),
+  };
+
+  let record;
   try {
-    const response = await fetch("./api/samples", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ submission_id: state.submissionId, fields: collected.fields }),
-    });
-    if (!response.ok) {
-      throw new Error(`Server answered ${response.status}`);
-    }
+    record = await M.confirmToOutbox(envelope, draftKey(), `New Sample · ${collected.fields.batch}`);
+    state.confirmedRecord = record;
     state.submitted = true;
-    if (usesGrowthContract()) window.GrowthForm.remember({ id: state.submissionId, kind: "newSample", batch: collected.fields.batch, at: Date.now() });
-    setStatus("ok", "Submitted");
-    // Start over with a fresh page: cleared form and the latest options. The notice is shown again after the reload.
-    try { sessionStorage.setItem("spinlab-just-submitted", "1"); } catch {}
-    setTimeout(() => location.reload(), 1200);
-  } catch (error) {
-    // The form keeps everything that was typed; tapping Submit again resends the same submission.
-    setStatus("error", "Not submitted. Your entries are still here — tap Submit again when you have signal.");
-  } finally {
+    setFormLocked(true);
+  } catch (err) {
+    showStorageError(err?.message || "IndexedDB failed");
+    setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
     state.sending = false;
     els.submit.disabled = false;
+    return;
+  }
+
+  els.another.hidden = false;
+  setStatus("pending", "Saved on phone. Uploading…");
+  try {
+    const result = await M.postOperation(record);
+    if (result.conflict) {
+      setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or start a new entry.");
+    } else {
+      setStatus("ok", "Received by cloud. SpinLab will collect it shortly.");
+    }
+  } catch {
+    setStatus("pending", "Saved on phone (not uploaded yet). Tap Retry when online or Export JSON.");
+    els.submit.disabled = false;
+  } finally {
+    state.sending = false;
+    await renderOutbox();
   }
 }
 
 function startAnother() {
   state.submissionId = makeSubmissionId();
   state.submitted = false;
+  state.confirmedRecord = null;
+  setFormLocked(false);
+  els.submit.disabled = false;
   els.another.hidden = true;
   setStatus("", "");
   renderForm();
+  void M?.deleteDraft(draftKey()).catch(() => {});
 }
 
 // "Synced MM-DD HH:mm": when SpinLab last published anything (samples, charts or rules) to this site.
@@ -448,6 +598,10 @@ async function main() {
   els.submit = byId("submit-button");
   els.another = byId("another-button");
   state.submissionId = makeSubmissionId();
+  if (M) {
+    M.registerServiceWorker();
+    void M.requestPersistence();
+  }
   try {
     const response = await fetch("./data/new_sample_form.json");
     if (!response.ok) throw new Error(`Failed to load form options (${response.status})`);
@@ -455,30 +609,62 @@ async function main() {
   } catch (error) {
     setStatus("error", "Could not load the form options. Reload the page.");
     els.submit.disabled = true;
+    await renderOutbox();
     return;
   }
   void showSyncInfo();
   renderForm();
   if (usesGrowthContract()) byId("growth-link").hidden = false;
-  try {
-    if (sessionStorage.getItem("spinlab-just-submitted")) {
-      sessionStorage.removeItem("spinlab-just-submitted");
-      setStatus("ok", "Submitted. It will show up in SpinLab shortly.");
+  if (M) {
+    try {
+      const savedDraft = await M.loadDraft(draftKey());
+      restoreNewSampleDraft(savedDraft);
+    } catch (err) {
+      showStorageError(err?.message || "storage unavailable");
     }
-  } catch {}
+  }
+  await renderOutbox();
+  byId("sample-form").addEventListener("input", () => void saveNewSampleDraftNow());
   byId("sample-form").addEventListener("change", (event) => {
     if (event.target && event.target.id === "batchPrefix") syncBatchInputs();
     if (event.target && event.target.id === "growthType") renderGrowthFields();
     if (event.target instanceof HTMLSelectElement) saveChoices();
+    void saveNewSampleDraftNow();
   });
   byId("sample-form").addEventListener("submit", submit);
   byId("sample-form").addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
-    if (target.id === "add-substrate") { addSubstrateRow(); saveChoices(); }
-    if (target.dataset.remove) removeSubstrateRow(Number(target.dataset.remove));
+    if (target.id === "add-substrate") { addSubstrateRow(); saveChoices(); void saveNewSampleDraftNow(); }
+    if (target.dataset.remove) { removeSubstrateRow(Number(target.dataset.remove)); void saveNewSampleDraftNow(); }
+  });
+  byId("export-draft-button")?.addEventListener("click", () => {
+    const collected = collectFields();
+    M?.exportJsonBlob(collected.fields || snapshotNewSampleDraft(), `spinlab-new-sample-backup-${Date.now()}.json`);
+  });
+  byId("outbox-list")?.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !M) return;
+    const retryId = target.dataset.opRetry;
+    const exportId = target.dataset.opExport;
+    const dismissId = target.dataset.opDismiss;
+    const list = await M.listOutbox();
+    if (retryId) {
+      const item = list.find((o) => o.operation_id === retryId);
+      if (item) {
+        try { await M.postOperation(item); } catch {}
+        await renderOutbox();
+      }
+    } else if (exportId) {
+      const item = list.find((o) => o.operation_id === exportId);
+      if (item) M.exportJsonBlob(item, `spinlab-op-${exportId}.json`);
+    } else if (dismissId) {
+      await M.removeOutboxRecord(dismissId);
+      await renderOutbox();
+    }
   });
   els.another.addEventListener("click", startAnother);
+  window.addEventListener("online", () => void renderOutbox());
 }
 
 main();

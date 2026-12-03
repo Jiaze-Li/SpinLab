@@ -200,3 +200,24 @@ All tests run against **isolated synthetic Libraries** and **test D1 / local Wra
 1. **Design Convergence & Bot Review:** Design is converged; awaiting Jack's explicit `deliver 验收通过，开始 review` authorization to mark PR #256 Ready and enter bot review.
 2. **Phase 3 Notes Migration Authorization:** Separately authorize executing the freeze-first D1 `sample_notes` backup, reconciliation, and `/api/note` freeze after Phase 3 implementation acceptance.
 3. **Task 11 Coordination:** If Task 11 V2 migration is significantly delayed, separately evaluate whether a minimal V1 fallback for Result/Notes is warranted.
+
+
+## 5. Phase 1 实施入口（2026-12-03，#256 已合并）
+
+本决策来自 Jack：按已合并 #256 设计合同直接开启 Phase 1 实施 Draft PR，不重新开展总体设计。以本文件 §2.1–2.4、§2.7–2.8、§3 中 Phase 1 适用验收、AGENTS.md、执行 README / SKELETON 及 Deliver 流程为约束。具体实现细节由 Worker 在合同范围内收敛；真正改变产品路线、降低验收或增加真实数据操作权限必须另行确认。
+
+### 交付范围与顺序
+
+1. 盘点两个仓库当前基线、V1/V2 New Sample、Growth 正式写入和既有待收路径；落实稳定 library_id、发布快照绑定、完整语义 operation_hash（JCS）、统一不可变操作与状态契约。复用现有科研领域服务，不重新实现 Growth/New Sample。
+2. SpinLab-Web-Library：在独立测试 D1 / Wrangler 环境实现 additive schema、/api/ops、状态查询、Desktop pickup/ACK 和旧 API 安全过渡；并发重复提交与状态转换必须原子、同 ID 不同 hash 拒绝；永久保留紧凑终态身份、未解决请求的完整原始内容。正式 Service Auth 配置与真实部署留独立授权；测试必须证明浏览器身份不能代替 Desktop ACK。需要配套仓库改动时创建关联 Draft PR，两个 PR 作为同一 Phase 1 交付单元，互相链接、锁定验收 HEAD 与兼容/部署顺序。
+3. SpinLab Desktop：在实际单写租约与目标 Library 身份下接入统一待收和回执；先正式提交再 ACK，已执行操作重放先核对持久身份、不重复写或复活已删除样品；保持 Growth order/fingerprint、held/人工确认、V1 New Sample 及原有路径。保留永久幂等记录并验证现有编辑、Trash/Restore、Registry 及后续迁移的保留要求。
+4. Mobile：IndexedDB 完整原始草稿与事务性 immutable outbox、最小离线 App Shell、失败恢复/导出、明确本地保存/云端接收/正式入库/冲突状态；先本地持久成功再发送，同一请求重试保持 ID 与内容。接入 New Sample（V1/V2）及现有 V2 Add Layer/Edit Growth。不能仅凭 pending 消失或快照推断正式入库；无法本地保存必须明确告警，不承诺浏览器存储被清空或未缓存首次离线访问也可恢复。
+5. 旧客户端、旧 pending 队列、缓存模板和回滚均保留明确消费/恢复路径；生产切换时先控制旧写入口再最终排空，避免漏掉最后一条旧提交。仅准备/测试部署与回退步骤，不实际切换生产。
+
+### 验收与交付
+
+- 隔离合成 V1/V2 Library + 测试 D1/local Wrangler + Web 浏览器与 Desktop GUI 完整端到端：断网录入、确认、关闭重开、恢复网络、电脑关闭期间云端接收、桌面提交、手机读取明确回执。对 New Sample/Add Layer/Edit Growth 逐项验证；真实 iOS Safari 若不可用必须注明未验证，不以桌面浏览器替代真机证据。
+- 故障注入：本地存储失败、HTTP 回执丢失、相同/不同 hash 并发提交、错误 Library、旧基线/已删除目标、入库失败、写后 ACK 前崩溃、ACK 重试、后续人工更正、超过保留期重放；旧请求不覆盖新值、不静默丢失、不重复新建，held/拒收可恢复或明确处置。证明永久身份不因其他写入路径消失，记录测试边界。
+- 权限与双版本兼容：手机不能 ACK，旧客户端和旧队列仍有安全消费路径；验证配套 PR 与主 PR 的兼容矩阵、部署及回滚清单。未经授权不操作真实 Library/D1、不改生产 Access 策略、不发布真实 Web、不执行 Task 11 迁移。
+- Phase 2 Result 与 Phase 3 Notes 不在本 PR：不新增其手机表单/业务写入、不迁移 Notes、不提前冻结 /api/note；公共运输合同保留未来接入能力，不为未接入消费者建设额外平台。§3 Result/Notes 专项验收留各自阶段，不能宣称已完成。
+- 按 AGENTS/Deliver 完成目标测试、全量 swift test、Web/D1 测试、相关守卫、版本 bump、构建及 required-actions；桌面 GUI 使用规定隔离环境。独立审查并报告最终精确 HEAD、配套 PR、故障验证、未验证项和收尾证据。保持 Draft 等人工验收，不自动 Ready 或合并。初始提交仅登记实施入口，不代表生产代码或验收完成。版本按最终代码与 AGENTS 规则确定（现有 v6.15.0，普通新增用户能力预计 minor v6.16.0）。
