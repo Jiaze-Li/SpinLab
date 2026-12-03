@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T02:08:11.349Z",
+  "updatedAt": "2026-12-03T02:08:26.554Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
@@ -19,7 +19,14 @@
         "message": "docs: open mobile unified write-back design review"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 256,
+      "state": "open",
+      "title": "design(mobile): unified write-back and durable field records",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/256",
+      "merged": false,
+      "updatedAt": "2026-12-03T02:08:13Z"
+    },
     "completed": null,
     "outcome": null
   }
