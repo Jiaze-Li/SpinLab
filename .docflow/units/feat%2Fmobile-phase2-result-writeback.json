@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T15:33:19.501Z",
+  "updatedAt": "2026-12-03T15:33:35.942Z",
   "task": {
     "id": "feat/mobile-phase2-result-writeback",
     "branch": "feat/mobile-phase2-result-writeback",
@@ -19,7 +19,14 @@
         "message": "docs: open Phase 2 mobile Result implementation scope"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 261,
+      "state": "open",
+      "title": "feat(mobile-phase2): shared Sample Result entry and write-back",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/261",
+      "merged": false,
+      "updatedAt": "2026-12-03T15:33:21Z"
+    },
     "completed": null,
     "outcome": null
   }
