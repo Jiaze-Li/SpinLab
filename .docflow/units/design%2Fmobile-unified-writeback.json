@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T09:21:46.169Z",
+  "updatedAt": "2026-12-03T11:30:01.633Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
     "title": "design/mobile-unified-writeback",
     "task": "Development branch: design/mobile-unified-writeback",
     "started": "2026-12-03T10:08:01+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Require permanent retention of compact operation identity records and post-retention replay test",
     "next": "PR #256 passed pr-bot review (READY) and all CI checks; ready for merge authorization",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 256,
-      "state": "open",
+      "state": "closed",
       "title": "design(mobile): unified write-back and durable field records",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/256",
-      "merged": false,
-      "updatedAt": "2026-12-03T09:16:19Z"
+      "merged": true,
+      "mergedAt": "2026-12-03T11:29:49Z",
+      "closedAt": "2026-12-03T11:29:49Z",
+      "updatedAt": "2026-12-03T11:29:49Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-03T11:29:49Z",
+    "outcome": "Merged"
   }
 }
