@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T02:08:26.554Z",
+  "updatedAt": "2026-12-03T03:00:25.548Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
@@ -8,15 +8,26 @@
     "task": "Development branch: design/mobile-unified-writeback",
     "started": "2026-12-03T10:08:01+08:00",
     "status": "In progress",
-    "current": "docs: open mobile unified write-back design review",
+    "current": "Complete SpinLab Mobile unified write-back and durable field records design",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-03T10:59:43+08:00",
+        "text": "docs: open mobile unified write-back design review"
+      }
+    ],
     "commits": [
       {
         "sha": "26cc250afab0f86ae109a44c146320ced7154fa9",
         "branch": "design/mobile-unified-writeback",
         "timestamp": "2026-12-03T10:08:01+08:00",
         "message": "docs: open mobile unified write-back design review"
+      },
+      {
+        "sha": "39658c27e96acc8c3e7c44fa5ab9252391dbc2ce",
+        "branch": "design/mobile-unified-writeback",
+        "timestamp": "2026-12-03T10:59:43+08:00",
+        "message": "Complete SpinLab Mobile unified write-back and durable field records design"
       }
     ],
     "pr": {
