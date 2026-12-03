@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:21:33.099Z",
+  "updatedAt": "2026-12-03T12:22:01.350Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "Decide that a missing configured channel fails the conversion under mapping",
+    "current": "Close out the audit: retire the old fix plan and make a missing channel fail conversion",
     "next": "验收收口后的审计文档，之后再决定映射实施以及读反的那组 XY 是否先单独修",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-03T20:18:09+08:00",
         "text": "Record the reference-bridge decision and the request for import-time missing-data warnings"
+      },
+      {
+        "at": "2026-12-03T20:21:47+08:00",
+        "text": "Decide that a missing configured channel fails the conversion under mapping"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-03T20:18:09+08:00",
         "message": "Decide that a missing configured channel fails the conversion under mapping"
+      },
+      {
+        "sha": "7826515bec5d1cf6749464f03ebcf12d3e53df4d",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T20:21:47+08:00",
+        "message": "Close out the audit: retire the old fix plan and make a missing channel fail conversion"
       }
     ],
     "pr": {
