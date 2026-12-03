@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:51:13.600Z",
+  "updatedAt": "2026-12-03T14:01:57.240Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/mobile-phase1-durable-writeback",
     "started": "2026-12-03T20:37:23+08:00",
     "status": "In progress",
-    "current": "Restore per-target Growth draft on switch and list saved drafts for export",
+    "current": "Merge origin/main into feat/mobile-phase1-durable-writeback",
     "next": "在 Draft PR #258 与配套 PR #2 上确认通过，授权进入 review",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-03T21:46:45+08:00",
         "text": "Isolate drafts by Library, lock confirmed forms, guard held confirms, and add full E2E"
+      },
+      {
+        "at": "2026-12-03T21:55:55+08:00",
+        "text": "Restore per-target Growth draft on switch and list saved drafts for export"
+      },
+      {
+        "at": "2026-12-03T21:56:12+08:00",
+        "text": "Guard growth.js target switch against input-before-change and async restore races"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "feat/mobile-phase1-durable-writeback",
         "timestamp": "2026-12-03T21:46:45+08:00",
         "message": "Restore per-target Growth draft on switch and list saved drafts for export"
+      },
+      {
+        "sha": "c8dd91287dbf36cc60bb080ee1fc7f7f1c2a4b68",
+        "branch": "feat/mobile-phase1-durable-writeback",
+        "timestamp": "2026-12-03T21:55:55+08:00",
+        "message": "Guard growth.js target switch against input-before-change and async restore races"
+      },
+      {
+        "sha": "b322498ab88abb8ff413c1472a129a66640d1f35",
+        "branch": "feat/mobile-phase1-durable-writeback",
+        "timestamp": "2026-12-03T21:56:12+08:00",
+        "message": "Merge origin/main into feat/mobile-phase1-durable-writeback"
       }
     ],
     "pr": {
