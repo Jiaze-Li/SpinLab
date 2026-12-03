@@ -309,8 +309,9 @@ struct PhoneOpsUnifiedWritebackTests {
             makeTransport: { _ in EmptyLegacyTransport() },
             makeOpsTransport: { _ in switchingTransport }
         )
-        // Wait for Task to complete
-        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<250 where appState.phonePickupInFlight {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
         // Neither Library A nor Library B should have created any sample or ACKed
         let idxB = try? storeB.readOnlyCompleteIndex(rootURL: rootB)
@@ -397,8 +398,11 @@ struct PhoneOpsUnifiedWritebackTests {
             makeTransport: { _ in FailingLegacyTransport() },
             makeOpsTransport: { _ in opsTransport }
         )
-        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<250 where appState.phonePickupInFlight {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
+        #expect(!appState.phonePickupInFlight)
         #expect(appState.heldPhoneSubmissions.count == 1)
         #expect(appState.heldPhoneSubmissions.first?.submissionId == wrongLibOp.operationId)
     }
