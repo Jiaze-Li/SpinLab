@@ -301,10 +301,12 @@ try {
   }, tab2.sessionId);
   await cdp.evalExpr(tab2.sessionId, `
     (() => {
-      document.querySelector('[data-sample-key="PN100 - MgO"]')?.click();
+      selectSample('PN100 - MgO');
     })()
   `);
   await new Promise((r) => setTimeout(r, 200));
+  const selectedUid = await cdp.evalExpr(tab2.sessionId, `selectedSample()?.sampleUID`);
+  assert.equal(selectedUid, 'smp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Must switch to PN100 - MgO');
   await cdp.evalExpr(tab2.sessionId, `
     (() => {
       const inp = document.querySelector('[data-result-input="rdef_rxx"]');
