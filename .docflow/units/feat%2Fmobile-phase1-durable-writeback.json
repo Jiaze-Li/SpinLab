@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:51:08.004Z",
+  "updatedAt": "2026-12-03T13:51:13.600Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T20:37:23+08:00",
     "status": "In progress",
     "current": "Restore per-target Growth draft on switch and list saved drafts for export",
-    "next": "在 Draft PR #258 与配套 PR #2 上完成最终复验，随后授权进入 review",
+    "next": "在 Draft PR #258 与配套 PR #2 上确认通过，授权进入 review",
     "history": [
       {
         "at": "2026-12-03T21:07:24+08:00",
