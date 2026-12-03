@@ -119,10 +119,10 @@ struct PPMSDATLoader {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         }
 
-        // PPMS MultiVu exports commonly omit trailing empty columns on every data row (e.g. 23 of
-        // 41 declared fields). Detect a consistent active width < colCount so legitimate trailing
-        // omission produces one summary diagnostic instead of per-row noise, while genuinely short
-        // or inconsistent rows still emit `malformedRow.tooFewFields`.
+        // PPMS MultiVu Resistivity exports declare 41 columns and legitimately omit the 18
+        // trailing empty columns (leaving 23 active fields per data row). Restrict suppression to
+        // this confirmed 41->23 layout so damaged files whose rows all share an arbitrary short
+        // width still report `malformedRow.tooFewFields`.
         var widthFreq: [Int: Int] = [:]
         for fields in splitRows where fields.count >= 2 && fields.count <= colCount {
             widthFreq[fields.count, default: 0] += 1
@@ -131,11 +131,10 @@ struct PPMSDATLoader {
             lhs.value != rhs.value ? lhs.value < rhs.value : lhs.key < rhs.key
         }?.key
         let legitimateTrailingOmissionWidth: Int? = {
-            guard let mode = modeWidth, mode < colCount,
-                  (dataLines.count >= 2 || colCount >= 24) else {
+            guard colCount == 41, modeWidth == 23 else {
                 return nil
             }
-            return mode
+            return 23
         }()
 
         var trailingOmissionCount = 0

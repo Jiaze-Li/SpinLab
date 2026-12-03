@@ -28,7 +28,7 @@ struct IVLVMParser {
         case markerNotFound(String)
         case noDataRows(URL)
         case temperatureNotFound(URL)
-        case undeclaredColumns(URL, detected: Int, supported: Int)
+        case unsupportedLayout(URL, detected: Int, supported: Int)
 
         var errorDescription: String? {
             switch self {
@@ -38,8 +38,8 @@ struct IVLVMParser {
                 return "No data rows found in \(url.lastPathComponent)"
             case .temperatureNotFound(let url):
                 return "Cannot determine temperature for \(url.lastPathComponent) — no sidecar temperature and no T_<n>K in filename"
-            case let .undeclaredColumns(url, detected, supported):
-                return "LVM file '\(url.lastPathComponent)' has \(detected) columns (supported: \(supported)); undeclared columns cannot be analyzed without layout confirmation."
+            case let .unsupportedLayout(url, detected, supported):
+                return "LVM file '\(url.lastPathComponent)' has \(detected) columns or mixed-width rows (supported: \(supported)); this layout is not yet supported for analysis."
             }
         }
     }
@@ -116,8 +116,8 @@ struct IVLVMParser {
         // Rotation files legitimately stop at 10 columns and must not be rejected by this check
         // — only IV needs it, so IV enforces it here rather than in the shared loader.
         guard loaded.signals.count <= ZurichLVMLoader.maximumColumnCount,
-              !loaded.diagnostics.contains(where: { $0.code == "layout.undeclaredColumns" }) else {
-            throw ParseError.undeclaredColumns(
+              !loaded.diagnostics.contains(where: { $0.code == "layout.unsupportedLayout" }) else {
+            throw ParseError.unsupportedLayout(
                 fileURL,
                 detected: loaded.signals.count,
                 supported: ZurichLVMLoader.maximumColumnCount

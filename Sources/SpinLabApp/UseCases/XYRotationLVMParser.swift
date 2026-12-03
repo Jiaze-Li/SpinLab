@@ -35,7 +35,7 @@ struct XYRotationLVMParser {
         case noDataRows(URL)
         case iRmsDerivationFailed(URL)
         case temperatureNotFound(String)
-        case undeclaredColumns(URL, detected: Int, supported: Int)
+        case unsupportedLayout(URL, detected: Int, supported: Int)
 
         var errorDescription: String? {
             switch self {
@@ -47,8 +47,8 @@ struct XYRotationLVMParser {
                 return "Cannot derive I_rms from Col[1]/Col[9] in \(url.lastPathComponent)"
             case .temperatureNotFound(let stem):
                 return "Cannot parse temperature from filename: \(stem)"
-            case let .undeclaredColumns(url, detected, supported):
-                return "LVM file '\(url.lastPathComponent)' has \(detected) columns (supported: \(supported)); undeclared columns cannot be analyzed without layout confirmation."
+            case let .unsupportedLayout(url, detected, supported):
+                return "LVM file '\(url.lastPathComponent)' has \(detected) columns or mixed-width rows (supported: \(supported)); this layout is not yet supported for analysis."
             }
         }
     }
@@ -127,8 +127,8 @@ struct XYRotationLVMParser {
         fileURL: URL
     ) throws -> XYRotationAngleSweep {
         guard loaded.signals.count <= ZurichLVMLoader.maximumColumnCount,
-              !loaded.diagnostics.contains(where: { $0.code == "layout.undeclaredColumns" }) else {
-            throw ParseError.undeclaredColumns(
+              !loaded.diagnostics.contains(where: { $0.code == "layout.unsupportedLayout" }) else {
+            throw ParseError.unsupportedLayout(
                 fileURL,
                 detected: loaded.signals.count,
                 supported: ZurichLVMLoader.maximumColumnCount

@@ -101,14 +101,18 @@ struct ZurichLVMLoader {
         }
 
         // Column width is data-driven without capping at `maximumColumnCount`, so wider
-        // undeclared layouts (e.g. 21 columns) are preserved rather than silently truncated.
+        // layouts (e.g. 21 columns) are preserved rather than silently truncated.
         // Trailing empty tab fields are excluded from width inference so a stray trailing tab
         // does not manufacture a fake column.
         var fieldCountFrequency: [Int: Int] = [:]
+        var maxObservedWidth = 0
         for line in dataLines {
             let parts = line.components(separatedBy: "\t")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
             let count = Self._effectiveFieldCount(parts)
+            if count > maxObservedWidth {
+                maxObservedWidth = count
+            }
             guard count >= Self.minimumColumnCount else { continue }
             fieldCountFrequency[count, default: 0] += 1
         }
@@ -124,15 +128,21 @@ struct ZurichLVMLoader {
         var columnValues = Array(repeating: [Double](), count: columnCount)
         var diagnostics: [MeasurementDiagnostic] = []
 
-        if columnCount > Self.maximumColumnCount ||
-            (!headerMeta.declaredColumnNames.isEmpty && columnCount > headerMeta.declaredColumnNames.count) {
-            let expectedCount = headerMeta.declaredColumnNames.isEmpty
-                ? Self.maximumColumnCount
-                : headerMeta.declaredColumnNames.count
+        if columnCount > Self.maximumColumnCount {
+            let declaredDesc = headerMeta.declaredColumnNames.isEmpty
+                ? "none"
+                : "\(headerMeta.declaredColumnNames.count)"
             diagnostics.append(MeasurementDiagnostic(
-                code: "layout.undeclaredColumns",
-                message: "Detected \(columnCount) data columns, exceeding declared/supported \(expectedCount)-column layout; extra columns require confirmation before scientific analysis.",
-                columnKey: "col\(expectedCount)",
+                code: "layout.unsupportedLayout",
+                message: "Detected \(columnCount) data columns (header declares \(declaredDesc), supported for analysis: \(Self.maximumColumnCount)); this layout is not yet supported for scientific analysis or standardization.",
+                columnKey: "col\(Self.maximumColumnCount)",
+                rowIndex: nil
+            ))
+        } else if maxObservedWidth > Self.maximumColumnCount && maxObservedWidth >= columnCount + 5 {
+            diagnostics.append(MeasurementDiagnostic(
+                code: "layout.unsupportedLayout",
+                message: "Detected mixed-width rows up to \(maxObservedWidth) data columns in a \(columnCount)-column file (supported for analysis: \(Self.maximumColumnCount)); extra columns cannot be silently truncated or analyzed.",
+                columnKey: "col\(Self.maximumColumnCount)",
                 rowIndex: nil
             ))
         }
@@ -234,37 +244,44 @@ struct ZurichLVMLoader {
             return (tabParts.first, tabParts)
         }
 
-        guard let rawBlock = tabParts.first, !rawBlock.isEmpty else {
+        guard let rawLine = headerLines.first, !rawLine.isEmpty else {
             return (nil, [])
         }
 
-        // LabVIEW Zurich headers often repeat the column list after "is zurich".
-        let firstDeclaration: String
-        if let zurichRange = rawBlock.range(of: "is zurich", options: .caseInsensitive) {
-            firstDeclaration = String(rawBlock[..<zurichRange.lowerBound])
+        // Split into segments by "is zurich" (case-insensitive) or tab if repeated across segments.
+        let segments: [String]
+        if rawLine.range(of: "is zurich", options: .caseInsensitive) != nil {
+            segments = rawLine
+                .replacingOccurrences(of: "is zurich", with: "\t", options: .caseInsensitive)
+                .components(separatedBy: "\t")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
         } else {
-            firstDeclaration = rawBlock
+            segments = tabParts
         }
 
-        guard let firstXRange = firstDeclaration.range(of: "1st X") else {
-            return (nil, [])
-        }
-
-        let leading = firstDeclaration[..<firstXRange.lowerBound]
-            .trimmingCharacters(in: .whitespaces)
-        let firstCol = leading.isEmpty ? nil : leading
-
+        var firstCol: String?
+        var declared: [String] = []
         let knownTokens = [
             "1st X", "1st Y", "1st R", "1st Theta",
             "2nd X", "2nd Y", "2nd R", "2nd Theta",
             "1st R_H", "Frequency_after"
         ]
-        var declared: [String] = firstCol.map { [$0] } ?? []
-        var searchStart = firstXRange.lowerBound
-        for token in knownTokens {
-            if let r = firstDeclaration.range(of: token, range: searchStart..<firstDeclaration.endIndex) {
-                declared.append(token)
-                searchStart = r.upperBound
+
+        for segment in segments {
+            guard let firstXRange = segment.range(of: "1st X") else { continue }
+            let leading = segment[..<firstXRange.lowerBound]
+                .trimmingCharacters(in: .whitespaces)
+            if !leading.isEmpty {
+                if firstCol == nil { firstCol = leading }
+                declared.append(leading)
+            }
+            var searchStart = firstXRange.lowerBound
+            for token in knownTokens {
+                if let r = segment.range(of: token, range: searchStart..<segment.endIndex) {
+                    declared.append(token)
+                    searchStart = r.upperBound
+                }
             }
         }
         return (firstCol, declared)

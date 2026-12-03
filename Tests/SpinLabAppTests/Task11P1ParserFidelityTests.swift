@@ -60,8 +60,11 @@ struct Task11P1ParserFidelityTests {
             #expect(loaded.signals.count == 11)
             #expect(loaded.rawMetadata?.rawHeaderText == item.header)
             #expect(loaded.rawMetadata?.firstColumnHeaderName == item.expectedFirst)
-            #expect(loaded.rawMetadata?.declaredColumnNames.count == 11)
+            #expect(loaded.rawMetadata?.declaredColumnNames.count == 21)
             #expect(loaded.rawMetadata?.declaredColumnNames.first == item.expectedFirst)
+            #expect(loaded.rawMetadata?.declaredColumnNames[10] == "Frequency_after")
+            #expect(loaded.rawMetadata?.declaredColumnNames[11] == item.expectedFirst)
+            #expect(loaded.rawMetadata?.declaredColumnNames[20] == "1st R_H")
             #expect(loaded.rawMetadata?.hasTableauMarker == item.hasTableau)
             #expect(loaded.rawMetadata?.detectedDataColumnCount == 11)
             for (colIdx, col) in loaded.signals.enumerated() {
@@ -88,10 +91,10 @@ struct Task11P1ParserFidelityTests {
         #expect(loaded.signals[1].values[1].isNaN)
         #expect(loaded.diagnostics.contains { $0.code == "field.nonNumeric" && $0.columnKey == "col1" && $0.rowIndex == 1 })
         #expect(loaded.diagnostics.contains { $0.code == "malformedRow.dropped" && $0.rowIndex == 2 })
-        #expect(!loaded.diagnostics.contains { $0.code == "layout.undeclaredColumns" })
+        #expect(!loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
     }
 
-    @Test("P1-AC1: 21-column LVM preserves all 21 columns and emits layout.undeclaredColumns")
+    @Test("P1-AC1: 21-column LVM preserves all 21 columns, two-segment 21 header names, and emits layout.unsupportedLayout")
     func lvm21ColumnsPreservedAndDiagnosed() throws {
         let header = "Field 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_HFrequency_after is zurichField 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_H"
         let content = "\(header)\n\nTableau:\n\(makeRow(21, start: 0.1))\n\(makeRow(21, start: 0.2))\n"
@@ -103,13 +106,42 @@ struct Task11P1ParserFidelityTests {
         #expect(loaded.rowCount == 2)
         #expect(abs(loaded.signals[20].values[0] - 2.1) < 1e-9)
         #expect(loaded.rawMetadata?.firstColumnHeaderName == "Field")
-        #expect(loaded.rawMetadata?.declaredColumnNames.count == 11)
+        #expect(loaded.rawMetadata?.declaredColumnNames.count == 21)
         #expect(loaded.rawMetadata?.detectedDataColumnCount == 21)
-        #expect(loaded.diagnostics.contains { $0.code == "layout.undeclaredColumns" })
+        #expect(loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
         for (i, col) in loaded.signals.enumerated() {
             #expect(col.stableSourceKey == "col\(i)")
             #expect(col.sourceUnit == .undeclared)
             #expect(col.physicalQuantityID == nil)
+        }
+    }
+
+    @Test("P1-AC2: mixed-width LVM (11, 11, 21) is blocked from silent truncation in V2 and V1")
+    func mixedWidth11And21Blocked() throws {
+        let header = "Field 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_HFrequency_after is zurichField 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_H"
+        let content = "\(header)\n\nTableau:\n\(makeRow(11, start: 0.1))\n\(makeRow(11, start: 0.2))\n\(makeRow(21, start: 0.3))\n"
+        let url = try writeTempFile(name: "mixed_11_21_293K.lvm", content: content)
+        defer { cleanup(url) }
+
+        let loaded = try ZurichLVMLoader().load(fileURL: url)
+        #expect(loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
+
+        let bytes = try Data(contentsOf: url)
+        do {
+            _ = try ZurichLVMStandardizationAdapter().standardize(sourceBytes: bytes, originalFileName: "mixed.lvm")
+            Issue.record("Expected ZurichLVMStandardizationAdapter to reject mixed 11/21-column LVM")
+        } catch let rejected as StandardizationRejected {
+            #expect(rejected.code == "unsupported_layout")
+        }
+
+        #expect(throws: ThreeOmegaLVMParser.ParseError.self) {
+            _ = try ThreeOmegaLVMParser().parse(fileURL: url, temperatureOverride: 293, kindOverride: .fieldSweep)
+        }
+        #expect(throws: IVLVMParser.ParseError.self) {
+            _ = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293, fieldOverride: 0)
+        }
+        #expect(throws: XYRotationLVMParser.ParseError.self) {
+            _ = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 293)
         }
     }
 
@@ -164,7 +196,7 @@ struct Task11P1ParserFidelityTests {
             _ = try ZurichLVMStandardizationAdapter().standardize(sourceBytes: bytes, originalFileName: "S001_3w_293K_1mA.lvm")
             Issue.record("Expected ZurichLVMStandardizationAdapter to reject 21-column LVM")
         } catch let rejected as StandardizationRejected {
-            #expect(rejected.code == "undeclared_columns")
+            #expect(rejected.code == "unsupported_layout")
             #expect(rejected.detail.contains("21"))
         }
 
@@ -196,19 +228,19 @@ struct Task11P1ParserFidelityTests {
         )
         let r3w = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit])
         #expect(r3w.fieldSweeps.isEmpty)
-        #expect(r3w.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("undeclared") })
+        #expect(r3w.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("not yet supported") })
 
         let rIV = IngestIVSelectionsUseCase().execute(hits: [hit])
         #expect(rIV.sweeps.isEmpty)
-        #expect(rIV.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("undeclared") })
+        #expect(rIV.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("not yet supported") })
 
         let rXY = IngestXYRotationSelectionsUseCase().execute(hits: [hit])
         #expect(rXY.sweeps.isEmpty)
-        #expect(rXY.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("undeclared") })
+        #expect(rXY.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("not yet supported") })
 
         let rRT = AnalyzeRTWorkflowUseCase().execute(hit: hit, workflowID: "rt")
         #expect(rRT.temperatureK.isEmpty)
-        #expect(rRT.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("undeclared") })
+        #expect(rRT.warnings.contains { $0.contains("21") && $0.localizedCaseInsensitiveContains("not yet supported") })
     }
 
     @Test("P1-AC2: LVM loader diagnostics reach 3w, IV, XY, and RT use-case warnings on 10/11-col files")
@@ -282,5 +314,22 @@ struct Task11P1ParserFidelityTests {
         #expect(tooMany.first?.rowIndex == 3)
         let summaries = loaded.diagnostics.filter { $0.code == "layout.trailingEmptyFieldsOmitted" }
         #expect(summaries.count == 1)
+    }
+
+    @Test("P1-AC3: damaged DAT where every row has arbitrary short width (41->10) still reports malformedRow.tooFewFields")
+    func datUniformDamagedShortRowsStillDiagnosed() throws {
+        var headerCols = ["Comment", "Time Stamp (sec)", "Temperature (K)", "Magnetic Field (Oe)", "Sample Position (deg)"]
+        for i in 5..<41 {
+            headerCols.append("Col\(i) (Ohm)")
+        }
+        let headerLine = headerCols.joined(separator: ",")
+        let short10 = (["", "10.0", "300.0", "1000.0", "0.0"] + (5..<10).map { Double($0).description }).joined(separator: ",")
+        let content = "[Header]\n[Data]\n\(headerLine)\n\(short10)\n\(short10)\n"
+        let url = try writeTempFile(name: "damaged_uniform_short.dat", content: content)
+        defer { cleanup(url) }
+
+        let loaded = try PPMSDATLoader().load(fileURL: url)
+        #expect(loaded.diagnostics.filter { $0.code == "malformedRow.tooFewFields" }.count == 2)
+        #expect(!loaded.diagnostics.contains { $0.code == "layout.trailingEmptyFieldsOmitted" })
     }
 }

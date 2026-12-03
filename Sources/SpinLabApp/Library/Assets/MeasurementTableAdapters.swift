@@ -71,12 +71,12 @@ struct ZurichLVMStandardizationAdapter: AssetStandardizationAdapter {
                 detail: "\(dropped.count) data row(s) could not be read and would have been dropped; the original file is kept."
             )
         }
-        let hasUndeclared = measurement.diagnostics.contains { $0.code == "layout.undeclaredColumns" }
+        let hasUnsupportedLayout = measurement.diagnostics.contains { $0.code == "layout.unsupportedLayout" }
             || measurement.signals.count > ZurichLVMLoader.maximumColumnCount
-        guard !hasUndeclared else {
+        guard !hasUnsupportedLayout else {
             throw StandardizationRejected(
-                code: "undeclared_columns",
-                detail: "Detected \(measurement.signals.count) data columns (supported: \(ZurichLVMLoader.maximumColumnCount)); undeclared columns cannot be standardized without layout confirmation. The original file is kept."
+                code: "unsupported_layout",
+                detail: "Detected \(measurement.signals.count)-column or mixed-width LVM layout (supported: \(ZurichLVMLoader.maximumColumnCount)); this layout is not yet supported for standardization without confirmation. The original file is kept."
             )
         }
         return try MeasurementTableAdapterSupport.item(from: measurement)
