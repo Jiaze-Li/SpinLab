@@ -1,40 +1,193 @@
-# SpinLab Mobile — unified write-back and durable field records (draft)
+# SpinLab Mobile — Unified Write-Back and Durable Field Records (Design)
 
-2026-12-03. 本决策来自 Jack：HTML 定位为 SpinLab 的移动入口；增加 Sample Result 手填；消除 Notes 的独立科研数据权威；实验现场记录必须可靠保留，不能因传输失败或稍后桌面未入库而遗失。以下具体机制为候审建议，不代表用户已批准实现或迁移。继承 Growth C3、Task 4、Task 8、K1–K13、桌面单写者及现有 Deliver 流程。
+> **Status:** Design Review Draft (PR #256). No production code, tests, real Library data, or live D1/Cloudflare deployments are modified by this document.
+>
+> **Confirmed Product Decisions (Jack, 2026-12-03):**
+> 1. The published web interface is positioned as **SpinLab Mobile** (same product, mobile entry).
+> 2. Field **Sample Result** manual entry is added on Mobile, sharing the Library Result Catalog and `LibraryResultService`.
+> 3. **Notes**' independent D1 data authority (`sample_notes`) is retired in favor of the formal Library `sample.json` authority.
+> 4. Field growth/experiment records must never be lost due to network failure, page close/eviction, or delayed desktop ingestion.
+>
+> **Inherited Invariants:** Desktop single writer (`LibraryWriteLease`), Growth C3 (`design-growth-data-contract.md`), Task 4 (`brief-4-parameters.md`), Task 8 (`brief-8-phone-new-sample.md`), `SKELETON.md` K1–K13, and `docs/V5_ROADMAP.md` (coordinate with Task 11 WP8/WP9; do not prematurely switch to V2).
+>
+> **Unapproved / Pending Authorization:** All concrete D1 schema/endpoint designs, IndexedDB outbox mechanics, phased rollout splits, Notes migration execution, and production deployments in this document are **proposals for design review**, not yet approved for implementation or real-data migration.
 
-## 1. 证据与边界
+---
 
-- SpinLab main：`docs/phone_writeback_contract.md` §1/3 明确 `/api/note` 的 D1 sample_notes 不写入本地 Library；Web-Library main `functions/api/note.js` 独立 upsert 文本，按 sample_id 覆盖。
-- `Resources/WebLibraryTemplate/new-sample.js`、`growth.js` 网络失败时只提示当前表单重试；`growth-form.js` 本地只记最近 20 个提交摘要，非完整持久 outbox。刷新、页面回收或提交未确认可能丢输入；尚未实际复现手机故障。
-- Web-Library main `functions/api/samples.js` INSERT OR IGNORE 保留首条 payload、GET 仅未收、PUT 标记 received；同 ID 不同内容没有冲突报告；待收列表中消失不能作为正式入库证明。现有 Growth 请求复用旧 New Sample 必填字段的兼容占位。
-- Desktop `Library/PhoneSamplePickup.swift` 正式成功后才 ACK；Growth 支持 held、重放；`LibraryResultService.setValue` 为 Result 唯一写权威。#254 已合并但真实 Web 发布/真实库迁移不在其验收范围。
-- 不建设多写者数据库、通用工作流引擎、原生 App，不把浏览器本地存储或 D1 当作正式科研权威，不自动迁移生产数据。
+## 1. Evidence Audit & Current Gaps
 
-## 2. 目标合同
+Direct inspection of `SpinLab` (`main` @ `326a01a3`) and `SpinLab-Web-Library` (`main` @ `2cd2499`) establishes the following facts and gaps:
 
-C1 Desktop/Mobile 同产品不同交互；共享 Sample UID、Result Definition ID、字段语义与领域服务。手机不维护第二份 Result Catalog；读取桌面发布的标准投影，标明版本/发布时间。
-C2 所有手机科研写操作统一运输合同与待收/回执生命周期；按业务类型路由至已有领域提交服务，不强行合并 Growth/Result/Notes 的业务逻辑。可沿用 D1 作为耐久传输层；不要求相同 HTTP 路径或立即重命名旧端点，兼容性方案由设计审查决定。
-C3 先在手机持久保存完整输入草稿，再发送；Confirm 时在本地事务内固化请求和唯一 operation ID（包括目标、类型、原始输入、基线与必要 schema 版本）。无网络也可确认保存在手机；重新打开可见、可恢复、可重试，不依赖当前网页或后台一直运行。建议 IndexedDB，需验证 iOS Safari/PWA 限制、存储失败提示及可选导出救援；不能保证浏览器数据被清空或设备遗失时仍可恢复未上传记录。
-C4 云端成功须有完整 payload 的耐久接收回执；同 ID 同内容重试幂等，同 ID 不同内容拒绝并显式保留冲突。已确认请求不可隐式改变；更正生成新操作。不能仅凭 HTTP 成功或 pending 消失判定正式保存。不得截断有效实验数据而不提示。
-C5 Desktop 单写者拉取，核对目标身份、基线、权限、schema 与业务语义，持久写入成功后才 ACK。持久操作回执或等效机制须证明写入后 ACK 前崩溃、重复拉取、后续人工改值均不会重复应用或覆盖新值；操作完成/冲突/拒绝/明确放弃必须可区分，失败保留原始输入与原因。未入库不得静默删除；保留策略不得清除未解决记录。
-C6 手机与桌面确认同等权威。正常操作无二次人工确认；过期编辑、目标失效、定义语义变化等冲突保留等待人工决定，不按到达时间或设备时钟猜测。手机可看到自己的未提交、已本地保存、已云端接收、待桌面处理、正式入库、需确认状态；桌面显示未处理项和失败原因。正式入库状态来自明确的提交回执，而非重新发布的快照或列表缺席。保留未完成草稿和请求；已应用记录的清理/保留策略须明定。
-C7 Result：发布既有 Catalog 与 Sample 当前值；手机从同一 Definition 录入有限数值，显示名称、单位、限定、当前值，确认写入/覆盖/清空，经 Sample UID + Definition ID 和基线值、定义语义核查，复用 LibraryResultService.setValue；不复制物理量定义、不引入第二个当前值或 Result 历史系统。
-C8 Notes：审计本地 creation note、Sample notes、编辑、发布及 D1 sample_notes 的关系，明确同一语义的唯一正式 Library 权威；手机与桌面使用同一写入规则。旧云 Notes 逐条导出备份、按身份对账、冲突保留双方原文由用户决定，不覆盖本地不同内容，不丢孤立记录。切换先验证迁移、处理切换期间在途写入与回退，再停用独立 Notes 写权威；不直接删除历史 D1。
-C9 New Sample/Add Layer/Edit 保持现有科研合同；在未正式入库的新 Sample 上追加 Result/Note 是可选后续能力，如纳入须明确依赖与确定性 UID，不误写同名 Sample；首期至少显示待同步并允许恢复输入。
-C10 访问控制核查云端 phone/desktop 操作权限（手机不能伪造正式入库 ACK）；旧客户端/旧队列版本兼容、切换与回滚策略须覆盖两个仓库；不绕过 Access，不把敏感令牌写入网页。
+| Area | Current Implementation | Gap vs Target (C1–C10) |
+| --- | --- | --- |
+| **Mobile local persistence** | `Resources/WebLibraryTemplate/growth-form.js` `remember()` writes `{ id, kind, batch, at }` (capped at 20 items) to `localStorage["spinlab-growth-submissions"]` *only after* `POST ./api/samples` returns HTTP 200. `new-sample.js` and `growth.js` hold unsent inputs only in DOM state. | Refreshing, closing Safari, iOS tab eviction, or offline navigation loses unsaved inputs. No durable local draft or transactional outbox exists (violates C3). |
+| **Cloud queue (`/api/samples`)** | `SpinLab-Web-Library/functions/api/samples.js` + `migrations/0002_pending_samples.sql` (`pending_samples`). `POST` runs `INSERT OR IGNORE` (16 KB limit), requires `REQUIRED_TEXT_FIELDS` (`batch`, `growthMaterial`, `substrateMaterial`, `substrateOrientation`). `GET` returns `received_at IS NULL`. `PUT` sets `received_at`. | (1) Same `submission_id` with *different* payload is silently ignored (`duplicate: true`) instead of flagged as conflict (violates C4). (2) `PUT` only marks `received_at`; no `applied`/`held`/`rejected` receipt exists (violates C5/C6). (3) Growth Contract 2 (`growth.js`) has to send dummy `"-"` values for legacy required fields; stuffing Result/Note into `/api/samples` would worsen this coupling (violates C2). |
+| **Mobile status inference** | `growth-form.js` `statusOf()` infers `"In the Library"` vs `"Waiting for SpinLab"` by checking if `library.json`'s `growth.growths` contains `entry.id` in `operationIds`. | Relies on a full desktop re-publish of `library.json`; cannot distinguish cloud-accepted vs desktop-held vs desktop-rejected vs applied (violates C6). |
+| **Desktop pickup & Growth** | `Sources/SpinLabApp/Library/PhoneSamplePickup.swift` + `PhoneGrowthSubmission.swift` + `SpinLabAppState+PhoneGrowth.swift`. Desktop authenticates via `KeychainPhoneAccessTokenStore` (`CF-Access-Client-Id` / `CF-Access-Client-Secret`), creates deterministic `smp_<submission_id>` / `operationID`, holds uncertain/stale Growth edits in memory (`heldPhoneSubmissions`), and calls `PUT /api/samples` only after local save succeeds. | Held submissions live only in desktop memory across restarts (re-fetched on next poll) and have no cloud-visible `held` receipt for the phone. Crash after local save but before `PUT /api/samples` is safe for Growth/NewSample (via `operationIds` / `smp_` idempotency), but no equivalent op-idempotency journal exists for Result or Notes (violates C5). |
+| **Result projection & write** | `Sources/SpinLabApp/Library/LibraryResultService.swift` owns `_spinlab/result_definitions.json` and `sample.json.results`. `setValue(...)` uses `NSLock` + `LibraryWriteLease`, re-reads disk, checks `expectedCurrent`, and writes atomically. `scripts/export_static_library.py` reads `index/library_index.json` (`builders.py` exports `batches`, `samples`, `filters`, and `growth`), and `setValue` / `updateSample` only invalidate in-memory node cache without rewriting `library_index.json`. | (1) `result_definitions.json` and `sample.results` are not projected to `library.json`, and `library_index.json` can be stale vs `sample.json` on disk. (2) `LibraryResultService.setValue` only checks `disk.deletedAt == nil` when `writeGuard != nil`; callers without `writeGuard` bypass the Trash guard! (violates C7). |
+| **Notes split-brain** | Desktop: `LibrarySample.notes` (`sample.json`), `initialDisplayNotes` falls back in memory to `metadata["purpose"]` + `metadata["note"]`; `saveSampleNotes` (`SpinLabAppState+LibraryCoordination.swift`) mutates an in-memory copy and calls `LibraryStore.updateSample`, which neither checks `deletedAt == nil` nor checks a baseline hash. Web/Phone: `app-notes-report.js` calls `GET/PUT ./api/note` using `sample.id` (not `sampleUID`) against D1 `sample_notes` (`migrations/0001_sample_notes.sql`). | Two independent authorities exist (`sample.json.notes` vs D1 `sample_notes`). Phone notes never reach Desktop; Desktop notes never reach Phone; `sample.id` keying risks collision/mismatch in V2 `sampleUID` world; `updateSample` lacks Trash and baseline guards (violates C8). |
+| **Access control** | `wrangler.toml` + `functions/api/*.js` sit behind Cloudflare Access; functions do not inspect caller role. | Any authenticated browser session (phone) can call `GET /api/samples` or `PUT /api/samples` and forge a `received` ACK (violates C10). |
 
-## 3. 实施建议与审查要求
+---
 
-先独立 design review：核查两个仓库实际主分支、部署契约、Notes 现有本地模型、Result 投影、ACK 与 outbox 恢复方案及操作级幂等。评估旧 /api/samples 的真实兼容边界，不直接把 Result/Note 塞入旧 growth 必填字段。技术实现优先复用现有设施，避免单独建一个与 Library 平行的 Mobile 数据库。
+## 2. Target Architecture & Contracts (C1–C10)
 
-建议先完成可独立验收的可靠运输与 New Sample/Growth 保护，再接 Result 和 Notes（分批或同 PR 由设计审查确定）。Notes 真实数据迁移、生产发布、真实 Library 操作须单独授权；与 Task 11 WP8/WP9 协调，不提前切换 V2。无授权不自动 merge、不改生产代码。
+### 2.1 C1 & C2: Unified Mobile Transport, Separate Domain Services
 
-## 4. 最低验收（隔离合成库 + 测试 Web/D1）
+- **Single Product, Shared Identities:** SpinLab Mobile consumes desktop-published projections (`data/library.json`, `data/new_sample_form.json`, and Result Catalog projection) stamped with `publishVersion` / `exportedAt`. All targets use canonical IDs: `sampleUID` (`smp_...`), `batchId`, `growthId`, `definitionID` (`rdef_...`). For V1 Libraries where a legacy sample has `sampleUID == nil` (pre-Task 11), `resultSet` and `noteSet` may fall back to `(batch_id, sample_id)` target resolution using the same unambiguous disk-lookup and ambiguity-rejection rules as `LibraryResultService.resolveV1AssignmentTarget` (Growth Contract-2 remains V2-only as today).
+- **Unified Operation Envelope:** All mobile write-back operations (Growth `newSample` / `addLayer` / `editGrowth`, `resultSet`, `noteSet`) share one transport envelope and lifecycle, while routing on the Desktop to their existing domain services:
+  - `newSample` / `addLayer` / `editGrowth` → `PhoneGrowthApplier` / `NativeSampleCreationService`
+  - `resultSet` → `LibraryResultService.setValue`
+  - `noteSet` → dedicated `LibraryNoteService.setNote` (under `LibraryWriteLease`, parallel to `LibraryResultService.setValue`; never raw in-memory `LibraryStore.updateSample`)
+- **Canonical Hashing (RFC 8785 JCS):** To prevent cross-runtime hash mismatches between Mobile JS, Cloudflare Workers, and Swift, `payload_hash` is computed as `sha256(<RFC 8785 JCS canonical JSON of payload>)` on Mobile and verified by the Worker using the same JCS canonicalizer on `payload` (Swift never re-serializes `payload` to recompute `payload_hash`).
+- **Reject Legacy Schema Stuffing:** New operations (`resultSet`, `noteSet`, and evolved Growth) must **not** be stuffed into legacy `/api/samples` `REQUIRED_TEXT_FIELDS` with `"-"` placeholders. Instead, introduce a clean `/api/ops` endpoint (and `/api/desktop/ops` for Desktop pickup/ACK), keeping `/api/samples` intact for legacy New Sample / Contract-2 Growth clients during the transition window.
 
-- 飞行模式输入完整生长数据并确认、刷新/关闭/重开页面，数据和 operation ID 不变；恢复网络重试，云端仅一条。浏览器写失败、配额不足时明确告警，不声称保存。
-- 网络请求成功但回执丢失、重复发送相同内容、同 ID 不同内容、超过长度限制：不丢记录，不产生重复样品，不虚假成功。
-- Desktop 关闭期间云端耐久保留；正式提交失败、冲突、提交后 ACK 前崩溃、ACK 重试、后续桌面修改后旧请求重放；保持数据一致和可恢复状态。
-- 手机状态不依赖快照更新/缺席推断；能查看所有未解决记录及原因，重新确认或放弃明确可见。
-- 同一 Result 从手机及桌面写入同一 Sample 槽位，重启读回、0/空、过期定义、错 UID、覆盖/清空、重复重放后不改新值；现有 AHE 路径保持。
-- D1 Notes 与本地不同文本、未知样品、空字符串/清空、旧 pending、并发编辑与迁移中断均有明确处理；逐条对账无静默丢失。隔离验证旧客户端与两个仓库部署顺序。
-- 实际 iOS/Safari 测试或明确环境限制；桌面 GUI 与 Web 端到端、故障注入、全量回归和 Deliver 独立审查。合成测试不能冒充生产部署或真机验收。
+```json
+{
+  "operation_id": "<uuid-v4-or-32-hex>",
+  "kind": "newSample | addLayer | editGrowth | resultSet | noteSet",
+  "schema_version": 1,
+  "target": {
+    "sample_uid": "smp_...",
+    "batch_id": "PN122",
+    "sample_id": "...",
+    "definition_id": "rdef_...",
+    "growth_id": "..."
+  },
+  "baseline": {
+    "publish_version": "...",
+    "expected_value": 1.23,
+    "expected_unit": "mΩ·cm",
+    "expected_qualifier": "300 K",
+    "expected_notes_hash": "sha256:...",
+    "observed_tail": "...",
+    "based_on_fingerprint": "..."
+  },
+  "payload": { },
+  "payload_hash": "sha256:<jcs-canonical-digest>",
+  "client_created_at": "2026-12-03T10:00:00Z"
+}
+```
+
+### 2.2 C3: Phone-Side Durable Drafts & Outbox (IndexedDB)
+
+1. **Draft Auto-Save:** Every form page (`new-sample`, `growth`, sample `result` / `note` editor) auto-saves raw user input to an IndexedDB `drafts` store keyed by `(pageKind, targetKey)` on input/change.
+2. **Atomic Confirm:** Tapping **Confirm / Submit** executes a single IndexedDB readwrite transaction that:
+   - Generates `operation_id` (if not already assigned to this confirmation) and computes canonical `payload_hash`.
+   - Writes the immutable operation record to the IndexedDB `outbox` store with `status = "local_confirmed"`.
+   - Clears the corresponding active `draft` entry.
+   - *Only after* the IndexedDB transaction commits does the page attempt `POST ./api/ops`.
+3. **Offline & Lifecycle Resilience:**
+   - If offline or if `fetch` fails/times out, the `local_confirmed` record remains in IndexedDB `outbox`. Reopening the page or switching tabs immediately shows pending/unsent items with **Retry** and **Export JSON** (rescue) actions.
+   - **Consecutive offline edits to the same slot:** If the user edits the same `resultSet` or `noteSet` target again while the earlier `local_confirmed` op has not yet been uploaded, Mobile either prompts to replace/coalesce the un-uploaded `local_confirmed` entry (minting a new `operation_id` against the same snapshot baseline) or warns that submitting two separate ops against the same baseline will cause the second op to be `held` on Desktop.
+   - **iOS Safari / PWA Constraints:** Request `navigator.storage.persist()` where supported, handle `QuotaExceededError` / Private Browsing IndexedDB failures with an explicit blocking error banner ("Cannot save locally; export JSON to keep your record")—never claim saved on failure. Note that regular iOS Safari tabs (not added to Home Screen) are subject to 7-day ITP script-storage eviction if unvisited, and clearing Safari website data or losing the physical device before cloud upload cannot be recovered; recommend Home Screen PWA and prompt upload/desktop pickup.
+
+### 2.3 C4: Cloud Durable Receipt, Idempotency & Conflict Detection (`SpinLab-Web-Library`)
+
+Add D1 migration `0003_pending_operations.sql`:
+```sql
+CREATE TABLE IF NOT EXISTS pending_operations (
+  operation_id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  schema_version INTEGER NOT NULL,
+  payload_json TEXT NOT NULL,
+  payload_hash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'accepted', -- accepted | applied | held | rejected | discarded
+  receipt_json TEXT,                       -- desktop outcome, reason, applied_at, desktop_version
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  acked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_pending_ops_status ON pending_operations(status, created_at);
+```
+
+- **`POST /api/ops` (Phone submit):**
+  - Enforces body size limit (e.g., 64 KB; `413 Payload Too Large` on exceed—never truncate silently).
+  - Validates `operation_id`, `kind`, `schema_version`, and `payload_hash` (Worker canonicalizes `payload` with RFC 8785 JCS and verifies exact `sha256` match).
+  - If `operation_id` does not exist: inserts with `status = 'accepted'`, returns `201 { operation_id, status: 'accepted', received_at }`.
+  - If `operation_id` exists and `payload_hash` matches: returns `200 { operation_id, status, receipt, duplicate: true }` (idempotent retry).
+  - If `operation_id` exists and `payload_hash` differs: **refuses overwrite**, returns `409 Conflict` with `{ error: 'operation_id_payload_mismatch', operation_id }`. Mobile marks the local item as conflicted and requires creating a new `operation_id` for any correction.
+- **`GET /api/ops/status?ids=...` (Phone status poll):**
+  - Caps `ids` per request (e.g., max 50 IDs; `400` if exceeded) to stay within D1/SQLite bind parameter limits.
+  - Returns `{ operations: [ { operation_id, status, receipt, updated_at } ] }` where `receipt` contains only minimal metadata (`reason_code`, `message`, `applied_at`, `desktop_version`—never full note bodies or raw sample values), so Mobile displays true server/desktop state without relying on `library.json` re-publish.
+
+### 2.4 C5 & C6: Desktop Single-Writer Pickup, Crash-Safe Idempotency & Explicit Receipts
+
+1. **Pickup & Validation:** Desktop polls `GET /api/desktop/ops?status=accepted,held` (fetching `held` items ensures held submissions survive Desktop restarts without disappearing from the Desktop confirmation UI). Every operation passes `LibraryWriteLease`, layout/schema check, target existence/not-in-Trash check, and baseline check.
+2. **Crash-Safe Idempotency (Write-Before-ACK):**
+   - Growth/NewSample already record `operationIds` / `smp_<id>` atomically in `batch.json` / `sample.json`.
+   - For `resultSet` and `noteSet`, Desktop records a bounded `appliedPhoneOps` list/map (e.g., latest 64 `operation_id` entries) **inside `sample.json` itself** so the domain mutation and operation receipt commit atomically in a single `writeJSONChecked` (`rename(2)`), eliminating any two-file crash window! A separate `_spinlab/phone_ops_log.json` is used only for non-sample-scoped or `rejected`/`discarded` outcomes.
+   - *Crash scenario:* Desktop writes `sample.json` (with `appliedPhoneOps`), then crashes before `POST /api/desktop/ops/ack`. On restart, Desktop fetches `status=accepted`, sees `operation_id` already in `sample.json.appliedPhoneOps`, skips mutation (never overwriting newer manual edits), and sends the `applied` ACK to D1.
+3. **Explicit Outcomes, State Machine & Retention:**
+   - Allowed D1 transitions on `POST /api/desktop/ops/ack`: `accepted → applied | held | rejected | discarded`, and `held → applied | discarded`. `applied`, `rejected`, and `discarded` are terminal (re-sending the same terminal ACK is idempotent; terminal → other status is rejected).
+   - **Retention:** Unresolved (`accepted`, `held`, `rejected`) records are never auto-deleted in D1 or IndexedDB. Applied records are kept in D1 for a bounded window (e.g., 30 days) and in IndexedDB `outbox` until user clears or after retention window *only after* `status === 'applied'`.
+
+### 2.5 C7: Result Write-Back (`LibraryResultService.setValue`)
+
+- **Projection (`scripts/export_static_library.py` & `builders.py`):**
+  - Export `_spinlab/result_definitions.json` (`definitions: [{ definitionID, name, unit, qualifier }]`) and each active sample's `results` map directly from disk (`sample.json`, never relying on potentially stale `library_index.json`—or require Desktop to flush/refresh `library_index.json` from disk before running export) into `library.json` along with `exportedAt` / `publishVersion`.
+  - Serialize `results[defID].value` with bit-exact IEEE-754 float precision (no rounding/truncation) and normalize empty/missing baseline as `expected_value: null`.
+- **Mobile UI:**
+  - Displays each Sample's Result slots from the published catalog (name, `@ qualifier`, unit, current value or empty).
+  - Validates finite numbers (`Number.isFinite`, rejects `NaN`/`Infinity`, empty input = Clear `newValue: null`).
+  - Records `baseline.expected_value` (`Double?`, `null` when empty), `expected_unit`, `expected_qualifier` in the `resultSet` operation.
+- **Desktop Apply:**
+  - **Required fix in `LibraryResultService.setValue`:** Enforce `disk.deletedAt == nil` (reject `.sampleInTrash`) even when `writeGuard == nil`.
+  - Resolve target by `sampleUID` (or unambiguous V1 `(batch_id, sample_id)` fallback if V1 supported).
+  - Verify `definition` exists and `unit`/`qualifier` match `baseline.expected_unit` / `expected_qualifier`. If changed → `held` (`definitionChanged`, confirmable or discardable on Desktop).
+  - Call `LibraryResultService.setValue(sample:definitionID:newValue:expectedCurrent:rootURL:)` (with `appliedPhoneOps` recorded in the same `sample.json` write).
+  - If `LibraryResultError.staleValue` → `held` (`staleValue`: shows phone value vs current disk value, user decides on Desktop). Never auto-overwrite by timestamp.
+  - Existing Workbench AHE assignment (`writeGuard`) and `LibraryResultService` contracts remain completely unchanged.
+
+### 2.6 C8: Notes Authority Convergence & Lossless Migration
+
+- **Single Authority:** `sample.json.notes` (`String?`) is the sole formal Library authority. `LibrarySample.initialDisplayNotes` continues to bridge legacy `metadata["purpose"]` / `metadata["note"]` in memory until saved. Normalize `\r\n` → `\n` before computing `expected_notes_hash = sha256(normalized(initialDisplayNotes))`.
+- **Mobile Read/Write:**
+  - `export_static_library.py` projects `notes` (resolved from disk `sample.json` via `initialDisplayNotes`, never stale `library_index.json`) and `notesHash` per sample, keyed by `sampleUID` (or `(batch_id, sample_id)` fallback for V1).
+  - Mobile edits submit `noteSet` with `target` (`sample_uid` / V1 fallback), `baseline.expected_notes_hash`, and `payload.note_text` through `/api/ops` → dedicated `LibraryNoteService.setNote` (re-reads `sample.json` under `LibraryWriteLease`, rejects `disk.deletedAt != nil`, verifies `sha256(normalized(disk.initialDisplayNotes)) == baseline.expected_notes_hash`, updates only `disk.notes`, `disk.updatedAt`, and `disk.appliedPhoneOps`).
+  - If Desktop `initialDisplayNotes` changed since `baseline.expected_notes_hash` → `held` for human merge/choice on Desktop (both texts preserved verbatim).
+- **Lossless Migration Plan (Requires Separate Authorization Before Execution):**
+  1. **Snapshot Backup:** Export all rows from D1 `sample_notes` to an immutable local JSON backup before any write.
+  2. **Row-by-Row Reconciliation:** Match each `sample_notes.sample_id` against Library samples (`sampleUID`, `id`, `legacySampleKey`), comparing normalized `sample_notes.note_text` against normalized `sample.initialDisplayNotes` (not raw `sample.notes` alone, so legacy `metadata["purpose"]`/`metadata["note"]` are never silently shadowed!):
+     - *Matched & identical* to normalized `sample.initialDisplayNotes` → no-op.
+     - *Matched & `sample.initialDisplayNotes` is empty* → stage import into `sample.json.notes` (via `LibraryWriteLease`).
+     - *Matched & local `notes` differs* → **conflict**: do not overwrite; export both local and D1 texts into a review report for Jack to resolve.
+     - *Unmatched / unknown `sample_id`* → preserve in orphan quarantine report; never drop.
+  3. **Cutover & Rollback:** Freeze `/api/note` writes (return `410 Gone` / read-only notice) only after migration is verified and `WebLibraryTemplate` is updated to `noteSet`. Keep historical D1 `sample_notes` table read-only intact for rollback; never `DROP TABLE sample_notes`.
+
+### 2.7 C9: New Sample / Add Layer / Edit Continuity
+
+- Preserve existing `newSample` (`smp_<submission_id>`), `addLayer`, and `editGrowth` semantics and Contract-2 Growth rules.
+- Adding a Result or Note to a *not-yet-ingested* `newSample` is **deferred** from Phase 1: Mobile shows `"Pending Desktop Ingestion"` for local/cloud-accepted `newSample` submissions and allows recovering/editing local drafts. If added in a future phase, it must reference the deterministic `smp_<submission_id>` and wait until the sample exists on Desktop (never fuzzy-match by batch/name).
+
+### 2.8 C10: Access Control, Compatibility & Rollout
+
+- **Role Separation at Edge/API:**
+  - Cloudflare Access protects the entire Pages site.
+  - Raw `CF-Access-Client-Id` header inspection inside Pages Functions is **insufficient** on its own (a browser user could spoof or Access may strip headers). Separate Desktop pickup/ACK onto `/api/desktop/*` (`GET /api/desktop/ops`, `POST /api/desktop/ops/ack`) protected by a dedicated Cloudflare Access **Service Auth** policy (allowing only the Desktop service token, never phone browser sessions), OR cryptographically verify `Cf-Access-Jwt-Assertion` inside the function.
+- **Recommended Phased Rollout (Pending Approval):**
+  - **Phase 1:** IndexedDB durable draft/outbox + D1 `pending_operations` + `/api/ops` + `/api/desktop/ops*` + Desktop unified pickup/ACK + New Sample & Growth protection (non-breaking; legacy `/api/samples` remains active).
+  - **Phase 2:** Result Catalog projection + Mobile Result entry + `LibraryResultService.setValue` integration (including `deletedAt == nil` guard).
+  - **Phase 3:** Notes `noteSet` write-back + separately authorized lossless `sample_notes` migration + `/api/note` retirement.
+- **Deploy Order & Rollback:** Always deploy `SpinLab-Web-Library` (additive D1 migration + new endpoints) *before* publishing `SpinLab` `WebLibraryTemplate` updates. Rollback reverts template/app while leaving D1 tables intact.
+
+---
+
+## 3. Minimum Acceptance Plan (For Future Implementation PRs)
+
+All tests run against **isolated synthetic Libraries** and **test D1 / local Wrangler**, never production data:
+1. **Offline & Lifecycle (C3):** Airplane mode / offline input on Growth, Result, Note → Confirm → refresh/close/reopen → exact `operation_id` and payload persist; reconnect → retry → single D1 row. Simulate `QuotaExceededError` / IndexedDB blocked → explicit error + JSON export rescue, no false success.
+2. **Cloud Idempotency & Conflict (C4):** Lost response retry (same `operation_id`, same `payload_hash`) → single record, `duplicate: true`. Same `operation_id`, different `payload_hash` → `409 Conflict`. Oversized payload → `413`, no truncation.
+3. **Desktop Crash & Replay (C5/C6):** Desktop offline while phone submits; crash after `sample.json` write before `POST /api/desktop/ops/ack`; subsequent desktop manual edit + replay of old `operation_id` → no duplicate write, no overwrite of newer value, cloud receives `applied` ACK, phone UI transitions via explicit receipt (not snapshot absence).
+4. **Result Parity (C7):** Mobile and Desktop write same slot; test `0`, `null` (clear), stale `expectedCurrent`, changed `unit`/`qualifier`, trashed sample, invalid/missing `sampleUID`, and existing Workbench AHE regression.
+5. **Notes Migration & Cutover (C8):** Synthetic D1 `sample_notes` with identical, blank-local, conflicting-text, orphan `sample_id`, and in-flight write cases → zero silent loss, conflicts preserved verbatim.
+6. **Access & Compatibility (C10):** Phone session rejected from desktop ACK endpoint; legacy `/api/samples` clients continue working during Phase 1; iOS Safari real-device check (or explicitly documented environment limit).
+
+---
+
+## 4. Decisions Needed from Jack Before Implementation
+
+1. **Phasing:** Confirm 3-phase rollout (Phase 1 Transport/Outbox/Growth → Phase 2 Result → Phase 3 Notes migration & `/api/note` retirement) vs combining Phase 1+2.
+2. **V1 Scope for Result/Notes:** Confirm whether Phase 2/3 (`resultSet`, `noteSet`) should support V1 Libraries via `(batch_id, sample_id)` fallback (recommended so Result/Notes work before Task 11 V2 migration) or target V2 `sampleUID` only.
+3. **Access Control Mechanism:** Confirm separating Desktop pickup/ACK onto `/api/desktop/*` with a dedicated Cloudflare Access Service Auth policy (recommended).
+4. **Notes Migration Timing:** Confirm when to authorize Phase 3 real D1 `sample_notes` backup, reconciliation, and `/api/note` freeze.
