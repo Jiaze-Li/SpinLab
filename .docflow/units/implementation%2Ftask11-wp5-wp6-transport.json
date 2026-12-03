@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T11:55:52.734Z",
+  "updatedAt": "2026-12-03T12:08:41.475Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
-    "current": "Set aside the parallel-instrument 3w files as likely unusable",
+    "current": "Record the reference-bridge decision and the request for import-time missing-data warnings",
     "next": "并联测试的那批 3ω 数据先放下，等你回答三个桥接线的问题",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-03T19:55:30+08:00",
         "text": "Record the decision that XY channel order follows the file name"
+      },
+      {
+        "at": "2026-12-03T20:08:28+08:00",
+        "text": "Set aside the parallel-instrument 3w files as likely unusable"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "implementation/task11-wp5-wp6-transport",
         "timestamp": "2026-12-03T19:55:30+08:00",
         "message": "Set aside the parallel-instrument 3w files as likely unusable"
+      },
+      {
+        "sha": "92f0029311fce0978522fb0bce6761641c95147d",
+        "branch": "implementation/task11-wp5-wp6-transport",
+        "timestamp": "2026-12-03T20:08:28+08:00",
+        "message": "Record the reference-bridge decision and the request for import-time missing-data warnings"
       }
     ],
     "pr": {
