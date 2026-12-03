@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T11:47:12.930Z",
+  "updatedAt": "2026-12-03T11:47:15.030Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -76,7 +76,7 @@
       "title": "audit(task11-wp5-wp6): measurement semantics and standardization architecture",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/255",
       "merged": false,
-      "updatedAt": "2026-12-03T09:26:10Z"
+      "updatedAt": "2026-12-03T11:47:04Z"
     },
     "completed": null,
     "outcome": null
