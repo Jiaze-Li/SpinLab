@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T16:29:33.108Z",
+  "updatedAt": "2026-12-03T16:44:42.001Z",
   "task": {
     "id": "feat/mobile-phase2-result-writeback",
     "branch": "feat/mobile-phase2-result-writeback",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/mobile-phase2-result-writeback",
     "started": "2026-12-03T23:33:08+08:00",
     "status": "In progress",
-    "current": "Switch to PN100 - MgO via selectSample in mobile Result E2E harness",
+    "current": "Preserve nil seen baseline on desktop confirm and show separate phone/desktop units",
     "next": "Re-accept Draft PR #261 P1 fixes and authorize Ready for review when ready",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-04T00:22:21+08:00",
         "text": "Fix sample row selector in mobile Result E2E harness"
+      },
+      {
+        "at": "2026-12-04T00:38:13+08:00",
+        "text": "Switch to PN100 - MgO via selectSample in mobile Result E2E harness"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "feat/mobile-phase2-result-writeback",
         "timestamp": "2026-12-04T00:22:21+08:00",
         "message": "Switch to PN100 - MgO via selectSample in mobile Result E2E harness"
+      },
+      {
+        "sha": "47b77005b63ae2cb9c3e001bf86dbbbf4e788891",
+        "branch": "feat/mobile-phase2-result-writeback",
+        "timestamp": "2026-12-04T00:38:13+08:00",
+        "message": "Preserve nil seen baseline on desktop confirm and show separate phone/desktop units"
       }
     ],
     "pr": {
