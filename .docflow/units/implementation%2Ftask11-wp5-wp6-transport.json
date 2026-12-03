@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:37:58.464Z",
+  "updatedAt": "2026-12-03T12:40:52.622Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
     "title": "implementation/task11-wp5-wp6-transport",
     "task": "Development branch: implementation/task11-wp5-wp6-transport",
     "started": "2026-12-02T23:48:53+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Close out the audit: retire the old fix plan and make a missing channel fail conversion",
     "next": "审计评审已通过，等你决定是否合并，之后再安排映射实施",
     "history": [
@@ -112,13 +112,15 @@
     ],
     "pr": {
       "number": 255,
-      "state": "open",
+      "state": "closed",
       "title": "audit(task11-wp5-wp6): measurement semantics and standardization architecture",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/255",
-      "merged": false,
-      "updatedAt": "2026-12-03T12:21:53Z"
+      "merged": true,
+      "mergedAt": "2026-12-03T12:40:42Z",
+      "closedAt": "2026-12-03T12:40:42Z",
+      "updatedAt": "2026-12-03T12:40:42Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-03T12:40:42Z",
+    "outcome": "Merged"
   }
 }
