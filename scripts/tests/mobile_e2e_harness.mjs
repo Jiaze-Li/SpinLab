@@ -303,6 +303,44 @@ try {
   assert.equal(drafts.length, 2, 'Drafts for Library A and Library B must be isolated and both preserved');
   await cdp.send('Target.closeTarget', { targetId: tabLibB.targetId });
 
+  // 8. Growth target-switch draft restoration & drafts list visibility
+  const tabGrowth = await openTab(`${baseUrl}/growth.html`);
+  await cdp.evalExpr(tabGrowth.sessionId, `(function(){
+    const mode = document.getElementById('mode');
+    mode.value = 'edit';
+    mode.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+  await cdp.evalExpr(tabGrowth.sessionId, `(function(){
+    const input = document.getElementById('gf-temp');
+    if (input) { input.value = '777'; input.dispatchEvent(new Event('input', {bubbles:true})); }
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+  // Switch to add mode and save a different draft
+  await cdp.evalExpr(tabGrowth.sessionId, `(function(){
+    const mode = document.getElementById('mode');
+    mode.value = 'add';
+    mode.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+  await cdp.evalExpr(tabGrowth.sessionId, `(function(){
+    const input = document.getElementById('gf-temp');
+    if (input) { input.value = '666'; input.dispatchEvent(new Event('input', {bubbles:true})); }
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+  // Switch back to edit mode -> must restore '777', not overwrite with '666' or blank!
+  await cdp.evalExpr(tabGrowth.sessionId, `(function(){
+    const mode = document.getElementById('mode');
+    mode.value = 'edit';
+    mode.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const restoredTemp = await cdp.evalExpr(tabGrowth.sessionId, `document.getElementById('gf-temp')?.value`);
+  assert.equal(restoredTemp, '777', 'Switching back to edit target must restore its saved draft');
+  const draftsListCount = await cdp.evalExpr(tabGrowth.sessionId, `document.querySelectorAll('#drafts-list li').length`);
+  assert.equal(draftsListCount, 2, 'Drafts list must display both saved Growth drafts');
+  await cdp.send('Target.closeTarget', { targetId: tabGrowth.targetId });
+
   console.log('MOBILE_CHROME_E2E_PASS');
 } finally {
   cdp.close();

@@ -221,9 +221,50 @@ async function saveDraftNow() {
   if (!draft) return;
   try {
     await M.saveDraft(currentDraftKey(), draft);
+    await renderDraftsList();
   } catch (err) {
     showStorageError(err?.message || "storage unavailable");
   }
+}
+
+async function restoreDraftForCurrentTarget() {
+  if (!M) return;
+  try {
+    const existing = await M.loadDraft(currentDraftKey());
+    if (existing) {
+      restoreDraft(existing);
+    } else {
+      state.draftBaseline = captureCurrentBaseline();
+    }
+  } catch (err) {
+    showStorageError(err?.message || "storage unavailable");
+  }
+}
+
+async function renderDraftsList() {
+  const section = byId("drafts-section");
+  const listEl = byId("drafts-list");
+  if (!section || !listEl || !M) return;
+  let drafts = [];
+  try {
+    drafts = (await M.listDrafts()).filter((d) => d.pageKey.startsWith("growth:"));
+  } catch {
+    return;
+  }
+  section.hidden = drafts.length === 0;
+  listEl.innerHTML = drafts
+    .map((entry) => {
+      const d = entry.data || {};
+      const sameLib = !d.libraryId || d.libraryId === state.libraryId;
+      const modeLabel = d.mode === "edit" ? "Edit" : "Add Layer";
+      const targetLabel = `${modeLabel} · ${d.batch || "-"}${d.mode === "edit" && d.growth ? ` · ${d.growth}` : ""}`;
+      const libHint = sameLib ? "" : ` (Library ${d.libraryId})`;
+      const restoreBtn = sameLib ? ` <button type="button" class="another-button" data-draft-restore="${G.esc(entry.pageKey)}">Restore</button>` : "";
+      const exportBtn = ` <button type="button" class="another-button" data-draft-export="${G.esc(entry.pageKey)}">Export JSON</button>`;
+      const discardBtn = ` <button type="button" class="another-button" data-draft-discard="${G.esc(entry.pageKey)}">Discard</button>`;
+      return `<li><strong>${G.esc(targetLabel)}</strong>${G.esc(libHint)}${restoreBtn}${exportBtn}${discardBtn}</li>`;
+    })
+    .join("");
 }
 
 function collect() {
@@ -368,7 +409,7 @@ function startAnotherGrowth() {
   if (anotherBtn) anotherBtn.hidden = true;
   setStatus("", "");
   render();
-  void M?.deleteDraft(key).catch(() => {});
+  void M?.deleteDraft(key).then(() => renderDraftsList()).catch(() => {});
 }
 
 async function main() {
@@ -406,6 +447,7 @@ async function main() {
       if (matching?.data) {
         restoreDraft(matching.data);
       }
+      await renderDraftsList();
     } catch (err) {
       showStorageError(err?.message || "storage unavailable");
     }
@@ -422,11 +464,29 @@ async function main() {
     if (id === "mode" || id === "batch" || id === "growth") {
       state.draftBaseline = null;
       render();
-      state.draftBaseline = captureCurrentBaseline();
+      void restoreDraftForCurrentTarget();
+      return;
     } else if (id === "growthType") {
       render();
     }
     void saveDraftNow();
+  });
+  byId("drafts-list")?.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !M) return;
+    const restoreKey = target.dataset.draftRestore;
+    const exportKey = target.dataset.draftExport;
+    const discardKey = target.dataset.draftDiscard;
+    if (restoreKey) {
+      const draft = await M.loadDraft(restoreKey);
+      if (draft) restoreDraft(draft);
+    } else if (exportKey) {
+      const draft = await M.loadDraft(exportKey);
+      if (draft) M.exportJsonBlob(draft, `spinlab-draft-${Date.now()}.json`);
+    } else if (discardKey) {
+      await M.deleteDraft(discardKey);
+      await renderDraftsList();
+    }
   });
   formEl.addEventListener("submit", submit);
   byId("another-button")?.addEventListener("click", startAnotherGrowth);
