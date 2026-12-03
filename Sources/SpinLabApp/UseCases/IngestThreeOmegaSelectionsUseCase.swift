@@ -60,7 +60,20 @@ struct IngestThreeOmegaSelectionsUseCase {
                 let kindOverride: ThreeOmegaFileKind? = parseFile == nil
                     ? _parseKind(hit.workflowCanonicalID)
                     : nil
-                let file = try (parseFile.map { try $0(url) } ?? parser.parse(fileURL: url, temperatureOverride: tempOverride, kindOverride: kindOverride))
+                let file: ThreeOmegaLVMFile
+                if let customParse = parseFile {
+                    file = try customParse(url)
+                } else {
+                    let parsed = try parser.parseWithDiagnostics(
+                        fileURL: url,
+                        temperatureOverride: tempOverride,
+                        kindOverride: kindOverride
+                    )
+                    file = parsed.file
+                    warnings.append(contentsOf: parsed.diagnostics.map {
+                        $0.asWorkflowWarning(fileName: url.lastPathComponent)
+                    })
+                }
 
                 // Device priority: sidecar condition > parser fallback
                 let resolvedDevice = hitDevice.isEmpty ? file.device : hitDevice

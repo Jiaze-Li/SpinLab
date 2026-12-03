@@ -53,6 +53,8 @@ struct PPMSDATLoader {
         var columnNames: [String]
         var rows: [[String]]
         var diagnostics: [MeasurementDiagnostic]
+        var rawHeaderText: String? = nil
+        var detectedDataColumnCount: Int? = nil
     }
 
     /// Reads and parses `fileURL`'s PPMS .dat container grammar only — no numeric conversion, no
@@ -104,21 +106,52 @@ struct PPMSDATLoader {
             .components(separatedBy: ",")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+        let headerBlockLines = Array(allLines[..<dataStartIndex])
+            .filter { !$0.isEmpty }
+        let rawHeaderText = headerBlockLines.isEmpty ? nil : headerBlockLines.joined(separator: "\n")
+
         let colCount = columnNames.count
         var diagnostics: [MeasurementDiagnostic] = []
         let dataLines = allLines[dataStartIndex...].filter { !$0.isEmpty }
 
-        let rows: [[String]] = dataLines.enumerated().map { rowIndex, line -> [String] in
-            var fields = line
-                .components(separatedBy: ",")
+        let splitRows: [[String]] = dataLines.map { line in
+            line.components(separatedBy: ",")
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+
+        // PPMS MultiVu exports commonly omit trailing empty columns on every data row (e.g. 23 of
+        // 41 declared fields). Detect a consistent active width < colCount so legitimate trailing
+        // omission produces one summary diagnostic instead of per-row noise, while genuinely short
+        // or inconsistent rows still emit `malformedRow.tooFewFields`.
+        var widthFreq: [Int: Int] = [:]
+        for fields in splitRows where fields.count >= 2 && fields.count <= colCount {
+            widthFreq[fields.count, default: 0] += 1
+        }
+        let modeWidth = widthFreq.max { lhs, rhs in
+            lhs.value != rhs.value ? lhs.value < rhs.value : lhs.key < rhs.key
+        }?.key
+        let legitimateTrailingOmissionWidth: Int? = {
+            guard let mode = modeWidth, mode < colCount,
+                  (dataLines.count >= 2 || colCount >= 24) else {
+                return nil
+            }
+            return mode
+        }()
+
+        var trailingOmissionCount = 0
+        let rows: [[String]] = splitRows.enumerated().map { rowIndex, rawFields -> [String] in
+            var fields = rawFields
             if fields.count < colCount {
-                diagnostics.append(MeasurementDiagnostic(
-                    code: "malformedRow.tooFewFields",
-                    message: "Row \(rowIndex) had \(fields.count) fields, expected \(colCount); padded with empty values.",
-                    columnKey: nil,
-                    rowIndex: rowIndex
-                ))
+                if let omissionWidth = legitimateTrailingOmissionWidth, fields.count == omissionWidth {
+                    trailingOmissionCount += 1
+                } else {
+                    diagnostics.append(MeasurementDiagnostic(
+                        code: "malformedRow.tooFewFields",
+                        message: "Row \(rowIndex) had \(fields.count) fields, expected \(colCount); padded with empty values.",
+                        columnKey: nil,
+                        rowIndex: rowIndex
+                    ))
+                }
                 fields += Array(repeating: "", count: colCount - fields.count)
             } else if fields.count > colCount {
                 diagnostics.append(MeasurementDiagnostic(
@@ -132,7 +165,22 @@ struct PPMSDATLoader {
             return fields
         }
 
-        return RawTable(columnNames: columnNames, rows: rows, diagnostics: diagnostics)
+        if let omissionWidth = legitimateTrailingOmissionWidth, trailingOmissionCount > 0 {
+            diagnostics.append(MeasurementDiagnostic(
+                code: "layout.trailingEmptyFieldsOmitted",
+                message: "\(trailingOmissionCount) row(s) omitted \(colCount - omissionWidth) trailing empty column(s) (\(omissionWidth) of \(colCount) declared fields); padded with empty values.",
+                columnKey: nil,
+                rowIndex: nil
+            ))
+        }
+
+        return RawTable(
+            columnNames: columnNames,
+            rows: rows,
+            diagnostics: diagnostics,
+            rawHeaderText: rawHeaderText,
+            detectedDataColumnCount: modeWidth ?? colCount
+        )
     }
 
     /// Reads `fileURL` and returns a `LoadedMeasurement` with one `MeasurementColumn` per declared
@@ -158,12 +206,21 @@ struct PPMSDATLoader {
             )
         }
 
+        let rawMetadata = MeasurementRawMetadata(
+            rawHeaderText: table.rawHeaderText,
+            firstColumnHeaderName: table.columnNames.first,
+            declaredColumnNames: table.columnNames,
+            detectedDataColumnCount: table.detectedDataColumnCount,
+            hasTableauMarker: nil
+        )
+
         return LoadedMeasurement(
             sourceFilePath: fileURL.path,
             format: .ppmsDAT,
             signals: signals,
             rowCount: table.rows.count,
-            diagnostics: table.diagnostics
+            diagnostics: table.diagnostics,
+            rawMetadata: rawMetadata
         )
     }
 

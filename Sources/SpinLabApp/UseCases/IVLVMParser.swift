@@ -28,6 +28,7 @@ struct IVLVMParser {
         case markerNotFound(String)
         case noDataRows(URL)
         case temperatureNotFound(URL)
+        case undeclaredColumns(URL, detected: Int, supported: Int)
 
         var errorDescription: String? {
             switch self {
@@ -37,6 +38,8 @@ struct IVLVMParser {
                 return "No data rows found in \(url.lastPathComponent)"
             case .temperatureNotFound(let url):
                 return "Cannot determine temperature for \(url.lastPathComponent) — no sidecar temperature and no T_<n>K in filename"
+            case let .undeclaredColumns(url, detected, supported):
+                return "LVM file '\(url.lastPathComponent)' has \(detected) columns (supported: \(supported)); undeclared columns cannot be analyzed without layout confirmation."
             }
         }
     }
@@ -51,6 +54,16 @@ struct IVLVMParser {
     func parse(fileURL: URL,
                temperatureOverride: Double? = nil,
                fieldOverride: Double? = nil) throws -> IVSweep {
+        try parseWithDiagnostics(
+            fileURL: fileURL,
+            temperatureOverride: temperatureOverride,
+            fieldOverride: fieldOverride
+        ).sweep
+    }
+
+    func parseWithDiagnostics(fileURL: URL,
+                              temperatureOverride: Double? = nil,
+                              fieldOverride: Double? = nil) throws -> (sweep: IVSweep, diagnostics: [MeasurementDiagnostic]) {
         let stem = fileURL.deletingPathExtension().lastPathComponent
         // Phase 4a: never fabricate a 0 K sweep. If neither the sidecar override nor the filename
         // fallback can resolve a temperature, reject the file rather than silently defaulting.
@@ -67,13 +80,14 @@ struct IVLVMParser {
         }
 
         let interpreted = Self._applyIVUnitInterpretation(to: loaded)
-        return try Self._buildIVSweep(
+        let sweep = try Self._buildIVSweep(
             from: interpreted,
             stem: stem,
             temperatureK: temperatureK,
             fieldT: fieldT,
             fileURL: fileURL
         )
+        return (sweep, loaded.diagnostics)
     }
 
     // MARK: - IV-specific interpretation (workflow-owned; the shared loader cannot know this)
@@ -101,6 +115,14 @@ struct IVLVMParser {
         // the shared loader guarantees (ZurichLVMLoader.minimumColumnCount == 10). 3ω and XY
         // Rotation files legitimately stop at 10 columns and must not be rejected by this check
         // — only IV needs it, so IV enforces it here rather than in the shared loader.
+        guard loaded.signals.count <= ZurichLVMLoader.maximumColumnCount,
+              !loaded.diagnostics.contains(where: { $0.code == "layout.undeclaredColumns" }) else {
+            throw ParseError.undeclaredColumns(
+                fileURL,
+                detected: loaded.signals.count,
+                supported: ZurichLVMLoader.maximumColumnCount
+            )
+        }
         let requiredColumnCount = ZurichLVMLoader.minimumColumnCount + 1
         guard loaded.signals.count >= requiredColumnCount else {
             throw ParseError.noDataRows(fileURL)

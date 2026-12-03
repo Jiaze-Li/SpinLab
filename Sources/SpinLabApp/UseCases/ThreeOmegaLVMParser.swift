@@ -36,6 +36,7 @@ struct ThreeOmegaLVMParser {
         case noDataRows(URL)
         case iRmsDerivationFailed(URL)
         case temperatureNotFound(String)
+        case undeclaredColumns(URL, detected: Int, supported: Int)
 
         var errorDescription: String? {
             switch self {
@@ -47,6 +48,8 @@ struct ThreeOmegaLVMParser {
                 return "Cannot derive I_rms from Col[1]/Col[9] in \(url.lastPathComponent)"
             case .temperatureNotFound(let stem):
                 return "Cannot parse temperature from filename: \(stem)"
+            case let .undeclaredColumns(url, detected, supported):
+                return "LVM file '\(url.lastPathComponent)' has \(detected) columns (supported: \(supported)); undeclared columns cannot be analyzed without layout confirmation."
             }
         }
     }
@@ -59,6 +62,18 @@ struct ThreeOmegaLVMParser {
     var marker: String = "Tableau:"
 
     func parse(fileURL: URL, temperatureOverride: Double? = nil, kindOverride: ThreeOmegaFileKind? = nil) throws -> ThreeOmegaLVMFile {
+        try parseWithDiagnostics(
+            fileURL: fileURL,
+            temperatureOverride: temperatureOverride,
+            kindOverride: kindOverride
+        ).file
+    }
+
+    func parseWithDiagnostics(
+        fileURL: URL,
+        temperatureOverride: Double? = nil,
+        kindOverride: ThreeOmegaFileKind? = nil
+    ) throws -> (file: ThreeOmegaLVMFile, diagnostics: [MeasurementDiagnostic]) {
         let stem = fileURL.deletingPathExtension().lastPathComponent
 
         // Classify file kind: sidecar override takes priority over filename heuristic.
@@ -94,7 +109,7 @@ struct ThreeOmegaLVMParser {
         // Parse optional I_amp from filename (backup/validation only)
         let iAmpFromFilename = _parseIAmp(stem: stem)
 
-        // Raw file I/O, Tableau-marker detection, and positional 11-column extraction all live
+        // Raw file I/O, Tableau-marker detection, and positional extraction all live
         // in ZurichLVMLoader — this adapter never opens the file itself.
         let loaded: LoadedMeasurement
         do {
@@ -104,7 +119,7 @@ struct ThreeOmegaLVMParser {
         }
 
         let interpreted = Self._applyThreeOmegaUnitInterpretation(to: loaded, kind: kind)
-        return try Self._buildThreeOmegaLVMFile(
+        let file = try Self._buildThreeOmegaLVMFile(
             from: interpreted,
             stem: stem,
             temperatureK: temperatureK,
@@ -114,6 +129,7 @@ struct ThreeOmegaLVMParser {
             iRmsAveragingRows: iRmsAveragingRows,
             fileURL: fileURL
         )
+        return (file, loaded.diagnostics)
     }
 
     // MARK: - 3ω-specific interpretation (workflow-owned; the shared loader cannot know this)
@@ -151,6 +167,14 @@ struct ThreeOmegaLVMParser {
         iRmsAveragingRows: Int,
         fileURL: URL
     ) throws -> ThreeOmegaLVMFile {
+        guard loaded.signals.count <= ZurichLVMLoader.maximumColumnCount,
+              !loaded.diagnostics.contains(where: { $0.code == "layout.undeclaredColumns" }) else {
+            throw ParseError.undeclaredColumns(
+                fileURL,
+                detected: loaded.signals.count,
+                supported: ZurichLVMLoader.maximumColumnCount
+            )
+        }
         guard loaded.signals.count >= ZurichLVMLoader.minimumColumnCount else {
             throw ParseError.noDataRows(fileURL)
         }

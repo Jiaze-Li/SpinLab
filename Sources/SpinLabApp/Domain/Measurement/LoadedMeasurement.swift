@@ -19,22 +19,53 @@ import Foundation
 /// evidence that isn't already covered by that path (temperature-from-stem stays IV workflow
 /// interpretation, unchanged, in `IVLVMParser`), so no hints field is introduced here. Add one
 /// only when a later migration finds a genuine, loader-owned need (see report for Phase 3c).
+/// Optional raw container metadata preserved by format loaders without scientific interpretation.
+/// Used to retain original header text, declared column names, and detected row width across
+/// loader -> codec -> diagnostic boundaries.
+struct MeasurementRawMetadata: Sendable, Codable, Equatable {
+    var rawHeaderText: String?
+    var firstColumnHeaderName: String?
+    var declaredColumnNames: [String]
+    var detectedDataColumnCount: Int?
+    var hasTableauMarker: Bool?
+    var extra: [String: String]
+
+    init(
+        rawHeaderText: String? = nil,
+        firstColumnHeaderName: String? = nil,
+        declaredColumnNames: [String] = [],
+        detectedDataColumnCount: Int? = nil,
+        hasTableauMarker: Bool? = nil,
+        extra: [String: String] = [:]
+    ) {
+        self.rawHeaderText = rawHeaderText
+        self.firstColumnHeaderName = firstColumnHeaderName
+        self.declaredColumnNames = declaredColumnNames
+        self.detectedDataColumnCount = detectedDataColumnCount
+        self.hasTableauMarker = hasTableauMarker
+        self.extra = extra
+    }
+}
+
 struct LoadedMeasurement: Sendable {
     let sourceFilePath: String
     let format: MeasurementFileFormat
     var signals: [MeasurementColumn]
     let rowCount: Int
     let diagnostics: [MeasurementDiagnostic]
+    let rawMetadata: MeasurementRawMetadata?
 
     init(sourceFilePath: String,
          format: MeasurementFileFormat,
          signals: [MeasurementColumn],
          rowCount: Int,
-         diagnostics: [MeasurementDiagnostic] = []) {
+         diagnostics: [MeasurementDiagnostic] = [],
+         rawMetadata: MeasurementRawMetadata? = nil) {
         self.sourceFilePath = sourceFilePath
         self.format = format
         self.signals = signals
         self.rowCount = rowCount
         self.diagnostics = diagnostics
+        self.rawMetadata = rawMetadata
     }
 }
