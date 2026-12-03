@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-03T13:01:24.952Z",
+  "task": {
+    "id": "design/task11-p2-measurement-semantics",
+    "branch": "design/task11-p2-measurement-semantics",
+    "title": "design/task11-p2-measurement-semantics",
+    "task": "Development branch: design/task11-p2-measurement-semantics",
+    "started": "2026-12-03T21:01:05+08:00",
+    "status": "In progress",
+    "current": "docs(task11): dispatch measurement semantics architecture design",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9d74bd376158528ddf0bec8461022492cf851e45",
+        "branch": "design/task11-p2-measurement-semantics",
+        "timestamp": "2026-12-03T21:01:05+08:00",
+        "message": "docs(task11): dispatch measurement semantics architecture design"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
