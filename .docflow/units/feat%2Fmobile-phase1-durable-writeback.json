@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:26:58.534Z",
+  "updatedAt": "2026-12-03T13:41:36.147Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/mobile-phase1-durable-writeback",
     "started": "2026-12-03T20:37:23+08:00",
     "status": "In progress",
-    "current": "Fix Phase 1 duplicate submit, draft baseline binding, library switch race, and held ACK safety",
+    "current": "Isolate drafts by Library, lock confirmed forms, guard held confirms, and add full E2E",
     "next": "在 Draft PR #258 与配套 PR #2 上完成复验，随后授权进入 review",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-03T21:21:24+08:00",
         "text": "Implement Phase 1 mobile durable write-back and unified desktop pickup"
+      },
+      {
+        "at": "2026-12-03T21:37:20+08:00",
+        "text": "Fix Phase 1 duplicate submit, draft baseline binding, library switch race, and held ACK safety"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/mobile-phase1-durable-writeback",
         "timestamp": "2026-12-03T21:21:24+08:00",
         "message": "Fix Phase 1 duplicate submit, draft baseline binding, library switch race, and held ACK safety"
+      },
+      {
+        "sha": "45114e0d77f8ae4e755e3ef7f72fbe926fc24caa",
+        "branch": "feat/mobile-phase1-durable-writeback",
+        "timestamp": "2026-12-03T21:37:20+08:00",
+        "message": "Isolate drafts by Library, lock confirmed forms, guard held confirms, and add full E2E"
       }
     ],
     "pr": {
