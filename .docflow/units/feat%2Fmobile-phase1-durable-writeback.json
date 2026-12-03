@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T14:53:08.262Z",
+  "updatedAt": "2026-12-03T15:31:45.508Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
     "title": "feat/mobile-phase1-durable-writeback",
     "task": "Development branch: feat/mobile-phase1-durable-writeback",
     "started": "2026-12-03T20:37:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Wait for phonePickupInFlight completion in async pickup tests",
     "next": "两个 PR 均已通过 Bot Review（READY），等待授权合并与生产部署",
     "history": [
@@ -102,13 +102,15 @@
     ],
     "pr": {
       "number": 258,
-      "state": "open",
+      "state": "closed",
       "title": "feat(mobile-phase1): durable field records and unified write-back foundation",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/258",
-      "merged": false,
-      "updatedAt": "2026-12-03T14:47:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-03T15:31:32Z",
+      "closedAt": "2026-12-03T15:31:32Z",
+      "updatedAt": "2026-12-03T15:31:34Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-03T15:31:32Z",
+    "outcome": "Merged"
   }
 }
