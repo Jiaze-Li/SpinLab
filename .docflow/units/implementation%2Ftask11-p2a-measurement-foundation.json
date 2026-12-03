@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:48:41.986Z",
+  "updatedAt": "2026-12-03T13:48:58.079Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
@@ -19,7 +19,14 @@
         "message": "docs(task11-p2a): dispatch measurement foundation implementation"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 260,
+      "state": "open",
+      "title": "feat(task11-p2a): implement measurement semantics and mapping foundation",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/260",
+      "merged": false,
+      "updatedAt": "2026-12-03T13:48:44Z"
+    },
     "completed": null,
     "outcome": null
   }
