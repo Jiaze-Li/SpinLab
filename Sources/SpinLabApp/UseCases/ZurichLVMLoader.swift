@@ -44,30 +44,35 @@ struct ZurichLVMLoader {
     /// boundary. The raw loader must not impose IV's stricter requirement on every workflow.
     static let minimumColumnCount = 10
 
-    /// Known upper bound for this shared container's width (IV's 11-column layout). Column
-    /// count is otherwise data-driven from the file itself; this only guards against a stray
-    /// trailing tab inflating the detected width beyond the known grammar.
+    /// Known upper bound for the currently supported 10/11-column container layouts.
+    /// Wider layouts (e.g., 21-column files) are preserved in `LoadedMeasurement.signals` with
+    /// a `layout.undeclaredColumns` diagnostic rather than being silently truncated.
     static let maximumColumnCount = 11
 
     var marker: String = "Tableau:"
 
     /// Reads `fileURL` and returns a `LoadedMeasurement` with one raw, uninterpreted
-    /// `MeasurementColumn` per detected column (10 for 3ω/XY Rotation files, 11 for IV files —
-    /// see `minimumColumnCount`). A row is kept as long as it has at least `columnCount` tab
-    /// fields; a field that doesn't parse as `Double` becomes `Double.nan` in that column rather
-    /// than dropping the whole row — which columns are actually required is workflow
-    /// interpretation (IV/3ω/XY), not something this shared loader decides.
+    /// `MeasurementColumn` per detected column (10, 11, or wider undeclared layouts —
+    /// see `minimumColumnCount` and `maximumColumnCount`). A row is kept as long as it has at
+    /// least `columnCount` tab fields; a field that doesn't parse as `Double` becomes `Double.nan`
+    /// in that column rather than dropping the whole row.
     func load(fileURL: URL) throws -> LoadedMeasurement {
         let content = try String(contentsOf: fileURL, encoding: .utf8)
-        let lines = content.components(separatedBy: .newlines)
+        let lines = content
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: "\n")
 
         var dataStart: Int?
+        var markerIndex: Int?
         for (i, line) in lines.enumerated() {
             if line.trimmingCharacters(in: .whitespaces).hasPrefix(marker) {
+                markerIndex = i
                 dataStart = i + 1
                 break
             }
         }
+        let hasTableauMarker = markerIndex != nil
         // Fallback: first line whose first tab-field parses as a Double.
         if dataStart == nil {
             for (i, line) in lines.enumerated() {
@@ -83,20 +88,31 @@ struct ZurichLVMLoader {
             throw LoadError.markerNotFound(fileURL.path)
         }
 
+        let headerEnd = markerIndex ?? start
+        let rawHeaderLines = lines[..<headerEnd]
+            .map { $0.trimmingCharacters(in: .newlines) }
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let rawHeaderText = rawHeaderLines.isEmpty ? nil : rawHeaderLines.joined(separator: "\n")
+        let headerMeta = Self._parseHeaderMetadata(rawHeaderLines)
+
         let dataLines = lines[start...].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !dataLines.isEmpty else {
             throw LoadError.noDataRows(fileURL)
         }
 
-        // Column width is data-driven, but a single malformed/short leading row must not
-        // permanently pin the detected width: take the tab-field count that is most common
-        // across the data rows (capped at maximumColumnCount to guard against a stray trailing
-        // tab), not merely the count of the first row wide enough to be real data. This lets a
-        // lone malformed 10-field row followed by genuinely 11-field rows still resolve to
-        // width 11.
+        // Column width is data-driven without capping at `maximumColumnCount`, so wider
+        // layouts (e.g. 21 columns) are preserved rather than silently truncated.
+        // Trailing empty tab fields are excluded from width inference so a stray trailing tab
+        // does not manufacture a fake column.
         var fieldCountFrequency: [Int: Int] = [:]
+        var maxObservedWidth = 0
         for line in dataLines {
-            let count = min(line.components(separatedBy: "\t").count, Self.maximumColumnCount)
+            let parts = line.components(separatedBy: "\t")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            let count = Self._effectiveFieldCount(parts)
+            if count > maxObservedWidth {
+                maxObservedWidth = count
+            }
             guard count >= Self.minimumColumnCount else { continue }
             fieldCountFrequency[count, default: 0] += 1
         }
@@ -111,6 +127,25 @@ struct ZurichLVMLoader {
 
         var columnValues = Array(repeating: [Double](), count: columnCount)
         var diagnostics: [MeasurementDiagnostic] = []
+
+        if columnCount > Self.maximumColumnCount {
+            let declaredDesc = headerMeta.declaredColumnNames.isEmpty
+                ? "none"
+                : "\(headerMeta.declaredColumnNames.count)"
+            diagnostics.append(MeasurementDiagnostic(
+                code: "layout.unsupportedLayout",
+                message: "Detected \(columnCount) data columns (header declares \(declaredDesc), supported for analysis: \(Self.maximumColumnCount)); this layout is not yet supported for scientific analysis or standardization.",
+                columnKey: "col\(Self.maximumColumnCount)",
+                rowIndex: nil
+            ))
+        } else if maxObservedWidth > columnCount {
+            diagnostics.append(MeasurementDiagnostic(
+                code: "layout.unsupportedLayout",
+                message: "Detected mixed-width rows up to \(maxObservedWidth) non-empty data columns in a \(columnCount)-column file (supported for analysis: \(Self.maximumColumnCount)); extra non-empty columns cannot be silently truncated or analyzed.",
+                columnKey: "col\(columnCount)",
+                rowIndex: nil
+            ))
+        }
 
         for (lineIndex, line) in dataLines.enumerated() {
             let parts = line.components(separatedBy: "\t")
@@ -166,12 +201,89 @@ struct ZurichLVMLoader {
             )
         }
 
+        let rawMetadata = MeasurementRawMetadata(
+            rawHeaderText: rawHeaderText,
+            firstColumnHeaderName: headerMeta.firstColumnName,
+            declaredColumnNames: headerMeta.declaredColumnNames,
+            detectedDataColumnCount: columnCount,
+            hasTableauMarker: hasTableauMarker
+        )
+
         return LoadedMeasurement(
             sourceFilePath: fileURL.path,
             format: .zurichLVM,
             signals: signals,
             rowCount: rowCount,
-            diagnostics: diagnostics
+            diagnostics: diagnostics,
+            rawMetadata: rawMetadata
         )
+    }
+
+    // MARK: - Private helpers
+
+    private static func _effectiveFieldCount(_ parts: [String]) -> Int {
+        var end = parts.count
+        while end > 0 && parts[end - 1].isEmpty {
+            end -= 1
+        }
+        return end
+    }
+
+    private static func _parseHeaderMetadata(
+        _ headerLines: [String]
+    ) -> (firstColumnName: String?, declaredColumnNames: [String]) {
+        guard let primary = headerLines.first else {
+            return (nil, [])
+        }
+        let tabParts = primary
+            .components(separatedBy: "\t")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+
+        if tabParts.count >= Self.minimumColumnCount {
+            return (tabParts.first, tabParts)
+        }
+
+        guard let rawLine = headerLines.first, !rawLine.isEmpty else {
+            return (nil, [])
+        }
+
+        // Split into segments by "is zurich" (case-insensitive) or tab if repeated across segments.
+        let segments: [String]
+        if rawLine.range(of: "is zurich", options: .caseInsensitive) != nil {
+            segments = rawLine
+                .replacingOccurrences(of: "is zurich", with: "\t", options: .caseInsensitive)
+                .components(separatedBy: "\t")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        } else {
+            segments = tabParts
+        }
+
+        var firstCol: String?
+        var declared: [String] = []
+        let knownTokens = [
+            "1st X", "1st Y", "1st R", "1st Theta",
+            "2nd X", "2nd Y", "2nd R", "2nd Theta",
+            "1st R_H", "Frequency_after"
+        ]
+
+        for segment in segments {
+            guard let firstXRange = segment.range(of: "1st X") else { continue }
+            let leading = segment[..<firstXRange.lowerBound]
+                .trimmingCharacters(in: .whitespaces)
+            if !leading.isEmpty {
+                if firstCol == nil { firstCol = leading }
+                declared.append(leading)
+            }
+            var searchStart = firstXRange.lowerBound
+            for token in knownTokens {
+                if let r = segment.range(of: token, range: searchStart..<segment.endIndex) {
+                    declared.append(token)
+                    searchStart = r.upperBound
+                }
+            }
+        }
+        return (firstCol, declared)
     }
 }

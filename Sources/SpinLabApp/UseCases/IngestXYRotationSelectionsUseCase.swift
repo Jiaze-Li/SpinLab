@@ -43,10 +43,14 @@ struct IngestXYRotationSelectionsUseCase {
                 var sweep: XYRotationAngleSweep
                 switch ext {
                 case "lvm":
-                    sweep = try XYRotationLVMParser().parse(
+                    let parsed = try XYRotationLVMParser().parseWithDiagnostics(
                         fileURL: url,
                         temperatureOverride: tempOverride
                     )
+                    sweep = parsed.sweep
+                    warnings.append(contentsOf: parsed.diagnostics.map {
+                        $0.asWorkflowWarning(fileName: url.lastPathComponent)
+                    })
                 case "dat":
                     let parsed = try XYRotationDATParser().parseWithDiagnostics(
                         fileURL: url,

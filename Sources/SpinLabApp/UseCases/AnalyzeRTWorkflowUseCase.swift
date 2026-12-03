@@ -168,11 +168,15 @@ struct AnalyzeRTWorkflowUseCase {
 
         do {
             let tempOverride = _parseConditionTemperatureK(hit.conditions["temperature"])
-            let file = try lvmParser.parse(
+            let parsed = try lvmParser.parseWithDiagnostics(
                 fileURL: url,
                 temperatureOverride: tempOverride,
                 kindOverride: .rtSweep
             )
+            let file = parsed.file
+            warnings.append(contentsOf: parsed.diagnostics.map {
+                $0.asWorkflowWarning(fileName: url.lastPathComponent)
+            })
             guard !file.col0.isEmpty else {
                 warnings.append("RT file has no data rows: \(url.lastPathComponent)")
                 return RTAnalysisResult(
