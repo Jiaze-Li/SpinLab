@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:24:26.933Z",
+  "updatedAt": "2026-12-03T13:24:31.794Z",
   "task": {
     "id": "design/task11-p2-measurement-semantics",
     "branch": "design/task11-p2-measurement-semantics",
@@ -8,12 +8,16 @@
     "task": "Development branch: design/task11-p2-measurement-semantics",
     "started": "2026-12-03T21:01:05+08:00",
     "status": "In progress",
-    "current": "Add Task 11 P2 measurement semantics and mapping design",
+    "current": "Close transition safety and semantics gaps in Task 11 P2 design",
     "next": "Accept the revised Task 11 P2 design in PR #259 (fe14740f) and authorize P2a implementation.",
     "history": [
       {
         "at": "2026-12-03T21:18:10+08:00",
         "text": "docs(task11): dispatch measurement semantics architecture design"
+      },
+      {
+        "at": "2026-12-03T21:24:03+08:00",
+        "text": "Add Task 11 P2 measurement semantics and mapping design"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "design/task11-p2-measurement-semantics",
         "timestamp": "2026-12-03T21:18:10+08:00",
         "message": "Add Task 11 P2 measurement semantics and mapping design"
+      },
+      {
+        "sha": "fe14740fa1c11d30145eb392f1f42348c1c60369",
+        "branch": "design/task11-p2-measurement-semantics",
+        "timestamp": "2026-12-03T21:24:03+08:00",
+        "message": "Close transition safety and semantics gaps in Task 11 P2 design"
       }
     ],
     "pr": {
