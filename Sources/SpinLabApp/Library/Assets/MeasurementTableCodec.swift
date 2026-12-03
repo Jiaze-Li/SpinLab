@@ -46,6 +46,7 @@ struct MeasurementTableCodec: DatasetPayloadCodec {
         let rowCount: Int
         let columns: [StoredColumn]
         let diagnostics: [StoredDiagnostic]
+        let rawMetadata: MeasurementRawMetadata?
     }
 
     enum CodecError: Error, Equatable {
@@ -78,7 +79,8 @@ struct MeasurementTableCodec: DatasetPayloadCodec {
             },
             diagnostics: measurement.diagnostics.map {
                 StoredDiagnostic(code: $0.code, message: $0.message, columnKey: $0.columnKey, rowIndex: $0.rowIndex)
-            }
+            },
+            rawMetadata: measurement.rawMetadata
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -139,7 +141,8 @@ struct MeasurementTableCodec: DatasetPayloadCodec {
             sourceFilePath: "", format: format, signals: columns, rowCount: stored.rowCount,
             diagnostics: stored.diagnostics.map {
                 MeasurementDiagnostic(code: $0.code, message: $0.message, columnKey: $0.columnKey, rowIndex: $0.rowIndex)
-            }
+            },
+            rawMetadata: stored.rawMetadata
         )
     }
 

@@ -109,7 +109,7 @@ struct WP2StandardizationTests {
 
     // MARK: AC6 — adapters
 
-    @Test("LVM: a dropped data row refuses the Dataset; truncation and non-numeric fields are diagnostics only")
+    @Test("LVM: a dropped data row or truncated non-empty extra fields refuse the Dataset; non-numeric fields are diagnostics only")
     func lvmPolicy() throws {
         let adapter = ZurichLVMStandardizationAdapter()
         let dropped = "double header\n\nTableau:\n0.001\t0.01\n\(Self.lvmRow)\n"
@@ -117,11 +117,19 @@ struct WP2StandardizationTests {
         do { _ = try adapter.standardize(sourceBytes: Data(dropped.utf8), originalFileName: "d.lvm") }
         catch let rejected as StandardizationRejected { #expect(rejected.code == "rows_dropped") }
 
-        let lenient = "double header\n\nTableau:\n\(Self.lvmRow)\t7\t8\n\(Self.lvmRow)\n0.001\tbad\t0.001\t0.01\t5.7\t0.02\t0.002\t0.02\t5.7\t100\n"
+        let truncated = "double header\n\nTableau:\n\(Self.lvmRow)\t7\t8\n\(Self.lvmRow)\n\(Self.lvmRow)\n"
+        do {
+            _ = try adapter.standardize(sourceBytes: Data(truncated.utf8), originalFileName: "t.lvm")
+            Issue.record("Expected ZurichLVMStandardizationAdapter to reject truncated non-empty extra fields")
+        } catch let rejected as StandardizationRejected {
+            #expect(rejected.code == "unsupported_layout")
+        }
+
+        let lenient = "double header\n\nTableau:\n\(Self.lvmRow)\n\(Self.lvmRow)\n0.001\tbad\t0.001\t0.01\t5.7\t0.02\t0.002\t0.02\t5.7\t100\n"
         let items = try adapter.standardize(sourceBytes: Data(lenient.utf8), originalFileName: "l.lvm")
         let files = Dictionary(uniqueKeysWithValues: items[0].content.files.map { ($0.name, $0.data) })
         let decoded = try MeasurementTableCodec().decode(files: files)
-        #expect(Set(decoded.diagnostics.map(\.code)).isSuperset(of: ["malformedRow.truncated", "field.nonNumeric"]))
+        #expect(Set(decoded.diagnostics.map(\.code)).contains("field.nonNumeric"))
         #expect(decoded.signals[1].values[2].isNaN)
     }
 

@@ -35,6 +35,7 @@ struct XYRotationLVMParser {
         case noDataRows(URL)
         case iRmsDerivationFailed(URL)
         case temperatureNotFound(String)
+        case unsupportedLayout(URL, detected: Int, supported: Int)
 
         var errorDescription: String? {
             switch self {
@@ -46,6 +47,8 @@ struct XYRotationLVMParser {
                 return "Cannot derive I_rms from Col[1]/Col[9] in \(url.lastPathComponent)"
             case .temperatureNotFound(let stem):
                 return "Cannot parse temperature from filename: \(stem)"
+            case let .unsupportedLayout(url, detected, supported):
+                return "LVM file '\(url.lastPathComponent)' has \(detected) columns or mixed-width rows (supported: \(supported)); this layout is not yet supported for analysis."
             }
         }
     }
@@ -57,6 +60,13 @@ struct XYRotationLVMParser {
     var marker: String = "Tableau:"
 
     func parse(fileURL: URL, temperatureOverride: Double? = nil) throws -> XYRotationAngleSweep {
+        try parseWithDiagnostics(fileURL: fileURL, temperatureOverride: temperatureOverride).sweep
+    }
+
+    func parseWithDiagnostics(
+        fileURL: URL,
+        temperatureOverride: Double? = nil
+    ) throws -> (sweep: XYRotationAngleSweep, diagnostics: [MeasurementDiagnostic]) {
         let stem = fileURL.deletingPathExtension().lastPathComponent
 
         // Resolve temperature: prefer override (from sidecar), fall back to filename.
@@ -70,7 +80,7 @@ struct XYRotationLVMParser {
             temperatureK = t
         }
 
-        // Raw file I/O, Tableau-marker detection, and positional 11-column extraction all live
+        // Raw file I/O, Tableau-marker detection, and positional extraction all live
         // in ZurichLVMLoader — this adapter never opens the file itself.
         let loaded: LoadedMeasurement
         do {
@@ -80,13 +90,14 @@ struct XYRotationLVMParser {
         }
 
         let interpreted = Self._applyXYRotationUnitInterpretation(to: loaded)
-        return try Self._buildAngleSweep(
+        let sweep = try Self._buildAngleSweep(
             from: interpreted,
             stem: stem,
             temperatureK: temperatureK,
             iRmsAveragingRows: iRmsAveragingRows,
             fileURL: fileURL
         )
+        return (sweep, loaded.diagnostics)
     }
 
     // MARK: - XY-specific interpretation (workflow-owned; the shared loader cannot know this)
@@ -115,6 +126,14 @@ struct XYRotationLVMParser {
         iRmsAveragingRows: Int,
         fileURL: URL
     ) throws -> XYRotationAngleSweep {
+        guard loaded.signals.count <= ZurichLVMLoader.maximumColumnCount,
+              !loaded.diagnostics.contains(where: { $0.code == "layout.unsupportedLayout" }) else {
+            throw ParseError.unsupportedLayout(
+                fileURL,
+                detected: loaded.signals.count,
+                supported: ZurichLVMLoader.maximumColumnCount
+            )
+        }
         guard loaded.signals.count >= ZurichLVMLoader.minimumColumnCount else {
             throw ParseError.noDataRows(fileURL)
         }

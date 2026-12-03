@@ -36,11 +36,15 @@ struct IngestIVSelectionsUseCase {
             }
 
             do {
-                var sweep = try IVLVMParser().parse(
+                let parsed = try IVLVMParser().parseWithDiagnostics(
                     fileURL: url,
                     temperatureOverride: temperatureK,
                     fieldOverride: fieldT
                 )
+                var sweep = parsed.sweep
+                warnings.append(contentsOf: parsed.diagnostics.map {
+                    $0.asWorkflowWarning(fileName: url.lastPathComponent)
+                })
                 sweep.sampleMetadata = _buildSampleMetadata(
                     from: hit,
                     numericDisplay: numericDisplayBySample[hit.sampleKey] ?? [:]
