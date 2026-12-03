@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:22:06.993Z",
+  "updatedAt": "2026-12-03T12:37:58.464Z",
   "task": {
     "id": "implementation/task11-wp5-wp6-transport",
     "branch": "implementation/task11-wp5-wp6-transport",
@@ -9,7 +9,7 @@
     "started": "2026-12-02T23:48:53+08:00",
     "status": "In progress",
     "current": "Close out the audit: retire the old fix plan and make a missing channel fail conversion",
-    "next": "验收收口后的审计文档，之后再决定映射实施以及读反的那组 XY 是否先单独修",
+    "next": "审计评审已通过，等你决定是否合并，之后再安排映射实施",
     "history": [
       {
         "at": "2026-12-03T00:07:12+08:00",
