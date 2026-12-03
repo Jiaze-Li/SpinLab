@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T14:01:59.677Z",
+  "updatedAt": "2026-12-03T14:47:22.659Z",
   "task": {
     "id": "feat/mobile-phase1-durable-writeback",
     "branch": "feat/mobile-phase1-durable-writeback",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/mobile-phase1-durable-writeback",
     "started": "2026-12-03T20:37:23+08:00",
     "status": "In progress",
-    "current": "Merge origin/main into feat/mobile-phase1-durable-writeback",
+    "current": "Wait for phonePickupInFlight completion in async pickup tests",
     "next": "在 Draft PR #258 与配套 PR #2 上确认通过，授权进入 review",
     "history": [
       {
@@ -34,6 +34,14 @@
       {
         "at": "2026-12-03T21:56:12+08:00",
         "text": "Guard growth.js target switch against input-before-change and async restore races"
+      },
+      {
+        "at": "2026-12-03T22:36:32+08:00",
+        "text": "Merge origin/main into feat/mobile-phase1-durable-writeback"
+      },
+      {
+        "at": "2026-12-03T22:43:03+08:00",
+        "text": "Preserve unified ops index and held results when legacy pickup fails"
       }
     ],
     "commits": [
@@ -78,6 +86,18 @@
         "branch": "feat/mobile-phase1-durable-writeback",
         "timestamp": "2026-12-03T21:56:12+08:00",
         "message": "Merge origin/main into feat/mobile-phase1-durable-writeback"
+      },
+      {
+        "sha": "da50136f1018421a89ec9f5ae1f19edd3ea0f0df",
+        "branch": "feat/mobile-phase1-durable-writeback",
+        "timestamp": "2026-12-03T22:36:32+08:00",
+        "message": "Preserve unified ops index and held results when legacy pickup fails"
+      },
+      {
+        "sha": "2cc1e73a689ad853c8d1b64b59d95f0b2487ba4d",
+        "branch": "feat/mobile-phase1-durable-writeback",
+        "timestamp": "2026-12-03T22:43:03+08:00",
+        "message": "Wait for phonePickupInFlight completion in async pickup tests"
       }
     ],
     "pr": {
