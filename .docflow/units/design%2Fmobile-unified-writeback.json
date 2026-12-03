@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T03:05:13.969Z",
+  "updatedAt": "2026-12-03T03:05:41.384Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T10:08:01+08:00",
     "status": "In progress",
     "current": "Address design review feedback on op retention, full hash, offline shell, and Notes freeze",
-    "next": "Review the unified write-back design draft in PR #256 and confirm phasing, V1 Result/Notes scope, access control split, and Notes migration timing",
+    "next": "Review the updated unified write-back design in PR #256 and authorize Ready for bot review",
     "history": [
       {
         "at": "2026-12-03T10:59:43+08:00",
