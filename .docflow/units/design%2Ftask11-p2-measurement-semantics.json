@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:24:31.794Z",
+  "updatedAt": "2026-12-03T13:40:13.429Z",
   "task": {
     "id": "design/task11-p2-measurement-semantics",
     "branch": "design/task11-p2-measurement-semantics",
     "title": "design/task11-p2-measurement-semantics",
     "task": "Development branch: design/task11-p2-measurement-semantics",
     "started": "2026-12-03T21:01:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Close transition safety and semantics gaps in Task 11 P2 design",
     "next": "Accept the revised Task 11 P2 design in PR #259 (fe14740f) and authorize P2a implementation.",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 259,
-      "state": "open",
+      "state": "closed",
       "title": "design(task11-p2): measurement semantics and mapping foundation",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/259",
-      "merged": false,
-      "updatedAt": "2026-12-03T13:24:16Z"
+      "merged": true,
+      "mergedAt": "2026-12-03T13:39:50Z",
+      "closedAt": "2026-12-03T13:39:50Z",
+      "updatedAt": "2026-12-03T13:39:50Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-03T13:39:50Z",
+    "outcome": "Merged"
   }
 }
