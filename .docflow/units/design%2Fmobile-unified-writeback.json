@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T09:16:50.656Z",
+  "updatedAt": "2026-12-03T09:21:46.169Z",
   "task": {
     "id": "design/mobile-unified-writeback",
     "branch": "design/mobile-unified-writeback",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T10:08:01+08:00",
     "status": "In progress",
     "current": "Require permanent retention of compact operation identity records and post-retention replay test",
-    "next": "Authorize PR #256 Ready for bot review once final permanent identity retention edit is confirmed",
+    "next": "PR #256 passed pr-bot review (READY) and all CI checks; ready for merge authorization",
     "history": [
       {
         "at": "2026-12-03T10:59:43+08:00",
