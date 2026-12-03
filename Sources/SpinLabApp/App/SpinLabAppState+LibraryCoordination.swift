@@ -437,29 +437,53 @@ extension SpinLabAppState {
         let transport = makeTransport(token)
         let opsTransport = makeOpsTransport(token)
         let choices = NativeSampleSubstrateChoices.current()
-        let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
+        let capturedRootPath = rootPath
+        let capturedRootURL = URL(fileURLWithPath: capturedRootPath, isDirectory: true)
+        let capturedSettings = libraryFeatureStore.librarySettings
+        let store = libraryFeatureStore.libraryStore
         Task { @MainActor in
             defer { phonePickupInFlight = false }
             do {
-                let libraryId = try LibraryIdentityService.ensureLibraryId(
-                    rootURL: rootURL,
-                    libraryStore: libraryFeatureStore.libraryStore
+                let capturedLibraryId = try LibraryIdentityService.ensureLibraryId(
+                    rootURL: capturedRootURL,
+                    libraryStore: store
                 )
+                let verifyTargetLibrary: () -> String? = { [libraryFeatureStore] in
+                    guard libraryFeatureStore.librarySettings.rootPath == capturedRootPath else {
+                        return "Active Library changed during phone pickup; aborted safely."
+                    }
+                    guard !libraryFeatureStore.isLibraryReadOnly,
+                          LibraryWriteLease.shared.allowsWrite(to: capturedRootURL) else {
+                        return LibraryWriteLease.readOnlyMessage
+                    }
+                    guard (try? LibraryIdentityService.readLibraryId(rootURL: capturedRootURL)) == capturedLibraryId else {
+                        return "Target Library identity changed during phone pickup; aborted safely."
+                    }
+                    return nil
+                }
+
                 let applier = phoneGrowthApplier(choices: choices)
-                let knownIDs: () -> Set<String> = { [libraryFeatureStore] in
-                    guard let rootPath = libraryFeatureStore.librarySettings.rootPath,
-                          let index = try? libraryFeatureStore.libraryStore.readOnlyCompleteIndex(
-                              rootURL: URL(fileURLWithPath: rootPath)) else { return [] }
+                let knownIDs: () -> Set<String> = {
+                    guard verifyTargetLibrary() == nil,
+                          let index = try? store.readOnlyCompleteIndex(rootURL: capturedRootURL) else { return [] }
                     return Set(index.samples.flatMap { [$0.id] + ($0.sampleUID.map { [$0] } ?? []) })
                 }
                 let applyGrowthClosure: ((String, PhoneGrowthEnvelope) -> PhoneGrowthOutcome)? =
-                    applier.map { applier in { id, envelope in applier.apply(submissionId: id, envelope: envelope) } }
-                let createClosure: (CreateNativeSampleDraft) -> CreateNativeSampleOutcome = { [libraryMutationService, libraryFeatureStore] draft in
-                    libraryMutationService.createNativeSample(
+                    applier.map { applier in
+                        { id, envelope in
+                            if let mismatch = verifyTargetLibrary() { return .failed(mismatch) }
+                            return applier.apply(submissionId: id, envelope: envelope)
+                        }
+                    }
+                let createClosure: (CreateNativeSampleDraft) -> CreateNativeSampleOutcome = { [libraryMutationService] draft in
+                    if let mismatch = verifyTargetLibrary() {
+                        return .failure(error: .invalidInput(mismatch))
+                    }
+                    return libraryMutationService.createNativeSample(
                         draft: draft,
-                        rootPath: libraryFeatureStore.librarySettings.rootPath,
-                        libraryStore: libraryFeatureStore.libraryStore,
-                        settings: libraryFeatureStore.librarySettings
+                        rootPath: capturedRootPath,
+                        libraryStore: store,
+                        settings: capturedSettings
                     )
                 }
 
@@ -467,9 +491,9 @@ extension SpinLabAppState {
                 do {
                     summary = try await PhoneSamplePickup.pickUpOperations(
                         transport: opsTransport,
-                        rootURL: rootURL,
-                        libraryStore: libraryFeatureStore.libraryStore,
-                        libraryId: libraryId,
+                        rootURL: capturedRootURL,
+                        libraryStore: store,
+                        libraryId: capturedLibraryId,
                         choices: choices,
                         knownSampleIDs: knownIDs,
                         applyGrowth: applyGrowthClosure,
@@ -479,20 +503,23 @@ extension SpinLabAppState {
                     // Un-upgraded server without /api/desktop/ops: fall through to legacy /api/samples.
                 }
 
-                let legacySummary = try await PhoneSamplePickup.pickUp(
-                    transport: transport,
-                    choices: choices,
-                    knownSampleIDs: knownIDs,
-                    applyGrowth: applyGrowthClosure,
-                    create: createClosure
-                )
-                summary.created += legacySummary.created
-                summary.rejected.append(contentsOf: legacySummary.rejected)
-                summary.failed.append(contentsOf: legacySummary.failed)
-                summary.markFailures += legacySummary.markFailures
-                summary.held.append(contentsOf: legacySummary.held)
-                if let legacyIndex = legacySummary.lastIndex { summary.lastIndex = legacyIndex }
+                if verifyTargetLibrary() == nil {
+                    let legacySummary = try await PhoneSamplePickup.pickUp(
+                        transport: transport,
+                        choices: choices,
+                        knownSampleIDs: knownIDs,
+                        applyGrowth: applyGrowthClosure,
+                        create: createClosure
+                    )
+                    summary.created += legacySummary.created
+                    summary.rejected.append(contentsOf: legacySummary.rejected)
+                    summary.failed.append(contentsOf: legacySummary.failed)
+                    summary.markFailures += legacySummary.markFailures
+                    summary.held.append(contentsOf: legacySummary.held)
+                    if let legacyIndex = legacySummary.lastIndex { summary.lastIndex = legacyIndex }
+                }
 
+                guard verifyTargetLibrary() == nil else { return }
                 if let index = summary.lastIndex { applyExistingIndex(index) }
                 libraryFeatureStore.growthRevision += 1
                 heldPhoneSubmissions = summary.held

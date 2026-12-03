@@ -19,16 +19,31 @@ extension SpinLabAppState {
         if let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) {
             switch applier.apply(submissionId: held.submissionId, envelope: held.envelope, decision: .confirmed) {
             case .applied:
-                libraryFeatureStore.growthRevision += 1
-                loadExistingDrawers()
-                heldPhoneSubmissions.removeAll { $0.id == held.id }
-                libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
                 if let unifiedOp = held.unifiedOperation {
-                    recordAndAckUnifiedHeld(op: unifiedOp, status: .applied, reasonCode: nil, message: "Applied after desktop confirmation.")
+                    do {
+                        let now = try recordUnifiedHeldJournal(
+                            op: unifiedOp,
+                            status: .applied,
+                            reasonCode: nil,
+                            message: "Applied after desktop confirmation."
+                        )
+                        libraryFeatureStore.growthRevision += 1
+                        loadExistingDrawers()
+                        heldPhoneSubmissions.removeAll { $0.id == held.id }
+                        libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
+                        ackUnifiedHeldToCloud(op: unifiedOp, status: .applied, reasonCode: nil, message: "Applied after desktop confirmation.", recordedAt: now)
+                        return nil
+                    } catch {
+                        problem = "Applied locally, but could not record operation journal: \(error.localizedDescription)"
+                    }
                 } else {
+                    libraryFeatureStore.growthRevision += 1
+                    loadExistingDrawers()
+                    heldPhoneSubmissions.removeAll { $0.id == held.id }
+                    libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
                     markPhoneSubmissionReceived(held.submissionId)
+                    return nil
                 }
-                return nil
             case let .held(reason):
                 problem = reason.message
             case let .failed(message):
@@ -41,15 +56,27 @@ extension SpinLabAppState {
         return problem
     }
 
-    /// The user chose to drop it: nothing is applied; it is marked received so it stops coming back.
+    /// The user chose to drop it: nothing is applied; it is marked discarded/received only after durable local recording.
     func discardHeldPhoneSubmission(_ held: HeldPhoneSubmission) {
-        heldPhoneSubmissions.removeAll { $0.id == held.id }
         if let unifiedOp = held.unifiedOperation {
-            recordAndAckUnifiedHeld(op: unifiedOp, status: .discarded, reasonCode: held.reason.reasonCode, message: "Discarded on desktop.")
+            do {
+                let now = try recordUnifiedHeldJournal(
+                    op: unifiedOp,
+                    status: .discarded,
+                    reasonCode: held.reason.reasonCode,
+                    message: "Discarded on desktop."
+                )
+                heldPhoneSubmissions.removeAll { $0.id == held.id }
+                libraryFeatureStore.libraryDrawerMessage = "Discarded the phone submission."
+                ackUnifiedHeldToCloud(op: unifiedOp, status: .discarded, reasonCode: held.reason.reasonCode, message: "Discarded on desktop.", recordedAt: now)
+            } catch {
+                libraryFeatureStore.libraryDrawerError = "Could not discard phone submission: \(error.localizedDescription)"
+            }
         } else {
+            heldPhoneSubmissions.removeAll { $0.id == held.id }
             markPhoneSubmissionReceived(held.submissionId)
+            libraryFeatureStore.libraryDrawerMessage = "Discarded the phone submission."
         }
-        libraryFeatureStore.libraryDrawerMessage = "Discarded the phone submission."
     }
 
     private func markPhoneSubmissionReceived(_ submissionId: String) {
@@ -58,51 +85,69 @@ extension SpinLabAppState {
         Task { try? await transport.markReceived(submissionId: submissionId) }
     }
 
-    private func recordAndAckUnifiedHeld(
+    private func recordUnifiedHeldJournal(
         op: PhonePendingOperation,
         status: PhoneOperationAckStatus,
         reasonCode: String?,
         message: String
-    ) {
-        let iso = ISO8601DateFormatter()
-        let now = iso.string(from: Date())
-        if let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty {
-            let rootURL = URL(fileURLWithPath: path, isDirectory: true)
-            let entry = PhoneOpJournalEntry(
-                operationId: op.operationId,
-                operationHash: op.operationHash,
-                kind: op.kind,
-                status: status.rawValue,
-                reasonCode: reasonCode,
-                message: message,
-                recordedAt: now,
-                cloudAckedAt: nil
-            )
-            try? PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryFeatureStore.libraryStore)
+    ) throws -> String {
+        guard let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty else {
+            throw PhoneOpsJournalError.unreadable("No Library root path is open.")
         }
-        guard let token = KeychainPhoneAccessTokenStore().token() else { return }
+        let rootURL = URL(fileURLWithPath: path, isDirectory: true)
+        let now = ISO8601DateFormatter().string(from: Date())
+        let entry = PhoneOpJournalEntry(
+            operationId: op.operationId,
+            operationHash: op.operationHash,
+            kind: op.kind,
+            status: status.rawValue,
+            reasonCode: reasonCode,
+            message: message,
+            recordedAt: now,
+            cloudAckedAt: nil
+        )
+        try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryFeatureStore.libraryStore)
+        return now
+    }
+
+    private func ackUnifiedHeldToCloud(
+        op: PhonePendingOperation,
+        status: PhoneOperationAckStatus,
+        reasonCode: String?,
+        message: String,
+        recordedAt: String
+    ) {
+        guard let token = KeychainPhoneAccessTokenStore().token() else {
+            libraryFeatureStore.libraryDrawerError = "Saved locally, but desktop pickup token is missing so cloud ACK was not sent."
+            return
+        }
         let transport = URLSessionPhoneOperationTransport(token: token)
         let store = libraryFeatureStore.libraryStore
         let rootPath = libraryFeatureStore.librarySettings.rootPath
-        Task {
-            try? await transport.ackOperation(
-                operationId: op.operationId,
-                status: status,
-                receipt: PhoneOperationReceipt(
-                    reasonCode: reasonCode,
-                    message: message,
-                    appliedAt: status == .applied ? now : nil,
-                    desktopVersion: AppVersion.current
-                )
-            )
-            if let rootPath, !rootPath.isEmpty {
-                let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
-                try? PhoneOpsJournal.markCloudAcked(
-                    rootURL: rootURL,
+        Task { @MainActor in
+            do {
+                try await transport.ackOperation(
                     operationId: op.operationId,
-                    ackedAt: iso.string(from: Date()),
-                    libraryStore: store
+                    status: status,
+                    receipt: PhoneOperationReceipt(
+                        reasonCode: reasonCode,
+                        message: message,
+                        appliedAt: status == .applied ? recordedAt : nil,
+                        desktopVersion: AppVersion.current
+                    )
                 )
+                if let rootPath, !rootPath.isEmpty {
+                    let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
+                    try PhoneOpsJournal.markCloudAcked(
+                        rootURL: rootURL,
+                        operationId: op.operationId,
+                        ackedAt: ISO8601DateFormatter().string(from: Date()),
+                        libraryStore: store
+                    )
+                }
+            } catch {
+                libraryFeatureStore.libraryDrawerError =
+                    "Saved locally, but cloud ACK failed (\(error.localizedDescription)); it will sync on next pickup."
             }
         }
     }

@@ -14,6 +14,8 @@ const state = {
   tails: {},
   libraryId: "default",
   publishVersion: null,
+  draftBaseline: null,
+  confirmedRecord: null,
   mode: "add",
   sending: false,
   submissionId: null,
@@ -123,6 +125,20 @@ async function recent() {
   byId("recent-list").innerHTML = outboxHtml.concat(legacyHtml).join("");
 }
 
+function captureCurrentBaseline() {
+  const batch = byId("batch")?.value ?? state.batches[0] ?? "";
+  const growthId = byId("growth")?.value ?? "";
+  const form = currentForm();
+  const target = state.mode === "edit" ? batchGrowths(batch).find((g) => g.id === growthId) ?? batchGrowths(batch)[0] : null;
+  return {
+    libraryId: state.libraryId,
+    publishVersion: state.publishVersion,
+    rulesVersion: form?.rulesVersion ?? null,
+    observedTail: state.mode === "add" ? (state.tails[batch] ?? null) : null,
+    basedOnFingerprint: state.mode === "edit" ? (target?.fingerprint ?? null) : null,
+  };
+}
+
 function snapshotDraft() {
   const formEl = byId("growth-page-form");
   if (!formEl) return null;
@@ -130,6 +146,7 @@ function snapshotDraft() {
   for (const el of formEl.querySelectorAll("#growth-values input, #growth-values select")) {
     if (el.id) growthValues[el.id] = el.value;
   }
+  const baseline = state.draftBaseline || captureCurrentBaseline();
   return {
     mode: state.mode,
     batch: byId("batch")?.value ?? "",
@@ -137,11 +154,20 @@ function snapshotDraft() {
     growthType: byId("growthType")?.value ?? "",
     picked: Array.from(formEl.querySelectorAll(".pick:checked")).map((el) => el.value),
     growthValues,
+    libraryId: baseline.libraryId,
+    publishVersion: baseline.publishVersion,
+    rulesVersion: baseline.rulesVersion,
+    observedTail: baseline.observedTail,
+    basedOnFingerprint: baseline.basedOnFingerprint,
   };
 }
 
 function restoreDraft(draft) {
   if (!draft) return;
+  if (draft.libraryId && state.libraryId && draft.libraryId !== state.libraryId) {
+    showStorageError(`Saved draft belongs to another Library (${draft.libraryId}); not restored here`);
+    return;
+  }
   if (draft.mode === "add" || draft.mode === "edit") state.mode = draft.mode;
   render();
   if (draft.batch && byId("batch")) byId("batch").value = draft.batch;
@@ -160,6 +186,16 @@ function restoreDraft(draft) {
       const el = byId(id);
       if (el) el.value = val;
     }
+  }
+  state.draftBaseline = {
+    libraryId: draft.libraryId || state.libraryId,
+    publishVersion: draft.publishVersion ?? null,
+    rulesVersion: draft.rulesVersion ?? null,
+    observedTail: draft.observedTail ?? null,
+    basedOnFingerprint: draft.basedOnFingerprint ?? null,
+  };
+  if (state.draftBaseline.publishVersion && state.publishVersion && state.draftBaseline.publishVersion !== state.publishVersion) {
+    setStatus("pending", "Restored draft from an earlier publish; original baseline is preserved.");
   }
 }
 
@@ -212,6 +248,29 @@ function collect() {
 async function submit(event) {
   event.preventDefault();
   if (state.sending) return;
+
+  // If already confirmed locally, never mint a new operation_id; retry uploading the exact confirmed record.
+  if (state.confirmedRecord) {
+    state.sending = true;
+    byId("submit-button").disabled = true;
+    setStatus("pending", "Retrying upload…");
+    try {
+      const result = await M.postOperation(state.confirmedRecord);
+      if (result.conflict) {
+        setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or start a new entry.");
+      } else {
+        setStatus("ok", "Received by cloud. SpinLab will apply it on the desktop.");
+      }
+    } catch {
+      setStatus("pending", "Saved on phone (not uploaded yet). Tap Retry when online or Export JSON.");
+      byId("submit-button").disabled = false;
+    } finally {
+      state.sending = false;
+      await recent();
+    }
+    return;
+  }
+
   const collected = collect();
   if (collected.error) return setStatus("error", `Not submitted. ${collected.error}`);
   state.sending = true;
@@ -219,19 +278,29 @@ async function submit(event) {
   setStatus("pending", "Saving on phone…");
 
   const f = collected.fields;
+  const baseline = state.draftBaseline || captureCurrentBaseline();
+  if (f.kind === "addLayer") {
+    f.observedTail = baseline.observedTail ?? null;
+  } else if (f.kind === "editGrowth") {
+    f.basedOnFingerprint = baseline.basedOnFingerprint ?? f.basedOnFingerprint;
+  }
+  if (baseline.rulesVersion) {
+    f.rulesVersion = baseline.rulesVersion;
+  }
+
   const envelope = {
     operation_id: state.submissionId,
     kind: f.kind,
     schema_version: 1,
-    target_library_id: state.libraryId,
+    target_library_id: baseline.libraryId || state.libraryId,
     target: {
       batch_id: f.batch,
       ...(f.growthId ? { growth_id: f.growthId } : {}),
     },
     baseline: {
-      ...(state.publishVersion ? { publish_version: state.publishVersion } : {}),
-      ...(f.kind === "addLayer" ? { observed_tail: f.observedTail ?? null } : {}),
-      ...(f.kind === "editGrowth" ? { based_on_fingerprint: f.basedOnFingerprint ?? null } : {}),
+      ...(baseline.publishVersion ? { publish_version: baseline.publishVersion } : {}),
+      ...(f.kind === "addLayer" ? { observed_tail: baseline.observedTail ?? null } : {}),
+      ...(f.kind === "editGrowth" ? { based_on_fingerprint: baseline.basedOnFingerprint ?? null } : {}),
     },
     payload: f,
     client_created_at: new Date().toISOString(),
@@ -241,8 +310,8 @@ async function submit(event) {
   try {
     const label = `${f.kind === "editGrowth" ? "Edit" : "Add Layer"} · ${f.batch}`;
     record = await M.confirmToOutbox(envelope, DRAFT_KEY, label);
-    // Once atomically saved in IndexedDB outbox, mint a fresh ID for the next submission.
-    state.submissionId = G.makeSubmissionId();
+    state.confirmedRecord = record;
+    state.draftBaseline = null;
   } catch (err) {
     showStorageError(err?.message || "IndexedDB failed");
     setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
@@ -251,21 +320,36 @@ async function submit(event) {
     return;
   }
 
+  const anotherBtn = byId("another-button");
+  if (anotherBtn) anotherBtn.hidden = false;
+
   setStatus("pending", "Saved on phone. Uploading…");
   try {
     const result = await M.postOperation(record);
     if (result.conflict) {
-      setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or submit a new entry.");
+      setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or start a new entry.");
     } else {
       setStatus("ok", "Received by cloud. SpinLab will apply it on the desktop.");
     }
   } catch {
     setStatus("pending", "Saved on phone (not uploaded yet). Tap Retry when online or Export JSON.");
+    byId("submit-button").disabled = false;
   } finally {
     state.sending = false;
-    byId("submit-button").disabled = false;
     await recent();
   }
+}
+
+function startAnotherGrowth() {
+  state.confirmedRecord = null;
+  state.draftBaseline = null;
+  state.submissionId = G.makeSubmissionId();
+  byId("submit-button").disabled = false;
+  const anotherBtn = byId("another-button");
+  if (anotherBtn) anotherBtn.hidden = true;
+  setStatus("", "");
+  render();
+  void M?.deleteDraft(DRAFT_KEY).catch(() => {});
 }
 
 async function main() {
@@ -305,16 +389,24 @@ async function main() {
   }
   await recent();
   const formEl = byId("growth-page-form");
-  formEl.addEventListener("input", () => void saveDraftNow());
+  formEl.addEventListener("input", () => {
+    if (!state.draftBaseline) state.draftBaseline = captureCurrentBaseline();
+    void saveDraftNow();
+  });
   formEl.addEventListener("change", (event) => {
     const id = event.target?.id;
     if (id === "mode") state.mode = event.target.value;
-    if (id === "mode" || id === "batch" || id === "growth" || id === "growthType") {
+    if (id === "mode" || id === "batch" || id === "growth") {
+      state.draftBaseline = null;
+      render();
+      state.draftBaseline = captureCurrentBaseline();
+    } else if (id === "growthType") {
       render();
     }
     void saveDraftNow();
   });
   formEl.addEventListener("submit", submit);
+  byId("another-button")?.addEventListener("click", startAnotherGrowth);
   byId("export-draft-button")?.addEventListener("click", () => {
     const collected = collect();
     M?.exportJsonBlob(collected.fields || snapshotDraft(), `spinlab-growth-backup-${Date.now()}.json`);

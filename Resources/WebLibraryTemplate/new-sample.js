@@ -8,7 +8,7 @@
 const M = window.SpinLabMobileStore;
 const DRAFT_KEY = "new-sample";
 const els = {};
-const state = { form: null, submissionId: null, submitted: false, sending: false, extraSubstrates: 0 };
+const state = { form: null, submissionId: null, submitted: false, confirmedRecord: null, sending: false, extraSubstrates: 0 };
 
 function byId(id) {
   return document.getElementById(id);
@@ -405,6 +405,8 @@ function snapshotNewSampleDraft() {
     else inputs[el.id] = el.value;
   }
   return {
+    libraryId: state.form?.libraryId || "default",
+    publishVersion: state.form?.publishVersion || null,
     extraSubstrates: document.querySelectorAll(".substrate-row").length,
     inputs,
   };
@@ -412,6 +414,10 @@ function snapshotNewSampleDraft() {
 
 function restoreNewSampleDraft(draft) {
   if (!draft || !draft.inputs) return;
+  if (draft.libraryId && state.form?.libraryId && draft.libraryId !== state.form.libraryId) {
+    showStorageError(`Saved draft belongs to another Library (${draft.libraryId}); not restored here`);
+    return;
+  }
   const targetRows = Number(draft.extraSubstrates || 1);
   while (document.querySelectorAll(".substrate-row").length < targetRows) {
     addSubstrateRow();
@@ -470,6 +476,30 @@ async function renderOutbox() {
 async function submit(event) {
   event.preventDefault();
   if (state.sending) return;
+
+  // If already confirmed locally, never mint a new operation_id; retry uploading the exact confirmed record.
+  if (state.confirmedRecord) {
+    state.sending = true;
+    els.submit.disabled = true;
+    setStatus("pending", "Retrying upload…");
+    try {
+      const result = await M.postOperation(state.confirmedRecord);
+      state.submitted = true;
+      if (result.conflict) {
+        setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or start a new entry.");
+      } else {
+        setStatus("ok", "Received by cloud. SpinLab will collect it shortly.");
+      }
+    } catch {
+      setStatus("pending", "Saved on phone (not uploaded yet). Tap Retry when online or Export JSON.");
+      els.submit.disabled = false;
+    } finally {
+      state.sending = false;
+      await renderOutbox();
+    }
+    return;
+  }
+
   const collected = collectFields();
   if (collected.error) {
     setStatus("error", `Not submitted. ${collected.error}`);
@@ -495,7 +525,8 @@ async function submit(event) {
   let record;
   try {
     record = await M.confirmToOutbox(envelope, DRAFT_KEY, `New Sample · ${collected.fields.batch}`);
-    state.submissionId = makeSubmissionId();
+    state.confirmedRecord = record;
+    state.submitted = true;
   } catch (err) {
     showStorageError(err?.message || "IndexedDB failed");
     setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
@@ -504,21 +535,20 @@ async function submit(event) {
     return;
   }
 
+  els.another.hidden = false;
   setStatus("pending", "Saved on phone. Uploading…");
   try {
     const result = await M.postOperation(record);
-    state.submitted = true;
     if (result.conflict) {
-      setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or submit a new entry.");
+      setStatus("error", "Conflict: this operation ID already exists with different content. Export JSON or start a new entry.");
     } else {
       setStatus("ok", "Received by cloud. SpinLab will collect it shortly.");
-      els.another.hidden = false;
     }
   } catch {
     setStatus("pending", "Saved on phone (not uploaded yet). Tap Retry when online or Export JSON.");
+    els.submit.disabled = false;
   } finally {
     state.sending = false;
-    els.submit.disabled = false;
     await renderOutbox();
   }
 }
@@ -526,6 +556,8 @@ async function submit(event) {
 function startAnother() {
   state.submissionId = makeSubmissionId();
   state.submitted = false;
+  state.confirmedRecord = null;
+  els.submit.disabled = false;
   els.another.hidden = true;
   setStatus("", "");
   renderForm();

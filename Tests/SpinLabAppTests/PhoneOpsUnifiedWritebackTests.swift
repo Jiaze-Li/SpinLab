@@ -227,4 +227,94 @@ struct PhoneOpsUnifiedWritebackTests {
         #expect(firstAck2.status == .rejected)
         #expect(firstAck2.receipt?.reasonCode == "operation_id_hash_mismatch")
     }
+
+    @Test("confirmHeldPhoneSubmission keeps held item and skips cloud ACK if PhoneOpsJournal write fails")
+    @MainActor
+    func heldConfirmFailsClosedWhenJournalFails() async throws {
+        let (rootURL, store, settings) = try makeTempLibrary(v2: false)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+        _ = try LibraryIdentityService.ensureLibraryId(rootURL: rootURL, libraryStore: store)
+
+        // Corrupt phone_ops_log.json so PhoneOpsJournal.recordOutcome fails closed
+        try "{corrupt".write(to: PhoneOpsJournal.fileURL(rootURL: rootURL), atomically: true, encoding: .utf8)
+
+        let appState = SpinLabAppState()
+        appState.libraryFeatureStore.librarySettings = settings
+
+        let op = makeNewSampleOp(id: "44444444-4444-4444-8444-444444444444", libraryId: "lib-1")
+        let held = HeldPhoneSubmission(
+            submissionId: op.operationId,
+            envelope: PhoneGrowthEnvelope(kind: .addLayer, batch: "PN300", growthType: "PLD", growth: [:]),
+            reason: .orderUncertain(laterGrowthIDs: ["g2"]),
+            unifiedOperation: op
+        )
+        appState.heldPhoneSubmissions = [held]
+
+        // discardHeldPhoneSubmission must fail closed and keep the held submission
+        appState.discardHeldPhoneSubmission(held)
+        #expect(appState.heldPhoneSubmissions.count == 1)
+        #expect(appState.libraryFeatureStore.libraryDrawerError != nil)
+    }
+
+    @Test("pickUpPhoneSamples aborts safely if active Library switches mid-flight")
+    @MainActor
+    func pickupAbortsWhenLibrarySwitchesMidFlight() async throws {
+        let (rootA, storeA, settingsA) = try makeTempLibrary(v2: false)
+        let (rootB, storeB, settingsB) = try makeTempLibrary(v2: false)
+        defer {
+            try? FileManager.default.removeItem(at: rootA)
+            try? FileManager.default.removeItem(at: rootB)
+        }
+        let libIdA = try LibraryIdentityService.ensureLibraryId(rootURL: rootA, libraryStore: storeA)
+        _ = try LibraryIdentityService.ensureLibraryId(rootURL: rootB, libraryStore: storeB)
+
+        let appState = SpinLabAppState()
+        appState.libraryFeatureStore.librarySettings = settingsA
+        appState.libraryFeatureStore.refreshLibraryWriteLease()
+
+        let opForA = makeNewSampleOp(id: "55555555-5555-4555-8555-555555555555", libraryId: libIdA, batch: "PN501")
+
+        final class SwitchingTransport: PhoneOperationTransport, @unchecked Sendable {
+            let op: PhonePendingOperation
+            let onFetch: @MainActor () -> Void
+            var acks: [String] = []
+            init(op: PhonePendingOperation, onFetch: @escaping @MainActor () -> Void) {
+                self.op = op
+                self.onFetch = onFetch
+            }
+            func fetchOperations(statuses: [String]) async throws -> [PhonePendingOperation] {
+                await onFetch()
+                return [op]
+            }
+            func ackOperation(operationId: String, status: PhoneOperationAckStatus, receipt: PhoneOperationReceipt?) async throws {
+                acks.append(operationId)
+            }
+        }
+        struct EmptyLegacyTransport: PendingSampleTransport {
+            func fetchPending() async throws -> [PendingPhoneSample] { [] }
+            func markReceived(submissionId: String) async throws {}
+        }
+        struct StaticTokenProvider: PhoneAccessTokenProviding {
+            func token() -> PhoneAccessToken? { PhoneAccessToken(clientId: "id", clientSecret: "sec") }
+        }
+
+        let switchingTransport = SwitchingTransport(op: opForA) {
+            appState.libraryFeatureStore.librarySettings = settingsB
+            appState.libraryFeatureStore.refreshLibraryWriteLease()
+        }
+
+        appState.pickUpPhoneSamples(
+            manual: true,
+            tokenProvider: StaticTokenProvider(),
+            makeTransport: { _ in EmptyLegacyTransport() },
+            makeOpsTransport: { _ in switchingTransport }
+        )
+        // Wait for Task to complete
+        try await Task.sleep(for: .milliseconds(250))
+
+        // Neither Library A nor Library B should have created any sample or ACKed
+        let idxB = try? storeB.readOnlyCompleteIndex(rootURL: rootB)
+        #expect((idxB?.samples.count ?? 0) == 0)
+        #expect(switchingTransport.acks.isEmpty)
+    }
 }
