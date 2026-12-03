@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T12:49:50.954Z",
+  "updatedAt": "2026-12-03T12:54:56.485Z",
   "task": {
     "id": "implementation/task11-p1-parser-fidelity",
     "branch": "implementation/task11-p1-parser-fidelity",
     "title": "implementation/task11-p1-parser-fidelity",
     "task": "Development branch: implementation/task11-p1-parser-fidelity",
     "started": "2026-12-03T17:19:07+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Reject any truncated non-empty LVM columns uniformly without +5 threshold",
     "next": "Merge PR #257 after human confirmation",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 257,
-      "state": "open",
+      "state": "closed",
       "title": "fix(task11-p1): preserve DAT and LVM parser fidelity and diagnostics",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/257",
-      "merged": false,
-      "updatedAt": "2026-12-03T12:41:31Z"
+      "merged": true,
+      "mergedAt": "2026-12-03T12:54:43Z",
+      "closedAt": "2026-12-03T12:54:44Z",
+      "updatedAt": "2026-12-03T12:54:44Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-03T12:54:43Z",
+    "outcome": "Merged"
   }
 }
