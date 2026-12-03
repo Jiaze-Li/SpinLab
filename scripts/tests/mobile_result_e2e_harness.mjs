@@ -293,6 +293,54 @@ try {
   const statusText = await cdp.evalExpr(tab2.sessionId, `document.querySelector('.result-outbox-status')?.textContent || ''`);
   assert.ok(statusText.includes('Saved in SpinLab'), `Expected Saved in SpinLab, got: ${statusText}`);
 
+  // 6. P1-1 & P1-2 regression:
+  //    - Draft preserves original baseline (unit: Ω) even if catalog updates to kΩ before Confirm.
+  //    - Queuing a second offline edit for the same slot preserves the first local_confirmed outbox record.
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
+  }, tab2.sessionId);
+  await cdp.evalExpr(tab2.sessionId, `
+    (() => {
+      document.querySelector('[data-sample-id="PN100 - MgO"]')?.click();
+    })()
+  `);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.evalExpr(tab2.sessionId, `
+    (() => {
+      const inp = document.querySelector('[data-result-input="rdef_rxx"]');
+      inp.value = '520';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()
+  `);
+  await new Promise((r) => setTimeout(r, 200));
+  // Simulate catalog unit changing from Ω to kΩ while draft is waiting
+  await cdp.evalExpr(tab2.sessionId, `
+    (() => {
+      state.library.resultCatalog.definitions[0].unit = 'kΩ';
+      renderMetadata();
+    })()
+  `);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.evalExpr(tab2.sessionId, `document.querySelector('[data-result-confirm="rdef_rxx"]').click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  // Queue a second offline correction for the same slot
+  await cdp.evalExpr(tab2.sessionId, `
+    (() => {
+      const inp = document.querySelector('[data-result-input="rdef_rxx"]');
+      inp.value = '530';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('[data-result-confirm="rdef_rxx"]').click();
+    })()
+  `);
+  await new Promise((r) => setTimeout(r, 300));
+
+  const outboxFinal = await cdp.evalExpr(tab2.sessionId, `window.SpinLabMobileStore.listOutbox()`);
+  const mgoOps = outboxFinal.filter((item) => item.target?.sample_uid === 'smp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  assert.equal(mgoOps.length, 2, 'Both offline edits must be preserved in outbox without deleting the first');
+  const op520 = mgoOps.find((item) => item.payload?.value === 520);
+  assert.equal(op520?.baseline?.expected_unit, 'Ω', 'Draft baseline unit must remain Ω, not silently adopt kΩ');
+  assert.equal(op520?.baseline?.expected_name, 'Rxx', 'Draft baseline name must be recorded');
+
   console.log('MOBILE_RESULT_CHROME_E2E_PASS');
 } finally {
   cdp.close();

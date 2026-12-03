@@ -102,6 +102,7 @@ struct PhoneResultWritebackTests {
         sampleUID: String,
         definitionID: String,
         expectedValue: Double?,
+        expectedName: String = "Rxx",
         expectedUnit: String = "Ω",
         expectedQualifier: String = "300 K",
         newValue: Double?
@@ -117,6 +118,7 @@ struct PhoneResultWritebackTests {
             ],
             baseline: [
                 "expected_value": expectedValue.map { .number($0) } ?? .null,
+                "expected_name": .string(expectedName),
                 "expected_unit": .string(expectedUnit),
                 "expected_qualifier": .string(expectedQualifier),
             ],
@@ -321,9 +323,9 @@ struct PhoneResultWritebackTests {
         #expect(summary.held[0].resultDetail?.requestedValue == 55.0)
         #expect(await transport.acks.first?.status == .held)
 
-        // Confirm on desktop
+        // Confirm on desktop using the exact detail the user saw
         let applier = PhoneResultApplier(rootURL: rootURL, store: store)
-        let confirmedOutcome = applier.apply(op: staleOp, decision: .confirmed)
+        let confirmedOutcome = applier.apply(op: staleOp, decision: .confirmed, confirmedDetail: summary.held[0].resultDetail)
         guard case .applied = confirmedOutcome else {
             Issue.record("Expected confirmed apply to succeed")
             return
@@ -331,10 +333,37 @@ struct PhoneResultWritebackTests {
         let diskAfterConfirm = try readSampleFromDisk(store: store, rootURL: rootURL, sampleUID: "smp_11111111111141118111111111111111")
         #expect(diskAfterConfirm.results?[def.definitionID]?.value == 55.0)
 
+        // Definition rename with identical unit/qualifier (Rxx -> Rxy) must also hold
+        try service.updateDefinition(
+            definitionID: def.definitionID,
+            name: "Rxy",
+            unit: "Ω",
+            qualifier: "300 K",
+            confirmedMeaningChange: false,
+            rootURL: rootURL
+        )
+        let renamedDefOp = makeResultOp(
+            id: "op-rename-1",
+            hash: "sha256:rename1",
+            libraryId: libraryId,
+            sampleUID: "smp_11111111111141118111111111111111",
+            definitionID: def.definitionID,
+            expectedValue: 55.0,
+            expectedName: "Rxx",
+            expectedUnit: "Ω",
+            newValue: 60.0
+        )
+        let renameOutcome = applier.apply(op: renamedDefOp, decision: .normal)
+        guard case let .held(renameReason, _) = renameOutcome else {
+            Issue.record("Expected definitionChanged hold when definition name changed from Rxx to Rxy")
+            return
+        }
+        #expect(renameReason.reasonCode == "definitionChanged")
+
         // Definition unit/qualifier changed -> held
         try service.updateDefinition(
             definitionID: def.definitionID,
-            name: "Rxx",
+            name: "Rxy",
             unit: "mΩ",
             qualifier: "300 K",
             confirmedMeaningChange: true,
@@ -347,6 +376,7 @@ struct PhoneResultWritebackTests {
             sampleUID: "smp_11111111111141118111111111111111",
             definitionID: def.definitionID,
             expectedValue: 55.0,
+            expectedName: "Rxy",
             expectedUnit: "Ω",
             newValue: 66.0
         )
@@ -356,6 +386,75 @@ struct PhoneResultWritebackTests {
             return
         }
         #expect(reason.reasonCode == "definitionChanged")
+    }
+
+    @Test("Desktop confirm re-holds if disk value or definition changes after conflict was shown")
+    func desktopConfirmRejectsUnseenChangeAfterHeldShown() throws {
+        let (rootURL, store, libraryId, sample, def) = try makeV2Library()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let service = LibraryResultService(libraryStore: store)
+        try service.setValue(
+            sample: sample,
+            definitionID: def.definitionID,
+            newValue: 42.0,
+            expectedCurrent: nil,
+            rootURL: rootURL
+        )
+
+        let staleOp = makeResultOp(
+            id: "op-unseen-1",
+            hash: "sha256:unseen1",
+            libraryId: libraryId,
+            sampleUID: "smp_11111111111141118111111111111111",
+            definitionID: def.definitionID,
+            expectedValue: nil,
+            newValue: 55.0
+        )
+        let applier = PhoneResultApplier(rootURL: rootURL, store: store)
+        guard case let .held(_, heldDetail) = applier.apply(op: staleOp, decision: .normal),
+              let seenDetail = heldDetail else {
+            Issue.record("Expected initial stale hold")
+            return
+        }
+        #expect(seenDetail.currentValue == 42.0)
+
+        // Desktop value changes again (42.0 -> 77.0) after the held sheet was shown
+        let disk42 = try readSampleFromDisk(store: store, rootURL: rootURL, sampleUID: "smp_11111111111141118111111111111111")
+        try service.setValue(
+            sample: disk42,
+            definitionID: def.definitionID,
+            newValue: 77.0,
+            expectedCurrent: 42.0,
+            rootURL: rootURL
+        )
+
+        // Confirming with the old seenDetail (42.0) must NOT overwrite 77.0 and must re-hold with 77.0
+        let reheldOutcome = applier.apply(op: staleOp, decision: .confirmed, confirmedDetail: seenDetail)
+        guard case let .held(reheldReason, refreshedDetail) = reheldOutcome else {
+            Issue.record("Expected confirm to re-hold when disk changed after conflict was shown")
+            return
+        }
+        #expect(reheldReason.reasonCode == "staleValue")
+        #expect(refreshedDetail?.currentValue == 77.0)
+        let diskAfterRehold = try readSampleFromDisk(store: store, rootURL: rootURL, sampleUID: "smp_11111111111141118111111111111111")
+        #expect(diskAfterRehold.results?[def.definitionID]?.value == 77.0)
+
+        // Definition changes (Ω -> mΩ) after refreshedDetail was shown -> must re-hold as definitionChanged
+        try service.updateDefinition(
+            definitionID: def.definitionID,
+            name: "Rxx",
+            unit: "mΩ",
+            qualifier: "300 K",
+            confirmedMeaningChange: true,
+            rootURL: rootURL
+        )
+        let reheldDefOutcome = applier.apply(op: staleOp, decision: .confirmed, confirmedDetail: refreshedDetail)
+        guard case let .held(defReason, _) = reheldDefOutcome else {
+            Issue.record("Expected confirm to re-hold when definition changed after conflict was shown")
+            return
+        }
+        #expect(defReason.reasonCode == "definitionChanged")
     }
 
     @Test("appliedPhoneOps survives updateSample and restoreSampleFromTrash, and trashed sample replay never resurrects")

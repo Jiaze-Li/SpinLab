@@ -14,7 +14,12 @@ struct PhoneResultApplier {
     var rootURL: URL
     var store: LibraryStore
 
-    func apply(op: PhonePendingOperation, decision: PhoneGrowthDecision = .normal, now: Date = Date()) -> PhoneResultOutcome {
+    func apply(
+        op: PhonePendingOperation,
+        decision: PhoneGrowthDecision = .normal,
+        confirmedDetail: PhoneHeldResultDetail? = nil,
+        now: Date = Date()
+    ) -> PhoneResultOutcome {
         guard store.resolveLayout(at: rootURL).isV2 else {
             return .held(
                 .targetInvalid("Mobile Result write-back requires a V2 Library."),
@@ -77,6 +82,7 @@ struct PhoneResultApplier {
             return .rejected(reasonCode: "invalid_payload", message: "Baseline expected_value must be a finite number or null.")
         }
 
+        let expectedName = envelope.baseline?["expected_name"]?.stringValue
         let expectedUnit = envelope.baseline?["expected_unit"]?.stringValue ?? ""
         let expectedQualifier = envelope.baseline?["expected_qualifier"]?.stringValue ?? ""
 
@@ -101,6 +107,7 @@ struct PhoneResultApplier {
             sampleDisplayName: disk.displayName,
             definitionID: definitionID,
             definitionLabel: definition.displayLabel,
+            definitionName: definition.name,
             currentValue: currentDiskValue,
             baselineValue: expectedValue,
             requestedValue: requestedValue,
@@ -109,10 +116,12 @@ struct PhoneResultApplier {
         )
 
         if decision == .normal {
-            if definition.unit != expectedUnit || definition.qualifier != expectedQualifier {
-                let phoneDescriptor = expectedQualifier.isEmpty
-                    ? (expectedUnit.isEmpty ? "(no unit)" : "(\(expectedUnit))")
-                    : (expectedUnit.isEmpty ? "@ \(expectedQualifier)" : "@ \(expectedQualifier) (\(expectedUnit))")
+            let nameChanged = expectedName.map { $0 != definition.name } ?? false
+            if nameChanged || definition.unit != expectedUnit || definition.qualifier != expectedQualifier {
+                let phoneName = expectedName ?? definition.name
+                var phoneDescriptor = phoneName
+                if !expectedQualifier.isEmpty { phoneDescriptor += " @ \(expectedQualifier)" }
+                if !expectedUnit.isEmpty { phoneDescriptor += " (\(expectedUnit))" }
                 return .held(
                     .resultDefinitionChanged(
                         detail: "Definition '\(definition.displayLabel)' changed on desktop (phone saw '\(phoneDescriptor)')."
@@ -120,9 +129,19 @@ struct PhoneResultApplier {
                     detail
                 )
             }
+        } else if let confirmedDetail {
+            let confirmedNameChanged = !confirmedDetail.definitionName.isEmpty && confirmedDetail.definitionName != definition.name
+            if confirmedNameChanged || confirmedDetail.unit != definition.unit || confirmedDetail.qualifier != definition.qualifier {
+                return .held(
+                    .resultDefinitionChanged(
+                        detail: "Definition '\(definition.displayLabel)' changed again after you opened the confirmation."
+                    ),
+                    detail
+                )
+            }
         }
 
-        let expectedForWrite = (decision == .confirmed) ? currentDiskValue : expectedValue
+        let expectedForWrite = (decision == .confirmed) ? (confirmedDetail?.currentValue ?? expectedValue) : expectedValue
         let phoneOp = AppliedPhoneOperation(
             operationId: op.operationId,
             operationHash: op.operationHash,
@@ -153,6 +172,7 @@ struct PhoneResultApplier {
                 sampleDisplayName: refreshedDisk.displayName,
                 definitionID: definitionID,
                 definitionLabel: definition.displayLabel,
+                definitionName: definition.name,
                 currentValue: refreshedDisk.results?[definitionID]?.value,
                 baselineValue: expectedValue,
                 requestedValue: requestedValue,

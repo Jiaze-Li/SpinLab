@@ -49,6 +49,27 @@
     return outboxItems.filter((item) => item.kind === "resultSet");
   }
 
+  function captureBaseline(lib, sample, def) {
+    return {
+      publish_version: lib.publishVersion || null,
+      expected_value: currentResultValue(sample, def.definitionID),
+      expected_name: def.name || "",
+      expected_unit: def.unit || "",
+      expected_qualifier: def.qualifier || "",
+    };
+  }
+
+  function baselineMatchesCurrent(baseline, lib, sample, def) {
+    if (!baseline) return true;
+    const currentVal = currentResultValue(sample, def.definitionID);
+    return (
+      baseline.expected_value === currentVal &&
+      (baseline.expected_name ?? "") === (def.name || "") &&
+      (baseline.expected_unit ?? "") === (def.unit || "") &&
+      (baseline.expected_qualifier ?? "") === (def.qualifier || "")
+    );
+  }
+
   async function hydrateDraftsForSample(sample) {
     const store = storeApi();
     const lib = state.library;
@@ -60,13 +81,15 @@
       if (draftCache.has(key)) continue;
       try {
         const saved = await store.loadDraft(key);
+        const savedBaseline = saved?.baseline && typeof saved.baseline === "object" ? saved.baseline : null;
         draftCache.set(key, {
           text: typeof saved?.text === "string" ? saved.text : null,
+          baseline: savedBaseline,
           loaded: true,
         });
         if (typeof saved?.text === "string") changed = true;
       } catch {
-        draftCache.set(key, { text: null, loaded: true });
+        draftCache.set(key, { text: null, baseline: null, loaded: true });
       }
     }
     if (changed && selectedSample()?.sampleUID === sample.sampleUID) {
@@ -188,7 +211,9 @@
         const slotOps = resultOutboxForSlot(lib.libraryId, sample.sampleUID, defId);
         const unsentOp = slotOps.find((op) => op.status === "local_confirmed");
         const inFlightOp = slotOps.find((op) => op.status === "accepted" || op.status === "held");
-        const latestOp = slotOps[0];
+        const draftChangedSinceStart = cached?.text !== null && cached?.text !== undefined && !baselineMatchesCurrent(cached?.baseline, lib, sample, def);
+        const visibleSlotOps = slotOps.filter((op) => op.status === "local_confirmed" || op.status === "accepted" || op.status === "held" || op.status === "conflict");
+        const opsToShow = visibleSlotOps.length > 0 ? visibleSlotOps : slotOps.slice(0, 1);
 
         return `
           <div class="result-slot" data-result-slot="${escapeHtml(defId)}">
@@ -210,10 +235,10 @@
               <button type="button" class="action-button" data-result-confirm="${escapeHtml(defId)}" ${isBusy ? "disabled" : ""}>Confirm</button>
               <button type="button" class="action-button action-button-secondary" data-result-clear="${escapeHtml(defId)}" ${isBusy ? "disabled" : ""}>Clear</button>
             </div>
-            ${unsentOp ? `<div class="result-slot-hint">Unsent edit waiting on phone; Confirm replaces it.</div>` : ""}
-            ${!unsentOp && inFlightOp ? `<div class="result-slot-hint">Another edit is in flight on the cloud.</div>` : ""}
+            ${draftChangedSinceStart ? `<div class="result-slot-hint">Catalog or value changed since draft started; Confirm submits against your original baseline.</div>` : ""}
+            ${unsentOp || inFlightOp ? `<div class="result-slot-hint">Pending update already queued for this slot; a new edit is queued separately.</div>` : ""}
             ${errMsg ? `<div class="result-slot-error">${escapeHtml(errMsg)}</div>` : ""}
-            ${latestOp ? renderOutboxItemRow(latestOp) : ""}
+            ${opsToShow.map(renderOutboxItemRow).join("")}
           </div>
         `;
       })
@@ -254,7 +279,8 @@
     slotBusy.add(key);
     renderMetadata();
 
-    const baselineValue = currentResultValue(sample, def.definitionID);
+    const cached = draftCache.get(key);
+    const preservedBaseline = cached?.baseline || captureBaseline(lib, sample, def);
     const summary = `${sample.displayName || sample.sampleUID} · ${formatDefinitionLabel(def)} = ${newValue === null ? "(clear)" : String(newValue)}`;
     const envelope = {
       operation_id: crypto.randomUUID(),
@@ -266,10 +292,11 @@
         definition_id: def.definitionID,
       },
       baseline: {
-        publish_version: lib.publishVersion || null,
-        expected_value: baselineValue,
-        expected_unit: def.unit || "",
-        expected_qualifier: def.qualifier || "",
+        publish_version: preservedBaseline.publish_version ?? null,
+        expected_value: preservedBaseline.expected_value ?? null,
+        expected_name: preservedBaseline.expected_name ?? "",
+        expected_unit: preservedBaseline.expected_unit ?? "",
+        expected_qualifier: preservedBaseline.expected_qualifier ?? "",
       },
       payload: {
         value: newValue,
@@ -278,18 +305,11 @@
     };
 
     try {
-      // Coalesce any un-uploaded local_confirmed edit for the same slot so offline consecutive edits
-      // mint a fresh operation_id against the snapshot baseline without creating duplicate ops.
-      const existingUnsent = resultOutboxForSlot(lib.libraryId, sample.sampleUID, def.definitionID).filter(
-        (item) => item.status === "local_confirmed",
-      );
-      for (const staleLocal of existingUnsent) {
-        await store.removeOutboxRecord(staleLocal.operation_id);
-      }
-
+      // Never delete or overwrite existing local_confirmed outbox records; keep them intact and queue
+      // any new correction as an independent operation so no confirmed record can be lost.
       const record = await store.confirmToOutbox(envelope, key, summary);
       storageRescuePayload = null;
-      draftCache.set(key, { text: newValue === null ? "" : String(newValue), loaded: true });
+      draftCache.set(key, { text: null, baseline: null, loaded: true });
       outboxItems = await store.listOutbox();
       renderMetadata();
 
@@ -330,8 +350,12 @@
         const lib = state.library;
         if (!sample?.sampleUID || !lib?.libraryId) return;
         const defId = input.dataset.resultInput;
+        const def = (lib.resultCatalog?.definitions || []).find((d) => d.definitionID === defId);
+        if (!def) return;
         const key = resultDraftKey(lib.libraryId, sample.sampleUID, defId);
-        draftCache.set(key, { text: input.value, loaded: true });
+        const existing = draftCache.get(key);
+        const preservedBaseline = existing?.baseline || captureBaseline(lib, sample, def);
+        draftCache.set(key, { text: input.value, baseline: preservedBaseline, loaded: true });
         slotErrors.delete(key);
         const store = storeApi();
         if (store) {
@@ -340,6 +364,7 @@
             target_library_id: lib.libraryId,
             sample_uid: sample.sampleUID,
             definition_id: defId,
+            baseline: preservedBaseline,
           }).catch((err) => {
             slotErrors.set(key, err?.message || "Could not save local draft.");
           });
@@ -374,7 +399,9 @@
           const def = (lib.resultCatalog?.definitions || []).find((d) => d.definitionID === defId);
           if (!def) return;
           const key = resultDraftKey(lib.libraryId, sample.sampleUID, defId);
-          draftCache.set(key, { text: "", loaded: true });
+          const existing = draftCache.get(key);
+          const preservedBaseline = existing?.baseline || captureBaseline(lib, sample, def);
+          draftCache.set(key, { text: "", baseline: preservedBaseline, loaded: true });
           await submitResultSlot(sample, def, null);
           return;
         }

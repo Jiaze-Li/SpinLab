@@ -41,7 +41,7 @@ extension SpinLabAppState {
             }
             let rootURL = URL(fileURLWithPath: path, isDirectory: true)
             let applier = PhoneResultApplier(rootURL: rootURL, store: libraryFeatureStore.libraryStore)
-            switch applier.apply(op: unifiedOp, decision: .confirmed) {
+            switch applier.apply(op: unifiedOp, decision: .confirmed, confirmedDetail: held.resultDetail) {
             case let .applied(sample, appliedAt), let .alreadyApplied(sample, appliedAt):
                 let iso = ISO8601DateFormatter()
                 loadExistingDrawers()
@@ -49,7 +49,11 @@ extension SpinLabAppState {
                 libraryFeatureStore.libraryDrawerMessage = "Applied the phone Result."
                 ackUnifiedResultToCloud(op: unifiedOp, sample: sample, appliedAt: iso.string(from: appliedAt))
                 return nil
-            case let .held(reason, _):
+            case let .held(reason, refreshedDetail):
+                if let idx = heldPhoneSubmissions.firstIndex(where: { $0.id == held.id }) {
+                    heldPhoneSubmissions[idx].reason = reason
+                    heldPhoneSubmissions[idx].resultDetail = refreshedDetail
+                }
                 libraryFeatureStore.libraryDrawerError = reason.message
                 return reason.message
             case let .rejected(_, message):

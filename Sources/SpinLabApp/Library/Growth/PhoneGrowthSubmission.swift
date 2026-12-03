@@ -107,6 +107,7 @@ struct PhoneHeldResultDetail: Equatable, Sendable {
     var sampleDisplayName: String
     var definitionID: String
     var definitionLabel: String
+    var definitionName: String = ""
     var currentValue: Double?
     var baselineValue: Double?
     var requestedValue: Double?
