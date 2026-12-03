@@ -15,6 +15,24 @@ extension SpinLabAppState {
     @discardableResult
     func confirmHeldPhoneSubmission(_ held: HeldPhoneSubmission) -> String? {
         guard held.reason.isConfirmable else { return nil }
+        if let unifiedOp = held.unifiedOperation {
+            guard let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty else {
+                let msg = "Not applied: no Library is currently open."
+                libraryFeatureStore.libraryDrawerError = msg
+                return msg
+            }
+            let rootURL = URL(fileURLWithPath: path, isDirectory: true)
+            guard !libraryFeatureStore.isLibraryReadOnly, LibraryWriteLease.shared.allowsWrite(to: rootURL) else {
+                libraryFeatureStore.libraryDrawerError = LibraryWriteLease.readOnlyMessage
+                return LibraryWriteLease.readOnlyMessage
+            }
+            guard let currentLibId = try? LibraryIdentityService.readLibraryId(rootURL: rootURL),
+                  currentLibId == unifiedOp.targetLibraryId else {
+                let msg = "Not applied: submission targets a different Library (\(unifiedOp.targetLibraryId))."
+                libraryFeatureStore.libraryDrawerError = msg
+                return msg
+            }
+        }
         let problem: String
         if let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) {
             switch applier.apply(submissionId: held.submissionId, envelope: held.envelope, decision: .confirmed) {

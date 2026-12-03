@@ -317,4 +317,53 @@ struct PhoneOpsUnifiedWritebackTests {
         #expect((idxB?.samples.count ?? 0) == 0)
         #expect(switchingTransport.acks.isEmpty)
     }
+
+    @Test("Live HTTP E2E pickup: fetches from real server, writes sample.json + journal, and ACKs applied")
+    func liveHttpDesktopRoundTrip() async throws {
+        guard let serverURLString = ProcessInfo.processInfo.environment["SPINLAB_E2E_SERVER_URL"],
+              let libPath = ProcessInfo.processInfo.environment["SPINLAB_E2E_LIBRARY_DIR"],
+              let serverURL = URL(string: serverURLString) else {
+            return
+        }
+        let rootURL = URL(fileURLWithPath: libPath, isDirectory: true)
+        try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
+        LibraryWriteLease.shared.acquire(rootURL: rootURL)
+        let store = LibraryStore()
+        store.ensureRoot(at: rootURL)
+        let targetLibId = ProcessInfo.processInfo.environment["SPINLAB_E2E_LIBRARY_ID"] ?? "11111111-2222-4333-8444-555555555555"
+        let idURL = LibraryIdentityService.fileURL(rootURL: rootURL)
+        try FileManager.default.createDirectory(at: idURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try store.writeJSONChecked(
+            LibraryIdentityRecord(schemaVersion: 1, libraryId: targetLibId, createdAt: "2026-12-03T00:00:00Z"),
+            to: idURL
+        )
+        let libraryId = try #require(try LibraryIdentityService.readLibraryId(rootURL: rootURL))
+        let transport = URLSessionPhoneOperationTransport(
+            siteURL: serverURL,
+            token: PhoneAccessToken(clientId: "desktop-svc-1", clientSecret: "secret-value")
+        )
+        let creator = NativeSampleCreationService()
+        var settings = LibrarySettings.default
+        settings.rootPath = rootURL.path
+
+        let summary = try await PhoneSamplePickup.pickUpOperations(
+            transport: transport,
+            rootURL: rootURL,
+            libraryStore: store,
+            libraryId: libraryId,
+            choices: NativeSampleSubstrateChoices(treatments: ["o"], materials: ["STO"], orientations: ["001"], defaultTreatment: "o"),
+            create: { draft in
+                creator.createSample(draft: draft, rootURL: rootURL, libraryStore: store, settings: settings)
+            }
+        )
+        #expect(summary.failed.isEmpty)
+        #expect(summary.rejected.isEmpty)
+        #expect(summary.markFailures == 0)
+        #expect(summary.created == 1)
+
+        let index = try store.readOnlyCompleteIndex(rootURL: rootURL)
+        #expect(index.samples.count == 1)
+        let journal = try PhoneOpsJournal.load(rootURL: rootURL)
+        #expect(journal.entries.values.contains(where: { $0.status == "applied" && $0.cloudAckedAt != nil }))
+    }
 }

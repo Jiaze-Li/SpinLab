@@ -78,6 +78,19 @@
     });
   }
 
+  async function listDrafts() {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([DRAFTS_STORE], "readonly");
+      const req = tx.objectStore(DRAFTS_STORE).getAll();
+      req.onsuccess = () => {
+        const list = (req.result || []).slice().sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+        resolve(list);
+      };
+      req.onerror = () => reject(req.error || new Error("Could not list local drafts."));
+    });
+  }
+
   async function confirmToOutbox(envelope, pageKey, summary) {
     const hash = await window.SpinLabOpCrypto.computeOperationHash(envelope);
     const now = new Date().toISOString();
@@ -263,6 +276,7 @@
     saveDraft,
     loadDraft,
     deleteDraft,
+    listDrafts,
     confirmToOutbox,
     listOutbox,
     updateOutboxRecord,

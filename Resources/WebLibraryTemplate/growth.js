@@ -5,7 +5,6 @@
 
 const G = window.GrowthForm;
 const M = window.SpinLabMobileStore;
-const DRAFT_KEY = "growth";
 const state = {
   forms: [],
   samples: [],
@@ -20,6 +19,23 @@ const state = {
   sending: false,
   submissionId: null,
 };
+
+function draftKeyFor(mode, batch, growthId) {
+  return `growth:${state.libraryId}:${mode || state.mode}:${batch || ""}:${mode === "edit" ? (growthId || "none") : "new"}`;
+}
+
+function currentDraftKey() {
+  const batch = byId("batch")?.value ?? state.batches[0] ?? "";
+  const growthId = byId("growth")?.value ?? "";
+  return draftKeyFor(state.mode, batch, growthId);
+}
+
+function setFormLocked(locked) {
+  if (!els_fields) return;
+  for (const el of els_fields.querySelectorAll("input, select, textarea, button")) {
+    el.disabled = locked;
+  }
+}
 
 function byId(id) {
   return document.getElementById(id);
@@ -200,11 +216,11 @@ function restoreDraft(draft) {
 }
 
 async function saveDraftNow() {
-  if (!M) return;
+  if (!M || state.confirmedRecord) return;
   const draft = snapshotDraft();
   if (!draft) return;
   try {
-    await M.saveDraft(DRAFT_KEY, draft);
+    await M.saveDraft(currentDraftKey(), draft);
   } catch (err) {
     showStorageError(err?.message || "storage unavailable");
   }
@@ -309,9 +325,10 @@ async function submit(event) {
   let record;
   try {
     const label = `${f.kind === "editGrowth" ? "Edit" : "Add Layer"} · ${f.batch}`;
-    record = await M.confirmToOutbox(envelope, DRAFT_KEY, label);
+    record = await M.confirmToOutbox(envelope, currentDraftKey(), label);
     state.confirmedRecord = record;
     state.draftBaseline = null;
+    setFormLocked(true);
   } catch (err) {
     showStorageError(err?.message || "IndexedDB failed");
     setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
@@ -341,15 +358,17 @@ async function submit(event) {
 }
 
 function startAnotherGrowth() {
+  const key = currentDraftKey();
   state.confirmedRecord = null;
   state.draftBaseline = null;
   state.submissionId = G.makeSubmissionId();
+  setFormLocked(false);
   byId("submit-button").disabled = false;
   const anotherBtn = byId("another-button");
   if (anotherBtn) anotherBtn.hidden = true;
   setStatus("", "");
   render();
-  void M?.deleteDraft(DRAFT_KEY).catch(() => {});
+  void M?.deleteDraft(key).catch(() => {});
 }
 
 async function main() {
@@ -381,8 +400,12 @@ async function main() {
   render();
   if (M) {
     try {
-      const savedDraft = await M.loadDraft(DRAFT_KEY);
-      restoreDraft(savedDraft);
+      const allDrafts = await M.listDrafts();
+      const prefix = `growth:${state.libraryId}:`;
+      const matching = allDrafts.find((d) => d.pageKey.startsWith(prefix));
+      if (matching?.data) {
+        restoreDraft(matching.data);
+      }
     } catch (err) {
       showStorageError(err?.message || "storage unavailable");
     }

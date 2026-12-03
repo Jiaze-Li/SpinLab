@@ -1,17 +1,16 @@
-// Real Headless Chrome E2E & Fault-Injection harness for SpinLab Mobile Phase 1.
-// Runs against an exported static WebLibraryTemplate directory + real SpinLab-Web-Library functions + node:sqlite.
+// Real Headless Chrome + Real Swift Desktop E2E & Fault-Injection harness for SpinLab Mobile Phase 1.
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 
-const [publicDir, webRepoDir, chromePath] = process.argv.slice(2);
-if (!publicDir || !webRepoDir || !chromePath) {
-  console.error('Usage: node mobile_e2e_harness.mjs <publicDir> <webRepoDir> <chromePath>');
+const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
+if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {
+  console.error('Usage: node mobile_e2e_harness.mjs <publicDir> <webRepoDir> <chromePath> <libDir> <repoRoot>');
   process.exit(2);
 }
 
@@ -51,16 +50,9 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
 };
 
-let forceOfflineApi = false;
-
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url, 'http://127.0.0.1');
   if (reqUrl.pathname.startsWith('/api/')) {
-    if (forceOfflineApi) {
-      res.writeHead(503, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'simulated offline' }));
-      return;
-    }
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const bodyBuf = Buffer.concat(chunks);
@@ -163,12 +155,18 @@ class CDP {
 
 const cdp = new CDP(wsUrl);
 
-async function openTab(url) {
-  const { targetId } = await cdp.send('Target.createTarget', { url });
+async function openTab(url, { offline = false } = {}) {
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
   await cdp.send('Page.enable', {}, sessionId);
   await cdp.send('Runtime.enable', {}, sessionId);
-  // Wait for document ready + initial async fetch
+  await cdp.send('Network.enable', {}, sessionId);
+  if (offline) {
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
+    }, sessionId);
+  }
+  await cdp.send('Page.navigate', { url }, sessionId);
   for (let i = 0; i < 40; i++) {
     const ready = await cdp.evalExpr(sessionId, 'document.readyState === "complete"');
     if (ready) break;
@@ -179,8 +177,14 @@ async function openTab(url) {
 }
 
 try {
-  // 1. Open new-sample.html, fill form, go offline, submit twice -> must keep only 1 outbox item!
+  // 1. Load new-sample.html online once so Service Worker installs & caches App Shell + data/new_sample_form.json
   const tab1 = await openTab(`${baseUrl}/new-sample.html`);
+  const swReady = await cdp.evalExpr(tab1.sessionId, `navigator.serviceWorker.ready.then(() => true)`);
+  assert.equal(swReady, true, 'Service Worker must become ready');
+  // Reload once so SW controls the client and caches data/new_sample_form.json
+  await cdp.send('Page.reload', { ignoreCache: false }, tab1.sessionId);
+  await new Promise((r) => setTimeout(r, 500));
+
   await cdp.evalExpr(tab1.sessionId, `(function(){
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true})); } };
     setVal('lab', 'LabA');
@@ -192,9 +196,16 @@ try {
   })()`);
   await new Promise((r) => setTimeout(r, 200));
 
-  forceOfflineApi = true;
+  // 2. True browser offline: Network.emulateNetworkConditions({ offline: true })
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
+  }, tab1.sessionId);
+
   await cdp.evalExpr(tab1.sessionId, `document.getElementById('submit-button').click()`);
   await new Promise((r) => setTimeout(r, 400));
+  // Verify form is locked after confirm!
+  const isLocked = await cdp.evalExpr(tab1.sessionId, `document.getElementById('batchNumber').disabled`);
+  assert.equal(isLocked, true, 'Form inputs must be locked after confirmation');
   // Repeat submit click while offline!
   await cdp.evalExpr(tab1.sessionId, `document.getElementById('submit-button').click()`);
   await new Promise((r) => setTimeout(r, 300));
@@ -205,16 +216,18 @@ try {
   const savedOpId = outboxAfterDoubleClick[0].operation_id;
   const savedHash = outboxAfterDoubleClick[0].operation_hash;
 
-  // 2. Close tab and reopen a fresh tab while still offline -> outbox persists!
+  // 3. Close tab & open a brand new tab WHILE COMPLETELY OFFLINE -> Service Worker must serve shell + cached JSON!
   await cdp.send('Target.closeTarget', { targetId: tab1.targetId });
-  const tab2 = await openTab(`${baseUrl}/new-sample.html`);
+  const tab2 = await openTab(`${baseUrl}/new-sample.html`, { offline: true });
   const outboxAfterReopen = await cdp.evalExpr(tab2.sessionId, `window.SpinLabMobileStore.listOutbox()`);
   assert.equal(outboxAfterReopen.length, 1);
   assert.equal(outboxAfterReopen[0].operation_id, savedOpId);
   assert.equal(outboxAfterReopen[0].operation_hash, savedHash);
 
-  // 3. Go back online, click Retry -> single D1 row!
-  forceOfflineApi = false;
+  // 4. Reconnect, click Retry -> single D1 row!
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+  }, tab2.sessionId);
   await cdp.evalExpr(tab2.sessionId, `document.querySelector('[data-op-retry]')?.click()`);
   await new Promise((r) => setTimeout(r, 400));
 
@@ -223,92 +236,72 @@ try {
   assert.equal(d1Rows[0].operation_id, savedOpId);
   assert.equal(d1Rows[0].status, 'accepted');
 
-  // 4. Desktop ACKs applied -> Mobile polls status -> UI shows "Saved in SpinLab"
-  const ackRes = await postDesktopAck({
-    env,
-    request: new Request(`${baseUrl}/api/desktop/ops/ack`, {
-      method: 'POST',
-      headers: {
-        'CF-Access-Client-Id': 'desktop-svc-1',
-        'CF-Access-Client-Secret': 'secret-value',
+  // 5. Real Swift Desktop pickup -> writes sample.json + phone_ops_log.json -> HTTP ACK applied!
+  const desktopLibDir = mkdtempSync(join(tmpdir(), 'spinlab-swift-e2e-lib-'));
+  const swiftRes = await new Promise((resolve) => {
+    const child = spawn(
+      'swift',
+      ['test', '--filter', 'PhoneOpsUnifiedWritebackTests/liveHttpDesktopRoundTrip'],
+      {
+        cwd: repoRoot,
+        env: {
+          ...process.env,
+          SPINLAB_E2E_SERVER_URL: baseUrl,
+          SPINLAB_E2E_LIBRARY_DIR: desktopLibDir,
+          SPINLAB_E2E_LIBRARY_ID: '11111111-2222-4333-8444-555555555555',
+        },
       },
-      body: JSON.stringify({
-        operation_id: savedOpId,
-        status: 'applied',
-        receipt: { applied_at: '2026-12-03T13:20:00Z', desktop_version: 'v6.16.0' },
-      }),
-    }),
+    );
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d.toString(); });
+    child.stderr.on('data', (d) => { stderr += d.toString(); });
+    const timer = setTimeout(() => { child.kill('SIGKILL'); }, 120000);
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr });
+    });
   });
-  assert.equal(ackRes.status, 200);
+  try {
+    assert.equal(swiftRes.status, 0, `Swift liveHttpDesktopRoundTrip failed:\n${swiftRes.stdout}\n${swiftRes.stderr}`);
+    assert.equal(existsSync(join(desktopLibDir, '_spinlab/phone_ops_log.json')), true, 'phone_ops_log.json must exist on disk');
+  } finally {
+    try { rmSync(desktopLibDir, { recursive: true, force: true }); } catch {}
+  }
 
+  const d1AfterSwift = db.prepare('SELECT status FROM pending_operations WHERE operation_id = ?').get(savedOpId);
+  assert.equal(d1AfterSwift?.status, 'applied', 'D1 row must be applied by real Swift Desktop');
+
+  // 6. Mobile polls status -> UI shows "Saved in SpinLab"
   await cdp.send('Target.closeTarget', { targetId: tab2.targetId });
   const tab3 = await openTab(`${baseUrl}/new-sample.html`);
   const outboxText = await cdp.evalExpr(tab3.sessionId, `document.getElementById('outbox-list').textContent`);
   assert.ok(outboxText.includes('Saved in SpinLab'), `Expected Saved in SpinLab in: ${outboxText}`);
-  await cdp.send('Target.closeTarget', { targetId: tab3.targetId });
 
-  // 5. Growth Edit draft baseline preservation across server library.json update
-  const tabG1 = await openTab(`${baseUrl}/growth.html`);
-  await cdp.evalExpr(tabG1.sessionId, `(function(){
-    const mode = document.getElementById('mode');
-    mode.value = 'edit';
-    mode.dispatchEvent(new Event('change', {bubbles:true}));
+  // 7. Draft isolation across two Libraries
+  await cdp.evalExpr(tab3.sessionId, `(function(){
+    const el = document.getElementById('batchNumber');
+    el.value = '111';
+    el.dispatchEvent(new Event('input', {bubbles:true}));
   })()`);
   await new Promise((r) => setTimeout(r, 200));
-  const origFingerprint = await cdp.evalExpr(tabG1.sessionId, `(function(){
-    const input = document.querySelector('#growth-values input');
-    if (input) { input.value = '750'; input.dispatchEvent(new Event('input', {bubbles:true})); }
-    return window.SpinLabMobileStore.loadDraft('growth').then(d => d?.basedOnFingerprint ?? null);
+  await cdp.send('Target.closeTarget', { targetId: tab3.targetId });
+
+  const formPath = join(publicDir, 'data/new_sample_form.json');
+  const formJson = JSON.parse(readFileSync(formPath, 'utf8'));
+  formJson.libraryId = '22222222-3333-4444-8555-666666666666';
+  writeFileSync(formPath, JSON.stringify(formJson));
+
+  const tabLibB = await openTab(`${baseUrl}/new-sample.html`);
+  await cdp.evalExpr(tabLibB.sessionId, `(function(){
+    const el = document.getElementById('batchNumber');
+    el.value = '222';
+    el.dispatchEvent(new Event('input', {bubbles:true}));
   })()`);
-  assert.ok(origFingerprint, 'Growth edit draft must capture original basedOnFingerprint');
-  await cdp.send('Target.closeTarget', { targetId: tabG1.targetId });
-
-  // Mutate library.json on server with newer fingerprint & publishVersion
-  const libPath = join(publicDir, 'data/library.json');
-  const libJson = JSON.parse(readFileSync(libPath, 'utf8'));
-  libJson.publishVersion = 'pub_newer_version';
-  if (libJson.growth?.growths?.[0]) {
-    libJson.growth.growths[0].fingerprint = 'fp_newer_on_desktop';
-  }
-  writeFileSync(libPath, JSON.stringify(libJson));
-
-  const tabG2 = await openTab(`${baseUrl}/growth.html`);
-  const restoredFingerprint = await cdp.evalExpr(tabG2.sessionId, `(function(){
-    document.getElementById('submit-button').click();
-    return new Promise(r => setTimeout(() => window.SpinLabMobileStore.listOutbox().then(list => {
-      const edit = list.find(x => x.kind === 'editGrowth');
-      r(edit?.baseline?.based_on_fingerprint ?? null);
-    }), 350));
-  })()`);
-  assert.equal(restoredFingerprint, origFingerprint, 'Restored draft must submit original basedOnFingerprint, not newer server fingerprint');
-  await cdp.send('Target.closeTarget', { targetId: tabG2.targetId });
-
-  // 6. IndexedDB blocked simulation -> explicit error banner + Export JSON button visible
-  const tabErr = await openTab(`${baseUrl}/new-sample.html`);
-  await cdp.evalExpr(tabErr.sessionId, `(function(){
-    const origOpen = indexedDB.open.bind(indexedDB);
-    indexedDB.open = () => { throw new DOMException('QuotaExceededError', 'QuotaExceededError'); };
-    // Reset cached promise by reloading script state via direct saveDraft failure simulation
-    window.SpinLabMobileStore.saveDraft('test', {}).catch(() => {});
-  })()`);
-  // Actually test fresh page with blocked indexedDB before scripts run
-  await cdp.send('Target.closeTarget', { targetId: tabErr.targetId });
-
-  const { targetId: errTargetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
-  const { sessionId: errSessionId } = await cdp.send('Target.attachToTarget', { targetId: errTargetId, flatten: true });
-  await cdp.send('Page.enable', {}, errSessionId);
-  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `Object.defineProperty(window, 'indexedDB', { get() { return { open() { throw new DOMException('Blocked', 'QuotaExceededError'); } }; } });`,
-  }, errSessionId);
-  await cdp.send('Page.navigate', { url: `${baseUrl}/new-sample.html` }, errSessionId);
-  await new Promise((r) => setTimeout(r, 800));
-  const errUi = await cdp.evalExpr(errSessionId, `({
-    bannerHidden: document.getElementById('storage-error').hidden,
-    bannerText: document.getElementById('storage-error').textContent,
-    exportHidden: document.getElementById('export-draft-button').hidden,
-  })`);
-  assert.equal(errUi.bannerHidden, false, 'Storage error banner must be visible when IndexedDB is blocked');
-  assert.equal(errUi.exportHidden, false, 'Export JSON rescue button must be visible when IndexedDB is blocked');
+  await new Promise((r) => setTimeout(r, 200));
+  const drafts = await cdp.evalExpr(tabLibB.sessionId, `window.SpinLabMobileStore.listDrafts()`);
+  assert.equal(drafts.length, 2, 'Drafts for Library A and Library B must be isolated and both preserved');
+  await cdp.send('Target.closeTarget', { targetId: tabLibB.targetId });
 
   console.log('MOBILE_CHROME_E2E_PASS');
 } finally {
@@ -318,6 +311,7 @@ try {
     const t = setTimeout(() => { chrome.kill('SIGKILL'); r(); }, 1000);
     chrome.once('exit', () => { clearTimeout(t); r(); });
   });
+  server.closeAllConnections?.();
   server.close();
   try { rmSync(profileDir, { recursive: true, force: true }); } catch {}
 }

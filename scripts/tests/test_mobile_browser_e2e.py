@@ -95,10 +95,18 @@ def test_mobile_phase1_chrome_e2e_and_fault_injection(tmp_path: Path) -> None:
     chrome = page_check.find_chrome()
     assert chrome is not None
     e2e = subprocess.run(
-        ["node", str(Path(__file__).resolve().parent / "mobile_e2e_harness.mjs"), str(public_dir), str(WEB_REPO), chrome],
+        [
+            "node",
+            str(Path(__file__).resolve().parent / "mobile_e2e_harness.mjs"),
+            str(public_dir),
+            str(WEB_REPO),
+            chrome,
+            str(lib),
+            str(ROOT),
+        ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=150,
     )
     assert e2e.returncode == 0, e2e.stdout + e2e.stderr
     assert "MOBILE_CHROME_E2E_PASS" in e2e.stdout

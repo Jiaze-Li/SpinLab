@@ -6,9 +6,19 @@
 // The unit shown next to a number is a label only.
 
 const M = window.SpinLabMobileStore;
-const DRAFT_KEY = "new-sample";
 const els = {};
 const state = { form: null, submissionId: null, submitted: false, confirmedRecord: null, sending: false, extraSubstrates: 0 };
+
+function draftKey() {
+  return `new-sample:${state.form?.libraryId || "default"}`;
+}
+
+function setFormLocked(locked) {
+  if (!els.fields) return;
+  for (const el of els.fields.querySelectorAll("input, select, textarea, button")) {
+    el.disabled = locked;
+  }
+}
 
 function byId(id) {
   return document.getElementById(id);
@@ -439,11 +449,11 @@ function restoreNewSampleDraft(draft) {
 }
 
 async function saveNewSampleDraftNow() {
-  if (!M) return;
+  if (!M || state.confirmedRecord) return;
   const draft = snapshotNewSampleDraft();
   if (!draft) return;
   try {
-    await M.saveDraft(DRAFT_KEY, draft);
+    await M.saveDraft(draftKey(), draft);
   } catch (err) {
     showStorageError(err?.message || "storage unavailable");
   }
@@ -524,9 +534,10 @@ async function submit(event) {
 
   let record;
   try {
-    record = await M.confirmToOutbox(envelope, DRAFT_KEY, `New Sample · ${collected.fields.batch}`);
+    record = await M.confirmToOutbox(envelope, draftKey(), `New Sample · ${collected.fields.batch}`);
     state.confirmedRecord = record;
     state.submitted = true;
+    setFormLocked(true);
   } catch (err) {
     showStorageError(err?.message || "IndexedDB failed");
     setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
@@ -557,11 +568,12 @@ function startAnother() {
   state.submissionId = makeSubmissionId();
   state.submitted = false;
   state.confirmedRecord = null;
+  setFormLocked(false);
   els.submit.disabled = false;
   els.another.hidden = true;
   setStatus("", "");
   renderForm();
-  void M?.deleteDraft(DRAFT_KEY).catch(() => {});
+  void M?.deleteDraft(draftKey()).catch(() => {});
 }
 
 // "Synced MM-DD HH:mm": when SpinLab last published anything (samples, charts or rules) to this site.
@@ -605,7 +617,7 @@ async function main() {
   if (usesGrowthContract()) byId("growth-link").hidden = false;
   if (M) {
     try {
-      const savedDraft = await M.loadDraft(DRAFT_KEY);
+      const savedDraft = await M.loadDraft(draftKey());
       restoreNewSampleDraft(savedDraft);
     } catch (err) {
       showStorageError(err?.message || "storage unavailable");
