@@ -1,0 +1,308 @@
+import CryptoKit
+import Foundation
+
+// MARK: - Task 11 P2a — Mapping Book (`measurement_mappings.json`, design-11-p2 §3.1)
+//
+// One flat file in the Rules Book: complete profiles only, no inheritance, scoring or expressions.
+// Any problem refuses the whole book (fail closed); nothing here guesses from values.
+
+struct MeasurementMappingProfile: Codable, Equatable, Sendable {
+    struct Applicability: Codable, Equatable, Sendable {
+        var containerFormat: String
+        var requiredWorkflowID: String
+        var firstColumnHeaderName: String?
+        var expectedDataColumnCount: Int?
+        var requiredRawLabels: [String]?
+        var requiredFilenameTokens: [String]?
+        var excludedFilenameTokens: [String]?
+        /// SHA-256 of the file's column names joined by newlines.
+        var headerSignatureHash: String?
+    }
+
+    struct ChannelBinding: Codable, Equatable, Sendable {
+        var mode: String
+        var bridgeColumnTemplate: String?
+        var excitationColumnTemplate: String?
+    }
+
+    /// Exactly one way of finding the column: `rawLabel`, `bridgeTemplate`, `stableSourceKey`, or
+    /// `sourceColumnIndex` (optionally verified against the declared column name at that index).
+    struct ColumnMatch: Codable, Equatable, Sendable {
+        var rawLabel: String?
+        var bridgeTemplate: String?
+        var stableSourceKey: String?
+        var sourceColumnIndex: Int?
+        var declaredColumnName: String?
+    }
+
+    struct ColumnMapping: Codable, Equatable, Sendable {
+        var match: ColumnMatch
+        var quantity: PhysicalQuantityID
+        var sourceUnit: String
+        var role: SignalRole?
+        var harmonic: HarmonicSpec
+        var component: SignalComponent?
+        var amplitudeBasis: AmplitudeBasis?
+        var valueOrigin: SignalValueOrigin
+        var channelSlot: String
+        var required: Bool
+        /// `keepAligned` (default): missing rows stay as NaN in place. `requireComplete`: refuse.
+        var missingValuePolicy: String?
+    }
+
+    struct SignalRequirement: Codable, Equatable, Sendable {
+        var quantity: PhysicalQuantityID
+        var role: SignalRole?
+        var harmonic: HarmonicSpec?
+        var component: SignalComponent?
+        /// `file` or `perConfirmedChannel`.
+        var scope: String
+    }
+
+    struct SignalReference: Codable, Equatable, Sendable {
+        var quantity: PhysicalQuantityID
+        var role: SignalRole?
+        var harmonic: HarmonicSpec?
+        var component: SignalComponent?
+    }
+
+    /// The one supported check: a resistance column must equal voltage / current within a tolerance.
+    struct ConsistencyCheck: Codable, Equatable, Sendable {
+        var kind: String
+        var resistance: SignalReference
+        var voltage: SignalReference
+        var current: SignalReference
+        var relativeTolerance: Double
+    }
+
+    var id: String
+    var version: Int
+    var displayName: String
+    var deviceScope: MeasurementDeviceScope
+    var applicability: Applicability
+    var channelBinding: ChannelBinding?
+    var columnMappings: [ColumnMapping]
+    var requiredSignals: [SignalRequirement]
+    var requiredContext: [String]?
+    var consistencyChecks: [ConsistencyCheck]?
+    /// `reject` or `allowDeclaredAuxiliary`.
+    var undeclaredColumnPolicy: String
+    var knownAuxiliaryRawLabels: [String]?
+    var knownAuxiliaryTemplates: [String]?
+
+    static let channelPlaceholder = "{N}"
+    /// Auxiliary entry meaning "bridge columns of the binding template whose channel is not confirmed".
+    static let unconfirmedBridgeResistance = "UnconfirmedBridgeResistance"
+    static let ratioCheckKind = "resistanceMatchesVoltageOverCurrent"
+
+    /// Canonical encoding: the persisted snapshot and the content hash are made from it.
+    func canonicalJSON() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return String(decoding: try encoder.encode(self), as: UTF8.self)
+    }
+
+    func contentHash() throws -> String { AssetHashing.sha256Hex(Data(try canonicalJSON().utf8)) }
+}
+
+struct MeasurementMappingBook: Equatable, Sendable {
+    static let schemaVersion = 1
+    static let fileName = "measurement_mappings.json"
+    let profiles: [MeasurementMappingProfile]
+}
+
+enum MeasurementMappingBookLoad: Sendable {
+    case loaded(MeasurementMappingBook)
+    /// `code` is `mapping_book_unavailable`, `mapping_book_corrupt` or `mapping_invalid`.
+    case failed(code: String, detail: String)
+
+    var book: MeasurementMappingBook? {
+        if case let .loaded(book) = self { return book }
+        return nil
+    }
+}
+
+enum MeasurementMappingBookLoader {
+    private struct File: Codable {
+        var schemaVersion: Int
+        var profiles: [MeasurementMappingProfile]
+    }
+
+    /// Reads the file every time, so an edit applies to the next standardization.
+    static func load(configDirectoryURL: URL?) -> MeasurementMappingBookLoad {
+        guard let configDirectoryURL else {
+            return .failed(code: "mapping_book_unavailable", detail: "no Rules Book is configured")
+        }
+        let url = configDirectoryURL.appendingPathComponent(MeasurementMappingBook.fileName)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return .failed(code: "mapping_book_unavailable", detail: "\(MeasurementMappingBook.fileName) is not in the Rules Book")
+        }
+        do {
+            return decode(try Data(contentsOf: url))
+        } catch {
+            return .failed(code: "mapping_book_unavailable", detail: "the file cannot be read: \(error.localizedDescription)")
+        }
+    }
+
+    static func decode(_ data: Data) -> MeasurementMappingBookLoad {
+        let file: File
+        do {
+            file = try JSONDecoder().decode(File.self, from: data)
+            // A misspelled key must not silently widen or weaken a profile.
+            let original = try JSONSerialization.jsonObject(with: data)
+            let known = try JSONSerialization.jsonObject(with: JSONEncoder().encode(file))
+            if let path = unknownKey(in: original, comparedTo: known, path: "") {
+                return .failed(code: "mapping_book_corrupt", detail: "unknown key '\(path)'")
+            }
+        } catch {
+            return .failed(code: "mapping_book_corrupt", detail: String(describing: error))
+        }
+        guard file.schemaVersion == MeasurementMappingBook.schemaVersion else {
+            return .failed(code: "mapping_book_corrupt", detail: "unsupported schemaVersion \(file.schemaVersion)")
+        }
+        var seen: Set<String> = []
+        for profile in file.profiles {
+            guard seen.insert(profile.id).inserted else {
+                return .failed(code: "mapping_invalid", detail: "duplicate profile id '\(profile.id)'")
+            }
+            if let problem = MeasurementMappingValidator.problem(in: profile) {
+                return .failed(code: "mapping_invalid", detail: "profile '\(profile.id)': \(problem)")
+            }
+        }
+        return .loaded(MeasurementMappingBook(profiles: file.profiles))
+    }
+
+    private static func unknownKey(in original: Any, comparedTo known: Any, path: String) -> String? {
+        if let object = original as? [String: Any], let reference = known as? [String: Any] {
+            for (key, value) in object.sorted(by: { $0.key < $1.key }) {
+                guard let counterpart = reference[key] else {
+                    if value is NSNull { continue }
+                    return path + key
+                }
+                if let found = unknownKey(in: value, comparedTo: counterpart, path: path + key + ".") { return found }
+            }
+        } else if let list = original as? [Any], let reference = known as? [Any] {
+            for (value, counterpart) in zip(list, reference) {
+                if let found = unknownKey(in: value, comparedTo: counterpart, path: path) { return found }
+            }
+        }
+        return nil
+    }
+}
+
+enum MeasurementMappingValidator {
+    static func semantics(of mapping: MeasurementMappingProfile.ColumnMapping, channelSlot: String) -> MeasurementColumnSemantics {
+        MeasurementColumnSemantics(
+            quantity: mapping.quantity, role: mapping.role, harmonic: mapping.harmonic, component: mapping.component,
+            amplitudeBasis: mapping.amplitudeBasis, valueOrigin: mapping.valueOrigin, channelSlot: channelSlot
+        )
+    }
+
+    static func matches(
+        _ semantics: MeasurementColumnSemantics, quantity: PhysicalQuantityID, role: SignalRole?,
+        harmonic: HarmonicSpec?, component: SignalComponent?
+    ) -> Bool {
+        semantics.quantity == quantity && (role == nil || semantics.role == role)
+            && (harmonic == nil || semantics.harmonic == harmonic)
+            && (component == nil || semantics.component == component)
+    }
+
+    static func problem(in profile: MeasurementMappingProfile) -> String? {
+        let placeholder = MeasurementMappingProfile.channelPlaceholder
+        if profile.id.trimmingCharacters(in: .whitespaces).isEmpty { return "empty id" }
+        if profile.version < 1 { return "version starts at 1" }
+        if MeasurementFileFormat(rawValue: profile.applicability.containerFormat) == nil {
+            return "unknown containerFormat '\(profile.applicability.containerFormat)'"
+        }
+        if profile.applicability.requiredWorkflowID.trimmingCharacters(in: .whitespaces).isEmpty { return "requiredWorkflowID is empty" }
+        if profile.columnMappings.isEmpty { return "no column mappings" }
+        if profile.requiredSignals.isEmpty { return "no required signals" }
+        if !["reject", "allowDeclaredAuxiliary"].contains(profile.undeclaredColumnPolicy) {
+            return "unknown undeclaredColumnPolicy '\(profile.undeclaredColumnPolicy)'"
+        }
+        if let binding = profile.channelBinding {
+            if !["templatePerConfirmedChannel", "fixed", "singleDevice"].contains(binding.mode) { return "unknown channelBinding mode" }
+            for template in [binding.bridgeColumnTemplate, binding.excitationColumnTemplate].compactMap({ $0 })
+            where !template.contains(placeholder) {
+                return "channel template '\(template)' has no \(placeholder)"
+            }
+        }
+        if profile.knownAuxiliaryTemplates?.contains(MeasurementMappingProfile.unconfirmedBridgeResistance) == true,
+           profile.channelBinding?.bridgeColumnTemplate == nil {
+            return "\(MeasurementMappingProfile.unconfirmedBridgeResistance) needs channelBinding.bridgeColumnTemplate"
+        }
+        var candidates: [MeasurementColumnSemantics] = []
+        for mapping in profile.columnMappings {
+            let match = mapping.match
+            let ways = [match.rawLabel != nil, match.bridgeTemplate != nil, match.stableSourceKey != nil, match.sourceColumnIndex != nil]
+            if ways.filter({ $0 }).count != 1 { return "a column match needs exactly one of rawLabel, bridgeTemplate, stableSourceKey, sourceColumnIndex" }
+            if match.declaredColumnName != nil, match.sourceColumnIndex == nil { return "declaredColumnName needs sourceColumnIndex" }
+            let isTemplate = mapping.channelSlot == "ch" + placeholder
+            if let template = match.bridgeTemplate {
+                if !template.contains(placeholder) || !isTemplate { return "a bridgeTemplate needs channelSlot 'ch\(placeholder)'" }
+                if profile.deviceScope != .channelScoped { return "bridge templates are only for channelScoped profiles" }
+            } else if isTemplate {
+                return "channelSlot 'ch\(placeholder)' needs a bridgeTemplate"
+            }
+            let semantics = semantics(of: mapping, channelSlot: isTemplate ? "ch1" : mapping.channelSlot)
+            if let violation = semantics.violation { return violation }
+            guard let unit = MeasurementUnitCatalog.symbols[mapping.sourceUnit] else { return "unknown unit '\(mapping.sourceUnit)'" }
+            if MeasurementUnitCatalog.family(of: unit) != semantics.unitFamily {
+                return "unit '\(mapping.sourceUnit)' does not measure '\(mapping.quantity.rawValue)'"
+            }
+            if profile.deviceScope == .singleDevice, mapping.channelSlot != measurementFileChannelID {
+                return "a singleDevice profile only uses channelSlot 'file'"
+            }
+            if profile.deviceScope == .channelScoped, mapping.channelSlot == measurementFileChannelID, semantics.isSampleSignal {
+                return "a channelScoped profile cannot put the sample signal '\(mapping.quantity.rawValue)' on 'file'"
+            }
+            if let policy = mapping.missingValuePolicy, !["keepAligned", "requireComplete"].contains(policy) {
+                return "unknown missingValuePolicy '\(policy)'"
+            }
+            if mapping.required, let problem = unconfirmed(semantics) { return problem }
+            candidates.append(semantics)
+        }
+        for requirement in profile.requiredSignals {
+            if !["file", "perConfirmedChannel"].contains(requirement.scope) { return "unknown signal scope '\(requirement.scope)'" }
+            let reference = MeasurementMappingProfile.SignalReference(
+                quantity: requirement.quantity, role: requirement.role, harmonic: requirement.harmonic, component: requirement.component
+            )
+            if let problem = referenceProblem(reference, in: candidates) { return problem }
+        }
+        for check in profile.consistencyChecks ?? [] {
+            if check.kind != MeasurementMappingProfile.ratioCheckKind { return "unknown consistency check '\(check.kind)'" }
+            if !(check.relativeTolerance > 0) { return "relativeTolerance must be positive" }
+            let families: [(MeasurementMappingProfile.SignalReference, PhysicalQuantityUnitFamily)] =
+                [(check.resistance, .resistance), (check.voltage, .voltage), (check.current, .current)]
+            for (reference, family) in families {
+                if PhysicalQuantityRegistry.entry(for: reference.quantity).unitFamily != family { return "consistency check uses the wrong quantity" }
+                if let problem = referenceProblem(reference, in: candidates) { return problem }
+            }
+            let bases = [check.voltage, check.current].map { reference in
+                Set(candidates.filter { matches($0, quantity: reference.quantity, role: reference.role, harmonic: reference.harmonic, component: reference.component) }
+                    .compactMap(\.amplitudeBasis))
+            }
+            if bases[0] != bases[1] || bases[0].count != 1 { return "a consistency check needs one common amplitude basis; peak and RMS are never converted" }
+        }
+        return nil
+    }
+
+    private static func referenceProblem(
+        _ reference: MeasurementMappingProfile.SignalReference, in candidates: [MeasurementColumnSemantics]
+    ) -> String? {
+        let matched = candidates.filter {
+            matches($0, quantity: reference.quantity, role: reference.role, harmonic: reference.harmonic, component: reference.component)
+        }
+        if matched.isEmpty { return "no column mapping provides '\(reference.quantity.rawValue)'" }
+        return matched.lazy.compactMap(unconfirmed).first
+    }
+
+    /// A signal that is needed for conversion must have its meaning confirmed.
+    private static func unconfirmed(_ semantics: MeasurementColumnSemantics) -> String? {
+        if semantics.harmonic == .unknown { return "required signal '\(semantics.quantity.rawValue)' has an unconfirmed harmonic" }
+        if semantics.needsAmplitudeBasis, semantics.amplitudeBasis == nil {
+            return "required signal '\(semantics.quantity.rawValue)' has no amplitude basis"
+        }
+        return nil
+    }
+}

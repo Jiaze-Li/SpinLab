@@ -519,10 +519,11 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             guard resolved.workflowID?.lowercased() == "ahe" else {
                 throw LibraryAssetError.invalidPayload("this file is not confirmed as an AHE measurement")
             }
-            guard resolved.loaded.format == .ppmsDAT else {
+            let loaded = try resolved.loaded
+            guard loaded.format == .ppmsDAT else {
                 throw LibraryAssetError.invalidPayload("this dataset is not a PPMS measurement table")
             }
-            return (resolved.loaded, AHEResolvedInput(
+            return (loaded, AHEResolvedInput(
                 datasetID: datasetID, revision: resolved.identity.revision, sourceID: resolved.identity.sourceID,
                 sampleUID: resolved.identity.sampleUID, effectiveChannelIDs: resolved.effectiveChannels?.map(\.id)
             ))

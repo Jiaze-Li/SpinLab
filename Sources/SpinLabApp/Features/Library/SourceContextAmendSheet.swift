@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Audited supplement of what a stored Source does not know yet (workflow, channels).
+/// Audited supplement of what a stored Source does not know yet (workflow, channels, measurement time).
 /// Only unknown values can be filled; confirmed values are shown and cannot be changed here.
 struct SourceContextAmendSheet: View {
     @Environment(SpinLabAppState.self) private var appState
@@ -12,6 +12,8 @@ struct SourceContextAmendSheet: View {
     @State private var channels: Set<String> = []
     @State private var known: SourceContextRecord?
     @State private var knownChannels: [EffectiveChannel]?
+    /// A file with a standardized dataset cannot get workflow or channels filled in (no correction yet).
+    @State private var scienceLocked = false
     @State private var errorMessage: String?
     @State private var setMeasuredAt = false
     @State private var measuredAtDate = Date()
@@ -19,14 +21,15 @@ struct SourceContextAmendSheet: View {
     private var channelCandidates: [String] {
         ((source.originalFilename ?? "") as NSString).pathExtension.lowercased() == "dat" ? ["ch1", "ch2", "ch3"] : []
     }
-    private var workflowIsKnown: Bool { known?.workflowOrigin.isConfirmed == true && known?.workflowID != nil }
+    private var workflowIsKnown: Bool { known?.workflowOrigin.isScientificFact == true && known?.workflowID != nil }
     /// Only a rule/manual time is a confirmed fact; a file-modification-time guess may be corrected.
     private var measuredAtIsConfirmed: Bool {
         guard known?.measuredAt != nil, let origin = known?.measuredAtOrigin else { return false }
         return origin == .rule || origin == .manual
     }
+    static let lockedNotice = "Not available yet: this file already has a standardized dataset, and this version cannot correct it. Nothing is changed."
     private var canSave: Bool {
-        (!workflowIsKnown && !workflowID.isEmpty) || (knownChannels == nil && !channels.isEmpty)
+        (!scienceLocked && !workflowIsKnown && !workflowID.isEmpty) || (!scienceLocked && knownChannels == nil && !channels.isEmpty)
             || (!measuredAtIsConfirmed && setMeasuredAt)
     }
 
@@ -49,6 +52,9 @@ struct SourceContextAmendSheet: View {
                     Text("Workflow").font(AppFontScale.groupHeader)
                     if workflowIsKnown, let id = known?.workflowID {
                         Text("Confirmed: \(id)").font(.callout).foregroundStyle(.secondary)
+                    } else if scienceLocked {
+                        Text(Self.lockedNotice).font(.callout).foregroundStyle(.orange)
+                            .accessibilityIdentifier("sourceContext.workflowLocked")
                     } else {
                         Picker("Workflow", selection: $workflowID) {
                             Text("Unknown").tag("")
@@ -66,6 +72,9 @@ struct SourceContextAmendSheet: View {
                         if let knownChannels {
                             Text("Confirmed: \(knownChannels.map(\.id).joined(separator: ", "))")
                                 .font(.callout).foregroundStyle(.secondary)
+                        } else if scienceLocked {
+                            Text(Self.lockedNotice).font(.callout).foregroundStyle(.orange)
+                                .accessibilityIdentifier("sourceContext.channelsLocked")
                         } else {
                             HStack(spacing: AppSpacing.md) {
                                 ForEach(channelCandidates, id: \.self) { channel in
@@ -114,6 +123,7 @@ struct SourceContextAmendSheet: View {
             let loaded = appState.loadV2SourceContext(sourceID: source.id)
             known = loaded.context
             knownChannels = loaded.channels
+            scienceLocked = loaded.scienceLocked
             // Correcting an existing guess starts from that guess, not from "now".
             if loaded.context?.measuredAtOrigin == .fallback, let guess = loaded.context?.measuredAt,
                let date = ISO8601DateFormatter().date(from: guess) {
@@ -124,8 +134,8 @@ struct SourceContextAmendSheet: View {
 
     private func save() {
         let changes = SourceContextAmendment(
-            workflowID: workflowIsKnown ? nil : (workflowID.isEmpty ? nil : workflowID),
-            effectiveChannels: knownChannels == nil && !channels.isEmpty ? channels.sorted().map { EffectiveChannel(id: $0) } : nil,
+            workflowID: workflowIsKnown || scienceLocked ? nil : (workflowID.isEmpty ? nil : workflowID),
+            effectiveChannels: !scienceLocked && knownChannels == nil && !channels.isEmpty ? channels.sorted().map { EffectiveChannel(id: $0) } : nil,
             measuredAt: !measuredAtIsConfirmed && setMeasuredAt ? ISO8601DateFormatter().string(from: measuredAtDate) : nil
         )
         switch appState.amendV2SourceContext(sourceID: source.id, changes: changes) {

@@ -36,6 +36,8 @@ final class LibraryAssetService: @unchecked Sendable {
     var lastRecoveryReport = AssetRecoveryReport()
     /// The process write lease consulted by formal Plot commits; tests inject their own.
     var writeLease: LibraryWriteLease = .shared
+    /// Which workflows standardize through a Mapping Profile; tests inject synthetic configurations.
+    var mappingConfiguration: MeasurementMappingConfiguration = .production
 
     init(libraryStore: LibraryStore = LibraryStore(), fileManager: FileManager = .default) {
         self.libraryStore = libraryStore
@@ -311,6 +313,9 @@ final class LibraryAssetService: @unchecked Sendable {
         let dataset: Codec.Dataset
         do {
             dataset = try codec.decode(files: files)
+        } catch MeasurementTableCodec.CodecError.requiresSemanticConsumer {
+            // A healthy mapped Dataset asked for in raw units: a wrong reader, not damaged data.
+            throw MeasurementTableCodec.CodecError.requiresSemanticConsumer
         } catch {
             throw LibraryAssetError.datasetCorrupt("\(error)")
         }

@@ -555,7 +555,7 @@ extension LibraryAssetService {
             if record.format == MeasurementTableCodec.format {
                 // Table Datasets keep every column; the usable channels are the ones confirmed for the owning
                 // Sample on the Source link (unconfirmed = none). A channel of another Sample is never valid.
-                channels = try storedChannels(db, sourceID: sourceID)?.map(\.id) ?? []
+                channels = try datasetChannels(db, sourceID: sourceID)?.map(\.id) ?? []
             } else {
                 channels = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
             }

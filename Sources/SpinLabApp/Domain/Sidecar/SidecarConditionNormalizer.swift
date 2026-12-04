@@ -41,7 +41,8 @@ enum SidecarConditionNormalizer {
             return CurrentUnitConverter.convert(
                 numericValue, from: unit, to: PhysicalQuantityRegistry.canonicalCurrentUnit
             )
-        case .untyped:
+        case .resistance, .voltage, .angle, .frequency, .untyped:
+            // No Sidecar condition is normalized for these families.
             return nil
         }
     }

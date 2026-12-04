@@ -26,4 +26,5 @@ enum PhysicalQuantityID: String, Codable, Hashable, Sendable, CaseIterable {
     case reciprocalH = "reciprocalH"
     case reciprocalK = "reciprocalK"
     case reciprocalL = "reciprocalL"
+    case frequency = "frequency"
 }

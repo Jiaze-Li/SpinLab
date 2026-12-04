@@ -168,12 +168,14 @@ extension LibraryAssetService {
                    l.effective_channels_json AS channels, dep.signal_locator AS locator,
                    c.workflow_id AS workflow_id, c.workflow_origin AS workflow_origin,
                    c.conditions_json AS conditions_json, c.measured_at AS measured_at,
-                   c.measured_at_origin AS measured_origin
+                   c.measured_at_origin AS measured_origin, o.device_scope AS device_scope,
+                   \(Self.sharedAcrossSamplesSQL(source: "s", link: "l")) AS shared
             FROM assets d
             JOIN asset_dependencies dep ON dep.consumer_asset_id = d.asset_id AND dep.dependency_kind = 'dataset_source'
             JOIN assets s ON s.asset_id = dep.upstream_asset_id AND s.kind = 'source' AND s.status = 'ready'
             JOIN sample_asset_links l ON l.asset_id = s.asset_id AND l.ownership_status = 'active'
             LEFT JOIN source_context c ON c.source_id = s.asset_id
+            LEFT JOIN standardization_outcome o ON o.source_id = s.asset_id
             WHERE d.kind = 'dataset' AND d.status = 'ready'
             ORDER BY s.created_at, d.asset_id;
             """
@@ -189,7 +191,10 @@ extension LibraryAssetService {
                 workflowID: row.string("workflow_id"),
                 workflowOrigin: ContextOrigin(rawValue: row.string("workflow_origin") ?? "") ?? .unknown,
                 conditions: (try? decodeJSON([String: ContextConditionValue].self, row.string("conditions_json") ?? "{}")) ?? [:],
-                effectiveChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
+                effectiveChannels: Self.resolvedChannelsForDataset(
+                    storedChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
+                    deviceScope: row.string("device_scope"), hasExclusiveActiveOwner: row.int("shared") == 0
+                ),
                 datasetChannelIDs: Self.decodeChannelIDList(row.string("locator")),
                 measuredAt: row.string("measured_at"),
                 measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,

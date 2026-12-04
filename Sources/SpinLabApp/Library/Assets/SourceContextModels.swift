@@ -14,6 +14,9 @@ enum ContextOrigin: String, Codable, Equatable, Sendable {
     case unknown
 
     var isConfirmed: Bool { self != .unknown }
+    /// Stated by a rule or the user. A `fallback` guess is not, so it never feeds a mapping and the
+    /// user's own value may replace it.
+    var isScientificFact: Bool { self == .rule || self == .manual }
 }
 
 /// One confirmed measurement condition (e.g. temperature 10 K) and its provenance.

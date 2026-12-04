@@ -139,9 +139,10 @@ struct WP3CatalogTests {
         let resolved = try e.service.resolveMeasurementInput(datasetID: id, expectedSampleUID: e.s.uidA, expectedRevision: 1, rootURL: e.s.root)
         #expect(resolved.identity == ResolvedMeasurementIdentity(datasetID: id, revision: 1, sourceID: a.sourceID, sampleUID: e.s.uidA, originalFileName: "AHE_10K.dat"))
         #expect(resolved.workflowID == "ahe" && resolved.conditions == ["temperature": "10K"])
-        #expect(resolved.effectiveChannels?.map(\.id) == ["ch1"] && resolved.loaded.format == .ppmsDAT)
+        let table = try resolved.loaded
+        #expect(resolved.effectiveChannels?.map(\.id) == ["ch1"] && table.format == .ppmsDAT)
         let expected = try PPMSDATLoader().load(fileURL: try I.writeFile(Self.ahe(), name: "x.dat"))
-        #expect(resolved.loaded.signals.map { $0.values.map(\.bitPattern) } == expected.signals.map { $0.values.map(\.bitPattern) })
+        #expect(table.signals.map { $0.values.map(\.bitPattern) } == expected.signals.map { $0.values.map(\.bitPattern) })
 
         // Another Sample's signal is never read as this Sample's.
         #expect(throws: LibraryAssetError.self) {
@@ -247,8 +248,8 @@ struct WP3CatalogTests {
         #expect(entry.sampleNumericTags["生长温度"] == 800)
     }
 
-    @Test("A Source ingested with an unconfirmed workflow is a table Dataset but not an AHE hit until the workflow is amended")
-    func amendmentTurnsOnTheHit() throws {
+    @Test("A Source with an unconfirmed workflow is a table Dataset but no AHE hit, and a standardized one cannot be amended yet")
+    func standardizedSourceCannotBeAmendedIntoAHit() throws {
         let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }
         let u = try Self.store(e, uid: e.s.uidA, workflow: nil, channels: nil, conditions: [:])
         func hitCount() throws -> Int {
@@ -257,9 +258,21 @@ struct WP3CatalogTests {
             ).count
         }
         #expect(try hitCount() == 0)
+        #expect(throws: LibraryAssetError.contextCorrectionRequiresDatasetRevision(u.sourceID)) {
+            try e.service.amendSourceContext(
+                sourceID: u.sourceID, operationID: "amend-1",
+                changes: SourceContextAmendment(workflowID: "ahe", effectiveChannels: [EffectiveChannel(id: "ch1")]), rootURL: e.s.root
+            )
+        }
+        #expect(try hitCount() == 0)
+        // Filled in before standardization, the same facts do make it a hit.
+        let v = try Self.store(e, uid: e.s.uidB, workflow: nil, channels: nil, conditions: [:], standardize: false)
         _ = try e.service.amendSourceContext(
-            sourceID: u.sourceID, operationID: "amend-1",
+            sourceID: v.sourceID, operationID: "amend-2",
             changes: SourceContextAmendment(workflowID: "ahe", effectiveChannels: [EffectiveChannel(id: "ch1")]), rootURL: e.s.root
+        )
+        _ = try e.service.standardizeSource(
+            sourceID: v.sourceID, adapter: PPMSDATStandardizationAdapter(), operationID: "std-after", rootURL: e.s.root
         )
         #expect(try hitCount() == 1)
     }

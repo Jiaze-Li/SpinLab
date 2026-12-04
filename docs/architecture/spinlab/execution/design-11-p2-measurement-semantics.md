@@ -215,6 +215,15 @@ Selector 输入：`(LoadedMeasurement, originalFileName, FilenameRuleSet, confir
 
 - **配置未加载或 JSON 损坏**：仅对已启用 Mapping 的表格类 `measurement_table_v1` 自动标准化执行 fail-closed，报 `mapping_book_unavailable` / `mapping_book_corrupt`（不退回硬编码猜测）；不影响未启用 Mapping 的工作流、RSM 独立路线、AFM IBW 等非表格资产与既有 `FilenameRuleSet` 分类。
 - **版本更新**：规则本修改只影响之后的新标准化或显式更正操作，**不静默重解释已有 Dataset**。
+
+**配置新增与复用步骤（#260 已实现；生产启用集合为空，下列步骤当前只在合成测试中生效）：**
+
+1. 在 Rules Book 目录（与 `workflow.json` 同级）编辑 `measurement_mappings.json`，在 `profiles` 中追加一条完整 Profile（§3.1 示例可直接使用），改动旧条目时递增其 `version`。
+2. 无需重启：每次标准化都重新读取该文件。整本任一条目无效（未知键、单位/语义不合法、重复 `id`）时整本拒绝，原因见 Source 的未标准化状态。
+3. 同一布局的其他样品直接复用同一条 Profile；`{N}` 按各自确认的通道展开。新列名/列顺序的变体另加一条，并用 `applicability` 使两条不同时命中。
+4. 使用了文件名 token 条件时，Rules Book 的分词规则必须可用，否则报 `filename_rules_unavailable`。
+5. 之前失败的文件用新操作重试（现有“Standardize again”）；已生成 Dataset 的文件在 P2a-2 前不能换映射。
+6. 全新容器格式另需一个只负责忠实读取的 loader/adapter；分析端不改。
 - **首版可配置性（D2 验收）**：
   - 支持通过 Rules Book 目录下的 `measurement_mappings.json` 新增/编辑完整 Profile 并重载生效（无需改 Swift）；
   - 在 Inbox / Library 资产详情提供最小人工选择/诊断入口：展示 `mapping_missing` / `mapping_conflict` / `missing_required_signal` 原因，允许为当前 Source 选择兼容 Profile（或触发新 `operationID` 重试）。复杂可视化列映射编辑器留待后续需求确认，不在 P2 预建。
@@ -293,6 +302,8 @@ enum SemanticColumnLookupError: Error, Equatable {
 ### 5.2 安全显式更正路径（Dataset 生成前 vs 生成后严格分界）
 
 **分阶段实施（2026-12-04）：** #260 只实现 A 与 B 的统一锁定及明确失败反馈，接受开发期 Storage V2 中 Codec v1/v2 Dataset 均不可直接补录科研字段；不维护短期兼容分流，不改变 Storage V1。B 的联合事务更正机制及相应可用入口在 P2a-2 独立交付，本轮不开放半成品接口；在该机制完成验收前保持生产 Mapping 启用集合为空。以下为最终更正合同，完整保留。
+
+**#260 实施记录（2026-12-04，技术决定由 Worker 代为作出）：** 测量时间 `measuredAt` 不影响任何数值的读取方式，不进入 `contextDigest`，已有 Dataset 时仍可按原规则补录；锁定范围是 workflow、通道和条件。**P2a-2 需要处理的缺口：** 未经 Mapping 的 v1 Dataset 与 workflow 未知时生成的 Dataset 没有映射记录，P2a-2 要么支持它们的科研信息补录，要么明确接受“迁移前不可补录”；本轮不决定。
 
 1. **区分 Dataset 生成前补录与生成后更正（防止绕过 `reviseDataset`）**：
    - **A. Dataset 生成前（仅 Source-only / `not_standardized`）→ `amendSourceContext`**：

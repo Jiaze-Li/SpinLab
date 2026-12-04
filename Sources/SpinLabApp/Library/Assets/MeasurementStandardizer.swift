@@ -1,0 +1,380 @@
+import Foundation
+
+// MARK: - Task 11 P2a — deterministic Selector and one-pass Standardizer (design-11-p2 §3.2)
+//
+// Pure functions: no Library, no file access. Every refusal is a typed `StandardizationRejected`;
+// no partial Dataset, no value filling, no substitute channel, no scientific derivation.
+
+/// The confirmed facts a mapping may use. `fallback` and `unknown` values never get in.
+struct MeasurementMappingContext: Equatable, Sendable {
+    var workflowID: String?
+    var conditions: [String: ContextConditionValue]
+    var effectiveChannels: [EffectiveChannel]?
+
+    init(record: SourceContextRecord?, effectiveChannels: [EffectiveChannel]?) {
+        workflowID = record.flatMap { $0.workflowOrigin.isScientificFact ? $0.workflowID : nil }
+        conditions = (record?.conditions ?? [:]).filter { $0.value.origin.isScientificFact }
+        self.effectiveChannels = effectiveChannels.flatMap { $0.isEmpty ? nil : $0.sorted { $0.id < $1.id } }
+    }
+
+    private struct Digest: Encodable {
+        let workflowID: String?
+        let conditions: [String: ContextConditionValue]
+        let effectiveChannels: [EffectiveChannel]?
+    }
+
+    /// Measurement time is deliberately not part of the digest: it never changes how values are read.
+    func digest() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return AssetHashing.sha256Hex(try encoder.encode(Digest(
+            workflowID: workflowID?.lowercased(), conditions: conditions, effectiveChannels: effectiveChannels
+        )))
+    }
+}
+
+enum MeasurementMappingSelector {
+    /// Parser findings that make a table unusable for mapping, whatever profile might apply.
+    static func preflight(_ measurement: LoadedMeasurement) throws {
+        let fatal: Set<String> = [
+            "layout.unsupportedLayout", "malformedRow.dropped", "malformedRow.truncated", "malformedRow.tooManyFields"
+        ]
+        if let diagnostic = measurement.diagnostics.first(where: { fatal.contains($0.code) }) {
+            throw StandardizationRejected(code: "unsupported_layout", detail: diagnostic.message)
+        }
+    }
+
+    /// Exactly one applicable profile, or a refusal. `requestedProfileID` is the manual choice; it
+    /// passes the same applicability test.
+    static func select(
+        book: MeasurementMappingBook, measurement: LoadedMeasurement, originalFileName: String,
+        filenameRules: FilenameRuleSet?, context: MeasurementMappingContext, requestedProfileID: String?
+    ) throws -> MeasurementMappingProfile {
+        // Filename conditions are only evaluated with the Rules Book tokenizer, never a built-in guess.
+        if filenameRules == nil, book.profiles.contains(where: {
+            !($0.applicability.requiredFilenameTokens ?? []).isEmpty || !($0.applicability.excludedFilenameTokens ?? []).isEmpty
+        }) {
+            throw StandardizationRejected(code: "filename_rules_unavailable", detail: "the Rules Book filename rules are not available")
+        }
+        let tokens = Set(SampleTokenization.split(
+            (originalFileName as NSString).deletingPathExtension, separators: filenameRules?.tokenization.separators ?? ""
+        ).map { $0.lowercased() })
+        func applies(_ profile: MeasurementMappingProfile) -> Bool {
+            let rules = profile.applicability
+            guard rules.containerFormat == measurement.format.rawValue,
+                  rules.requiredWorkflowID.lowercased() == context.workflowID?.lowercased() else { return false }
+            if let name = rules.firstColumnHeaderName, measurement.rawMetadata?.firstColumnHeaderName != name { return false }
+            if let count = rules.expectedDataColumnCount,
+               (measurement.rawMetadata?.detectedDataColumnCount ?? measurement.signals.count) != count { return false }
+            let names = Set(measurement.signals.compactMap(\.rawLabel) + (measurement.rawMetadata?.declaredColumnNames ?? []))
+            if !(rules.requiredRawLabels ?? []).allSatisfy(names.contains) { return false }
+            if !(rules.requiredFilenameTokens ?? []).allSatisfy({ tokens.contains($0.lowercased()) }) { return false }
+            if (rules.excludedFilenameTokens ?? []).contains(where: { tokens.contains($0.lowercased()) }) { return false }
+            if let hash = rules.headerSignatureHash, hash.lowercased() != headerSignature(measurement) { return false }
+            return true
+        }
+        if let requestedProfileID {
+            guard let profile = book.profiles.first(where: { $0.id == requestedProfileID }) else {
+                throw StandardizationRejected(code: "mapping_missing", detail: "profile '\(requestedProfileID)' is not in the Mapping Book")
+            }
+            guard applies(profile) else {
+                throw StandardizationRejected(code: "mapping_incompatible", detail: "profile '\(requestedProfileID)' does not apply to this file and its confirmed context")
+            }
+            return profile
+        }
+        let candidates = book.profiles.filter(applies)
+        guard let first = candidates.first else {
+            let detail = context.workflowID == nil ? "the workflow of this file is not confirmed" : "no profile applies to this file"
+            throw StandardizationRejected(code: "mapping_missing", detail: detail)
+        }
+        guard candidates.count == 1 else {
+            throw StandardizationRejected(
+                code: "mapping_conflict", detail: "several profiles apply: \(candidates.map(\.id).sorted().joined(separator: ", "))"
+            )
+        }
+        return first
+    }
+
+    static func headerSignature(_ measurement: LoadedMeasurement) -> String {
+        let declared = measurement.rawMetadata?.declaredColumnNames ?? []
+        let names = declared.isEmpty ? measurement.signals.map { $0.rawLabel ?? "" } : declared
+        return AssetHashing.sha256Hex(Data(names.joined(separator: "\n").utf8))
+    }
+}
+
+enum MeasurementStandardizer {
+    private struct Assigned {
+        let column: Int
+        let semantics: MeasurementColumnSemantics
+        let sourceUnit: PhysicalQuantityUnitTag
+        let required: Bool
+        let requireComplete: Bool
+    }
+
+    static func standardize(
+        measurement: LoadedMeasurement, profile: MeasurementMappingProfile, context: MeasurementMappingContext,
+        appliedAt: String
+    ) throws -> StandardizedTableDataset {
+        try MeasurementMappingSelector.preflight(measurement)
+        for key in profile.requiredContext ?? [] where context.conditions[key] == nil {
+            throw StandardizationRejected(code: "missing_required_context", detail: "condition '\(key)' is not confirmed")
+        }
+        let channels = try deviceChannels(profile: profile, context: context)
+        let names = columnNames(measurement)
+        var assigned: [Int: Assigned] = [:]
+
+        for mapping in profile.columnMappings {
+            let expansions: [(channel: String?, slot: String)]
+            if mapping.match.bridgeTemplate != nil {
+                expansions = channels.map { ($0, $0) }
+            } else if profile.deviceScope == .channelScoped, mapping.channelSlot != measurementFileChannelID,
+                      !channels.contains(mapping.channelSlot) {
+                // A fixed channel the Sample has not confirmed is never consumable.
+                if mapping.required {
+                    throw StandardizationRejected(code: "channel_unconfirmed", detail: "channel \(mapping.channelSlot) is required but not confirmed")
+                }
+                continue
+            } else {
+                expansions = [(nil, mapping.channelSlot)]
+            }
+            for expansion in expansions {
+                let found = columns(matching: mapping.match, channelID: expansion.channel, measurement: measurement, names: names)
+                guard let index = found.first else {
+                    if mapping.required {
+                        throw StandardizationRejected(code: "missing_required_signal", detail: "no column for '\(mapping.quantity.rawValue)' on \(expansion.slot)")
+                    }
+                    continue
+                }
+                guard found.count == 1 else {
+                    throw StandardizationRejected(code: "ambiguous_column", detail: "several columns match '\(mapping.quantity.rawValue)' on \(expansion.slot)")
+                }
+                guard assigned[index] == nil else {
+                    throw StandardizationRejected(code: "column_conflict", detail: "column \(index) is claimed by two mappings")
+                }
+                guard let unit = MeasurementUnitCatalog.symbols[mapping.sourceUnit] else {
+                    throw StandardizationRejected(code: "mapping_invalid", detail: "unknown unit '\(mapping.sourceUnit)'")
+                }
+                let declared = measurement.signals[index].sourceUnit
+                guard MeasurementUnitCatalog.isCompatible(declared: declared, mapped: unit) else {
+                    throw StandardizationRejected(code: "unit_mismatch", detail: "column \(index) declares a unit that is not '\(mapping.sourceUnit)'")
+                }
+                assigned[index] = Assigned(
+                    column: index, semantics: MeasurementMappingValidator.semantics(of: mapping, channelSlot: expansion.slot),
+                    sourceUnit: unit, required: mapping.required, requireComplete: mapping.missingValuePolicy == "requireComplete"
+                )
+            }
+        }
+
+        try rejectUndeclared(profile: profile, channels: channels, names: names, assigned: Set(assigned.keys), measurement: measurement)
+
+        // Every required signal exists, and every column it rests on has data.
+        var requiredColumns: [String: Set<Int>] = [:]
+        for requirement in profile.requiredSignals {
+            let slots = requirement.scope == "file" ? [measurementFileChannelID] : channels
+            for slot in slots {
+                let found = assigned.values.filter {
+                    $0.semantics.channelSlot == slot && MeasurementMappingValidator.matches(
+                        $0.semantics, quantity: requirement.quantity, role: requirement.role,
+                        harmonic: requirement.harmonic, component: requirement.component
+                    )
+                }
+                guard !found.isEmpty else {
+                    throw StandardizationRejected(code: "missing_required_signal", detail: "'\(requirement.quantity.rawValue)' is missing on \(slot)")
+                }
+                requiredColumns[slot, default: []].formUnion(found.map(\.column))
+            }
+        }
+        for item in assigned.values where item.required {
+            requiredColumns[item.semantics.channelSlot, default: []].insert(item.column)
+        }
+        var missingNotes: [MeasurementDiagnostic] = []
+        for item in assigned.values.sorted(by: { $0.column < $1.column }) {
+            guard requiredColumns[item.semantics.channelSlot]?.contains(item.column) == true else { continue }
+            let values = measurement.signals[item.column].values
+            let missing = values.filter { !$0.isFinite }.count
+            let label = "'\(item.semantics.quantity.rawValue)' on \(item.semantics.channelSlot)"
+            if missing == values.count {
+                throw StandardizationRejected(code: "missing_required_signal", detail: "\(label) has no valid value")
+            }
+            if missing > 0 {
+                if item.requireComplete {
+                    throw StandardizationRejected(code: "missing_required_signal", detail: "\(label) is missing \(missing) row(s) and must be complete")
+                }
+                missingNotes.append(MeasurementDiagnostic(
+                    code: "mapping.missingValuesKept", message: "\(label): \(missing) row(s) without a value are kept in place.",
+                    columnKey: measurement.signals[item.column].stableSourceKey, rowIndex: nil
+                ))
+            }
+        }
+        // Common axes and each channel's signals must overlap in at least one row.
+        let common = requiredColumns[measurementFileChannelID] ?? []
+        for slot in (channels.isEmpty ? [measurementFileChannelID] : channels) {
+            let together = common.union(requiredColumns[slot] ?? [])
+            guard (0..<measurement.rowCount).contains(where: { row in
+                together.allSatisfy { measurement.signals[$0].values[row].isFinite }
+            }) else {
+                throw StandardizationRejected(code: "missing_required_signal", detail: "no row has all required signals of \(slot) together")
+            }
+        }
+
+        let columns: [SemanticDatasetColumn] = try measurement.signals.enumerated().map { index, column in
+            guard let item = assigned[index] else {
+                return SemanticDatasetColumn(
+                    stableSourceKey: column.stableSourceKey, sourceColumnIndex: column.sourceColumnIndex, rawLabel: column.rawLabel,
+                    instrumentChannelLabel: column.instrumentChannelLabel, values: column.values,
+                    valueUnit: column.sourceUnit, sourceUnit: column.sourceUnit, semantics: nil
+                )
+            }
+            guard let values = MeasurementUnitCatalog.canonicalValues(column.values, from: item.sourceUnit),
+                  let canonical = MeasurementUnitCatalog.canonical(for: item.semantics.unitFamily) else {
+                throw StandardizationRejected(code: "mapping_invalid", detail: "column \(index) cannot be converted")
+            }
+            return SemanticDatasetColumn(
+                stableSourceKey: column.stableSourceKey, sourceColumnIndex: column.sourceColumnIndex, rawLabel: column.rawLabel,
+                instrumentChannelLabel: column.instrumentChannelLabel, values: values,
+                valueUnit: canonical, sourceUnit: item.sourceUnit, semantics: item.semantics
+            )
+        }
+        try checkConsistency(profile: profile, channels: channels, columns: columns)
+
+        let digest = try context.digest()
+        return StandardizedTableDataset(
+            loaderFormat: measurement.format, rowCount: measurement.rowCount, columns: columns,
+            diagnostics: measurement.diagnostics + missingNotes, rawMetadata: measurement.rawMetadata,
+            mappingProvenance: MappingProvenanceSnapshot(
+                profileID: profile.id, profileVersion: profile.version, profileContentHash: try profile.contentHash(),
+                profileSnapshotJSON: try profile.canonicalJSON(), contextDigest: digest, appliedAt: appliedAt
+            ),
+            effectiveContext: EffectiveContextSnapshot(
+                workflowID: context.workflowID, conditions: context.conditions,
+                effectiveChannels: context.effectiveChannels, deviceScope: profile.deviceScope
+            )
+        )
+    }
+
+    /// The channel slots signals are bound to.
+    private static func deviceChannels(profile: MeasurementMappingProfile, context: MeasurementMappingContext) throws -> [String] {
+        let confirmed = context.effectiveChannels?.map(\.id) ?? []
+        switch profile.deviceScope {
+        case .singleDevice:
+            guard confirmed.isEmpty || confirmed == [measurementFileChannelID] else {
+                throw StandardizationRejected(code: "channel_conflict", detail: "a single-device file cannot have confirmed channels \(confirmed.joined(separator: ", "))")
+            }
+            return [measurementFileChannelID]
+        case .channelScoped:
+            guard !confirmed.isEmpty else {
+                throw StandardizationRejected(code: "channel_unconfirmed", detail: "the channels of this Sample are not confirmed")
+            }
+            guard confirmed.allSatisfy({ MeasurementColumnSemantics.bridgeNumber(channelID: $0) != nil }) else {
+                throw StandardizationRejected(code: "channel_conflict", detail: "confirmed channels \(confirmed.joined(separator: ", ")) are not bridge channels")
+            }
+            return confirmed
+        }
+    }
+
+    /// A column's name: its own label, or the header's declared name at the same position.
+    private static func columnNames(_ measurement: LoadedMeasurement) -> [String?] {
+        let declared = measurement.rawMetadata?.declaredColumnNames ?? []
+        return measurement.signals.map { column in
+            column.rawLabel ?? (declared.indices.contains(column.sourceColumnIndex) ? declared[column.sourceColumnIndex] : nil)
+        }
+    }
+
+    private static func columns(
+        matching match: MeasurementMappingProfile.ColumnMatch, channelID: String?,
+        measurement: LoadedMeasurement, names: [String?]
+    ) -> [Int] {
+        measurement.signals.indices.filter { index in
+            let column = measurement.signals[index]
+            if let label = match.rawLabel { return column.rawLabel == label }
+            if let key = match.stableSourceKey { return column.stableSourceKey == key }
+            if let template = match.bridgeTemplate {
+                guard let channelID, let number = MeasurementColumnSemantics.bridgeNumber(channelID: channelID) else { return false }
+                return names[index] == template.replacingOccurrences(of: MeasurementMappingProfile.channelPlaceholder, with: String(number))
+            }
+            guard column.sourceColumnIndex == match.sourceColumnIndex else { return false }
+            return match.declaredColumnName == nil || names[index] == match.declaredColumnName
+        }
+    }
+
+    private static func rejectUndeclared(
+        profile: MeasurementMappingProfile, channels: [String], names: [String?], assigned: Set<Int>,
+        measurement: LoadedMeasurement
+    ) throws {
+        let allowed = profile.undeclaredColumnPolicy == "allowDeclaredAuxiliary"
+        let confirmed = Set(channels.compactMap { MeasurementColumnSemantics.bridgeNumber(channelID: $0) })
+        func isDeclaredAuxiliary(_ name: String) -> Bool {
+            if profile.knownAuxiliaryRawLabels?.contains(name) == true { return true }
+            return (profile.knownAuxiliaryTemplates ?? []).contains { template in
+                if template == MeasurementMappingProfile.unconfirmedBridgeResistance {
+                    guard let bridge = profile.channelBinding?.bridgeColumnTemplate,
+                          let number = templateNumber(name, template: bridge) else { return false }
+                    return !confirmed.contains(number)
+                }
+                return matches(name, template: template)
+            }
+        }
+        let unknown = measurement.signals.indices.filter { index in
+            !assigned.contains(index) && !(allowed && (names[index].map(isDeclaredAuxiliary) ?? false))
+        }
+        guard unknown.isEmpty else {
+            let list = unknown.prefix(5).map { names[$0] ?? "column \($0)" }.joined(separator: ", ")
+            throw StandardizationRejected(code: "undeclared_columns", detail: "\(unknown.count) column(s) are neither mapped nor declared auxiliary: \(list)")
+        }
+    }
+
+    private static func pattern(_ template: String) -> String {
+        "^" + NSRegularExpression.escapedPattern(for: template)
+            .replacingOccurrences(of: NSRegularExpression.escapedPattern(for: MeasurementMappingProfile.channelPlaceholder), with: "([0-9]+)")
+            .replacingOccurrences(of: "\\*", with: ".*") + "$"
+    }
+
+    private static func matches(_ name: String, template: String) -> Bool {
+        name.range(of: pattern(template), options: .regularExpression) != nil
+    }
+
+    private static func templateNumber(_ name: String, template: String) -> Int? {
+        guard let expression = try? NSRegularExpression(pattern: pattern(template)),
+              let match = expression.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)),
+              match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: name) else { return nil }
+        return Int(name[range])
+    }
+
+    private static func checkConsistency(
+        profile: MeasurementMappingProfile, channels: [String], columns: [SemanticDatasetColumn]
+    ) throws {
+        for check in profile.consistencyChecks ?? [] {
+            for slot in channels {
+                func values(_ reference: MeasurementMappingProfile.SignalReference) throws -> [Double] {
+                    let matched = columns.filter { column in
+                        guard let semantics = column.semantics,
+                              semantics.channelSlot == slot || semantics.channelSlot == measurementFileChannelID else { return false }
+                        return MeasurementMappingValidator.matches(
+                            semantics, quantity: reference.quantity, role: reference.role,
+                            harmonic: reference.harmonic, component: reference.component
+                        )
+                    }
+                    guard matched.count == 1 else {
+                        throw StandardizationRejected(code: "consistency_check_failed", detail: "'\(reference.quantity.rawValue)' is not unique on \(slot)")
+                    }
+                    return matched[0].values
+                }
+                let resistance = try values(check.resistance)
+                let voltage = try values(check.voltage)
+                // Canonical current is mA.
+                let current = try values(check.current).map { CurrentUnitConverter.convert($0, from: .milliampere, to: .ampere) }
+                var compared = 0
+                for row in resistance.indices where resistance[row].isFinite && voltage[row].isFinite && current[row].isFinite && current[row] != 0 {
+                    let expected = voltage[row] / current[row]
+                    compared += 1
+                    if abs(resistance[row] - expected) > check.relativeTolerance * max(abs(expected), abs(resistance[row])) {
+                        throw StandardizationRejected(code: "consistency_check_failed", detail: "row \(row) on \(slot): R differs from V/I beyond the tolerance")
+                    }
+                }
+                guard compared > 0 else {
+                    throw StandardizationRejected(code: "consistency_check_failed", detail: "no row on \(slot) could be checked")
+                }
+            }
+        }
+    }
+}

@@ -39,6 +39,10 @@ enum LibraryAssetError: LocalizedError, Equatable {
     case contextConflict(String)
     /// The Library copy of a Source failed verification; it cannot be read as the original bytes.
     case sourceUnavailable(String)
+    /// Scientific context or content of an existing Dataset may only change through a formal
+    /// correction, which does not exist yet (Task 11 P2a-2).
+    case contextCorrectionRequiresDatasetRevision(String)
+    case alreadyStandardizedWithDifferentMapping(String)
 
     var errorDescription: String? {
         switch self {
@@ -99,6 +103,10 @@ enum LibraryAssetError: LocalizedError, Equatable {
             return "The Library changed or is no longer writable: \(reason). Nothing was written."
         case let .autoPlotCancelled(reason):
             return "Automatic plotting was cancelled: \(reason). Nothing was written."
+        case .contextCorrectionRequiresDatasetRevision:
+            return "Workflow, channels and measurement conditions cannot be filled in or corrected yet for a file that already has a standardized dataset. This development build does not support that correction; nothing was changed."
+        case .alreadyStandardizedWithDifferentMapping:
+            return "This file already has a standardized dataset made with a different reader, mapping or context. Correcting it is not supported yet; the existing dataset was kept unchanged."
         case let .databaseUpgradeRequired(version):
             return "This Library uses asset schema version \(version) and must be upgraded by a writable SpinLab instance first. Nothing was written."
         case let .contextConflict(reason):
@@ -140,11 +148,14 @@ struct SQLRow: Sendable {
 /// Thin wrapper over the system SQLite3 library. One connection per instance; callers never
 /// share an instance across threads.
 final class LibraryAssetDatabase {
-    static let schemaVersion = "3"
-    static let previousSchemaVersion = "2"
+    static let schemaVersion = "4"
+    static let schema3Version = "3"
+    static let schema2Version = "2"
     static let requiredTables = ["schema_meta", "assets", "sample_asset_links", "asset_dependencies", "asset_operations"]
     /// Tables added by schema 3 (WP1/WP2); required once the version row says 3.
     static let schema3Tables = ["source_context", "standardization_outcome", "context_amendment", "coordinator_followup"]
+    /// Columns added to `standardization_outcome` by schema 4 (Task 11 P2a).
+    static let schema4OutcomeColumns = ["mapping_id", "mapping_hash", "context_digest", "device_scope"]
 
     let url: URL
     private var handle: OpaquePointer?
@@ -233,7 +244,7 @@ final class LibraryAssetDatabase {
         do {
             let database = try LibraryAssetDatabase(url: tempURL, create: true, useWAL: false)
             try database.transaction {
-                for statement in schemaStatements + schema3Statements { try database.execute(statement) }
+                for statement in schemaStatements + schema3Statements + schema4Statements { try database.execute(statement) }
                 try database.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?), ('layout_version', '2');",
                     [.text(schemaVersion)]
@@ -262,9 +273,11 @@ final class LibraryAssetDatabase {
         guard let version else {
             throw LibraryAssetError.databaseCorrupt("schema_version is missing")
         }
-        if version == Self.previousSchemaVersion {
+        if version == Self.schema2Version || version == Self.schema3Version {
             guard upgrade else { throw LibraryAssetError.databaseUpgradeRequired(version) }
-            try upgradeFromVersion2(lease: dbURL)
+            // Each step is its own transaction: a failure leaves the last complete version.
+            if version == Self.schema2Version { try upgradeFromVersion2(lease: dbURL) }
+            try upgradeFromVersion3(lease: dbURL)
             return
         }
         guard version == Self.schemaVersion else {
@@ -274,6 +287,11 @@ final class LibraryAssetDatabase {
         guard missingV3.isEmpty else {
             throw LibraryAssetError.databaseCorrupt("missing tables: \(missingV3.joined(separator: ", "))")
         }
+        let outcomeColumns = Set(try query("PRAGMA table_info(standardization_outcome);").compactMap { $0.string("name") })
+        let missingColumns = Self.schema4OutcomeColumns.filter { !outcomeColumns.contains($0) }
+        guard missingColumns.isEmpty else {
+            throw LibraryAssetError.databaseCorrupt("missing columns: \(missingColumns.joined(separator: ", "))")
+        }
     }
 
     /// Additive 2→3 upgrade in one transaction under the write lease (design §3.1). One way only:
@@ -282,9 +300,26 @@ final class LibraryAssetDatabase {
         try LibraryWriteLease.shared.ensureWritable(dbURL)
         try transaction {
             for statement in Self.schema3Statements { try execute(statement) }
+            try execute("UPDATE schema_meta SET value = ? WHERE key = 'schema_version';", [.text(Self.schema3Version)])
+        }
+    }
+
+    /// Additive 3→4 upgrade: mapping identity of a Source's standardization. Existing rows keep NULL,
+    /// which means "not mapped".
+    private func upgradeFromVersion3(lease dbURL: URL) throws {
+        try LibraryWriteLease.shared.ensureWritable(dbURL)
+        try transaction {
+            for statement in Self.schema4Statements { try execute(statement) }
             try execute("UPDATE schema_meta SET value = ? WHERE key = 'schema_version';", [.text(Self.schemaVersion)])
         }
     }
+
+    static let schema4Statements: [String] = [
+        "ALTER TABLE standardization_outcome ADD COLUMN mapping_id TEXT;",
+        "ALTER TABLE standardization_outcome ADD COLUMN mapping_hash TEXT;",
+        "ALTER TABLE standardization_outcome ADD COLUMN context_digest TEXT;",
+        "ALTER TABLE standardization_outcome ADD COLUMN device_scope TEXT CHECK (device_scope IN ('channelScoped', 'singleDevice'));"
+    ]
 
     /// Tables introduced by schema 3. Source-scoped rows are removed in the deletion closure,
     /// before the `assets` row (the connection runs with `foreign_keys = ON`).

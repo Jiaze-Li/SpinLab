@@ -245,7 +245,8 @@ extension LibraryAssetService {
             guard !id.isEmpty else { throw LibraryAssetError.invalidPayload("an effective channel has no id") }
             if seen.insert(id).inserted { result.append(EffectiveChannel(id: id, role: channel.role)) }
         }
-        return result.sorted { $0.id < $1.id }
+        // An empty list says nothing: channels stay unconfirmed.
+        return result.isEmpty ? nil : result.sorted { $0.id < $1.id }
     }
 
     // MARK: Context reads
@@ -270,7 +271,8 @@ extension LibraryAssetService {
         guard let json = try db.query(
             "SELECT effective_channels_json FROM sample_asset_links WHERE asset_id = ?;", [.text(sourceID)]
         ).first?.string("effective_channels_json") else { return nil }
-        return try decodeJSON([EffectiveChannel].self, json)
+        let channels = try decodeJSON([EffectiveChannel].self, json)
+        return channels.isEmpty ? nil : channels
     }
 
     /// Read-only: the stored context (nil for a legacy Source without a context row).
@@ -305,6 +307,8 @@ extension LibraryAssetService {
 
     /// Turns unknown context into confirmed context (origin `manual`). Never overwrites a confirmed
     /// value, never touches the Source ID, bytes, hash or ownership, and never triggers anything else.
+    /// Once something was derived from the Source, workflow, channels and conditions are locked
+    /// (design-11-p2 §5.2); only the measurement time, which never changes how values are read, is not.
     @discardableResult
     func amendSourceContext(
         sourceID: String, operationID: String, changes: SourceContextAmendment, rootURL: URL
@@ -345,22 +349,23 @@ extension LibraryAssetService {
 
         var newWorkflow: String?
         if let workflow = normalized.workflowID {
-            if let known = current?.workflowID, current?.workflowOrigin.isConfirmed == true {
+            if let known = current?.workflowID, current?.workflowOrigin.isScientificFact == true {
                 if known != workflow { throw LibraryAssetError.contextConflict("workflow is already confirmed as '\(known)'") }
             } else {
                 newWorkflow = workflow
                 changed.append("workflow")
-                before["workflow"] = "unknown"
+                before["workflow"] = current?.workflowOrigin == .fallback ? "fallback:\(current?.workflowID ?? "")" : "unknown"
             }
         }
         var newConditions: [String: ContextConditionValue] = [:]
         for (key, value) in normalized.conditions.sorted(by: { $0.key < $1.key }) {
-            if let known = current?.conditions[key], known.origin.isConfirmed {
+            if let known = current?.conditions[key], known.origin.isScientificFact {
                 if known.value != value { throw LibraryAssetError.contextConflict("condition '\(key)' is already confirmed as '\(known.value)'") }
             } else {
                 newConditions[key] = ContextConditionValue(value: value, origin: .manual)
                 changed.append("condition:\(key)")
-                before["condition:\(key)"] = "unknown"
+                let guess = current?.conditions[key].flatMap { $0.origin == .fallback ? "fallback:\($0.value)" : nil }
+                before["condition:\(key)"] = guess ?? "unknown"
             }
         }
         var newChannels: [EffectiveChannel]?
@@ -390,6 +395,10 @@ extension LibraryAssetService {
                     before["measuredAt"] = "unknown"
                 }
             }
+        }
+
+        if newWorkflow != nil || newChannels != nil || !newConditions.isEmpty {
+            try requireUnlockedScientificContext(db, sourceID: sourceID)
         }
 
         let result = SourceAmendmentReceipt(sourceID: sourceID, changedFields: changed)
