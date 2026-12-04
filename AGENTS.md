@@ -61,7 +61,8 @@ Before fixing tests or changing test expectations:
 After any code change:
 
 - Always run `./scripts/check_required_actions.sh`.
-- If `Sources/SpinLabApp/` changed or the output requires `./scripts/build_desktop_app.sh debug`, run that command.
+- If the output requires `./scripts/build_desktop_app.sh debug`, run that command; otherwise do not rebuild or reinstall. `scripts/app_build_state.sh` decides from the inputs that go into the app bundle, so docs, test and CI-only branches need no install. A new file or resource that the build compiles or copies must be added to its input list.
+- The build refuses to replace an installed app that this checkout would roll back or cannot place (older state, another branch without the latest `main`, unknown source, higher major version). Update from `main` and retry. `SPINLAB_FORCE_INSTALL=1` needs Jack's explicit say-so; automatic steps never set it.
 - If `Resources/WebLibraryTemplate/` or `scripts/export_static_library.py` changed, run `./scripts/publish_web_library.sh` within the applicable publication authorization and validation boundaries. If both desktop and web changes require actions, complete both.
 - The real app is `/Applications/SpinLab.app`; no Desktop `SpinLab.app` bundle, symlink, or alias should exist.
 - Retain the exact check output, changed areas, required actions and their completion status, installed app version and `CFBundleVersion`, Desktop-copy status, and applicable site result as traceable evidence in existing authorized records. Keep private paths and sensitive output out of public evidence; disclose missing verification.

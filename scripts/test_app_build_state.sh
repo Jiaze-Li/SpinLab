@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Tests for scripts/app_build_state.sh and its use by the build and closeout scripts, in a
+# throwaway repository with a stub `swift`. Never touches /Applications or the user Library.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+export HOME="$TMP/home"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
+export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+export SPINLAB_APP_BUNDLE_PATH="$TMP/apps/SpinLab.app"
+unset SPINLAB_FORCE_INSTALL SPINLAB_APP_NAME SPINLAB_APP_VERSION
+mkdir -p "$HOME" "$TMP/apps" "$TMP/bin" "$TMP/products"
+
+cat > "$TMP/bin/swift" <<EOF
+#!/bin/sh
+case "\$*" in
+  --version) echo "stub swift \${STUB_TOOLCHAIN:-1}" ;;
+  *--show-bin-path*) echo "$TMP/products" ;;
+esac
+EOF
+chmod +x "$TMP/bin/swift"
+cp /usr/bin/true "$TMP/products/SpinLabApp"
+mkdir -p "$TMP/products/SpinLab_SpinLabApp.bundle" && echo r > "$TMP/products/SpinLab_SpinLabApp.bundle/r"
+export PATH="$TMP/bin:$PATH"
+
+git init -q --bare -b main "$TMP/origin.git"
+git clone -q "$TMP/origin.git" "$TMP/repo" 2>/dev/null
+cd "$TMP/repo"
+git checkout -q -b main 2>/dev/null
+mkdir -p Sources/SpinLabApp/App Sources/SpinLabApp/config Resources/WebLibraryTemplate \
+  scripts/tests scripts/web_library_export docs Tests
+cp "$ROOT"/scripts/{app_build_state,build_desktop_app,check_required_actions}.sh scripts/
+setv() { printf 'enum AppVersion {\n    static let library = "v%s"\n}\n' "$1" > Sources/SpinLabApp/App/AppVersion.swift; }
+setv 6.1.0
+echo 'package' > Package.swift
+echo icon > Resources/AppIcon.icns
+for f in publish_web_library.sh export_static_library.py validate_web_library.py check_web_library_page.py \
+  check_web_library_changes.py tests/web_library_compare_harness.js web_library_export/common.py; do echo x > "scripts/$f"; done
+echo '{}' > Sources/SpinLabApp/config/new_sample_form_schema.json
+echo page > Resources/WebLibraryTemplate/index.html
+save() { git add -A && git commit -qm "$1"; }
+save base
+git push -q origin main
+
+fail=0
+ok() { echo "ok   - $1"; }
+bad() { echo "FAIL - $1"; echo "$2" | sed 's/^/       /'; fail=1; }
+# needs <name> <yes|no>
+needs() {
+  local out; out="$(scripts/app_build_state.sh needs-build "$SPINLAB_APP_BUNDLE_PATH" 2>&1)"
+  [[ "$out" == "$2:"* ]] && ok "$1" || bad "$1 (want $2)" "$out"
+}
+# guard <name> <allow|refuse> [expected text]
+guard() {
+  local out got=allow
+  out="$(scripts/app_build_state.sh guard-install "$SPINLAB_APP_BUNDLE_PATH" 2>&1)" || got=refuse
+  [[ "$got" == "$2" && "$out" == *"${3:-}"* ]] && ok "$1" || bad "$1 (want $2 ${3:-})" "$out"
+}
+build() { scripts/build_desktop_app.sh release > "$TMP/build.log" 2>&1; }
+app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB_APP_BUNDLE_PATH/Contents/Info.plist"; }
+
+git checkout -q -b feature-a
+echo 'let a = 1' > Sources/SpinLabApp/A.swift; save a
+needs "app change, nothing installed" yes
+build && ok "first install" || bad "first install" "$(cat "$TMP/build.log")"
+[[ "$(app_commit)" == "$(git rev-parse HEAD)" ]] && ok "build records its source commit" || bad "build records its source commit" "$(app_commit)"
+needs "same inputs" no
+STUB_TOOLCHAIN=2 needs "toolchain changed" yes
+echo 'let a = 2' > Sources/SpinLabApp/A.swift
+needs "uncommitted app change" yes
+git checkout -q Sources/SpinLabApp/A.swift
+echo untracked > Resources/WebLibraryTemplate/new.js
+needs "untracked packaged resource" yes
+rm Resources/WebLibraryTemplate/new.js
+echo y >> scripts/publish_web_library.sh
+needs "packaging script change" yes
+git checkout -q scripts/publish_web_library.sh
+mkdir -p docs Tests; echo d > docs/note.md; echo t > Tests/t.swift; save docs-on-a
+needs "docs and tests on top of an installed change" no
+
+git checkout -q -b docs-only main
+mkdir -p docs Tests; echo d > docs/other.md; echo t > Tests/u.swift; save docs
+needs "docs and tests branch while another branch's app is installed" no
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"No rebuild or publish required"* && "$out" != *"Required: ./scripts/build"* ]] \
+  && ok "closeout asks nothing of a docs branch" || bad "closeout asks nothing of a docs branch" "$out"
+
+git checkout -q -b feature-b main
+echo 'let b = 1' > Sources/SpinLabApp/B.swift; save b
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"Required: ./scripts/build_desktop_app.sh debug"* ]] \
+  && ok "closeout requires a build for an app change" || bad "closeout requires a build for an app change" "$out"
+guard "independent branch holding the latest main" allow "branch feature-a"
+
+git checkout -q feature-a
+git checkout -q HEAD~2 2>/dev/null
+guard "older state of the installed source" refuse "older state"
+git checkout -q feature-a
+
+# Squash-merge feature-a into main; feature-b now lacks it.
+git checkout -q main
+git merge -q --squash feature-a >/dev/null; save "a (squashed)"; git push -q origin main
+git update-ref refs/remotes/origin/main HEAD~1   # this clone has not fetched the merge yet
+git checkout -q feature-b
+guard "branch missing a squash-merged feature" refuse "lacks the latest main"
+before="$(app_commit)"
+if build; then bad "build refuses to overwrite" "$(cat "$TMP/build.log")"; else
+  [[ "$(app_commit)" == "$before" ]] && ok "refused build leaves the app alone" || bad "refused build leaves the app alone" "$(app_commit)"; fi
+git merge -q --no-edit main >/dev/null
+guard "same branch after updating from main" allow
+git checkout -q main
+guard "main after a squash merge replaces the merged branch's app" allow
+build || bad "install main" "$(cat "$TMP/build.log")"
+git checkout -q feature-a
+guard "squash-merged branch cannot replace the main build" refuse "lacks the latest main"
+SPINLAB_FORCE_INSTALL=1 guard "explicit override" allow "without checks"
+
+git checkout -q main
+git remote set-url origin "$TMP/missing.git"
+git checkout -q -b offline HEAD~1; mkdir -p docs; echo o > docs/o.md; save offline
+guard "main cannot be fetched" refuse "could not be fetched"
+git remote set-url origin "$TMP/origin.git"
+git checkout -q main
+
+plist="$SPINLAB_APP_BUNDLE_PATH/Contents/Info.plist"
+pb() { /usr/libexec/PlistBuddy -c "$1" "$plist"; }
+pb 'Set :SpinLabSourceCommit 0000000000000000000000000000000000000000'
+guard "unknown source commit" refuse "is unknown here"
+echo 'let c = 1' > Sources/SpinLabApp/C.swift
+needs "record altered after signing" yes
+pb 'Delete :SpinLabSourceCommit'; pb 'Delete :SpinLabInputDigest'
+needs "no build record" yes
+guard "unrecorded app of the same version" allow
+pb 'Set :CFBundleShortVersionString v6.2.0'
+guard "unrecorded app with a higher version" refuse "is newer"
+pb 'Set :CFBundleShortVersionString v7.0.0'
+pb "Add :SpinLabSourceCommit string $(git rev-parse HEAD)"
+guard "higher major version" refuse "higher major"
+rm Sources/SpinLabApp/C.swift
+
+rm "$plist"
+guard "remains of a failed build can be replaced" allow
+
+exit "$fail"
