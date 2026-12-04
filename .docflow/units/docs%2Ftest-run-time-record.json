@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:10:46.038Z",
+  "updatedAt": "2026-12-04T08:05:15.646Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
@@ -8,12 +8,16 @@
     "task": "Development branch: docs/test-run-time-record",
     "started": "2026-12-04T15:04:24+08:00",
     "status": "In progress",
-    "current": "Drop the trailing blank line in the testing strategy",
+    "current": "Record test and build measurements with method, raw data and open questions",
     "next": "以后有空时先单独测量全量测试里哪部分最费时，再决定要不要优化。",
     "history": [
       {
         "at": "2026-12-04T15:04:36+08:00",
         "text": "Record measured test run cost and candidates for shortening it"
+      },
+      {
+        "at": "2026-12-04T16:04:54+08:00",
+        "text": "Drop the trailing blank line in the testing strategy"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "docs/test-run-time-record",
         "timestamp": "2026-12-04T15:04:36+08:00",
         "message": "Drop the trailing blank line in the testing strategy"
+      },
+      {
+        "sha": "d30a4c26f444dc9089414df02be432fb98f13a6d",
+        "branch": "docs/test-run-time-record",
+        "timestamp": "2026-12-04T16:04:54+08:00",
+        "message": "Record test and build measurements with method, raw data and open questions"
       }
     ],
     "pr": {
