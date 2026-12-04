@@ -45,7 +45,6 @@ Before fixing tests or changing test expectations:
   - `withTempRulesDirectory`
   - `withUnconfiguredRules`
 - Treat full `swift test` as closeout, not first diagnostics, unless explicitly requested.
-- Before choosing closeout checks for any change, follow `docs/architecture/TESTING_STRATEGY.md` under `## Closeout Scope`; it decides whether full `swift test` is required.
 
 ## Technical debt governance
 
@@ -58,6 +57,8 @@ Before fixing tests or changing test expectations:
 - If the shared board is unavailable from the current tool/environment, do **not** create a substitute tracker. Record the exact required board mutation in the handoff/final report so an agent with local access can apply it.
 
 ## Change closeout
+
+Before choosing closeout checks for any change, follow `docs/architecture/TESTING_STRATEGY.md` under `## Closeout Scope`; it decides whether full `swift test` is required.
 
 After any code change:
 
