@@ -42,21 +42,23 @@ struct LibraryWriteLeaseTests {
         try store.createDrawer(for: sample, batch: batch, rootURL: lib)
     }
 
-    @Test("the test's lease is not disturbed by other work re-acquiring the process lease")
+    @Test("the test's lease is not disturbed by other work re-acquiring its own shared lease")
     func scopedLeaseIsNotDisturbed() async throws {
         let lib = try makeTemp("lib")
         defer { try? FileManager.default.removeItem(at: lib) }
         #expect(LibraryWriteLease.shared.acquire(rootURL: lib) == .writable)
         let session = LibraryWriteLease.shared.sessionID
-        // A detached task does not inherit the scope, like a test in another suite.
-        let sawScopedLease = await Task.detached {
-            let other = LibraryWriteLease.shared
-            let isScoped = LibraryWriteLease.testScoped != nil
-            _ = other.state
-            other.acquire(rootURL: nil)
-            return isScoped
+        let mine = LibraryWriteLease.shared
+        // A detached task does not inherit the scope, like a test in another suite. Only compare
+        // identities there: unscoped tests share the process lease, so this test must not touch it.
+        let unscoped = await Task.detached { LibraryWriteLease.shared }.value
+        #expect(unscoped !== mine)
+        // Other work re-acquiring "shared" at the same time, bound to its own lease.
+        await Task.detached {
+            LibraryWriteLease.$testScoped.withValue(LibraryWriteLease()) {
+                _ = LibraryWriteLease.shared.acquire(rootURL: nil)
+            }
         }.value
-        #expect(!sawScopedLease)
         #expect(LibraryWriteLease.shared.sessionID == session)
         #expect(LibraryWriteLease.shared.holdsWritableLease(for: lib))
     }
