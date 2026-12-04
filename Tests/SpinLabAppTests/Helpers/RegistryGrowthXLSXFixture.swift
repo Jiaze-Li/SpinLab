@@ -727,36 +727,55 @@ enum RegistryGrowthXLSXFixture {
 
     // MARK: - Worksheet body
 
-    private static func sheetDoc(headers: [String], rows: [[FixtureCell]], sharedStrings: SharedStringsTable? = nil) throws -> XMLDocument {
-        let skeleton = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData/></worksheet>"
-        var doc = try XMLDocument(xmlString: skeleton, options: [.nodePreserveAll])
+    private static let sheetSkeleton = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData/></worksheet>"
 
-        for (index, header) in headers.enumerated() {
-            let column = XLSXWorkbookKit.columnLetters(from: index + 1)
-            XLSXWorkbookKit.setCellValue(doc: &doc, row: 1, column: column, value: header)
+    /// Each row is built in its own one-row document and then moved into the sheet. The
+    /// `XLSXWorkbookKit` cell primitives search the whole document on every call, so writing
+    /// hundreds of rows straight into one document takes tens of seconds.
+    private static func sheetDoc(headers: [String], rows: [[FixtureCell]], sharedStrings: SharedStringsTable? = nil) throws -> XMLDocument {
+        var doc = try XMLDocument(xmlString: sheetSkeleton, options: [.nodePreserveAll])
+        let sheetData = XLSXWorkbookKit.ensureSheetData(in: &doc)
+
+        func appendRow(_ write: (inout XMLDocument) -> Void) throws {
+            var scratch = try XMLDocument(xmlString: sheetSkeleton, options: [.nodePreserveAll])
+            write(&scratch)
+            let scratchData = XLSXWorkbookKit.ensureSheetData(in: &scratch)
+            for node in scratchData.children ?? [] {
+                node.detach()
+                sheetData.addChild(node)
+            }
+        }
+
+        try appendRow { scratch in
+            for (index, header) in headers.enumerated() {
+                let column = XLSXWorkbookKit.columnLetters(from: index + 1)
+                XLSXWorkbookKit.setCellValue(doc: &scratch, row: 1, column: column, value: header)
+            }
         }
 
         for (rowOffset, cells) in rows.enumerated() {
             let rowNumber = rowOffset + 2
-            for cell in cells {
-                guard let columnIndex = headers.firstIndex(of: cell.header) else {
-                    fatalError("Fixture header '\(cell.header)' not present in \(headers)")
-                }
-                let column = XLSXWorkbookKit.columnLetters(from: columnIndex + 1)
-                if cell.isSharedString {
-                    guard let sharedStrings else {
-                        fatalError("Fixture cell for header '\(cell.header)' requested a shared-string cell but no SharedStringsTable was provided")
+            try appendRow { scratch in
+                for cell in cells {
+                    guard let columnIndex = headers.firstIndex(of: cell.header) else {
+                        fatalError("Fixture header '\(cell.header)' not present in \(headers)")
                     }
-                    setSharedStringCellValue(doc: &doc, row: rowNumber, column: column, index: sharedStrings.index(for: cell.value))
-                    continue
-                }
-                if let style = cell.style {
-                    XLSXWorkbookKit.setCellStyle(doc: &doc, row: rowNumber, column: column, style: style)
-                }
-                if let serial = cell.numericSerial {
-                    setNumericCellValue(doc: &doc, row: rowNumber, column: column, serial: serial)
-                } else {
-                    XLSXWorkbookKit.setCellValue(doc: &doc, row: rowNumber, column: column, value: cell.value)
+                    let column = XLSXWorkbookKit.columnLetters(from: columnIndex + 1)
+                    if cell.isSharedString {
+                        guard let sharedStrings else {
+                            fatalError("Fixture cell for header '\(cell.header)' requested a shared-string cell but no SharedStringsTable was provided")
+                        }
+                        setSharedStringCellValue(doc: &scratch, row: rowNumber, column: column, index: sharedStrings.index(for: cell.value))
+                        continue
+                    }
+                    if let style = cell.style {
+                        XLSXWorkbookKit.setCellStyle(doc: &scratch, row: rowNumber, column: column, style: style)
+                    }
+                    if let serial = cell.numericSerial {
+                        setNumericCellValue(doc: &scratch, row: rowNumber, column: column, serial: serial)
+                    } else {
+                        XLSXWorkbookKit.setCellValue(doc: &scratch, row: rowNumber, column: column, value: cell.value)
+                    }
                 }
             }
         }

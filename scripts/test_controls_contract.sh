@@ -68,8 +68,6 @@ for bad in bad_arbitrary_view_as_input bad_view_as_group bad_stack_as_row bad_an
   else echo "[FAIL]   $bad failed without a compiler diagnostic"; echo "$out"; fail=1; fi
 done
 
-# The real tree must pass the strict whole-tree check (no allow-list exists).
-if "$ROOT_DIR/scripts/check_controls_contract.sh" >/dev/null; then echo "[ok]     real tree passes check_controls_contract.sh"
-else echo "[FAIL]   real tree violates the contract"; fail=1; fi
+# The real tree is checked by check_controls_contract.sh itself; this script only tests the guard.
 
 [[ $fail -eq 0 ]] && echo "[controls-contract] self-test OK" || { echo "[controls-contract] self-test FAILED"; exit 1; }
