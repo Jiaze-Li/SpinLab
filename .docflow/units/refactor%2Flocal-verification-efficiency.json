@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:04:34.551Z",
+  "updatedAt": "2026-12-04T13:06:13.438Z",
   "task": {
     "id": "refactor/local-verification-efficiency",
     "branch": "refactor/local-verification-efficiency",
     "title": "refactor/local-verification-efficiency",
     "task": "Development branch: refactor/local-verification-efficiency",
     "started": "2026-12-04T20:23:09+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Do not trust the source commit of an app built with uncommitted changes",
     "next": "审查已通过，等 Jack 决定是否合并 PR 269。",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 269,
-      "state": "open",
+      "state": "closed",
       "title": "refactor: simplify local verification and avoid unnecessary desktop rebuilds",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/269",
-      "merged": false,
-      "updatedAt": "2026-12-04T12:48:23Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T13:06:00Z",
+      "closedAt": "2026-12-04T13:06:00Z",
+      "updatedAt": "2026-12-04T13:06:00Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T13:06:00Z",
+    "outcome": "Merged"
   }
 }
