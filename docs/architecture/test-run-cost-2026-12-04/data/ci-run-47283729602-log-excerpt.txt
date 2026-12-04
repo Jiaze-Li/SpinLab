@@ -1,8 +1,0 @@
-Cache SwiftPM build output	2026-12-04T06:45:07.3505020Z Cache hit for restore-key: controls-contract-macOS-ARM64-swift_driver_version__1.148.6_Apple_Swift_version_6.3.3__swiftlang_6.3.3.1.3_clang_2100.1.1.101_-8d6325fee976402cf7a26750103abb01c57bc1ceeb96c9d1d5ff0019ae4c3fc0-3fad9fabdbb15c69811878ca62f2bc55ed5fea5b
-Cache SwiftPM build output	2026-12-04T06:45:12.6388010Z Cache Size: ~353 MB (369956734 B)
-Cache SwiftPM build output	2026-12-04T06:45:17.5819710Z Cache restored successfully
-Cache SwiftPM build output	2026-12-04T06:45:17.6242800Z Cache restored from key: controls-contract-macOS-ARM64-swift_driver_version__1.148.6_Apple_Swift_version_6.3.3__swiftlang_6.3.3.1.3_clang_2100.1.1.101_-8d6325fee976402cf7a26750103abb01c57bc1ceeb96c9d1d5ff0019ae4c3fc0-3fad9fabdbb15c69811878ca62f2bc55ed5fea5b
-Registry, planner and real-layout tests	2026-12-04T06:52:44.0994130Z Build complete! (332.91s)
-Registry, planner and real-layout tests	2026-12-04T06:56:04.2852850Z ✔ Test run with 179 tests in 14 suites passed after 196.357 seconds.
-Compiling lines SpinLabApp: 650
-Compiling lines SpinLabAppTests: 450

@@ -38,8 +38,19 @@ If the failure is not yet classified, do not edit code until it is.
 
 ## Test Selection Rule
 
-- Targeted tests first.
-- Full `swift test` only at closeout.
+- Targeted tests first: during editing and review fixes, run the smallest
+  sufficient tests for the affected behavior and dependencies. Broaden coverage
+  when the impact is uncertain or the change is high-risk.
+- For changes requiring Swift regression validation, run full `swift test` at
+  closeout on the final HEAD; normally once, with additional runs when justified
+  by a regression, a meaningful change to the verified inputs, or insufficient
+  evidence. Do not skip required acceptance checks.
+- Reuse trustworthy test evidence for the same HEAD and effective test
+  environment/baseline instead of rerunning solely because the agent role changes.
+  Revalidate if the evidence becomes stale. Independent review and task-specific
+  acceptance remain required.
+- Classify failures before retrying; fix flaky tests rather than hiding failures
+  or weakening assertions.
 
 ## Owner To Test Map
 
@@ -96,59 +107,32 @@ loggers resolve to a per-process `Application Support/com.spinlab.tests.<pid>` f
   top-level entries are all known test artifacts, and its pid is not a running test process.
   Anything else is left in place.
 
-## Test run cost (measured 2026-12-04)
+## Test efficiency
 
-A snapshot to start from when shortening test time. Lifecycle state lives on the
-task board (`docs/TASK_BOARD.md`, entry "测试耗时优化"), not here.
+Optimize end-to-end delivery time, not the count of tests or the sum of command
+durations. The engineering target is for time actually blocked by compilation,
+tests and CI to be below 20% of task elapsed time, with a longer-term goal below
+10%. These are improvement targets, not permission to omit verification or
+universal per-task merge gates.
 
-Environment: local Mac, 8 cores, 16 GB.
+- Evaluate representative real tasks using wall time from task start to
+  acceptance-ready. Count the union of intervals blocked by compilation,
+  tests, CI or test-failure investigation/retries, excluding intervals in which
+  useful task work proceeds concurrently. Report cumulative command time
+  separately; do not double-count overlapping waits.
+- Prefer existing incremental builds, targeted tests and valid evidence reuse.
+  Independent review and CI may proceed concurrently against a stable HEAD;
+  required checks must still pass for the final effective revision.
+- Retain regression coverage, task acceptance criteria and applicable GUI checks,
+  especially data correctness, persistence, transactions, recovery and failure
+  visibility. Preserve isolation from real user data.
+- Measure the critical path before restructuring shared state, changing module
+  boundaries or adding infrastructure. Do not remove expensive tests merely
+  to improve timing.
+- Deliver owns the common workflow and review mechanics; do not create a second
+  delivery policy or task tracker here.
 
-### One full run
-
-- `swift test`: about 150 s of test execution (4295 tests, 482 suites), plus
-  compilation. A first full build in a fresh worktree took about as long again.
-- The CI "Controls Contract" job took about 11 min 36 s on one PR (#260): build
-  333 s, 179 tests 196 s, guard self-test about 60 s, guard scan about 39 s. One
-  run, not an average.
-
-### One large task (Task 11 P2a, PR #260)
-
-Estimated from command durations in the session log; some commands overlapped
-with other work.
-
-| Where the ~70 min went | Approx. |
-|---|---|
-| Full test runs (8 on the branch, 2 on unchanged `main`) | 28 min |
-| Compilation and targeted tests while editing | 15 min |
-| Everything else (reading, writing, review, GUI check, delivery) | 27 min |
-
-Avoidable parts:
-
-- About 13 min came from the intermittent write-lease test failure (proving it
-  also happens on `main`, then rerunning the delivery check).
-- Full runs were repeated before the change had settled. Running targeted tests
-  while editing, then a full run at final text and after review fixes, usually
-  means two or three full runs.
-
-### Follow-up measurements
-
-Build, test, gate and CI measurements taken later the same day, with method, raw
-data and what remains unverified, are in
-[test-run-cost-2026-12-04](test-run-cost-2026-12-04/README.md). Main findings:
-
-- One slow test spends 51 of its 53 s building its workbook fixture.
-- Changing only file timestamps forces a 110 s rebuild (no change: 2 s). CI
-  restores its build cache and still compiles every app source file.
-- The Rules global-state gate was held for about the whole parallel run, while the
-  same suites take 48 s serially.
-
-### Candidates for later work
-
-1. Keep the existing rule: targeted tests first, full `swift test` at closeout.
-2. Remove intermittent failures that force reruns. Process-wide singletons shared
-   by parallel suites caused the write-lease one (fixed in PR #265).
-3. Make the slow workbook fixture cheap.
-4. Make the CI build cache effective, and do not scan or build more than a change
-   needs.
-5. Find out why gate holders hold the Rules global-state gate so long before
-   changing the gate.
+The dated baseline and reproduction method are in
+[test-run-cost-2026-12-04](test-run-cost-2026-12-04/README.md).
+Technical-debt lifecycle state lives only on the shared TASK_BOARD
+(entry "测试耗时优化").
