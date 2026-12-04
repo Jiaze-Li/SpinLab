@@ -58,6 +58,8 @@ Before fixing tests or changing test expectations:
 
 ## Change closeout
 
+Before choosing closeout checks for any change, follow `docs/architecture/TESTING_STRATEGY.md` under `## Closeout Scope`; it decides whether full `swift test` is required.
+
 After any code change:
 
 - Always run `./scripts/check_required_actions.sh`.
