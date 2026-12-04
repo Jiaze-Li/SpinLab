@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T01:45:01.444Z",
+  "updatedAt": "2026-12-04T02:27:05.163Z",
   "task": {
     "id": "feat/mobile-phase3-unified-sample-note",
     "branch": "feat/mobile-phase3-unified-sample-note",
@@ -8,15 +8,46 @@
     "task": "Development branch: feat/mobile-phase3-unified-sample-note",
     "started": "2026-12-04T09:44:23+08:00",
     "status": "In progress",
-    "current": "docs: define Phase 3 unified Sample Note implementation and migration boundary",
+    "current": "Disable Chrome MacAppCodeSignClone in mobile E2E harnesses",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T10:02:52+08:00",
+        "text": "docs: define Phase 3 unified Sample Note implementation and migration boundary"
+      },
+      {
+        "at": "2026-12-04T10:06:14+08:00",
+        "text": "Unify Sample Note creation, editing, write-back, and D1 migration"
+      },
+      {
+        "at": "2026-12-04T10:18:34+08:00",
+        "text": "Serialize PhoneNoteWritebackTests and release LibraryWriteLease"
+      }
+    ],
     "commits": [
       {
         "sha": "f86f5d01d3ac621f977f16b5f486bdce32c3ad84",
         "branch": "feat/mobile-phase3-unified-sample-note",
         "timestamp": "2026-12-04T09:44:23+08:00",
         "message": "docs: define Phase 3 unified Sample Note implementation and migration boundary"
+      },
+      {
+        "sha": "d0b1316db349c56c62a23503b992124553c21f57",
+        "branch": "feat/mobile-phase3-unified-sample-note",
+        "timestamp": "2026-12-04T10:02:52+08:00",
+        "message": "Unify Sample Note creation, editing, write-back, and D1 migration"
+      },
+      {
+        "sha": "3013676bb4c0f2a465b61f0a888ed7e4315715e6",
+        "branch": "feat/mobile-phase3-unified-sample-note",
+        "timestamp": "2026-12-04T10:06:14+08:00",
+        "message": "Serialize PhoneNoteWritebackTests and release LibraryWriteLease"
+      },
+      {
+        "sha": "1ac1f74db9a24217d7cfc447a25788c56c3cca64",
+        "branch": "feat/mobile-phase3-unified-sample-note",
+        "timestamp": "2026-12-04T10:18:34+08:00",
+        "message": "Disable Chrome MacAppCodeSignClone in mobile E2E harnesses"
       }
     ],
     "pr": {
