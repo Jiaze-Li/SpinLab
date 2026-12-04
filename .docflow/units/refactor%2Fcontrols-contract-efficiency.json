@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:37:08.174Z",
+  "updatedAt": "2026-12-04T13:48:40.701Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T20:23:18+08:00",
     "status": "In progress",
     "current": "Run the two real-layout test suites outside pull requests only",
-    "next": "验收分级验证的实测结果（合并前检查约省三分钟），同意后转为正式审查。",
+    "next": "审查已通过，决定是否合并；合并后确认主分支完整测试通过，并用之后几个任务观察实际等待时间。",
     "history": [
       {
         "at": "2026-12-04T21:08:02+08:00",
