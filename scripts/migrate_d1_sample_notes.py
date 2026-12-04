@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Freeze-first lossless migration tool for legacy D1 `sample_notes` -> `sample.json.notes`.
+
+Safety guarantees:
+1. Never drops or modifies historical D1 `sample_notes` rows.
+2. Reads D1 backup from an immutable JSON export (or local Wrangler SQLite for isolated tests)
+   and records SHA-256 + row counts.
+3. Matches by exact unique identity (`sampleUID`, `id`, `legacySampleKey`) within a verified
+   target Library (`_spinlab/library_identity.json`); never guesses by fuzzy name.
+4. Compares normalized (`\\r\\n` -> `\\n`) text against formal `sample.notes` (including explicit `""`)
+   and legacy `metadata["note"]` (never joining `metadata["purpose"]`).
+5. Only stages/imports verified conflict-free rows where formal `sample.notes` is absent (`None`);
+   conflicts, explicit empties, orphans, and ambiguities are preserved verbatim in the report.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any
+
+
+def normalize_note(text: str) -> str:
+    return text.replace("\r\n", "\n")
+
+
+def sha256_bytes(data: bytes) -> str:
+    return f"sha256:{hashlib.sha256(data).hexdigest()}"
+
+
+def sha256_text(text: str) -> str:
+    return sha256_bytes(normalize_note(text).encode("utf-8"))
+
+
+def read_json(path: Path) -> Any:
+    with path.open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def write_json_atomic(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+    tmp.replace(path)
+
+
+def export_sqlite_backup(sqlite_path: Path, backup_out: Path) -> dict[str, Any]:
+    conn = sqlite3.connect(str(sqlite_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT sample_id, note_text, updated_at FROM sample_notes ORDER BY sample_id ASC"
+        ).fetchall()
+    finally:
+        conn.close()
+    records = [
+        {
+            "sample_id": str(row["sample_id"]),
+            "note_text": str(row["note_text"]),
+            "updated_at": str(row["updated_at"]),
+        }
+        for row in rows
+    ]
+    payload = {
+        "schemaVersion": 1,
+        "source": "sample_notes",
+        "rowCount": len(records),
+        "rows": records,
+    }
+    raw_bytes = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+    payload["rowsSha256"] = sha256_bytes(
+        json.dumps(records, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    )
+    write_json_atomic(backup_out, payload)
+    return payload
+
+
+def load_backup_rows(backup_path: Path) -> tuple[list[dict[str, str]], str]:
+    raw = backup_path.read_bytes()
+    data = json.loads(raw.decode("utf-8"))
+    if isinstance(data, dict) and isinstance(data.get("rows"), list):
+        rows = data["rows"]
+    elif isinstance(data, list):
+        rows = data
+    else:
+        raise RuntimeError(f"Unsupported backup format in {backup_path}")
+    normalized_rows: list[dict[str, str]] = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("sample_id"), str) or not isinstance(row.get("note_text"), str):
+            raise RuntimeError(f"Invalid row in backup {backup_path}: {row!r}")
+        normalized_rows.append(
+            {
+                "sample_id": row["sample_id"].strip(),
+                "note_text": row["note_text"],
+                "updated_at": str(row.get("updated_at") or ""),
+            }
+        )
+    return normalized_rows, sha256_bytes(raw)
+
+
+def load_library_samples(library_root: Path) -> tuple[str, list[tuple[Path, dict[str, Any]]]]:
+    identity_path = library_root / "_spinlab" / "library_identity.json"
+    if not identity_path.exists():
+        raise RuntimeError(f"Missing _spinlab/library_identity.json at {library_root}")
+    identity = read_json(identity_path)
+    library_id = identity.get("libraryId") if isinstance(identity, dict) else None
+    if not isinstance(library_id, str) or not library_id.strip():
+        raise RuntimeError(f"Invalid libraryId in {identity_path}")
+
+    layout_path = library_root / "_spinlab" / "layout_version.json"
+    layout_version = 1
+    if layout_path.exists():
+        layout_data = read_json(layout_path)
+        layout_version = int(layout_data.get("version", 1))
+
+    if layout_version == 2:
+        sample_files = sorted((library_root / "records" / "samples").glob("*/sample.json"))
+    else:
+        sample_files = sorted((library_root / "batches").glob("*/samples/*/sample.json"))
+
+    samples: list[tuple[Path, dict[str, Any]]] = []
+    for path in sample_files:
+        data = read_json(path)
+        if not isinstance(data, dict):
+            raise RuntimeError(f"Sample file is not a JSON object: {path}")
+        if data.get("deletedAt") is not None:
+            continue
+        samples.append((path, data))
+    return library_id.strip(), samples
+
+
+def index_samples_by_identity(
+    samples: list[tuple[Path, dict[str, Any]]],
+) -> dict[str, list[tuple[Path, dict[str, Any]]]]:
+    mapping: dict[str, list[tuple[Path, dict[str, Any]]]] = {}
+    for path, sample in samples:
+        keys = set()
+        for field in ("sampleUID", "id", "legacySampleKey"):
+            val = sample.get(field)
+            if isinstance(val, str) and val.strip():
+                keys.add(val.strip())
+        for key in keys:
+            mapping.setdefault(key, []).append((path, sample))
+    return mapping
+
+
+def reconcile_and_optionally_apply(
+    *,
+    library_root: Path,
+    backup_path: Path,
+    expected_library_id: str | None = None,
+    apply_changes: bool = False,
+) -> dict[str, Any]:
+    rows, backup_sha = load_backup_rows(backup_path)
+    library_id, samples = load_library_samples(library_root)
+    if expected_library_id and library_id != expected_library_id:
+        raise RuntimeError(
+            f"Target libraryId mismatch: expected '{expected_library_id}', found '{library_id}'"
+        )
+
+    by_identity = index_samples_by_identity(samples)
+    report: dict[str, Any] = {
+        "schemaVersion": 1,
+        "libraryId": library_id,
+        "backupSha256": backup_sha,
+        "applyRequested": apply_changes,
+        "counts": {
+            "totalD1Rows": len(rows),
+            "identical": 0,
+            "importCandidate": 0,
+            "applied": 0,
+            "emptyD1Noop": 0,
+            "conflict": 0,
+            "conflictExplicitEmpty": 0,
+            "conflictLegacyMetadata": 0,
+            "orphan": 0,
+            "ambiguous": 0,
+        },
+        "imports": [],
+        "conflicts": [],
+        "orphans": [],
+        "ambiguous": [],
+    }
+
+    for row in rows:
+        sid = row["sample_id"]
+        d1_raw = row["note_text"]
+        d1_norm = normalize_note(d1_raw)
+        matches = by_identity.get(sid, [])
+
+        if len(matches) == 0:
+            report["counts"]["orphan"] += 1
+            report["orphans"].append(
+                {
+                    "sample_id": sid,
+                    "d1_note_text": d1_raw,
+                    "d1_updated_at": row["updated_at"],
+                }
+            )
+            continue
+
+        if len(matches) > 1:
+            report["counts"]["ambiguous"] += 1
+            report["ambiguous"].append(
+                {
+                    "sample_id": sid,
+                    "d1_note_text": d1_raw,
+                    "matched_sample_paths": [str(p) for p, _ in matches],
+                }
+            )
+            continue
+
+        sample_path, sample = matches[0]
+        formal_notes = sample.get("notes")
+        meta = sample.get("metadata") if isinstance(sample.get("metadata"), dict) else {}
+        legacy_meta_note = meta.get("note") if isinstance(meta.get("note"), str) else None
+        legacy_meta_norm = normalize_note(legacy_meta_note.strip()) if legacy_meta_note is not None else None
+
+        if formal_notes is not None:
+            if not isinstance(formal_notes, str):
+                raise RuntimeError(f"Invalid non-string notes in {sample_path}")
+            formal_norm = normalize_note(formal_notes)
+            if formal_norm == d1_norm:
+                report["counts"]["identical"] += 1
+                continue
+            if formal_norm == "":
+                report["counts"]["conflictExplicitEmpty"] += 1
+                report["conflicts"].append(
+                    {
+                        "kind": "explicit_empty_on_formal_notes",
+                        "sample_id": sid,
+                        "sample_uid": sample.get("sampleUID"),
+                        "sample_path": str(sample_path),
+                        "formal_notes": formal_notes,
+                        "d1_note_text": d1_raw,
+                        "d1_updated_at": row["updated_at"],
+                    }
+                )
+            else:
+                report["counts"]["conflict"] += 1
+                report["conflicts"].append(
+                    {
+                        "kind": "formal_notes_differs",
+                        "sample_id": sid,
+                        "sample_uid": sample.get("sampleUID"),
+                        "sample_path": str(sample_path),
+                        "formal_notes": formal_notes,
+                        "d1_note_text": d1_raw,
+                        "d1_updated_at": row["updated_at"],
+                    }
+                )
+            continue
+
+        # formal `notes` is absent (None)
+        if legacy_meta_norm is not None and legacy_meta_norm != d1_norm:
+            report["counts"]["conflictLegacyMetadata"] += 1
+            report["conflicts"].append(
+                {
+                    "kind": "legacy_metadata_note_differs",
+                    "sample_id": sid,
+                    "sample_uid": sample.get("sampleUID"),
+                    "sample_path": str(sample_path),
+                    "legacy_metadata_note": legacy_meta_note,
+                    "d1_note_text": d1_raw,
+                    "d1_updated_at": row["updated_at"],
+                }
+            )
+            continue
+
+        if d1_norm == "":
+            report["counts"]["emptyD1Noop"] += 1
+            continue
+
+        report["counts"]["importCandidate"] += 1
+        entry = {
+            "sample_id": sid,
+            "sample_uid": sample.get("sampleUID"),
+            "sample_path": str(sample_path),
+            "imported_notes": d1_norm,
+            "notes_sha256": sha256_text(d1_norm),
+        }
+        if apply_changes:
+            updated = dict(sample)
+            updated["notes"] = d1_norm
+            write_json_atomic(sample_path, updated)
+            report["counts"]["applied"] += 1
+            entry["applied"] = True
+        else:
+            entry["applied"] = False
+        report["imports"].append(entry)
+
+    return report
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Freeze-first lossless D1 sample_notes migration & reconciliation tool."
+    )
+    parser.add_argument("--library-root", type=Path, help="Path to target SpinLab Library root")
+    parser.add_argument("--backup-json", required=True, type=Path, help="Path to immutable D1 backup JSON")
+    parser.add_argument("--from-sqlite", type=Path, help="Optional local Wrangler SQLite DB to export backup from")
+    parser.add_argument("--expected-library-id", help="Expected _spinlab/library_identity.json libraryId")
+    parser.add_argument("--report-out", type=Path, help="Path to write JSON reconciliation report")
+    parser.add_argument("--apply", action="store_true", help="Apply verified conflict-free imports to sample.json")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    if args.from_sqlite:
+        export_sqlite_backup(args.from_sqlite.expanduser().resolve(), args.backup_json.expanduser().resolve())
+        if not args.library_root:
+            return 0
+
+    if not args.library_root:
+        print("--library-root is required for reconciliation", file=sys.stderr)
+        return 2
+
+    report = reconcile_and_optionally_apply(
+        library_root=args.library_root.expanduser().resolve(),
+        backup_path=args.backup_json.expanduser().resolve(),
+        expected_library_id=args.expected_library_id,
+        apply_changes=bool(args.apply),
+    )
+    if args.report_out:
+        write_json_atomic(args.report_out.expanduser().resolve(), report)
+    else:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

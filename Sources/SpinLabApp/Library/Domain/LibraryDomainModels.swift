@@ -269,16 +269,13 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         origin == "native"
     }
 
-    /// Initial text shown in the Sample Notes editor: uses saved `notes` if present,
-    /// otherwise joins legacy `metadata["purpose"]` and `metadata["note"]` in memory
-    /// without writing to disk until the user explicitly saves.
+    /// Initial text shown in the Sample Notes editor: uses saved `notes` if present
+    /// (an explicit empty string `""` means cleared and does not fall back),
+    /// otherwise reads legacy `metadata["note"]` in memory without writing to disk.
+    /// `metadata["purpose"]` is independent and is never joined into Notes.
     var initialDisplayNotes: String {
         if let notes { return notes }
-        let parts = [
-            metadata["purpose"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-            metadata["note"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-        ].compactMap { ($0?.isEmpty == false) ? $0 : nil }
-        return parts.joined(separator: "\n")
+        return metadata["note"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
     /// Returns a copy with all Batch-owned growth parameters removed while preserving

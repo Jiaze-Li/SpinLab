@@ -56,10 +56,12 @@ enum PhoneHoldReason: Equatable, Sendable {
     case staleResultValue(currentValue: Double?, baselineValue: Double?)
     /// The Result Definition's unit or qualifier changed after the phone read it.
     case resultDefinitionChanged(detail: String)
+    /// The Sample's Note changed on desktop after the phone read its baseline.
+    case noteConflict(detail: String)
 
     var isConfirmable: Bool {
         switch self {
-        case .orderUncertain, .staleEdit, .participantChange, .staleResultValue, .resultDefinitionChanged: return true
+        case .orderUncertain, .staleEdit, .participantChange, .staleResultValue, .resultDefinitionChanged, .noteConflict: return true
         case .targetInvalid, .invalidInput: return false
         }
     }
@@ -73,6 +75,7 @@ enum PhoneHoldReason: Equatable, Sendable {
         case let .invalidInput(reason): return reason
         case .staleResultValue: return "This Result value changed on the desktop after the phone read it."
         case let .resultDefinitionChanged(detail): return detail
+        case let .noteConflict(detail): return detail
         }
     }
 
@@ -85,6 +88,7 @@ enum PhoneHoldReason: Equatable, Sendable {
         case .invalidInput: return "invalidInput"
         case .staleResultValue: return "staleValue"
         case .resultDefinitionChanged: return "definitionChanged"
+        case .noteConflict: return "staleNotes"
         }
     }
 }
@@ -117,6 +121,15 @@ struct PhoneHeldResultDetail: Equatable, Sendable {
     var phoneQualifier: String = ""
 }
 
+struct PhoneHeldNoteDetail: Equatable, Sendable {
+    var sampleUID: String
+    var sampleDisplayName: String
+    var currentNotes: String
+    var currentNotesHash: String
+    var baselineNotesHash: String
+    var requestedNotes: String
+}
+
 struct HeldPhoneSubmission: Equatable, Sendable, Identifiable {
     var id: String { submissionId }
     var submissionId: String
@@ -124,6 +137,7 @@ struct HeldPhoneSubmission: Equatable, Sendable, Identifiable {
     var reason: PhoneHoldReason
     var unifiedOperation: PhonePendingOperation? = nil
     var resultDetail: PhoneHeldResultDetail? = nil
+    var noteDetail: PhoneHeldNoteDetail? = nil
 }
 
 /// Applies one phone Growth submission through the shared commit boundary. Replays are no-ops (the Growth

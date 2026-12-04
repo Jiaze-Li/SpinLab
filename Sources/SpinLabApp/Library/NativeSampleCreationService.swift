@@ -19,6 +19,8 @@ struct CreateNativeSampleDraft: Sendable, Equatable {
     var origin: String = "native"
     var sourceSheetName: String? = nil
     var sourceRowNumber: Int? = nil
+    /// Initial formal `sample.json.notes` (nil when not provided at creation).
+    var notes: String? = nil
     /// Registry rows only: the parsed attributes (substrate tokens, ordered metadata, display name …) and
     /// the parsed batch, carried through unchanged so the one creation entry stores exactly what the
     /// Registry says. Identity (`id`, `sampleUID`) is never taken from it.
@@ -253,7 +255,8 @@ struct NativeSampleCreationService {
             measurementSets: [],
             sampleUID: sampleUID,
             legacySampleKey: draft.legacySampleKey,
-            origin: draft.origin
+            origin: draft.origin,
+            notes: draft.notes
         )
         if let parsed = draft.registrySample {
             sample.displayName = parsed.displayName

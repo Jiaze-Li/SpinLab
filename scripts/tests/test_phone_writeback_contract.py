@@ -186,9 +186,10 @@ def test_phone_writeback_contract_is_consistent_across_all_layers() -> None:
 
 def test_note_writeback_contract_in_web_templates() -> None:
     js_texts = "\n".join(p.read_text(encoding="utf-8") for p in sorted(TEMPLATE_DIR.glob("*.js")))
-    assert "./api/note?sample_id=" in js_texts
-    assert 'fetch("./api/note"' in js_texts
-    assert "sample_id" in js_texts and "note_text" in js_texts
+    assert 'kind: "noteSet"' in js_texts
+    assert "expected_notes_hash" in js_texts
+    assert "note_text" in js_texts
+    assert "./api/note" not in js_texts
 
 
 def test_negative_fixture_fails_when_schema_swift_or_js_fields_drift() -> None:

@@ -183,13 +183,15 @@ struct NewSampleFields: Codable, Equatable, Sendable {
                 return .failure(.invalidInput("Substrate material and orientation are required."))
             }
             var metadata: [String: String] = [:]
-            for (key, value) in [("purpose", purpose), ("note", note)] {
-                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty { metadata[key] = trimmed }
-            }
+            let trimmedPurpose = purpose.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmedPurpose.isEmpty { metadata["purpose"] = trimmedPurpose }
+            let normalizedNote = note.replacingOccurrences(of: "\r\n", with: "\n")
+            let trimmedNote = normalizedNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            let initialNotes: String? = trimmedNote.isEmpty ? nil : normalizedNote
             drafts.append(CreateNativeSampleDraft(
                 batchId: batchId, substrateDescription: text, displayName: extras.isEmpty ? displayName : nil,
-                metadata: metadata, sampleUID: Self.sampleUID(base: sampleUID, index: index)))
+                metadata: metadata, sampleUID: Self.sampleUID(base: sampleUID, index: index),
+                notes: initialNotes))
         }
         return .success(drafts)
     }
@@ -221,7 +223,6 @@ struct NewSampleFields: Codable, Equatable, Sendable {
         put("lab", lab)
         put("material", material)
         put("purpose", purpose)
-        put("note", note)
         if hasAttenuator { metadata["attenuator"] = "yes" }
         for field in NewSampleFormSchema.shared.rheedFields {
             if let value = rheedValue(forKey: field.key) { metadata[field.metadataKey] = Self.plain(value) }
@@ -235,6 +236,10 @@ struct NewSampleFields: Codable, Equatable, Sendable {
             numericDisplay[tag] = LibraryRegistryParser.numericDisplay(canonicalKey: tag, number: value)
         }
 
+        let normalizedNote = note.replacingOccurrences(of: "\r\n", with: "\n")
+        let trimmedNote = normalizedNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        let initialNotes: String? = trimmedNote.isEmpty ? nil : normalizedNote
+
         return .success(CreateNativeSampleDraft(
             batchId: batchId,
             substrateDescription: substrateText,
@@ -242,7 +247,8 @@ struct NewSampleFields: Codable, Equatable, Sendable {
             metadata: metadata,
             sampleUID: sampleUID,
             numericTags: numericTags,
-            numericDisplay: numericDisplay
+            numericDisplay: numericDisplay,
+            notes: initialNotes
         ))
     }
 

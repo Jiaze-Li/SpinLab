@@ -373,8 +373,8 @@ enum PhoneSamplePickup {
                 continue
             }
 
-            // Phase 1 + Phase 2: newSample, addLayer, editGrowth, resultSet (noteSet remains Phase 3).
-            guard op.kind == "newSample" || op.kind == "addLayer" || op.kind == "editGrowth" || op.kind == "resultSet" else {
+            // Phase 1-3: newSample, addLayer, editGrowth, resultSet, noteSet.
+            guard op.kind == "newSample" || op.kind == "addLayer" || op.kind == "editGrowth" || op.kind == "resultSet" || op.kind == "noteSet" else {
                 continue
             }
 
@@ -441,6 +441,76 @@ enum PhoneSamplePickup {
                         envelope: placeholder,
                         reason: reason,
                         resultDetail: detail,
+                        transport: transport,
+                        summary: &summary
+                    )
+                case let .rejected(reasonCode, message):
+                    summary.rejected.append("\(op.operationId): \(message)")
+                    let now = iso.string(from: Date())
+                    let entry = PhoneOpJournalEntry(
+                        operationId: op.operationId,
+                        operationHash: op.operationHash,
+                        kind: op.kind,
+                        status: "rejected",
+                        reasonCode: reasonCode,
+                        message: message,
+                        recordedAt: now,
+                        cloudAckedAt: nil
+                    )
+                    try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryStore)
+                    journal.entries[op.operationId] = entry
+                    do {
+                        try await transport.ackOperation(
+                            operationId: op.operationId,
+                            status: .rejected,
+                            receipt: PhoneOperationReceipt(
+                                reasonCode: reasonCode,
+                                message: message,
+                                appliedAt: nil,
+                                desktopVersion: AppVersion.current
+                            )
+                        )
+                        try? PhoneOpsJournal.markCloudAcked(rootURL: rootURL, operationId: op.operationId, ackedAt: iso.string(from: Date()), libraryStore: libraryStore)
+                    } catch {
+                        summary.markFailures += 1
+                    }
+                case let .failed(message):
+                    summary.failed.append("\(op.operationId): \(message)")
+                }
+                continue
+            }
+
+            if op.kind == "noteSet" {
+                let applier = PhoneNoteApplier(rootURL: rootURL, store: libraryStore)
+                switch applier.apply(op: op, decision: .normal) {
+                case let .applied(sample, appliedAt), let .alreadyApplied(sample, appliedAt):
+                    let appliedAtString = iso.string(from: appliedAt)
+                    do {
+                        try await transport.ackOperation(
+                            operationId: op.operationId,
+                            status: .applied,
+                            receipt: PhoneOperationReceipt(
+                                reasonCode: nil,
+                                message: "Saved in SpinLab.",
+                                appliedAt: appliedAtString,
+                                desktopVersion: AppVersion.current
+                            )
+                        )
+                        try? LibraryNoteService(libraryStore: libraryStore).markPhoneOpCloudAcked(
+                            sample: sample,
+                            operationId: op.operationId,
+                            rootURL: rootURL
+                        )
+                    } catch {
+                        summary.markFailures += 1
+                    }
+                case let .held(reason, detail):
+                    let placeholder = PhoneGrowthEnvelope(kind: .newSample, batch: detail?.sampleUID ?? "-", growthType: "noteSet", growth: [:])
+                    await recordAndSurfaceHeld(
+                        op: op,
+                        envelope: placeholder,
+                        reason: reason,
+                        noteDetail: detail,
                         transport: transport,
                         summary: &summary
                     )
@@ -659,6 +729,7 @@ enum PhoneSamplePickup {
         envelope: PhoneGrowthEnvelope,
         reason: PhoneHoldReason,
         resultDetail: PhoneHeldResultDetail? = nil,
+        noteDetail: PhoneHeldNoteDetail? = nil,
         transport: any PhoneOperationTransport,
         summary: inout PhonePickupSummary
     ) async {
@@ -667,7 +738,8 @@ enum PhoneSamplePickup {
             envelope: envelope,
             reason: reason,
             unifiedOperation: op,
-            resultDetail: resultDetail
+            resultDetail: resultDetail,
+            noteDetail: noteDetail
         ))
         if op.status != "held" || op.receipt?.reasonCode != reason.reasonCode {
             try? await transport.ackOperation(

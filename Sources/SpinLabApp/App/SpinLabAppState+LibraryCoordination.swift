@@ -282,11 +282,15 @@ extension SpinLabAppState {
             return false
         }
         let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
-        var updated = sample
-        updated.notes = notes
-        updated.updatedAt = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
+        let expectedHash = LibraryNoteService.notesHash(for: sample.initialDisplayNotes)
+        let noteService = LibraryNoteService(libraryStore: libraryFeatureStore.libraryStore)
         do {
-            try libraryFeatureStore.libraryStore.updateSample(updated, rootURL: rootURL, changeSource: "manual_edit")
+            try noteService.setNote(
+                sample: sample,
+                newNotes: notes,
+                expectedNotesHash: expectedHash,
+                rootURL: rootURL
+            )
             loadExistingDrawers()
             libraryFeatureStore.libraryDrawerMessage = "Saved notes for \(sample.displayName)."
             return true
