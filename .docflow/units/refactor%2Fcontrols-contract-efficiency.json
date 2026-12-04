@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:48:40.701Z",
+  "updatedAt": "2026-12-04T13:53:14.233Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
     "title": "refactor/controls-contract-efficiency",
     "task": "Development branch: refactor/controls-contract-efficiency",
     "started": "2026-12-04T20:23:18+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Run the two real-layout test suites outside pull requests only",
     "next": "审查已通过，决定是否合并；合并后确认主分支完整测试通过，并用之后几个任务观察实际等待时间。",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 270,
-      "state": "open",
+      "state": "closed",
       "title": "refactor(ci): reduce Controls Contract critical-path cost",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/270",
-      "merged": false,
-      "updatedAt": "2026-12-04T13:28:38Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T13:53:01Z",
+      "closedAt": "2026-12-04T13:53:01Z",
+      "updatedAt": "2026-12-04T13:53:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T13:53:01Z",
+    "outcome": "Merged"
   }
 }
