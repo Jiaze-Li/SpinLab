@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T04:01:00.543Z",
+  "updatedAt": "2026-12-04T05:10:32.152Z",
   "task": {
     "id": "feat/mobile-phase3-unified-sample-note",
     "branch": "feat/mobile-phase3-unified-sample-note",
     "title": "feat/mobile-phase3-unified-sample-note",
     "task": "Development branch: feat/mobile-phase3-unified-sample-note",
     "started": "2026-12-04T09:44:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Fix mobile note draft cancel, post-save state update, and poll focus preservation",
     "next": "Review Draft PR #262 and companion Web-Library PR #3, then authorize Ready when ready",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 262,
-      "state": "open",
+      "state": "closed",
       "title": "feat(mobile-phase3): unify Sample Note creation, editing and write-back",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/262",
-      "merged": false,
-      "updatedAt": "2026-12-04T04:00:50Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T05:10:22Z",
+      "closedAt": "2026-12-04T05:10:22Z",
+      "updatedAt": "2026-12-04T05:10:22Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T05:10:22Z",
+    "outcome": "Merged"
   }
 }
