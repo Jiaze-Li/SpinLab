@@ -96,6 +96,7 @@ const baseUrl = `http://127.0.0.1:${port}`;
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-note-e2e-'));
 const chrome = spawn(chromePath, [
   '--headless=new',
+  '--disable-features=MacAppCodeSignClone',
   '--disable-gpu',
   '--no-first-run',
   '--no-default-browser-check',
