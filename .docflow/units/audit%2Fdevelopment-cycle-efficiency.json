@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:05:16.480Z",
+  "updatedAt": "2026-12-04T12:05:25.210Z",
   "task": {
     "id": "audit/development-cycle-efficiency",
     "branch": "audit/development-cycle-efficiency",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T19:37:26+08:00",
     "status": "Completed",
     "current": "State the audit's acceptance-overlap saving against total elapsed time",
-    "next": "请验收开发周期效率审计报告，并决定是否同意按构建内容判断要不要重建桌面应用。",
+    "next": "",
     "history": [
       {
         "at": "2026-12-04T19:47:27+08:00",
