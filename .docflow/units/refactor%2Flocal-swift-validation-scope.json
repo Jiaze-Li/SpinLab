@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T14:18:38.248Z",
+  "updatedAt": "2026-12-04T14:24:34.665Z",
   "task": {
     "id": "refactor/local-swift-validation-scope",
     "branch": "refactor/local-swift-validation-scope",
@@ -8,12 +8,16 @@
     "task": "Development branch: refactor/local-swift-validation-scope",
     "started": "2026-12-04T21:55:23+08:00",
     "status": "In progress",
-    "current": "Require the full Swift test run only for changes that can affect it",
+    "current": "Show the test closeout scope rule in the change closeout section",
     "next": "验收 #271 的本地测试范围规则，通过后进入审查",
     "history": [
       {
         "at": "2026-12-04T22:18:05+08:00",
         "text": "docs: scope local Swift regression validation"
+      },
+      {
+        "at": "2026-12-04T22:24:19+08:00",
+        "text": "Require the full Swift test run only for changes that can affect it"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "refactor/local-swift-validation-scope",
         "timestamp": "2026-12-04T22:18:05+08:00",
         "message": "Require the full Swift test run only for changes that can affect it"
+      },
+      {
+        "sha": "a3389be591f1e8a49a12ece3bdfa949b63dca836",
+        "branch": "refactor/local-swift-validation-scope",
+        "timestamp": "2026-12-04T22:24:19+08:00",
+        "message": "Show the test closeout scope rule in the change closeout section"
       }
     ],
     "pr": {
