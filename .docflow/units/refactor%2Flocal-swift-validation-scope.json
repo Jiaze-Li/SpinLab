@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T14:24:34.665Z",
+  "updatedAt": "2026-12-04T14:24:43.086Z",
   "task": {
     "id": "refactor/local-swift-validation-scope",
     "branch": "refactor/local-swift-validation-scope",
@@ -46,7 +46,7 @@
       "title": "docs: simplify local Swift regression validation scope",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/271",
       "merged": false,
-      "updatedAt": "2026-12-04T14:18:19Z"
+      "updatedAt": "2026-12-04T14:24:23Z"
     },
     "completed": null,
     "outcome": null
