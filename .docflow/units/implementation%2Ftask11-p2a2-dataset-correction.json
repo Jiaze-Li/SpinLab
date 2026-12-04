@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T16:30:31.898Z",
+  "updatedAt": "2026-12-04T16:30:39.679Z",
   "task": {
     "id": "implementation/task11-p2a2-dataset-correction",
     "branch": "implementation/task11-p2a2-dataset-correction",
@@ -8,12 +8,16 @@
     "task": "Development branch: implementation/task11-p2a2-dataset-correction",
     "started": "2026-12-04T23:20:06+08:00",
     "status": "In progress",
-    "current": "Allow safe in-place correction of a standardized dataset's scientific information",
+    "current": "Verify the ingest receipt of an unstarted task and show how a mapping change alters columns",
     "next": "验收更正功能的两处修复，通过后让 PR #272 进入审查",
     "history": [
       {
         "at": "2026-12-04T23:42:43+08:00",
         "text": "docs(task11-p2a-2): dispatch safe dataset correction implementation"
+      },
+      {
+        "at": "2026-12-05T00:30:28+08:00",
+        "text": "Allow safe in-place correction of a standardized dataset's scientific information"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "implementation/task11-p2a2-dataset-correction",
         "timestamp": "2026-12-04T23:42:43+08:00",
         "message": "Allow safe in-place correction of a standardized dataset's scientific information"
+      },
+      {
+        "sha": "27bcb68674e1b93d330a06c2628bdfb96aae64f2",
+        "branch": "implementation/task11-p2a2-dataset-correction",
+        "timestamp": "2026-12-05T00:30:28+08:00",
+        "message": "Verify the ingest receipt of an unstarted task and show how a mapping change alters columns"
       }
     ],
     "pr": {
