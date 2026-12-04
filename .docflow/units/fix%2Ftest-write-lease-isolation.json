@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:20:29.899Z",
+  "updatedAt": "2026-12-04T07:32:06.047Z",
   "task": {
     "id": "fix/test-write-lease-isolation",
     "branch": "fix/test-write-lease-isolation",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T15:01:48+08:00",
     "status": "In progress",
     "current": "Stop the write-lease regression test from changing the shared process lease",
-    "next": "偶发的测试失败已修好并开了草稿合并请求，等验收后合并。",
+    "next": "请验收 PR #265 的偶发测试失败修复，通过后决定是否合并。",
     "history": [
       {
         "at": "2026-12-04T15:16:52+08:00",
