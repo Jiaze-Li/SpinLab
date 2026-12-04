@@ -61,6 +61,32 @@ struct P2aSemanticsAndSelectionTests {
         }
     }
 
+    @Test("A guessed condition never comes back from a mapped Dataset; an unmapped one is unchanged",
+          arguments: [true, false])
+    func fallbackConditionsStayOut(isMapped: Bool) throws {
+        let e = try P.makeEnv(profiles: [P.ppmsProfile()], enabled: isMapped ? ["RT"] : []); defer { P.cleanup(e) }
+        let file = try WP1SourceIngestTests.writeFile(P.ppms(), name: "run_RT.dat")
+        let source = try e.service.ingestSource(
+            SourceIngestRequest(
+                sourceFileURL: file, targetSampleUID: e.s.uidA, operationID: UUID().uuidString,
+                context: SourceContextInput(workflowID: "RT", workflowOrigin: .manual, conditions: [
+                    "field": ContextConditionValue(value: "1 T", origin: .manual),
+                    "current": ContextConditionValue(value: "5 mA", origin: .fallback)
+                ]),
+                effectiveChannels: [EffectiveChannel(id: "ch2")]
+            ), rootURL: e.root
+        ).sourceID
+        let id = try #require(try P.standardize(e, source).datasetIDs.first)
+        let expected = isMapped ? ["field": "1 T"] : ["field": "1 T", "current": "5 mA"]
+        let resolved = try P.resolve(e, id)
+        #expect(resolved.isSemanticallyMapped == isMapped)
+        #expect(resolved.workflowID == "RT" && resolved.conditions == expected)
+        let listed = try e.service.listMeasurementCatalog(query: .init(datasetID: id), rootURL: e.root)
+        #expect(listed.datasets.first?.conditionValues == expected)
+        let byGuess = try e.service.listMeasurementCatalog(query: .init(conditions: ["current": "5 mA"]), rootURL: e.root)
+        #expect(byGuess.datasets.map(\.datasetID) == (isMapped ? [] : [id]))
+    }
+
     @Test("A version 1 table stays in source units and refuses semantic queries")
     func legacyIsUnmapped() throws {
         let e = try P.makeEnv(profiles: [P.ppmsProfile()], enabled: []); defer { P.cleanup(e) }
@@ -261,7 +287,9 @@ struct P2aSemanticsAndSelectionTests {
             of: "\"columnMappings\":[",
             with: "\"columnMappings\":[{\"match\":{\"sourceColumnIndex\":5},\"quantity\":\"temperature\",\"sourceUnit\":\"K\",\"role\":\"sweepAxis\",\"harmonic\":{\"kind\":\"unspecified\"},\"valueOrigin\":\"measured\",\"channelSlot\":\"file\",\"required\":true},"
         ).replacingOccurrences(of: "\"2nd X\",", with: "")
-        let e = try P.makeEnv(profiles: [P.ppmsProfile(), lvm]); defer { P.cleanup(e) }
+        // The synthetic DAT declares the same first-harmonic resistance as the LVM profile.
+        let ppms = P.ppmsProfile().replacingOccurrences(of: "{\"kind\":\"dc\"}", with: "{\"kind\":\"order\",\"order\":1}")
+        let e = try P.makeEnv(profiles: [ppms, lvm]); defer { P.cleanup(e) }
         let rows = [(300, 10), (200, 20), (100, 30)].map { "0.001\t\($0.1)\t0\t\($0.1)\t0\t\($0.0)\t0\t0\t0\t\($0.1)" }
         let bytes = Data(([P.lvmNames.joined(separator: "\t"), "", "Tableau:"] + rows).joined(separator: "\n").utf8)
         let dat = try #require(try P.standardize(e, try P.ingest(e)).datasetIDs.first)
@@ -274,6 +302,19 @@ struct P2aSemanticsAndSelectionTests {
         }
         #expect(try curve(dat) == [[300, 200, 100], [10, 20, 30]])
         #expect(try curve(file) == curve(dat))
+        func meaning(_ id: String, _ query: SemanticColumnQuery) throws -> [String] {
+            let column = try P.resolve(e, id).requireUniqueColumn(query)
+            let s = column.semantics
+            return ["\(s.quantity)", "\(String(describing: s.role))", "\(s.harmonic)", "\(String(describing: s.component))",
+                    "\(String(describing: s.amplitudeBasis))", "\(s.valueOrigin)", "\(column.canonicalUnit)"]
+        }
+        for query in [SemanticColumnQuery(quantity: .temperature, role: .sweepAxis, harmonic: .unspecified),
+                      SemanticColumnQuery(quantity: .rxx, role: .longitudinal, harmonic: .order(1))] {
+            #expect(try meaning(file, query) == meaning(dat, query))
+        }
+        for id in [dat, file] {
+            #expect(try P.resolve(e, id).matchingColumns(.init(quantity: .rxx, harmonic: .dc)).isEmpty)
+        }
     }
 
     @Test("A phase column is never returned for a query that does not ask for the phase")

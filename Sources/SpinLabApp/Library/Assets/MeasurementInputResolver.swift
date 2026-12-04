@@ -18,7 +18,8 @@ struct ResolvedMeasurementIdentity: Equatable, Sendable {
 struct ResolvedMeasurement: Sendable {
     let table: DecodedMeasurementTable
     let identity: ResolvedMeasurementIdentity
-    /// Confirmed workflow of the Source; `nil` = unknown.
+    /// Confirmed workflow of the Source; `nil` = unknown. A mapped Dataset answers workflow and
+    /// conditions from its saved context snapshot, which holds no `fallback` guess.
     let workflowID: String?
     let conditions: [String: String]
     /// Channels confirmed for the owning Sample; `nil` = unconfirmed (an analysis that needs them must refuse).
@@ -61,14 +62,20 @@ extension LibraryAssetService {
         guard let entry = catalog.datasets.first, entry.revision == context.revision, entry.sourceID == context.sourceID else {
             throw LibraryAssetError.ownershipViolation("dataset '\(datasetID)' is no longer listed for an active Sample")
         }
+        var workflowID = entry.workflowOrigin.isConfirmed ? entry.workflowID : nil
+        var conditions = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
+        if case let .standardized(dataset) = context.dataset {
+            workflowID = dataset.effectiveContext.workflowID
+            conditions = dataset.effectiveContext.conditions.mapValues(\.value)
+        }
         return ResolvedMeasurement(
             table: context.dataset,
             identity: ResolvedMeasurementIdentity(
                 datasetID: datasetID, revision: context.revision, sourceID: context.sourceID,
                 sampleUID: context.sampleUID, originalFileName: context.originalFileName
             ),
-            workflowID: entry.workflowOrigin.isConfirmed ? entry.workflowID : nil,
-            conditions: entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value),
+            workflowID: workflowID,
+            conditions: conditions,
             effectiveChannels: entry.effectiveChannels,
             measuredAt: entry.measuredAt,
             isSampleTrashed: context.isSampleTrashed,

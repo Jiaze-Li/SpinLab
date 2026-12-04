@@ -168,7 +168,7 @@ extension LibraryAssetService {
                    l.effective_channels_json AS channels, dep.signal_locator AS locator,
                    c.workflow_id AS workflow_id, c.workflow_origin AS workflow_origin,
                    c.conditions_json AS conditions_json, c.measured_at AS measured_at,
-                   c.measured_at_origin AS measured_origin, o.device_scope AS device_scope,
+                   c.measured_at_origin AS measured_origin, o.device_scope AS device_scope, o.mapping_hash AS mapping_hash,
                    \(Self.sharedAcrossSamplesSQL(source: "s", link: "l")) AS shared
             FROM assets d
             JOIN asset_dependencies dep ON dep.consumer_asset_id = d.asset_id AND dep.dependency_kind = 'dataset_source'
@@ -184,13 +184,16 @@ extension LibraryAssetService {
         for row in datasetRows {
             guard let datasetID = row.string("dataset_id"), let sourceID = row.string("source_id"),
                   let uid = row.string("sample_uid"), let owner = sample(uid) else { continue }
+            var conditions = (try? decodeJSON([String: ContextConditionValue].self, row.string("conditions_json") ?? "{}")) ?? [:]
+            // A mapped Dataset was made from stated facts only; a guess must not come back as one of its conditions.
+            if row.string("mapping_hash") != nil { conditions = conditions.filter { $0.value.origin.isScientificFact } }
             let entry = MeasurementCatalogEntry(
                 datasetID: datasetID, datasetFormat: row.string("dataset_format") ?? "",
                 revision: Int(row.int("revision") ?? 1), sourceID: sourceID, sampleUID: uid,
                 originalFileName: row.string("file_name") ?? "",
                 workflowID: row.string("workflow_id"),
                 workflowOrigin: ContextOrigin(rawValue: row.string("workflow_origin") ?? "") ?? .unknown,
-                conditions: (try? decodeJSON([String: ContextConditionValue].self, row.string("conditions_json") ?? "{}")) ?? [:],
+                conditions: conditions,
                 effectiveChannels: Self.resolvedChannelsForDataset(
                     storedChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
                     deviceScope: row.string("device_scope"), hasExclusiveActiveOwner: row.int("shared") == 0

@@ -78,6 +78,26 @@ struct P2aPersistenceTests {
         #expect(try datasetCount(e) == 2)
     }
 
+    @Test("An operation answered by the existing Dataset keeps its own receipt and stays bound to its request")
+    func existingResultReceipt() throws {
+        let e = try P.makeEnv(profiles: mapped); defer { P.cleanup(e) }
+        let source = try P.ingest(e)
+        let other = try P.ingest(e, uid: e.s.uidB)
+        let first = try P.standardize(e, source, op: "r1")
+        try e.service.recordFollowup(standardizeOperationID: "never-run", sourceID: source, kind: "auto_plot", requestJSON: "{}", rootURL: e.root)
+        #expect(try P.standardize(e, source, op: "r2") == first)
+        #expect(try P.count(e, "SELECT 1 AS x FROM asset_operations WHERE operation_id = 'r2' AND state = 'committed';") == 1)
+        #expect(try P.count(e, "SELECT 1 AS x FROM coordinator_followup WHERE state = 'pending';") == 0)
+        #expect(try P.standardize(e, source, op: "r2") == first)
+        #expect(throws: mismatch("r2")) { try P.standardize(e, other, op: "r2") }
+        #expect(throws: mismatch("r2")) { try P.standardize(e, source, op: "r2", profile: "rt_ppms") }
+        try P.write(e, profiles: edited())
+        #expect(throws: mismatch("r2")) { try P.standardize(e, source, op: "r2") }
+        try P.removeBook(e)
+        #expect(try P.standardize(e, source, op: "r2") == first)
+        #expect(try datasetCount(e) == 1)
+    }
+
     @Test("A refusal is retried by a new operation once the book is fixed; the old operation keeps its answer or mismatches")
     func refusalThenRetry() throws {
         let e = try P.makeEnv(profiles: []); defer { P.cleanup(e) }

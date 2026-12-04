@@ -322,6 +322,8 @@ enum SemanticColumnLookupError: Error, Equatable {
 2. **超出当前合同的边界（明确拒绝）**：
    - 若更正涉及**更改 `Source` 的 `Sample` 科研归属**或**把一个 Dataset 拆分成多个独立信号 / 合并多个 Dataset**，P2 明确拒绝并报错提示，不通过“删除后重新入库”绕过安全边界。
 
+**#260 收口记录（2026-12-04，验收前复核）：** 新 `operationID` 幂等返回现有 Dataset 时也写入自己的已提交回执（同 ID 异请求拒绝）；已映射 Dataset 的读取接口以 Dataset 保存的上下文快照回答 workflow 与条件，目录列表和条件筛选同样不返回 `.fallback` 推断值。未映射的 v1 Dataset 行为不变。
+
 ---
 
 ## 6. D-AC1：合成 RT-DAT 与 RT-LVM 同语义闭环推演

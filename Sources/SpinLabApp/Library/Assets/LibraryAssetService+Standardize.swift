@@ -258,6 +258,9 @@ extension LibraryAssetService {
                     [.text(sourceID), .text(adapter.adapterID), .text(binding.profileHash!), .text(binding.contextDigest)]
                 )
                 guard !same.isEmpty, let existing else { throw LibraryAssetError.alreadyStandardizedWithDifferentMapping(sourceID) }
+                try recordExistingResult(
+                    db, result: existing, sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID, mapping: binding
+                )
                 return existing
             }
             if profile.deviceScope == .singleDevice, try isSharedAcrossSamples(db, sourceID: sourceID, sampleUID: owner.sampleUID) {
@@ -278,6 +281,24 @@ extension LibraryAssetService {
     }
 
     // MARK: Commit
+
+    /// A new mapped operation answered by the existing Datasets still gets its own receipt, so its ID
+    /// stays bound to this request. Datasets and the standardization outcome are left as they are.
+    private func recordExistingResult(
+        _ db: LibraryAssetDatabase, result: StandardizationResult, sourceID: String, adapterID: String,
+        operationID: String, mapping: MappingBinding
+    ) throws {
+        let payload = StandardizeOpPayload(
+            sourceID: sourceID, adapterID: adapterID,
+            requestHash: Self.mappedRequestHash(sourceID: sourceID, adapterID: adapterID, binding: mapping),
+            datasets: [], result: result, mapping: mapping
+        )
+        try db.transaction {
+            try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(operationID)])
+            try discardSupersededFollowups(db, sourceID: sourceID, currentOperationID: operationID)
+            try insertOperation(db, id: operationID, type: "standardize", state: "committed", payload: try encodeJSON(payload))
+        }
+    }
 
     private func commitDatasets(
         _ db: LibraryAssetDatabase, items: [StandardizedDatasetItem], sourceID: String, adapterID: String,
