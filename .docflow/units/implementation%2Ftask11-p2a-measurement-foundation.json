@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:26:12.983Z",
+  "updatedAt": "2026-12-04T08:08:14.352Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p2a-measurement-foundation",
     "started": "2026-12-03T21:48:27+08:00",
     "status": "In progress",
-    "current": "Keep guessed conditions out of mapped Datasets and give repeat standardization its own receipt",
+    "current": "Merge main (v6.18.1) into the Task 11 P2a branch",
     "next": "验收 #260 草稿，通过后进入正式审查，再推进下一阶段的安全更正功能",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-04T15:22:37+08:00",
         "text": "Name the Sample deletion test after what it proves"
+      },
+      {
+        "at": "2026-12-04T16:03:09+08:00",
+        "text": "Keep guessed conditions out of mapped Datasets and give repeat standardization its own receipt"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "implementation/task11-p2a-measurement-foundation",
         "timestamp": "2026-12-04T15:22:37+08:00",
         "message": "Keep guessed conditions out of mapped Datasets and give repeat standardization its own receipt"
+      },
+      {
+        "sha": "ea948830a30184d45c82d9d4c0831e4327995d48",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T16:03:09+08:00",
+        "message": "Merge main (v6.18.1) into the Task 11 P2a branch"
       }
     ],
     "pr": {
