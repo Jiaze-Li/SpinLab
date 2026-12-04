@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T16:11:41.829Z",
+  "task": {
+    "id": "design/ci-performance-followup",
+    "branch": "design/ci-performance-followup",
+    "title": "design/ci-performance-followup",
+    "task": "Development branch: design/ci-performance-followup",
+    "started": "2026-12-05T00:11:31+08:00",
+    "status": "In progress",
+    "current": "docs(ci): scope follow-up investigation of remote CI critical path",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e6ecc7718c0f994534c44d6a0cc97c075a83d0a5",
+        "branch": "design/ci-performance-followup",
+        "timestamp": "2026-12-05T00:11:31+08:00",
+        "message": "docs(ci): scope follow-up investigation of remote CI critical path"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
