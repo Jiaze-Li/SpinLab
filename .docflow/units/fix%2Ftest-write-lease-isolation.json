@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T07:10:27.666Z",
+  "task": {
+    "id": "fix/test-write-lease-isolation",
+    "branch": "fix/test-write-lease-isolation",
+    "title": "fix/test-write-lease-isolation",
+    "task": "Development branch: fix/test-write-lease-isolation",
+    "started": "2026-12-04T15:01:48+08:00",
+    "status": "In progress",
+    "current": "Give write-lease tests their own lease so parallel suites cannot disturb them",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5c5346d7179b899cc1e289de1d053b9ef1ff7afc",
+        "branch": "fix/test-write-lease-isolation",
+        "timestamp": "2026-12-04T15:01:48+08:00",
+        "message": "Give write-lease tests their own lease so parallel suites cannot disturb them"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
