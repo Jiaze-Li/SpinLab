@@ -197,6 +197,15 @@ struct MeasurementSet: Codable, Hashable, Identifiable, Sendable {
     var createdAt: Date
 }
 
+/// Compact permanent receipt for a phone operation applied atomically to a Sample's `sample.json`.
+struct AppliedPhoneOperation: Codable, Hashable, Sendable {
+    var operationId: String
+    var operationHash: String
+    var kind: String
+    var appliedAt: Date
+    var cloudAckedAt: Date?
+}
+
 struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     var id: String
     var displayName: String
@@ -230,6 +239,8 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     /// Free-text notes written by the user on the Sample page. nil until explicitly saved;
     /// legacy `metadata["purpose"]` / `metadata["note"]` are preserved untouched.
     var notes: String? = nil
+    /// Permanent compact identity receipts for phone operations applied to this Sample (never evicted).
+    var appliedPhoneOps: [AppliedPhoneOperation]? = nil
 
     var isTrashed: Bool {
         deletedAt != nil
@@ -258,16 +269,13 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         origin == "native"
     }
 
-    /// Initial text shown in the Sample Notes editor: uses saved `notes` if present,
-    /// otherwise joins legacy `metadata["purpose"]` and `metadata["note"]` in memory
-    /// without writing to disk until the user explicitly saves.
+    /// Initial text shown in the Sample Notes editor: uses saved `notes` if present
+    /// (an explicit empty string `""` means cleared and does not fall back),
+    /// otherwise reads legacy `metadata["note"]` in memory without writing to disk.
+    /// `metadata["purpose"]` is independent and is never joined into Notes.
     var initialDisplayNotes: String {
         if let notes { return notes }
-        let parts = [
-            metadata["purpose"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-            metadata["note"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-        ].compactMap { ($0?.isEmpty == false) ? $0 : nil }
-        return parts.joined(separator: "\n")
+        return metadata["note"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
     /// Returns a copy with all Batch-owned growth parameters removed while preserving
@@ -355,6 +363,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         case deletedAt
         case results
         case notes
+        case appliedPhoneOps
     }
 
     init(from decoder: Decoder) throws {
@@ -382,6 +391,8 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         let decodedResults = try container.decodeIfPresent([String: SampleResultValue].self, forKey: .results)
         results = (decodedResults?.isEmpty == false) ? decodedResults : nil
         notes = try container.decodeIfPresent(String.self, forKey: .notes)
+        let decodedPhoneOps = try container.decodeIfPresent([AppliedPhoneOperation].self, forKey: .appliedPhoneOps)
+        appliedPhoneOps = (decodedPhoneOps?.isEmpty == false) ? decodedPhoneOps : nil
     }
 }
 

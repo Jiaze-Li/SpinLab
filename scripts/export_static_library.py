@@ -25,7 +25,12 @@ from web_library_export import (
     batch_prefix_entries,
     build_asset_records,
     build_library_export,
+    load_disk_sample_results,
     load_growth_projection,
+    load_layout_version,
+    load_library_identity,
+    load_result_catalog,
+    result_projection_digest,
     build_new_sample_form,
     build_report,
     build_warnings_and_errors,
@@ -118,19 +123,38 @@ def main() -> int:
         rules_book_dir = Path(args.rules_book_dir).expanduser() if args.rules_book_dir else default_rules_book_dir()
         schema_path = Path(args.schema_path).expanduser().resolve() if args.schema_path else None
         template_dir = web_library_template_dir(args.template_dir)
+        layout_version = load_layout_version(library_root)
         growth_projection = load_growth_projection(library_root)
-        new_sample_form = build_new_sample_form(rules_book_dir, schema_path=schema_path, growth_projection=growth_projection)
+        library_id = load_library_identity(library_root)
+        result_catalog = load_result_catalog(library_root)
+        disk_samples = load_disk_sample_results(library_root, layout_version)
+        exported_at = utc_now_iso()
+        index = read_json(index_path)
+        result_digest = result_projection_digest(layout_version, result_catalog, disk_samples)
+        publish_seed = (
+            f"{library_id or library_root.name}:"
+            f"{index.get('updatedAt') or ''}:"
+            f"{len(index.get('samples', []))}:"
+            f"{len(growth_projection.get('growths', [])) if growth_projection else 0}:"
+            f"{result_digest}"
+        )
+        publish_version = f"pub_{short_hash(publish_seed)}"
+        new_sample_form = build_new_sample_form(
+            rules_book_dir,
+            schema_path=schema_path,
+            growth_projection=growth_projection,
+            library_id=library_id,
+            publish_version=publish_version,
+        )
     except (RuntimeError, OSError, ValueError) as error:
         print(f"[spinlab-export] cannot build the new sample form: {error}", file=sys.stderr)
         return 2
 
-    index = read_json(index_path)
     active_sources, active_warnings = collect_active_chart_sources(library_root)
     asset_records = build_asset_records(library_root, output_dir, active_sources)
     asset_records = sort_asset_records(library_root, asset_records)
     warnings, errors = build_warnings_and_errors(asset_records)
     warnings = active_warnings + warnings
-    exported_at = utc_now_iso()
     report = build_report(asset_records, warnings, errors, force, exported_at)
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -150,7 +174,17 @@ def main() -> int:
         record.destination_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(record.source_path, record.destination_path)
 
-    library_export = build_library_export(index, asset_records, library_root, growth_projection)
+    library_export = build_library_export(
+        index,
+        asset_records,
+        library_root,
+        growth_projection,
+        library_id=library_id,
+        publish_version=publish_version,
+        layout_version=layout_version,
+        result_catalog=result_catalog,
+        disk_samples_by_id=disk_samples,
+    )
     write_json(output_dir / "data" / "library.json", library_export)
     write_json(output_dir / "data" / "new_sample_form.json", new_sample_form)
     write_json(report_path, report)

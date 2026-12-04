@@ -200,3 +200,70 @@ All tests run against **isolated synthetic Libraries** and **test D1 / local Wra
 1. **Design Convergence & Bot Review:** Design is converged; awaiting Jack's explicit `deliver 验收通过，开始 review` authorization to mark PR #256 Ready and enter bot review.
 2. **Phase 3 Notes Migration Authorization:** Separately authorize executing the freeze-first D1 `sample_notes` backup, reconciliation, and `/api/note` freeze after Phase 3 implementation acceptance.
 3. **Task 11 Coordination:** If Task 11 V2 migration is significantly delayed, separately evaluate whether a minimal V1 fallback for Result/Notes is warranted.
+
+
+## 5. Phase 1 实施入口（2026-12-03，#256 已合并）
+
+本决策来自 Jack：按已合并 #256 设计合同直接开启 Phase 1 实施 Draft PR，不重新开展总体设计。以本文件 §2.1–2.4、§2.7–2.8、§3 中 Phase 1 适用验收、AGENTS.md、执行 README / SKELETON 及 Deliver 流程为约束。具体实现细节由 Worker 在合同范围内收敛；真正改变产品路线、降低验收或增加真实数据操作权限必须另行确认。
+
+### 交付范围与顺序
+
+1. 盘点两个仓库当前基线、V1/V2 New Sample、Growth 正式写入和既有待收路径；落实稳定 library_id、发布快照绑定、完整语义 operation_hash（JCS）、统一不可变操作与状态契约。复用现有科研领域服务，不重新实现 Growth/New Sample。
+2. SpinLab-Web-Library：在独立测试 D1 / Wrangler 环境实现 additive schema、/api/ops、状态查询、Desktop pickup/ACK 和旧 API 安全过渡；并发重复提交与状态转换必须原子、同 ID 不同 hash 拒绝；永久保留紧凑终态身份、未解决请求的完整原始内容。正式 Service Auth 配置与真实部署留独立授权；测试必须证明浏览器身份不能代替 Desktop ACK。需要配套仓库改动时创建关联 Draft PR，两个 PR 作为同一 Phase 1 交付单元，互相链接、锁定验收 HEAD 与兼容/部署顺序。
+3. SpinLab Desktop：在实际单写租约与目标 Library 身份下接入统一待收和回执；先正式提交再 ACK，已执行操作重放先核对持久身份、不重复写或复活已删除样品；保持 Growth order/fingerprint、held/人工确认、V1 New Sample 及原有路径。保留永久幂等记录并验证现有编辑、Trash/Restore、Registry 及后续迁移的保留要求。
+4. Mobile：IndexedDB 完整原始草稿与事务性 immutable outbox、最小离线 App Shell、失败恢复/导出、明确本地保存/云端接收/正式入库/冲突状态；先本地持久成功再发送，同一请求重试保持 ID 与内容。接入 New Sample（V1/V2）及现有 V2 Add Layer/Edit Growth。不能仅凭 pending 消失或快照推断正式入库；无法本地保存必须明确告警，不承诺浏览器存储被清空或未缓存首次离线访问也可恢复。
+5. 旧客户端、旧 pending 队列、缓存模板和回滚均保留明确消费/恢复路径；生产切换时先控制旧写入口再最终排空，避免漏掉最后一条旧提交。仅准备/测试部署与回退步骤，不实际切换生产。
+
+### 验收与交付
+
+- 隔离合成 V1/V2 Library + 测试 D1/local Wrangler + Web 浏览器与 Desktop GUI 完整端到端：断网录入、确认、关闭重开、恢复网络、电脑关闭期间云端接收、桌面提交、手机读取明确回执。对 New Sample/Add Layer/Edit Growth 逐项验证；真实 iOS Safari 若不可用必须注明未验证，不以桌面浏览器替代真机证据。
+- 故障注入：本地存储失败、HTTP 回执丢失、相同/不同 hash 并发提交、错误 Library、旧基线/已删除目标、入库失败、写后 ACK 前崩溃、ACK 重试、后续人工更正、超过保留期重放；旧请求不覆盖新值、不静默丢失、不重复新建，held/拒收可恢复或明确处置。证明永久身份不因其他写入路径消失，记录测试边界。
+- 权限与双版本兼容：手机不能 ACK，旧客户端和旧队列仍有安全消费路径；验证配套 PR 与主 PR 的兼容矩阵、部署及回滚清单。未经授权不操作真实 Library/D1、不改生产 Access 策略、不发布真实 Web、不执行 Task 11 迁移。
+- Phase 2 Result 与 Phase 3 Notes 不在本 PR：不新增其手机表单/业务写入、不迁移 Notes、不提前冻结 /api/note；公共运输合同保留未来接入能力，不为未接入消费者建设额外平台。§3 Result/Notes 专项验收留各自阶段，不能宣称已完成。
+- 按 AGENTS/Deliver 完成目标测试、全量 swift test、Web/D1 测试、相关守卫、版本 bump、构建及 required-actions；桌面 GUI 使用规定隔离环境。独立审查并报告最终精确 HEAD、配套 PR、故障验证、未验证项和收尾证据。保持 Draft 等人工验收，不自动 Ready 或合并。初始提交仅登记实施入口，不代表生产代码或验收完成。版本按最终代码与 AGENTS 规则确定（现有 v6.15.0，普通新增用户能力预计 minor v6.16.0）。
+
+
+## 6. Phase 2 实施入口（2026-12-03，Phase 1 已合并）
+
+本决策来自 Jack：Phase 1 主仓库 #258（merge `1244ac43`）与配套 Web-Library #2（merge `f7550bae`）均已合并，直接开启 Phase 2 Mobile Result 实施 Draft；不重新开展总体设计。以本文件 C1–C7、C9–C10、§2.5、§3 的适用验收及 Task 4/12、SKELETON、AGENTS、Deliver 为合同。Phase 1 生产部署和真机验收可以并行进行，但 Phase 2 的生产发布必须等待其通过；代码合并不代表生产部署成功。
+
+### 交付范围
+
+1. 核对 Phase 1 已合并的操作 envelope、IndexedDB draft/outbox、服务端状态与永久身份保留、Desktop pickup/held UI，以及 LibraryResultService 实际写入和 V2 路由。复用现有公共机制，不建立第二套 Result Catalog、队列、同步系统或科研写权威。
+2. 由 Desktop 正式 Catalog 和 Sample 磁盘权威生成一致的 Web Result 投影；发布全部有效 Definition（ID、名称、单位、限定条件）及各活跃 Sample 的当前值，保留数值精度、0 与未填写的区别、Library ID、稳定 Sample UID 与真实基线。不得依赖可能过期的 index 推断 Result，不能把损坏/不可读的 Catalog 当空表发布。保持 Growth、Search/Compare 和既有 Web 行为，不引入未经要求的 Result 搜索/统计功能。
+3. 在现有 Mobile Sample 详情加入 Results：读取同一 Catalog、查看已有值、直接填写有限数值、明确 Confirm/Replace/Clear；手机确认即人工确认，无冲突时 Desktop 自动正式入库。使用同一 draft/outbox、状态/回执与导出救援，草稿绑定 Library + Sample UID + Definition ID 及原始基线，目标切换不覆盖其他草稿，确认后锁定内容，重试保持原 ID/hash。对同槽多个在途编辑给出明确提示或按已批准合同处理，不能默默覆盖、重复执行或丢原始输入。
+4. Desktop 接入 resultSet：只接受目标 Library/V2 Sample UID/Definition ID 的一致绑定，核对当前数值与 Definition 的科研语义（名称/单位/限定等相关变化不得静默接受），在已有 LibraryResultService 正式写入边界下完成磁盘重读、单写租约、基线校验、有限值校验及 Trash 拦截（包括无 writeGuard 的直接调用）。正常提交无需桌面二次确认；旧基线、Definition 变化、目标无效等保留明确 held/拒绝原因，用户可查看原值和请求值，按现有约束确认或放弃。不得按时间戳猜测胜负。正式 Result 值及永久 appliedPhoneOps 身份须在同一次 sample.json 原子提交中保存；重放先核对已执行身份，写后 ACK 前崩溃、后续人工改值或永久删除/迁移不得导致重复写入、错误 ACK 或复活对象。所有相关 Sample 编辑、Registry、Trash/Restore、迁移/备份路径必须保留永久身份或等效恢复保护。现有 AHE/Workbench 显式赋值继续复用唯一权威，不改科研算法。
+5. V2/稳定 Sample UID 路径优先；不建设长期 V1 fallback，不执行 Task 11 正式迁移。V1 现有桌面 Result、Mobile New Sample 及 Phase 1 行为保持，若生产库仍为 V1，明确展示 Mobile Result 尚不可用/需迁移，不创建虚假的 UID 或跨库映射。Phase 3 Notes、历史 D1 notes 迁移及旧 note API 下线不在范围。若确需 Web-Library 配套改动，建立关联 Draft 并作为同一 Phase 2 交付单元；先核对已有 /api/ops 对 resultSet 的支持，不为形式创建额外 PR。
+
+### 验收与交付
+
+- 在隔离合成 V2 Library + 测试 D1/服务环境进行真实 Mobile 浏览器 → HTTP → Swift Desktop 正式写入 → 磁盘重读 → 手机明确回执闭环，不以直接伪造 ACK 代替正式入库；验证用户新建 Definition 后发布出现对应手机槽位、样品 A/B 隔离、0/空/有限数值、修改与清空、同值重试、重启读回、离线关闭重开及草稿恢复。
+- 故障测试：同一请求丢响应/重复点击/重放、同 ID 异 hash、错误 Library/Sample/Definition、过期数值和定义、跨槽/跨库草稿、切库竞态、Trash/删除、写后 ACK 前崩溃、后续人工改值后的旧操作重放、永久回执保留与迁移路径；失败不覆盖、不丢记录、不假报已保存。真实 GUI 使用规定隔离环境，若工具或真机不可用据实记录，不将替代测试宣称为真机/生产验证。
+- 全量 Swift、Web/Python 与相关云端测试，Phase 1 New Sample/Growth 及现有 Desktop Result/AHE 回归，AGENTS 规定守卫、构建、required-actions 与 Deliver 独立审查；报告两个仓库（如有配套）的精确 HEAD、实际测试及未验证项。按实际改动和版本规则在交付时 bump（当前 v6.16.0，预计 minor v6.17.0）。
+- 仅实施与隔离验证；不修改真实 Library/D1、不生产发布、不改生产 Access、不执行 Notes/Task 11 真实迁移；生产部署与真机验收作为独立工作，保持本 PR Draft 待人工验收，不自动 Ready 或合并。初始提交仅登记实施入口，不代表生产代码已完成。
+
+
+## 7. Phase 3 实施入口（2026-12-04，Phase 2 已合并）
+
+用户确认的产品决定（本决策来自 Jack）：New Sample 的 Note 与 Sample 详情页的 Notes 是同一个科研字段。创建时可写，创建后手机及桌面均可随时查看、补充和修改同一 Note。Purpose 是独立字段，不属于 Note。Phase 2 #261 已合并（merge `9c616c5`）；直接实施 Phase 3，不另行总体设计。
+
+### 7.1 语义收敛（覆盖 C8 中旧 Purpose + Note 展示回退约定）
+
+- 唯一正式 Note 权威为 `sample.json.notes`；New Sample 的桌面、手机入口均在创建时写该字段，详情页沿用同一字段。每个 Sample 一份 Note；不新增独立的“创建 Note”“后续 Notes”、历史版本产品功能或第二套科研权威。
+- Purpose 保留独立科研含义与现有编辑入口，不再自动拼入 Notes。对于历史样品，正式 `notes` 存在时优先使用（显式空字符串表示已清空，不回退）；仅缺少正式 Note 时读取旧 `metadata["note"]`。旧 `metadata["purpose"]` 仍独立保留。不得用自动字符串拆分清理已正式保存的 Purpose + Note 组合文本，也不得删除历史 metadata；历史正式 Note 与旧 Note 不一致时保留来源原文，迁移报告标明差异，不能自动覆盖现有正式 Note。新建样品不再双写旧 metadata Note；现有消费者需核查兼容性。空值、缺失、清空和换行规范须统一，不能清空后复活旧文本。
+- 对已进入 Phase 1 Outbox 或旧 /api/samples 的 New Sample，原有 note 字段仍须正确映射至正式 notes；不损害尚未完成传输的历史生长记录。V1/V2 New Sample 与既有桌面 Note 功能保持；Mobile 详情 Note 写回按已确认的 V2 稳定 Sample UID 路线，不新增长期 V1 fallback。
+
+### 7.2 实施范围
+
+1. 复用 C1–C10、Phase 1 可靠写回基础及 Phase 2 已验证的冲突模式。新增或收敛专门 `LibraryNoteService.setNote` 作为正式 Note 更新边界，桌面详情编辑和 Mobile `noteSet` 共同调用。New Sample 创建路径直接初始化同一正式字段。核对所有现有 Note 消费者（导出、Registry、Sample 编辑、Trash/Restore、迁移）与旧数据兼容；普通更新不能覆盖或清除正式 Note 与永久操作身份。
+2. 从真实磁盘生成 Note 投影和原始文本哈希（统一 UTF-8、CRLF→LF、保留其余字符及 Unicode；缺失与显式清空的规则明确）。手机在现有 Sample 详情编辑同一 Note，不建立新的页面体系。复用草稿、Outbox、重试、导出救援及回执；原始文本/基线和 Library+Sample UID 绑定，断网关闭重开可恢复；同目标多条未完成请求独立保留、明确提示，不先删旧请求再建新请求。不静默将原始草稿重新基线化；删除/缺失目标的草稿仍可导出。
+3. Desktop `noteSet` 必须校验 Library、V2 UID、目标、原始 Note hash、合法文本与租约，在同一正式写入边界原子保存 Note 及 `appliedPhoneOps`；正常请求自动应用，无冲突不再要求人工二次确认。过期基线进入 held；展示手机原始/请求与桌面当前文本，支持明确选择或人工合并，确认必须绑定用户看到的当前文本快照，再变化则重新提示；任何一方原文不得因冲突、失败、重试而无声丢失。复用 Phase 2 的原子回执保护，不重复应用、不复活删除样品、不写错库；同 ID 异 hash 拒绝。不得以时间戳自动判定文本胜负。
+4. 历史 D1 `sample_notes` 的迁移严格执行 C8 freeze-first：先冻结旧写入并排空在途请求，再做最终不可变备份、逐行核对，保留匹配冲突、歧义、孤儿、旧 metadata note 与已正式保存文本的原始证据。匹配以可验证的唯一 Library/Sample 身份为准，不按相似名称猜测；对于无法确认来源 Library 的行，保留待人工核对，不自动导入。比较对象以本节新 Note 解析语义为准，不再以 Purpose 拼接后的显示文本当成 Note 权威。仅经验证的无冲突且未填写正式 Note 可进入自动导入计划，明确区分显式清空与未填写；有冲突交用户裁决。保留历史 D1 及备份，不 DROP TABLE，不以迁移覆盖历史文本。
+5. 若需改 Web-Library 的旧 `/api/note` 写入冻结与迁移读取接口，创建关联 Draft PR，采用默认不启用生产冻结的明确开关与有权限的操作路径，配套部署、回滚说明及隔离测试。切换新 Mobile Note 入口前须完成生产迁移验收；旧客户端必须看到明确只读/维护提示，不能误报保存成功。回滚保留新旧数据、待收操作和回执，不能恢复双写或使已确认记录不可达。
+
+### 7.3 验收及授权边界
+
+- 真实浏览器 → HTTP → Swift 正式入库 → 磁盘重读 → 手机回执；覆盖手机和桌面 New Sample Note 创建、之后两端编辑同一字段、Purpose 独立、历史 Note 回退及显式清空后不复活、中文/多行/Unicode、断网重开、跨样品/跨库草稿、同槽多条请求、丢响应/重复/重放、过期确认、切库租约、Trash/删除、写后 ACK 前崩溃、人工修改后重放、永久回执及现有 Result/Growth 回归。
+- 合成 D1 和隔离 Library 验证冻结、在途写入排空、备份完整性、幂等 dry-run/导入、匹配/冲突/孤儿/歧义/显式清空、人工核对报告、无损回滚与数量/哈希核验。实施验收只允许合成数据，不能把模拟结果称为生产迁移成功。
+- 全量 Swift、Web/Python、相关云端测试与 AGENTS/Deliver 守卫、隔离 GUI（工具受限据实报告）、构建和 required-actions；报告精确 HEAD、已运行测试、未验证项与配套 PR（如有）。并行测试如有竞争不得宣称已通过。当前 v6.17.0，预计 minor v6.18.0（最终按 AGENTS 与实际改动确定）。
+- 本 PR 仅授权代码实施和隔离验收，保持 Draft 待人工验收。**不授权生产 D1 备份/冻结/迁移、真实 Library 批量迁移、生产 Access/部署、发布 HTML 或 Task 11 迁移。** Phase 1/2 生产验收及 Phase 3 迁移执行须独立授权和验证。初始提交仅登记实施合同。

@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from web_library_export import (
+    build_library_export,
+    load_disk_sample_results,
+    load_layout_version,
+    load_result_catalog,
+    result_projection_digest,
+)
+
+
+def _make_v2_library(tmp_path: Path) -> Path:
+    lib = tmp_path / "lib_v2"
+    (lib / "_spinlab").mkdir(parents=True)
+    (lib / "index").mkdir(parents=True)
+    (lib / "records" / "samples" / "smp_a").mkdir(parents=True)
+    (lib / "records" / "samples" / "smp_b").mkdir(parents=True)
+    (lib / "records" / "samples" / "smp_trashed").mkdir(parents=True)
+
+    (lib / "_spinlab" / "layout_version.json").write_text(json.dumps({"version": 2}), encoding="utf-8")
+    (lib / "_spinlab" / "result_definitions.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "definitions": [
+                    {"definitionID": "rdef_rxx", "name": "Rxx", "unit": "Ω", "qualifier": "300 K"},
+                    {"definitionID": "rdef_hc", "name": "Hc", "unit": "Oe", "qualifier": ""},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    precise_val = 1.2345678901234567e-5
+    (lib / "records" / "samples" / "smp_a" / "sample.json").write_text(
+        json.dumps(
+            {
+                "id": "PN100 - STO",
+                "sampleUID": "smp_a",
+                "batchId": "PN100",
+                "displayName": "PN100 - STO",
+                "results": {
+                    "rdef_rxx": {"value": precise_val, "updatedAt": "2026-12-03T10:00:00Z"},
+                    "rdef_hc": {"value": 0.0, "updatedAt": "2026-12-03T10:00:00Z"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (lib / "records" / "samples" / "smp_b" / "sample.json").write_text(
+        json.dumps(
+            {
+                "id": "PN100 - MgO",
+                "sampleUID": "smp_b",
+                "batchId": "PN100",
+                "displayName": "PN100 - MgO",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (lib / "records" / "samples" / "smp_trashed" / "sample.json").write_text(
+        json.dumps(
+            {
+                "id": "PN100 - Trash",
+                "sampleUID": "smp_trashed",
+                "batchId": "PN100",
+                "displayName": "PN100 - Trash",
+                "deletedAt": "2026-12-03T09:00:00Z",
+                "results": {"rdef_rxx": {"value": 99.0}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    return lib
+
+
+def test_exports_catalog_and_disk_results_ignoring_stale_index(tmp_path: Path) -> None:
+    lib = _make_v2_library(tmp_path)
+    stale_index = {
+        "version": 2,
+        "batches": [{"id": "PN100", "name": "PN100"}],
+        "samples": [
+            {
+                "id": "PN100 - STO",
+                "sampleUID": "smp_a",
+                "batchId": "PN100",
+                "displayName": "PN100 - STO",
+                "results": {"rdef_rxx": {"value": 999.0}},  # stale index value must be overridden by disk
+            },
+            {
+                "id": "PN100 - MgO",
+                "sampleUID": "smp_b",
+                "batchId": "PN100",
+                "displayName": "PN100 - MgO",
+                "results": {"rdef_rxx": {"value": 888.0}},  # cleared on disk, must not leak
+            },
+        ],
+    }
+
+    layout = load_layout_version(lib)
+    catalog = load_result_catalog(lib)
+    disk_samples = load_disk_sample_results(lib, layout)
+    export = build_library_export(
+        stale_index,
+        [],
+        lib,
+        layout_version=layout,
+        result_catalog=catalog,
+        disk_samples_by_id=disk_samples,
+    )
+
+    assert export["layoutVersion"] == 2
+    assert len(export["resultCatalog"]["definitions"]) == 2
+    assert "smp_trashed" not in disk_samples
+
+    smp_a = export["samples"][0]
+    assert smp_a["results"]["rdef_rxx"]["value"] == 1.2345678901234567e-5
+    assert smp_a["results"]["rdef_hc"]["value"] == 0.0
+
+    smp_b = export["samples"][1]
+    assert smp_b["results"] == {}
+
+
+def test_corrupt_result_catalog_fails_closed(tmp_path: Path) -> None:
+    lib = _make_v2_library(tmp_path)
+    (lib / "_spinlab" / "result_definitions.json").write_text("{corrupt json", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="unreadable"):
+        load_result_catalog(lib)
+
+
+def test_duplicate_definition_id_fails_closed(tmp_path: Path) -> None:
+    lib = _make_v2_library(tmp_path)
+    (lib / "_spinlab" / "result_definitions.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "definitions": [
+                    {"definitionID": "rdef_dup", "name": "A", "unit": "Ω", "qualifier": ""},
+                    {"definitionID": "rdef_dup", "name": "B", "unit": "Oe", "qualifier": ""},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="Duplicate definitionID"):
+        load_result_catalog(lib)
+
+
+def test_v1_layout_does_not_fabricate_sample_uid(tmp_path: Path) -> None:
+    lib = tmp_path / "lib_v1"
+    (lib / "_spinlab").mkdir(parents=True)
+    (lib / "batches" / "PN100" / "samples" / "PN100 - STO").mkdir(parents=True)
+    (lib / "batches" / "PN100" / "samples" / "PN100 - STO" / "sample.json").write_text(
+        json.dumps({"id": "PN100 - STO", "batchId": "PN100", "displayName": "PN100 - STO"}),
+        encoding="utf-8",
+    )
+    layout = load_layout_version(lib)
+    assert layout == 1
+    disk = load_disk_sample_results(lib, layout)
+    assert disk["PN100 - STO"]["sampleUID"] is None
+
+
+def test_result_projection_digest_changes_on_catalog_or_value_update(tmp_path: Path) -> None:
+    lib = _make_v2_library(tmp_path)
+    layout = load_layout_version(lib)
+    catalog = load_result_catalog(lib)
+    disk = load_disk_sample_results(lib, layout)
+    d1 = result_projection_digest(layout, catalog, disk)
+    d2 = result_projection_digest(layout, catalog, disk)
+    assert d1 == d2
+
+    disk["smp_b"]["results"]["rdef_hc"] = {"value": 12.5}
+    d3 = result_projection_digest(layout, catalog, disk)
+    assert d3 != d1

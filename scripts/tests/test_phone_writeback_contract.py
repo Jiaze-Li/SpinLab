@@ -97,7 +97,10 @@ def parse_js_new_sample_fields(js_source: str) -> dict[str, Any]:
     uses_schema_required = "state.form.required" in collect_body
     uses_schema_numbers = "state.form.numberFields" in collect_body and "fields[field.key]" in collect_body
     uses_schema_rheed = "state.form.rheedFields" in collect_body and "fields.rheed[field.key]" in collect_body
-    posts_to_api_samples = "./api/samples" in js_source and "submission_id" in js_source
+    posts_to_api_samples = (
+        ("./api/samples" in js_source and "submission_id" in js_source)
+        or ("confirmToOutbox" in js_source and "operation_id" in js_source and '"newSample"' in js_source)
+    )
 
     return {
         "baseKeys": literal_keys,
@@ -160,7 +163,7 @@ def check_phone_writeback_consistency(
     if not js["usesSchemaRheed"]:
         problems.append("new-sample.js collectFields() does not populate state.form.rheedFields")
     if not js["postsToApiSamples"]:
-        problems.append("new-sample.js does not POST { submission_id, fields } to ./api/samples")
+        problems.append("new-sample.js does not submit newSample via ./api/ops outbox or ./api/samples")
 
     all_keys = FIXED_BASE_FIELDS | s["numberFields"] | s["rheedFields"]
     for key in sorted(all_keys):
@@ -183,9 +186,10 @@ def test_phone_writeback_contract_is_consistent_across_all_layers() -> None:
 
 def test_note_writeback_contract_in_web_templates() -> None:
     js_texts = "\n".join(p.read_text(encoding="utf-8") for p in sorted(TEMPLATE_DIR.glob("*.js")))
-    assert "./api/note?sample_id=" in js_texts
-    assert 'fetch("./api/note"' in js_texts
-    assert "sample_id" in js_texts and "note_text" in js_texts
+    assert 'kind: "noteSet"' in js_texts
+    assert "expected_notes_hash" in js_texts
+    assert "note_text" in js_texts
+    assert "./api/note" not in js_texts
 
 
 def test_negative_fixture_fails_when_schema_swift_or_js_fields_drift() -> None:

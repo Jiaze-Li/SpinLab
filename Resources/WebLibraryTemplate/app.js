@@ -41,8 +41,11 @@ function registerFeature(feature) {
 }
 
 function runFeatureHook(hook, base, args) {
-  const feature = features.find((item) => typeof item[hook] === "function");
-  return feature ? feature[hook](base, ...args) : base(...args);
+  const wrapped = features.reduce(
+    (next, item) => (typeof item[hook] === "function" ? (...callArgs) => item[hook](next, ...callArgs) : next),
+    base,
+  );
+  return wrapped(...args);
 }
 
 function byId(id) {
@@ -384,20 +387,23 @@ function baseAttachEvents() {
 
   els.metadataBody.addEventListener("click", (event) => {
     const button = event.target.closest("[data-note-action]");
-    if (!button) {
+    if (button) {
+      const action = button.dataset.noteAction;
+      if (action === "edit") {
+        enterNoteEditMode();
+        return;
+      }
+      if (action === "cancel") {
+        void cancelNoteEditMode();
+        return;
+      }
+      if (action === "save") {
+        void saveSelectedNote();
+      }
       return;
     }
-    const action = button.dataset.noteAction;
-    if (action === "edit") {
-      enterNoteEditMode();
-      return;
-    }
-    if (action === "cancel") {
-      cancelNoteEditMode();
-      return;
-    }
-    if (action === "save") {
-      void saveSelectedNote();
+    if (typeof handleNoteOutboxAction === "function") {
+      void handleNoteOutboxAction(event);
     }
   });
 
@@ -406,7 +412,11 @@ function baseAttachEvents() {
     if (!editor) {
       return;
     }
-    state.note.draft = editor.value;
+    if (typeof handleNoteEditorInput === "function") {
+      void handleNoteEditorInput(editor.value);
+    } else {
+      state.note.draft = editor.value;
+    }
   });
 
   function refilterSampleList() {
