@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:10:27.666Z",
+  "updatedAt": "2026-12-04T07:10:40.854Z",
   "task": {
     "id": "fix/test-write-lease-isolation",
     "branch": "fix/test-write-lease-isolation",
@@ -19,7 +19,14 @@
         "message": "Give write-lease tests their own lease so parallel suites cannot disturb them"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 265,
+      "state": "open",
+      "title": "fix(tests): isolate the write lease so parallel suites cannot disturb it",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/265",
+      "merged": false,
+      "updatedAt": "2026-12-04T07:10:28Z"
+    },
     "completed": null,
     "outcome": null
   }
