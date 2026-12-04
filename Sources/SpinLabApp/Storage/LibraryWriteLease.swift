@@ -14,7 +14,14 @@ import Foundation
 /// persistence boundaries call before touching disk. Paths outside the current Library are
 /// never affected.
 final class LibraryWriteLease: @unchecked Sendable {
-    static let shared = LibraryWriteLease()
+    /// The lease the app uses. It is one per process; `testScoped` is only ever bound by tests.
+    static var shared: LibraryWriteLease { testScoped ?? process }
+
+    /// Lets a test run against its own lease, so suites running in parallel (any test that builds
+    /// app state re-acquires the process lease) cannot change it underneath the test.
+    @TaskLocal static var testScoped: LibraryWriteLease?
+
+    private static let process = LibraryWriteLease()
 
     enum State: Equatable {
         /// No Library has been opened by this process yet.

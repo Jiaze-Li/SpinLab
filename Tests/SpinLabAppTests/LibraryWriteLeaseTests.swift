@@ -3,8 +3,8 @@ import Testing
 @testable import SpinLabApp
 
 /// Task 3: one local SpinLab process may write to a given Library; a second one is read-only.
-/// Serialized because the guard reads the process-wide `LibraryWriteLease.shared`.
-@Suite("Library single-writer lease", .serialized)
+/// Each test runs against its own `LibraryWriteLease.shared` (see `IsolatedWriteLeaseTrait`).
+@Suite("Library single-writer lease", .serialized, .isolatedWriteLease)
 struct LibraryWriteLeaseTests {
     private func makeTemp(_ name: String = "lease") throws -> URL {
         let url = FileManager.default.temporaryDirectory
@@ -40,6 +40,25 @@ struct LibraryWriteLeaseTests {
         let sample = makeSample(deletedAt: trashed ? Date() : nil)
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [sample.id], updatedAt: Date(), origin: "native")
         try store.createDrawer(for: sample, batch: batch, rootURL: lib)
+    }
+
+    @Test("the test's lease is not disturbed by other work re-acquiring the process lease")
+    func scopedLeaseIsNotDisturbed() async throws {
+        let lib = try makeTemp("lib")
+        defer { try? FileManager.default.removeItem(at: lib) }
+        #expect(LibraryWriteLease.shared.acquire(rootURL: lib) == .writable)
+        let session = LibraryWriteLease.shared.sessionID
+        // A detached task does not inherit the scope, like a test in another suite.
+        let sawScopedLease = await Task.detached {
+            let other = LibraryWriteLease.shared
+            let isScoped = LibraryWriteLease.testScoped != nil
+            _ = other.state
+            other.acquire(rootURL: nil)
+            return isScoped
+        }.value
+        #expect(!sawScopedLease)
+        #expect(LibraryWriteLease.shared.sessionID == session)
+        #expect(LibraryWriteLease.shared.holdsWritableLease(for: lib))
     }
 
     @Test("first instance is writable, second on same Library is read-only")
