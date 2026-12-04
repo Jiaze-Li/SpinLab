@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T08:36:56.869Z",
+  "updatedAt": "2026-12-04T08:37:04.620Z",
   "task": {
     "id": "docs/unify-deliver-reporting-authority",
     "branch": "docs/unify-deliver-reporting-authority",
@@ -46,7 +46,7 @@
       "title": "docs: unify user-facing reporting under Deliver",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/267",
       "merged": false,
-      "updatedAt": "2026-12-04T08:31:18Z"
+      "updatedAt": "2026-12-04T08:36:48Z"
     },
     "completed": null,
     "outcome": null
