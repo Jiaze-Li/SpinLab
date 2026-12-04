@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:08:30.280Z",
+  "updatedAt": "2026-12-04T13:08:41.915Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
@@ -8,15 +8,26 @@
     "task": "Development branch: refactor/controls-contract-efficiency",
     "started": "2026-12-04T20:23:18+08:00",
     "status": "In progress",
-    "current": "docs: define scoped efficiency implementation task",
+    "current": "Merge remote-tracking branch 'origin/main' into refactor/controls-contract-efficiency",
     "next": "按任务说明核查并缩短 GitHub 上架构检查的等待时间，PR 保持草稿。",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T21:08:02+08:00",
+        "text": "docs: define scoped efficiency implementation task"
+      }
+    ],
     "commits": [
       {
         "sha": "393e540ebdb36bfa7b35e56671a7d85a779b1e32",
         "branch": "refactor/controls-contract-efficiency",
         "timestamp": "2026-12-04T20:23:18+08:00",
         "message": "docs: define scoped efficiency implementation task"
+      },
+      {
+        "sha": "440574b955834351f9f3722346f580739daecf9b",
+        "branch": "refactor/controls-contract-efficiency",
+        "timestamp": "2026-12-04T21:08:02+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into refactor/controls-contract-efficiency"
       }
     ],
     "pr": {
