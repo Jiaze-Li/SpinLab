@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:24:48.941Z",
+  "updatedAt": "2026-12-04T13:28:47.738Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
@@ -8,12 +8,20 @@
     "task": "Development branch: refactor/controls-contract-efficiency",
     "started": "2026-12-04T20:23:18+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into refactor/controls-contract-efficiency",
+    "current": "Run the two real-layout test suites outside pull requests only",
     "next": "决定合并前保留哪些远端验证（建议只把两组真实布局测试移到合并后和每日运行），并确认是否推送重复扫描修复。",
     "history": [
       {
         "at": "2026-12-04T21:08:02+08:00",
         "text": "docs: define scoped efficiency implementation task"
+      },
+      {
+        "at": "2026-12-04T21:27:11+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into refactor/controls-contract-efficiency"
+      },
+      {
+        "at": "2026-12-04T21:28:34+08:00",
+        "text": "Stop the Controls Contract check from scanning the real source tree twice"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "refactor/controls-contract-efficiency",
         "timestamp": "2026-12-04T21:08:02+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into refactor/controls-contract-efficiency"
+      },
+      {
+        "sha": "e2cbf19bc609556bb06136c1c3a6e2155ca59462",
+        "branch": "refactor/controls-contract-efficiency",
+        "timestamp": "2026-12-04T21:27:11+08:00",
+        "message": "Stop the Controls Contract check from scanning the real source tree twice"
+      },
+      {
+        "sha": "9976b16aaba5378610a6537024b002b26bfa3cde",
+        "branch": "refactor/controls-contract-efficiency",
+        "timestamp": "2026-12-04T21:28:34+08:00",
+        "message": "Run the two real-layout test suites outside pull requests only"
       }
     ],
     "pr": {
