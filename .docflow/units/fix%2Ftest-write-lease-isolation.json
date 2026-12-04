@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:32:06.047Z",
+  "updatedAt": "2026-12-04T08:02:17.831Z",
   "task": {
     "id": "fix/test-write-lease-isolation",
     "branch": "fix/test-write-lease-isolation",
     "title": "fix/test-write-lease-isolation",
     "task": "Development branch: fix/test-write-lease-isolation",
     "started": "2026-12-04T15:01:48+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Stop the write-lease regression test from changing the shared process lease",
     "next": "请验收 PR #265 的偶发测试失败修复，通过后决定是否合并。",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 265,
-      "state": "open",
+      "state": "closed",
       "title": "fix(tests): isolate the write lease so parallel suites cannot disturb it",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/265",
-      "merged": false,
-      "updatedAt": "2026-12-04T07:20:10Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T08:02:07Z",
+      "closedAt": "2026-12-04T08:02:07Z",
+      "updatedAt": "2026-12-04T08:02:07Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T08:02:07Z",
+    "outcome": "Merged"
   }
 }
