@@ -12,6 +12,8 @@ on:
     paths:
       - 'Sources/**'
       - 'Tests/**'
+      - 'Package.swift'
+      - 'Package.resolved'
       - 'scripts/**'
       - 'specs/06_WORKBENCH_CONTROLS_UI.md'
       - '.github/workflows/controls-contract-guard.yml'
@@ -84,8 +86,18 @@ jobs:
         if: steps.changes.outputs.needs_build == 'true'
         run: ./scripts/check_controls_contract.sh
 
-      - name: Registry, planner and real-layout tests
+      # Pull requests leave out the two real-layout suites (ControlsSurfaceLayoutTests and
+      # ControlsSurfaceWorkflowTests). Pushes to main, the daily run and manual runs include
+      # them, as does the full `swift test`. Any event other than pull_request runs everything.
+      #
+      # The real-tree scan is the step above, so ControlsContractGuardTests (the same scan)
+      # is left to the full `swift test`. It must be skipped explicitly: it lives in
+      # ControlsContractRegistryTests.swift, so the filter on that name also matches it.
+      - name: Registry, planner, adapter and restore tests (real-layout tests outside pull requests)
         if: steps.changes.outputs.needs_build == 'true'
-        # The real-tree scan is the step above, so ControlsContractGuardTests (the same scan)
-        # is left to the full `swift test`.
-        run: swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests"
+        run: |
+          skip="ControlsContractGuardTests"
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            skip="$skip|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests"
+          fi
+          swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests" --skip "$skip"
