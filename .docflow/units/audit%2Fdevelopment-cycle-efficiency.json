@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T11:37:39.653Z",
+  "updatedAt": "2026-12-04T11:55:36.597Z",
   "task": {
     "id": "audit/development-cycle-efficiency",
     "branch": "audit/development-cycle-efficiency",
@@ -8,15 +8,56 @@
     "task": "Development branch: audit/development-cycle-efficiency",
     "started": "2026-12-04T19:37:26+08:00",
     "status": "In progress",
-    "current": "docs: define cross-repository development cycle audit",
+    "current": "State the audit's acceptance-overlap saving against total elapsed time",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T19:47:27+08:00",
+        "text": "docs: define cross-repository development cycle audit"
+      },
+      {
+        "at": "2026-12-04T19:48:50+08:00",
+        "text": "Merge main (test run cost record) into the audit branch"
+      },
+      {
+        "at": "2026-12-04T19:54:11+08:00",
+        "text": "Report where development cycle time goes and propose what to change"
+      },
+      {
+        "at": "2026-12-04T19:55:11+08:00",
+        "text": "Correct the audit's savings estimates and narrow its proposals after independent review"
+      }
+    ],
     "commits": [
       {
         "sha": "3b2966b8a819eed09ceb801df2dac5730187c2d8",
         "branch": "audit/development-cycle-efficiency",
         "timestamp": "2026-12-04T19:37:26+08:00",
         "message": "docs: define cross-repository development cycle audit"
+      },
+      {
+        "sha": "ffe82a59da294e9a8ba795c8bef2d0746d8b686c",
+        "branch": "audit/development-cycle-efficiency",
+        "timestamp": "2026-12-04T19:47:27+08:00",
+        "message": "Merge main (test run cost record) into the audit branch"
+      },
+      {
+        "sha": "d8111a184d0e95966c46b7efd60fe60eca77be5d",
+        "branch": "audit/development-cycle-efficiency",
+        "timestamp": "2026-12-04T19:48:50+08:00",
+        "message": "Report where development cycle time goes and propose what to change"
+      },
+      {
+        "sha": "621695fed1b564ce13ae4493505f73fc9cd6a68b",
+        "branch": "audit/development-cycle-efficiency",
+        "timestamp": "2026-12-04T19:54:11+08:00",
+        "message": "Correct the audit's savings estimates and narrow its proposals after independent review"
+      },
+      {
+        "sha": "0f583d7fce58fad4fbe0f39646c1bb2ff366449c",
+        "branch": "audit/development-cycle-efficiency",
+        "timestamp": "2026-12-04T19:55:11+08:00",
+        "message": "State the audit's acceptance-overlap saving against total elapsed time"
       }
     ],
     "pr": {
