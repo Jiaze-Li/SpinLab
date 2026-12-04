@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T10:58:53.019Z",
+  "updatedAt": "2026-12-04T11:01:00.070Z",
   "task": {
     "id": "chore/faster-tests-and-ci",
     "branch": "chore/faster-tests-and-ci",
     "title": "chore/faster-tests-and-ci",
     "task": "Development branch: chore/faster-tests-and-ci",
     "started": "2026-12-04T16:17:27+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Make the slow workbook fixture cheap and stop CI from rebuilding or rescanning needlessly",
     "next": "测试与 CI 提速的改动已通过审查，等 Jack 决定是否合并。",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 266,
-      "state": "open",
+      "state": "closed",
       "title": "chore(ci): faster workbook fixture, effective CI cache, no redundant guard work",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/266",
-      "merged": false,
-      "updatedAt": "2026-12-04T08:28:12Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T11:00:49Z",
+      "closedAt": "2026-12-04T11:00:49Z",
+      "updatedAt": "2026-12-04T11:00:49Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T11:00:49Z",
+    "outcome": "Merged"
   }
 }
