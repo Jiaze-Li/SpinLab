@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T06:56:21.330Z",
+  "updatedAt": "2026-12-04T07:26:06.090Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
@@ -9,7 +9,7 @@
     "started": "2026-12-03T21:48:27+08:00",
     "status": "In progress",
     "current": "Name the Sample deletion test after what it proves",
-    "next": "等待验收测量语义与映射基础这一步；通过后单独做已处理数据的安全更正功能。",
+    "next": "验收 #260 草稿，通过后进入正式审查，再推进下一阶段的安全更正功能",
     "history": [
       {
         "at": "2026-12-04T13:39:16+08:00",
