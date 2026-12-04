@@ -221,3 +221,23 @@ All tests run against **isolated synthetic Libraries** and **test D1 / local Wra
 - 权限与双版本兼容：手机不能 ACK，旧客户端和旧队列仍有安全消费路径；验证配套 PR 与主 PR 的兼容矩阵、部署及回滚清单。未经授权不操作真实 Library/D1、不改生产 Access 策略、不发布真实 Web、不执行 Task 11 迁移。
 - Phase 2 Result 与 Phase 3 Notes 不在本 PR：不新增其手机表单/业务写入、不迁移 Notes、不提前冻结 /api/note；公共运输合同保留未来接入能力，不为未接入消费者建设额外平台。§3 Result/Notes 专项验收留各自阶段，不能宣称已完成。
 - 按 AGENTS/Deliver 完成目标测试、全量 swift test、Web/D1 测试、相关守卫、版本 bump、构建及 required-actions；桌面 GUI 使用规定隔离环境。独立审查并报告最终精确 HEAD、配套 PR、故障验证、未验证项和收尾证据。保持 Draft 等人工验收，不自动 Ready 或合并。初始提交仅登记实施入口，不代表生产代码或验收完成。版本按最终代码与 AGENTS 规则确定（现有 v6.15.0，普通新增用户能力预计 minor v6.16.0）。
+
+
+## 6. Phase 2 实施入口（2026-12-03，Phase 1 已合并）
+
+本决策来自 Jack：Phase 1 主仓库 #258（merge `1244ac43`）与配套 Web-Library #2（merge `f7550bae`）均已合并，直接开启 Phase 2 Mobile Result 实施 Draft；不重新开展总体设计。以本文件 C1–C7、C9–C10、§2.5、§3 的适用验收及 Task 4/12、SKELETON、AGENTS、Deliver 为合同。Phase 1 生产部署和真机验收可以并行进行，但 Phase 2 的生产发布必须等待其通过；代码合并不代表生产部署成功。
+
+### 交付范围
+
+1. 核对 Phase 1 已合并的操作 envelope、IndexedDB draft/outbox、服务端状态与永久身份保留、Desktop pickup/held UI，以及 LibraryResultService 实际写入和 V2 路由。复用现有公共机制，不建立第二套 Result Catalog、队列、同步系统或科研写权威。
+2. 由 Desktop 正式 Catalog 和 Sample 磁盘权威生成一致的 Web Result 投影；发布全部有效 Definition（ID、名称、单位、限定条件）及各活跃 Sample 的当前值，保留数值精度、0 与未填写的区别、Library ID、稳定 Sample UID 与真实基线。不得依赖可能过期的 index 推断 Result，不能把损坏/不可读的 Catalog 当空表发布。保持 Growth、Search/Compare 和既有 Web 行为，不引入未经要求的 Result 搜索/统计功能。
+3. 在现有 Mobile Sample 详情加入 Results：读取同一 Catalog、查看已有值、直接填写有限数值、明确 Confirm/Replace/Clear；手机确认即人工确认，无冲突时 Desktop 自动正式入库。使用同一 draft/outbox、状态/回执与导出救援，草稿绑定 Library + Sample UID + Definition ID 及原始基线，目标切换不覆盖其他草稿，确认后锁定内容，重试保持原 ID/hash。对同槽多个在途编辑给出明确提示或按已批准合同处理，不能默默覆盖、重复执行或丢原始输入。
+4. Desktop 接入 resultSet：只接受目标 Library/V2 Sample UID/Definition ID 的一致绑定，核对当前数值与 Definition 的科研语义（名称/单位/限定等相关变化不得静默接受），在已有 LibraryResultService 正式写入边界下完成磁盘重读、单写租约、基线校验、有限值校验及 Trash 拦截（包括无 writeGuard 的直接调用）。正常提交无需桌面二次确认；旧基线、Definition 变化、目标无效等保留明确 held/拒绝原因，用户可查看原值和请求值，按现有约束确认或放弃。不得按时间戳猜测胜负。正式 Result 值及永久 appliedPhoneOps 身份须在同一次 sample.json 原子提交中保存；重放先核对已执行身份，写后 ACK 前崩溃、后续人工改值或永久删除/迁移不得导致重复写入、错误 ACK 或复活对象。所有相关 Sample 编辑、Registry、Trash/Restore、迁移/备份路径必须保留永久身份或等效恢复保护。现有 AHE/Workbench 显式赋值继续复用唯一权威，不改科研算法。
+5. V2/稳定 Sample UID 路径优先；不建设长期 V1 fallback，不执行 Task 11 正式迁移。V1 现有桌面 Result、Mobile New Sample 及 Phase 1 行为保持，若生产库仍为 V1，明确展示 Mobile Result 尚不可用/需迁移，不创建虚假的 UID 或跨库映射。Phase 3 Notes、历史 D1 notes 迁移及旧 note API 下线不在范围。若确需 Web-Library 配套改动，建立关联 Draft 并作为同一 Phase 2 交付单元；先核对已有 /api/ops 对 resultSet 的支持，不为形式创建额外 PR。
+
+### 验收与交付
+
+- 在隔离合成 V2 Library + 测试 D1/服务环境进行真实 Mobile 浏览器 → HTTP → Swift Desktop 正式写入 → 磁盘重读 → 手机明确回执闭环，不以直接伪造 ACK 代替正式入库；验证用户新建 Definition 后发布出现对应手机槽位、样品 A/B 隔离、0/空/有限数值、修改与清空、同值重试、重启读回、离线关闭重开及草稿恢复。
+- 故障测试：同一请求丢响应/重复点击/重放、同 ID 异 hash、错误 Library/Sample/Definition、过期数值和定义、跨槽/跨库草稿、切库竞态、Trash/删除、写后 ACK 前崩溃、后续人工改值后的旧操作重放、永久回执保留与迁移路径；失败不覆盖、不丢记录、不假报已保存。真实 GUI 使用规定隔离环境，若工具或真机不可用据实记录，不将替代测试宣称为真机/生产验证。
+- 全量 Swift、Web/Python 与相关云端测试，Phase 1 New Sample/Growth 及现有 Desktop Result/AHE 回归，AGENTS 规定守卫、构建、required-actions 与 Deliver 独立审查；报告两个仓库（如有配套）的精确 HEAD、实际测试及未验证项。按实际改动和版本规则在交付时 bump（当前 v6.16.0，预计 minor v6.17.0）。
+- 仅实施与隔离验证；不修改真实 Library/D1、不生产发布、不改生产 Access、不执行 Notes/Task 11 真实迁移；生产部署与真机验收作为独立工作，保持本 PR Draft 待人工验收，不自动 Ready 或合并。初始提交仅登记实施入口，不代表生产代码已完成。

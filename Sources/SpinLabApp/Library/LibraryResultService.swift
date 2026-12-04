@@ -57,6 +57,8 @@ enum LibraryResultError: LocalizedError, Equatable {
     case libraryChanged(String)
     /// The Workbench input does not map to exactly one assignable Sample.
     case targetUnavailable(String)
+    /// An incoming phone operation ID was already applied with a different operation hash.
+    case phoneOperationHashMismatch
 
     var errorDescription: String? {
         switch self {
@@ -88,6 +90,8 @@ enum LibraryResultError: LocalizedError, Equatable {
             return reason
         case let .libraryChanged(reason):
             return "The Library changed since you opened the panel (\(reason)). Nothing was written; please confirm again."
+        case .phoneOperationHashMismatch:
+            return "Operation ID was already applied to this Sample with a different hash."
         }
     }
 }
@@ -278,7 +282,8 @@ struct LibraryResultService {
         expectedCurrent: Double?,
         now: Date = Date(),
         rootURL: URL,
-        writeGuard: ResultWriteGuard? = nil
+        writeGuard: ResultWriteGuard? = nil,
+        phoneOp: AppliedPhoneOperation? = nil
     ) throws -> LibrarySample {
         if let newValue, !newValue.isFinite { throw LibraryResultError.invalidValue }
         Self.writeSerialisation.lock()
@@ -306,8 +311,16 @@ struct LibraryResultService {
             throw LibraryResultError.sampleUnreadable(error.localizedDescription)
         }
         guard disk.id == sample.id else { throw LibraryResultError.sampleUnreadable("sample id mismatch") }
+        if let phoneOp,
+           let recorded = disk.appliedPhoneOps?.first(where: { $0.operationId == phoneOp.operationId }) {
+            guard recorded.operationHash == phoneOp.operationHash else {
+                throw LibraryResultError.phoneOperationHashMismatch
+            }
+            // Idempotent replay: return existing disk sample without overwriting newer manual edits.
+            return disk
+        }
+        guard disk.deletedAt == nil else { throw LibraryResultError.sampleInTrash }
         if let writeGuard {
-            guard disk.deletedAt == nil else { throw LibraryResultError.sampleInTrash }
             guard disk.batchId == writeGuard.targetBatchID, !writeGuard.targetBatchID.isEmpty else {
                 throw LibraryResultError.libraryChanged("target Sample identity")
             }
@@ -324,10 +337,39 @@ struct LibraryResultService {
             results.removeValue(forKey: definitionID)
         }
         disk.results = results.isEmpty ? nil : results
+        if let phoneOp {
+            var ops = disk.appliedPhoneOps ?? []
+            ops.append(phoneOp)
+            disk.appliedPhoneOps = ops
+        }
         try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
         libraryStore.invalidateNodeCache(at: sampleURL)
         libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
         return disk
+    }
+
+    func markPhoneOpCloudAcked(
+        sample: LibrarySample,
+        operationId: String,
+        ackedAt: Date = Date(),
+        rootURL: URL
+    ) throws {
+        Self.writeSerialisation.lock()
+        defer { Self.writeSerialisation.unlock() }
+
+        let sampleURL = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
+        let sampleJSONURL = sampleURL.appending(path: "sample.json")
+        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
+        let data = try Data(contentsOf: sampleJSONURL)
+        var disk = try Self.makeDecoder().decode(LibrarySample.self, from: data)
+        guard var ops = disk.appliedPhoneOps,
+              let index = ops.firstIndex(where: { $0.operationId == operationId }) else { return }
+        if ops[index].cloudAckedAt != nil { return }
+        ops[index].cloudAckedAt = ackedAt
+        disk.appliedPhoneOps = ops
+        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
+        libraryStore.invalidateNodeCache(at: sampleURL)
+        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
     }
 
     /// Resolves the Sample a Workbench input belongs to by reading its formal V1 `sample.json` from disk
@@ -481,7 +523,7 @@ struct LibraryResultService {
         return squash(name) + "|" + squash(qualifier)
     }
 
-    private static func makeDecoder() -> JSONDecoder {
+    static func makeDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
