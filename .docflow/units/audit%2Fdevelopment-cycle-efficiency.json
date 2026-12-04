@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T11:37:36.846Z",
+  "updatedAt": "2026-12-04T11:37:39.653Z",
   "task": {
     "id": "audit/development-cycle-efficiency",
     "branch": "audit/development-cycle-efficiency",
@@ -19,7 +19,14 @@
         "message": "docs: define cross-repository development cycle audit"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 268,
+      "state": "open",
+      "title": "audit: end-to-end development cycle across SpinLab, Deliver and pr-bot",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/268",
+      "merged": false,
+      "updatedAt": "2026-12-04T11:37:29Z"
+    },
     "completed": null,
     "outcome": null
   }
