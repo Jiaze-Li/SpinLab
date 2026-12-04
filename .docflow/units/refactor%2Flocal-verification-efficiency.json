@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:06:13.438Z",
+  "updatedAt": "2026-12-04T13:06:31.612Z",
   "task": {
     "id": "refactor/local-verification-efficiency",
     "branch": "refactor/local-verification-efficiency",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T20:23:09+08:00",
     "status": "Completed",
     "current": "Do not trust the source commit of an app built with uncommitted changes",
-    "next": "审查已通过，等 Jack 决定是否合并 PR 269。",
+    "next": "",
     "history": [
       {
         "at": "2026-12-04T20:38:24+08:00",
