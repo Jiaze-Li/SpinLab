@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T10:57:14.131Z",
+  "updatedAt": "2026-12-04T11:42:16.066Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
     "title": "docs/test-run-time-record",
     "task": "Development branch: docs/test-run-time-record",
     "started": "2026-12-04T15:04:24+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "docs(testing): retain concise measurement record and efficiency principles",
     "next": "验收并合并测试耗时实测记录",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 264,
-      "state": "open",
+      "state": "closed",
       "title": "docs(testing): record test run time and optimization candidates",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/264",
-      "merged": false,
-      "updatedAt": "2026-12-04T10:57:02Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T11:41:57Z",
+      "closedAt": "2026-12-04T11:41:57Z",
+      "updatedAt": "2026-12-04T11:41:57Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T11:41:57Z",
+    "outcome": "Merged"
   }
 }
