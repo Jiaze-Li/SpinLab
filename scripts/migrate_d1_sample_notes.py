@@ -110,6 +110,21 @@ def load_backup_rows(backup_path: Path) -> tuple[list[dict[str, str]], str]:
             "(requires frozen=true, drained=true, in_flight_writes=0)."
         )
     rows = data["rows"]
+    declared_count = data.get("rowCount")
+    if isinstance(declared_count, bool) or not isinstance(declared_count, int) or declared_count != len(rows):
+        raise RuntimeError(
+            f"Backup {backup_path} rowCount integrity check failed: "
+            f"declared rowCount={declared_count!r}, actual len(rows)={len(rows)}."
+        )
+    if "rowsSha256" in data:
+        expected_sha = sha256_bytes(
+            json.dumps(rows, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        )
+        if data.get("rowsSha256") != expected_sha:
+            raise RuntimeError(
+                f"Backup {backup_path} rowsSha256 integrity check failed: "
+                f"declared={data.get('rowsSha256')!r}, computed={expected_sha!r}."
+            )
     normalized_rows: list[dict[str, str]] = []
     for row in rows:
         if not isinstance(row, dict) or not isinstance(row.get("sample_id"), str) or not isinstance(row.get("note_text"), str):

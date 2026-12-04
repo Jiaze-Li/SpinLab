@@ -144,9 +144,42 @@ def test_freeze_first_lossless_d1_migration(tmp_path: Path) -> None:
 
     # Unfrozen backup JSON is rejected
     unfrozen_backup = tmp_path / "unfrozen.json"
-    unfrozen_backup.write_text(json.dumps({"rows": [], "frozen": False, "drained": True}), encoding="utf-8")
+    unfrozen_backup.write_text(json.dumps({"rows": [], "frozen": False, "drained": True, "rowCount": 0}), encoding="utf-8")
     with pytest.raises(RuntimeError, match="freeze"):
         migrator.reconcile_and_optionally_apply(library_root=lib, backup_path=unfrozen_backup)
+
+    # Backup missing rowCount or with mismatched rowCount / rowsSha256 is rejected even if frozen=True
+    missing_count_backup = tmp_path / "missing_count.json"
+    missing_count_backup.write_text(json.dumps({"rows": [], "frozen": True, "drained": True}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="rowCount"):
+        migrator.reconcile_and_optionally_apply(library_root=lib, backup_path=missing_count_backup)
+
+    mismatch_count_backup = tmp_path / "mismatch_count.json"
+    mismatch_count_backup.write_text(
+        json.dumps({
+            "rows": [{"sample_id": "smp_1", "note_text": "x", "updated_at": ""}],
+            "frozen": True,
+            "drained": True,
+            "rowCount": 99,
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="rowCount"):
+        migrator.reconcile_and_optionally_apply(library_root=lib, backup_path=mismatch_count_backup)
+
+    bad_sha_backup = tmp_path / "bad_sha.json"
+    bad_sha_backup.write_text(
+        json.dumps({
+            "rows": [{"sample_id": "smp_1", "note_text": "x", "updated_at": ""}],
+            "frozen": True,
+            "drained": True,
+            "rowCount": 1,
+            "rowsSha256": "sha256:0000",
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="rowsSha256"):
+        migrator.reconcile_and_optionally_apply(library_root=lib, backup_path=bad_sha_backup)
 
     # Dry-run does not mutate sample.json; unverified source stays in unverifiedSources
     dry_report = migrator.reconcile_and_optionally_apply(
