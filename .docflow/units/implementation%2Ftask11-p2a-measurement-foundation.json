@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T05:40:38.593Z",
+  "updatedAt": "2026-12-04T06:44:59.177Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p2a-measurement-foundation",
     "started": "2026-12-03T21:48:27+08:00",
     "status": "In progress",
-    "current": "docs(p2): align staged delivery and correction prerequisites",
+    "current": "Name the Sample deletion test after what it proves",
     "next": "",
     "history": [
       {
@@ -18,6 +18,22 @@
       {
         "at": "2026-12-04T13:40:26+08:00",
         "text": "docs(p2a): approve temporary context lock and split correction"
+      },
+      {
+        "at": "2026-12-04T13:44:37+08:00",
+        "text": "docs(p2): align staged delivery and correction prerequisites"
+      },
+      {
+        "at": "2026-12-04T14:18:13+08:00",
+        "text": "Merge main (v6.18.0) into the Task 11 P2a implementation branch"
+      },
+      {
+        "at": "2026-12-04T14:30:18+08:00",
+        "text": "Add mapping-based measurement standardization and lock science context once a dataset exists"
+      },
+      {
+        "at": "2026-12-04T14:31:11+08:00",
+        "text": "Refuse late retries of superseded mappings and keep phase columns out of amplitude queries"
       }
     ],
     "commits": [
@@ -38,6 +54,30 @@
         "branch": "implementation/task11-p2a-measurement-foundation",
         "timestamp": "2026-12-04T13:40:26+08:00",
         "message": "docs(p2): align staged delivery and correction prerequisites"
+      },
+      {
+        "sha": "cfcf8028c57b174e61ba9c24c05ddc375ca664ea",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T13:44:37+08:00",
+        "message": "Merge main (v6.18.0) into the Task 11 P2a implementation branch"
+      },
+      {
+        "sha": "648a8ae500e24cc38ef20ad947cad18317d94f6a",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T14:18:13+08:00",
+        "message": "Add mapping-based measurement standardization and lock science context once a dataset exists"
+      },
+      {
+        "sha": "efde83fbfab8b5165dc69e85009df71f509e0d40",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T14:30:18+08:00",
+        "message": "Refuse late retries of superseded mappings and keep phase columns out of amplitude queries"
+      },
+      {
+        "sha": "d8c939551f8843444db978eeee5ffce36c5dac58",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T14:31:11+08:00",
+        "message": "Name the Sample deletion test after what it proves"
       }
     ],
     "pr": {
