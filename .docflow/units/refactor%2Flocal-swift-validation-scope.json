@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T13:55:34.114Z",
+  "task": {
+    "id": "refactor/local-swift-validation-scope",
+    "branch": "refactor/local-swift-validation-scope",
+    "title": "refactor/local-swift-validation-scope",
+    "task": "Development branch: refactor/local-swift-validation-scope",
+    "started": "2026-12-04T21:55:23+08:00",
+    "status": "In progress",
+    "current": "docs: scope local Swift regression validation",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "abb7be6f0d9910f31711afcd57c05f0752bd80a0",
+        "branch": "refactor/local-swift-validation-scope",
+        "timestamp": "2026-12-04T21:55:23+08:00",
+        "message": "docs: scope local Swift regression validation"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
