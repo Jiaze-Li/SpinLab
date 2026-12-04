@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:23:21.254Z",
+  "updatedAt": "2026-12-04T12:42:28.269Z",
   "task": {
     "id": "refactor/local-verification-efficiency",
     "branch": "refactor/local-verification-efficiency",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T20:23:09+08:00",
     "status": "In progress",
     "current": "docs: define scoped efficiency implementation task",
-    "next": "",
+    "next": "等 Jack 验收 PR 269 的桌面重建判定改动，通过后开始审查。",
     "history": [],
     "commits": [
       {
