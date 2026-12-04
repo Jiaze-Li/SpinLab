@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T05:39:32.520Z",
+  "updatedAt": "2026-12-04T05:40:35.191Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
@@ -8,12 +8,16 @@
     "task": "Development branch: implementation/task11-p2a-measurement-foundation",
     "started": "2026-12-03T21:48:27+08:00",
     "status": "In progress",
-    "current": "docs(p2a): approve temporary context lock and split correction",
+    "current": "docs(p2): align staged delivery and correction prerequisites",
     "next": "",
     "history": [
       {
         "at": "2026-12-04T13:39:16+08:00",
         "text": "docs(task11-p2a): dispatch measurement foundation implementation"
+      },
+      {
+        "at": "2026-12-04T13:40:26+08:00",
+        "text": "docs(p2a): approve temporary context lock and split correction"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "implementation/task11-p2a-measurement-foundation",
         "timestamp": "2026-12-04T13:39:16+08:00",
         "message": "docs(p2a): approve temporary context lock and split correction"
+      },
+      {
+        "sha": "d0dfa387f42563d7e36eb497fa284f639a2663f7",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T13:40:26+08:00",
+        "message": "docs(p2): align staged delivery and correction prerequisites"
       }
     ],
     "pr": {
