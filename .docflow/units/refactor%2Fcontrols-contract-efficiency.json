@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:08:41.915Z",
+  "updatedAt": "2026-12-04T13:24:48.941Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T20:23:18+08:00",
     "status": "In progress",
     "current": "Merge remote-tracking branch 'origin/main' into refactor/controls-contract-efficiency",
-    "next": "按任务说明核查并缩短 GitHub 上架构检查的等待时间，PR 保持草稿。",
+    "next": "决定合并前保留哪些远端验证（建议只把两组真实布局测试移到合并后和每日运行），并确认是否推送重复扫描修复。",
     "history": [
       {
         "at": "2026-12-04T21:08:02+08:00",
