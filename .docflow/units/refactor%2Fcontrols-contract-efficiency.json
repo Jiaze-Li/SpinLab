@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:23:28.109Z",
+  "updatedAt": "2026-12-04T12:23:32.686Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
@@ -19,7 +19,14 @@
         "message": "docs: define scoped efficiency implementation task"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 270,
+      "state": "open",
+      "title": "refactor(ci): reduce Controls Contract critical-path cost",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/270",
+      "merged": false,
+      "updatedAt": "2026-12-04T12:23:21Z"
+    },
     "completed": null,
     "outcome": null
   }
