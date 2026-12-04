@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T15:20:35.504Z",
+  "updatedAt": "2026-12-04T15:52:26.012Z",
   "task": {
     "id": "implementation/task11-p2a2-dataset-correction",
     "branch": "implementation/task11-p2a2-dataset-correction",
@@ -8,15 +8,26 @@
     "task": "Development branch: implementation/task11-p2a2-dataset-correction",
     "started": "2026-12-04T23:20:06+08:00",
     "status": "In progress",
-    "current": "docs(task11-p2a-2): dispatch safe dataset correction implementation",
+    "current": "Allow safe in-place correction of a standardized dataset's scientific information",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T23:42:43+08:00",
+        "text": "docs(task11-p2a-2): dispatch safe dataset correction implementation"
+      }
+    ],
     "commits": [
       {
         "sha": "85c1719c2a78d64d7a984ed8c5728caaf51faad1",
         "branch": "implementation/task11-p2a2-dataset-correction",
         "timestamp": "2026-12-04T23:20:06+08:00",
         "message": "docs(task11-p2a-2): dispatch safe dataset correction implementation"
+      },
+      {
+        "sha": "8788c757c0d4a1374c6f3533d0b4301d138d855b",
+        "branch": "implementation/task11-p2a2-dataset-correction",
+        "timestamp": "2026-12-04T23:42:43+08:00",
+        "message": "Allow safe in-place correction of a standardized dataset's scientific information"
       }
     ],
     "pr": {
