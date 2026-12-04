@@ -87,5 +87,6 @@ jobs:
       - name: Registry, planner and real-layout tests
         if: steps.changes.outputs.needs_build == 'true'
         # The real-tree scan is the step above, so ControlsContractGuardTests (the same scan)
-        # is left to the full `swift test`.
-        run: swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests"
+        # is left to the full `swift test`. It must be skipped explicitly: it lives in
+        # ControlsContractRegistryTests.swift, so the filter on that name also matches it.
+        run: swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests" --skip "ControlsContractGuardTests"
