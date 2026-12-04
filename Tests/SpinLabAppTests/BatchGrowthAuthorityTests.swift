@@ -165,21 +165,28 @@ struct BatchGrowthAuthorityTests {
             return
         }
 
-        // First display joins legacy purpose/note without writing sample.notes to disk
-        #expect(created.notes == nil)
-        #expect(created.initialDisplayNotes == "Test interface\nAnnealed 30 min")
+        // Phase 3 §7.1: New Sample initializes formal sample.notes directly without double-writing metadata["note"],
+        // while keeping metadata["purpose"] independent.
+        #expect(created.notes == "Annealed 30 min")
+        #expect(created.initialDisplayNotes == "Annealed 30 min")
+        #expect(created.metadata["purpose"] == "Test interface")
+        #expect(created.metadata["note"] == nil)
 
-        // Saving edited notes writes sample.notes while keeping legacy metadata intact
-        var edited = created
-        edited.notes = "Updated user note"
-        try store.updateSample(edited, rootURL: root, changeSource: "manual_edit")
+        // Saving edited notes goes through LibraryNoteService while keeping purpose metadata intact
+        let noteService = LibraryNoteService(libraryStore: store)
+        _ = try noteService.setNote(
+            sample: created,
+            newNotes: "Updated user note",
+            expectedNotesHash: LibraryNoteService.notesHash(for: created.initialDisplayNotes),
+            rootURL: root
+        )
 
         let reloaded = try store.readOnlyCompleteIndex(rootURL: root)
         let found = try #require(reloaded.samples.first(where: { $0.id == "smp_b001" }))
         #expect(found.notes == "Updated user note")
         #expect(found.initialDisplayNotes == "Updated user note")
         #expect(found.metadata["purpose"] == "Test interface")
-        #expect(found.metadata["note"] == "Annealed 30 min")
+        #expect(found.metadata["note"] == nil)
     }
 
     @Test("Legacy V1 batch-vs-sample numeric conflict is reported without auto-picking a side")

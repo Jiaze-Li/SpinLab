@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -230,6 +231,26 @@ def load_result_catalog(library_root: Path) -> dict[str, Any]:
     return {"version": version, "definitions": definitions}
 
 
+def _resolve_disk_notes(sample: dict[str, Any], sample_path: Path) -> dict[str, str]:
+    """Resolves formal `notes` (or legacy `metadata["note"]` when `notes` is absent) and its SHA-256 hash."""
+    raw_notes = sample.get("notes")
+    if raw_notes is not None:
+        if not isinstance(raw_notes, str):
+            raise RuntimeError(f"Sample 'notes' must be a string ({sample_path})")
+        resolved = raw_notes.replace("\r\n", "\n")
+    else:
+        meta = sample.get("metadata")
+        raw_meta_note = meta.get("note") if isinstance(meta, dict) else None
+        if raw_meta_note is not None and not isinstance(raw_meta_note, str):
+            raw_meta_note = str(raw_meta_note)
+        resolved = raw_meta_note.strip().replace("\r\n", "\n") if isinstance(raw_meta_note, str) else ""
+    digest = hashlib.sha256(resolved.encode("utf-8")).hexdigest()
+    return {
+        "notes": resolved,
+        "notesHash": f"sha256:{digest}",
+    }
+
+
 def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[str, dict[str, Any]]:
     """Reads authoritative `sampleUID` and `results` directly from disk `sample.json` files."""
     if layout_version == 2:
@@ -272,6 +293,7 @@ def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[st
         record = {
             "sampleUID": sample_uid,
             "results": normalized_results,
+            **_resolve_disk_notes(sample, sample_path),
         }
         if sample_uid:
             by_key[sample_uid] = record
@@ -319,8 +341,12 @@ def build_library_export(
                 if disk_entry["sampleUID"] is not None:
                     sample["sampleUID"] = disk_entry["sampleUID"]
                 sample["results"] = disk_entry["results"]
+                sample["notes"] = disk_entry["notes"]
+                sample["notesHash"] = disk_entry["notesHash"]
             else:
                 sample.pop("results", None)
+                sample.pop("notes", None)
+                sample.pop("notesHash", None)
         samples.append(sample)
 
     batch_ids = gather_string_list(batch.get("id", "") for batch in batches if batch.get("id"))

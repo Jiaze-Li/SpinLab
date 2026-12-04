@@ -217,7 +217,7 @@ struct PhoneResultApplier {
     }
 }
 
-private extension AnyCodableValue {
+extension AnyCodableValue {
     var stringValue: String? {
         if case let .string(value) = self { return value }
         return nil

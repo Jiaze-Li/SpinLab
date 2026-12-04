@@ -22,10 +22,14 @@ struct PhoneHeldSubmissionsSheetView: View {
     @Environment(SpinLabAppState.self) private var appState
     @Binding var isPresented: Bool
     @State private var confirmProblem: String?
+    @State private var noteMergeDrafts: [String: String] = [:]
 
     private func title(_ held: HeldPhoneSubmission) -> String {
         if let result = held.resultDetail {
             return "Result · \(result.sampleDisplayName) · \(result.definitionLabel)"
+        }
+        if let note = held.noteDetail {
+            return "Note · \(note.sampleDisplayName)"
         }
         switch held.envelope.kind {
         case .newSample: return "New Sample · \(held.envelope.batch)"
@@ -64,6 +68,42 @@ struct PhoneHeldSubmissionsSheetView: View {
                                 Text("Sample: \(result.sampleUID) · Current: \(formatResultValue(result.currentValue, unit: result.unit)) · Phone baseline: \(formatResultValue(result.baselineValue, unit: result.phoneUnit)) · Requested: \(formatResultValue(result.requestedValue, unit: result.phoneUnit))")
                                     .font(WorkbenchUIStyle.controlHintFont)
                                     .fixedSize(horizontal: false, vertical: true)
+                            } else if let note = held.noteDetail {
+                                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                                    Text("Sample: \(note.sampleUID)")
+                                        .font(WorkbenchUIStyle.controlHintFont)
+                                    Text("Desktop current: \(note.currentNotes.isEmpty ? "(empty)" : note.currentNotes)")
+                                        .font(WorkbenchUIStyle.controlHintFont)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text("Phone requested: \(note.requestedNotes.isEmpty ? "(empty)" : note.requestedNotes)")
+                                        .font(WorkbenchUIStyle.controlHintFont)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    if held.reason.isConfirmable {
+                                        HStack(spacing: AppSpacing.md) {
+                                            Button("Use Phone") {
+                                                noteMergeDrafts[held.submissionId] = note.requestedNotes
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .controlSize(.small)
+                                            Button("Use Desktop") {
+                                                noteMergeDrafts[held.submissionId] = note.currentNotes
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .controlSize(.small)
+                                        }
+                                        TextField(
+                                            "Final merged note",
+                                            text: Binding(
+                                                get: { noteMergeDrafts[held.submissionId] ?? note.requestedNotes },
+                                                set: { noteMergeDrafts[held.submissionId] = $0 }
+                                            ),
+                                            axis: .vertical
+                                        )
+                                        .textFieldStyle(.roundedBorder)
+                                        .lineLimit(2...5)
+                                        .accessibilityIdentifier("PhoneHeld.NoteMerge.\(held.submissionId)")
+                                    }
+                                }
                             } else {
                                 Text(held.envelope.growth.keys.sorted().map { "\($0): \(held.envelope.growth[$0] ?? "")" }.joined(separator: " · "))
                                     .font(WorkbenchUIStyle.controlHintFont)
@@ -73,7 +113,10 @@ struct PhoneHeldSubmissionsSheetView: View {
                                 Button("Discard", role: .destructive) { appState.discardHeldPhoneSubmission(held) }
                                     .accessibilityIdentifier("PhoneHeld.Discard.\(held.submissionId)")
                                 if held.reason.isConfirmable {
-                                    Button("Confirm and apply") { confirmProblem = appState.confirmHeldPhoneSubmission(held) }
+                                    Button("Confirm and apply") {
+                                        let merged = held.noteDetail.map { noteMergeDrafts[held.submissionId] ?? $0.requestedNotes }
+                                        confirmProblem = appState.confirmHeldPhoneSubmission(held, mergedNotes: merged)
+                                    }
                                         .buttonStyle(.borderedProminent)
                                         .accessibilityIdentifier("PhoneHeld.Confirm.\(held.submissionId)")
                                 }

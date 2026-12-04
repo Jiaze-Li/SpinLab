@@ -30,6 +30,7 @@ struct CreateNativeSampleSheetView: View {
     @State private var hasAttenuator: Bool = false
     @State private var rheedTexts: [String: String] = [:]
     @State private var showsRheed: Bool = false
+    @State private var noteText: String = ""
     @State private var errorMessage: String? = nil
     /// V2 Libraries: the first Growth is a dynamic form (Tag Dictionary + Growth Type), one operation per form.
     @State private var growthTypeID: String = GrowthTypeID.pld
@@ -349,6 +350,17 @@ struct CreateNativeSampleSheetView: View {
                 }
                 }
 
+                GroupBox {
+                    TextField("Optional note for this sample", text: $noteText, axis: .vertical)
+                        .textFieldStyle(.roundedBorder)
+                        .lineLimit(2...5)
+                        .padding(AppSpacing.md)
+                        .accessibilityIdentifier("CreateSampleSheet.NoteField")
+                } label: {
+                    Text("Note")
+                        .font(AppFontScale.groupHeader)
+                }
+
                 // Error banner if any
                 if let error = errorMessage {
                     HStack(alignment: .top, spacing: AppSpacing.md) {
@@ -471,6 +483,7 @@ struct CreateNativeSampleSheetView: View {
         fields.substrateMaterial = first.material
         fields.substrateOrientation = first.orientation
         fields.extraSubstrates = substrateRows.dropFirst().map(resolvedSubstrate)
+        fields.note = noteText
         let drafts: [CreateNativeSampleDraft]
         switch fields.makeSubstrateOnlyDrafts(sampleUID: pendingSampleUID, choices: substrateChoices) {
         case let .success(made): drafts = made
@@ -648,6 +661,7 @@ struct CreateNativeSampleSheetView: View {
         fields.substrateMaterial = first.material
         fields.substrateOrientation = first.orientation
         fields.extraSubstrates = substrateRows.dropFirst().map(resolvedSubstrate)
+        fields.note = noteText
         return fields
     }
 

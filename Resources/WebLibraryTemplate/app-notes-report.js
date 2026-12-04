@@ -98,10 +98,6 @@ function isEmptyMetadataValue(value) {
   return false;
 }
 
-function noteApiUrl(sampleId) {
-  return `./api/note?sample_id=${encodeURIComponent(sampleId)}`;
-}
-
 function clearNoteSavedTimer() {
   if (state.note.savedTimer) {
     window.clearTimeout(state.note.savedTimer);
@@ -109,7 +105,106 @@ function clearNoteSavedTimer() {
   }
 }
 
-function resetNoteState(sampleId, status = "loading") {
+function normalizeNoteText(text) {
+  return String(text ?? "").replace(/\r\n/g, "\n");
+}
+
+function noteStoreApi() {
+  return window.SpinLabMobileStore || null;
+}
+
+function noteDraftKey(libraryId, sampleUID) {
+  return `note:${libraryId || ""}:${sampleUID || ""}`;
+}
+
+function currentSampleNotes(sample) {
+  if (!sample) return "";
+  if (typeof sample.notes === "string") return normalizeNoteText(sample.notes);
+  const legacy = sample.metadata?.note;
+  return typeof legacy === "string" ? normalizeNoteText(legacy.trim()) : "";
+}
+
+function currentSampleNotesHash(sample) {
+  if (typeof sample?.notesHash === "string" && /^sha256:[0-9a-f]{64}$/.test(sample.notesHash)) {
+    return sample.notesHash;
+  }
+  return null;
+}
+
+const noteDraftCache = new Map(); // key -> { text, baseline, loaded }
+let noteOutboxItems = [];
+let notePollTimer = null;
+let noteRescuePayload = null;
+
+function noteOutboxForSample(libraryId, sampleUID) {
+  return noteOutboxItems.filter(
+    (item) =>
+      item.kind === "noteSet" &&
+      item.target_library_id === libraryId &&
+      item.target?.sample_uid === sampleUID,
+  );
+}
+
+function allNoteOutbox() {
+  return noteOutboxItems.filter((item) => item.kind === "noteSet");
+}
+
+function ensureNotePolling() {
+  if (notePollTimer) return;
+  notePollTimer = setInterval(() => {
+    const hasInFlight = noteOutboxItems.some(
+      (item) => item.kind === "noteSet" && (item.status === "accepted" || item.status === "held"),
+    );
+    if (!hasInFlight) {
+      clearInterval(notePollTimer);
+      notePollTimer = null;
+      return;
+    }
+    void refreshNoteOutboxAndPoll({ skipRenderIfEditing: true });
+  }, 5000);
+}
+
+async function refreshNoteOutboxAndPoll({ skipRenderIfEditing = false } = {}) {
+  const store = noteStoreApi();
+  if (!store) return;
+  try {
+    noteOutboxItems = await store.pollStatuses();
+  } catch {
+    try {
+      noteOutboxItems = await store.listOutbox();
+    } catch {
+      noteOutboxItems = [];
+    }
+  }
+  if (noteOutboxItems.some((item) => item.kind === "noteSet" && (item.status === "accepted" || item.status === "held"))) {
+    ensureNotePolling();
+  }
+  if (!(skipRenderIfEditing && state.note.editing)) {
+    renderMetadata();
+  }
+}
+
+function renderNoteOutboxRow(item) {
+  const store = noteStoreApi();
+  const label = store ? store.statusLabel(item) : item.status;
+  const canRetry = item.status === "local_confirmed";
+  const canDismiss = item.status === "applied" || item.status === "rejected" || item.status === "discarded";
+  const needsRescue =
+    item.status === "local_confirmed" || item.status === "conflict" || item.status === "held" || item.status === "rejected";
+  return `
+    <div class="result-outbox-item result-status-${escapeHtml(item.status)}" data-note-op-id="${escapeHtml(item.operation_id)}">
+      <div class="result-outbox-summary">${escapeHtml(item.summary || "Note update")}</div>
+      <div class="result-outbox-status">${escapeHtml(label)}</div>
+      <div class="result-outbox-actions">
+        ${canRetry ? `<button type="button" class="action-button action-button-secondary" data-note-retry="${escapeHtml(item.operation_id)}">Retry</button>` : ""}
+        ${needsRescue ? `<button type="button" class="action-button action-button-secondary" data-note-export="${escapeHtml(item.operation_id)}">Export JSON</button>` : ""}
+        ${canDismiss ? `<button type="button" class="action-button action-button-secondary" data-note-dismiss="${escapeHtml(item.operation_id)}">Dismiss</button>` : ""}
+      </div>
+    </div>
+  `;
+}
+
+function resetNoteState(sampleId, status = "ready") {
   clearNoteSavedTimer();
   state.note.sampleId = sampleId;
   state.note.status = status;
@@ -122,31 +217,97 @@ function resetNoteState(sampleId, status = "loading") {
 }
 
 function renderNoteSection(sample) {
+  const lib = state.library;
   const note = state.note;
   const active = note.sampleId === sample.id;
-  if (!active) {
+  const displayNotes = active ? note.text : currentSampleNotes(sample);
+  const storageReason = noteStoreApi()?.getStorageBlockedReason?.();
+
+  const rescueBanner = noteRescuePayload
+    ? `
+      <div class="result-error-banner" role="alert">
+        <div>Cannot save locally (${escapeHtml(storageReason || "IndexedDB unavailable")}). Export JSON to keep your record.</div>
+        <button type="button" class="action-button action-button-secondary" data-note-export-rescue="true">Export JSON</button>
+      </div>
+    `
+    : "";
+
+  const otherNoteOps = lib?.libraryId && sample.sampleUID
+    ? allNoteOutbox().filter(
+        (item) => !(item.target_library_id === lib.libraryId && item.target?.sample_uid === sample.sampleUID),
+      )
+    : allNoteOutbox();
+  const otherQueueHtml = otherNoteOps.length
+    ? `
+      <div class="result-other-queue">
+        <div class="muted">Other Note updates (${otherNoteOps.length})</div>
+        ${otherNoteOps.map(renderNoteOutboxRow).join("")}
+      </div>
+    `
+    : "";
+
+  if (!lib || lib.layoutVersion !== 2 || !sample.sampleUID) {
     return `
       <div class="detail-section note-section">
         <div class="detail-section-head">
           <div class="section-title">Note</div>
-          <button type="button" class="action-button action-button-secondary" disabled>Edit</button>
         </div>
+        ${rescueBanner}
         <div class="note-card">
-          <div class="note-text muted">Loading note...</div>
+          ${displayNotes.length === 0
+            ? `<div class="note-text muted">No note yet.</div>`
+            : `<div class="note-text">${escapeHtml(displayNotes)}</div>`}
         </div>
+        <div class="muted">Mobile Note editing requires a V2 Library with a stable Sample UID (migration needed).</div>
+        ${otherQueueHtml}
       </div>
     `;
   }
+
+  if (!lib.libraryId) {
+    return `
+      <div class="detail-section note-section">
+        <div class="detail-section-head">
+          <div class="section-title">Note</div>
+        </div>
+        ${rescueBanner}
+        <div class="note-card">
+          ${displayNotes.length === 0
+            ? `<div class="note-text muted">No note yet.</div>`
+            : `<div class="note-text">${escapeHtml(displayNotes)}</div>`}
+        </div>
+        <div class="muted">Note write-back requires a Library identity (re-publish from SpinLab).</div>
+        ${otherQueueHtml}
+      </div>
+    `;
+  }
+
+  const key = noteDraftKey(lib.libraryId, sample.sampleUID);
+  const cachedDraft = noteDraftCache.get(key);
+  const sampleOps = noteOutboxForSample(lib.libraryId, sample.sampleUID);
+  const visibleOps = sampleOps.filter(
+    (op) => op.status === "local_confirmed" || op.status === "accepted" || op.status === "held" || op.status === "conflict",
+  );
+  const opsToShow = visibleOps.length > 0 ? visibleOps : sampleOps.slice(0, 1);
+  const hasPending = sampleOps.some(
+    (op) => op.status === "local_confirmed" || op.status === "accepted" || op.status === "held",
+  );
+  const currentHash = currentSampleNotesHash(sample);
+  const draftBaselineChanged =
+    cachedDraft?.text !== null &&
+    cachedDraft?.text !== undefined &&
+    cachedDraft?.baseline?.expected_notes_hash &&
+    currentHash &&
+    cachedDraft.baseline.expected_notes_hash !== currentHash;
+
   const statusText =
-    note.status === "loading"
-      ? "Loading note..."
-      : note.status === "saving"
-        ? "Saving..."
-        : note.status === "saved"
-          ? "Saved"
-          : note.status === "error"
-            ? note.error
-            : "";
+    note.status === "saving"
+      ? "Saving..."
+      : note.status === "saved"
+        ? "Queued for SpinLab"
+        : note.status === "error"
+          ? note.error
+          : "";
 
   if (note.editing && active) {
     return `
@@ -158,8 +319,13 @@ function renderNoteSection(sample) {
             <button type="button" class="action-button" data-note-action="save" ${note.status === "saving" ? "disabled" : ""}>Save</button>
           </div>
         </div>
+        ${rescueBanner}
         <textarea class="note-editor" data-note-editor="true" spellcheck="true" aria-label="Sample note" ${note.status === "saving" ? "disabled" : ""}>${escapeHtml(note.draft)}</textarea>
+        ${draftBaselineChanged ? `<div class="result-slot-hint">Note changed on desktop since draft started; Save submits against your original baseline.</div>` : ""}
+        ${hasPending ? `<div class="result-slot-hint">Pending Note update already queued; a new edit is queued separately.</div>` : ""}
         ${statusText ? `<div class="note-status ${note.status === "error" ? "note-error" : ""}">${escapeHtml(statusText)}</div>` : ""}
+        ${opsToShow.map(renderNoteOutboxRow).join("")}
+        ${otherQueueHtml}
       </div>
     `;
   }
@@ -168,18 +334,22 @@ function renderNoteSection(sample) {
     <div class="detail-section note-section">
       <div class="detail-section-head">
         <div class="section-title">Note</div>
-        <button type="button" class="action-button action-button-secondary" data-note-action="edit" ${note.status === "loading" || note.status === "saving" || note.status === "error" ? "disabled" : ""}>Edit</button>
+        <div class="note-actions">
+          ${sampleOps.length > 0 ? `<button type="button" class="action-button action-button-secondary" data-note-refresh-status="true">Refresh status</button>` : ""}
+          <button type="button" class="action-button action-button-secondary" data-note-action="edit" ${note.status === "saving" ? "disabled" : ""}>Edit</button>
+        </div>
       </div>
+      ${rescueBanner}
       <div class="note-card">
-        ${note.status === "loading" && active
-          ? `<div class="note-text muted">Loading note...</div>`
-          : note.status === "error" && active
-            ? `<div class="note-status note-error">${escapeHtml(statusText)}</div>`
-            : note.text.length === 0 && active
-              ? `<div class="note-text muted">No note yet.</div>`
-              : `<div class="note-text">${escapeHtml(note.text)}</div>`}
+        ${displayNotes.length === 0
+          ? `<div class="note-text muted">No note yet.</div>`
+          : `<div class="note-text">${escapeHtml(displayNotes)}</div>`}
       </div>
-      ${note.status === "saved" && active ? `<div class="note-status note-ok">Saved</div>` : ""}
+      ${cachedDraft?.text !== null && cachedDraft?.text !== undefined ? `<div class="result-slot-hint">Unsent local draft restored. Click Edit to continue or Save.</div>` : ""}
+      ${note.status === "saved" && active ? `<div class="note-status note-ok">Queued for SpinLab</div>` : ""}
+      ${note.status === "error" && active ? `<div class="note-status note-error">${escapeHtml(statusText)}</div>` : ""}
+      ${opsToShow.map(renderNoteOutboxRow).join("")}
+      ${otherQueueHtml}
     </div>
   `;
 }
@@ -306,35 +476,32 @@ async function loadSelectedSampleNote() {
     return;
   }
 
-  const token = resetNoteState(sample.id, "loading");
-  renderMetadata();
+  const token = resetNoteState(sample.id, "ready");
+  state.note.text = currentSampleNotes(sample);
+  state.note.draft = state.note.text;
 
-  try {
-    const response = await fetch(noteApiUrl(sample.id), {
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-      },
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to load note (${response.status})`);
+  const lib = state.library;
+  const store = noteStoreApi();
+  if (store && lib?.layoutVersion === 2 && lib.libraryId && sample.sampleUID) {
+    const key = noteDraftKey(lib.libraryId, sample.sampleUID);
+    try {
+      const saved = await store.loadDraft(key);
+      if (token !== state.note.requestToken || state.selectedKey !== sample.id) return;
+      if (typeof saved?.text === "string") {
+        noteDraftCache.set(key, {
+          text: saved.text,
+          baseline: saved.baseline || null,
+          loaded: true,
+        });
+        state.note.draft = saved.text;
+      } else {
+        noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
+      }
+    } catch {
+      noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
     }
-    const payload = await response.json();
-    if (token !== state.note.requestToken || state.selectedKey !== sample.id) {
-      return;
-    }
-    state.note.status = "ready";
-    state.note.error = "";
-    state.note.text = String(payload.note_text ?? "");
-    state.note.draft = state.note.text;
-    state.note.editing = false;
-  } catch (error) {
-    if (token !== state.note.requestToken || state.selectedKey !== sample.id) {
-      return;
-    }
-    state.note.status = "error";
-    state.note.error = error instanceof Error ? error.message : "Unable to load note.";
-    state.note.editing = false;
+    await refreshNoteOutboxAndPoll();
+    return;
   }
 
   renderMetadata();
@@ -342,18 +509,63 @@ async function loadSelectedSampleNote() {
 
 function enterNoteEditMode() {
   const sample = selectedSample();
-  if (!sample || state.note.sampleId !== sample.id || state.note.status === "loading" || state.note.status === "saving") {
+  const lib = state.library;
+  if (!sample || state.note.sampleId !== sample.id || state.note.status === "saving") {
+    return;
+  }
+  if (!lib || lib.layoutVersion !== 2 || !sample.sampleUID || !lib.libraryId) {
     return;
   }
   clearNoteSavedTimer();
+  const key = noteDraftKey(lib.libraryId, sample.sampleUID);
+  const cached = noteDraftCache.get(key);
   state.note.editing = true;
   state.note.status = "ready";
   state.note.error = "";
-  state.note.draft = state.note.text;
+  state.note.draft = typeof cached?.text === "string" ? cached.text : state.note.text;
   renderMetadata();
 }
 
-function cancelNoteEditMode() {
+async function handleNoteEditorInput(value) {
+  state.note.draft = value;
+  const sample = selectedSample();
+  const lib = state.library;
+  const store = noteStoreApi();
+  if (!sample || !lib || lib.layoutVersion !== 2 || !lib.libraryId || !sample.sampleUID || !store) {
+    return;
+  }
+  const key = noteDraftKey(lib.libraryId, sample.sampleUID);
+  const existing = noteDraftCache.get(key);
+  const baseline = existing?.baseline || {
+    publish_version: lib.publishVersion || null,
+    expected_notes_hash: currentSampleNotesHash(sample),
+    expected_notes: currentSampleNotes(sample),
+  };
+  noteDraftCache.set(key, { text: value, baseline, loaded: true });
+  try {
+    await store.saveDraft(key, { text: value, baseline });
+    noteRescuePayload = null;
+  } catch (error) {
+    noteRescuePayload = { kind: "noteDraft", target_library_id: lib.libraryId, sample_uid: sample.sampleUID, note_text: value, baseline };
+    state.note.status = "error";
+    state.note.error = error?.message || "Could not save locally; export JSON to keep your record.";
+    renderMetadata();
+  }
+}
+
+async function cancelNoteEditMode() {
+  const sample = selectedSample();
+  const lib = state.library;
+  const store = noteStoreApi();
+  if (store && lib?.libraryId && sample?.sampleUID) {
+    const key = noteDraftKey(lib.libraryId, sample.sampleUID);
+    noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
+    try {
+      await store.deleteDraft(key);
+    } catch {
+      // Ignore draft clear failure on cancel.
+    }
+  }
   state.note.editing = false;
   state.note.error = "";
   state.note.draft = state.note.text;
@@ -363,55 +575,134 @@ function cancelNoteEditMode() {
 
 async function saveSelectedNote() {
   const sample = selectedSample();
-  if (!sample || state.note.sampleId !== sample.id || !state.note.editing || state.note.status === "saving") {
+  const lib = state.library;
+  const store = noteStoreApi();
+  if (!sample || !lib || !store || state.note.sampleId !== sample.id || !state.note.editing || state.note.status === "saving") {
+    return;
+  }
+  if (lib.layoutVersion !== 2 || !sample.sampleUID || !lib.libraryId) {
+    return;
+  }
+
+  const key = noteDraftKey(lib.libraryId, sample.sampleUID);
+  const cached = noteDraftCache.get(key);
+  const baselineHash = cached?.baseline?.expected_notes_hash || currentSampleNotesHash(sample);
+  const baselinePublishVersion = cached?.baseline?.publish_version ?? (lib.publishVersion || null);
+  if (!baselineHash) {
+    state.note.status = "error";
+    state.note.error = "Missing sample notesHash (re-publish from SpinLab).";
+    renderMetadata();
     return;
   }
 
   const token = ++state.note.requestToken;
-  const noteText = state.note.draft ?? "";
+  const noteText = normalizeNoteText(state.note.draft ?? "");
   clearNoteSavedTimer();
   state.note.status = "saving";
   state.note.error = "";
   renderMetadata();
 
+  const envelope = {
+    operation_id: crypto.randomUUID(),
+    kind: "noteSet",
+    schema_version: 1,
+    target_library_id: lib.libraryId,
+    target: {
+      sample_uid: sample.sampleUID,
+    },
+    baseline: {
+      publish_version: baselinePublishVersion,
+      expected_notes_hash: baselineHash,
+    },
+    payload: {
+      note_text: noteText,
+    },
+    client_created_at: new Date().toISOString(),
+  };
+  const preview = noteText.length === 0 ? "(clear)" : noteText.slice(0, 40) + (noteText.length > 40 ? "…" : "");
+  const summary = `${sample.displayName || sample.sampleUID} · Note = ${preview}`;
+
   try {
-    const response = await fetch("./api/note", {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        sample_id: sample.id,
-        note_text: noteText,
-      }),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to save note (${response.status})`);
-    }
-    const payload = await response.json();
-    if (token !== state.note.requestToken || state.selectedKey !== sample.id) {
-      return;
-    }
+    const record = await store.confirmToOutbox(envelope, key, summary);
+    noteRescuePayload = null;
+    noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
+    noteOutboxItems = await store.listOutbox();
+    if (token !== state.note.requestToken || state.selectedKey !== sample.id) return;
+
+    state.note.text = noteText;
+    state.note.draft = noteText;
     state.note.status = "saved";
     state.note.error = "";
-    state.note.text = String(payload.note_text ?? noteText);
-    state.note.draft = state.note.text;
     state.note.editing = false;
     renderMetadata();
+
+    try {
+      await store.postOperation(record);
+    } catch {
+      // Offline or transient network failure: record remains safely in IndexedDB outbox.
+    }
+    noteOutboxItems = await store.listOutbox();
+    ensureNotePolling();
+    renderMetadata();
+
     state.note.savedTimer = window.setTimeout(() => {
       if (state.selectedKey === sample.id && state.note.sampleId === sample.id && state.note.status === "saved") {
         state.note.status = "ready";
         renderMetadata();
       }
-    }, 1200);
+    }, 1800);
   } catch (error) {
-    if (token !== state.note.requestToken || state.selectedKey !== sample.id) {
-      return;
-    }
+    if (token !== state.note.requestToken || state.selectedKey !== sample.id) return;
+    noteRescuePayload = envelope;
     state.note.status = "error";
-    state.note.error = error instanceof Error ? error.message : "Unable to save note.";
+    state.note.error = error?.message || "Could not save locally; export JSON to keep your record.";
     state.note.editing = true;
     renderMetadata();
   }
+}
+
+async function handleNoteOutboxAction(event) {
+  const store = noteStoreApi();
+  if (!store) return false;
+
+  const retryBtn = event.target.closest("[data-note-retry]");
+  if (retryBtn) {
+    const opId = retryBtn.dataset.noteRetry;
+    const record = noteOutboxItems.find((item) => item.operation_id === opId);
+    if (record) {
+      try {
+        await store.postOperation(record);
+      } catch {
+        // Keep local_confirmed in outbox.
+      }
+      await refreshNoteOutboxAndPoll();
+    }
+    return true;
+  }
+  const exportBtn = event.target.closest("[data-note-export]");
+  if (exportBtn) {
+    const opId = exportBtn.dataset.noteExport;
+    const record = noteOutboxItems.find((item) => item.operation_id === opId);
+    if (record) {
+      store.exportJsonBlob(record, `spinlab-note-${opId}.json`);
+    }
+    return true;
+  }
+  const dismissBtn = event.target.closest("[data-note-dismiss]");
+  if (dismissBtn) {
+    await store.removeOutboxRecord(dismissBtn.dataset.noteDismiss);
+    await refreshNoteOutboxAndPoll();
+    return true;
+  }
+  const rescueBtn = event.target.closest("[data-note-export-rescue]");
+  if (rescueBtn && noteRescuePayload) {
+    store.exportJsonBlob(noteRescuePayload, `spinlab-note-rescue-${Date.now()}.json`);
+    return true;
+  }
+  const refreshBtn = event.target.closest("[data-note-refresh-status]");
+  if (refreshBtn) {
+    await refreshNoteOutboxAndPoll();
+    return true;
+  }
+  return false;
 }

@@ -241,3 +241,29 @@ All tests run against **isolated synthetic Libraries** and **test D1 / local Wra
 - 故障测试：同一请求丢响应/重复点击/重放、同 ID 异 hash、错误 Library/Sample/Definition、过期数值和定义、跨槽/跨库草稿、切库竞态、Trash/删除、写后 ACK 前崩溃、后续人工改值后的旧操作重放、永久回执保留与迁移路径；失败不覆盖、不丢记录、不假报已保存。真实 GUI 使用规定隔离环境，若工具或真机不可用据实记录，不将替代测试宣称为真机/生产验证。
 - 全量 Swift、Web/Python 与相关云端测试，Phase 1 New Sample/Growth 及现有 Desktop Result/AHE 回归，AGENTS 规定守卫、构建、required-actions 与 Deliver 独立审查；报告两个仓库（如有配套）的精确 HEAD、实际测试及未验证项。按实际改动和版本规则在交付时 bump（当前 v6.16.0，预计 minor v6.17.0）。
 - 仅实施与隔离验证；不修改真实 Library/D1、不生产发布、不改生产 Access、不执行 Notes/Task 11 真实迁移；生产部署与真机验收作为独立工作，保持本 PR Draft 待人工验收，不自动 Ready 或合并。初始提交仅登记实施入口，不代表生产代码已完成。
+
+
+## 7. Phase 3 实施入口（2026-12-04，Phase 2 已合并）
+
+用户确认的产品决定（本决策来自 Jack）：New Sample 的 Note 与 Sample 详情页的 Notes 是同一个科研字段。创建时可写，创建后手机及桌面均可随时查看、补充和修改同一 Note。Purpose 是独立字段，不属于 Note。Phase 2 #261 已合并（merge `9c616c5`）；直接实施 Phase 3，不另行总体设计。
+
+### 7.1 语义收敛（覆盖 C8 中旧 Purpose + Note 展示回退约定）
+
+- 唯一正式 Note 权威为 `sample.json.notes`；New Sample 的桌面、手机入口均在创建时写该字段，详情页沿用同一字段。每个 Sample 一份 Note；不新增独立的“创建 Note”“后续 Notes”、历史版本产品功能或第二套科研权威。
+- Purpose 保留独立科研含义与现有编辑入口，不再自动拼入 Notes。对于历史样品，正式 `notes` 存在时优先使用（显式空字符串表示已清空，不回退）；仅缺少正式 Note 时读取旧 `metadata["note"]`。旧 `metadata["purpose"]` 仍独立保留。不得用自动字符串拆分清理已正式保存的 Purpose + Note 组合文本，也不得删除历史 metadata；历史正式 Note 与旧 Note 不一致时保留来源原文，迁移报告标明差异，不能自动覆盖现有正式 Note。新建样品不再双写旧 metadata Note；现有消费者需核查兼容性。空值、缺失、清空和换行规范须统一，不能清空后复活旧文本。
+- 对已进入 Phase 1 Outbox 或旧 /api/samples 的 New Sample，原有 note 字段仍须正确映射至正式 notes；不损害尚未完成传输的历史生长记录。V1/V2 New Sample 与既有桌面 Note 功能保持；Mobile 详情 Note 写回按已确认的 V2 稳定 Sample UID 路线，不新增长期 V1 fallback。
+
+### 7.2 实施范围
+
+1. 复用 C1–C10、Phase 1 可靠写回基础及 Phase 2 已验证的冲突模式。新增或收敛专门 `LibraryNoteService.setNote` 作为正式 Note 更新边界，桌面详情编辑和 Mobile `noteSet` 共同调用。New Sample 创建路径直接初始化同一正式字段。核对所有现有 Note 消费者（导出、Registry、Sample 编辑、Trash/Restore、迁移）与旧数据兼容；普通更新不能覆盖或清除正式 Note 与永久操作身份。
+2. 从真实磁盘生成 Note 投影和原始文本哈希（统一 UTF-8、CRLF→LF、保留其余字符及 Unicode；缺失与显式清空的规则明确）。手机在现有 Sample 详情编辑同一 Note，不建立新的页面体系。复用草稿、Outbox、重试、导出救援及回执；原始文本/基线和 Library+Sample UID 绑定，断网关闭重开可恢复；同目标多条未完成请求独立保留、明确提示，不先删旧请求再建新请求。不静默将原始草稿重新基线化；删除/缺失目标的草稿仍可导出。
+3. Desktop `noteSet` 必须校验 Library、V2 UID、目标、原始 Note hash、合法文本与租约，在同一正式写入边界原子保存 Note 及 `appliedPhoneOps`；正常请求自动应用，无冲突不再要求人工二次确认。过期基线进入 held；展示手机原始/请求与桌面当前文本，支持明确选择或人工合并，确认必须绑定用户看到的当前文本快照，再变化则重新提示；任何一方原文不得因冲突、失败、重试而无声丢失。复用 Phase 2 的原子回执保护，不重复应用、不复活删除样品、不写错库；同 ID 异 hash 拒绝。不得以时间戳自动判定文本胜负。
+4. 历史 D1 `sample_notes` 的迁移严格执行 C8 freeze-first：先冻结旧写入并排空在途请求，再做最终不可变备份、逐行核对，保留匹配冲突、歧义、孤儿、旧 metadata note 与已正式保存文本的原始证据。匹配以可验证的唯一 Library/Sample 身份为准，不按相似名称猜测；对于无法确认来源 Library 的行，保留待人工核对，不自动导入。比较对象以本节新 Note 解析语义为准，不再以 Purpose 拼接后的显示文本当成 Note 权威。仅经验证的无冲突且未填写正式 Note 可进入自动导入计划，明确区分显式清空与未填写；有冲突交用户裁决。保留历史 D1 及备份，不 DROP TABLE，不以迁移覆盖历史文本。
+5. 若需改 Web-Library 的旧 `/api/note` 写入冻结与迁移读取接口，创建关联 Draft PR，采用默认不启用生产冻结的明确开关与有权限的操作路径，配套部署、回滚说明及隔离测试。切换新 Mobile Note 入口前须完成生产迁移验收；旧客户端必须看到明确只读/维护提示，不能误报保存成功。回滚保留新旧数据、待收操作和回执，不能恢复双写或使已确认记录不可达。
+
+### 7.3 验收及授权边界
+
+- 真实浏览器 → HTTP → Swift 正式入库 → 磁盘重读 → 手机回执；覆盖手机和桌面 New Sample Note 创建、之后两端编辑同一字段、Purpose 独立、历史 Note 回退及显式清空后不复活、中文/多行/Unicode、断网重开、跨样品/跨库草稿、同槽多条请求、丢响应/重复/重放、过期确认、切库租约、Trash/删除、写后 ACK 前崩溃、人工修改后重放、永久回执及现有 Result/Growth 回归。
+- 合成 D1 和隔离 Library 验证冻结、在途写入排空、备份完整性、幂等 dry-run/导入、匹配/冲突/孤儿/歧义/显式清空、人工核对报告、无损回滚与数量/哈希核验。实施验收只允许合成数据，不能把模拟结果称为生产迁移成功。
+- 全量 Swift、Web/Python、相关云端测试与 AGENTS/Deliver 守卫、隔离 GUI（工具受限据实报告）、构建和 required-actions；报告精确 HEAD、已运行测试、未验证项与配套 PR（如有）。并行测试如有竞争不得宣称已通过。当前 v6.17.0，预计 minor v6.18.0（最终按 AGENTS 与实际改动确定）。
+- 本 PR 仅授权代码实施和隔离验收，保持 Draft 待人工验收。**不授权生产 D1 备份/冻结/迁移、真实 Library 批量迁移、生产 Access/部署、发布 HTML 或 Task 11 迁移。** Phase 1/2 生产验收及 Phase 3 迁移执行须独立授权和验证。初始提交仅登记实施合同。

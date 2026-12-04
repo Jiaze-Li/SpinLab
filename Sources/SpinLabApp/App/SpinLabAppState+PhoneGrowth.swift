@@ -13,7 +13,7 @@ extension SpinLabAppState {
     /// The user saw the held reason and confirmed it: apply with the confirmation, then mark received.
     /// Returns why nothing was applied (the submission keeps waiting), or nil once applied.
     @discardableResult
-    func confirmHeldPhoneSubmission(_ held: HeldPhoneSubmission) -> String? {
+    func confirmHeldPhoneSubmission(_ held: HeldPhoneSubmission, mergedNotes: String? = nil) -> String? {
         guard held.reason.isConfirmable else { return nil }
         if let unifiedOp = held.unifiedOperation {
             guard let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty else {
@@ -47,12 +47,43 @@ extension SpinLabAppState {
                 loadExistingDrawers()
                 heldPhoneSubmissions.removeAll { $0.id == held.id }
                 libraryFeatureStore.libraryDrawerMessage = "Applied the phone Result."
-                ackUnifiedResultToCloud(op: unifiedOp, sample: sample, appliedAt: iso.string(from: appliedAt))
+                ackUnifiedSampleOpToCloud(op: unifiedOp, sample: sample, appliedAt: iso.string(from: appliedAt), isNote: false)
                 return nil
             case let .held(reason, refreshedDetail):
                 if let idx = heldPhoneSubmissions.firstIndex(where: { $0.id == held.id }) {
                     heldPhoneSubmissions[idx].reason = reason
                     heldPhoneSubmissions[idx].resultDetail = refreshedDetail
+                }
+                libraryFeatureStore.libraryDrawerError = reason.message
+                return reason.message
+            case let .rejected(_, message):
+                libraryFeatureStore.libraryDrawerError = message
+                return message
+            case let .failed(message):
+                libraryFeatureStore.libraryDrawerError = message
+                return message
+            }
+        }
+        if let unifiedOp = held.unifiedOperation, unifiedOp.kind == "noteSet" {
+            guard let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty else {
+                let msg = "Not applied: no Library is currently open."
+                libraryFeatureStore.libraryDrawerError = msg
+                return msg
+            }
+            let rootURL = URL(fileURLWithPath: path, isDirectory: true)
+            let applier = PhoneNoteApplier(rootURL: rootURL, store: libraryFeatureStore.libraryStore)
+            switch applier.apply(op: unifiedOp, decision: .confirmed, confirmedDetail: held.noteDetail, mergedNotes: mergedNotes) {
+            case let .applied(sample, appliedAt), let .alreadyApplied(sample, appliedAt):
+                let iso = ISO8601DateFormatter()
+                loadExistingDrawers()
+                heldPhoneSubmissions.removeAll { $0.id == held.id }
+                libraryFeatureStore.libraryDrawerMessage = "Applied the phone Note."
+                ackUnifiedSampleOpToCloud(op: unifiedOp, sample: sample, appliedAt: iso.string(from: appliedAt), isNote: true)
+                return nil
+            case let .held(reason, refreshedDetail):
+                if let idx = heldPhoneSubmissions.firstIndex(where: { $0.id == held.id }) {
+                    heldPhoneSubmissions[idx].reason = reason
+                    heldPhoneSubmissions[idx].noteDetail = refreshedDetail
                 }
                 libraryFeatureStore.libraryDrawerError = reason.message
                 return reason.message
@@ -201,10 +232,11 @@ extension SpinLabAppState {
         }
     }
 
-    private func ackUnifiedResultToCloud(
+    private func ackUnifiedSampleOpToCloud(
         op: PhonePendingOperation,
         sample: LibrarySample,
-        appliedAt: String
+        appliedAt: String,
+        isNote: Bool
     ) {
         guard let token = KeychainPhoneAccessTokenStore().token() else {
             libraryFeatureStore.libraryDrawerError = "Saved locally, but desktop pickup token is missing so cloud ACK was not sent."
@@ -227,11 +259,19 @@ extension SpinLabAppState {
                 )
                 if let rootPath, !rootPath.isEmpty {
                     let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
-                    try? LibraryResultService(libraryStore: store).markPhoneOpCloudAcked(
-                        sample: sample,
-                        operationId: op.operationId,
-                        rootURL: rootURL
-                    )
+                    if isNote {
+                        try? LibraryNoteService(libraryStore: store).markPhoneOpCloudAcked(
+                            sample: sample,
+                            operationId: op.operationId,
+                            rootURL: rootURL
+                        )
+                    } else {
+                        try? LibraryResultService(libraryStore: store).markPhoneOpCloudAcked(
+                            sample: sample,
+                            operationId: op.operationId,
+                            rootURL: rootURL
+                        )
+                    }
                 }
             } catch {
                 libraryFeatureStore.libraryDrawerError =
