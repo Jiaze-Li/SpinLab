@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T08:28:17.856Z",
+  "task": {
+    "id": "chore/faster-tests-and-ci",
+    "branch": "chore/faster-tests-and-ci",
+    "title": "chore/faster-tests-and-ci",
+    "task": "Development branch: chore/faster-tests-and-ci",
+    "started": "2026-12-04T16:17:27+08:00",
+    "status": "In progress",
+    "current": "Make the slow workbook fixture cheap and stop CI from rebuilding or rescanning needlessly",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c8631ed64445fce2e8b99a2dec373c2dd63fc6ff",
+        "branch": "chore/faster-tests-and-ci",
+        "timestamp": "2026-12-04T16:17:27+08:00",
+        "message": "Make the slow workbook fixture cheap and stop CI from rebuilding or rescanning needlessly"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
