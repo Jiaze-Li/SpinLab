@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:10:55.045Z",
+  "updatedAt": "2026-12-04T07:20:18.506Z",
   "task": {
     "id": "fix/test-write-lease-isolation",
     "branch": "fix/test-write-lease-isolation",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/test-write-lease-isolation",
     "started": "2026-12-04T15:01:48+08:00",
     "status": "In progress",
-    "current": "Give write-lease tests their own lease so parallel suites cannot disturb them",
+    "current": "Stop the write-lease regression test from changing the shared process lease",
     "next": "偶发的测试失败已修好并开了草稿合并请求，等验收后合并。",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T15:16:52+08:00",
+        "text": "Give write-lease tests their own lease so parallel suites cannot disturb them"
+      }
+    ],
     "commits": [
       {
         "sha": "5c5346d7179b899cc1e289de1d053b9ef1ff7afc",
         "branch": "fix/test-write-lease-isolation",
         "timestamp": "2026-12-04T15:01:48+08:00",
         "message": "Give write-lease tests their own lease so parallel suites cannot disturb them"
+      },
+      {
+        "sha": "1fdd3a9ed416135a8a07855c5ff91b12a7c532fa",
+        "branch": "fix/test-write-lease-isolation",
+        "timestamp": "2026-12-04T15:16:52+08:00",
+        "message": "Stop the write-lease regression test from changing the shared process lease"
       }
     ],
     "pr": {
