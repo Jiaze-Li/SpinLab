@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T16:11:41.829Z",
+  "updatedAt": "2026-12-04T16:11:59.747Z",
   "task": {
     "id": "design/ci-performance-followup",
     "branch": "design/ci-performance-followup",
@@ -19,7 +19,14 @@
         "message": "docs(ci): scope follow-up investigation of remote CI critical path"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 273,
+      "state": "open",
+      "title": "chore(ci): investigate and reduce remote CI critical-path latency",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/273",
+      "merged": false,
+      "updatedAt": "2026-12-04T16:11:46Z"
+    },
     "completed": null,
     "outcome": null
   }
