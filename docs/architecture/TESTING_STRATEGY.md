@@ -139,4 +139,3 @@ Avoidable parts:
    close to the whole run, but those durations include waiting, so it is **not
    yet shown** to be the bottleneck. Measure before changing anything; if it is,
    per-test isolation of that state is the likely fix.
-
