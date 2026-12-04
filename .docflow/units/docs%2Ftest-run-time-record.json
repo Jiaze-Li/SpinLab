@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:04:35.254Z",
+  "updatedAt": "2026-12-04T07:04:40.329Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
@@ -19,7 +19,14 @@
         "message": "Record measured test run cost and candidates for shortening it"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 264,
+      "state": "open",
+      "title": "docs(testing): record test run time and optimization candidates",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/264",
+      "merged": false,
+      "updatedAt": "2026-12-04T07:04:30Z"
+    },
     "completed": null,
     "outcome": null
   }
