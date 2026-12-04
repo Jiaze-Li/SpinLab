@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T11:42:16.066Z",
+  "updatedAt": "2026-12-04T11:42:28.196Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T15:04:24+08:00",
     "status": "Completed",
     "current": "docs(testing): retain concise measurement record and efficiency principles",
-    "next": "验收并合并测试耗时实测记录",
+    "next": "",
     "history": [
       {
         "at": "2026-12-04T15:04:36+08:00",
