@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T08:21:21.739Z",
+  "updatedAt": "2026-12-04T08:23:29.701Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
     "title": "implementation/task11-p2a-measurement-foundation",
     "task": "Development branch: implementation/task11-p2a-measurement-foundation",
     "started": "2026-12-03T21:48:27+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (v6.18.1) into the Task 11 P2a branch",
     "next": "审查已通过，等待授权合并 #260，之后推进下一阶段的安全更正功能",
     "history": [
@@ -102,13 +102,15 @@
     ],
     "pr": {
       "number": 260,
-      "state": "open",
+      "state": "closed",
       "title": "feat(task11-p2a): implement measurement semantics and mapping foundation",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/260",
-      "merged": false,
-      "updatedAt": "2026-12-04T08:08:06Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T08:23:14Z",
+      "closedAt": "2026-12-04T08:23:14Z",
+      "updatedAt": "2026-12-04T08:23:14Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T08:23:14Z",
+    "outcome": "Merged"
   }
 }
