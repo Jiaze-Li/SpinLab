@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-@Suite("Phase 3 Unified Sample Note Write-Back")
+@Suite("Phase 3 Unified Sample Note Write-Back", .serialized)
 struct PhoneNoteWritebackTests {
     private func makeV2Root() throws -> (URL, LibraryStore, LibrarySample) {
         let root = FileManager.default.temporaryDirectory
@@ -100,7 +100,10 @@ struct PhoneNoteWritebackTests {
     @Test("LibraryNoteService enforces baseline hash, explicit clear, Trash guard, and appliedPhoneOps idempotency")
     func noteServiceGuardsAndClear() throws {
         let (root, store, sample) = try makeV2Root()
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer {
+            LibraryWriteLease.shared.release()
+            try? FileManager.default.removeItem(at: root)
+        }
         let service = LibraryNoteService(libraryStore: store)
 
         let baselineHash = LibraryNoteService.notesHash(for: sample.initialDisplayNotes)
@@ -142,7 +145,10 @@ struct PhoneNoteWritebackTests {
     @Test("PhoneNoteApplier applies normal noteSet, handles stale conflict with merge, and rejects Trash/hash mismatch")
     func phoneNoteApplierFlow() throws {
         let (root, store, sample) = try makeV2Root()
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer {
+            LibraryWriteLease.shared.release()
+            try? FileManager.default.removeItem(at: root)
+        }
         let applier = PhoneNoteApplier(rootURL: root, store: store)
 
         let initialHash = LibraryNoteService.notesHash(for: "Legacy meta note")
@@ -253,6 +259,7 @@ struct PhoneNoteWritebackTests {
         }
         let rootURL = URL(fileURLWithPath: libPath, isDirectory: true)
         LibraryWriteLease.shared.acquire(rootURL: rootURL)
+        defer { LibraryWriteLease.shared.release() }
         let store = LibraryStore()
         let libraryId = try #require(try LibraryIdentityService.readLibraryId(rootURL: rootURL))
         let transport = URLSessionPhoneOperationTransport(
