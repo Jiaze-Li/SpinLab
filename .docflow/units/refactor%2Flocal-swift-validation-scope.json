@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T14:47:38.555Z",
+  "updatedAt": "2026-12-04T14:47:46.257Z",
   "task": {
     "id": "refactor/local-swift-validation-scope",
     "branch": "refactor/local-swift-validation-scope",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T21:55:23+08:00",
     "status": "Completed",
     "current": "Show the test closeout scope rule in the change closeout section",
-    "next": "决定是否合并 #271，合并后观察实际省下的测试时间",
+    "next": "",
     "history": [
       {
         "at": "2026-12-04T22:18:05+08:00",
