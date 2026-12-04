@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T08:05:24.764Z",
+  "updatedAt": "2026-12-04T08:06:39.635Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T15:04:24+08:00",
     "status": "In progress",
     "current": "Record test and build measurements with method, raw data and open questions",
-    "next": "以后有空时先单独测量全量测试里哪部分最费时，再决定要不要优化。",
+    "next": "验收并合并测试耗时实测记录",
     "history": [
       {
         "at": "2026-12-04T15:04:36+08:00",
