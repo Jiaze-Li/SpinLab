@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T08:06:39.635Z",
+  "updatedAt": "2026-12-04T10:57:10.020Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
@@ -8,7 +8,7 @@
     "task": "Development branch: docs/test-run-time-record",
     "started": "2026-12-04T15:04:24+08:00",
     "status": "In progress",
-    "current": "Record test and build measurements with method, raw data and open questions",
+    "current": "docs(testing): retain concise measurement record and efficiency principles",
     "next": "验收并合并测试耗时实测记录",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-04T16:04:54+08:00",
         "text": "Drop the trailing blank line in the testing strategy"
+      },
+      {
+        "at": "2026-12-04T18:56:58+08:00",
+        "text": "Record test and build measurements with method, raw data and open questions"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "docs/test-run-time-record",
         "timestamp": "2026-12-04T16:04:54+08:00",
         "message": "Record test and build measurements with method, raw data and open questions"
+      },
+      {
+        "sha": "cd1e99e6d019533f1f1f9fdfa75f11f921e34f11",
+        "branch": "docs/test-run-time-record",
+        "timestamp": "2026-12-04T18:56:58+08:00",
+        "message": "docs(testing): retain concise measurement record and efficiency principles"
       }
     ],
     "pr": {
