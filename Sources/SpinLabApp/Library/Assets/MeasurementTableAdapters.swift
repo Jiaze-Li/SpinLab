@@ -7,6 +7,12 @@ import Foundation
 // `MeasurementTableCodec`. A file the loader cannot read, or an LVM file whose data rows would
 // be dropped, is a deliberate `StandardizationRejected` — the Source stays, no Dataset is made.
 
+/// A table adapter that can also hand the faithful loader output to the mapped route
+/// (Task 11 P2a). Loader refusals are the same typed refusals as on the faithful route.
+protocol MeasurementTableLoadingAdapter: AssetStandardizationAdapter {
+    func load(sourceBytes: Data, originalFileName: String) throws -> LoadedMeasurement
+}
+
 enum MeasurementTableAdapterSupport {
     /// Runs `body` with the bytes materialised as a file; the file never outlives the call.
     static func withTemporaryFile<T>(bytes: Data, originalFileName: String, _ body: (URL) throws -> T) throws -> T {
@@ -29,28 +35,34 @@ enum MeasurementTableAdapterSupport {
 }
 
 /// PPMS `.dat`. Padded/truncated rows are kept with diagnostics, exactly as the loader reports them.
-struct PPMSDATStandardizationAdapter: AssetStandardizationAdapter {
+struct PPMSDATStandardizationAdapter: MeasurementTableLoadingAdapter {
     var adapterID: String { "ppms_dat@1" }
 
-    func standardize(sourceBytes: Data, originalFileName: String) throws -> [StandardizedDatasetItem] {
-        let measurement: LoadedMeasurement
+    func load(sourceBytes: Data, originalFileName: String) throws -> LoadedMeasurement {
         do {
-            measurement = try MeasurementTableAdapterSupport.withTemporaryFile(bytes: sourceBytes, originalFileName: originalFileName) {
+            return try MeasurementTableAdapterSupport.withTemporaryFile(bytes: sourceBytes, originalFileName: originalFileName) {
                 try PPMSDATLoader().load(fileURL: $0)
             }
         } catch let error as PPMSDATLoader.LoadError {
             throw StandardizationRejected(code: "unsupported_layout", detail: error.localizedDescription)
         }
-        return try MeasurementTableAdapterSupport.item(from: measurement)
+    }
+
+    func standardize(sourceBytes: Data, originalFileName: String) throws -> [StandardizedDatasetItem] {
+        try MeasurementTableAdapterSupport.item(from: load(sourceBytes: sourceBytes, originalFileName: originalFileName))
     }
 }
 
 /// Zurich `.lvm`. Any dropped data row refuses the Dataset (P1); truncation and non-numeric
 /// fields are recorded as diagnostics only.
-struct ZurichLVMStandardizationAdapter: AssetStandardizationAdapter {
+struct ZurichLVMStandardizationAdapter: MeasurementTableLoadingAdapter {
     var adapterID: String { "zurich_lvm@1" }
 
     func standardize(sourceBytes: Data, originalFileName: String) throws -> [StandardizedDatasetItem] {
+        try MeasurementTableAdapterSupport.item(from: load(sourceBytes: sourceBytes, originalFileName: originalFileName))
+    }
+
+    func load(sourceBytes: Data, originalFileName: String) throws -> LoadedMeasurement {
         let measurement: LoadedMeasurement
         do {
             measurement = try MeasurementTableAdapterSupport.withTemporaryFile(bytes: sourceBytes, originalFileName: originalFileName) {
@@ -79,7 +91,7 @@ struct ZurichLVMStandardizationAdapter: AssetStandardizationAdapter {
                 detail: "Detected \(measurement.signals.count)-column or mixed-width LVM layout (supported: \(ZurichLVMLoader.maximumColumnCount)); this layout is not yet supported for standardization without confirmation. The original file is kept."
             )
         }
-        return try MeasurementTableAdapterSupport.item(from: measurement)
+        return measurement
     }
 }
 

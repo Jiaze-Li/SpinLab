@@ -1,12 +1,9 @@
 import Foundation
 
 /// Per-column unit identity for a `MeasurementColumn`, added 2026-08-08 (Phase 3c,
-/// LoadedMeasurement foundation). Wraps the three typed, convertible unit families that exist
-/// today (magnetic field, temperature, current) plus two honest fallback states for everything
-/// else, so every loaded column can state what unit its values are already in without a loader
-/// ever needing to invent a speculative unit enum for a quantity that has none yet (resistance,
-/// voltage, angle, reciprocal-lattice indices — see `PhysicalQuantityRegistry`'s `.untyped`
-/// families).
+/// LoadedMeasurement foundation). Wraps the typed, convertible unit families plus two honest
+/// fallback states for everything else, so every loaded column can state what unit its values are
+/// already in without a loader ever needing to invent a speculative unit.
 ///
 /// `.raw` preserves the literal unit text/symbol exactly as the file declared it (e.g. "Ohm" vs
 /// "Ohms" are kept distinct, not normalized) — normalization is a workflow/display decision, not
@@ -20,6 +17,10 @@ enum PhysicalQuantityUnitTag: Hashable, Sendable {
     case magneticField(MagneticFieldUnit)
     case temperature(TemperatureUnit)
     case current(CurrentUnit)
+    case resistance(ResistanceUnit)
+    case voltage(VoltageUnit)
+    case angle(AngleUnit)
+    case frequency(FrequencyUnit)
     case raw(String)
     case undeclared
 }

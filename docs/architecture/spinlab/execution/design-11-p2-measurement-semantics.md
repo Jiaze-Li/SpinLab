@@ -1,6 +1,6 @@
 # Task 11 P2 设计：公共测量语义与映射架构
 
-- **状态**：设计草案（PR #259，仅文档；未授权代码实施、Rules Book 写入、真实库操作或版本变更）
+- **状态**：设计由 PR #259 合并。2026-12-04 在 #260 补充实施分界（见 §0.1、§5.2、§8、§9）；不授权真实 Rules Book/Library 写入或迁移。
 - **基线**：`main` `113418bd2edaed0d5ef65f8fb8ee987ff8d42480`（v6.15.1，#257 Parser 保真已合并；#255 Audit `2253b50c`）
 - **继承合同**：[SKELETON](SKELETON.md)、[执行包 README](README.md)、[Task 11 §4.4](design-11-v2-migration-readiness.md#44-wp5wp6测量语义审计与标准化架构收口2552026-12-03-sgt)、[WP1–WP4 合同](design-11-wp1-source-ingest.md)、[P1 Parser 合同](brief-11-parser-fidelity.md)、[P2 任务合同](brief-11-p2-measurement-semantics.md)、[测量语义 Audit](audit-11-measurement-semantics.md)
 
@@ -15,6 +15,12 @@
 | **待 Jack 决定的科研/产品事项** | RT 必需：`Q2a`、`Q2b`、`Q6a`、`Q7`、`Q8`；可暂缓至后续阶段：`Q3`（3ω）、`Q5`（IV）、`Q6b`（AHE）、`Q6c`（XY）、`Q9`、`Q10`、`Q11`（XY-LVM 顺序修复时机）、`Q12`（更正 UI 范围） | **不阻塞本设计及 P2a 合成验证**；真实配置启用前逐项确认 |
 
 ---
+
+### 0.1 2026-12-04 实施范围决定（本决策来自 Jack）
+
+真实 Library 仍处于 V1，近期不使用开发中的 Storage V2。接受 V2 已生成 Dataset 的科研信息补录能力在开发期暂时禁用，不建设专门的 Codec v1/v2 补录兼容分支。V1 Library 的日常行为不变；Storage V2 Source-only 仍可补录未知事实，已有 Dataset 的科研语义变更须受统一保护，明确提示暂不能更正，不允许静默失败。
+
+P2a 分为两个独立实施交付：#260（首次标准化、语义存储/读取、正式 Plot、幂等及更正前锁定）→ P2a-2（独立显式安全更正与联合事务恢复）→ P2b（真实 RT 接入）。更正验收不取消，不以临时禁用作为最终产品能力；P2a-2 必须通过且具备相应可用修改入口后才能启用真实 Mapping。技术收口还包括明确谐波 unknown 与不适用、保留数据库 2→3→4 升级链、显式更正操作重放核对原请求。实施边界以 [#260 实施合同](brief-11-p2a-measurement-foundation.md) 为准。
 
 ## 1. 现状代码基线（HEAD `113418bd` 核实）
 
@@ -46,7 +52,7 @@
 2. **列级语义由 `MeasurementColumnSemantics` 补齐正交属性**：
    - `quantity: PhysicalQuantityID`
    - `role: SignalRole?` — `sweepAxis | longitudinal | transverse | reference | excitation | frequency | auxiliary`
-   - `harmonic: HarmonicSpec` — 显式枚举：`dc`（直流/非调制，如 PPMS 常规电阻或 RT） | `order(Int)`（锁相谐波阶数，如 `1`、`3`） | `unspecified`（不适用谐波的标量轴如温度/磁场/角度）；**禁止用 `nil` 同时表示“直流”和“未知”**
+   - `harmonic: HarmonicSpec` — 显式枚举：`dc`（已确认直流/非调制） | `order(Int)`（已确认锁相谐波阶数，如 `1`、`3`） | `unknown`（科研事实未确认） | `unspecified`（不适用谐波的标量轴如温度/磁场/角度）；**禁止将未知、直流和不适用混同**。必要信号依赖的谐波未确认时拒绝标准化或科研消费。不能仅凭 PPMS/RT 测量模式推断直流。
    - `component: SignalComponent?` — `x | y | r | theta`（用于锁相解调分量；直接电阻/标量轴为 `nil`）
    - `amplitudeBasis: AmplitudeBasis?` — `rms | peak | dc`（**`current` / `voltage` 作科学分析输入时必填**；电阻/温度/磁场/角度为 `nil`）
    - `valueOrigin: SignalValueOrigin` — `measured | setpoint | instrumentComputed`
@@ -102,7 +108,7 @@
   - **按 Workflow 逐步启用新标准化路线（禁止未迁入工作流受阻）**：
     - 维护明确的**已启用 Mapping 工作流集合**（P2b 为 `["RT"]`；后续 P3 启用 `AHE`，P4 `XY`，P5 `3omega`，P6 `IV`；`RSM` 沿用独立 WP7 路线）。
     - **已迁入的工作流（P2b 起为 `RT`）**：入库标准化**强制走 Mapping + Selector → `codecVersion = 2`**；缺少或冲突 Mapping、缺必要信号一律 `not_standardized` 失败，**绝不回退到旧 `v1` 或旧位置解析器**。
-    - **尚未迁入的工作流（P2 期间的 `AHE` 等）**：继续沿用现有 `codecVersion = 1` 忠实表格标准化与既有消费路径，保证 P2a/P2b 上线后 AHE 等现有功能正常接收与分析新数据。真实库为 V1（无真实 V2 库），无需自动迁移；开发/测试 `v1` 夹具在对应工作流迁入后通过显式更正路径升级为 `v2`。
+    - **尚未迁入的工作流（P2 期间的 `AHE` 等）**：继续沿用现有 `codecVersion = 1` 忠实表格标准化与既有消费路径，保证 P2a/P2b 上线后 AHE 等现有功能正常接收与分析新数据；唯一已确认开发期例外为 §5.2 中 Storage V2 已生成 Dataset 的科研字段补录暂禁。真实库为 V1（无真实 V2 库），无需自动迁移；开发/测试 `v1` 夹具在对应工作流迁入后通过显式更正路径升级为 `v2`。
 
 ---
 
@@ -207,8 +213,17 @@ Selector 输入：`(LoadedMeasurement, originalFileName, FilenameRuleSet, confir
 
 ### 3.3 配置损坏、版本更新与首版人工入口
 
-- **配置未加载或 JSON 损坏**：仅对表格类 `measurement_table_v1` 自动标准化执行 fail-closed，报 `mapping_book_unavailable` / `mapping_book_corrupt`（不退回硬编码猜测）；不影响 AFM IBW 等非表格资产与既有 `FilenameRuleSet` 分类。
+- **配置未加载或 JSON 损坏**：仅对已启用 Mapping 的表格类 `measurement_table_v1` 自动标准化执行 fail-closed，报 `mapping_book_unavailable` / `mapping_book_corrupt`（不退回硬编码猜测）；不影响未启用 Mapping 的工作流、RSM 独立路线、AFM IBW 等非表格资产与既有 `FilenameRuleSet` 分类。
 - **版本更新**：规则本修改只影响之后的新标准化或显式更正操作，**不静默重解释已有 Dataset**。
+
+**配置新增与复用步骤（#260 已实现；生产启用集合为空，下列步骤当前只在合成测试中生效）：**
+
+1. 在 Rules Book 目录（与 `workflow.json` 同级）编辑 `measurement_mappings.json`，在 `profiles` 中追加一条完整 Profile（§3.1 示例可直接使用），改动旧条目时递增其 `version`。
+2. 无需重启：每次标准化都重新读取该文件。整本任一条目无效（未知键、单位/语义不合法、重复 `id`）时整本拒绝，原因见 Source 的未标准化状态。
+3. 同一布局的其他样品直接复用同一条 Profile；`{N}` 按各自确认的通道展开。新列名/列顺序的变体另加一条，并用 `applicability` 使两条不同时命中。
+4. 使用了文件名 token 条件时，Rules Book 的分词规则必须可用，否则报 `filename_rules_unavailable`。
+5. 之前失败的文件用新操作重试（现有“Standardize again”）；已生成 Dataset 的文件在 P2a-2 前不能换映射。
+6. 全新容器格式另需一个只负责忠实读取的 loader/adapter；分析端不改。
 - **首版可配置性（D2 验收）**：
   - 支持通过 Rules Book 目录下的 `measurement_mappings.json` 新增/编辑完整 Profile 并重载生效（无需改 Swift）；
   - 在 Inbox / Library 资产详情提供最小人工选择/诊断入口：展示 `mapping_missing` / `mapping_conflict` / `missing_required_signal` 原因，允许为当前 Source 选择兼容 Profile（或触发新 `operationID` 重试）。复杂可视化列映射编辑器留待后续需求确认，不在 P2 预建。
@@ -272,7 +287,7 @@ enum SemanticColumnLookupError: Error, Equatable {
   `requestHash = sha256(sourceID | adapterID | mappingProfileID | mappingContentHash | contextDigest)`
   同时将选中的 `MappingProfile` 快照（`profileSnapshotJSON`）写入 `StandardizeOpPayload`，确保同 `operationID` 的恢复/重试始终使用当时绑定的快照，而不是重新读取已修改的规则本。
 - **`LibraryAssetDatabase` Schema 增量升级（`schema_version` `"3"` → `"4"`）**：
-  - 当前 [LibraryAssetDatabase.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetDatabase.swift#L143-L147) 严格校验 `schema_version == "3"`。P2a 将 `schemaVersion` 升至 `"4"`（`previousSchemaVersion = "3"`）并提供 `upgradeFromVersion3` 迁移：在 `standardization_outcome` 新增可空列 `mapping_id TEXT`、`mapping_hash TEXT`、`context_digest TEXT`、`device_scope TEXT CHECK (device_scope IN ('channelScoped', 'singleDevice'))`。真实库为 V1（无真实 V2 库），仅开发/测试 V2 库平滑升级。
+  - 当前 [LibraryAssetDatabase.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetDatabase.swift#L143-L147) 严格校验 `schema_version == "3"`。P2a 将 `schemaVersion` 升至 `"4"`，提供 `upgradeFromVersion3`，保留现有 2→3 迁移链并验证 2→3→4 与 3→4：在 `standardization_outcome` 新增可空列 `mapping_id TEXT`、`mapping_hash TEXT`、`context_digest TEXT`、`device_scope TEXT CHECK (device_scope IN ('channelScoped', 'singleDevice'))`。真实库为 V1（无真实 V2 库），仅开发/测试 V2 库平滑升级。
 - **行为矩阵**：
 
 | 场景 | 行为 |
@@ -281,26 +296,33 @@ enum SemanticColumnLookupError: Error, Equatable {
 | 同 `operationID` + 规则本或上下文已变（`requestHash` 不同） | 拒绝：`operationRequestMismatch`（防静默用新规则覆盖旧操作语义） |
 | 新 `operationID` + Source 为 `not_standardized`（补齐规则或上下文后重试） | 允许以新 `operationID` 重新运行 Selector + Standardizer；正常 `.notStandardized` 提交时 `settleFollowups`（[LibraryAssetService+Coordination.swift](../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Coordination.swift#L115)）已把关联 followup 标为 `'done'`；若因中断残留了旧 `operationID` 的 `'pending'` followup，重试提交时一并清理/作废该 `source_id` 的过期 `'pending'` 行 |
 | 新 `operationID` + Source 已为 `standardized`，且 `(adapterID, mappingHash, contextDigest)` 完全一致 | 幂等返回现有 Dataset ID 与当前 revision |
-| 新 `operationID` + Source 已为 `standardized`，但 `mappingHash` 或 `contextDigest` 变化 | **`standardizeSource` 直接抛出类型化错误**（如 `LibraryAssetError.alreadyStandardizedWithDifferentMapping`），**严禁**走 `recordNotStandardized`（后者会检查既有 Dataset 并静默返回 `.standardized(...)`），也不得新建第二批重复 Dataset；提示调用显式更正路径 |
+| 新 `operationID` + Source 已为 `standardized`，但 `mappingHash` 或 `contextDigest` 变化 | **`standardizeSource` 直接抛出类型化错误**（如 `LibraryAssetError.alreadyStandardizedWithDifferentMapping`），**严禁**走 `recordNotStandardized`（后者会检查既有 Dataset 并静默返回 `.standardized(...)`），也不得新建第二批重复 Dataset；P2a-2 前明确提示暂不支持更正；完成后引导显式更正路径 |
 | 已存在正式 Dataset 时，一次显式更正/重新校验失败 | 保留原正式 Dataset、`standardization_outcome = standardized` 及 Live 依赖保护，**绝不**把旧 Dataset 标成新映射成果 |
 
 ### 5.2 安全显式更正路径（Dataset 生成前 vs 生成后严格分界）
+
+**分阶段实施（2026-12-04）：** #260 只实现 A 与 B 的统一锁定及明确失败反馈，接受开发期 Storage V2 中 Codec v1/v2 Dataset 均不可直接补录科研字段；不维护短期兼容分流，不改变 Storage V1。B 的联合事务更正机制及相应可用入口在 P2a-2 独立交付，本轮不开放半成品接口；在该机制完成验收前保持生产 Mapping 启用集合为空。以下为最终更正合同，完整保留。
+
+**#260 实施记录（2026-12-04，技术决定由 Worker 代为作出）：** 测量时间 `measuredAt` 不影响任何数值的读取方式，不进入 `contextDigest`，已有 Dataset 时仍可按原规则补录；锁定范围是 workflow、通道和条件。**P2a-2 需要处理的缺口：** 未经 Mapping 的 v1 Dataset 与 workflow 未知时生成的 Dataset 没有映射记录，P2a-2 要么支持它们的科研信息补录，要么明确接受“迁移前不可补录”；本轮不决定。另记：锁定按 Source 而非文件内容；同一字节“Store as a new Source”可另建一个不同上下文的 Dataset，复用既有 Source 时新填的通道/workflow 不会写入（均为既有归档行为），P2a-2 需一并处理。中断的映射操作在同一 Source 已有更新的已提交尝试后不再复活。
 
 1. **区分 Dataset 生成前补录与生成后更正（防止绕过 `reviseDataset`）**：
    - **A. Dataset 生成前（仅 Source-only / `not_standardized`）→ `amendSourceContext`**：
      - 允许将 `unknown` 与 `.fallback`（`workflow`、`conditions`、`measuredAt`）补录为 `manual`（留 `context_amendment` 审计记录），并修复 `normalizedChannels` / `amendSourceContext`（`SourceIngest.swift:368`）：空数组 `[]` 与 `nil` 同等视为“未确认通道”。
    - **B. Dataset 生成后（已存在 ready Dataset）→ 锁定 `amendSourceContext` 科研字段，强制走显式更正**：
      - 一旦 Source 已存在 ready Dataset，`amendSourceContext` **必须拒绝**任何会改变 `workflowID`、`effectiveChannels` 或影响科研含义/进入 `contextDigest` 的 `conditions` 的补录或修改（抛出 `LibraryAssetError.contextCorrectionRequiresDatasetRevision`），防止出现“`SourceContext` 已变但 `Dataset revision` 未变”的不一致。
-     - 所有生成 Dataset 后的科研上下文/映射修正，必须调用 **`correctSourceAndReviseDataset(sourceID:expectedRevision:contextCorrection:mappingProfile:operationID:rootURL:)`**：
+     - #260 期间对这类修改明确拒绝并提示暂不可更正，不假装已有可调用的更正服务。P2a-2 完成后，所有生成 Dataset 后的科研上下文/映射修正，必须调用 **`correctSourceAndReviseDataset(sourceID:expectedRevision:contextCorrection:mappingProfile:operationID:rootURL:)`**：
        1. 在写锁内校验 `source_context` 变更（写 `context_amendment` 审计记录，标明 `before -> after`）与目标 `MappingProfile`；
        2. 重新读取 `Source` 原始字节并执行 Standardizer；若失败，**事务中止，原上下文与原 Dataset 均不改**；
        3. 若成功且仍为同一物理信号集合：在**同一提交事务边界内**完成 `reviseDataset`（更新 `assets`、`live_state`）并同步更新 `standardization_outcome`（`mapping_id`, `mapping_hash`, `context_digest`, `device_scope`, `attempted_at`）：
           - 同 `datasetID`，`revision` 递增；
           - `expectedRevision` 不匹配（并发/晚到提交）→ `staleRevision` 拒绝；
+           - 更正操作持久绑定实际请求内容（目标、起始 revision、上下文与 Mapping 快照/哈希），同 operationID 同请求重放原回执，异请求拒绝，不因已有 committed 回执而忽略请求差异；
           - 自动把依赖该 Dataset 的 `Live Plot` 标为 `stale`；
           - **`Snapshot` 与人工确认的 `Sample Result` 保持不变**（K10/K11）。
 2. **超出当前合同的边界（明确拒绝）**：
    - 若更正涉及**更改 `Source` 的 `Sample` 科研归属**或**把一个 Dataset 拆分成多个独立信号 / 合并多个 Dataset**，P2 明确拒绝并报错提示，不通过“删除后重新入库”绕过安全边界。
+
+**#260 收口记录（2026-12-04，验收前复核）：** 新 `operationID` 幂等返回现有 Dataset 时也写入自己的已提交回执（同 ID 异请求拒绝）；已映射 Dataset 的读取接口以 Dataset 保存的上下文快照回答 workflow 与条件，目录列表和条件筛选同样不返回 `.fallback` 推断值。未映射的 v1 Dataset 行为不变。
 
 ---
 
@@ -374,12 +396,14 @@ enum SemanticColumnLookupError: Error, Equatable {
 
 | 验收项 | 预期验证断言 |
 |---|---|
-| Schema 与版本 | `measurement_table_v1` `codecVersion = 2` 正确读写 `mappingProvenance` 与 `semantics`；旧 `codecVersion = 1` 可读且 `isSemanticallyMapped == false` |
+| Schema 与版本（#260） | 数据库 2→3→4、3→4 均须可验证；`measurement_table_v1` `codecVersion = 2` 正确读写 `mappingProvenance` 与 `semantics`；旧 `codecVersion = 1` 可读且 `isSemanticallyMapped == false` |
 | 同操作重放（K4） | 同一 `operationID` + 同一 `requestHash` 返回原结果；改规则后用同一 `operationID` 重放报 `operationRequestMismatch` |
 | 失败后新操作重试 | `mapping_missing` 修复配置后用新 `operationID` 重试成功；旧 `operationID` 的 pending followup 不重复执行 |
 | 规则本修改不重解释历史 | 修改 `measurement_mappings.json` 后，已有 Dataset 的 `columns.json`、`values.bin` 与读取结果不变；已标准化的 Source 再调 `standardizeSource` 被拒绝 |
-| 同信号显式更正 | `correctSourceAndReviseDataset` 递增 `revision`（同 `datasetID`），关联 `Live Plot` 标 `stale`，`Snapshot` 与人工 `Sample Result` 不变 |
-| 并发旧提交拒绝 | 传入过期 `expectedRevision` 的 `reviseDataset` 报 `staleRevision` 并中止 |
+| 统一更正前锁定（#260） | Storage V2 中 Codec v1/v2 已生成 Dataset 的科研补录/修改均被服务拒绝，UI 明确提示，原数据与依赖不变；Source-only 补录及 V1 Library 日常行为保持。 |
+| 同信号显式更正（P2a-2） | `correctSourceAndReviseDataset` 递增 `revision`（同 `datasetID`），关联 `Live Plot` 标 `stale`，`Snapshot` 与人工 `Sample Result` 不变 |
+| 并发旧提交拒绝（现有 revise 回归 + P2a-2） | 传入过期 `expectedRevision` 的 `reviseDataset` 报 `staleRevision` 并中止；新更正入口晚到提交同样拒绝。 |
+| 更正请求重放与故障恢复（P2a-2） | 同操作同请求回执、异请求拒绝；staging/publish/commit 各故障点恢复后，上下文、审计、Dataset revision、outcome 和依赖必须原子一致。 |
 | 归属与删除保护 | 永久删除 Sample 时历史归属仍正确隔离；单器件 LVM 的 `file` 通道在无有效 Sample 归属时被 Plot/Resolver 拒绝 |
 | 失败不破坏旧 Dataset | 已有正式 Dataset 时新转换失败，原 Dataset、`standardization_outcome = standardized` 与 Live 状态完整保留 |
 
@@ -387,24 +411,28 @@ enum SemanticColumnLookupError: Error, Equatable {
 
 ## 9. D-AC4：独立实施拆分与回归计划
 
-建议在后续授权后按 **P2a → P2b** 两个逻辑阶段交付（可在同一小 PR 内分批验收，或拆为两个连续 PR；**本 PR 不开始实施**）：
+2026-12-04 已确认按 **P2a 首次标准化（#260）→ P2a-2 安全更正（后续独立 PR）→ P2b RT** 交付。保留全部最终验收要求，按能力独立验收，不在 #260 实施更正联合事务，不在 P2a-2 验收前启用生产 Mapping：
 
 ### 阶段拆分
 
-1. **P2a：公共语义、Mapping 基础与安全机制**
-   - 预计改动模块：`PhysicalQuantityID`/`Registry`/`UnitTag`、`MeasurementColumnSemantics`（含 `HarmonicSpec`）、`StandardizedTableDataset`/`MeasurementTableCodec`（`v2` + `v1` 严格隔离解码）、`RuleLoader`/`MappingBook`、`MappingSelector`、`LibraryAssetDatabase`（`schemaVersion` `"3" -> "4"`）、`LibraryAssetService+Standardize`/`SourceIngest`/`Revise`/`Plot`/`MeasurementCatalog`/`MeasurementInputResolver`。
-   - 独立验收：全部用**合成夹具**跑通 D-AC2 与 D-AC3 全矩阵（含合成 CSV 仅配置接入用例），以及新入库 LVM 通过 `file` 通道保存正式 Plot。
+1. **P2a 首次标准化（#260）：公共语义、Mapping 基础与更正前锁定**
+   - 预计改动模块：`PhysicalQuantityID`/`Registry`/`UnitTag`、`MeasurementColumnSemantics`（含 `HarmonicSpec`）、`StandardizedTableDataset`/`MeasurementTableCodec`（`v2` + `v1` 严格隔离解码）、`RuleLoader`/`MappingBook`、`MappingSelector`、`LibraryAssetDatabase`（`schemaVersion` `"3" -> "4"`）、`LibraryAssetService+Standardize`/`SourceIngest`/`Plot`/`MeasurementCatalog`/`MeasurementInputResolver`；现有 `Revise` 保持回归。
+   - 独立验收：全部用**合成夹具**跑通 D-AC2 与 D-AC3 首次标准化、读写、幂等、统一锁定与回归部分（含合成 CSV 仅配置接入用例），以及新入库 LVM 通过 `file` 通道保存正式 Plot。显式更正联合事务验收留 P2a-2。
    - 主要风险：公共契约一次定错会波及后续 P3–P6，因此 P2a 必须先用合成端到端用例锁死语义查询接口与 `requestHash` 边界。
 
-2. **P2b：RT DAT/LVM 接入与正式 Plot 闭环**
-   - 前置依赖：Jack 确认 `Q2a`、`Q2b`、`Q6a`、`Q7`、`Q8`（或仅以合成 RT Profile 先行验证）。
+2. **P2a-2：安全显式更正（独立 PR）**
+   - 复用现有 revision、staging/recovery 机制，实现 §5.2 的上下文与 Dataset 联合提交、请求重放绑定、过期保护及故障恢复；补齐适用的安全修改入口，不为过渡期另建一套补录逻辑。
+   - 验收 D-AC3 剩余显式更正矩阵及 #260 回归。该阶段完成前不启用任何真实 Workflow 的新 Mapping 路线。
+
+3. **P2b：RT DAT/LVM 接入与正式 Plot 闭环**
+   - 前置依赖：P2a 首次标准化与 P2a-2 安全更正已独立验收；Jack 确认 `Q2a`、`Q2b`、`Q6a`、`Q7`、`Q8` 后才启用真实 RT Profile。合成验证不代替真实科研事实确认。
    - 预计改动模块：RT 默认 Mapping Profiles（`measurement_mappings.json`）、`AnalyzeRTWorkflowUseCase`（切到 `ResolvedMeasurement` 语义取列）、Inbox/Library 最小人工选择与诊断 UI（遵循 `specs/04_UI_RULES.md`）、RT 正式 Plot 保存集成。
    - 独立验收：D-AC1 合成 RT-DAT/LVM 等价闭环；确认 Q2a/Q2b/Q6a/Q7/Q8 后在隔离副本上核对真实 RT-DAT 与 RT-LVM。
 
 ### 回归与隔离 GUI 验收（实施阶段要求）
 
-- **回归范围**：V1 全部既有行为（RT/AHE/XY/3ω/IV）、V2 既有 AFM/AHE/Growth/Sample 归属/删除恢复；确保既有 `WP2StandardizationTests`、`Task11P1ParserFidelityTests` 等不降低原 AC-W56-1–3 要求。
-- **隔离 GUI 验收**：使用 `spinlab-gui-validation`（Cua Driver CLI + 隔离合成夹具）验证 Inbox 入库提示、Mapping 失败原因可见、RT 选图与正式 Plot 保存，不碰真实库与 `/Applications/SpinLab.app`。
+- **回归范围**：V1 全部既有行为（RT/AHE/XY/3ω/IV）、V2 既有 AFM/AHE/Growth/Sample 归属/删除恢复（唯一明确接受的开发期差异为已有 Dataset 科研补录暂禁）；确保既有 `WP2StandardizationTests`、`Task11P1ParserFidelityTests` 等不降低原 AC-W56-1–3 要求。
+- **隔离 GUI 验收**：使用 `spinlab-gui-validation`（Cua Driver CLI + 隔离合成夹具）按阶段验证：#260 的暂禁/失败提示与现有功能回归，P2a-2 的显式更正入口及保护，P2b 的 Inbox Mapping 失败原因、RT 选图与正式 Plot 保存，不碰真实库与 `/Applications/SpinLab.app`。
 
 ---
 

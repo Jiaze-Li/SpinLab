@@ -101,11 +101,13 @@ extension SpinLabAppState {
         }
     }
 
-    func loadV2SourceContext(sourceID: String) -> (context: SourceContextRecord?, channels: [EffectiveChannel]?) {
-        guard let rootURL = v2LibraryRootURL else { return (nil, nil) }
+    func loadV2SourceContext(sourceID: String) -> (context: SourceContextRecord?, channels: [EffectiveChannel]?, scienceLocked: Bool) {
+        guard let rootURL = v2LibraryRootURL else { return (nil, nil, false) }
         let service = LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
+        // An unreadable state is shown as locked: the sheet must never offer what the service would refuse.
         return ((try? service.sourceContext(sourceID: sourceID, rootURL: rootURL)) ?? nil,
-                (try? service.effectiveChannels(sourceID: sourceID, rootURL: rootURL)) ?? nil)
+                (try? service.effectiveChannels(sourceID: sourceID, rootURL: rootURL)) ?? nil,
+                (try? service.isScientificContextLocked(sourceID: sourceID, rootURL: rootURL)) ?? true)
     }
 
     func loadV2Assets(for sample: LibrarySample) -> Result<[AssetRecord], Error> {

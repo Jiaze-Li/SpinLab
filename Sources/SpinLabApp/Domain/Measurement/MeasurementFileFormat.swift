@@ -9,4 +9,6 @@ enum MeasurementFileFormat: String, Hashable, Sendable {
     case zurichLVM
     case ppmsDAT
     case rsmText
+    /// Generic delimited text. No production loader or adapter produces it yet.
+    case delimitedText
 }

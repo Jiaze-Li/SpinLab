@@ -64,6 +64,21 @@ extension LibraryAssetService {
             guard record.currentRevision == expectedRevision else {
                 throw LibraryAssetError.staleRevision(datasetID: datasetID, expected: expectedRevision, current: record.currentRevision)
             }
+            // A mapped Dataset (or turning a Dataset into one) changes scientific meaning, which this
+            // content-only transaction cannot keep consistent with the Source context and outcome.
+            if record.format == MeasurementTableCodec.format {
+                let sourceID = try db.query(
+                    "SELECT upstream_asset_id FROM asset_dependencies WHERE consumer_asset_id = ? AND dependency_kind = 'dataset_source';",
+                    [.text(datasetID)]
+                ).first?.string("upstream_asset_id") ?? datasetID
+                let mapped = try db.query(
+                    "SELECT 1 AS present FROM standardization_outcome WHERE source_id = ? AND mapping_hash IS NOT NULL;", [.text(sourceID)]
+                )
+                let incoming = Dictionary(content.files.map { ($0.name, $0.data) }, uniquingKeysWith: { first, _ in first })
+                if !mapped.isEmpty || (try? MeasurementTableCodec.storedVersion(files: incoming)) == MeasurementTableCodec.mappedCodecVersion {
+                    throw LibraryAssetError.contextCorrectionRequiresDatasetRevision(sourceID)
+                }
+            }
             let next = expectedRevision + 1
             payload = ReviseOpPayload(
                 datasetID: datasetID, expectedRevision: expectedRevision, nextRevision: next,

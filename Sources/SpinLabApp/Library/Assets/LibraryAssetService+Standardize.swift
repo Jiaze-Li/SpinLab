@@ -14,11 +14,28 @@ extension LibraryAssetService {
         var requestHash: String
         var datasets: [IngestDatasetEntry]
         var result: StandardizationResult?
+        /// Present only for the mapped route; operations written before schema 4 have none.
+        var mapping: MappingBinding? = nil
     }
 
+    /// What a mapped operation is bound to. A replay or recovery uses this, never the edited rules.
+    struct MappingBinding: Codable {
+        var requestedProfileID: String?
+        var profileID: String?
+        var profileHash: String?
+        var profileSnapshotJSON: String?
+        var contextDigest: String
+        var deviceScope: MeasurementDeviceScope?
+        /// For a refusal without a selected profile: the profiles that were in force.
+        var bookFingerprint: String?
+    }
+
+    /// - Parameter mappingProfileID: manual profile choice for the mapped route; it passes the same
+    ///   applicability and validity checks as the automatic selection.
     @discardableResult
     func standardizeSource(
-        sourceID: String, adapter: (any AssetStandardizationAdapter)?, operationID: String, rootURL: URL
+        sourceID: String, adapter: (any AssetStandardizationAdapter)?, operationID: String, rootURL: URL,
+        mappingProfileID: String? = nil
     ) throws -> StandardizationResult {
         try requireV2(rootURL)
         try requireWritable(rootURL)
@@ -34,35 +51,57 @@ extension LibraryAssetService {
         let adapterID = adapter?.adapterID
         let requestHash = "\(sourceID)|\(adapterID ?? "none")".sha256Hex
 
+        var interrupted: StandardizeOpPayload?
         if let existing = try operation(db, id: operationID) {
             guard existing.type == "standardize" else { throw LibraryAssetError.operationKindMismatch(operationID) }
             let stored = try decodeJSON(StandardizeOpPayload.self, existing.payload)
-            guard stored.requestHash == requestHash else { throw LibraryAssetError.operationRequestMismatch(operationID) }
+            if let binding = stored.mapping {
+                try requireSameMappedRequest(
+                    db, stored: stored, binding: binding, sourceID: sourceID, adapterID: adapterID,
+                    requestedProfileID: mappingProfileID, operationID: operationID, committed: existing.state == "committed"
+                )
+            } else {
+                guard stored.requestHash == requestHash, mappingProfileID == nil else {
+                    throw LibraryAssetError.operationRequestMismatch(operationID)
+                }
+            }
             if existing.state == "committed", let result = stored.result { return result }
+            // An interrupted mapped attempt must not come back after a newer one has been answered.
+            if stored.mapping != nil, try hasNewerCommittedAttempt(db, than: operationID, sourceID: sourceID) {
+                throw LibraryAssetError.operationRequestMismatch(operationID)
+            }
+            interrupted = stored
+        }
+
+        let record = try sourceContext(db, sourceID: sourceID)
+        let boundToMapping = interrupted?.mapping != nil
+        if boundToMapping || (adapter is any MeasurementTableLoadingAdapter && mappingConfiguration.isEnabled(workflowID: record?.workflowID)) {
+            guard let tableAdapter = adapter as? any MeasurementTableLoadingAdapter,
+                  interrupted == nil || boundToMapping else {
+                throw LibraryAssetError.operationRequestMismatch(operationID)
+            }
+            return try standardizeMapped(
+                db, sourceID: sourceID, adapter: tableAdapter, record: record, requestedProfileID: mappingProfileID,
+                interrupted: interrupted?.mapping, operationID: operationID, rootURL: rootURL
+            )
+        }
+        guard mappingProfileID == nil else {
+            throw LibraryAssetError.invalidPayload("a mapping profile was chosen for a file whose workflow does not use mappings")
         }
 
         // Existence, readiness and an intact Library copy are checked through the read contract.
         let content = try readSource(db, sourceID: sourceID, rootURL: rootURL)
 
-        // Already standardized by the same adapter: return the existing result (idempotent retry).
-        if let adapterID,
-           let outcome = try db.query("SELECT adapter_id, state FROM standardization_outcome WHERE source_id = ?;", [.text(sourceID)]).first,
-           outcome.string("state") == "standardized", outcome.string("adapter_id") == adapterID {
-            let existingDatasets = try db.query(
-                """
-                SELECT a.asset_id, a.current_revision FROM assets a
-                JOIN asset_dependencies d ON d.consumer_asset_id = a.asset_id
-                WHERE d.upstream_asset_id = ? AND d.dependency_kind = 'dataset_source' AND a.kind = 'dataset' AND a.status = 'ready'
-                ORDER BY a.created_at, a.asset_id;
-                """,
-                [.text(sourceID)]
-            )
-            if !existingDatasets.isEmpty {
-                return .standardized(
-                    datasetIDs: existingDatasets.compactMap { $0.string("asset_id") },
-                    datasetRevision: Int(existingDatasets.first?.int("current_revision") ?? 1)
-                )
+        // A standardized Source never gets a second set of Datasets. The same adapter (or an older
+        // development Library without an outcome row) answers with the existing result.
+        if let adapterID, let existing = try readyDatasets(db, sourceID: sourceID) {
+            let outcome = try db.query(
+                "SELECT adapter_id, mapping_hash FROM standardization_outcome WHERE source_id = ?;", [.text(sourceID)]
+            ).first
+            if let outcome, outcome.string("adapter_id") != adapterID || outcome.string("mapping_hash") != nil {
+                throw LibraryAssetError.alreadyStandardizedWithDifferentMapping(sourceID)
             }
+            return existing
         }
 
         guard let adapter else {
@@ -87,6 +126,184 @@ extension LibraryAssetService {
                 code: "no_datasets", detail: "the adapter produced no dataset"
             )
         }
+        return try commitDatasets(
+            db, items: items, sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID,
+            requestHash: requestHash, mapping: nil, rootURL: rootURL
+        )
+    }
+
+    private func hasNewerCommittedAttempt(_ db: LibraryAssetDatabase, than operationID: String, sourceID: String) throws -> Bool {
+        try db.query(
+            """
+            SELECT payload_json FROM asset_operations
+            WHERE op_type = 'standardize' AND state = 'committed'
+              AND rowid > (SELECT rowid FROM asset_operations WHERE operation_id = ?);
+            """,
+            [.text(operationID)]
+        ).contains { row in
+            guard let json = row.string("payload_json") else { return false }
+            return try decodeJSON(StandardizeOpPayload.self, json).sourceID == sourceID
+        }
+    }
+
+    private func readyDatasets(_ db: LibraryAssetDatabase, sourceID: String) throws -> StandardizationResult? {
+        let rows = try db.query(
+            """
+            SELECT a.asset_id, a.current_revision FROM assets a
+            JOIN asset_dependencies d ON d.consumer_asset_id = a.asset_id
+            WHERE d.upstream_asset_id = ? AND d.dependency_kind = 'dataset_source' AND a.kind = 'dataset' AND a.status = 'ready'
+            ORDER BY a.created_at, a.asset_id;
+            """,
+            [.text(sourceID)]
+        )
+        guard !rows.isEmpty else { return nil }
+        return .standardized(
+            datasetIDs: rows.compactMap { $0.string("asset_id") },
+            datasetRevision: Int(rows.first?.int("current_revision") ?? 1)
+        )
+    }
+
+    // MARK: Mapped route (Task 11 P2a)
+
+    private static func mappedRequestHash(sourceID: String, adapterID: String, binding: MappingBinding) -> String {
+        "\(sourceID)|\(adapterID)|\(binding.profileID ?? "-")|\(binding.profileHash ?? "-")|\(binding.contextDigest)".sha256Hex
+    }
+
+    private static func fingerprint(_ book: MeasurementMappingBook) throws -> String {
+        try book.profiles.map { try $0.contentHash() }.sorted().joined(separator: ",").sha256Hex
+    }
+
+    private func mappingContext(_ db: LibraryAssetDatabase, sourceID: String, record: SourceContextRecord?) throws -> MeasurementMappingContext {
+        MeasurementMappingContext(record: record, effectiveChannels: try storedChannels(db, sourceID: sourceID))
+    }
+
+    /// Same operation ID means the same request: same Source, adapter, manual choice, confirmed
+    /// context and rules. A committed receipt is answered without re-reading an unreadable book.
+    private func requireSameMappedRequest(
+        _ db: LibraryAssetDatabase, stored: StandardizeOpPayload, binding: MappingBinding, sourceID: String,
+        adapterID: String?, requestedProfileID: String?, operationID: String, committed: Bool
+    ) throws {
+        let context = try mappingContext(db, sourceID: sourceID, record: try sourceContext(db, sourceID: sourceID))
+        guard stored.sourceID == sourceID, let adapterID, stored.adapterID == adapterID,
+              binding.requestedProfileID == requestedProfileID, try context.digest() == binding.contextDigest else {
+            throw LibraryAssetError.operationRequestMismatch(operationID)
+        }
+        // An interrupted operation is completed from its bound snapshot; the rules are not read again.
+        guard committed, let book = mappingConfiguration.loadBook().book else { return }
+        if let profileID = binding.profileID {
+            guard try book.profiles.first(where: { $0.id == profileID })?.contentHash() == binding.profileHash else {
+                throw LibraryAssetError.operationRequestMismatch(operationID)
+            }
+        } else if try Self.fingerprint(book) != binding.bookFingerprint {
+            throw LibraryAssetError.operationRequestMismatch(operationID)
+        }
+    }
+
+    private func standardizeMapped(
+        _ db: LibraryAssetDatabase, sourceID: String, adapter: any MeasurementTableLoadingAdapter,
+        record: SourceContextRecord?, requestedProfileID: String?, interrupted: MappingBinding?,
+        operationID: String, rootURL: URL
+    ) throws -> StandardizationResult {
+        let content = try readSource(db, sourceID: sourceID, rootURL: rootURL)
+        guard let owner = try sourceOwnership(db, sourceID: sourceID), !owner.isHistorical else {
+            throw LibraryAssetError.ownershipViolation("source '\(sourceID)' has no active sample owner")
+        }
+        let context = try mappingContext(db, sourceID: sourceID, record: record)
+        var binding = MappingBinding(requestedProfileID: requestedProfileID, contextDigest: try context.digest())
+        let existing = try readyDatasets(db, sourceID: sourceID)
+
+        func refuse(_ rejected: StandardizationRejected) throws -> StandardizationResult {
+            // A refusal never relabels an existing Dataset as the result of this request.
+            guard existing == nil else { throw LibraryAssetError.alreadyStandardizedWithDifferentMapping(sourceID) }
+            return try recordNotStandardized(
+                db, sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID,
+                requestHash: Self.mappedRequestHash(sourceID: sourceID, adapterID: adapter.adapterID, binding: binding),
+                code: rejected.code, detail: rejected.detail, mapping: binding
+            )
+        }
+
+        let measurement: LoadedMeasurement
+        let profile: MeasurementMappingProfile
+        let dataset: StandardizedTableDataset
+        do {
+            if let snapshot = interrupted?.profileSnapshotJSON {
+                profile = try decodeJSON(MeasurementMappingProfile.self, snapshot)
+                measurement = try adapter.load(sourceBytes: content.bytes, originalFileName: content.originalFileName)
+                try MeasurementMappingSelector.preflight(measurement)
+            } else {
+                let loaded = mappingConfiguration.loadBook()
+                if let book = loaded.book { binding.bookFingerprint = try Self.fingerprint(book) }
+                measurement = try adapter.load(sourceBytes: content.bytes, originalFileName: content.originalFileName)
+                try MeasurementMappingSelector.preflight(measurement)
+                guard case let .loaded(book) = loaded else {
+                    if case let .failed(code, detail) = loaded { throw StandardizationRejected(code: code, detail: detail) }
+                    throw StandardizationRejected(code: "mapping_book_unavailable", detail: "no Mapping Book")
+                }
+                profile = try MeasurementMappingSelector.select(
+                    book: book, measurement: measurement, originalFileName: content.originalFileName,
+                    filenameRules: mappingConfiguration.filenameRules(), context: context, requestedProfileID: requestedProfileID
+                )
+            }
+            binding.profileID = profile.id
+            binding.profileHash = try profile.contentHash()
+            binding.profileSnapshotJSON = try profile.canonicalJSON()
+            binding.deviceScope = profile.deviceScope
+
+            if existing != nil {
+                let same = try db.query(
+                    """
+                    SELECT 1 AS present FROM standardization_outcome
+                    WHERE source_id = ? AND adapter_id = ? AND mapping_hash = ? AND context_digest = ?;
+                    """,
+                    [.text(sourceID), .text(adapter.adapterID), .text(binding.profileHash!), .text(binding.contextDigest)]
+                )
+                guard !same.isEmpty, let existing else { throw LibraryAssetError.alreadyStandardizedWithDifferentMapping(sourceID) }
+                try recordExistingResult(
+                    db, result: existing, sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID, mapping: binding
+                )
+                return existing
+            }
+            if profile.deviceScope == .singleDevice, try isSharedAcrossSamples(db, sourceID: sourceID, sampleUID: owner.sampleUID) {
+                throw StandardizationRejected(code: "channel_conflict", detail: "the same file belongs to several Samples, so it is not a single-device file")
+            }
+            dataset = try MeasurementStandardizer.standardize(
+                measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
+            )
+        } catch let rejected as StandardizationRejected {
+            return try refuse(rejected)
+        }
+        return try commitDatasets(
+            db, items: [StandardizedDatasetItem(content: try MeasurementTableCodec.encode(mapped: dataset), signalLocators: [])],
+            sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID,
+            requestHash: Self.mappedRequestHash(sourceID: sourceID, adapterID: adapter.adapterID, binding: binding),
+            mapping: binding, rootURL: rootURL
+        )
+    }
+
+    // MARK: Commit
+
+    /// A new mapped operation answered by the existing Datasets still gets its own receipt, so its ID
+    /// stays bound to this request. Datasets and the standardization outcome are left as they are.
+    private func recordExistingResult(
+        _ db: LibraryAssetDatabase, result: StandardizationResult, sourceID: String, adapterID: String,
+        operationID: String, mapping: MappingBinding
+    ) throws {
+        let payload = StandardizeOpPayload(
+            sourceID: sourceID, adapterID: adapterID,
+            requestHash: Self.mappedRequestHash(sourceID: sourceID, adapterID: adapterID, binding: mapping),
+            datasets: [], result: result, mapping: mapping
+        )
+        try db.transaction {
+            try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(operationID)])
+            try discardSupersededFollowups(db, sourceID: sourceID, currentOperationID: operationID)
+            try insertOperation(db, id: operationID, type: "standardize", state: "committed", payload: try encodeJSON(payload))
+        }
+    }
+
+    private func commitDatasets(
+        _ db: LibraryAssetDatabase, items: [StandardizedDatasetItem], sourceID: String, adapterID: String,
+        operationID: String, requestHash: String, mapping: MappingBinding?, rootURL: URL
+    ) throws -> StandardizationResult {
         for item in items { try validateFileNames(item.content.files) }
 
         var datasetItems: [(entry: IngestDatasetEntry, files: [StandardizedFile], byteSize: Int64)] = []
@@ -104,8 +321,8 @@ extension LibraryAssetService {
             ))
         }
         var payload = StandardizeOpPayload(
-            sourceID: sourceID, adapterID: adapter.adapterID, requestHash: requestHash,
-            datasets: datasetItems.map(\.entry), result: nil
+            sourceID: sourceID, adapterID: adapterID, requestHash: requestHash,
+            datasets: datasetItems.map(\.entry), result: nil, mapping: mapping
         )
 
         // Transaction 1: intent and Dataset staging rows. The Source is not touched.
@@ -144,7 +361,11 @@ extension LibraryAssetService {
                     [.text(item.entry.datasetID), .text(sourceID), .text(item.entry.signalLocatorJSON)]
                 )
             }
-            try upsertOutcome(db, sourceID: sourceID, adapterID: adapter.adapterID, state: "standardized", code: nil, detail: nil, now: now)
+            try upsertOutcome(
+                db, sourceID: sourceID, adapterID: adapterID, state: "standardized", code: nil, detail: nil,
+                mapping: mapping, now: now
+            )
+            try discardSupersededFollowups(db, sourceID: sourceID, currentOperationID: operationID)
             try updateOperation(db, id: operationID, state: "committed", payload: try encodeJSON(payload))
         }
         try fault(.standardizeAfterCommit)
@@ -153,7 +374,7 @@ extension LibraryAssetService {
 
     private func recordNotStandardized(
         _ db: LibraryAssetDatabase, sourceID: String, adapterID: String?, operationID: String,
-        requestHash: String, code: String, detail: String
+        requestHash: String, code: String, detail: String, mapping: MappingBinding? = nil
     ) throws -> StandardizationResult {
         // Existing Datasets are never contradicted: a later refusal does not overwrite a standardized outcome.
         let existing = try db.query(
@@ -173,28 +394,53 @@ extension LibraryAssetService {
         }
         let result = StandardizationResult.notStandardized(code: code, detail: detail)
         let payload = StandardizeOpPayload(
-            sourceID: sourceID, adapterID: adapterID, requestHash: requestHash, datasets: [], result: result
+            sourceID: sourceID, adapterID: adapterID, requestHash: requestHash, datasets: [], result: result, mapping: mapping
         )
         try db.transaction {
             let now = Self.timestamp()
             try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(operationID)])
-            try upsertOutcome(db, sourceID: sourceID, adapterID: adapterID, state: "not_standardized", code: code, detail: detail, now: now)
+            try upsertOutcome(
+                db, sourceID: sourceID, adapterID: adapterID, state: "not_standardized", code: code, detail: detail,
+                mapping: mapping, now: now
+            )
+            try discardSupersededFollowups(db, sourceID: sourceID, currentOperationID: operationID)
             try insertOperation(db, id: operationID, type: "standardize", state: "committed", payload: try encodeJSON(payload))
         }
         return result
     }
 
     private func upsertOutcome(
-        _ db: LibraryAssetDatabase, sourceID: String, adapterID: String?, state: String, code: String?, detail: String?, now: String
+        _ db: LibraryAssetDatabase, sourceID: String, adapterID: String?, state: String, code: String?, detail: String?,
+        mapping: MappingBinding?, now: String
     ) throws {
         try db.execute(
             """
-            INSERT INTO standardization_outcome(source_id, adapter_id, state, code, detail, attempted_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO standardization_outcome(source_id, adapter_id, state, code, detail, attempted_at,
+                mapping_id, mapping_hash, context_digest, device_scope)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(source_id) DO UPDATE SET adapter_id = excluded.adapter_id, state = excluded.state,
-                code = excluded.code, detail = excluded.detail, attempted_at = excluded.attempted_at;
+                code = excluded.code, detail = excluded.detail, attempted_at = excluded.attempted_at,
+                mapping_id = excluded.mapping_id, mapping_hash = excluded.mapping_hash,
+                context_digest = excluded.context_digest, device_scope = excluded.device_scope;
             """,
-            [.text(sourceID), .optionalText(adapterID), .text(state), .optionalText(code), .optionalText(detail), .text(now)]
+            [
+                .text(sourceID), .optionalText(adapterID), .text(state), .optionalText(code), .optionalText(detail), .text(now),
+                .optionalText(mapping?.profileID), .optionalText(mapping?.profileHash), .optionalText(mapping?.contextDigest),
+                .optionalText(mapping?.deviceScope?.rawValue)
+            ]
+        )
+    }
+
+    /// A newer attempt replaces what an interrupted, never committed one wanted to do afterwards.
+    private func discardSupersededFollowups(_ db: LibraryAssetDatabase, sourceID: String, currentOperationID: String) throws {
+        try db.execute(
+            """
+            DELETE FROM coordinator_followup
+            WHERE source_id = ? AND state = 'pending' AND standardize_operation_id != ?
+              AND NOT EXISTS (SELECT 1 FROM asset_operations o
+                WHERE o.operation_id = coordinator_followup.standardize_operation_id AND o.state = 'committed');
+            """,
+            [.text(sourceID), .text(currentOperationID)]
         )
     }
 

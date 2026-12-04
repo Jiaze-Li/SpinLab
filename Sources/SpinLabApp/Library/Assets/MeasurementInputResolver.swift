@@ -3,8 +3,8 @@ import Foundation
 // MARK: - WP3 — the single read seam for Workbench inputs (design-11-wp1-source-ingest §3.4)
 //
 // `resolveMeasurementInput` gives an analysis everything it may read about one standard table
-// Dataset: the faithful `LoadedMeasurement`, the Dataset/Source/Sample identity, and the confirmed
-// context. It reads the Dataset through `loadDataset` only — it never parses Source bytes and never
+// Dataset: its table (faithful version 1 or mapped version 2), the Dataset/Source/Sample identity,
+// and the confirmed context. It reads the Dataset through `loadDataset` only — it never parses Source bytes and never
 // calls ingest or standardization. File paths are not identity.
 
 struct ResolvedMeasurementIdentity: Equatable, Sendable {
@@ -16,9 +16,10 @@ struct ResolvedMeasurementIdentity: Equatable, Sendable {
 }
 
 struct ResolvedMeasurement: Sendable {
-    let loaded: LoadedMeasurement
+    let table: DecodedMeasurementTable
     let identity: ResolvedMeasurementIdentity
-    /// Confirmed workflow of the Source; `nil` = unknown.
+    /// Confirmed workflow of the Source; `nil` = unknown. A mapped Dataset answers workflow and
+    /// conditions from its saved context snapshot, which holds no `fallback` guess.
     let workflowID: String?
     let conditions: [String: String]
     /// Channels confirmed for the owning Sample; `nil` = unconfirmed (an analysis that needs them must refuse).
@@ -27,6 +28,15 @@ struct ResolvedMeasurement: Sendable {
     let isSampleTrashed: Bool
     /// Independent of Dataset readability: a missing Source payload does not block analysis.
     let sourceAvailability: SourceAvailability
+
+    /// The raw-unit interface: only a version 1 table. A mapped Dataset is refused so that its
+    /// already converted values can never be converted again.
+    var loaded: LoadedMeasurement {
+        get throws {
+            guard case let .legacyUnmapped(measurement) = table else { throw MeasurementTableCodec.CodecError.requiresSemanticConsumer }
+            return measurement
+        }
+    }
 }
 
 extension LibraryAssetService {
@@ -41,7 +51,7 @@ extension LibraryAssetService {
         try requireV2(rootURL)
         Self.commitLock.lock()
         defer { Self.commitLock.unlock() }
-        let context = try loadDatasetForAnalysis(datasetID: datasetID, codec: MeasurementTableCodec(), rootURL: rootURL)
+        let context = try loadDatasetForAnalysis(datasetID: datasetID, codec: VersionedMeasurementTableCodec(), rootURL: rootURL)
         if let expectedSampleUID, context.sampleUID != expectedSampleUID {
             throw LibraryAssetError.ownershipViolation("dataset '\(datasetID)' does not belong to the selected Sample")
         }
@@ -52,14 +62,20 @@ extension LibraryAssetService {
         guard let entry = catalog.datasets.first, entry.revision == context.revision, entry.sourceID == context.sourceID else {
             throw LibraryAssetError.ownershipViolation("dataset '\(datasetID)' is no longer listed for an active Sample")
         }
+        var workflowID = entry.workflowOrigin.isConfirmed ? entry.workflowID : nil
+        var conditions = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
+        if case let .standardized(dataset) = context.dataset {
+            workflowID = dataset.effectiveContext.workflowID
+            conditions = dataset.effectiveContext.conditions.mapValues(\.value)
+        }
         return ResolvedMeasurement(
-            loaded: context.dataset,
+            table: context.dataset,
             identity: ResolvedMeasurementIdentity(
                 datasetID: datasetID, revision: context.revision, sourceID: context.sourceID,
                 sampleUID: context.sampleUID, originalFileName: context.originalFileName
             ),
-            workflowID: entry.workflowOrigin.isConfirmed ? entry.workflowID : nil,
-            conditions: entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value),
+            workflowID: workflowID,
+            conditions: conditions,
             effectiveChannels: entry.effectiveChannels,
             measuredAt: entry.measuredAt,
             isSampleTrashed: context.isSampleTrashed,

@@ -8,9 +8,12 @@ enum PhysicalQuantityUnitFamily: Hashable, Sendable {
     case magneticField
     case temperature
     case current
-    /// No typed unit family exists yet for this quantity (angle, voltage, resistance,
-    /// reciprocal-space coordinates) — current evidence supports alias normalization at most,
-    /// not real conversion (2026-08-08 audit §3). Not a placeholder for a future generic type.
+    case resistance
+    case voltage
+    case angle
+    case frequency
+    /// No typed unit family exists for this quantity (reciprocal-space coordinates).
+    /// Not a placeholder for a future generic type.
     case untyped
 }
 
@@ -37,19 +40,21 @@ enum PhysicalQuantityRegistry {
         case .current:
             return Entry(symbol: "I", unitFamily: .current)
         case .deviceAngle:
-            return Entry(symbol: "Ψ", unitFamily: .untyped)
+            return Entry(symbol: "Ψ", unitFamily: .angle)
         case .angleOffset:
-            return Entry(symbol: "φ", unitFamily: .untyped)
+            return Entry(symbol: "φ", unitFamily: .angle)
         case .voltage:
-            return Entry(symbol: "V", unitFamily: .untyped)
+            return Entry(symbol: "V", unitFamily: .voltage)
         case .resistance1omega:
-            return Entry(symbol: "R(1ω)", unitFamily: .untyped)
+            return Entry(symbol: "R(1ω)", unitFamily: .resistance)
         case .resistance3omega:
-            return Entry(symbol: "R(3ω)", unitFamily: .untyped)
+            return Entry(symbol: "R(3ω)", unitFamily: .resistance)
         case .rxx:
-            return Entry(symbol: "Rxx", unitFamily: .untyped)
+            return Entry(symbol: "Rxx", unitFamily: .resistance)
         case .rxy:
-            return Entry(symbol: "Rxy", unitFamily: .untyped)
+            return Entry(symbol: "Rxy", unitFamily: .resistance)
+        case .frequency:
+            return Entry(symbol: "f", unitFamily: .frequency)
         case .reciprocalH:
             return Entry(symbol: "H", unitFamily: .untyped)
         case .reciprocalK:
@@ -64,4 +69,8 @@ enum PhysicalQuantityRegistry {
     static let canonicalMagneticFieldUnit: MagneticFieldUnit = .tesla
     static let canonicalTemperatureUnit: TemperatureUnit = .kelvin
     static let canonicalCurrentUnit: CurrentUnit = .milliampere
+    static let canonicalResistanceUnit: ResistanceUnit = .ohm
+    static let canonicalVoltageUnit: VoltageUnit = .volt
+    static let canonicalAngleUnit: AngleUnit = .degree
+    static let canonicalFrequencyUnit: FrequencyUnit = .hertz
 }

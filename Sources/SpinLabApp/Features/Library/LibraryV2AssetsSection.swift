@@ -270,6 +270,12 @@ struct LibraryV2AssetsSection: View {
     @ViewBuilder
     private func sourceStatusRow(for group: SampleSourceGroup) -> some View {
         if let status = sourceStatuses[group.source.id] {
+            if status.datasetCount > 0, needsScienceContext(status, source: group.source) {
+                Text("Missing workflow or channels cannot be filled in yet for a standardized file.")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("library.contextLocked")
+            }
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
                 Text(statusText(status))
                     .font(.callout)
@@ -318,10 +324,16 @@ struct LibraryV2AssetsSection: View {
         }
     }
 
-    private func needsContext(_ status: SourceStatusSummary, source: AssetRecord) -> Bool {
-        let unknownWorkflow = !(status.workflowOrigin.isConfirmed && status.workflowID != nil)
+    private func needsScienceContext(_ status: SourceStatusSummary, source: AssetRecord) -> Bool {
+        let unknownWorkflow = !(status.workflowOrigin.isScientificFact && status.workflowID != nil)
         let isDAT = ((source.originalFilename ?? "") as NSString).pathExtension.lowercased() == "dat"
-        return unknownWorkflow || (isDAT && status.effectiveChannels == nil) || status.measuredAtOrigin == .fallback
+        return unknownWorkflow || (isDAT && status.effectiveChannels == nil)
+    }
+
+    /// Whether something can still be filled in: with a dataset only the measurement time can.
+    private func needsContext(_ status: SourceStatusSummary, source: AssetRecord) -> Bool {
+        status.measuredAtOrigin == .fallback
+            || (needsScienceContext(status, source: source) && (status.datasetCount == 0 || status.measuredAtOrigin == .unknown))
     }
 
     private func restandardize(_ source: AssetRecord) {

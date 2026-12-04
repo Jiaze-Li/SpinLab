@@ -63,12 +63,14 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(PhysicalQuantityRegistry.entry(for: .current).unitFamily == .current)
     }
 
-    @Test("Quantities with no typed unit family are untyped")
-    func untypedFamilies() {
-        #expect(PhysicalQuantityRegistry.entry(for: .deviceAngle).unitFamily == .untyped)
-        #expect(PhysicalQuantityRegistry.entry(for: .voltage).unitFamily == .untyped)
-        #expect(PhysicalQuantityRegistry.entry(for: .rxx).unitFamily == .untyped)
-        #expect(PhysicalQuantityRegistry.entry(for: .rxy).unitFamily == .untyped)
+    @Test("Angle, voltage, resistance and frequency have their own families; reciprocal coordinates stay untyped")
+    func electricalAndAngleFamilies() {
+        #expect(PhysicalQuantityRegistry.entry(for: .deviceAngle).unitFamily == .angle)
+        #expect(PhysicalQuantityRegistry.entry(for: .voltage).unitFamily == .voltage)
+        #expect(PhysicalQuantityRegistry.entry(for: .rxx).unitFamily == .resistance)
+        #expect(PhysicalQuantityRegistry.entry(for: .rxy).unitFamily == .resistance)
+        #expect(PhysicalQuantityRegistry.entry(for: .frequency).unitFamily == .frequency)
+        #expect(PhysicalQuantityRegistry.entry(for: .reciprocalH).unitFamily == .untyped)
     }
 
     @Test("Distinct quantities sharing a unit family remain distinct identities")
