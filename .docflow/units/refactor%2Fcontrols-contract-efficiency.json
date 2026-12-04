@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T12:23:28.109Z",
+  "task": {
+    "id": "refactor/controls-contract-efficiency",
+    "branch": "refactor/controls-contract-efficiency",
+    "title": "refactor/controls-contract-efficiency",
+    "task": "Development branch: refactor/controls-contract-efficiency",
+    "started": "2026-12-04T20:23:18+08:00",
+    "status": "In progress",
+    "current": "docs: define scoped efficiency implementation task",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "393e540ebdb36bfa7b35e56671a7d85a779b1e32",
+        "branch": "refactor/controls-contract-efficiency",
+        "timestamp": "2026-12-04T20:23:18+08:00",
+        "message": "docs: define scoped efficiency implementation task"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
