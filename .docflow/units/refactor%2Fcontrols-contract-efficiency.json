@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:23:32.686Z",
+  "updatedAt": "2026-12-04T13:08:30.280Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T20:23:18+08:00",
     "status": "In progress",
     "current": "docs: define scoped efficiency implementation task",
-    "next": "",
+    "next": "按任务说明核查并缩短 GitHub 上架构检查的等待时间，PR 保持草稿。",
     "history": [],
     "commits": [
       {
