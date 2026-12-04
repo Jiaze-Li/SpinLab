@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T07:04:35.254Z",
+  "task": {
+    "id": "docs/test-run-time-record",
+    "branch": "docs/test-run-time-record",
+    "title": "docs/test-run-time-record",
+    "task": "Development branch: docs/test-run-time-record",
+    "started": "2026-12-04T15:04:24+08:00",
+    "status": "In progress",
+    "current": "Record measured test run cost and candidates for shortening it",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6bafbeb228d82b141da6b3b4b7501a6ee610f148",
+        "branch": "docs/test-run-time-record",
+        "timestamp": "2026-12-04T15:04:24+08:00",
+        "message": "Record measured test run cost and candidates for shortening it"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
