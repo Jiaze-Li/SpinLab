@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T13:28:47.738Z",
+  "updatedAt": "2026-12-04T13:28:50.045Z",
   "task": {
     "id": "refactor/controls-contract-efficiency",
     "branch": "refactor/controls-contract-efficiency",
@@ -56,7 +56,7 @@
       "title": "refactor(ci): reduce Controls Contract critical-path cost",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/270",
       "merged": false,
-      "updatedAt": "2026-12-04T13:08:25Z"
+      "updatedAt": "2026-12-04T13:28:38Z"
     },
     "completed": null,
     "outcome": null
