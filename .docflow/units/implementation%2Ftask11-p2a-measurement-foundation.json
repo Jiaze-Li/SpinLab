@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:48:58.079Z",
+  "updatedAt": "2026-12-04T05:39:28.252Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
@@ -8,15 +8,26 @@
     "task": "Development branch: implementation/task11-p2a-measurement-foundation",
     "started": "2026-12-03T21:48:27+08:00",
     "status": "In progress",
-    "current": "docs(task11-p2a): dispatch measurement foundation implementation",
+    "current": "docs(p2a): approve temporary context lock and split correction",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T13:39:16+08:00",
+        "text": "docs(task11-p2a): dispatch measurement foundation implementation"
+      }
+    ],
     "commits": [
       {
         "sha": "6b34119c99f4389de791cf72f7284d24222cc10e",
         "branch": "implementation/task11-p2a-measurement-foundation",
         "timestamp": "2026-12-03T21:48:27+08:00",
         "message": "docs(task11-p2a): dispatch measurement foundation implementation"
+      },
+      {
+        "sha": "b2d23933a7ad161887630debceca3c1c8f8b00c4",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T13:39:16+08:00",
+        "message": "docs(p2a): approve temporary context lock and split correction"
       }
     ],
     "pr": {
