@@ -14,8 +14,8 @@
 | Analysis output（后续） | Workbench 的计算候选/独立保存的分析成果（含 `Hc`、`R_AHE`、`alpha`、`beta` 等）；用户确认后才可写入 Sample Result | 独立计算成果沿用预留 `res_`；任务 4 不创建 |
 | Plot | 图，连同画图用到的曲线数值；依赖一个或多个 Dataset，涉及的 Sample 由来源链推导 | `plt_` |
 | Snapshot | 用户主动保存的一份定格 | `snp_` |
-| Attachment | 照片、笔记 | `att_` |
-| 链接 | 记录 Source 的唯一 Sample 归属或资产之间的有效依赖；不重复登记可推导的 Sample 关联 | 无 |
+| Attachment | 人工确认归属某个 Sample 的辅助记录文件（首版照片，含可选照片说明）；与 Measurement Source、Sample Note 区分 | `att_` |
+| 链接 | 记录 Source / Attachment 各自的唯一 Sample 归属或资产之间的有效依赖；不重复登记可推导的 Sample 关联 | 无 |
 
 ## Batch 与 Sample 是什么（实验室约定）
 
@@ -59,12 +59,15 @@
 - **K11 快照不跟着变。** Snapshot 保存当时的输出和所用的输入值，之后不随任何修改而变。
 - **K12 不知道就留空。** 归属、单位、通道含义不明确时保持"未知"，不按文件名、通道号或最相近的名字猜。
 - **K13 损坏不等于不存在。** 文件读不出来、索引缺失时报错并停止，不当作空库继续写。
+- **K14 失败必须可见，成功必须真实（2026-12-04 用户确认）。** Desktop、Mobile、云端接入及自动化的所有用户确认写入/提交操作（包括 New Sample、Growth、Result、Note、Measurement、Attachment）都不得隐秘失败、吞掉异常、静默丢弃或虚假报告成功。确定失败须给出显著且可理解的提示；无法确认提交结果时须明确标记未确认，不冒充成功或确定失败。区分已被中转端可靠接收与正式入库；只有达到对应提交条件才可宣称该阶段成功，已承诺可靠接收的数据不得因后续同步失败而丢失。重试同一操作遵守 K4。不强制所有功能提供离线、自动恢复或无限重试；既有可靠性不得倒退。新增/修改操作必须以此验收；既有缺陷另行记录并按范围修复，本规则本身不授权无关重构。
 
 **两层 Result 的物理组织（任务 4 起）：** Library 保存一份共用 Result Definition Catalog（拟放 `_spinlab/result_definitions.json`）；各 Sample 的正式 `sample.json` 新增可选的 `results` 当前值映射。一个 Definition 可以在许多 Sample 显示，但只有填值的 Sample 才有记录。Definition 稳定身份不由显示名/限定文字计算；已被使用的定义不能无提示改变科学含义或被删除。Result Definition 的限定文字不要求携带完整 Measurement Condition、Sidecar 或 Analysis Configuration。测量的真实固定条件与扫描轴仍由 Source/Dataset 的 Sidecar 体系保存；分析配置在 Workbench/已保存分析产物中管理。当前数值不在 SQLite、`numericTags`、`measurement_data.json` 中再存一套；Storage v2/任务 5 不得为其新增第二权威。
 
 **Dataset 同 ID 更正的安全底线（任务 5 才实现）：** 只允许同一 Source 的同一信号做忠实解析或有依据的解释更正；更正启动时记下该 Dataset 的当前内容标记，正式提交前再次核对。若期间已被其他操作更新，则拒绝过期提交并报告冲突，不让晚完成的旧任务覆盖新确认的内容。同一操作的重复提交不生效两次；更新成功后按 K10 使下游结果过期。单写者保证提交串行，但不能代替过期校验。具体实现由任务 5 的设计决定，不要求现在建立历史版本库或跨进程协调日志。
 
 **Live / Snapshot 提交的安全底线（首次消费者才实现）：** 此段只针对存在真实依赖的 Live 计算产物，不对任务 4 的 Sample 当前 Result 格子强制自动失效。后台计算只产生候选输出；把已有 Live 分析 Result/Plot 发布为 `current` 时，须在**同一不可交错的正式提交边界**内核对全部直接及传递依赖的当前标记、方法/配置/归属和该 Live 对象自身的定义/状态标记，并完成输出发布与状态更新。输入变更及其下游失效必须与发布共享这一串行提交次序；不能先检查再放开保护、随后另行标记 `current`。若标记或绑定已变，拒绝旧输出、保持过期状态；即便值从 A→B→A 也不能把旧任务重新判为有效。用户主动保存 Snapshot 时，同样须在不可交错的提交确认点核实所固定的 Live 输出、完整依赖及归属，并且只在必要的不可变内容可读、固定成功后宣告 `saved`；有并发变动则拒绝/重试，不产生伪有效快照。可用单写者内的串行临界区/本地事务满足，具体存储与恢复策略留给任务 6 或首次 Snapshot 消费者设计；不要求任务 1–5 提前实现跨进程 CAS 或新日志系统。
+
+**Attachment 产品合同（2026-12-04 用户确认，待实现）：** Attachment 独立于 Measurement 与 Sample Note；每份 Attachment 只有一个有效 Sample 归属，ID/原始字节不因同库人工更正归属或编辑说明而改变。共享文件基础设施，不改变 K5–K7 的 Measurement 语义。Desktop 首版支持照片导入、查看、可选说明、删除/恢复及同库移动；Mobile 后续仅为已正式创建的 Sample 在线拍照/相册上传与回执，不要求离线 Blob 恢复、未创建 Sample 联合事务、历史图库或移动/删除。具体登记 schema、事务和生命周期实现见 [Attachment 设计](design-sample-attachments-mobile.md)，待独立审计；此处不表示已落地。
 
 ## 存在哪里
 
