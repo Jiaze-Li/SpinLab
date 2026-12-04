@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T08:28:17.856Z",
+  "updatedAt": "2026-12-04T08:28:27.589Z",
   "task": {
     "id": "chore/faster-tests-and-ci",
     "branch": "chore/faster-tests-and-ci",
@@ -19,7 +19,14 @@
         "message": "Make the slow workbook fixture cheap and stop CI from rebuilding or rescanning needlessly"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 266,
+      "state": "open",
+      "title": "chore(ci): faster workbook fixture, effective CI cache, no redundant guard work",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/266",
+      "merged": false,
+      "updatedAt": "2026-12-04T08:28:12Z"
+    },
     "completed": null,
     "outcome": null
   }
