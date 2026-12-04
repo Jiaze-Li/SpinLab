@@ -475,6 +475,11 @@ Adding a workflow (see `ADDING_WORKFLOW.md`):
 
 ## 9. Automated invariants (verified by tests + CI)
 
+Where they run: the pull request `Controls Contract` check does **not** run the real-layout
+suites `ControlsSurfaceLayoutTests` and `ControlsSurfaceWorkflowTests`. Invariants verified by
+them are checked before merge by the local full `swift test`, and in CI by the runs on `main`,
+the daily run and manual runs of the workflow. A failure there is found after merge.
+
 | ID | Invariant | Verified by |
 |---|---|---|
 | I1 | Every `WorkbenchWorkflowKind` case declares ≥1 Plot Mode and mounts via the Surface | `ControlsContractRegistryTests` |
