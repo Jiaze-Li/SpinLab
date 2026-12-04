@@ -34,18 +34,37 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # The pull request merge commit and its base parent, to list what the PR changes.
+          fetch-depth: 2
+
+      # This is a required check, so a documentation-only pull request still runs the job and
+      # reports success; only the expensive steps are skipped.
+      - name: Decide whether this change needs a build
+        id: changes
+        run: |
+          needs_build=true
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if files="$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)"; then
+              needs_build="$(printf '%s\n' "$files" | ./scripts/ci_needs_build.sh)"
+            fi
+          fi
+          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
+          echo "needs_build=$needs_build"
 
       - name: Select Xcode
+        if: steps.changes.outputs.needs_build == 'true'
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
       - name: Record toolchain version for the cache key
+        if: steps.changes.outputs.needs_build == 'true'
         id: toolchain
         run: echo "swift=$(swift --version 2>&1 | head -n 1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
 
       - name: Cache SwiftPM build output
-        if: github.event_name != 'schedule'
+        if: github.event_name != 'schedule' && steps.changes.outputs.needs_build == 'true'
         uses: actions/cache@v4
         with:
           path: .build
@@ -53,11 +72,20 @@ jobs:
           restore-keys: |
             controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
 
+      - name: Restore source timestamps so the cached build is reused
+        if: steps.changes.outputs.needs_build == 'true'
+        run: python3 -I scripts/ci_source_mtimes.py
+
       - name: Guard self-test (must reject deliberate violations)
+        if: steps.changes.outputs.needs_build == 'true'
         run: ./scripts/test_controls_contract.sh
 
       - name: Check the Controls Contract on the real source tree
+        if: steps.changes.outputs.needs_build == 'true'
         run: ./scripts/check_controls_contract.sh
 
       - name: Registry, planner and real-layout tests
-        run: swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsContractGuardTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests"
+        if: steps.changes.outputs.needs_build == 'true'
+        # The real-tree scan is the step above, so ControlsContractGuardTests (the same scan)
+        # is left to the full `swift test`.
+        run: swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests"
