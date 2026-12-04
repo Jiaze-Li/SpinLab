@@ -186,12 +186,11 @@ extension LibraryStore {
             if sampleToWrite.deletedAt == nil {
                 sampleToWrite.deletedAt = previous.deletedAt
             }
-            // Result values are never changed here (Registry Apply, Sample edit, system updates):
-            // only `LibraryResultService` writes them, so an in-memory/incoming copy can never erase or revert them.
+            // Result and formal Note values are never changed here (Registry Apply, Sample edit, system updates):
+            // only `LibraryResultService` / `LibraryNoteService` write them, so an in-memory/incoming copy
+            // can never erase or revert them.
             sampleToWrite.results = previous.results
-            if sampleToWrite.notes == nil {
-                sampleToWrite.notes = previous.notes
-            }
+            sampleToWrite.notes = previous.notes
             sampleToWrite.appliedPhoneOps = Self.mergedAppliedPhoneOps(previous.appliedPhoneOps, sampleToWrite.appliedPhoneOps)
         }
 

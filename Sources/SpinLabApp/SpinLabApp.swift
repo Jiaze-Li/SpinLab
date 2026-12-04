@@ -10,6 +10,9 @@ struct SpinLabApp: App {
         // test mode. A bad or incomplete isolated configuration terminates here,
         // before any production data is read or written.
         let launchArguments = CommandLine.arguments
+        if launchArguments.contains("--migrate-d1-notes") {
+            exit(LibraryNoteMigrationRunner.run(arguments: launchArguments))
+        }
         if case let .failure(refusal) = IsolatedLaunch.bootstrap(
             arguments: launchArguments,
             environment: ProcessInfo.processInfo.environment

@@ -133,7 +133,7 @@ struct PhoneNoteWritebackTests {
         #expect(withOp.appliedPhoneOps?.count == 1)
 
         var editCopy = withOp
-        editCopy.notes = nil
+        editCopy.notes = "Stale non-nil overwrite attempt"
         editCopy.appliedPhoneOps = nil
         try store.updateSample(editCopy, rootURL: root, changeSource: "manual_edit")
         let sampleJSON = store.v2SampleDirectoryURL(root, sampleUID: sample.sampleUID!).appending(path: "sample.json")
@@ -278,5 +278,49 @@ struct PhoneNoteWritebackTests {
         #expect(summary.failed.isEmpty)
         #expect(summary.rejected.isEmpty)
         #expect(summary.markFailures == 0)
+    }
+
+    @Test("LibraryNoteMigrationRunner acquires LibraryWriteLease, verifies disk baseline, and refuses stale plans")
+    func migrationRunnerSafety() throws {
+        let (root, store, sample) = try makeV2Root()
+        defer {
+            LibraryWriteLease.shared.release()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let libId = try LibraryIdentityService.ensureLibraryId(rootURL: root, libraryStore: store)
+        let baselineHash = LibraryNoteService.notesHash(for: sample.initialDisplayNotes)
+        let importedText = "Migrated via Swift formal service"
+        let plan = LibraryNoteMigrationRunner.Plan(
+            schemaVersion: 1,
+            libraryId: libId,
+            entries: [
+                .init(
+                    sampleId: sample.id,
+                    sampleUID: sample.sampleUID,
+                    expectedNotesHash: baselineHash,
+                    importedNotes: importedText,
+                    notesSha256: LibraryNoteService.notesHash(for: importedText)
+                )
+            ]
+        )
+        let planURL = root.appending(path: "plan.json")
+        try JSONEncoder().encode(plan).write(to: planURL)
+
+        let report1 = try LibraryNoteMigrationRunner.execute(
+            libraryRoot: root,
+            expectedLibraryId: libId,
+            planURL: planURL
+        )
+        #expect(report1.appliedCount == 1)
+        #expect(report1.conflicts.isEmpty)
+
+        // Running the same plan again finds formal notes already present and reports identical, never overwriting
+        let report2 = try LibraryNoteMigrationRunner.execute(
+            libraryRoot: root,
+            expectedLibraryId: libId,
+            planURL: planURL
+        )
+        #expect(report2.appliedCount == 0)
+        #expect(report2.alreadyIdenticalCount == 1)
     }
 }

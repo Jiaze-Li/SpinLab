@@ -172,10 +172,14 @@ struct BatchGrowthAuthorityTests {
         #expect(created.metadata["purpose"] == "Test interface")
         #expect(created.metadata["note"] == nil)
 
-        // Saving edited notes writes sample.notes while keeping purpose metadata intact
-        var edited = created
-        edited.notes = "Updated user note"
-        try store.updateSample(edited, rootURL: root, changeSource: "manual_edit")
+        // Saving edited notes goes through LibraryNoteService while keeping purpose metadata intact
+        let noteService = LibraryNoteService(libraryStore: store)
+        _ = try noteService.setNote(
+            sample: created,
+            newNotes: "Updated user note",
+            expectedNotesHash: LibraryNoteService.notesHash(for: created.initialDisplayNotes),
+            rootURL: root
+        )
 
         let reloaded = try store.readOnlyCompleteIndex(rootURL: root)
         let found = try #require(reloaded.samples.first(where: { $0.id == "smp_b001" }))
