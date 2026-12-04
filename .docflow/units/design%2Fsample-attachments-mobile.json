@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T05:18:51.737Z",
+  "task": {
+    "id": "design/sample-attachments-mobile",
+    "branch": "design/sample-attachments-mobile",
+    "title": "design/sample-attachments-mobile",
+    "task": "Development branch: design/sample-attachments-mobile",
+    "started": "2026-12-04T13:18:42+08:00",
+    "status": "In progress",
+    "current": "docs: propose sample Attachment semantics and mobile file write-back for independent audit",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e926213dd0bf554a2f5cfd0c03cade6d4e797921",
+        "branch": "design/sample-attachments-mobile",
+        "timestamp": "2026-12-04T13:18:42+08:00",
+        "message": "docs: propose sample Attachment semantics and mobile file write-back for independent audit"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
