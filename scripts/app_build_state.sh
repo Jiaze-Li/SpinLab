@@ -3,11 +3,12 @@
 # replace it. Used by check_required_actions.sh and build_desktop_app.sh.
 #
 #   app_build_state.sh digest                     digest of everything that goes into the bundle
+#   app_build_state.sh clean                      "yes" if those inputs are exactly what HEAD holds
 #   app_build_state.sh needs-build <app>          prints "yes: <why>" or "no: <why>"
 #   app_build_state.sh guard-install <app>        exit 0 if this checkout may replace <app>
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$repo_root"
 
 # Keep in step with what build_desktop_app.sh compiles or copies into the bundle.
@@ -36,6 +37,16 @@ digest() {
   files="$(find "${present[@]}" -type f ! -path '*/__pycache__/*' ! -name .DS_Store -print0 \
     | LC_ALL=C sort -z | xargs -0 shasum -a 256)"
   printf '%s\n%s\n' "$toolchain" "$files" | shasum -a 256 | cut -d' ' -f1
+}
+
+# A source commit describes a build only if no input differed from it. Unknown counts as no.
+clean() {
+  local status
+  if status="$(git status --porcelain --untracked-files=all -- "${inputs[@]}")" && [[ -z "$status" ]]; then
+    echo yes
+  else
+    echo no
+  fi
 }
 
 plist_value() {
@@ -79,6 +90,8 @@ needs_build() {
     echo "yes: the installed app has no trustworthy build record"
   elif [[ "$recorded" != "$(digest)" ]]; then
     echo "yes: build inputs differ from the installed app"
+  elif [[ "$(plist_value "$app" SpinLabSourceClean)" != "yes" && "$(clean)" == "yes" ]]; then
+    echo "yes: these inputs are committed now; rebuild to record their source"
   else
     echo "no: the installed app was built from these inputs"
   fi
@@ -124,6 +137,16 @@ guard_install() {
   git cat-file -e "${commit}^{commit}" 2>/dev/null \
     || refuse "its source commit $commit (branch ${branch:-unknown}) is unknown here"
 
+  # Built with uncommitted changes: containing the commit says nothing about containing those.
+  # Only identical inputs, or the same branch in the same worktree (where they were), may replace it.
+  if [[ "$(plist_value "$app" SpinLabSourceClean)" != "yes" ]]; then
+    [[ "$(plist_value "$app" SpinLabInputDigest)" != "$(digest)" ]] || return 0
+    local worktree
+    worktree="$(plist_value "$app" SpinLabSourceWorktree)"
+    [[ "$worktree" == "$repo_root" && "$branch" != "HEAD" && "$branch" == "$(git rev-parse --abbrev-ref HEAD)" ]] \
+      || refuse "it may hold uncommitted changes (branch ${branch:-unknown}, worktree ${worktree:-unknown})"
+  fi
+
   git merge-base --is-ancestor "$commit" HEAD && return 0
   if git merge-base --is-ancestor HEAD "$commit"; then
     refuse "this checkout is an older state of what is installed ($installed, branch ${branch:-unknown})"
@@ -139,7 +162,8 @@ guard_install() {
 
 case "${1:-}" in
   digest) digest ;;
+  clean) clean ;;
   needs-build) needs_build "${2:?app path}" ;;
   guard-install) guard_install "${2:?app path}" ;;
-  *) echo "Usage: $0 digest | needs-build <app> | guard-install <app>" >&2; exit 2 ;;
+  *) echo "Usage: $0 digest | clean | needs-build <app> | guard-install <app>" >&2; exit 2 ;;
 esac

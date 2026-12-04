@@ -33,8 +33,10 @@ APP_BUILD_VERSION="${SPINLAB_APP_BUILD_VERSION:-$(date +%Y%m%d%H%M)}"
 INPUT_DIGEST="$("${BUILD_STATE}" digest)"
 SOURCE_COMMIT="$(git rev-parse HEAD)"
 SOURCE_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-SOURCE_BRANCH_XML="${SOURCE_BRANCH//&/&amp;}"
-SOURCE_BRANCH_XML="${SOURCE_BRANCH_XML//</&lt;}"
+SOURCE_CLEAN="$("${BUILD_STATE}" clean)"
+xml_text() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g'; }
+SOURCE_BRANCH_XML="$(xml_text "${SOURCE_BRANCH}")"
+SOURCE_WORKTREE_XML="$(xml_text "$(cd "${ROOT_DIR}" && pwd -P)")"
 
 echo "Building ${PRODUCT_NAME} (${BUILD_CONFIGURATION})..."
 swift build -c "${BUILD_CONFIGURATION}"
@@ -48,7 +50,11 @@ if [[ ! -f "${BIN_PATH}" ]]; then
 fi
 
 # Inputs edited while compiling: record no match, so the next check asks for a rebuild.
-[[ "$("${BUILD_STATE}" digest)" == "${INPUT_DIGEST}" ]] || INPUT_DIGEST="changed-during-build"
+if [[ "$("${BUILD_STATE}" digest)" != "${INPUT_DIGEST}" ]]; then
+  INPUT_DIGEST="changed-during-build"
+  SOURCE_CLEAN="no"
+fi
+[[ "$("${BUILD_STATE}" clean)" == "yes" && "$(git rev-parse HEAD)" == "${SOURCE_COMMIT}" ]] || SOURCE_CLEAN="no"
 "${BUILD_STATE}" guard-install "${APP_BUNDLE_PATH}"
 
 echo "Packaging app bundle at ${APP_BUNDLE_PATH}..."
@@ -110,6 +116,10 @@ cat > "${APP_BUNDLE_PATH}/Contents/Info.plist" <<PLIST
   <string>${SOURCE_COMMIT}</string>
   <key>SpinLabSourceBranch</key>
   <string>${SOURCE_BRANCH_XML}</string>
+  <key>SpinLabSourceClean</key>
+  <string>${SOURCE_CLEAN}</string>
+  <key>SpinLabSourceWorktree</key>
+  <string>${SOURCE_WORKTREE_XML}</string>
   <key>SpinLabInputDigest</key>
   <string>${INPUT_DIGEST}</string>
   <key>CFBundleExecutable</key>

@@ -139,6 +139,41 @@ pb "Add :SpinLabSourceCommit string $(git rev-parse HEAD)"
 guard "higher major version" refuse "higher major"
 rm Sources/SpinLabApp/C.swift
 
+# Builds made with uncommitted changes: the commit alone does not describe them.
+rm -rf "$SPINLAB_APP_BUNDLE_PATH"
+git checkout -q -b dirty main
+record() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+build || bad "clean build" "$(cat "$TMP/build.log")"
+[[ "$(record SpinLabSourceClean)" == yes ]] && ok "committed source is recorded as clean" || bad "committed source is recorded as clean" "$(record SpinLabSourceClean)"
+echo 'let w = 1' > Sources/SpinLabApp/W.swift
+build || bad "build with uncommitted work" "$(cat "$TMP/build.log")"
+[[ "$(record SpinLabSourceClean)" == no ]] && ok "uncommitted source is recorded as not clean" || bad "uncommitted source is recorded as not clean" "$(record SpinLabSourceClean)"
+echo 'let w = 2' > Sources/SpinLabApp/W.swift
+guard "same branch and worktree rebuilds over its own uncommitted build" allow
+git worktree add -q -b elsewhere "$TMP/elsewhere" HEAD
+out="$(cd "$TMP/elsewhere" && scripts/app_build_state.sh guard-install "$SPINLAB_APP_BUNDLE_PATH" 2>&1)" \
+  && bad "another worktree holding the same commit is refused" "$out" \
+  || { [[ "$out" == *"uncommitted changes"* ]] && ok "another worktree holding the same commit is refused" || bad "another worktree holding the same commit is refused" "$out"; }
+echo 'let w = 1' > "$TMP/elsewhere/Sources/SpinLabApp/W.swift"
+out="$(cd "$TMP/elsewhere" && scripts/app_build_state.sh guard-install "$SPINLAB_APP_BUNDLE_PATH" 2>&1)" \
+  && ok "identical inputs may replace an uncommitted build" || bad "identical inputs may replace an uncommitted build" "$out"
+echo 'let w = 1' > Sources/SpinLabApp/W.swift
+git checkout -q -b switched
+guard "same worktree on another branch with identical inputs" allow
+echo 'let w = 3' > Sources/SpinLabApp/W.swift
+guard "same worktree on another branch is refused" refuse "uncommitted changes"
+git checkout -q dirty
+echo 'let w = 1' > Sources/SpinLabApp/W.swift; save w
+needs "uncommitted build whose inputs are now committed" yes
+build || bad "record committed source" "$(cat "$TMP/build.log")"
+[[ "$(record SpinLabSourceClean)" == yes ]] && ok "rebuild records the committed source" || bad "rebuild records the committed source" "$(record SpinLabSourceClean)"
+needs "committed build is up to date" no
+/usr/libexec/PlistBuddy -c 'Delete :SpinLabSourceClean' "$plist"
+echo 'let w = 4' > Sources/SpinLabApp/W.swift
+git checkout -q -b unmarked
+guard "record that does not say it was clean is not trusted" refuse "uncommitted changes"
+git checkout -q -- Sources/SpinLabApp/W.swift
+
 rm "$plist"
 guard "remains of a failed build can be replaced" allow
 
