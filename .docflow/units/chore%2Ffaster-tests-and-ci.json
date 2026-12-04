@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T08:48:47.339Z",
+  "updatedAt": "2026-12-04T10:58:53.019Z",
   "task": {
     "id": "chore/faster-tests-and-ci",
     "branch": "chore/faster-tests-and-ci",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T16:17:27+08:00",
     "status": "In progress",
     "current": "Make the slow workbook fixture cheap and stop CI from rebuilding or rescanning needlessly",
-    "next": "验收并合并测试提速改动，合并后观察有代码改动的 CI 用时",
+    "next": "测试与 CI 提速的改动已通过审查，等 Jack 决定是否合并。",
     "history": [],
     "commits": [
       {
