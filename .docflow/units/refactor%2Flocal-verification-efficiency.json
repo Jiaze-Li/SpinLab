@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:48:35.097Z",
+  "updatedAt": "2026-12-04T12:48:45.423Z",
   "task": {
     "id": "refactor/local-verification-efficiency",
     "branch": "refactor/local-verification-efficiency",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T20:23:09+08:00",
     "status": "In progress",
     "current": "Do not trust the source commit of an app built with uncommitted changes",
-    "next": "等 Jack 验收 PR 269 的桌面重建判定改动，通过后开始审查。",
+    "next": "等 Jack 决定是否强制重装一次桌面应用，并验收 PR 269。",
     "history": [
       {
         "at": "2026-12-04T20:38:24+08:00",
