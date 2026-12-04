@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T16:50:46.854Z",
+  "updatedAt": "2026-12-04T01:40:54.664Z",
   "task": {
     "id": "feat/mobile-phase2-result-writeback",
     "branch": "feat/mobile-phase2-result-writeback",
     "title": "feat/mobile-phase2-result-writeback",
     "task": "Development branch: feat/mobile-phase2-result-writeback",
     "started": "2026-12-03T23:33:08+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Preserve nil seen baseline on desktop confirm and show separate phone/desktop units",
     "next": "PR #261 is READY; review and authorize merge when ready",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 261,
-      "state": "open",
+      "state": "closed",
       "title": "feat(mobile-phase2): shared Sample Result entry and write-back",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/261",
-      "merged": false,
-      "updatedAt": "2026-12-03T16:44:33Z"
+      "merged": true,
+      "mergedAt": "2026-12-04T01:40:41Z",
+      "closedAt": "2026-12-04T01:40:41Z",
+      "updatedAt": "2026-12-04T01:40:41Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-04T01:40:41Z",
+    "outcome": "Merged"
   }
 }
