@@ -1,0 +1,17 @@
+cold_build rc=0 secs=157.8 load_before={ 15.75 36.34 24.60 } load_after={ 52.92 41.75 28.53 } competitor_at_end=yes
+noop_build rc=0 secs=2.1 load_before={ 9.56 29.69 26.46 } load_after={ 8.95 29.23 26.32 } competitor_at_end=no
+full_test_1 rc=1 secs=155.5 load_before={ 6.43 26.67 25.49 } load_after={ 8.21 21.74 23.86 } competitor_at_end=no
+full_test_2 rc=1 secs=170.9 load_before={ 6.13 19.92 23.12 } load_after={ 4.64 15.93 21.12 } competitor_at_end=no
+controls_filter rc=0 secs=47.6 load_before={ 3.19 14.49 20.42 } load_after={ 5.79 13.68 19.79 } competitor_at_end=no
+touch_all_rebuild rc=0 secs=110.2 load_before={ 3.66 12.40 19.12 } load_after={ 12.97 12.87 18.46 } competitor_at_end=no
+edit_one_test_file rc=0 secs=29.9 load_before={ 8.79 11.85 17.89 } load_after={ 7.05 11.17 17.44 } competitor_at_end=no
+edit_one_source_file rc=0 secs=87.3 load_before={ 4.83 10.23 16.88 } load_after={ 14.16 11.74 16.80 } competitor_at_end=no
+guard_scan rc=0 secs=16.6 load_before={ 10.81 11.18 16.42 } load_after={ 11.18 11.25 16.35 } competitor_at_end=no
+guard_selftest rc=0 secs=30.1 load_before={ 7.50 10.36 15.85 } load_after={ 7.32 10.03 15.54 } competitor_at_end=no
+clone_copy rc=0 secs=2.5 load_before={ 4.58 9.04 14.96 } load_after={ 4.58 9.04 14.96 } competitor_at_end=no
+clone_build rc=0 secs=125.2 load_before={ 3.46 8.33 14.49 } load_after={ 34.19 17.67 17.28 } competitor_at_end=no
+gate_build rc=0 secs=28.3 load_before={ 21.80 16.25 16.78 } load_after={ 15.66 15.30 16.41 } competitor_at_end=no
+full_test_gate rc=0 secs=157.0 load_before={ 11.56 14.37 16.04 } load_after={ 6.97 13.40 15.53 } competitor_at_end=no
+serial_test rc=0 secs=330.0 load_before={ 4.55 12.20 15.02 } load_after={ 2.51 6.04 11.16 } competitor_at_end=no
+hotspot_build rc=0 secs=128.0 load_before={ 2.85 5.80 10.89 } load_after={ 41.47 19.62 15.64 } competitor_at_end=no
+DONE

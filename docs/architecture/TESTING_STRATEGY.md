@@ -107,8 +107,9 @@ Environment: local Mac, 8 cores, 16 GB.
 
 - `swift test`: about 150 s of test execution (4295 tests, 482 suites), plus
   compilation. A first full build in a fresh worktree took about as long again.
-- The CI "Controls Contract" job took 11 min 38 s on one PR. Its breakdown was
-  not analyzed.
+- The CI "Controls Contract" job took about 11 min 36 s on one PR (#260): build
+  333 s, 179 tests 196 s, guard self-test about 60 s, guard scan about 39 s. One
+  run, not an average.
 
 ### One large task (Task 11 P2a, PR #260)
 
@@ -129,13 +130,25 @@ Avoidable parts:
   while editing, then a full run at final text and after review fixes, usually
   means two or three full runs.
 
+### Follow-up measurements
+
+Build, test, gate and CI measurements taken later the same day, with method, raw
+data and what remains unverified, are in
+[test-run-cost-2026-12-04](test-run-cost-2026-12-04/README.md). Main findings:
+
+- One slow test spends 51 of its 53 s building its workbook fixture.
+- Changing only file timestamps forces a 110 s rebuild (no change: 2 s). CI
+  restores its build cache and still compiles every app source file.
+- The Rules global-state gate was held for about the whole parallel run, while the
+  same suites take 48 s serially.
+
 ### Candidates for later work
 
 1. Keep the existing rule: targeted tests first, full `swift test` at closeout.
 2. Remove intermittent failures that force reruns. Process-wide singletons shared
-   by parallel suites caused the write-lease one.
-3. Measure the Rules global-state gate (`.rulesGlobalState`, used by about 46
-   test files). Tagged suites run one at a time and their reported durations are
-   close to the whole run, but those durations include waiting, so it is **not
-   yet shown** to be the bottleneck. Measure before changing anything; if it is,
-   per-test isolation of that state is the likely fix.
+   by parallel suites caused the write-lease one (fixed in PR #265).
+3. Make the slow workbook fixture cheap.
+4. Make the CI build cache effective, and do not scan or build more than a change
+   needs.
+5. Find out why gate holders hold the Rules global-state gate so long before
+   changing the gate.

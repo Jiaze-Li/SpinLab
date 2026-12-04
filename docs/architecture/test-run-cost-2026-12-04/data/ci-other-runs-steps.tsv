@@ -1,0 +1,27 @@
+## run 47193553817
+schedule
+1244ac439955ed7bb7f44a63ecb8befe1add6def
+Set up job	2026-12-03T20:18:18Z	2026-12-03T20:18:19Z
+Checkout	2026-12-03T20:18:19Z	2026-12-03T20:18:22Z
+Select Xcode	2026-12-03T20:18:22Z	2026-12-03T20:18:23Z
+Record toolchain version for the cache key	2026-12-03T20:18:23Z	2026-12-03T20:18:26Z
+Cache SwiftPM build output	2026-12-03T20:18:26Z	2026-12-03T20:18:26Z
+Guard self-test (must reject deliberate violations)	2026-12-03T20:18:26Z	2026-12-03T20:19:37Z
+Check the Controls Contract on the real source tree	2026-12-03T20:19:37Z	2026-12-03T20:20:17Z
+Registry, planner and real-layout tests	2026-12-03T20:20:17Z	2026-12-03T20:31:45Z
+Post Checkout	2026-12-03T20:31:45Z	2026-12-03T20:31:47Z
+Complete job	2026-12-03T20:31:47Z	2026-12-03T20:31:50Z
+## run 47271880845
+push
+c5bf65d126665b1d1b4bd9bcf7fc130643e78f3b
+Set up job	2026-12-04T05:10:28Z	2026-12-04T05:10:29Z
+Checkout	2026-12-04T05:10:29Z	2026-12-04T05:10:31Z
+Select Xcode	2026-12-04T05:10:31Z	2026-12-04T05:10:31Z
+Record toolchain version for the cache key	2026-12-04T05:10:31Z	2026-12-04T05:10:33Z
+Cache SwiftPM build output	2026-12-04T05:10:33Z	2026-12-04T05:10:40Z
+Guard self-test (must reject deliberate violations)	2026-12-04T05:10:40Z	2026-12-04T05:11:12Z
+Check the Controls Contract on the real source tree	2026-12-04T05:11:12Z	2026-12-04T05:11:29Z
+Registry, planner and real-layout tests	2026-12-04T05:11:29Z	2026-12-04T05:16:45Z
+Post Cache SwiftPM build output	2026-12-04T05:16:45Z	2026-12-04T05:16:51Z
+Post Checkout	2026-12-04T05:16:51Z	2026-12-04T05:16:52Z
+Complete job	2026-12-04T05:16:52Z	2026-12-04T05:16:53Z
