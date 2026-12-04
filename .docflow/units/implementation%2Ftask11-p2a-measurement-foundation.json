@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:26:06.090Z",
+  "updatedAt": "2026-12-04T07:26:08.713Z",
   "task": {
     "id": "implementation/task11-p2a-measurement-foundation",
     "branch": "implementation/task11-p2a-measurement-foundation",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p2a-measurement-foundation",
     "started": "2026-12-03T21:48:27+08:00",
     "status": "In progress",
-    "current": "Name the Sample deletion test after what it proves",
+    "current": "Keep guessed conditions out of mapped Datasets and give repeat standardization its own receipt",
     "next": "验收 #260 草稿，通过后进入正式审查，再推进下一阶段的安全更正功能",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-04T14:31:11+08:00",
         "text": "Refuse late retries of superseded mappings and keep phase columns out of amplitude queries"
+      },
+      {
+        "at": "2026-12-04T15:22:37+08:00",
+        "text": "Name the Sample deletion test after what it proves"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "implementation/task11-p2a-measurement-foundation",
         "timestamp": "2026-12-04T14:31:11+08:00",
         "message": "Name the Sample deletion test after what it proves"
+      },
+      {
+        "sha": "8ab5e299f1fbf3e56e8fc8f97ad8a55b2db83f53",
+        "branch": "implementation/task11-p2a-measurement-foundation",
+        "timestamp": "2026-12-04T15:22:37+08:00",
+        "message": "Keep guessed conditions out of mapped Datasets and give repeat standardization its own receipt"
       }
     ],
     "pr": {
