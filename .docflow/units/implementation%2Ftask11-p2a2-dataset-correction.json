@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T15:20:18.438Z",
+  "updatedAt": "2026-12-04T15:20:35.504Z",
   "task": {
     "id": "implementation/task11-p2a2-dataset-correction",
     "branch": "implementation/task11-p2a2-dataset-correction",
@@ -19,7 +19,14 @@
         "message": "docs(task11-p2a-2): dispatch safe dataset correction implementation"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 272,
+      "state": "open",
+      "title": "feat(task11-p2a-2): implement safe dataset correction and recovery",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/272",
+      "merged": false,
+      "updatedAt": "2026-12-04T15:20:23Z"
+    },
     "completed": null,
     "outcome": null
   }
