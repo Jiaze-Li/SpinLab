@@ -261,19 +261,7 @@ or
 
 ## Finalization Rule
 
-After any code change, agents must run:
-
-```bash
-./scripts/finalize_agent_change.sh
-```
-
-The final report must include:
-
-- whether desktop rebuild was required
-- whether desktop rebuild was run
-- `/Applications/SpinLab.app` version
-- `CFBundleVersion`
-- whether `~/Desktop/SpinLab.app` exists
+Follow [AGENTS.md — Change closeout](../../../AGENTS.md#change-closeout) for repository-wide closeout requirements and its reference to Deliver for user-facing reporting.
 
 ## State Scope Reminder
 
