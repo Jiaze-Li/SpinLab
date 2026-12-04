@@ -102,9 +102,9 @@ struct DatasetCorrectionSheet: View {
             Text("Workflow: \(facts.workflowID ?? "not confirmed")")
             Text("Channels: \(facts.effectiveChannels?.map(\.id).joined(separator: ", ") ?? "not confirmed")")
             Text("Conditions: \(conditionText(facts.conditions))")
-            Text("Mapping: \(facts.profileID ?? "not mapped (faithful copy of the file)")")
-            ForEach(facts.signalGroups, id: \.channel) { group in
-                Text("\(group.channel): \(group.columns.map { "\($0.quantity) from column \($0.sourceColumnIndex + 1) “\($0.name)”" }.joined(separator: ", "))")
+            Text("Mapping: \(facts.mappingIdentity)")
+            ForEach(facts.columns, id: \.sourceColumnIndex) { column in
+                Text("\(column.label): \(column.meaning)")
             }
         }
         .font(.callout)
@@ -168,6 +168,14 @@ struct DatasetCorrectionSheet: View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text("New").font(AppFontScale.groupHeader)
             factsText(preview.after)
+            if !preview.columnChanges.isEmpty {
+                Text("Changed columns").font(AppFontScale.groupHeader)
+                ForEach(preview.columnChanges, id: \.self) { change in
+                    Text(change)
+                        .font(.callout)
+                        .accessibilityIdentifier("correction.columnChange")
+                }
+            }
             Text("The same dataset gets a new revision. Live plots that use it are marked out of date. Snapshots and confirmed sample results keep their old values and are not changed; check them yourself.")
                 .font(.callout)
             if preview.requiresSignalSourceConfirmation {

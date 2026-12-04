@@ -169,6 +169,10 @@ extension LibraryAssetService {
             anchor = operationID
         } else if operationID.hasSuffix(Self.standardizeOperationSuffix) {
             anchor = String(operationID.dropLast(Self.standardizeOperationSuffix.count))
+            // Only the committed ingest of this very Source can vouch for a task that never started.
+            guard let ingest = try operation(db, id: anchor), ingest.type == "ingest_source", ingest.state == "committed",
+                  let receipt = try decodeJSON(SourceIngestOpPayload.self, ingest.payload).result else { return nil }
+            guard receipt.sourceID == sourceID else { throw LibraryAssetError.operationRequestMismatch(operationID) }
         } else {
             return nil
         }

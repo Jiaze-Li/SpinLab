@@ -146,7 +146,14 @@ struct P2a2CorrectionTests {
         let before = try P.resolve(e, dataset).requireUniqueColumn(.init(quantity: .rxx, channelID: "file")).values
         // Both profiles apply now; the correction names the one it means.
         try P.write(e, profiles: [P.lvmProfile(), kilo])
-        let receipt = try correct(e, try request(e, source, profile: "rt_lvm_k", conditions: ["temperature": "10K"]), name: "dev_RT.lvm")
+        let wanted = try request(e, source, profile: "rt_lvm_k", conditions: ["temperature": "10K"])
+        let preview = try e.service.previewDatasetCorrection(wanted, adapter: ZurichLVMStandardizationAdapter(), rootURL: e.root)
+        #expect(preview.columnChanges.count == 1)
+        let change = try #require(preview.columnChanges.first)
+        #expect(change.contains("Column 10 “R_H”") && change.contains("file unit ohm,") && change.contains("file unit kohm,"))
+        #expect(preview.before.mappingIdentity.hasPrefix("rt_lvm, version 1, content "))
+        #expect(preview.after.mappingIdentity.hasPrefix("rt_lvm_k, version 1, content "))
+        let receipt = try correct(e, wanted, name: "dev_RT.lvm")
         #expect(receipt.revision == 2 && receipt.changedFields == ["condition:temperature", "mapping"])
         let resolved = try restarted(e).resolveMeasurementInput(datasetID: dataset, rootURL: e.root)
         #expect(try resolved.requireUniqueColumn(.init(quantity: .rxx, channelID: "file")).values == before.map { $0 * 1000 })
@@ -378,6 +385,27 @@ struct P2a2CorrectionTests {
         let untouched = try fingerprint(e)
         #expect(throws: LibraryAssetError.standardizationSuperseded(source)) { try P.standardize(e, source, op: "inbox-std") }
         #expect(try fingerprint(e) == untouched)
+    }
+
+    @Test("A task that never started is never answered with another Source's receipt")
+    func foreignIngestReceipt() throws {
+        let e = try P.makeEnv(profiles: both); defer { P.cleanup(e) }
+        func ingest(_ name: String, _ bytes: Data, op: String) throws -> String {
+            try e.service.ingestSource(SourceIngestRequest(
+                sourceFileURL: try WP1SourceIngestTests.writeFile(bytes, name: name), targetSampleUID: e.s.uidA,
+                operationID: op, context: SourceContextInput(workflowID: "RT", workflowOrigin: .manual),
+                effectiveChannels: [EffectiveChannel(id: "ch2")]
+            ), rootURL: e.root).sourceID
+        }
+        let own = try ingest("first_RT.dat", P.ppms(), op: "dep")
+        let other = try ingest("second_RT.dat", P.ppms(temperature: ["3", "2", "1"]), op: "other-dep")
+        _ = try P.standardize(e, other, op: "restd")
+        let untouched = try fingerprint(e)
+        #expect(throws: LibraryAssetError.operationRequestMismatch("dep-std")) { try P.standardize(e, other, op: "dep-std") }
+        #expect(try fingerprint(e) == untouched)
+        // The same task is still answered for the Source its ingest stored.
+        let later = try P.standardize(e, own, op: "restd-own")
+        #expect(try P.standardize(e, own, op: "dep-std") == later)
     }
 
     @Test("A replayed first ingest after a correction returns its original receipt, marked as replaced, and changes nothing")

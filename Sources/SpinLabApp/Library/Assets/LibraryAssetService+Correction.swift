@@ -40,6 +40,31 @@ struct CorrectionSignalGroup: Codable, Equatable, Sendable {
     let columns: [CorrectionSignalColumn]
 }
 
+/// Everything a Mapping Profile says about one column, so a change of meaning is visible even when
+/// the profile ID and the source columns stay the same.
+struct CorrectionColumnMeaning: Codable, Equatable, Sendable {
+    let sourceColumnIndex: Int
+    let name: String
+    let channel: String
+    let quantity: String
+    /// Unit the values are read as from the original file.
+    let sourceUnit: String
+    let role: String?
+    let harmonic: String
+    let component: String?
+    let amplitudeBasis: String?
+    let valueOrigin: String
+
+    var meaning: String {
+        [
+            "\(quantity) on \(channel)", "file unit \(sourceUnit)", role.map { "role \($0)" }, harmonic,
+            component.map { "component \($0)" }, amplitudeBasis.map { "amplitude \($0)" }, valueOrigin
+        ].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    var label: String { "Column \(sourceColumnIndex + 1) “\(name)”" }
+}
+
 struct CorrectionFacts: Codable, Equatable, Sendable {
     var workflowID: String?
     var conditions: [String: ContextConditionValue]
@@ -49,6 +74,16 @@ struct CorrectionFacts: Codable, Equatable, Sendable {
     var profileHash: String?
     var profileSnapshotJSON: String?
     var signalGroups: [CorrectionSignalGroup]
+    var profileVersion: Int? = nil
+    /// Every mapped column, including axes and excitation that are not Sample signals.
+    var columns: [CorrectionColumnMeaning] = []
+
+    var mappingIdentity: String {
+        guard let profileID else { return "not mapped (faithful copy of the file)" }
+        let version = profileVersion.map { ", version \($0)" } ?? ""
+        let content = profileHash.map { ", content \($0.prefix(12))" } ?? ""
+        return profileID + version + content
+    }
 }
 
 struct DatasetCorrectionPreview: Equatable, Sendable {
@@ -57,6 +92,17 @@ struct DatasetCorrectionPreview: Equatable, Sendable {
     let changedFields: [String]
     /// The signals would come from other channels or columns; the request must confirm that.
     let requiresSignalSourceConfirmation: Bool
+
+    /// One line per column whose mapped meaning differs.
+    var columnChanges: [String] {
+        let old = Dictionary(before.columns.map { ($0.sourceColumnIndex, $0) }, uniquingKeysWith: { first, _ in first })
+        let new = Dictionary(after.columns.map { ($0.sourceColumnIndex, $0) }, uniquingKeysWith: { first, _ in first })
+        return Set(old.keys).union(new.keys).sorted().compactMap { index in
+            let was = old[index]?.meaning, now = new[index]?.meaning
+            guard was != now, let label = (new[index] ?? old[index])?.label else { return nil }
+            return "\(label): \(was ?? "not mapped") → \(now ?? "not mapped")"
+        }
+    }
 }
 
 struct DatasetCorrectionReceipt: Codable, Equatable, Sendable {
@@ -166,6 +212,8 @@ extension LibraryAssetService {
             facts.profileHash = dataset.mappingProvenance.profileContentHash
             facts.profileSnapshotJSON = dataset.mappingProvenance.profileSnapshotJSON
             facts.signalGroups = Self.signalGroups(of: dataset)
+            facts.profileVersion = dataset.mappingProvenance.profileVersion
+            facts.columns = Self.columnMeanings(of: dataset)
         }
         if owner.isHistorical { unavailable = "The owning Sample was permanently deleted." }
         var profiles: [CorrectionProfileChoice] = []
@@ -440,15 +488,38 @@ extension LibraryAssetService {
         return try VersionedMeasurementTableCodec().decode(files: files)
     }
 
-    static func signalGroups(of dataset: StandardizedTableDataset) -> [CorrectionSignalGroup] {
+    private static func columnName(_ column: SemanticDatasetColumn, in dataset: StandardizedTableDataset) -> String {
         let declared = dataset.rawMetadata?.declaredColumnNames ?? []
+        return column.rawLabel
+            ?? (declared.indices.contains(column.sourceColumnIndex) ? declared[column.sourceColumnIndex] : column.stableSourceKey)
+    }
+
+    private static func columnMeanings(of dataset: StandardizedTableDataset) -> [CorrectionColumnMeaning] {
+        dataset.columns.compactMap { column in
+            guard let semantics = column.semantics else { return nil }
+            let harmonic: String
+            switch semantics.harmonic {
+            case .dc: harmonic = "DC"
+            case let .order(order): harmonic = "harmonic \(order)"
+            case .unknown: harmonic = "harmonic not confirmed"
+            case .unspecified: harmonic = "no harmonic"
+            }
+            let unit = MeasurementUnitCatalog.symbols.first { $0.value == column.sourceUnit }?.key
+            return CorrectionColumnMeaning(
+                sourceColumnIndex: column.sourceColumnIndex, name: columnName(column, in: dataset),
+                channel: semantics.channelSlot, quantity: semantics.quantity.rawValue, sourceUnit: unit ?? "not declared",
+                role: semantics.role?.rawValue, harmonic: harmonic, component: semantics.component?.rawValue,
+                amplitudeBasis: semantics.amplitudeBasis?.rawValue, valueOrigin: semantics.valueOrigin.rawValue
+            )
+        }.sorted { $0.sourceColumnIndex < $1.sourceColumnIndex }
+    }
+
+    static func signalGroups(of dataset: StandardizedTableDataset) -> [CorrectionSignalGroup] {
         var groups: [String: [CorrectionSignalColumn]] = [:]
         for column in dataset.columns {
             guard let semantics = column.semantics, semantics.isSampleSignal else { continue }
-            let name = column.rawLabel
-                ?? (declared.indices.contains(column.sourceColumnIndex) ? declared[column.sourceColumnIndex] : column.stableSourceKey)
             groups[semantics.channelSlot, default: []].append(CorrectionSignalColumn(
-                sourceColumnIndex: column.sourceColumnIndex, name: name, quantity: semantics.quantity.rawValue
+                sourceColumnIndex: column.sourceColumnIndex, name: columnName(column, in: dataset), quantity: semantics.quantity.rawValue
             ))
         }
         return groups.keys.sorted().map { key in
@@ -544,7 +615,8 @@ extension LibraryAssetService {
         let after = CorrectionFacts(
             workflowID: context.workflowID, conditions: context.conditions, effectiveChannels: context.effectiveChannels,
             profileID: profile.id, profileHash: try profile.contentHash(), profileSnapshotJSON: try profile.canonicalJSON(),
-            signalGroups: Self.signalGroups(of: dataset)
+            signalGroups: Self.signalGroups(of: dataset), profileVersion: profile.version,
+            columns: Self.columnMeanings(of: dataset)
         )
         let digest = try context.digest()
         let sourcesChanged: Bool
@@ -553,6 +625,8 @@ extension LibraryAssetService {
             before.profileHash = previous.mappingProvenance.profileContentHash
             before.profileSnapshotJSON = previous.mappingProvenance.profileSnapshotJSON
             before.signalGroups = Self.signalGroups(of: previous)
+            before.profileVersion = previous.mappingProvenance.profileVersion
+            before.columns = Self.columnMeanings(of: previous)
             if before.profileHash == after.profileHash, try currentContext.digest() == digest {
                 throw Self.refused("nothing_to_correct", "the information and the mapping are the same as now")
             }
