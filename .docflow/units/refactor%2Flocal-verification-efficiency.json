@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:23:18.460Z",
+  "updatedAt": "2026-12-04T12:23:21.254Z",
   "task": {
     "id": "refactor/local-verification-efficiency",
     "branch": "refactor/local-verification-efficiency",
@@ -19,7 +19,14 @@
         "message": "docs: define scoped efficiency implementation task"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 269,
+      "state": "open",
+      "title": "refactor: simplify local verification and avoid unnecessary desktop rebuilds",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/269",
+      "merged": false,
+      "updatedAt": "2026-12-04T12:23:12Z"
+    },
     "completed": null,
     "outcome": null
   }
