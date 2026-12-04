@@ -189,7 +189,7 @@ enum MeasurementStandardizer {
         }
         var missingNotes: [MeasurementDiagnostic] = []
         for item in assigned.values.sorted(by: { $0.column < $1.column }) {
-            guard requiredColumns[item.semantics.channelSlot]?.contains(item.column) == true else { continue }
+            guard item.requireComplete || requiredColumns[item.semantics.channelSlot]?.contains(item.column) == true else { continue }
             let values = measurement.signals[item.column].values
             let missing = values.filter { !$0.isFinite }.count
             let label = "'\(item.semantics.quantity.rawValue)' on \(item.semantics.channelSlot)"

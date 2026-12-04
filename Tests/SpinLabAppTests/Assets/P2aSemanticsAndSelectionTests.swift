@@ -212,6 +212,14 @@ struct P2aSemanticsAndSelectionTests {
                           bytes: P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t999"), channels: nil)
     }
 
+    @Test("Truncated or overlong rows refuse the mapping")
+    func truncatedRows() throws {
+        let long = P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t5\t42")
+        try expectRefusal("unsupported_layout", profiles: [P.lvmProfile()], name: "a_RT.lvm", bytes: long, channels: nil)
+        let overlong = Data((String(decoding: P.ppms(), as: UTF8.self) + "\n,4,50,0,4,40,400,extra").utf8)
+        try expectRefusal("unsupported_layout", bytes: overlong)
+    }
+
     @Test("A broken book touches nothing outside the enabled workflows: other tables, AFM and Source-only files")
     func notEnabledIsUnaffected() throws {
         let e = try P.makeEnv(profiles: nil); defer { P.cleanup(e) }
@@ -245,6 +253,35 @@ struct P2aSemanticsAndSelectionTests {
         #expect(phase.canonicalUnit == .angle(.degree) && abs(phase.values[0] - 90) < 1e-9)
         // Nothing virtual is stored.
         #expect(try e.service.effectiveChannels(sourceID: source, rootURL: e.root) == nil)
+    }
+
+    @Test("Equivalent temperature and resistance in DAT and LVM reach the same consumer with the same numbers")
+    func datLvmEquivalence() throws {
+        let lvm = P.lvmProfile().replacingOccurrences(
+            of: "\"columnMappings\":[",
+            with: "\"columnMappings\":[{\"match\":{\"sourceColumnIndex\":5},\"quantity\":\"temperature\",\"sourceUnit\":\"K\",\"role\":\"sweepAxis\",\"harmonic\":{\"kind\":\"unspecified\"},\"valueOrigin\":\"measured\",\"channelSlot\":\"file\",\"required\":true},"
+        ).replacingOccurrences(of: "\"2nd X\",", with: "")
+        let e = try P.makeEnv(profiles: [P.ppmsProfile(), lvm]); defer { P.cleanup(e) }
+        let rows = [(300, 10), (200, 20), (100, 30)].map { "0.001\t\($0.1)\t0\t\($0.1)\t0\t\($0.0)\t0\t0\t0\t\($0.1)" }
+        let bytes = Data(([P.lvmNames.joined(separator: "\t"), "", "Tableau:"] + rows).joined(separator: "\n").utf8)
+        let dat = try #require(try P.standardize(e, try P.ingest(e)).datasetIDs.first)
+        let other = try P.ingest(e, name: "dev_RT.lvm", bytes: bytes, uid: e.s.uidB, channels: nil)
+        let file = try #require(try P.standardize(e, other, name: "dev_RT.lvm").datasetIDs.first)
+        func curve(_ id: String) throws -> [[Double]] {
+            let resolved = try P.resolve(e, id)
+            let r = try P.longitudinalResistance(resolved)
+            return [try resolved.requireUniqueColumn(.init(quantity: .temperature)).values, try #require(r.values.first)]
+        }
+        #expect(try curve(dat) == [[300, 200, 100], [10, 20, 30]])
+        #expect(try curve(file) == curve(dat))
+    }
+
+    @Test("A phase column is never returned for a query that does not ask for the phase")
+    func phaseOnlyWhenAsked() throws {
+        let e = try P.makeEnv(profiles: [P.lvmProfile()]); defer { P.cleanup(e) }
+        let id = try #require(try P.standardize(e, try P.ingest(e, name: "dev_RT.lvm", bytes: P.lvm(), channels: nil), name: "dev_RT.lvm").datasetIDs.first)
+        let columns = try P.resolve(e, id).matchingColumns(.init(quantity: .voltage))
+        #expect(columns.map(\.semantics.component) == [.x])
     }
 
     @Test("The same bytes owned by two Samples are not a single-device file: refused, or hidden if ownership appears later")
@@ -289,6 +326,12 @@ struct P2aSemanticsAndSelectionTests {
         let saved = try publish(channel: "file")
         let stored = try XYCurvesPlotCodec.decode(files: try LibraryAssetService(libraryStore: LibraryStore()).loadPlot(plotID: saved.plotID, rootURL: e.root).files)
         #expect(stored.series.first?.y == y && stored.manifest.inputs.first?.channelID == "file")
+        // A refused amendment leaves the saved Plot untouched and current.
+        let row = try e.service.listPlots(rootURL: e.root)
+        #expect(throws: LibraryAssetError.contextCorrectionRequiresDatasetRevision(source)) {
+            try e.service.amendSourceContext(sourceID: source, operationID: "late", changes: SourceContextAmendment(effectiveChannels: [EffectiveChannel(id: "ch1")]), rootURL: e.root)
+        }
+        #expect(try e.service.listPlots(rootURL: e.root) == row)
     }
 
     /// A new container added by a test only: a faithful CSV reader plus its adapter.

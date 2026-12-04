@@ -66,6 +66,10 @@ extension LibraryAssetService {
                 }
             }
             if existing.state == "committed", let result = stored.result { return result }
+            // An interrupted mapped attempt must not come back after a newer one has been answered.
+            if stored.mapping != nil, try hasNewerCommittedAttempt(db, than: operationID, sourceID: sourceID) {
+                throw LibraryAssetError.operationRequestMismatch(operationID)
+            }
             interrupted = stored
         }
 
@@ -126,6 +130,20 @@ extension LibraryAssetService {
             db, items: items, sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID,
             requestHash: requestHash, mapping: nil, rootURL: rootURL
         )
+    }
+
+    private func hasNewerCommittedAttempt(_ db: LibraryAssetDatabase, than operationID: String, sourceID: String) throws -> Bool {
+        try db.query(
+            """
+            SELECT payload_json FROM asset_operations
+            WHERE op_type = 'standardize' AND state = 'committed'
+              AND rowid > (SELECT rowid FROM asset_operations WHERE operation_id = ?);
+            """,
+            [.text(operationID)]
+        ).contains { row in
+            guard let json = row.string("payload_json") else { return false }
+            return try decodeJSON(StandardizeOpPayload.self, json).sourceID == sourceID
+        }
     }
 
     private func readyDatasets(_ db: LibraryAssetDatabase, sourceID: String) throws -> StandardizationResult? {

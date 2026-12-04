@@ -303,7 +303,7 @@ enum SemanticColumnLookupError: Error, Equatable {
 
 **分阶段实施（2026-12-04）：** #260 只实现 A 与 B 的统一锁定及明确失败反馈，接受开发期 Storage V2 中 Codec v1/v2 Dataset 均不可直接补录科研字段；不维护短期兼容分流，不改变 Storage V1。B 的联合事务更正机制及相应可用入口在 P2a-2 独立交付，本轮不开放半成品接口；在该机制完成验收前保持生产 Mapping 启用集合为空。以下为最终更正合同，完整保留。
 
-**#260 实施记录（2026-12-04，技术决定由 Worker 代为作出）：** 测量时间 `measuredAt` 不影响任何数值的读取方式，不进入 `contextDigest`，已有 Dataset 时仍可按原规则补录；锁定范围是 workflow、通道和条件。**P2a-2 需要处理的缺口：** 未经 Mapping 的 v1 Dataset 与 workflow 未知时生成的 Dataset 没有映射记录，P2a-2 要么支持它们的科研信息补录，要么明确接受“迁移前不可补录”；本轮不决定。
+**#260 实施记录（2026-12-04，技术决定由 Worker 代为作出）：** 测量时间 `measuredAt` 不影响任何数值的读取方式，不进入 `contextDigest`，已有 Dataset 时仍可按原规则补录；锁定范围是 workflow、通道和条件。**P2a-2 需要处理的缺口：** 未经 Mapping 的 v1 Dataset 与 workflow 未知时生成的 Dataset 没有映射记录，P2a-2 要么支持它们的科研信息补录，要么明确接受“迁移前不可补录”；本轮不决定。另记：锁定按 Source 而非文件内容；同一字节“Store as a new Source”可另建一个不同上下文的 Dataset，复用既有 Source 时新填的通道/workflow 不会写入（均为既有归档行为），P2a-2 需一并处理。中断的映射操作在同一 Source 已有更新的已提交尝试后不再复活。
 
 1. **区分 Dataset 生成前补录与生成后更正（防止绕过 `reviseDataset`）**：
    - **A. Dataset 生成前（仅 Source-only / `not_standardized`）→ `amendSourceContext`**：

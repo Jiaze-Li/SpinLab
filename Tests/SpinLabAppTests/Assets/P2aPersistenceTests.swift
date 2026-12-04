@@ -160,6 +160,49 @@ struct P2aPersistenceTests {
         #expect(try P.resolve(e, dataset).measuredAt == "2026-11-01T10:00:00Z")
     }
 
+    @Test("An interrupted operation is refused when the context changed, or after a newer attempt was answered")
+    func lateRetry() throws {
+        let e = try P.makeEnv(profiles: mapped); defer { P.cleanup(e) }
+        let source = try P.ingest(e)
+        e.service.faultHook = { if $0 == .standardizeBeforeCommit { throw P.T.Crash() } }
+        #expect(throws: P.T.Crash.self) { try P.standardize(e, source, op: "c1") }
+        e.service.faultHook = nil
+        _ = try e.service.recoverPendingOperations(rootURL: e.root)
+        try P.removeBook(e)
+        guard case .notStandardized("mapping_book_unavailable", _) = try P.standardize(e, source, op: "c2") else { Issue.record("expected refusal"); return }
+        try P.write(e, profiles: mapped)
+        #expect(throws: mismatch("c1")) { try P.standardize(e, source, op: "c1") }
+        #expect(try datasetCount(e) == 0)
+
+        let other = try P.ingest(e, uid: e.s.uidB, channels: nil)
+        _ = try e.service.amendSourceContext(sourceID: other, operationID: "ch", changes: SourceContextAmendment(effectiveChannels: [EffectiveChannel(id: "ch2")]), rootURL: e.root)
+        e.service.faultHook = { if $0 == .standardizeBeforeCommit { throw P.T.Crash() } }
+        #expect(throws: P.T.Crash.self) { try P.standardize(e, other, op: "d1") }
+        e.service.faultHook = nil
+        _ = try e.service.recoverPendingOperations(rootURL: e.root)
+        _ = try e.service.amendSourceContext(sourceID: other, operationID: "cond", changes: SourceContextAmendment(conditions: ["temperature": "10K"]), rootURL: e.root)
+        #expect(throws: mismatch("d1")) { try P.standardize(e, other, op: "d1") }
+        #expect(try datasetCount(e) == 0)
+    }
+
+    @Test("A mapped Dataset survives Sample trash and restore, and permanent Sample deletion removes it")
+    func sampleTrashAndDeletion() throws {
+        let e = try P.makeEnv(profiles: mapped); defer { P.cleanup(e) }
+        let source = try P.ingest(e)
+        let id = try #require(try P.standardize(e, source).datasetIDs.first)
+        let trashed = try e.s.store.moveSampleToTrash(sample: e.s.sampleA, rootURL: e.root)
+        #expect(throws: LibraryAssetError.self) { try P.resolve(e, id) }
+        #expect(throws: LibraryAssetError.contextCorrectionRequiresDatasetRevision(source)) {
+            try e.service.amendSourceContext(sourceID: source, operationID: "t", changes: SourceContextAmendment(conditions: ["temperature": "10K"]), rootURL: e.root)
+        }
+        _ = try e.s.store.restoreSampleFromTrash(sample: trashed, rootURL: e.root)
+        #expect(try P.longitudinalResistance(try P.resolve(e, id)) == ["ch2": [10, 20, 30]])
+        let sample = try #require(e.service.activeSample(e.s.uidA, rootURL: e.root))
+        _ = try e.s.store.moveSampleToTrash(sample: sample, rootURL: e.root)
+        let plan = try e.service.planPermanentSampleDeletion(sampleUIDs: [e.s.uidA], rootURL: e.root)
+        #expect(plan.assetsToDelete.contains(source) && plan.assetsToDelete.contains(id))
+    }
+
     @Test("A faithful Dataset with unknown workflow and channels cannot have them filled in yet")
     func lockOnFaithfulDataset() throws {
         let e = try P.makeEnv(); defer { P.cleanup(e) }

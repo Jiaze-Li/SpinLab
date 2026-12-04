@@ -332,7 +332,8 @@ struct LibraryV2AssetsSection: View {
 
     /// Whether something can still be filled in: with a dataset only the measurement time can.
     private func needsContext(_ status: SourceStatusSummary, source: AssetRecord) -> Bool {
-        status.measuredAtOrigin == .fallback || (status.datasetCount == 0 && needsScienceContext(status, source: source))
+        status.measuredAtOrigin == .fallback
+            || (needsScienceContext(status, source: source) && (status.datasetCount == 0 || status.measuredAtOrigin == .unknown))
     }
 
     private func restandardize(_ source: AssetRecord) {

@@ -204,7 +204,8 @@ enum MeasurementMappingValidator {
     ) -> Bool {
         semantics.quantity == quantity && (role == nil || semantics.role == role)
             && (harmonic == nil || semantics.harmonic == harmonic)
-            && (component == nil || semantics.component == component)
+            // A phase is an angle, not an amplitude: it is only found by asking for it.
+            && (component == nil ? semantics.component != .theta : semantics.component == component)
     }
 
     static func problem(in profile: MeasurementMappingProfile) -> String? {
