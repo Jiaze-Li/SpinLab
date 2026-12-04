@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T03:50:12.081Z",
+  "updatedAt": "2026-12-04T04:01:00.543Z",
   "task": {
     "id": "feat/mobile-phase3-unified-sample-note",
     "branch": "feat/mobile-phase3-unified-sample-note",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/mobile-phase3-unified-sample-note",
     "started": "2026-12-04T09:44:23+08:00",
     "status": "In progress",
-    "current": "Verify D1 backup rowCount and rowsSha256 integrity during migration",
+    "current": "Fix mobile note draft cancel, post-save state update, and poll focus preservation",
     "next": "Review Draft PR #262 and companion Web-Library PR #3, then authorize Ready when ready",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-04T11:42:42+08:00",
         "text": "Enforce formal Note write boundary and migration safety invariants"
+      },
+      {
+        "at": "2026-12-04T11:59:25+08:00",
+        "text": "Verify D1 backup rowCount and rowsSha256 integrity during migration"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "feat/mobile-phase3-unified-sample-note",
         "timestamp": "2026-12-04T11:42:42+08:00",
         "message": "Verify D1 backup rowCount and rowsSha256 integrity during migration"
+      },
+      {
+        "sha": "801b5d568115d47b5da04a00f453bb6f125b4d6c",
+        "branch": "feat/mobile-phase3-unified-sample-note",
+        "timestamp": "2026-12-04T11:59:25+08:00",
+        "message": "Fix mobile note draft cancel, post-save state update, and poll focus preservation"
       }
     ],
     "pr": {
