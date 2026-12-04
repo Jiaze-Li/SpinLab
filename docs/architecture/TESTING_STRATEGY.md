@@ -95,3 +95,48 @@ loggers resolve to a per-process `Application Support/com.spinlab.tests.<pid>` f
   exactly `com.spinlab.tests.<digits>`, it is a real directory owned by the current user, its
   top-level entries are all known test artifacts, and its pid is not a running test process.
   Anything else is left in place.
+
+## Test run cost (measured 2026-12-04)
+
+A snapshot to start from when shortening test time. Lifecycle state lives on the
+task board (`docs/TASK_BOARD.md`, entry "测试耗时优化"), not here.
+
+Environment: local Mac, 8 cores, 16 GB.
+
+### One full run
+
+- `swift test`: about 150 s of test execution (4295 tests, 482 suites), plus
+  compilation. A first full build in a fresh worktree took about as long again.
+- The CI "Controls Contract" job took 11 min 38 s on one PR. Its breakdown was
+  not analyzed.
+
+### One large task (Task 11 P2a, PR #260)
+
+Estimated from command durations in the session log; some commands overlapped
+with other work.
+
+| Where the ~70 min went | Approx. |
+|---|---|
+| Full test runs (8 on the branch, 2 on unchanged `main`) | 28 min |
+| Compilation and targeted tests while editing | 15 min |
+| Everything else (reading, writing, review, GUI check, delivery) | 27 min |
+
+Avoidable parts:
+
+- About 13 min came from the intermittent write-lease test failure (proving it
+  also happens on `main`, then rerunning the delivery check).
+- Full runs were repeated before the change had settled. Running targeted tests
+  while editing, then a full run at final text and after review fixes, usually
+  means two or three full runs.
+
+### Candidates for later work
+
+1. Keep the existing rule: targeted tests first, full `swift test` at closeout.
+2. Remove intermittent failures that force reruns. Process-wide singletons shared
+   by parallel suites caused the write-lease one.
+3. Measure the Rules global-state gate (`.rulesGlobalState`, used by about 46
+   test files). Tagged suites run one at a time and their reported durations are
+   close to the whole run, but those durations include waiting, so it is **not
+   yet shown** to be the bottleneck. Measure before changing anything; if it is,
+   per-test isolation of that state is the likely fix.
+
