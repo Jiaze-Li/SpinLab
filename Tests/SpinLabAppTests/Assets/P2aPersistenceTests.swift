@@ -185,7 +185,7 @@ struct P2aPersistenceTests {
         #expect(try datasetCount(e) == 0)
     }
 
-    @Test("A mapped Dataset survives Sample trash and restore, and permanent Sample deletion removes it")
+    @Test("A mapped Dataset survives Sample trash and restore, and a permanent Sample deletion plan includes it")
     func sampleTrashAndDeletion() throws {
         let e = try P.makeEnv(profiles: mapped); defer { P.cleanup(e) }
         let source = try P.ingest(e)
