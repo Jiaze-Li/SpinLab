@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T05:19:09.311Z",
+  "updatedAt": "2026-12-04T05:32:58.686Z",
   "task": {
     "id": "design/sample-attachments-mobile",
     "branch": "design/sample-attachments-mobile",
@@ -8,15 +8,26 @@
     "task": "Development branch: design/sample-attachments-mobile",
     "started": "2026-12-04T13:18:42+08:00",
     "status": "In progress",
-    "current": "docs: propose sample Attachment semantics and mobile file write-back for independent audit",
+    "current": "docs: narrow Attachment scope and split Desktop and Mobile delivery",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T13:32:45+08:00",
+        "text": "docs: propose sample Attachment semantics and mobile file write-back for independent audit"
+      }
+    ],
     "commits": [
       {
         "sha": "e926213dd0bf554a2f5cfd0c03cade6d4e797921",
         "branch": "design/sample-attachments-mobile",
         "timestamp": "2026-12-04T13:18:42+08:00",
         "message": "docs: propose sample Attachment semantics and mobile file write-back for independent audit"
+      },
+      {
+        "sha": "448105841d8f00bfc5175a6862987aa853a1a067",
+        "branch": "design/sample-attachments-mobile",
+        "timestamp": "2026-12-04T13:32:45+08:00",
+        "message": "docs: narrow Attachment scope and split Desktop and Mobile delivery"
       }
     ],
     "pr": {
