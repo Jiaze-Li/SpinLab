@@ -160,11 +160,11 @@ function ensureNotePolling() {
       notePollTimer = null;
       return;
     }
-    void refreshNoteOutboxAndPoll();
+    void refreshNoteOutboxAndPoll({ skipRenderIfEditing: true });
   }, 5000);
 }
 
-async function refreshNoteOutboxAndPoll() {
+async function refreshNoteOutboxAndPoll({ skipRenderIfEditing = false } = {}) {
   const store = noteStoreApi();
   if (!store) return;
   try {
@@ -179,7 +179,9 @@ async function refreshNoteOutboxAndPoll() {
   if (noteOutboxItems.some((item) => item.kind === "noteSet" && (item.status === "accepted" || item.status === "held"))) {
     ensureNotePolling();
   }
-  renderMetadata();
+  if (!(skipRenderIfEditing && state.note.editing)) {
+    renderMetadata();
+  }
 }
 
 function renderNoteOutboxRow(item) {
@@ -559,7 +561,7 @@ async function cancelNoteEditMode() {
     const key = noteDraftKey(lib.libraryId, sample.sampleUID);
     noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
     try {
-      await store.clearDraft(key);
+      await store.deleteDraft(key);
     } catch {
       // Ignore draft clear failure on cancel.
     }
@@ -627,6 +629,8 @@ async function saveSelectedNote() {
     noteOutboxItems = await store.listOutbox();
     if (token !== state.note.requestToken || state.selectedKey !== sample.id) return;
 
+    state.note.text = noteText;
+    state.note.draft = noteText;
     state.note.status = "saved";
     state.note.error = "";
     state.note.editing = false;
