@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T08:30:57.314Z",
+  "updatedAt": "2026-12-04T08:31:27.908Z",
   "task": {
     "id": "docs/unify-deliver-reporting-authority",
     "branch": "docs/unify-deliver-reporting-authority",
@@ -30,7 +30,14 @@
         "message": "docs: replace duplicate agent rules with canonical references"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 267,
+      "state": "open",
+      "title": "docs: unify user-facing reporting under Deliver",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/267",
+      "merged": false,
+      "updatedAt": "2026-12-04T08:31:18Z"
+    },
     "completed": null,
     "outcome": null
   }
