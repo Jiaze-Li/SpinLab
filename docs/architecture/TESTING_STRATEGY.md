@@ -41,8 +41,8 @@ If the failure is not yet classified, do not edit code until it is.
 - Targeted tests first: during editing and review fixes, run the smallest
   sufficient tests for the affected behavior and dependencies. Broaden coverage
   when the impact is uncertain or the change is high-risk.
-- For changes requiring Swift regression validation, run full `swift test` at
-  closeout on the final HEAD; normally once, with additional runs when justified
+- At closeout, run full `swift test` on the final HEAD when the table under
+  Closeout Scope requires it; normally once, with additional runs when justified
   by a regression, a meaningful change to the verified inputs, or insufficient
   evidence. Do not skip required acceptance checks.
 - Reuse trustworthy test evidence for the same HEAD and effective test
@@ -51,6 +51,32 @@ If the failure is not yet classified, do not edit code until it is.
   acceptance remain required.
 - Classify failures before retrying; fix flaky tests rather than hiding failures
   or weakening assertions.
+
+## Closeout Scope
+
+Choose the local closeout from what the change actually affects, before
+registering acceptance commands (diagnostic runs are not registered). A mixed
+change takes the strictest row. Stricter task or project acceptance still applies.
+
+| Change | Local closeout |
+| --- | --- |
+| Documentation or CI configuration only | The matching document, CI or script checks; full `swift test` not required |
+| Standalone build, packaging or install scripts with no effect on Swift behavior | Related script tests and applicable real build / install acceptance; full `swift test` not required |
+| Test code or test support only | Affected tests; full `swift test` for shared fixtures, test isolation, the global harness, or unclear impact |
+| Swift app behavior, scientific algorithms, data persistence, cross-module logic, dependencies or package definition, or unclear impact | Applicable targeted tests and full `swift test` |
+
+- Classify by effect, not file extension: a change to Swift inputs, resources,
+  rules, dependencies, toolchain, environment or test behavior (including through
+  a generating script) is judged by what it affects.
+- A version bump does not raise the scope: ignore the version-string change in
+  `AppVersion.swift` when choosing the row. The version check and applicable
+  build / install acceptance still apply.
+- Some Swift tests and app code read non-Swift files (design documents,
+  resources, scripts). Before skipping the full run, search `Tests/` and
+  `Sources/` for the changed file names and paths, and run the tests that depend
+  on any real use found. The search is only an investigation aid: it cannot find
+  every indirect dependency (assembled paths, directory scans, scripts calling
+  scripts). If the impact is still unclear, widen verification, up to the full run.
 
 ## Owner To Test Map
 

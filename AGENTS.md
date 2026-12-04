@@ -45,6 +45,7 @@ Before fixing tests or changing test expectations:
   - `withTempRulesDirectory`
   - `withUnconfiguredRules`
 - Treat full `swift test` as closeout, not first diagnostics, unless explicitly requested.
+- Before choosing closeout checks for any change, follow `docs/architecture/TESTING_STRATEGY.md` under `## Closeout Scope`; it decides whether full `swift test` is required.
 
 ## Technical debt governance
 
