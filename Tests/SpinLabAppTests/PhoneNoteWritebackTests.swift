@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-@Suite("Phase 3 Unified Sample Note Write-Back", .serialized)
+@Suite("Phase 3 Unified Sample Note Write-Back", .serialized, .isolatedWriteLease)
 struct PhoneNoteWritebackTests {
     private func makeV2Root() throws -> (URL, LibraryStore, LibrarySample) {
         let root = FileManager.default.temporaryDirectory
