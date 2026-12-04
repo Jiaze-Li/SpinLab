@@ -3,7 +3,7 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
-app_path="/Applications/SpinLab.app"
+app_path="${SPINLAB_APP_BUNDLE_PATH:-/Applications/SpinLab.app}"
 desktop_shadow="$HOME/Desktop/SpinLab.app"
 
 cd "$repo_root"

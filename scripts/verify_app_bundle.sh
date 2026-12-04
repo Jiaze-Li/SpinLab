@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app_bundle="/Applications/SpinLab.app"
+app_bundle="${SPINLAB_APP_BUNDLE_PATH:-/Applications/SpinLab.app}"
 desktop_bundle="$HOME/Desktop/SpinLab.app"
-macos_bin="$app_bundle/Contents/MacOS/SpinLab"
+macos_bin="$app_bundle/Contents/MacOS/${SPINLAB_APP_NAME:-SpinLab}"
 resources_dir="$app_bundle/Contents/Resources"
 
 if [[ ! -d "$app_bundle" ]]; then
