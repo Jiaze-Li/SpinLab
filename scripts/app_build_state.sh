@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Decides whether the installed SpinLab app has to be rebuilt, and whether this checkout may
+# replace it. Used by check_required_actions.sh and build_desktop_app.sh.
+#
+#   app_build_state.sh digest                     digest of everything that goes into the bundle
+#   app_build_state.sh clean                      "yes" if those inputs are exactly what HEAD holds
+#   app_build_state.sh needs-build <app>          prints "yes: <why>" or "no: <why>"
+#   app_build_state.sh guard-install <app>        exit 0 if this checkout may replace <app>
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$repo_root"
+
+# Keep in step with what build_desktop_app.sh compiles or copies into the bundle.
+inputs=(
+  Package.swift
+  Package.resolved
+  Sources/SpinLabApp
+  Resources/AppIcon.icns
+  Resources/WebLibraryTemplate
+  scripts/build_desktop_app.sh
+  scripts/publish_web_library.sh
+  scripts/export_static_library.py
+  scripts/validate_web_library.py
+  scripts/check_web_library_page.py
+  scripts/check_web_library_changes.py
+  scripts/web_library_export
+  scripts/tests/web_library_compare_harness.js
+)
+
+digest() {
+  local present=() path toolchain files
+  for path in "${inputs[@]}"; do
+    [[ -e "$path" ]] && present+=("$path")
+  done
+  toolchain="$(swift --version 2>/dev/null)"
+  files="$(find "${present[@]}" -type f ! -path '*/__pycache__/*' ! -name .DS_Store -print0 \
+    | LC_ALL=C sort -z | xargs -0 shasum -a 256)"
+  printf '%s\n%s\n' "$toolchain" "$files" | shasum -a 256 | cut -d' ' -f1
+}
+
+# A source commit describes a build only if no input differed from it. Unknown counts as no.
+clean() {
+  local status
+  if status="$(git status --porcelain --untracked-files=all -- "${inputs[@]}")" && [[ -z "$status" ]]; then
+    echo yes
+  else
+    echo no
+  fi
+}
+
+plist_value() {
+  [[ -f "$1/Contents/Info.plist" ]] || return 0
+  /usr/libexec/PlistBuddy -c "Print :$2" "$1/Contents/Info.plist" 2>/dev/null || true
+}
+
+# The main branch as this clone knows it.
+main_ref() {
+  local ref
+  for ref in refs/remotes/origin/main refs/heads/main; do
+    if git rev-parse -q --verify "$ref" >/dev/null; then echo "$ref"; return 0; fi
+  done
+  return 1
+}
+
+# Does this branch (commits since it left main, plus uncommitted work) touch a bundle input?
+# Unknown counts as yes. Comparing against the merge base means another branch's installed
+# app never makes a docs or test branch look like it needs a rebuild.
+branch_touches_inputs() {
+  local ref base changed
+  ref="$(main_ref)" || return 0
+  base="$(git merge-base HEAD "$ref")" || return 0
+  changed="$(git diff --name-only --no-renames "$base" -- "${inputs[@]}")" || return 0
+  changed+="$(git ls-files --others --exclude-standard -- "${inputs[@]}")" || return 0
+  [[ -n "$changed" ]]
+}
+
+needs_build() {
+  local app="$1" recorded
+  if ! branch_touches_inputs; then
+    echo "no: this branch changes nothing that goes into the app"
+    return
+  fi
+  if [[ ! -d "$app" ]]; then
+    echo "yes: the app is not installed"
+    return
+  fi
+  recorded="$(plist_value "$app" SpinLabInputDigest)"
+  if [[ -z "$recorded" ]] || ! codesign --verify "$app" >/dev/null 2>&1; then
+    echo "yes: the installed app has no trustworthy build record"
+  elif [[ "$recorded" != "$(digest)" ]]; then
+    echo "yes: build inputs differ from the installed app"
+  elif [[ "$(plist_value "$app" SpinLabSourceClean)" != "yes" && "$(clean)" == "yes" ]]; then
+    echo "yes: these inputs are committed now; rebuild to record their source"
+  else
+    echo "no: the installed app was built from these inputs"
+  fi
+}
+
+refuse() {
+  echo "Error: not replacing the installed app: $1" >&2
+  echo "  To replace it anyway (a person's decision, never an automatic step):" >&2
+  echo "  SPINLAB_FORCE_INSTALL=1 ./scripts/build_desktop_app.sh debug" >&2
+  exit 1
+}
+
+# Succeeds when dotted version $1 is higher than $2.
+version_higher() {
+  local a="${1#v}" b="${2#v}"
+  [[ "$a" != "$b" && "$(printf '%s\n%s\n' "$a" "$b" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" == "$a" ]]
+}
+
+guard_install() {
+  local app="$1" commit branch installed mine
+  # No Info.plist: nothing installed, or the remains of a failed build. Nothing to protect.
+  [[ -f "$app/Contents/Info.plist" ]] || return 0
+  if [[ "${SPINLAB_FORCE_INSTALL:-}" == "1" ]]; then
+    echo "Warning: SPINLAB_FORCE_INSTALL=1, replacing the installed app without checks"
+    return 0
+  fi
+
+  installed="$(plist_value "$app" CFBundleShortVersionString)"
+  mine="$(sed -n 's/^[[:space:]]*static let library = "\([^"]*\)".*/\1/p' Sources/SpinLabApp/App/AppVersion.swift | head -n 1)"
+  [[ -n "$installed" && -n "$mine" ]] || refuse "its version or this checkout's version cannot be read"
+  local installed_major="${installed#v}" my_major="${mine#v}"
+  if (( ${installed_major%%.*} > ${my_major%%.*} )); then
+    refuse "it is a higher major version ($installed, this checkout is $mine)"
+  fi
+
+  commit="$(plist_value "$app" SpinLabSourceCommit)"
+  if [[ -z "$commit" ]]; then
+    # Installed before builds recorded their source: the version is all there is.
+    ! version_higher "$installed" "$mine" || refuse "it is newer ($installed, this checkout is $mine)"
+    return 0
+  fi
+  branch="$(plist_value "$app" SpinLabSourceBranch)"
+  git cat-file -e "${commit}^{commit}" 2>/dev/null \
+    || refuse "its source commit $commit (branch ${branch:-unknown}) is unknown here"
+
+  # Built with uncommitted changes: containing the commit says nothing about containing those.
+  # Only identical inputs, or the same branch in the same worktree (where they were), may replace it.
+  if [[ "$(plist_value "$app" SpinLabSourceClean)" != "yes" ]]; then
+    [[ "$(plist_value "$app" SpinLabInputDigest)" != "$(digest)" ]] || return 0
+    local worktree
+    worktree="$(plist_value "$app" SpinLabSourceWorktree)"
+    [[ "$worktree" == "$repo_root" && "$branch" != "HEAD" && "$branch" == "$(git rev-parse --abbrev-ref HEAD)" ]] \
+      || refuse "it may hold uncommitted changes (branch ${branch:-unknown}, worktree ${worktree:-unknown})"
+  fi
+
+  git merge-base --is-ancestor "$commit" HEAD && return 0
+  if git merge-base --is-ancestor HEAD "$commit"; then
+    refuse "this checkout is an older state of what is installed ($installed, branch ${branch:-unknown})"
+  fi
+
+  # Different lines of history. Requiring the latest main means nothing already merged can
+  # disappear from the app, however it was merged (merge commit, squash or rebase).
+  git fetch --quiet origin main 2>/dev/null || refuse "the latest main could not be fetched"
+  git merge-base --is-ancestor FETCH_HEAD HEAD \
+    || refuse "it comes from another branch (${branch:-unknown}) and this checkout lacks the latest main; update from main first"
+  echo "Note: replacing the app built from branch ${branch:-unknown} ($installed, ${commit:0:12})"
+}
+
+case "${1:-}" in
+  digest) digest ;;
+  clean) clean ;;
+  needs-build) needs_build "${2:?app path}" ;;
+  guard-install) guard_install "${2:?app path}" ;;
+  *) echo "Usage: $0 digest | clean | needs-build <app> | guard-install <app>" >&2; exit 2 ;;
+esac

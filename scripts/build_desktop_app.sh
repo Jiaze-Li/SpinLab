@@ -6,7 +6,10 @@ APP_NAME_DEFAULT="SpinLab"
 APP_NAME="${SPINLAB_APP_NAME:-${APP_NAME_DEFAULT}}"
 PRODUCT_NAME="SpinLabApp"
 APP_BUNDLE_NAME="${APP_NAME}.app"
-APP_BUNDLE_PATH="/Applications/${APP_BUNDLE_NAME}"
+# SPINLAB_APP_BUNDLE_PATH exists for the isolated script tests.
+APP_BUNDLE_PATH="${SPINLAB_APP_BUNDLE_PATH:-/Applications/${APP_BUNDLE_NAME}}"
+[[ "${APP_BUNDLE_PATH}" == *.app ]] || { echo "App bundle path must end in .app: ${APP_BUNDLE_PATH}"; exit 1; }
+BUILD_STATE="${ROOT_DIR}/scripts/app_build_state.sh"
 BUILD_CONFIGURATION="${1:-debug}"
 APP_VERSION_SOURCE="${ROOT_DIR}/Sources/SpinLabApp/App/AppVersion.swift"
 APP_ICON_SOURCE="${ROOT_DIR}/Resources/AppIcon.icns"
@@ -25,6 +28,16 @@ fi
 APP_VERSION="${SPINLAB_APP_VERSION:-${APP_VERSION_RAW:-0.1.0}}"
 APP_BUILD_VERSION="${SPINLAB_APP_BUILD_VERSION:-$(date +%Y%m%d%H%M)}"
 
+# Refuse before spending time on a build; checked again right before the app is replaced.
+"${BUILD_STATE}" guard-install "${APP_BUNDLE_PATH}" >/dev/null
+INPUT_DIGEST="$("${BUILD_STATE}" digest)"
+SOURCE_COMMIT="$(git rev-parse HEAD)"
+SOURCE_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+SOURCE_CLEAN="$("${BUILD_STATE}" clean)"
+xml_text() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g'; }
+SOURCE_BRANCH_XML="$(xml_text "${SOURCE_BRANCH}")"
+SOURCE_WORKTREE_XML="$(xml_text "$(cd "${ROOT_DIR}" && pwd -P)")"
+
 echo "Building ${PRODUCT_NAME} (${BUILD_CONFIGURATION})..."
 swift build -c "${BUILD_CONFIGURATION}"
 
@@ -35,6 +48,14 @@ if [[ ! -f "${BIN_PATH}" ]]; then
   echo "Build output not found at ${BIN_PATH}"
   exit 1
 fi
+
+# Inputs edited while compiling: record no match, so the next check asks for a rebuild.
+if [[ "$("${BUILD_STATE}" digest)" != "${INPUT_DIGEST}" ]]; then
+  INPUT_DIGEST="changed-during-build"
+  SOURCE_CLEAN="no"
+fi
+[[ "$("${BUILD_STATE}" clean)" == "yes" && "$(git rev-parse HEAD)" == "${SOURCE_COMMIT}" ]] || SOURCE_CLEAN="no"
+"${BUILD_STATE}" guard-install "${APP_BUNDLE_PATH}"
 
 echo "Packaging app bundle at ${APP_BUNDLE_PATH}..."
 if [[ -d "${APP_BUNDLE_PATH}" ]]; then
@@ -91,6 +112,16 @@ cat > "${APP_BUNDLE_PATH}/Contents/Info.plist" <<PLIST
   <string>${APP_BUILD_VERSION}</string>
   <key>CFBundleShortVersionString</key>
   <string>${APP_VERSION}</string>
+  <key>SpinLabSourceCommit</key>
+  <string>${SOURCE_COMMIT}</string>
+  <key>SpinLabSourceBranch</key>
+  <string>${SOURCE_BRANCH_XML}</string>
+  <key>SpinLabSourceClean</key>
+  <string>${SOURCE_CLEAN}</string>
+  <key>SpinLabSourceWorktree</key>
+  <string>${SOURCE_WORKTREE_XML}</string>
+  <key>SpinLabInputDigest</key>
+  <string>${INPUT_DIGEST}</string>
   <key>CFBundleExecutable</key>
   <string>${APP_NAME}</string>
   <key>CFBundlePackageType</key>

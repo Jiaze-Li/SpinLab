@@ -8,6 +8,7 @@ expected_repo_root="/Users/jack/Downloads/scripts/Codex SpinLab/SpinLab"
 expected_repository_config_dir="/Users/jack/Downloads/scripts/Codex SpinLab/SpinLab/Sources/SpinLabApp/config"
 
 cd "$repo_root"
+app_path="${SPINLAB_APP_BUNDLE_PATH:-/Applications/SpinLab.app}"
 
 # Guard against accidental deletion of the tracked desktop app icon source.
 if [[ ! -f "Resources/AppIcon.icns" ]]; then
@@ -18,29 +19,15 @@ fi
 requires_build=false
 requires_publish=false
 recommends_publish=false
-docs_or_readme_only=true
 
-saw_any_change=false
 while IFS= read -r path; do
   [[ -z "$path" ]] && continue
-  saw_any_change=true
   case "$path" in
-    Sources/SpinLabApp/*)
-      requires_build=true
-      docs_or_readme_only=false
-      ;;
     Resources/WebLibraryTemplate/*|scripts/export_static_library.py)
       requires_publish=true
-      docs_or_readme_only=false
       ;;
     scripts/publish_web_library.sh|scripts/validate_web_library.py)
       recommends_publish=true
-      docs_or_readme_only=false
-      ;;
-    docs/*|README.md)
-      ;;
-    *)
-      docs_or_readme_only=false
       ;;
   esac
 done < <(
@@ -50,22 +37,14 @@ done < <(
   } | awk '!seen[$0]++'
 )
 
-# Stale installed app check: HEAD commit newer than /Applications/SpinLab.app binary.
-# Catches the case where the working tree is clean but the app was built before HEAD.
-app_binary="/Applications/SpinLab.app/Contents/MacOS/SpinLab"
-if [[ -f "$app_binary" ]]; then
-  head_commit_epoch=$(git log -1 --format="%ct" HEAD)
-  app_mtime=$(stat -f "%m" "$app_binary")
-  if (( head_commit_epoch > app_mtime )); then
-    echo "Warning: installed app is older than HEAD commit"
-    echo "  HEAD: $(git log -1 --format='%h %ai')"
-    echo "  App:  $(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "$app_binary")"
-    requires_build=true
-  fi
+# Rebuild is decided from the build inputs, not from timestamps or commit dates.
+build_state="$(./scripts/app_build_state.sh needs-build "$app_path")"
+echo "App rebuild: $build_state"
+if [[ "$build_state" == yes:* ]]; then
+  requires_build=true
 fi
 
-if [[ "$requires_build" == false ]] && \
-   [[ "$saw_any_change" == false || "$docs_or_readme_only" == true ]]; then
+if [[ "$requires_build" == false && "$requires_publish" == false && "$recommends_publish" == false ]]; then
   echo "No rebuild or publish required"
 fi
 
@@ -88,8 +67,8 @@ if [[ -f "$pointer_file" ]]; then
   fi
 fi
 
-if [[ ! -d "/Applications/SpinLab.app" ]]; then
-  echo "Error: /Applications/SpinLab.app does not exist"
+if [[ ! -d "$app_path" && "$requires_build" == false ]]; then
+  echo "Error: $app_path does not exist"
   exit 1
 fi
 
@@ -98,5 +77,5 @@ if [[ -e "$HOME/Desktop/SpinLab.app" ]]; then
   exit 1
 fi
 
-echo "Real app: /Applications/SpinLab.app"
+echo "Real app: $app_path"
 echo "Desktop app: none"
