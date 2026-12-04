@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T02:27:20.582Z",
+  "updatedAt": "2026-12-04T03:30:20.605Z",
   "task": {
     "id": "feat/mobile-phase3-unified-sample-note",
     "branch": "feat/mobile-phase3-unified-sample-note",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/mobile-phase3-unified-sample-note",
     "started": "2026-12-04T09:44:23+08:00",
     "status": "In progress",
-    "current": "Disable Chrome MacAppCodeSignClone in mobile E2E harnesses",
+    "current": "Enforce formal Note write boundary and migration safety invariants",
     "next": "Review Draft PR #262 and companion Web-Library PR #3, then authorize Ready when ready",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-04T10:18:34+08:00",
         "text": "Serialize PhoneNoteWritebackTests and release LibraryWriteLease"
+      },
+      {
+        "at": "2026-12-04T10:46:21+08:00",
+        "text": "Disable Chrome MacAppCodeSignClone in mobile E2E harnesses"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/mobile-phase3-unified-sample-note",
         "timestamp": "2026-12-04T10:18:34+08:00",
         "message": "Disable Chrome MacAppCodeSignClone in mobile E2E harnesses"
+      },
+      {
+        "sha": "28bde870c6169109e2b402659ad2c803f87077c9",
+        "branch": "feat/mobile-phase3-unified-sample-note",
+        "timestamp": "2026-12-04T10:46:21+08:00",
+        "message": "Enforce formal Note write boundary and migration safety invariants"
       }
     ],
     "pr": {
