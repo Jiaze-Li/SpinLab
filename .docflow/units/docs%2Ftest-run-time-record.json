@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:04:49.982Z",
+  "updatedAt": "2026-12-04T07:10:46.038Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T15:04:24+08:00",
     "status": "In progress",
     "current": "Drop the trailing blank line in the testing strategy",
-    "next": "",
+    "next": "以后有空时先单独测量全量测试里哪部分最费时，再决定要不要优化。",
     "history": [
       {
         "at": "2026-12-04T15:04:36+08:00",
