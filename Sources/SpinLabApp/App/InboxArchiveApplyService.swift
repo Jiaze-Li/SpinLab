@@ -25,6 +25,9 @@ struct V2TargetApplyResult: Equatable {
         /// The stored copy is missing or failed verification. Retrying cannot help; the user may move the
         /// entry out of the queue (the Source stays and the Library shows it as unavailable).
         case sourceUnavailable(String)
+        /// The stored file was meanwhile handled differently. Retrying cannot help; the Dataset in the
+        /// Library is kept and the user may move the entry out of the queue.
+        case conflict(String)
         /// Not reached because the original file was not stored.
         case notReached
     }
@@ -37,13 +40,15 @@ struct V2TargetApplyResult: Equatable {
     var ingest: Ingest
     var standardize: Standardize
     var plot: Plot = .none
+    /// Said when this task was answered with a receipt a later correction has replaced.
+    var notice: String? = nil
 
     /// Ingest stored and standardization reached a final answer.
     var isFinished: Bool {
         guard case .applied = ingest else { return false }
         switch standardize {
         case .standardized, .notStandardized: return true
-        case .pending, .sourceUnavailable, .notReached: return false
+        case .pending, .sourceUnavailable, .conflict, .notReached: return false
         }
     }
 
@@ -56,6 +61,7 @@ struct V2TargetApplyResult: Equatable {
         if case let .failed(message) = ingest { return message }
         if case let .pending(message) = standardize { return message }
         if case let .sourceUnavailable(message) = standardize { return "Source unavailable: \(message)" }
+        if case let .conflict(message) = standardize { return message }
         return nil
     }
 
@@ -639,11 +645,21 @@ private extension InboxArchiveApplyService {
                     metadata: ["stage": "standardize", "sourceID": sourceID, "outcome": "\(outcome.result)"],
                     libraryRootURL: libraryRootURL
                 )
+                if let revision = try? assetService.supersedingRevision(standardizeOperationID: standardizeOp, rootURL: libraryRootURL) {
+                    result.notice = "This file was already stored, and its dataset was later corrected (now revision \(revision)). The corrected dataset is kept."
+                }
             } catch let LibraryAssetError.sourceUnavailable(reason) {
                 result.standardize = .sourceUnavailable(reason)
                 writeAuditEvent(
                     pending: pending, sourceURL: sourceURL, targetDrawers: [uid], result: "failed",
                     metadata: ["stage": "standardize", "sourceID": sourceID, "reason": "source unavailable: \(reason)"],
+                    libraryRootURL: libraryRootURL
+                )
+            } catch let error as LibraryAssetError where error.isPermanentStandardizationConflict {
+                result.standardize = .conflict(error.localizedDescription)
+                writeAuditEvent(
+                    pending: pending, sourceURL: sourceURL, targetDrawers: [uid], result: "failed",
+                    metadata: ["stage": "standardize", "sourceID": sourceID, "reason": error.localizedDescription],
                     libraryRootURL: libraryRootURL
                 )
             } catch {
@@ -691,6 +707,16 @@ private extension InboxArchiveApplyService {
             measuredAtOrigin: measuredOrigin, interpretation: timestamp.rawText.map { ["measuredAtText": $0] } ?? [:],
             legacyPath: pending.originalFilePath ?? pending.sourceFilePath
         )
+    }
+}
+
+private extension LibraryAssetError {
+    /// Refusals of a standardize step that the very same task can never get past.
+    var isPermanentStandardizationConflict: Bool {
+        switch self {
+        case .standardizationSuperseded, .alreadyStandardizedWithDifferentMapping, .operationRequestMismatch: return true
+        default: return false
+        }
     }
 }
 

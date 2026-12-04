@@ -120,6 +120,9 @@ struct AssetIngestResult: Codable, Equatable, Sendable {
     /// Task 7: persisted with the ingest commit. A replay returns the originally stored value
     /// (including nil for records written before this field existed), never a newly supplied one.
     var autoPlotIntent: AutoPlotIntent? = nil
+    /// Task 11 P2a-2: set when this receipt is historical because a later scientific correction
+    /// moved the Dataset on to this revision. `datasetRevision` stays the receipted one.
+    var supersededByRevision: Int? = nil
 }
 
 struct SourceOwnershipRecord: Equatable, Sendable {
@@ -190,6 +193,9 @@ enum AssetFaultPoint: Equatable, Sendable {
     case reviseAfterStaging
     case reviseAfterPublish
     case reviseAfterCommit
+    case correctionBeforeCommit
+    /// Inside the commit transaction, after every row of a correction was written.
+    case correctionDuringCommit
     case deleteAfterPendingCommit
     case deleteAfterSampleRemoved
     case deleteAfterFile(Int)

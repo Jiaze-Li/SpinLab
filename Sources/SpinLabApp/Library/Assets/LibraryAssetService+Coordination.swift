@@ -8,7 +8,8 @@ import Foundation
 
 extension LibraryAssetService {
     /// Operation ID of the standardize step that belongs to an ingest operation.
-    static func standardizeOperationID(forIngest operationID: String) -> String { operationID + "-std" }
+    static let standardizeOperationSuffix = "-std"
+    static func standardizeOperationID(forIngest operationID: String) -> String { operationID + standardizeOperationSuffix }
 
     /// Sequential ingest then standardize. Standardization problems never undo the stored Source:
     /// a refusal is reported through an empty `datasetIDs`; a technical error is thrown after the
@@ -48,7 +49,8 @@ extension LibraryAssetService {
         case let .standardized(datasetIDs, revision):
             return AssetIngestResult(
                 sourceID: receipt.sourceID, datasetIDs: datasetIDs, sampleUID: receipt.sampleUID,
-                datasetRevision: revision, reusedSource: receipt.reusedSource, autoPlotIntent: storedIntent
+                datasetRevision: revision, reusedSource: receipt.reusedSource, autoPlotIntent: storedIntent,
+                supersededByRevision: try supersedingRevision(standardizeOperationID: standardizeOp, rootURL: rootURL)
             )
         case .notStandardized:
             return AssetIngestResult(

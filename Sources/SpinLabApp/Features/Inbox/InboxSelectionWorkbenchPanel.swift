@@ -423,6 +423,7 @@ struct InboxSelectionWorkbenchPanel: View {
                 Spacer()
                 if target.isIngested {
                     Text(target.sourceUnavailableReason != nil ? "Stored · copy unavailable"
+                        : target.conflictReason != nil ? "Stored · cannot be completed"
                         : target.standardizationFinished ? "Stored · standardization finished" : "Stored · standardization pending")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -434,6 +435,15 @@ struct InboxSelectionWorkbenchPanel: View {
                 Text("The stored copy is unavailable (\(reason)). Retrying cannot fix it.")
                     .font(.callout)
                     .foregroundStyle(.orange)
+                if appState.canMoveOutOfQueue(pendingID: pending.id) {
+                    Button("Move out of queue (Source is kept)") { appState.moveOutOfQueue(pendingID: pending.id) }
+                }
+            }
+            if let reason = target.conflictReason {
+                Text(reason)
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("inbox.standardizeConflict")
                 if appState.canMoveOutOfQueue(pendingID: pending.id) {
                     Button("Move out of queue (Source is kept)") { appState.moveOutOfQueue(pendingID: pending.id) }
                 }
@@ -480,6 +490,12 @@ struct InboxSelectionWorkbenchPanel: View {
                         ForEach(existingSources, id: \.id) { src in
                             Text("Reuse \(src.id) (\(src.originalFilename ?? "source"))").tag(src.id)
                         }
+                    }
+                    if appState.hasStandardizedV2Dataset(sourceIDs: existingSources.map(\.id), sampleUID: target.sampleUID) {
+                        Text("This Sample already has a dataset from this file. To change its scientific information, use \"Correct scientific info\" in the Library instead of storing it again.")
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                            .accessibilityIdentifier("inbox.useCorrectionHint")
                     }
                 }
             }

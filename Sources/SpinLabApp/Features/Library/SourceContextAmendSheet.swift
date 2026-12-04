@@ -12,7 +12,7 @@ struct SourceContextAmendSheet: View {
     @State private var channels: Set<String> = []
     @State private var known: SourceContextRecord?
     @State private var knownChannels: [EffectiveChannel]?
-    /// A file with a standardized dataset cannot get workflow or channels filled in (no correction yet).
+    /// A file with a standardized dataset changes workflow or channels only through the correction.
     @State private var scienceLocked = false
     @State private var errorMessage: String?
     @State private var setMeasuredAt = false
@@ -27,7 +27,7 @@ struct SourceContextAmendSheet: View {
         guard known?.measuredAt != nil, let origin = known?.measuredAtOrigin else { return false }
         return origin == .rule || origin == .manual
     }
-    static let lockedNotice = "Not available yet: this file already has a standardized dataset, and this version cannot correct it. Nothing is changed."
+    static let lockedNotice = "Not filled in here: this file already has a standardized dataset. For table measurements use \"Correct scientific info\" under Details."
     private var canSave: Bool {
         (!scienceLocked && !workflowIsKnown && !workflowID.isEmpty) || (!scienceLocked && knownChannels == nil && !channels.isEmpty)
             || (!measuredAtIsConfirmed && setMeasuredAt)

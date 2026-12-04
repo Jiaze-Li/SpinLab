@@ -20,6 +20,25 @@ struct MeasurementMappingConfiguration: Sendable {
         }
     )
 
+    /// Where the test-only enablement lives inside an isolated configuration directory.
+    static let syntheticDirectoryName = "synthetic_mappings"
+    static let syntheticEnablementFileName = "enabled_workflows.json"
+
+    /// The configuration of this process. Only an isolated test launch (which refuses to start on
+    /// anything but marked synthetic folders) can enable a workflow, from files inside its own
+    /// configuration directory. An ordinary launch never reads them and gets `production`.
+    static func resolve(isolation: IsolatedLaunch.Configuration?) -> MeasurementMappingConfiguration {
+        guard let isolation else { return .production }
+        let directory = isolation.configDirectory.appending(path: syntheticDirectoryName, directoryHint: .isDirectory)
+        guard let data = try? Data(contentsOf: directory.appending(path: syntheticEnablementFileName)),
+              let workflows = try? JSONDecoder().decode([String].self, from: data) else { return .production }
+        return MeasurementMappingConfiguration(
+            enabledWorkflows: Set(workflows),
+            loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: directory) },
+            filenameRules: { FilenameRuleSet.empty() }
+        )
+    }
+
     func isEnabled(workflowID: String?) -> Bool {
         guard let workflowID = workflowID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else { return false }
         return enabledWorkflows.contains { $0.lowercased() == workflowID }
