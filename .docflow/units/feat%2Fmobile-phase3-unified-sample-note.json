@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T01:44:35.766Z",
+  "task": {
+    "id": "feat/mobile-phase3-unified-sample-note",
+    "branch": "feat/mobile-phase3-unified-sample-note",
+    "title": "feat/mobile-phase3-unified-sample-note",
+    "task": "Development branch: feat/mobile-phase3-unified-sample-note",
+    "started": "2026-12-04T09:44:23+08:00",
+    "status": "In progress",
+    "current": "docs: define Phase 3 unified Sample Note implementation and migration boundary",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f86f5d01d3ac621f977f16b5f486bdce32c3ad84",
+        "branch": "feat/mobile-phase3-unified-sample-note",
+        "timestamp": "2026-12-04T09:44:23+08:00",
+        "message": "docs: define Phase 3 unified Sample Note implementation and migration boundary"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
