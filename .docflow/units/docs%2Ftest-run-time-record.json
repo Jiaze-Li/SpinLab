@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T07:04:40.329Z",
+  "updatedAt": "2026-12-04T07:04:47.701Z",
   "task": {
     "id": "docs/test-run-time-record",
     "branch": "docs/test-run-time-record",
@@ -8,15 +8,26 @@
     "task": "Development branch: docs/test-run-time-record",
     "started": "2026-12-04T15:04:24+08:00",
     "status": "In progress",
-    "current": "Record measured test run cost and candidates for shortening it",
+    "current": "Drop the trailing blank line in the testing strategy",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T15:04:36+08:00",
+        "text": "Record measured test run cost and candidates for shortening it"
+      }
+    ],
     "commits": [
       {
         "sha": "6bafbeb228d82b141da6b3b4b7501a6ee610f148",
         "branch": "docs/test-run-time-record",
         "timestamp": "2026-12-04T15:04:24+08:00",
         "message": "Record measured test run cost and candidates for shortening it"
+      },
+      {
+        "sha": "bf4027baa5bd1cef8244a348d44d1676041c5ca8",
+        "branch": "docs/test-run-time-record",
+        "timestamp": "2026-12-04T15:04:36+08:00",
+        "message": "Drop the trailing blank line in the testing strategy"
       }
     ],
     "pr": {
