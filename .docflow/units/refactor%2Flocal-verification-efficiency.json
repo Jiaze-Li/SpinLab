@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:42:28.269Z",
+  "updatedAt": "2026-12-04T12:42:30.519Z",
   "task": {
     "id": "refactor/local-verification-efficiency",
     "branch": "refactor/local-verification-efficiency",
@@ -8,15 +8,26 @@
     "task": "Development branch: refactor/local-verification-efficiency",
     "started": "2026-12-04T20:23:09+08:00",
     "status": "In progress",
-    "current": "docs: define scoped efficiency implementation task",
+    "current": "Rebuild the desktop app only when its inputs change, and never roll it back from a stale branch",
     "next": "等 Jack 验收 PR 269 的桌面重建判定改动，通过后开始审查。",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-04T20:38:24+08:00",
+        "text": "docs: define scoped efficiency implementation task"
+      }
+    ],
     "commits": [
       {
         "sha": "b9f14c270811c44b366567df37cc485945faead7",
         "branch": "refactor/local-verification-efficiency",
         "timestamp": "2026-12-04T20:23:09+08:00",
         "message": "docs: define scoped efficiency implementation task"
+      },
+      {
+        "sha": "670a946c13d51fe53ab06e8113e0e99b15e7bea5",
+        "branch": "refactor/local-verification-efficiency",
+        "timestamp": "2026-12-04T20:38:24+08:00",
+        "message": "Rebuild the desktop app only when its inputs change, and never roll it back from a stale branch"
       }
     ],
     "pr": {
