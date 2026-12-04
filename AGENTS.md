@@ -16,7 +16,7 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 ## Feature and architecture work
 
 - For **Sample-centred new-model work**, start with `docs/architecture/spinlab/execution/README.md`, its `SKELETON.md` and the relevant task brief. For unrelated fixes, use `docs/architecture/INDEX.md` and the owning region instead; do not force the Sample execution pack onto all work.
-- The current task's PR/brief and execution README define its authorized scope, stage, domain constraints and acceptance. A design PR does not authorize feature implementation; unresolved product/scientific choices must remain explicit and unapproved. Deliver owns the common task workflow, review and delivery mechanics. Historical ReviewLoop commands in old briefs are not current tool requirements or approval gates.
+- The current task's PR/brief and execution README define its authorized scope, stage, domain constraints and acceptance. A design PR does not authorize feature implementation; unresolved product/scientific choices must remain explicit and unapproved. Deliver owns the common task workflow, review, delivery mechanics and user-facing reporting. SpinLab defines project-specific checks and acceptance evidence, not a parallel reporting policy. Historical ReviewLoop commands in old briefs are not current tool requirements or approval gates.
 - New-model rules describe an approved target, not proof of current Swift implementation. Check existing behavior before changing legacy storage or compatibility.
 - Sample-centred task order and status live in the 5.6.x segment of `docs/V5_ROADMAP.md`. Do not start a task whose prerequisites are not checked off.
 - When a task merges, check it off in `docs/V5_ROADMAP.md` in the same PR. If the work changes a rule in `SKELETON.md`, change `SKELETON.md` in the same PR.
@@ -61,14 +61,11 @@ Before fixing tests or changing test expectations:
 After any code change:
 
 - Always run `./scripts/check_required_actions.sh`.
-- If the output contains `Required: ./scripts/build_desktop_app.sh debug`, run `./scripts/build_desktop_app.sh debug`.
-- Final reports must include:
-  - exact `check_required_actions.sh` output
-  - whether a desktop rebuild was required
-  - whether `build_desktop_app.sh debug` was run
-  - `/Applications/SpinLab.app` version
-  - `CFBundleVersion`
-  - whether `~/Desktop/SpinLab.app` exists
+- If `Sources/SpinLabApp/` changed or the output requires `./scripts/build_desktop_app.sh debug`, run that command.
+- If `Resources/WebLibraryTemplate/` or `scripts/export_static_library.py` changed, run `./scripts/publish_web_library.sh` within the applicable publication authorization and validation boundaries. If both desktop and web changes require actions, complete both.
+- The real app is `/Applications/SpinLab.app`; no Desktop `SpinLab.app` bundle, symlink, or alias should exist.
+- Retain the exact check output, changed areas, required actions and their completion status, installed app version and `CFBundleVersion`, Desktop-copy status, and applicable site result as traceable evidence in existing authorized records. Keep private paths and sensitive output out of public evidence; disclose missing verification.
+- User-facing reporting follows [Deliver §6](https://github.com/Jiaze-Li/agent-delivery/blob/main/skill/deliver.md). Evidence requirements in task briefs and historical closeout checklists do not create a second mandatory chat-report format.
 
 ## Versioning
 
