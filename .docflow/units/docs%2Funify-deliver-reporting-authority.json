@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-04T08:30:57.314Z",
+  "task": {
+    "id": "docs/unify-deliver-reporting-authority",
+    "branch": "docs/unify-deliver-reporting-authority",
+    "title": "docs/unify-deliver-reporting-authority",
+    "task": "Development branch: docs/unify-deliver-reporting-authority",
+    "started": "2026-12-04T16:30:44+08:00",
+    "status": "In progress",
+    "current": "docs: replace duplicate agent rules with canonical references",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-04T16:30:47+08:00",
+        "text": "docs: separate closeout evidence from Deliver reporting"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "2bd19fcfdafa5b38a5fd61111f1ef4f64a7f435c",
+        "branch": "docs/unify-deliver-reporting-authority",
+        "timestamp": "2026-12-04T16:30:44+08:00",
+        "message": "docs: separate closeout evidence from Deliver reporting"
+      },
+      {
+        "sha": "86b8611743fc92b82bdd8c1041df0d0fdfd52160",
+        "branch": "docs/unify-deliver-reporting-authority",
+        "timestamp": "2026-12-04T16:30:47+08:00",
+        "message": "docs: replace duplicate agent rules with canonical references"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
