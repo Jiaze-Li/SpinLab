@@ -1,82 +1,110 @@
 # Sample Attachments — 科研语义、文件基础设施与 Mobile 联动
 
-> Status: Design Draft — independent audit required. 本 PR 只提出设计与审计问题，不授权代码实施、数据迁移、R2 创建、生产部署或改变 Measurement 合同。
-> 基线：SpinLab main `c5bf65d126665b1d1b4bd9bcf7fc130643e78f3b`（Phase 3 #262 merge）；Web-Library main 的 Phase 1–3 合同及 #3 merge `8fff97b`。静态核查，不代表运行验证。
+> Status: Revised Design Draft — 产品范围已确认，技术合同待独立审计。本 PR 仅设计，不授权实现、真实数据迁移、R2 创建或生产部署。
+> 基线：SpinLab main `c5bf65d126665b1d1b4bd9bcf7fc130643e78f3b`（Phase 3 #262 merge）；Web-Library main Phase 1–3 / #3 merge `8fff97b`。静态核查，不代表运行验证。
 
-## 1. 产品决定与范围
+## 1. 已确认的产品决定（2026-12-04）
 
-本决策来自 Jack（2026-12-04）：新增独立 Attachment 管理类型，首版服务于 Sample 照片；Mobile 可 Take Photo、选择相册，Desktop 可导入与浏览，照片关联同一个 Sample。Measurement 在物理存储层也是文件，但科研语义与 Attachment 不同；应审计已有公共文件能力，能复用则复用，不为照片重构整个 Measurement。底层允许扩展，首版不提前实现其他类型。
+本决策来自 Jack：Attachment 是独立 Sample 管理能力，不是 New Sample 表单的附属功能。实验工作流通常先记录生长参数并创建 Sample，之后（可能次日）再拍照。首版先做好 SpinLab Desktop 基础，再做 Mobile 拍照接入。追求最小实现、可增量扩展，不为了未来可能的需求提前建设通用文件平台或重构 Measurement。
 
 | 对象 | 科研语义 | 归属与使用 |
 |---|---|---|
-| Source / Measurement | 已确认的测量来源，含测量条件、通道、来源、可能产出 Dataset | 按 K5–K7 与 Task 11 合同；不改变现有归属、解析及分析 |
-| Attachment | 人工确认归属 Sample 的辅助记录文件，首版为照片 | 多张独立记录，默认不解析、不自动进入 Workbench、不产生 Result |
+| Source / Measurement | 已确认的测量来源，含测量条件、通道、来源，可能产出 Dataset | 按 K5–K7 与 Task 11；不改变现有归属、解析及分析 |
+| Attachment | 人工确认归属 Sample 的辅助记录文件，首版仅照片 | 多张独立记录，默认不解析、不进入 Workbench、不产生 Result |
 | Result | 已确认的科研数值 | 不受 Attachment 写入影响 |
-| Note | Sample 的自由文本 | 不把照片塞入 Note 或其 metadata |
+| Note | Sample 自由文本 | 与照片自身的可选说明区分，不内嵌文件 |
 
-文件扩展名不能决定科研类型：手机拍摄的 AFM 屏幕是 Attachment，正式 AFM 原始数据属于 Measurement。Source-only 仍是测量来源，不等同于 Attachment。允许同一文件内容被用户分别登记为不同记录；内容相同不自动合并科研对象。
+文件扩展名不决定科研类型：手机拍摄 AFM 屏幕为 Attachment，正式 AFM 原始数据为 Measurement。Source-only 仍为测量来源；相同内容不自动合并科研对象。两者可共享文件基础设施，不能因此合并业务语义。
 
-首版范围建议（待审计确认）：现有 Sample 详情增加 Attachments / Photos 区域，多张照片、拍照、相册/桌面导入、缩略图、查看原图（Desktop）、简短可选说明、删除/恢复、可靠回执；不加入视频、OCR、AI识别、图像标注、测量文件移动端上传、任意 PDF/Office 解析、共享图库或跨 Sample 归属编辑。New Sample 创建时拍照是否允许，单独决定；默认先创建 Sample，再添加照片，不假定未入库的 UID 已存在。
+### 分两阶段独立交付
 
-## 2. 现状静态证据与必做复用审计
-
-- [SKELETON.md](SKELETON.md) K1–K7/K13：V2 资产按稳定 ID 定位；SQLite 集中管理 Source—Sample、Dataset—Source、Plot—Dataset 的直接关系，不能以文件目录或 sample.json 复制现有资产归属权威。
-- [LibraryAssetModels.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetModels.swift)：已有 AssetFileEntry（sha256、size）、AssetHashing、AssetRecord、恢复与删除模型。
-- [LibraryAssetService+SourceIngest.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+SourceIngest.swift)：已有请求 hash、staging row、恢复意图、原始文件写入及校验、ready 状态、读取时 size/hash 核对；其中 Source ingest 还含测量上下文、通道及归属，不能直接用虚构的 workflow 将照片伪装为 Source。
-- [LibraryAssetService+Deletion.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Deletion.swift)：已有引用闭包、Trash 检查、删除计划/指纹/操作记录；新增种类必须显式审计其删除与依赖语义，不假定自动兼容。
-- [LibraryStore+Measurements.swift](../../../../Sources/SpinLabApp/Library/LibraryStore+Measurements.swift)：仍存在传统 Measurement 文件复制、sidecar 读取入口；不得为 Attachment 批量迁移 V1 文件或建立长期 V1 双轨。
-- [LibraryDomainModels.swift](../../../../Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift)：当前 Sample 有 Results、Notes、运行期 Measurement 投影和 appliedPhoneOps；未发现独立 Attachment 字段。不要据此默认增加新的 sample.json 文件资产权威。
-- [mobile-store.js](../../../../Resources/WebLibraryTemplate/mobile-store.js)：已有 IndexedDB draft/outbox、事务确认、operation ID/hash、重试和回执；当前是结构化操作，不等同于已实现 Blob 持久化。
-- Web-Library [ops.js](https://github.com/Jiaze-Li/SpinLab-Web-Library/blob/8fff97b/functions/api/ops.js) 限制 JSON body 64 KiB；[wrangler.toml](https://github.com/Jiaze-Li/SpinLab-Web-Library/blob/8fff97b/wrangler.toml) 已有 D1 binding，未见 R2 binding。现有 Web chart assets 导出器（`scripts/web_library_export/chart_assets.py`）有发布资产、大小阈值及路径策略，可审计复用缩略图发布能力。
-
-独立审计须给出可核查的复用矩阵：能力、现有符号/路径、实际适用条件、直接复用/窄抽取/不复用的原因。尤其核查 LibraryAssetDatabase schema、asset kind/关系约束、文件路径解析、恢复事务与删除闭包、Task 11 V2 实际启用条件及发布流程。禁止仅因名称相似而认定可复用。
-
-## 3. 候选架构（不是已批准 schema）
-
-建议优先验证 A，若需要大范围重构则比较 B，独立审计后选定唯一实现，不同时做两套。
-
-| 方案 | 内容 | 收益与风险 |
+| 功能 | Phase 1 — Desktop | Phase 2 — Mobile |
 |---|---|---|
-| A（优先审计） | V2 现有 Asset 存储与恢复基础中新增明确的 Attachment kind、唯一 Sample 归属及照片业务元数据 | 复用已存在的文件事务、完整性与生命周期；须审计数据库约束、Source/Dataset/Plot 查询及删除是否可无回归扩展 |
-| B | 独立 Attachment 业务登记；复用现有可独立调用的文件写入、hash、路径、lease、恢复原语 | 如果现有 Asset schema 严格绑定测量，改动可能更局部；须证明没有复制文件身份/归属权威、重复文件仓库或绕过删除/备份 |
-| 不推荐 | 照片注册成 Measurement Source / 伪造 workflow；在 Sample JSON 内嵌 Base64；为照片统一改造所有 Measurement | 混淆科研语义、增加发布体积与迁移风险 |
+| 已存在 Sample 添加多张照片 | 导入、查看原图 | Take Photo / 相册；Edit 已有 Sample 时添加 |
+| 照片说明（Caption） | 可选填写、随时编辑；不改写原始字节 | 上传时可选填写，不阻塞上传 |
+| 删除、恢复、同库跨 Sample 移动 | 支持，统一生命周期与归属写入 | 暂不实现 |
+| New Sample 未正式创建时拍照 | 不要求 | 暂不实现；先创建并正式入库，待可选择该 Sample 后再添加 |
+| 在线上传、失败提示与重试、正式入库回执 | 提供共用入库服务 | 支持 |
+| 断网或关闭网页后恢复未上传照片 | 不适用 | 不要求；可先用系统相机保存在手机图库，有网再传 |
+| 历史照片列表、缩略图/原图云端发布 | Desktop 本地查看即可 | 暂不实现；仅本次上传预览与操作状态 |
 
-候选记录含稳定 Attachment ID（不以文件名/内容 hash 定义科研身份）、Sample UID、原始文件名、可信实际媒体类型、字节数、SHA-256、创建时间、可选拍摄时间及简短说明、原始文件定位与派生缩略图。Library ID 为跨库运输约束。原图不可原地改写；缩略图可重新生成。字段命名、ID 格式、正式登记位置和元数据编辑方式待审计。避免以同一内容 hash 自动去重或重新归属。
+Desktop 不建设摄像头调用。新增照片入口应独立于 Growth / Result 等表单的保存动作；Edit 已有 Sample 必须可添加，若 Detail 另设快捷入口则复用同一组件/服务，不设计不同业务通路。以后支持 New 时可以复用该能力并补充创建依赖，本期不做未创建 Sample 的暂存/联合事务。照片说明是每张照片的可选自由文本，不等同于 Sample Note；不建设标签、分类、标注或 AI 识别。Mobile 首版不编辑已正式入库照片的说明。
 
-## 4. Mobile 二进制传输设计候选
+不做视频、OCR、AI 识别、图像标注、移动端测量文件上传、任意 PDF/Office 解析、共享图库、完整双向照片同步。首版媒体类型验证仅支持经审计确认的照片格式；数据模型保持可扩展，不提前实现其它类型的解析器、UI 或传输能力。
 
-HTML file input / capture 为候选拍照入口，另保留相册选择；iOS Safari 真机能力须验证，不承诺网页永远能够直接调用摄像头。客户端必须先持久化原图 Blob、目标与请求，再显示已保存在手机；不得把手机浏览器暂存当绝对不会被系统清除的保证。提供导出原文件及关联元数据救援，存储不足时明确失败。
+## 2. 全局失败处理合同
 
-建议 D1 保留统一 operation 状态与小型 manifest，R2 private bucket 暂存照片字节；现有 /api/ops 继续只接受小型 JSON，新增候选 operation kind `attachmentAdd`（名称待审计），绑定 Library ID、Sample UID、Attachment ID、原始字节数和 SHA-256。独立鉴权上传/下载路径由 Web-Library 提供，不发公开长期 URL。严禁把大图 Base64 塞入 D1 或 /api/ops。不得将 R2 定为科研档案权威。
+本决策来自 Jack（2026-12-04）：任何时候不能隐秘失败，包括既有 New Sample、Result 改写等；显著失败可以接受。新增通用规则见 [SKELETON.md](SKELETON.md) K14。
 
-候选流程：手机 Blob + draft 原子确认 → 上传文件（重试同一 ID/对象，校验内容不可替换）→ 云端验证对象及 manifest 绑定后接受 operation → Desktop 拉取 → 下载与实际字节校验 → Library 正式提交（文件 durable + 登记/永久回执，恢复后可判定）→ ACK applied → 手机确认 Saved in SpinLab。
+- 用户可见操作应区分进行中、失败、结果未确认、已达对应提交阶段。明确失败及时提示并给出可行后续操作；不能吞异常、悄悄丢弃，或把未知结果说成成功/确定失败。
+- Mobile “云端已收到”仅表示云端已可靠保管完整数据及目标/操作关联；“Saved in SpinLab”仅在 Desktop 正式 durable commit 后、可靠回执可核验时显示。未收到 ACK 不等于未入库。
+- 不强制实现离线、浏览器关闭后的未上传文件恢复、自动无限重试。保留既有结构化操作可靠性能力，不降级其草稿/队列/回执；本期不是全系统改造。审计若发现既有静默失败缺陷，应留证据，单独安排修复，不在照片 PR 顺手重构无关业务。
 
-关键边界：D1 与 R2 不存在天然跨系统原子事务；须明确上传未入队、入队未下载、下载中断、文件写入后登记前崩溃、登记后 ACK 丢失的恢复状态。不允许 accepted/applied 假成功。未完成/held 的云端与手机文件不按时间自动删除；只在确认正式入库并可靠终态后才允许清理临时对象，保留必要永久幂等身份。清理孤立对象须有可验证规则及测试，不先删唯一副本。多次独立拍照各有 ID，重复提交同一次不产生重复记录；同 ID 异 hash 明确冲突。
+## 3. 静态证据与最小复用审计
 
-## 5. Desktop / Mobile 读取与生命周期
+基线核查：
 
-Desktop 直接导入与 Mobile pickup 共用正式 Attachment 写入服务及 LibraryWriteLease，使用稳定 Sample UID、不可变原始字节及校验。文件写入与权威登记必须具备可恢复的提交协议；不照搬 Result/Note 单个 sample.json 原子写入的假设。人工编辑说明不得重写原图，不能覆盖别的 Sample 信息。缺失/损坏文件须显式报告，不能当成空列表。
+| 能力 | 现有证据 | 复用判断 |
+|---|---|---|
+| 资产登记与身份 | [LibraryAssetDatabase.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetDatabase.swift) L349–383；`assets.kind` 为 TEXT，`sample_asset_links` 有 source-only trigger | Asset 登记可优先复用；归属需增量扩展，不能直接插入 Attachment |
+| Hash/文件清单 | [LibraryAssetModels.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetModels.swift)：AssetFileEntry / AssetHashing / AssetRecord | 直接复用，避免以 hash 作科研身份 |
+| 文件存储 | [LibraryAssetService.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService.swift)：storageURL / writeFiles / verifyFiles / removeRegisteredFiles / requireWritable / operation | 优先直接复用，审计实际 durable 保证；不抽取无消费者的通用框架 |
+| 正式提交 | [LibraryAssetService+SourceIngest.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+SourceIngest.swift) L46–166：pending + staging、写入/校验、事务登记/回执 | 复用原语和事务模式；独立 Attachment 写入，禁止伪造 Source/workflow 或重构 Source ingest |
+| 恢复和删除 | [LibraryAssetService+Deletion.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetService+Deletion.swift)：computePlan L63–167，recoverPending L524–584 | 现有恢复按操作类型分派，删除含 Source/Dataset/Plot 语义；新增窄分支并审计闭包/Trash/恢复 |
+| V2/旧库 | [LibraryAssetDatabase.swift](../../../../Sources/SpinLabApp/Library/Assets/LibraryAssetDatabase.swift) schema 3、2→3 upgrade；[LibraryStore+Measurements.swift](../../../../Sources/SpinLabApp/Library/LibraryStore+Measurements.swift) 旧 Measurement 路径；[SKELETON.md](SKELETON.md) K1–K7/K13 | 审计 schema 升级、历史库与 Task 11 实际启用条件，不为照片迁移 V1 或长期双轨 |
+| Mobile | [mobile-store.js](../../../../Resources/WebLibraryTemplate/mobile-store.js) 既有 IndexedDB draft/outbox、operation ID/hash、重试、回执 | 复用结构化 manifest、状态与回执；不把它当成 Blob 持久化已存在，不要求新增持久化 Blob |
+| 云端 | [ops.js](https://github.com/Jiaze-Li/SpinLab-Web-Library/blob/8fff97b/functions/api/ops.js) JSON 64 KiB；[wrangler.toml](https://github.com/Jiaze-Li/SpinLab-Web-Library/blob/8fff97b/wrangler.toml) D1 binding、未见 R2 binding | D1 复用；二进制通路新增，候选 private R2；不改大 JSON 限制，不提前建设发布照片的反向通路 |
 
-Mobile 正式照片列表来自 Desktop 发布快照，未入库照片显示在本地待收区域，区分“手机已保存”“云端已收到”“正式入库”。首版建议仅发布受保护的缩略图与最小元数据，原图由 Desktop Library 保管；是否需要 Mobile 查看原图、分辨率/压缩/大小上限、HEIC/JPEG/PNG 格式与 EXIF/GPS 隐私策略、缩略图发布预算、云端配额和清理窗口均需审计后确定。任何压缩不得悄悄替换用户确认的原图；若产品决定拍摄时压缩，须明确哪份是原始记录。
+独立审计须补齐调用点与适用条件、直接复用/窄扩展/不复用的理由；特别核查 source-only 归属查询、删除、依赖约束、恢复、升级与备份，不能仅因符号名称相似认定兼容。
 
-Sample Trash/Restore 同步反映 Attachment，永久删除需显式计划、租约、引用安全及幂等保护；旧请求不得复活已删除样品。第一版 Mobile 是否允许删除已正式入库的照片待确认；默认倾向 Desktop 管理正式删除，Mobile 仅取消未确认草稿/管理自己待收项，禁止静默丢弃确认过的文件。V1 不伪造 UID，不为 Mobile Attachment 建长期 V1 兼容；Task 11 迁移是否已具备前提须核实。
+## 4. Phase 1 — Desktop Attachment Foundation（技术路线待审计）
 
-## 6. 独立审计的决策清单
+优先 A；只有证明 A 会引起不成比例的 Measurement 回归或重构，才考虑 B。最终选一条路线，不同时实现两套。
 
-1. A/B 选择及真实公共文件能力复用范围；明确 Measurement 既有语义、DB schema/资产操作是否需要增量扩展；拒绝无关重构。
-2. Attachment 权威登记、唯一归属、ID、原图/派生图、恢复提交和永久回执合同；是否支持正式删除、归属修正、说明修改及其权限。
-3. Mobile 拍照/相册、何时确认、未入库 Sample 的处理、草稿与文件救援、跨端缩略图/原图读取、实际 iOS Safari 存储及摄像头能力。
-4. D1/R2 传输协议、鉴权、对象隔离、上传大小限制、SHA-256、重试/终态清理、部署/回滚、云端成本与发布预算。先以当前实际平台约束为准，不将候选 R2 视作已经开通。
-5. V2 前提及 Task 11、已有生产 Phase 1–3 部署验收的依赖；设计、实现、生产开通分开授权。给出最小可交付路径、变更范围、主要风险与相对工作量，不为未来任意文件类型提前造平台。
+| 方案 | 内容 |
+|---|---|
+| A（优先） | V2 Asset 新增明确的 Attachment kind，独立照片业务元数据与唯一 Sample 归属；复用已存在的文件事务、操作记录和生命周期能力 |
+| B（备选） | 独立 Attachment 业务登记，仍复用现有公共文件原语；须证明不复制身份/归属权威、不另建平行文件仓库、不绕过删除和备份 |
+| 禁止 | 伪造 Measurement Source/workflow、Sample JSON 内嵌 Base64、为照片重构全部 Measurement |
 
-## 7. 后续实现验收原则（待合同收敛）
+候选记录：稳定 `att_` ID（沿用 SKELETON 预留；具体生成合同待审计）、Sample UID、原始文件名、实际媒体类型、字节数、SHA-256、创建时间、可选拍摄时间、可选说明、原始文件定位。Library ID 是跨库运输约束。原始字节不可原地改写；本地预览可派生/重建，不是另一份权威。底层可表达未来附件类型，但不提前开发对应功能。正式登记位置、schema 与媒体上限等由审计决定。
 
-- Desktop 与 Mobile 从同一 Sample 添加多张照片；同名文件、相同字节、中文文件名、改名与重启后 ID/归属正确；Measurement/Result/Growth/Note 原有行为回归。
-- 在隔离合成 V2 Library + 测试 D1/R2（可先用受控等效环境，明确替代边界）完成真实浏览器 → HTTP 上传 → Swift 正式下载/入库 → 重新读取原图/hash/归属 → 手机回执。验证 Desktop 导入后的 Mobile 发布缩略图；真实 iOS 拍照、相册、断网关闭重开及生产访问权限另行实机验收。
-- 故障注入：空间不足、离线、Blob 事务失败、网络响应丢失、上传中断、重复操作、同 ID 异 hash、截断/损坏/伪装媒体类型、路径穿越、跨库/错 Sample、切库租约、Trash/永久删除、云端对象缺失、写入各中断点、ACK 丢失、终态清理与回滚；没有错误成功、没有复活、未完成数据可恢复。
-- 守卫：全量 Swift/Python/Web 回归、原有资产事务/删除与迁移测试、隔离 GUI 和真实端到端；明确测试替代环境、已知并行租约竞争与未验证项。
-- 交付分支可按设计结论拆为主仓库实现与配套 Web-Library PR，但当前只开启本设计 PR。不得在独立审计通过之前实现、合并、改生产数据或设置。
+Desktop 导入及以后 Mobile pickup 调用同一正式 Attachment 写入服务，遵守 LibraryWriteLease；文件 durable 写入、实际 hash/size 校验、权威登记和永久幂等回执构成可恢复的提交协议。不得照搬单个 sample.json 原子写入假设。照片说明编辑不改原图、不覆盖其他 Sample 字段。缺失/损坏须明确报错。
 
-## 8. 本轮工作量判断
+Desktop 完整管理：已有 Sample 导入多张照片、查看原图、编辑可选说明、删除、恢复、同库人工更正归属（移动到另一个已存在且有效 Sample）。移动保持 Attachment ID、原始字节/hash 与存储位置，原 Sample 关系解除、目标关系建立在同一受保护的正式提交中；不得出现同时两个有效归属或无归属，不能跨库移动。删除与恢复须纳入既有 Trash/恢复及永久删除合同；具体软删除元数据与 UI 由审计选择，永久删除须明确确认、租约、范围检查与安全清理。Sample Trash/Restore 同步影响其 Attachment，永久删除不能遗漏 Attachment 或删除已移至其他 Sample 的文件。重复/延迟导入或 ACK 重放不得撤销移动、复活已删除对象或改写新状态。无需为照片修改 Source 归属业务规则。
 
-相对于 Phase 1 的基础设施，照片方案可复用大量身份、传输状态与回执机制；新增工作主要是二进制持久化、云端文件暂存、原图的事务提交/恢复、资产生命周期和实机验证。初步为中等偏大，较 Result/Note 更复杂；尚不承诺工期或定量估算，待 §2 与 §6 审计后再收敛。最重要的是最小复用而不是重构 Measurement。
+Phase 1 独立实现和验收，仅测试 Library；不新建 R2、不改 Mobile 云端、不以 Phase 2 部署为前提。核实真实库 V2/Task 11 前提，未满足则明示功能启用受限，不擅自迁移。
+
+## 5. Phase 2 — Mobile 在线拍照与上传（依赖 Phase 1）
+
+Mobile 为接入渠道，复用 Phase 1 正式入库服务。HTML file input / capture 与相册选择为候选，需真实 iOS Safari 验证。首版只针对已正式创建并可定位的 Sample；不依赖还没入库的 New Sample operation。可选 Caption 与本次照片一同提交。用户选择照片后可查看本次预览，不建设历史照片读取。
+
+**不要求完整离线文件队列。** 网页内可保留本次选择并重试；若断网、无法读文件、关闭网页或系统回收未上传 Blob，不保证恢复该 Blob。上传前/进行中不宣称已保存到 SpinLab 或图库；失败时明确提示重试，或先用系统相机保存至图库后重新选择。尽量复用已有小型 operation manifest/outbox 以便查询和确认状态，不要求 IndexedDB 持久化照片本体或实现文件导出救援系统。即使客户端关闭，已经被云端可靠接收的照片不能依赖手机继续在线才能被 Desktop 取回。
+
+建议 D1 维护 operation 状态与小型 manifest，private R2 仅暂存照片字节；独立鉴权上传/下载路径，不发公开长期 URL，不把 Base64 塞入 D1 或 /api/ops，不使用 R2 作为科研档案权威。候选 `attachmentAdd` operation 绑定 Library ID、Sample UID、Attachment ID、字节数、SHA-256 及可选说明。媒体校验、每文件大小上限、配额、鉴权与对象 key 隔离待审计；超限明确拒绝。不做分块上传/断点续传。
+
+最小流程：确认已有 Sample 和本次 operation → 上传照片 → 云端核验完整字节和 manifest、登记可领取的 operation → Desktop 拉取/下载并校验 → Phase 1 正式写入服务提交 → ACK applied → Mobile 显示 Saved in SpinLab（在线时或后续查到回执）。重复传输同一次 operation 不产生重复 Attachment，同 ID 异内容/目标须拒绝；多次独立添加即使字节相同也各自登记。
+
+D1/R2 无天然跨系统原子性：技术审计要明确先行 intent 或等效的可恢复绑定方式、对象已写但入队/响应失败、入队后 Desktop 离线、下载中断、Desktop 提交中断及 ACK 丢失的处理。云端一旦实际保存照片，不因手机关闭、上传响应丢失、队列 held、超时或 Desktop 离线而丢掉照片；保留可追溯的目标/操作与数据，至少到 Desktop 正式提交且可靠终态可核验。未正式入库的对象不得按 TTL/Lifecycle 自动删除或覆盖；确需处理无法完成的记录须显式人工处置，不能静默丢失。终态后可安全清理临时文件，保留必要幂等记录。孤立对象最小化、可识别和安全清理是审计项，不提前建立复杂自动垃圾回收平台。
+
+Mobile 使用显著状态区分：未提交/上传中、确定失败（可重试）、结果未确认（查询原 operation，重试用同 ID）、云端已收到（等待 Desktop）、held/需要处理、正式入库。上传接口成功但 operation 未持久接受时不报告云端已收到；ACK 缺失不报告正式入库。无需手机历史图库、缩略图发布、高清原图反向下载、正式照片删除/移动或全双向同步。源照片格式及 EXIF/GPS 保留策略待审计，不悄悄压缩或替换用户选择的字节。
+
+## 6. 独立审计与阶段验收
+
+### Phase 1 开工前
+
+1. 确认 A/B 唯一路线、schema 版本升级路径（含历史 schema 支持）、唯一归属与查询隔离，列出复用及必须改动的符号/文件；保护现有 Source/Measurement 行为。
+2. 收敛正式写入/恢复/回执、Caption、删除恢复与同库移动合同，确保 Sample 删除计划、备份、租约和旧请求重放边界完整。明确 V2/Task 11 真实启用前提。
+3. 隔离 V2 Library 验证 Desktop 同一 Sample 多张照片、同名/相同字节、中文名、重启、原图 hash、Caption 修改、删除恢复及移动后归属/ID；故障注入覆盖写入/登记中断、磁盘满、损坏、路径穿越、错误 Sample、Trash 与旧操作重放。原有 Measurement/Result/Growth/Note、资产事务/迁移与删除测试回归。失败/未知必须在用户界面可见。
+
+### Phase 2 开工前
+
+1. Phase 1 独立验收通过后，复用其正式服务；审计 Mobile/D1/R2 协议、鉴权、大小/配额、最小可恢复绑定、重试/终态清理及现有 Mobile Phase 1–3 生产依赖。真实配置与部署单独授权。
+2. 测试真实浏览器 → HTTP 上传 → Desktop 下载/校验 → 正式服务提交 → 手机状态/回执；真实 iOS 拍照/相册验证。已有 Sample Edit 中可在创建后多次添加，Caption 可空，New 未正式创建时不提供拍照。测试已有结构化 New Sample/Result/Growth/Note 流程未回归。
+3. 故障注入：断网、上传中断/响应丢失、R2 成功但 D1/响应失败、对象缺失或错 hash、重复/异 hash、超限、错库/错 Sample、切库、Desktop 离线、写入中断、ACK 丢失、重放、终态清理。验收云端已收到的照片不丢、不重复、不复活、无隐秘失败或虚假成功；不要求浏览器关闭后恢复尚未上传的 Blob。受控替代环境需说明，生产访问权限/真实 R2/真机不能以模拟冒充通过。
+
+两个阶段分别提交、独立验收；Phase 2 可拆主仓库与 Web-Library 配套 PR。未批准技术合同与实现范围前不得开工。本设计 PR 不改版本文件、不实施、不合并、不动生产数据或云端配置。
+
+## 7. 更新后的工作量判断
+
+Phase 1 中低至中等，取决于 schema/归属/删除的最小扩展及 V2 前提；Phase 2 中等，核心新增二进制通路与可靠接收，不建设离线文件管理、未创建 Sample 联合事务或照片反向发布。该估计来自静态审计，不是工时承诺。优先做最小可用能力，保持未来增量扩展空间。
