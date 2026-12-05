@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:49:47.861Z",
+  "updatedAt": "2026-12-05T07:05:12.971Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -8,7 +8,7 @@
     "task": "Development branch: audit/test-semantic-redundancy-sample",
     "started": "2026-12-05T14:03:14+08:00",
     "status": "In progress",
-    "current": "docs: add blind second reading and owner cleanup decisions to the test value audit",
+    "current": "docs: make the audit sample generator reproduce the committed list",
     "next": "验收并合并这次测试审计，然后开第一类清理：只在测自己复制品的那批测试",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-05T14:49:33+08:00",
         "text": "docs: complete 150-item test value sampling audit with cleanup categories"
+      },
+      {
+        "at": "2026-12-05T15:05:01+08:00",
+        "text": "docs: add blind second reading and owner cleanup decisions to the test value audit"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "audit/test-semantic-redundancy-sample",
         "timestamp": "2026-12-05T14:49:33+08:00",
         "message": "docs: add blind second reading and owner cleanup decisions to the test value audit"
+      },
+      {
+        "sha": "8f0271c330db848093f7e0f569db4e2ef6776469",
+        "branch": "audit/test-semantic-redundancy-sample",
+        "timestamp": "2026-12-05T15:05:01+08:00",
+        "message": "docs: make the audit sample generator reproduce the committed list"
       }
     ],
     "pr": {
