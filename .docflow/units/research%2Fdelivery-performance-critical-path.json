@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:28:54.927Z",
+  "updatedAt": "2026-12-05T12:29:02.183Z",
   "task": {
     "id": "research/delivery-performance-critical-path",
     "branch": "research/delivery-performance-critical-path",
@@ -8,12 +8,16 @@
     "task": "Development branch: research/delivery-performance-critical-path",
     "started": "2026-12-05T20:12:53+08:00",
     "status": "In progress",
-    "current": "docs: add end-to-end delivery performance audit and optimization roadmap",
+    "current": "docs: record owner roadmap decision (A + P2, defer B and P3)",
     "next": "Accept PR #287 and authorize follow-up PRs for A (TESTING_STRATEGY alignment) and P2 (GUI validation presets).",
     "history": [
       {
         "at": "2026-12-05T20:23:05+08:00",
         "text": "docs: scope end-to-end delivery performance audit"
+      },
+      {
+        "at": "2026-12-05T20:28:46+08:00",
+        "text": "docs: add end-to-end delivery performance audit and optimization roadmap"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "research/delivery-performance-critical-path",
         "timestamp": "2026-12-05T20:23:05+08:00",
         "message": "docs: add end-to-end delivery performance audit and optimization roadmap"
+      },
+      {
+        "sha": "071fde790618901b55ccd1e6e91fa191279157a1",
+        "branch": "research/delivery-performance-critical-path",
+        "timestamp": "2026-12-05T20:28:46+08:00",
+        "message": "docs: record owner roadmap decision (A + P2, defer B and P3)"
       }
     ],
     "pr": {
