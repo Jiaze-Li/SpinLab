@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:37:33.163Z",
+  "updatedAt": "2026-12-05T11:37:38.416Z",
   "task": {
     "id": "fix/mobile-new-sample-persistence",
     "branch": "fix/mobile-new-sample-persistence",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T18:57:03+08:00",
     "status": "Completed",
     "current": "Lock form immediately on submit and block draft writes while confirming",
-    "next": "Authorize merge of PR 283 (bot READY, all CI & E2E passed)",
+    "next": "",
     "history": [
       {
         "at": "2026-12-05T19:13:52+08:00",
