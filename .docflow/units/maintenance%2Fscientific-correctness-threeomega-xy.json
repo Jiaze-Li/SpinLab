@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:17:11.689Z",
+  "updatedAt": "2026-12-05T12:42:23.545Z",
   "task": {
     "id": "maintenance/scientific-correctness-threeomega-xy",
     "branch": "maintenance/scientific-correctness-threeomega-xy",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/scientific-correctness-threeomega-xy",
     "started": "2026-12-05T20:16:50+08:00",
     "status": "In progress",
-    "current": "docs: scope 3omega manifest and XY offset regression coverage",
+    "current": "Preserve 3w field-sweep manifest semanticParams on rerender and add 3w/XY regression tests",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T20:38:34+08:00",
+        "text": "docs: scope 3omega manifest and XY offset regression coverage"
+      }
+    ],
     "commits": [
       {
         "sha": "25dea5ad49ae8855b18ee18a2849eefa9231fe81",
         "branch": "maintenance/scientific-correctness-threeomega-xy",
         "timestamp": "2026-12-05T20:16:50+08:00",
         "message": "docs: scope 3omega manifest and XY offset regression coverage"
+      },
+      {
+        "sha": "1e5c9c7ce459b07c3891e6a7885b3b30a3f5f8a7",
+        "branch": "maintenance/scientific-correctness-threeomega-xy",
+        "timestamp": "2026-12-05T20:38:34+08:00",
+        "message": "Preserve 3w field-sweep manifest semanticParams on rerender and add 3w/XY regression tests"
       }
     ],
     "pr": {
