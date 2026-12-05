@@ -1,0 +1,187 @@
+#!/bin/zsh
+# Pre-flight checks before launching or driving SpinLabGUITest.app.
+# Usage:
+#   preflight.sh [--preset <empty|library|rt>] [<SpinLabGUITest.app> <fixture-dir>]
+set -euo pipefail
+
+HERE="${0:A:h}"
+. "$HERE/_safety.sh"
+REPO_ROOT="$(gui_val_repo_root "$HERE")"
+
+PRESET=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --preset)
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt>] [<app> <fixture-dir>]" >&2; exit 2; }
+      PRESET="$2"
+      shift 2
+      ;;
+    -*)
+      echo "unknown option: $1" >&2
+      exit 2
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [[ $# -ne 0 && $# -ne 2 ]]; then
+  echo "usage: $0 [--preset <empty|library|rt>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
+  exit 2
+fi
+
+# 1. Cua permissions
+cua-driver permissions status --json | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+if not d.get("daemon_running", True):
+    sys.stderr.write("FAIL: cua-driver daemon not running\n")
+    sys.exit(1)
+if not (d.get("accessibility") and d.get("screen_recording")):
+    acc = d.get("accessibility")
+    sr = d.get("screen_recording")
+    sys.stderr.write(f"FAIL: Cua permissions missing (accessibility={acc}, screen_recording={sr})\n")
+    sys.exit(1)
+' || exit 1
+
+# 2. GUI single-controller lock
+LOCK="$(gui_val_lock_path)"
+if [[ -e "$LOCK" ]]; then
+  OWNER=$(cat "$LOCK/run" 2>/dev/null || echo "owner unknown")
+  echo "FAIL: GUI lock exists ($OWNER). Confirm no GUI run is active before removing: rm -rf '$LOCK'" >&2
+  exit 1
+fi
+
+# 3. Read-only production fingerprint check
+"$HERE/prod_fingerprint.sh" >/dev/null || {
+  echo "FAIL: production fingerprint check failed (fail-closed)" >&2
+  exit 1
+}
+
+if [[ $# -eq 0 ]]; then
+  echo "PASS: preflight (cua permissions + no active lock + production fingerprint readable)"
+  exit 0
+fi
+
+APP="$1"
+FX="$2"
+[[ -x "$APP/Contents/MacOS/SpinLabGUITest" ]] || {
+  echo "FAIL: no executable SpinLabGUITest at $APP" >&2
+  exit 1
+}
+
+SAFE_FX=$(gui_val_assert_safe_dir "$FX" "$REPO_ROOT") || exit 1
+for r in config library; do
+  MARKER="$SAFE_FX/$r/.spinlab-isolated-test-root"
+  [[ -f "$MARKER" && ! -L "$MARKER" ]] || {
+    echo "FAIL: fixture marker missing or symlink: $MARKER" >&2
+    exit 1
+  }
+  [[ "$(cat "$MARKER")" == "spinlab-isolated-test-root-v1" ]] || {
+    echo "FAIL: invalid fixture marker body in $MARKER" >&2
+    exit 1
+  }
+done
+
+# Validate no symlinks inside fixture and check preset-specific requirements
+SAFE_FX="$SAFE_FX" PRESET="$PRESET" python3 -I - <<'PY'
+import json, os, sys
+
+fx = os.environ["SAFE_FX"]
+preset = os.environ["PRESET"]
+
+for root, dirs, files in os.walk(fx, followlinks=False):
+    for name in dirs + files:
+        p = os.path.join(root, name)
+        if os.path.islink(p):
+            sys.stderr.write(f"FAIL: symlink inside fixture: {p}\n")
+            sys.exit(1)
+
+rules_cfg = os.path.join(fx, "config", "rules_book.json")
+if preset in ("library", "rt") or os.path.exists(rules_cfg):
+    if not os.path.isfile(rules_cfg):
+        sys.stderr.write(f"FAIL: missing rules_book.json for preset '{preset}' at {rules_cfg}\n")
+        sys.exit(1)
+    with open(rules_cfg, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+    book_path = cfg.get("rulesBookPath", "")
+    cfg_root = os.path.realpath(os.path.join(fx, "config"))
+    if not book_path or not os.path.realpath(book_path).startswith(cfg_root + "/"):
+        sys.stderr.write(f"FAIL: rulesBookPath escapes isolated config: {book_path}\n")
+        sys.exit(1)
+    for req in (
+        "import_filters.json",
+        "filename_tokenization.json",
+        "sample_identification.json",
+        "workflow.json",
+        "measuring_condition.json",
+        "library_import_rules.json",
+    ):
+        rp = os.path.join(book_path, req)
+        if not os.path.isfile(rp):
+            sys.stderr.write(f"FAIL: missing rules file {req} in {book_path}\n")
+            sys.exit(1)
+        with open(rp, "r", encoding="utf-8") as rf:
+            json.load(rf)
+
+if preset == "rt":
+    lib_root = os.path.realpath(os.path.join(fx, "library"))
+    sidecars = []
+    for root, _, files in os.walk(lib_root, followlinks=False):
+        for fn in files:
+            if fn.endswith(".spinlab.json"):
+                sidecars.append(os.path.join(root, fn))
+    if not sidecars:
+        sys.stderr.write("FAIL: rt preset missing .spinlab.json sidecar\n")
+        sys.exit(1)
+    for sc in sidecars:
+        with open(sc, "r", encoding="utf-8") as sf:
+            data = json.load(sf)
+        src = data.get("sourceFilePath", "")
+        if not src or os.path.islink(src) or not os.path.isfile(src):
+            sys.stderr.write(f"FAIL: sidecar sourceFilePath missing or invalid: {src}\n")
+            sys.exit(1)
+        real_src = os.path.realpath(src)
+        if not real_src.startswith(lib_root + "/"):
+            sys.stderr.write(f"FAIL: sidecar sourceFilePath escapes isolated library ({lib_root}): {real_src}\n")
+            sys.exit(1)
+PY
+
+# 4. Headless isolated selftest (inspect JSON report for sampleCount and readIssues)
+SELFTEST_OUT=$("$HERE/selftest.sh" "$APP" "$SAFE_FX") || {
+  echo "FAIL: isolated selftest failed for $APP on $SAFE_FX" >&2
+  exit 1
+}
+
+SELFTEST_OUT="$SELFTEST_OUT" SAFE_FX="$SAFE_FX" PRESET="$PRESET" python3 -I - <<'PY'
+import json, os, sys
+
+raw = os.environ["SELFTEST_OUT"].strip()
+fx = os.environ["SAFE_FX"]
+preset = os.environ["PRESET"]
+
+try:
+    report = json.loads(raw)
+except Exception as e:
+    sys.stderr.write(f"FAIL: selftest returned invalid JSON: {e}\n{raw}\n")
+    sys.exit(1)
+
+expected_lib = os.path.realpath(os.path.join(fx, "library"))
+eff_lib = os.path.realpath(report.get("effectiveRootPath", "")) if report.get("effectiveRootPath") else ""
+if eff_lib != expected_lib:
+    sys.stderr.write(f"FAIL: selftest effectiveRootPath mismatch: got {eff_lib}, expected {expected_lib}\n")
+    sys.exit(1)
+
+issues = report.get("readIssues") or []
+if issues:
+    sys.stderr.write(f"FAIL: selftest reported readIssues: {issues}\n")
+    sys.exit(1)
+
+sample_count = report.get("sampleCount", 0)
+if preset in ("library", "rt") and sample_count < 1:
+    sys.stderr.write(f"FAIL: selftest sampleCount={sample_count} for preset '{preset}' (expected >= 1)\n")
+    sys.exit(1)
+PY
+
+echo "PASS: preflight (cua permissions + no active lock + fixture valid + selftest passed)"

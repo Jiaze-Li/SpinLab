@@ -24,6 +24,7 @@ struct WorkflowWorkspaceSearchSection<Store: WorkbenchWorkspaceProviding, Search
                     text: queryBinding
                 )
                 .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("workbench.searchField")
                 .onSubmit {
                     workbench.runWorkflowMeasurementSearch(
                         workflowID: workflowID,
@@ -38,6 +39,7 @@ struct WorkflowWorkspaceSearchSection<Store: WorkbenchWorkspaceProviding, Search
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .accessibilityIdentifier("workbench.clearSearch")
 
                 searchExtra
             }
