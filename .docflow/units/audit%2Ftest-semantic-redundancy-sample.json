@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:03:34.648Z",
+  "updatedAt": "2026-12-05T06:11:23.336Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -8,15 +8,26 @@
     "task": "Development branch: audit/test-semantic-redundancy-sample",
     "started": "2026-12-05T14:03:14+08:00",
     "status": "In progress",
-    "current": "docs: scope bounded semantic redundancy sampling audit",
+    "current": "docs: rescope test audit to staged whole-suite random sampling",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T14:11:03+08:00",
+        "text": "docs: scope bounded semantic redundancy sampling audit"
+      }
+    ],
     "commits": [
       {
         "sha": "123ed64d7bf7ac3a6550314fc9ef9b73f5700396",
         "branch": "audit/test-semantic-redundancy-sample",
         "timestamp": "2026-12-05T14:03:14+08:00",
         "message": "docs: scope bounded semantic redundancy sampling audit"
+      },
+      {
+        "sha": "202a47a5581115deae0ae592d09c99a91a835265",
+        "branch": "audit/test-semantic-redundancy-sample",
+        "timestamp": "2026-12-05T14:11:03+08:00",
+        "message": "docs: rescope test audit to staged whole-suite random sampling"
       }
     ],
     "pr": {
