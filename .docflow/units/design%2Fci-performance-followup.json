@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T02:11:20.972Z",
+  "updatedAt": "2026-12-05T02:11:28.123Z",
   "task": {
     "id": "design/ci-performance-followup",
     "branch": "design/ci-performance-followup",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/ci-performance-followup",
     "started": "2026-12-05T00:11:31+08:00",
     "status": "In progress",
-    "current": "State the costs and limits of the faster routes and make the experiments reproducible",
+    "current": "Keep review waits out of the blocked-time metric and report each category separately",
     "next": "验收后合并两条提速做法，然后在接下来三到五个任务上记录阻塞时间，再决定下一步优化。",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-05T09:59:17+08:00",
         "text": "Record compile performance findings and adopt two faster working practices"
+      },
+      {
+        "at": "2026-12-05T10:08:26+08:00",
+        "text": "State the costs and limits of the faster routes and make the experiments reproducible"
+      },
+      {
+        "at": "2026-12-05T10:11:05+08:00",
+        "text": "Measure blocked time from existing session logs before choosing further optimizations"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "design/ci-performance-followup",
         "timestamp": "2026-12-05T09:59:17+08:00",
         "message": "State the costs and limits of the faster routes and make the experiments reproducible"
+      },
+      {
+        "sha": "b0857027b07d6af6d623bb95533c357f11866c98",
+        "branch": "design/ci-performance-followup",
+        "timestamp": "2026-12-05T10:08:26+08:00",
+        "message": "Measure blocked time from existing session logs before choosing further optimizations"
+      },
+      {
+        "sha": "8b16de3a8e5d8b2fc543d5402d96629776fcd5d1",
+        "branch": "design/ci-performance-followup",
+        "timestamp": "2026-12-05T10:11:05+08:00",
+        "message": "Keep review waits out of the blocked-time metric and report each category separately"
       }
     ],
     "pr": {
