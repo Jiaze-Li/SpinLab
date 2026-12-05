@@ -12,7 +12,7 @@
 |---|---|---|
 | **已确认产品与架构原则（不重选）** | Source 原字节不改、唯一 Sample 归属；Parser 只提取文件自身事实；Measurement Dictionary（规范）与 Mapping Book（实验映射）分离；必要信号缺失即转换失败；科研计算（V/I、拟合、扣背景）不属于标准化；规则变化不静默重解释历史；消费者只读标准化语义 Dataset，不读来源格式；Q1/Q4/Q6d 已决事项 | 来自 `brief-11-p2-measurement-semantics.md` 与 `design-11 §4.4.1` |
 | **建议的技术细节（L1/L2 可在实施时微调）** | `PhysicalQuantityID` 兼容与 `MeasurementColumnSemantics` 正交字段设计；`measurement_table_v1` `codecVersion = 2` 结构；`measurement_mappings.json` 扁平 schema；`requestHash` 绑定 `mappingHash` 与 `contextDigest`；`file` 虚拟通道的读取时派生；P2a/P2b 逻辑拆分 | 本文 D1–D4 给出具体可实施契约 |
-| **待 Jack 决定的科研/产品事项** | RT 必需：`Q2a`、`Q2b`、`Q6a`、`Q7`、`Q8`；可暂缓至后续阶段：`Q3`（3ω）、`Q5`（IV）、`Q6b`（AHE）、`Q6c`（XY）、`Q9`、`Q10`、`Q11`（XY-LVM 顺序修复时机）、`Q12`（更正 UI 范围） | **不阻塞本设计及 P2a 合成验证**；真实配置启用前逐项确认 |
+| **科研/产品事项（2026-12-05 更新）** | RT 的 Q2a/Q2b/Q6a/Q7/Q8 已确认部分与证据核验任务见 §0.2；其他 Workflow：`Q3`（3ω）、`Q5`（IV）、`Q6b`（AHE）、`Q6c`（XY）、`Q9`、`Q10`、`Q11`（XY-LVM 顺序修复时机）、`Q12`（更正 UI 范围） | 已有明确用户约定不重复询问；客观可核实的事实由 Worker 核实，必要证据不足则不启用相应 Profile |
 
 ---
 
@@ -21,6 +21,18 @@
 真实 Library 仍处于 V1，近期不使用开发中的 Storage V2。接受 V2 已生成 Dataset 的科研信息补录能力在开发期暂时禁用，不建设专门的 Codec v1/v2 补录兼容分支。V1 Library 的日常行为不变；Storage V2 Source-only 仍可补录未知事实，已有 Dataset 的科研语义变更须受统一保护，明确提示暂不能更正，不允许静默失败。
 
 P2a 分为两个独立实施交付：#260（首次标准化、语义存储/读取、正式 Plot、幂等及更正前锁定）→ P2a-2（独立显式安全更正与联合事务恢复）→ P2b（真实 RT 接入）。更正验收不取消，不以临时禁用作为最终产品能力；P2a-2 必须通过且具备相应可用修改入口后才能启用真实 Mapping。技术收口还包括明确谐波 unknown 与不适用、保留数据库 2→3→4 升级链、显式更正操作重放核对原请求。实施边界以 [#260 实施合同](brief-11-p2a-measurement-foundation.md) 为准。
+
+### 0.2 2026-12-05 RT 科研约定与 P2b 启动（本决策来自 Jack）
+
+#260 / #272 已合并（`be6a5cab` / `044c2a47`），P2a 已完成；启动 [P2b 实施合同](brief-11-p2b-rt-semantic-workflow.md)。能通过原始数据审计、采集程序、仪器文档可靠确定的事实由 Worker 核实、留证，不反复询问 Jack；真正无法客观确定且影响科研结论的事项才需要人工决定。
+
+- **Q2a：** LVM `Temp` = K，`Position` = deg（用户确认）；Field 是 Oe 或 T，尚未确定，Worker 结合实际扫场范围及记录只读核实；不运行时猜测单位，不阻塞 RT。
+- **Q2b：** 文件名 `Iac` 为峰值（peak），锁相 X/Y 为 RMS V（用户确认，#255 A2 781 个可判别文件的计算关系支持）。标准化保留振幅口径，仅分析时按需转换；不重新计算已存 R_H、不在 Standardizer 做 √2 换算。
+- **Q6a：** RT 都为纵向 Rxx；DAT 目标 Sample 的 Bridge N Resistance 对应该样品 Rxx，以已确认有效通道为准。CN_ 别名是否适用于 RT 由 Worker 核实，不擅自增加。
+- **Q7：** PPMS Excitation 的峰值/RMS/具体模式由 Worker 根据相应官方仪器文档、配置与原始文件核实；目标桥实际 Excitation 与文件名标称分开记录，实际激励采用该桥文件自身证据（#255 A2 已证明经常不一致）。未知口径不作已确认事实，不用于依赖口径的计算。
+- **Q8：** RT-LVM 的 `1st R_H` 为 Rxx；未特别标注谐波的 RT 默认 1ω（用户实验约定，不是由解调器序号或数值大小推断）；明确矛盾证据时拒绝自动映射。DAT 同样须核对实际仪器测量模式，存在明确 DC/其他相反证据不标成 1ω。Worker 自行核查可靠真实 DAT/LVM 对照；未找到配对则如实记录，不能把不同物理条件下的实测数值一致作为强制验收。
+
+上述规则不推广到 AHE/XY/3ω/IV；Field 及其他工作流未确认事实继续留在对应阶段。§6.1–6.2 保留历史合成推演（其中 .dc 等假设不是实际配置）；§6.3 旧待决表以本节及 P2b 合同为准。仅在 RT 真实 Profile 的必要科研证据与验收通过后开启 RT 的生产 V2 Mapping；不授权真实 Library/Rules Book 写入、迁移或正式切换。
 
 ## 1. 现状代码基线（HEAD `113418bd` 核实）
 
@@ -358,6 +370,8 @@ enum SemanticColumnLookupError: Error, Equatable {
 
 ### 6.3 RT 必需待决 vs 可暂缓清单（D-AC1）
 
+> 历史待决清单：2026-12-05 已确认事项及后续 Worker 核验边界以 §0.2 与 P2b 实施合同为准。
+
 | 归类 | 题号 | 问题 | P2 处理方式 |
 |---|---|---|---|
 | **RT 闭环必需确认（启用真实 RT 配置前由 Jack 确认）** | `Q2a` | LVM 首列 `Temp` 单位是否确定为 `K`（及 `Field`=`Oe`、`Position`=`deg`） | 设计期在合成 Profile 显式标注 `[PENDING: Q2a]`；P2b 真实 RT-LVM 配置前确认 |
@@ -427,9 +441,9 @@ enum SemanticColumnLookupError: Error, Equatable {
    - 验收 D-AC3 剩余显式更正矩阵及 #260 回归。该阶段完成前不启用任何真实 Workflow 的新 Mapping 路线。
 
 3. **P2b：RT DAT/LVM 接入与正式 Plot 闭环**
-   - 前置依赖：P2a 首次标准化与 P2a-2 安全更正已独立验收；Jack 确认 `Q2a`、`Q2b`、`Q6a`、`Q7`、`Q8` 后才启用真实 RT Profile。合成验证不代替真实科研事实确认。
+   - 前置依赖：P2a 首次标准化与 P2a-2 安全更正已独立验收并合并；按 §0.2 和 P2b 合同核实必要 RT 科研事实后才启用真实 RT Profile。合成验证不代替真实科研事实确认。
    - 预计改动模块：RT 默认 Mapping Profiles（`measurement_mappings.json`）、`AnalyzeRTWorkflowUseCase`（切到 `ResolvedMeasurement` 语义取列）、Inbox/Library 最小人工选择与诊断 UI（遵循 `specs/04_UI_RULES.md`）、RT 正式 Plot 保存集成。
-   - 独立验收：D-AC1 合成 RT-DAT/LVM 等价闭环；确认 Q2a/Q2b/Q6a/Q7/Q8 后在隔离副本上核对真实 RT-DAT 与 RT-LVM。
+   - 独立验收：D-AC1 合成 RT-DAT/LVM 等价闭环；按 §0.2 核验必要证据后在隔离副本上核对真实 RT-DAT 与 RT-LVM；真实配对不可得时明确披露。
 
 ### 回归与隔离 GUI 验收（实施阶段要求）
 
