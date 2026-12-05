@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T10:57:12.765Z",
+  "task": {
+    "id": "fix/mobile-new-sample-persistence",
+    "branch": "fix/mobile-new-sample-persistence",
+    "title": "fix/mobile-new-sample-persistence",
+    "task": "Development branch: fix/mobile-new-sample-persistence",
+    "started": "2026-12-05T18:57:03+08:00",
+    "status": "In progress",
+    "current": "docs: specify mobile New Sample persistence and receipt retention",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "d58c7d62f149d2655a3fe6358e811db3b0a93734",
+        "branch": "fix/mobile-new-sample-persistence",
+        "timestamp": "2026-12-05T18:57:03+08:00",
+        "message": "docs: specify mobile New Sample persistence and receipt retention"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
