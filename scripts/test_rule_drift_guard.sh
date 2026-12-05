@@ -4,18 +4,32 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
+DEFAULT_SUITES=(
+  "V210ImportAndParseTests"
+  "V213InboxClosedLoopTests"
+  "V221RoutingExplanationTests"
+  "V515RulesBookStateTests"
+  "V515RulesBootstrapperMigrationTests"
+  "V5115RulesBootstrapperCharacterizationTests"
+  "V515RulesPanelStoreTests"
+  "V515SharedSubstrateTests"
+  "V515FileRoutingSemanticRulesV4Tests"
+  "RuleBookSSOTRepairTests"
+  "RuleLoaderCacheGenerationTests"
+)
+
 resolve_base_ref() {
-  if [[ -n "${RULE_GUARD_BASE_REF:-}" ]]; then
+  if [[ "${RULE_GUARD_BASE_REF+set}" == "set" ]]; then
     echo "$RULE_GUARD_BASE_REF"
     return 0
   fi
 
-  if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
+  if git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null 2>&1; then
     echo "origin/main"
     return 0
   fi
 
-  if git rev-parse --verify --quiet HEAD~1 >/dev/null 2>&1; then
+  if git rev-parse --verify --quiet "HEAD~1^{commit}" >/dev/null 2>&1; then
     echo "HEAD~1"
     return 0
   fi
@@ -29,17 +43,18 @@ runtime_rule_hash_report() {
     return 0
   fi
   if [[ ! -d "$runtime_dir" ]]; then
-    echo "[rule-guard][warn] Runtime rules dir not found: $runtime_dir"
+    echo "[rule-guard][warn] Runtime rules dir not found"
     return 0
   fi
 
-  echo "[rule-guard] Runtime rules hash report: $runtime_dir"
+  echo "[rule-guard] Runtime rules hash report (canonical Rule Book files)"
   local files=(
-    "workflow_match_rules.json"
-    "sample_id_rules.json"
-    "conditions_rules.json"
-    "substrate_rules.json"
-    "measurement_tag_rules.json"
+    "import_filters.json"
+    "filename_tokenization.json"
+    "sample_identification.json"
+    "workflow.json"
+    "measuring_condition.json"
+    "library_import_rules.json"
   )
 
   for name in "${files[@]}"; do
@@ -68,43 +83,25 @@ runtime_rule_hash_report() {
 
 is_guard_target() {
   case "$1" in
-    Sources/SpinLabApp/config/filename_rules.json)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Rules/RuleLoader.swift)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Rules/ConditionRulesHandbookStore.swift)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Rules/RuleCanonicalizer.swift)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Parse/FilenameRuleParser.swift)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Route/RoutePlanner.swift)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Match/DrawerMatchEngine.swift)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Evaluate/PendingRoutingRuleBook.swift)
-      return 0
-      ;;
-    Sources/SpinLabApp/Import/Evaluate/PendingRoutingSnapshotEvaluator.swift)
-      return 0
-      ;;
-    Tests/SpinLabAppTests/V210ImportAndParseTests.swift)
-      return 0
-      ;;
-    Tests/SpinLabAppTests/V213InboxClosedLoopTests.swift)
-      return 0
-      ;;
-    Tests/SpinLabAppTests/V221RoutingExplanationTests.swift)
-      return 0
-      ;;
-    Tests/SpinLabAppTests/V225RulesConfigContractTests.swift)
+    Sources/SpinLabApp/config/*|\
+    Sources/SpinLabApp/Import/*|\
+    Sources/SpinLabApp/Storage/RulesBookSettings.swift|\
+    scripts/test_rule_drift_guard.sh|\
+    scripts/test_rule_drift_guard_script.sh|\
+    .github/workflows/rule-drift-guard.yml|\
+    Tests/SpinLabAppTests/Support/RulesTestHarness.swift|\
+    Tests/SpinLabAppTests/Support/RulesGlobalStateTrait.swift|\
+    Tests/SpinLabAppTests/V210ImportAndParseTests.swift|\
+    Tests/SpinLabAppTests/V213InboxClosedLoopTests.swift|\
+    Tests/SpinLabAppTests/V221RoutingExplanationTests.swift|\
+    Tests/SpinLabAppTests/V515RulesBookStateTests.swift|\
+    Tests/SpinLabAppTests/V515RulesBootstrapperMigrationTests.swift|\
+    Tests/SpinLabAppTests/V5115RulesBootstrapperCharacterizationTests.swift|\
+    Tests/SpinLabAppTests/V515RulesPanelStoreTests.swift|\
+    Tests/SpinLabAppTests/V515SharedSubstrateTests.swift|\
+    Tests/SpinLabAppTests/V515FileRoutingSemanticRulesV4Tests.swift|\
+    Tests/SpinLabAppTests/RuleBookSSOTRepairTests.swift|\
+    Tests/SpinLabAppTests/RuleLoaderCacheGenerationTests.swift)
       return 0
       ;;
     *)
@@ -113,17 +110,69 @@ is_guard_target() {
   esac
 }
 
+load_selected_suites() {
+  if [[ "${RULE_GUARD_SUITES+set}" == "set" ]]; then
+    read -r -a SELECTED_SUITES <<< "${RULE_GUARD_SUITES//,/ }"
+  else
+    SELECTED_SUITES=("${DEFAULT_SUITES[@]}")
+  fi
+
+  if [[ "${#SELECTED_SUITES[@]}" -eq 0 ]]; then
+    echo "[rule-guard][error] No test suites selected." >&2
+    exit 1
+  fi
+}
+
+validate_selected_suites() {
+  local discovered_tests
+  if [[ -n "${RULE_GUARD_LIST_CMD:-}" ]]; then
+    discovered_tests="$($RULE_GUARD_LIST_CMD)"
+  else
+    discovered_tests="$(swift test list)"
+  fi
+
+  local missing=0
+  for suite in "${SELECTED_SUITES[@]}"; do
+    if ! printf '%s\n' "$discovered_tests" | grep -Eq "(^|\.)${suite}/"; then
+      echo "[rule-guard][error] Selected suite missing or has zero discoverable tests: $suite" >&2
+      missing=1
+    fi
+  done
+
+  if [[ "$missing" -ne 0 ]]; then
+    exit 1
+  fi
+}
+
 BASE_REF="$(resolve_base_ref)"
 runtime_rule_hash_report
 
+SHOULD_RUN=0
 if [[ -z "$BASE_REF" ]]; then
   echo "[rule-guard] Base ref not found. Running guard suites in safe mode."
   SHOULD_RUN=1
+elif [[ "$BASE_REF" =~ ^0+$ ]]; then
+  echo "[rule-guard] Base ref is zero/unavailable ($BASE_REF). Running guard suites in safe mode."
+  SHOULD_RUN=1
 else
-  echo "[rule-guard] Comparing changes against: $BASE_REF"
-  CHANGED_FILES="$(git diff --name-only "$BASE_REF"...HEAD)"
+  if ! git rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null 2>&1; then
+    echo "[rule-guard][error] Invalid or unreachable base ref: $BASE_REF" >&2
+    exit 1
+  fi
 
-  SHOULD_RUN=0
+  EVENT_NAME="${RULE_GUARD_EVENT:-pull_request}"
+  echo "[rule-guard] Comparing changes against: $BASE_REF (event=$EVENT_NAME)"
+
+  if [[ "$EVENT_NAME" == "push" ]]; then
+    CHANGED_FILES="$(git diff --no-renames --name-only "$BASE_REF" HEAD)"
+  else
+    if ! git merge-base "$BASE_REF" HEAD >/dev/null 2>&1; then
+      echo "[rule-guard][error] No merge base between $BASE_REF and HEAD." >&2
+      exit 1
+    fi
+    CHANGED_FILES="$(git diff --no-renames --name-only "$BASE_REF...HEAD")"
+  fi
+
   while IFS= read -r path; do
     [[ -z "$path" ]] && continue
     if is_guard_target "$path"; then
@@ -133,16 +182,25 @@ else
   done <<< "$CHANGED_FILES"
 
   if [[ "$SHOULD_RUN" -eq 0 ]]; then
-    echo "[rule-guard] No rule-critical files changed. Skipping guard suites."
+    echo "[rule-guard] No rule-critical files changed against $BASE_REF. Skipping guard suites."
     exit 0
   fi
 fi
 
-echo "[rule-guard] Rule-critical changes detected. Running golden suites..."
-swift test \
-  --filter V210ImportAndParseTests \
-  --filter V213InboxClosedLoopTests \
-  --filter V221RoutingExplanationTests \
-  --filter V225RulesConfigContractTests
+load_selected_suites
+echo "[rule-guard] Rule-critical changes detected. Validating ${#SELECTED_SUITES[@]} selected suite(s)..."
+validate_selected_suites
+
+FILTER_ARGS=()
+for suite in "${SELECTED_SUITES[@]}"; do
+  FILTER_ARGS+=(--filter "$suite")
+done
+
+echo "[rule-guard] Running rule drift guard suites..."
+if [[ -n "${RULE_GUARD_TEST_CMD:-}" ]]; then
+  $RULE_GUARD_TEST_CMD "${FILTER_ARGS[@]}"
+else
+  swift test --skip-build "${FILTER_ARGS[@]}"
+fi
 
 echo "[rule-guard] PASS"

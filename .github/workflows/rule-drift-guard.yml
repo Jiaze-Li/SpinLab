@@ -24,4 +24,5 @@ jobs:
       - name: Run Guard Script
         run: ./scripts/test_rule_drift_guard.sh
         env:
-          RULE_GUARD_BASE_REF: origin/main
+          RULE_GUARD_EVENT: ${{ github.event_name }}
+          RULE_GUARD_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
