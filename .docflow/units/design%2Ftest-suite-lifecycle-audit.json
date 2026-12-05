@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T03:42:17.017Z",
+  "updatedAt": "2026-12-05T04:23:13.170Z",
   "task": {
     "id": "design/test-suite-lifecycle-audit",
     "branch": "design/test-suite-lifecycle-audit",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/test-suite-lifecycle-audit",
     "started": "2026-12-05T10:32:28+08:00",
     "status": "In progress",
-    "current": "Focus the test audit on high-risk categories and split delivery into separate PRs",
+    "current": "Exclude eight behavior tests from the source-text inventory",
     "next": "开始只读审计测试套件并输出报告和清理建议",
     "history": [
       {
@@ -18,6 +18,18 @@
       {
         "at": "2026-12-05T11:41:42+08:00",
         "text": "Sync the test audit branch with main after the compile performance findings"
+      },
+      {
+        "at": "2026-12-05T12:17:09+08:00",
+        "text": "Focus the test audit on high-risk categories and split delivery into separate PRs"
+      },
+      {
+        "at": "2026-12-05T12:21:16+08:00",
+        "text": "Report the test suite audit findings, root causes and cleanup batches"
+      },
+      {
+        "at": "2026-12-05T12:22:50+08:00",
+        "text": "Correct the test audit and classify every source-text test after independent review"
       }
     ],
     "commits": [
@@ -38,6 +50,24 @@
         "branch": "design/test-suite-lifecycle-audit",
         "timestamp": "2026-12-05T11:41:42+08:00",
         "message": "Focus the test audit on high-risk categories and split delivery into separate PRs"
+      },
+      {
+        "sha": "0c61bb87a9e49462d443db2cc8271d73afb3f097",
+        "branch": "design/test-suite-lifecycle-audit",
+        "timestamp": "2026-12-05T12:17:09+08:00",
+        "message": "Report the test suite audit findings, root causes and cleanup batches"
+      },
+      {
+        "sha": "2fba0be2a751da37bfdcce495561fd5cb938e85b",
+        "branch": "design/test-suite-lifecycle-audit",
+        "timestamp": "2026-12-05T12:21:16+08:00",
+        "message": "Correct the test audit and classify every source-text test after independent review"
+      },
+      {
+        "sha": "6f54f0b188f5cb626e123a71086c83f7642d9ca6",
+        "branch": "design/test-suite-lifecycle-audit",
+        "timestamp": "2026-12-05T12:22:50+08:00",
+        "message": "Exclude eight behavior tests from the source-text inventory"
       }
     ],
     "pr": {
