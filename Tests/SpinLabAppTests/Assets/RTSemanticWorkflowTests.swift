@@ -218,9 +218,13 @@ struct RTSemanticWorkflowTests {
         struct Boom: Error {}
         let working = store.displayRender
         store.displayRender = { _ in throw Boom() }
+        store.saveMessage = "Saved a new plot to the Library."
         try await redraw()
-        #expect(store.isFigureOutOfDate && store.analysisMessage?.contains("could not be redrawn") == true)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true) != nil)
+        // The result area shows `saveMessage ?? analysisMessage`: an earlier save must not hide the failure.
+        #expect(store.isFigureOutOfDate && store.saveMessage == nil)
+        #expect(store.analysisMessage?.contains("could not be redrawn") == true)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true)?
+            .contains("could not be redrawn") == true)
 
         store.displayRender = working
         try await redraw()

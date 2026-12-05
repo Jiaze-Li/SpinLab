@@ -20,6 +20,8 @@ protocol XYCurvesFormalPlotHost: FormalPlotSaving {
     var analysisCapture: XYCurvesAnalysisCapture? { get }
     /// True while the figure may not match the current analysis or controls.
     var isFigureOutOfDate: Bool { get }
+    /// What to tell the user while saving is blocked by `isFigureOutOfDate`.
+    var figureOutOfDateReason: String { get }
     var isRunningAnalysis: Bool { get }
     var figureTabState: TabRenderState { get }
     var figurePNG: Data? { get }
@@ -35,6 +37,8 @@ protocol XYCurvesFormalPlotHost: FormalPlotSaving {
 }
 
 extension XYCurvesFormalPlotHost {
+    var figureOutOfDateReason: String { "The preview is out of date. Wait for it to render, then save." }
+
     var formalPlotSaveMessage: String? { saveMessage }
 
     func usesFormalPlotSave(isV2Library: Bool) -> Bool { isV2Library && analysisCapture != nil }
@@ -71,7 +75,7 @@ extension XYCurvesFormalPlotHost {
         }
         guard !isRunningAnalysis else { return "Analysis is still running." }
         guard !isFigureOutOfDate, figurePNG != nil, figurePayload != nil else {
-            return "The preview is out of date. Wait for it to render, then save."
+            return figureOutOfDateReason
         }
         return nil
     }

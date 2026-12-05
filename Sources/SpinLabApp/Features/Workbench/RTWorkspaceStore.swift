@@ -250,6 +250,8 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
                     self.tabs.applyPipelineOutput(output, displayPayload: displayPayload, manifestPayload: manifestPayload, for: tab)
                 case let .failure(error):
                     self.didDisplayRenderFail = true
+                    // An earlier "Saved…" message is shown in place of this one; it no longer describes the screen.
+                    self.saveMessage = nil
                     self.analysisMessage = "The RT figure could not be redrawn: \(error.localizedDescription)"
                 }
             }

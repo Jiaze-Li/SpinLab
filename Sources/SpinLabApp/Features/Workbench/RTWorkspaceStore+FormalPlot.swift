@@ -42,6 +42,11 @@ extension RTWorkspaceStore {
 
 extension RTWorkspaceStore: XYCurvesFormalPlotHost {
     var isFigureOutOfDate: Bool { isDisplayRendering || didDisplayRenderFail }
+    var figureOutOfDateReason: String {
+        didDisplayRenderFail
+            ? "The figure could not be redrawn. Change a plot setting to redraw it, then save."
+            : "The preview is out of date. Wait for it to render, then save."
+    }
     var isRunningAnalysis: Bool { isAnalyzing }
     var figureTabState: TabRenderState { tabs.activeState }
     var figurePNG: Data? { tabs.activeImageData }
