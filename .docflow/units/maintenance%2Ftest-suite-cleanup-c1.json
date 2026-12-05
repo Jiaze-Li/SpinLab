@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:55:22.323Z",
+  "updatedAt": "2026-12-05T07:55:25.743Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c1",
     "branch": "maintenance/test-suite-cleanup-c1",
     "title": "maintenance/test-suite-cleanup-c1",
     "task": "Development branch: maintenance/test-suite-cleanup-c1",
     "started": "2026-12-05T15:24:59+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Replace test-local legend and RSM restore copies with real product-path tests",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 279,
-      "state": "open",
+      "state": "closed",
       "title": "test: replace or retire test-local copies (C1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/279",
-      "merged": false,
-      "updatedAt": "2026-12-05T07:36:01Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T07:55:15Z",
+      "closedAt": "2026-12-05T07:55:15Z",
+      "updatedAt": "2026-12-05T07:55:15Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T07:55:15Z",
+    "outcome": "Merged"
   }
 }
