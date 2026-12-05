@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:36:08.247Z",
+  "updatedAt": "2026-12-05T14:17:28.581Z",
   "task": {
     "id": "maintenance/stabilize-recent-flaky-tests",
     "branch": "maintenance/stabilize-recent-flaky-tests",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/stabilize-recent-flaky-tests",
     "started": "2026-12-05T21:35:55+08:00",
     "status": "In progress",
-    "current": "docs: scope recent flaky test stabilization and failure closure",
+    "current": "Merge remote-tracking branch 'origin/main' into maintenance/stabilize-recent-flaky-tests",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T22:17:06+08:00",
+        "text": "docs: scope recent flaky test stabilization and failure closure"
+      }
+    ],
     "commits": [
       {
         "sha": "146c7b498e1b6cd3d10a1d18133d78e691d30781",
         "branch": "maintenance/stabilize-recent-flaky-tests",
         "timestamp": "2026-12-05T21:35:55+08:00",
         "message": "docs: scope recent flaky test stabilization and failure closure"
+      },
+      {
+        "sha": "f0fcfae4a852dc66ace9873454428268ed249a63",
+        "branch": "maintenance/stabilize-recent-flaky-tests",
+        "timestamp": "2026-12-05T22:17:06+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into maintenance/stabilize-recent-flaky-tests"
       }
     ],
     "pr": {
