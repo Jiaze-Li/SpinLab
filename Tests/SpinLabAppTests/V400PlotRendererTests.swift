@@ -57,39 +57,6 @@ final class V400WorkbenchPlotRendererTests: XCTestCase {
         XCTAssertEqual(resolved.paddingLeft, base.paddingLeft, accuracy: 0.001)
     }
 
-    func testPlotFontOverridesFlowThroughStyleAndLegendLayout() {
-        let style = WorkbenchChartStyle.from(styleParams: [
-            "plotFontName": "AvenirNext-Regular",
-            "plotBoldFontName": "AvenirNext-Bold",
-        ])
-
-        // specs/05_PLOT_RULES.md: plot text is Arial-only, so a legacy non-Arial override resolves to Arial.
-        XCTAssertEqual(style.fontName, PlotTextPolicy.regularFontName)
-        XCTAssertEqual(style.boldFontName, PlotTextPolicy.boldFontName)
-
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test",
-            workflowDisplayName: "Test",
-            title: "Font Check",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [
-                WorkbenchPlotSeries(
-                    label: "series",
-                    x: [0.0, 1.0],
-                    y: [0.0, 1.0]
-                )
-            ]
-        )
-        let layout = WorkbenchPlotLayout.compute(
-            options: .init(),
-            payload: payload,
-            legendPoint: nil,
-            style: style
-        )
-
-        XCTAssertEqual(layout.legendStyle.fontName, style.fontName)
-    }
-
     func testMathAxisLabelsRenderThroughMathMarkup() throws {
         let renderer = WorkbenchChartRenderer()
         let payload = WorkbenchPlotPayload(

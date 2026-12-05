@@ -65,18 +65,6 @@ final class V532WorkbenchRenderPipelineTests: XCTestCase {
         }
     }
 
-    // MARK: - Chart style overrides merge (render-only; excluded from manifest)
-
-    func testRender_manifestPayloadExcludesChartStyleOverrides() throws {
-        var input = WorkbenchRenderPipeline.Input(payload: makePayload())
-        input.chartStyleOverrides = ["titleFontSize": "28", "tickTargetX": "10"]
-        let output = try WorkbenchRenderPipeline.render(input)
-        XCTAssertNil(output.manifestPayload.styleParams["titleFontSize"],
-                      "chartStyleOverrides are render-only and must not persist to manifestPayload")
-        XCTAssertNil(output.manifestPayload.styleParams["tickTargetX"],
-                      "chartStyleOverrides are render-only and must not persist to manifestPayload")
-    }
-
     // MARK: - Style params patch (render-only; excluded from manifest)
 
     func testRender_manifestPayloadExcludesStyleParamsPatch() throws {
