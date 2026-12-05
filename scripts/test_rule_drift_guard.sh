@@ -133,7 +133,7 @@ validate_selected_suites() {
 
   local missing=0
   for suite in "${SELECTED_SUITES[@]}"; do
-    if ! printf '%s\n' "$discovered_tests" | grep -Eq "(^|\.)${suite}/"; then
+    if ! grep -Eq "(^|\.)${suite}/" <<< "$discovered_tests"; then
       echo "[rule-guard][error] Selected suite missing or has zero discoverable tests: $suite" >&2
       missing=1
     fi
