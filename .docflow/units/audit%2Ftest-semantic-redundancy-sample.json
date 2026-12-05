@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:37:02.218Z",
+  "updatedAt": "2026-12-05T06:37:06.564Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -8,7 +8,7 @@
     "task": "Development branch: audit/test-semantic-redundancy-sample",
     "started": "2026-12-05T14:03:14+08:00",
     "status": "In progress",
-    "current": "docs: report first batch of the test value sampling audit",
+    "current": "docs: complete 150-item test value sampling audit with cleanup categories",
     "next": "确认剩下几类可删标准，然后开第一个清理任务：先处理只在测自己复制品的测试",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-05T14:19:27+08:00",
         "text": "docs: rescope test audit to staged whole-suite random sampling"
+      },
+      {
+        "at": "2026-12-05T14:36:54+08:00",
+        "text": "docs: report first batch of the test value sampling audit"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "audit/test-semantic-redundancy-sample",
         "timestamp": "2026-12-05T14:19:27+08:00",
         "message": "docs: report first batch of the test value sampling audit"
+      },
+      {
+        "sha": "31a5406c35834535ed0729702f48508d3adae2a0",
+        "branch": "audit/test-semantic-redundancy-sample",
+        "timestamp": "2026-12-05T14:36:54+08:00",
+        "message": "docs: complete 150-item test value sampling audit with cleanup categories"
       }
     ],
     "pr": {
