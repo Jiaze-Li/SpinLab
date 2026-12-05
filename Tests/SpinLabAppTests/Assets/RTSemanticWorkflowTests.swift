@@ -202,6 +202,32 @@ struct RTSemanticWorkflowTests {
         #expect(store.titleDataTokens["测试温度"] == "77K")
     }
 
+    @Test("A failed redraw ends the busy state, says why and blocks saving only until a redraw succeeds")
+    func failedRedraw() async throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let id = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
+        let store = RTWorkspaceStore(workflowID: "rt")
+        store.lastLibraryRootPath = e.base.root.path
+        try await run(store, [try hit(e, id)])
+        func redraw() async throws {
+            store.rerenderForStyleChange()
+            for _ in 0..<500 where store.isDisplayRendering { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(!store.isDisplayRendering)
+        }
+
+        struct Boom: Error {}
+        let working = store.displayRender
+        store.displayRender = { _ in throw Boom() }
+        try await redraw()
+        #expect(store.isFigureOutOfDate && store.analysisMessage?.contains("could not be redrawn") == true)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true) != nil)
+
+        store.displayRender = working
+        try await redraw()
+        #expect(!store.isFigureOutOfDate && store.analysisMessage == nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true) == nil)
+    }
+
     @Test("A standard run that reads nothing leaves no figure and nothing to save")
     func failedRunKeepsNoFigure() async throws {
         let e = try makeEnv(); defer { cleanup(e) }

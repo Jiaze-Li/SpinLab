@@ -69,6 +69,12 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored var pendingFormalPlotSave: (fingerprint: String, operationID: String)?
     /// True while a redraw is in flight; a Plot is never saved from a figure older than the controls.
     private(set) var isDisplayRendering: Bool = false
+    /// True after a redraw failed: the figure on screen is older than the controls until one succeeds.
+    private(set) var didDisplayRenderFail: Bool = false
+    /// Test seam: how a display-only redraw is rendered.
+    @ObservationIgnored var displayRender: @Sendable (WorkbenchRenderPipeline.Input) throws -> WorkbenchRenderPipeline.Output = {
+        try WorkbenchRenderPipeline.render($0)
+    }
     /// Test seam: how a standard selection is read. Default: the Library's single input seam.
     @ObservationIgnored var standardResolverFactory: ((String) -> AnalyzeRTWorkflowUseCase.StandardResolver)?
     var formalPlotSampleNames: [String] { cachedSampleKeys }
@@ -186,6 +192,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         analysisCapture = nil
         openedFormalPlotTarget = nil
         isDisplayRendering = false
+        didDisplayRenderFail = false
         relatedChartsTask?.cancel()
         relatedChartsTask = nil
         relatedChartsGrouped = [:]
@@ -229,14 +236,22 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         _renderRevision &+= 1
         let revision = _renderRevision
         isDisplayRendering = true
+        let render = displayRender
 
         Task.detached(priority: .userInitiated) { [weak self] in
-            let output = try? WorkbenchRenderPipeline.render(input)
+            let rendered = Result { try render(input) }
             await MainActor.run { [weak self] in
                 guard let self, self._renderRevision == revision else { return }
-                guard let output else { return }
                 self.isDisplayRendering = false
-                self.tabs.applyPipelineOutput(output, displayPayload: displayPayload, manifestPayload: manifestPayload, for: tab)
+                switch rendered {
+                case let .success(output):
+                    if self.didDisplayRenderFail { self.analysisMessage = nil }
+                    self.didDisplayRenderFail = false
+                    self.tabs.applyPipelineOutput(output, displayPayload: displayPayload, manifestPayload: manifestPayload, for: tab)
+                case let .failure(error):
+                    self.didDisplayRenderFail = true
+                    self.analysisMessage = "The RT figure could not be redrawn: \(error.localizedDescription)"
+                }
             }
         }
     }
@@ -401,6 +416,8 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
         // Restore display settings
         analysisCapture = nil
         openedFormalPlotTarget = nil
+        isDisplayRendering = false
+        didDisplayRenderFail = false
         tabs.activeTab = .rtCurve
         titleTemplate = config.titleTemplate
         minGapFraction = config.minGapFraction
@@ -511,6 +528,7 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
         activePackID = nil
         analysisCapture = nil
         isDisplayRendering = false
+        didDisplayRenderFail = false
 
         let capturedRoot = lastLibraryRootPath
         let resolver = standardResolverFactory?(capturedRoot) ?? AnalyzeRTWorkflowUseCase.libraryResolver(rootPath: capturedRoot)
