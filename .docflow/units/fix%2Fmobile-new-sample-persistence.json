@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:24:14.978Z",
+  "updatedAt": "2026-12-05T11:24:19.898Z",
   "task": {
     "id": "fix/mobile-new-sample-persistence",
     "branch": "fix/mobile-new-sample-persistence",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/mobile-new-sample-persistence",
     "started": "2026-12-05T18:57:03+08:00",
     "status": "In progress",
-    "current": "Preserve mobile New Sample drafts and reusable growth parameters, compact applied receipts",
+    "current": "Fix draft queue race on submit, snapshot timing, and legacy draft substrate restore",
     "next": "Review and accept PR 283 Draft after fixing submit draft race, snapshot timing, and legacy draft substrates",
     "history": [
       {
         "at": "2026-12-05T19:13:52+08:00",
         "text": "docs: specify mobile New Sample persistence and receipt retention"
+      },
+      {
+        "at": "2026-12-05T19:23:16+08:00",
+        "text": "Preserve mobile New Sample drafts and reusable growth parameters, compact applied receipts"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/mobile-new-sample-persistence",
         "timestamp": "2026-12-05T19:13:52+08:00",
         "message": "Preserve mobile New Sample drafts and reusable growth parameters, compact applied receipts"
+      },
+      {
+        "sha": "4c08e6933a3eecd8c32ee099f4342f66a5430844",
+        "branch": "fix/mobile-new-sample-persistence",
+        "timestamp": "2026-12-05T19:23:16+08:00",
+        "message": "Fix draft queue race on submit, snapshot timing, and legacy draft substrate restore"
       }
     ],
     "pr": {
