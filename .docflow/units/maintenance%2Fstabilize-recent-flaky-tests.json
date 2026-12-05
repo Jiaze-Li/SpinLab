@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:36:03.864Z",
+  "updatedAt": "2026-12-05T13:36:08.247Z",
   "task": {
     "id": "maintenance/stabilize-recent-flaky-tests",
     "branch": "maintenance/stabilize-recent-flaky-tests",
@@ -19,7 +19,14 @@
         "message": "docs: scope recent flaky test stabilization and failure closure"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 292,
+      "state": "open",
+      "title": "test: stabilize four recent flaky suites and close failure follow-up gaps",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/292",
+      "merged": false,
+      "updatedAt": "2026-12-05T13:35:57Z"
+    },
     "completed": null,
     "outcome": null
   }
