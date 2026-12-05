@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T05:08:21.105Z",
+  "task": {
+    "id": "docs/test-suite-lifecycle-policy",
+    "branch": "docs/test-suite-lifecycle-policy",
+    "title": "docs/test-suite-lifecycle-policy",
+    "task": "Development branch: docs/test-suite-lifecycle-policy",
+    "started": "2026-12-05T13:08:09+08:00",
+    "status": "In progress",
+    "current": "docs: define test suite lifecycle and scoped acceptance rules",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "04ba8978c93a83e5d6489e03ae8107a824b158ab",
+        "branch": "docs/test-suite-lifecycle-policy",
+        "timestamp": "2026-12-05T13:08:09+08:00",
+        "message": "docs: define test suite lifecycle and scoped acceptance rules"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
