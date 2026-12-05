@@ -50,29 +50,9 @@ enum MeasurementMappingSelector {
         book: MeasurementMappingBook, measurement: LoadedMeasurement, originalFileName: String,
         filenameRules: FilenameRuleSet?, context: MeasurementMappingContext, requestedProfileID: String?
     ) throws -> MeasurementMappingProfile {
-        // Filename conditions are only evaluated with the Rules Book tokenizer, never a built-in guess.
-        if filenameRules == nil, book.profiles.contains(where: {
-            !($0.applicability.requiredFilenameTokens ?? []).isEmpty || !($0.applicability.excludedFilenameTokens ?? []).isEmpty
-        }) {
-            throw StandardizationRejected(code: "filename_rules_unavailable", detail: "the Rules Book filename rules are not available")
-        }
-        let tokens = Set(SampleTokenization.split(
-            (originalFileName as NSString).deletingPathExtension, separators: filenameRules?.tokenization.separators ?? ""
-        ).map { $0.lowercased() })
-        func applies(_ profile: MeasurementMappingProfile) -> Bool {
-            let rules = profile.applicability
-            guard rules.containerFormat == measurement.format.rawValue,
-                  rules.requiredWorkflowID.lowercased() == context.workflowID?.lowercased() else { return false }
-            if let name = rules.firstColumnHeaderName, measurement.rawMetadata?.firstColumnHeaderName != name { return false }
-            if let count = rules.expectedDataColumnCount,
-               (measurement.rawMetadata?.detectedDataColumnCount ?? measurement.signals.count) != count { return false }
-            let names = Set(measurement.signals.compactMap(\.rawLabel) + (measurement.rawMetadata?.declaredColumnNames ?? []))
-            if !(rules.requiredRawLabels ?? []).allSatisfy(names.contains) { return false }
-            if !(rules.requiredFilenameTokens ?? []).allSatisfy({ tokens.contains($0.lowercased()) }) { return false }
-            if (rules.excludedFilenameTokens ?? []).contains(where: { tokens.contains($0.lowercased()) }) { return false }
-            if let hash = rules.headerSignatureHash, hash.lowercased() != headerSignature(measurement) { return false }
-            return true
-        }
+        let applies = try applicability(
+            book: book, measurement: measurement, originalFileName: originalFileName, filenameRules: filenameRules, context: context
+        )
         if let requestedProfileID {
             guard let profile = book.profiles.first(where: { $0.id == requestedProfileID }) else {
                 throw StandardizationRejected(code: "mapping_missing", detail: "profile '\(requestedProfileID)' is not in the Mapping Book")
@@ -93,6 +73,36 @@ enum MeasurementMappingSelector {
             )
         }
         return first
+    }
+
+    /// The one applicability test, shared by automatic selection and the candidates offered to the user.
+    static func applicability(
+        book: MeasurementMappingBook, measurement: LoadedMeasurement, originalFileName: String,
+        filenameRules: FilenameRuleSet?, context: MeasurementMappingContext
+    ) throws -> (MeasurementMappingProfile) -> Bool {
+        // Filename conditions are only evaluated with the Rules Book tokenizer, never a built-in guess.
+        if filenameRules == nil, book.profiles.contains(where: {
+            !($0.applicability.requiredFilenameTokens ?? []).isEmpty || !($0.applicability.excludedFilenameTokens ?? []).isEmpty
+        }) {
+            throw StandardizationRejected(code: "filename_rules_unavailable", detail: "the Rules Book filename rules are not available")
+        }
+        let tokens = Set(SampleTokenization.split(
+            (originalFileName as NSString).deletingPathExtension, separators: filenameRules?.tokenization.separators ?? ""
+        ).map { $0.lowercased() })
+        return { profile in
+            let rules = profile.applicability
+            guard rules.containerFormat == measurement.format.rawValue,
+                  rules.requiredWorkflowID.lowercased() == context.workflowID?.lowercased() else { return false }
+            if let name = rules.firstColumnHeaderName, measurement.rawMetadata?.firstColumnHeaderName != name { return false }
+            if let count = rules.expectedDataColumnCount,
+               (measurement.rawMetadata?.detectedDataColumnCount ?? measurement.signals.count) != count { return false }
+            let names = Set(measurement.signals.compactMap(\.rawLabel) + (measurement.rawMetadata?.declaredColumnNames ?? []))
+            if !(rules.requiredRawLabels ?? []).allSatisfy(names.contains) { return false }
+            if !(rules.requiredFilenameTokens ?? []).allSatisfy({ tokens.contains($0.lowercased()) }) { return false }
+            if (rules.excludedFilenameTokens ?? []).contains(where: { tokens.contains($0.lowercased()) }) { return false }
+            if let hash = rules.headerSignatureHash, hash.lowercased() != headerSignature(measurement) { return false }
+            return true
+        }
     }
 
     static func headerSignature(_ measurement: LoadedMeasurement) -> String {

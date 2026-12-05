@@ -28,7 +28,7 @@ struct V2SourceStandardizationCoordinator {
 
     func standardize(
         sourceID: String, sampleUID: String, operationID: String, fileName: String,
-        confirmedWorkflowID: String?, autoPlotIntent: AutoPlotIntent?
+        confirmedWorkflowID: String?, autoPlotIntent: AutoPlotIntent?, mappingProfileID: String? = nil
     ) throws -> Outcome {
         let adapter = StandardizationAdapterRegistry.adapter(fileName: fileName, confirmedWorkflowID: confirmedWorkflowID)
         if let autoPlotIntent, adapter is AFMIBWStandardizationAdapter,
@@ -41,7 +41,7 @@ struct V2SourceStandardizationCoordinator {
             )
         }
         let result = try service.standardizeSource(
-            sourceID: sourceID, adapter: adapter, operationID: operationID, rootURL: rootURL
+            sourceID: sourceID, adapter: adapter, operationID: operationID, rootURL: rootURL, mappingProfileID: mappingProfileID
         )
         guard case let .standardized(datasetIDs, revision) = result,
               let stored = try service.followupIntent(standardizeOperationID: operationID, rootURL: rootURL) else {

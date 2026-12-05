@@ -32,6 +32,35 @@ extension LibraryAssetService {
         var bookFingerprint: String?
     }
 
+    /// The enabled profiles that apply to this stored file and its confirmed context, for a manual choice.
+    /// Anything that stops mapping (no rules, unreadable file) gives none; the standardize step says why.
+    func applicableMappingProfiles(
+        sourceID: String, adapter: any MeasurementTableLoadingAdapter, rootURL: URL
+    ) throws -> [CorrectionProfileChoice] {
+        try requireV2(rootURL)
+        Self.commitLock.lock()
+        defer { Self.commitLock.unlock() }
+        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
+            return []
+        }
+        let context = try mappingContext(db, sourceID: sourceID, record: try sourceContext(db, sourceID: sourceID))
+        guard mappingConfiguration.isEnabled(workflowID: context.workflowID),
+              case let .loaded(book) = mappingConfiguration.loadBook() else { return [] }
+        let content = try readSource(db, sourceID: sourceID, rootURL: rootURL)
+        let measurement = try adapter.load(sourceBytes: content.bytes, originalFileName: content.originalFileName)
+        try MeasurementMappingSelector.preflight(measurement)
+        let applies = try MeasurementMappingSelector.applicability(
+            book: book, measurement: measurement, originalFileName: content.originalFileName,
+            filenameRules: mappingConfiguration.filenameRules(), context: context
+        )
+        return try book.profiles.filter(applies).map {
+            CorrectionProfileChoice(
+                id: $0.id, displayName: $0.displayName, workflowID: $0.applicability.requiredWorkflowID,
+                contentHash: try $0.contentHash()
+            )
+        }
+    }
+
     /// - Parameter mappingProfileID: manual profile choice for the mapped route; it passes the same
     ///   applicability and validity checks as the automatic selection.
     @discardableResult

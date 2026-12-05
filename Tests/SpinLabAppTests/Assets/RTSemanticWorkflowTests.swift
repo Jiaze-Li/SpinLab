@@ -169,3 +169,56 @@ struct RTSemanticWorkflowTests {
         #expect(store.analysisMessage?.contains("channel") == true)
     }
 }
+
+/// Task 11 P2b B: what the manual entry points offer after a mapping refusal.
+@Suite("RT manual mapping entry")
+struct RTManualMappingTests {
+    typealias P = P2a
+    typealias F = RTFixtures
+
+    @Test("Only applicable mappings are offered; a chosen one standardizes; a channel supplement clears the refusal")
+    func chooseAndSupplement() throws {
+        let e = try F.makeEnv(); defer { P.cleanup(e) }
+        var book = try F.defaultBookText()
+        // A second, synthetic profile on the same layout makes the choice ambiguous.
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(book.utf8)) as? [String: Any])
+        var profiles = try #require(json["profiles"] as? [[String: Any]])
+        var copy = try #require(profiles.first { $0["id"] as? String == "rt_ppms_resistivity" })
+        copy["id"] = "rt_ppms_second"
+        profiles.append(copy)
+        var changed = json
+        changed["profiles"] = profiles
+        book = String(decoding: try JSONSerialization.data(withJSONObject: changed), as: UTF8.self)
+        try P.writeBook(e, book)
+
+        let source = try P.ingest(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: nil)
+        let adapter = try #require(P.adapter(for: "ch2_smp_RT.dat") as? any MeasurementTableLoadingAdapter)
+        func code(_ result: StandardizationResult) -> String? {
+            if case let .notStandardized(code, _) = result { return code }
+            return nil
+        }
+        let first = try P.standardize(e, source, name: "ch2_smp_RT.dat")
+        #expect(code(first) == "mapping_conflict")
+        let offered = try e.service.applicableMappingProfiles(sourceID: source, adapter: adapter, rootURL: e.root)
+        #expect(Set(offered.map(\.id)) == ["rt_ppms_resistivity", "rt_ppms_second"])
+
+        let unconfirmed = try e.service.standardizeSource(
+            sourceID: source, adapter: adapter, operationID: "pick-1", rootURL: e.root, mappingProfileID: "rt_ppms_resistivity"
+        )
+        #expect(code(unconfirmed) == "channel_unconfirmed")
+        #expect(StandardizationRefusalText.nextStep("channel_unconfirmed")?.contains("Fill in missing info") == true)
+        _ = try e.service.amendSourceContext(
+            sourceID: source, operationID: "channels", changes: SourceContextAmendment(effectiveChannels: [EffectiveChannel(id: "ch2")]),
+            rootURL: e.root
+        )
+        let wrong = try e.service.standardizeSource(
+            sourceID: source, adapter: adapter, operationID: "pick-2", rootURL: e.root, mappingProfileID: "rt_zurich_lvm"
+        )
+        #expect(code(wrong) == "mapping_incompatible")
+        let done = try e.service.standardizeSource(
+            sourceID: source, adapter: adapter, operationID: "pick-3", rootURL: e.root, mappingProfileID: "rt_ppms_second"
+        )
+        #expect(done.datasetIDs.count == 1)
+        #expect(!StandardizationRefusalText.isMappingRefusal("no_adapter"))
+    }
+}
