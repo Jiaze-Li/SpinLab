@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T03:40:30.718Z",
+  "updatedAt": "2026-12-05T03:41:57.085Z",
   "task": {
     "id": "design/test-suite-lifecycle-audit",
     "branch": "design/test-suite-lifecycle-audit",
@@ -8,12 +8,16 @@
     "task": "Development branch: design/test-suite-lifecycle-audit",
     "started": "2026-12-05T10:32:28+08:00",
     "status": "In progress",
-    "current": "Sync the test audit branch with main after the compile performance findings",
+    "current": "Focus the test audit on high-risk categories and split delivery into separate PRs",
     "next": "确认审计深度后修改任务说明，再开始只读审计",
     "history": [
       {
         "at": "2026-12-05T11:39:49+08:00",
         "text": "docs: scope test suite lifecycle audit and cleanup"
+      },
+      {
+        "at": "2026-12-05T11:41:42+08:00",
+        "text": "Sync the test audit branch with main after the compile performance findings"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "design/test-suite-lifecycle-audit",
         "timestamp": "2026-12-05T11:39:49+08:00",
         "message": "Sync the test audit branch with main after the compile performance findings"
+      },
+      {
+        "sha": "e37b456bc395f154fcf75eb02f984abf8e0a982f",
+        "branch": "design/test-suite-lifecycle-audit",
+        "timestamp": "2026-12-05T11:41:42+08:00",
+        "message": "Focus the test audit on high-risk categories and split delivery into separate PRs"
       }
     ],
     "pr": {
