@@ -38,11 +38,13 @@ struct RTPlotRenderer {
         let title = _resolveTitle(device: device)
 
         let series: [WorkbenchPlotSeries] = nonEmpty.map { result in
-            let stableSemanticID = WorkbenchSeriesIdentityMetadata.stableSemanticID(
-                sourceRef: result.sourceFilePath,
-                sampleID: result.sampleID ?? result.sampleKey,
-                fallback: result.channelID
-            ) ?? result.sourceFilePath
+            // Two confirmed channels of one Dataset are two curves.
+            let stableSemanticID = result.standardInput.map { "\($0.datasetID)#\($0.channelID)" }
+                ?? WorkbenchSeriesIdentityMetadata.stableSemanticID(
+                    sourceRef: result.sourceFilePath,
+                    sampleID: result.sampleID ?? result.sampleKey,
+                    fallback: result.channelID
+                ) ?? result.sourceFilePath
             return WorkbenchPlotSeries(
                 label: _seriesLabel(result),
                 x: result.temperatureK,
@@ -90,11 +92,40 @@ struct RTPlotRenderer {
         return RTPayloads(manifestPayload: manifestPayload, displayPayload: displayPayload)
     }
 
+    // MARK: - Stored formal Plot
+
+    /// The workflow identity written into a formal RT Plot.
+    static let formalWorkflowID = "rt"
+
+    /// Redraws a stored RT figure from its curves alone (no Dataset needed): used for PDF export.
+    @MainActor
+    static func renderStored(_ stored: XYCurvesPlotCodec.StoredPlot, styleDefaults: [String: String]) throws -> WorkbenchRenderPipeline.Output {
+        let m = stored.manifest
+        let payload = WorkbenchPlotPayload(
+            workflowID: formalWorkflowID, workflowDisplayName: "RT", title: m.resolvedTitle,
+            axisMapping: WorkbenchAxisMapping(
+                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature),
+                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxx)
+            ),
+            series: stored.series, semanticParams: ["tabKey": RTWorkbenchTab.rtCurve.stableKey]
+        )
+        let tabs = TabRenderManager<RTWorkbenchTab>(defaultTab: .rtCurve, showPlotGrid: m.showPlotGrid)
+        tabs.chartStyleOverrides = m.chartStyleOverrides
+        tabs.legendAnchor = m.legendAnchor
+        tabs.restoreStates([RTWorkbenchTab.rtCurve.stableKey: m.display]) { key in
+            RTWorkbenchTab.allCases.first { $0.stableKey == key }
+        }
+        let input = tabs.buildPipelineInput(
+            payload: payload, globalPlotDefaults: m.globalPlotDefaults.isEmpty ? styleDefaults : m.globalPlotDefaults, for: .rtCurve
+        )
+        return try WorkbenchRenderPipeline.render(input)
+    }
+
     // MARK: - Private helpers
 
     private func _seriesLabel(_ result: RTAnalysisResult) -> String {
         let base = result.sampleID ?? result.sampleKey
-        if let ch = result.channelID, !ch.isEmpty {
+        if let ch = result.channelID, !ch.isEmpty, ch != measurementFileChannelID {
             return "\(base) (\(ch))"
         }
         return base

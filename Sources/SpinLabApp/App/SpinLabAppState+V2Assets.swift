@@ -74,7 +74,9 @@ extension SpinLabAppState {
     }
 
     /// "Standardize again" for a stored Source: runs only the standardize step from the Library copy.
-    func restandardizeV2Source(sourceID: String, sample: LibrarySample) -> Result<StandardizationResult, Error> {
+    func restandardizeV2Source(
+        sourceID: String, sample: LibrarySample, mappingProfileID: String? = nil
+    ) -> Result<StandardizationResult, Error> {
         guard let rootURL = v2LibraryRootURL else { return .failure(LibraryAssetError.v2Required) }
         let uid = sample.sampleUID ?? sample.id
         let service = LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
@@ -88,13 +90,21 @@ extension SpinLabAppState {
             let outcome = try coordinator.standardize(
                 sourceID: sourceID, sampleUID: uid, operationID: "restd-\(UUID().uuidString)",
                 fileName: record.originalFilename ?? "", confirmedWorkflowID: confirmed,
-                autoPlotIntent: coordinator.currentAutoPlotIntent(workflowID: confirmed)
+                autoPlotIntent: coordinator.currentAutoPlotIntent(workflowID: confirmed), mappingProfileID: mappingProfileID
             )
             if let trigger = outcome.autoPlotTrigger {
                 afmAutoPlotRunner.enqueue(triggers: [trigger], libraryStore: libraryFeatureStore.libraryStore)
             }
             return outcome.result
         }
+    }
+
+    /// The mappings the user may choose between for a stored file; only applicable ones are returned.
+    func loadV2MappingChoices(sourceID: String, fileName: String) -> [CorrectionProfileChoice] {
+        let result = withV2AssetService {
+            try $0.applicableMappingProfiles(sourceID: sourceID, adapter: Self.correctionAdapter(fileName: fileName), rootURL: $1)
+        }
+        return (try? result.get()) ?? []
     }
 
     /// Audited supplement of unknown workflow / channels (user decision P4).
@@ -267,7 +277,7 @@ extension SpinLabAppState {
         guard var state = interactionValue(\.inboxWorkspaceByPendingID)[key] else { return }
         for result in results {
             guard let index = state.draft.v2Targets.firstIndex(where: { $0.sampleUID == result.sampleUID }) else { continue }
-            if let notice = result.notice { present(error: .state(notice), title: "Dataset Already Corrected") }
+            if let notice = result.notice { present(error: .state(notice), title: result.noticeTitle) }
             if let sourceID = result.sourceID { state.draft.v2Targets[index].ingestedSourceID = sourceID }
             if result.isFinished { state.draft.v2Targets[index].standardizationFinished = true }
             if case let .sourceUnavailable(reason) = result.standardize {

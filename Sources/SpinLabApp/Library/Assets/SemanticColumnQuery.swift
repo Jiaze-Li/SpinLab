@@ -36,6 +36,15 @@ struct ResolvedSemanticColumn: Sendable {
 extension ResolvedMeasurement {
     var isSemanticallyMapped: Bool { table.isSemanticallyMapped }
 
+    /// The confirmed amplitude convention of a context condition, as saved with this Dataset.
+    func conditionAmplitudeBasis(_ condition: String) -> AmplitudeBasis? {
+        guard case let .standardized(dataset) = table,
+              let profile = try? JSONDecoder().decode(
+                  MeasurementMappingProfile.self, from: Data(dataset.mappingProvenance.profileSnapshotJSON.utf8)
+              ) else { return nil }
+        return profile.conditionAmplitudeBasis?[condition]
+    }
+
     /// Every column with this meaning that the owning Sample may consume; may be empty.
     func matchingColumns(_ query: SemanticColumnQuery) throws -> [ResolvedSemanticColumn] {
         guard case let .standardized(dataset) = table else {

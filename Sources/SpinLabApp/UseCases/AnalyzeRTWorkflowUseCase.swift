@@ -26,7 +26,9 @@ struct RTAnalysisResult: Codable, Hashable, Sendable {
     let sampleMetadata: [String: String]?
     let temperatureK: [Double]
     let rxx: [Double]
-    let warnings: [String]
+    var warnings: [String]
+    /// Set only for a standard (V2) Dataset: the identity a formal Plot binds to.
+    var standardInput: RTStandardInput? = nil
 
     init(
         workflowID: String,
@@ -61,11 +63,22 @@ struct RTAnalysisResult: Codable, Hashable, Sendable {
     }
 }
 
+/// Where a standard-Library RT curve came from, and how its resistance was measured.
+struct RTStandardInput: Codable, Hashable, Sendable {
+    let datasetID: String
+    let revision: Int
+    let sampleUID: String
+    let channelID: String
+    /// `dc` (PPMS current reversal) or `1ω` (lock-in).
+    let harmonic: String
+}
+
 // MARK: - AnalyzeRTWorkflowUseCase
 
 /// Headless use case: parse a single RT measurement hit into an RTAnalysisResult.
 ///
-/// Dispatches by file extension:
+/// A standard (V2) Dataset is read only by meaning (`executeStandard`): temperature and the selected
+/// channel's longitudinal Rxx. A V1 file dispatches by extension:
 ///   .dat  → RTPPMSDatParser (PPMS MultiVu)
 ///   .lvm  → ThreeOmegaLVMParser (3ω / LVM RT sweep)
 struct AnalyzeRTWorkflowUseCase {
@@ -74,11 +87,130 @@ struct AnalyzeRTWorkflowUseCase {
     var datParser = RTPPMSDatParser()
 
     func execute(hit: WorkflowMeasurementSearchHit, workflowID: String, numericDisplay: [String: String] = [:]) -> RTAnalysisResult {
+        guard hit.inputRef == nil else {
+            return failedStandard(hit: hit, workflowID: workflowID, channelID: nil,
+                                  reason: "a standard Library file cannot be read by path")
+        }
         let url = URL(fileURLWithPath: hit.measurementFilePath)
         if url.pathExtension.lowercased() == "dat" {
             return _executePPMSDat(hit: hit, url: url, workflowID: workflowID, numericDisplay: numericDisplay)
         } else {
             return _executeLVM(hit: hit, url: url, workflowID: workflowID, numericDisplay: numericDisplay)
+        }
+    }
+
+    // MARK: - Standard (V2) path: one semantic read for every source format
+
+    typealias StandardResolver = (WorkbenchInputRef) throws -> ResolvedMeasurement
+
+    static func libraryResolver(rootPath: String) -> StandardResolver {
+        { ref in
+            guard case let .datasetV2(datasetID, _, sampleUID, _, _) = ref, !rootPath.isEmpty else {
+                throw LibraryAssetError.v2Required
+            }
+            return try LibraryAssetService(libraryStore: LibraryStore()).resolveMeasurementInput(
+                datasetID: datasetID, expectedSampleUID: sampleUID, rootURL: URL(fileURLWithPath: rootPath, isDirectory: true)
+            )
+        }
+    }
+
+    /// One result per selected channel; a channel that cannot be read gives a result with no points and
+    /// the reason. No other channel or column is ever substituted. Values, measurement conditions and
+    /// legend metadata all come from the same read, never from the (possibly older) search hit.
+    func executeStandard(
+        hit: WorkflowMeasurementSearchHit, workflowID: String, numericDisplay: [String: String] = [:], resolve: StandardResolver
+    ) -> [RTAnalysisResult] {
+        func failed(_ channel: String?, _ reason: String) -> RTAnalysisResult {
+            failedStandard(hit: hit, workflowID: workflowID, channelID: channel, reason: reason)
+        }
+        guard let ref = hit.inputRef else { return [failed(nil, "this is not a standard Library file")] }
+        guard !hit.channels.isEmpty else {
+            return [failed(nil, "no channel is confirmed for this Sample in this file; add it from the Library first")]
+        }
+        let resolved: ResolvedMeasurement
+        do {
+            resolved = try resolve(ref)
+            if resolved.isSampleTrashed { return [failed(nil, "the owning sample is in the Trash")] }
+            guard resolved.workflowID?.lowercased() == "rt" else { return [failed(nil, "this file is not confirmed as an RT measurement")] }
+        } catch {
+            return [failed(nil, error.localizedDescription)]
+        }
+        var current = hit
+        current.conditions = resolved.conditions
+        current.channels = resolved.effectiveChannels?.map(\.id) ?? []
+        let isOutdated = current.conditions != hit.conditions || Set(current.channels) != Set(hit.channels)
+        return hit.channels.map { channel in
+            do {
+                var result = try curve(resolved, channel: channel, hit: current, workflowID: workflowID, numericDisplay: numericDisplay)
+                if isOutdated {
+                    result.warnings.append("\(resolved.identity.originalFileName): conditions or channels changed after the search; "
+                        + "the stored data was used. Search again to refresh the list")
+                }
+                return result
+            } catch let error as SemanticColumnLookupError {
+                return failed(channel, Self.describe(error))
+            } catch {
+                return failed(channel, error.localizedDescription)
+            }
+        }
+    }
+
+    private func curve(
+        _ resolved: ResolvedMeasurement, channel: String, hit: WorkflowMeasurementSearchHit, workflowID: String,
+        numericDisplay: [String: String]
+    ) throws -> RTAnalysisResult {
+        let temperature = try resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .temperature, role: .sweepAxis))
+        // The linear longitudinal response: PPMS current-reversal DC, or the 1ω lock-in signal.
+        let query = SemanticColumnQuery(quantity: .rxx, role: .longitudinal, channelID: channel)
+        let linear = try resolved.matchingColumns(query).filter { [.dc, .order(1)].contains($0.semantics.harmonic) }
+        guard let resistance = linear.first else { throw SemanticColumnLookupError.missingColumn(query) }
+        guard linear.count == 1 else { throw SemanticColumnLookupError.ambiguousColumn(query, matchCount: linear.count) }
+        let pairs = zip(temperature.values, resistance.values)
+            .filter { $0.0.isFinite && $0.1.isFinite }
+            .sorted { $0.0 < $1.0 }
+        let skipped = temperature.values.count - pairs.count
+        let name = resolved.identity.originalFileName
+        let harmonic = resistance.semantics.harmonic == .dc ? "dc" : "1ω"
+        var result = RTAnalysisResult(
+            workflowID: workflowID, sourceFilePath: resolved.identity.datasetID, sidecarPath: hit.id,
+            sampleKey: hit.sampleKey, format: (name as NSString).pathExtension.lowercased() == "dat" ? .ppmsDat : .lvm,
+            channelID: channel, bridgeIndex: MeasurementColumnSemantics.bridgeNumber(channelID: channel),
+            device: hit.conditions["device"] ?? hit.conditions["Device"] ?? "", conditions: hit.conditions,
+            sampleMetadata: WorkbenchSeriesMetadataBuilder.build(from: hit, numericDisplay: numericDisplay),
+            temperatureK: pairs.map(\.0), rxx: pairs.map(\.1),
+            warnings: pairs.isEmpty ? ["\(name) (\(channel)): no row has both temperature and resistance"]
+                : skipped > 0 ? ["\(name) (\(channel)): \(skipped) row(s) without a value were left out"] : []
+        )
+        result.standardInput = RTStandardInput(
+            datasetID: resolved.identity.datasetID, revision: resolved.identity.revision,
+            sampleUID: resolved.identity.sampleUID, channelID: channel, harmonic: harmonic
+        )
+        return result
+    }
+
+    /// Carries no conditions: nothing was read, so the search hit's are not claimed for it.
+    private func failedStandard(
+        hit: WorkflowMeasurementSearchHit, workflowID: String, channelID: String?, reason: String
+    ) -> RTAnalysisResult {
+        var name = hit.sampleKey
+        if case let .datasetV2(_, _, _, originalFileName, _)? = hit.inputRef { name = originalFileName }
+        return RTAnalysisResult(
+            workflowID: workflowID, sourceFilePath: hit.inputRef?.stableID ?? hit.measurementFilePath, sampleKey: hit.sampleKey,
+            channelID: channelID, device: "",
+            temperatureK: [], rxx: [],
+            warnings: ["\(name)\(channelID.map { " (\($0))" } ?? ""): \(reason)"]
+        )
+    }
+
+    private static func describe(_ error: SemanticColumnLookupError) -> String {
+        switch error {
+        case .unmappedDataset:
+            return "this file has no mapped scientific meaning yet; use Correct Data in the Library to map it"
+        case let .missingColumn(query): return "the data has no '\(query.quantity.rawValue)' column for this analysis"
+        case let .ambiguousColumn(query, count): return "\(count) columns could be '\(query.quantity.rawValue)'; none is picked"
+        case let .channelNotConfirmed(channel): return "channel \(channel) is not confirmed for this Sample"
+        case let .missingAmplitudeBasis(quantity): return "the amplitude convention of '\(quantity.rawValue)' is not confirmed"
+        case let .unconfirmedHarmonic(quantity): return "the harmonic of '\(quantity.rawValue)' is not confirmed"
         }
     }
 

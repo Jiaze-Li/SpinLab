@@ -126,6 +126,8 @@ struct BuildSampleWorkSummariesUseCase {
     }
 
     private func sourceBasename(for hit: WorkflowMeasurementSearchHit) -> String {
+        // A standard Library Dataset has no path; its Dataset identity is what makes it one file.
+        if let inputRef = hit.inputRef { return inputRef.stableID }
         if let basename = basenameIfPresent(hit.sourceFilePath) {
             return basename
         }

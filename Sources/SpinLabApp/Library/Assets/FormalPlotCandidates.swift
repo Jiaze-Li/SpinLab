@@ -135,7 +135,7 @@ struct FormalPlotLibrary {
             return FormalPlotSummary(
                 plotID: row.id, revision: row.record.currentRevision, isStale: row.record.liveState == "stale",
                 title: summary.map { $0.title } ?? "Unreadable plot",
-                workflowLabel: descriptor?.workflowLabel ?? "Plot", savedAt: summary?.savedAt ?? .distantPast,
+                workflowLabel: summary?.workflowLabel ?? descriptor?.workflowLabel ?? "Plot", savedAt: summary?.savedAt ?? .distantPast,
                 inputs: row.inputs, sampleUIDs: row.sampleUIDs,
                 sampleLabels: Array(Set(info.map(\.sampleDisplayName))).sorted(),
                 batchLabels: Array(Set(info.map(\.batchID))).sorted(),

@@ -109,7 +109,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     /// What the last successful run read from the Library (V2 only; nil for V1 or mixed input).
     /// Formal Plot saving and Sample Result assignment bind to these identities and revisions.
-    private(set) var analysisCapture: AHEAnalysisCapture?
+    private(set) var analysisCapture: XYCurvesAnalysisCapture?
     /// The Plot the user explicitly opened from the Library; dropped when the data it was made from changes.
     var openedFormalPlotTarget: FormalPlotReplaceTarget?
     var isSavingFormalPlot: Bool = false
@@ -530,15 +530,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         }
     }
 
-}
-
-/// What one AHE run read from the Library: the exact Dataset revisions and channels behind each curve.
-struct AHEAnalysisCapture: Equatable, Sendable {
-    let libraryRootPath: String
-    /// One per (Dataset, channel) that produced a curve, at the revision that was read.
-    let inputs: [PlotInputRef]
-    let sampleUIDsByDataset: [String: String]
-    let bindings: [XYCurvesPlotCodec.CurveBinding]
 }
 
 // MARK: - WorkbenchCartesianXYPlottingStore conformance
