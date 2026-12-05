@@ -137,20 +137,79 @@ Not verified: a full `swift test` with two targets (including process-level
 global state and write leases), CI behaviour with two targets, Swift 6.3.3,
 which test group would repay a split, and end-to-end effect on a real task.
 
-## Recommendation (needs a separate decision)
+## Priority after the experiments (owner decision, 2026-12-05)
 
-There is a real opportunity: a pilot that moves one actively edited test group,
-with its shared support, into its own target and adds a safe build-then-run
-script. Before adopting it, require: unchanged total test count, passing full
-`swift test`, unchanged CI selection, no stale-binary path, and a before/after
-measurement on a real task that includes the deferred catch-up build. Stop if extracting the shared support turns into
-broad restructuring. Nothing is implemented here.
+| Priority | Work | Decision |
+|---|---|---|
+| P0 | The two low-cost practices now in the Testing Strategy | Adopt through this PR |
+| P1 | Measure blocked time on the next 3-5 real tasks | Do first |
+| P2 | Break down CI and review waits | Decide from P1 data |
+| P3 | The global test lock in full `swift test` | Decide from P1 data; the evidence is the 2026-12-04 baseline and needs rechecking |
+| P4 | Splitting test targets | Deferred |
+
+The split saves much on one kind of edit but probably little in total: filtered
+runs summed to 63 min over 14 days (median 37 s, so many did not pay the full
+rebuild), one split group covers only part of them, and the upkeep is permanent.
+This is an estimate, not a measurement. Reconsider it if P1 shows rebuild waits
+after declaration changes are a leading blocker. Test code already exceeds app
+code in size, so the cost is likely to grow.
+
+If it is reconsidered, a pilot must keep the total test count, pass a full
+`swift test`, keep CI selection, leave no stale-binary path, and measure a real
+task including the deferred catch-up build. Stop if extracting shared test
+support turns into broad restructuring.
+
+## Measuring the next 3-5 tasks (P1)
+
+No new monitoring: reuse the local session logs with
+[`blocked_time.py`](blocked_time.py), a temporary read-only script that prints
+aggregates only. The metric is the one in the
+[Testing Strategy](../TESTING_STRATEGY.md): time blocked by compilation, tests,
+CI and failure investigation, over wall time from task start to
+acceptance-ready. **Review waiting is reported separately and is never added to
+that metric.**
+
+```bash
+python3 -I docs/architecture/test-run-cost-2026-12-04/blocked_time.py \
+  --branch <task branch> --since <task start> --until <acceptance-ready>
+```
+
+Run it once at each task's handoff and add one row below; the closing agent does
+this, with no extra steps during the task. Take the middle ("estimated") figure,
+and keep the lower and upper ones beside it.
+
+Limits to state with the numbers:
+
+- Failure investigation and retries are not detected beyond the commands
+  themselves; note by hand any substantial case.
+- The estimate treats a background run as non-blocking while other tool calls
+  run or records are at most 120 s apart. It is a heuristic.
+- Only Claude Code `Bash` commands with a recognised form are counted. A new way
+  of waiting is missed silently, so compare each row with what the task felt
+  like. Commands chaining several categories count once.
+- No local Codex SpinLab session was found for the previous 14 days and Codex
+  logs are not parsed. A task run there needs a hand-made row.
+- A wait on the delivery helper counts as review even if CI is also running
+  during it.
+- Wall time includes time waiting for the owner; choose `--since` and `--until`
+  to match the definition, and note long idle gaps.
+
+Check on PR #272 (window 2026-12-04T15:26Z to 16:12Z, 46.0 min): CI background
+wait 14.2 min, matching the roughly 14 min reported by that session; build, test
+and CI blocked 12% foreground only, 44% estimated, 50% upper bound; review 0.
+This is a check of the script, not one of the 3-5 measured tasks.
+
+| Task | Wall (min) | Blocked: low / estimated / high | Review (min) | Notes |
+|---|---|---|---|---|
+
+After 3-5 rows, choose P2-P4 from the largest item, record the decision here and
+delete the script.
 
 ## Session timing context
 
 Foreground command time in local Claude Code SpinLab sessions over the 14 days
-before 2026-12-05 (Codex excluded, overlaps not removed, so not a blocked-time
-fraction): remote CI or review waits 226 min, full `swift test` 105 min,
+before 2026-12-05 (no local Codex SpinLab session found, overlaps not removed, so
+not a blocked-time fraction): remote CI or review waits 226 min, full `swift test` 105 min,
 filtered tests 63 min, registered delivery checks 49 min, `swift build` 44 min,
 app build/install 19 min. The analysis script is not kept, so these figures are
 context only and cannot be reproduced from this repository.
