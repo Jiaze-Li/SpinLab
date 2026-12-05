@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:35:33.760Z",
+  "updatedAt": "2026-12-05T11:37:33.163Z",
   "task": {
     "id": "fix/mobile-new-sample-persistence",
     "branch": "fix/mobile-new-sample-persistence",
     "title": "fix/mobile-new-sample-persistence",
     "task": "Development branch: fix/mobile-new-sample-persistence",
     "started": "2026-12-05T18:57:03+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Lock form immediately on submit and block draft writes while confirming",
     "next": "Authorize merge of PR 283 (bot READY, all CI & E2E passed)",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 283,
-      "state": "open",
+      "state": "closed",
       "title": "fix(mobile): preserve New Sample parameters and drafts, compact receipts",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/283",
-      "merged": false,
-      "updatedAt": "2026-12-05T11:27:19Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T11:37:24Z",
+      "closedAt": "2026-12-05T11:37:24Z",
+      "updatedAt": "2026-12-05T11:37:24Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T11:37:24Z",
+    "outcome": "Merged"
   }
 }
