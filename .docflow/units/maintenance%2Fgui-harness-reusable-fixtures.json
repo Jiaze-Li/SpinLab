@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:29:39.325Z",
+  "updatedAt": "2026-12-05T13:52:25.656Z",
   "task": {
     "id": "maintenance/gui-harness-reusable-fixtures",
     "branch": "maintenance/gui-harness-reusable-fixtures",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/gui-harness-reusable-fixtures",
     "started": "2026-12-05T20:54:53+08:00",
     "status": "In progress",
-    "current": "Harden GUI validation path safety, per-run fixture isolation, selftest checks, and RT assertions",
+    "current": "Match exact Workbench search count text 'Found 1 file(s).' in rt_workflow_flow",
     "next": "Wait for PR #291 merge, merge main into PR #290, then run final exact-HEAD GUI and test acceptance",
     "history": [
       {
@@ -26,6 +26,26 @@
       {
         "at": "2026-12-05T21:29:17+08:00",
         "text": "Verify Library New Sample sheet and Rules Book readiness in library_preset_flow"
+      },
+      {
+        "at": "2026-12-05T21:31:43+08:00",
+        "text": "Harden GUI validation path safety, per-run fixture isolation, selftest checks, and RT assertions"
+      },
+      {
+        "at": "2026-12-05T21:43:33+08:00",
+        "text": "Tighten workspace task-id/lock guard, sidecar containment, and RT artifact verification"
+      },
+      {
+        "at": "2026-12-05T21:43:38+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into maintenance/gui-harness-reusable-fixtures"
+      },
+      {
+        "at": "2026-12-05T21:45:30+08:00",
+        "text": "Bump AppVersion to v6.20.4 above merged #291"
+      },
+      {
+        "at": "2026-12-05T21:46:16+08:00",
+        "text": "Check Clear Plot state and library/_spinlab/analysis_packs/RT pack persistence"
       }
     ],
     "commits": [
@@ -58,6 +78,36 @@
         "branch": "maintenance/gui-harness-reusable-fixtures",
         "timestamp": "2026-12-05T21:29:17+08:00",
         "message": "Harden GUI validation path safety, per-run fixture isolation, selftest checks, and RT assertions"
+      },
+      {
+        "sha": "94b9256638e27180451b44e0c8bee4048a92c5f4",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:31:43+08:00",
+        "message": "Tighten workspace task-id/lock guard, sidecar containment, and RT artifact verification"
+      },
+      {
+        "sha": "8c8f822cfdc576df5e87137c00c82cd0a34d6fc3",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:43:33+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into maintenance/gui-harness-reusable-fixtures"
+      },
+      {
+        "sha": "183451d070adbc8a36d843b8b6fde12693d12ad7",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:43:38+08:00",
+        "message": "Bump AppVersion to v6.20.4 above merged #291"
+      },
+      {
+        "sha": "80c9f5abfec02e36113beace64c448fe36e5c34b",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:45:30+08:00",
+        "message": "Check Clear Plot state and library/_spinlab/analysis_packs/RT pack persistence"
+      },
+      {
+        "sha": "fc66e425a919b09491382dd0e6bfc5be47476e82",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:46:16+08:00",
+        "message": "Match exact Workbench search count text 'Found 1 file(s).' in rt_workflow_flow"
       }
     ],
     "pr": {
