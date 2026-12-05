@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T02:16:20.949Z",
+  "updatedAt": "2026-12-05T02:32:51.853Z",
   "task": {
     "id": "design/ci-performance-followup",
     "branch": "design/ci-performance-followup",
     "title": "design/ci-performance-followup",
     "task": "Development branch: design/ci-performance-followup",
     "started": "2026-12-05T00:11:31+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Note that chained test and CI waits need a manual judgement",
     "next": "验收后合并两条提速做法，然后在接下来三到五个任务上记录阻塞时间，再决定下一步优化。",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 273,
-      "state": "open",
+      "state": "closed",
       "title": "docs: record compile performance findings and adopt two faster working practices",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/273",
-      "merged": false,
-      "updatedAt": "2026-12-05T02:16:10Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T02:32:37Z",
+      "closedAt": "2026-12-05T02:32:37Z",
+      "updatedAt": "2026-12-05T02:32:37Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T02:32:37Z",
+    "outcome": "Merged"
   }
 }
