@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T15:23:10.083Z",
+  "updatedAt": "2026-12-05T15:23:13.972Z",
   "task": {
     "id": "maintenance/stabilize-recent-flaky-tests",
     "branch": "maintenance/stabilize-recent-flaky-tests",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T21:35:55+08:00",
     "status": "In progress",
     "current": "Release the test stability fixes as patch version 6.21.1",
-    "next": "",
+    "next": "验收 PR 292 的偶发测试修复，通过后开始 review。",
     "history": [
       {
         "at": "2026-12-05T22:17:06+08:00",
