@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:24:05.157Z",
+  "updatedAt": "2026-12-05T12:28:54.927Z",
   "task": {
     "id": "research/delivery-performance-critical-path",
     "branch": "research/delivery-performance-critical-path",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T20:12:53+08:00",
     "status": "In progress",
     "current": "docs: add end-to-end delivery performance audit and optimization roadmap",
-    "next": "Review the end-to-end delivery performance audit and choose Priority 1 and Priority 2 optimization directions.",
+    "next": "Accept PR #287 and authorize follow-up PRs for A (TESTING_STRATEGY alignment) and P2 (GUI validation presets).",
     "history": [
       {
         "at": "2026-12-05T20:23:05+08:00",
