@@ -59,6 +59,20 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
     var titleDataTokens: [String: String] { _titleTokens }
 
+    // MARK: - Standard (V2) inputs and formal Plot
+
+    /// What the last successful run read from the Library (nil for V1 or mixed input).
+    private(set) var analysisCapture: XYCurvesAnalysisCapture?
+    /// The Plot the user explicitly opened from the Library; dropped when the data it was made from changes.
+    var openedFormalPlotTarget: FormalPlotReplaceTarget?
+    var isSavingFormalPlot: Bool = false
+    @ObservationIgnored var pendingFormalPlotSave: (fingerprint: String, operationID: String)?
+    /// True while a redraw is in flight; a Plot is never saved from a figure older than the controls.
+    private(set) var isDisplayRendering: Bool = false
+    /// Test seam: how a standard selection is read. Default: the Library's single input seam.
+    @ObservationIgnored var standardResolverFactory: ((String) -> AnalyzeRTWorkflowUseCase.StandardResolver)?
+    var formalPlotSampleNames: [String] { cachedSampleKeys }
+
     // MARK: - Context from WorkbenchFeatureStore
 
     var lastLibraryRootPath: String = ""
@@ -169,6 +183,9 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         warningLog.clear()
         activePackID = nil
         persistenceOutcome = nil
+        analysisCapture = nil
+        openedFormalPlotTarget = nil
+        isDisplayRendering = false
         relatedChartsTask?.cancel()
         relatedChartsTask = nil
         relatedChartsGrouped = [:]
@@ -211,12 +228,14 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
         _renderRevision &+= 1
         let revision = _renderRevision
+        isDisplayRendering = true
 
         Task.detached(priority: .userInitiated) { [weak self] in
             let output = try? WorkbenchRenderPipeline.render(input)
             await MainActor.run { [weak self] in
                 guard let self, self._renderRevision == revision else { return }
                 guard let output else { return }
+                self.isDisplayRendering = false
                 self.tabs.applyPipelineOutput(output, displayPayload: displayPayload, manifestPayload: manifestPayload, for: tab)
             }
         }
@@ -359,6 +378,8 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackResult = RTPackResult
 
     var packWorkflowID: String { workflowID }
+    /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold series, not Library identity).
+    var packSupported: Bool { analysisCapture == nil }
     var packInputFiles: [String] { cachedInputFiles }
     var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { !rtResults.isEmpty }
@@ -378,6 +399,8 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
                          seedSelection: @escaping (Set<String>, [WorkflowMeasurementSearchHit]) -> Void) {
         packRestoreErrorMessage = nil
         // Restore display settings
+        analysisCapture = nil
+        openedFormalPlotTarget = nil
         tabs.activeTab = .rtCurve
         titleTemplate = config.titleTemplate
         minGapFraction = config.minGapFraction
@@ -471,7 +494,7 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
     // MARK: - Private helpers
 
     private func _sortedSelectedHits(_ hits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
-        hits.sorted { $0.measurementFilePath < $1.measurementFilePath }
+        hits.sorted { ($0.measurementFilePath, $0.id) < ($1.measurementFilePath, $1.id) }
     }
 
     private func _runAnalysis(selectedHits: [WorkflowMeasurementSearchHit]) {
@@ -494,6 +517,12 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
         saveMessage = nil
         warningLog.clear()
         activePackID = nil
+        analysisCapture = nil
+        isDisplayRendering = false
+
+        let capturedRoot = lastLibraryRootPath
+        let resolver = standardResolverFactory?(capturedRoot) ?? AnalyzeRTWorkflowUseCase.libraryResolver(rootPath: capturedRoot)
+        let hasStandardInput = selectedHits.contains { $0.inputRef != nil }
 
         let capturedTitleTokens = _titleTokens
         let capturedTemplate = titleTemplate
@@ -504,14 +533,16 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
         analysisTask = Task { [weak self] in
             guard let self else { return }
 
+            // The resolver is called from this one detached task only.
+            nonisolated(unsafe) let read = resolver
             let results: [RTAnalysisResult] = await Task.detached(priority: .userInitiated) { [selectedHits, capturedNumericDisplay, capturedWorkflowID] in
                 let useCase = AnalyzeRTWorkflowUseCase()
-                return selectedHits.map { hit in
-                    useCase.execute(
-                        hit: hit,
-                        workflowID: capturedWorkflowID,
-                        numericDisplay: capturedNumericDisplay[hit.sampleKey] ?? [:]
-                    )
+                return selectedHits.flatMap { hit -> [RTAnalysisResult] in
+                    let numeric = capturedNumericDisplay[hit.sampleKey] ?? [:]
+                    guard hit.inputRef != nil else {
+                        return [useCase.execute(hit: hit, workflowID: capturedWorkflowID, numericDisplay: numeric)]
+                    }
+                    return useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, numericDisplay: numeric, resolve: read)
                 }
             }.value
 
@@ -528,12 +559,16 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
             let emptyCount = results.count - nonEmpty.count
 
             self.rtResults = results
-            self.cachedInputFiles = selectedHits.map { $0.measurementFilePath }
+            self.cachedInputFiles = selectedHits.map { $0.inputRef?.stableID ?? $0.measurementFilePath }
             var seen = Set<String>()
             self.cachedSampleKeys = selectedHits.compactMap { seen.insert($0.sampleKey).inserted ? $0.sampleKey : nil }
 
             if nonEmpty.isEmpty {
-                self.analysisMessage = "No data found in selected RT files."
+                // A standard run that read nothing must not leave an earlier figure looking like its result.
+                if hasStandardInput { self.tabs.clearOutputs() }
+                self.analysisMessage = hasStandardInput
+                    ? "No RT curve could be read: " + (results.flatMap(\.warnings).first ?? "no data")
+                    : "No data found in selected RT files."
                 self.isAnalyzing = false
                 return
             }
@@ -579,6 +614,15 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
             if let output = pipelineOutput {
                 self.tabs.applyPipelineOutput(output, displayPayload: displayPayload, manifestPayload: manifestPayload, for: tab,
                                               policy: .clearDisplayOverridesIfSourceChanged)
+                self.analysisCapture = Self.makeCapture(results: nonEmpty, payload: manifestPayload, libraryRootPath: capturedRoot)
+                // Opening a different set of data or channels ends the explicit replace target.
+                if let opened = self.openedFormalPlotTarget,
+                   Set(self.analysisCapture?.inputs.map { PlotInputKey(datasetID: $0.datasetID, channelID: $0.channelID) } ?? []) != Set(opened.expectedInputs) {
+                    self.openedFormalPlotTarget = nil
+                }
+            } else if hasStandardInput {
+                self.tabs.clearOutputs()
+                self.analysisMessage = "The RT figure could not be drawn."
             }
 
             self.commitRunTrace()

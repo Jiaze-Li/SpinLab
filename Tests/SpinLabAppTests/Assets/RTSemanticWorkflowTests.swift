@@ -1,0 +1,171 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+
+/// Task 11 P2b AC3/AC4: RT on standard Datasets — one semantic read for DAT and LVM, channel isolation,
+/// refusals, and the formal Plot lifecycle. Isolated synthetic Libraries only.
+@Suite("RT semantic workflow")
+@MainActor
+struct RTSemanticWorkflowTests {
+    typealias P = P2a
+    typealias F = RTFixtures
+
+    struct Env {
+        let base: P2a.Env
+        let lease: LibraryWriteLease
+        let lockDir: URL
+    }
+
+    private func makeEnv() throws -> Env {
+        let base = try F.makeEnv()
+        let lockDir = FileManager.default.temporaryDirectory.appending(path: "rtlease_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let lease = LibraryWriteLease(lockDirectory: lockDir)
+        #expect(lease.acquire(rootURL: base.root) == .writable)
+        base.service.writeLease = lease
+        return Env(base: base, lease: lease, lockDir: lockDir)
+    }
+
+    private func cleanup(_ e: Env) {
+        e.lease.release()
+        try? FileManager.default.removeItem(at: e.lockDir)
+        P.cleanup(e.base)
+    }
+
+    private func dataset(_ e: Env, name: String, bytes: Data, channels: [String]?) throws -> String {
+        let source = try P.ingest(e.base, name: name, bytes: bytes, channels: channels)
+        return try #require(try P.standardize(e.base, source, name: name).datasetIDs.first)
+    }
+
+    private func hit(_ e: Env, _ datasetID: String) throws -> WorkflowMeasurementSearchHit {
+        let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: e.base.root, libraryAccess: e.base.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        )
+        return try #require(hits.first { $0.id == datasetID })
+    }
+
+    private func analyze(_ e: Env, _ hit: WorkflowMeasurementSearchHit) -> [RTAnalysisResult] {
+        AnalyzeRTWorkflowUseCase().executeStandard(
+            hit: hit, workflowID: "rt", resolve: AnalyzeRTWorkflowUseCase.libraryResolver(rootPath: e.base.root.path)
+        )
+    }
+
+    private func run(_ store: RTWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
+            workflowID: "rt", queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
+            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        ))
+        for _ in 0..<500 where store.isAnalyzing || store.isDisplayRendering { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!store.isAnalyzing)
+    }
+
+    @Test("DAT (current reversal) and LVM (1ω) give the same sorted Rxx(T) through one semantic read, without the path")
+    func datAndLVM() throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let dat = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
+        let lvm = try dataset(e, name: "smp_RT.lvm", bytes: F.lvm(), channels: nil)
+        let a = analyze(e, try hit(e, dat)), b = analyze(e, try hit(e, lvm))
+        #expect(a.count == 1 && b.count == 1)
+        #expect(a[0].temperatureK == [10, 150, 300] && a[0].rxx == [45.25, 80, 120.5])
+        #expect(b[0].temperatureK == a[0].temperatureK && b[0].rxx == a[0].rxx)
+        #expect(a[0].standardInput?.harmonic == "dc" && b[0].standardInput?.harmonic == "1ω")
+        #expect(a[0].channelID == "ch2" && b[0].channelID == "file")
+        #expect(a[0].sourceFilePath == dat && a[0].standardInput?.sampleUID == e.base.s.uidA)
+    }
+
+    @Test("Each confirmed bridge is its own curve; no channel, a foreign channel, an unmapped file or a path read nothing")
+    func channelsAndRefusals() throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let two = try dataset(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1", "ch3"])
+        var selected = try hit(e, two)
+        let results = analyze(e, selected)
+        #expect(results.map(\.channelID) == ["ch1", "ch3"] && results[1].rxx == [8, 9, 7])
+        let payload = try #require(RTPlotRenderer().makePayload(results: results))
+        #expect(Set(payload.series.compactMap { $0.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] }).count == 2)
+
+        selected.channels = ["ch2"]
+        #expect(analyze(e, selected).allSatisfy { $0.rxx.isEmpty && !$0.warnings.isEmpty })
+        selected.channels = []
+        #expect(analyze(e, selected).allSatisfy { $0.rxx.isEmpty && !$0.warnings.isEmpty })
+        // The path entry never reads a standard hit.
+        #expect(AnalyzeRTWorkflowUseCase().execute(hit: try hit(e, two), workflowID: "rt").rxx.isEmpty)
+    }
+
+    @Test("A Dataset without a mapping snapshot is refused with the next step, never read by column position")
+    func unmapped() throws {
+        let base = try F.makeEnv(enabled: []); defer { P.cleanup(base) }
+        let e = Env(base: base, lease: LibraryWriteLease(lockDirectory: base.root), lockDir: base.root)
+        let id = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
+        let results = analyze(e, try hit(e, id))
+        #expect(results.allSatisfy { $0.rxx.isEmpty })
+        #expect(results.first?.warnings.first?.contains("Correct Data") == true)
+    }
+
+    @Test("Analyze, save a formal Plot, reopen it from the Library and export from the stored curves")
+    func formalPlot() async throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let dat = try dataset(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1", "ch3"])
+        let lvm = try dataset(e, name: "smp_RT.lvm", bytes: F.lvm(), channels: nil)
+        let store = RTWorkspaceStore(workflowID: "rt")
+        store.lastLibraryRootPath = e.base.root.path
+        try await run(store, [try hit(e, dat), try hit(e, lvm)])
+        let capture = try #require(store.analysisCapture)
+        #expect(capture.inputs.count == 3 && capture.bindings.count == 3 && !store.packSupported)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true) == nil)
+
+        store.saveFormalPlot(mode: .new, currentRootURL: e.base.root, service: e.base.service)
+        for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
+        let row = try #require(try e.base.service.listPlots(rootURL: e.base.root).first, "\(store.saveMessage ?? "")")
+        #expect(row.record.format == XYCurvesPlotCodec.format && row.inputs.count == 3 && row.record.liveState == "current")
+
+        let summary = try #require(try FormalPlotLibrary(service: e.base.service).summaries(rootURL: e.base.root).first)
+        #expect(summary.workflowLabel == "RT")
+        let stored = try XYCurvesPlotCodec.decode(files: try e.base.service.loadPlot(plotID: row.record.id, rootURL: e.base.root).files)
+        #expect(stored.manifest.workflowID == "rt" && stored.manifest.science.fieldUnit == nil)
+        let output = try XYCurvesPlotCodec.render(stored: stored, styleDefaults: [:])
+        #expect(!output.pdfData.isEmpty && !output.imageData.isEmpty)
+
+        let reopened = RTWorkspaceStore(workflowID: "rt")
+        let target = try #require(store.openedFormalPlot)
+        reopened.prepareToOpenFormalPlot(manifest: stored.manifest, target: target, libraryRootPath: e.base.root.path)
+        try await run(reopened, [try hit(e, dat), try hit(e, lvm)])
+        #expect(reopened.openedFormalPlot?.plotID == row.record.id)
+        let again = try #require(reopened.tabs.activeManifestPayload)
+        #expect(again.series.map(\.y) == stored.series.map(\.y))
+
+        // Different data ends the replace target.
+        try await run(reopened, [try hit(e, lvm)])
+        #expect(reopened.openedFormalPlot == nil)
+
+        // Correcting the data later marks the Live Plot stale and leaves its curves alone.
+        let source = try e.base.service.listMeasurementCatalog(rootURL: e.base.root).datasets.first { $0.datasetID == dat }
+        let state = try e.base.service.datasetCorrectionState(sourceID: try #require(source).sourceID, rootURL: e.base.root)
+        let profile = try #require(state.profiles.first { $0.id == "rt_ppms_resistivity" })
+        _ = try e.base.service.correctSourceAndReviseDataset(
+            DatasetCorrectionRequest(
+                sourceID: try #require(source).sourceID, datasetID: dat, sampleUID: state.sampleUID, expectedRevision: state.revision,
+                expectedContextDigest: state.contextDigest, effectiveChannels: [EffectiveChannel(id: "ch1"), EffectiveChannel(id: "ch2")],
+                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
+            ),
+            adapter: try #require(P.adapter(for: "two_RT.dat") as? any MeasurementTableLoadingAdapter),
+            operationID: "rt-fix", rootURL: e.base.root
+        )
+        #expect(try e.base.service.listPlots(rootURL: e.base.root)[0].record.liveState == "stale")
+        let kept = try XYCurvesPlotCodec.decode(files: try e.base.service.loadPlot(plotID: row.record.id, rootURL: e.base.root).files)
+        #expect(kept.series.map(\.y) == stored.series.map(\.y))
+    }
+
+    @Test("A standard run that reads nothing leaves no figure and nothing to save")
+    func failedRunKeepsNoFigure() async throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let id = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
+        var selected = try hit(e, id)
+        let store = RTWorkspaceStore(workflowID: "rt")
+        store.lastLibraryRootPath = e.base.root.path
+        try await run(store, [selected])
+        #expect(store.tabs.activeImageData != nil && store.analysisCapture != nil)
+        selected.channels = []
+        try await run(store, [selected])
+        #expect(store.tabs.activeImageData == nil && store.analysisCapture == nil)
+        #expect(store.analysisMessage?.contains("channel") == true)
+    }
+}
