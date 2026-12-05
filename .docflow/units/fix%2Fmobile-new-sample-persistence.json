@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:24:19.898Z",
+  "updatedAt": "2026-12-05T11:24:23.902Z",
   "task": {
     "id": "fix/mobile-new-sample-persistence",
     "branch": "fix/mobile-new-sample-persistence",
@@ -46,7 +46,7 @@
       "title": "fix(mobile): preserve New Sample parameters and drafts, compact receipts",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/283",
       "merged": false,
-      "updatedAt": "2026-12-05T11:17:48Z"
+      "updatedAt": "2026-12-05T11:24:11Z"
     },
     "completed": null,
     "outcome": null
