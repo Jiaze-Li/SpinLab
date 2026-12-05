@@ -1,41 +1,169 @@
-# CI performance follow-up — PR #272 evidence
+# Compile performance follow-up (local and CI)
 
-Date: 2026-12-05 (Singapore). Investigation brief; no product, CI or acceptance behavior is changed by this document.
+Date: 2026-12-05 (Singapore). Dated measurements and decisions, not a current
+performance guarantee or a task tracker. Extends the
+[Testing Strategy](../TESTING_STRATEGY.md) and the
+[2026-12-04 baseline](README.md).
 
-## Objective and scope
+## Scope and owner decisions
 
-Extend the existing [Testing Strategy](../TESTING_STRATEGY.md) and [dated baseline](README.md), not a second delivery policy or debt tracker. The goal is to reduce the time a real SpinLab task is blocked by CI, without reducing assurance. The owner authorized opening a separate Draft PR for this investigation and optimization; implementation choices remain subject to the findings and review.
+The task started as a remote CI latency investigation prompted by
+[PR #272](https://github.com/Jiaze-Li/SpinLab/pull/272). The owner widened it to
+compile performance shared by local work and CI, without widening the
+implementation:
 
-PR #266 already introduced timestamp-aware SwiftPM caching, removed duplicate scans, and skipped expensive work for docs-only PRs. Do not redo those changes. PR #272 is independent and must not be modified by this work.
+| Direction | Decision |
+|---|---|
+| `swift build` as the compile check while editing | Adopt; never replaces targeted tests or full closeout |
+| Remote CI in parallel with GUI acceptance | Adopt |
+| Test-module compile bottleneck | Investigate with temporary-directory prototypes (time box 1-2 h) |
+| Switching the build backend | Drop: no measured gain |
+| Further CI cache tuning | Drop: no evidence of gain |
+| Large module restructuring | Not now; separate task and decision if justified |
 
-## Observed baseline
+The blocked-time target (below 20% of task elapsed time) stays, but is not a
+merge gate for this work. It has not been shown that the adopted practices reach it.
 
-- [PR #272](https://github.com/Jiaze-Li/SpinLab/pull/272), head `8788c757c0d4a1374c6f3533d0b4301d138d855b`, tested merge commit `9bbcf08099b7b2037983de013a7031c9212a4231`.
-- [Controls Contract job 145168609780](https://github.com/Jiaze-Li/SpinLab/actions/runs/47369603766/job/145168609780), hosted macOS ARM64, 2026-12-04 UTC.
-- [Rule Drift job](https://github.com/Jiaze-Li/SpinLab/actions/runs/47369603552/job/145168608201) started at 15:52:26; Controls Contract started at 15:57:27, ended at 16:06:39. About five minutes of relative start delay plus 9m13s of job execution. Actual queued duration must be recovered from Actions metadata; relative job-start delay is only a proxy.
-- Restored fallback build cache (~357 MB), then restored timestamps of 1400/1426 tracked files. This does not establish effective reuse of compiled outputs.
-- Guard self-test: ~31 s; real-tree scan: ~38 s.
-- SwiftPM build: 404.38 s; 1072 compile-log entries, not necessarily 1072 distinct files. Actual selected Swift Testing execution: 126 tests / 11 suites, 19.003 s. Cache saved successfully.
-- The current [workflow](https://github.com/Jiaze-Li/SpinLab/blob/8788c757c0d4a1374c6f3533d0b4301d138d855b/.github/workflows/controls-contract-guard.yml) and [package definition](https://github.com/Jiaze-Li/SpinLab/blob/8788c757c0d4a1374c6f3533d0b4301d138d855b/Package.swift) show one app target and one test target. Filtering tests does not restrict the compilation dependency graph.
-- [PR #266](https://github.com/Jiaze-Li/SpinLab/pull/266) showed an identical-revision cache rerun with zero compile entries and a 23 s build, versus 463 s on its first run. It explicitly left changed-source performance unmeasured. #272 confirms that a fallback cache restore can still accompany substantial compilation.
-- Worker reported 41 min task wall time, ~14 min waiting on remote CI and ~6 min GUI acceptance. These are session estimates, not a measured overlap trace; do not infer a causal savings claim from them.
+Unchanged: required check names and semantics, guard self-tests, real-tree
+scans, test coverage, local closeout rules, the scheduled no-build-cache run,
+isolation from real Library and Rules Book data. No product, package, workflow
+or cache change is made here.
 
-Hypotheses to distinguish: source/module dependency invalidation, fallback-cache provenance/scope, toolchain and build-path compatibility, runner scheduling/load, and remaining workflow overhead. No root cause has yet been established for the widespread recompilation.
+## CI starting point (PR #272)
 
-## Investigation and decision sequence
+- [Controls Contract job](https://github.com/Jiaze-Li/SpinLab/actions/runs/47369603766/job/145168609780):
+  queued 5 min 04 s (job creation to start), ran 9 min 16 s.
+- Fallback cache restored (about 357 MB), timestamps restored for 1400/1426
+  files; the build still took 404.38 s with 1072 compile-log entries (622 app,
+  450 test). The 126 selected tests ran in 19.0 s.
+- Queue delay across 32 recent successful Controls Contract runs was bimodal:
+  27 started in 2-7 s, 5 waited about 5 or 10 minutes, including jobs that then
+  ran for seconds. Cause not established.
+- Repository caches totalled about 10.4 GB, above the default 10 GB quota. No
+  inspected run missed its cache because of this.
 
-1. **Historical baseline.** Inspect the latest approximately 20 eligible PRs (separate code vs docs/CI-only; record skipped/canceled/failed runs and retry attempts rather than treating them as successes). For each representative Controls Contract attempt record PR, head/merge SHA, workflow/run/job IDs, event, queue and start/completion times, runner/toolchain, exact vs fallback vs miss, source timestamp restoration, compile count/time, guard and test durations, result, and evidence links. Report median and p90 with sample sizes, missing data, and queue separated from execution. Distinguish pre-/post-#266; if the recent post-change population is small, report it as such. Compare other required checks and main/scheduled runs separately, not by mixing populations.
-2. **Delivery overlap, lowest complexity.** Evaluate pushing a stable Draft head after required local checks while isolated GUI verification and evidence preparation proceed concurrently. Preserve Deliver as the owner of common workflow; propose any cross-project workflow change there separately. Final acceptance must bind CI, local checks and UI evidence to the same effective revision; if UI fixes change it, invalidate affected evidence and rerun required checks. No ready/merge transition before required acceptance; do not silently waive a failed check.
-3. **Cache/compilation experiments.** Reproduce unchanged-revision warm, cold, realistic small app edit and test-only edit on the same toolchain and comparable runner class; compare effective compilation and total time with and without the proposed change. Record cache origin and dependency invalidation; investigate why #272 recompiled so much despite restored timestamps. Prefer minimal cache or incremental-build improvements over architectural changes. Never treat timestamp restoration or cache presence alone as proof that outputs are valid. Include changed, added, removed, renamed inputs, package/config/toolchain changes, missing/corrupt cache and unsafe cache provenance in correctness tests where relevant.
-4. **Other opportunities.** Audit whether static-only Guard jobs need macOS/Xcode; examine conservative path classification for heavyweight work only after proving transitive coverage and testing false-negative cases. Compare provider queue variability, any duplicated work, and CI cost before choosing infrastructure. Keep required status checks reporting explicit results for every relevant PR. Default to running checks for unknown changes. Do not assume a Library-only change cannot affect Workbench.
-5. **Decision gate.** Compare measurable gain, maintenance complexity and correctness risk. Implement only evidence-backed, narrowly scoped optimizations; if broad target splitting, dedicated runners, policy changes or reduced test/check coverage appear necessary, present alternatives and obtain a separate decision before implementing. A self-hosted runner is not a default solution; isolation from personal files, production data and untrusted PR code is mandatory. No paid infrastructure or secret changes are authorized here.
+## Local results
 
-## Acceptance and non-goals
+Mac, 8 cores, Swift 6.4.2 (CI used 6.3.3). All experiments ran in clones under a
+temporary directory. Base `7c9f6345` (the revision of the restored CI cache),
+changed revision `9bbcf080` (the tested merge commit of #272). Load varied
+between sessions; compare numbers only within a table.
 
-- Preserve existing required-check names/semantics, guard self-tests, real-tree contract scans, selected PR test coverage, full local closeout when required by Testing Strategy, and clean scheduled backstop. No weakening assertions, hiding failures, reusing stale evidence or touching real Library/Rules Book. Any changed execution strategy must demonstrably retain equivalent verification; unknown impact runs the full relevant check.
-- Show before/after results for representative changed-code PRs, not just an identical-head rerun. Distinguish job execution, queue latency and user/worker blocked wall time; report overlapping intervals without double counting, as in Testing Strategy.
-- Proposed research target: routine code PR end-to-end remote CI median around or below 5 min where practical; report p90 and queue separately. This is not a hard merge gate or an unconditional SLA. Existing blocked-time targets (<20%, longer-term <10%) remain the project-level metric.
-- Deliver a short evidence table, causal diagnosis (with uncertainty), chosen minimal change or explicit no-change decision, validation and rollback plan. Keep the scheduled no-build-cache verification and compare against clean builds when cache behavior changes.
-- For docs/CI-only changes follow existing no-release and closeout rules. Do not bump app version or rebuild/reinstall the app just for this investigation.
-- No speculative package-wide refactor, new monitoring service, reduced test counts, or changes to #272. This document records evidence and task scope, not technical-debt lifecycle status; use the canonical shared board when an existing debt is actually updated/resolved.
+### The cache and the build backend are not the main cause
 
+- The deprecated `native` backend (the one CI used) reproduced exactly 622 app +
+  450 test compile entries locally, both building in place and after a CI-like
+  fresh checkout with restored cache and timestamps.
+- Default `swiftbuild` backend against `native`, rebuilding the #272 change,
+  alternating, two rounds at load 15-19: 103.7 s and 104.8 s against 98.4 s and
+  99.7 s.
+- With `swiftbuild`, a freshly checked-out unchanged revision with restored
+  cache and timestamps rebuilt in 2 s.
+- **Measurement trap:** counting rewritten object files under `swiftbuild`
+  showed only 27-28 app and 18 test objects, which wrongly looked far more
+  incremental. About 570-580 app and 253 test dependency files were rewritten.
+  Compare wall time.
+
+### Edit-rebuild cost (`swiftbuild`, two rounds, machine initially idle)
+
+| Edit in one app file | `swift build` | `swift build --build-tests` | `swift test --filter` (one suite) |
+|---|---|---|---|
+| Change inside a private function body | 11.8-12.9 s | 13.1-14.0 s | 17.5-18.5 s |
+| Add a private top-level function | 14.0-18.6 s | 66.6-70.7 s | 73.7-74.4 s |
+
+### Why a new declaration costs about a minute more
+
+Compiler statistics (`-stats-output-dir`) on one run of each edit:
+
+- Body edit: the app's `.swiftmodule` was byte-identical and no test-module
+  compiler process started.
+- New private function: the `.swiftmodule` changed, and the test module was
+  processed again. Primary source lines across its compile processes summed to
+  117,324, which is the whole test tree (the app side compiled 35,002 lines).
+- Test compile processes summed to 334-365 s of process wall time across 8
+  cores; module emission took 38-43 s in one process, in parallel with them.
+- In the test compile processes, type checking took 245 s of the summed time
+  (expressions 150 s, declarations 89 s; timers nest).
+
+Inference, not verified: `@testable import` makes every test file depend on the
+whole app module file, so any change to it invalidates all of them. The driver's
+own invalidation reason was not captured. How much Swift Testing macros
+(4,322 `@Test`, 13,030 `#expect`) contribute to type checking was not measured.
+
+## Prototype: a second, small test target
+
+Three self-contained test files moved to a new target `ProbeTests` in the
+temporary clone.
+
+| Route after adding a private app function | Time |
+|---|---|
+| One test target, `swift test --filter` (load 16-20) | 81.3 s, 78.0 s |
+| Two test targets, `swift test --filter` (load 23-28) | 79.8 s, 79.6 s (one earlier outlier 105.8 s) |
+| Two targets, `swift build --product ProbeTests` | 18.6-19.8 s |
+| ... then `swift test --skip-build --filter` | 1.4-1.5 s |
+
+- A second target alone gives nothing: `swift test` builds every test target.
+- Building only the small product, then running without building, took about
+  21 s instead of about 74 s. A deliberately failing assertion on new app code
+  failed through this route and passed after the fix, with both `--product` and
+  `--target`.
+- **Stale-binary trap:** when the small target failed to compile,
+  `swift test --skip-build` still reported 15 passing tests from the older
+  bundle. Any wrapper must stop on build failure and must not let the filter
+  match tests in a target it did not rebuild.
+- Real groups are not free to move: `Tests/SpinLabAppTests/Assets` (21 files,
+  about 6,500 lines) does not compile alone because it uses `V2Fixture` and
+  `LibraryWriteLeaseTests` defined elsewhere. Shared test support would have to
+  be extracted first. 47 test files use the shared Rules helpers.
+
+Not verified: a full `swift test` with two targets (including process-level
+global state and write leases), CI behaviour with two targets, Swift 6.3.3,
+which test group would repay a split, and end-to-end effect on a real task.
+
+## Recommendation (needs a separate decision)
+
+There is a real opportunity: a pilot that moves one actively edited test group,
+with its shared support, into its own target and adds a safe build-then-run
+script. Before adopting it, require: unchanged total test count, passing full
+`swift test`, unchanged CI selection, no stale-binary path, and a before/after
+measurement on a real task. Stop if extracting the shared support turns into
+broad restructuring. Nothing is implemented here.
+
+## Session timing context
+
+Foreground command time in local Claude Code SpinLab sessions over the 14 days
+before 2026-12-05 (Codex excluded, overlaps not removed, so not a blocked-time
+fraction): remote CI or review waits 226 min, full `swift test` 105 min,
+filtered tests 63 min, registered delivery checks 49 min, `swift build` 44 min,
+app build/install 19 min.
+
+## Reproduction
+
+Work in a throwaway clone, wait for other builds, and record load.
+
+```bash
+BASE=7c9f634527c2847a6846c5ebe76074b5778a6434
+CHANGED=9bbcf08099b7b2037983de013a7031c9212a4231   # git fetch origin $CHANGED
+
+# Backend comparison: repeat with and without --build-system native
+git checkout $BASE && swift build --build-tests
+git checkout $CHANGED && time swift build --build-tests
+
+# CI-like checkout: keep .build, recreate every tracked file, restore timestamps
+python3 -I scripts/ci_source_mtimes.py            # after the first build's checkout
+git ls-files -z | xargs -0 rm -f && git checkout -f $CHANGED -- .
+python3 -I scripts/ci_source_mtimes.py && time swift build --build-tests
+
+# Edit probes (build once first)
+F=Sources/SpinLabApp/Library/Assets/LibraryAssetModels.swift
+printf '\nprivate func _probe1() {}\n' >> $F      # new declaration; use a new name each run
+time swift test --filter EnvelopeBackgroundSlope
+
+# Compiler statistics (changing flags forces one full rebuild first)
+swift build --build-tests -Xswiftc -stats-output-dir -Xswiftc /tmp/stats
+
+# Prototype: move DecodedPlotImageCacheTests, PowerLawFitModuleTests and
+# EnvelopeBackgroundSlopeTests to Tests/ProbeTests and add to Package.swift:
+#   .testTarget(name: "ProbeTests", dependencies: ["SpinLabApp"], path: "Tests/ProbeTests")
+swift build --product ProbeTests && swift test --skip-build --filter EnvelopeBackgroundSlope
+```
