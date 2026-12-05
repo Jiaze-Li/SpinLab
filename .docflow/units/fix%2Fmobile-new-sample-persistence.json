@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:17:58.553Z",
+  "updatedAt": "2026-12-05T11:18:07.544Z",
   "task": {
     "id": "fix/mobile-new-sample-persistence",
     "branch": "fix/mobile-new-sample-persistence",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T18:57:03+08:00",
     "status": "In progress",
     "current": "Preserve mobile New Sample drafts and reusable growth parameters, compact applied receipts",
-    "next": "",
+    "next": "Review and accept PR 283 Draft for mobile New Sample persistence and receipt compaction",
     "history": [
       {
         "at": "2026-12-05T19:13:52+08:00",
