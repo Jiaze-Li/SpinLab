@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:56:07.866Z",
+  "updatedAt": "2026-12-05T07:56:18.633Z",
   "task": {
     "id": "maintenance/rule-drift-guard-b5",
     "branch": "maintenance/rule-drift-guard-b5",
@@ -19,7 +19,14 @@
         "message": "docs: scope B5 Rule Drift Guard coverage repair"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 281,
+      "state": "open",
+      "title": "fix(ci): restore Rule Drift Guard coverage (B5)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/281",
+      "merged": false,
+      "updatedAt": "2026-12-05T07:56:09Z"
+    },
     "completed": null,
     "outcome": null
   }
