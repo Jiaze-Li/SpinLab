@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:44:57.161Z",
+  "updatedAt": "2026-12-05T08:05:30.847Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
     "current": "docs(task11-p2b): record confirmed RT measurement conventions",
-    "next": "",
+    "next": "由 Jack 决定是否接受 RT 阶段维持扁平映射配置，然后按既定合同继续实施 RT 接入",
     "history": [
       {
         "at": "2026-12-05T15:44:25+08:00",
