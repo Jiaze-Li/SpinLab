@@ -143,10 +143,40 @@ if preset == "rt":
             sys.exit(1)
 PY
 
-# 4. Headless isolated selftest
-"$HERE/selftest.sh" "$APP" "$SAFE_FX" >/dev/null || {
+# 4. Headless isolated selftest (inspect JSON report for sampleCount and readIssues)
+SELFTEST_OUT=$("$HERE/selftest.sh" "$APP" "$SAFE_FX") || {
   echo "FAIL: isolated selftest failed for $APP on $SAFE_FX" >&2
   exit 1
 }
+
+SELFTEST_OUT="$SELFTEST_OUT" SAFE_FX="$SAFE_FX" PRESET="$PRESET" python3 -I - <<'PY'
+import json, os, sys
+
+raw = os.environ["SELFTEST_OUT"].strip()
+fx = os.environ["SAFE_FX"]
+preset = os.environ["PRESET"]
+
+try:
+    report = json.loads(raw)
+except Exception as e:
+    sys.stderr.write(f"FAIL: selftest returned invalid JSON: {e}\n{raw}\n")
+    sys.exit(1)
+
+expected_lib = os.path.realpath(os.path.join(fx, "library"))
+eff_lib = os.path.realpath(report.get("effectiveRootPath", "")) if report.get("effectiveRootPath") else ""
+if eff_lib != expected_lib:
+    sys.stderr.write(f"FAIL: selftest effectiveRootPath mismatch: got {eff_lib}, expected {expected_lib}\n")
+    sys.exit(1)
+
+issues = report.get("readIssues") or []
+if issues:
+    sys.stderr.write(f"FAIL: selftest reported readIssues: {issues}\n")
+    sys.exit(1)
+
+sample_count = report.get("sampleCount", 0)
+if preset in ("library", "rt") and sample_count < 1:
+    sys.stderr.write(f"FAIL: selftest sampleCount={sample_count} for preset '{preset}' (expected >= 1)\n")
+    sys.exit(1)
+PY
 
 echo "PASS: preflight (cua permissions + no active lock + fixture valid + selftest passed)"

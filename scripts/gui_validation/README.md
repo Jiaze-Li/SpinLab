@@ -19,12 +19,13 @@ Default root: `~/Library/Caches/spinlab-gui-work/<task-id>/` (override via `SPIN
 
 ```zsh
 WORK=$(./scripts/gui_validation/workspace.sh init pr290 --preset rt)
-APP=$(./scripts/gui_validation/build_test_bundle.sh "$WORK/app")
-./scripts/gui_validation/preflight.sh --preset rt "$APP" "$WORK/fixture"
+./scripts/gui_validation/build_test_bundle.sh "$WORK/app" >/dev/null
+APP="$WORK/app/SpinLabGUITest.app"
 
 RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
+./scripts/gui_validation/preflight.sh --preset rt "$APP" "$RUN_DIR/fixture"
 ./scripts/gui_validation/prod_fingerprint.sh > "$RUN_DIR/prod_before.txt"
-./scripts/gui_validation/launch.sh "$APP" "$WORK/fixture" "$RUN_DIR/run.json"
+./scripts/gui_validation/launch.sh "$APP" "$RUN_DIR/fixture" "$RUN_DIR/run.json"
 ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/rt_workflow_flow.js
 ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/library_preset_flow.js
 ./scripts/gui_validation/finish.sh "$RUN_DIR/run.json" "$RUN_DIR/prod_before.txt"

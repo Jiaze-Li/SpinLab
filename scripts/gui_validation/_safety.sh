@@ -14,16 +14,20 @@ gui_val_default_work_root() {
 }
 
 # Validate that <path> is an absolute, non-symlink path that does not equal,
-# sit inside, or contain protected production/repo/home directories.
+# sit inside, or contain protected production/repo/home directories—including
+# all real Library, backup, registry, vault, web repo, and Rules Book paths
+# configured in Application Support (fail-closed if unreadable/corrupt).
 # Prints the resolved canonical path on stdout; exits non-zero on refusal.
 gui_val_assert_safe_dir() {
   local target="$1"
   local repo_root="$2"
-  TARGET="$target" REPO_ROOT="$repo_root" python3 -I - <<'PY'
-import os, sys
+  local here="${0:A:h}"
+  TARGET="$target" REPO_ROOT="$repo_root" HERE="$here" python3 -I - <<'PY'
+import json, os, subprocess, sys
 
 target = os.environ["TARGET"]
 repo_root = os.path.realpath(os.environ["REPO_ROOT"])
+here = os.environ["HERE"]
 
 if not target:
     sys.stderr.write("refuse: empty directory path\n")
@@ -42,7 +46,6 @@ if os.path.islink(norm):
 probe = norm
 while probe and probe != "/":
     if os.path.lexists(probe) and os.path.islink(probe):
-        # Allow macOS standard /tmp -> private/tmp and /var -> private/var
         if probe not in ("/tmp", "/var"):
             sys.stderr.write(f"refuse: symlink in path component: {probe}\n")
             sys.exit(1)
@@ -57,12 +60,67 @@ if real == "/" or real == home_real:
     sys.stderr.write(f"refuse: unsafe root/home path: {real}\n")
     sys.exit(1)
 
+sup = os.path.join(home_real, "Library", "Application Support")
 protected = [
-    os.path.realpath(os.path.expanduser("~/Library/Application Support/SpinLab")),
-    os.path.realpath(os.path.expanduser("~/Library/Application Support/com.spinlab.app")),
+    os.path.realpath(os.path.join(sup, "SpinLab")),
+    os.path.realpath(os.path.join(sup, "com.spinlab.app")),
+    os.path.realpath(os.path.join(home_real, "Library", "Preferences", "com.spinlab.app.plist")),
     os.path.realpath("/Applications/SpinLab.app"),
     repo_root,
 ]
+
+# Fail-closed discovery of all configured production paths (Library Root, backup,
+# registry, Obsidian vault, web repo, Rules Book, bookmarks), matching prod_fingerprint.sh.
+for app_dir in ("SpinLab", "com.spinlab.app"):
+    settings_path = os.path.join(sup, app_dir, "library_settings.json")
+    if os.path.lexists(settings_path):
+        if not os.path.exists(settings_path):
+            sys.stderr.write(f"refuse (fail-closed): dangling settings link: {settings_path}\n")
+            sys.exit(1)
+        try:
+            with open(settings_path, "rb") as fh:
+                d = json.load(fh)
+            assert isinstance(d, dict)
+        except Exception as e:
+            sys.stderr.write(f"refuse (fail-closed): unreadable real settings {settings_path}: {e}\n")
+            sys.exit(1)
+        for k, v in d.items():
+            if k.endswith("BookmarkData") and v is not None:
+                try:
+                    out = subprocess.run(
+                        ["osascript", "-l", "JavaScript", os.path.join(here, "resolve_bookmark.js"), str(v)],
+                        capture_output=True, text=True, timeout=30, check=True,
+                    ).stdout.strip()
+                    if not out.startswith("/"):
+                        raise ValueError(out)
+                    protected.append(os.path.realpath(out))
+                except Exception as e:
+                    sys.stderr.write(f"refuse (fail-closed): unresolvable bookmark {k} in {settings_path}: {e}\n")
+                    sys.exit(1)
+            if k.endswith("Path") and isinstance(v, str) and v:
+                if not os.path.isabs(v):
+                    sys.stderr.write(f"refuse (fail-closed): relative path {k} in {settings_path}\n")
+                    sys.exit(1)
+                protected.append(os.path.realpath(v))
+
+    rules_path = os.path.join(sup, app_dir, "rules_book.json")
+    if os.path.lexists(rules_path):
+        if not os.path.exists(rules_path):
+            sys.stderr.write(f"refuse (fail-closed): dangling rules_book link: {rules_path}\n")
+            sys.exit(1)
+        try:
+            with open(rules_path, "rb") as fh:
+                rd = json.load(fh)
+            assert isinstance(rd, dict)
+        except Exception as e:
+            sys.stderr.write(f"refuse (fail-closed): unreadable real rules_book.json {rules_path}: {e}\n")
+            sys.exit(1)
+        rbp = rd.get("rulesBookPath")
+        if isinstance(rbp, str) and rbp:
+            if not os.path.isabs(rbp):
+                sys.stderr.write(f"refuse (fail-closed): relative rulesBookPath in {rules_path}\n")
+                sys.exit(1)
+            protected.append(os.path.realpath(rbp))
 
 for p in protected:
     if real == p or real.startswith(p + "/") or p.startswith(real + "/"):
