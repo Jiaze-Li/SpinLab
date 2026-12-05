@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T08:03:42.321Z",
+  "updatedAt": "2026-12-05T08:03:53.072Z",
   "task": {
     "id": "maintenance/rule-drift-guard-b5",
     "branch": "maintenance/rule-drift-guard-b5",
@@ -8,15 +8,36 @@
     "task": "Development branch: maintenance/rule-drift-guard-b5",
     "started": "2026-12-05T15:55:59+08:00",
     "status": "In progress",
-    "current": "docs: scope B5 Rule Drift Guard coverage repair",
+    "current": "Avoid SIGPIPE in Rule Drift Guard suite discovery check",
     "next": "Review and accept Rule Drift Guard B5 changes on PR #281",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T16:02:39+08:00",
+        "text": "docs: scope B5 Rule Drift Guard coverage repair"
+      },
+      {
+        "at": "2026-12-05T16:03:16+08:00",
+        "text": "Restore Rule Drift Guard paths, event diffing, suite validation, and hash report"
+      }
+    ],
     "commits": [
       {
         "sha": "a930b56f6993320a1e0d9b5b6893f449c94d83c0",
         "branch": "maintenance/rule-drift-guard-b5",
         "timestamp": "2026-12-05T15:55:59+08:00",
         "message": "docs: scope B5 Rule Drift Guard coverage repair"
+      },
+      {
+        "sha": "8bd212eafe3032618da1945e167c0bd06f4bf24c",
+        "branch": "maintenance/rule-drift-guard-b5",
+        "timestamp": "2026-12-05T16:02:39+08:00",
+        "message": "Restore Rule Drift Guard paths, event diffing, suite validation, and hash report"
+      },
+      {
+        "sha": "da2db4ef77ba878e65dda2cedb4aaff7b478b3a9",
+        "branch": "maintenance/rule-drift-guard-b5",
+        "timestamp": "2026-12-05T16:03:16+08:00",
+        "message": "Avoid SIGPIPE in Rule Drift Guard suite discovery check"
       }
     ],
     "pr": {
