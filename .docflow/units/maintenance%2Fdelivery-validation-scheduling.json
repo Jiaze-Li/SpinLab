@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:46:55.808Z",
+  "updatedAt": "2026-12-05T12:47:05.903Z",
   "task": {
     "id": "maintenance/delivery-validation-scheduling",
     "branch": "maintenance/delivery-validation-scheduling",
@@ -36,7 +36,7 @@
       "title": "docs: align validation scheduling with Deliver (Option A)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/289",
       "merged": false,
-      "updatedAt": "2026-12-05T12:43:19Z"
+      "updatedAt": "2026-12-05T12:46:48Z"
     },
     "completed": null,
     "outcome": null
