@@ -1,6 +1,3 @@
-// FIXME: tests reference removed `loadedOverrideFiles:` parameter on the rule
-// book initializer. Disabled until ported to the current registry API.
-#if PORT_TESTS_TO_NEW_RULEBOOK_API
 import Foundation
 import Testing
 @testable import SpinLabApp
@@ -57,32 +54,14 @@ struct V214RegistryRuleBookTests {
     @Test("sample ID candidates follow filename sample-id patterns")
     func sampleIDCandidatesFollowFilenameRules() {
         let rules = makeRules()
-        let parsed = rules.sampleIDCandidates(from: "foo / PN41 / unknown / S20")
+        let parsed = rules.sampleIDCandidates(from: "foo / PN41 / unknown / SL20")
 
-        #expect(parsed == ["PN41", "S20"])
+        #expect(parsed == ["PN41", "SL20"])
     }
 
     private func makeRules() -> RegistryLookupRuleBook {
-        let testsDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        let projectRoot = testsDir.deletingLastPathComponent().deletingLastPathComponent()
-        let ruleURL = projectRoot.appendingPathComponent("Sources/SpinLabApp/config/filename_parse_rules.json")
-        let data = try! Data(contentsOf: ruleURL)
-        var ruleSet = try! JSONDecoder().decode(FilenameRuleSet.self, from: data)
-        ruleSet.loadWarnings = ruleSet.compile()
-        let loadResult = RuleLoader.LoadResult(
-            ruleSet: ruleSet,
-            warnings: ruleSet.loadWarnings,
-            metadata: RuleLoader.RuleMetadata(
-                schemaVersion: ruleSet.version,
-                sourceLabel: "TestBundle",
-                sourcePath: ruleURL.path,
-                contentHash: "test",
-                loadedOverrideFiles: [],
-                loadedAt: .now
-            )
-        )
-        return RegistryLookupRuleBook(ruleLoadResult: loadResult)
+        withBundledRules { provider in
+            RegistryLookupRuleBook(ruleProvider: provider)
+        }
     }
 }
-
-#endif

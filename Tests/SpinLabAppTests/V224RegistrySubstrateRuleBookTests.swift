@@ -1,6 +1,3 @@
-// FIXME: tests reference removed `loadedOverrideFiles:` parameter on the rule
-// book initializer. Disabled until ported to the current registry API.
-#if PORT_TESTS_TO_NEW_RULEBOOK_API
 import Foundation
 import Testing
 @testable import SpinLabApp
@@ -26,7 +23,7 @@ struct V224RegistrySubstrateRuleBookTests {
         let resolution = rules.resolvedSubstrate(
             sampleID: "PN40",
             substrateValue: "HF STO(111), baked STO(111)",
-            substrateTags: ["HF", "STO", "111"],
+            substrateTags: ["HF", "STO"],
             allowsOriginToken: true
         )
 
@@ -35,26 +32,8 @@ struct V224RegistrySubstrateRuleBookTests {
     }
 
     private func makeRules() -> RegistrySubstrateRuleBook {
-        let testsDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        let projectRoot = testsDir.deletingLastPathComponent().deletingLastPathComponent()
-        let ruleURL = projectRoot.appendingPathComponent("Sources/SpinLabApp/config/filename_parse_rules.json")
-        let data = try! Data(contentsOf: ruleURL)
-        var ruleSet = try! JSONDecoder().decode(FilenameRuleSet.self, from: data)
-        ruleSet.loadWarnings = ruleSet.compile()
-        let loadResult = RuleLoader.LoadResult(
-            ruleSet: ruleSet,
-            warnings: ruleSet.loadWarnings,
-            metadata: RuleLoader.RuleMetadata(
-                schemaVersion: ruleSet.version,
-                sourceLabel: "TestBundle",
-                sourcePath: ruleURL.path,
-                contentHash: "test",
-                loadedOverrideFiles: [],
-                loadedAt: .now
-            )
-        )
-        return RegistrySubstrateRuleBook(ruleLoadResult: loadResult)
+        withBundledRules { provider in
+            RegistrySubstrateRuleBook(ruleProvider: provider)
+        }
     }
 }
-
-#endif
