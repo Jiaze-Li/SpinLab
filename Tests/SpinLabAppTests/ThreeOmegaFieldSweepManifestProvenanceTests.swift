@@ -47,6 +47,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
 
     private func makeHit(
         sampleKey: String,
+        device: String = "0deg",
         temperature: String,
         fileURL: URL
     ) -> WorkflowMeasurementSearchHit {
@@ -61,7 +62,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             sampleKey: sampleKey,
             sampleSubstrate: "S1",
             conditions: [
-                "device": "0deg",
+                "device": device,
                 "temperature": temperature,
                 "current": "0.001 A"
             ],
@@ -259,6 +260,96 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
                 ),
                 "Negative check: wrong persisted inputFiles must fail"
             )
+        }
+    }
+
+    @MainActor
+    @Test("3ω field-sweep 1ω and 3ω angleSweep mode preserves deviceMode and devices semanticParams after rerender")
+    func persistedManifestPreservesAngleSweepSemanticParamsAcrossRerender() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "SpinLab_3wAngleSweepProv_\(UUID().uuidString)")
+        let inputDir = tempRoot.appending(path: "inputs")
+        let libraryDir = tempRoot.appending(path: "library")
+        try FileManager.default.createDirectory(at: inputDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: libraryDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let file0 = inputDir.appending(path: "3w_0deg_T_5 K_Iac_0.001 A.lvm")
+        let file90 = inputDir.appending(path: "3w_90deg_T_50 K_Iac_0.001 A.lvm")
+        let fileUnselected = inputDir.appending(path: "3w_45deg_T_120 K_Iac_0.001 A.lvm")
+
+        try makeScaledLVMContent(scale: 1.0).write(to: file0, atomically: true, encoding: .utf8)
+        try makeScaledLVMContent(scale: 2.5).write(to: file90, atomically: true, encoding: .utf8)
+        try makeScaledLVMContent(scale: 7.0).write(to: fileUnselected, atomically: true, encoding: .utf8)
+
+        let hit0 = makeHit(sampleKey: "SK-3W-0", device: "0deg", temperature: "5 K", fileURL: file0)
+        let hit90 = makeHit(sampleKey: "SK-3W-90", device: "90deg", temperature: "50 K", fileURL: file90)
+        let snapshot = WorkbenchSelectedHitsSnapshot(
+            workflowID: .threeOmega,
+            queryText: "",
+            selectedIDs: [hit0.id, hit90.id],
+            selectedHits: [hit0, hit90],
+            sourceHitCount: 2,
+            selectionSource: .canonicalSnapshot
+        )
+
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.lastLibraryRootPath = libraryDir.path
+        store.runAnalysis(selectedHitsSnapshot: snapshot)
+
+        let analyzed = await waitUntil {
+            await MainActor.run { !store.isAnalyzing && store.ingestionResult != nil }
+        }
+        #expect(analyzed, "3ω angleSweep analysis should complete")
+        let ingestion = try #require(store.ingestionResult)
+        #expect(ingestion.deviceMode == "angleSweep")
+        #expect(ingestion.devices == ["0deg", "90deg"])
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        for (tab, yKeyPath, expectedTabKey) in [
+            (ThreeOmegaWorkbenchTab.fieldSweep1omega, \ThreeOmegaFieldSweepResult.r1omega, ThreeOmegaWorkbenchTab.fieldSweep1omega.stableKey),
+            (ThreeOmegaWorkbenchTab.fieldSweep3omega, \ThreeOmegaFieldSweepResult.r3omega, ThreeOmegaWorkbenchTab.fieldSweep3omega.stableKey)
+        ] {
+            store.tabs.activeTab = tab
+            store.rerenderForStyleChange()
+            let rendered = await waitUntil {
+                await MainActor.run {
+                    store.activeChartPNG != nil
+                        && store.activeChartManifestPayload?.semanticParams["deviceMode"] == "angleSweep"
+                }
+            }
+            #expect(rendered, "Tab \(tab) should rerender with angleSweep semanticParams")
+
+            let manifestPayload = try #require(store.activeChartManifestPayload)
+            #expect(verifyManifestPayloadMatchesSweeps(manifestPayload, sweeps: ingestion.fieldSweeps, yValues: yKeyPath))
+
+            var didSave = false
+            store.persistToLibrary {
+                Task { @MainActor in
+                    didSave = true
+                }
+            }
+            let saved = await waitUntil {
+                await MainActor.run { didSave }
+            }
+            #expect(saved, "persistToLibrary should complete for \(tab) in angleSweep mode")
+
+            guard case .success(let trace) = store.persistenceOutcome else {
+                Issue.record("Expected .success persistenceOutcome for \(tab), got \(String(describing: store.persistenceOutcome))")
+                continue
+            }
+
+            let manifestURL = libraryDir.appending(path: trace.manifestPath)
+            let persisted = try decoder.decode(WorkbenchRunManifest.self, from: Data(contentsOf: manifestURL))
+
+            #expect(Set(persisted.inputFiles) == Set([file0.path, file90.path]))
+            #expect(!persisted.inputFiles.contains(fileUnselected.path))
+            #expect(persisted.semanticParams["tabKey"] == expectedTabKey)
+            #expect(persisted.semanticParams["deviceMode"] == "angleSweep")
+            #expect(persisted.semanticParams["devices"] == "0deg,90deg")
+            #expect(persisted.semanticParams["device"] == nil)
         }
     }
 }
