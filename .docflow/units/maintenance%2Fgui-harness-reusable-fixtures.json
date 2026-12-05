@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:25:01.907Z",
+  "updatedAt": "2026-12-05T13:25:11.219Z",
   "task": {
     "id": "maintenance/gui-harness-reusable-fixtures",
     "branch": "maintenance/gui-harness-reusable-fixtures",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T20:54:53+08:00",
     "status": "In progress",
     "current": "Verify Library New Sample sheet and Rules Book readiness in library_preset_flow",
-    "next": "",
+    "next": "Accept Draft PR #290 and mark Ready for PRBot review",
     "history": [
       {
         "at": "2026-12-05T21:04:51+08:00",
