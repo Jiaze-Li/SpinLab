@@ -76,11 +76,12 @@ struct RTSemanticWorkflowTests {
     func overviewColumn() async throws {
         let e = try makeEnv(); defer { cleanup(e) }
         let id = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
+        let second = try dataset(e, name: "smp_RT.lvm", bytes: F.lvm(), channels: nil)
         let summaries = try await BuildSampleWorkSummariesUseCase(chartLinkedBasenamesForSample: { _ in [] }).execute(.init(
-            hits: [try hit(e, id)], workflowColumns: [.init(id: WorkflowKey.rt.rawValue, displayName: "RT")], refreshedAt: Date()
+            hits: [try hit(e, id), try hit(e, second)], workflowColumns: [.init(id: WorkflowKey.rt.rawValue, displayName: "RT")], refreshedAt: Date()
         ))
         #expect(summaries.first?.unknownWorkflowIDs == [])
-        #expect(summaries.first?.workflowRows.first?.fileCount == 1)
+        #expect(summaries.first?.workflowRows.first?.fileCount == 2)
     }
 
     @Test("Each confirmed bridge is its own curve; no channel, a foreign channel, an unmapped file or a path read nothing")
