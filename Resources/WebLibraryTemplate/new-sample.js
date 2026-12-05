@@ -7,10 +7,33 @@
 
 const M = window.SpinLabMobileStore;
 const els = {};
-const state = { form: null, submissionId: null, submitted: false, confirmedRecord: null, sending: false, extraSubstrates: 0 };
+const state = {
+  form: null,
+  submissionId: null,
+  submitted: false,
+  confirmedRecord: null,
+  sending: false,
+  extraSubstrates: 0,
+  userEditedBeforeAsyncLoad: false,
+  hasDraftEdits: false,
+};
+let draftSaveQueue = Promise.resolve();
+let draftMutationEpoch = 0;
+
+function currentLibraryId() {
+  return state.form?.libraryId || "default";
+}
 
 function draftKey() {
-  return `new-sample:${state.form?.libraryId || "default"}`;
+  return `new-sample:${currentLibraryId()}`;
+}
+
+function draftMirrorKey() {
+  return `spinlab-new-sample-draft:${currentLibraryId()}`;
+}
+
+function reusableSnapshotKey() {
+  return `spinlab-new-sample-reusable:${currentLibraryId()}`;
 }
 
 function setFormLocked(locked) {
@@ -146,9 +169,42 @@ function saveChoices() {
   }
 }
 
-function setSelectIfPresent(id, value) {
+function setSelectIfPresent(id, value, { allowEmpty = false } = {}) {
   const select = byId(id);
-  if (select && value && Array.from(select.options).some((option) => option.value === value)) select.value = value;
+  if (!select) return;
+  if (value === "" && allowEmpty) {
+    select.value = "";
+    return;
+  }
+  if (value && Array.from(select.options).some((option) => option.value === value)) {
+    select.value = value;
+  }
+}
+
+function readSubstrateRows() {
+  return Array.from(document.querySelectorAll(".substrate-row")).map((row) => {
+    const index = row.dataset.row;
+    return {
+      treatment: byId(`sub-${index}-treatment`)?.value ?? "",
+      material: byId(`sub-${index}-material`)?.value ?? "",
+      orientation: byId(`sub-${index}-orientation`)?.value ?? "",
+    };
+  });
+}
+
+function applySubstrateRows(rows, { allowEmpty = false } = {}) {
+  const container = byId("substrate-rows");
+  if (!container) return;
+  state.extraSubstrates = 0;
+  container.innerHTML = substrateRowHtml(0);
+  const list = Array.isArray(rows) && rows.length > 0 ? rows : [{}];
+  list.forEach((row, position) => {
+    if (position > 0) addSubstrateRow();
+    const index = position === 0 ? 0 : state.extraSubstrates;
+    setSelectIfPresent(`sub-${index}-treatment`, row?.treatment ?? "", { allowEmpty });
+    setSelectIfPresent(`sub-${index}-material`, row?.material ?? "", { allowEmpty });
+    setSelectIfPresent(`sub-${index}-orientation`, row?.orientation ?? "", { allowEmpty });
+  });
 }
 
 function restoreChoices() {
@@ -156,13 +212,12 @@ function restoreChoices() {
     const choices = JSON.parse(localStorage.getItem(CHOICES_KEY) ?? "null");
     if (!choices) return;
     CHOICE_IDS.forEach((id) => setSelectIfPresent(id, choices[id]));
-    (choices.rows ?? []).forEach((row, position) => {
-      if (position > 0) addSubstrateRow();
-      const index = position === 0 ? 0 : state.extraSubstrates;
-      setSelectIfPresent(`sub-${index}-treatment`, row.treatment);
-      setSelectIfPresent(`sub-${index}-material`, row.material);
-      setSelectIfPresent(`sub-${index}-orientation`, row.orientation);
-    });
+    if (usesGrowthContract() && choices.growthType && byId("growthType")) {
+      renderGrowthFields();
+    }
+    if (Array.isArray(choices.rows) && choices.rows.length > 0) {
+      applySubstrateRows(choices.rows);
+    }
   } catch {
     // Unreadable saved choices are ignored.
   }
@@ -221,7 +276,6 @@ function renderGrowthContractForm() {
       <span class="field-label">Note</span>
       <input id="note" type="text" />
     </label>`;
-  restoreChoices();
   renderGrowthFields();
   syncBatchInputs();
 }
@@ -273,7 +327,6 @@ function renderForm() {
       <summary>RHEED</summary>
       ${form.rheedFields.map((field) => numberHtml(field, "rheed")).join("")}
     </details>`;
-  restoreChoices();
   syncBatchInputs();
 }
 
@@ -405,19 +458,27 @@ function setStatus(kind, text) {
   els.status.textContent = text;
 }
 
+function isSubstrateInputId(id) {
+  return /^sub-\d+-(treatment|material|orientation)$/.test(id);
+}
+
 function snapshotNewSampleDraft() {
   const formEl = byId("sample-form");
   if (!formEl) return null;
   const inputs = {};
   for (const el of formEl.querySelectorAll("input, select, textarea")) {
-    if (!el.id) continue;
+    if (!el.id || isSubstrateInputId(el.id)) continue;
     if (el.type === "checkbox") inputs[el.id] = el.checked;
     else inputs[el.id] = el.value;
   }
   return {
-    libraryId: state.form?.libraryId || "default",
+    libraryId: currentLibraryId(),
     publishVersion: state.form?.publishVersion || null,
+    growthContract: usesGrowthContract() ? 2 : 1,
+    growthType: byId("growthType")?.value ?? "",
+    substrateRows: readSubstrateRows(),
     extraSubstrates: document.querySelectorAll(".substrate-row").length,
+    updatedAt: new Date().toISOString(),
     inputs,
   };
 }
@@ -428,35 +489,243 @@ function restoreNewSampleDraft(draft) {
     showStorageError(`Saved draft belongs to another Library (${draft.libraryId}); not restored here`);
     return;
   }
-  const targetRows = Number(draft.extraSubstrates || 1);
-  while (document.querySelectorAll(".substrate-row").length < targetRows) {
-    addSubstrateRow();
-  }
-  if (draft.inputs.batchPrefix && byId("batchPrefix")) {
-    byId("batchPrefix").value = draft.inputs.batchPrefix;
+  if (draft.inputs.batchPrefix !== undefined && byId("batchPrefix")) {
+    setSelectIfPresent("batchPrefix", String(draft.inputs.batchPrefix), { allowEmpty: true });
     syncBatchInputs();
   }
-  if (draft.inputs.growthType && byId("growthType")) {
-    byId("growthType").value = draft.inputs.growthType;
+  const draftGrowthType = draft.growthType ?? draft.inputs.growthType;
+  if (usesGrowthContract() && draftGrowthType !== undefined && byId("growthType")) {
+    setSelectIfPresent("growthType", String(draftGrowthType));
     renderGrowthFields();
   }
+  const hasSubstrateRows = Array.isArray(draft.substrateRows);
+  if (hasSubstrateRows) {
+    applySubstrateRows(draft.substrateRows, { allowEmpty: true });
+  } else {
+    const targetRows = Number(draft.extraSubstrates || 1);
+    while (document.querySelectorAll(".substrate-row").length < targetRows) {
+      addSubstrateRow();
+    }
+  }
   for (const [id, val] of Object.entries(draft.inputs)) {
+    if (hasSubstrateRows && isSubstrateInputId(id)) continue;
     const el = byId(id);
     if (!el) continue;
     if (el.type === "checkbox") el.checked = Boolean(val);
+    else if (el instanceof HTMLSelectElement) setSelectIfPresent(id, String(val), { allowEmpty: true });
     else el.value = String(val);
+  }
+  syncBatchInputs();
+}
+
+function saveDraftMirrorSync(draft) {
+  if (!draft) return;
+  try {
+    localStorage.setItem(draftMirrorKey(), JSON.stringify(draft));
+  } catch {
+    // localStorage mirror is best-effort; IDB remains primary and reports storage errors.
   }
 }
 
-async function saveNewSampleDraftNow() {
-  if (!M || state.confirmedRecord) return;
-  const draft = snapshotNewSampleDraft();
-  if (!draft) return;
+function loadDraftMirror() {
   try {
-    await M.saveDraft(draftKey(), draft);
-  } catch (err) {
-    showStorageError(err?.message || "storage unavailable");
+    const raw = localStorage.getItem(draftMirrorKey());
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    if (parsed.libraryId && state.form?.libraryId && parsed.libraryId !== state.form.libraryId) return null;
+    return parsed;
+  } catch {
+    return null;
   }
+}
+
+function clearDraftMirrorSync() {
+  try {
+    localStorage.removeItem(draftMirrorKey());
+  } catch {
+    // Best-effort mirror cleanup.
+  }
+}
+
+function isReusableGrowthField(field) {
+  if (!field || !field.tag) return false;
+  if (field.kind === "date") return false;
+  if (field.reusable === false || field.observation === true || field.sampleSpecific === true) return false;
+  return true;
+}
+
+function snapshotReusableParameters() {
+  const snap = {
+    version: 1,
+    libraryId: currentLibraryId(),
+    growthContract: usesGrowthContract() ? 2 : 1,
+    batchPrefix: byId("batchPrefix")?.value ?? "",
+    substrateRows: readSubstrateRows(),
+    purpose: byId("purpose")?.value ?? "",
+    savedAt: new Date().toISOString(),
+  };
+  if (usesGrowthContract()) {
+    const form = currentGrowthForm();
+    snap.growthType = form.growthType;
+    snap.growthFields = {};
+    for (const field of form.fields) {
+      if (!isReusableGrowthField(field)) continue;
+      const el = byId(`gf-${field.tag}`);
+      if (!el) continue;
+      snap.growthFields[field.tag] = {
+        value: el.value,
+        kind: field.kind,
+        unit: field.unit ?? "",
+      };
+    }
+  } else {
+    snap.lab = byId("lab")?.value ?? "";
+    snap.growthMaterial = byId("growthMaterial")?.value ?? "";
+    snap.hasAttenuator = Boolean(byId("hasAttenuator")?.checked);
+    snap.numberFields = {};
+    for (const field of state.form.numberFields) {
+      const el = byId(`num-${field.key}`);
+      if (!el) continue;
+      snap.numberFields[field.key] = { value: el.value, unit: field.unit ?? "" };
+    }
+    snap.rheedFields = {};
+    for (const field of state.form.rheedFields) {
+      const el = byId(`rheed-${field.key}`);
+      if (!el) continue;
+      snap.rheedFields[field.key] = { value: el.value, unit: field.metadataKey ?? field.unit ?? "" };
+    }
+  }
+  return snap;
+}
+
+function saveReusableSnapshot(snap = snapshotReusableParameters()) {
+  try {
+    localStorage.setItem(reusableSnapshotKey(), JSON.stringify(snap));
+  } catch (err) {
+    showStorageError(err?.message || "could not save reusable parameters");
+  }
+}
+
+function loadReusableSnapshot() {
+  try {
+    const raw = localStorage.getItem(reusableSnapshotKey());
+    if (!raw) return null;
+    const snap = JSON.parse(raw);
+    if (!snap || typeof snap !== "object") return null;
+    if (snap.libraryId && state.form?.libraryId && snap.libraryId !== state.form.libraryId) return null;
+    return snap;
+  } catch {
+    return null;
+  }
+}
+
+function applyReusableSnapshot(snap) {
+  if (!snap) return false;
+  setSelectIfPresent("batchPrefix", snap.batchPrefix ?? "", { allowEmpty: true });
+  syncBatchInputs();
+  if (Array.isArray(snap.substrateRows) && snap.substrateRows.length > 0) {
+    applySubstrateRows(snap.substrateRows, { allowEmpty: true });
+  }
+  if (byId("purpose")) {
+    byId("purpose").value = String(snap.purpose ?? "");
+  }
+  if (byId("batchNumber")) byId("batchNumber").value = "";
+  if (byId("batchFull")) byId("batchFull").value = "";
+  if (byId("note")) byId("note").value = "";
+
+  if (usesGrowthContract()) {
+    if (snap.growthContract === 2) {
+      setSelectIfPresent("growthType", snap.growthType ?? "");
+      renderGrowthFields();
+      const form = currentGrowthForm();
+      for (const field of form.fields) {
+        const el = byId(`gf-${field.tag}`);
+        if (!el) continue;
+        if (field.kind === "date") {
+          el.value = todayString();
+          continue;
+        }
+        if (!isReusableGrowthField(field) || snap.growthType !== form.growthType) continue;
+        const saved = snap.growthFields?.[field.tag];
+        if (!saved || saved.kind !== field.kind || (saved.unit ?? "") !== (field.unit ?? "")) continue;
+        if (el instanceof HTMLSelectElement) {
+          setSelectIfPresent(`gf-${field.tag}`, String(saved.value ?? ""), { allowEmpty: true });
+        } else {
+          el.value = String(saved.value ?? "");
+        }
+      }
+    } else {
+      renderGrowthFields();
+      for (const field of currentGrowthForm().fields) {
+        if (field.kind === "date") {
+          const el = byId(`gf-${field.tag}`);
+          if (el) el.value = todayString();
+        }
+      }
+    }
+    return true;
+  }
+
+  if (byId("date")) byId("date").value = todayString();
+  if (snap.growthContract !== 2) {
+    setSelectIfPresent("lab", snap.lab ?? "", { allowEmpty: true });
+    setSelectIfPresent("growthMaterial", snap.growthMaterial ?? "", { allowEmpty: true });
+    if (byId("hasAttenuator")) byId("hasAttenuator").checked = Boolean(snap.hasAttenuator);
+    for (const field of state.form.numberFields) {
+      const el = byId(`num-${field.key}`);
+      const saved = snap.numberFields?.[field.key];
+      if (el && saved && (saved.unit ?? "") === (field.unit ?? "")) {
+        el.value = String(saved.value ?? "");
+      }
+    }
+    for (const field of state.form.rheedFields) {
+      const el = byId(`rheed-${field.key}`);
+      const saved = snap.rheedFields?.[field.key];
+      if (el && saved && (saved.unit ?? "") === (field.metadataKey ?? field.unit ?? "")) {
+        el.value = String(saved.value ?? "");
+      }
+    }
+  }
+  return true;
+}
+
+function applyBaselineDefaultsAndReusable() {
+  const snap = loadReusableSnapshot();
+  if (snap) {
+    applyReusableSnapshot(snap);
+    return;
+  }
+  restoreChoices();
+  if (usesGrowthContract()) {
+    renderGrowthFields();
+    for (const field of currentGrowthForm().fields) {
+      if (field.kind === "date") {
+        const el = byId(`gf-${field.tag}`);
+        if (el) el.value = todayString();
+      }
+    }
+  }
+  syncBatchInputs();
+}
+
+function saveNewSampleDraftNow() {
+  if (state.confirmedRecord || state.sending) return Promise.resolve();
+  const draft = snapshotNewSampleDraft();
+  if (!draft) return Promise.resolve();
+  saveDraftMirrorSync(draft);
+  if (!M) return Promise.resolve();
+  const epoch = draftMutationEpoch;
+  draftSaveQueue = draftSaveQueue
+    .catch(() => {})
+    .then(() => {
+      if (epoch !== draftMutationEpoch || state.confirmedRecord || state.sending) return;
+      return M.saveDraft(draftKey(), draft);
+    })
+    .catch((err) => {
+      showStorageError(err?.message || "storage unavailable");
+    });
+  return draftSaveQueue;
 }
 
 async function renderOutbox() {
@@ -468,6 +737,14 @@ async function renderOutbox() {
     items = await M.pollStatuses();
   } catch {
     return;
+  }
+  if (typeof M.pruneAppliedNewSampleReceipts === "function") {
+    try {
+      const pruned = await M.pruneAppliedNewSampleReceipts(2);
+      if (pruned > 0) items = await M.listOutbox();
+    } catch {
+      // Failure to prune old applied receipts must never hide unresolved work.
+    }
   }
   const mine = items.filter((item) => item.kind === "newSample");
   section.hidden = mine.length === 0;
@@ -515,7 +792,9 @@ async function submit(event) {
     setStatus("error", `Not submitted. ${collected.error}`);
     return;
   }
+  const reusableSnap = snapshotReusableParameters();
   state.sending = true;
+  setFormLocked(true);
   els.submit.disabled = true;
   setStatus("pending", "Saving on phone…");
 
@@ -534,14 +813,20 @@ async function submit(event) {
 
   let record;
   try {
+    draftMutationEpoch += 1;
+    await draftSaveQueue.catch(() => {});
     record = await M.confirmToOutbox(envelope, draftKey(), `New Sample · ${collected.fields.batch}`);
+    draftMutationEpoch += 1;
+    clearDraftMirrorSync();
+    saveReusableSnapshot(reusableSnap);
     state.confirmedRecord = record;
     state.submitted = true;
-    setFormLocked(true);
+    state.hasDraftEdits = false;
   } catch (err) {
     showStorageError(err?.message || "IndexedDB failed");
     setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
     state.sending = false;
+    setFormLocked(false);
     els.submit.disabled = false;
     return;
   }
@@ -565,15 +850,25 @@ async function submit(event) {
 }
 
 function startAnother() {
+  draftMutationEpoch += 1;
   state.submissionId = makeSubmissionId();
   state.submitted = false;
   state.confirmedRecord = null;
+  state.userEditedBeforeAsyncLoad = false;
+  state.hasDraftEdits = false;
+  clearDraftMirrorSync();
   setFormLocked(false);
   els.submit.disabled = false;
   els.another.hidden = true;
   setStatus("", "");
   renderForm();
-  void M?.deleteDraft(draftKey()).catch(() => {});
+  applyBaselineDefaultsAndReusable();
+  if (M) {
+    draftSaveQueue = draftSaveQueue
+      .catch(() => {})
+      .then(() => M.deleteDraft(draftKey()))
+      .catch(() => {});
+  }
 }
 
 // "Synced MM-DD HH:mm": when SpinLab last published anything (samples, charts or rules) to this site.
@@ -615,17 +910,23 @@ async function main() {
   void showSyncInfo();
   renderForm();
   if (usesGrowthContract()) byId("growth-link").hidden = false;
-  if (M) {
-    try {
-      const savedDraft = await M.loadDraft(draftKey());
-      restoreNewSampleDraft(savedDraft);
-    } catch (err) {
-      showStorageError(err?.message || "storage unavailable");
-    }
+
+  const mirrorDraft = loadDraftMirror();
+  if (mirrorDraft) {
+    state.hasDraftEdits = true;
+    restoreNewSampleDraft(mirrorDraft);
+  } else {
+    applyBaselineDefaultsAndReusable();
   }
-  await renderOutbox();
-  byId("sample-form").addEventListener("input", () => void saveNewSampleDraftNow());
+
+  byId("sample-form").addEventListener("input", () => {
+    state.userEditedBeforeAsyncLoad = true;
+    state.hasDraftEdits = true;
+    void saveNewSampleDraftNow();
+  });
   byId("sample-form").addEventListener("change", (event) => {
+    state.userEditedBeforeAsyncLoad = true;
+    state.hasDraftEdits = true;
     if (event.target && event.target.id === "batchPrefix") syncBatchInputs();
     if (event.target && event.target.id === "growthType") renderGrowthFields();
     if (event.target instanceof HTMLSelectElement) saveChoices();
@@ -635,8 +936,42 @@ async function main() {
   byId("sample-form").addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
-    if (target.id === "add-substrate") { addSubstrateRow(); saveChoices(); void saveNewSampleDraftNow(); }
-    if (target.dataset.remove) { removeSubstrateRow(Number(target.dataset.remove)); void saveNewSampleDraftNow(); }
+    if (target.id === "add-substrate") {
+      state.userEditedBeforeAsyncLoad = true;
+      state.hasDraftEdits = true;
+      addSubstrateRow();
+      saveChoices();
+      void saveNewSampleDraftNow();
+    }
+    if (target.dataset.remove) {
+      state.userEditedBeforeAsyncLoad = true;
+      state.hasDraftEdits = true;
+      removeSubstrateRow(Number(target.dataset.remove));
+      void saveNewSampleDraftNow();
+    }
+  });
+  for (const navLink of document.querySelectorAll("a.new-sample-back")) {
+    navLink.addEventListener("click", () => {
+      if (!state.confirmedRecord && !state.sending && state.hasDraftEdits) {
+        const draft = snapshotNewSampleDraft();
+        saveDraftMirrorSync(draft);
+        void saveNewSampleDraftNow();
+      }
+    });
+  }
+  const flushDraftOnHide = () => {
+    if (!state.confirmedRecord && !state.sending && state.hasDraftEdits) {
+      const draft = snapshotNewSampleDraft();
+      saveDraftMirrorSync(draft);
+      void saveNewSampleDraftNow();
+    }
+  };
+  window.addEventListener("pagehide", flushDraftOnHide);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushDraftOnHide();
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) void renderOutbox();
   });
   byId("export-draft-button")?.addEventListener("click", () => {
     const collected = collectFields();
@@ -665,6 +1000,23 @@ async function main() {
   });
   els.another.addEventListener("click", startAnother);
   window.addEventListener("online", () => void renderOutbox());
+
+  if (M) {
+    try {
+      const savedDraft = await M.loadDraft(draftKey());
+      if (savedDraft && !state.userEditedBeforeAsyncLoad) {
+        const idbNewer = !mirrorDraft || !mirrorDraft.updatedAt || (savedDraft.updatedAt && savedDraft.updatedAt >= mirrorDraft.updatedAt);
+        if (idbNewer) {
+          state.hasDraftEdits = true;
+          restoreNewSampleDraft(savedDraft);
+          saveDraftMirrorSync(savedDraft);
+        }
+      }
+    } catch (err) {
+      showStorageError(err?.message || "storage unavailable");
+    }
+  }
+  await renderOutbox();
 }
 
 main();
