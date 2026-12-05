@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:37:01.329Z",
+  "updatedAt": "2026-12-05T11:43:34.000Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b3",
     "branch": "maintenance/test-suite-cleanup-b3",
     "title": "maintenance/test-suite-cleanup-b3",
     "task": "Development branch: maintenance/test-suite-cleanup-b3",
     "started": "2026-12-05T19:23:44+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Restore disabled Registry RuleBook tests and retire five obsolete test scripts",
     "next": "Review and accept Draft PR 285 for B3 disabled test and obsolete script cleanup.",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 285,
-      "state": "open",
+      "state": "closed",
       "title": "test: resolve disabled Registry tests and obsolete scripts (B3)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/285",
-      "merged": false,
-      "updatedAt": "2026-12-05T11:36:35Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T11:43:24Z",
+      "closedAt": "2026-12-05T11:43:25Z",
+      "updatedAt": "2026-12-05T11:43:25Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T11:43:24Z",
+    "outcome": "Merged"
   }
 }
