@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:52:47.706Z",
+  "updatedAt": "2026-12-05T13:59:49.056Z",
   "task": {
     "id": "maintenance/gui-harness-reusable-fixtures",
     "branch": "maintenance/gui-harness-reusable-fixtures",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/gui-harness-reusable-fixtures",
     "started": "2026-12-05T20:54:53+08:00",
     "status": "In progress",
-    "current": "Match exact Workbench search count text 'Found 1 file(s).' in rt_workflow_flow",
+    "current": "Refuse workspace reset-fixture and clean whenever GUI lock cannot be acquired",
     "next": "Accept Draft PR #290 and mark Ready for PRBot review",
     "history": [
       {
@@ -46,6 +46,10 @@
       {
         "at": "2026-12-05T21:46:16+08:00",
         "text": "Check Clear Plot state and library/_spinlab/analysis_packs/RT pack persistence"
+      },
+      {
+        "at": "2026-12-05T21:54:46+08:00",
+        "text": "Match exact Workbench search count text 'Found 1 file(s).' in rt_workflow_flow"
       }
     ],
     "commits": [
@@ -108,6 +112,12 @@
         "branch": "maintenance/gui-harness-reusable-fixtures",
         "timestamp": "2026-12-05T21:46:16+08:00",
         "message": "Match exact Workbench search count text 'Found 1 file(s).' in rt_workflow_flow"
+      },
+      {
+        "sha": "e734dda21cf75b22fdc9f2bc9390cd97c07161f0",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:54:46+08:00",
+        "message": "Refuse workspace reset-fixture and clean whenever GUI lock cannot be acquired"
       }
     ],
     "pr": {
