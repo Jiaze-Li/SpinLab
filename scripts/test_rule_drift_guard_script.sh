@@ -10,7 +10,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 REPO="$TMP/repo"
 RUNTIME_DIR="$TMP/private-user-rules-dir"
-mkdir -p "$REPO/scripts" "$REPO/Sources/SpinLabApp/config" "$REPO/Sources/SpinLabApp/Import/Rules" "$REPO/Tests/SpinLabAppTests" "$REPO/docs" "$RUNTIME_DIR"
+mkdir -p "$REPO/scripts" "$REPO/Sources/SpinLabApp/config" "$REPO/Sources/SpinLabApp/Import/Rules" "$REPO/Sources/SpinLabApp/Domain/Routing" "$REPO/Sources/SpinLabApp/Features/RulesPanel" "$REPO/Tests/SpinLabAppTests" "$REPO/docs" "$RUNTIME_DIR"
 
 cp "$SRC_SCRIPT" "$REPO/scripts/test_rule_drift_guard.sh"
 chmod +x "$REPO/scripts/test_rule_drift_guard.sh"
@@ -132,6 +132,15 @@ git checkout -q -b feat/test-change "$BASE_SHA"
 echo "// test updated" >> Tests/SpinLabAppTests/V515RulesBookStateTests.swift
 git add Tests/SpinLabAppTests/V515RulesBookStateTests.swift && git commit -q -m "update test"
 assert_case "selected test change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
+  env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
+
+# 6b. Rule schema decoder / RulesPanel store change -> triggers
+git checkout -q -b feat/schema-panel-change "$BASE_SHA"
+echo "// schema" > Sources/SpinLabApp/Domain/Routing/FilenameRuleSetSchema.swift
+echo "// store" > Sources/SpinLabApp/Features/RulesPanel/RulesManagementStore.swift
+git add Sources/SpinLabApp/Domain/Routing/FilenameRuleSetSchema.swift Sources/SpinLabApp/Features/RulesPanel/RulesManagementStore.swift
+git commit -q -m "update schema and panel store"
+assert_case "rule schema and panel store change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 
 # 7. Rule file deletion -> triggers

@@ -85,6 +85,10 @@ is_guard_target() {
   case "$1" in
     Sources/SpinLabApp/config/*|\
     Sources/SpinLabApp/Import/*|\
+    Sources/SpinLabApp/Domain/Routing/FilenameRuleSetSchema.swift|\
+    Sources/SpinLabApp/Domain/Capabilities/RuleProviding.swift|\
+    Sources/SpinLabApp/Features/RulesPanel/*|\
+    Sources/SpinLabApp/Registry/RegistryLookupRuleBook.swift|\
     Sources/SpinLabApp/Storage/RulesBookSettings.swift|\
     scripts/test_rule_drift_guard.sh|\
     scripts/test_rule_drift_guard_script.sh|\
