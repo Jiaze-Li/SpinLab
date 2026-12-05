@@ -41,7 +41,7 @@ struct AFMEndToEndRealFileTests {
     @Test(
         "Analyze -> default Height channel -> Plane Level / Line Flatten / Zero toggles rerender without re-reading the file",
         .enabled(if: Self.locateRepresentativeFile() != nil,
-                 "optional local AFM sample is not present or is an empty cloud placeholder")
+                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )
     func endToEndWorkspaceSmoke() async throws {
         let url = try #require(Self.locateRepresentativeFile())
@@ -88,7 +88,7 @@ struct AFMEndToEndRealFileTests {
     @Test(
         "AFM pack round-trip restores channel/config/display state and rerenders without re-ingesting",
         .enabled(if: Self.locateRepresentativeFile() != nil,
-                 "optional local AFM sample is not present or is an empty cloud placeholder")
+                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )
     func packRoundTrip() async throws {
         let url = try #require(Self.locateRepresentativeFile())
@@ -147,7 +147,7 @@ struct AFMEndToEndRealFileTests {
     @Test(
         "AFM Save to Library succeeds after analysis and writes a real chart artifact",
         .enabled(if: Self.locateRepresentativeFile() != nil,
-                 "optional local AFM sample is not present or is an empty cloud placeholder")
+                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )
     func saveToLibrarySucceeds() async throws {
         let url = try #require(Self.locateRepresentativeFile())
