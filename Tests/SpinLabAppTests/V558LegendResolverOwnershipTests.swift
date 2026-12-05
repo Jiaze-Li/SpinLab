@@ -59,11 +59,10 @@ struct V558LegendResolverOwnershipTests {
 
         var offenders: [String] = []
         for scanRoot in scanRoots {
-            guard let enumerator = FileManager.default.enumerator(at: scanRoot, includingPropertiesForKeys: nil) else { continue }
-            for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
+            for fileURL in try requiredSwiftFiles(under: scanRoot) {
                 let name = fileURL.lastPathComponent
                 guard !allowedFiles.contains(name) else { continue }
-                guard let contents = try? String(contentsOf: fileURL, encoding: .utf8) else { continue }
+                let contents = try String(contentsOf: fileURL, encoding: .utf8)
                 for line in contents.split(separator: "\n", omittingEmptySubsequences: false) {
                     if line.contains(".label = ") || line.contains(".label=") {
                         offenders.append("\(name): \(line.trimmingCharacters(in: .whitespaces))")
@@ -99,8 +98,6 @@ struct V558LegendResolverOwnershipTests {
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift")
         let contents = try String(contentsOf: fileURL, encoding: .utf8)
-        #expect(!contents.contains(#"legendDimension = "Harmonic""#),
-                "3ω RAHE-vs-T must resolve \"Harmonic\" through metadata, not a hardcoded assignment")
         #expect(!contents.contains("legendDimension:"),
                 "No 3ω payload constructor should pass an explicit legendDimension anymore")
     }

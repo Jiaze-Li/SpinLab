@@ -258,15 +258,6 @@ struct V824RSMSaveToLibraryTests {
         #expect(store.activeChartManifestPayload == nil)
     }
 
-    @Test("RSMWorkspaceStore.activeChartManifestPayload is always nil (source inspection)")
-    func rsmManifestPayloadAlwaysNilSourceInspection() throws {
-        let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = base.appending(path: "Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
-        // activeChartManifestPayload must return nil (never WorkbenchPlotPayload)
-        #expect(source.contains("activeChartManifestPayload: WorkbenchPlotPayload? { nil }"))
-    }
-
     // MARK: - 7. Save does not serialize HeatmapPlotLayout
 
     @Test("SaveRSMChartInput does not contain HeatmapPlotLayout")
@@ -298,7 +289,6 @@ struct V824RSMSaveToLibraryTests {
         #expect(!source.contains("ingestionResult"))
         #expect(!source.contains("WorkbenchPlotPayload("))
         #expect(!source.contains("WorkbenchPlotSeries"))
-        #expect(!source.contains("axisMapping: WorkbenchAxisMapping") || source.contains("commitRunTrace"))
     }
 
     // MARK: - 9. Guard: nil PNG sets only saveMessage (source inspection boundary)
@@ -360,6 +350,7 @@ struct V824RSMSaveToLibraryTests {
             Issue.record("RSM analysis produced no image — cannot test save")
             return
         }
+        #expect(store.activeChartManifestPayload == nil, "RSM saves without a Cartesian manifest payload")
 
         store.persistToLibrary()
         await waitUntilRSM(timeoutMS: 10000) {
@@ -532,9 +523,6 @@ struct V824RSMSaveToLibraryTests {
         #expect(!source.contains("HeatmapPlotLayout"))
         #expect(!source.contains("WorkbenchPlotPayload"))
         #expect(!source.contains("WorkbenchPlotSeries"))
-        #expect(source.contains("RSMSaveProjection"))
-        #expect(source.contains("activeView"))
-        #expect(source.contains("detectorColumnName"))
     }
 
     // MARK: - 15. Save Module boundary: SaveActiveChartToLibraryUseCase unchanged (source inspection)

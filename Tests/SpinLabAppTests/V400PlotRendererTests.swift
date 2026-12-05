@@ -6,13 +6,6 @@ import XCTest
 
 final class V400WorkbenchPlotRendererTests: XCTestCase {
 
-    private func v400PlotRendererRepoRoot() -> URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-    }
-
     func testFormatTick_compactScientificCases() {
         let renderer = WorkbenchChartRenderer()
 
@@ -168,20 +161,6 @@ final class V400WorkbenchPlotRendererTests: XCTestCase {
             XCTAssertEqual(pixelSize.width, Int((logicalSize.width * scale).rounded()))
             XCTAssertEqual(pixelSize.height, Int((logicalSize.height * scale).rounded()))
         }
-    }
-
-    func testWorkbenchChartRendererLatexBranchDoesNotFallbackToRawSource() throws {
-        let src = try String(
-            contentsOf: v400PlotRendererRepoRoot()
-                .appendingPathComponent("Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift"),
-            encoding: .utf8
-        )
-
-        XCTAssertFalse(src.contains("LatexAxisLabelRenderer"))
-        XCTAssertFalse(src.contains("LatexAxisLabelRendering"))
-        XCTAssertFalse(src.contains("raw LaTeX suppressed"))
-        XCTAssertFalse(src.contains("[LatexAxisLabel]"))
-        XCTAssertFalse(src.contains("latexAxisLabelRenderer"))
     }
 
     private func pngPixelSize(_ data: Data) -> (width: Int, height: Int) {

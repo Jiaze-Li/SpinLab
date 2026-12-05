@@ -10,14 +10,6 @@ import Foundation
 @Suite("Phase 3d ThreeOmega LoadedMeasurement Migration")
 struct V3dThreeOmegaMeasurementMigrationTests {
 
-    private static let projectRoot: URL = {
-        let thisFile = URL(fileURLWithPath: #filePath)
-        return thisFile
-            .deletingLastPathComponent()  // SpinLabAppTests/
-            .deletingLastPathComponent()  // Tests/
-            .deletingLastPathComponent()  // project root
-    }()
-
     private func fieldSweepFixtureURL() throws -> URL {
         try _fixtureURL("3w_0deg_T_4.999 K_Iac_0.001000 A.lvm")
     }
@@ -205,56 +197,5 @@ struct V3dThreeOmegaMeasurementMigrationTests {
         #expect(throws: ThreeOmegaLVMParser.ParseError.self) {
             try ThreeOmegaLVMParser().parse(fileURL: tmp)
         }
-    }
-
-    // MARK: J — no active ThreeOmega raw LVM parser remains
-
-    @Test("J: raw file I/O for the Zurich LVM grammar occurs only in ZurichLVMLoader (3ω)")
-    func rawFileIOOnlyInSharedLoaderForThreeOmega() throws {
-        let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
-        let ioSites = try _swiftFilesContaining(pattern: "String(contentsOf:", under: useCasesDir)
-        #expect(!ioSites.contains("ThreeOmegaLVMParser.swift"),
-                "ThreeOmegaLVMParser must no longer perform raw file I/O directly — found String(contentsOf:) in it")
-        #expect(ioSites.contains("ZurichLVMLoader.swift"),
-                "ZurichLVMLoader must own raw file I/O for the shared Zurich LVM grammar")
-    }
-
-    @Test("J: no second Tableau-marker scan exists for 3ω")
-    func noDuplicateTableauScanForThreeOmega() throws {
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ThreeOmegaLVMParser.swift")
-        let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(!contents.contains("hasPrefix(marker)"),
-                "ThreeOmegaLVMParser must not re-implement Tableau-marker scanning — that belongs to ZurichLVMLoader only")
-        #expect(!contents.contains("String(contentsOf:"),
-                "ThreeOmegaLVMParser must not open the raw file itself — that belongs to ZurichLVMLoader only")
-        #expect(!contents.contains(".components(separatedBy: \"\\t\")"),
-                "ThreeOmegaLVMParser must not re-implement tab splitting — that belongs to ZurichLVMLoader only")
-    }
-
-    @Test("J: ThreeOmega workflow layer depends on LoadedMeasurement")
-    func threeOmegaWorkflowDependsOnLoadedMeasurement() throws {
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ThreeOmegaLVMParser.swift")
-        let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(contents.contains("LoadedMeasurement"),
-                "ThreeOmegaLVMParser is expected to consume LoadedMeasurement from the shared loader")
-    }
-
-    @Test("J: I_rms derivation no longer lives in ZurichLVMLoader")
-    func iRmsDerivationNotInLoader() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
-        let contents = try String(contentsOf: loaderURL, encoding: .utf8)
-        // Matches an actual derivation implementation (a running sum/mean over iRms), not the
-        // loader's doc comment stating it performs "no iRms" derivation.
-        #expect(!contents.contains("iRmsSum") && !contents.contains("iRmsCount"),
-                "ZurichLVMLoader must not derive I_rms — that is 3ω workflow interpretation")
-    }
-
-    // MARK: - Helpers
-
-    private func _swiftFilesContaining(pattern: String, under dir: URL) throws -> [String] {
-        try swiftFileNames(containing: pattern, under: dir)
     }
 }

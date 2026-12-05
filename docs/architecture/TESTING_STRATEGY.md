@@ -238,7 +238,7 @@ change takes the strictest row. Stricter task or project acceptance still applie
 
 - `V332WorkflowWorkspaceDispatchTests`
 - `V537WorkbenchSearchMirrorTests`
-- `V538SelectedHitsBridgeAuditTests`
+- `V537WorkbenchSelectedHitsSnapshotTests`
 
 ### Render / Payload
 

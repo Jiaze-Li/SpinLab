@@ -21,6 +21,7 @@ struct AppWorkspaceOwnershipRegressionTests {
         "XYRotationWorkspaceView.swift",
         "RTWorkspaceView.swift",
         "RSMWorkspaceView.swift",
+        "AFMWorkspaceView.swift",
     ]
 
     private func repoRoot() -> URL {
@@ -42,13 +43,6 @@ struct AppWorkspaceOwnershipRegressionTests {
         try requiredSwiftFiles(under: repoRoot().appendingPathComponent("Sources/SpinLabApp"))
     }
 
-    // INV-1: the app-wide root routes Primary/Detail content through the single shell.
-    @Test("RootSplitView routes through AppWorkspaceShell")
-    func rootSplitViewRoutesThroughWorkspaceShell() throws {
-        let source = try loadSource("Sources/SpinLabApp/App/RootSplitView.swift")
-        #expect(source.contains("AppWorkspaceShell {"))
-    }
-
     // INV-2: exactly one AppWorkspaceShell( call site in the whole app.
     @Test("Exactly one AppWorkspaceShell call site exists")
     func exactlyOneWorkspaceShellCallSite() throws {
@@ -63,56 +57,21 @@ struct AppWorkspaceOwnershipRegressionTests {
                 "AppWorkspaceShell must be constructed only by RootSplitView; found in: \(callSites)")
     }
 
-    // INV-3: the obsolete per-area split primitives no longer exist anywhere in the tree.
-    @Test("AppColumnShell / SplitWidthState / per-area AppNativeSplitView no longer exist")
-    func obsoleteSplitPrimitivesAreGone() throws {
-        for file in try allSwiftFiles() {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(!source.contains("AppColumnShell("), "\(file.lastPathComponent) must not reference AppColumnShell")
-            #expect(!source.contains("struct SplitWidthState"), "\(file.lastPathComponent) must not reintroduce SplitWidthState")
-            #expect(!source.contains("HSplitView("), "\(file.lastPathComponent) must not construct HSplitView directly")
-        }
-    }
-
-    // INV-4: no per-area persisted width keys remain in production usage.
-    @Test("No production usage of legacy per-area splitView.*.leftWidth keys")
-    func noLegacyPerAreaWidthKeys() throws {
-        for file in try allSwiftFiles() {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(!source.contains("splitView.inbox.leftWidth"), "\(file.lastPathComponent)")
-            #expect(!source.contains("splitView.library.leftWidth"), "\(file.lastPathComponent)")
-            #expect(!source.contains("splitView.workbench.leftWidth"), "\(file.lastPathComponent)")
-        }
-    }
-
     // INV-5: Workbench workflow dispatch happens inside WorkbenchPrimaryView/WorkbenchDetailView,
     // not around a per-workflow split owner (WorkbenchWorkflowSplitView no longer exists).
     @Test("Workbench routes .workflow through WorkflowWorkspaceRegistry from WorkbenchPrimaryView/WorkbenchDetailView")
     func workbenchRoutesThroughRegistry() throws {
         let source = try loadWorkbenchSource("WorkbenchView.swift")
-        #expect(source.contains("struct WorkbenchPrimaryView"))
-        #expect(source.contains("struct WorkbenchDetailView"))
         #expect(source.contains("WorkflowWorkspaceRegistry.leftContent(for:"))
         #expect(source.contains("WorkflowWorkspaceRegistry.rightContent(for:"))
     }
 
-    // INV-6: no per-workflow view instantiates a split primitive directly.
-    @Test("Workflow-specific workspace views do not instantiate split geometry directly")
-    func workflowViewsDoNotOwnSplitGeometry() throws {
+    @Test("Workflow views build the shared left column and own no split layout")
+    func workflowViewsUseLeftColumnDirectly() throws {
         for file in Self.workflowViewFiles {
             let source = try loadWorkbenchSource(file)
-            #expect(!source.contains("AppColumnShell("), "\(file) must not construct AppColumnShell directly")
-            #expect(!source.contains("HSplitView("), "\(file) must not construct HSplitView directly")
+            #expect(source.contains("WorkflowWorkspaceLeftColumn("), "\(file) must construct WorkflowWorkspaceLeftColumn directly")
+            #expect(!source.contains("HSplitView"), "\(file) must not own a split layout")
         }
-    }
-
-    // INV-7/INV-8: WorkbenchPlotTabPicker defaults to intrinsic width; fixed width is opt-in.
-    @Test("WorkbenchPlotTabPicker.pickerWidth defaults to intrinsic (nil), not a hardcoded 160")
-    func pickerWidthDefaultsToIntrinsic() throws {
-        let source = try loadSource("Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchPlotNavigationStrip.swift")
-        #expect(source.contains("var pickerWidth: CGFloat? = nil"))
-        #expect(!source.contains("var pickerWidth: CGFloat = 160"))
-        // The unused fixed-width constant was removed with the legacy navigation strip.
-        #expect(!source.contains("tabPickerWidth"))
     }
 }

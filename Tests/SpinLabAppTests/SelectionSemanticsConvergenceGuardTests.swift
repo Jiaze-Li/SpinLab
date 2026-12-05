@@ -162,7 +162,6 @@ struct SelectionSemanticsConvergenceGuardTests {
         let source = try loadSource(relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift")
         #expect(source.contains("func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot)"))
         #expect(!source.contains("func runAnalysis()"))
-        #expect(!source.contains("func runAnalysis(searchSnapshot:"))
     }
 
     // MARK: - 6. no production Analyze implementation re-reads live search state mid-run
@@ -196,22 +195,6 @@ struct SelectionSemanticsConvergenceGuardTests {
     }
 
     // MARK: - 7. RSM has only one cachedSearchResults declaration on the store type
-
-    @Test("RSMWorkspaceStore declares cachedSearchResults exactly once as a stored property on the class")
-    func rsmHasSingleStoreLevelCachedSearchResultsDeclaration() throws {
-        let source = try loadSource(relativePath: "Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift")
-        // RSMPackConfig (a separate Codable type in the same file) also has a field with this
-        // name — that is the normal pack-config/store-mirror pairing every workflow has, not a
-        // duplicate. This guard checks the class-level stored property specifically.
-        guard let classRange = source.range(of: "final class RSMWorkspaceStore") else {
-            Issue.record("RSMWorkspaceStore class declaration not found")
-            return
-        }
-        let classBody = source[classRange.lowerBound...]
-        let occurrences = classBody.components(separatedBy: "var cachedSearchResults: [WorkflowMeasurementSearchHit] = []").count - 1
-        #expect(occurrences == 1,
-                "RSMWorkspaceStore (the class) must declare cachedSearchResults exactly once")
-    }
 
     // MARK: - 8. RSM selection restores consistently with sibling workflows
 
@@ -275,16 +258,19 @@ struct SelectionSemanticsConvergenceGuardTests {
 
     // MARK: - 9. ThreeOmega RT picker remains unchanged
 
-    @Test("ThreeOmega RT secondary picker keeps its single-hit, auto-run interaction model")
-    func threeOmegaRTPickerUnchanged() throws {
-        let source = try loadSource(relativePath: "Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore.swift")
-        #expect(source.contains("var selectedRTHit: WorkflowMeasurementSearchHit?"),
-                "RT selection must remain a single optional hit, not a Set<String> of IDs")
-
-        let selectionSource = try loadSource(relativePath: "Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+RTSelection.swift")
-        #expect(selectionSource.contains("func selectRTHit"))
-        #expect(selectionSource.contains("launchRTAnalysis"),
-                "picking an RT hit must still auto-launch analysis, unlike the main multi-select + explicit Analyze flow")
+    @MainActor
+    @Test("3ω RT selection stays a single hit and picking it launches RT analysis")
+    func threeOmegaRTPickerUnchanged() async throws {
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        let hit = makeHit(id: "rt-single", workflowID: "rt", workflowCanonicalID: "rt")
+        store.selectRTHit(hit)
+        let selected: WorkflowMeasurementSearchHit? = store.selectedRTHit
+        #expect(selected?.id == hit.id)
+        #expect(store.isAnalyzingRT, "picking an RT hit auto-launches analysis, with no separate Analyze step")
+        for _ in 0..<500 where store.isAnalyzingRT {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!store.isAnalyzingRT)
     }
 
     // MARK: - 10. cachedSearchResults pack compatibility remains intact

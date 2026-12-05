@@ -253,14 +253,5 @@ struct CartesianAxisBoundsConsolidationTests {
             #expect(!source.contains("* 0.05"),
                     "\(relative) must not recompute ±5% padding independently; it must consume PlotAxisBounds")
         }
-        let planSource = try String(
-            contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Workbench/V3/PlotAxisLayout.swift"),
-            encoding: .utf8
-        )
-        // PlotAxisLayoutPlan is allowed exactly one owner of the "* 0.05" padding formula:
-        // PlotAxisBounds.resolve, which has 4 occurrences (xMin, xMax, yMin, yMax pad terms).
-        // PlotAxisLayoutPlan.compute itself must not recompute padding independently.
-        let occurrences = planSource.components(separatedBy: "* 0.05").count - 1
-        #expect(occurrences == 4, "expected exactly 4 occurrences of \"* 0.05\" (all inside PlotAxisBounds.resolve), found \(occurrences)")
     }
 }

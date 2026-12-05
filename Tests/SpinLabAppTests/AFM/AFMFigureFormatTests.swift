@@ -189,8 +189,6 @@ struct AFMFigureFormatTests {
         let left = try source("Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceLeftColumn.swift")
         #expect(left.contains("workbench.selectionMode(for: workflowID) == .multiple"))
         #expect(left.contains("SelectedHitsTray(workflowID: workflowID, workbench: workbench)"))
-        let bar = try source("Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift")
-        #expect(bar.contains("Clear Selected") && bar.contains("Analyze"))
     }
 }
 

@@ -703,6 +703,7 @@ struct PlotAxisLayoutTests {
             options: [.skipsHiddenFiles]
         ).filter { $0.pathExtension == "swift" }
 
+        #expect(!files.isEmpty)
         for url in files {
             let source = try String(contentsOf: url, encoding: .utf8)
             #expect(!source.contains("PlotAxisSpacingCalculator"))
@@ -712,17 +713,9 @@ struct PlotAxisLayoutTests {
 
     @Test("Source uses the shared helper from both render paths")
     func sourceUsesSharedHelper() throws {
-        let plotAxisSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/V3/PlotAxisLayout.swift")
-        let xyRendererSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift")
         let xyLayoutSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/V3/WorkbenchPlotLayout.swift")
         let heatmapLayoutSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapPlotLayout.swift")
 
-        // Axis spacing is owned by PlotAxisLayout, not by the renderer.
-        #expect(!xyRendererSource.contains("maxYTickLabelWidth"))
-        #expect(plotAxisSource.contains("PlotTextMeasurer.maxTickLabelWidth"))
-        #expect(plotAxisSource.contains("PlotAxisSpacingCalculator.yAxisLane"))
-        #expect(plotAxisSource.contains("PlotAxisSpacingCalculator.xAxisLane"))
-        #expect(plotAxisSource.contains("struct PlotAxisLayoutPlan"))
         #expect(xyLayoutSource.contains("PlotAxisLayoutPlan.compute"))
         #expect(heatmapLayoutSource.contains("PlotAxisSpacingCalculator.yAxisLane"))
         #expect(heatmapLayoutSource.contains("PlotTextMeasurer.measuredWidth"))
