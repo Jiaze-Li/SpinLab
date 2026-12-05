@@ -46,6 +46,22 @@ If the failure is not yet classified, do not edit code until it is.
 - Targeted tests first: during editing and review fixes, run the smallest
   sufficient tests for the affected behavior and dependencies. Broaden coverage
   when the impact is uncertain or the change is high-risk.
+- Do not routinely rebuild or run the full suite on the unchanged starting
+  baseline. Reuse trustworthy baseline evidence for the same effective inputs
+  and environment; use source inventory or test discovery for counts when
+  sufficient. Run baseline checks when diagnosing a suspected pre-existing
+  failure, evidence is missing or stale, or a controlled before/after
+  comparison actually requires them.
+- When the task requires independent review before Draft handoff, prefer
+  targeted tests and necessary negative checks on the candidate first, then
+  complete the independent review and its necessary fixes before committing
+  the final candidate and registering expensive final acceptance checks.
+  Decide on discretionary polish before that final run. After final checks,
+  avoid optional edits that would invalidate evidence for little benefit;
+  required fixes still take priority and must be revalidated. Earlier full
+  checks remain appropriate if needed for review, diagnosis or risk control.
+  This does not change Deliver's exact-HEAD check requirement, required
+  acceptance scope, or the post-Ready bot review sequence.
 - At closeout, run full `swift test` on the final HEAD when the table under
   Closeout Scope requires it; normally once, with additional runs when justified
   by a regression, a meaningful change to the verified inputs, or insufficient
