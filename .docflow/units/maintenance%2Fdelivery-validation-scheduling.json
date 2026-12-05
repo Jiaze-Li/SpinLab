@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T12:43:29.143Z",
+  "task": {
+    "id": "maintenance/delivery-validation-scheduling",
+    "branch": "maintenance/delivery-validation-scheduling",
+    "title": "maintenance/delivery-validation-scheduling",
+    "task": "Development branch: maintenance/delivery-validation-scheduling",
+    "started": "2026-12-05T20:43:16+08:00",
+    "status": "In progress",
+    "current": "docs: scope Option A delivery validation scheduling",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "633825f28be11e037b2f5c82c7d9667f60503a49",
+        "branch": "maintenance/delivery-validation-scheduling",
+        "timestamp": "2026-12-05T20:43:16+08:00",
+        "message": "docs: scope Option A delivery validation scheduling"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
