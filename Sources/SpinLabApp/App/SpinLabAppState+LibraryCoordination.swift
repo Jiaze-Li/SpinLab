@@ -419,10 +419,17 @@ extension SpinLabAppState {
     /// is not set up) and on the manual refresh (then says so). Never navigates away from the user's view.
     func pickUpPhoneSamples(
         manual: Bool,
-        tokenProvider: any PhoneAccessTokenProviding = KeychainPhoneAccessTokenStore(),
-        makeTransport: (PhoneAccessToken) -> any PendingSampleTransport = { URLSessionPendingSampleTransport(token: $0) },
-        makeOpsTransport: (PhoneAccessToken) -> any PhoneOperationTransport = { URLSessionPhoneOperationTransport(token: $0) }
+        tokenProvider: (any PhoneAccessTokenProviding)? = nil,
+        makeTransport: ((PhoneAccessToken) -> any PendingSampleTransport)? = nil,
+        makeOpsTransport: ((PhoneAccessToken) -> any PhoneOperationTransport)? = nil
     ) {
+        guard !isIsolatedLaunch() else {
+            if manual {
+                libraryFeatureStore.libraryDrawerMessage =
+                    "Isolated test mode: production phone intake is disabled."
+            }
+            return
+        }
         guard !phonePickupInFlight else { return }
         guard let rootPath = libraryFeatureStore.librarySettings.rootPath, !rootPath.isEmpty else { return }
         // Read-only: do not fetch (and acknowledge) phone samples we cannot save.
@@ -430,7 +437,10 @@ extension SpinLabAppState {
             if manual { libraryFeatureStore.libraryDrawerError = LibraryWriteLease.readOnlyMessage }
             return
         }
-        guard let token = tokenProvider.token() else {
+        let resolvedTokenProvider = tokenProvider ?? phoneAccessTokenProvider()
+        let resolvedMakeTransport = makeTransport ?? makePendingSampleTransport
+        let resolvedMakeOpsTransport = makeOpsTransport ?? makePhoneOperationTransport
+        guard let token = resolvedTokenProvider.token() else {
             if manual {
                 libraryFeatureStore.libraryDrawerMessage =
                     "Phone samples: the pickup token is not set up in the Keychain, so nothing was collected."
@@ -438,8 +448,8 @@ extension SpinLabAppState {
             return
         }
         phonePickupInFlight = true
-        let transport = makeTransport(token)
-        let opsTransport = makeOpsTransport(token)
+        let transport = resolvedMakeTransport(token)
+        let opsTransport = resolvedMakeOpsTransport(token)
         let choices = NativeSampleSubstrateChoices.current()
         let capturedRootPath = rootPath
         let capturedRootURL = URL(fileURLWithPath: capturedRootPath, isDirectory: true)
