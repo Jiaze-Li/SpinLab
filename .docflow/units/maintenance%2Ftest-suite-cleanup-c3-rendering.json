@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:48:24.666Z",
+  "updatedAt": "2026-12-05T12:05:36.810Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-rendering",
     "branch": "maintenance/test-suite-cleanup-c3-rendering",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c3-rendering",
     "started": "2026-12-05T19:48:01+08:00",
     "status": "In progress",
-    "current": "docs: scope C3.1 shared rendering and geometry cleanup",
+    "current": "Consolidate shared rendering, axis and legend tests (C3.1)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T20:01:46+08:00",
+        "text": "docs: scope C3.1 shared rendering and geometry cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "f16e9649142cd0a7a0eaaad4424860d41f565a9e",
         "branch": "maintenance/test-suite-cleanup-c3-rendering",
         "timestamp": "2026-12-05T19:48:01+08:00",
         "message": "docs: scope C3.1 shared rendering and geometry cleanup"
+      },
+      {
+        "sha": "6c4ab4016a6017eac01d6d20fd28ffde5fbf597e",
+        "branch": "maintenance/test-suite-cleanup-c3-rendering",
+        "timestamp": "2026-12-05T20:01:46+08:00",
+        "message": "Consolidate shared rendering, axis and legend tests (C3.1)"
       }
     ],
     "pr": {
