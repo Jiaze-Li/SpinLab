@@ -21,12 +21,14 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
             }
             .buttonStyle(.borderedProminent)
             .disabled(workbench.isSearchRunning(for: workflowID) || appState.library.librarySettings.rootPath == nil)
+            .accessibilityIdentifier("workbench.searchButton")
 
             Button("Clear Selected") {
                 workbench.deselectAll(for: workflowID)
             }
             .buttonStyle(.bordered)
             .disabled(workbench.basketSelectedCount(for: workflowID) == 0)
+            .accessibilityIdentifier("workbench.clearSelected")
 
             if workbench.selectionMode(for: workflowID) == .multiple {
                 Button(workbench.isAllSelected(for: workflowID) ? "Deselect All" : "Select All") {
@@ -38,6 +40,7 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
                 }
                 .buttonStyle(.bordered)
                 .disabled(!readiness.hasFoundData)
+                .accessibilityIdentifier("workbench.selectAll")
             }
 
             Button("Analyze") {
@@ -45,6 +48,7 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
             }
             .buttonStyle(.bordered)
             .disabled(!readiness.hasSelectedData || store.isAnalyzing)
+            .accessibilityIdentifier("workbench.analyzeButton")
 
             WorkbenchLoadPackPopover(workflowID: workflowID, store: store)
 

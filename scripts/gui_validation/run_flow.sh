@@ -12,12 +12,19 @@ LOCKRUN=$(cat "$HOME/Library/Caches/spinlab-gui-validation.lock/run" 2>/dev/null
 cua-driver permissions status --json | python3 -I -c 'import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get("accessibility") and d.get("screen_recording") else 1)' \
   || { echo "refuse: Cua permissions missing" >&2; exit 1; }
 ARGS=$(PID="$PID" FLOW="$FLOW" python3 -I -c 'import json,os;print(json.dumps({"script":open(os.environ["FLOW"]).read().replace("__PID__",os.environ["PID"])}))')
-RAW=$(perl -e 'alarm 180; exec @ARGV' cua-driver call run_script "$ARGS")
+CUA_RC=0
+RAW=$(perl -e 'alarm 180; exec @ARGV' cua-driver call run_script "$ARGS") || CUA_RC=$?
 # drop the inline screenshot/call log; print only the script result, fail unless it says pass
 print -r -- "$RAW" | python3 -I -c '
 import json,sys
-d=json.load(sys.stdin)
+raw=sys.stdin.read()
+try:
+    d=json.loads(raw)
+except Exception:
+    print(raw.strip(), file=sys.stderr)
+    sys.exit(1)
 for k in ("screenshot_png_b64","calls"): d.pop(k,None)
 print(json.dumps(d,indent=1,ensure_ascii=False))
 r=d.get("value")
-sys.exit(0 if d.get("ok") and isinstance(r,dict) and r.get("pass") is True else 1)'
+sys.exit(0 if d.get("ok") and isinstance(r,dict) and r.get("pass") is True else 1)' || exit 1
+[[ $CUA_RC -eq 0 ]]

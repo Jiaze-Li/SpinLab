@@ -1,0 +1,44 @@
+# SpinLab GUI Validation Harness
+
+Isolated macOS GUI validation harness using `cua-driver` in the background against an independent `SpinLabGUITest.app` bundle (`com.spinlab.guitest`). Isolation rules live in [`docs/architecture/ISOLATED_LAUNCH.md`](../../docs/architecture/ISOLATED_LAUNCH.md); agent operational rules live in the shared `spinlab-gui-validation` skill.
+
+## Presets (`prepare_fixture.sh`)
+
+- **Legacy empty fixture** (compatible with existing callers):
+  `./scripts/gui_validation/prepare_fixture.sh <fixture-dir>`
+- **Library preset** (bundled Rules Book from `Sources/SpinLabApp/config/` + synthetic batch `PN99` / sample `PN99|b|STO|111`):
+  `./scripts/gui_validation/prepare_fixture.sh --preset library <fixture-dir>`
+- **RT preset** (`library` preset + synthetic PPMS `.dat` measurement & `.spinlab.json` sidecar):
+  `./scripts/gui_validation/prepare_fixture.sh --preset rt <fixture-dir>`
+
+Target directories must be empty or non-existent, non-symlink, and outside the repo and real Application Support paths.
+
+## Task-Level Workspace Lifecycle (`workspace.sh`)
+
+Default root: `~/Library/Caches/spinlab-gui-work/<task-id>/` (override via `SPINLAB_GUI_WORK_ROOT`, still subject to symlink/overlap safety checks).
+
+```zsh
+WORK=$(./scripts/gui_validation/workspace.sh init pr290 --preset rt)
+APP=$(./scripts/gui_validation/build_test_bundle.sh "$WORK/app")
+./scripts/gui_validation/preflight.sh --preset rt "$APP" "$WORK/fixture"
+
+RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
+./scripts/gui_validation/prod_fingerprint.sh > "$RUN_DIR/prod_before.txt"
+./scripts/gui_validation/launch.sh "$APP" "$WORK/fixture" "$RUN_DIR/run.json"
+./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/rt_workflow_flow.js
+./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/library_preset_flow.js
+./scripts/gui_validation/finish.sh "$RUN_DIR/run.json" "$RUN_DIR/prod_before.txt"
+```
+
+- **Reset fixture between runs** (refuses if active lock points to the workspace):
+  `./scripts/gui_validation/workspace.sh reset-fixture pr290 --preset rt`
+- **Clean up task workspace** (only deletes directories carrying `.spinlab-gui-work-root` with no active lock):
+  `./scripts/gui_validation/workspace.sh clean pr290`
+
+## Diagnosing Failures
+
+- **Preflight fails on GUI lock**: Another GUI run is active (`cat ~/Library/Caches/spinlab-gui-validation.lock/run`). Confirm with `ps aux | grep SpinLabGUITest` before ever removing the lock manually.
+- **Preflight fails on permissions**: Grant Accessibility and Screen Recording to `CuaDriver.app` (`cua-driver permissions status --json`).
+- **Selftest exits 78**: Isolated launch refused a path (symlink, missing `.spinlab-isolated-test-root`, or overlap with real settings). Re-run `selftest.sh <app> <fixture>` directly to read the JSON refusal reason.
+- **`run_flow.sh` times out waiting for an element**: Check the returned `error` message (`timeout waiting for ...`), inspect the exact `accessibilityIdentifier` in `Sources/SpinLabApp/Features/`, and verify the preset matches the flow (`rt` for `rt_workflow_flow.js`).
+- **`finish.sh` fails on production fingerprint**: Do not ignore. Inspect the `diff` output and timestamps against launch time (e.g., concurrent `swift test` runs write `logs/app_events.log`).

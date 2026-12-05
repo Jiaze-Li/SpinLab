@@ -42,6 +42,7 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
                     .buttonStyle(.bordered)
                     .disabled(!hasAnalysisResult)
                     .disabled(!store.packSupported)
+                    .accessibilityIdentifier("workbench.saveAnalysis")
                 } else {
                     Button("Save Analysis") {
                         onSaveAnalysis()
@@ -49,6 +50,7 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!hasAnalysisResult)
                     .disabled(!store.packSupported)
+                    .accessibilityIdentifier("workbench.saveAnalysis")
                 }
 
                 if !usesFormalPlotSave {
@@ -57,6 +59,7 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
                     }
                     .buttonStyle(.bordered)
                     .disabled(!hasAnalysisResult || !hasActiveManifestPayload)
+                    .accessibilityIdentifier("workbench.saveToLibrary")
                 }
             }
 
@@ -78,11 +81,13 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
                      + Text(" (\(warningCount) warning(s))").foregroundStyle(.orange))
                         .font(.callout)
                         .textSelection(.enabled)
+                        .accessibilityIdentifier("workbench.resultMessage")
                 } else {
                     Text(msg)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("workbench.resultMessage")
                 }
             }
         }
