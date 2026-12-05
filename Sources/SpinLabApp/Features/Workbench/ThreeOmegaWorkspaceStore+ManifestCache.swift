@@ -145,9 +145,12 @@ extension ThreeOmegaWorkspaceStore {
                     yValues: \.r1omega,
                     tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaR1omegaVsH
                 ),
-                semanticParams: isAngleSweep
-                    ? ["tabKey": tab.stableKey, "deviceMode": "angleSweep", "devices": devicesToken]
-                    : ["device": device, "tabKey": tab.stableKey],
+                semanticParams: Self.fieldSweepSemanticParams(
+                    tab: tab,
+                    device: device,
+                    deviceMode: deviceMode,
+                    devices: devices
+                ),
                 seriesReorderable: true
             )
             _ = WorkbenchRenderPipeline.applyLegendDimensionResolution(to: &payload)
@@ -171,9 +174,12 @@ extension ThreeOmegaWorkspaceStore {
                     yValues: \.r3omega,
                     tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaR3omegaVsH
                 ),
-                semanticParams: isAngleSweep
-                    ? ["tabKey": tab.stableKey, "deviceMode": "angleSweep", "devices": devicesToken]
-                    : ["device": device, "tabKey": tab.stableKey],
+                semanticParams: Self.fieldSweepSemanticParams(
+                    tab: tab,
+                    device: device,
+                    deviceMode: deviceMode,
+                    devices: devices
+                ),
                 seriesReorderable: true
             )
             _ = WorkbenchRenderPipeline.applyLegendDimensionResolution(to: &payload)
@@ -386,5 +392,20 @@ extension ThreeOmegaWorkspaceStore {
 
     private func _temperatureLabel(_ temperatureK: Double) -> String {
         "\(Int(temperatureK.rounded())) K"
+    }
+
+    /// Single source of truth for field-sweep manifest `semanticParams`, shared by
+    /// `_buildManifestPayload` and `renderThreeOmegaTab` so rerenders never drop `tabKey` or `device`.
+    nonisolated static func fieldSweepSemanticParams(
+        tab: ThreeOmegaWorkbenchTab,
+        device: String,
+        deviceMode: String,
+        devices: [String]
+    ) -> [String: String] {
+        if deviceMode == "angleSweep" {
+            let devicesToken = devices.isEmpty ? "" : devices.joined(separator: ",")
+            return ["tabKey": tab.stableKey, "deviceMode": "angleSweep", "devices": devicesToken]
+        }
+        return ["device": device, "tabKey": tab.stableKey]
     }
 }
