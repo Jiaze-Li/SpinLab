@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T14:17:36.606Z",
+  "updatedAt": "2026-12-05T15:23:10.083Z",
   "task": {
     "id": "maintenance/stabilize-recent-flaky-tests",
     "branch": "maintenance/stabilize-recent-flaky-tests",
@@ -8,12 +8,28 @@
     "task": "Development branch: maintenance/stabilize-recent-flaky-tests",
     "started": "2026-12-05T21:35:55+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into maintenance/stabilize-recent-flaky-tests",
+    "current": "Release the test stability fixes as patch version 6.21.1",
     "next": "",
     "history": [
       {
         "at": "2026-12-05T22:17:06+08:00",
         "text": "docs: scope recent flaky test stabilization and failure closure"
+      },
+      {
+        "at": "2026-12-05T22:58:41+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into maintenance/stabilize-recent-flaky-tests"
+      },
+      {
+        "at": "2026-12-05T23:17:53+08:00",
+        "text": "Fix four intermittent test failures caused by save timing, layout ordering and main-thread waits"
+      },
+      {
+        "at": "2026-12-05T23:17:53+08:00",
+        "text": "Keep the import test independent of rules replaced by other tests"
+      },
+      {
+        "at": "2026-12-05T23:17:59+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into maintenance/stabilize-recent-flaky-tests"
       }
     ],
     "commits": [
@@ -28,6 +44,30 @@
         "branch": "maintenance/stabilize-recent-flaky-tests",
         "timestamp": "2026-12-05T22:17:06+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into maintenance/stabilize-recent-flaky-tests"
+      },
+      {
+        "sha": "c0550442ed65455acd94fa4f0c3d1306341e9c16",
+        "branch": "maintenance/stabilize-recent-flaky-tests",
+        "timestamp": "2026-12-05T22:58:41+08:00",
+        "message": "Fix four intermittent test failures caused by save timing, layout ordering and main-thread waits"
+      },
+      {
+        "sha": "781517003e789e44733de1883386cd1a0dcbbf70",
+        "branch": "maintenance/stabilize-recent-flaky-tests",
+        "timestamp": "2026-12-05T23:17:53+08:00",
+        "message": "Keep the import test independent of rules replaced by other tests"
+      },
+      {
+        "sha": "3e021d9f7a739213d6ae0263b1474b083c275ac7",
+        "branch": "maintenance/stabilize-recent-flaky-tests",
+        "timestamp": "2026-12-05T23:17:53+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into maintenance/stabilize-recent-flaky-tests"
+      },
+      {
+        "sha": "302e18d44d91edfac8ecbfd59fec7ca74e0097f3",
+        "branch": "maintenance/stabilize-recent-flaky-tests",
+        "timestamp": "2026-12-05T23:17:59+08:00",
+        "message": "Release the test stability fixes as patch version 6.21.1"
       }
     ],
     "pr": {
