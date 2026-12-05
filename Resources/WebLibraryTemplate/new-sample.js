@@ -18,6 +18,7 @@ const state = {
   hasDraftEdits: false,
 };
 let draftSaveQueue = Promise.resolve();
+let draftMutationEpoch = 0;
 
 function currentLibraryId() {
   return state.form?.libraryId || "default";
@@ -497,7 +498,8 @@ function restoreNewSampleDraft(draft) {
     setSelectIfPresent("growthType", String(draftGrowthType));
     renderGrowthFields();
   }
-  if (Array.isArray(draft.substrateRows)) {
+  const hasSubstrateRows = Array.isArray(draft.substrateRows);
+  if (hasSubstrateRows) {
     applySubstrateRows(draft.substrateRows, { allowEmpty: true });
   } else {
     const targetRows = Number(draft.extraSubstrates || 1);
@@ -506,7 +508,7 @@ function restoreNewSampleDraft(draft) {
     }
   }
   for (const [id, val] of Object.entries(draft.inputs)) {
-    if (isSubstrateInputId(id)) continue;
+    if (hasSubstrateRows && isSubstrateInputId(id)) continue;
     const el = byId(id);
     if (!el) continue;
     if (el.type === "checkbox") el.checked = Boolean(val);
@@ -597,9 +599,9 @@ function snapshotReusableParameters() {
   return snap;
 }
 
-function saveReusableSnapshot() {
+function saveReusableSnapshot(snap = snapshotReusableParameters()) {
   try {
-    localStorage.setItem(reusableSnapshotKey(), JSON.stringify(snapshotReusableParameters()));
+    localStorage.setItem(reusableSnapshotKey(), JSON.stringify(snap));
   } catch (err) {
     showStorageError(err?.message || "could not save reusable parameters");
   }
@@ -713,9 +715,13 @@ function saveNewSampleDraftNow() {
   if (!draft) return Promise.resolve();
   saveDraftMirrorSync(draft);
   if (!M) return Promise.resolve();
+  const epoch = draftMutationEpoch;
   draftSaveQueue = draftSaveQueue
     .catch(() => {})
-    .then(() => M.saveDraft(draftKey(), draft))
+    .then(() => {
+      if (epoch !== draftMutationEpoch || state.confirmedRecord) return;
+      return M.saveDraft(draftKey(), draft);
+    })
     .catch((err) => {
       showStorageError(err?.message || "storage unavailable");
     });
@@ -786,6 +792,7 @@ async function submit(event) {
     setStatus("error", `Not submitted. ${collected.error}`);
     return;
   }
+  const reusableSnap = snapshotReusableParameters();
   state.sending = true;
   els.submit.disabled = true;
   setStatus("pending", "Saving on phone…");
@@ -805,9 +812,12 @@ async function submit(event) {
 
   let record;
   try {
+    draftMutationEpoch += 1;
+    await draftSaveQueue.catch(() => {});
     record = await M.confirmToOutbox(envelope, draftKey(), `New Sample · ${collected.fields.batch}`);
+    draftMutationEpoch += 1;
     clearDraftMirrorSync();
-    saveReusableSnapshot();
+    saveReusableSnapshot(reusableSnap);
     state.confirmedRecord = record;
     state.submitted = true;
     state.hasDraftEdits = false;
@@ -839,6 +849,7 @@ async function submit(event) {
 }
 
 function startAnother() {
+  draftMutationEpoch += 1;
   state.submissionId = makeSubmissionId();
   state.submitted = false;
   state.confirmedRecord = null;

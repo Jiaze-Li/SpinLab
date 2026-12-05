@@ -462,6 +462,78 @@ try {
   assert.equal(unitText, 'K', 'Reloaded V2 form must reflect updated unit K');
   assert.equal(await cdp.evalExpr(tab1.sessionId, `document.getElementById('gf-temp').value`), '');
 
+  // === 8. Regression: delayed draft write vs Submit -> Library -> New Sample, and mutation during confirmToOutbox ===
+  activePublicDir = legacyPublicDir;
+  await cdp.send('Page.navigate', { url: `${baseUrl}/new-sample.html` }, tab1.sessionId);
+  await waitForPageReady(tab1.sessionId, '#batchNumber');
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.evalExpr(tab1.sessionId, `(function(){
+    const origSave = window.SpinLabMobileStore.saveDraft;
+    window.SpinLabMobileStore.saveDraft = async (...args) => {
+      await new Promise((r) => setTimeout(r, 150));
+      return origSave(...args);
+    };
+    const origConfirm = window.SpinLabMobileStore.confirmToOutbox;
+    window.SpinLabMobileStore.confirmToOutbox = async (...args) => {
+      await new Promise((r) => setTimeout(r, 150));
+      return origConfirm(...args);
+    };
+    const setVal = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); };
+    setVal('lab', 'LabA');
+    setVal('growthMaterial', 'SRO');
+    setVal('batchPrefix', 'PN');
+    setVal('batchNumber', '301');
+    setVal('sub-0-material', 'STO');
+    setVal('sub-0-orientation', '001');
+    setVal('num-temperature', '715');
+    // Immediately submit while saveDraft is still in flight, then mutate temperature while confirmToOutbox is in flight!
+    document.getElementById('submit-button').click();
+    document.getElementById('num-temperature').value = '999';
+  })()`);
+  await new Promise((r) => setTimeout(r, 500));
+  await cdp.evalExpr(tab1.sessionId, `document.querySelector('a.new-sample-back').click()`);
+  await waitForPageReady(tab1.sessionId, 'body');
+  await cdp.send('Page.navigate', { url: `${baseUrl}/new-sample.html` }, tab1.sessionId);
+  await waitForPageReady(tab1.sessionId, '#batchNumber');
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(await cdp.evalExpr(tab1.sessionId, `document.getElementById('batchNumber').value`), '', 'Delayed draft write must not resurrect submitted batchNumber');
+  assert.equal(await cdp.evalExpr(tab1.sessionId, `document.getElementById('num-temperature').value`), '715', 'Reusable snapshot must match submitted value, not mid-confirm mutation');
+  const draftsAfterSubmit = await cdp.evalExpr(tab1.sessionId, `window.SpinLabMobileStore.listDrafts()`);
+  assert.equal(draftsAfterSubmit.filter((d) => d.pageKey === `new-sample:${origLibId}`).length, 0, 'Submitted draft must remain deleted in IDB');
+
+  // === 9. Regression: legacy draft format without substrateRows restores sub-*-* inputs ===
+  await cdp.evalExpr(tab1.sessionId, `(async function(){
+    localStorage.clear();
+    const req = indexedDB.open('spinlab-mobile-v1', 1);
+    const db = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+    const tx = db.transaction(['drafts'], 'readwrite');
+    tx.objectStore('drafts').put({
+      pageKey: 'new-sample:' + ${JSON.stringify(origLibId)},
+      updatedAt: new Date().toISOString(),
+      data: {
+        libraryId: ${JSON.stringify(origLibId)},
+        extraSubstrates: 2,
+        inputs: {
+          batchPrefix: 'PN',
+          batchNumber: '404',
+          'sub-0-material': 'STO',
+          'sub-0-orientation': '001',
+          'sub-1-material': 'LAO',
+          'sub-1-orientation': '111',
+        },
+      },
+    });
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true }, tab1.sessionId);
+  await waitForPageReady(tab1.sessionId, '#batchNumber');
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(await cdp.evalExpr(tab1.sessionId, `document.getElementById('batchNumber').value`), '404');
+  assert.equal(await cdp.evalExpr(tab1.sessionId, `document.querySelectorAll('.substrate-row').length`), 2);
+  assert.equal(await cdp.evalExpr(tab1.sessionId, `document.getElementById('sub-0-material').value`), 'STO');
+  assert.equal(await cdp.evalExpr(tab1.sessionId, `document.getElementById('sub-1-material').value`), 'LAO');
+  assert.equal(await cdp.evalExpr(tab1.sessionId, `document.getElementById('sub-1-orientation').value`), '111');
+
   await cdp.send('Target.closeTarget', { targetId: tab1.targetId });
   console.log('MOBILE_NEW_SAMPLE_PERSISTENCE_PASS');
 } finally {
