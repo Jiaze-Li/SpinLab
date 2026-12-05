@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:19:38.501Z",
+  "updatedAt": "2026-12-05T06:19:43.336Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -43,10 +43,10 @@
     "pr": {
       "number": 278,
       "state": "open",
-      "title": "docs: sample test semantic redundancy in Workbench",
+      "title": "docs: audit how much of the test suite is unnecessary (staged random sample)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/278",
       "merged": false,
-      "updatedAt": "2026-12-05T06:11:14Z"
+      "updatedAt": "2026-12-05T06:19:31Z"
     },
     "completed": null,
     "outcome": null
