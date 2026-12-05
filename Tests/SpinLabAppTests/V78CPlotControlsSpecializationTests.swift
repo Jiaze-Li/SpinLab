@@ -51,46 +51,24 @@ private func loadWorkbenchSource(_ filename: String) throws -> String {
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface/PlotAxesControls.swift"
     case "RSMViewSelector.swift":
         path = "Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMViewSelector.swift"
-    case "SharedPlotTextControls.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotTextControls.swift"
     case "SharedPlotTextFieldRow.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotTextFieldRow.swift"
     case "SharedPlotLabelOverrideField.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotLabelOverrideField.swift"
     case "SharedPlotFontSizePicker.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotFontSizePicker.swift"
-    case "SharedPlotFontSizeControls.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotFontSizeControls.swift"
-    case "PlotControlSection.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/PlotControlSection.swift"
     case "ControlRow.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/ControlRow.swift"
     case "PlotAxisBoundField.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/PlotAxisBoundField.swift"
-    case "PlotAxisRangeFormatter.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/PlotAxisRangeFormatter.swift"
-    case "SegmentedControlRow.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SegmentedControlRow.swift"
-    case "WorkbenchPlotControlsPanel.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchPlotControlsPanel.swift"
     case "CompactPlotStyleRow.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/CompactPlotStyleRow.swift"
-    case "CompactTypographyRow.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/CompactTypographyRow.swift"
     case "WorkbenchSeriesAppearanceControls.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchSeriesAppearanceControls.swift"
-    case "WorkbenchStandardPlotControls.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchStandardPlotControls.swift"
-    case "WorkbenchStandardPlotControls+StoreDriven.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchStandardPlotControls+StoreDriven.swift"
     case "WorkbenchStandardPlotWorkspaceStore.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchStandardPlotWorkspaceStore.swift"
     case "WorkbenchAxisRangeControls.swift":
         path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchAxisRangeControls.swift"
-    case "WorkbenchTitleTemplateField.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchTitleTemplateField.swift"
-    case "DualAxisPlotControlsPanel.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/DualAxis/DualAxisPlotControlsPanel.swift"
     default:
         path = "Sources/SpinLabApp/Features/Workbench/\(filename)"
     }

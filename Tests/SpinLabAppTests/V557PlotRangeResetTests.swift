@@ -121,36 +121,6 @@ struct V557PlotRangeResetWiringTests {
         try String(contentsOf: repoRoot().appendingPathComponent(relativePath), encoding: .utf8)
     }
 
-    /// Returns the bodies of every `{ ... }` closure immediately following each
-    /// occurrence of `marker` in `source`, using brace counting rather than a fixed
-    /// indent so it's robust to files (like ThreeOmegaWorkspaceView.swift) that wire
-    /// the marker more than once at different nesting depths.
-    private func closureBodies(in source: String, afterMarker marker: String) -> [String] {
-        var bodies: [String] = []
-        var searchStart = source.startIndex
-        while let markerRange = source.range(of: marker, range: searchStart..<source.endIndex) {
-            var depth = 1
-            var index = markerRange.upperBound
-            let bodyStart = index
-            while index < source.endIndex {
-                let ch = source[index]
-                if ch == "{" { depth += 1 }
-                if ch == "}" {
-                    depth -= 1
-                    if depth == 0 { break }
-                }
-                index = source.index(after: index)
-            }
-            bodies.append(String(source[bodyStart..<index]))
-            searchStart = index < source.endIndex ? source.index(after: index) : source.endIndex
-        }
-        return bodies
-    }
-
-    private func occurrences(of substring: String, in text: String) -> Int {
-        text.components(separatedBy: substring).count - 1
-    }
-
     private struct CartesianCase {
         let file: String
         let resetCall: String

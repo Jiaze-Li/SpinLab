@@ -2,18 +2,8 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-@Suite("V5.1.9 ConditionStandardization Recompute & Dead Path", .rulesGlobalState)
+@Suite("V5.1.9 ConditionStandardization Recompute", .rulesGlobalState)
 struct V519ConditionStandardizationRecomputeTests {
-
-    // MARK: - Dead path verification
-
-    @Test("dead rule entry types have no production references (compilation smoke)")
-    func deadRuleEntryTypesHaveNoProductionReferences() throws {
-        // TokenMatchType, TokenMapping, RuleEntry, RuleEntryKind, NewRuleEntrySheet, TokenMapEditor
-        // have been deleted. This test confirms SpinLabApp compiles without them.
-        // If any reference remained, this file would fail to compile.
-        #expect(Bool(true), "compilation of SpinLabApp with dead types removed confirms no lingering references")
-    }
 
     // MARK: - Recompute pipeline smoke
 

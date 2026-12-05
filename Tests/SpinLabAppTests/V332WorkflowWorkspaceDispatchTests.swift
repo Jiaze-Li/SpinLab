@@ -39,14 +39,6 @@ struct V332WorkflowWorkspaceDispatchTests {
         }
     }
 
-
-    @Test("WorkflowWorkspaceRegistry type exists and compiles")
-    func registryExists() {
-        // Compile-time smoke test: if WorkflowWorkspaceRegistry is removed or
-        // renamed this function body will no longer build.
-        _ = WorkflowWorkspaceRegistry.self
-    }
-
     @MainActor
     @Test("runWorkflowMeasurementSearch syncs canonical results into the workflow mirror")
     func runSearchSyncsCanonicalResultsAndMirror() async throws {

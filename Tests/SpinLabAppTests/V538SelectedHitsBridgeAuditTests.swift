@@ -11,22 +11,6 @@ struct V538SelectedHitsBridgeAuditTests {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
-    private func sourceSlice(
-        _ source: String,
-        startMarker: String,
-        endMarker: String
-    ) throws -> Substring {
-        guard let start = source.range(of: startMarker) else {
-            Issue.record("Missing start marker: \(startMarker)")
-            throw NSError(domain: "V538SelectedHitsBridgeAuditTests", code: 1, userInfo: nil)
-        }
-        guard let end = source.range(of: endMarker, range: start.upperBound..<source.endIndex) else {
-            Issue.record("Missing end marker: \(endMarker)")
-            throw NSError(domain: "V538SelectedHitsBridgeAuditTests", code: 2, userInfo: nil)
-        }
-        return source[start.lowerBound..<end.lowerBound]
-    }
-
     @Test("WorkflowWorkspaceShell Analyze action calls selectedHitsSnapshot via facade")
     func workflowShellAnalyzeActionCallsSelectedHitsSnapshotFacade() throws {
         let source = try loadSource(relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift")

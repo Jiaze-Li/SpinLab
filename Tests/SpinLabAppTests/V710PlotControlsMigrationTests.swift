@@ -755,31 +755,6 @@ struct V710CanvasStructuralGuards {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
-    private func controlsPanelSource() throws -> String {
-        let base = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let url = base.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchPlotControlsPanel.swift"
-        )
-        return try String(contentsOf: url, encoding: .utf8)
-    }
-
-    /// Font-size keys were later factored out of `WorkbenchPlotControlsPanel` into
-    /// the shared `CompactTypographyRow`, which the panel composes. See the
-    /// "PlotControlsPanel declares font size picker controls" test below.
-    private func compactTypographyRowSource() throws -> String {
-        let base = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let url = base.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/CompactTypographyRow.swift"
-        )
-        return try String(contentsOf: url, encoding: .utf8)
-    }
-
     @Test("Canvas no longer declares onEditTitle callback")
     func canvasLacksOnEditTitle() throws {
         let src = try canvasSource()
@@ -1112,14 +1087,8 @@ struct V710UIDensityGuards {
     private func sourceURL(for filename: String) -> URL {
         let targetPath: String
         switch filename {
-        case "WorkbenchPlotControlsPanel.swift":
-            targetPath = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchPlotControlsPanel.swift"
         case "WorkbenchSeriesOrderPanel.swift":
             targetPath = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderPanel.swift"
-        case "WorkbenchStandardPlotControls.swift":
-            targetPath = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchStandardPlotControls.swift"
-        case "SharedPlotLabelOverrideField.swift":
-            targetPath = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotLabelOverrideField.swift"
         default:
             targetPath = "Sources/SpinLabApp/Features/Workbench/\(filename)"
         }

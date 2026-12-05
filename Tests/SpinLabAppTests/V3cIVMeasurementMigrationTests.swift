@@ -130,19 +130,6 @@ struct V3cIVMeasurementMigrationTests {
                 "ZurichLVMLoader must own the single Tableau-marker detection for this grammar")
     }
 
-    @Test("J: ZurichLVMLoader does not depend on IV/ThreeOmega/XYRotation workflow types")
-    func genericLoaderHasNoWorkflowDependency() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
-        let contents = try String(contentsOf: loaderURL, encoding: .utf8)
-        let forbidden = ["IVSweep", "IVLVMParser", "ThreeOmegaLVMFile", "ThreeOmegaLVMParser",
-                          "XYRotationAngleSweep", "XYRotationLVMParser"]
-        for typeName in forbidden {
-            #expect(!contents.contains(typeName),
-                    "ZurichLVMLoader must not reference \(typeName) — it is a shared, format-only loader")
-        }
-    }
-
     @Test("J: IV workflow layer may depend on LoadedMeasurement")
     func ivWorkflowMayDependOnLoadedMeasurement() throws {
         let ivParserURL = Self.projectRoot

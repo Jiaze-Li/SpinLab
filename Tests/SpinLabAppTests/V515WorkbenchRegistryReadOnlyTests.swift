@@ -111,19 +111,4 @@ struct V515WorkbenchRegistryReadOnlyTests {
         #expect(draft.workflows[0].matchRules[0].type == "equals")
         #expect(draft.measurementTagRules[0].match.type == "equals")
     }
-
-    @Test("WorkbenchFeatureStore has no workflow CRUD methods (compile-time guard)")
-    func noCRUDMethodsExist() {
-        // Structural check: if any CRUD method were re-added, the corresponding
-        // selector check would need to be added here. The absence of addWorkflow,
-        // removeSelectedWorkflow, updateSelectedWorkflow, etc. is verified by
-        // the fact that this file compiles without referencing them.
-        let persistence = LocalPersistenceStub(archivedRecords: [], projects: [])
-        let store = WorkbenchFeatureStore(
-            libraryRepository: LibraryRepository(persistence: persistence)
-        )
-        // selectWorkflow still exists (for read-only navigation)
-        store.selectWorkflow(nil)
-        #expect(Bool(true))
-    }
 }

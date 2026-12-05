@@ -40,13 +40,6 @@ struct V515RulesBootstrapperMigrationTests {
         try json.data(using: .utf8)!.write(to: url)
     }
 
-    private func seedV6MeasuringCondition(at url: URL) throws {
-        let json = """
-        {"version":6,"conditionDefinitions":[{"id":"temperature","displayName":"Temperature","matches":[{"match":{"type":"unit-suffix","value":"K"},"value":"$MATCH"}]}]}
-        """
-        try json.data(using: .utf8)!.write(to: url)
-    }
-
     private func seedV7MeasuringCondition(at url: URL) throws {
         let json = """
         {"version":7,"conditionDefinitions":[{"id":"temperature","displayName":"Temperature","standardization":{"standardUnit":null,"precision":null},"matches":[{"match":{"type":"unit-suffix","value":"K"},"value":"$MATCH","transform":null}]}]}

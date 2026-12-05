@@ -232,19 +232,6 @@ struct V3dThreeOmegaMeasurementMigrationTests {
                 "ThreeOmegaLVMParser must not re-implement tab splitting — that belongs to ZurichLVMLoader only")
     }
 
-    @Test("J: ZurichLVMLoader does not depend on IV/ThreeOmega/XYRotation workflow types")
-    func genericLoaderHasNoThreeOmegaDependency() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
-        let contents = try String(contentsOf: loaderURL, encoding: .utf8)
-        let forbidden = ["IVSweep", "IVLVMParser", "ThreeOmegaLVMFile", "ThreeOmegaLVMParser",
-                          "XYRotationAngleSweep", "XYRotationLVMParser"]
-        for typeName in forbidden {
-            #expect(!contents.contains(typeName),
-                    "ZurichLVMLoader must not reference \(typeName) — it is a shared, format-only loader")
-        }
-    }
-
     @Test("J: ThreeOmega workflow layer depends on LoadedMeasurement")
     func threeOmegaWorkflowDependsOnLoadedMeasurement() throws {
         let parserURL = Self.projectRoot

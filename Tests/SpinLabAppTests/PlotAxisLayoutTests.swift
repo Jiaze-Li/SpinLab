@@ -15,12 +15,6 @@ private func loadPlotAxisSource(_ relativePath: String) throws -> String {
     return try String(contentsOf: url, encoding: .utf8)
 }
 
-private func testNiceTicks(min: Double, max: Double, targetCount: Int = 5) -> (ticks: [Double], step: Double) {
-    let result = PlotAxisSpacingCalculator.niceTicks(min: min, max: max, targetCount: targetCount)
-    let roundedTicks = result.ticks.map { ($0 * 1e12).rounded() / 1e12 }
-    return (roundedTicks, result.step)
-}
-
 @Suite("PlotAxisLayout")
 struct PlotAxisLayoutTests {
 
