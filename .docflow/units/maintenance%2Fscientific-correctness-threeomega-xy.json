@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:49:45.901Z",
+  "updatedAt": "2026-12-05T12:57:40.594Z",
   "task": {
     "id": "maintenance/scientific-correctness-threeomega-xy",
     "branch": "maintenance/scientific-correctness-threeomega-xy",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T20:16:50+08:00",
     "status": "In progress",
     "current": "Add angleSweep multi-device manifest provenance test for 3w field sweeps",
-    "next": "Review and accept PR #288 for 3w manifest fix and XY offset tests",
+    "next": "",
     "history": [
       {
         "at": "2026-12-05T20:38:34+08:00",
