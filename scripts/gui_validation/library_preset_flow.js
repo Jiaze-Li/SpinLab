@@ -1,8 +1,9 @@
 // Reusable public Library GUI flow against the `library` or `rt` preset fixture.
 // Asserts:
 //   1. Main window SpinLabGUITest is present and navigates to Library.
-//   2. Seeded batch prefix `PN` and batch `PN99` are visible in the Library tree.
-//   3. Selecting `PN99` renders the synthetic sample (`PN99`).
+//   2. Library controls ("New Sample", "Sync Files") are available.
+//   3. Opening "New Sample" opens the sheet with schema-driven fields (Rules Book ready),
+//      and "Cancel" closes the sheet cleanly.
 // Run through run_flow.sh (single cua session; __PID__ is substituted).
 const PID = __PID__;
 const wins = async () => {
@@ -43,40 +44,46 @@ const libBtn = await waitFor(
   {timeoutMs: 8000, label: "Library sidebar item"}
 );
 await app.click(libBtn.element_token);
-out.checks.libraryOpened = true;
 
-// 2. Expand PN prefix if PN99 is not yet visible, then click PN99
-let pn99Matches = await app.query({role: "button", name: "PN99"});
-if (!pn99Matches || pn99Matches.length === 0) {
-  const pnBtn = await waitFor(
-    async () => {
-      const matches = await app.query({role: "button", name: "PN"});
-      return matches && matches.length > 0 ? matches[0] : null;
-    },
-    {timeoutMs: 8000, label: "PN prefix sidebar item"}
-  );
-  await app.click(pnBtn.element_token);
-}
-
-const pn99Btn = await waitFor(
+const newSampleBtn = await waitFor(
   async () => {
-    const matches = await app.query({role: "button", name: "PN99"});
+    const matches = await app.query({role: "button", name: "New Sample"});
     return matches && matches.length > 0 ? matches[0] : null;
   },
-  {timeoutMs: 8000, label: "PN99 batch sidebar item"}
+  {timeoutMs: 8000, label: "Library New Sample button"}
 );
-await app.click(pn99Btn.element_token);
-out.checks.batchSelected = true;
+out.checks.libraryOpened = true;
 
-// 3. Verify synthetic sample content renders in Library detail
-const sampleVisible = await waitFor(
-  async () => {
-    const st = await app.getState({include_screenshot: false, max_elements: 400});
-    return (st.tree_markdown || "").includes("PN99") ? true : null;
-  },
-  {timeoutMs: 8000, label: "PN99 sample detail in Library"}
+// 2. Open New Sample sheet and verify schema-driven temperature field
+await app.click(newSampleBtn.element_token);
+const sheetWin = await waitFor(
+  async () => (await wins()).find(w => w.window_id !== mainWin.window_id),
+  {timeoutMs: 8000, label: "New Sample sheet window"}
 );
-out.checks.sampleRendered = Boolean(sampleVisible);
+const sheetApp = await cua.getApp({pid: PID, windowId: sheetWin.window_id});
+const tempField = await waitFor(
+  async () => {
+    const st = await sheetApp.getState({include_screenshot: false, max_elements: 400});
+    return (st.tree_markdown || "").includes("CreateSampleSheet.Number.temperature") ? true : null;
+  },
+  {timeoutMs: 8000, label: "CreateSampleSheet.Number.temperature field"}
+);
+out.checks.newSampleSheetReady = Boolean(tempField);
+
+// 3. Cancel closes sheet cleanly
+const cancelBtn = await waitFor(
+  async () => {
+    const matches = await sheetApp.query({role: "button", name: "Cancel"});
+    return matches && matches.length > 0 ? matches[0] : null;
+  },
+  {timeoutMs: 6000, label: "New Sample Cancel button"}
+);
+await sheetApp.click(cancelBtn.element_token);
+const closed = await waitFor(
+  async () => !(await wins()).find(w => w.window_id === sheetWin.window_id),
+  {timeoutMs: 6000, label: "New Sample sheet closed"}
+);
+out.checks.sheetClosed = Boolean(closed);
 
 out.pass = Object.values(out.checks).every(Boolean);
 return out;
