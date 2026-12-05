@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:55:01.903Z",
+  "updatedAt": "2026-12-05T12:55:05.274Z",
   "task": {
     "id": "maintenance/gui-harness-reusable-fixtures",
     "branch": "maintenance/gui-harness-reusable-fixtures",
@@ -19,7 +19,14 @@
         "message": "docs: scope reusable GUI harness and acceptance fixtures (P2)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 290,
+      "state": "open",
+      "title": "test(gui): reusable workflow fixtures and reliable acceptance harness (P2)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/290",
+      "merged": false,
+      "updatedAt": "2026-12-05T12:54:55Z"
+    },
     "completed": null,
     "outcome": null
   }
