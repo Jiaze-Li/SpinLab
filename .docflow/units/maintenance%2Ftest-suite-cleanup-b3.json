@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:24:05.532Z",
+  "updatedAt": "2026-12-05T11:36:49.547Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b3",
     "branch": "maintenance/test-suite-cleanup-b3",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-b3",
     "started": "2026-12-05T19:23:44+08:00",
     "status": "In progress",
-    "current": "docs: scope B3 disabled-test and obsolete-script cleanup",
+    "current": "Restore disabled Registry RuleBook tests and retire five obsolete test scripts",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T19:33:13+08:00",
+        "text": "docs: scope B3 disabled-test and obsolete-script cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "20ef2dbd65efd0db8d3a2c6a546b51f048828bff",
         "branch": "maintenance/test-suite-cleanup-b3",
         "timestamp": "2026-12-05T19:23:44+08:00",
         "message": "docs: scope B3 disabled-test and obsolete-script cleanup"
+      },
+      {
+        "sha": "e403acb165cfdc80a3c2763cd85f121966f7480c",
+        "branch": "maintenance/test-suite-cleanup-b3",
+        "timestamp": "2026-12-05T19:33:13+08:00",
+        "message": "Restore disabled Registry RuleBook tests and retire five obsolete test scripts"
       }
     ],
     "pr": {
