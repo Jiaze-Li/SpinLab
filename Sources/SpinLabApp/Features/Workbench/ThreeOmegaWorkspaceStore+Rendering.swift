@@ -167,7 +167,7 @@ extension ThreeOmegaWorkspaceStore {
                     tab: tab
                 )
             resolvedFieldSweepVisualOrder = visualOrder
-            guard let manifestPayload = renderer.makeR1omegaPayload(
+            guard var manifestPayload = renderer.makeR1omegaPayload(
                 sweeps: ingestion.fieldSweeps,
                 device: ingestion.device,
                 seriesOrder: visualOrder
@@ -177,6 +177,12 @@ extension ThreeOmegaWorkspaceStore {
                 }
                 return emptyResult()
             }
+            manifestPayload.semanticParams = Self.fieldSweepSemanticParams(
+                tab: tab,
+                device: ingestion.device,
+                deviceMode: ingestion.deviceMode,
+                devices: ingestion.devices
+            )
             effectiveTabSnapshot = tabs.preparedDisplayState(
                 for: tab,
                 sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: manifestPayload),
@@ -214,7 +220,7 @@ extension ThreeOmegaWorkspaceStore {
                     tab: tab
                 )
             resolvedFieldSweepVisualOrder = visualOrder
-            guard let manifestPayload = renderer.makeR3omegaPayload(
+            guard var manifestPayload = renderer.makeR3omegaPayload(
                 sweeps: ingestion.fieldSweeps,
                 device: ingestion.device,
                 seriesOrder: visualOrder
@@ -224,6 +230,12 @@ extension ThreeOmegaWorkspaceStore {
                 }
                 return emptyResult()
             }
+            manifestPayload.semanticParams = Self.fieldSweepSemanticParams(
+                tab: tab,
+                device: ingestion.device,
+                deviceMode: ingestion.deviceMode,
+                devices: ingestion.devices
+            )
             effectiveTabSnapshot = tabs.preparedDisplayState(
                 for: tab,
                 sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: manifestPayload),
