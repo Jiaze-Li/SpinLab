@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:42:29.625Z",
+  "updatedAt": "2026-12-05T13:42:37.642Z",
   "task": {
     "id": "fix/isolated-launch-phone-intake",
     "branch": "fix/isolated-launch-phone-intake",
     "title": "fix/isolated-launch-phone-intake",
     "task": "Development branch: fix/isolated-launch-phone-intake",
     "started": "2026-12-05T21:08:24+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Use URLProtocol spy in isolated transport boundary test",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 291,
-      "state": "open",
+      "state": "closed",
       "title": "fix(isolation): prevent GUI test launches from accessing production phone submissions",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/291",
-      "merged": false,
-      "updatedAt": "2026-12-05T13:37:47Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T13:42:28Z",
+      "closedAt": "2026-12-05T13:42:28Z",
+      "updatedAt": "2026-12-05T13:42:28Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T13:42:28Z",
+    "outcome": "Merged"
   }
 }
