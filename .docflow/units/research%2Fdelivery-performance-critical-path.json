@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:29:02.183Z",
+  "updatedAt": "2026-12-05T12:36:43.878Z",
   "task": {
     "id": "research/delivery-performance-critical-path",
     "branch": "research/delivery-performance-critical-path",
@@ -8,7 +8,7 @@
     "task": "Development branch: research/delivery-performance-critical-path",
     "started": "2026-12-05T20:12:53+08:00",
     "status": "In progress",
-    "current": "docs: record owner roadmap decision (A + P2, defer B and P3)",
+    "current": "docs: address PRBot findings on #280 checkpoints, overlap, and TESTING_STRATEGY target",
     "next": "Accept PR #287 and authorize follow-up PRs for A (TESTING_STRATEGY alignment) and P2 (GUI validation presets).",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-05T20:28:46+08:00",
         "text": "docs: add end-to-end delivery performance audit and optimization roadmap"
+      },
+      {
+        "at": "2026-12-05T20:36:29+08:00",
+        "text": "docs: record owner roadmap decision (A + P2, defer B and P3)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "research/delivery-performance-critical-path",
         "timestamp": "2026-12-05T20:28:46+08:00",
         "message": "docs: record owner roadmap decision (A + P2, defer B and P3)"
+      },
+      {
+        "sha": "0e8ce25c272443b3d107035af43df62f036cee9e",
+        "branch": "research/delivery-performance-critical-path",
+        "timestamp": "2026-12-05T20:36:29+08:00",
+        "message": "docs: address PRBot findings on #280 checkpoints, overlap, and TESTING_STRATEGY target"
       }
     ],
     "pr": {
