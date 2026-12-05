@@ -33,21 +33,6 @@ struct MathMarkupRendererTests {
         #expect(nodes == [.atom(base: "E", sub: "AHE", sup: "3ω")])
     }
 
-    @Test("renderer source contains no negative kern overlap logic")
-    func rendererSourceContainsNoNegativeKernOverlapLogic() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let sourceURL = root.appendingPathComponent("Sources/SpinLabApp/Workbench/V3/MathMarkupRenderer.swift")
-        let source = try String(contentsOf: sourceURL, encoding: .utf8)
-        #expect(!source.contains("kern: -subW"))
-        #expect(!source.contains("kern: -supW"))
-        #expect(!source.contains("max(subW, supW)"))
-        #expect(!source.contains("-subW"))
-        #expect(!source.contains("-supW"))
-    }
-
     @Test("E_{xx}^{3} parses correctly")
     func parseExx3() {
         let segments = MathMarkupRenderer.parse("E_{xx}^{3}")

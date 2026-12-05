@@ -163,6 +163,34 @@
     });
   }
 
+  async function pruneAppliedNewSampleReceipts(keepCount = 2) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([OUTBOX_STORE], "readwrite");
+      const store = tx.objectStore(OUTBOX_STORE);
+      const req = store.getAll();
+      let deleted = 0;
+      req.onsuccess = () => {
+        const applied = (req.result || [])
+          .filter((item) => item && item.kind === "newSample" && item.status === "applied")
+          .sort((a, b) => (b.client_created_at || "").localeCompare(a.client_created_at || ""));
+        for (const item of applied.slice(keepCount)) {
+          const getReq = store.get(item.operation_id);
+          getReq.onsuccess = () => {
+            const current = getReq.result;
+            if (current && current.kind === "newSample" && current.status === "applied") {
+              store.delete(current.operation_id);
+              deleted += 1;
+            }
+          };
+        }
+      };
+      tx.oncomplete = () => resolve(deleted);
+      tx.onerror = () => reject(tx.error || new Error("Could not prune applied receipts."));
+      tx.onabort = () => reject(tx.error || new Error("Receipt prune transaction aborted."));
+    });
+  }
+
   async function postOperation(record) {
     const wireEnvelope = {
       operation_id: record.operation_id,
@@ -281,6 +309,7 @@
     listOutbox,
     updateOutboxRecord,
     removeOutboxRecord,
+    pruneAppliedNewSampleReceipts,
     postOperation,
     pollStatuses,
     exportJsonBlob,

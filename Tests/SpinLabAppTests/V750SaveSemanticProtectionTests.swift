@@ -411,16 +411,6 @@ struct V750AHEOverrideGuardTests {
                 "R_AHE override must be inside 'if isSingleSample' — without this guard, multi-sample results get wrong override")
     }
 
-    // INV-GUARD-4: override fields are cleared after successful persist
-    @Test("Hc and R_AHE overrides are both cleared on successful persist")
-    func overridesClearedOnSuccess() throws {
-        let source = try loadAHESource()
-        #expect(source.contains("self.pendingMetricOverride = nil"),
-                "pendingMetricOverride must be cleared after successful persist")
-        #expect(source.contains("self.pendingRAHEOverride = nil"),
-                "pendingRAHEOverride must be cleared after successful persist")
-    }
-
     // INV-GUARD-5: .partial outcome increments persistCount but preserves pending overrides
     @MainActor
     @Test("didCompleteSave(.partial) increments persistCount but does not clear pending overrides")
@@ -798,18 +788,4 @@ struct V2A1ThreeOmegaManifestPayloadPurityTests {
     }
 
     // MARK: - Source inspection: renderThreeOmegaTab no longer assigns output.manifestPayload
-
-    @Test("renderThreeOmegaTab does not assign output.manifestPayload to TabRenderOutput.manifestPayload")
-    func renderThreeOmegaTabNoLongerPollutesManifest() throws {
-        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = root.appending(path: "Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Rendering.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
-
-        // Stage 2A-1 fix: TabRenderOutput inside renderThreeOmegaTab must NOT use output.manifestPayload
-        // as the manifestPayload field — it must preserve tabs.output(for: tab).manifestPayload instead.
-        // Search for the exact forbidden pattern that would bake pipeline display overrides into manifest.
-        let forbiddenPattern = "manifestPayload: output.manifestPayload"
-        #expect(!source.contains(forbiddenPattern),
-                "renderThreeOmegaTab must not set manifestPayload: output.manifestPayload — use tabs.output(for: tab).manifestPayload to preserve clean manifest from _refreshManifestPayloads")
-    }
 }

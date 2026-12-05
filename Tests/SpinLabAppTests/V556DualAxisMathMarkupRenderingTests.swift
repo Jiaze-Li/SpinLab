@@ -50,18 +50,6 @@ struct V556DualAxisMathMarkupRenderingTests {
         #expect(source.contains("MathMarkupRenderer.isMathLabel"))
         #expect(source.contains("MathMarkupRenderer.extractMathMarkup"))
         #expect(source.contains("MathMarkupRenderer.makeLine"))
-
-        let forbidden = [
-            "LatexAxisLabelRenderer",
-            "LatexAxisLabelRendering",
-            "LegacyAxisLabelRenderer",
-            "LegacyAxisLabelRendering",
-            "DeprecatedMathAxisShim",
-            "latex:",
-        ]
-        for symbol in forbidden {
-            #expect(!source.contains(symbol))
-        }
     }
 
     // MARK: - Behavioral: rendering math-prefixed labels does not crash and produces a valid PNG

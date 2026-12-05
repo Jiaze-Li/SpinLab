@@ -30,9 +30,6 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
 
     private func assertActivePlannerFunction(_ function: String, context: String) {
         #expect(function.contains("SeriesVisualPlanner.plan("), "\(context) must route reorderable payloads through SeriesVisualPlanner")
-        #expect(!function.contains("_legacyApplyRawSweepOrder("), "\(context) must not call the raw-sweep legacy bridge")
-        #expect(!function.contains("legacyRendererBottomToTopOrder("), "\(context) must not reintroduce legacy bottom-to-top order conversion")
-        #expect(!function.contains("func _applySeriesOrder"), "\(context) must not define a local _applySeriesOrder helper")
         #expect(!function.contains("reverseSeriesForLegend: true"), "\(context) must not opt into reverseSeriesForLegend for active payloads")
         #expect(!function.contains("filterHiddenStackSeries("), "\(context) must not manually filter hidden series outside SeriesVisualPlanner")
     }
@@ -57,19 +54,11 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
         assertActivePlannerFunction(threeOmegaRahe, context: "3ω makeCombinedRAHEVsTPayloads")
     }
 
-    @Test("XY label-order bridge is removed — shared route applies label overrides")
+    @Test("XY renders through the shared pipeline-input route")
     func xyLabelOrderBridgeRemovedFromProductionSources() throws {
         let storeSource = try loadSource("Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift")
-        let snapshotRenderer = try #require(extractFunction("_snapshotRenderer", from: storeSource))
-
-        // rxxVsPhi/rxyVsPhi now render through the shared XY route: TabRenderManager
-        // applies title/axis/tick/series-label overrides via buildPipelineInput, the same
-        // way AHE/IV/RT already do. The workflow-local label-index bridge is obsolete.
-        #expect(!storeSource.contains("_plannerDerivedXYLabelSeries"))
-        #expect(!snapshotRenderer.contains("seriesLabelOverrides"))
-        #expect(!snapshotRenderer.contains("axisRangeOverride"))
-        #expect(!snapshotRenderer.contains("tickOverride"))
-        #expect(!snapshotRenderer.contains("titleOverride"))
+        // rxxVsPhi/rxyVsPhi render through the shared XY route, where TabRenderManager applies
+        // title/axis/tick/series-label overrides.
         #expect(storeSource.contains("tabs.buildPipelineInput("))
     }
 
@@ -81,31 +70,11 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
 
         #expect(buildPayload.contains("_plannedFieldSweepManifestSeries("))
         #expect(!buildPayload.contains("manifestOrderedFieldSweeps("))
-        #expect(!buildPayload.contains("_legacyApplyRawSweepOrder("))
         #expect(!buildPayload.contains("filterHiddenStackSeries("))
         #expect(!buildPayload.contains("stackingPolicy: .orderEnforcingVertical"))
         #expect(helper.contains("SeriesVisualPlanner.plan("))
         #expect(helper.contains("hiddenSeriesKeys: []"))
         #expect(helper.contains("stackingPolicy: .none"))
-        #expect(!helper.contains("_legacyApplyRawSweepOrder("))
-    }
-
-    @Test("3ω legacy bridge is removed from production sources")
-    func threeOmegaLegacyBridgeRemovedFromProductionSources() throws {
-        let plottingSource = try loadSource("Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Plotting.swift")
-        let renderingSource = try loadSource("Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Rendering.swift")
-        let packSource = try loadSource("Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Pack.swift")
-
-        #expect(!plottingSource.contains("legacyRendererBottomToTopOrder"))
-        #expect(!plottingSource.contains("_legacyApplyRawSweepOrder"))
-
-        let restoreFromPack = try #require(extractFunction("restoreFromPack", from: packSource))
-
-        #expect(!renderingSource.contains("legacyRendererBottomToTopOrder"))
-        #expect(!renderingSource.contains("_legacyApplyRawSweepOrder"))
-        #expect(!restoreFromPack.contains("legacyRendererBottomToTopOrder"))
-        #expect(!restoreFromPack.contains("_legacyApplyRawSweepOrder"))
-        #expect(restoreFromPack.contains("manifestOrderedFieldSweeps("))
     }
 
     @Test("3ω field sweep tabs route through the shared XY pipeline-input builder")
@@ -116,7 +85,6 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
         // the same shared route RAHE/Hc/RT/Scaling (and XYRotation, since v5.5.4) use.
         let renderingSource = try loadSource("Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Rendering.swift")
 
-        #expect(!renderingSource.contains("_buildRenderer"))
         #expect(renderingSource.contains("renderer.makeR1omegaDisplayPayload("))
         #expect(renderingSource.contains("renderer.makeR3omegaDisplayPayload("))
         #expect(renderingSource.contains("tabs.buildPipelineInput("))

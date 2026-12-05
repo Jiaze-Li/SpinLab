@@ -354,11 +354,9 @@ struct UnifiedSampleCreationTests {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Sources/SpinLabApp", directoryHint: .isDirectory)
-        let e = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
         var drawerOffenders: [String] = []
         var ruleOffenders: [String] = []
-        while let url = e.nextObject() as? URL {
-            guard url.pathExtension == "swift" else { continue }
+        for url in try requiredSwiftFiles(under: sources) {
             let name = url.lastPathComponent
             let text = try String(contentsOf: url, encoding: .utf8)
             let code = text.split(separator: "\n", omittingEmptySubsequences: false)

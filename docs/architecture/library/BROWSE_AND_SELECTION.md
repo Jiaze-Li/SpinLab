@@ -96,7 +96,7 @@ focus).
 - `Sources/SpinLabApp/App/State/LibraryFeatureStore+DrawerSelection.swift` — selection state changes, deferred selection guard, and selection normalization
 - `Sources/SpinLabApp/App/State/LibraryFeatureStore+Projection.swift` — selection-driven projection load + measurement set CRUD + cascade deletion
 - `Sources/SpinLabApp/App/State/LibraryState.swift` — raw Library state model (drawers, measurements, selection IDs)
-- `Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift` — Primary-pane content (Registry/Preview browser, Existing Drawer, search); current split-view replacement for the retired `LibraryView*.swift` family — see `Tests/SpinLabAppTests/V538CrossPaneStateOwnershipTests.swift`
+- `Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift` — Primary-pane content (Registry/Preview browser, Existing Drawer, search); current split-view replacement for the retired `LibraryView*.swift` family — see `Tests/SpinLabAppTests/PR1LibraryWorkspaceLifecycleTests.swift`
 - `Sources/SpinLabApp/Features/Library/LibraryDetailView.swift` — Detail pane; resolves the displayed sample from whichever selection triple is currently focused
 - `Sources/SpinLabApp/Features/Library/LibraryWorkspaceState.swift` — cross-pane UI state shared between Primary and Detail (dialogs, disclosure state, preview-derived data, `selectionEntry`/`resolveSelectedSample`)
 - `Sources/SpinLabApp/Features/Library/LibraryViewModel.swift` — AppState action forwarder + interaction state binding for the Library panes

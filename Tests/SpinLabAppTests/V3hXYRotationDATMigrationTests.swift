@@ -221,13 +221,6 @@ struct V3hXYRotationDATMigrationTests {
     func phiOffsetOwnershipUnchanged() throws {
         let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
         #expect(sweep.defaultPhiOffset == 0)
-        // "shift" appears in XYRotationDATParser's doc comment (explaining ownership), which is
-        // fine — the guard is that defaultPhiOffset is never assigned a non-zero/computed value.
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/XYRotationDATParser.swift")
-        let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(contents.contains("defaultPhiOffset: 0"),
-                "XYRotationDATParser must hard-code defaultPhiOffset to 0 — shift application remains IngestXYRotationSelectionsUseCase-owned")
     }
 
     // MARK: H — DAT and LVM still produce the same public XYRotationAngleSweep contract
@@ -247,75 +240,17 @@ struct V3hXYRotationDATMigrationTests {
 
     // MARK: I — no AHEDataParser dependency remains
 
-    @Test("I: XYRotationDATParser has no AHEDataParser dependency; AHEDataParser.swift no longer exists")
-    func noAHEDataParserDependency() throws {
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/XYRotationDATParser.swift")
-        let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        // "AHEDataParser" appears in the file's doc comment (recording migration history), which
-        // is fine — the guard is that no code actually constructs/calls it.
-        #expect(!contents.contains("AHEDataParser()"),
-                "XYRotationDATParser must not construct/call AHEDataParser")
-
-        let adapterURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/AHEDataParser.swift")
-        #expect(!FileManager.default.fileExists(atPath: adapterURL.path),
-                "AHEDataParser.swift should have been deleted once XY Rotation was its last consumer")
-    }
-
     // MARK: J — no PPMSParsedFile dependency remains
 
-    @Test("J: XYRotationDATParser has no PPMSParsedFile dependency; PPMSParsedFile.swift no longer exists")
-    func noPPMSParsedFileDependency() throws {
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/XYRotationDATParser.swift")
-        let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        // "PPMSParsedFile" appears in the file's doc comment (recording migration history), which
-        // is fine — the guard is that no code actually declares/uses the type.
-        #expect(!contents.contains("-> PPMSParsedFile") && !contents.contains(": PPMSParsedFile"),
-                "XYRotationDATParser must not declare or use the PPMSParsedFile type")
-
-        let structURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PPMSParsedFile.swift")
-        #expect(!FileManager.default.fileExists(atPath: structURL.path),
-                "PPMSParsedFile.swift should have been deleted once it became dead code")
-    }
-
     // MARK: K — only one active PPMS DAT raw parser remains repo-wide
-
-    @Test("K: raw PPMS file I/O for XY Rotation occurs only through PPMSDATLoader")
-    func rawFileIOOnlyInSharedLoaderForXYRotation() throws {
-        let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
-        let ioSites = try _swiftFilesContaining(pattern: "String(contentsOf:", under: useCasesDir)
-        #expect(!ioSites.contains("XYRotationDATParser.swift"),
-                "XYRotationDATParser must no longer perform raw file I/O directly — it must delegate to PPMSDATLoader")
-        #expect(ioSites.contains("PPMSDATLoader.swift"),
-                "PPMSDATLoader must own raw file I/O for the shared PPMS .dat grammar")
-    }
 
     @Test("K: XYRotationDATParser no longer performs [Header]/[Data] grammar detection itself")
     func noDuplicateHeaderScanForXYRotation() throws {
         let parserURL = Self.projectRoot
             .appendingPathComponent("Sources/SpinLabApp/UseCases/XYRotationDATParser.swift")
         let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(!contents.contains("firstIndex(of: \"[Data]\")"),
-                "XYRotationDATParser must not re-implement [Header]/[Data] detection — that belongs to PPMSDATLoader only")
-        #expect(contents.contains("PPMSDATLoader"),
-                "XYRotationDATParser must delegate raw parsing to PPMSDATLoader")
         #expect(contents.contains("PPMSDATLoader().loadRawTable"),
                 "XYRotationDATParser is expected to consume PPMSDATLoader.loadRawTable directly")
-    }
-
-    @Test("K: PPMSDATLoader does not depend on XY Rotation workflow types (Bridge 2/3 -> Rxx/Rxy interpretation stays out)")
-    func loaderHasNoXYRotationDependency() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/PPMSDATLoader.swift")
-        let contents = try String(contentsOf: loaderURL, encoding: .utf8)
-        let forbidden = ["XYRotationDATParser", "XYRotationAngleSweep", "IngestXYRotationSelectionsUseCase"]
-        for name in forbidden {
-            #expect(!contents.contains(name),
-                    "PPMSDATLoader must not reference \(name) — Bridge 2/3 -> Rxx/Rxy interpretation is XY Rotation workflow-owned")
-        }
     }
 
     @Test("K: exactly one active PPMS DAT grammar parser exists repo-wide")

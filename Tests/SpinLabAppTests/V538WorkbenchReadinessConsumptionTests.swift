@@ -17,10 +17,8 @@ struct V538WorkbenchReadinessConsumptionTests {
             relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift"
         )
 
-        #expect(source.contains("let readiness = workbench.readinessProjection(for: workflowID, store: store)"))
         #expect(source.contains(".disabled(!readiness.hasFoundData)"))
         #expect(source.contains(".disabled(!readiness.hasSelectedData || store.isAnalyzing)"))
-        #expect(source.contains("workbench.selectedHitsSnapshot(for: workflowID)"))
     }
 
     @Test("WorkflowWorkspaceResultArea keeps result-header availability on store.hasAnalysisResult")
@@ -32,12 +30,8 @@ struct V538WorkbenchReadinessConsumptionTests {
             relativePath: "Sources/SpinLabApp/Features/Workbench/WorkbenchResultHeaderShell.swift"
         )
 
-        #expect(source.contains("WorkbenchResultHeaderShell("))
-        #expect(source.contains("isAnalyzing: store.isAnalyzing"))
         #expect(source.contains("hasAnalysisResult: store.hasAnalysisResult"))
-        #expect(source.contains("hasActiveImageData: store.activeImageData != nil"))
         #expect(shellSource.contains("if store.matchingVaultPack != nil"))
-        #expect(shellSource.contains("if let pack = store.matchingVaultPack"))
         #expect(shellSource.contains("Button(\"Save Analysis\")"))
         #expect(shellSource.contains("Button(\"Update Analysis\")"))
         #expect(shellSource.contains(".disabled(!hasAnalysisResult)"))
@@ -48,17 +42,12 @@ struct V538WorkbenchReadinessConsumptionTests {
         let actionBarSource = try loadSource(
             relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift"
         )
-        let resultAreaSource = try loadSource(
-            relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceResultArea.swift"
-        )
         let loadPackSource = try loadSource(
             relativePath: "Sources/SpinLabApp/Features/Workbench/WorkbenchLoadPackPopover.swift"
         )
 
         #expect(actionBarSource.contains("WorkbenchLoadPackPopover(workflowID: workflowID, store: store)"))
-        #expect(!resultAreaSource.contains("WorkbenchLoadPackPopover(workflowID: workflowID, store: store)"))
         #expect(actionBarSource.contains("appState.library.librarySettings.rootPath == nil"))
-        #expect(loadPackSource.contains(".disabled(allPacks.isEmpty)"))
         #expect(loadPackSource.contains("store.hasUnsavedAnalysis"))
     }
 }

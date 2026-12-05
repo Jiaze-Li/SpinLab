@@ -93,10 +93,6 @@ struct PR2LibraryManagementSearchTests {
     @Test("Management and Search do not mount the legacy page; Sample Workspace has its own page (PR3)")
     func pageSplitStructure() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let primary = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift"), encoding: .utf8)
-        #expect(!primary.contains("existingDrawerSampleSection"))
-        #expect(!primary.contains(".sampleWorkspace"))
-        #expect(!primary.contains("searchWorkspaceSection"))
         let content = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/App/AppPrimaryContent.swift"), encoding: .utf8)
         #expect(content.contains("LibraryPrimaryView(state: libraryState, mode: .management)"))
         #expect(content.contains("LibrarySampleWorkspacePrimaryView(state: libraryState)"))

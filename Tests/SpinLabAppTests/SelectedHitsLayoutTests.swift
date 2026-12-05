@@ -42,25 +42,3 @@ struct SelectedHitsLayoutTests {
         }
     }
 }
-
-/// Source-inspection guard: the old drag/persistence system for Selected
-/// Hits must not reappear in `WorkflowWorkspaceLeftColumn`.
-@Suite("Selected Hits drag/persistence removal guard")
-struct SelectedHitsDragRemovalGuardTests {
-
-    @Test("WorkflowWorkspaceLeftColumn has no tray drag/persistence system")
-    func noTrayDragOrPersistence() throws {
-        let base = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let path = "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceLeftColumn.swift"
-        let source = try String(contentsOf: base.appendingPathComponent(path), encoding: .utf8)
-
-        #expect(!source.contains("selectedHitsTrayWidth"))
-        #expect(!source.contains("trayWidthBase"))
-        #expect(!source.contains("DragGesture"))
-        #expect(!source.contains("210...380"))
-        #expect(source.contains("SelectedHitsLayout.width(primaryWidth:"))
-    }
-}

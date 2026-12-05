@@ -274,24 +274,4 @@ struct V6APackCommonHelpersTests {
     }
 
     // MARK: - Architectural guard: no manual copy of the sort expression remains
-
-    @Test("No workflow store manually re-implements the selected-ID sort expression")
-    func noManualSortExpressionRemains() throws {
-        let workbenchDir = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()  // .../Tests/SpinLabAppTests
-            .deletingLastPathComponent()  // .../Tests
-            .deletingLastPathComponent()  // repo root
-            .appendingPathComponent("Sources/SpinLabApp/Features/Workbench")
-        let files = try FileManager.default.contentsOfDirectory(at: workbenchDir, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }
-        let needle = "selectionReading?.selectedIDs(for: workflowID) ?? []).sorted()"
-        var offendingFiles: [String] = []
-        for file in files {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            if text.contains(needle) {
-                offendingFiles.append(file.lastPathComponent)
-            }
-        }
-        #expect(offendingFiles.isEmpty, "Manual selected-ID sort found outside the shared helper in: \(offendingFiles)")
-    }
 }

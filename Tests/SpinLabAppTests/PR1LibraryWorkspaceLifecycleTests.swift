@@ -224,7 +224,7 @@ struct PR1LibraryWorkspaceLifecycleTests {
             "Sources/SpinLabApp/Features/Library/WorkflowGallery/WorkflowGalleryDetailView.swift",
             "Sources/SpinLabApp/Features/Library/WorkflowGallery/WorkflowGalleryPrimaryView.swift"
         ] {
-            guard let text = try? source(path) else { continue }
+            let text = try source(path)
             #expect(!text.contains("LibraryDialogsModifier"), "\(path)")
             #expect(!text.contains("bindActions"), "\(path)")
             #expect(!text.contains("validateLibraryCacheOnAppear"), "\(path)")
@@ -243,5 +243,9 @@ struct PR1LibraryWorkspaceLifecycleTests {
         let hostIndex = try #require(root.range(of: "LibraryWorkspaceHost(state: libraryState)"))
         let primaryIndex = try #require(root.range(of: "AppPrimaryContent("))
         #expect(primaryIndex.lowerBound < hostIndex.lowerBound)
+        // One shared workspace state instance feeds both panes.
+        #expect(occurrences(of: "LibraryWorkspaceState()", in: root) == 1)
+        #expect(occurrences(of: "AppPrimaryContent(inboxViewModel: inboxViewModel, libraryState: libraryState)", in: root) == 1)
+        #expect(occurrences(of: "AppDetailContent(libraryState: libraryState)", in: root) == 1)
     }
 }

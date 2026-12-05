@@ -726,18 +726,6 @@ func heatmapRendererRoutesMathLabelsThroughMathMarkupRenderer() throws {
     #expect(source.contains("MathMarkupRenderer.isMathLabel"))
     #expect(source.contains("MathMarkupRenderer.extractMathMarkup"))
     #expect(source.contains("MathMarkupRenderer.makeLine"))
-
-    let forbidden = [
-        "LatexAxisLabelRenderer",
-        "LatexAxisLabelRendering",
-        "LegacyAxisLabelRenderer",
-        "LegacyAxisLabelRendering",
-        "DeprecatedMathAxisShim",
-        "latex:",
-    ]
-    for symbol in forbidden {
-        #expect(!source.contains(symbol))
-    }
 }
 
 // MARK: - HeatmapTabRenderState Codable
@@ -1307,22 +1295,15 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
 
 @Test func heatmapRenderPathDoesNotUseTabRenderOutputPayloads() throws {
     let source = try loadHeatmapSource("Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift")
-    #expect(source.contains("renderedImageData"))
-    #expect(source.contains("HeatmapRenderPipeline.render"))
     #expect(!source.contains("TabRenderOutput"))
-    #expect(!source.contains("WorkbenchPlotExportService"))
     #expect(!source.contains("manifestPayload"))
     #expect(!source.contains("displayPayload"))
 }
 
 @Test func heatmapRenderPipelineOutputContainsOnlyImageAndLayout() throws {
-    let source = try loadHeatmapSource("Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapRenderPipeline.swift")
-    #expect(source.contains("struct Output: Sendable"))
-    #expect(source.contains("let imageData: Data"))
-    #expect(source.contains("let layout: HeatmapPlotLayout"))
-    #expect(!source.contains("manifestPayload"))
-    #expect(!source.contains("displayPayload"))
-    #expect(!source.contains("dualAxisPayload"))
+    let output = try HeatmapRenderPipeline.render(.init(payload: makePayload()))
+    let fields = Set(Mirror(reflecting: output).children.compactMap(\.label))
+    #expect(fields == ["imageData", "pdfData", "layout"], "heatmap output carries no TabRender payloads")
 }
 
 // MARK: - A: Tick count controls

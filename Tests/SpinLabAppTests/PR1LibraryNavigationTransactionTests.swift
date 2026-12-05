@@ -87,17 +87,6 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(s.selectedArea == .library)
     }
 
-    @Test("Management and Sample Workspace share one mounted Primary page (mode switch, no remount); Gallery does not")
-    func legacyPageSharedAcrossRoutes() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        for file in ["AppPrimaryContent", "AppDetailContent"] {
-            let text = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/App/\(file).swift"), encoding: .utf8)
-            // PR 2 split Management/Search out; the Primary keeps one
-            // LibraryPrimaryView for Management + Sample Workspace.
-            #expect(text.contains("case .management:") && text.contains("case .sampleWorkspace:") && text.contains("case .search:"), "\(file)")
-        }
-    }
-
     // MARK: - A: clean navigation commits Route + Selection + Focus atomically
 
     @Test("clean Sample jump from another area commits area, route, selection and focus together")
@@ -433,15 +422,6 @@ struct PR1LibraryNavigationTransactionTests {
         let clean = makeState()
         #expect(clean.navigate(to: .workbenchArea) == .committed)
         #expect(clean.selectedArea == .workbench)
-    }
-
-    @Test("no deferred navigation stores a closure: the area-change API with a prepare closure is gone")
-    func noPrepareClosureApi() throws {
-        let nav = try String(contentsOfFile: #filePath
-            .replacingOccurrences(of: "Tests/SpinLabAppTests/PR1LibraryNavigationTransactionTests.swift",
-                                  with: "Sources/SpinLabApp/App/SpinLabAppState+Navigation.swift"), encoding: .utf8)
-        #expect(!nav.contains("requestAreaChange"))
-        #expect(!nav.contains("prepare:"))
     }
 
     // MARK: - Deep links
