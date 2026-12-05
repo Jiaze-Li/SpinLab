@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T06:03:24.562Z",
+  "task": {
+    "id": "audit/test-semantic-redundancy-sample",
+    "branch": "audit/test-semantic-redundancy-sample",
+    "title": "audit/test-semantic-redundancy-sample",
+    "task": "Development branch: audit/test-semantic-redundancy-sample",
+    "started": "2026-12-05T14:03:14+08:00",
+    "status": "In progress",
+    "current": "docs: scope bounded semantic redundancy sampling audit",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "123ed64d7bf7ac3a6550314fc9ef9b73f5700396",
+        "branch": "audit/test-semantic-redundancy-sample",
+        "timestamp": "2026-12-05T14:03:14+08:00",
+        "message": "docs: scope bounded semantic redundancy sampling audit"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
