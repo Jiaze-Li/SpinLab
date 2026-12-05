@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:01:14.091Z",
+  "updatedAt": "2026-12-05T06:22:14.084Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b2",
     "branch": "maintenance/test-suite-cleanup-b2",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-b2",
     "started": "2026-12-05T14:00:54+08:00",
     "status": "In progress",
-    "current": "docs: scope B2 false-pass test repairs",
+    "current": "Fail tests on missing inputs, skip absent optional data, test the real migration",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T14:18:11+08:00",
+        "text": "docs: scope B2 false-pass test repairs"
+      }
+    ],
     "commits": [
       {
         "sha": "b3737a0cdca358c0b68bf3eaf6facbc7652dcf4b",
         "branch": "maintenance/test-suite-cleanup-b2",
         "timestamp": "2026-12-05T14:00:54+08:00",
         "message": "docs: scope B2 false-pass test repairs"
+      },
+      {
+        "sha": "8a00fa37ddd01db97857cde8fedd00673a49fd75",
+        "branch": "maintenance/test-suite-cleanup-b2",
+        "timestamp": "2026-12-05T14:18:11+08:00",
+        "message": "Fail tests on missing inputs, skip absent optional data, test the real migration"
       }
     ],
     "pr": {
