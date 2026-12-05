@@ -99,9 +99,13 @@ Reused directly from [2026-12-04 Baseline](README.md) and [Compile Follow-up](CI
 
 ### Prioritized Minimal Route
 
-1. **Priority 1 (Do First — Validation Scheduling):**
-   - **Recommended in-repo resolution (Option A, zero `deliver` change):** During Stage 2–3 (targeted tests and local GUI acceptance), keep commits local and run direct `swift build` / `swift test --filter` only. Run `delivery.js check` (full `swift test`) **once** at Stage 4 on the converged exact HEAD, then push and hand over Draft. (Alternative **Option B**—allowing an intermediate pre-Draft push for CI-parallel-with-GUI without full `delivery.js check`—requires a separate cross-repo `agent-delivery` change.)
-   - **Async CI at Draft handoff:** Do not run `gh pr checks --watch` before Draft handoff unless the task has remote-only required proof; read CI once after pushing and report pending items with links labelled `CI pending, not final or mergeable` (per `deliver` `guide ops §3`).
+1. **Priority 1 (Do First — Eliminate Rule Conflict, Option A):**
+   - **Owner-approved execution order (Jack, 2026-12-05):** Eliminate the contradiction between `TESTING_STRATEGY.md` (which previously encouraged pushing Draft before GUI to overlap CI) and `deliver` §4 (which ties `push` to `delivery.js check`):
+     1. **Develop & converge candidate:** edit code, targeted `swift test --filter` / `swift build`, local GUI debugging, fix issues (keep local—no intermediate push, no `delivery.js check`).
+     2. **Final acceptance:** commit final candidate, run full `delivery.js check` once on exact HEAD.
+     3. **Push Draft PR:** push exact HEAD so remote CI runs asynchronously; do not run `gh pr checks --watch` unless the task has remote-only required proof (read CI once after push and label pending items `CI pending, not final or mergeable` per `deliver` `guide ops §3`).
+     4. **Human acceptance -> PRBot Review:** preserve existing safety and merge gates.
+   - **Deferred (`agent-delivery`):** Time/frequency heuristic guardrails in `delivery.js check` (Option B) are **not** adopted—they cannot reliably distinguish necessary vs unnecessary reruns and add heuristic state to generic Deliver. If repeated full checks persist after A + P2, revisit `deliver` only from **diagnostic vs delivery-acceptance command semantics**, not time thresholds.
    - **Stop/rollback condition:** If skipping pre-GUI full `swift test` causes >1 post-GUI regression cycle on 2 consecutive feature PRs, restore a targeted pre-GUI integration filter (not full `swift test`).
 2. **Priority 2 (Do Second — GUI Harness Presets):**
    - Add preset fixture seeding to `scripts/gui_validation/prepare_fixture.sh` (e.g., bundled Rules Book + minimal synthetic samples/mappings per workflow) and a single-command preflight (`selftest` + permissions + lock check).
@@ -113,11 +117,11 @@ Reused directly from [2026-12-04 Baseline](README.md) and [Compile Follow-up](CI
 
 ---
 
-## 4. Before / After Evaluation & Pending Owner Decisions
+## 4. Before / After Evaluation & Owner Decision (Jack, 2026-12-05)
 
+- **Owner Decision (Jack, 2026-12-05):**
+  - **Implement:** **A** (eliminate the `TESTING_STRATEGY.md` vs `deliver` §4 rule conflict via the 4-step execution order above) + **P2** (`scripts/gui_validation/` preset fixtures, preflight, and control `accessibilityIdentifier`s).
+  - **Defer:** Heuristic `deliver` guardrails (Option B — revisit only via command semantics if A + P2 fail to curb repeated checks) and **P3** (test/module architecture refactor).
+  - **No-op:** **P4** (Deliver/PRBot review loop).
 - **Before/After Evaluation Method:** Track the next **2–3 GUI-heavy feature PRs** and **2 non-GUI PRs** using the same `blocked_time.py` + GitHub PR timestamp method:
-  - Record: (a) net execution wall time (auth -> Draft handoff, excluding quota/owner pauses), (b) count of full `swift test` / `delivery.js check` runs per PR (target: **1** at Stage 4), (c) GUI round count (target: **1–2**), (d) post-merge/post-Draft escaped defects (must not increase).
-- **Pending Decisions for Jack:**
-  1. Authorize **Priority 1** (clarifying Stage 2–3 vs Stage 4 `delivery.js check` usage and banning pre-Draft `gh pr checks --watch` in `TESTING_STRATEGY.md` / Deliver usage).
-  2. Authorize **Priority 2** (adding preset workflow fixtures + preflight to `scripts/gui_validation/` in a small follow-up PR).
-  3. Confirm **Deferral** of Priority 3 (module/gate refactor) and **No-Op** on Priority 4 (Deliver/PRBot).
+  - Record: (a) net execution wall time (auth -> Draft handoff, excluding quota/owner pauses), (b) count of full `swift test` / `delivery.js check` runs per PR (target: **1** at final acceptance), (c) GUI round count (target: **1–2**), (d) post-merge/post-Draft escaped defects (must not increase).
