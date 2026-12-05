@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:59:48.891Z",
+  "updatedAt": "2026-12-05T14:08:10.600Z",
   "task": {
     "id": "maintenance/gui-harness-reusable-fixtures",
     "branch": "maintenance/gui-harness-reusable-fixtures",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T20:54:53+08:00",
     "status": "In progress",
     "current": "Refuse workspace reset-fixture and clean whenever GUI lock cannot be acquired",
-    "next": "Accept Draft PR #290 and mark Ready for PRBot review",
+    "next": "PRBot READY; review and merge PR #290",
     "history": [
       {
         "at": "2026-12-05T21:04:51+08:00",
