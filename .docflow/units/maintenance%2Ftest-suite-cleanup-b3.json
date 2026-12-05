@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:23:56.358Z",
+  "updatedAt": "2026-12-05T11:24:05.532Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b3",
     "branch": "maintenance/test-suite-cleanup-b3",
@@ -19,7 +19,14 @@
         "message": "docs: scope B3 disabled-test and obsolete-script cleanup"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 285,
+      "state": "open",
+      "title": "test: resolve disabled Registry tests and obsolete scripts (B3)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/285",
+      "merged": false,
+      "updatedAt": "2026-12-05T11:23:54Z"
+    },
     "completed": null,
     "outcome": null
   }
