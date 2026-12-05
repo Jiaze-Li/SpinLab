@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:36:02.558Z",
+  "updatedAt": "2026-12-05T06:36:21.137Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b2",
     "branch": "maintenance/test-suite-cleanup-b2",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-b2",
     "started": "2026-12-05T14:00:54+08:00",
     "status": "In progress",
-    "current": "docs: consolidate verification planning and acceptance into four stages",
+    "current": "docs: direct all tasks to the unified verification plan",
     "next": "请验收 PR #277（测试清理 B2），通过后再进入审查与合并。",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-05T14:35:50+08:00",
         "text": "docs: avoid redundant baseline runs and sequence final test acceptance"
+      },
+      {
+        "at": "2026-12-05T14:36:12+08:00",
+        "text": "docs: consolidate verification planning and acceptance into four stages"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "maintenance/test-suite-cleanup-b2",
         "timestamp": "2026-12-05T14:35:50+08:00",
         "message": "docs: consolidate verification planning and acceptance into four stages"
+      },
+      {
+        "sha": "58d36b50118e6cd9d927957ce44f297099d03b2c",
+        "branch": "maintenance/test-suite-cleanup-b2",
+        "timestamp": "2026-12-05T14:36:12+08:00",
+        "message": "docs: direct all tasks to the unified verification plan"
       }
     ],
     "pr": {
