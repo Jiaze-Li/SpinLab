@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:17:00.886Z",
+  "updatedAt": "2026-12-05T12:17:11.689Z",
   "task": {
     "id": "maintenance/scientific-correctness-threeomega-xy",
     "branch": "maintenance/scientific-correctness-threeomega-xy",
@@ -19,7 +19,14 @@
         "message": "docs: scope 3omega manifest and XY offset regression coverage"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 288,
+      "state": "open",
+      "title": "test: verify 3ω manifest provenance and XY φ offset (#284)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/288",
+      "merged": false,
+      "updatedAt": "2026-12-05T12:17:01Z"
+    },
     "completed": null,
     "outcome": null
   }
