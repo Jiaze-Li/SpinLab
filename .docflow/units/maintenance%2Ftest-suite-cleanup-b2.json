@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:02:12.689Z",
+  "updatedAt": "2026-12-05T07:02:29.344Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b2",
     "branch": "maintenance/test-suite-cleanup-b2",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T14:00:54+08:00",
     "status": "Completed",
     "current": "Give multi-sample plot tests their own cache so parallel tests cannot clear it",
-    "next": "PR #277 审查和远端检查已通过，请决定是否合并。",
+    "next": "",
     "history": [
       {
         "at": "2026-12-05T14:18:11+08:00",
