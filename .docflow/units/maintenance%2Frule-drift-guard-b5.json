@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T08:23:15.871Z",
+  "updatedAt": "2026-12-05T08:23:21.781Z",
   "task": {
     "id": "maintenance/rule-drift-guard-b5",
     "branch": "maintenance/rule-drift-guard-b5",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:55:59+08:00",
     "status": "Completed",
     "current": "Include rule schema decoder, RulesPanel, and registry rule book in guard triggers",
-    "next": "PR #281 READY and all 8 CI checks passed; ready for human merge",
+    "next": "",
     "history": [
       {
         "at": "2026-12-05T16:02:39+08:00",
