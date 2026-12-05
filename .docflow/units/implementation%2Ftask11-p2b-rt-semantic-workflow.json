@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T14:25:07.210Z",
+  "updatedAt": "2026-12-05T14:29:29.265Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
     "title": "implementation/task11-p2b-rt-semantic-workflow",
     "task": "Development branch: implementation/task11-p2b-rt-semantic-workflow",
     "started": "2026-12-05T15:43:43+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main with the reusable GUI harness into the RT branch, keeping v6.21.0",
     "next": "RT 工作流已通过最终验证和审查，等待 Jack 决定是否合并",
     "history": [
@@ -202,13 +202,15 @@
     ],
     "pr": {
       "number": 280,
-      "state": "open",
+      "state": "closed",
       "title": "feat(task11-p2b): integrate RT measurement mapping and semantic Workbench",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/280",
-      "merged": false,
-      "updatedAt": "2026-12-05T14:17:59Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T14:29:19Z",
+      "closedAt": "2026-12-05T14:29:20Z",
+      "updatedAt": "2026-12-05T14:29:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T14:29:19Z",
+    "outcome": "Merged"
   }
 }
