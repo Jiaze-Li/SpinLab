@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:47:05.903Z",
+  "updatedAt": "2026-12-05T12:47:07.777Z",
   "task": {
     "id": "maintenance/delivery-validation-scheduling",
     "branch": "maintenance/delivery-validation-scheduling",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T20:43:16+08:00",
     "status": "In progress",
     "current": "Align validation scheduling in TESTING_STRATEGY with Deliver",
-    "next": "",
+    "next": "等待人工验收 PR #289（Option A 测试验证调度规范对齐），验收通过后进入 review 并合并。",
     "history": [
       {
         "at": "2026-12-05T20:46:38+08:00",
