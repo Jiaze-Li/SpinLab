@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:48:15.840Z",
+  "updatedAt": "2026-12-05T11:48:24.666Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-rendering",
     "branch": "maintenance/test-suite-cleanup-c3-rendering",
@@ -19,7 +19,14 @@
         "message": "docs: scope C3.1 shared rendering and geometry cleanup"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 286,
+      "state": "open",
+      "title": "test: consolidate shared rendering, axis and legend tests (C3.1)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/286",
+      "merged": false,
+      "updatedAt": "2026-12-05T11:48:15Z"
+    },
     "completed": null,
     "outcome": null
   }
