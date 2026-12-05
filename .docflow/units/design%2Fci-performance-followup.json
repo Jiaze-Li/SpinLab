@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T02:00:08.320Z",
+  "updatedAt": "2026-12-05T02:00:12.917Z",
   "task": {
     "id": "design/ci-performance-followup",
     "branch": "design/ci-performance-followup",
@@ -8,15 +8,36 @@
     "task": "Development branch: design/ci-performance-followup",
     "started": "2026-12-05T00:11:31+08:00",
     "status": "In progress",
-    "current": "docs(ci): scope follow-up investigation of remote CI critical path",
+    "current": "State the costs and limits of the faster routes and make the experiments reproducible",
     "next": "决定是否单独立项试点把一组常改的测试拆成独立目标，以缩短日常编译等待。",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T09:39:50+08:00",
+        "text": "docs(ci): scope follow-up investigation of remote CI critical path"
+      },
+      {
+        "at": "2026-12-05T09:59:17+08:00",
+        "text": "Record compile performance findings and adopt two faster working practices"
+      }
+    ],
     "commits": [
       {
         "sha": "e6ecc7718c0f994534c44d6a0cc97c075a83d0a5",
         "branch": "design/ci-performance-followup",
         "timestamp": "2026-12-05T00:11:31+08:00",
         "message": "docs(ci): scope follow-up investigation of remote CI critical path"
+      },
+      {
+        "sha": "384b164922fadcf95ec22fd9505e2e83bf51be0b",
+        "branch": "design/ci-performance-followup",
+        "timestamp": "2026-12-05T09:39:50+08:00",
+        "message": "Record compile performance findings and adopt two faster working practices"
+      },
+      {
+        "sha": "94c9fd997ad9262d07ec749fc96dd242d30cb9c7",
+        "branch": "design/ci-performance-followup",
+        "timestamp": "2026-12-05T09:59:17+08:00",
+        "message": "State the costs and limits of the faster routes and make the experiments reproducible"
       }
     ],
     "pr": {
