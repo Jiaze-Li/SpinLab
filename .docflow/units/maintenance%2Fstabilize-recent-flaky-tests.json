@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T15:33:51.047Z",
+  "updatedAt": "2026-12-05T15:33:57.098Z",
   "task": {
     "id": "maintenance/stabilize-recent-flaky-tests",
     "branch": "maintenance/stabilize-recent-flaky-tests",
     "title": "maintenance/stabilize-recent-flaky-tests",
     "task": "Development branch: maintenance/stabilize-recent-flaky-tests",
     "started": "2026-12-05T21:35:55+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Release the test stability fixes as patch version 6.21.1",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 292,
-      "state": "open",
+      "state": "closed",
       "title": "test: stabilize four recent flaky suites and close failure follow-up gaps",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/292",
-      "merged": false,
-      "updatedAt": "2026-12-05T15:23:01Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T15:33:45Z",
+      "closedAt": "2026-12-05T15:33:45Z",
+      "updatedAt": "2026-12-05T15:33:45Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T15:33:45Z",
+    "outcome": "Merged"
   }
 }
