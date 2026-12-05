@@ -42,6 +42,7 @@ struct V2TargetApplyResult: Equatable {
     var plot: Plot = .none
     /// Said when this task was answered with a receipt a later correction has replaced.
     var notice: String? = nil
+    var noticeTitle = "Dataset Already Corrected"
 
     /// Ingest stored and standardization reached a final answer.
     var isFinished: Bool {
@@ -634,7 +635,15 @@ private extension InboxArchiveApplyService {
                 )
                 switch outcome.result {
                 case .standardized: result.standardize = .standardized
-                case let .notStandardized(code, _): result.standardize = .notStandardized(code: code)
+                case let .notStandardized(code, detail):
+                    result.standardize = .notStandardized(code: code)
+                    // A refused mapping must not look like a finished import.
+                    if StandardizationRefusalText.isMappingRefusal(code) {
+                        result.noticeTitle = "File Saved, No Dataset Made"
+                        result.notice = "\(sourceURL.lastPathComponent) was saved to the Library, but no dataset was made "
+                            + "(\(StandardizationRefusalText.reason(code))): \(detail). "
+                            + "\(StandardizationRefusalText.nextStep(code) ?? "") You find it under the Sample in the Library."
+                    }
                 }
                 if let trigger = outcome.autoPlotTrigger {
                     triggers.append(trigger)

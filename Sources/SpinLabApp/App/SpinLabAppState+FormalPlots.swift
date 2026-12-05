@@ -44,7 +44,7 @@ extension SpinLabAppState {
             case XYCurvesPlotCodec.format:
                 let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
                 pdf = try XYCurvesPlotCodec.render(stored: stored, styleDefaults: workbench.globalPlotDefaults).pdfData
-                fallbackName = "AHE Plot.pdf"
+                fallbackName = "\(stored.manifest.workflowLabel) Plot.pdf"
             default:
                 return "This plot format cannot be exported."
             }
@@ -73,7 +73,13 @@ extension SpinLabAppState {
             )
             switch loaded.row.record.format {
             case AFMPlotCodec.format: return try openAFMPlot(loaded: loaded, target: target, rootURL: rootURL, service: service)
-            case XYCurvesPlotCodec.format: return try openAHEPlot(loaded: loaded, target: target, rootURL: rootURL, service: service)
+            case XYCurvesPlotCodec.format:
+                let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
+                switch stored.manifest.workflowID {
+                case "ahe": return try openAHEPlot(stored: stored, target: target, rootURL: rootURL, service: service)
+                case RTPlotRenderer.formalWorkflowID: return try openRTPlot(stored: stored, target: target, rootURL: rootURL, service: service)
+                default: return "This plot was made by a workflow this version cannot open."
+                }
             default: return "This plot format cannot be opened."
             }
         } catch {
@@ -102,28 +108,67 @@ extension SpinLabAppState {
     }
 
     private func openAHEPlot(
-        loaded: (row: PlotAssetRow, files: [String: Data]), target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
+        stored: XYCurvesPlotCodec.StoredPlot, target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
     ) throws -> String? {
         let ahe = workbench.aheWorkspace
-        let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
-        let manifest = stored.manifest
+        guard let hits = try curvePlotHits(manifest: stored.manifest, rootURL: rootURL, service: service) else {
+            return Self.plotDataUnavailable
+        }
+        let wf = ahe.workflowID
+        ahe.prepareToOpenFormalPlot(manifest: stored.manifest, target: target, libraryRootPath: rootURL.path)
+        showRestoredPlotSelection(hits: hits, workflowID: wf)
+        ahe.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
+        return nil
+    }
+
+    private func openRTPlot(
+        stored: XYCurvesPlotCodec.StoredPlot, target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
+    ) throws -> String? {
+        let rt = workbench.rtWorkspace
+        guard let hits = try curvePlotHits(manifest: stored.manifest, rootURL: rootURL, service: service) else {
+            return Self.plotDataUnavailable
+        }
+        let wf = rt.workflowID
+        rt.prepareToOpenFormalPlot(manifest: stored.manifest, target: target, libraryRootPath: rootURL.path)
+        showRestoredPlotSelection(hits: hits, workflowID: wf)
+        rt.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
+        return nil
+    }
+
+    private static var plotDataUnavailable: String {
+        "The data behind this plot is no longer available (a sample may be in the Trash)."
+    }
+
+    /// One hit per input Dataset, limited to the channels the stored curves were made from; `nil` when any
+    /// Dataset is gone, no longer belongs to this workflow, or lost one of those channels.
+    private func curvePlotHits(
+        manifest: XYCurvesPlotCodec.Manifest, rootURL: URL, service: LibraryAssetService
+    ) throws -> [WorkflowMeasurementSearchHit]? {
         let wanted = Set(manifest.inputs.map(\.datasetID))
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         let entries = catalog.datasets.filter { wanted.contains($0.datasetID) }
-        guard Set(entries.map(\.datasetID)) == wanted, let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: "ahe"),
-              entries.allSatisfy({ registration.accepts($0) }) else {
-            return "The data behind this plot is no longer available (a sample may be in the Trash)."
+        guard Set(entries.map(\.datasetID)) == wanted,
+              let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: manifest.workflowID),
+              entries.allSatisfy({ registration.accepts($0) }) else { return nil }
+        var hits: [WorkflowMeasurementSearchHit] = []
+        for entry in entries {
+            var hit = SearchWorkflowMeasurementsUseCase.standardHit(
+                entry: entry, registration: registration, displayName: manifest.workflowLabel
+            )
+            if manifest.workflowID == RTPlotRenderer.formalWorkflowID {
+                let used = Set(manifest.inputs.filter { $0.datasetID == entry.datasetID }.map(\.channelID))
+                guard used.isSubset(of: Set(hit.channels)) else { return nil }
+                hit.channels = hit.channels.filter(used.contains)
+            }
+            hits.append(hit)
         }
-        let hits = entries.map {
-            SearchWorkflowMeasurementsUseCase.standardHit(entry: $0, registration: registration, displayName: "AHE")
-        }
-        let wf = ahe.workflowID
-        ahe.prepareToOpenFormalPlot(manifest: manifest, target: target, libraryRootPath: rootURL.path)
-        workbench.restoreSearchState(results: hits, queryText: "ahe", for: wf)
-        workbench.seedSelection(Set(hits.map(\.id)), hits: hits, for: wf)
-        navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: wf)]))
-        ahe.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
-        return nil
+        return hits
+    }
+
+    private func showRestoredPlotSelection(hits: [WorkflowMeasurementSearchHit], workflowID: String) {
+        workbench.restoreSearchState(results: hits, queryText: workflowID, for: workflowID)
+        workbench.seedSelection(Set(hits.map(\.id)), hits: hits, for: workflowID)
+        navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: workflowID)]))
     }
 }
 

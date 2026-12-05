@@ -57,7 +57,7 @@ Ordinary launches (no flags) are unchanged.
 
 ## Synthetic measurement mappings (test only)
 
-Production enables no measurement mapping. An isolated launch may enable one from its own
+Production maps RT only, from the active Rules Book. An isolated launch may replace that from its own
 configuration directory: `synthetic_mappings/enabled_workflows.json` (a JSON list of workflow IDs)
 next to `synthetic_mappings/measurement_mappings.json`. Ordinary launches never read these files
 (`MeasurementMappingConfiguration.resolve`).

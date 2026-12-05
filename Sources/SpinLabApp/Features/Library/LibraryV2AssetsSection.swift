@@ -17,6 +17,8 @@ struct LibraryV2AssetsSection: View {
     @State private var amendingSource: AssetRecord?
     @State private var correctingSource: AssetRecord?
     @State private var correctionStates: [String: DatasetCorrectionState] = [:]
+    /// Applicable mappings of files refused because more than one applies.
+    @State private var mappingChoices: [String: [CorrectionProfileChoice]] = [:]
     @State private var busySourceIDs: Set<String> = []
 
     var body: some View {
@@ -287,6 +289,17 @@ struct LibraryV2AssetsSection: View {
                     .foregroundStyle(status.datasetCount == 0 ? Color.orange : Color.secondary)
                 Spacer()
                 if appState.library.canMutateLibraryDetailSelection {
+                    if status.datasetCount == 0, let choices = mappingChoices[status.sourceID], choices.count > 1 {
+                        Menu("Choose mapping…") {
+                            ForEach(choices) { choice in
+                                Button("\(choice.displayName) (\(choice.id))") { restandardize(group.source, mappingProfileID: choice.id) }
+                            }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .disabled(busySourceIDs.contains(status.sourceID))
+                        .accessibilityIdentifier("library.chooseMapping")
+                    }
                     if status.datasetCount == 0 {
                         Button(busySourceIDs.contains(status.sourceID) ? "Working…" : "Standardize again") {
                             restandardize(group.source)
@@ -313,19 +326,10 @@ struct LibraryV2AssetsSection: View {
         case .pending:
             return "Original file stored · not standardized yet"
         case let .notStandardized(code, detail):
-            return "Original file stored · not standardized (\(Self.reasonText(code))): \(detail)"
+            let next = StandardizationRefusalText.nextStep(code).map { "\nNext: \($0)" } ?? ""
+            return "Original file stored · not standardized, no dataset was made (\(StandardizationRefusalText.reason(code))): \(detail)\(next)"
         case .standardized:
             return status.datasetCount == 0 ? "Original file stored · standardized dataset missing" : "Original file stored · standardized"
-        }
-    }
-
-    static func reasonText(_ code: String) -> String {
-        switch code {
-        case "no_adapter": return "no reader for this file type"
-        case "rows_dropped": return "rows could not be read"
-        case "parse_error": return "file could not be read"
-        case "unsupported_layout": return "unsupported layout"
-        default: return code
         }
     }
 
@@ -341,10 +345,10 @@ struct LibraryV2AssetsSection: View {
             || (needsScienceContext(status, source: source) && (status.datasetCount == 0 || status.measuredAtOrigin == .unknown))
     }
 
-    private func restandardize(_ source: AssetRecord) {
+    private func restandardize(_ source: AssetRecord, mappingProfileID: String? = nil) {
         busySourceIDs.insert(source.id)
         actionError = nil
-        let result = appState.restandardizeV2Source(sourceID: source.id, sample: sample)
+        let result = appState.restandardizeV2Source(sourceID: source.id, sample: sample, mappingProfileID: mappingProfileID)
         busySourceIDs.remove(source.id)
         if case let .failure(error) = result { actionError = error.localizedDescription }
         reloadToken += 1
@@ -618,6 +622,10 @@ struct LibraryV2AssetsSection: View {
             }
             sourceGroups = groups
             sourceStatuses = appState.loadV2SourceStatuses(for: sample)
+            mappingChoices = sourceStatuses.values.reduce(into: [:]) { choices, status in
+                guard case .notStandardized("mapping_conflict", _) = status.standardization else { return }
+                choices[status.sourceID] = appState.loadV2MappingChoices(sourceID: status.sourceID, fileName: status.originalFileName)
+            }
             var datasets: [String: Result<LoadedDataset<CanonicalAFMDataset>, Error>] = [:]
             for group in groups {
                 for dataset in group.datasets where dataset.format == AFMDatasetCodec.format {

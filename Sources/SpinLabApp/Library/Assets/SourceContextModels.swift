@@ -211,3 +211,52 @@ struct SourceStatusSummary: Equatable, Sendable {
     /// `fallback` = the time is only a guess from the file's modification time and may be corrected.
     var measuredAtOrigin: ContextOrigin = .unknown
 }
+
+/// Plain-language reason and next step for a stored file that produced no Dataset.
+enum StandardizationRefusalText {
+    static func reason(_ code: String) -> String {
+        switch code {
+        case "no_adapter": return "no reader for this file type"
+        case "rows_dropped": return "rows could not be read"
+        case "parse_error": return "file could not be read"
+        case "unsupported_layout": return "unsupported layout"
+        case "mapping_book_unavailable": return "measurement mapping rules are not installed"
+        case "mapping_book_corrupt", "mapping_invalid": return "measurement mapping rules are invalid"
+        case "filename_rules_unavailable": return "file name rules are not available"
+        case "mapping_missing": return "no mapping applies"
+        case "mapping_conflict": return "several mappings apply"
+        case "mapping_incompatible": return "the chosen mapping does not apply"
+        case "mapping_changed": return "the mapping rules changed"
+        case "channel_unconfirmed": return "the Sample's channel is not confirmed"
+        case "channel_conflict": return "channel assignment conflicts"
+        case "missing_required_signal": return "a required signal has no data"
+        case "missing_required_context": return "required information is missing"
+        case "undeclared_columns": return "the file has columns the mapping does not know"
+        case "ambiguous_column": return "a column is ambiguous"
+        case "column_conflict", "unit_mismatch": return "columns do not match the mapping"
+        case "consistency_check_failed": return "the data contradicts the mapping"
+        default: return code
+        }
+    }
+
+    /// Codes raised by the measurement mapping route (a file type without a reader is not one).
+    static func isMappingRefusal(_ code: String) -> Bool { nextStep(code) != nil }
+
+    static func nextStep(_ code: String) -> String? {
+        switch code {
+        case "mapping_book_unavailable", "mapping_book_corrupt", "mapping_invalid", "filename_rules_unavailable":
+            return "Install or repair measurement_mappings.json in the Rules Book, then choose Standardize again."
+        case "mapping_missing", "mapping_incompatible":
+            return "Check the file's confirmed workflow (Fill in missing info), then choose Standardize again. Files of an unsupported kind stay stored only."
+        case "mapping_conflict": return "Choose which mapping to use."
+        case "mapping_changed": return "Choose Standardize again."
+        case "channel_unconfirmed", "missing_required_context":
+            return "Use Fill in missing info, then choose Standardize again."
+        case "channel_conflict", "missing_required_signal":
+            return "Check the confirmed channel against the file. A file that lacks the data stays stored only."
+        case "undeclared_columns", "ambiguous_column", "column_conflict", "unit_mismatch", "consistency_check_failed":
+            return "The mapping rules need review for this file layout; it stays stored only until then."
+        default: return nil
+        }
+    }
+}

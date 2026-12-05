@@ -3,7 +3,8 @@ import Foundation
 
 // MARK: - Task 11 P2a — Mapping Book (`measurement_mappings.json`, design-11-p2 §3.1)
 //
-// One flat file in the Rules Book: complete profiles only, no inheritance, scoring or expressions.
+// One file in the Rules Book, no inheritance, scoring or expressions. A profile is written complete,
+// or (schema 2) against one instrument layout that the loader expands into the same complete form.
 // Any problem refuses the whole book (fail closed); nothing here guesses from values.
 
 struct MeasurementMappingProfile: Codable, Equatable, Sendable {
@@ -89,6 +90,10 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
     var undeclaredColumnPolicy: String
     var knownAuxiliaryRawLabels: [String]?
     var knownAuxiliaryTemplates: [String]?
+    /// Confirmed amplitude convention of a current or voltage *context condition* (for example a
+    /// lock-in current written in the file name). It travels with the Dataset in the profile
+    /// snapshot; nothing converts it.
+    var conditionAmplitudeBasis: [String: AmplitudeBasis]? = nil
 
     static let channelPlaceholder = "{N}"
     /// Auxiliary entry meaning "bridge columns of the binding template whose channel is not confirmed".
@@ -107,6 +112,8 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
 
 struct MeasurementMappingBook: Equatable, Sendable {
     static let schemaVersion = 1
+    /// The version a book that declares instrument layouts must use; older builds refuse it.
+    static let layeredSchemaVersion = 2
     static let fileName = "measurement_mappings.json"
     let profiles: [MeasurementMappingProfile]
 }
@@ -125,7 +132,8 @@ enum MeasurementMappingBookLoad: Sendable {
 enum MeasurementMappingBookLoader {
     private struct File: Codable {
         var schemaVersion: Int
-        var profiles: [MeasurementMappingProfile]
+        var layouts: [MeasurementInstrumentLayout]?
+        var profiles: [MeasurementMappingEntry]
     }
 
     /// Reads the file every time, so an edit applies to the next standardization.
@@ -157,11 +165,27 @@ enum MeasurementMappingBookLoader {
         } catch {
             return .failed(code: "mapping_book_corrupt", detail: String(describing: error))
         }
-        guard file.schemaVersion == MeasurementMappingBook.schemaVersion else {
+        let layered = file.layouts != nil || file.profiles.contains { if case .layered = $0 { true } else { false } }
+        let expected = layered ? MeasurementMappingBook.layeredSchemaVersion : MeasurementMappingBook.schemaVersion
+        guard file.schemaVersion == expected else {
             return .failed(code: "mapping_book_corrupt", detail: "unsupported schemaVersion \(file.schemaVersion)")
         }
+        var profiles: [MeasurementMappingProfile] = []
+        do {
+            let layouts = try MeasurementLayoutExpander.validatedLayouts(file.layouts ?? [])
+            profiles = try file.profiles.map {
+                switch $0 {
+                case let .complete(profile): profile
+                case let .layered(profile): try MeasurementLayoutExpander.expand(profile, layouts: layouts)
+                }
+            }
+        } catch let refusal as MeasurementLayoutExpander.Refusal {
+            return .failed(code: "mapping_invalid", detail: refusal.detail)
+        } catch {
+            return .failed(code: "mapping_invalid", detail: String(describing: error))
+        }
         var seen: Set<String> = []
-        for profile in file.profiles {
+        for profile in profiles {
             guard seen.insert(profile.id).inserted else {
                 return .failed(code: "mapping_invalid", detail: "duplicate profile id '\(profile.id)'")
             }
@@ -169,7 +193,7 @@ enum MeasurementMappingBookLoader {
                 return .failed(code: "mapping_invalid", detail: "profile '\(profile.id)': \(problem)")
             }
         }
-        return .loaded(MeasurementMappingBook(profiles: file.profiles))
+        return .loaded(MeasurementMappingBook(profiles: profiles))
     }
 
     private static func unknownKey(in original: Any, comparedTo known: Any, path: String) -> String? {
@@ -262,6 +286,9 @@ enum MeasurementMappingValidator {
             }
             if mapping.required, let problem = unconfirmed(semantics) { return problem }
             candidates.append(semantics)
+        }
+        for key in (profile.conditionAmplitudeBasis ?? [:]).keys where !["current", "voltage"].contains(key) {
+            return "conditionAmplitudeBasis only describes 'current' or 'voltage', not '\(key)'"
         }
         for requirement in profile.requiredSignals {
             if !["file", "perConfirmedChannel"].contains(requirement.scope) { return "unknown signal scope '\(requirement.scope)'" }

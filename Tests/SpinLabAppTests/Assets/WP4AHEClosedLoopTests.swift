@@ -156,7 +156,7 @@ struct WP4AHEClosedLoopTests {
     struct Saved {
         let content: StandardizedDatasetContent
         let inputs: [PlotInputRef]
-        let capture: AHEAnalysisCapture
+        let capture: XYCurvesAnalysisCapture
     }
 
     /// Runs the real AHE ingestion/payload chain and encodes it exactly as the Workbench save does.

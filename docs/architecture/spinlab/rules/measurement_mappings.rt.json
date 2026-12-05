@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 2,
+  "layouts": [
+    {
+      "id": "ppms_resistivity_dat",
+      "version": 1,
+      "containerFormat": "ppmsDAT",
+      "requiredRawLabels": ["Temperature (K)", "Magnetic Field (Oe)", "Number of Readings"],
+      "channelTemplates": {"bridgeColumnTemplate": "Bridge {N} Resistance (Ohms)", "excitationColumnTemplate": "Bridge {N} Excitation (uA)"},
+      "columns": [
+        {"id": "temperature", "match": {"rawLabel": "Temperature (K)"}, "quantity": "temperature", "sourceUnit": "K", "valueOrigin": "measured"},
+        {"id": "magneticField", "match": {"rawLabel": "Magnetic Field (Oe)"}, "quantity": "field", "sourceUnit": "Oe", "valueOrigin": "measured"},
+        {"id": "bridgeResistance", "match": {"bridgeTemplate": "Bridge {N} Resistance (Ohms)"}, "quantityChoices": ["rxx", "rxy"], "sourceUnit": "ohm", "valueOrigin": "instrumentComputed"},
+        {"id": "bridgeExcitation", "match": {"bridgeTemplate": "Bridge {N} Excitation (uA)"}, "quantity": "current", "sourceUnit": "uA", "valueOrigin": "instrumentComputed"}
+      ],
+      "knownAuxiliaryRawLabels": ["Comment", "Time Stamp (sec)", "Status (code)", "Sample Position (deg)", "Number of Readings", "Signal 1 Vin (V)", "Signal 2 Vin (V)", "Digital Inputs (code)", "Drive 1 Iout (mA)", "Drive 1 Ipower (watts)", "Drive 2 Iout (mA)", "Drive 2 Ipower (watts)", "Pressure ()", "Map 20 ()", "Map 21 ()", "Map 22 ()", "Map 23 ()", "Map 24 ()", "Map 25 ()", "Map 26 ()", "Map 27 ()", "Map 28 ()", "Map 29 ()"],
+      "knownAuxiliaryTemplates": ["UnconfirmedBridgeResistance", "Bridge {N} Excitation (uA)", "Bridge {N} Resistivity (Ohm)", "Bridge {N} Resistivity (Ohm-m)", "Bridge {N} Std. Dev. (Ohm)", "Bridge {N} Std. Dev. (Ohm-m)"]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "rt_ppms_resistivity",
+      "version": 2,
+      "displayName": "RT · PPMS Resistivity (bridge N = Rxx)",
+      "deviceScope": "channelScoped",
+      "layout": {"id": "ppms_resistivity_dat", "version": 1},
+      "applicability": {"requiredWorkflowID": "RT", "excludedFilenameTokens": ["2w", "3w", "2ω", "3ω", "Rxy"]},
+      "channelBinding": {"mode": "templatePerConfirmedChannel"},
+      "columnMappings": [
+        {"column": "temperature", "role": "sweepAxis", "harmonic": {"kind": "unspecified"}, "channelSlot": "file", "required": true},
+        {"column": "magneticField", "role": "auxiliary", "harmonic": {"kind": "unspecified"}, "channelSlot": "file", "required": false},
+        {"column": "bridgeResistance", "quantity": "rxx", "role": "longitudinal", "harmonic": {"kind": "dc"}, "channelSlot": "ch{N}", "required": true},
+        {"column": "bridgeExcitation", "role": "excitation", "harmonic": {"kind": "dc"}, "amplitudeBasis": "dc", "channelSlot": "ch{N}", "required": false}
+      ],
+      "requiredSignals": [
+        {"quantity": "temperature", "role": "sweepAxis", "scope": "file"},
+        {"quantity": "rxx", "role": "longitudinal", "harmonic": {"kind": "dc"}, "scope": "perConfirmedChannel"}
+      ],
+      "undeclaredColumnPolicy": "allowDeclaredAuxiliary"
+    },
+    {
+      "id": "rt_zurich_lvm",
+      "version": 1,
+      "displayName": "RT · LVM lock-in temperature sweep (1ω)",
+      "deviceScope": "singleDevice",
+      "applicability": {"containerFormat": "zurichLVM", "requiredWorkflowID": "RT", "firstColumnHeaderName": "Temp", "expectedDataColumnCount": 11, "headerSignatureHash": "7360f19fb2b0b1f6b4a62bd690bc3be58d975a8695506810fe4c2f66c390df89", "excludedFilenameTokens": ["2w", "3w", "2ω", "3ω", "Rxy"]},
+      "columnMappings": [
+        {"match": {"sourceColumnIndex": 0, "declaredColumnName": "Temp"}, "channelSlot": "file", "quantity": "temperature", "sourceUnit": "K", "role": "sweepAxis", "harmonic": {"kind": "unspecified"}, "valueOrigin": "measured", "required": true},
+        {"match": {"sourceColumnIndex": 1, "declaredColumnName": "1st X"}, "channelSlot": "file", "quantity": "voltage", "sourceUnit": "V", "role": "longitudinal", "harmonic": {"kind": "order", "order": 1}, "component": "x", "amplitudeBasis": "rms", "valueOrigin": "measured", "required": false},
+        {"match": {"sourceColumnIndex": 2, "declaredColumnName": "1st Y"}, "channelSlot": "file", "quantity": "voltage", "sourceUnit": "V", "role": "longitudinal", "harmonic": {"kind": "order", "order": 1}, "component": "y", "amplitudeBasis": "rms", "valueOrigin": "measured", "required": false},
+        {"match": {"sourceColumnIndex": 9, "declaredColumnName": "1st R_H"}, "channelSlot": "file", "quantity": "rxx", "sourceUnit": "ohm", "role": "longitudinal", "harmonic": {"kind": "order", "order": 1}, "valueOrigin": "instrumentComputed", "required": true}
+      ],
+      "requiredSignals": [
+        {"quantity": "temperature", "role": "sweepAxis", "scope": "file"},
+        {"quantity": "rxx", "role": "longitudinal", "harmonic": {"kind": "order", "order": 1}, "scope": "file"}
+      ],
+      "conditionAmplitudeBasis": {"current": "peak"},
+      "undeclaredColumnPolicy": "allowDeclaredAuxiliary",
+      "knownAuxiliaryRawLabels": ["1st R", "1st Theta", "2nd X", "2nd Y", "2nd R", "2nd Theta", "Frequency_after"]
+    }
+  ]
+}

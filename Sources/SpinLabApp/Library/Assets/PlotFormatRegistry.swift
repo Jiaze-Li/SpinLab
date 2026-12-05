@@ -12,6 +12,8 @@ struct PlotManifestSummary: Equatable, Sendable {
     let savedAt: Date
     /// Plain-language channel description for search and display.
     let channelSummary: String
+    /// Set when one format serves several workflows: the manifest then names the one it was made by.
+    var workflowLabel: String? = nil
 }
 
 struct PlotFormatDescriptor: Sendable {
@@ -44,7 +46,7 @@ enum PlotFormatRegistry {
                 let manifest = try XYCurvesPlotCodec.decodeManifest(data)
                 return PlotManifestSummary(
                     title: manifest.resolvedTitle.isEmpty ? manifest.title : manifest.resolvedTitle,
-                    savedAt: manifest.savedAt, channelSummary: manifest.channelSummary
+                    savedAt: manifest.savedAt, channelSummary: manifest.channelSummary, workflowLabel: manifest.workflowLabel
                 )
             }
         ),

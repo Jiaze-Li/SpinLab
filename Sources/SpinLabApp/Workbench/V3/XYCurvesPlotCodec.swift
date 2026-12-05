@@ -1,6 +1,6 @@
 import Foundation
 
-/// File encoding of a formal XY-curves Live Plot (`xy_curves_plot_v1`, first consumer: AHE).
+/// File encoding of a formal XY-curves Live Plot (`xy_curves_plot_v1`; AHE and RT).
 ///
 /// `curves.bin` holds every curve's x then y as lossless Float64 little-endian, so the numbers never depend
 /// on the PNG. `manifest.json` carries the title, curve identities and their Dataset/channel/Sample, the
@@ -34,7 +34,8 @@ struct XYCurvesPlotCodec {
     /// Settings that change the *numbers* (a change means re-read and recompute, never a redraw).
     struct ScienceParameters: Codable, Equatable {
         let methodID: String
-        let fieldUnit: MagneticFieldUnit
+        /// Only for a figure whose x axis is a magnetic field (AHE).
+        let fieldUnit: MagneticFieldUnit?
         let minGapFraction: Double
     }
 
@@ -191,6 +192,10 @@ struct XYCurvesPlotCodec {
     @MainActor
     static func render(stored: StoredPlot, styleDefaults: [String: String]) throws -> WorkbenchRenderPipeline.Output {
         let m = stored.manifest
+        if m.workflowID == RTPlotRenderer.formalWorkflowID {
+            return try RTPlotRenderer.renderStored(stored, styleDefaults: styleDefaults)
+        }
+        guard let fieldUnit = m.science.fieldUnit else { throw CodecError.unsupportedManifest("no field unit") }
         let plan = SeriesVisualPlanner.plan(
             SeriesVisualPlanningInput(
                 series: stored.series, visualSeriesOrder: m.display.seriesOrder,
@@ -198,7 +203,7 @@ struct XYCurvesPlotCodec {
                 stackingPolicy: .uniformGapVertical(gapFraction: m.science.minGapFraction)
             )
         )
-        let payloads = BuildAHEPlotPayloadUseCase().payloads(plan: plan, fieldUnit: m.science.fieldUnit, title: m.resolvedTitle)
+        let payloads = BuildAHEPlotPayloadUseCase().payloads(plan: plan, fieldUnit: fieldUnit, title: m.resolvedTitle)
         let tabs = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe, showPlotGrid: m.showPlotGrid)
         tabs.chartStyleOverrides = m.chartStyleOverrides
         tabs.legendAnchor = m.legendAnchor
