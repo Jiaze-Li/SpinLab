@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:43:34.000Z",
+  "updatedAt": "2026-12-05T11:43:45.538Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b3",
     "branch": "maintenance/test-suite-cleanup-b3",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T19:23:44+08:00",
     "status": "Completed",
     "current": "Restore disabled Registry RuleBook tests and retire five obsolete test scripts",
-    "next": "Review and accept Draft PR 285 for B3 disabled test and obsolete script cleanup.",
+    "next": "",
     "history": [
       {
         "at": "2026-12-05T19:33:13+08:00",
