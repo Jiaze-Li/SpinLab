@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:08:34.179Z",
+  "updatedAt": "2026-12-05T13:08:36.969Z",
   "task": {
     "id": "fix/isolated-launch-phone-intake",
     "branch": "fix/isolated-launch-phone-intake",
@@ -19,7 +19,14 @@
         "message": "docs: define isolated launch production phone intake safety fix"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 291,
+      "state": "open",
+      "title": "fix(isolation): prevent GUI test launches from accessing production phone submissions",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/291",
+      "merged": false,
+      "updatedAt": "2026-12-05T13:08:27Z"
+    },
     "completed": null,
     "outcome": null
   }
