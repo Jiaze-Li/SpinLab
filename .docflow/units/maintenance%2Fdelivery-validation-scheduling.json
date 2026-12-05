@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:47:07.777Z",
+  "updatedAt": "2026-12-05T12:52:47.737Z",
   "task": {
     "id": "maintenance/delivery-validation-scheduling",
     "branch": "maintenance/delivery-validation-scheduling",
     "title": "maintenance/delivery-validation-scheduling",
     "task": "Development branch: maintenance/delivery-validation-scheduling",
     "started": "2026-12-05T20:43:16+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Align validation scheduling in TESTING_STRATEGY with Deliver",
     "next": "等待人工验收 PR #289（Option A 测试验证调度规范对齐），验收通过后进入 review 并合并。",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 289,
-      "state": "open",
+      "state": "closed",
       "title": "docs: align validation scheduling with Deliver (Option A)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/289",
-      "merged": false,
-      "updatedAt": "2026-12-05T12:46:48Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T12:52:39Z",
+      "closedAt": "2026-12-05T12:52:39Z",
+      "updatedAt": "2026-12-05T12:52:39Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T12:52:39Z",
+    "outcome": "Merged"
   }
 }
