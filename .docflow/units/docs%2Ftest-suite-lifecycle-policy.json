@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:08:21.105Z",
+  "updatedAt": "2026-12-05T05:08:26.243Z",
   "task": {
     "id": "docs/test-suite-lifecycle-policy",
     "branch": "docs/test-suite-lifecycle-policy",
@@ -8,15 +8,26 @@
     "task": "Development branch: docs/test-suite-lifecycle-policy",
     "started": "2026-12-05T13:08:09+08:00",
     "status": "In progress",
-    "current": "docs: define test suite lifecycle and scoped acceptance rules",
+    "current": "docs: point agent testing instructions to lifecycle policy",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T13:08:17+08:00",
+        "text": "docs: define test suite lifecycle and scoped acceptance rules"
+      }
+    ],
     "commits": [
       {
         "sha": "04ba8978c93a83e5d6489e03ae8107a824b158ab",
         "branch": "docs/test-suite-lifecycle-policy",
         "timestamp": "2026-12-05T13:08:09+08:00",
         "message": "docs: define test suite lifecycle and scoped acceptance rules"
+      },
+      {
+        "sha": "681eaa0673d6e7a0d2249cdd77066aa501e54db5",
+        "branch": "docs/test-suite-lifecycle-policy",
+        "timestamp": "2026-12-05T13:08:17+08:00",
+        "message": "docs: point agent testing instructions to lifecycle policy"
       }
     ],
     "pr": null,
