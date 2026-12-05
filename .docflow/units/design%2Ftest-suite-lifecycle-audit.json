@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:06:51.996Z",
+  "updatedAt": "2026-12-05T05:07:29.746Z",
   "task": {
     "id": "design/test-suite-lifecycle-audit",
     "branch": "design/test-suite-lifecycle-audit",
     "title": "design/test-suite-lifecycle-audit",
     "task": "Development branch: design/test-suite-lifecycle-audit",
     "started": "2026-12-05T10:32:28+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "docs: reconcile source-text audit category totals",
     "next": "验收审计报告后，先建立测试维护规则，再按批次清理",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 274,
-      "state": "open",
+      "state": "closed",
       "title": "docs: audit test suite and propose cleanup",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/274",
-      "merged": false,
-      "updatedAt": "2026-12-05T05:06:42Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T05:07:20Z",
+      "closedAt": "2026-12-05T05:07:20Z",
+      "updatedAt": "2026-12-05T05:07:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T05:07:20Z",
+    "outcome": "Merged"
   }
 }
