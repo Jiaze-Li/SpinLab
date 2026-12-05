@@ -32,6 +32,8 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 
 For real desktop GUI acceptance (screenshots, clicks, UI checks), use the shared `spinlab-gui-validation` skill from any agent harness. Its default backend is the Cua Driver CLI running in the background on the host, against a test bundle built from the delivered HEAD and the isolated synthetic fixture ([isolated launch](docs/architecture/ISOLATED_LAUNCH.md)); the repo harness lives in `scripts/gui_validation/`. The UTM VM is a fallback only on Jack's explicit say-so and is never started automatically. Non-GUI work does not use Cua. The entry must not depend on Claude-specific instructions.
 
+When adding, changing, moving or removing tests, or changing product behavior or contracts, follow the [Test Suite Lifecycle](docs/architecture/TESTING_STRATEGY.md#test-suite-lifecycle) rules. Review affected existing coverage and references in the same PR; do not accumulate obsolete checks or silently pass unverified tests.
+
 Before fixing tests or changing test expectations:
 
 - Read `docs/architecture/TESTING_STRATEGY.md`.
