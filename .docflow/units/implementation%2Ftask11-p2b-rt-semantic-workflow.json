@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:18:10.346Z",
+  "updatedAt": "2026-12-05T12:22:59.069Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
     "current": "Refuse harmonic-marked RT DAT files and analyze RT from one Dataset revision",
-    "next": "等 Jack 验收标准库 RT 流程，通过后授权进入审查；装真实规则本需另行授权。",
+    "next": "等待 Jack 验收 RT 语义工作流的两处修正",
     "history": [
       {
         "at": "2026-12-05T15:44:25+08:00",
