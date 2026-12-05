@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T02:11:29.181Z",
+  "updatedAt": "2026-12-05T02:16:20.983Z",
   "task": {
     "id": "design/ci-performance-followup",
     "branch": "design/ci-performance-followup",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/ci-performance-followup",
     "started": "2026-12-05T00:11:31+08:00",
     "status": "In progress",
-    "current": "Keep review waits out of the blocked-time metric and report each category separately",
+    "current": "Note that chained test and CI waits need a manual judgement",
     "next": "验收后合并两条提速做法，然后在接下来三到五个任务上记录阻塞时间，再决定下一步优化。",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-05T10:11:05+08:00",
         "text": "Measure blocked time from existing session logs before choosing further optimizations"
+      },
+      {
+        "at": "2026-12-05T10:16:00+08:00",
+        "text": "Keep review waits out of the blocked-time metric and report each category separately"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "design/ci-performance-followup",
         "timestamp": "2026-12-05T10:11:05+08:00",
         "message": "Keep review waits out of the blocked-time metric and report each category separately"
+      },
+      {
+        "sha": "197560f1979a07e6362624fd787bac876ca60c13",
+        "branch": "design/ci-performance-followup",
+        "timestamp": "2026-12-05T10:16:00+08:00",
+        "message": "Note that chained test and CI waits need a manual judgement"
       }
     ],
     "pr": {
