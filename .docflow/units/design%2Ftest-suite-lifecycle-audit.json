@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T03:40:09.785Z",
+  "updatedAt": "2026-12-05T03:40:30.718Z",
   "task": {
     "id": "design/test-suite-lifecycle-audit",
     "branch": "design/test-suite-lifecycle-audit",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T10:32:28+08:00",
     "status": "In progress",
     "current": "Sync the test audit branch with main after the compile performance findings",
-    "next": "",
+    "next": "确认审计深度后修改任务说明，再开始只读审计",
     "history": [
       {
         "at": "2026-12-05T11:39:49+08:00",
