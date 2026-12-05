@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:12:41.734Z",
+  "updatedAt": "2026-12-05T12:14:02.709Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-rendering",
     "branch": "maintenance/test-suite-cleanup-c3-rendering",
     "title": "maintenance/test-suite-cleanup-c3-rendering",
     "task": "Development branch: maintenance/test-suite-cleanup-c3-rendering",
     "started": "2026-12-05T19:48:01+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Consolidate shared rendering, axis and legend tests (C3.1)",
     "next": "合并 PR 286（C3.1 测试清理已通过审查），之后决定是否继续下一组清理。",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 286,
-      "state": "open",
+      "state": "closed",
       "title": "test: consolidate shared rendering, axis and legend tests (C3.1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/286",
-      "merged": false,
-      "updatedAt": "2026-12-05T12:05:24Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T12:13:53Z",
+      "closedAt": "2026-12-05T12:13:53Z",
+      "updatedAt": "2026-12-05T12:13:53Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T12:13:53Z",
+    "outcome": "Merged"
   }
 }
