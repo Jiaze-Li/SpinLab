@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:26:19.108Z",
+  "updatedAt": "2026-12-05T05:26:20.431Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b1",
     "branch": "maintenance/test-suite-cleanup-b1",
@@ -19,7 +19,14 @@
         "message": "docs: scope first low-risk test cleanup batch"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 276,
+      "state": "open",
+      "title": "test: retire proven obsolete and redundant checks (B1)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/276",
+      "merged": false,
+      "updatedAt": "2026-12-05T05:26:10Z"
+    },
     "completed": null,
     "outcome": null
   }
