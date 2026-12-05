@@ -1,0 +1,192 @@
+# 测试套件生命周期审计（2026-12-05）
+
+范围与深度见 [任务说明](TEST_SUITE_LIFECYCLE_AUDIT_BRIEF.md)。审计固定在 `main` 的 `b9453c96`。这是一次带日期的审计结论与清理建议，不是债务台账；本 PR 不改测试、产品、CI 或验收规则。
+
+## 结论
+1. 套件整体在工作：固定版本的全量运行全部通过。问题集中在一批**不会因任何错误而失败、根本没被编译、或没人运行**的内容上。
+2. 已证实的明显存量问题体量很小（见清理批次 B1、B2），清掉它们不会带来可见的提速。
+3. 体量较大的是检查源码文字的测试（粗筛 216 个）。其中一部分是“旧名字不得复活”的一次性迁移约束，需要逐条判断，不能整批删除。
+4. 增长多、清理少的主要原因是流程里只有“要加测试”的触发点，没有“要回头看旧测试”的触发点（推断，依据见下）。
+
+## 清点
+
+451 个 Swift 文件，116,886 行（应用代码 111,300 行）。
+
+| 模块（按文件引用最多的产品类型粗分） | 文件 | 行 | 测试声明 |
+|---|---:|---:|---:|
+| Workbench / 绘图 / 分析 | 179 | 50,037 | 2,188 |
+| Library / Registry / 存储 | 79 | 25,772 | 781 |
+| App / Domain / 其他界面 | 72 | 17,415 | 692 |
+| Import / Inbox / Rules | 46 | 8,260 | 354 |
+| Assets（V2 数据与图资产） | 21 | 6,554 | 221 |
+| 其他（Publish、Shared 等） | 17 | 3,550 | 162 |
+| AFM | 19 | 2,615 | 114 |
+| SampleWorkTracker | 5 | 868 | 49 |
+| 支撑文件及无测试文件 | 13 | 1,815 | 0 |
+
+- 声明 4,561 个（其中 21 个参数化）。实际执行 4,552 个：Swift Testing 4,314（483 个套件）加 XCTest 238。差的 9 个在两个被条件编译关掉的文件里。参数化用例展开数没有单独统计。
+- 451 个文件中 295 个以版本号、PR、阶段或任务号开头命名。
+- `scripts/tests/` 另有 12 个 Python 测试文件和 3 个 `.mjs` 测试驱动；`scripts/` 有多个 shell 测试脚本。
+
+### 本机运行基线
+临时目录中的全新构建 `swift build --build-tests` 204 秒；`swift test --skip-build` 154 秒（框架计时 150 秒），全部通过，1 个按条件跳过。Swift 6.4.2。运行时本机有其他负载（含本审计自己的脚本测试），**不能与清理后的数字直接比较**；清理前后对比应在同一环境重新测两个版本。
+
+### 本地与 CI 的差别
+| 运行处 | 执行内容 |
+|---|---|
+| 本地收尾（按 Closeout Scope） | 全量 `swift test` |
+| Controls Contract（CI） | 按名称筛选 12 个套件；PR 上再排除两个真实布局套件和真实树扫描套件；另跑脚本检查 |
+| Rule Drift Guard（CI） | 仅规则相关文件变化时跑 `V210`、`V213`、`V221RoutingExplanation` |
+| 其他 CI | 脚本与静态检查，不跑 Swift 测试 |
+
+CI 没有全量 `swift test`。12 个 Python 测试文件在 `.github`、`scripts/*.sh`、`AGENTS.md`、`TESTING_STRATEGY.md` 中没有找到自动调用者。手工用 `pytest` 运行：56 通过、3 跳过（在临时副本里找不到网页库的兄弟仓库）。直接 `python3 文件名` 会以 0 退出但一个测试也不执行。
+
+### 依赖本机数据或环境变量的测试
+| 行为 | 测试 |
+|---|---|
+| 缺文件时记录失败（换机器会红） | `AFMRealDataAcceptanceTests`、`AFMRobustPlaneRealDataComparisonTests`、`AFMRealFileSmokeTests`、`AFMEndToEndRealFileTests` |
+| 缺条件时显示为跳过（推荐写法） | `AssetIngestAndReadTests` 中 `SPINLAB_REAL_IBW` 用例 |
+| 缺条件时直接返回、显示为通过 | `V544ObsidianRealVaultValidationTests`、`V545RegistryGrowthRealPreviewTests`；`Phone{Note,OpsUnified,Result}Writeback` 的 live HTTP 用例；`Task7AutoPlotServiceTests.realIBWCopies`；`SamplePlotsOverviewTests` 的真实库与截图用例；`WorkflowGalleryQueryTests` 的 opt-in 用例 |
+
+## 深审结果
+
+分类：退役、改写、合并、保留、不确定（保留）。“已证实”指运行或直接查证过。
+
+### A. 假通过与不运行
+
+| 位置 | 发现 | 建议与所需证据 |
+|---|---|---|
+| `V541LibraryRegistryFallbackRemovalTests.bundleRegistryHasNoDeadFields` | **已证实**：测试包里找不到该资源，探针显示走提前返回，两条断言从未执行 | 改写：读到真实资源，读不到就失败 |
+| `V545RegistryGrowthRealPreviewTests` | **已证实**：写死的 Registry 路径现在不存在，直接返回、显示通过 | 改写为显式跳过；路径是否更新由使用者决定 |
+| 上表其余“直接返回”的环境类测试 | 默认环境下没有执行实质内容（按代码判断；`V544` 在本机有数据，实际执行了） | 改写为 `.enabled(if:)` |
+| `V214RegistryRuleBookTests`（6）、`V224RegistrySubstrateRuleBookTests`（3） | **已证实**：整个文件在 `#if PORT_TESTS_TO_NEW_RULEBOOK_API` 内，该开关无处定义；2026-04-26（`618a991a`）起关闭；还引用当前不存在的 `filename_parse_rules.json` | 不确定：逐条对照现有 `RegistryLookupRuleBook`／`RegistrySubstrateRuleBook` 覆盖。有缺口的移植，已覆盖或行为已废弃的删除。尤其 `RegistryLookupRuleBook` 在其他测试里只出现于 1 个文件 |
+| `HeatmapPluginControlsSlotTests` | **已证实**：套件已无任何测试，只剩注释和辅助函数；`b7f5bdd2` 删掉了内容、留下文件 | 退役整个文件 |
+| `V515WorkbenchRegistryReadOnlyTests.noCRUDMethodsExist` | 注释声称能防止 CRUD 方法被加回，实际加回后照样编译通过 | 退役该声称；若约束仍需要，另写能失败的检查 |
+| `V519ConditionStandardizationRecomputeTests.deadRuleEntryTypesHaveNoProductionReferences` | 只有 `#expect(Bool(true))` | 退役：删除类型后的残留引用由编译器发现 |
+| `V330…registryResolvesAHEWorkflowID`、`V331…aheWorkspaceViewExists`、`V332…registryExists`、`V333…workbenchFeatureStoreExposesAHEWorkspace`、`V5114…applyServiceAcceptsRuleProviderSubstitute` | 无断言，只证明类型或属性能编译 | 退役候选：删前确认产品或其他测试仍引用同一符号 |
+| `V541…normalizeNumericKeyHandlesNilRegistry` | 无断言，结果被丢弃 | 改写为断言返回值 |
+| `V740…scalingTabSkipsOverlayRenderPath`、`V3d…`／`V3e…fixturesParseWithoutError` | 无显式断言，但崩溃或抛错会失败 | 保留 |
+| `V5114SharedSingletonAbsenceTests` INV-16a | 保存不成功时直接返回。**探针显示当前保存成功**，所以现在断言有执行 | 改写：不成功即失败 |
+| `V3cIVMeasurementMigrationTests`、`V3cZurichLVMLoaderTests`、`V420XYRotationTests`、`V81IVParserChannelMappingTests` 中的部分用例 | 夹具缺失时不记录失败就返回（同文件另一些用例会记录）。夹具当前存在 | 改写为 `#require` |
+| `V5114ArchitectureImportDirectionTests.swiftFilesContaining` | 目录不存在时返回空，“不得出现”类断言会通过。当前目录都存在 | 改写：目录缺失即失败 |
+
+### B. 失效引用与失效脚本
+
+| 位置 | 发现 | 建议 |
+|---|---|---|
+| `scripts/test_rule_drift_guard.sh` | 仍匹配并筛选 `V225RulesConfigContractTests`（`2d5655d9` 已删）；筛选匹配不到时不报错 | 删除引用 |
+| `docs/architecture/INDEX.md` | 指向不存在的 `V515RulesSyncStartupTests` | 删除引用 |
+| `test_drawer_match_engine_consistency.sh`、`test_route_verdict_ownership.sh` | **已证实**无法运行：依赖的 `FileRoutingSemanticRules.swift` 不存在；无自动调用者 | 退役候选：删前把脚本里的断言对到现有 Swift 测试（`V221DrawerMatchEngineTests`、`V221RoutePresentationTests` 等，尚未逐条对照） |
+| `test_library_cache_consistency.sh`、`test_library_sync_apply_consistency.sh` | **已证实**编译失败（找不到 `LibraryBatch` 等类型）；无自动调用者 | 同上（对照 `V220LibraryDiffEngineTests` 等，尚未逐条对照） |
+| `test_interaction_memory_acceptance.sh` | 5 条静态检查中 4 条在当前源码上匹配不到；其运行部分未执行；无自动调用者 | 同上 |
+| `test_app_build_state.sh` | 无自动调用者，手工运行通过 | 保留；在收尾规则中写明何时跑 |
+| 未使用的私有辅助函数 9 个（7 个文件） | `HeatmapPluginControlsSlotTests.loadSource`、`PlotAxisLayoutTests.testNiceTicks`、`V5115RulesBootstrapper….seedV4MeasuringCondition`、`V515RulesBootstrapper….seedV6MeasuringCondition`、`V538SelectedHitsBridgeAuditTests.sourceSlice`、`V557PlotRangeResetTests.closureBodies`／`occurrences`、`V710….controlsPanelSource`／`compactTypographyRowSource` | 退役（编译即可验证） |
+| `V78CPlotControlsSpecializationTests`、`V710PlotControlsMigrationTests` 的路径对照表 | 含指向已删除文件的分支或辅助路径 | 随上项删除；逐一确认没有用例读取 |
+
+### C. 明显重复
+
+| 位置 | 发现 | 建议 |
+|---|---|---|
+| `V3cIV…genericLoaderHasNoWorkflowDependency` 与 `V3dThreeOmega…genericLoaderHasNoThreeOmegaDependency` | 函数体逐字相同 | 合并为一个 |
+| `V519ConditionStandardizationMigrationTests.stateVersionSevenDoesNotSkipMeasuringConditionVersionBelowSeven` | 名称说测状态门，实际只调转换函数、没有任何状态文件 | 退役：`V5115RulesBootstrapperCharacterizationTests.stateV7ButMeasuringV6TriggersReMigration` 走完整入口，保障更强 |
+| `V519…measuringConditionV6MigratesToV7WithEmptyStandardization` | 只查字段存在 | 退役候选：`V5115…v6ToV7InjectsStandardizationAndTransformOnAllDefs` 覆盖更多定义和字段；删前做一次变异验证 |
+
+只查了逐字相同的函数体和上述迁移组合。**语义重复没有系统查找。**
+
+### D. 历史版本、迁移、特征化
+- 数据迁移与旧格式读取测试（`V515Rules…Migration`、`V515SubstrateV4`、`V518`、`V519`、`V558`、`V570`、Pack 恢复）：保留。它们保护仍在代码中的迁移路径。
+- `V5115RulesBootstrapperCharacterizationTests`：**不是** `V515RulesBootstrapperMigrationTests` 的重复；它覆盖用户自定义值保留和校验失败时原文件不变。保留。
+- `V213InboxClosedLoopTests`：与 `V212`、`V221RoutingExplanation` 的用例名没有对应关系，且被 CI 引用。未证明重叠，保留。任务说明里的这两条线索不成立或未证实。
+- `V3c`–`V3i` 七个解析器迁移文件：行为与数值一致性用例保留；其中“旧适配器文件必须保持删除”“不得出现旧类型名”一类归入 E。
+- 其余 `V5115…Characterization`、`Stage4B…`、标签迁移回归：只看了清单，不确定（保留）。
+
+### E. 检查源码文字的测试
+粗筛 216 个测试、59 个文件，其中 8 个文件全部如此。按断言形态：只有“不得包含”54，只有“必须包含”64，两者都有 58，其他或间接 40。这是模式匹配结果，**我只抽读了代表性用例，没有逐个判定**。
+
+| 子类 | 例子 | 建议 |
+|---|---|---|
+| 跨模块架构边界、仍在 CI 的合同检查 | `V5114ArchitectureImportDirectionTests`、`V78BPlotSystemBoundaryTests` | 保留 |
+| “旧名字不得复活”：被禁标识符在整个 `Sources/` 中已不存在（46 条断言，16 个文件，见附录） | `V78CPlotControlsSpecializationTests`、`V330WorkbenchShellContractTests`、`V710PlotControlsMigrationTests` | 退役候选。逐条判断：只防旧类型回来的可删；表达仍然有效的边界的保留 |
+| 断言实现写法（如某行 `.disabled(...)` 原文） | `V538WorkbenchReadinessConsumptionTests`、`V538InboxDetailInspectorTests`、`AppWorkspaceShellContractTests` | 重构会误报、行为坏了可能仍通过。能写行为测试的改写；暂时写不了的保留 |
+| 依赖当前工作目录读源码 | `V563SeriesVisualPlannerSourceInspectionTests`、`HeatmapPluginControlsSlotTests` | 改用 `#filePath` 定位（随改写处理） |
+
+数量最多的文件（源码文字测试数／文件内测试数）：`V78CPlotControlsSpecialization` 32/38，`V710PlotControlsMigration` 15/48，`V78EPlotSystemStructuralBoundary` 14/14，`V538CrossPaneStateOwnership` 11/13，`PlotTickConfiguration` 7/21，`V330WorkbenchShellContract` 7/8，`V3hXYRotationDATMigration` 7/20。
+
+## 为什么测试持续增加、很少清理
+
+事实（截至固定版本，非合并提交，起点 2026-03-13）：
+
+| | 新增行 | 删除行 | 删/增 | 新增 `.swift` 文件 | 删除文件 |
+|---|---:|---:|---:|---:|---:|
+| `Sources` | 192,850 | 80,931 | 42% | 727 | 75 |
+| `Tests` | 133,202 | 16,078 | 12% | 475 | 24 |
+
+- 触碰测试的 583 个提交中，测试净减少的只有 29 个。
+- `AGENTS.md` 的 Testing 段和 `TESTING_STRATEGY.md` 规定如何分类失败、选择和运行测试；没有找到“功能或合同改变时要修订、删除旧测试”的要求。
+- 删除确实发生在被迫时：大改造会连带删（`b7f5bdd2` 净减约 960 行），但也留下了空套件。
+- 不会变红的东西长期无人发现：关闭的套件超过 7 个月，空套件、失效筛选、编译不过的脚本同样留存。
+
+推断（有依据但无法由数据证明因果）：
+1. 任务验收按条要求测试证据，新增是完成任务的自然动作；回看旧测试没有对应的步骤。
+2. 按版本或任务号建文件，使新任务倾向新建文件，而不是修改拥有该行为的现有测试。
+3. 清理信号只来自编译错误和红色测试。遇到编不过的旧套件，成本最低的做法是整段关掉（`618a991a`）。
+4. 迁移时顺手加的“旧名字不得出现”断言没有退出条件，只会累积。
+
+注意：删/增比不能直接当作清理不足的量化指标；测试本来就可能比产品代码改动少。
+
+## 建议的低成本规则（后续 PR A）
+写进 `TESTING_STRATEGY.md`，`AGENTS.md` 只放指针。不建台账、不设配额。
+
+1. **改谁就看谁：** 修改或删除行为、类型时，在 `Tests/` 与 `scripts/` 搜索相关符号；同一 PR 内更新或删除被取代的测试。PR 描述用一句话说明处理结果（包括“无需改动”）。
+2. **按行为归属放测试：** 优先扩展现有的归属文件；新文件按行为命名，不带版本、PR、任务号。旧文件不批量改名。
+3. **不许静默通过：** 缺前置条件要么记录失败，要么用 `.enabled(if:)` 显示为跳过；不写裸 `return`；每个测试要有能失败的路径。
+4. **不许搁置：** 不用 `#if` 或注释关闭套件；当次修复、删除，或在共享 TASK_BOARD 记录。
+5. **源码文字断言是例外：** 只用于行为测试表达不了、且长期有效的边界；删除旧代码时默认不新增“旧名字不得复活”断言。
+6. **引用要能失败：** 删或改测试、脚本时同步 CI 筛选与脚本引用；脚本测试要写明谁在何时运行。
+
+审查者按 1–5 检查本次改动涉及的部分即可，不做全库扫描。规则 6 若想机械化，最小做法是让 Drift Guard 在引用的测试文件不存在时失败；这属于 CI 变更，放到清理批次里单独决定。
+
+## 清理批次（后续 PR B 起）
+
+| 批次 | 内容 | 风险 | 验证 |
+|---|---|---|---|
+| B1 | 空套件、无效断言、未使用辅助函数、重复项、失效引用 | 低 | 删除理由按任务说明分级；全量测试 |
+| B2 | 假通过改写（`V541`、环境类、夹具 `return`、`INV-16a`、目录扫描） | 低到中：改写后可能暴露真实问题 | 在临时副本里让前置条件失效，确认失败或显示跳过 |
+| B3 | `V214`／`V224` 移植或删除；5 个失效 shell 脚本 | 中：可能是真实覆盖缺口 | 逐条对照；重要行为做变异验证 |
+| B4 | 源码文字测试按文件分批处理 | 中 | 每条说明约束是否仍有效；改写项做变异验证 |
+
+清理完成后，在同一环境对清理前后两个版本测一次文件数、行数、编译时间和运行时间。
+
+## 需要使用者决定
+- 12 个 Python 测试没有自动运行。是否在收尾规则中要求“改网页库、手机回写或导出时运行 `pytest scripts/tests`”（建议要求；这会改变验收规则）。
+- 本机真实数据类测试（`V545` 路径已失效）还要不要保留这类本机验收。建议保留并改为显式跳过。
+
+## 未审部分与局限
+- 普通功能测试和科学计算测试未展开，默认保留。
+- 假通过扫描只覆盖：无断言、测试体内裸返回、恒真断言、整文件条件编译，以及人工跟到的线索。**断言全部位于可能为空的循环或 `if` 内**的情况没有系统检查。
+- 没有做变异测试；没有修改固定版本的代码，探针只加在临时副本。
+- `smoke_architecture_code_coverage.sh` 与 `.mjs` 驱动未单独审查。
+- 模块划分和源码文字分类都是启发式结果，数量应视为近似。
+
+## 附录：46 条“被禁标识符已不存在”断言所在文件
+
+条数按断言计；标识符仅列去重值。判定方法：断言字符串中的首个长标识符在 `Sources/**/*.swift` 全文中不出现。
+
+| 文件 | 条数 | 标识符 |
+|---|---:|---|
+| `V78CPlotControlsSpecializationTests.swift` | 12 | `DualAxisPlotControlsPanel`, `HeatmapColorScaleControls`, `HeatmapPlotControlsPanel`, `SharedPlotFontSizeControls`, `SharedPlotTextControls`, `WorkbenchAxisRangeControls`, `WorkbenchPlotControlsPanel`, `seriesOrderPayload`, `stackOffset` |
+| `V330WorkbenchShellContractTests.swift` | 6 | `AppColumnShell`, `splitView`, `tabPickerWidth` |
+| `V710PlotControlsMigrationTests.swift` | 6 | `onEditLegendLabel`, `onEditTitle`, `onEditXLabel`, `onEditYLabel`, `onFontSizeChange`, `onStyleOverrideChange` |
+| `V400PlotRendererTests.swift` | 4 | `LatexAxisLabel`, `LatexAxisLabelRenderer`, `LatexAxisLabelRendering`, `latexAxisLabelRenderer` |
+| `V538CrossPaneStateOwnershipTests.swift` | 4 | `InboxWorkspaceHost`, `WorkflowWorkspaceProvider`, `WorkflowWorkspaceShell` |
+| `PR2LibraryManagementSearchTests.swift` | 2 | `existingDrawerSampleSection`, `searchWorkspaceSection` |
+| `SelectedHitsLayoutTests.swift` | 2 | `selectedHitsTrayWidth`, `trayWidthBase` |
+| `WorkbenchCopyPNGDirectCopyTests.swift` | 2 | `copyPNGScales`, `onCopyPNG` |
+| `AppWorkspaceShellContractTests.swift` | 1 | `AppOwnedWorkspaceSplitView` |
+| `PR1LibraryNavigationTransactionTests.swift` | 1 | `requestAreaChange` |
+| `PlotAxisLayoutTests.swift` | 1 | `maxYTickLabelWidth` |
+| `V538InboxDetailInspectorTests.swift` | 1 | `InboxInspectorReservedPanel` |
+| `V563SeriesVisualPlannerSourceInspectionTests.swift` | 1 | `_plannerDerivedXYLabelSeries` |
+| `V563WorkflowStateBoundaryTests.swift` | 1 | `_legacyApplyRawSweepOrder` |
+| `V78EPlotSystemStructuralBoundaryTests.swift` | 1 | `AHEPlotControlsPanel` |
+| `V820HeatmapRenderPathTests.swift` | 1 | `WorkbenchPlotExportService` |
