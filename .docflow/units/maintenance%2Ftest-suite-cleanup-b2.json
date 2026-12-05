@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:00:46.277Z",
+  "updatedAt": "2026-12-05T07:02:12.689Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b2",
     "branch": "maintenance/test-suite-cleanup-b2",
     "title": "maintenance/test-suite-cleanup-b2",
     "task": "Development branch: maintenance/test-suite-cleanup-b2",
     "started": "2026-12-05T14:00:54+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Give multi-sample plot tests their own cache so parallel tests cannot clear it",
     "next": "PR #277 审查和远端检查已通过，请决定是否合并。",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 277,
-      "state": "open",
-      "title": "test: repair false-pass tests and explicit data-dependent skips (B2)",
+      "state": "closed",
+      "title": "test: repair false-pass tests, explicit data-dependent skips (B2), unified verification plan",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/277",
-      "merged": false,
-      "updatedAt": "2026-12-05T06:54:05Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T07:02:03Z",
+      "closedAt": "2026-12-05T07:02:03Z",
+      "updatedAt": "2026-12-05T07:02:03Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T07:02:03Z",
+    "outcome": "Merged"
   }
 }
