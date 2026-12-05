@@ -27,7 +27,7 @@ struct RTDefaultMappingTests {
         let book = try #require(MeasurementMappingBookLoader.decode(Data(try F.defaultBookText().utf8)).book)
         let pins = try book.profiles.map { "\($0.id)@\($0.version) \($0.applicability.requiredWorkflowID) \(try $0.contentHash())" }
         #expect(pins == [
-            "rt_ppms_resistivity@1 RT b412e4fd310466e19e039763d4dc6e9ea9e52824d76e43716749d81f32c4a153",
+            "rt_ppms_resistivity@2 RT 064166f1f8954ddc53978aed619b275175cea99cfc7aed8145478b18f91c290a",
             "rt_zurich_lvm@1 RT 3a59f4674cdc2e6e763cd848fc4f91411b34dd39a29ba6d57a58528f91d8dd46"
         ])
     }
@@ -60,7 +60,9 @@ struct RTDefaultMappingTests {
         #expect(try refusal(onlyOne, name: "a_RT.dat", channels: ["ch2"]) == "missing_required_signal")
         #expect(try refusal(F.ppms(), name: "a_RT.dat", channels: nil) == "channel_unconfirmed")
         #expect(try refusal(F.ppms(extraColumns: ["New Column"]), name: "a_RT.dat") == "undeclared_columns")
-        #expect(try refusal(F.ppms(), name: "a_Rxy_RT.dat") == "mapping_missing")
+        for name in ["a_2w_RT.dat", "a_3w_RT.dat", "a_2ω_RT.dat", "a_3ω_RT.dat", "a_Rxy_RT.dat"] {
+            #expect(try refusal(F.ppms(), name: name) == "mapping_missing", "\(name)")
+        }
         // A real zero is a value.
         #expect(try refusal(F.ppms(resistance: [2: ["0", "0", "0"]]), name: "z_RT.dat") == nil)
     }
@@ -94,7 +96,7 @@ struct RTDefaultMappingTests {
     @Test("LVM: 21 columns, a harmonic or transverse marker in the name, another header or no valid Rxx refuse")
     func lvmRefusals() throws {
         #expect(try refusal(F.lvm(width: 21), name: "a_RT.lvm", channels: nil) == "unsupported_layout")
-        for name in ["a_3w_RT.lvm", "a_2ω_RT.lvm", "a_Rxy_RT.lvm"] {
+        for name in ["a_2w_RT.lvm", "a_3w_RT.lvm", "a_2ω_RT.lvm", "a_3ω_RT.lvm", "a_Rxy_RT.lvm"] {
             #expect(try refusal(F.lvm(), name: name, channels: nil) == "mapping_missing", "\(name)")
         }
         let renamed = String(decoding: F.lvm(), as: UTF8.self).replacingOccurrences(of: "Temp", with: "Field")

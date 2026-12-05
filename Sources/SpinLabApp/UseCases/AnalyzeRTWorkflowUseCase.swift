@@ -26,7 +26,7 @@ struct RTAnalysisResult: Codable, Hashable, Sendable {
     let sampleMetadata: [String: String]?
     let temperatureK: [Double]
     let rxx: [Double]
-    let warnings: [String]
+    var warnings: [String]
     /// Set only for a standard (V2) Dataset: the identity a formal Plot binds to.
     var standardInput: RTStandardInput? = nil
 
@@ -88,7 +88,7 @@ struct AnalyzeRTWorkflowUseCase {
 
     func execute(hit: WorkflowMeasurementSearchHit, workflowID: String, numericDisplay: [String: String] = [:]) -> RTAnalysisResult {
         guard hit.inputRef == nil else {
-            return failedStandard(hit: hit, workflowID: workflowID, channelID: nil, numericDisplay: numericDisplay,
+            return failedStandard(hit: hit, workflowID: workflowID, channelID: nil,
                                   reason: "a standard Library file cannot be read by path")
         }
         let url = URL(fileURLWithPath: hit.measurementFilePath)
@@ -114,13 +114,14 @@ struct AnalyzeRTWorkflowUseCase {
         }
     }
 
-    /// One result per channel confirmed for the owning Sample; a channel that cannot be read gives a
-    /// result with no points and the reason. No other channel or column is ever substituted.
+    /// One result per selected channel; a channel that cannot be read gives a result with no points and
+    /// the reason. No other channel or column is ever substituted. Values, measurement conditions and
+    /// legend metadata all come from the same read, never from the (possibly older) search hit.
     func executeStandard(
         hit: WorkflowMeasurementSearchHit, workflowID: String, numericDisplay: [String: String] = [:], resolve: StandardResolver
     ) -> [RTAnalysisResult] {
         func failed(_ channel: String?, _ reason: String) -> RTAnalysisResult {
-            failedStandard(hit: hit, workflowID: workflowID, channelID: channel, numericDisplay: numericDisplay, reason: reason)
+            failedStandard(hit: hit, workflowID: workflowID, channelID: channel, reason: reason)
         }
         guard let ref = hit.inputRef else { return [failed(nil, "this is not a standard Library file")] }
         guard !hit.channels.isEmpty else {
@@ -134,9 +135,18 @@ struct AnalyzeRTWorkflowUseCase {
         } catch {
             return [failed(nil, error.localizedDescription)]
         }
+        var current = hit
+        current.conditions = resolved.conditions
+        current.channels = resolved.effectiveChannels?.map(\.id) ?? []
+        let isOutdated = current.conditions != hit.conditions || Set(current.channels) != Set(hit.channels)
         return hit.channels.map { channel in
             do {
-                return try curve(resolved, channel: channel, hit: hit, workflowID: workflowID, numericDisplay: numericDisplay)
+                var result = try curve(resolved, channel: channel, hit: current, workflowID: workflowID, numericDisplay: numericDisplay)
+                if isOutdated {
+                    result.warnings.append("\(resolved.identity.originalFileName): conditions or channels changed after the search; "
+                        + "the stored data was used. Search again to refresh the list")
+                }
+                return result
             } catch let error as SemanticColumnLookupError {
                 return failed(channel, Self.describe(error))
             } catch {
@@ -178,14 +188,15 @@ struct AnalyzeRTWorkflowUseCase {
         return result
     }
 
+    /// Carries no conditions: nothing was read, so the search hit's are not claimed for it.
     private func failedStandard(
-        hit: WorkflowMeasurementSearchHit, workflowID: String, channelID: String?, numericDisplay: [String: String], reason: String
+        hit: WorkflowMeasurementSearchHit, workflowID: String, channelID: String?, reason: String
     ) -> RTAnalysisResult {
         var name = hit.sampleKey
         if case let .datasetV2(_, _, _, originalFileName, _)? = hit.inputRef { name = originalFileName }
         return RTAnalysisResult(
             workflowID: workflowID, sourceFilePath: hit.inputRef?.stableID ?? hit.measurementFilePath, sampleKey: hit.sampleKey,
-            channelID: channelID, device: "", conditions: hit.conditions,
+            channelID: channelID, device: "",
             temperatureK: [], rxx: [],
             warnings: ["\(name)\(channelID.map { " (\($0))" } ?? ""): \(reason)"]
         )

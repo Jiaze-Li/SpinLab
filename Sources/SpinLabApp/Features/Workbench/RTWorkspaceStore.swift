@@ -503,14 +503,6 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
             return
         }
 
-        if let hit = selectedHits.first {
-            var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            _titleTokens = tokens
-        }
-
         analysisTask?.cancel()
         isAnalyzing = true
         analysisMessage = nil
@@ -524,7 +516,6 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
         let resolver = standardResolverFactory?(capturedRoot) ?? AnalyzeRTWorkflowUseCase.libraryResolver(rootPath: capturedRoot)
         let hasStandardInput = selectedHits.contains { $0.inputRef != nil }
 
-        let capturedTitleTokens = _titleTokens
         let capturedTemplate = titleTemplate
         let capturedGlobalDefaults = globalPlotDefaults
         let capturedNumericDisplay = cachedSampleNumericDisplay
@@ -582,11 +573,21 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
             }
             self.analysisMessage = summary
 
+            // A standard file's test temperature comes from what was just read, not from the search hit.
+            if let hit = selectedHits.first {
+                let conditions = hit.inputRef == nil ? hit.conditions
+                    : results.first { $0.sidecarPath == hit.id }?.conditions ?? [:]
+                var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
+                for (k, v) in capturedNumericDisplay[hit.sampleKey] ?? [:] { tokens[k] = v }
+                if let testTemp = conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
+                self._titleTokens = tokens
+            }
+
             // Build and render
             var renderer = RTPlotRenderer()
             renderer.workflowID = capturedWorkflowID
             renderer.titleTemplate = capturedTemplate
-            renderer.titleTokens = capturedTitleTokens
+            renderer.titleTokens = self._titleTokens
 
             guard let payloads = renderer.makePayloads(results: results) else {
                 self.isAnalyzing = false

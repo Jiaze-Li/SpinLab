@@ -166,6 +166,42 @@ struct RTSemanticWorkflowTests {
         #expect(kept.series.map(\.y) == stored.series.map(\.y))
     }
 
+    @Test("A search hit older than a correction: values, conditions, legend and title all come from the current revision")
+    func correctedAfterSearch() async throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let id = try dataset(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1", "ch3"])
+        let old = try hit(e, id)
+        let sourceID = try #require(try e.base.service.listMeasurementCatalog(rootURL: e.base.root).datasets.first { $0.datasetID == id }).sourceID
+        let state = try e.base.service.datasetCorrectionState(sourceID: sourceID, rootURL: e.base.root)
+        let profile = try #require(state.profiles.first { $0.id == "rt_ppms_resistivity" })
+        _ = try e.base.service.correctSourceAndReviseDataset(
+            DatasetCorrectionRequest(
+                sourceID: sourceID, datasetID: id, sampleUID: state.sampleUID, expectedRevision: state.revision,
+                expectedContextDigest: state.contextDigest, conditions: ["temperature": "77K", "device": "devB"],
+                effectiveChannels: [EffectiveChannel(id: "ch1"), EffectiveChannel(id: "ch2")],
+                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
+            ),
+            adapter: try #require(P.adapter(for: "two_RT.dat") as? any MeasurementTableLoadingAdapter),
+            operationID: "rt-late-fix", rootURL: e.base.root
+        )
+
+        let results = analyze(e, old)
+        #expect(results.map(\.channelID) == ["ch1", "ch3"])
+        #expect(results[0].standardInput?.revision == state.revision + 1)
+        #expect(results[0].conditions["temperature"] == "77K" && results[0].device == "devB")
+        #expect(results[0].sampleMetadata?["temperature"] == "77K" && results[0].sampleMetadata?["device"] == "devB")
+        #expect(results[0].warnings.contains { $0.contains("Search again") })
+        // A channel that is no longer confirmed is refused, not replaced by the new one.
+        #expect(results[1].rxx.isEmpty && results[1].conditions.isEmpty && !results[1].warnings.isEmpty)
+        // An up-to-date hit carries no such notice.
+        #expect(analyze(e, try hit(e, id)).allSatisfy { $0.warnings.isEmpty })
+
+        let store = RTWorkspaceStore(workflowID: "rt")
+        store.lastLibraryRootPath = e.base.root.path
+        try await run(store, [old])
+        #expect(store.titleDataTokens["测试温度"] == "77K")
+    }
+
     @Test("A standard run that reads nothing leaves no figure and nothing to save")
     func failedRunKeepsNoFigure() async throws {
         let e = try makeEnv(); defer { cleanup(e) }

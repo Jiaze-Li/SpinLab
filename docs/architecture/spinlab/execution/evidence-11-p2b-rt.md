@@ -36,7 +36,7 @@ No reliable same-device `.dat`/`.lvm` pair was established; physical equality of
 
 - `.dat`: one 41-column signature with `Ohm` resistivity names in RT (`Ohm-m` names seen only outside RT, accepted as auxiliary); data rows end after the last bridge resistance.
 - `.lvm`: one 11-column header with `Temp` first, sweeps between 5 and 300 K.
-- Refused by design: 21-column `.lvm`, names marked Rxy / 2ω / 3ω, undeclared columns, unconfirmed channel, empty confirmed bridge.
+- Refused by design: 21-column `.lvm`, `.dat` or `.lvm` names marked Rxy / 2w / 3w / 2ω / 3ω, undeclared columns, unconfirmed channel, empty confirmed bridge.
 
 ## Isolated real-copy comparison (2026-12-05)
 
