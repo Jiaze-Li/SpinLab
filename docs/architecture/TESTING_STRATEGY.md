@@ -94,14 +94,16 @@ maintenance cost, not a target test count or line count.
   explicitly requires that acceptance, unavailable data is a blocker, not
   permission to waive it. Keep test inputs isolated from real user data
   except for authorized read-only real-data acceptance.
-  The AFM real-data suites (`AFMRealDataAcceptanceTests`,
-  `AFMRobustPlaneRealDataComparisonTests`, `AFMRealFileSmokeTests`, and
-  `AFMEndToEndRealFileTests`) are optional by default: missing local input
-  data must be reported as a skip, not a pass or a failure of the ordinary
-  suite. When the task requires real-data acceptance, missing inputs or a
-  skipped required scenario block that acceptance. Incorrect results with
-  available data must still fail. Existing tests are to be aligned with this
-  rule in the follow-up cleanup.
+  The data-dependent cases in the AFM real-data suites
+  (`AFMRealDataAcceptanceTests`, `AFMRobustPlaneRealDataComparisonTests`,
+  `AFMRealFileSmokeTests`, and `AFMEndToEndRealFileTests`) are optional by
+  default: when local input data is missing they should show as skipped, not
+  as passed or failed. Cases in those suites that need no local data must
+  always run. When the task requires real-data acceptance, missing inputs or
+  a skipped required scenario block that acceptance. Incorrect results with
+  available data must still fail. A test that still records a failure for
+  missing input has failed: report it as a failure with its cause, and do not
+  relabel it as a skip.
 - Do not hide suites behind undefined compilation flags or comment them out
   to obtain a green run. Repair, replace or retire them with evidence; if a
   temporary skip is necessary, make it visible, explain why and record the
@@ -162,11 +164,21 @@ change takes the strictest row. Stricter task or project acceptance still applie
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.
-- For mobile writeback changes, the three browser-based end-to-end tests
-  identified in the #274 audit, which require the sibling SpinLab-Web-Library
-  checkout and a headless browser, must actually execute and pass. A skip or
-  unavailable prerequisite in these required scenarios blocks closeout;
-  a green aggregate pytest result alone is insufficient.
+- For mobile writeback changes, these three browser-based end-to-end tests
+  must actually execute and pass:
+  - `scripts/tests/test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection`
+  - `scripts/tests/test_mobile_result_e2e.py::test_mobile_phase2_result_chrome_e2e`
+  - `scripts/tests/test_mobile_note_e2e.py::test_mobile_phase3_note_chrome_e2e`
+
+  They need a headless browser and the sibling `SpinLab-Web-Library` checkout;
+  record that checkout's commit and local changes with the result, since it is
+  part of what was tested. Run `swift build --build-tests` first: their
+  harnesses run Swift tests under short timeouts that a fresh build can
+  exceed. A skip or unavailable prerequisite in these scenarios blocks
+  closeout; a green aggregate pytest result alone is insufficient.
+- A test that exercises the installed `/Applications/SpinLab.app` is evidence
+  about that installed build, not about the HEAD being verified unless the app
+  was built from it.
 - Use the actual test runner, not direct execution of pytest source files.
   Report failures, skipped cases and unavailable dependencies explicitly;
   do not treat a missing prerequisite as a passed required check. A required
