@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T08:15:14.372Z",
+  "updatedAt": "2026-12-05T08:18:26.008Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -8,12 +8,16 @@
     "task": "Development branch: implementation/task11-p2b-rt-semantic-workflow",
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
-    "current": "docs(task11-p2b): record confirmed RT measurement conventions",
+    "current": "docs(task11-p2b): authorize minimal instrument layout reuse within RT delivery",
     "next": "由 Jack 决定是否按纵向交付、扁平配置、XY 前复评的方式继续，确认后实施 RT 接入",
     "history": [
       {
         "at": "2026-12-05T15:44:25+08:00",
         "text": "docs(task11-p2b): define RT semantic mapping implementation contract"
+      },
+      {
+        "at": "2026-12-05T16:18:17+08:00",
+        "text": "docs(task11-p2b): record confirmed RT measurement conventions"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "implementation/task11-p2b-rt-semantic-workflow",
         "timestamp": "2026-12-05T15:44:25+08:00",
         "message": "docs(task11-p2b): record confirmed RT measurement conventions"
+      },
+      {
+        "sha": "ec254b415155fd69545cb5742503f1c7f5fca7ee",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T16:18:17+08:00",
+        "message": "docs(task11-p2b): authorize minimal instrument layout reuse within RT delivery"
       }
     ],
     "pr": {
