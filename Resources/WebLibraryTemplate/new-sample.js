@@ -710,7 +710,7 @@ function applyBaselineDefaultsAndReusable() {
 }
 
 function saveNewSampleDraftNow() {
-  if (state.confirmedRecord) return Promise.resolve();
+  if (state.confirmedRecord || state.sending) return Promise.resolve();
   const draft = snapshotNewSampleDraft();
   if (!draft) return Promise.resolve();
   saveDraftMirrorSync(draft);
@@ -719,7 +719,7 @@ function saveNewSampleDraftNow() {
   draftSaveQueue = draftSaveQueue
     .catch(() => {})
     .then(() => {
-      if (epoch !== draftMutationEpoch || state.confirmedRecord) return;
+      if (epoch !== draftMutationEpoch || state.confirmedRecord || state.sending) return;
       return M.saveDraft(draftKey(), draft);
     })
     .catch((err) => {
@@ -794,6 +794,7 @@ async function submit(event) {
   }
   const reusableSnap = snapshotReusableParameters();
   state.sending = true;
+  setFormLocked(true);
   els.submit.disabled = true;
   setStatus("pending", "Saving on phone…");
 
@@ -821,11 +822,11 @@ async function submit(event) {
     state.confirmedRecord = record;
     state.submitted = true;
     state.hasDraftEdits = false;
-    setFormLocked(true);
   } catch (err) {
     showStorageError(err?.message || "IndexedDB failed");
     setStatus("error", "Cannot save locally on this device. Tap Export JSON to keep your record.");
     state.sending = false;
+    setFormLocked(false);
     els.submit.disabled = false;
     return;
   }
@@ -951,7 +952,7 @@ async function main() {
   });
   for (const navLink of document.querySelectorAll("a.new-sample-back")) {
     navLink.addEventListener("click", () => {
-      if (!state.confirmedRecord && state.hasDraftEdits) {
+      if (!state.confirmedRecord && !state.sending && state.hasDraftEdits) {
         const draft = snapshotNewSampleDraft();
         saveDraftMirrorSync(draft);
         void saveNewSampleDraftNow();
@@ -959,7 +960,7 @@ async function main() {
     });
   }
   const flushDraftOnHide = () => {
-    if (!state.confirmedRecord && state.hasDraftEdits) {
+    if (!state.confirmedRecord && !state.sending && state.hasDraftEdits) {
       const draft = snapshotNewSampleDraft();
       saveDraftMirrorSync(draft);
       void saveNewSampleDraftNow();

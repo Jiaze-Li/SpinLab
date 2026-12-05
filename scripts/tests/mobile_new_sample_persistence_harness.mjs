@@ -486,10 +486,16 @@ try {
     setVal('sub-0-material', 'STO');
     setVal('sub-0-orientation', '001');
     setVal('num-temperature', '715');
-    // Immediately submit while saveDraft is still in flight, then mutate temperature while confirmToOutbox is in flight!
+    // Immediately submit while saveDraft is still in flight, verify form is locked immediately,
+    // and dispatch an input event while confirmToOutbox is in flight!
     document.getElementById('submit-button').click();
-    document.getElementById('num-temperature').value = '999';
+    window.__lockedDuringConfirm = document.getElementById('num-temperature').disabled;
+    const tempEl = document.getElementById('num-temperature');
+    tempEl.value = '999';
+    tempEl.dispatchEvent(new Event('input', {bubbles:true}));
   })()`);
+  const lockedDuringConfirm = await cdp.evalExpr(tab1.sessionId, `window.__lockedDuringConfirm`);
+  assert.equal(lockedDuringConfirm, true, 'Form must be locked immediately when Submit begins');
   await new Promise((r) => setTimeout(r, 500));
   await cdp.evalExpr(tab1.sessionId, `document.querySelector('a.new-sample-back').click()`);
   await waitForPageReady(tab1.sessionId, 'body');
