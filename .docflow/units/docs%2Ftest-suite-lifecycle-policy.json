@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:08:26.243Z",
+  "updatedAt": "2026-12-05T05:08:39.413Z",
   "task": {
     "id": "docs/test-suite-lifecycle-policy",
     "branch": "docs/test-suite-lifecycle-policy",
@@ -30,7 +30,14 @@
         "message": "docs: point agent testing instructions to lifecycle policy"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 275,
+      "state": "open",
+      "title": "docs: establish test suite lifecycle policy",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/275",
+      "merged": false,
+      "updatedAt": "2026-12-05T05:08:29Z"
+    },
     "completed": null,
     "outcome": null
   }
