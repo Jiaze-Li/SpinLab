@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T08:19:02.709Z",
+  "updatedAt": "2026-12-05T11:54:14.200Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p2b-rt-semantic-workflow",
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
-    "current": "docs(mapping): preserve workflow delivery with minimal shared layout definitions",
+    "current": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow",
     "next": "由 Jack 决定是否按纵向交付、扁平配置、XY 前复评的方式继续，确认后实施 RT 接入",
     "history": [
       {
@@ -22,6 +22,46 @@
       {
         "at": "2026-12-05T16:18:48+08:00",
         "text": "docs(task11-p2b): authorize minimal instrument layout reuse within RT delivery"
+      },
+      {
+        "at": "2026-12-05T16:20:18+08:00",
+        "text": "docs(mapping): preserve workflow delivery with minimal shared layout definitions"
+      },
+      {
+        "at": "2026-12-05T16:38:12+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow"
+      },
+      {
+        "at": "2026-12-05T19:00:39+08:00",
+        "text": "Add shared instrument layouts to the Mapping Book and a reviewable RT default mapping"
+      },
+      {
+        "at": "2026-12-05T19:04:09+08:00",
+        "text": "Analyze standard-Library RT data by meaning and save, reopen and replace it as a formal Plot"
+      },
+      {
+        "at": "2026-12-05T19:13:07+08:00",
+        "text": "Explain why a stored file produced no dataset and let the user pick an applicable mapping"
+      },
+      {
+        "at": "2026-12-05T19:13:07+08:00",
+        "text": "Enable RT mapping in production and record its evidence and Rules Book install steps (v6.21.0)"
+      },
+      {
+        "at": "2026-12-05T19:16:49+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow"
+      },
+      {
+        "at": "2026-12-05T19:27:27+08:00",
+        "text": "Describe the RT-only production mapping in the isolated launch contract"
+      },
+      {
+        "at": "2026-12-05T19:40:19+08:00",
+        "text": "Count standard-Library RT files in the RT column of the Workbench overview"
+      },
+      {
+        "at": "2026-12-05T19:47:13+08:00",
+        "text": "Count each standard-Library dataset as its own file in the Workbench overview"
       }
     ],
     "commits": [
@@ -48,6 +88,66 @@
         "branch": "implementation/task11-p2b-rt-semantic-workflow",
         "timestamp": "2026-12-05T16:18:48+08:00",
         "message": "docs(mapping): preserve workflow delivery with minimal shared layout definitions"
+      },
+      {
+        "sha": "bd74a45b5dafe52820015fbd6719b5ce6fb60a8e",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T16:20:18+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow"
+      },
+      {
+        "sha": "a18b74036a9a6cd9359ce86a3bb31c7b2e46d592",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T16:38:12+08:00",
+        "message": "Add shared instrument layouts to the Mapping Book and a reviewable RT default mapping"
+      },
+      {
+        "sha": "cb58ccbe555ef56f83af6cdc722db0fc7e68544a",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:00:39+08:00",
+        "message": "Analyze standard-Library RT data by meaning and save, reopen and replace it as a formal Plot"
+      },
+      {
+        "sha": "81e5098a0d0b1173967a2c7f683b76c0cff6263d",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:04:09+08:00",
+        "message": "Explain why a stored file produced no dataset and let the user pick an applicable mapping"
+      },
+      {
+        "sha": "b6dbc3d8389feb151f7b525f2a8cf97f7f433c59",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:13:07+08:00",
+        "message": "Enable RT mapping in production and record its evidence and Rules Book install steps (v6.21.0)"
+      },
+      {
+        "sha": "54ad8928f1c2f894c5a2b35150079af588ca9e48",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:13:07+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow"
+      },
+      {
+        "sha": "cca48c03a7046ea87ba82c9c6e4cbd928603dbeb",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:16:49+08:00",
+        "message": "Describe the RT-only production mapping in the isolated launch contract"
+      },
+      {
+        "sha": "61103131ba07b8090ecc362bc124d7be0f7bc767",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:27:27+08:00",
+        "message": "Count standard-Library RT files in the RT column of the Workbench overview"
+      },
+      {
+        "sha": "6048ec9f42952b88c7e23d98e47746bcbcee0300",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:40:19+08:00",
+        "message": "Count each standard-Library dataset as its own file in the Workbench overview"
+      },
+      {
+        "sha": "4184e79fe8974a1d0f1cec9378866289d8a606ff",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T19:47:13+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow"
       }
     ],
     "pr": {
