@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:01:04.008Z",
+  "updatedAt": "2026-12-05T06:01:14.091Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b2",
     "branch": "maintenance/test-suite-cleanup-b2",
@@ -19,7 +19,14 @@
         "message": "docs: scope B2 false-pass test repairs"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 277,
+      "state": "open",
+      "title": "test: repair false-pass tests and explicit data-dependent skips (B2)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/277",
+      "merged": false,
+      "updatedAt": "2026-12-05T06:01:04Z"
+    },
     "completed": null,
     "outcome": null
   }
