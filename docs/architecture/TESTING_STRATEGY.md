@@ -94,6 +94,14 @@ maintenance cost, not a target test count or line count.
   explicitly requires that acceptance, unavailable data is a blocker, not
   permission to waive it. Keep test inputs isolated from real user data
   except for authorized read-only real-data acceptance.
+  The AFM real-data suites (`AFMRealDataAcceptanceTests`,
+  `AFMRobustPlaneRealDataComparisonTests`, `AFMRealFileSmokeTests`, and
+  `AFMEndToEndRealFileTests`) are optional by default: missing local input
+  data must be reported as a skip, not a pass or a failure of the ordinary
+  suite. When the task requires real-data acceptance, missing inputs or a
+  skipped required scenario block that acceptance. Incorrect results with
+  available data must still fail. Existing tests are to be aligned with this
+  rule in the follow-up cleanup.
 - Do not hide suites behind undefined compilation flags or comment them out
   to obtain a green run. Repair, replace or retire them with evidence; if a
   temporary skip is necessary, make it visible, explain why and record the
@@ -114,7 +122,8 @@ recovery, failure visibility, supported compatibility and test isolation.
 Do not weaken assertions to make a run pass, remove a test merely because it
 is old or slow, or relax CI selection to conceal a failure. For the affected
 scope, record the rationale and replacement evidence in the existing PR
-review/acceptance record (including when no test maintenance is needed).
+review/acceptance record. If no test maintenance is needed, one short
+sentence explaining why is sufficient; do not add a separate report.
 Reviewers check this scope rather than scanning the whole suite on every PR.
 No per-test registry, expiration dates, quotas or automatic deletion.
 
@@ -147,10 +156,17 @@ change takes the strictest row. Stricter task or project acceptance still applie
 ### Python and standalone checks
 
 - Changes affecting Web Library behavior, mobile writeback (phone note, result
-  or operation flows), or export must run `pytest scripts/tests` as part of
-  closeout, in addition to the otherwise applicable checks. This is a
-  behavior-based scope: shared code, templates, scripts and fixtures that
-  affect these flows count. It is not required for unrelated PRs.
+  or operation flows), or static Web Library export (including
+  `scripts/export_static_library.py` and `scripts/web_library_export/`) must
+  run `pytest scripts/tests` as part of closeout, in addition to the otherwise
+  applicable checks. This is a behavior-based scope: shared code, templates,
+  scripts and fixtures that affect these flows count. Unrelated desktop image,
+  PDF and other exports do not trigger this requirement by themselves.
+- For mobile writeback changes, the three browser-based end-to-end tests
+  identified in the #274 audit, which require the sibling SpinLab-Web-Library
+  checkout and a headless browser, must actually execute and pass. A skip or
+  unavailable prerequisite in these required scenarios blocks closeout;
+  a green aggregate pytest result alone is insufficient.
 - Use the actual test runner, not direct execution of pytest source files.
   Report failures, skipped cases and unavailable dependencies explicitly;
   do not treat a missing prerequisite as a passed required check. A required
