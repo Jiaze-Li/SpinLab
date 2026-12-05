@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T13:36:03.864Z",
+  "task": {
+    "id": "maintenance/stabilize-recent-flaky-tests",
+    "branch": "maintenance/stabilize-recent-flaky-tests",
+    "title": "maintenance/stabilize-recent-flaky-tests",
+    "task": "Development branch: maintenance/stabilize-recent-flaky-tests",
+    "started": "2026-12-05T21:35:55+08:00",
+    "status": "In progress",
+    "current": "docs: scope recent flaky test stabilization and failure closure",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "146c7b498e1b6cd3d10a1d18133d78e691d30781",
+        "branch": "maintenance/stabilize-recent-flaky-tests",
+        "timestamp": "2026-12-05T21:35:55+08:00",
+        "message": "docs: scope recent flaky test stabilization and failure closure"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
