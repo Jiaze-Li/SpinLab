@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:37:09.323Z",
+  "updatedAt": "2026-12-05T06:49:39.998Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T14:03:14+08:00",
     "status": "In progress",
     "current": "docs: complete 150-item test value sampling audit with cleanup categories",
-    "next": "确认剩下几类可删标准，然后开第一个清理任务：先处理只在测自己复制品的测试",
+    "next": "验收并合并这次测试审计，然后开第一类清理：只在测自己复制品的那批测试",
     "history": [
       {
         "at": "2026-12-05T14:11:03+08:00",
