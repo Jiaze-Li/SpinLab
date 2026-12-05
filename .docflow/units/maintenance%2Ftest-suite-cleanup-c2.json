@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T08:24:36.189Z",
+  "updatedAt": "2026-12-05T11:07:50.644Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c2",
     "branch": "maintenance/test-suite-cleanup-c2",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c2",
     "started": "2026-12-05T16:24:14+08:00",
     "status": "In progress",
-    "current": "docs: scope C2 and B4 source-text test cleanup",
+    "current": "Retire or merge brittle source-text tests, keeping data and architecture guards",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T18:56:13+08:00",
+        "text": "docs: scope C2 and B4 source-text test cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "7cd766a5356b20146077fd5c7a07cc146259a5b6",
         "branch": "maintenance/test-suite-cleanup-c2",
         "timestamp": "2026-12-05T16:24:14+08:00",
         "message": "docs: scope C2 and B4 source-text test cleanup"
+      },
+      {
+        "sha": "84b6ef3b0400a1b369d69875777695c5725126e7",
+        "branch": "maintenance/test-suite-cleanup-c2",
+        "timestamp": "2026-12-05T18:56:13+08:00",
+        "message": "Retire or merge brittle source-text tests, keeping data and architecture guards"
       }
     ],
     "pr": {
