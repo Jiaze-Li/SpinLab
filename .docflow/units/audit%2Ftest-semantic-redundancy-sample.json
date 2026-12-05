@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:06:30.406Z",
+  "updatedAt": "2026-12-05T07:23:28.765Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
     "title": "audit/test-semantic-redundancy-sample",
     "task": "Development branch: audit/test-semantic-redundancy-sample",
     "started": "2026-12-05T14:03:14+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "docs: make the audit sample generator reproduce the committed list",
     "next": "授权合并测试审计后，开第一类清理：只在测自己复制品的那批测试",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 278,
-      "state": "open",
+      "state": "closed",
       "title": "docs: audit how much of the test suite is unnecessary (staged random sample)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/278",
-      "merged": false,
-      "updatedAt": "2026-12-05T07:05:05Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T07:23:15Z",
+      "closedAt": "2026-12-05T07:23:15Z",
+      "updatedAt": "2026-12-05T07:23:15Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T07:23:15Z",
+    "outcome": "Merged"
   }
 }
