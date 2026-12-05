@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:07:56.354Z",
+  "updatedAt": "2026-12-05T11:21:22.081Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c2",
     "branch": "maintenance/test-suite-cleanup-c2",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T16:24:14+08:00",
     "status": "In progress",
     "current": "Retire or merge brittle source-text tests, keeping data and architecture guards",
-    "next": "等你验收这次测试清理（PR 282），通过后再决定是否开始审查",
+    "next": "PR 282 已通过 review，等你决定是否合并。",
     "history": [
       {
         "at": "2026-12-05T18:56:13+08:00",
