@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T05:26:19.108Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-b1",
+    "branch": "maintenance/test-suite-cleanup-b1",
+    "title": "maintenance/test-suite-cleanup-b1",
+    "task": "Development branch: maintenance/test-suite-cleanup-b1",
+    "started": "2026-12-05T13:26:00+08:00",
+    "status": "In progress",
+    "current": "docs: scope first low-risk test cleanup batch",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "14d49ff6cc6e64799931448050a51004584485aa",
+        "branch": "maintenance/test-suite-cleanup-b1",
+        "timestamp": "2026-12-05T13:26:00+08:00",
+        "message": "docs: scope first low-risk test cleanup batch"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
