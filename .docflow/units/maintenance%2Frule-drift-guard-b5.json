@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T08:21:26.828Z",
+  "updatedAt": "2026-12-05T08:23:15.871Z",
   "task": {
     "id": "maintenance/rule-drift-guard-b5",
     "branch": "maintenance/rule-drift-guard-b5",
     "title": "maintenance/rule-drift-guard-b5",
     "task": "Development branch: maintenance/rule-drift-guard-b5",
     "started": "2026-12-05T15:55:59+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Include rule schema decoder, RulesPanel, and registry rule book in guard triggers",
     "next": "PR #281 READY and all 8 CI checks passed; ready for human merge",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 281,
-      "state": "open",
+      "state": "closed",
       "title": "fix(ci): restore Rule Drift Guard coverage (B5)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/281",
-      "merged": false,
-      "updatedAt": "2026-12-05T08:11:20Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T08:23:06Z",
+      "closedAt": "2026-12-05T08:23:06Z",
+      "updatedAt": "2026-12-05T08:23:06Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T08:23:06Z",
+    "outcome": "Merged"
   }
 }
