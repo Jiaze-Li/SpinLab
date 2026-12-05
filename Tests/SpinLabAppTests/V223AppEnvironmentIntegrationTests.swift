@@ -5,8 +5,8 @@ import Testing
 @MainActor
 @Suite("V2.2.3 AppEnvironment Integration", .serialized, .rulesGlobalState)
 struct V223AppEnvironmentIntegrationTests {
-    @Test("importing files projects into repository-backed app state")
-    func importFlowProjectsIntoRepositoryAndAppState() async throws {
+    @Test("importing files projects into repository-backed app state", arguments: [false, true])
+    func importFlowProjectsIntoRepositoryAndAppState(globalRulesReplaced: Bool) async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinlab-env-int-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -31,12 +31,20 @@ struct V223AppEnvironmentIntegrationTests {
             ruleRuntime: makeBundleRuleRuntime(),
             dataActor: MockDataActor()
         )
-        let appState = SpinLabAppState(environment: environment, rulesBookSettings: makeBundleRulesBookSettings())
+        let appState = SpinLabAppState(
+            workflowBundle: makeIsolatedBundle(),
+            environment: environment,
+            rulesBookSettings: makeBundleRulesBookSettings())
 
-        // Issued exactly once. RuleLoader.shared is process-global, but this suite is tagged
-        // `.rulesGlobalState`, so no other suite can reconfigure it while this test runs. Do not
-        // re-issue the import from the polling loop: every `importFiles` call cancels the in-flight
-        // import task, so under load a retry-per-tick loop keeps cancelling it and never finishes.
+        // RuleLoader.shared is process-global and `.rulesGlobalState` only orders the tagged
+        // suites: any other suite that builds an app state replaces it, here done on purpose.
+        // An import that read it would then find no supported extension and never produce a row.
+        if globalRulesReplaced {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths(appSupportDirectoryURL: root))
+        }
+
+        // Issued exactly once. Do not re-issue the import from the polling loop: every
+        // `importFiles` call cancels the in-flight import task.
         appState.importFiles(from: [importURL])
         await waitUntil {
             appState.inbox.pendingImports.count == 1
@@ -195,7 +203,8 @@ struct V223AppEnvironmentIntegrationTests {
             workflowExtension: AMRPHEWorkflowExtension(),
             metadataExtension: AMRPHEMetadataExtension(ruleProvider: bundleRuleProvider),
             analysisModule: AMRPHEAnalysisModuleExtension(),
-            viewExtension: AMRPHEViewExtension()
+            viewExtension: AMRPHEViewExtension(),
+            importRuleProvider: bundleRuleProvider
         )
         let appState = SpinLabAppState(
             workflowBundle: workflowBundle,
@@ -270,7 +279,10 @@ struct V223AppEnvironmentIntegrationTests {
             ruleRuntime: makeBundleRuleRuntime(),
             dataActor: MockDataActor()
         )
-        let appState = SpinLabAppState(environment: environment, rulesBookSettings: makeBundleRulesBookSettings())
+        let appState = SpinLabAppState(
+            workflowBundle: makeIsolatedBundle(),
+            environment: environment,
+            rulesBookSettings: makeBundleRulesBookSettings())
         appState.library.librarySettings.rootPath = libraryRoot.path
 
         appState.importFiles(from: [importURL])
@@ -280,6 +292,13 @@ struct V223AppEnvironmentIntegrationTests {
 
         #expect(appState.inbox.pendingImports.isEmpty)
         #expect(persistence.loadPendingImports().isEmpty)
+    }
+
+    /// The default workflow bundle with its import rules pinned to the bundled fixture rules.
+    private func makeIsolatedBundle() -> WorkflowBundle {
+        var bundle = WorkflowRegistry.shared.defaultBundle()
+        bundle.importRuleProvider = InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly())
+        return bundle
     }
 
     // Load rules from bundle (unaffected by V515's runtime config dir manipulation).
