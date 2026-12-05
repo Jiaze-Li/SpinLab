@@ -2,8 +2,7 @@
 
 Status: active
 
-This document defines how to choose, classify, and run tests while editing the
-Rules Book and nearby subsystems.
+This document defines how to maintain, choose, classify, and run SpinLab tests.
 
 ## Test Tiers
 
@@ -58,6 +57,67 @@ If the failure is not yet classified, do not edit code until it is.
 - Classify failures before retrying; fix flaky tests rather than hiding failures
   or weakening assertions.
 
+## Test Suite Lifecycle
+
+Maintain the suite as part of the behavior it protects, not as an append-only
+record of past tasks. The goal is effective regression protection and reasonable
+maintenance cost, not a target test count or line count.
+
+- Before adding or changing tests, look for existing coverage of the affected
+  behavior and prefer extending or consolidating the owning tests. Name new
+  suites by stable behavior or responsibility rather than version, PR or task
+  number. Do not bulk-rename existing suites.
+- When changing, replacing or deleting behavior or a contract, inspect the
+  relevant tests and scripts in the same PR. Search by affected symbols,
+  behavior and paths; update or retire superseded checks and preserve valid
+  regression coverage. Check corresponding CI filters, trigger paths, test
+  scripts and documentation references when renaming, moving or removing tests
+  or the files they reference. A selected suite or required input that no
+  longer exists must not silently count as verified.
+- Prefer behavior and outcome assertions over assertions on implementation
+  text. Source inspection remains appropriate for durable architecture or
+  dependency constraints that behavior tests cannot adequately express.
+  Document what invariant such a check protects; do not add checks merely to
+  prevent a retired identifier from reappearing. Do not rewrite unrelated
+  existing checks solely to comply with this guidance.
+- Tests must be able to fail when the behavior they protect is wrong.
+  Required fixtures, resources, scan inputs and prerequisites must fail
+  visibly if absent or unreadable; an empty scan or unexecuted assertion is
+  not evidence of success. Do not return early or conditionally bypass an
+  assertion in a way that reports an unverified test as passing. A compile,
+  throw or crash check is legitimate when that is the explicit property
+  under test and the check can actually fail.
+- For optional real-data or environment-dependent tests, retain the test and
+  report a visible skipped/disabled result with a reason when prerequisites
+  are unavailable (for example Swift Testing traits or XCTest skip).
+  A skip is not evidence that real-data acceptance succeeded. If a task
+  explicitly requires that acceptance, unavailable data is a blocker, not
+  permission to waive it. Keep test inputs isolated from real user data
+  except for authorized read-only real-data acceptance.
+- Do not hide suites behind undefined compilation flags or comment them out
+  to obtain a green run. Repair, replace or retire them with evidence; if a
+  temporary skip is necessary, make it visible, explain why and record the
+  follow-up in the canonical shared TASK_BOARD with a reconsideration
+  trigger. Do not create a separate test-debt tracker.
+
+Evidence for retiring or consolidating a test:
+
+| Reason | Required evidence |
+| --- | --- |
+| Obsolete behavior or contract | Show why it no longer applies, including supported compatibility |
+| Duplicate or replaced check | Identify remaining coverage and explain why it is equivalent or stronger |
+| Important regression protection | Prefer a targeted negative or mutation check in an isolated temporary copy to demonstrate that remaining coverage detects the regression; explain alternative evidence if not practical |
+| Safety or replacement coverage uncertain | Retain the test |
+
+Preserve scientific correctness, data safety, persistence, transactions,
+recovery, failure visibility, supported compatibility and test isolation.
+Do not weaken assertions to make a run pass, remove a test merely because it
+is old or slow, or relax CI selection to conceal a failure. For the affected
+scope, record the rationale and replacement evidence in the existing PR
+review/acceptance record (including when no test maintenance is needed).
+Reviewers check this scope rather than scanning the whole suite on every PR.
+No per-test registry, expiration dates, quotas or automatic deletion.
+
 ## Closeout Scope
 
 Choose the local closeout from what the change actually affects, before
@@ -83,6 +143,22 @@ change takes the strictest row. Stricter task or project acceptance still applie
   on any real use found. The search is only an investigation aid: it cannot find
   every indirect dependency (assembled paths, directory scans, scripts calling
   scripts). If the impact is still unclear, widen verification, up to the full run.
+
+### Python and standalone checks
+
+- Changes affecting Web Library behavior, mobile writeback (phone note, result
+  or operation flows), or export must run `pytest scripts/tests` as part of
+  closeout, in addition to the otherwise applicable checks. This is a
+  behavior-based scope: shared code, templates, scripts and fixtures that
+  affect these flows count. It is not required for unrelated PRs.
+- Use the actual test runner, not direct execution of pytest source files.
+  Report failures, skipped cases and unavailable dependencies explicitly;
+  do not treat a missing prerequisite as a passed required check. A required
+  acceptance scenario that cannot be exercised remains unverified.
+- Maintain the invocation and its owning trigger for standalone tests and
+  guards when changing them. Relevant script and guard checks remain
+  required under the existing closeout rules. This section does not change
+  CI filters or add a new CI job.
 
 ## Owner To Test Map
 
