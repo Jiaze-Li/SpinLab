@@ -442,8 +442,9 @@ struct SamplePlotsOverviewTests {
         )
         fix.createChartFiles(relImagePath: refMulti.chartImagePath, relManifestPath: refMulti.manifestPath)
 
-        SamplePlotsOverviewService.clearMultiSampleCache()
-        let service = SamplePlotsOverviewService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions())
+        // Own cache: clearing the shared one would race every other test that reads it.
+        let service = SamplePlotsOverviewService(
+            libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions(), cache: MultiSampleChartDirectoryCache())
         let plots = service.loadPlots(for: "S_COMP")
 
         #expect(plots.count == 1)
@@ -474,8 +475,9 @@ struct SamplePlotsOverviewTests {
         )
         fix.createChartFiles(relImagePath: refSingleShared.chartImagePath, relManifestPath: refSingleShared.manifestPath)
 
-        SamplePlotsOverviewService.clearMultiSampleCache()
-        let service = SamplePlotsOverviewService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions())
+        // Own cache: clearing the shared one would race every other test that reads it.
+        let service = SamplePlotsOverviewService(
+            libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions(), cache: MultiSampleChartDirectoryCache())
         let plots = service.loadPlots(for: "PN90")
 
         #expect(plots.count == 1)
