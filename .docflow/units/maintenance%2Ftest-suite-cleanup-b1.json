@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:41:18.958Z",
+  "updatedAt": "2026-12-05T05:55:39.180Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b1",
     "branch": "maintenance/test-suite-cleanup-b1",
     "title": "maintenance/test-suite-cleanup-b1",
     "task": "Development branch: maintenance/test-suite-cleanup-b1",
     "started": "2026-12-05T13:26:00+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Retire ten proven redundant or ineffective tests and repair stale test references",
     "next": "验收测试清理第一批（PR #276），确认后再决定是否进入审查与合并",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 276,
-      "state": "open",
+      "state": "closed",
       "title": "test: retire proven obsolete and redundant checks (B1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/276",
-      "merged": false,
-      "updatedAt": "2026-12-05T05:39:17Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T05:55:29Z",
+      "closedAt": "2026-12-05T05:55:30Z",
+      "updatedAt": "2026-12-05T05:55:30Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T05:55:29Z",
+    "outcome": "Merged"
   }
 }
