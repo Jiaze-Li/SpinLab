@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T07:56:07.866Z",
+  "task": {
+    "id": "maintenance/rule-drift-guard-b5",
+    "branch": "maintenance/rule-drift-guard-b5",
+    "title": "maintenance/rule-drift-guard-b5",
+    "task": "Development branch: maintenance/rule-drift-guard-b5",
+    "started": "2026-12-05T15:55:59+08:00",
+    "status": "In progress",
+    "current": "docs: scope B5 Rule Drift Guard coverage repair",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "a930b56f6993320a1e0d9b5b6893f449c94d83c0",
+        "branch": "maintenance/rule-drift-guard-b5",
+        "timestamp": "2026-12-05T15:55:59+08:00",
+        "message": "docs: scope B5 Rule Drift Guard coverage repair"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
