@@ -25,5 +25,5 @@ decls.sort();excluded.sort()
 order=list(range(len(decls)));random.Random(278).shuffle(order)
 S=sys.argv[1]
 with open(S+'/shuffled.tsv','w') as o:
-    for n,i in enumerate(order,1): o.write(f'{n}\t{decls[i][0]}\t{decls[i][1]}\t{decls[i][2]}\n')
+    for n,i in enumerate(order,1): o.write(f'{n}\t{os.path.relpath(decls[i][0], "Tests/SpinLabAppTests")}\t{decls[i][1]}\t{decls[i][2]}\n')
 print('included',len(decls),'excluded',len(excluded),'files',len({d[0] for d in decls}))
