@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T16:50:41.803Z",
+  "updatedAt": "2026-12-05T02:00:08.320Z",
   "task": {
     "id": "design/ci-performance-followup",
     "branch": "design/ci-performance-followup",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T00:11:31+08:00",
     "status": "In progress",
     "current": "docs(ci): scope follow-up investigation of remote CI critical path",
-    "next": "把编译提速调查扩到本机和远端一起看，只做低成本改进，大的结构调整另立项。",
+    "next": "决定是否单独立项试点把一组常改的测试拆成独立目标，以缩短日常编译等待。",
     "history": [],
     "commits": [
       {
