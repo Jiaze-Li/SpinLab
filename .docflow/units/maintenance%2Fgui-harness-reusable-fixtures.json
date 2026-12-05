@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:55:05.274Z",
+  "updatedAt": "2026-12-05T13:24:58.401Z",
   "task": {
     "id": "maintenance/gui-harness-reusable-fixtures",
     "branch": "maintenance/gui-harness-reusable-fixtures",
@@ -8,15 +8,46 @@
     "task": "Development branch: maintenance/gui-harness-reusable-fixtures",
     "started": "2026-12-05T20:54:53+08:00",
     "status": "In progress",
-    "current": "docs: scope reusable GUI harness and acceptance fixtures (P2)",
+    "current": "Verify Library New Sample sheet and Rules Book readiness in library_preset_flow",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T21:04:51+08:00",
+        "text": "docs: scope reusable GUI harness and acceptance fixtures (P2)"
+      },
+      {
+        "at": "2026-12-05T21:10:30+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into maintenance/gui-harness-reusable-fixtures"
+      },
+      {
+        "at": "2026-12-05T21:13:21+08:00",
+        "text": "Add reusable GUI validation presets, preflight, workspace lifecycle, and RT flow"
+      }
+    ],
     "commits": [
       {
         "sha": "692da5d2b82017cf4dfac7264c8438f6e024af14",
         "branch": "maintenance/gui-harness-reusable-fixtures",
         "timestamp": "2026-12-05T20:54:53+08:00",
         "message": "docs: scope reusable GUI harness and acceptance fixtures (P2)"
+      },
+      {
+        "sha": "1f1a768b7ce5bf7e0912afb34556a4dfffa448d8",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:04:51+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into maintenance/gui-harness-reusable-fixtures"
+      },
+      {
+        "sha": "bf09c184ad0668dcfdd8898986ea055d85ccdf16",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:10:30+08:00",
+        "message": "Add reusable GUI validation presets, preflight, workspace lifecycle, and RT flow"
+      },
+      {
+        "sha": "d2d631c1395b5598a642cb12dd6c0dfa7822b03e",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:13:21+08:00",
+        "message": "Verify Library New Sample sheet and Rules Book readiness in library_preset_flow"
       }
     ],
     "pr": {
