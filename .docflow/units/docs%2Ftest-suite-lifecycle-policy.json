@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:10:26.787Z",
+  "updatedAt": "2026-12-05T05:19:30.677Z",
   "task": {
     "id": "docs/test-suite-lifecycle-policy",
     "branch": "docs/test-suite-lifecycle-policy",
@@ -8,7 +8,7 @@
     "task": "Development branch: docs/test-suite-lifecycle-policy",
     "started": "2026-12-05T13:08:09+08:00",
     "status": "In progress",
-    "current": "docs: clarify scoped Python, mobile E2E and AFM acceptance",
+    "current": "docs: name required mobile browser tests and clarify AFM skip rules",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-05T13:10:15+08:00",
         "text": "docs: point agent testing instructions to lifecycle policy"
+      },
+      {
+        "at": "2026-12-05T13:19:10+08:00",
+        "text": "docs: clarify scoped Python, mobile E2E and AFM acceptance"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "docs/test-suite-lifecycle-policy",
         "timestamp": "2026-12-05T13:10:15+08:00",
         "message": "docs: clarify scoped Python, mobile E2E and AFM acceptance"
+      },
+      {
+        "sha": "0626b2662b611d6be1d9c23acad4cebd374c4a81",
+        "branch": "docs/test-suite-lifecycle-policy",
+        "timestamp": "2026-12-05T13:19:10+08:00",
+        "message": "docs: name required mobile browser tests and clarify AFM skip rules"
       }
     ],
     "pr": {
