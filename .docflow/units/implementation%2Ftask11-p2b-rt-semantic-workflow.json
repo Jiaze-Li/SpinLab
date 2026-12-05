@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:54:14.200Z",
+  "updatedAt": "2026-12-05T12:02:26.125Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
     "current": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow",
-    "next": "由 Jack 决定是否按纵向交付、扁平配置、XY 前复评的方式继续，确认后实施 RT 接入",
+    "next": "等 Jack 验收标准库 RT 流程，通过后授权进入审查；装真实规则本需另行授权。",
     "history": [
       {
         "at": "2026-12-05T15:44:25+08:00",
