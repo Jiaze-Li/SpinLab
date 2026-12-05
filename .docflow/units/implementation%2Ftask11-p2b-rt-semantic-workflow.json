@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T14:00:53.944Z",
+  "updatedAt": "2026-12-05T14:18:09.909Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p2b-rt-semantic-workflow",
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
-    "current": "Show why a failed RT redraw blocks saving even after an earlier save",
+    "current": "Merge main with the reusable GUI harness into the RT branch, keeping v6.21.0",
     "next": "界面验收已补做；由 Jack 决定是否先修提示小缺陷和测试隔离缺口，再合并",
     "history": [
       {
@@ -78,6 +78,10 @@
       {
         "at": "2026-12-05T21:46:31+08:00",
         "text": "Merge main into the RT semantic workflow branch, keeping v6.21.0"
+      },
+      {
+        "at": "2026-12-05T22:09:48+08:00",
+        "text": "Show why a failed RT redraw blocks saving even after an earlier save"
       }
     ],
     "commits": [
@@ -188,6 +192,12 @@
         "branch": "implementation/task11-p2b-rt-semantic-workflow",
         "timestamp": "2026-12-05T21:46:31+08:00",
         "message": "Show why a failed RT redraw blocks saving even after an earlier save"
+      },
+      {
+        "sha": "511926aa1328388089cb66694377686b02a1f25c",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T22:09:48+08:00",
+        "message": "Merge main with the reusable GUI harness into the RT branch, keeping v6.21.0"
       }
     ],
     "pr": {
