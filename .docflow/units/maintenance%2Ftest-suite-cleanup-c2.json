@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:22:41.914Z",
+  "updatedAt": "2026-12-05T11:22:49.434Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c2",
     "branch": "maintenance/test-suite-cleanup-c2",
     "title": "maintenance/test-suite-cleanup-c2",
     "task": "Development branch: maintenance/test-suite-cleanup-c2",
     "started": "2026-12-05T16:24:14+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Retire or merge brittle source-text tests, keeping data and architecture guards",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 282,
-      "state": "open",
+      "state": "closed",
       "title": "test: retire or consolidate brittle source-text checks (C2/B4)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/282",
-      "merged": false,
-      "updatedAt": "2026-12-05T11:07:40Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T11:22:39Z",
+      "closedAt": "2026-12-05T11:22:39Z",
+      "updatedAt": "2026-12-05T11:22:40Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T11:22:39Z",
+    "outcome": "Merged"
   }
 }
