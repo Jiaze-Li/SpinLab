@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:42:49.091Z",
+  "updatedAt": "2026-12-05T12:49:34.463Z",
   "task": {
     "id": "maintenance/scientific-correctness-threeomega-xy",
     "branch": "maintenance/scientific-correctness-threeomega-xy",
@@ -8,12 +8,20 @@
     "task": "Development branch: maintenance/scientific-correctness-threeomega-xy",
     "started": "2026-12-05T20:16:50+08:00",
     "status": "In progress",
-    "current": "Preserve 3w field-sweep manifest semanticParams on rerender and add 3w/XY regression tests",
+    "current": "Add angleSweep multi-device manifest provenance test for 3w field sweeps",
     "next": "Review and accept PR #288 for 3w manifest fix and XY offset tests",
     "history": [
       {
         "at": "2026-12-05T20:38:34+08:00",
         "text": "docs: scope 3omega manifest and XY offset regression coverage"
+      },
+      {
+        "at": "2026-12-05T20:45:07+08:00",
+        "text": "Preserve 3w field-sweep manifest semanticParams on rerender and add 3w/XY regression tests"
+      },
+      {
+        "at": "2026-12-05T20:45:47+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into maintenance/scientific-correctness-threeomega-xy"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "maintenance/scientific-correctness-threeomega-xy",
         "timestamp": "2026-12-05T20:38:34+08:00",
         "message": "Preserve 3w field-sweep manifest semanticParams on rerender and add 3w/XY regression tests"
+      },
+      {
+        "sha": "3d94e302b4061c9c1b6cab905beea2df56ff01ef",
+        "branch": "maintenance/scientific-correctness-threeomega-xy",
+        "timestamp": "2026-12-05T20:45:07+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into maintenance/scientific-correctness-threeomega-xy"
+      },
+      {
+        "sha": "99dd4d0ba8880b8779199d88c46292a5a4f22e1e",
+        "branch": "maintenance/scientific-correctness-threeomega-xy",
+        "timestamp": "2026-12-05T20:45:47+08:00",
+        "message": "Add angleSweep multi-device manifest provenance test for 3w field sweeps"
       }
     ],
     "pr": {
