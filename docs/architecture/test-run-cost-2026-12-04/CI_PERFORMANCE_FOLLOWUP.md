@@ -196,6 +196,11 @@ Reading the numbers:
   also outside the metric. If that column is large, the metric is understated.
 - A wait on the delivery helper counts as review even if CI is also running
   during it.
+- A command chaining several non-review categories is counted whole under one, in
+  the order full test, delivery check, filtered test, build, CI. A full test
+  followed by a CI wait therefore shows as full test, which would point towards
+  P3 instead of P2. When a row has such a chain, say so in Notes and judge it by
+  hand; the parser is not being extended.
 - Only Claude Code `Bash` commands in recognised forms are matched, and only in
   records on the task branch. Work before the branch existed, or driven from a
   session on another branch, is missed while still counted in wall time. The
