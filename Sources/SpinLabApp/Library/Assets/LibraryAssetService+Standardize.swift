@@ -16,6 +16,8 @@ extension LibraryAssetService {
         var result: StandardizationResult?
         /// Present only for the mapped route; operations written before schema 4 have none.
         var mapping: MappingBinding? = nil
+        /// Set when this unfinished task was answered with a later operation's receipt.
+        var answeredByOperationID: String? = nil
     }
 
     /// What a mapped operation is bound to. A replay or recovery uses this, never the edited rules.
@@ -55,22 +57,44 @@ extension LibraryAssetService {
         if let existing = try operation(db, id: operationID) {
             guard existing.type == "standardize" else { throw LibraryAssetError.operationKindMismatch(operationID) }
             let stored = try decodeJSON(StandardizeOpPayload.self, existing.payload)
+            let committed = existing.state == "committed"
+            // A finished operation whose Dataset was corrected afterwards still answers with its own
+            // historical receipt: the context it was bound to has deliberately moved on.
+            if committed, let result = stored.result, case .standardized = result,
+               try correctionRevision(db, sourceID: sourceID, afterOperation: stored.answeredByOperationID ?? operationID) != nil {
+                guard stored.sourceID == sourceID, stored.adapterID == adapterID,
+                      stored.mapping?.requestedProfileID == mappingProfileID else {
+                    throw LibraryAssetError.operationRequestMismatch(operationID)
+                }
+                return result
+            }
+            if !committed, let settled = try settleByLaterStandardization(
+                db, sourceID: sourceID, adapterID: adapterID, interrupted: stored,
+                requestedProfileID: mappingProfileID, operationID: operationID
+            ) {
+                return settled
+            }
             if let binding = stored.mapping {
                 try requireSameMappedRequest(
                     db, stored: stored, binding: binding, sourceID: sourceID, adapterID: adapterID,
-                    requestedProfileID: mappingProfileID, operationID: operationID, committed: existing.state == "committed"
+                    requestedProfileID: mappingProfileID, operationID: operationID, committed: committed
                 )
             } else {
                 guard stored.requestHash == requestHash, mappingProfileID == nil else {
                     throw LibraryAssetError.operationRequestMismatch(operationID)
                 }
             }
-            if existing.state == "committed", let result = stored.result { return result }
+            if committed, let result = stored.result { return result }
             // An interrupted mapped attempt must not come back after a newer one has been answered.
             if stored.mapping != nil, try hasNewerCommittedAttempt(db, than: operationID, sourceID: sourceID) {
                 throw LibraryAssetError.operationRequestMismatch(operationID)
             }
             interrupted = stored
+        } else if let settled = try settleByLaterStandardization(
+            db, sourceID: sourceID, adapterID: adapterID, interrupted: nil,
+            requestedProfileID: mappingProfileID, operationID: operationID
+        ) {
+            return settled
         }
 
         let record = try sourceContext(db, sourceID: sourceID)
@@ -130,6 +154,79 @@ extension LibraryAssetService {
             db, items: items, sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID,
             requestHash: requestHash, mapping: nil, rootURL: rootURL
         )
+    }
+
+    /// An unfinished task (interrupted, or stopped between ingest and standardization) whose Source was
+    /// successfully standardized by a later operation. The same intent is answered with that receipt
+    /// and bound to this ID; anything else is a conflict no retry can resolve. `nil` = no later success.
+    private func settleByLaterStandardization(
+        _ db: LibraryAssetDatabase, sourceID: String, adapterID: String?, interrupted: StandardizeOpPayload?,
+        requestedProfileID: String?, operationID: String
+    ) throws -> StandardizationResult? {
+        // The task started where its interrupted record sits, else where its ingest was committed.
+        let anchor: String
+        if interrupted != nil {
+            anchor = operationID
+        } else if operationID.hasSuffix(Self.standardizeOperationSuffix) {
+            anchor = String(operationID.dropLast(Self.standardizeOperationSuffix.count))
+            // Only the committed ingest of this very Source can vouch for a task that never started.
+            guard let ingest = try operation(db, id: anchor), ingest.type == "ingest_source", ingest.state == "committed",
+                  let receipt = try decodeJSON(SourceIngestOpPayload.self, ingest.payload).result else { return nil }
+            guard receipt.sourceID == sourceID else { throw LibraryAssetError.operationRequestMismatch(operationID) }
+        } else {
+            return nil
+        }
+        let rows = try db.query(
+            """
+            SELECT operation_id, payload_json FROM asset_operations
+            WHERE op_type = 'standardize' AND state = 'committed' AND operation_id != ?
+              AND rowid > (SELECT rowid FROM asset_operations WHERE operation_id = ?)
+            ORDER BY rowid;
+            """,
+            [.text(operationID), .text(anchor)]
+        )
+        var found: (id: String, payload: StandardizeOpPayload)?
+        for row in rows {
+            guard let id = row.string("operation_id"), let json = row.string("payload_json") else { continue }
+            let payload = try decodeJSON(StandardizeOpPayload.self, json)
+            guard payload.sourceID == sourceID, case .standardized = payload.result else { continue }
+            found = (id, payload)
+            break
+        }
+        let later = found?.payload
+        guard let found, let later, let result = later.result, try readyDatasets(db, sourceID: sourceID) != nil else { return nil }
+
+        var sameIntent = later.adapterID == adapterID && (requestedProfileID == nil || requestedProfileID == later.mapping?.profileID)
+        if let interrupted {
+            guard interrupted.sourceID == sourceID else { throw LibraryAssetError.operationRequestMismatch(operationID) }
+            sameIntent = sameIntent && interrupted.adapterID == adapterID
+                && interrupted.mapping?.requestedProfileID == requestedProfileID
+            if let bound = interrupted.mapping {
+                sameIntent = sameIntent && bound.contextDigest == later.mapping?.contextDigest
+                    && (bound.profileHash == nil || bound.profileHash == later.mapping?.profileHash)
+            } else {
+                sameIntent = sameIntent && later.mapping == nil
+            }
+        }
+        guard sameIntent else { throw LibraryAssetError.standardizationSuperseded(sourceID) }
+        var binding = later.mapping
+        binding?.requestedProfileID = requestedProfileID
+        let payload = StandardizeOpPayload(
+            sourceID: sourceID, adapterID: adapterID,
+            requestHash: interrupted?.requestHash ?? later.requestHash, datasets: [], result: result, mapping: binding,
+            answeredByOperationID: later.answeredByOperationID ?? found.id
+        )
+        // The later operation's receipt is copied; Datasets, outcome and revision are left as they are.
+        // The row is re-inserted so it sits after the work it was answered by.
+        try db.transaction {
+            try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(operationID)])
+            try discardSupersededFollowups(db, sourceID: sourceID, currentOperationID: operationID)
+            try db.execute(
+                "DELETE FROM coordinator_followup WHERE standardize_operation_id = ? AND state = 'pending';", [.text(operationID)]
+            )
+            try insertOperation(db, id: operationID, type: "standardize", state: "committed", payload: try encodeJSON(payload))
+        }
+        return result
     }
 
     private func hasNewerCommittedAttempt(_ db: LibraryAssetDatabase, than operationID: String, sourceID: String) throws -> Bool {
@@ -409,7 +506,7 @@ extension LibraryAssetService {
         return result
     }
 
-    private func upsertOutcome(
+    func upsertOutcome(
         _ db: LibraryAssetDatabase, sourceID: String, adapterID: String?, state: String, code: String?, detail: String?,
         mapping: MappingBinding?, now: String
     ) throws {
@@ -432,7 +529,7 @@ extension LibraryAssetService {
     }
 
     /// A newer attempt replaces what an interrupted, never committed one wanted to do afterwards.
-    private func discardSupersededFollowups(_ db: LibraryAssetDatabase, sourceID: String, currentOperationID: String) throws {
+    func discardSupersededFollowups(_ db: LibraryAssetDatabase, sourceID: String, currentOperationID: String) throws {
         try db.execute(
             """
             DELETE FROM coordinator_followup

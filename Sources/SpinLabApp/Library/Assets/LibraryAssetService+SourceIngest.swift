@@ -200,25 +200,43 @@ extension LibraryAssetService {
     }
 
     /// Confirmed request values must equal confirmed stored values; unknown values do not constrain.
+    /// A reused Source is never written to, so a fact the user or a rule states that the Source does
+    /// not record is refused instead of being dropped silently (Task 11 P2a-2).
     private func checkReuseContext(
         _ db: LibraryAssetDatabase, sourceID: String, context: SourceContextInput, channels: [EffectiveChannel]?
     ) throws {
         let stored = try sourceContext(db, sourceID: sourceID)
-        if let workflow = context.workflowID, context.workflowOrigin.isConfirmed,
-           let known = stored?.workflowID, stored?.workflowOrigin.isConfirmed == true, known != workflow {
-            throw LibraryAssetError.contextConflict("workflow '\(workflow)' differs from recorded '\(known)'")
+        func unrecorded(_ what: String) -> LibraryAssetError {
+            .contextConflict(
+                "\(what) is not recorded on the file you chose to reuse, and reusing it would not save it. "
+                    + "Add it in the Library (\"Fill in missing info\" or \"Correct scientific info\") before reusing"
+            )
         }
-        for (key, value) in context.conditions where value.origin.isConfirmed {
-            if let known = stored?.conditions[key], known.origin.isConfirmed, known.value != value.value {
-                throw LibraryAssetError.contextConflict("condition '\(key)' = '\(value.value)' differs from recorded '\(known.value)'")
+        if let workflow = context.workflowID, context.workflowOrigin.isConfirmed {
+            if let known = stored?.workflowID, stored?.workflowOrigin.isConfirmed == true, known != workflow {
+                throw LibraryAssetError.contextConflict("workflow '\(workflow)' differs from recorded '\(known)'")
+            }
+            if context.workflowOrigin.isScientificFact,
+               !(stored?.workflowOrigin.isScientificFact == true && stored?.workflowID == workflow) {
+                throw unrecorded("workflow '\(workflow)'")
             }
         }
-        if let channels, let known = try storedChannels(db, sourceID: sourceID), Set(known) != Set(channels) {
-            throw LibraryAssetError.contextConflict("effective channels differ from the recorded ones")
+        for (key, value) in context.conditions.sorted(by: { $0.key < $1.key }) where value.origin.isConfirmed {
+            let known = stored?.conditions[key]
+            if let known, known.origin.isConfirmed, known.value != value.value {
+                throw LibraryAssetError.contextConflict("condition '\(key)' = '\(value.value)' differs from recorded '\(known.value)'")
+            }
+            if value.origin.isScientificFact, known?.origin.isScientificFact != true {
+                throw unrecorded("condition '\(key)' = '\(value.value)'")
+            }
+        }
+        if let channels {
+            guard let known = try storedChannels(db, sourceID: sourceID) else { throw unrecorded("the channel choice") }
+            if Set(known) != Set(channels) { throw LibraryAssetError.contextConflict("effective channels differ from the recorded ones") }
         }
     }
 
-    private func insertSourceContext(
+    func insertSourceContext(
         _ db: LibraryAssetDatabase, sourceID: String, context: SourceContextInput, mtime: String?, now: String
     ) throws {
         try db.execute(
@@ -236,7 +254,7 @@ extension LibraryAssetService {
         )
     }
 
-    private func normalizedChannels(_ channels: [EffectiveChannel]?) throws -> [EffectiveChannel]? {
+    func normalizedChannels(_ channels: [EffectiveChannel]?) throws -> [EffectiveChannel]? {
         guard let channels else { return nil }
         var seen = Set<String>()
         var result: [EffectiveChannel] = []

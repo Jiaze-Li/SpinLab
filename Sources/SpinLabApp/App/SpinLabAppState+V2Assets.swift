@@ -48,6 +48,13 @@ extension SpinLabAppState {
         return (try? service.findSources(sha256: sha, ownedBySampleUID: sampleUID, rootURL: rootURL)) ?? []
     }
 
+    func hasStandardizedV2Dataset(sourceIDs: [String], sampleUID: String) -> Bool {
+        guard let rootURL = v2LibraryRootURL else { return false }
+        let service = LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
+        let summaries = (try? service.sourceStatusSummaries(forSampleUID: sampleUID, rootURL: rootURL)) ?? []
+        return summaries.contains { sourceIDs.contains($0.sourceID) && $0.datasetCount > 0 }
+    }
+
     func loadV2SourceGroups(for sample: LibrarySample) -> Result<[SampleSourceGroup], Error> {
         guard let rootURL = v2LibraryRootURL else { return .success([]) }
         let uid = sample.sampleUID ?? sample.id
@@ -108,6 +115,41 @@ extension SpinLabAppState {
         return ((try? service.sourceContext(sourceID: sourceID, rootURL: rootURL)) ?? nil,
                 (try? service.effectiveChannels(sourceID: sourceID, rootURL: rootURL)) ?? nil,
                 (try? service.isScientificContextLocked(sourceID: sourceID, rootURL: rootURL)) ?? true)
+    }
+
+    /// Task 11 P2a-2: the current facts a scientific correction starts from.
+    func loadV2CorrectionState(sourceID: String) -> Result<DatasetCorrectionState, Error> {
+        withV2AssetService { try $0.datasetCorrectionState(sourceID: sourceID, rootURL: $1) }
+    }
+
+    func previewV2Correction(_ request: DatasetCorrectionRequest, fileName: String) -> Result<DatasetCorrectionPreview, Error> {
+        withV2AssetService { try $0.previewDatasetCorrection(request, adapter: Self.correctionAdapter(fileName: fileName), rootURL: $1) }
+    }
+
+    func applyV2Correction(
+        _ request: DatasetCorrectionRequest, fileName: String, operationID: String
+    ) -> Result<DatasetCorrectionReceipt, Error> {
+        let result = withV2AssetService {
+            try $0.correctSourceAndReviseDataset(
+                request, adapter: Self.correctionAdapter(fileName: fileName), operationID: operationID, rootURL: $1
+            )
+        }
+        if case .success = result { bumpAppStateRevision() }
+        return result
+    }
+
+    private static func correctionAdapter(fileName: String) throws -> any MeasurementTableLoadingAdapter {
+        guard let adapter = StandardizationAdapterRegistry.adapter(fileName: fileName, confirmedWorkflowID: nil)
+            as? any MeasurementTableLoadingAdapter else {
+            throw LibraryAssetError.correctionRefused(code: "not_applicable", detail: "there is no table reader for this file type")
+        }
+        return adapter
+    }
+
+    private func withV2AssetService<T>(_ body: (LibraryAssetService, URL) throws -> T) -> Result<T, Error> {
+        guard let rootURL = v2LibraryRootURL else { return .failure(LibraryAssetError.v2Required) }
+        let service = LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
+        return Result { try body(service, rootURL) }
     }
 
     func loadV2Assets(for sample: LibrarySample) -> Result<[AssetRecord], Error> {
@@ -225,6 +267,7 @@ extension SpinLabAppState {
         guard var state = interactionValue(\.inboxWorkspaceByPendingID)[key] else { return }
         for result in results {
             guard let index = state.draft.v2Targets.firstIndex(where: { $0.sampleUID == result.sampleUID }) else { continue }
+            if let notice = result.notice { present(error: .state(notice), title: "Dataset Already Corrected") }
             if let sourceID = result.sourceID { state.draft.v2Targets[index].ingestedSourceID = sourceID }
             if result.isFinished { state.draft.v2Targets[index].standardizationFinished = true }
             if case let .sourceUnavailable(reason) = result.standardize {
@@ -232,17 +275,22 @@ extension SpinLabAppState {
             } else {
                 state.draft.v2Targets[index].sourceUnavailableReason = nil
             }
+            if case let .conflict(reason) = result.standardize {
+                state.draft.v2Targets[index].conflictReason = reason
+            } else {
+                state.draft.v2Targets[index].conflictReason = nil
+            }
         }
         updateInteractionEntryValue(for: pendingID, in: \.inboxWorkspaceByPendingID, value: state, source: "v2TargetProgress")
     }
 
-    /// Whether the user may drop this entry from the queue: it has a stored target whose copy is
-    /// unavailable, and every other target is either finished or unavailable too.
+    /// Whether the user may drop this entry from the queue: it has a stored target that no retry can
+    /// finish (copy unavailable, or a conflict), and every other target is finished or blocked too.
     func canMoveOutOfQueue(pendingID: UUID) -> Bool {
         let key = InteractionSnapshotKeyCodec.dictionaryKey(for: pendingID)
         guard let targets = interactionValue(\.inboxWorkspaceByPendingID)[key]?.draft.v2Targets,
-              targets.contains(where: { $0.sourceUnavailableReason != nil }) else { return false }
-        return targets.allSatisfy { $0.standardizationFinished || $0.sourceUnavailableReason != nil }
+              targets.contains(where: { $0.sourceUnavailableReason != nil || $0.conflictReason != nil }) else { return false }
+        return targets.allSatisfy { $0.standardizationFinished || $0.sourceUnavailableReason != nil || $0.conflictReason != nil }
     }
 
     /// Removes the entry from the queue. Stored Sources are untouched; the Library keeps showing them.

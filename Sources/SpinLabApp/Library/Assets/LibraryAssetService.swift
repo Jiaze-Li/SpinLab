@@ -37,7 +37,7 @@ final class LibraryAssetService: @unchecked Sendable {
     /// The process write lease consulted by formal Plot commits; tests inject their own.
     var writeLease: LibraryWriteLease = .shared
     /// Which workflows standardize through a Mapping Profile; tests inject synthetic configurations.
-    var mappingConfiguration: MeasurementMappingConfiguration = .production
+    var mappingConfiguration: MeasurementMappingConfiguration = .resolve(isolation: IsolatedLaunch.active)
 
     init(libraryStore: LibraryStore = LibraryStore(), fileManager: FileManager = .default) {
         self.libraryStore = libraryStore

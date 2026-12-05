@@ -319,6 +319,8 @@ enum SemanticColumnLookupError: Error, Equatable {
            - 更正操作持久绑定实际请求内容（目标、起始 revision、上下文与 Mapping 快照/哈希），同 operationID 同请求重放原回执，异请求拒绝，不因已有 committed 回执而忽略请求差异；
           - 自动把依赖该 Dataset 的 `Live Plot` 标为 `stale`；
           - **`Snapshot` 与人工确认的 `Sample Result` 保持不变**（K10/K11）。
+**P2a-2 实施记录（2026-12-04）：** 本决策来自 Jack：用户明确确认后，允许把选错的通道/源列更正为同一 Sample 的另一通道/源列，前提是独立信号组数不变；这属于对原解释的更正，不视为更换物理信号集合，审计记录新旧通道与源列。另一 Sample 在同一文件上持有（或通道未确认、可能持有）的信号一律拒绝。以下由 Worker 代为作出：服务接口为 `correctSourceAndReviseDataset(request, adapter:, operationID:, rootURL:)`，请求携带用户所见的上下文摘要与 Profile 哈希；操作类型 `correct_dataset`，审计复用 `context_amendment`，数据库 schema 不变；器件范围（channelScoped/singleDevice）变化因无法判断同一对象而拒绝；更正只设置或补录条件，不提供删除条件键。
+
 2. **超出当前合同的边界（明确拒绝）**：
    - 若更正涉及**更改 `Source` 的 `Sample` 科研归属**或**把一个 Dataset 拆分成多个独立信号 / 合并多个 Dataset**，P2 明确拒绝并报错提示，不通过“删除后重新入库”绕过安全边界。
 

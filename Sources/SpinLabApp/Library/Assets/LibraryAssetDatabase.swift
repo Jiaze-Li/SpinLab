@@ -39,10 +39,14 @@ enum LibraryAssetError: LocalizedError, Equatable {
     case contextConflict(String)
     /// The Library copy of a Source failed verification; it cannot be read as the original bytes.
     case sourceUnavailable(String)
-    /// Scientific context or content of an existing Dataset may only change through a formal
-    /// correction, which does not exist yet (Task 11 P2a-2).
+    /// Scientific context or content of an existing Dataset may only change through the formal
+    /// correction (Task 11 P2a-2).
     case contextCorrectionRequiresDatasetRevision(String)
     case alreadyStandardizedWithDifferentMapping(String)
+    /// A scientific correction was refused; nothing was changed.
+    case correctionRefused(code: String, detail: String)
+    /// An unfinished task whose file was meanwhile standardized differently. Retrying cannot succeed.
+    case standardizationSuperseded(String)
 
     var errorDescription: String? {
         switch self {
@@ -104,9 +108,13 @@ enum LibraryAssetError: LocalizedError, Equatable {
         case let .autoPlotCancelled(reason):
             return "Automatic plotting was cancelled: \(reason). Nothing was written."
         case .contextCorrectionRequiresDatasetRevision:
-            return "Workflow, channels and measurement conditions cannot be filled in or corrected yet for a file that already has a standardized dataset. This development build does not support that correction; nothing was changed."
+            return "Workflow, channels and measurement conditions cannot be filled in for a file that already has a standardized dataset. Use \"Correct scientific info\" on the dataset in the Library; nothing was changed."
         case .alreadyStandardizedWithDifferentMapping:
-            return "This file already has a standardized dataset made with a different reader, mapping or context. Correcting it is not supported yet; the existing dataset was kept unchanged."
+            return "This file already has a standardized dataset made with a different reader, mapping or context. To change it, use \"Correct scientific info\" on the dataset in the Library; the existing dataset was kept unchanged."
+        case let .correctionRefused(code, detail):
+            return "Correction refused (\(code)): \(detail). The existing dataset and its information were kept unchanged."
+        case .standardizationSuperseded:
+            return "This file was meanwhile standardized with different information, so this older task can no longer be completed. Check the dataset in the Library (use \"Correct scientific info\" if needed); nothing was changed."
         case let .databaseUpgradeRequired(version):
             return "This Library uses asset schema version \(version) and must be upgraded by a writable SpinLab instance first. Nothing was written."
         case let .contextConflict(reason):

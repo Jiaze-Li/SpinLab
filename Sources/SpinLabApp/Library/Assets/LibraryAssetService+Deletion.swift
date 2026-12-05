@@ -544,6 +544,9 @@ extension LibraryAssetService {
             case "revise":
                 try abortRevise(db: db, operationID: id, payload: decodeJSON(ReviseOpPayload.self, payloadText), rootURL: rootURL)
                 report.abortedOperations.append(id)
+            case Self.correctionOperationType:
+                try abortCorrection(db: db, operationID: id, payload: decodeJSON(CorrectionOpPayload.self, payloadText), rootURL: rootURL)
+                report.abortedOperations.append(id)
             case "plot_publish":
                 try abortPlotPublish(db: db, operationID: id, payload: decodeJSON(PlotOpPayload.self, payloadText), rootURL: rootURL)
                 report.abortedOperations.append(id)
@@ -564,6 +567,16 @@ extension LibraryAssetService {
         for row in uncleaned {
             guard let id = row.string("operation_id"), let payloadText = row.string("payload_json") else { continue }
             try finishRevisionCleanup(db: db, operationID: id, payload: decodeJSON(ReviseOpPayload.self, payloadText), rootURL: rootURL)
+            report.recoveredOperations.append(id)
+        }
+
+        let uncleanedCorrections = try db.query(
+            "SELECT operation_id, payload_json FROM asset_operations WHERE op_type = ? AND state = 'committed' AND payload_json LIKE '%\"cleanupPending\":true%';",
+            [.text(Self.correctionOperationType)]
+        )
+        for row in uncleanedCorrections {
+            guard let id = row.string("operation_id"), let payloadText = row.string("payload_json") else { continue }
+            try finishCorrectionCleanup(db: db, operationID: id, payload: decodeJSON(CorrectionOpPayload.self, payloadText), rootURL: rootURL)
             report.recoveredOperations.append(id)
         }
 

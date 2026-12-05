@@ -34,6 +34,8 @@ struct V2IngestTarget: Codable, Equatable, Identifiable {
     var standardizationFinished: Bool
     /// Set when the stored copy failed verification; the entry may then be moved out of the queue.
     var sourceUnavailableReason: String?
+    /// Set when standardization can never succeed for this task; the entry may be moved out of the queue.
+    var conflictReason: String? = nil
 
     var id: String { sampleUID }
     var isIngested: Bool { ingestedSourceID != nil }

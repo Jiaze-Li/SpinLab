@@ -15,6 +15,8 @@ struct LibraryV2AssetsSection: View {
     @State private var showsAutoPlotPreset = false
     @State private var sourceStatuses: [String: SourceStatusSummary] = [:]
     @State private var amendingSource: AssetRecord?
+    @State private var correctingSource: AssetRecord?
+    @State private var correctionStates: [String: DatasetCorrectionState] = [:]
     @State private var busySourceIDs: Set<String> = []
 
     var body: some View {
@@ -66,6 +68,9 @@ struct LibraryV2AssetsSection: View {
         }
         .sheet(item: $amendingSource) { source in
             SourceContextAmendSheet(source: source) { reloadToken += 1 }
+        }
+        .sheet(item: $correctingSource) { source in
+            DatasetCorrectionSheet(source: source) { reloadToken += 1 }
         }
         .sheet(isPresented: $showsAutoPlotPreset) {
             AFMAutoPlotPresetSheet(isPresented: $showsAutoPlotPreset)
@@ -252,7 +257,7 @@ struct LibraryV2AssetsSection: View {
                                     .foregroundStyle(.secondary)
                             } else {
                                 ForEach(group.datasets, id: \.id) { dataset in
-                                    datasetDetailBlock(dataset, canDeleteIndividually: group.datasets.count > 1, sourceTitle: title)
+                                    datasetDetailBlock(dataset, source: group.source, canDeleteIndividually: group.datasets.count > 1, sourceTitle: title)
                                 }
                             }
                         }
@@ -271,7 +276,7 @@ struct LibraryV2AssetsSection: View {
     private func sourceStatusRow(for group: SampleSourceGroup) -> some View {
         if let status = sourceStatuses[group.source.id] {
             if status.datasetCount > 0, needsScienceContext(status, source: group.source) {
-                Text("Missing workflow or channels cannot be filled in yet for a standardized file.")
+                Text("Missing workflow or channels of a standardized file are changed with \"Correct scientific info\" under Details.")
                     .font(.callout)
                     .foregroundStyle(.orange)
                     .accessibilityIdentifier("library.contextLocked")
@@ -346,7 +351,9 @@ struct LibraryV2AssetsSection: View {
     }
 
     @ViewBuilder
-    private func datasetDetailBlock(_ dataset: AssetRecord, canDeleteIndividually: Bool, sourceTitle: String) -> some View {
+    private func datasetDetailBlock(
+        _ dataset: AssetRecord, source: AssetRecord, canDeleteIndividually: Bool, sourceTitle: String
+    ) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Divider()
             HStack(alignment: .center, spacing: AppSpacing.sm) {
@@ -372,8 +379,32 @@ struct LibraryV2AssetsSection: View {
                 Text("Format: \(dataset.format)")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                if dataset.format == MeasurementTableCodec.format { correctionRow(for: source) }
             }
         }
+    }
+
+    private func correctionRow(for source: AssetRecord) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+            if let state = correctionStates[source.id] {
+                Text(mappingText(state.current))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("library.datasetMapping")
+            }
+            Spacer()
+            if appState.library.canMutateLibraryDetailSelection {
+                Button("Correct scientific info…") { correctingSource = source }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("library.correctDataset")
+            }
+        }
+    }
+
+    private func mappingText(_ facts: CorrectionFacts) -> String {
+        let mapping = facts.profileID.map { "Mapping: \($0)" } ?? "Mapping: not mapped"
+        let channels = facts.effectiveChannels.map { " · channels \($0.map(\.id).joined(separator: ", "))" } ?? ""
+        return mapping + " · workflow \(facts.workflowID ?? "not confirmed")" + channels
     }
 
     @ViewBuilder
@@ -575,6 +606,7 @@ struct LibraryV2AssetsSection: View {
         case let .failure(error):
             sourceGroups = []
             sourceStatuses = [:]
+            correctionStates = [:]
             loadedAFMByDatasetID = [:]
             loadError = error.localizedDescription
         case let .success(groups):
@@ -593,6 +625,13 @@ struct LibraryV2AssetsSection: View {
                 }
             }
             loadedAFMByDatasetID = datasets
+            var states: [String: DatasetCorrectionState] = [:]
+            for group in groups where group.datasets.contains(where: { $0.format == MeasurementTableCodec.format }) {
+                if case let .success(state) = appState.loadV2CorrectionState(sourceID: group.source.id) {
+                    states[group.source.id] = state
+                }
+            }
+            correctionStates = states
         }
     }
 }
