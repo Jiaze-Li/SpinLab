@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:43:52.263Z",
+  "updatedAt": "2026-12-05T07:44:36.706Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -8,15 +8,26 @@
     "task": "Development branch: implementation/task11-p2b-rt-semantic-workflow",
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
-    "current": "docs(task11-p2b): define RT semantic mapping implementation contract",
+    "current": "docs(task11-p2b): record confirmed RT measurement conventions",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T15:44:25+08:00",
+        "text": "docs(task11-p2b): define RT semantic mapping implementation contract"
+      }
+    ],
     "commits": [
       {
         "sha": "f47332c2b2a62bbb8a9f1345dfa7ee57b8f20b3a",
         "branch": "implementation/task11-p2b-rt-semantic-workflow",
         "timestamp": "2026-12-05T15:43:43+08:00",
         "message": "docs(task11-p2b): define RT semantic mapping implementation contract"
+      },
+      {
+        "sha": "553ee56862ea6d65dc01aed3c6a6811949508feb",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T15:44:25+08:00",
+        "message": "docs(task11-p2b): record confirmed RT measurement conventions"
       }
     ],
     "pr": null,
