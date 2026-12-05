@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T02:32:45.108Z",
+  "task": {
+    "id": "design/test-suite-lifecycle-audit",
+    "branch": "design/test-suite-lifecycle-audit",
+    "title": "design/test-suite-lifecycle-audit",
+    "task": "Development branch: design/test-suite-lifecycle-audit",
+    "started": "2026-12-05T10:32:28+08:00",
+    "status": "In progress",
+    "current": "docs: scope test suite lifecycle audit and cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "380872bc6fc60b5ebc3b84a8173001ad65505d2f",
+        "branch": "design/test-suite-lifecycle-audit",
+        "timestamp": "2026-12-05T10:32:28+08:00",
+        "message": "docs: scope test suite lifecycle audit and cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
