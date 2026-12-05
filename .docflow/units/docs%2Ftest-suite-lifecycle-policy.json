@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:19:31.547Z",
+  "updatedAt": "2026-12-05T05:19:49.336Z",
   "task": {
     "id": "docs/test-suite-lifecycle-policy",
     "branch": "docs/test-suite-lifecycle-policy",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T13:08:09+08:00",
     "status": "In progress",
     "current": "docs: name required mobile browser tests and clarify AFM skip rules",
-    "next": "",
+    "next": "验收测试维护规范（PR 275），通过后开始 review；存量测试清理另起任务。",
     "history": [
       {
         "at": "2026-12-05T13:08:17+08:00",
