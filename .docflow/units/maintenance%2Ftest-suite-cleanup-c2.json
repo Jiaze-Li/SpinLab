@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T08:24:24.256Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-c2",
+    "branch": "maintenance/test-suite-cleanup-c2",
+    "title": "maintenance/test-suite-cleanup-c2",
+    "task": "Development branch: maintenance/test-suite-cleanup-c2",
+    "started": "2026-12-05T16:24:14+08:00",
+    "status": "In progress",
+    "current": "docs: scope C2 and B4 source-text test cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "7cd766a5356b20146077fd5c7a07cc146259a5b6",
+        "branch": "maintenance/test-suite-cleanup-c2",
+        "timestamp": "2026-12-05T16:24:14+08:00",
+        "message": "docs: scope C2 and B4 source-text test cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
