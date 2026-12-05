@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:05:17.696Z",
+  "updatedAt": "2026-12-05T07:06:30.406Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T14:03:14+08:00",
     "status": "In progress",
     "current": "docs: make the audit sample generator reproduce the committed list",
-    "next": "验收并合并这次测试审计，然后开第一类清理：只在测自己复制品的那批测试",
+    "next": "授权合并测试审计后，开第一类清理：只在测自己复制品的那批测试",
     "history": [
       {
         "at": "2026-12-05T14:11:03+08:00",
