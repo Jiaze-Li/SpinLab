@@ -87,22 +87,35 @@ struct V327V32PersistenceClosureTests {
 
     // MARK: - Overwrite: same identity → single file, content replaced
 
-    @Test("persist twice with same payload writes single PNG (overwrite, not duplicate)")
-    func samePayloadWritesSingleFile() throws {
+    /// The file name carries the generation second, so both sides of a second boundary are pinned
+    /// with explicit dates instead of depending on how fast the two saves happen to run.
+    @Test("persist twice with same payload leaves a single PNG (overwrite, not duplicate)",
+          arguments: [0.0, 1.0])
+    func samePayloadLeavesSingleFile(secondsBetweenSaves: Double) throws {
         let fixture = try Fixture327()
         defer { fixture.cleanup() }
 
         let payload = makePayload(sourceRef: "run1.dat")
         let useCase = fixture.makePersistUseCase()
-        let first = try useCase.execute(sampleKey: "S1", payload: payload, imageData: Data([0x01]))
-        let second = try useCase.execute(sampleKey: "S1", payload: payload, imageData: Data([0x02]))
+        let firstDate = Date(timeIntervalSince1970: 1_700_000_000)
+        let first = try useCase.execute(
+            sampleKey: "S1", payload: payload, imageData: Data([0x01]), generatedAt: firstDate)
+        let second = try useCase.execute(
+            sampleKey: "S1", payload: payload, imageData: Data([0x02]),
+            generatedAt: firstDate.addingTimeInterval(secondsBetweenSaves))
 
-        #expect(first.imagePath == second.imagePath)
+        #expect(second.isOverwrite)
+        #expect((first.imagePath == second.imagePath) == (secondsBetweenSaves == 0))
 
-        // Only one file at that path
         let imageURL = try fixture.resolver.absoluteURL(for: second.imagePath)
-        let onDisk = try Data(contentsOf: imageURL)
-        #expect(onDisk == Data([0x02]))  // second write wins
+        #expect(try Data(contentsOf: imageURL) == Data([0x02]))  // second write wins
+
+        let written = try FileManager.default.contentsOfDirectory(atPath: imageURL.deletingLastPathComponent().path)
+        #expect(written.filter { $0.hasSuffix(".png") } == [imageURL.lastPathComponent])
+        if first.manifestPath != second.manifestPath {
+            let staleManifest = try fixture.resolver.absoluteURL(for: first.manifestPath)
+            #expect(!FileManager.default.fileExists(atPath: staleManifest.path))
+        }
     }
 
     // MARK: - Trace projection wired from persist result

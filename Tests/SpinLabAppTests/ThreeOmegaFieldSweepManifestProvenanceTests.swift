@@ -71,16 +71,10 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         )
     }
 
-    private func waitUntil(
-        timeoutMS: UInt64 = 30_000,
-        condition: @escaping @Sendable () async -> Bool
-    ) async -> Bool {
-        let deadline = ContinuousClock.now + .milliseconds(timeoutMS)
-        while ContinuousClock.now < deadline {
-            if await condition() { return true }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        return await condition()
+    /// At least 30 s on an idle main actor; see `MainActorPolling` for why it is not a deadline.
+    @MainActor
+    private func waitUntil(_ condition: () -> Bool) async -> Bool {
+        await MainActorPolling.wait(polls: 1_200, interval: .milliseconds(25), until: condition)
     }
 
     private func verifyManifestPayloadMatchesSweeps(
@@ -161,9 +155,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         store.lastLibraryRootPath = libraryDir.path
         store.runAnalysis(selectedHitsSnapshot: snapshot)
 
-        let analyzed = await waitUntil {
-            await MainActor.run { !store.isAnalyzing && store.ingestionResult != nil }
-        }
+        let analyzed = await waitUntil { !store.isAnalyzing && store.ingestionResult != nil }
         #expect(analyzed, "3ω analysis should complete")
         let sweeps = try #require(store.ingestionResult?.fieldSweeps)
         #expect(sweeps.count == 2)
@@ -177,9 +169,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         ] {
             store.tabs.activeTab = tab
             store.rerenderForStyleChange()
-            let readyBeforeHide = await waitUntil {
-                await MainActor.run { store.activeChartPNG != nil && store.activeChartManifestPayload != nil }
-            }
+            let readyBeforeHide = await waitUntil { store.activeChartPNG != nil && store.activeChartManifestPayload != nil }
             #expect(readyBeforeHide, "Tab \(tab) should render before hide")
 
             // Hide the first series on display; manifest must still retain both selected sweeps unhidden & unstacked.
@@ -189,10 +179,8 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             store.rerenderForStyleChange()
 
             let rerenderedAfterHide = await waitUntil {
-                await MainActor.run {
-                    store.tabs.output(for: tab).displayPayload?.series.count == 1
-                        && store.activeChartPNG != nil
-                }
+                store.tabs.output(for: tab).displayPayload?.series.count == 1
+                    && store.activeChartPNG != nil
             }
             #expect(rerenderedAfterHide, "Tab \(tab) display payload should drop hidden series after rerender")
 
@@ -224,9 +212,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
                     didSave = true
                 }
             }
-            let saved = await waitUntil {
-                await MainActor.run { didSave }
-            }
+            let saved = await waitUntil { didSave }
             #expect(saved, "persistToLibrary should complete for \(tab)")
 
             guard case .success(let trace) = store.persistenceOutcome else {
@@ -297,9 +283,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         store.lastLibraryRootPath = libraryDir.path
         store.runAnalysis(selectedHitsSnapshot: snapshot)
 
-        let analyzed = await waitUntil {
-            await MainActor.run { !store.isAnalyzing && store.ingestionResult != nil }
-        }
+        let analyzed = await waitUntil { !store.isAnalyzing && store.ingestionResult != nil }
         #expect(analyzed, "3ω angleSweep analysis should complete")
         let ingestion = try #require(store.ingestionResult)
         #expect(ingestion.deviceMode == "angleSweep")
@@ -315,10 +299,8 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             store.tabs.activeTab = tab
             store.rerenderForStyleChange()
             let rendered = await waitUntil {
-                await MainActor.run {
-                    store.activeChartPNG != nil
-                        && store.activeChartManifestPayload?.semanticParams["deviceMode"] == "angleSweep"
-                }
+                store.activeChartPNG != nil
+                    && store.activeChartManifestPayload?.semanticParams["deviceMode"] == "angleSweep"
             }
             #expect(rendered, "Tab \(tab) should rerender with angleSweep semanticParams")
 
@@ -331,9 +313,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
                     didSave = true
                 }
             }
-            let saved = await waitUntil {
-                await MainActor.run { didSave }
-            }
+            let saved = await waitUntil { didSave }
             #expect(saved, "persistToLibrary should complete for \(tab) in angleSweep mode")
 
             guard case .success(let trace) = store.persistenceOutcome else {

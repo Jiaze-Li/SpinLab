@@ -118,6 +118,65 @@ final class ControlsSurfaceHost<Content: View> {
     }
 }
 
+/// Compares one section of two hosted Surfaces. Everything uses the same 1 pt tolerance, order
+/// included: controls on one visual line sit fractions of a point apart, so an order taken from
+/// rounded coordinates can differ between two layouts that are equal within that tolerance.
+enum ControlsLayoutComparison {
+    typealias Frames = [(id: String, frame: CGRect)]
+    private static let tolerance: CGFloat = 1.0
+
+    static func sameLayout(_ a: Frames, _ b: Frames, ignoring: (String) -> Bool = { _ in false }) -> String? {
+        if let problem = idOrOrderProblem(a, b) { return problem }
+        let other = Dictionary(uniqueKeysWithValues: b.map { ($0.id, $0.frame) })
+        for x in a where !ignoring(x.id) {
+            let y = other[x.id]!
+            let d = [abs(x.frame.minX - y.minX), abs(x.frame.minY - y.minY),
+                     abs(x.frame.width - y.width), abs(x.frame.height - y.height)].max() ?? 0
+            if d > tolerance { return "\(x.id) frame \(x.frame) vs \(y)" }
+        }
+        return nil
+    }
+
+    /// Common's composition: same ids in the same order, and the non-template controls on the same
+    /// lines with the same heights.
+    static func sameCommon(_ a: Frames, _ b: Frames) -> String? {
+        if let problem = idOrOrderProblem(a, b) { return problem }
+        let other = Dictionary(uniqueKeysWithValues: b.map { ($0.id, $0.frame) })
+        for x in a where !x.id.hasPrefix("controls.common.titleTemplate") {
+            let y = other[x.id]!
+            if abs(x.frame.minY - y.minY) > tolerance || abs(x.frame.height - y.height) > tolerance {
+                return "\(x.id) line/height \(x.frame) vs \(y)"
+            }
+        }
+        return nil
+    }
+
+    /// A different set of controls, or two controls that clearly swap reading order.
+    private static func idOrOrderProblem(_ a: Frames, _ b: Frames) -> String? {
+        let aIDs = a.map(\.id).sorted(), bIDs = b.map(\.id).sorted()
+        guard aIDs == bIDs else {
+            return "ids differ: \(Set(aIDs).symmetricDifference(bIDs).sorted())\n\(dump(a))\nvs\n\(dump(b))"
+        }
+        let other = Dictionary(uniqueKeysWithValues: b.map { ($0.id, $0.frame) })
+        for x in a {
+            for y in a where precedes(x.frame, y.frame) && precedes(other[y.id]!, other[x.id]!) {
+                return "order differs: \(x.id) and \(y.id) swap\n\(dump(a))\nvs\n\(dump(b))"
+            }
+        }
+        return nil
+    }
+
+    /// True only when `p` is read before `q` by more than the tolerance.
+    private static func precedes(_ p: CGRect, _ q: CGRect) -> Bool {
+        if abs(p.minY - q.minY) > tolerance { return p.minY < q.minY }
+        return q.minX - p.minX > tolerance
+    }
+
+    private static func dump(_ frames: Frames) -> String {
+        frames.map { "  \($0.id) \($0.frame)" }.joined(separator: "\n")
+    }
+}
+
 /// Geometry checks shared by the layout tests.
 enum ControlsGeometry {
     /// Top-level semantic units: `controls.<section>.<group>`.

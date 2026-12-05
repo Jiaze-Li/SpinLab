@@ -30,15 +30,7 @@ struct ControlsSurfaceWorkflowTests {
     /// `ignoring` skips the frames of ids whose geometry legitimately follows the data (the
     /// Available token hint, CS-8/CS-9): their presence and order are still compared.
     private func sameLayout(_ a: Frames, _ b: Frames, ignoring: (String) -> Bool = { _ in false }) -> String? {
-        guard a.map(\.id) == b.map(\.id) else {
-            return "ids differ: \(Set(a.map(\.id)).symmetricDifference(Set(b.map(\.id))).sorted())"
-        }
-        for (x, y) in zip(a, b) where !ignoring(x.id) {
-            let d = [abs(x.frame.minX - y.frame.minX), abs(x.frame.minY - y.frame.minY),
-                     abs(x.frame.width - y.frame.width), abs(x.frame.height - y.frame.height)].max() ?? 0
-            if d > 1.0 { return "\(x.id) frame \(x.frame) vs \(y.frame)" }
-        }
-        return nil
+        ControlsLayoutComparison.sameLayout(a, b, ignoring: ignoring)
     }
 
     @Test("Every workflow's Surface has sound geometry at 300/364/420/520/720 pt")
@@ -61,15 +53,7 @@ struct ControlsSurfaceWorkflowTests {
     /// non-template controls on the same lines with the same heights. The template group's own
     /// geometry and the horizontal split it causes follow the data (its Available hint, CS-9).
     private func sameCommon(_ a: Frames, _ b: Frames) -> String? {
-        guard a.map(\.id) == b.map(\.id) else {
-            return "ids differ: \(Set(a.map(\.id)).symmetricDifference(Set(b.map(\.id))).sorted())"
-        }
-        for (x, y) in zip(a, b) where !x.id.hasPrefix("controls.common.titleTemplate") {
-            if abs(x.frame.minY - y.frame.minY) > 1 || abs(x.frame.height - y.frame.height) > 1 {
-                return "\(x.id) line/height \(x.frame) vs \(y.frame)"
-            }
-        }
-        return nil
+        ControlsLayoutComparison.sameCommon(a, b)
     }
 
     @Test("Common is the same component for all seven workflows (ids, order, position, width)")

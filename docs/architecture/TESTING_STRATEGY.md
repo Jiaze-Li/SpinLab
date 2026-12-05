@@ -35,6 +35,19 @@ Classify the failure before changing code:
 
 If the failure is not yet classified, do not edit code until it is.
 
+When a failure appears, including one that passes on its own or on a rerun, record
+in the PR at that moment the suite and test, failing assertion lines, HEAD,
+command and concurrent load, run and test durations; local logs disappear with
+their worktree. A failure related to the change, or not shown to be unrelated,
+is fixed and re-verified. A proven separate defect that cannot be fixed here goes
+to the shared Task Board (existing entry first) with impact, evidence, next action
+and trigger; recording it waives no required acceptance or data, safety or
+scientific correctness.
+
+A wall-clock deadline on work that has to return to the main actor measures the
+main-actor queue of a full parallel run; budget such waits in main-actor turns
+(`MainActorPolling`).
+
 ## Test Selection Rule
 
 Use one verification plan for the task, with four stages. Choose the required

@@ -38,7 +38,7 @@ struct V223AppEnvironmentIntegrationTests {
         // re-issue the import from the polling loop: every `importFiles` call cancels the in-flight
         // import task, so under load a retry-per-tick loop keeps cancelling it and never finishes.
         appState.importFiles(from: [importURL])
-        try await waitUntil(timeoutMS: 120_000) {
+        await waitUntil {
             appState.inbox.pendingImports.count == 1
                 && persistence.loadPendingImports().count == 1
                 && appState.inbox.importProgressState.isRunning == false
@@ -78,7 +78,7 @@ struct V223AppEnvironmentIntegrationTests {
         let appState = SpinLabAppState(environment: environment)
 
         appState.loadSampleRegistry(from: registryURL)
-        try await waitUntil(timeoutMS: 120_000) { appState.activeAlert != nil }
+        await waitUntil { appState.activeAlert != nil }
 
         #expect(appState.activeAlert?.title == "Registry Load Failed")
     }
@@ -203,11 +203,10 @@ struct V223AppEnvironmentIntegrationTests {
             rulesBookSettings: makeBundleRulesBookSettings()
         )
 
-        try await waitUntil(timeoutMS: 120_000) {
-            if appState.inbox.pendingImports.isEmpty {
-                appState.importFiles(from: [importURL])
-            }
-            return appState.inbox.pendingImports.count == 1
+        // Issued once, as above: re-issuing from the poll would cancel the import still in flight.
+        appState.importFiles(from: [importURL])
+        await waitUntil {
+            appState.inbox.pendingImports.count == 1
                 && appState.inbox.importProgressState.isRunning == false
         }
 
@@ -275,7 +274,7 @@ struct V223AppEnvironmentIntegrationTests {
         appState.library.librarySettings.rootPath = libraryRoot.path
 
         appState.importFiles(from: [importURL])
-        try await waitUntil(timeoutMS: 120_000) {
+        await waitUntil {
             appState.inbox.importProgressState.isRunning == false
         }
 
@@ -308,15 +307,9 @@ struct V223AppEnvironmentIntegrationTests {
         return settings
     }
 
-    private func waitUntil(timeoutMS: UInt64, condition: @escaping () -> Bool) async throws {
-        let intervalNS: UInt64 = 20_000_000
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if condition() {
-                return
-            }
-            try await Task.sleep(nanoseconds: intervalNS)
-        }
+    /// At least 120 s on an idle main actor; see `MainActorPolling` for why it is not a deadline.
+    private func waitUntil(_ condition: () -> Bool) async {
+        if await MainActorPolling.wait(polls: 6_000, interval: .milliseconds(20), until: condition) { return }
         Issue.record("Timed out waiting for condition.")
     }
 }
