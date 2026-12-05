@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:36:27.922Z",
+  "updatedAt": "2026-12-05T07:55:22.323Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c1",
     "branch": "maintenance/test-suite-cleanup-c1",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:24:59+08:00",
     "status": "In progress",
     "current": "Replace test-local legend and RSM restore copies with real product-path tests",
-    "next": "等待验收 PR #279（C1 测试本地副本清理），确认后标记 Ready",
+    "next": "",
     "history": [
       {
         "at": "2026-12-05T15:33:01+08:00",
