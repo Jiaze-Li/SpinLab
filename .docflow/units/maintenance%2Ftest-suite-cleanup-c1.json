@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:25:26.251Z",
+  "updatedAt": "2026-12-05T07:36:08.594Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c1",
     "branch": "maintenance/test-suite-cleanup-c1",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c1",
     "started": "2026-12-05T15:24:59+08:00",
     "status": "In progress",
-    "current": "docs: scope C1 cleanup of test-local logic copies",
+    "current": "Replace test-local legend and RSM restore copies with real product-path tests",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T15:33:01+08:00",
+        "text": "docs: scope C1 cleanup of test-local logic copies"
+      }
+    ],
     "commits": [
       {
         "sha": "aa71f2b7bd74487e6050fb9cf1960ae9a486cf58",
         "branch": "maintenance/test-suite-cleanup-c1",
         "timestamp": "2026-12-05T15:24:59+08:00",
         "message": "docs: scope C1 cleanup of test-local logic copies"
+      },
+      {
+        "sha": "90311c7b9ce0dbc8eda3c882974e3a93b6605e3f",
+        "branch": "maintenance/test-suite-cleanup-c1",
+        "timestamp": "2026-12-05T15:33:01+08:00",
+        "message": "Replace test-local legend and RSM restore copies with real product-path tests"
       }
     ],
     "pr": {
