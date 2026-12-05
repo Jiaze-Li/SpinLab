@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T12:17:00.886Z",
+  "task": {
+    "id": "maintenance/scientific-correctness-threeomega-xy",
+    "branch": "maintenance/scientific-correctness-threeomega-xy",
+    "title": "maintenance/scientific-correctness-threeomega-xy",
+    "task": "Development branch: maintenance/scientific-correctness-threeomega-xy",
+    "started": "2026-12-05T20:16:50+08:00",
+    "status": "In progress",
+    "current": "docs: scope 3omega manifest and XY offset regression coverage",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "25dea5ad49ae8855b18ee18a2849eefa9231fe81",
+        "branch": "maintenance/scientific-correctness-threeomega-xy",
+        "timestamp": "2026-12-05T20:16:50+08:00",
+        "message": "docs: scope 3omega manifest and XY offset regression coverage"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
