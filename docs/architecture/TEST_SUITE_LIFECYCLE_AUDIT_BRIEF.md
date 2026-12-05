@@ -1,17 +1,62 @@
 # Test suite lifecycle audit and cleanup
 
-Owner-approved direction, 2026-12-05. This brief defines a two-stage task, not a completed audit or a separate debt tracker.
+Owner-approved direction, 2026-12-05. This brief defines the task, not a completed audit or a separate debt tracker.
 
-## Stage 1: read-only audit
-- Pin main SHA; inventory all tracked test suites, including Swift Testing/XCTest, parameterized cases, test support, and relevant shell/Python/CI checks. Distinguish source declarations from executable cases; map local full/filtered runs and GitHub CI selections. Record source size, compile time and execution time separately, using comparable evidence.
-- Group tests by current owning behavior. Trace current requirements, production code, supported compatibility and replacement coverage. Classify keep, consolidate, rewrite, retire, or uncertain (retain). Age, version prefix, duration, green runs and raw coverage percentages alone do not justify removal.
-- For each proposed removal/consolidation cite paths/symbols, rationale, surviving coverage and verification plan. Highlight unresolved compatibility decisions, false-pass risks and unreviewed areas. No changes to tests, product, CI or acceptance rules in this stage.
-- Initial leads (not approved removals): V5114SharedSingletonAbsenceTests has an early return on unsuccessful save and a construction-only case; V5115RulesBootstrapperCharacterizationTests covers historical schema migrations; V213InboxClosedLoopTests may overlap later routing coverage. Locate actual suites and compare with current contracts.
-- Read TESTING_STRATEGY.md, AGENTS.md and the dated test-run-cost studies including PR #273. The existing storage lifecycle cleans test artifacts, not test source. Avoid duplicating #273 timing work.
+## Aim
+Clear the most obvious existing test debt and stop new debt from accumulating; not remove all historical debt. Reliability and maintenance cost come first, performance second. No reduction target.
 
-## Stage 2: policy, then cleanup
-After audit review, update existing TESTING_STRATEGY.md (and minimal AGENTS.md pointer if necessary) before applying cleanup. Require agents/reviewers to inspect relevant existing tests before adding tests, revise/remove superseded tests when features/contracts change, preserve independent regression coverage, and justify removals with evidence. No per-test registry, quotas, expiry dates, automatic deletion, or mandatory global audit on each PR. Keep technical debt status in the canonical shared TASK_BOARD only.
+The audit's most important output is evidence-based answers to two questions:
+- Why have agents kept adding tests during past development but rarely cleaned them up?
+- Which low-cost engineering rules would make test maintenance happen naturally during normal development?
 
-Apply evidence-backed cleanup in reviewable batches. Preserve scientific correctness, data persistence, recovery, failure visibility, compatibility still in scope, safety, and test isolation. Do not weaken assertions to get green tests or change CI selection merely to accelerate runs. Verify remaining tests still detect the targeted regressions where practical, run affected tests and full swift test at final cleanup HEAD; check CI filters, script checks and applicable acceptance. Compare before/after counts, lines, compile/run timing with matching environments; no mandatory reduction target. No target splitting, broad product refactoring or new monitoring in this task.
+## Delivery
 
-Deliver audit findings before implementation. Do not mark the draft ready or merge until scope and evidence are reviewed. If the canonical shared board is unavailable, record the required update in handoff rather than creating a second tracker.
+| PR | Responsibility |
+| --- | --- |
+| #274 | Read-only audit, report and cleanup recommendations |
+| Follow-up A | Long-term test lifecycle rule |
+| Follow-up B and later | Cleanup in reviewable batches, based on the audit |
+
+## Audit (#274, read-only)
+Pin the audited main SHA. No changes to tests, product, CI or acceptance rules.
+
+| Subject | Depth |
+| --- | --- |
+| All test files, counts, distribution by module | Full inventory |
+| Tests that may pass falsely | Deep |
+| Stale test references (including script and CI filters) | Deep |
+| Tests that check source text instead of behavior | Deep, priority |
+| Historical-version, migration and characterization tests | Deep |
+| Obvious duplicates | Deep |
+| Ordinary feature and scientific-computation tests | Not examined unless a lead points there; keep by default |
+
+Do not read all test code or justify each test's existence. State what was not examined; it is retained.
+
+Also record how local full or filtered runs and GitHub CI selections differ, including tests that depend on real data on one machine. Classify examined tests as keep, consolidate, rewrite, retire, or uncertain (retain). Age, version prefix, duration, green runs and raw coverage percentages alone do not justify removal. For each proposed removal or consolidation cite paths and symbols, the reason and the evidence required below. Highlight unresolved compatibility decisions.
+
+Initial leads (not approved removals):
+- `V5114SharedSingletonAbsenceTests` returns early when a save is unsuccessful and has a construction-only case.
+- `scripts/test_rule_drift_guard.sh` still names the deleted `V225RulesConfigContractTests`.
+- Many files assert on source text; a rough search is only an upper bound because they also hold behavior tests.
+- `V5115RulesBootstrapperCharacterizationTests` may overlap other migration coverage; `V213InboxClosedLoopTests` may overlap later routing coverage.
+
+Do not repeat the earlier performance investigations; read `TESTING_STRATEGY.md`, `AGENTS.md` and `test-run-cost-2026-12-04/`.
+
+## Lifecycle rule (follow-up A, after audit review)
+Update the existing `TESTING_STRATEGY.md` (and a minimal `AGENTS.md` pointer if necessary). Agents and reviewers inspect relevant existing tests before adding tests, revise or remove superseded tests when features or contracts change, preserve independent regression coverage, and justify removals with evidence. No per-test registry, quotas, expiry dates, automatic deletion or mandatory global audit on each PR.
+
+## Cleanup (follow-up B and later)
+Evidence needed to remove a test:
+
+| Reason for removal | Evidence |
+| --- | --- |
+| Obsolete feature or architecture constraint | Show the constraint no longer applies; do not rebuild retired behavior to prove it |
+| Duplicate | Show the remaining tests give equal or stronger protection |
+| Regression test for important behavior | Prefer mutation testing: break the behavior in a temporary copy and confirm the replacement coverage fails |
+| Safety cannot be shown | Keep |
+
+Preserve scientific correctness, data persistence, recovery, failure visibility, compatibility still in scope, safety and test isolation. Do not weaken assertions to get green tests or change CI selection merely to accelerate runs. Run affected tests, and full `swift test` at the final cleanup HEAD; check CI filters, script checks and applicable acceptance.
+
+After cleanup, make one simple before/after comparison of counts, lines, compile time and execution time (measured separately, in matching environments).
+
+No target splitting, broad product refactoring or new monitoring. Keep technical debt status in the canonical shared TASK_BOARD only; if it is unavailable, record the required update in the handoff.
