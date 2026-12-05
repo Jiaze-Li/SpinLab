@@ -16,7 +16,7 @@ struct WorkbenchV2InputRegistration: Sendable {
     func accepts(_ entry: MeasurementCatalogEntry) -> Bool {
         guard entry.datasetFormat == datasetFormat else { return false }
         if requiresConfirmedWorkflow {
-            return entry.workflowOrigin.isConfirmed && entry.workflowID?.lowercased() == workflowID
+            return entry.workflowOrigin.isConfirmed && entry.workflowID?.lowercased() == workflowID.lowercased()
         }
         return true
     }
@@ -38,7 +38,7 @@ enum WorkbenchV2InputRegistry {
             requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
         ),
         WorkbenchV2InputRegistration(
-            workflowID: "rt", defaultDisplayName: "RT", datasetFormat: MeasurementTableCodec.format,
+            workflowID: WorkflowKey.rt.rawValue, defaultDisplayName: "RT", datasetFormat: MeasurementTableCodec.format,
             requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
         ),
     ]
@@ -48,6 +48,6 @@ enum WorkbenchV2InputRegistry {
     }
 
     static func registration(forWorkflowID id: String) -> WorkbenchV2InputRegistration? {
-        registrations.first { $0.workflowID == id.lowercased() }
+        registrations.first { $0.workflowID.lowercased() == id.lowercased() }
     }
 }

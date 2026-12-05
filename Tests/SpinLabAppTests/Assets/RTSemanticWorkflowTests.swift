@@ -72,6 +72,17 @@ struct RTSemanticWorkflowTests {
         #expect(a[0].sourceFilePath == dat && a[0].standardInput?.sampleUID == e.base.s.uidA)
     }
 
+    @Test("A standard RT file counts in the RT column of the Workbench overview, whatever the stored spelling")
+    func overviewColumn() async throws {
+        let e = try makeEnv(); defer { cleanup(e) }
+        let id = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
+        let summaries = try await BuildSampleWorkSummariesUseCase(chartLinkedBasenamesForSample: { _ in [] }).execute(.init(
+            hits: [try hit(e, id)], workflowColumns: [.init(id: WorkflowKey.rt.rawValue, displayName: "RT")], refreshedAt: Date()
+        ))
+        #expect(summaries.first?.unknownWorkflowIDs == [])
+        #expect(summaries.first?.workflowRows.first?.fileCount == 1)
+    }
+
     @Test("Each confirmed bridge is its own curve; no channel, a foreign channel, an unmapped file or a path read nothing")
     func channelsAndRefusals() throws {
         let e = try makeEnv(); defer { cleanup(e) }
