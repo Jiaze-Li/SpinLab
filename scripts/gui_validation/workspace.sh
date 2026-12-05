@@ -25,73 +25,25 @@ validate_task_id() {
   }
 }
 
-# Run <callback> while holding the GUI lock if currently free (eliminating TOCTOU
-# races with launch.sh), or after verifying any existing lock does not reference
-# <work_dir> (fail-closed if unreadable).
+# Acquire the single-controller GUI lock atomically for <callback>; refuse
+# immediately if the lock is already held (eliminates TOCTOU races).
 with_workspace_mutation_guard() {
   local work_dir="$1"
   shift
   local lock="$(gui_val_lock_path)"
-  if mkdir "$lock" 2>/dev/null; then
-    print -r -- "workspace-mutation:$work_dir" > "$lock/run"
-    trap 'rm -rf "$lock"' EXIT INT TERM
-    "$@"
-    local rc=$?
-    rm -rf "$lock"
-    trap - EXIT INT TERM
-    return $rc
-  else
-    check_not_locked_to_dir "$work_dir"
-    "$@"
-  fi
-}
-
-# Refuse if the active GUI lock's run record, fixture path, or app path points
-# inside <work_dir>, or if the lock/run record cannot be inspected (fail-closed).
-check_not_locked_to_dir() {
-  local work_dir="$1"
-  local lock="$(gui_val_lock_path)"
-  if [[ -e "$lock" ]]; then
+  if ! mkdir "$lock" 2>/dev/null; then
     local owner
-    owner=$(cat "$lock/run" 2>/dev/null || true)
-    if [[ -z "$owner" ]]; then
-      echo "refuse: active GUI lock exists with unknown owner; cannot verify workspace is unused" >&2
-      exit 1
-    fi
-    OWNER="$owner" WORK_DIR="$work_dir" python3 -I - <<'PY'
-import json, os, sys
-
-owner = os.environ["OWNER"]
-work_dir = os.path.realpath(os.environ["WORK_DIR"])
-
-def overlaps(p):
-    if not p:
-        return False
-    rp = os.path.realpath(p)
-    return rp == work_dir or rp.startswith(work_dir + "/")
-
-if overlaps(owner):
-    sys.stderr.write(f"refuse: active GUI lock run record is inside workspace ({owner})\n")
-    sys.exit(1)
-
-if not os.path.isfile(owner):
-    sys.stderr.write(f"refuse (fail-closed): active GUI lock run record unreadable ({owner})\n")
-    sys.exit(1)
-
-try:
-    with open(owner, "r", encoding="utf-8") as f:
-        rec = json.load(f)
-except Exception as e:
-    sys.stderr.write(f"refuse (fail-closed): corrupt active run record {owner}: {e}\n")
-    sys.exit(1)
-
-for key in ("fixture", "app"):
-    val = rec.get(key, "")
-    if overlaps(val):
-        sys.stderr.write(f"refuse: active GUI lock {key} is inside workspace ({val})\n")
-        sys.exit(1)
-PY
+    owner=$(cat "$lock/run" 2>/dev/null || echo "owner unknown")
+    echo "refuse: active GUI lock exists ($owner); cannot mutate or clean workspace while locked" >&2
+    exit 1
   fi
+  print -r -- "workspace-mutation:$work_dir" > "$lock/run"
+  trap 'rm -rf "$lock"' EXIT INT TERM
+  "$@"
+  local rc=$?
+  rm -rf "$lock"
+  trap - EXIT INT TERM
+  return $rc
 }
 
 [[ $# -ge 2 ]] || {
