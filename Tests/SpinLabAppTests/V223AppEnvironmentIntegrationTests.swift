@@ -5,8 +5,8 @@ import Testing
 @MainActor
 @Suite("V2.2.3 AppEnvironment Integration", .serialized, .rulesGlobalState)
 struct V223AppEnvironmentIntegrationTests {
-    @Test("importing files projects into repository-backed app state")
-    func importFlowProjectsIntoRepositoryAndAppState() async throws {
+    @Test("importing files projects into repository-backed app state", arguments: [false, true])
+    func importFlowProjectsIntoRepositoryAndAppState(globalRulesReplaced: Bool) async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinlab-env-int-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -31,14 +31,22 @@ struct V223AppEnvironmentIntegrationTests {
             ruleRuntime: makeBundleRuleRuntime(),
             dataActor: MockDataActor()
         )
-        let appState = SpinLabAppState(environment: environment, rulesBookSettings: makeBundleRulesBookSettings())
+        let appState = SpinLabAppState(
+            workflowBundle: makeIsolatedBundle(),
+            environment: environment,
+            rulesBookSettings: makeBundleRulesBookSettings())
 
-        // Issued exactly once. RuleLoader.shared is process-global, but this suite is tagged
-        // `.rulesGlobalState`, so no other suite can reconfigure it while this test runs. Do not
-        // re-issue the import from the polling loop: every `importFiles` call cancels the in-flight
-        // import task, so under load a retry-per-tick loop keeps cancelling it and never finishes.
+        // RuleLoader.shared is process-global and `.rulesGlobalState` only orders the tagged
+        // suites: any other suite that builds an app state replaces it, here done on purpose.
+        // An import that read it would then find no supported extension and never produce a row.
+        if globalRulesReplaced {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths(appSupportDirectoryURL: root))
+        }
+
+        // Issued exactly once. Do not re-issue the import from the polling loop: every
+        // `importFiles` call cancels the in-flight import task.
         appState.importFiles(from: [importURL])
-        try await waitUntil(timeoutMS: 120_000) {
+        await waitUntil {
             appState.inbox.pendingImports.count == 1
                 && persistence.loadPendingImports().count == 1
                 && appState.inbox.importProgressState.isRunning == false
@@ -78,7 +86,7 @@ struct V223AppEnvironmentIntegrationTests {
         let appState = SpinLabAppState(environment: environment)
 
         appState.loadSampleRegistry(from: registryURL)
-        try await waitUntil(timeoutMS: 120_000) { appState.activeAlert != nil }
+        await waitUntil { appState.activeAlert != nil }
 
         #expect(appState.activeAlert?.title == "Registry Load Failed")
     }
@@ -195,7 +203,8 @@ struct V223AppEnvironmentIntegrationTests {
             workflowExtension: AMRPHEWorkflowExtension(),
             metadataExtension: AMRPHEMetadataExtension(ruleProvider: bundleRuleProvider),
             analysisModule: AMRPHEAnalysisModuleExtension(),
-            viewExtension: AMRPHEViewExtension()
+            viewExtension: AMRPHEViewExtension(),
+            importRuleProvider: bundleRuleProvider
         )
         let appState = SpinLabAppState(
             workflowBundle: workflowBundle,
@@ -203,11 +212,10 @@ struct V223AppEnvironmentIntegrationTests {
             rulesBookSettings: makeBundleRulesBookSettings()
         )
 
-        try await waitUntil(timeoutMS: 120_000) {
-            if appState.inbox.pendingImports.isEmpty {
-                appState.importFiles(from: [importURL])
-            }
-            return appState.inbox.pendingImports.count == 1
+        // Issued once, as above: re-issuing from the poll would cancel the import still in flight.
+        appState.importFiles(from: [importURL])
+        await waitUntil {
+            appState.inbox.pendingImports.count == 1
                 && appState.inbox.importProgressState.isRunning == false
         }
 
@@ -271,16 +279,26 @@ struct V223AppEnvironmentIntegrationTests {
             ruleRuntime: makeBundleRuleRuntime(),
             dataActor: MockDataActor()
         )
-        let appState = SpinLabAppState(environment: environment, rulesBookSettings: makeBundleRulesBookSettings())
+        let appState = SpinLabAppState(
+            workflowBundle: makeIsolatedBundle(),
+            environment: environment,
+            rulesBookSettings: makeBundleRulesBookSettings())
         appState.library.librarySettings.rootPath = libraryRoot.path
 
         appState.importFiles(from: [importURL])
-        try await waitUntil(timeoutMS: 120_000) {
+        await waitUntil {
             appState.inbox.importProgressState.isRunning == false
         }
 
         #expect(appState.inbox.pendingImports.isEmpty)
         #expect(persistence.loadPendingImports().isEmpty)
+    }
+
+    /// The default workflow bundle with its import rules pinned to the bundled fixture rules.
+    private func makeIsolatedBundle() -> WorkflowBundle {
+        var bundle = WorkflowRegistry.shared.defaultBundle()
+        bundle.importRuleProvider = InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly())
+        return bundle
     }
 
     // Load rules from bundle (unaffected by V515's runtime config dir manipulation).
@@ -308,15 +326,9 @@ struct V223AppEnvironmentIntegrationTests {
         return settings
     }
 
-    private func waitUntil(timeoutMS: UInt64, condition: @escaping () -> Bool) async throws {
-        let intervalNS: UInt64 = 20_000_000
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if condition() {
-                return
-            }
-            try await Task.sleep(nanoseconds: intervalNS)
-        }
+    /// At least 120 s on an idle main actor; see `MainActorPolling` for why it is not a deadline.
+    private func waitUntil(_ condition: () -> Bool) async {
+        if await MainActorPolling.wait(polls: 6_000, interval: .milliseconds(20), until: condition) { return }
         Issue.record("Timed out waiting for condition.")
     }
 }
