@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:36:08.594Z",
+  "updatedAt": "2026-12-05T07:36:13.585Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c1",
     "branch": "maintenance/test-suite-cleanup-c1",
@@ -36,7 +36,7 @@
       "title": "test: replace or retire test-local copies (C1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/279",
       "merged": false,
-      "updatedAt": "2026-12-05T07:25:10Z"
+      "updatedAt": "2026-12-05T07:36:01Z"
     },
     "completed": null,
     "outcome": null
