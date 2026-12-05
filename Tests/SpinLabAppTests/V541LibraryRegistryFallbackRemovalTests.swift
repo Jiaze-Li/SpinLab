@@ -75,12 +75,18 @@ struct V541LibraryRegistryFallbackRemovalTests {
 
     @Test("RegistryMetadataAliasBook returns empty when registry absent — no silent fallback")
     func metadataAliasBookReturnsEmptyWhenAbsent() throws {
-        withUnconfiguredRules {
-            withBundledRules { provider in
-                if let rules = provider.registryRules() {
-                    #expect(!rules.metadataLookupAliases.isEmpty)
-                }
-            }
+        // The alias book is private; observe the keys it hands to the registry metadata lookup.
+        try withTempRulesBook { paths, _ in
+            let absent = archivedBatchLookup()
+            #expect(!absent.requestedKeys.isEmpty)
+            #expect(absent.requestedKeys.flatMap { $0 }.isEmpty, "no aliases without a registry: \(absent.requestedKeys)")
+            #expect(absent.batchName == nil)
+
+            try seedRegistryRules(at: paths.libraryImportRulesURL)
+            _ = RuleLoader.shared.reloadCached()
+            let present = archivedBatchLookup()
+            #expect(present.requestedKeys.contains(["Batch", "BatchID"]))
+            #expect(present.batchName == "PN7")
         }
     }
 
@@ -124,19 +130,38 @@ struct V541LibraryRegistryFallbackRemovalTests {
 
     @Test("LibraryRegistryParser initializes with empty aliases when registry is absent")
     func parserEmptyWhenNoRegistry() throws {
+        let workbookURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("V541-registry-\(UUID().uuidString).xlsx")
+        defer { try? FileManager.default.removeItem(at: workbookURL) }
+        try RegistryGrowthXLSXFixture.build(to: workbookURL)
+        var settings = LibrarySettings.default
+        settings.allowedBatchPrefixes = []
+
         try withTempRulesBook { _, provider in
             #expect(provider.registryRules() == nil)
-            _ = LibraryRegistryParser(ruleProvider: provider)
-            #expect(LibraryRegistryParser.normalizeNumericKey("厚度") != nil ||
-                    LibraryRegistryParser.normalizeNumericKey("unknown_key") == nil)
+            let index = try LibraryRegistryParser(ruleProvider: provider)
+                .parse(xlsxURL: workbookURL, settings: settings).index
+            #expect(index.batches.isEmpty, "no batch header alias may be assumed without a registry")
+            #expect(index.samples.isEmpty)
+        }
+        try withBundledRules { provider in
+            let index = try LibraryRegistryParser(ruleProvider: provider)
+                .parse(xlsxURL: workbookURL, settings: settings).index
+            let batch = try #require(index.batches.first { $0.id == "LNO1" })
+            #expect(batch.numericTags["生长温度"] == 650)
         }
     }
 
     @Test("LibraryRegistryParser.normalizeNumericKey uses Optional-safe aliases access")
     func normalizeNumericKeyHandlesNilRegistry() throws {
-        try withTempRulesBook { _, _ in
-            let result = LibraryRegistryParser.normalizeNumericKey("温度")
-            _ = result
+        try withTempRulesBook { paths, _ in
+            #expect(LibraryRegistryParser.normalizeNumericKey("厚度") == nil)
+            #expect(LibraryRegistryParser.normalizeNumericKey("thickness_nm") == nil)
+
+            try seedRegistryRules(at: paths.libraryImportRulesURL)
+            _ = RuleLoader.shared.reloadCached()
+            #expect(LibraryRegistryParser.normalizeNumericKey("thickness_nm") == "厚度")
+            #expect(LibraryRegistryParser.normalizeNumericKey("unknown_key") == nil)
         }
     }
 
@@ -185,16 +210,62 @@ struct V541LibraryRegistryFallbackRemovalTests {
 
     @Test("Bundle library_import_rules.json has no dead substrateMaterialTokens field")
     func bundleRegistryHasNoDeadFields() throws {
-        let bundle = Bundle(for: BundleTokenProbe.self)
-        guard let url = bundle.url(forResource: "library_import_rules", withExtension: "json") else {
-            return
-        }
+        let url = try #require(
+            Bundle.spinLabConfig.url(forResource: "library_import_rules", withExtension: "json"),
+            "bundled library_import_rules.json is required"
+        )
         let data = try Data(contentsOf: url)
-        let json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-        let registry = json["registry"] as? [String: Any] ?? [:]
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let registry = try #require(json["registry"] as? [String: Any])
+        #expect(!registry.isEmpty)
         #expect(registry["substrateMaterialTokens"] == nil)
         #expect(registry["substrateProcessingKeywords"] == nil)
     }
 }
 
-private final class BundleTokenProbe {}
+/// Runs the production archived-record builder with nothing but registry metadata to name the
+/// batch, recording every alias list it asks the metadata lookup for.
+private func archivedBatchLookup() -> (batchName: String?, requestedKeys: [[String]]) {
+    let context = RecordingDomainContext()
+    let pending = SpinLabDomain.PendingImport(
+        fileName: "test.dat",
+        sourceFilePath: "/nonexistent/test.dat",
+        parsedHints: SpinLabDomain.ParsedFilenameHints()
+    )
+    let draft = PendingImportConfirmationDraft(
+        batchName: "", sampleName: "", measurementName: "m", workflowID: "ahe",
+        conditionValues: [:],
+        selectedExistingProjectName: PendingImportConfirmationDraft.noProjectOption,
+        newProjectName: ""
+    )
+    let record = AMRPHEWorkflowExtension().createArchivedRecord(context: ArchivedRecordBuildContext(
+        pending: pending,
+        draft: draft,
+        registryLookup: SampleRegistryLookupResult(sampleID: "S1", prefix: "PN", sheetName: "s", metadata: ["BatchID": "PN7"]),
+        domainContext: context
+    ))
+    return (record.batch?.name, context.requestedKeys)
+}
+
+private final class RecordingDomainContext: SpinLabDomainContext {
+    private(set) var requestedKeys: [[String]] = []
+
+    func normalizedValue(_ value: String?) -> String? { value?.isEmpty == false ? value : nil }
+    func metadataValue(in lookup: SampleRegistryLookupResult?, keys: [String]) -> String? {
+        requestedKeys.append(keys)
+        return keys.lazy.compactMap { lookup?.metadata[$0] }.first
+    }
+    func canonicalProject(named name: String) -> SpinLabDomain.Project? { nil }
+    func createProject(named name: String) -> String? { nil }
+    func canonicalBatch(named name: String) -> SpinLabDomain.Batch? { nil }
+    func canonicalSample(named name: String) -> SpinLabDomain.Sample? { nil }
+    func canonicalDevice(named name: String, sampleID: UUID) -> SpinLabDomain.Device? { nil }
+    func canonicalMeasurement(forSourcePath path: String) -> SpinLabDomain.Measurement? { nil }
+    func canonicalDataset(forSourcePath path: String) -> SpinLabDomain.Dataset? { nil }
+    func measurementNotes(
+        for pending: SpinLabDomain.PendingImport,
+        draft: PendingImportConfirmationDraft,
+        registryLookup: SampleRegistryLookupResult?
+    ) -> String { "" }
+    func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String { "" }
+}

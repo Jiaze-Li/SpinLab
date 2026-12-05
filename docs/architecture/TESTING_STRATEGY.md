@@ -37,25 +37,55 @@ If the failure is not yet classified, do not edit code until it is.
 
 ## Test Selection Rule
 
-- Compile check while editing: to find app compile errors, use `swift build`.
-  It does not compile or run tests, so it replaces neither targeted tests nor
-  the closeout below. It saves time over several edit-compile rounds after
-  declarations change, because building tests then reprocesses the whole test
-  module; if you are about to run tests anyway, run them directly
-  ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
-- Targeted tests first: during editing and review fixes, run the smallest
-  sufficient tests for the affected behavior and dependencies. Broaden coverage
-  when the impact is uncertain or the change is high-risk.
-- At closeout, run full `swift test` on the final HEAD when the table under
-  Closeout Scope requires it; normally once, with additional runs when justified
-  by a regression, a meaningful change to the verified inputs, or insufficient
-  evidence. Do not skip required acceptance checks.
-- Reuse trustworthy test evidence for the same HEAD and effective test
-  environment/baseline instead of rerunning solely because the agent role changes.
-  Revalidate if the evidence becomes stale. Independent review and task-specific
-  acceptance remain required.
-- Classify failures before retrying; fix flaky tests rather than hiding failures
-  or weakening assertions.
+Use one verification plan for the task, with four stages. Choose the required
+acceptance scope from [Closeout Scope](#closeout-scope) and task-specific
+requirements; the order below optimizes execution, not the acceptance standard.
+Deliver owns check registration, exact-HEAD evidence and delivery gates.
+
+1. **Plan and preflight.** Identify affected behavior, dependencies, existing
+   coverage and required environments before running tests. Reuse trustworthy
+   baseline evidence for the same effective inputs and environment; do not
+   routinely rebuild or run the full unchanged baseline, or compile just to
+   obtain a count available from a source inventory. A baseline run is justified
+   when needed to distinguish a suspected pre-existing failure, establish
+   necessary missing/stale evidence or perform a controlled comparison.
+
+2. **Develop and diagnose.** Run diagnostics directly rather than registering
+   them as mandatory Deliver checks. Use the smallest sufficient targeted
+   tests and necessary negative checks; broaden when impact is uncertain or
+   risk requires it. Use `swift build` for app-only edit/compile iterations
+   (it neither compiles nor runs tests, so it replaces no test or acceptance
+   check); when tests immediately follow, build and run them directly rather
+   than doing both builds ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
+   Classify failures before retrying; fix flaky tests rather than hiding
+   them behind reruns or weakening assertions. Reuse an isolated build for related
+   mutation probes where safe, preserving causal attribution and restoring
+   mutations; never run a stale test binary after a failed build or a change
+   to its effective inputs. Earlier full runs are appropriate when needed for
+   diagnosis, risk control or an explicit acceptance criterion.
+
+3. **Stabilize the candidate.** When independent review is required before
+   Draft handoff, normally complete it and its necessary fixes after targeted
+   verification and before the expensive final acceptance run. Batch justified
+   fixes and decide on discretionary polish now. Do not add an independent
+   review gate to tasks that do not require one. A reviewer may require further
+   evidence; revalidate material changes and re-review where Deliver requires
+   it. After final verification, do not make a low-value optional edit merely
+   to improve wording or polish if it would invalidate evidence. Required
+   fixes always take priority.
+
+4. **Verify the committed candidate and hand off.** Finish edits, commit and
+   execute the required Deliver checks on the exact final HEAD, then push
+   under the normal Deliver rules. When full `swift test` is required, run it
+   normally once at this stage; use the resulting build for dependent checks
+   when inputs and environment match. Never substitute an earlier diagnostic
+   or baseline run for required final checks. Reuse registered passes only
+   when Deliver accepts them for the current HEAD and their effective
+   environment and external inputs remain valid. Do not repeat a valid check
+   because the agent role changed. A later edit/commit, relevant input change,
+   doubtful evidence or genuine failure requires the revalidation mandated
+   by Deliver and the project; the same applies to post-Ready review fixes.
+   Do not weaken, omit or silently skip any required check.
 
 ## Test Suite Lifecycle
 
@@ -172,9 +202,13 @@ change takes the strictest row. Stricter task or project acceptance still applie
 
   They need a headless browser and the sibling `SpinLab-Web-Library` checkout;
   record that checkout's commit and local changes with the result, since it is
-  part of what was tested. Run `swift build --build-tests` first: their
-  harnesses run Swift tests under short timeouts that a fresh build can
-  exceed. A skip or unavailable prerequisite in these scenarios blocks
+  part of what was tested. Before pytest, ensure the Swift test build is
+  current: reuse a successful full `swift test` or other successful test
+  build from the same checkout and build configuration for the same HEAD and
+  effective inputs, otherwise run
+  `swift build --build-tests` first. Their harnesses run Swift tests under
+  short timeouts that a fresh build can exceed. A skip or unavailable
+  prerequisite in these scenarios blocks
   closeout; a green aggregate pytest result alone is insufficient.
 - A test that exercises the installed `/Applications/SpinLab.app` is evidence
   about that installed build, not about the HEAD being verified unless the app
@@ -256,9 +290,11 @@ universal per-task merge gates.
   tests, CI or test-failure investigation/retries, excluding intervals in which
   useful task work proceeds concurrently. Report cumulative command time
   separately; do not double-count overlapping waits.
-- Prefer existing incremental builds, targeted tests and valid evidence reuse.
-  Independent review and CI may proceed concurrently against a stable HEAD;
-  required checks must still pass for the final effective revision.
+- Follow [Test Selection Rule](#test-selection-rule) to avoid repeated
+  baseline runs, premature final checks and redundant builds. After a
+  verified candidate is pushed, run remote CI and other independent work in
+  parallel when permitted by Deliver and task requirements. Do not launch a
+  second builder or bypass required pre-handoff review or acceptance.
 - When a task needs GUI acceptance and its push is authorized, push the Draft
   head once its required local checks pass, so remote CI runs while GUI acceptance runs against that same
   HEAD. If a GUI fix changes HEAD, invalidate the affected evidence and rerun

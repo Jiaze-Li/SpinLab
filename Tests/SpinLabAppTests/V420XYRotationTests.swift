@@ -27,16 +27,16 @@ struct V420XYRotationTests {
 
     // MARK: - LVM Parser Tests (v4.2.1)
 
-    private func lvmFixtureURL() -> URL? {
-        Bundle.module.url(forResource: "xy_rotation_80K_sample", withExtension: "lvm", subdirectory: "TestData/XYRotation")
+    private func lvmFixtureURL() throws -> URL {
+        try #require(
+            Bundle.module.url(forResource: "xy_rotation_80K_sample", withExtension: "lvm", subdirectory: "TestData/XYRotation"),
+            "required fixture missing: TestData/XYRotation/xy_rotation_80K_sample.lvm"
+        )
     }
 
     @Test("LVM parser: extracts 7 data rows with correct angles")
     func lvmParserBasic() throws {
-        guard let url = lvmFixtureURL() else {
-            Issue.record("LVM fixture not found")
-            return
-        }
+        let url = try lvmFixtureURL()
         let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
         #expect(sweep.angleDeg.count == 7)
         #expect(sweep.resistanceXX.count == 7)
@@ -50,7 +50,7 @@ struct V420XYRotationTests {
 
     @Test("LVM parser: Rxx = col9 (1st R_H)")
     func lvmRxxValues() throws {
-        guard let url = lvmFixtureURL() else { return }
+        let url = try lvmFixtureURL()
         let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
         // First row: R_H = -3.6280234729
         #expect(abs(sweep.resistanceXX[0] - (-3.6280234729)) < 1e-6)
@@ -58,7 +58,7 @@ struct V420XYRotationTests {
 
     @Test("LVM parser: I_rms derivation and Rxy = col5 / I_rms")
     func lvmRxyDerivation() throws {
-        guard let url = lvmFixtureURL() else { return }
+        let url = try lvmFixtureURL()
         let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
         // Manually compute I_rms from first row: col1/col9 = -0.0010261600 / -3.6280234729
         let expectedIRms = -0.0010261600 / -3.6280234729
@@ -70,23 +70,23 @@ struct V420XYRotationTests {
 
     @Test("LVM parser: temperature from filename")
     func lvmTemperatureFromFilename() throws {
-        guard let url = lvmFixtureURL() else { return }
+        let url = try lvmFixtureURL()
         let sweep = try XYRotationLVMParser().parse(fileURL: url)
         #expect(abs(sweep.temperatureK - 80.0) < 0.01)
     }
 
     // MARK: - DAT Parser Tests (v4.2.1)
 
-    private func datFixtureURL() -> URL? {
-        Bundle.module.url(forResource: "xy_rotation_170K_sample", withExtension: "dat", subdirectory: "TestData/XYRotation")
+    private func datFixtureURL() throws -> URL {
+        try #require(
+            Bundle.module.url(forResource: "xy_rotation_170K_sample", withExtension: "dat", subdirectory: "TestData/XYRotation"),
+            "required fixture missing: TestData/XYRotation/xy_rotation_170K_sample.dat"
+        )
     }
 
     @Test("DAT parser: extracts data rows with correct angle and Rxx")
     func datParserBasic() throws {
-        guard let url = datFixtureURL() else {
-            Issue.record("DAT fixture not found")
-            return
-        }
+        let url = try datFixtureURL()
         let sweep = try XYRotationDATParser().parse(fileURL: url)
         #expect(sweep.angleDeg.count > 5)
         #expect(sweep.resistanceXX.count == sweep.angleDeg.count)
@@ -97,7 +97,7 @@ struct V420XYRotationTests {
 
     @Test("DAT parser: temperature from data column")
     func datTemperatureFromData() throws {
-        guard let url = datFixtureURL() else { return }
+        let url = try datFixtureURL()
         let sweep = try XYRotationDATParser().parse(fileURL: url)
         // Temperature should be ~170K
         #expect(abs(sweep.temperatureK - 170.0) < 1.0)
@@ -105,7 +105,7 @@ struct V420XYRotationTests {
 
     @Test("DAT parser: Rxx is Bridge 2, Rxy is Bridge 3")
     func datColumnMapping() throws {
-        guard let url = datFixtureURL() else { return }
+        let url = try datFixtureURL()
         let sweep = try XYRotationDATParser().parse(fileURL: url)
         // First data row: Bridge 2 Resistivity = 150.359689941406
         #expect(abs(sweep.resistanceXX[0] - 150.3597) < 0.01)
@@ -116,7 +116,7 @@ struct V420XYRotationTests {
 
     @Test("DAT parser: temperature override takes precedence")
     func datTemperatureOverride() throws {
-        guard let url = datFixtureURL() else { return }
+        let url = try datFixtureURL()
         let sweep = try XYRotationDATParser().parse(fileURL: url, temperatureOverride: 42.0)
         #expect(abs(sweep.temperatureK - 42.0) < 0.01)
     }

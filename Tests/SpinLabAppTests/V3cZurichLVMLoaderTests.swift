@@ -8,18 +8,18 @@ import Foundation
 @Suite("Phase 3c ZurichLVMLoader")
 struct V3cZurichLVMLoaderTests {
 
-    private func ivXFixtureURL() -> URL? {
-        Bundle.module.url(forResource: "iv_x_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV")
+    private func ivXFixtureURL() throws -> URL {
+        try #require(
+            Bundle.module.url(forResource: "iv_x_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV"),
+            "required fixture missing: TestData/IV/iv_x_dominant_293K.lvm"
+        )
     }
 
     // MARK: A — returns 11 columns
 
     @Test("A: generic LVM loader returns 11 columns")
     func returnsElevenColumns() throws {
-        guard let url = ivXFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_x_dominant_293K.lvm")
-            return
-        }
+        let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         #expect(loaded.signals.count == ZurichLVMLoader.maximumColumnCount)
         #expect(loaded.signals.count == 11)
@@ -34,7 +34,7 @@ struct V3cZurichLVMLoaderTests {
 
     @Test("B: sourceColumnIndex matches array position 0...10, rawLabel is nil")
     func sourceColumnIndexIsStable() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         for (i, column) in loaded.signals.enumerated() {
             #expect(column.sourceColumnIndex == i)
@@ -47,7 +47,7 @@ struct V3cZurichLVMLoaderTests {
 
     @Test("C: generic loader assigns no physicalQuantityID to any column")
     func loaderAssignsNoPhysicalMeaning() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         for column in loaded.signals {
             #expect(column.physicalQuantityID == nil)
@@ -58,7 +58,7 @@ struct V3cZurichLVMLoaderTests {
 
     @Test("D: generic loader makes no unit claim — sourceUnit is undeclared everywhere")
     func loaderPerformsNoCurrentConversion() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         for column in loaded.signals {
             #expect(column.sourceUnit == .undeclared)

@@ -353,13 +353,17 @@ extension AutoPlotIdentity {
 /// Real-instrument-file acceptance (AC2). Runs only when `SPINLAB_T7_REAL_IBW_DIR` names a folder of
 /// COPIES of real `.ibw` files; skipped otherwise, so CI and other machines are unaffected.
 extension Task7AutoPlotServiceTests {
-    @Test("Real IBW copies: auto plot matches the manual computation bit for bit; display changes leave numbers alone")
+    @Test(
+        "Real IBW copies: auto plot matches the manual computation bit for bit; display changes leave numbers alone",
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_T7_REAL_IBW_DIR"] != nil,
+                 "SPINLAB_T7_REAL_IBW_DIR not set; real-file acceptance separated from regular test runs")
+    )
     func realIBWCopies() throws {
-        guard let dir = ProcessInfo.processInfo.environment["SPINLAB_T7_REAL_IBW_DIR"] else { return }
+        let dir = try #require(ProcessInfo.processInfo.environment["SPINLAB_T7_REAL_IBW_DIR"])
         let files = try FileManager.default.contentsOfDirectory(atPath: dir).filter { $0.lowercased().hasSuffix(".ibw") }.sorted()
-        #expect(!files.isEmpty)
+        let firstFile = try #require(files.first, "SPINLAB_T7_REAL_IBW_DIR holds no .ibw file: \(dir)")
         let e = try makeEnv(); defer { cleanup(e) }
-        let probe = try T.expectedDataset(from: URL(fileURLWithPath: dir).appending(path: files[0]))
+        let probe = try T.expectedDataset(from: URL(fileURLWithPath: dir).appending(path: firstFile))
         let heightLabels = probe.channels.filter(\.isSemanticHeight).map(\.sourceLabel)
         print("T7-REAL channels:", probe.channels.map { "\($0.sourceLabel)/\($0.semanticTypeRaw ?? "-")" })
         let label = try #require(heightLabels.first)

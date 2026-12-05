@@ -53,7 +53,10 @@ struct V5114SharedSingletonAbsenceTests {
             store.present()
 
             let outcome = store.saveCurrent()
-            guard case .saved = outcome else { return }
+            guard case .saved = outcome else {
+                Issue.record("save must succeed before injected-loader calls can be verified: \(outcome)")
+                return
+            }
 
             #expect(mockLoader.calls.contains(.reloadCached),
                     "injected ruleLoader must receive reloadCached() after save")

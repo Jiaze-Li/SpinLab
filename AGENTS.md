@@ -60,7 +60,7 @@ Before fixing tests or changing test expectations:
 
 ## Change closeout
 
-Before choosing closeout checks for any change, follow `docs/architecture/TESTING_STRATEGY.md` under `## Closeout Scope`; it decides whether full `swift test` is required.
+Before running checks for any change, use [Test Selection Rule](docs/architecture/TESTING_STRATEGY.md#test-selection-rule) to plan diagnostics, review and final verification, and [Closeout Scope](docs/architecture/TESTING_STRATEGY.md#closeout-scope) to choose required acceptance (including whether full `swift test` is required). Deliver owns exact-HEAD check registration and delivery gates.
 
 After any code change:
 

@@ -4,8 +4,8 @@ import Testing
 
 /// End-to-end AFM workspace smoke test against the representative real `.ibw` file, exercised
 /// through `AFMWorkspaceStore` (Analyze -> channel default -> Plane Level/Line Flatten/Zero
-/// toggles, all without re-reading the source file). Skips gracefully when the file isn't
-/// present on this machine — see `AFMRealFileSmokeTests` for the lower-level adapter-only smoke
+/// toggles, all without re-reading the source file). Real-file cases are reported as skipped when
+/// the file isn't present on this machine — see `AFMRealFileSmokeTests` for the lower-level adapter-only smoke
 /// test and the "never commit the real file" rationale.
 @Suite("AFM workspace end-to-end (real file, local machine only)")
 struct AFMEndToEndRealFileTests {
@@ -15,8 +15,8 @@ struct AFMEndToEndRealFileTests {
         "/Users/jack/Library/Group Containers/UBF8T346G9.OneDriveStandaloneSuite/OneDrive - National University of Singapore.noindex/OneDrive - National University of Singapore/Desktop/Y1 MRAM/experiment results/sample data/LiJiaze AFM/LSMO/LSMO13_CONTACT_0000.ibw",
     ]
 
-    private func locateRepresentativeFile() -> URL? {
-        for path in Self.candidatePaths where FileManager.default.fileExists(atPath: path) {
+    private static func locateRepresentativeFile() -> URL? {
+        for path in candidatePaths where FileManager.default.fileExists(atPath: path) {
             let url = URL(fileURLWithPath: path)
             if let handle = try? FileHandle(forReadingFrom: url),
                let firstByte = try? handle.read(upToCount: 1)?.first,
@@ -38,12 +38,13 @@ struct AFMEndToEndRealFileTests {
     }
 
     @MainActor
-    @Test("Analyze -> default Height channel -> Plane Level / Line Flatten / Zero toggles rerender without re-reading the file")
+    @Test(
+        "Analyze -> default Height channel -> Plane Level / Line Flatten / Zero toggles rerender without re-reading the file",
+        .enabled(if: Self.locateRepresentativeFile() != nil,
+                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
+    )
     func endToEndWorkspaceSmoke() async throws {
-        guard let url = locateRepresentativeFile() else {
-            Issue.record("REQUIRED real AFM sample not found or is an empty cloud placeholder")
-            return
-        }
+        let url = try #require(Self.locateRepresentativeFile())
         let store = AFMWorkspaceStore(workflowID: "afm")
         let hit = WorkflowMeasurementSearchHit(
             sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
@@ -84,12 +85,13 @@ struct AFMEndToEndRealFileTests {
     }
 
     @MainActor
-    @Test("AFM pack round-trip restores channel/config/display state and rerenders without re-ingesting")
+    @Test(
+        "AFM pack round-trip restores channel/config/display state and rerenders without re-ingesting",
+        .enabled(if: Self.locateRepresentativeFile() != nil,
+                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
+    )
     func packRoundTrip() async throws {
-        guard let url = locateRepresentativeFile() else {
-            Issue.record("REQUIRED real AFM sample not found or is an empty cloud placeholder")
-            return
-        }
+        let url = try #require(Self.locateRepresentativeFile())
         let store = AFMWorkspaceStore(workflowID: "afm")
         let vault = AnalysisVault()
         store.vault = vault
@@ -142,12 +144,13 @@ struct AFMEndToEndRealFileTests {
     }
 
     @MainActor
-    @Test("AFM Save to Library succeeds after analysis and writes a real chart artifact")
+    @Test(
+        "AFM Save to Library succeeds after analysis and writes a real chart artifact",
+        .enabled(if: Self.locateRepresentativeFile() != nil,
+                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
+    )
     func saveToLibrarySucceeds() async throws {
-        guard let url = locateRepresentativeFile() else {
-            Issue.record("REQUIRED real AFM sample not found or is an empty cloud placeholder")
-            return
-        }
+        let url = try #require(Self.locateRepresentativeFile())
         let libDir = FileManager.default.temporaryDirectory.appendingPathComponent("afm-save-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: libDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: libDir) }

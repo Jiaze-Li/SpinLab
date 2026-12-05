@@ -2,23 +2,50 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-/// Strict real-IBW acceptance: unlike the smoke tests, a missing sample is a FAILURE, never a
-/// silent skip. Exports are written to `SPINLAB_AFM_EXPORT_DIR` when set.
+/// The optional local IBW samples. Each real-data case is gated on its own file, so a missing
+/// sample shows as a skipped test (a cancelled parameterized case would still print as passed).
+enum AFMLocalSample: String {
+    case lno22 = "LNO22/samples/LNO22||STO|001/measurements/afm/LNO22_CONTACT_0000_AFM.ibw"
+    case lno15 = "LNO15/samples/LNO15||STO|001/measurements/afm/LNO15_AFM.ibw"
+    case lno14 = "LNO14/samples/LNO14||STO|001/measurements/afm/LNO14_AFM.ibw"
+    case lno23 = "LNO23/samples/LNO23||STO|001/measurements/afm/LNO23_CONTACT_0000_AFM.ibw"
+
+    static let root = "/Users/jack/Downloads/data/batches/LNO"
+
+    var url: URL { URL(fileURLWithPath: "\(Self.root)/\(rawValue)") }
+    var isPresent: Bool { FileManager.default.fileExists(atPath: url.path) }
+    var skipReason: Comment { "optional local AFM sample is not present: \(url.path)" }
+}
+
+/// Real-IBW acceptance on optional local data: a case whose sample is absent is reported as
+/// skipped (so it is not acceptance evidence); a present sample must satisfy every assertion.
+/// Exports are written to `SPINLAB_AFM_EXPORT_DIR` when set.
 @Suite("AFM real-data acceptance (strict)")
 struct AFMRealDataAcceptanceTests {
 
-    static let root = "/Users/jack/Downloads/data/batches/LNO"
-    static let files = [
-        "LNO22/samples/LNO22||STO|001/measurements/afm/LNO22_CONTACT_0000_AFM.ibw",
-        "LNO15/samples/LNO15||STO|001/measurements/afm/LNO15_AFM.ibw",
-        "LNO14/samples/LNO14||STO|001/measurements/afm/LNO14_AFM.ibw",
-        "LNO23/samples/LNO23||STO|001/measurements/afm/LNO23_CONTACT_0000_AFM.ibw",
-    ]
+    /// Shared with the real-IBW cases in `AFMFigureFormatTests`.
+    static let root = AFMLocalSample.root
+    static let files = [AFMLocalSample.lno22, .lno15, .lno14, .lno23].map(\.rawValue)
 
-    @Test("every real IBW loads, plots with defaults, and exports PNG + PDF", arguments: files)
-    func loadsAndExports(relative: String) throws {
-        let url = URL(fileURLWithPath: "\(Self.root)/\(relative)")
-        #expect(FileManager.default.fileExists(atPath: url.path), "REQUIRED real sample missing: \(url.path)")
+    @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO22",
+          .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
+    func loadsAndExportsLNO22() throws { try loadsAndExports(.lno22) }
+
+    @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO15",
+          .enabled(if: AFMLocalSample.lno15.isPresent, AFMLocalSample.lno15.skipReason))
+    func loadsAndExportsLNO15() throws { try loadsAndExports(.lno15) }
+
+    @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO14",
+          .enabled(if: AFMLocalSample.lno14.isPresent, AFMLocalSample.lno14.skipReason))
+    func loadsAndExportsLNO14() throws { try loadsAndExports(.lno14) }
+
+    @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO23",
+          .enabled(if: AFMLocalSample.lno23.isPresent, AFMLocalSample.lno23.skipReason))
+    func loadsAndExportsLNO23() throws { try loadsAndExports(.lno23) }
+
+    private func loadsAndExports(_ sample: AFMLocalSample) throws {
+        let relative = sample.rawValue
+        let url = sample.url
         let output = try AFMInputAdapter.load(fileURL: url)
         let ds = output.dataset
         let resolution = AFMChannelResolver.resolveDefaultChannel(in: ds.channels)
@@ -69,10 +96,25 @@ struct AFMRealDataAcceptanceTests {
         }
     }
 
-    @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately", arguments: files)
-    func robustPlaneOnRealData(relative: String) throws {
-        let url = URL(fileURLWithPath: "\(Self.root)/\(relative)")
-        #expect(FileManager.default.fileExists(atPath: url.path), "REQUIRED real sample missing: \(url.path)")
+    @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO22",
+          .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
+    func robustPlaneOnRealDataLNO22() throws { try robustPlaneOnRealData(.lno22) }
+
+    @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO15",
+          .enabled(if: AFMLocalSample.lno15.isPresent, AFMLocalSample.lno15.skipReason))
+    func robustPlaneOnRealDataLNO15() throws { try robustPlaneOnRealData(.lno15) }
+
+    @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO14",
+          .enabled(if: AFMLocalSample.lno14.isPresent, AFMLocalSample.lno14.skipReason))
+    func robustPlaneOnRealDataLNO14() throws { try robustPlaneOnRealData(.lno14) }
+
+    @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO23",
+          .enabled(if: AFMLocalSample.lno23.isPresent, AFMLocalSample.lno23.skipReason))
+    func robustPlaneOnRealDataLNO23() throws { try robustPlaneOnRealData(.lno23) }
+
+    private func robustPlaneOnRealData(_ sample: AFMLocalSample) throws {
+        let relative = sample.rawValue
+        let url = sample.url
         let ds = try AFMInputAdapter.load(fileURL: url).dataset
         let channel = try #require(AFMChannelResolver.resolveDefaultChannel(in: ds.channels).channel)
         let original = channel.values
