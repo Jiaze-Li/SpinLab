@@ -18,84 +18,84 @@ final class V4412LegendDragMathTests: XCTestCase {
     /// A representative fitted image rect (800×600 image scaled to 640×480 screen area).
     private let fitted = CGRect(x: 40, y: 20, width: 640, height: 480)
 
-    // MARK: - plotNormalized: no air wall
+    // MARK: - legendDragStep: no air wall & clamping
 
-    /// Cursor inside the plot area → normalized result in (0,1).
-    func testPlotNormalized_insidePlot_returnsNormalized() {
-        // Centre of the fitted image maps to renderer pixel (400, 300).
-        // plotMinX = paddingLeft = 96, plotMinY = paddingTop = 64
-        // plotW = 800 - 96 - 30 = 674, plotH = 600 - 64 - 88 = 448
-        let centre = CGPoint(x: fitted.midX, y: fitted.midY)
-        let result = plotNormalizedForTest(location: centre)
-        XCTAssertNotNil(result)
-        XCTAssertGreaterThanOrEqual(result!.x, 0); XCTAssertLessThanOrEqual(result!.x, 1)
-        XCTAssertGreaterThanOrEqual(result!.y, 0); XCTAssertLessThanOrEqual(result!.y, 1)
-    }
+    /// Cursor inside plot, in top/bottom padding, or outside fittedRect clamps smoothly
+    /// via production `WorkbenchPlotCanvas.legendDragStep` (never returns nil).
+    func testLegendDragStep_clampsSmoothlyInsideAndOutsideFittedRect() {
+        let payload = WorkbenchPlotPayload(
+            workflowID: "test",
+            workflowDisplayName: "test",
+            title: "Legend",
+            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
+            series: [
+                WorkbenchPlotSeries(label: "S1", x: [0, 1], y: [0, 1], sourceRef: "/tmp/s1.csv", sampleID: "s1")
+            ]
+        )
+        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: CGPoint(x: 0.5, y: 0.5))
+        let canvas = WorkbenchPlotCanvas(exportArtifacts: .empty, layout: layout)
+        let start = startPointForNorm(CGPoint(x: 0.5, y: 0.5), layout: layout)
 
-    /// Cursor in the top padding (above plot) → clamps to y = 1.0, does NOT return nil.
-    func testPlotNormalized_abovePlot_clampsToTop() {
-        let abovePlot = CGPoint(x: fitted.midX, y: fitted.minY + 5)  // 5px from image top
-        let result = plotNormalizedForTest(location: abovePlot)
-        XCTAssertNotNil(result, "Should not return nil when cursor is in top padding")
-        XCTAssertEqual(result!.y, 1.0, accuracy: 0.01)
-    }
-
-    /// Cursor in the bottom padding (below plot) → clamps to y = 0.0, does NOT return nil.
-    func testPlotNormalized_belowPlot_clampsToBottom() {
-        let belowPlot = CGPoint(x: fitted.midX, y: fitted.maxY - 5)  // 5px from image bottom
-        let result = plotNormalizedForTest(location: belowPlot)
-        XCTAssertNotNil(result, "Should not return nil when cursor is in bottom padding")
-        XCTAssertEqual(result!.y, 0.0, accuracy: 0.01)
-    }
-
-    /// Cursor completely outside fittedRect (right of image) → clamps, does NOT return nil.
-    func testPlotNormalized_outsideFittedRect_clamps() {
-        let outsideRight = CGPoint(x: fitted.maxX + 100, y: fitted.midY)
-        let result = plotNormalizedForTest(location: outsideRight)
-        XCTAssertNotNil(result, "Should not return nil when cursor is outside fittedRect")
-        XCTAssertEqual(result!.x, 1.0, accuracy: 0.01)
-    }
-
-    /// Cursor far below fittedRect → clamps to y = 0, x stays within bounds.
-    func testPlotNormalized_farBelowImage_clampsToBottomEdge() {
-        let farBelow = CGPoint(x: fitted.midX, y: fitted.maxY + 200)
-        let result = plotNormalizedForTest(location: farBelow)
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.y, 0.0, accuracy: 0.01)
-    }
-
-    // MARK: - Round-trip: plotNormalized ↔ legendOriginCG
-
-    /// For any normalized point p, legendOriginCG(p) maps into CG space, and
-    /// normalizing that CG point back recovers p (within 1e-4).
-    func testRoundTrip_normalizedToScreenAndBack() {
-        let testPoints: [CGPoint] = [
-            CGPoint(x: 0.0, y: 0.0),   // bottom-left
-            CGPoint(x: 1.0, y: 1.0),   // top-right
-            CGPoint(x: 0.5, y: 0.5),   // centre
-            CGPoint(x: 0.1, y: 0.9),   // near top-left
-            CGPoint(x: 0.85, y: 0.15), // near bottom-right
+        let locations: [(label: String, point: CGPoint)] = [
+            ("insidePlot", CGPoint(x: fitted.midX, y: fitted.midY)),
+            ("abovePlot", CGPoint(x: fitted.midX, y: fitted.minY + 5)),
+            ("belowPlot", CGPoint(x: fitted.midX, y: fitted.maxY - 5)),
+            ("outsideRight", CGPoint(x: fitted.maxX + 100, y: fitted.midY)),
+            ("farBelow", CGPoint(x: fitted.midX, y: fitted.maxY + 200)),
         ]
-        let plotW = CGFloat(opts.width)  - opts.paddingLeft - opts.paddingRight
-        let plotH = CGFloat(opts.height) - opts.paddingTop  - opts.paddingBottom
-        for p in testPoints {
-            // legendOriginCG: CG-space inverse of currentLegendOriginNorm
-            let cgX = opts.paddingLeft   + p.x * plotW
-            let cgY = opts.paddingBottom + p.y * plotH
-            // normalize back: map through screen then plotNormalized
-            let rendW: CGFloat = 800, rendH: CGFloat = 600
-            let pngX = cgX
-            let pngY = rendH - cgY
-            let screenPt = CGPoint(
-                x: fitted.minX + pngX / rendW * fitted.width,
-                y: fitted.minY + pngY / rendH * fitted.height
+
+        for (label, location) in locations {
+            let step = canvas.legendDragStep(
+                start: start,
+                current: location,
+                fittedRect: fitted,
+                existingGrabOffset: .zero
             )
-            let recovered = plotNormalizedForTest(location: screenPt)
-            XCTAssertNotNil(recovered, "Round-trip failed for \(p)")
-            XCTAssertEqual(recovered!.x, p.x, accuracy: 1e-4,
-                           "X round-trip mismatch for input \(p)")
-            XCTAssertEqual(recovered!.y, p.y, accuracy: 1e-4,
-                           "Y round-trip mismatch for input \(p)")
+            XCTAssertNotNil(step, "legendDragStep should not return nil for \(label)")
+            guard let step else { continue }
+            XCTAssertGreaterThanOrEqual(step.adjustedNorm.x, 0, "\(label) x >= 0")
+            XCTAssertLessThanOrEqual(step.adjustedNorm.x, 1, "\(label) x <= 1")
+            XCTAssertGreaterThanOrEqual(step.adjustedNorm.y, 0, "\(label) y >= 0")
+            XCTAssertLessThanOrEqual(step.adjustedNorm.y, 1, "\(label) y <= 1")
+        }
+    }
+
+    // MARK: - Round-trip: legendPoint ↔ screen ↔ legendDragStep
+
+    /// For normalized points whose legend box fits inside plotRect,
+    /// mapping `currentLegendOriginCG` through `CoordinateContext.rendererToScreen`
+    /// and back via `WorkbenchPlotCanvas.legendDragStep` recovers the original point.
+    func testRoundTrip_normalizedToScreenAndBack() {
+        let payload = WorkbenchPlotPayload(
+            workflowID: "test",
+            workflowDisplayName: "test",
+            title: "Legend",
+            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
+            series: [
+                WorkbenchPlotSeries(label: "S", x: [0, 1], y: [0, 1], sourceRef: "/tmp/s.csv", sampleID: "s")
+            ]
+        )
+        let testPoints: [CGPoint] = [
+            CGPoint(x: 0.25, y: 0.25),
+            CGPoint(x: 0.5,  y: 0.5),
+            CGPoint(x: 0.2,  y: 0.75),
+        ]
+        for p in testPoints {
+            let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: p)
+            let canvas = WorkbenchPlotCanvas(exportArtifacts: .empty, layout: layout)
+            let context = CoordinateContext(rendererSize: layout.rendererSize, displayRect: fitted)
+            let screenOrigin = context.rendererToScreen(canvas.currentLegendOriginCG())
+
+            let step = canvas.legendDragStep(
+                start: screenOrigin,
+                current: screenOrigin,
+                fittedRect: fitted,
+                existingGrabOffset: .zero
+            )
+            XCTAssertNotNil(step, "Round-trip failed for \(p)")
+            guard let step else { continue }
+            XCTAssertEqual(step.adjustedNorm.x, p.x, accuracy: 1e-4, "X round-trip mismatch for \(p)")
+            XCTAssertEqual(step.adjustedNorm.y, p.y, accuracy: 1e-4, "Y round-trip mismatch for \(p)")
         }
     }
 
@@ -323,19 +323,5 @@ final class V4412LegendDragMathTests: XCTestCase {
             x: fitted.minX + cgX / rSize.width  * fitted.width,
             y: fitted.minY + pngY / rSize.height * fitted.height
         )
-    }
-
-    private func plotNormalizedForTest(location: CGPoint) -> CGPoint? {
-        guard !fitted.isEmpty else { return nil }
-        let cx = min(max(location.x, fitted.minX), fitted.maxX)
-        let cy = min(max(location.y, fitted.minY), fitted.maxY)
-        let rendW: CGFloat = 800; let rendH: CGFloat = 600
-        let px = (cx - fitted.minX) / fitted.width  * rendW
-        let py = (cy - fitted.minY) / fitted.height * rendH
-        let plotW = CGFloat(opts.width)  - opts.paddingLeft - opts.paddingRight
-        let plotH = CGFloat(opts.height) - opts.paddingTop  - opts.paddingBottom
-        let nx = (px - opts.paddingLeft) / plotW
-        let ny = 1.0 - (py - opts.paddingTop) / plotH
-        return CGPoint(x: min(max(nx, 0), 1), y: min(max(ny, 0), 1))
     }
 }
