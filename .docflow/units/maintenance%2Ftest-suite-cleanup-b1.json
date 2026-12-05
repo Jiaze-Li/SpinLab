@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:29:43.528Z",
+  "updatedAt": "2026-12-05T05:39:24.892Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b1",
     "branch": "maintenance/test-suite-cleanup-b1",
@@ -8,12 +8,16 @@
     "task": "Development branch: maintenance/test-suite-cleanup-b1",
     "started": "2026-12-05T13:26:00+08:00",
     "status": "In progress",
-    "current": "docs: refine B1 retirement and reference repair scope",
+    "current": "Retire ten proven redundant or ineffective tests and repair stale test references",
     "next": "",
     "history": [
       {
         "at": "2026-12-05T13:29:30+08:00",
         "text": "docs: scope first low-risk test cleanup batch"
+      },
+      {
+        "at": "2026-12-05T13:35:58+08:00",
+        "text": "docs: refine B1 retirement and reference repair scope"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "maintenance/test-suite-cleanup-b1",
         "timestamp": "2026-12-05T13:29:30+08:00",
         "message": "docs: refine B1 retirement and reference repair scope"
+      },
+      {
+        "sha": "7e6d0f70ef43910d109ac1d461fd2e210b4ccc52",
+        "branch": "maintenance/test-suite-cleanup-b1",
+        "timestamp": "2026-12-05T13:35:58+08:00",
+        "message": "Retire ten proven redundant or ineffective tests and repair stale test references"
       }
     ],
     "pr": {
