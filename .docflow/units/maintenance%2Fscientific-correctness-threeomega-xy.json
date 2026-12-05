@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:42:28.332Z",
+  "updatedAt": "2026-12-05T12:42:49.091Z",
   "task": {
     "id": "maintenance/scientific-correctness-threeomega-xy",
     "branch": "maintenance/scientific-correctness-threeomega-xy",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T20:16:50+08:00",
     "status": "In progress",
     "current": "Preserve 3w field-sweep manifest semanticParams on rerender and add 3w/XY regression tests",
-    "next": "",
+    "next": "Review and accept PR #288 for 3w manifest fix and XY offset tests",
     "history": [
       {
         "at": "2026-12-05T20:38:34+08:00",
