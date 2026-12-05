@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:05:30.122Z",
+  "updatedAt": "2026-12-05T14:00:53.672Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p2b-rt-semantic-workflow",
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
-    "current": "End the RT busy state when a figure redraw fails and say why",
+    "current": "Show why a failed RT redraw blocks saving even after an earlier save",
     "next": "界面验收已补做；由 Jack 决定是否先修提示小缺陷和测试隔离缺口，再合并",
     "history": [
       {
@@ -70,6 +70,14 @@
       {
         "at": "2026-12-05T20:38:32+08:00",
         "text": "Refuse harmonic-marked RT DAT files and analyze RT from one Dataset revision"
+      },
+      {
+        "at": "2026-12-05T21:46:30+08:00",
+        "text": "End the RT busy state when a figure redraw fails and say why"
+      },
+      {
+        "at": "2026-12-05T21:46:31+08:00",
+        "text": "Merge main into the RT semantic workflow branch, keeping v6.21.0"
       }
     ],
     "commits": [
@@ -168,6 +176,18 @@
         "branch": "implementation/task11-p2b-rt-semantic-workflow",
         "timestamp": "2026-12-05T20:38:32+08:00",
         "message": "End the RT busy state when a figure redraw fails and say why"
+      },
+      {
+        "sha": "7ba1081f702b59c486f118d1575cd39405e66b6d",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T21:46:30+08:00",
+        "message": "Merge main into the RT semantic workflow branch, keeping v6.21.0"
+      },
+      {
+        "sha": "63659bb32b9c8fdef784866e4adf4de344cfdda2",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T21:46:31+08:00",
+        "message": "Show why a failed RT redraw blocks saving even after an earlier save"
       }
     ],
     "pr": {
