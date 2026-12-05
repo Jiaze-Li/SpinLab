@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T00:58:25.742Z",
+  "updatedAt": "2026-12-05T00:58:33.785Z",
   "task": {
     "id": "implementation/task11-p2a2-dataset-correction",
     "branch": "implementation/task11-p2a2-dataset-correction",
@@ -9,7 +9,7 @@
     "started": "2026-12-04T23:20:06+08:00",
     "status": "Completed",
     "current": "Verify the ingest receipt of an unstarted task and show how a mapping change alters columns",
-    "next": "验收 PR #272 的更正功能，决定是否合并",
+    "next": "",
     "history": [
       {
         "at": "2026-12-04T23:42:43+08:00",
