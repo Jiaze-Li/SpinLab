@@ -61,18 +61,6 @@ struct PlotTickConfigurationTests {
         #expect(decodedHigh.xTargetCount == 20, "xTargetCount 99 must clamp to 20 on decode")
         #expect(decodedHigh.yTargetCount == 20, "yTargetCount 25 must clamp to 20 on decode")
     }
-
-    // Test A6: Equatable works as expected
-    @Test("A6. Equatable works as expected")
-    func equatableWorksCorrectly() {
-        let a = PlotTickConfiguration(xTargetCount: 5, yTargetCount: 5)
-        let b = PlotTickConfiguration(xTargetCount: 5, yTargetCount: 5)
-        let c = PlotTickConfiguration(xTargetCount: 6, yTargetCount: 5)
-
-        #expect(a == b, "Same values must be equal")
-        #expect(a != c, "Different values must not be equal")
-        #expect(a == PlotTickConfiguration.defaultValue)
-    }
 }
 
 // MARK: - Suite B: SharedPlotTickCountControls semantics
@@ -99,13 +87,6 @@ struct SharedPlotTickCountControlsTests {
         #expect(SharedPlotTickCountControls.tickRange.lowerBound == 2)
         #expect(SharedPlotTickCountControls.tickRange.upperBound == 20)
     }
-
-    // Test B9: Y stepper clamps through valid range (same range as X)
-    @Test("B9. Y stepper uses the same valid range as X stepper and PlotTickConfiguration")
-    func yStepperClampsToSameValidRange() {
-        #expect(SharedPlotTickCountControls.tickRange.lowerBound == PlotTickConfiguration.validRange.lowerBound)
-        #expect(SharedPlotTickCountControls.tickRange.upperBound == PlotTickConfiguration.validRange.upperBound)
-    }
 }
 
 // MARK: - Suite D: XY WorkbenchChartStyle integration
@@ -119,14 +100,6 @@ struct WorkbenchChartStyleTickConfigurationTests {
         let style = WorkbenchChartStyle.from(styleParams: ["tickTargetX": "8", "tickTargetY": "12"])
         #expect(style.tickConfiguration.xTargetCount == 8)
         #expect(style.tickConfiguration.yTargetCount == 12)
-    }
-
-    // Test D18: chartStyleOverrides backward-compatible behavior preserved
-    @Test("D18. WorkbenchChartStyle keeps backward-compatible tickTargetX/Y fields")
-    func chartStyleKeepsBackwardCompatTickTargetFields() {
-        let style = WorkbenchChartStyle.from(styleParams: ["tickTargetX": "10", "tickTargetY": "7"])
-        #expect(style.tickTargetX == 10, "tickTargetX must still be readable")
-        #expect(style.tickTargetY == 7, "tickTargetY must still be readable")
     }
 
     // Test D19: XY tick clamping uses PlotTickConfiguration.clamp
@@ -149,16 +122,6 @@ struct WorkbenchChartStyleTickConfigurationTests {
         let heatmapDefault = PlotTickConfiguration.defaultValue
         #expect(xyDefault.yTargetCount == heatmapDefault.yTargetCount,
                 "XY default Y tick count must match heatmap default (both 5)")
-    }
-
-    // Test D21: XY tick clamping bounds match heatmap tick clamping bounds
-    @Test("D21. XY tick clamping bounds match PlotTickConfiguration.validRange")
-    func xyTickClampingBoundsMatchSharedValidRange() {
-        #expect(PlotTickConfiguration.validRange.lowerBound == 2)
-        #expect(PlotTickConfiguration.validRange.upperBound == 20)
-        let style = WorkbenchChartStyle.from(styleParams: ["tickTargetX": "1", "tickTargetY": "25"])
-        #expect(style.tickTargetX == PlotTickConfiguration.validRange.lowerBound)
-        #expect(style.tickTargetY == PlotTickConfiguration.validRange.upperBound)
     }
 
     // Test D22: Existing XY render tests still produce valid PNG

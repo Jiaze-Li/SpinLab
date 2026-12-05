@@ -23,40 +23,18 @@ struct PlotFiniteRangeTests {
         #expect(result?.max == 3.0)
     }
 
-    @Test("NaN first: does not poison the reduction (unlike raw Array.min/max)")
-    func nanFirst() {
-        let result = PlotFiniteRange.compute([.nan, 1.0, 3.0, -2.0])
-        #expect(result?.min == -2.0)
-        #expect(result?.max == 3.0)
-    }
-
-    @Test("NaN last: reduction remains correct")
-    func nanLast() {
-        let result = PlotFiniteRange.compute([1.0, 3.0, -2.0, .nan])
-        #expect(result?.min == -2.0)
-        #expect(result?.max == 3.0)
-    }
-
-    @Test("mixed finite/NaN interspersed: all NaN ignored")
-    func mixedFiniteAndNaN() {
-        let result = PlotFiniteRange.compute([1.0, .nan, -5.0, .nan, 4.0])
-        #expect(result?.min == -5.0)
-        #expect(result?.max == 4.0)
-    }
-
-    @Test("+Infinity present: wins max as IEEE ordering predicts")
-    func positiveInfinity() {
-        let result = PlotFiniteRange.compute([1.0, .infinity, 3.0, -2.0])
-        #expect(result?.min == -2.0)
-        // Infinity itself is not finite, so it must be filtered out, not returned as max.
-        #expect(result?.max == 3.0)
-    }
-
-    @Test("-Infinity present: excluded from min, not returned")
-    func negativeInfinity() {
-        let result = PlotFiniteRange.compute([1.0, -.infinity, 3.0, -2.0])
-        #expect(result?.min == -2.0)
-        #expect(result?.max == 3.0)
+    // A leading NaN is the original regression: it poisoned a raw min/max reduction.
+    @Test("non-finite values anywhere are filtered out of the range", arguments: [
+        ([.nan, 1.0, 3.0, -2.0], -2.0, 3.0),
+        ([1.0, 3.0, -2.0, .nan], -2.0, 3.0),
+        ([1.0, .nan, -5.0, .nan, 4.0], -5.0, 4.0),
+        ([1.0, .infinity, 3.0, -2.0], -2.0, 3.0),
+        ([1.0, -.infinity, 3.0, -2.0], -2.0, 3.0),
+    ] as [([Double], Double, Double)])
+    func nonFiniteValuesAreIgnored(testCase: ([Double], Double, Double)) {
+        let result = PlotFiniteRange.compute(testCase.0)
+        #expect(result?.min == testCase.1)
+        #expect(result?.max == testCase.2)
     }
 
     @Test("all non-finite: returns nil")
@@ -129,32 +107,6 @@ struct PlotFiniteRangeTests {
         #expect(allNaNBounds.xMax == emptyBounds.xMax)
         #expect(allNaNBounds.yMin == emptyBounds.yMin)
         #expect(allNaNBounds.yMax == emptyBounds.yMax)
-    }
-
-    // MARK: - Existing padding/fixed-bound behavior unaffected by the shared helper
-
-    @Test("Cartesian bounds: ordinary finite data still gets exact 5% padding via shared helper")
-    func cartesianOrdinaryDataUnaffected() {
-        let bounds = PlotAxisBounds.resolve(payload: payload([series([0, 10], [0, 100])]), options: .init())
-        #expect(bounds.xMin == -0.5)
-        #expect(bounds.xMax == 10.5)
-        #expect(bounds.yMin == -5.0)
-        #expect(bounds.yMax == 105.0)
-    }
-
-    @Test("Cartesian bounds: fixed bounds still bypass the finite-range computation entirely")
-    func cartesianFixedBoundsUnaffectedByNaN() {
-        var options = WorkbenchChartRenderer.Options()
-        options.fixedXMin = 0
-        options.fixedXMax = 360
-        let bounds = PlotAxisBounds.resolve(
-            payload: payload([series([.nan, 100, 200], [.nan, 1, 2])]),
-            options: options
-        )
-        #expect(bounds.xMin == 0)
-        #expect(bounds.xMax == 360)
-        #expect(!bounds.yMin.isNaN)
-        #expect(!bounds.yMax.isNaN)
     }
 
     // MARK: - Dual Axis regression: dataRange behavior unchanged

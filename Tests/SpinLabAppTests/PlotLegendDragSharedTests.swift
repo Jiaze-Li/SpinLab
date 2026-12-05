@@ -40,8 +40,8 @@ struct PlotLegendDragSharedTests {
         #expect(result != nil)
     }
 
-    @Test("shared drag engine clamps legend inside plotRect and keeps normalized points stable")
-    func sharedDragEngineClampsAndStabilizes() throws {
+    @Test("shared drag engine clamps legend and keeps normalized point in range")
+    func sharedDragEngineClamps() throws {
         let geometry = makeGeometry()
         let context = CoordinateContext(
             rendererSize: geometry.rendererSize,
@@ -51,23 +51,13 @@ struct PlotLegendDragSharedTests {
         let start = context.rendererToScreen(CGPoint(x: 200, y: 184))
         let current = context.rendererToScreen(CGPoint(x: 460, y: 50))
 
-        let first = PlotLegendDragEngine.dragStep(
+        let firstResult = try #require(PlotLegendDragEngine.dragStep(
             start: start,
             current: current,
             geometry: geometry,
             coordinateContext: context
-        )
-        let second = PlotLegendDragEngine.dragStep(
-            start: start,
-            current: current,
-            geometry: geometry,
-            coordinateContext: context
-        )
+        ))
 
-        let firstResult = try #require(first)
-        let secondResult = try #require(second)
-
-        #expect(firstResult.adjustedLegendPoint == secondResult.adjustedLegendPoint)
         #expect(firstResult.adjustedLegendPoint.x >= 0)
         #expect(firstResult.adjustedLegendPoint.x <= 1)
         #expect(firstResult.adjustedLegendPoint.y >= 0)

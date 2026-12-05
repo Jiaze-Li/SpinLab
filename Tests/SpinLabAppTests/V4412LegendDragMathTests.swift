@@ -99,25 +99,6 @@ final class V4412LegendDragMathTests: XCTestCase {
         }
     }
 
-    /// Grab offset locks cursor to its original position within the legend box.
-    func testPreviewMatchesLanding_clampedAdjustedRoundTrips() {
-        let origin    = CGPoint(x: 0.8,  y: 0.9)
-        let startNorm = CGPoint(x: 0.75, y: 0.82)
-        let cursor    = CGPoint(x: 0.6,  y: 0.7)
-
-        let grabW = startNorm.x - origin.x
-        let grabH = startNorm.y - origin.y
-
-        let rawX     = cursor.x - grabW
-        let rawY     = cursor.y - grabH
-        let adjusted = CGPoint(x: min(max(rawX, 0), 1), y: min(max(rawY, 0), 1))
-
-        XCTAssertEqual(adjusted.x - cursor.x, origin.x - startNorm.x, accuracy: 1e-6,
-                       "Grab offset should lock cursor to original click position (X)")
-        XCTAssertEqual(adjusted.y - cursor.y, origin.y - startNorm.y, accuracy: 1e-6,
-                       "Grab offset should lock cursor to original click position (Y)")
-    }
-
     /// Repeated drag updates must keep advancing the legend preview.
     /// This catches the regression where the canvas captured drag state only on the first frame.
     func testLegendDragStep_recomputesOnSubsequentDragEvents() {

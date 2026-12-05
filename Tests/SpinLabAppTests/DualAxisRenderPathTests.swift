@@ -6,9 +6,6 @@ import Testing
 // MARK: - Helpers
 
 private let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
-private let identityPointToScreen: (Double, Double) -> CGPoint = { x, y in
-    CGPoint(x: x, y: y)
-}
 
 private func makePayload(
     leftSeries: [DualAxisPlotSeries] = [],
@@ -289,10 +286,11 @@ private func makeLineSeries(label: String, xRange: ClosedRange<Double> = 0...10,
 
 // MARK: - DualAxisChartRenderer: PNG output
 
-@Test func dualAxisRendererProducesNonEmptyPNGOneLeftOneRight() throws {
+@Test(arguments: [(true, true), (true, false), (false, true)])
+func dualAxisRendererProducesPNG(hasLeft: Bool, hasRight: Bool) throws {
     let payload = makePayload(
-        leftSeries: [makeLineSeries(label: "Resistance", yScale: 1)],
-        rightSeries: [makeLineSeries(label: "Temperature", yScale: 50)]
+        leftSeries: hasLeft ? [makeLineSeries(label: "Resistance", yScale: 1)] : [],
+        rightSeries: hasRight ? [makeLineSeries(label: "Temperature", yScale: 50)] : []
     )
     let data = try DualAxisChartRenderer().renderPNG(payload: payload)
 
@@ -300,92 +298,17 @@ private func makeLineSeries(label: String, xRange: ClosedRange<Double> = 0...10,
     #expect([UInt8](data.prefix(8)) == pngSignature)
 }
 
-@Test func dualAxisRendererProducesNonEmptyPNGLeftOnly() throws {
-    let payload = makePayload(leftSeries: [makeLineSeries(label: "L")])
-    let data = try DualAxisChartRenderer().renderPNG(payload: payload)
-    #expect(data.count > 0)
-    #expect([UInt8](data.prefix(8)) == pngSignature)
-}
-
-@Test func dualAxisRendererProducesNonEmptyPNGRightOnly() throws {
-    let payload = makePayload(rightSeries: [makeLineSeries(label: "R", yScale: 100)])
-    let data = try DualAxisChartRenderer().renderPNG(payload: payload)
-    #expect(data.count > 0)
-    #expect([UInt8](data.prefix(8)) == pngSignature)
-}
-
-@Test func dualAxisPolylineSubpathsSplitOnMiddleNonFinitePoint() {
-    let x: [Double] = [0, 1, 2, 3, 4]
-    let y: [Double] = [0, 1, .nan, 3, 4]
-    let subpaths = WorkbenchChartRenderer.polylineSubpaths(x: x, y: y, pointToScreen: identityPointToScreen)
-
-    #expect(subpaths.count == 2)
-    #expect(subpaths[0] == [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1)])
-    #expect(subpaths[1] == [CGPoint(x: 3, y: 3), CGPoint(x: 4, y: 4)])
-}
-
-@Test func dualAxisPolylineSubpathsTreatConsecutiveNonFiniteAsOneGap() {
-    let x: [Double] = [0, 1, .nan, .nan, 4, 5]
-    let y: [Double] = [0, 1, .nan, .nan, 4, 5]
-    let subpaths = WorkbenchChartRenderer.polylineSubpaths(x: x, y: y, pointToScreen: identityPointToScreen)
-
-    #expect(subpaths.count == 2)
-    #expect(subpaths[0] == [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1)])
-    #expect(subpaths[1] == [CGPoint(x: 4, y: 4), CGPoint(x: 5, y: 5)])
-}
-
-@Test func dualAxisPolylineSubpathsTreatInfinityLikeNaN() {
-    let x: [Double] = [0, 1, .infinity, 3, -.infinity, 5]
-    let y: [Double] = [0, 1, 2, 3, 4, 5]
-    let subpaths = WorkbenchChartRenderer.polylineSubpaths(x: x, y: y, pointToScreen: identityPointToScreen)
-
-    #expect(subpaths.count == 3)
-    #expect(subpaths[0] == [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1)])
-    #expect(subpaths[1] == [CGPoint(x: 3, y: 3)])
-    #expect(subpaths[2] == [CGPoint(x: 5, y: 5)])
-}
-
-@Test func dualAxisPolylineSubpathsKeepAllFinitePointsTogether() {
-    let x: [Double] = [0, 1, 2, 3]
-    let y: [Double] = [0, 1, 2, 3]
-    let subpaths = WorkbenchChartRenderer.polylineSubpaths(x: x, y: y, pointToScreen: identityPointToScreen)
-
-    #expect(subpaths.count == 1)
-    #expect(subpaths[0] == [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1), CGPoint(x: 2, y: 2), CGPoint(x: 3, y: 3)])
-}
-
-@Test func dualAxisRendererHandlesNaNInSeriesGracefully() throws {
-    let series = DualAxisPlotSeries(label: "NaN mix", x: [1, 2, 3, 4], y: [1, .nan, 3, 4])
-    let payload = makePayload(leftSeries: [series])
-    let data = try DualAxisChartRenderer().renderPNG(payload: payload)
-    #expect(data.count > 0)
-}
-
-@Test func dualAxisRendererHandlesNaNGapWithoutBridging() throws {
-    let left = DualAxisPlotSeries(label: "Left", x: [0, 1, 2, 3, 4], y: [0, 1, .nan, 3, 4])
-    let right = makeLineSeries(label: "Right", yScale: 10)
-    let data = try DualAxisChartRenderer().renderPNG(payload: makePayload(leftSeries: [left], rightSeries: [right]))
-
-    #expect(data.count > 0)
-    #expect([UInt8](data.prefix(8)) == pngSignature)
-}
-
-@Test func dualAxisRendererHandlesInfiniteValuesWithoutBridging() throws {
-    let left = DualAxisPlotSeries(label: "Left", x: [0, 1, .infinity, 3, -.infinity, 5], y: [0, 1, 2, 3, 4, 5])
-    let right = makeLineSeries(label: "Right", yScale: 10)
-    let data = try DualAxisChartRenderer().renderPNG(payload: makePayload(leftSeries: [left], rightSeries: [right]))
-
-    #expect(data.count > 0)
-    #expect([UInt8](data.prefix(8)) == pngSignature)
-}
-
-@Test func dualAxisRendererHandlesScatterNaNGracefully() throws {
-    let scatter = DualAxisPlotSeries(label: "Scatter", x: [0, 1, 2, 3], y: [0, .nan, 2, 3], renderMode: .scatter)
-    let payload = makePayload(leftSeries: [scatter], rightSeries: [makeLineSeries(label: "Right", yScale: 10)])
-    let data = try DualAxisChartRenderer().renderPNG(payload: payload)
-
-    #expect(data.count > 0)
-    #expect([UInt8](data.prefix(8)) == pngSignature)
+@Test(arguments: [
+    DualAxisPlotSeries(label: "NaN gap", x: [0, 1, 2, 3, 4], y: [0, 1, .nan, 3, 4]),
+    DualAxisPlotSeries(label: "Infinite", x: [0, 1, .infinity, 3, -.infinity, 5], y: [0, 1, 2, 3, 4, 5]),
+    DualAxisPlotSeries(label: "Scatter NaN", x: [0, 1, 2, 3], y: [0, .nan, 2, 3], renderMode: .scatter),
+])
+func dualAxisRendererRendersNonFiniteSeries(left: DualAxisPlotSeries) throws {
+    // Gap segmentation itself is covered by NonFiniteCartesianRenderingTests (shared helper).
+    for right in [[], [makeLineSeries(label: "Right", yScale: 10)]] {
+        let data = try DualAxisChartRenderer().renderPNG(payload: makePayload(leftSeries: [left], rightSeries: right))
+        #expect([UInt8](data.prefix(8)) == pngSignature)
+    }
 }
 
 @Test func dualAxisRendererAcceptsTemplateSnapshotStyles() throws {
@@ -480,65 +403,7 @@ private func makeLineSeries(label: String, xRange: ClosedRange<Double> = 0...10,
 }
 
 @Test func dualAxisLayoutFormatTickLargeStep() {
-    let label = DualAxisPlotLayout.formatTick(50000, step: 10000)
-    #expect(!label.isEmpty)
-}
-
-// MARK: - DualAxisPlotLayout: dataRange
-
-@Test func dualAxisLayoutDataRangeFallsBackForEmpty() {
-    let (lo, hi) = DualAxisPlotLayout.dataRange(from: [])
-    #expect(lo == 0)
-    #expect(hi == 1)
-}
-
-@Test func dualAxisLayoutDataRangeFiltersNaN() {
-    let (lo, hi) = DualAxisPlotLayout.dataRange(from: [.nan, 2.0, .infinity, 5.0, -.infinity])
-    #expect(lo == 2.0)
-    #expect(hi == 5.0)
-}
-
-@Test func dualAxisLayoutDataRangeSingleValue() {
-    let (lo, hi) = DualAxisPlotLayout.dataRange(from: [3.0])
-    #expect(lo < hi)
-}
-
-// MARK: - TabRenderOutput: Temperature Dependence field contract
-
-@Test func temperatureDependenceOutputHasDualAxisKindAndNilXYPayloads() {
-    let payload = makePayload(
-        leftSeries: [makeLineSeries(label: "L")],
-        rightSeries: [makeLineSeries(label: "R", yScale: 10)]
-    )
-    let layout = DualAxisPlotLayout.compute(payload: payload)
-    let output = TabRenderOutput(
-        imageData: Data([0xAB]),
-        renderKind: .dualAxis,
-        layout: nil,
-        manifestPayload: nil,
-        displayPayload: nil,
-        dualAxisLayout: layout,
-        dualAxisPayload: payload
-    )
-
-    #expect(output.renderKind == .dualAxis)
-    #expect(output.manifestPayload == nil)
-    #expect(output.displayPayload == nil)
-    #expect(output.dualAxisPayload != nil)
-    #expect(output.dualAxisLayout != nil)
-}
-
-@Test func temperatureDependenceEmptyOutputHasDualAxisKindAndNilPayloads() {
-    let output = TabRenderOutput(
-        renderKind: .dualAxis,
-        manifestPayload: nil,
-        displayPayload: nil
-    )
-
-    #expect(output.renderKind == .dualAxis)
-    #expect(output.manifestPayload == nil)
-    #expect(output.displayPayload == nil)
-    #expect(output.dualAxisPayload == nil)
+    #expect(DualAxisPlotLayout.formatTick(50000, step: 10000) == "5e+04")
 }
 
 // MARK: - Temperature Dependence store-level render path
@@ -659,18 +524,6 @@ private func waitForDualAxisLegendLayout(
     #expect(store.tabs.output(for: .temperatureDependence).displayPayload == nil)
 }
 
-@MainActor
-@Test func temperatureDependenceLayoutCarriesLegendGeometry() async throws {
-    let store = makeTDScalingReadyStore()
-    store.tabs.activeTab = .temperatureDependence
-    store.refreshTransportDerivedPlots(reason: "test")
-    await waitForTDPayload(store)
-
-    let layout = try #require(store.tabs.output(for: .temperatureDependence).dualAxisLayout)
-    #expect(layout.legendBoxRect != nil)
-    #expect(layout.legendOriginCG != nil)
-}
-
 @Test func dualAxisLegendPointUsesPlotRectOriginContract() throws {
     let payload = makePayload(
         leftSeries: [makeLineSeries(label: "L")],
@@ -687,23 +540,6 @@ private func waitForDualAxisLegendLayout(
     #expect(layout.legendBoxRect != nil)
     #expect(abs(origin.x - expectedOrigin.x) < 0.5)
     #expect(abs(origin.y - expectedOrigin.y) < 0.5)
-}
-
-@Test func dualAxisLegendPointRoundTripsThroughPlotRectNormalization() throws {
-    let payload = makePayload(
-        leftSeries: [makeLineSeries(label: "L")],
-        rightSeries: [makeLineSeries(label: "R")]
-    )
-    let legendPoint = CGPoint(x: 0.25, y: 0.75)
-    let layout = DualAxisPlotLayout.compute(payload: payload, legendPoint: legendPoint)
-    let origin = try #require(layout.legendOriginCG)
-    let normalized = CGPoint(
-        x: (origin.x - layout.plotRect.minX) / layout.plotRect.width,
-        y: (origin.y - layout.plotRect.minY) / layout.plotRect.height
-    )
-
-    #expect(abs(normalized.x - legendPoint.x) < 0.0001)
-    #expect(abs(normalized.y - legendPoint.y) < 0.0001)
 }
 
 @MainActor

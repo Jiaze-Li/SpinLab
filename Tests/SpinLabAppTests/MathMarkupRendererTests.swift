@@ -21,28 +21,13 @@ struct MathMarkupRendererTests {
         #expect(MathMarkupRenderer.extractMathMarkup("math:") == "")
     }
 
-    @Test("E_{AHE}^{3ω} parses into base E, subscript AHE, superscript 3ω")
-    func parseEAHE3omega() {
-        let segments = MathMarkupRenderer.parse("E_{AHE}^{3ω}")
-        #expect(segments == [.base("E"), .sub("AHE"), .sup("3ω")])
-    }
-
-    @Test("E_{AHE}^{3ω} parses into one atom with sub and sup")
-    func parseAtomsEAHE3omegaAtom() {
-        let nodes = MathMarkupRenderer.parseAtoms("E_{AHE}^{3ω}")
-        #expect(nodes == [.atom(base: "E", sub: "AHE", sup: "3ω")])
-    }
-
-    @Test("E_{xx}^{3} parses correctly")
-    func parseExx3() {
-        let segments = MathMarkupRenderer.parse("E_{xx}^{3}")
-        #expect(segments == [.base("E"), .sub("xx"), .sup("3")])
-    }
-
-    @Test("σ_{xx}^{2} parses correctly")
-    func parseSigmaXX2() {
-        let segments = MathMarkupRenderer.parse("σ_{xx}^{2}")
-        #expect(segments == [.base("σ"), .sub("xx"), .sup("2")])
+    @Test("braced sub and sup parse into linear segments", arguments: [
+        ("E_{AHE}^{3ω}", "E", "AHE", "3ω"),
+        ("E_{xx}^{3}", "E", "xx", "3"),
+        ("σ_{xx}^{2}", "σ", "xx", "2"),
+    ])
+    func parseBaseSubSup(markup: String, base: String, sub: String, sup: String) {
+        #expect(MathMarkupRenderer.parse(markup) == [.base(base), .sub(sub), .sup(sup)])
     }
 
     @Test("Full scaling-law y-axis label parses correctly")
@@ -59,16 +44,9 @@ struct MathMarkupRendererTests {
         ])
     }
 
-    @Test("Plain label H (T) produces a single base segment")
-    func parsePlainLabel() {
-        let segments = MathMarkupRenderer.parse("H (T)")
-        #expect(segments == [.base("H (T)")])
-    }
-
-    @Test("Plain label R (Ω) produces a single base segment")
-    func parsePlainOmegaLabel() {
-        let segments = MathMarkupRenderer.parse("R (Ω)")
-        #expect(segments == [.base("R (Ω)")])
+    @Test("plain labels produce a single base segment", arguments: ["H (T)", "R (Ω)"])
+    func parsePlainLabel(label: String) {
+        #expect(MathMarkupRenderer.parse(label) == [.base(label)])
     }
 
     @Test("Empty string produces empty segments")
@@ -96,22 +74,13 @@ struct MathMarkupRendererTests {
 
     // MARK: - parseAtoms (atom-aware grouping)
 
-    @Test("parseAtoms groups E_{AHE}^{3ω} into one atom")
-    func parseAtomsEAHE3omega() {
-        let nodes = MathMarkupRenderer.parseAtoms("E_{AHE}^{3ω}")
-        #expect(nodes == [.atom(base: "E", sub: "AHE", sup: "3ω")])
-    }
-
-    @Test("parseAtoms groups E_{xx}^{3} into one atom")
-    func parseAtomsExx3() {
-        let nodes = MathMarkupRenderer.parseAtoms("E_{xx}^{3}")
-        #expect(nodes == [.atom(base: "E", sub: "xx", sup: "3")])
-    }
-
-    @Test("parseAtoms groups σ_{xx}^{2} into one atom")
-    func parseAtomsSigmaXX2() {
-        let nodes = MathMarkupRenderer.parseAtoms("σ_{xx}^{2}")
-        #expect(nodes == [.atom(base: "σ", sub: "xx", sup: "2")])
+    @Test("parseAtoms groups braced sub and sup into one atom", arguments: [
+        ("E_{AHE}^{3ω}", "E", "AHE", "3ω"),
+        ("E_{xx}^{3}", "E", "xx", "3"),
+        ("σ_{xx}^{2}", "σ", "xx", "2"),
+    ])
+    func parseAtomsGroupsSubSup(markup: String, base: String, sub: String, sup: String) {
+        #expect(MathMarkupRenderer.parseAtoms(markup) == [.atom(base: base, sub: sub, sup: sup)])
     }
 
     @Test("parseAtoms handles 10^{2} as atom with sup only")
@@ -217,14 +186,16 @@ struct MathMarkupRendererTests {
         #expect(long > short)
     }
 
-    @Test("atom measuredWidth(E_{AHE}^{3ω}) leaves room for sub and sup spacing")
-    func measuredWidthAtomLeavesRoomForSubAndSupSpacing() {
+    @Test("atom measuredWidth leaves room for sub and sup spacing", arguments: [
+        ("E_{AHE}^{3ω}", "AHE", "3ω"),
+        ("E_{xx}^{3}", "xx", "3"),
+    ])
+    func measuredWidthAtomLeavesRoomForSubAndSupSpacing(markup: String, sub: String, sup: String) {
         let style = WorkbenchChartStyle()
-        let atomWidth = MathMarkupRenderer.measuredWidth(
-            text: "E_{AHE}^{3ω}", size: 20, fontName: style.fontName)
-        let eW   = MathMarkupRenderer.measuredWidth(text: "E",    size: 20,        fontName: style.fontName)
-        let subW = MathMarkupRenderer.measuredWidth(text: "AHE",  size: 20 * 0.65, fontName: style.fontName)
-        let supW = MathMarkupRenderer.measuredWidth(text: "3ω", size: 20 * 0.65, fontName: style.fontName)
+        let atomWidth = MathMarkupRenderer.measuredWidth(text: markup, size: 20, fontName: style.fontName)
+        let eW   = MathMarkupRenderer.measuredWidth(text: "E", size: 20,        fontName: style.fontName)
+        let subW = MathMarkupRenderer.measuredWidth(text: sub, size: 20 * 0.65, fontName: style.fontName)
+        let supW = MathMarkupRenderer.measuredWidth(text: sup, size: 20 * 0.65, fontName: style.fontName)
         #expect(atomWidth > eW + subW,
                 "Atom width \(atomWidth) must exceed base+subscript width \(eW + subW)")
         #expect(atomWidth > eW + supW,
@@ -251,20 +222,6 @@ struct MathMarkupRendererTests {
         let units = MathMarkupRenderer.measuredWidth(
             text: "(10^{7})", size: 20, fontName: style.fontName)
         #expect(left > sigma + units * 0.5)
-    }
-
-    @Test("atom measuredWidth(E_{xx}^{3}) leaves room for sub and sup spacing")
-    func measuredWidthExx3AtomLeavesRoomForSubAndSupSpacing() {
-        let style = WorkbenchChartStyle()
-        let atomWidth = MathMarkupRenderer.measuredWidth(
-            text: "E_{xx}^{3}", size: 20, fontName: style.fontName)
-        let eW   = MathMarkupRenderer.measuredWidth(text: "E",  size: 20,        fontName: style.fontName)
-        let subW = MathMarkupRenderer.measuredWidth(text: "xx", size: 20 * 0.65, fontName: style.fontName)
-        let supW = MathMarkupRenderer.measuredWidth(text: "3",  size: 20 * 0.65, fontName: style.fontName)
-        #expect(atomWidth > eW + subW,
-                "Atom width \(atomWidth) must exceed base+subscript width \(eW + subW)")
-        #expect(atomWidth > eW + supW,
-                "Atom width \(atomWidth) must exceed base+superscript width \(eW + supW)")
     }
 
     // MARK: - Rotated Y-axis label footprint regression

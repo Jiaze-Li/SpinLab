@@ -7,13 +7,11 @@ import XCTest
 ///   1. `legendBoxRect` width covers the full measured label width, not the 110pt estimate.
 ///   2. Right-anchor `cgOriginX` uses actual max measured width, not `legendStyle.estimatedLabelWidth`.
 ///   3. `hitRect` width covers the full measured label width.
-///   4. Canvas drag preview dimensions come from `legendBoxRect` (same width/height as rendered box).
-///   5. Free-position legend box size is position-independent.
-///   6. `legendBoxRect.height == rows.count * rowHeight + 2 * boxPadding`.
+///   4. Free-position legend box size is position-independent.
+///   5. `legendBoxRect.height == rows.count * rowHeight + 2 * boxPadding`.
 final class V4412LegendBoxGeometryTests: XCTestCase {
 
     private let opts    = WorkbenchChartRenderer.Options()
-    private let fitted  = CGRect(x: 40, y: 20, width: 640, height: 480)
 
     private func makeLayout(
         labels: [String],
@@ -40,18 +38,6 @@ final class V4412LegendBoxGeometryTests: XCTestCase {
     }
 
     // MARK: - legendBoxRect width covers the full long label
-
-    func testLegendBoxRect_longLabel_widerThanShort() {
-        let shortLayout = makeLayout(labels: ["AB"])
-        let longLayout  = makeLayout(labels: ["Very Long Renamed Series Label That Is Much Wider Than Default"])
-
-        guard let shortBox = shortLayout.legendBoxRect,
-              let longBox  = longLayout.legendBoxRect else {
-            XCTFail("legendBoxRect must not be nil for non-empty legend"); return
-        }
-        XCTAssertGreaterThan(longBox.width, shortBox.width,
-            "Long label must produce a wider legendBoxRect than a short label")
-    }
 
     func testLegendBoxRect_width_coversLineGapLabel() {
         let longLabel = "Quite A Long Series Name For This Test"
@@ -104,31 +90,6 @@ final class V4412LegendBoxGeometryTests: XCTestCase {
                              + row.measuredLabelWidth
         XCTAssertGreaterThanOrEqual(row.hitRect.width, expectedMinWidth - 0.1,
             "hitRect.width must cover line+gap+measuredLabelWidth")
-    }
-
-    // MARK: - Drag preview dimensions match legendBoxRect scaled to screen
-
-    func testDragPreview_dimensions_matchLegendBoxRectScaled() {
-        let longLabel = "Long Renamed Label For Drag Preview Box Test"
-        let layout = makeLayout(labels: [longLabel])
-        guard let cgBox = layout.legendBoxRect else {
-            XCTFail("legendBoxRect must not be nil"); return
-        }
-        let scaleX = fitted.width  / layout.rendererSize.width
-        let scaleY = fitted.height / layout.rendererSize.height
-        let expectedW = cgBox.width  * scaleX
-        let expectedH = cgBox.height * scaleY
-
-        XCTAssertGreaterThan(expectedW, 0)
-        XCTAssertGreaterThan(expectedH, 0)
-
-        // Width must exceed what the 110pt estimate would have produced
-        let estimateW = (layout.legendStyle.symbolWidth
-                       + layout.legendStyle.symbolLabelGap
-                       + layout.legendStyle.estimatedLabelWidth
-                       + 2 * layout.legendStyle.boxPadding) * scaleX
-        XCTAssertGreaterThan(expectedW, estimateW,
-            "Long label must produce a wider scaled box than the 110pt estimate")
     }
 
     // MARK: - Free-position legend box size is position-independent

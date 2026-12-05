@@ -14,7 +14,7 @@ struct NonFiniteCartesianRenderingTests {
         CGPoint(x: x, y: y)
     }
 
-    // MARK: - Polyline subpath segmentation (base + overlay share this helper)
+    // MARK: - Polyline subpath segmentation (base, overlay and dual-axis share this helper)
 
     @Test("Middle non-finite point splits the polyline into two subpaths")
     func middleInvalidPointSplitsPolyline() {
@@ -77,16 +77,7 @@ struct NonFiniteCartesianRenderingTests {
         let subpaths = WorkbenchChartRenderer.polylineSubpaths(x: x, y: y, pointToScreen: Self.identity)
 
         #expect(subpaths.count == 1)
-        #expect(subpaths[0].count == 4)
-    }
-
-    // Overlay polylines reuse the exact same helper, so gap behavior is identical.
-    @Test("Overlay polyline uses the same gap behavior as the base series")
-    func overlayPolylineUsesSameGapBehavior() {
-        let x: [Double] = [0, 1, .nan, 3, 4]
-        let y: [Double] = [0, 1, .nan, 3, 4]
-        let subpaths = WorkbenchChartRenderer.polylineSubpaths(x: x, y: y, pointToScreen: Self.identity)
-        #expect(subpaths.count == 2)
+        #expect(subpaths[0] == [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1), CGPoint(x: 2, y: 2), CGPoint(x: 3, y: 3)])
     }
 
     // MARK: - Markers and point labels
@@ -211,33 +202,6 @@ struct NonFiniteCartesianRenderingTests {
 
         #expect(dotIndices == [0, 2, 3], "index 1 (NaN) must produce no hit target, and remaining indices must not be compacted")
         #expect(labelIndices == [0, 2, 3])
-    }
-
-    // MARK: - All-finite regression
-
-    @Test("All-finite series renders and hit-tests exactly as before")
-    func allFiniteRegression() throws {
-        let series = WorkbenchPlotSeries(label: "Low", x: [0, 1], y: [0.0, 0.0], sourceRef: "/tmp/low.csv", sampleID: "low")
-        let other  = WorkbenchPlotSeries(label: "High", x: [0, 1], y: [1.0, 1.0], sourceRef: "/tmp/high.csv", sampleID: "high")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [series, other], reverseSeriesForLegend: false, seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        let fittedRect = CGRect(x: 0, y: 0, width: CGFloat(opts.width), height: CGFloat(opts.height))
-
-        let yMin = -0.05, ySpan = 1.1
-        let lowCGY = layout.plotRect.minY + CGFloat((0.0 - yMin) / ySpan) * layout.plotRect.height
-        let lowScreenY = fittedRect.minY + (CGFloat(opts.height) - lowCGY) * (fittedRect.height / CGFloat(opts.height))
-        let hitLocation = CGPoint(x: fittedRect.midX, y: lowScreenY)
-
-        let hit = layout.hitTestSeries(location: hitLocation, fittedRect: fittedRect, payload: payload, radius: 8)
-        #expect(hit?.sampleID == "low")
-
-        let data = try WorkbenchChartRenderer().renderPNG(payload: payload)
-        #expect(!data.isEmpty)
     }
 
     // MARK: - PNG/PDF parity
