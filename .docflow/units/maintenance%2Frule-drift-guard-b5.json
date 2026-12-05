@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:56:18.633Z",
+  "updatedAt": "2026-12-05T08:03:42.321Z",
   "task": {
     "id": "maintenance/rule-drift-guard-b5",
     "branch": "maintenance/rule-drift-guard-b5",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:55:59+08:00",
     "status": "In progress",
     "current": "docs: scope B5 Rule Drift Guard coverage repair",
-    "next": "",
+    "next": "Review and accept Rule Drift Guard B5 changes on PR #281",
     "history": [],
     "commits": [
       {
