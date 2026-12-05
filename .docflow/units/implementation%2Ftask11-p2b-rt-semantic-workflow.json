@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:22:59.069Z",
+  "updatedAt": "2026-12-05T12:42:35.121Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p2b-rt-semantic-workflow",
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
-    "current": "Refuse harmonic-marked RT DAT files and analyze RT from one Dataset revision",
+    "current": "End the RT busy state when a figure redraw fails and say why",
     "next": "等待 Jack 验收 RT 语义工作流的两处修正",
     "history": [
       {
@@ -66,6 +66,10 @@
       {
         "at": "2026-12-05T20:17:58+08:00",
         "text": "Merge remote-tracking branch 'origin/main' into implementation/task11-p2b-rt-semantic-workflow"
+      },
+      {
+        "at": "2026-12-05T20:38:32+08:00",
+        "text": "Refuse harmonic-marked RT DAT files and analyze RT from one Dataset revision"
       }
     ],
     "commits": [
@@ -158,6 +162,12 @@
         "branch": "implementation/task11-p2b-rt-semantic-workflow",
         "timestamp": "2026-12-05T20:17:58+08:00",
         "message": "Refuse harmonic-marked RT DAT files and analyze RT from one Dataset revision"
+      },
+      {
+        "sha": "898f4a9bb6a2bc358170f5ff5ba725e817856a01",
+        "branch": "implementation/task11-p2b-rt-semantic-workflow",
+        "timestamp": "2026-12-05T20:38:32+08:00",
+        "message": "End the RT busy state when a figure redraw fails and say why"
       }
     ],
     "pr": {
