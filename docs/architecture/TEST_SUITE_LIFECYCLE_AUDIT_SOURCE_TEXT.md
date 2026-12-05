@@ -7,7 +7,7 @@
 | 保留 | 守护仍存在的归属或依赖边界，或禁止某种实现重新出现 | 89 |
 | 改写 | 用实现文字代替行为检查；有行为测试替代前保留 | 102 |
 | 退役候选 | 只禁止已删除的名字；删除前确认没有仍有效的约束 | 3 |
-| 不确定 | 约束是否仍有效无法从断言判断；保留 | 22 |
+| 不确定 | 约束是否仍有效无法从断言判断；保留 | 14 |
 
 ## `AFM/AFMFigureFormatTests.swift`
 
@@ -163,16 +163,6 @@
 |---:|---|---|
 | 353 | `creationAuthorityGuard` | 保留 |
 
-## `V213InboxClosedLoopTests.swift`
-
-| 行 | 测试 | 分类 |
-|---:|---|---|
-| 49 | `manualSamplePreviewUpdatesDrawerMatchBeforeSave` | 不确定 |
-| 138 | `batchRecomputeRouteRefreshesHints` | 不确定 |
-| 237 | `manualChannelOverridePreviewUpdatesDrawerMatchBeforeSave` | 不确定 |
-| 319 | `channelSampleTokenDrivesVerdict` | 不确定 |
-| 362 | `channelLevelQueueUsesDisplayedSampleFallback` | 不确定 |
-
 ## `V330WorkbenchShellContractTests.swift`
 
 | 行 | 测试 | 分类 |
@@ -274,14 +264,6 @@
 | 行 | 测试 | 分类 |
 |---:|---|---|
 | 207 | `scenePhaseHandlerUsesSynchronousFlush` | 改写 |
-
-## `V5116RecomputeBannerFalsePositiveTests.swift`
-
-| 行 | 测试 | 分类 |
-|---:|---|---|
-| 12 | `staleCount_zero_when_parsed_fields_equivalent` | 不确定 |
-| 69 | `staleCount_positive_when_actionable_diff` | 不确定 |
-| 127 | `staleCount_zero_when_only_manual_overrides` | 不确定 |
 
 ## `V538CrossPaneStateOwnershipTests.swift`
 
