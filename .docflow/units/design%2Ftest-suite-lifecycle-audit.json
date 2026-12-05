@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T04:23:17.135Z",
+  "updatedAt": "2026-12-05T04:23:38.988Z",
   "task": {
     "id": "design/test-suite-lifecycle-audit",
     "branch": "design/test-suite-lifecycle-audit",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T10:32:28+08:00",
     "status": "In progress",
     "current": "Exclude eight behavior tests from the source-text inventory",
-    "next": "开始只读审计测试套件并输出报告和清理建议",
+    "next": "验收审计报告后，先建立测试维护规则，再按批次清理",
     "history": [
       {
         "at": "2026-12-05T11:39:49+08:00",
