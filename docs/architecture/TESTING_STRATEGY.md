@@ -38,6 +38,12 @@ If the failure is not yet classified, do not edit code until it is.
 
 ## Test Selection Rule
 
+- Compile check while editing: to find app compile errors, use `swift build`.
+  It does not compile or run tests, so it replaces neither targeted tests nor
+  the closeout below. It saves time over several edit-compile rounds after
+  declarations change, because building tests then reprocesses the whole test
+  module; if you are about to run tests anyway, run them directly
+  ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
 - Targeted tests first: during editing and review fixes, run the smallest
   sufficient tests for the affected behavior and dependencies. Broaden coverage
   when the impact is uncertain or the change is high-risk.
@@ -149,6 +155,10 @@ universal per-task merge gates.
 - Prefer existing incremental builds, targeted tests and valid evidence reuse.
   Independent review and CI may proceed concurrently against a stable HEAD;
   required checks must still pass for the final effective revision.
+- When a task needs GUI acceptance and its push is authorized, push the Draft
+  head once its required local checks pass, so remote CI runs while GUI acceptance runs against that same
+  HEAD. If a GUI fix changes HEAD, invalidate the affected evidence and rerun
+  what it requires. This does not allow Ready or merge before acceptance.
 - Retain regression coverage, task acceptance criteria and applicable GUI checks,
   especially data correctness, persistence, transactions, recovery and failure
   visibility. Preserve isolation from real user data.
