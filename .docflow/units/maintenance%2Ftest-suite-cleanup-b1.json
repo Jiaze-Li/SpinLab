@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:39:29.398Z",
+  "updatedAt": "2026-12-05T05:41:18.958Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b1",
     "branch": "maintenance/test-suite-cleanup-b1",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T13:26:00+08:00",
     "status": "In progress",
     "current": "Retire ten proven redundant or ineffective tests and repair stale test references",
-    "next": "",
+    "next": "验收测试清理第一批（PR #276），确认后再决定是否进入审查与合并",
     "history": [
       {
         "at": "2026-12-05T13:29:30+08:00",
