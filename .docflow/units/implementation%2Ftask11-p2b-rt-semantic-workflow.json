@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:42:39.443Z",
+  "updatedAt": "2026-12-05T12:56:02.084Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
     "current": "End the RT busy state when a figure redraw fails and say why",
-    "next": "等待 Jack 验收 RT 语义工作流的两处修正",
+    "next": "在最终版本上补做界面验收，然后由 Jack 决定是否合并",
     "history": [
       {
         "at": "2026-12-05T15:44:25+08:00",
