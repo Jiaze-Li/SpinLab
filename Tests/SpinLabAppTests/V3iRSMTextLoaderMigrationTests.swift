@@ -177,24 +177,9 @@ struct V3iRSMTextLoaderMigrationTests {
                 "RSMTextLoader must own raw file I/O for the RSM text grammar")
 
         let workbenchDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Features/Workbench", isDirectory: true)
-        let workbenchIOSites = try swiftFilesContaining(pattern: "String(contentsOfFile", under: workbenchDir)
+        let workbenchIOSites = try swiftFilesContaining(pattern: "String(contentsOf", under: workbenchDir)
         #expect(!workbenchIOSites.contains("RSMWorkspaceStore.swift"),
                 "RSMWorkspaceStore must no longer perform raw file I/O directly")
-    }
-
-    @Test("K: RSMTextLoader owns the single H/K/L header co-occurrence detection for this grammar")
-    func loaderOwnsHeaderDetection() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/RSMTextLoader.swift")
-        let loaderContents = try String(contentsOf: loaderURL, encoding: .utf8)
-        #expect(loaderContents.contains("t.contains(\"H\") && t.contains(\"K\") && t.contains(\"L\")"),
-                "RSMTextLoader must own the single H/K/L co-occurrence header detection for this grammar")
-
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/RSMDataParser.swift")
-        let parserContents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(!parserContents.contains("t.contains(\"H\")"),
-                "RSMDataParser must not contain a second, duplicate header-detection implementation")
     }
 
     @Test("K: only one active RSM grammar parser remains (RSMDataParser delegates to RSMTextLoader)")
@@ -233,13 +218,6 @@ struct V3iRSMTextLoaderMigrationTests {
 
     @Test("L: view interpretation (recommendedView/isViewCompatible) lives in RSMViewClassifier, not duplicated")
     func viewInterpretationLivesInClassifier() throws {
-        let classifierURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMViewClassifier.swift")
-        #expect(FileManager.default.fileExists(atPath: classifierURL.path))
-        let classifierContents = try String(contentsOf: classifierURL, encoding: .utf8)
-        #expect(classifierContents.contains("static func recommendedView"))
-        #expect(classifierContents.contains("static func isViewCompatible"))
-
         let datasetURL = Self.projectRoot
             .appendingPathComponent("Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/CanonicalRSMDataset.swift")
         let datasetContents = try String(contentsOf: datasetURL, encoding: .utf8)

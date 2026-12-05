@@ -538,21 +538,6 @@ struct V825HeatmapTabRenderStatePersistenceTests {
                 "tickConfiguration.yTargetCount must survive JSON pack/restore round-trip")
     }
 
-    // Test C16: HeatmapPlotLayout.Options uses tickConfiguration target counts
-    @Test("C16. HeatmapPlotLayout uses tickConfiguration target counts")
-    func heatmapPlotLayoutUsesTickConfiguration() throws {
-        let src = try String(contentsOfFile: #filePath.replacingOccurrences(
-            of: "Tests/SpinLabAppTests/V825HeatmapTabRenderStatePersistenceTests.swift",
-            with: "Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapPlotLayout.swift"
-        ), encoding: .utf8)
-        #expect(src.contains("tickConfiguration"),
-                "HeatmapPlotLayout must reference tickConfiguration")
-        #expect(src.contains("xTargetCount"),
-                "HeatmapPlotLayout must read xTargetCount from tickConfiguration")
-        #expect(src.contains("yTargetCount"),
-                "HeatmapPlotLayout must read yTargetCount from tickConfiguration")
-    }
-
     // Test 15: Existing XY render tests still pass (regression guard)
     @Test("15. Existing XY render path is unaffected by heatmap persistence changes")
     func existingXYRenderPathUnaffected() throws {

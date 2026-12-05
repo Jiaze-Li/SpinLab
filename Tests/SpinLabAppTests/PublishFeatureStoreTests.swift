@@ -248,7 +248,9 @@ struct PublishFeatureStoreTests {
         for file in files {
             let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
             #expect(!text.contains("webLibraryPublish"), "\(file)")
-            #expect(!text.contains("public to html"), "\(file)")
+            #expect(!text.contains("publishWebLibrary"), "\(file)")
+            #expect(!text.contains("PublishFeatureStore"), "\(file)")
+            #expect(!text.contains(".publish."), "\(file)")
         }
     }
 

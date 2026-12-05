@@ -165,21 +165,10 @@ struct Phase2bLibrarySidecarGatewayTests {
         let sourcesDir = projectRoot.appendingPathComponent("Sources/SpinLabApp", isDirectory: true)
         let libraryDir = projectRoot.appendingPathComponent("Sources/SpinLabApp/Library", isDirectory: true)
 
-        let fm = FileManager.default
-        guard let enumerator = fm.enumerator(
-            at: sourcesDir,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) else {
-            Issue.record("Could not enumerate Sources/SpinLabApp")
-            return
-        }
-
         var violations: [String] = []
-        for case let url as URL in enumerator {
-            guard url.pathExtension == "swift" else { continue }
+        for url in try requiredSwiftFiles(under: sourcesDir) {
             guard !url.path.hasPrefix(libraryDir.path) else { continue }
-            let contents = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            let contents = try String(contentsOf: url, encoding: .utf8)
             if contents.contains("decode(SpinLabFileSidecar.self") {
                 violations.append(url.path.replacingOccurrences(of: sourcesDir.path + "/", with: ""))
             }

@@ -109,7 +109,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Workflow-local `selectionReading` typed bridge: `AHEWorkspaceStore`, `XYRotationWorkspaceStore`, and `ThreeOmegaWorkspaceStore` each hold `weak var selectionReading: (any SelectionReading)?`, injected by `WorkbenchFeatureStore`. `WorkbenchSelectionRuntime` conforms to `SelectionReading`. These are non-canonical compatibility read surfaces for pack serialization and analysis denomination only. (Gate 7.7B migrated from raw `selectionReader: (() -> Set<String>)?` closures to this typed protocol bridge.) They do not own selection state.
 - Select-all denominator: passed explicitly to `WorkbenchSelectionRuntime.selectAll(for:denominator:)` by the facade; not independently computed per workflow.
 - Pack/restore implications: pack configs serialize selected IDs; restore writes selected IDs through `WorkbenchFeatureStore.seedSelection()` → `WorkbenchSelectionRuntime.seed()`.
-- Tests currently protecting it: `V537WorkbenchSelectionShellTests`, `V537WorkbenchSelectedHitsSnapshotTests`, `V538SelectedHitsBridgeAuditTests`, `V537PackRestoreModuleBoundaryTests`, `V537AnalysisLifecycleBoundaryTests`, `V537SaveModuleBoundaryTests`, search snapshot consumption tests for AHE/XY/3ω.
+- Tests currently protecting it: `V537WorkbenchSelectionShellTests`, `V537WorkbenchSelectedHitsSnapshotTests`, `SelectionSemanticsConvergenceGuardTests`, `V537PackRestoreModuleBoundaryTests`, `V537AnalysisLifecycleBoundaryTests`, `V537SaveModuleBoundaryTests`, search snapshot consumption tests for AHE/XY/3ω.
 - Extraction state: complete (Gate 7.2). `WorkbenchSelectionRuntime` is the canonical selection owner.
 
 ### Secondary Input Search

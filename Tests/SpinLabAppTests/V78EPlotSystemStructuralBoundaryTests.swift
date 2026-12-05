@@ -10,19 +10,11 @@ import Testing
 /// so Plot System features cannot collapse into one mixed owner again.
 ///
 /// Invariants tested:
-///   1. Main Board shell passes plotControls as a slot and does not own
-///      TabRenderState / TabRenderManager internals.
-///   2. WorkbenchPlotCanvas is an interaction dispatcher, not a state owner.
-///   3. WorkbenchPlottingStore does not contain currentRunTrace;
-///      WorkbenchRunTraceProviding is separate;
-///      WorkbenchWorkspaceProviding composes the interaction surface only;
+///   1. WorkbenchPlotCanvas is an interaction dispatcher: no preservation state, no editors.
+///   2. WorkbenchPlottingStore is interaction-only and holds no run trace;
+///      WorkbenchWorkspaceProviding composes both surfaces;
 ///      Cartesian XY shared state lives in WorkbenchCartesianXYPlottingStore.
-///   4. TabRenderState owns the per-tab override fields;
-///      TabRenderManager owns the shared display and preservation state;
-///      Cartesian XY workflow stores own the shared plot defaults.
-///   5. Render pipeline stays one-way: no workflow store state in pipeline files.
-///   6. WorkbenchStandardPlotControls is free of workflow-specific semantics.
-///   7. Copy PNG context menu block does not call mutation callbacks.
+///   3. Render pipeline and renderer stay one-way: no workflow store state.
 @Suite("V7.8E Plot System Structural Boundary")
 struct V78EPlotSystemStructuralBoundaryTests {
 
@@ -35,16 +27,6 @@ struct V78EPlotSystemStructuralBoundaryTests {
             .deletingLastPathComponent()   // repo root
         let url = base.appendingPathComponent(relativePath)
         return try String(contentsOf: url, encoding: .utf8)
-    }
-
-    // MARK: - 1. Main Board shell does not own TabRenderState / TabRenderManager internals
-
-    @Test("WorkflowWorkspaceLeftColumn does not construct workflow-specific plot controls")
-    func shellDoesNotConstructWorkflowSpecificPlotControls() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceLeftColumn.swift")
-        // Left column must not reference workflow-specific plot controls types
-        #expect(!src.contains("AHEPlotControlsPanel"), "Left column must not reference AHEPlotControlsPanel")
-        #expect(!src.contains("WorkbenchStandardPlotControls"), "Left column must not construct WorkbenchStandardPlotControls itself")
     }
 
     // MARK: - 2. WorkbenchPlotCanvas is an interaction dispatcher, not a state owner
@@ -60,15 +42,15 @@ struct V78EPlotSystemStructuralBoundaryTests {
         #expect(!src.contains("AHEWorkspaceStore"), "Canvas must not reference AHEWorkspaceStore")
         #expect(!src.contains("XYRotationWorkspaceStore"), "Canvas must not reference XYRotationWorkspaceStore")
         #expect(!src.contains("ThreeOmegaWorkspaceStore"), "Canvas must not reference ThreeOmegaWorkspaceStore")
-    }
-
-    @Test("WorkbenchPlotCanvas exposes interaction callbacks, not stored overrides")
-    func canvasExposesCallbacks() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift")
-        // Canvas must expose the canonical interaction callbacks
-        #expect(src.contains("onLegendDrag"), "Canvas must expose onLegendDrag callback")
-        #expect(src.contains("onTogglePointLabelVisibility"), "Canvas must expose onTogglePointLabelVisibility callback")
-        #expect(src.contains("Copy PNG"), "Canvas must expose a Copy PNG action")
+        // Nor declare canonical TabRenderState fields as its own stored properties.
+        for field in ["titleOverride", "legendPoint", "seriesOrder", "xLabelOverride", "yLabelOverride"] {
+            let found = src.range(of: "@State.*\(field)|var \(field)", options: .regularExpression) != nil
+            #expect(!found, "Canvas must not declare \(field) as a stored property")
+        }
+        // Canvas hosts no editors (PLOT_SYSTEM.md); text and tick editing live in the controls surface.
+        for editor in ["TextField(", "Picker(", "Stepper("] {
+            #expect(!src.contains(editor), "Canvas must not host \(editor) editors")
+        }
     }
 
     // MARK: - 3. Plot protocol surface is clean
@@ -98,18 +80,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
             }
         }
         #expect(inPlottingStore, "protocol WorkbenchPlottingStore was not found — scan never ran")
-    }
-
-    @Test("WorkbenchRunTraceProviding is a distinct protocol separate from WorkbenchPlottingStore")
-    func runTraceProvidingIsSeparate() throws {
-        let runTraceSrc = try Self.source(at: "Sources/SpinLabApp/Features/Workbench/WorkbenchRunTraceProviding.swift")
-        let plottingSrc = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlottingStore.swift")
-
-        #expect(runTraceSrc.contains("protocol WorkbenchRunTraceProviding"), "WorkbenchRunTraceProviding must be declared")
-        #expect(!runTraceSrc.contains("protocol WorkbenchPlottingStore"), "Run trace file must not redeclare WorkbenchPlottingStore")
-
-        #expect(plottingSrc.contains("protocol WorkbenchPlottingStore"), "WorkbenchPlottingStore must be declared")
-        #expect(!plottingSrc.contains("protocol WorkbenchRunTraceProviding"), "Plot System contract file must not contain WorkbenchRunTraceProviding")
+        #expect(!src.contains("protocol WorkbenchRunTraceProviding"), "Plot System contract file must not contain WorkbenchRunTraceProviding")
     }
 
     @Test("WorkbenchWorkspaceProviding composes WorkbenchPlottingStore and WorkbenchRunTraceProviding")
@@ -122,48 +93,6 @@ struct V78EPlotSystemStructuralBoundaryTests {
         }
         #expect(declLine.contains("WorkbenchPlottingStore"), "WorkbenchWorkspaceProviding must inherit WorkbenchPlottingStore")
         #expect(declLine.contains("WorkbenchRunTraceProviding"), "WorkbenchWorkspaceProviding must inherit WorkbenchRunTraceProviding")
-    }
-
-    @Test("WorkbenchCartesianXYPlottingStore owns the Cartesian XY-only shared state")
-    func cartesianXYPlottingStoreOwnsSharedState() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlottingStore.swift")
-        guard let declLine = src.components(separatedBy: "\n").first(where: { $0.contains("protocol WorkbenchCartesianXYPlottingStore") }) else {
-            Issue.record("WorkbenchCartesianXYPlottingStore declaration not found")
-            return
-        }
-        #expect(declLine.contains("WorkbenchPlottingStore"), "Cartesian XY protocol must compose WorkbenchPlottingStore")
-        #expect(declLine.contains("WorkbenchGlobalPlotDefaultsProviding"), "Cartesian XY protocol must compose WorkbenchGlobalPlotDefaultsProviding")
-        #expect(src.contains("var showPlotGrid"), "Cartesian XY protocol must own showPlotGrid")
-        #expect(src.contains("var seriesRenderMode"), "Cartesian XY protocol must own seriesRenderMode")
-        #expect(src.contains("var chartStyleOverrides"), "Cartesian XY protocol must own chartStyleOverrides")
-        #expect(src.contains("var globalPlotDefaults"), "WorkbenchGlobalPlotDefaultsProviding must own globalPlotDefaults")
-    }
-
-    // MARK: - 4. TabRenderState and TabRenderManager own canonical preservation state
-
-    @Test("TabRenderState contains the per-tab override fields")
-    func tabRenderStateOwnsPerTabFields() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift")
-        // Must have all documented per-tab fields
-        #expect(src.contains("var legendPoint"), "TabRenderState must own legendPoint")
-        #expect(src.contains("var titleOverride"), "TabRenderState must own titleOverride")
-        #expect(src.contains("var xLabelOverride"), "TabRenderState must own xLabelOverride")
-        #expect(src.contains("var yLabelOverride"), "TabRenderState must own yLabelOverride")
-        #expect(src.contains("var seriesLabelOverrides"), "TabRenderState must own seriesLabelOverrides")
-        #expect(src.contains("var hiddenPointLabelIndicesBySeries"), "TabRenderState must own hiddenPointLabelIndicesBySeries")
-        #expect(src.contains("var seriesOrder"), "TabRenderState must own seriesOrder")
-    }
-
-    @Test("TabRenderManager contains the shared display and preservation state fields")
-    func tabRenderManagerOwnsSharedState() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift")
-        #expect(src.contains("var activeTab"), "TabRenderManager must own activeTab")
-        #expect(src.contains("var showPlotGrid"), "TabRenderManager must own showPlotGrid")
-        #expect(src.contains("var seriesRenderMode"), "TabRenderManager must own seriesRenderMode")
-        #expect(src.contains("var chartStyleOverrides"), "TabRenderManager must own chartStyleOverrides")
-        #expect(src.contains("var legendAnchor"), "TabRenderManager must own legendAnchor")
-        #expect(src.contains("var tabStates"), "TabRenderManager must own tabStates")
-        #expect(src.contains("var tabOutputs"), "TabRenderManager must own tabOutputs")
     }
 
     @Test("WorkbenchPlottingStore remains interaction-only")
@@ -189,18 +118,14 @@ struct V78EPlotSystemStructuralBoundaryTests {
                 }
             }
         }
-    }
+        #expect(inPlottingStore, "protocol WorkbenchPlottingStore was not found — scan never ran")
 
-    @Test("WorkbenchPlotCanvas does not redeclare canonical TabRenderState fields as stored properties")
-    func canvasDoesNotRedeclarePreservationFields() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift")
-        // These are canonical TabRenderState fields — canvas must not declare them
-        let forbidden = ["titleOverride", "legendPoint", "seriesOrder", "xLabelOverride", "yLabelOverride"]
-        for field in forbidden {
-            // Accept presence inside a comment; reject as a @State / var declaration
-            let statePattern = "@State.*\(field)|var \(field)"
-            let found = src.range(of: statePattern, options: .regularExpression) != nil
-            #expect(!found, "Canvas must not declare \(field) as a stored property")
+        // The shared display state belongs to the Cartesian XY protocol instead.
+        let declLine = try #require(lines.first { $0.contains("protocol WorkbenchCartesianXYPlottingStore") })
+        #expect(declLine.contains("WorkbenchPlottingStore"), "Cartesian XY protocol must compose WorkbenchPlottingStore")
+        #expect(declLine.contains("WorkbenchGlobalPlotDefaultsProviding"), "Cartesian XY protocol must compose WorkbenchGlobalPlotDefaultsProviding")
+        for field in ["var showPlotGrid", "var seriesRenderMode", "var chartStyleOverrides", "var globalPlotDefaults"] {
+            #expect(src.contains(field), "\(field) must be declared in the plotting store contracts")
         }
     }
 
@@ -229,48 +154,5 @@ struct V78EPlotSystemStructuralBoundaryTests {
         #expect(!src.contains("ThreeOmegaWorkspaceStore"), "Renderer must not import ThreeOmegaWorkspaceStore")
     }
 
-    // MARK: - 6. WorkbenchStandardPlotControls is free of workflow-specific semantics
-
     // MARK: - 7. Copy PNG context menu block does not call mutation callbacks
-
-    @Test("WorkbenchPlotCanvas Copy PNG block does not call title/legend/style mutation callbacks")
-    func copyPNGBlockDoesNotCallMutationCallbacks() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift")
-        // Locate the Copy PNG context menu block (starting at .contextMenu or Menu("Copy PNG"))
-        // and verify that no mutation callbacks are called inside it.
-        // Starting from onCopyPNG stored-property declaration would scan too much of the file;
-        // anchoring to the view-body context menu block is precise.
-        let lines = src.components(separatedBy: "\n")
-        var inCopyPNGBlock = false
-        var copyBraceDepth = 0
-        let mutationCallbacks = [
-            "onEditTitle", "onEditXLabel", "onEditYLabel", "onEditLegendLabel",
-            "onFontSizeChange", "onStyleOverrideChange", "onLegendDrag",
-            "onTogglePointLabelVisibility"
-        ]
-
-        for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            // Enter the block at the .contextMenu opening or the Menu("Copy PNG") line.
-            if !inCopyPNGBlock && (trimmed.hasPrefix(".contextMenu") || trimmed.hasPrefix("Menu(\"Copy PNG\")")) {
-                inCopyPNGBlock = true
-                copyBraceDepth = 0
-            }
-            if inCopyPNGBlock {
-                copyBraceDepth += line.filter { $0 == "{" }.count
-                copyBraceDepth -= line.filter { $0 == "}" }.count
-                // Detect call sites (not stored-property declarations).
-                for callback in mutationCallbacks {
-                    if trimmed.contains("\(callback)(") || trimmed.contains("\(callback)?(") {
-                        Issue.record("Copy PNG context menu block must not call \(callback) — found: \(trimmed)")
-                    }
-                }
-                // Exit when brace depth returns to zero (block closed).
-                if copyBraceDepth <= 0 {
-                    inCopyPNGBlock = false
-                }
-            }
-        }
-        // Test passes if no Issue was recorded above
-    }
 }

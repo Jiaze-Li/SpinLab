@@ -63,12 +63,5 @@ struct V557StandardXYSharedTypographyTitleTests {
             #expect(src.contains("onResetRanges: model.onResetRanges"), "\(name) must forward its reset callback")
             #expect(!src.contains("PlotRangeResetControl("), "\(name) must not create a second reset control")
         }
-        let adapter = try loadSource(root + "Features/Workbench/WorkbenchStandardControlsAdapter.swift")
-        #expect(adapter.contains("onResetRanges: { self.resetAxisRanges() }"))
-        let omega = try loadSource(root + "Features/Workbench/ThreeOmegaSpecificControls.swift")
-        #expect(omega.contains("onResetRanges: {"))
-        let oldLayout = repoRoot().appendingPathComponent(root + "Workbench/Modules/PlotSystem/Controls/Common/WeightedRowLayout.swift")
-        #expect(!FileManager.default.fileExists(atPath: oldLayout.path),
-                "retired WeightedRowLayout must not be restored as a competing layout implementation")
     }
 }

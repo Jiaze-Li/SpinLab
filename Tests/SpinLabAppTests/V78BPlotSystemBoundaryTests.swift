@@ -187,6 +187,14 @@ struct V78BPlotSystemBoundaryTests {
             #expect(!source.contains("WorkbenchPlotActionStrip("), "\(relativePath) must not mount the Clear Plot strip")
             #expect(!source.contains("Button(\"Clear Plot\")"), "\(relativePath) must not duplicate Clear Plot")
         }
+
+        let surface = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface")
+        for file in try requiredSwiftFiles(under: surface) {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            #expect(!source.contains("clearPlot"), "\(file.lastPathComponent)")
+            #expect(!source.contains("Clear Plot"), "\(file.lastPathComponent)")
+        }
     }
 
     // MARK: updatePlotTitle / updateLegendPoint for XY and 3ω (AHE covered by V563)
@@ -347,15 +355,6 @@ struct V78BPlotSystemBoundaryTests {
         #expect(restored.hiddenPointLabelIndicesBySeries["sample-x"] == [0, 2, 4])
     }
 
-    @Test("TabRenderState.seriesOrder contract is documented as visual order")
-    func tabRenderStateSeriesOrderContractUsesVisualOrderWording() throws {
-        let source = try loadSource("Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift")
-        #expect(source.contains("chip visual order == plot legend top-to-bottom order"),
-                "TabRenderState.seriesOrder must be documented as canonical visual order")
-        #expect(!source.contains("User-defined bottom-to-top series order keys"),
-                "Old bottom-to-top wording must not remain on TabRenderState.seriesOrder")
-    }
-
     @MainActor
     @Test("restoreStates does not erase text overrides the way clearStates would")
     func restoreStatesDoesNotBehavelikeClearStates() {
@@ -440,7 +439,6 @@ struct V78BPlotSystemBoundaryTests {
         #expect(!pipeline.contains("\"3w\""))
         #expect(!pipeline.contains("ThreeOmega"))
         #expect(!pipeline.contains("Scaling Law"))
-        #expect(pipeline.contains("defaultPointTagsVisible"))
     }
 
     @Test("Payload opting into defaultPointTagsVisible keeps point-label hit targets when showPointTags is false")

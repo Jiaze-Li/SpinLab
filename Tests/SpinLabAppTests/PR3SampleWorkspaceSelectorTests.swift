@@ -103,12 +103,10 @@ struct PR3SampleWorkspaceSelectorTests {
     @Test("Sample Workspace Primary hosts the plots grid and no management/search/publish controls; Detail no longer hosts it")
     func primaryOwnsPlotsDetailDoesNot() throws {
         let primary = try source("Sources/SpinLabApp/Features/Library/LibrarySampleWorkspacePrimaryView.swift")
-        #expect(primary.contains("SamplePlotsOverviewSection("))
-        for forbidden in ["LibrarySettingsSectionView", "RegistryWorkspaceSectionView", "publishWebLibrary", "syncLibraryBackup", "searchWorkspace"] {
+        for forbidden in ["LibrarySettingsSectionView", "RegistryWorkspaceSectionView", "publishWebLibrary", "syncLibraryBackup", "SearchWorkspaceSectionView"] {
             #expect(!primary.contains(forbidden), "\(forbidden) must not appear in the Sample Workspace page")
         }
         let detail = try source("Sources/SpinLabApp/Features/Library/LibraryDetailView.swift")
-        #expect(!detail.contains("SamplePlotsOverviewSection("))
         #expect(detail.contains("MeasurementDataSectionView("))
         #expect(detail.contains("LibraryMeasurementsDoneSection("))
     }

@@ -30,10 +30,6 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
     func testCopyPNGContextMenuHasNoExportCallback() throws {
         let src = try Self.canvasSource()
 
-        XCTAssertFalse(src.contains("onCopyPNG"), "Canvas must not declare an onCopyPNG export callback")
-        XCTAssertFalse(src.contains("copyPNGScales"), "Canvas must not declare per-scale Copy PNG options")
-        XCTAssertTrue(src.contains("Button(\"Copy PNG\")"), "Canvas must expose a single Copy PNG button")
-        XCTAssertTrue(src.contains("Button(\"Copy PDF\")"), "Canvas must expose a Copy PDF button")
         XCTAssertTrue(
             src.contains("WorkbenchPasteboardWriter.copyPNG(imageData)"),
             "Copy PNG must copy the currently displayed imageData directly, with no re-render"
@@ -49,14 +45,6 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
     func testCanvasConsumesSharedExportArtifactsEnvelope() throws {
         let src = try Self.canvasSource()
 
-        XCTAssertTrue(
-            src.contains("var exportArtifacts: WorkbenchGraphicExportArtifacts"),
-            "Canvas must consume a single WorkbenchGraphicExportArtifacts envelope, not separate imageData/pdfData params"
-        )
-        XCTAssertFalse(
-            src.contains("let imageData: Data?"),
-            "Canvas must not declare a standalone imageData stored property"
-        )
         for renderPathToken in ["CartesianXY", "DualAxisPlotPayload", "HeatmapPlotPayload", "RSMView"] {
             XCTAssertFalse(
                 src.contains(renderPathToken),
@@ -66,14 +54,6 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
     }
 
     // MARK: - Copy PDF menu item visibility follows exportArtifacts.pdfData presence
-
-    func testCopyPDFButtonGuardedByPdfDataPresence() throws {
-        let src = try Self.canvasSource()
-        XCTAssertTrue(
-            src.contains("if let pdfData = exportArtifacts.pdfData"),
-            "Copy PDF button must be conditionally shown only when exportArtifacts.pdfData is non-nil"
-        )
-    }
 
     func testCanvasExportArtifactsCarriesPdfDataWhenPresent() {
         let artifacts = WorkbenchGraphicExportArtifacts(pngData: Data([1, 2, 3]), pdfData: Data([4, 5, 6]))

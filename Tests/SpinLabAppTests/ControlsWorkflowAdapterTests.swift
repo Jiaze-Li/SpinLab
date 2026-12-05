@@ -117,43 +117,6 @@ struct ControlsWorkflowAdapterTests {
         }
     }
 
-    @Test("No Clear Plot or analysis action is placed inside the Controls Surface")
-    func clearPlotStaysInResultShell() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let dir = root.appendingPathComponent("Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface")
-        let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
-        #expect(!files.isEmpty)
-        for file in files {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(!source.contains("clearPlot"), "\(file.lastPathComponent)")
-            #expect(!source.contains("Clear Plot"), "\(file.lastPathComponent)")
-        }
-    }
-
-    @Test("Controls code keeps the minimum font rule: no .caption2 and no bare .caption")
-    func minimumFontRule() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/SpinLabApp")
-        var offenders: [String] = []
-        let scopes = ["Workbench/Modules/PlotSystem/ControlsSurface", "Workbench/Modules/PlotSystem/Controls"]
-        let adapterFiles = ["AHESpecificPlotControls", "IVSpecificPlotControls", "XYRotationSpecificControls",
-                            "ThreeOmegaSpecificControls", "RSMSpecificControls", "AFMPlotControls",
-                            "WorkbenchStandardControlsAdapter", "WorkbenchHeatmapControlsAdapter"]
-        var urls: [URL] = []
-        for scope in scopes {
-            let e = FileManager.default.enumerator(at: root.appendingPathComponent(scope), includingPropertiesForKeys: nil)
-            while let url = e?.nextObject() as? URL { if url.pathExtension == "swift" { urls.append(url) } }
-        }
-        for name in adapterFiles { urls.append(root.appendingPathComponent("Features/Workbench/\(name).swift")) }
-        for url in urls {
-            let source = try String(contentsOf: url, encoding: .utf8)
-            let code = source.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
-            if code.contains(".caption2") { offenders.append("\(url.lastPathComponent): .caption2") }
-            if code.contains(".font(.caption)") { offenders.append("\(url.lastPathComponent): .font(.caption)") }
-        }
-        #expect(offenders.isEmpty, "\(offenders)")
-    }
-
     // MARK: Common Title Template (CS-9, CS-9a)
 
     private func hit(sample: String = "PN31|b|STO|111", temperature: String? = nil) -> WorkflowMeasurementSearchHit {
@@ -259,4 +222,29 @@ struct ControlsWorkflowAdapterTests {
 
 private enum DualAxisAxisRangeOverrideFixture {
     static var some: DualAxisAxisRangeOverride? { DualAxisAxisRangeOverride(xMin: 1, xMax: 2) }
+}
+
+/// View wiring that behaviour tests cannot reach without UI automation: the adapter tests pass
+/// constant bindings, so only the workflow views decide what the shared controls receive.
+@Suite("Controls adapters — workflow view wiring (source)")
+struct ControlsWorkflowViewWiringTests {
+    private func view(_ name: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Features/Workbench/\(name).swift"), encoding: .utf8)
+    }
+
+    @Test("Every workflow view binds the shared plot defaults")
+    func viewsBindGlobalPlotDefaults() throws {
+        for name in ["AHE", "IV", "RT", "XYRotation", "ThreeOmega", "RSM", "AFM"] {
+            #expect(try view("\(name)WorkspaceView").contains("globalPlotDefaults: $workbench.globalPlotDefaults"), "\(name)")
+        }
+    }
+
+    @Test("Multi-tab workflow views bind the active tab")
+    func multiTabViewsBindActiveTab() throws {
+        for name in ["IV", "XYRotation", "ThreeOmega"] {
+            #expect(try view("\(name)WorkspaceView").contains("activeTab: $store.tabs.activeTab"), "\(name)")
+        }
+    }
 }

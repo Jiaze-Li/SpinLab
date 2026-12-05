@@ -106,19 +106,6 @@ struct SharedPlotTickCountControlsTests {
         #expect(SharedPlotTickCountControls.tickRange.lowerBound == PlotTickConfiguration.validRange.lowerBound)
         #expect(SharedPlotTickCountControls.tickRange.upperBound == PlotTickConfiguration.validRange.upperBound)
     }
-
-    // Test B10: Control has no Heatmap-specific naming/ownership
-    @Test("B10. SharedPlotTickCountControls has no Heatmap-specific naming in source")
-    func controlHasNoHeatmapSpecificNaming() throws {
-        let src = try String(contentsOfFile: #filePath.replacingOccurrences(
-            of: "Tests/SpinLabAppTests/PlotTickConfigurationTests.swift",
-            with: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotTickCountControls.swift"
-        ), encoding: .utf8)
-        #expect(!src.contains("Heatmap"),
-                "SharedPlotTickCountControls must not contain Heatmap-specific naming")
-        #expect(!src.contains("RSM"),
-                "SharedPlotTickCountControls must not be RSM-specific")
-    }
 }
 
 // MARK: - Suite D: XY WorkbenchChartStyle integration
@@ -203,56 +190,35 @@ struct PlotTickConfigurationArchitectureTests {
         ), encoding: .utf8)
     }
 
-    // Test E23: PlotTickConfiguration is in shared Plot module group (not Heatmap, not XY-specific)
-    @Test("E23. PlotTickConfiguration.swift exists in shared Plot module group")
-    func plotTickConfigurationExistsInSharedModule() throws {
-        let src = try source(at: "Sources/SpinLabApp/Workbench/V3/PlotTickConfiguration.swift")
-        #expect(src.contains("struct PlotTickConfiguration"))
-        #expect(!src.contains("import RSM"), "PlotTickConfiguration must not depend on RSM")
-        #expect(!src.contains("HeatmapGrid"), "PlotTickConfiguration must not depend on Heatmap types")
-    }
-
     // Test E24: HeatmapTabRenderState uses PlotTickConfiguration as primary storage
-    @Test("E24. HeatmapTabRenderState uses PlotTickConfiguration")
+    @Test("E24. HeatmapTabRenderState clamps tick counts through PlotTickConfiguration")
     func heatmapTabRenderStateUsesPlotTickConfiguration() throws {
-        let src = try source(at: "Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapTabRenderState.swift")
-        #expect(src.contains("tickConfiguration: PlotTickConfiguration"),
-                "HeatmapTabRenderState must declare tickConfiguration as PlotTickConfiguration")
-        #expect(src.contains("PlotTickConfiguration.clamp") || src.contains("PlotTickConfiguration.defaultValue"),
-                "HeatmapTabRenderState must use PlotTickConfiguration clamping or default")
-    }
-
-    // Test E25: WorkbenchChartStyle/XY path uses or maps through PlotTickConfiguration
-    @Test("E25. WorkbenchChartStyle maps to PlotTickConfiguration")
-    func workbenchChartStyleMapsToPlotTickConfiguration() throws {
-        let src = try source(at: "Sources/SpinLabApp/Workbench/V3/WorkbenchChartStyle.swift")
-        #expect(src.contains("PlotTickConfiguration"),
-                "WorkbenchChartStyle must reference PlotTickConfiguration")
-        #expect(src.contains("tickConfiguration"),
-                "WorkbenchChartStyle must expose or use a tickConfiguration property")
+        var state = HeatmapTabRenderState(xTickCount: 100, yTickCount: 0)
+        #expect(state.tickConfiguration == PlotTickConfiguration(xTargetCount: 20, yTargetCount: 2))
+        state.xTickCount = 0
+        state.yTickCount = 100
+        #expect(state.xTickCount == 2 && state.yTickCount == 20)
     }
 
     // Test E26: RSMWorkspaceStore uses PlotTickConfiguration.clamp, not its own tick logic
-    @Test("E26. RSMWorkspaceStore delegates tick clamping to PlotTickConfiguration")
+    @MainActor
+    @Test("E26. RSMWorkspaceStore clamps tick count edits")
     func rsmWorkspaceStoreUsesPlotTickConfigurationClamp() throws {
-        let src = try source(at: "Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift")
-        #expect(src.contains("PlotTickConfiguration.clamp"),
-                "RSMWorkspaceStore must use PlotTickConfiguration.clamp for tick count clamping")
-        #expect(!src.contains("max(2, min(20"),
-                "RSMWorkspaceStore must not contain hardcoded tick clamping logic after migration")
+        let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
+        store.updateHeatmapXTickCount(100)
+        store.updateHeatmapYTickCount(0)
+        #expect(store.heatmapDisplayState.xTickCount == 20)
+        #expect(store.heatmapDisplayState.yTickCount == 2)
     }
 
     // Test E27: Heatmap and XY renderers are not merged
-    @Test("E27. HeatmapRenderer and WorkbenchChartRenderer remain separate files")
+    @Test("E27. Heatmap and XY render paths do not depend on each other")
     func heatmapAndXYRenderersAreNotMerged() throws {
         let heatmapSrc = try source(at: "Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapRenderer.swift")
         let xySrc = try source(at: "Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift")
+        let tickSrc = try source(at: "Sources/SpinLabApp/Workbench/V3/PlotTickConfiguration.swift")
 
-        // Each renderer defines its own type — neither has been removed or merged
-        #expect(heatmapSrc.contains("struct HeatmapRenderer"),
-                "HeatmapRenderer.swift must still define struct HeatmapRenderer")
-        #expect(xySrc.contains("struct WorkbenchChartRenderer"),
-                "WorkbenchChartRenderer.swift must still define struct WorkbenchChartRenderer")
+        #expect(!tickSrc.contains("HeatmapGrid"), "PlotTickConfiguration must not depend on Heatmap types")
         // XY renderer does not call into HeatmapGrid or HeatmapPlotLayout
         #expect(!xySrc.contains("HeatmapGrid"),
                 "WorkbenchChartRenderer must not depend on HeatmapGrid")

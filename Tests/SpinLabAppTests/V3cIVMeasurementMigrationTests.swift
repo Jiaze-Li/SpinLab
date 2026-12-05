@@ -9,14 +9,6 @@ import Foundation
 @Suite("Phase 3c IV LoadedMeasurement Migration")
 struct V3cIVMeasurementMigrationTests {
 
-    private static let projectRoot: URL = {
-        let thisFile = URL(fileURLWithPath: #filePath)
-        return thisFile
-            .deletingLastPathComponent()  // SpinLabAppTests/
-            .deletingLastPathComponent()  // Tests/
-            .deletingLastPathComponent()  // project root
-    }()
-
     private func ivXFixtureURL() throws -> URL {
         try #require(
             Bundle.module.url(forResource: "iv_x_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV"),
@@ -83,65 +75,5 @@ struct V3cIVMeasurementMigrationTests {
         #expect(abs(IVCurrentBasis.rms.scaleFactor - 1000.0 / sqrt(2.0)) < 1e-12)
         #expect(IVCurrentBasis.peak.displayName == "Peak")
         #expect(IVCurrentBasis.rms.displayName == "RMS")
-    }
-
-    // MARK: J — no duplicate IV raw-file parser remains
-
-    @Test("J: LoadedMeasurement/MeasurementColumn are defined in Domain/Measurement")
-    func domainTypesLiveInDomain() throws {
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Measurement", isDirectory: true)
-        let loadedMeasurement = try swiftFilesContaining(pattern: "struct LoadedMeasurement", under: domainDir)
-        #expect(!loadedMeasurement.isEmpty,
-                "LoadedMeasurement must be defined in Sources/SpinLabApp/Domain/Measurement/")
-        let measurementColumn = try swiftFilesContaining(pattern: "struct MeasurementColumn", under: domainDir)
-        #expect(!measurementColumn.isEmpty,
-                "MeasurementColumn must be defined in Sources/SpinLabApp/Domain/Measurement/")
-    }
-
-    @Test("J: raw file I/O for the Zurich LVM grammar occurs only in ZurichLVMLoader")
-    func rawFileIOOnlyInSharedLoader() throws {
-        let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
-        let ioSites = try swiftFilesContaining(pattern: "String(contentsOf:", under: useCasesDir)
-        #expect(!ioSites.contains("IVLVMParser.swift"),
-                "IVLVMParser must no longer perform raw file I/O directly — found String(contentsOf:) in it")
-        #expect(ioSites.contains("ZurichLVMLoader.swift"),
-                "ZurichLVMLoader must own raw file I/O for the shared Zurich LVM grammar")
-    }
-
-    @Test("J: no second Tableau-marker scan exists for IV")
-    func noDuplicateTableauScanForIV() throws {
-        // IVLVMParser legitimately keeps a `marker: String = "Tableau:"` default it threads
-        // through to ZurichLVMLoader (API compatibility) — that is configuration, not detection
-        // logic. What must NOT exist a second time is the actual scan: iterating lines looking
-        // for `hasPrefix(marker)` / the numeric-first-field fallback scan.
-        let ivParserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/IVLVMParser.swift")
-        let contents = try String(contentsOf: ivParserURL, encoding: .utf8)
-        #expect(!contents.contains("hasPrefix(marker)"),
-                "IVLVMParser must not re-implement Tableau-marker scanning — that belongs to ZurichLVMLoader only")
-        #expect(!contents.contains("String(contentsOf:"),
-                "IVLVMParser must not open the raw file itself — that belongs to ZurichLVMLoader only")
-
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
-        let loaderContents = try String(contentsOf: loaderURL, encoding: .utf8)
-        #expect(loaderContents.contains("hasPrefix(marker)"),
-                "ZurichLVMLoader must own the single Tableau-marker detection for this grammar")
-    }
-
-    @Test("J: IV workflow layer may depend on LoadedMeasurement")
-    func ivWorkflowMayDependOnLoadedMeasurement() throws {
-        let ivParserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/IVLVMParser.swift")
-        let contents = try String(contentsOf: ivParserURL, encoding: .utf8)
-        #expect(contents.contains("LoadedMeasurement"),
-                "IVLVMParser is expected to consume LoadedMeasurement from the shared loader")
-    }
-
-    // MARK: - Helpers
-
-    private func swiftFilesContaining(pattern: String, under dir: URL) throws -> [String] {
-        try swiftFileNames(containing: pattern, under: dir)
     }
 }

@@ -23,20 +23,6 @@ struct AppWorkspaceShellContractTests {
         try String(contentsOf: repoRoot().appendingPathComponent(relativePath), encoding: .utf8)
     }
 
-    private func allSwiftFiles() throws -> [URL] {
-        try requiredSwiftFiles(under: repoRoot().appendingPathComponent("Sources/SpinLabApp"))
-    }
-
-    // INV-1: no obsolete NSViewRepresentable/NSSplitView workspace primitive remains anywhere.
-    @Test("AppWorkspaceSplitView / AppOwnedWorkspaceSplitView no longer exist in the tree")
-    func obsoleteAppKitSplitPrimitiveIsGone() throws {
-        for file in try allSwiftFiles() {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(!source.contains("struct AppWorkspaceSplitView"), "\(file.lastPathComponent) must not reintroduce AppWorkspaceSplitView")
-            #expect(!source.contains("class AppOwnedWorkspaceSplitView"), "\(file.lastPathComponent) must not reintroduce AppOwnedWorkspaceSplitView")
-        }
-    }
-
     // INV-2: no NSHostingView is constructed for Navigation/Primary/Detail workspace pane
     // content specifically (the UI/ directory that owns app-wide workspace rendering).
     // Other NSViewRepresentable/NSHostingView usage elsewhere in the app — e.g. plot canvas
@@ -48,15 +34,6 @@ struct AppWorkspaceShellContractTests {
             let source = try loadSource("Sources/SpinLabApp/UI/\(filename)")
             #expect(!source.contains("NSHostingView("), "\(filename) must not construct an NSHostingView for pane content")
         }
-    }
-
-    // INV-3: AppWorkspaceShell is the sole workspace geometry owner — GeometryReader-based.
-    @Test("AppWorkspaceShell owns workspace geometry via GeometryReader + WorkspaceLayoutState")
-    func shellOwnsGeometryDirectly() throws {
-        let source = try loadSource("Sources/SpinLabApp/UI/AppWorkspaceShell.swift")
-        #expect(source.contains("GeometryReader"))
-        #expect(source.contains("@State private var layoutState = WorkspaceLayoutState()"))
-        #expect(source.contains("WorkspaceDivider()"))
     }
 
     // INV-4: live drag preview never persists — WorkspaceLayoutState is only mutated via
@@ -73,16 +50,5 @@ struct AppWorkspaceShellContractTests {
         // onEnded per gesture (two gestures => two commit call sites).
         #expect(source.components(separatedBy: "commitLeftWidth(").count - 1 == 1)
         #expect(source.components(separatedBy: "commitRightWidth(").count - 1 == 1)
-    }
-
-    // INV-5: RootSplitView's SpinLabAppState environment injection sits above AppWorkspaceShell,
-    // and pane content (AppPrimaryContent/AppDetailContent) reads @Environment directly —
-    // both must be reachable in the *same* SwiftUI tree for this to work at runtime.
-    @Test("Pane content reads @Environment(SpinLabAppState.self) directly, not via a manually-bridged value")
-    func paneContentUsesRealEnvironment() throws {
-        let primary = try loadSource("Sources/SpinLabApp/App/AppPrimaryContent.swift")
-        let detail = try loadSource("Sources/SpinLabApp/App/AppDetailContent.swift")
-        #expect(primary.contains("@Environment(SpinLabAppState.self) private var appState"))
-        #expect(detail.contains("@Environment(SpinLabAppState.self) private var appState"))
     }
 }

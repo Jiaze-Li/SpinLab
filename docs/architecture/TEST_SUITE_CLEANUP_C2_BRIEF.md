@@ -13,6 +13,22 @@ Review the approximately 208 source-text test declarations from [the lifecycle a
 - Where a material behavior lacks adequate real coverage, rewrite to a direct production-path assertion or extend existing tests. Do not replace a source-text check with another local imitation or a tautology. Do not add production APIs, a new test framework, generalized AST/source scanning infrastructure, or costly UI automation solely to replace these tests. Keep uncertain meaningful checks if replacement is disproportionate; record the limitation. Escalate only material unresolved scientific, data-safety or product-architecture decisions.
 - Use existing SourceScan and other existing helpers if appropriate. Preserve failure visibility (missing/unreadable required source, empty scans, conditional assertions). Check current CI filters, selectors and trigger paths before removing/renaming suites or files; make only necessary associated adjustments, preserving B5's fail-closed behavior and required checks. No weakening CI or product semantics to make tests pass.
 
+## Deletion rules (owner confirmed, 2026-12-05)
+These widen the earlier owner scale for this batch. Where cheaper, prefer removing a low-value check over rewriting it into a more expensive test.
+
+| What the test actually protects | Disposition |
+|---|---|
+| Icons, wording, non-critical styling, concrete code spelling | May retire |
+| Non-critical UI problem that is both easy to notice and easy to fix | May retire |
+| Core feature entry points, wiring of important actions | Keep or merge |
+| Data, scientific results, save/restore | Keep or rewrite |
+| Architecture constraints still in force | Keep or merge |
+
+1. Judge by what is protected, not by what the assertion looks like. When several rows apply, use the stricter one. Visibility alone never justifies removal; weigh how important the function is.
+2. No expensive rewrites for low-value protection. Rewrite into a behavior test only when important protection lacks effective coverage and existing means can test it cheaply.
+3. Important but hard to rewrite (would need UI automation or a new test-only API): keep as is and record the limitation. A check that can no longer fail (for example it searches for a renamed symbol) is not protection: point it at the current subject or treat it as ineffective.
+4. The agent judges "core" and "important": whether import, analysis, plotting, saving, export or publishing can still be completed, or a mistake could lose data. Keep when in doubt. Record removal rationale and protection given up per group; no per-test owner approval.
+
 ## Evidence and acceptance
 Use a compact batch ledger in the existing PR record: current source-test inventory and dispositions (retire/merge/rewrite/keep/defer), grouped rationale with concrete surviving test or contract references for removals, distinct invariants retained, and before/after declarations and test-source LOC. Group common rationale rather than write repetitive individual reports. For important regressions where evidence is uncertain, use targeted negative/mutation checks where practical or explain the alternative evidence; no mandatory mutation of every deletion. Normal independent batch review of the candidate changes/evidence under existing project rules, not a new approval gate.
 

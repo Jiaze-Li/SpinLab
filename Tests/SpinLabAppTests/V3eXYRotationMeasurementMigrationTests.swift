@@ -233,29 +233,6 @@ struct V3eXYRotationMeasurementMigrationTests {
 
     // MARK: J — no active XY-specific raw LVM parser remains
 
-    @Test("J: raw file I/O for the Zurich LVM grammar occurs only in ZurichLVMLoader (XY Rotation)")
-    func rawFileIOOnlyInSharedLoaderForXYRotation() throws {
-        let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
-        let ioSites = try _swiftFilesContaining(pattern: "String(contentsOf:", under: useCasesDir)
-        #expect(!ioSites.contains("XYRotationLVMParser.swift"),
-                "XYRotationLVMParser must no longer perform raw file I/O directly — found String(contentsOf:) in it")
-        #expect(ioSites.contains("ZurichLVMLoader.swift"),
-                "ZurichLVMLoader must own raw file I/O for the shared Zurich LVM grammar")
-    }
-
-    @Test("J: no second Tableau-marker scan exists for XY Rotation")
-    func noDuplicateTableauScanForXYRotation() throws {
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/XYRotationLVMParser.swift")
-        let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(!contents.contains("hasPrefix(marker)"),
-                "XYRotationLVMParser must not re-implement Tableau-marker scanning — that belongs to ZurichLVMLoader only")
-        #expect(!contents.contains("String(contentsOf:"),
-                "XYRotationLVMParser must not open the raw file itself — that belongs to ZurichLVMLoader only")
-        #expect(!contents.contains(".components(separatedBy: \"\\t\")"),
-                "XYRotationLVMParser must not re-implement tab splitting — that belongs to ZurichLVMLoader only")
-    }
-
     @Test("J: ZurichLVMLoader stays workflow-agnostic (no IV/ThreeOmega/XYRotation types, no shift/phi)")
     func genericLoaderHasNoWorkflowDependency() throws {
         let loaderURL = Self.projectRoot
@@ -270,15 +247,6 @@ struct V3eXYRotationMeasurementMigrationTests {
         // shift/phi ownership must never migrate into the shared loader.
         #expect(!contents.lowercased().contains("shift"))
         #expect(!contents.lowercased().contains("phi"))
-    }
-
-    @Test("J: XY Rotation workflow layer depends on LoadedMeasurement")
-    func xyRotationWorkflowDependsOnLoadedMeasurement() throws {
-        let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/XYRotationLVMParser.swift")
-        let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(contents.contains("LoadedMeasurement"),
-                "XYRotationLVMParser is expected to consume LoadedMeasurement from the shared loader")
     }
 
     @Test("J: I_rms derivation no longer lives in ZurichLVMLoader")
@@ -313,5 +281,21 @@ struct V3eXYRotationMeasurementMigrationTests {
 
     private func _swiftFilesContaining(pattern: String, under dir: URL) throws -> [String] {
         try swiftFileNames(containing: pattern, under: dir).sorted()
+    }
+}
+
+/// IV, 3ω and XY Rotation parsers leave raw file reading and Tableau grammar to the shared loader.
+@Suite("Zurich LVM parsers delegate raw reading")
+struct ZurichLVMParserDelegationTests {
+    @Test("Workflow parsers do no raw file I/O or Tableau splitting")
+    func parsersDelegateRawReading() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        // Each file is read by name, so a rename fails instead of passing vacuously.
+        for name in ["IVLVMParser", "ThreeOmegaLVMParser", "XYRotationLVMParser"] {
+            let source = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/UseCases/\(name).swift"), encoding: .utf8)
+            #expect(!source.contains("String(contentsOf"), "\(name)")
+            #expect(!source.contains(".components(separatedBy: \"\\t\")"), "\(name)")
+        }
     }
 }

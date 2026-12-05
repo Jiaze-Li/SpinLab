@@ -244,39 +244,14 @@ struct V3fPPMSDATLoaderMigrationTests {
     @Test("K: raw PPMS file I/O occurs only in PPMSDATLoader")
     func rawFileIOOnlyInSharedLoader() throws {
         let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
-        let ioSites = try swiftFilesContaining(pattern: "String(contentsOf:", under: useCasesDir)
-        #expect(!ioSites.contains("AHEDataParser.swift"),
-                "AHEDataParser must no longer perform raw file I/O directly — it must delegate to PPMSDATLoader")
-        #expect(!ioSites.contains("AHEAxisDetector.swift"),
-                "AHEAxisDetector must not perform raw file I/O")
-        #expect(!ioSites.contains("IngestAHESelectionsUseCase.swift"),
-                "IngestAHESelectionsUseCase must not perform raw file I/O")
-        #expect(ioSites.contains("PPMSDATLoader.swift"),
+        // Each consumer is read by name, so a rename fails instead of passing vacuously.
+        for name in ["AHEAxisDetector", "IngestAHESelectionsUseCase", "RTPPMSDatParser",
+                     "XYRotationDATParser", "AnalyzeRTWorkflowUseCase"] {
+            let source = try String(contentsOf: useCasesDir.appendingPathComponent("\(name).swift"), encoding: .utf8)
+            #expect(!source.contains("String(contentsOf:"), "\(name) must not perform raw file I/O")
+        }
+        #expect(try swiftFilesContaining(pattern: "String(contentsOf:", under: useCasesDir).contains("PPMSDATLoader.swift"),
                 "PPMSDATLoader must own raw file I/O for the shared PPMS .dat grammar")
-    }
-
-    @Test("K: PPMSDATLoader owns the single [Header]/[Data] detection for this grammar")
-    func loaderOwnsHeaderDetection() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/PPMSDATLoader.swift")
-        let loaderContents = try String(contentsOf: loaderURL, encoding: .utf8)
-        #expect(loaderContents.contains("firstIndex(of: \"[Data]\")"),
-                "PPMSDATLoader must own the single [Header]/[Data] detection for this grammar")
-    }
-
-    // Phase 3h: AHEDataParser/PPMSParsedFile were the pre-Phase-3f compatibility shim, kept alive
-    // only for XYRotationDATParser. Once XY Rotation migrated (Phase 3h) to call PPMSDATLoader
-    // directly, both types became dead and were deleted. This guards against reintroduction.
-    @Test("K: AHEDataParser/PPMSParsedFile compatibility shim was removed, not reintroduced")
-    func aheDataParserCompatibilityShimRemoved() throws {
-        let adapterURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/AHEDataParser.swift")
-        let structURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PPMSParsedFile.swift")
-        #expect(!FileManager.default.fileExists(atPath: adapterURL.path),
-                "AHEDataParser.swift must not be reintroduced — all PPMS DAT consumers call PPMSDATLoader directly")
-        #expect(!FileManager.default.fileExists(atPath: structURL.path),
-                "PPMSParsedFile.swift must not be reintroduced — RawTable/LoadedMeasurement replace its role")
     }
 
     @Test("K: PPMSDATLoader does not depend on AHE/RT/XYRotation workflow types")
@@ -284,9 +259,11 @@ struct V3fPPMSDATLoaderMigrationTests {
         let loaderURL = Self.projectRoot
             .appendingPathComponent("Sources/SpinLabApp/UseCases/PPMSDATLoader.swift")
         let contents = try String(contentsOf: loaderURL, encoding: .utf8)
-        let forbidden = ["AHEAxisDetector", "AHEDataParser", "IngestAHESelectionsUseCase",
-                          "AHEIngestionResult", "RTPPMSDatParser", "XYRotationDATParser",
-                          "XYRotationAngleSweep"]
+        // "Rxx"/"Rxy" appear in the loader's own doc comments, so only concrete references are listed.
+        let forbidden = ["AHEAxisDetector", "IngestAHESelectionsUseCase", "AHEIngestionResult",
+                          "RTPPMSDatParser", "AnalyzeRTWorkflowUseCase", "RTAnalysisResult",
+                          "bridgeIndex(forChannel", "XYRotationDATParser", "XYRotationAngleSweep",
+                          "IngestXYRotationSelectionsUseCase"]
         for name in forbidden {
             #expect(!contents.contains(name),
                     "PPMSDATLoader must not reference \(name) — it is a shared, format-only loader")
@@ -302,15 +279,6 @@ struct V3fPPMSDATLoaderMigrationTests {
                 "PPMSDATLoader must not convert units — it only tags the source unit")
         #expect(!contents.contains("TemperatureUnitConverter"),
                 "PPMSDATLoader must not convert units — it only tags the source unit")
-    }
-
-    @Test("K: AHE workflow layer may depend on LoadedMeasurement")
-    func aheWorkflowMayDependOnLoadedMeasurement() throws {
-        let detectorURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/AHEAxisDetector.swift")
-        let contents = try String(contentsOf: detectorURL, encoding: .utf8)
-        #expect(contents.contains("LoadedMeasurement"),
-                "AHEAxisDetector is expected to consume LoadedMeasurement from the shared loader")
     }
 
     // MARK: - Helpers

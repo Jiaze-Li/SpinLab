@@ -63,14 +63,4 @@ struct LibraryHoverPreviewAndDividerCursorTests {
         #expect(view.window === window)
         #expect(ResizeCursorRectView.cursor == NSCursor.resizeLeftRight)
     }
-
-    @Test("the divider no longer pairs NSCursor push/pop")
-    func noPushPop() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/UI/WorkspaceDivider.swift"), encoding: .utf8)
-        #expect(!source.contains(".push()"))
-        #expect(!source.contains("NSCursor.pop"))
-        #expect(source.contains("static let thickness: CGFloat = 9"))
-    }
 }

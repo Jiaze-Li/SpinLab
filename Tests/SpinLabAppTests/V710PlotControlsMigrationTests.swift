@@ -24,13 +24,6 @@ import Testing
 ///   5. WorkbenchPlotLayout.compute uses the display (renamed) label when
 ///      measuring legend row widths, so the drag-preview box geometry is
 ///      correct for renamed series.
-///
-///   6. WorkbenchPlotCanvas source no longer contains the removed inline-edit
-///      callbacks (onEditTitle, onEditXLabel, onEditYLabel, onEditLegendLabel,
-///      onFontSizeChange, onStyleOverrideChange).
-///
-///   7. Font size and tick density controls are present in
-///      WorkbenchPlotControlsPanel source, not only in WorkbenchPlotCanvas.
 
 // MARK: - Helpers
 
@@ -739,82 +732,6 @@ struct V710LegendLayoutWidthTests {
     }
 }
 
-// MARK: - Suite 5: Canvas source-level structural guards
-
-@Suite("V7.10 Canvas structural guards")
-struct V710CanvasStructuralGuards {
-
-    private func canvasSource() throws -> String {
-        let base = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let url = base.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift"
-        )
-        return try String(contentsOf: url, encoding: .utf8)
-    }
-
-    @Test("Canvas no longer declares onEditTitle callback")
-    func canvasLacksOnEditTitle() throws {
-        let src = try canvasSource()
-        #expect(!src.contains("onEditTitle"),
-                "onEditTitle must be removed from WorkbenchPlotCanvas — editing moved to Plot Controls")
-    }
-
-    @Test("Canvas no longer declares onEditXLabel or onEditYLabel")
-    func canvasLacksAxisLabelCallbacks() throws {
-        let src = try canvasSource()
-        #expect(!src.contains("onEditXLabel"),
-                "onEditXLabel must be removed from WorkbenchPlotCanvas")
-        #expect(!src.contains("onEditYLabel"),
-                "onEditYLabel must be removed from WorkbenchPlotCanvas")
-    }
-
-    @Test("Canvas no longer declares onEditLegendLabel callback")
-    func canvasLacksOnEditLegendLabel() throws {
-        let src = try canvasSource()
-        #expect(!src.contains("onEditLegendLabel"),
-                "onEditLegendLabel must be removed from WorkbenchPlotCanvas — legend rename moved to SeriesOrderPanel chips")
-    }
-
-    @Test("Canvas no longer declares onFontSizeChange callback")
-    func canvasLacksOnFontSizeChange() throws {
-        let src = try canvasSource()
-        #expect(!src.contains("onFontSizeChange"),
-                "onFontSizeChange must be removed from WorkbenchPlotCanvas — font size controls moved to Plot Controls panel")
-    }
-
-    @Test("Canvas no longer declares onStyleOverrideChange callback")
-    func canvasLacksOnStyleOverrideChange() throws {
-        let src = try canvasSource()
-        #expect(!src.contains("onStyleOverrideChange"),
-                "onStyleOverrideChange must be removed from WorkbenchPlotCanvas — tick density controls moved to Plot Controls panel")
-    }
-
-    @Test("Canvas still declares onLegendDrag (kept in canvas)")
-    func canvasRetainsOnLegendDrag() throws {
-        let src = try canvasSource()
-        #expect(src.contains("onLegendDrag"),
-                "onLegendDrag must remain in WorkbenchPlotCanvas")
-    }
-
-    @Test("Canvas still declares onTogglePointLabelVisibility (kept in canvas)")
-    func canvasRetainsPointDotToggle() throws {
-        let src = try canvasSource()
-        #expect(src.contains("onTogglePointLabelVisibility"),
-                "onTogglePointLabelVisibility must remain in WorkbenchPlotCanvas")
-    }
-
-    @Test("Canvas still declares a Copy PNG context menu action (kept in canvas)")
-    func canvasRetainsCopyPNG() throws {
-        let src = try canvasSource()
-        #expect(src.contains("Copy PNG"),
-                "Copy PNG action must remain in WorkbenchPlotCanvas")
-    }
-
-}
-
 // MARK: - Suite 6: Label display semantics + series order mechanisms
 
 @Suite("V7.10 Label display and order mechanisms")
@@ -919,40 +836,6 @@ struct V710LabelDisplayAndOrderTests {
         #expect(src.contains(".dropDestination("), "chip must use .dropDestination to accept drops")
         #expect(src.contains("arrow.up"), "chip must retain arrow.up button as fallback reorder")
         #expect(src.contains("arrow.down"), "chip must retain arrow.down button as fallback reorder")
-    }
-
-    @Test("Rename button uses square.and.pencil, not bare pencil icon")
-    func renameIconUsesSquareAndPencil() throws {
-        let base = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let url = base.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderPanel.swift"
-        )
-        let src = try String(contentsOf: url, encoding: .utf8)
-        #expect(src.contains("\"square.and.pencil\""),
-                "rename button must use square.and.pencil for clarity")
-        #expect(!src.contains("\"pencil\""),
-                "bare pencil icon must be replaced by square.and.pencil")
-    }
-
-    @Test("WorkbenchSeriesOrderPanel declares drop indicator state")
-    func seriesOrderPanelHasDropIndicatorState() throws {
-        let base = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let url = base.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderPanel.swift"
-        )
-        let src = try String(contentsOf: url, encoding: .utf8)
-        #expect(src.contains("dragTargetKey"),
-                "panel must declare dragTargetKey state for the drop indicator")
-        #expect(src.contains("dropIsRight"),
-                "panel must declare dropIsRight state to track indicator side")
-        #expect(src.contains("Color.accentColor"),
-                "panel must render the drop indicator using accentColor (blue)")
     }
 }
 
@@ -1075,71 +958,4 @@ struct V710LabelOverrideFieldSyncTests {
         #expect(commits == ["Workflow Default"],
                 "whitespace-only field must commit the workflow default, not whitespace")
     }
-}
-
-// MARK: - Suite 7: UI density and typography guards
-
-/// Guards against regression of font sizes below 12pt in Plot Controls UI files.
-/// Checks source text directly so violations are caught at commit time without running the app.
-@Suite("V7.10 UI density and typography guards")
-struct V710UIDensityGuards {
-
-    private func sourceURL(for filename: String) -> URL {
-        let targetPath: String
-        switch filename {
-        case "WorkbenchSeriesOrderPanel.swift":
-            targetPath = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderPanel.swift"
-        default:
-            targetPath = "Sources/SpinLabApp/Features/Workbench/\(filename)"
-        }
-        return URL(fileURLWithPath: #filePath.replacingOccurrences(
-            of: "Tests/SpinLabAppTests/V710PlotControlsMigrationTests.swift",
-            with: targetPath
-        ))
-    }
-
-    // MARK: caption2 absent
-
-    @Test("WorkbenchSeriesOrderPanel contains no .caption2 font references")
-    func seriesOrderPanelNoCaption2() throws {
-        let src = try String(contentsOf: sourceURL(for: "WorkbenchSeriesOrderPanel.swift"), encoding: .utf8)
-        #expect(!src.contains(".caption2"),
-                "WorkbenchSeriesOrderPanel must not use .caption2 — minimum font is .caption (≥12pt)")
-    }
-
-    // MARK: Sub-12pt system sizes absent
-
-    @Test("WorkbenchSeriesOrderPanel contains no system icon font smaller than 12pt")
-    func seriesOrderPanelNoSmallSystemFont() throws {
-        let src = try String(contentsOf: sourceURL(for: "WorkbenchSeriesOrderPanel.swift"), encoding: .utf8)
-        #expect(!src.contains("system(size: 9"),
-                "icon size 9pt is below minimum — use system(size: 12) or larger")
-        #expect(!src.contains("system(size: 10"),
-                "icon size 10pt is below minimum — use system(size: 12) or larger")
-        #expect(!src.contains("system(size: 11"),
-                "icon size 11pt is below minimum — use system(size: 12) or larger")
-    }
-
-    // MARK: Structural: GroupBox title removed
-
-    @Test("WorkbenchSeriesOrderPanel does not use GroupBox with 'Series Order' title")
-    func seriesOrderPanelNoGroupBoxTitle() throws {
-        let src = try String(contentsOf: sourceURL(for: "WorkbenchSeriesOrderPanel.swift"), encoding: .utf8)
-        #expect(!src.contains("GroupBox(\"Series Order\")"),
-                "Series Order GroupBox title must be removed — chips shown directly")
-    }
-
-    // MARK: No .caption font modifier
-
-    @Test("WorkbenchSeriesOrderPanel uses no .caption font modifier")
-    func seriesOrderPanelNoCaption() throws {
-        let src = try String(contentsOf: sourceURL(for: "WorkbenchSeriesOrderPanel.swift"), encoding: .utf8)
-        #expect(!src.contains(".font(.caption)"),
-                "WorkbenchSeriesOrderPanel must not use .font(.caption) — use .font(.system(size: 12)) or larger")
-    }
-
-    // MARK: LabelOverrideField TextField must use primary color unconditionally
-
-    // MARK: Structural: ticks inline with Draw row
-
 }
