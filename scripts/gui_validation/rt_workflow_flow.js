@@ -134,7 +134,17 @@ const clearBtn = await waitFor(
   {timeoutMs: 6000, label: "workbench.clearSearch"}
 );
 await app.click(clearBtn.token);
-await waitForTreeText(app, "No Plot", "No Plot after Clear");
+await waitForTreeText(app, "No Results", "No Results after Clear");
+
+const clearPlotBtn = await waitFor(
+  async () => {
+    const matches = await app.query({role: "button", name: "Clear Plot"});
+    return matches && matches.length > 0 ? matches[0] : null;
+  },
+  {timeoutMs: 6000, label: "Clear Plot button"}
+);
+await app.click(clearPlotBtn.element_token);
+await waitForTreeText(app, "No Plot", "No Plot after Clear Plot");
 
 const searchBtn2 = await waitFor(
   () => findById(app, "workbench.searchButton", {enabledOnly: true}),

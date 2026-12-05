@@ -38,22 +38,19 @@ if not manifests:
     sys.exit(1)
 
 rt_packs = 0
-for root, _, files in os.walk(cfg_dir, followlinks=False):
-    for fn in files:
-        if fn.endswith(".json") and ("vault" in fn.lower() or "pack" in fn.lower()):
-            p = os.path.join(root, fn)
-            try:
-                with open(p, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                text = json.dumps(data)
-                if '"RT"' in text or '"rt"' in text:
-                    rt_packs += 1
-            except Exception:
-                pass
+packs_dir = os.path.join(lib_dir, "_spinlab", "analysis_packs", "RT")
+if os.path.isdir(packs_dir):
+    for fn in os.listdir(packs_dir):
+        if fn.endswith(".json"):
+            p = os.path.join(packs_dir, fn)
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and data.get("workflowID", "").upper() == "RT":
+                rt_packs += 1
 
 if rt_packs < 1:
-    sys.stderr.write(f"FAIL: no persisted RT analysis pack found under {cfg_dir}\n")
+    sys.stderr.write(f"FAIL: no persisted RT analysis pack found under {packs_dir}\n")
     sys.exit(1)
 
-print(f"PASS: verified persisted RT artifacts ({len(pngs)} png, {len(manifests)} manifest, {rt_packs} pack file(s))")
+print(f"PASS: verified persisted RT artifacts ({len(pngs)} png, {len(manifests)} manifest, {rt_packs} RT pack(s))")
 PY
