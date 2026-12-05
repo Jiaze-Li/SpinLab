@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:11:24.471Z",
+  "updatedAt": "2026-12-05T06:11:41.927Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T14:03:14+08:00",
     "status": "In progress",
     "current": "docs: rescope test audit to staged whole-suite random sampling",
-    "next": "",
+    "next": "确认后开始第一批：随机抽查 30 个测试，看水分比例和实际成本",
     "history": [
       {
         "at": "2026-12-05T14:11:03+08:00",
