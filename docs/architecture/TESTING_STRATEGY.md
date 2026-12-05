@@ -53,10 +53,12 @@ Deliver owns check registration, exact-HEAD evidence and delivery gates.
 2. **Develop and diagnose.** Run diagnostics directly rather than registering
    them as mandatory Deliver checks. Use the smallest sufficient targeted
    tests and necessary negative checks; broaden when impact is uncertain or
-   risk requires it. Use `swift build` for app-only edit/compile iterations;
-   when tests immediately follow, build and run them directly rather than
-   doing both builds ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
-   Classify failures before retrying. Reuse an isolated build for related
+   risk requires it. Use `swift build` for app-only edit/compile iterations
+   (it neither compiles nor runs tests, so it replaces no test or acceptance
+   check); when tests immediately follow, build and run them directly rather
+   than doing both builds ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
+   Classify failures before retrying; fix flaky tests rather than hiding
+   them behind reruns or weakening assertions. Reuse an isolated build for related
    mutation probes where safe, preserving causal attribution and restoring
    mutations; never run a stale test binary after a failed build or a change
    to its effective inputs. Earlier full runs are appropriate when needed for
@@ -202,7 +204,8 @@ change takes the strictest row. Stricter task or project acceptance still applie
   record that checkout's commit and local changes with the result, since it is
   part of what was tested. Before pytest, ensure the Swift test build is
   current: reuse a successful full `swift test` or other successful test
-  build for the same HEAD and effective inputs, otherwise run
+  build from the same checkout and build configuration for the same HEAD and
+  effective inputs, otherwise run
   `swift build --build-tests` first. Their harnesses run Swift tests under
   short timeouts that a fresh build can exceed. A skip or unavailable
   prerequisite in these scenarios blocks
