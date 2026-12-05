@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T12:55:01.903Z",
+  "task": {
+    "id": "maintenance/gui-harness-reusable-fixtures",
+    "branch": "maintenance/gui-harness-reusable-fixtures",
+    "title": "maintenance/gui-harness-reusable-fixtures",
+    "task": "Development branch: maintenance/gui-harness-reusable-fixtures",
+    "started": "2026-12-05T20:54:53+08:00",
+    "status": "In progress",
+    "current": "docs: scope reusable GUI harness and acceptance fixtures (P2)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "692da5d2b82017cf4dfac7264c8438f6e024af14",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T20:54:53+08:00",
+        "message": "docs: scope reusable GUI harness and acceptance fixtures (P2)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
