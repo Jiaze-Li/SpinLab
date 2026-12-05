@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:43:31.828Z",
+  "updatedAt": "2026-12-05T12:46:55.808Z",
   "task": {
     "id": "maintenance/delivery-validation-scheduling",
     "branch": "maintenance/delivery-validation-scheduling",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/delivery-validation-scheduling",
     "started": "2026-12-05T20:43:16+08:00",
     "status": "In progress",
-    "current": "docs: scope Option A delivery validation scheduling",
+    "current": "Align validation scheduling in TESTING_STRATEGY with Deliver",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T20:46:38+08:00",
+        "text": "docs: scope Option A delivery validation scheduling"
+      }
+    ],
     "commits": [
       {
         "sha": "633825f28be11e037b2f5c82c7d9667f60503a49",
         "branch": "maintenance/delivery-validation-scheduling",
         "timestamp": "2026-12-05T20:43:16+08:00",
         "message": "docs: scope Option A delivery validation scheduling"
+      },
+      {
+        "sha": "f91ce0984e2f329b35621186941f2d54cc533e8b",
+        "branch": "maintenance/delivery-validation-scheduling",
+        "timestamp": "2026-12-05T20:46:38+08:00",
+        "message": "Align validation scheduling in TESTING_STRATEGY with Deliver"
       }
     ],
     "pr": {
