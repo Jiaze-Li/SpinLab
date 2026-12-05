@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T13:08:34.179Z",
+  "task": {
+    "id": "fix/isolated-launch-phone-intake",
+    "branch": "fix/isolated-launch-phone-intake",
+    "title": "fix/isolated-launch-phone-intake",
+    "task": "Development branch: fix/isolated-launch-phone-intake",
+    "started": "2026-12-05T21:08:24+08:00",
+    "status": "In progress",
+    "current": "docs: define isolated launch production phone intake safety fix",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "fc6ad540457a176742c99d9ee60253b20725bbfe",
+        "branch": "fix/isolated-launch-phone-intake",
+        "timestamp": "2026-12-05T21:08:24+08:00",
+        "message": "docs: define isolated launch production phone intake safety fix"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
