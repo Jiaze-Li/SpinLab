@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T08:11:19.489Z",
+  "updatedAt": "2026-12-05T08:11:27.467Z",
   "task": {
     "id": "maintenance/rule-drift-guard-b5",
     "branch": "maintenance/rule-drift-guard-b5",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/rule-drift-guard-b5",
     "started": "2026-12-05T15:55:59+08:00",
     "status": "In progress",
-    "current": "Avoid SIGPIPE in Rule Drift Guard suite discovery check",
+    "current": "Include rule schema decoder, RulesPanel, and registry rule book in guard triggers",
     "next": "Wait for PR #281 bot review and CI on 15770ff4",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-05T16:03:16+08:00",
         "text": "Restore Rule Drift Guard paths, event diffing, suite validation, and hash report"
+      },
+      {
+        "at": "2026-12-05T16:10:57+08:00",
+        "text": "Avoid SIGPIPE in Rule Drift Guard suite discovery check"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "maintenance/rule-drift-guard-b5",
         "timestamp": "2026-12-05T16:03:16+08:00",
         "message": "Avoid SIGPIPE in Rule Drift Guard suite discovery check"
+      },
+      {
+        "sha": "15770ff46d43b9eeda0adbf35431f17a98531be6",
+        "branch": "maintenance/rule-drift-guard-b5",
+        "timestamp": "2026-12-05T16:10:57+08:00",
+        "message": "Include rule schema decoder, RulesPanel, and registry rule book in guard triggers"
       }
     ],
     "pr": {
