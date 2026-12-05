@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:22:14.084Z",
+  "updatedAt": "2026-12-05T06:30:45.207Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b2",
     "branch": "maintenance/test-suite-cleanup-b2",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T14:00:54+08:00",
     "status": "In progress",
     "current": "Fail tests on missing inputs, skip absent optional data, test the real migration",
-    "next": "",
+    "next": "请验收 PR #277（测试清理 B2），通过后再进入审查与合并。",
     "history": [
       {
         "at": "2026-12-05T14:18:11+08:00",
