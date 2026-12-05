@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T07:25:12.430Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-c1",
+    "branch": "maintenance/test-suite-cleanup-c1",
+    "title": "maintenance/test-suite-cleanup-c1",
+    "task": "Development branch: maintenance/test-suite-cleanup-c1",
+    "started": "2026-12-05T15:24:59+08:00",
+    "status": "In progress",
+    "current": "docs: scope C1 cleanup of test-local logic copies",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "aa71f2b7bd74487e6050fb9cf1960ae9a486cf58",
+        "branch": "maintenance/test-suite-cleanup-c1",
+        "timestamp": "2026-12-05T15:24:59+08:00",
+        "message": "docs: scope C1 cleanup of test-local logic copies"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
