@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T12:14:02.709Z",
+  "updatedAt": "2026-12-05T12:14:12.477Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-rendering",
     "branch": "maintenance/test-suite-cleanup-c3-rendering",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T19:48:01+08:00",
     "status": "Completed",
     "current": "Consolidate shared rendering, axis and legend tests (C3.1)",
-    "next": "合并 PR 286（C3.1 测试清理已通过审查），之后决定是否继续下一组清理。",
+    "next": "",
     "history": [
       {
         "at": "2026-12-05T20:01:46+08:00",
