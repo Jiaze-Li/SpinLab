@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T16:48:30.283Z",
+  "updatedAt": "2026-12-05T00:58:25.742Z",
   "task": {
     "id": "implementation/task11-p2a2-dataset-correction",
     "branch": "implementation/task11-p2a2-dataset-correction",
     "title": "implementation/task11-p2a2-dataset-correction",
     "task": "Development branch: implementation/task11-p2a2-dataset-correction",
     "started": "2026-12-04T23:20:06+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Verify the ingest receipt of an unstarted task and show how a mapping change alters columns",
     "next": "验收 PR #272 的更正功能，决定是否合并",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 272,
-      "state": "open",
+      "state": "closed",
       "title": "feat(task11-p2a-2): implement safe dataset correction and recovery",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/272",
-      "merged": false,
-      "updatedAt": "2026-12-04T16:30:32Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T00:58:15Z",
+      "closedAt": "2026-12-05T00:58:15Z",
+      "updatedAt": "2026-12-05T00:58:16Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T00:58:15Z",
+    "outcome": "Merged"
   }
 }
