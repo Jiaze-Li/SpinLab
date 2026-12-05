@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:08:36.969Z",
+  "updatedAt": "2026-12-05T13:31:04.457Z",
   "task": {
     "id": "fix/isolated-launch-phone-intake",
     "branch": "fix/isolated-launch-phone-intake",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/isolated-launch-phone-intake",
     "started": "2026-12-05T21:08:24+08:00",
     "status": "In progress",
-    "current": "docs: define isolated launch production phone intake safety fix",
+    "current": "Block production phone intake and Keychain reads in isolated launch",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T21:20:09+08:00",
+        "text": "docs: define isolated launch production phone intake safety fix"
+      }
+    ],
     "commits": [
       {
         "sha": "fc6ad540457a176742c99d9ee60253b20725bbfe",
         "branch": "fix/isolated-launch-phone-intake",
         "timestamp": "2026-12-05T21:08:24+08:00",
         "message": "docs: define isolated launch production phone intake safety fix"
+      },
+      {
+        "sha": "56c6b5a651b5a19629f2bebb9e746c2255dc4156",
+        "branch": "fix/isolated-launch-phone-intake",
+        "timestamp": "2026-12-05T21:20:09+08:00",
+        "message": "Block production phone intake and Keychain reads in isolated launch"
       }
     ],
     "pr": {
