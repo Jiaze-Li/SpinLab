@@ -174,36 +174,47 @@ python3 -I docs/architecture/test-run-cost-2026-12-04/blocked_time.py \
   --branch <task branch> --since <task start> --until <acceptance-ready>
 ```
 
-Run it once at each task's handoff and add one row below; the closing agent does
-this, with no extra steps during the task. Take the middle ("estimated") figure,
-and keep the lower and upper ones beside it.
+Run it once at each task's handoff and paste the last output line as a row below;
+the closing agent does this, with no extra steps during the task. Category columns
+and the middle share are estimates. Add by hand in Notes: substantial failure
+investigation, long owner idle time, and any rebuild wait after a declaration
+change that held up the task (the script cannot detect it, so P4 cannot be
+decided from the figures alone).
 
-Limits to state with the numbers:
+Reading the numbers:
 
-- Failure investigation and retries are not detected beyond the commands
-  themselves; note by hand any substantial case.
-- The estimate treats a background run as non-blocking while other tool calls
-  run or records are at most 120 s apart. It is a heuristic.
-- Only Claude Code `Bash` commands with a recognised form are counted. A new way
-  of waiting is missed silently, so compare each row with what the task felt
-  like. Commands chaining several categories count once.
-- No local Codex SpinLab session was found for the previous 14 days and Codex
-  logs are not parsed. A task run there needs a hand-made row.
+- The three shares are foreground only / estimated / every finished background
+  run counted. **They are not bounds:** unrecognised commands, runs without an
+  end time and failure investigation are missing from all three. A share under
+  20% does not show the target is met. A row marked incomplete has unfinished
+  runs.
+- The estimate treats a background run as non-blocking while other tool calls run
+  or records are at most 120 s apart; calls that only sleep or wait do not count
+  as other work. It is a heuristic.
+- Review waiting is outside the metric. A command that chains a review wait with
+  tests or CI cannot be split, so the whole of it goes to "mixed with review",
+  also outside the metric. If that column is large, the metric is understated.
 - A wait on the delivery helper counts as review even if CI is also running
   during it.
-- Wall time includes time waiting for the owner; choose `--since` and `--until`
-  to match the definition, and note long idle gaps.
+- Only Claude Code `Bash` commands in recognised forms are matched, and only in
+  records on the task branch. Work before the branch existed, or driven from a
+  session on another branch, is missed while still counted in wall time. The
+  script fails if nothing matches; check the printed first and last record times.
+- No local Codex SpinLab session was found for the previous 14 days and Codex
+  logs are not parsed. A task run there needs a hand-made row.
+- Per-category figures overlap, so they need not add up to the metric.
 
-Check on PR #272 (window 2026-12-04T15:26Z to 16:12Z, 46.0 min): CI background
-wait 14.2 min, matching the roughly 14 min reported by that session; build, test
-and CI blocked 12% foreground only, 44% estimated, 50% upper bound; review 0.
-This is a check of the script, not one of the 3-5 measured tasks.
+Check on PR #272 (window 2026-12-04T15:26Z to 16:12Z): 46.0 min; CI
+background wait 14.2 min, matching the roughly 14 min reported by that session;
+share 14% foreground only, 45% estimated, 52% with every background run; review 0. This is a check
+of the script, not one of the 3-5 measured tasks.
 
-| Task | Wall (min) | Blocked: low / estimated / high | Review (min) | Notes |
-|---|---|---|---|---|
+| Task | Wall (min) | Build | Full test | Filtered test | Delivery check | CI | Share: fg / est / all bg | Review | Mixed with review | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
 
-After 3-5 rows, choose P2-P4 from the largest item, record the decision here and
-delete the script.
+After 3-5 rows, compare the columns to choose among P2 (CI; review separately),
+P3 (full test, and delivery checks that ran it) and P4 (hand notes), record the
+decision here, then delete the script.
 
 ## Session timing context
 
