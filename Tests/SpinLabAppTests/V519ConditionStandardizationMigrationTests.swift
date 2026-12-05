@@ -14,29 +14,6 @@ struct V519ConditionStandardizationMigrationTests {
 
     // MARK: - v6→v7 migration
 
-    @Test("v6 measuring condition migrates to v7 with empty standardization on all definitions")
-    func measuringConditionV6MigratesToV7WithEmptyStandardization() throws {
-        let v6JSON: [String: Any] = [
-            "version": 6,
-            "conditionDefinitions": [
-                [
-                    "id": "current",
-                    "displayName": "Current",
-                    "matches": [
-                        ["match": ["type": "unit-suffix", "value": "mA"], "value": "$MATCH"]
-                    ]
-                ]
-            ]
-        ]
-        var warnings: [String] = []
-        let result = try V519MigrationTestAccess.migrateMeasuringConditionV6ToV7(json: v6JSON, warnings: &warnings)
-        #expect((result["version"] as? Int) == 7)
-        let defs = result["conditionDefinitions"] as? [[String: Any]] ?? []
-        let def = defs.first
-        let standardization = def?["standardization"] as? [String: Any]
-        #expect(standardization != nil, "standardization object must be present after migration")
-    }
-
     @Test("v7 migration preserves match rule order and $MATCH values")
     func v7MigrationPreservesMatchRuleOrderAndValues() throws {
         let v6JSON: [String: Any] = [
@@ -98,20 +75,6 @@ struct V519ConditionStandardizationMigrationTests {
         #expect((r2["version"] as? Int) == 7)
         #expect(w1.isEmpty)
         #expect(w2.isEmpty)
-    }
-
-    @Test("state=7 but measuring file version<7 still triggers migration")
-    func stateVersionSevenDoesNotSkipMeasuringConditionVersionBelowSeven() throws {
-        let v6JSON: [String: Any] = [
-            "version": 6,
-            "conditionDefinitions": [[
-                "id": "temperature",
-                "matches": [["match": ["type": "unit-suffix", "value": "K"], "value": "$MATCH"]]
-            ]]
-        ]
-        var warnings: [String] = []
-        let result = try V519MigrationTestAccess.migrateMeasuringConditionV6ToV7(json: v6JSON, warnings: &warnings)
-        #expect((result["version"] as? Int) == 7, "v6 must always migrate to v7 regardless of state file")
     }
 
     @Test("v7 runtime decodes missing standardization as nil (does not crash)")

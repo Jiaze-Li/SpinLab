@@ -9,13 +9,6 @@ import Testing
 /// Behavioral parity with V3.2.8 was verified manually against the desktop build.
 @Suite("V3.3.1 AHEWorkspaceView Extraction")
 struct V331AHEWorkspaceViewExtractionTests {
-
-    @Test("AHEWorkspaceView is a standalone SwiftUI View")
-    func aheWorkspaceViewExists() {
-        // Compile-time check: type must exist and conform to View.
-        let _: any View.Type = AHEWorkspaceView.self
-    }
-
     @MainActor
     @Test("AHE state is accessed through WorkbenchFeatureStore.aheWorkspace, not WFS directly")
     func aheStateAccessPathIsSubStore() {

@@ -28,13 +28,6 @@ struct V5115RulesBootstrapperCharacterizationTests {
         return try body(paths)
     }
 
-    private func seedV4MeasuringCondition(at url: URL) throws {
-        let json = """
-        {"version":4,"conditionDefinitions":[{"id":"temperature","displayName":"Temperature","matches":[{"match":{"type":"unit-suffix","value":"K"},"value":"$MATCH"}]}]}
-        """
-        try json.data(using: .utf8)!.write(to: url)
-    }
-
     private func seedV4MeasuringConditionWithInvalidMatchType(at url: URL) throws {
         // "custom-invalid-type" survives v5→v6 and v6→v7 migrations unchanged
         // and causes FilenameRuleSetSchema.Operation decoding to throw at verify step.

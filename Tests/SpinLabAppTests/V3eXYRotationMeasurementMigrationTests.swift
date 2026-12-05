@@ -256,8 +256,8 @@ struct V3eXYRotationMeasurementMigrationTests {
                 "XYRotationLVMParser must not re-implement tab splitting — that belongs to ZurichLVMLoader only")
     }
 
-    @Test("J: ZurichLVMLoader does not depend on IV/ThreeOmega/XYRotation workflow types")
-    func genericLoaderHasNoXYRotationDependency() throws {
+    @Test("J: ZurichLVMLoader stays workflow-agnostic (no IV/ThreeOmega/XYRotation types, no shift/phi)")
+    func genericLoaderHasNoWorkflowDependency() throws {
         let loaderURL = Self.projectRoot
             .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
         let contents = try String(contentsOf: loaderURL, encoding: .utf8)

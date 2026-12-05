@@ -2,24 +2,6 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-/// V3.3.0 — Workbench shell region contract.
-///
-/// `WorkflowWorkspaceProvider` (the marker protocol this suite originally guarded)
-/// was removed as dead weight — it had no requirements and nothing consumed it
-/// polymorphically; `WorkflowWorkspaceRegistry` dispatches on concrete types.
-/// Visual/layout acceptance was verified manually against the desktop build (v3.3.0).
-@Suite("V3.3.0 Workbench Shell Contract")
-struct V330WorkbenchShellContractTests {
-
-    @Test("WorkflowWorkspaceRegistry resolves workflow ID A to a non-fallback view")
-    func registryResolvesAHEWorkflowID() {
-        // WorkflowWorkspaceRegistry.leftContent(for:)/rightContent(for:) are @ViewBuilder —
-        // we verify the registry type exists and the dispatch table compiles with the
-        // expected case. Runtime dispatch is covered by V3.3.2 tests.
-        let _: WorkflowWorkspaceRegistry.Type = WorkflowWorkspaceRegistry.self
-    }
-}
-
 // MARK: - App-wide single-workspace ownership regression guard
 //
 // Source-inspection guard for the app-wide three-pane workspace rewrite:

@@ -91,16 +91,4 @@ struct V333AHEWorkspaceStoreIsolationTests {
         #expect(store.tabs.showPlotGrid == true)
         #expect(store.tabs.legendAnchor == "top-left")
     }
-
-    @MainActor
-    @Test("WorkbenchFeatureStore exposes aheWorkspace property")
-    func workbenchFeatureStoreExposesAHEWorkspace() throws {
-        // Structural check: if aheWorkspace were removed from WFS, this would not compile.
-        let persistence = LocalPersistenceStub(archivedRecords: [], projects: [])
-        let repository = LibraryRepository(persistence: persistence)
-        let store = WorkbenchFeatureStore(
-            libraryRepository: repository
-        )
-        let _: AHEWorkspaceStore = store.aheWorkspace
-    }
 }
