@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:31:16.056Z",
+  "updatedAt": "2026-12-05T13:37:54.098Z",
   "task": {
     "id": "fix/isolated-launch-phone-intake",
     "branch": "fix/isolated-launch-phone-intake",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/isolated-launch-phone-intake",
     "started": "2026-12-05T21:08:24+08:00",
     "status": "In progress",
-    "current": "Block production phone intake and Keychain reads in isolated launch",
+    "current": "Use URLProtocol spy in isolated transport boundary test",
     "next": "等待 PR 291 隔离手机接收边界修复 Draft 验收",
     "history": [
       {
         "at": "2026-12-05T21:20:09+08:00",
         "text": "docs: define isolated launch production phone intake safety fix"
+      },
+      {
+        "at": "2026-12-05T21:34:48+08:00",
+        "text": "Block production phone intake and Keychain reads in isolated launch"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/isolated-launch-phone-intake",
         "timestamp": "2026-12-05T21:20:09+08:00",
         "message": "Block production phone intake and Keychain reads in isolated launch"
+      },
+      {
+        "sha": "c61251c4fb50656e020f42b0ed55c74037791d59",
+        "branch": "fix/isolated-launch-phone-intake",
+        "timestamp": "2026-12-05T21:34:48+08:00",
+        "message": "Use URLProtocol spy in isolated transport boundary test"
       }
     ],
     "pr": {
