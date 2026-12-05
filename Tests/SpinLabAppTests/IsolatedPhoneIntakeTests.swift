@@ -246,11 +246,49 @@ struct IsolatedPhoneIntakeTests {
         #expect(directCalls == 0)
     }
 
+    private final class SpyNetworkURLProtocol: URLProtocol {
+        private static let lock = NSLock()
+        nonisolated(unsafe) private static var _requestCount = 0
+
+        static var requestCount: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return _requestCount
+        }
+
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+        override func startLoading() {
+            Self.lock.lock()
+            Self._requestCount += 1
+            Self.lock.unlock()
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+        }
+
+        override func stopLoading() {}
+    }
+
     @Test("URLSession transports refuse requests in isolated mode before network access")
     func urlSessionTransportsRefuseIsolatedRequests() async {
+        let beforeRequests = SpyNetworkURLProtocol.requestCount
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SpyNetworkURLProtocol.self]
+        let spySession = URLSession(configuration: config)
+        let dummySiteURL = URL(string: "https://example.test")!
         let token = PhoneAccessToken(clientId: "id", clientSecret: "sec")
-        let legacyTransport = URLSessionPendingSampleTransport(token: token, isIsolated: { true })
-        let opsTransport = URLSessionPhoneOperationTransport(token: token, isIsolated: { true })
+        let legacyTransport = URLSessionPendingSampleTransport(
+            siteURL: dummySiteURL,
+            token: token,
+            session: spySession,
+            isIsolated: { true }
+        )
+        let opsTransport = URLSessionPhoneOperationTransport(
+            siteURL: dummySiteURL,
+            token: token,
+            session: spySession,
+            isIsolated: { true }
+        )
 
         await #expect(throws: PhonePickupTransportError.isolatedLaunchDisabled) {
             try await legacyTransport.fetchPending()
@@ -264,5 +302,6 @@ struct IsolatedPhoneIntakeTests {
         await #expect(throws: PhonePickupTransportError.isolatedLaunchDisabled) {
             try await opsTransport.ackOperation(operationId: "op-1", status: .applied, receipt: nil)
         }
+        #expect(SpyNetworkURLProtocol.requestCount - beforeRequests == 0)
     }
 }
