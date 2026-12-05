@@ -160,8 +160,9 @@ extension SpinLabAppState {
     }
 
     private func markPhoneSubmissionReceived(_ submissionId: String) {
-        guard let token = KeychainPhoneAccessTokenStore().token() else { return }
-        let transport = URLSessionPendingSampleTransport(token: token)
+        guard !isIsolatedLaunch() else { return }
+        guard let token = phoneAccessTokenProvider().token() else { return }
+        let transport = makePendingSampleTransport(token)
         Task { try? await transport.markReceived(submissionId: submissionId) }
     }
 
@@ -197,11 +198,12 @@ extension SpinLabAppState {
         message: String,
         recordedAt: String
     ) {
-        guard let token = KeychainPhoneAccessTokenStore().token() else {
+        guard !isIsolatedLaunch() else { return }
+        guard let token = phoneAccessTokenProvider().token() else {
             libraryFeatureStore.libraryDrawerError = "Saved locally, but desktop pickup token is missing so cloud ACK was not sent."
             return
         }
-        let transport = URLSessionPhoneOperationTransport(token: token)
+        let transport = makePhoneOperationTransport(token)
         let store = libraryFeatureStore.libraryStore
         let rootPath = libraryFeatureStore.librarySettings.rootPath
         Task { @MainActor in
@@ -238,11 +240,12 @@ extension SpinLabAppState {
         appliedAt: String,
         isNote: Bool
     ) {
-        guard let token = KeychainPhoneAccessTokenStore().token() else {
+        guard !isIsolatedLaunch() else { return }
+        guard let token = phoneAccessTokenProvider().token() else {
             libraryFeatureStore.libraryDrawerError = "Saved locally, but desktop pickup token is missing so cloud ACK was not sent."
             return
         }
-        let transport = URLSessionPhoneOperationTransport(token: token)
+        let transport = makePhoneOperationTransport(token)
         let store = libraryFeatureStore.libraryStore
         let rootPath = libraryFeatureStore.librarySettings.rootPath
         Task { @MainActor in

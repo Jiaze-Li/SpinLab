@@ -28,8 +28,10 @@ struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
     /// Both readers take an account name and return its trimmed value, or nil.
     var readViaSecurityTool: (String) -> String? = KeychainPhoneAccessTokenStore.readWithSecurityTool
     var readDirectly: (String) -> String? = KeychainPhoneAccessTokenStore.readWithKeychainAPI
+    var isIsolated: () -> Bool = { IsolatedLaunch.active != nil }
 
     func token() -> PhoneAccessToken? {
+        guard !isIsolated() else { return nil }
         guard let id = read(account: Self.clientIdAccount),
               let secret = read(account: Self.clientSecretAccount),
               !id.isEmpty, !secret.isEmpty else { return nil }
@@ -43,6 +45,7 @@ struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
 
     /// Only the service and account names are on the command line; the value comes back on stdout and is never logged.
     static func readWithSecurityTool(account: String) -> String? {
+        guard IsolatedLaunch.active == nil else { return nil }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         process.arguments = ["find-generic-password", "-s", service, "-a", account, "-w"]
@@ -63,6 +66,7 @@ struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
     }
 
     static func readWithKeychainAPI(account: String) -> String? {
+        guard IsolatedLaunch.active == nil else { return nil }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -86,12 +90,15 @@ struct PendingPhoneSample: Equatable, Sendable {
 }
 
 enum PhonePickupTransportError: LocalizedError, Equatable {
+    case isolatedLaunchDisabled
     case notAuthorized
     case unexpectedResponse(String)
     case network(String)
 
     var errorDescription: String? {
         switch self {
+        case .isolatedLaunchDisabled:
+            return "Production phone intake is disabled in isolated test mode."
         case .notAuthorized:
             return "The web library refused the pickup token (not signed in or token invalid)."
         case let .unexpectedResponse(reason):
@@ -114,6 +121,7 @@ struct URLSessionPendingSampleTransport: PendingSampleTransport {
     var siteURL: URL = Self.defaultSiteURL
     var token: PhoneAccessToken
     var session: URLSession = .shared
+    var isIsolated: @Sendable () -> Bool = { IsolatedLaunch.active != nil }
 
     private struct ListResponse: Decodable {
         struct Item: Decodable {
@@ -161,6 +169,9 @@ struct URLSessionPendingSampleTransport: PendingSampleTransport {
     }
 
     private func send(path: String, method: String, body: Data?) async throws -> Data {
+        guard !isIsolated() else {
+            throw PhonePickupTransportError.isolatedLaunchDisabled
+        }
         var request = URLRequest(url: siteURL.appending(path: path))
         request.httpMethod = method
         request.timeoutInterval = 20

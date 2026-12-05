@@ -110,6 +110,7 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
     var siteURL: URL = URLSessionPendingSampleTransport.defaultSiteURL
     var token: PhoneAccessToken
     var session: URLSession = .shared
+    var isIsolated: @Sendable () -> Bool = { IsolatedLaunch.active != nil }
 
     private struct ListResponse: Decodable {
         struct Item: Decodable {
@@ -193,6 +194,9 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
     }
 
     private func send(url: URL, method: String, body: Data?) async throws -> Data {
+        guard !isIsolated() else {
+            throw PhonePickupTransportError.isolatedLaunchDisabled
+        }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 20
