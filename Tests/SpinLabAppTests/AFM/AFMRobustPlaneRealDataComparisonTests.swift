@@ -12,10 +12,24 @@ struct AFMRobustPlaneRealDataComparisonTests {
         return FileManager.default.temporaryDirectory.appendingPathComponent("spinlab-afm-leveling-characterization", isDirectory: true)
     }()
 
-    @Test("Plane vs Robust Plane on each real IBW: numeric table, repeat-leveling stable, before/after PNGs", arguments: AFMRealDataAcceptanceTests.files)
-    func compare(relative: String) throws {
-        let url = URL(fileURLWithPath: "\(AFMRealDataAcceptanceTests.root)/\(relative)")
-        #expect(FileManager.default.fileExists(atPath: url.path), "REQUIRED real sample missing: \(url.path)")
+    @Test("Plane vs Robust Plane on each real IBW: numeric table, repeat-leveling stable, before/after PNGs: LNO22",
+          .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
+    func compareLNO22() throws { try compare(.lno22) }
+
+    @Test("Plane vs Robust Plane on each real IBW: numeric table, repeat-leveling stable, before/after PNGs: LNO15",
+          .enabled(if: AFMLocalSample.lno15.isPresent, AFMLocalSample.lno15.skipReason))
+    func compareLNO15() throws { try compare(.lno15) }
+
+    @Test("Plane vs Robust Plane on each real IBW: numeric table, repeat-leveling stable, before/after PNGs: LNO14",
+          .enabled(if: AFMLocalSample.lno14.isPresent, AFMLocalSample.lno14.skipReason))
+    func compareLNO14() throws { try compare(.lno14) }
+
+    @Test("Plane vs Robust Plane on each real IBW: numeric table, repeat-leveling stable, before/after PNGs: LNO23",
+          .enabled(if: AFMLocalSample.lno23.isPresent, AFMLocalSample.lno23.skipReason))
+    func compareLNO23() throws { try compare(.lno23) }
+
+    private func compare(_ sample: AFMLocalSample) throws {
+        let url = sample.url
         let ds = try AFMInputAdapter.load(fileURL: url).dataset
         let channel = try #require(AFMChannelResolver.resolveDefaultChannel(in: ds.channels).channel)
         let xs = ds.xCoordinates, ys = ds.yCoordinates

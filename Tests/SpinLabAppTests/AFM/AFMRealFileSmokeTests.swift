@@ -4,8 +4,8 @@ import Testing
 
 /// Real-file smoke test against a representative Asylum Research `.ibw` on this development
 /// machine. The file is never committed to the repo (per task instructions) — this test looks
-/// it up by absolute path and skips gracefully (not a failure) when the file isn't present, so
-/// the suite stays green on any other machine or CI.
+/// it up by absolute path and is reported as skipped when the file isn't present, so the suite
+/// stays green on any other machine or CI.
 @Suite("AFM real-file smoke (local machine only)")
 struct AFMRealFileSmokeTests {
 
@@ -14,8 +14,8 @@ struct AFMRealFileSmokeTests {
         "/Users/jack/Library/Group Containers/UBF8T346G9.OneDriveStandaloneSuite/OneDrive - National University of Singapore.noindex/OneDrive - National University of Singapore/Desktop/Y1 MRAM/experiment results/sample data/LiJiaze AFM/LSMO/LSMO13_CONTACT_0000.ibw",
     ]
 
-    private func locateRepresentativeFile() -> URL? {
-        for path in Self.candidatePaths where FileManager.default.fileExists(atPath: path) {
+    private static func locateRepresentativeFile() -> URL? {
+        for path in candidatePaths where FileManager.default.fileExists(atPath: path) {
             let url = URL(fileURLWithPath: path)
             if let handle = try? FileHandle(forReadingFrom: url),
                let firstByte = try? handle.read(upToCount: 1)?.first,
@@ -26,12 +26,13 @@ struct AFMRealFileSmokeTests {
         return nil
     }
 
-    @Test("representative file parses as 256×256×3, ~20µm×20µm, defaulting to Height")
+    @Test(
+        "representative file parses as 256×256×3, ~20µm×20µm, defaulting to Height",
+        .enabled(if: Self.locateRepresentativeFile() != nil,
+                 "optional local AFM sample is not present or is an empty cloud placeholder")
+    )
     func representativeFileSmoke() throws {
-        guard let url = locateRepresentativeFile() else {
-            Issue.record("REQUIRED real AFM sample not found or is an empty cloud placeholder")
-            return
-        }
+        let url = try #require(Self.locateRepresentativeFile())
 
         let output = try AFMInputAdapter.load(fileURL: url)
         let dataset = output.dataset

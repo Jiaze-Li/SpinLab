@@ -255,23 +255,6 @@ struct V3dThreeOmegaMeasurementMigrationTests {
     // MARK: - Helpers
 
     private func _swiftFilesContaining(pattern: String, under dir: URL) throws -> [String] {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: dir.path) else { return [] }
-
-        var matches: [String] = []
-        guard let enumerator = fm.enumerator(
-            at: dir,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-
-        for case let url as URL in enumerator {
-            guard url.pathExtension == "swift" else { continue }
-            let contents = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-            if contents.contains(pattern) {
-                matches.append(url.lastPathComponent)
-            }
-        }
-        return matches
+        try swiftFileNames(containing: pattern, under: dir)
     }
 }

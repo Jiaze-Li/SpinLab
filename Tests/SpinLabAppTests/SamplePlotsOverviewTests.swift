@@ -675,15 +675,13 @@ struct SamplePlotsOverviewTests {
         #expect(updatedPlots.contains(where: { $0.chartIdentityKey == "c_v2" }))
     }
 
-    @Test("Real Library reconciliation verification (opt-in read-only verification for P2)")
+    @Test(
+        "Real Library reconciliation verification (opt-in read-only verification for P2)",
+        .enabled(if: ["1", "true"].contains(ProcessInfo.processInfo.environment["SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION"]?.lowercased() ?? ""),
+                 "SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION not set; real Library verification is opt-in")
+    )
     @MainActor
     func testRealLibrarySamplePlotsReconciliationOptIn() {
-        // Explicit opt-in only: default unit tests run ONLY isolated fixtures and must never depend on local developer/CI library state.
-        guard let optIn = ProcessInfo.processInfo.environment["SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION"],
-              optIn == "1" || optIn.lowercased() == "true" else {
-            return
-        }
-
         let configuredPath = ProcessInfo.processInfo.environment["SPINLAB_LIBRARY_ROOT"]
             ?? LibrarySettingsStore().load().rootPath
         guard let path = configuredPath, !path.isEmpty else {
@@ -1661,7 +1659,7 @@ struct SamplePlotsOverviewTests {
     }
 
     @MainActor
-    private static func renderViewToPNG<V: View>(view: V, size: CGSize, targetURL: URL) {
+    private static func renderViewToPNG<V: View>(view: V, size: CGSize, targetURL: URL) throws {
         let hostingView = NSHostingView(rootView: view)
         hostingView.frame = CGRect(origin: .zero, size: size)
 
@@ -1676,26 +1674,20 @@ struct SamplePlotsOverviewTests {
         hostingView.layoutSubtreeIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.2))
 
-        guard let rep = hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds) else {
-            window.orderOut(nil)
-            return
-        }
+        defer { window.orderOut(nil) }
+        let rep = try #require(hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds))
         hostingView.cacheDisplay(in: hostingView.bounds, to: rep)
-        window.orderOut(nil)
-
-        guard let pngData = rep.representation(using: .png, properties: [:]) else {
-            return
-        }
-        try? pngData.write(to: targetURL)
+        let pngData = try #require(rep.representation(using: .png, properties: [:]))
+        try pngData.write(to: targetURL)
     }
 
-    @Test("Opt-in evidence screenshot generation for P2 PR deliverable")
+    @Test(
+        "Opt-in evidence screenshot generation for P2 PR deliverable",
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_GENERATE_EVIDENCE_SCREENSHOTS"] == "1",
+                 "SPINLAB_GENERATE_EVIDENCE_SCREENSHOTS not set; screenshot generation is opt-in")
+    )
     @MainActor
     func testGenerateEvidenceScreenshotsOptIn() throws {
-        guard ProcessInfo.processInfo.environment["SPINLAB_GENERATE_EVIDENCE_SCREENSHOTS"] == "1" else {
-            return
-        }
-
         let fix = IsolatedFixture()
         let manifest1 = "samples/S1/charts/field_sweep_3w.manifest.json"
         let img1 = "samples/S1/charts/field_sweep_3w.png"
@@ -1780,7 +1772,12 @@ struct SamplePlotsOverviewTests {
         } else {
             evidenceDir = fix.rootURL.appending(path: "evidence")
         }
-        try? FileManager.default.createDirectory(at: evidenceDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: evidenceDir, withIntermediateDirectories: true)
+
+        // An explicitly requested real Library must be there; never substitute the synthetic one.
+        if let requested = ProcessInfo.processInfo.environment["SPINLAB_LIBRARY_ROOT"] {
+            try #require(FileManager.default.fileExists(atPath: requested), "SPINLAB_LIBRARY_ROOT does not exist: \(requested)")
+        }
 
         // Real Library check: if real library root is configured, render real sample PN107/SRO2|o|STO|110
         let realLibPath = ProcessInfo.processInfo.environment["SPINLAB_LIBRARY_ROOT"]
@@ -1816,13 +1813,13 @@ struct SamplePlotsOverviewTests {
             let realState = LibraryWorkspaceState()
             realAppState.library.currentRoute = .sampleWorkspace(prefix: realAppState.library.librarySelectedPrefix ?? "", batchId: realAppState.library.librarySelectedBatchId ?? "")
             let realDetail = LibrarySampleWorkspacePrimaryView(state: realState).environment(realAppState)
-            Self.renderViewToPNG(view: realDetail, size: CGSize(width: 650, height: 750), targetURL: evidenceDir.appending(path: "p2_01_detail_view_plots_overview.png"))
-            Self.renderViewToPNG(view: realDetail, size: CGSize(width: 340, height: 600), targetURL: evidenceDir.appending(path: "p2_03_narrow_column_responsive.png"))
+            try Self.renderViewToPNG(view: realDetail, size: CGSize(width: 650, height: 750), targetURL: evidenceDir.appending(path: "p2_01_detail_view_plots_overview.png"))
+            try Self.renderViewToPNG(view: realDetail, size: CGSize(width: 340, height: 600), targetURL: evidenceDir.appending(path: "p2_03_narrow_column_responsive.png"))
         } else {
             appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
             let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(appState)
-            Self.renderViewToPNG(view: detailView, size: CGSize(width: 650, height: 750), targetURL: evidenceDir.appending(path: "p2_01_detail_view_plots_overview.png"))
-            Self.renderViewToPNG(view: detailView, size: CGSize(width: 340, height: 600), targetURL: evidenceDir.appending(path: "p2_03_narrow_column_responsive.png"))
+            try Self.renderViewToPNG(view: detailView, size: CGSize(width: 650, height: 750), targetURL: evidenceDir.appending(path: "p2_01_detail_view_plots_overview.png"))
+            try Self.renderViewToPNG(view: detailView, size: CGSize(width: 340, height: 600), targetURL: evidenceDir.appending(path: "p2_03_narrow_column_responsive.png"))
         }
 
         // 2. p2_02_view_all_gallery_sheet.png
@@ -1838,7 +1835,7 @@ struct SamplePlotsOverviewTests {
             onDeleteChart: nil,
             onDismiss: {}
         ).environment(appState)
-        Self.renderViewToPNG(view: sheetView, size: CGSize(width: 900, height: 600), targetURL: evidenceDir.appending(path: "p2_02_view_all_gallery_sheet.png"))
+        try Self.renderViewToPNG(view: sheetView, size: CGSize(width: 900, height: 600), targetURL: evidenceDir.appending(path: "p2_02_view_all_gallery_sheet.png"))
 
         // 4. p2_04_missing_png_placeholder.png
         if let missingItem = items.first(where: { $0.imageStatus == .missingFile }) {
@@ -1849,14 +1846,14 @@ struct SamplePlotsOverviewTests {
                 onSelect: {},
                 onDoubleClick: {}
             ).frame(width: 200, height: 220).padding(20)
-            Self.renderViewToPNG(view: card, size: CGSize(width: 240, height: 260), targetURL: evidenceDir.appending(path: "p2_04_missing_png_placeholder.png"))
+            try Self.renderViewToPNG(view: card, size: CGSize(width: 240, height: 260), targetURL: evidenceDir.appending(path: "p2_04_missing_png_placeholder.png"))
         }
 
         // 5. p2_05_sample_editing_draft_protection.png
         let draft = appState.library.librarySampleEditService.makeDraft(from: sample)
         appState.library.librarySampleEditDraft = draft
         let editingDetailView = LibraryDetailView(state: state).environment(appState)
-        Self.renderViewToPNG(view: editingDetailView, size: CGSize(width: 650, height: 750), targetURL: evidenceDir.appending(path: "p2_05_sample_editing_draft_protection.png"))
+        try Self.renderViewToPNG(view: editingDetailView, size: CGSize(width: 650, height: 750), targetURL: evidenceDir.appending(path: "p2_05_sample_editing_draft_protection.png"))
     }
 
     @Test("View All sheet routes the detail pane's View Full Size request to its own full-size presenter")

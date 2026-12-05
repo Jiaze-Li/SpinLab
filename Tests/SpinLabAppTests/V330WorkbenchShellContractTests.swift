@@ -39,11 +39,7 @@ struct AppWorkspaceOwnershipRegressionTests {
     }
 
     private func allSwiftFiles() throws -> [URL] {
-        let sourcesRoot = repoRoot().appendingPathComponent("Sources/SpinLabApp")
-        guard let enumerator = FileManager.default.enumerator(at: sourcesRoot, includingPropertiesForKeys: nil) else {
-            return []
-        }
-        return enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        try requiredSwiftFiles(under: repoRoot().appendingPathComponent("Sources/SpinLabApp"))
     }
 
     // INV-1: the app-wide root routes Primary/Detail content through the single shell.

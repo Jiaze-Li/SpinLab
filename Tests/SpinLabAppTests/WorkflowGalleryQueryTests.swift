@@ -656,14 +656,12 @@ struct WorkflowGalleryQueryTests {
         #expect(sharedItem?.associatedSampleKeys == ["S1", "S2"])
     }
 
-    @Test("Real Library reconciliation verification (opt-in read-only verification against configured Library Root)")
+    @Test(
+        "Real Library reconciliation verification (opt-in read-only verification against configured Library Root)",
+        .enabled(if: ["1", "true"].contains(ProcessInfo.processInfo.environment["SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION"]?.lowercased() ?? ""),
+                 "SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION not set; real Library verification is opt-in")
+    )
     func testRealLibraryExpectedReconciliationOptIn() {
-        // Explicit opt-in only: default unit tests run ONLY isolated fixtures and must never depend on local developer/CI library state.
-        guard let optIn = ProcessInfo.processInfo.environment["SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION"],
-              optIn == "1" || optIn.lowercased() == "true" else {
-            return
-        }
-
         let configuredPath = ProcessInfo.processInfo.environment["SPINLAB_LIBRARY_ROOT"]
             ?? LibrarySettingsStore().load().rootPath
         guard let path = configuredPath, !path.isEmpty else {

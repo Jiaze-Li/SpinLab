@@ -6,17 +6,21 @@ import Testing
 /// `RegistryGrowthImportPlanner` against the actual Obsidian vault and the
 /// actual Registry workbook and prints a summary report. Never mutates
 /// either — `RegistryGrowthImportPlanner` has no write path at all, and this
-/// test additionally fingerprints both before/after to prove it. Skips
-/// itself (rather than failing) when either path is absent on this machine.
+/// test additionally fingerprints both before/after to prove it. Reported
+/// as skipped when either path is absent on this machine.
 @Suite("V5.4.5 Registry growth import real-vault/real-Registry preview (read-only)")
 struct V545RegistryGrowthRealPreviewTests {
-    @Test("read-only import plan preview against the real vault + real Registry, if present on this machine")
+    private static let vaultPath = "/Users/jack/Downloads/PhD/03 Experiments"
+    private static let registryPath = "/Users/jack/Library/CloudStorage/OneDrive-NationalUniversityofSingapore/Desktop/Y1 MRAM/实验记录.xlsx"
+
+    @Test(
+        "read-only import plan preview against the real vault + real Registry, if present on this machine",
+        .enabled(if: FileManager.default.fileExists(atPath: vaultPath), "optional local Obsidian vault is not present"),
+        .enabled(if: FileManager.default.fileExists(atPath: registryPath), "optional local Registry workbook is not present")
+    )
     func realPreviewReport() throws {
-        let vaultPath = "/Users/jack/Downloads/PhD/03 Experiments"
-        let registryPath = "/Users/jack/Library/CloudStorage/OneDrive-NationalUniversityofSingapore/Desktop/Y1 MRAM/实验记录.xlsx"
-        guard FileManager.default.fileExists(atPath: vaultPath), FileManager.default.fileExists(atPath: registryPath) else {
-            return
-        }
+        let vaultPath = Self.vaultPath
+        let registryPath = Self.registryPath
         let registryURL = URL(fileURLWithPath: registryPath)
 
         let registryBefore = try Data(contentsOf: registryURL)

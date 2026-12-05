@@ -7,12 +7,18 @@ struct V81IVParserChannelMappingTests {
 
     // MARK: - Fixture
 
-    private func ivXFixtureURL() -> URL? {
-        Bundle.module.url(forResource: "iv_x_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV")
+    private func ivXFixtureURL() throws -> URL {
+        try #require(
+            Bundle.module.url(forResource: "iv_x_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV"),
+            "required fixture missing: TestData/IV/iv_x_dominant_293K.lvm"
+        )
     }
 
-    private func ivYFixtureURL() -> URL? {
-        Bundle.module.url(forResource: "iv_y_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV")
+    private func ivYFixtureURL() throws -> URL {
+        try #require(
+            Bundle.module.url(forResource: "iv_y_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV"),
+            "required fixture missing: TestData/IV/iv_y_dominant_293K.lvm"
+        )
     }
 
     private func computedFirstRH(firstX: Double, currentPeak: Double) -> Double {
@@ -23,10 +29,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("LVM parser: extracts 5 data rows from fixture")
     func parserDataRowCount() throws {
-        guard let url = ivXFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_x_dominant_293K.lvm")
-            return
-        }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         #expect(sweep.current.count == 5)
         #expect(sweep.ch1X.count == 5)
@@ -37,7 +40,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("LVM parser: current column is row 0 col 0")
     func parserCurrentValues() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         #expect(abs(sweep.current[0] - 0.001) < 1e-9)
         #expect(abs(sweep.current[4] - 0.005) < 1e-9)
@@ -45,7 +48,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("LVM parser: ch1X is col 1, ch2X is col 5")
     func parserChannelColumns() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         #expect(abs(sweep.ch1X[0] - 0.070711) < 1e-6)
         #expect(abs(sweep.ch2X[0] - 0.141421) < 1e-6)
@@ -53,7 +56,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("LVM parser: ch1Y is col 2, ch2Y is col 6")
     func parserYColumns() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         #expect(abs(sweep.ch1Y[0] - 0.007071) < 1e-6)
         #expect(abs(sweep.ch2Y[0] - 0.014142) < 1e-6)
@@ -61,10 +64,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("LVM parser: preserves raw audit columns")
     func parserRawAuditColumns() throws {
-        guard let url = ivXFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_x_dominant_293K.lvm")
-            return
-        }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         #expect(sweep.firstR?.count == 5)
         #expect(sweep.firstTheta?.count == 5)
@@ -78,10 +78,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("LVM parser: firstRH matches firstX/current audit relation")
     func parserFirstRHAuditRelation() throws {
-        guard let url = ivXFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_x_dominant_293K.lvm")
-            return
-        }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         guard let firstRH = sweep.firstRH else {
             Issue.record("Expected firstRH audit column to be preserved")
@@ -99,14 +96,14 @@ struct V81IVParserChannelMappingTests {
 
     @Test("LVM parser: temperature override is applied")
     func parserTemperatureOverride() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293.0)
         #expect(sweep.temperatureK == 293.0)
     }
 
     @Test("LVM parser: field override is applied")
     func parserFieldOverride() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293, fieldOverride: 0.5)
         #expect(sweep.fieldT == 0.5)
     }
@@ -124,10 +121,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("Phase 4a: filename fallback resolves temperature when no override is given")
     func temperatureFilenameFallbackWorks() throws {
-        guard let url = ivXFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_x_dominant_293K.lvm")
-            return
-        }
+        let url = try ivXFixtureURL()
         // No temperatureOverride passed — must resolve via the "293K" token in the filename stem.
         let sweep = try IVLVMParser().parse(fileURL: url)
         #expect(sweep.temperatureK == 293.0)
@@ -785,10 +779,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("Channel mapping: X dominant when using X-dominant fixture")
     func channelMappingSelectsX() throws {
-        guard let url = ivXFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_x_dominant_293K.lvm")
-            return
-        }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         let state = IngestIVSelectionsUseCase()._computeChannelState(x: sweep.ch1X, y: sweep.ch1Y)
         #expect(state.autoComponent == .x)
@@ -797,10 +788,7 @@ struct V81IVParserChannelMappingTests {
 
     @Test("Channel mapping: Y dominant when using Y-dominant fixture")
     func channelMappingSelectsY() throws {
-        guard let url = ivYFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_y_dominant_293K.lvm")
-            return
-        }
+        let url = try ivYFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         let state = IngestIVSelectionsUseCase()._computeChannelState(x: sweep.ch1X, y: sweep.ch1Y)
         #expect(state.autoComponent == .y)

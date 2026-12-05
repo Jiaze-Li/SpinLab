@@ -28,13 +28,12 @@ struct V519ConditionStandardizationMigrationTests {
             ]]
         ]
         var warnings: [String] = []
-        let result = try V519MigrationTestAccess.migrateMeasuringConditionV6ToV7(json: v6JSON, warnings: &warnings)
-        let defs = result["conditionDefinitions"] as? [[String: Any]] ?? []
-        let matches = defs.first?["matches"] as? [[String: Any]] ?? []
-        #expect(matches.count == 3)
-        #expect((matches[0]["match"] as? [String: Any])?["value"] as? String == "K")
-        #expect((matches[1]["match"] as? [String: Any])?["value"] as? String == "C")
-        #expect(matches[2]["value"] as? String == "RoomTemp")
+        let result = try RulesBootstrapper.migrateMeasuringConditionV6ToV7IfNeeded(json: v6JSON, warnings: &warnings)
+        #expect(result["version"] as? Int == 7)
+        let matches = try migratedMatches(result)
+        try #require(matches.count == 3)
+        #expect(matches.map { ($0["match"] as? [String: Any])?["value"] as? String } == ["K", "C", "RT"])
+        #expect(matches.map { $0["value"] as? String } == ["$MATCH", "$MATCH", "RoomTemp"])
     }
 
     @Test("v7 migration does not add identity transforms")
@@ -47,34 +46,45 @@ struct V519ConditionStandardizationMigrationTests {
             ]]
         ]
         var warnings: [String] = []
-        let result = try V519MigrationTestAccess.migrateMeasuringConditionV6ToV7(json: v6JSON, warnings: &warnings)
-        let defs = result["conditionDefinitions"] as? [[String: Any]] ?? []
-        let match = (defs.first?["matches"] as? [[String: Any]])?.first
-        // transform should be NSNull (not a non-null string)
-        let transform = match?["transform"]
-        if let t = transform {
-            #expect(t is NSNull, "transform must be null for non-configured rows after migration")
-        }
+        let result = try RulesBootstrapper.migrateMeasuringConditionV6ToV7IfNeeded(json: v6JSON, warnings: &warnings)
+        let match = try #require(try migratedMatches(result).first)
+        let transform = try #require(match["transform"], "migrated rows must carry the transform key")
+        #expect(transform is NSNull, "transform must be null for non-configured rows after migration")
     }
 
     @Test("v7 migration is idempotent")
     func measuringConditionV7MigrationIsIdempotent() throws {
-        let v7JSON: [String: Any] = [
+        let v6JSON: [String: Any] = [
+            "version": 6,
+            "conditionDefinitions": [[
+                "id": "current",
+                "matches": [["match": ["type": "unit-suffix", "value": "mA"], "value": "$MATCH"]]
+            ]]
+        ]
+        let configuredV7JSON: [String: Any] = [
             "version": 7,
             "conditionDefinitions": [[
                 "id": "current",
-                "standardization": ["standardUnit": NSNull(), "precision": NSNull()] as [String: Any],
-                "matches": [["match": ["type": "unit-suffix", "value": "mA"], "value": "$MATCH", "transform": NSNull()]]
+                "standardization": ["standardUnit": "mA", "precision": "0.1"],
+                "matches": [["match": ["type": "unit-suffix", "value": "A"], "value": "$MATCH", "transform": "*1000"]]
             ]]
         ]
-        var w1: [String] = []
-        let r1 = try V519MigrationTestAccess.migrateMeasuringConditionV6ToV7(json: v7JSON, warnings: &w1)
-        var w2: [String] = []
-        let r2 = try V519MigrationTestAccess.migrateMeasuringConditionV6ToV7(json: r1, warnings: &w2)
-        #expect((r1["version"] as? Int) == 7)
-        #expect((r2["version"] as? Int) == 7)
-        #expect(w1.isEmpty)
-        #expect(w2.isEmpty)
+        var warnings: [String] = []
+
+        let once = try RulesBootstrapper.migrateMeasuringConditionV6ToV7IfNeeded(json: v6JSON, warnings: &warnings)
+        let twice = try RulesBootstrapper.migrateMeasuringConditionV6ToV7IfNeeded(json: once, warnings: &warnings)
+        #expect(once["version"] as? Int == 7)
+        #expect(NSDictionary(dictionary: twice) == NSDictionary(dictionary: once))
+
+        let configured = try RulesBootstrapper.migrateMeasuringConditionV6ToV7IfNeeded(json: configuredV7JSON, warnings: &warnings)
+        #expect(NSDictionary(dictionary: configured) == NSDictionary(dictionary: configuredV7JSON),
+                "an already-v7 file keeps its configured standardization and transforms")
+        #expect(warnings.isEmpty)
+    }
+
+    private func migratedMatches(_ json: [String: Any]) throws -> [[String: Any]] {
+        let definitions = try #require(json["conditionDefinitions"] as? [[String: Any]])
+        return try #require(definitions.first?["matches"] as? [[String: Any]])
     }
 
     @Test("v7 runtime decodes missing standardization as nil (does not crash)")
@@ -132,34 +142,5 @@ struct V519ConditionStandardizationMigrationTests {
         #expect(def?.standardization.precision == "0.1")
         #expect(def?.matches[0].transform == nil)
         #expect(def?.matches[1].transform == "*1000")
-    }
-}
-
-// MARK: - Test access shim
-
-enum V519MigrationTestAccess {
-    static func migrateMeasuringConditionV6ToV7(
-        json: [String: Any],
-        warnings: inout [String]
-    ) throws -> [String: Any] {
-        let version = (json["version"] as? Int) ?? 0
-        guard version < 7 else { return json }
-
-        let definitions = (json["conditionDefinitions"] as? [[String: Any]]) ?? []
-        let migratedDefinitions: [[String: Any]] = definitions.map { def in
-            var migrated = def
-            if migrated["standardization"] == nil {
-                migrated["standardization"] = ["standardUnit": NSNull(), "precision": NSNull()] as [String: Any]
-            }
-            if let matches = migrated["matches"] as? [[String: Any]] {
-                migrated["matches"] = matches.map { rule -> [String: Any] in
-                    var r = rule
-                    if r["transform"] == nil { r["transform"] = NSNull() }
-                    return r
-                }
-            }
-            return migrated
-        }
-        return ["version": 7, "conditionDefinitions": migratedDefinitions]
     }
 }

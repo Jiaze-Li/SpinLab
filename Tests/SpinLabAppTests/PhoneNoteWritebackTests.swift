@@ -250,13 +250,18 @@ struct PhoneNoteWritebackTests {
         #expect(mergedSample.notes == "Desktop manual edit + Phone stale edit")
     }
 
-    @Test("Live HTTP noteSet desktop round trip")
+    @Test(
+        "Live HTTP noteSet desktop round trip",
+        .enabled(
+            if: ProcessInfo.processInfo.environment["SPINLAB_E2E_NOTE_SERVER_URL"] != nil
+                || ProcessInfo.processInfo.environment["SPINLAB_E2E_NOTE_LIBRARY_DIR"] != nil,
+            "SPINLAB_E2E_NOTE_SERVER_URL / SPINLAB_E2E_NOTE_LIBRARY_DIR not set; run through the mobile browser E2E harness"
+        )
+    )
     func liveHttpNoteDesktopRoundTrip() async throws {
-        guard let serverURLString = ProcessInfo.processInfo.environment["SPINLAB_E2E_NOTE_SERVER_URL"],
-              let libPath = ProcessInfo.processInfo.environment["SPINLAB_E2E_NOTE_LIBRARY_DIR"],
-              let serverURL = URL(string: serverURLString) else {
-            return
-        }
+        let serverURLString = try #require(ProcessInfo.processInfo.environment["SPINLAB_E2E_NOTE_SERVER_URL"])
+        let libPath = try #require(ProcessInfo.processInfo.environment["SPINLAB_E2E_NOTE_LIBRARY_DIR"])
+        let serverURL = try #require(URL(string: serverURLString))
         let rootURL = URL(fileURLWithPath: libPath, isDirectory: true)
         LibraryWriteLease.shared.acquire(rootURL: rootURL)
         defer { LibraryWriteLease.shared.release() }

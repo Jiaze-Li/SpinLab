@@ -17,18 +17,18 @@ struct V3cIVMeasurementMigrationTests {
             .deletingLastPathComponent()  // project root
     }()
 
-    private func ivXFixtureURL() -> URL? {
-        Bundle.module.url(forResource: "iv_x_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV")
+    private func ivXFixtureURL() throws -> URL {
+        try #require(
+            Bundle.module.url(forResource: "iv_x_dominant_293K", withExtension: "lvm", subdirectory: "TestData/IV"),
+            "required fixture missing: TestData/IV/iv_x_dominant_293K.lvm"
+        )
     }
 
     // MARK: E — IV mapping reconstructs exactly the old IVSweep arrays
 
     @Test("E: IVLVMParser output matches direct ZurichLVMLoader column mapping")
     func ivMappingMatchesLoadedMeasurementColumns() throws {
-        guard let url = ivXFixtureURL() else {
-            Issue.record("IV fixture not found at TestData/IV/iv_x_dominant_293K.lvm")
-            return
-        }
+        let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
 
@@ -41,7 +41,7 @@ struct V3cIVMeasurementMigrationTests {
 
     @Test("E: IV workflow tags col0 as .current in Amperes; generic loader does not")
     func ivWorkflowTagsCurrentUnit() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         #expect(loaded.signals[0].physicalQuantityID == nil)
         #expect(loaded.signals[0].sourceUnit == .undeclared)
@@ -52,7 +52,7 @@ struct V3cIVMeasurementMigrationTests {
 
     @Test("F: optional audit arrays (firstR/firstTheta/secondR/secondTheta/firstRH/frequencyAfter) match loader columns 3,4,7,8,9,10")
     func auditColumnsMatchLoader() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
 
@@ -68,7 +68,7 @@ struct V3cIVMeasurementMigrationTests {
 
     @Test("G: channel-dominance computation is unaffected by the migration")
     func channelDominanceUnaffected() throws {
-        guard let url = ivXFixtureURL() else { return }
+        let url = try ivXFixtureURL()
         let sweep = try IVLVMParser().parse(fileURL: url, temperatureOverride: 293)
         let state = IngestIVSelectionsUseCase()._computeChannelState(x: sweep.ch1X, y: sweep.ch1Y)
         #expect(state.autoComponent == .x)
@@ -142,23 +142,6 @@ struct V3cIVMeasurementMigrationTests {
     // MARK: - Helpers
 
     private func swiftFilesContaining(pattern: String, under dir: URL) throws -> [String] {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: dir.path) else { return [] }
-
-        var matches: [String] = []
-        guard let enumerator = fm.enumerator(
-            at: dir,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-
-        for case let url as URL in enumerator {
-            guard url.pathExtension == "swift" else { continue }
-            let contents = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-            if contents.contains(pattern) {
-                matches.append(url.lastPathComponent)
-            }
-        }
-        return matches
+        try swiftFileNames(containing: pattern, under: dir)
     }
 }

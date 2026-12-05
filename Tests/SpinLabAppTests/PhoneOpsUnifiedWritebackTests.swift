@@ -319,13 +319,18 @@ struct PhoneOpsUnifiedWritebackTests {
         #expect(switchingTransport.acks.isEmpty)
     }
 
-    @Test("Live HTTP E2E pickup: fetches from real server, writes sample.json + journal, and ACKs applied")
+    @Test(
+        "Live HTTP E2E pickup: fetches from real server, writes sample.json + journal, and ACKs applied",
+        .enabled(
+            if: ProcessInfo.processInfo.environment["SPINLAB_E2E_SERVER_URL"] != nil
+                || ProcessInfo.processInfo.environment["SPINLAB_E2E_LIBRARY_DIR"] != nil,
+            "SPINLAB_E2E_SERVER_URL / SPINLAB_E2E_LIBRARY_DIR not set; run through the mobile browser E2E harness"
+        )
+    )
     func liveHttpDesktopRoundTrip() async throws {
-        guard let serverURLString = ProcessInfo.processInfo.environment["SPINLAB_E2E_SERVER_URL"],
-              let libPath = ProcessInfo.processInfo.environment["SPINLAB_E2E_LIBRARY_DIR"],
-              let serverURL = URL(string: serverURLString) else {
-            return
-        }
+        let serverURLString = try #require(ProcessInfo.processInfo.environment["SPINLAB_E2E_SERVER_URL"])
+        let libPath = try #require(ProcessInfo.processInfo.environment["SPINLAB_E2E_LIBRARY_DIR"])
+        let serverURL = try #require(URL(string: serverURLString))
         let rootURL = URL(fileURLWithPath: libPath, isDirectory: true)
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         LibraryWriteLease.shared.acquire(rootURL: rootURL)

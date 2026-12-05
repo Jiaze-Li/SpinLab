@@ -619,13 +619,18 @@ struct PhoneResultWritebackTests {
         #expect(disk.results?[def.definitionID]?.value == 1.0)
     }
 
-    @Test("Live HTTP E2E Result pickup: fetches from server, writes sample.json + appliedPhoneOps, and ACKs applied")
+    @Test(
+        "Live HTTP E2E Result pickup: fetches from server, writes sample.json + appliedPhoneOps, and ACKs applied",
+        .enabled(
+            if: ProcessInfo.processInfo.environment["SPINLAB_E2E_RESULT_SERVER_URL"] != nil
+                || ProcessInfo.processInfo.environment["SPINLAB_E2E_RESULT_LIBRARY_DIR"] != nil,
+            "SPINLAB_E2E_RESULT_SERVER_URL / SPINLAB_E2E_RESULT_LIBRARY_DIR not set; run through the mobile browser E2E harness"
+        )
+    )
     func liveHttpResultDesktopRoundTrip() async throws {
-        guard let serverURLString = ProcessInfo.processInfo.environment["SPINLAB_E2E_RESULT_SERVER_URL"],
-              let libPath = ProcessInfo.processInfo.environment["SPINLAB_E2E_RESULT_LIBRARY_DIR"],
-              let serverURL = URL(string: serverURLString) else {
-            return
-        }
+        let serverURLString = try #require(ProcessInfo.processInfo.environment["SPINLAB_E2E_RESULT_SERVER_URL"])
+        let libPath = try #require(ProcessInfo.processInfo.environment["SPINLAB_E2E_RESULT_LIBRARY_DIR"])
+        let serverURL = try #require(URL(string: serverURLString))
         let rootURL = URL(fileURLWithPath: libPath, isDirectory: true)
         LibraryWriteLease.shared.acquire(rootURL: rootURL)
         let store = LibraryStore()

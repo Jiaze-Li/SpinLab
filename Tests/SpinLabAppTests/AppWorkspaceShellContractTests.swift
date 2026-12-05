@@ -24,11 +24,7 @@ struct AppWorkspaceShellContractTests {
     }
 
     private func allSwiftFiles() throws -> [URL] {
-        let sourcesRoot = repoRoot().appendingPathComponent("Sources/SpinLabApp")
-        guard let enumerator = FileManager.default.enumerator(at: sourcesRoot, includingPropertiesForKeys: nil) else {
-            return []
-        }
-        return enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        try requiredSwiftFiles(under: repoRoot().appendingPathComponent("Sources/SpinLabApp"))
     }
 
     // INV-1: no obsolete NSViewRepresentable/NSSplitView workspace primitive remains anywhere.

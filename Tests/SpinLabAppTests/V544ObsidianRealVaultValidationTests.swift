@@ -4,7 +4,7 @@ import Testing
 
 /// Phase 4 real-vault read-only validation (spec §22). Runs the parser
 /// against the actual Obsidian vault and prints a summary report. Read-only —
-/// never writes to the vault. Skips itself (rather than failing) when the
+/// never writes to the vault. Reported as skipped when the
 /// vault path does not exist, so this stays safe to run on any machine/CI.
 ///
 /// Uses `withBundledRules` (an `InlineRuleProvider` built from a fresh
@@ -12,12 +12,14 @@ import Testing
 /// process-global singleton — see `V544ObsidianVaultParserTests` for why.
 @Suite("V5.4.4 Obsidian real-vault validation (read-only)", .rulesGlobalState)
 struct V544ObsidianRealVaultValidationTests {
-    @Test("read-only parse report against the real vault, if present on this machine")
+    private static let vaultPath = "/Users/jack/Downloads/PhD/03 Experiments"
+
+    @Test(
+        "read-only parse report against the real vault, if present on this machine",
+        .enabled(if: FileManager.default.fileExists(atPath: vaultPath), "optional local Obsidian vault is not present")
+    )
     func realVaultReport() throws {
-        let vaultPath = "/Users/jack/Downloads/PhD/03 Experiments"
-        guard FileManager.default.fileExists(atPath: vaultPath) else {
-            return
-        }
+        let vaultPath = Self.vaultPath
 
         try withBundledRules { provider in
             let before = try snapshotVault(at: vaultPath)
