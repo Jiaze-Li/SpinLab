@@ -92,7 +92,7 @@ const selectAllBtn = await waitFor(
   () => findById(app, "workbench.selectAll", {enabledOnly: true}),
   {timeoutMs: 8000, label: "enabled workbench.selectAll after search"}
 );
-out.checks.searchFoundExpectedHit = selectAllBtn.tree.includes("Found 1 measurement") && selectAllBtn.tree.includes("PN99");
+out.checks.searchFoundExpectedHit = selectAllBtn.tree.includes("Found 1 file(s).") && selectAllBtn.tree.includes("PN99");
 
 // 3. Select All and Analyze -> assert 0 warnings and Save buttons enabled
 await app.click(selectAllBtn.token);
