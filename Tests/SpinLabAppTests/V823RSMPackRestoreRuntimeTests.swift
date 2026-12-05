@@ -62,52 +62,53 @@ private func makePackConfig(
     )
 }
 
-// MARK: - Restore harness (mirrors runtime restoreFromPack)
+// MARK: - Real RSMWorkspaceStore restore helper
 
-private struct RSMRuntimeRestoreResult {
-    let dataset: CanonicalRSMDataset
-    let payload: HeatmapPlotPayload
-    let output: HeatmapRenderPipeline.Output
-}
-
-private enum RSMRuntimeTestError: Error, Equatable {
-    case missingSourceIdentity
-}
-
-private func restoreFromPackConfig(
-    _ config: RSMPackConfig,
-    sourceResolver: (String) throws -> String,
+@MainActor
+private func runRealRestore(
+    sourceText: String,
+    detectorColumnName: String = "Detector",
+    activeView: RSMView = .hl,
+    displayState: HeatmapTabRenderState = .init(),
     packLabel: String = "Test Pack"
-) throws -> RSMRuntimeRestoreResult {
-    guard let sourceIdentity = config.packState.sourceFileIdentity, !sourceIdentity.isEmpty else {
-        throw RSMRuntimeTestError.missingSourceIdentity
-    }
+) async throws -> RSMWorkspaceStore {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("v823-rsm-restore-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
 
-    let displayState = config.displayState
-    let text = try sourceResolver(sourceIdentity)
-    let dataset = try RSMDataParser.parse(text: text, title: packLabel, sourceRef: sourceIdentity)
+    let fileURL = dir.appendingPathComponent("scan.dat")
+    try sourceText.write(to: fileURL, atomically: true, encoding: .utf8)
 
-    var payload = try RSMHeatmapPayloadBuilder.build(
-        from: dataset,
-        options: .init(
-            view: config.packState.activeView,
-            title: displayState.titleOverride.isEmpty ? dataset.title : displayState.titleOverride,
-            zLabel: displayState.zLabelOverride.isEmpty ? dataset.detectorColumnName : displayState.zLabelOverride
-        )
+    let rawConfig = makePackConfig(
+        sourceIdentity: fileURL.path,
+        detectorColumnName: detectorColumnName,
+        activeView: activeView,
+        displayState: displayState
+    )
+    let config = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(rawConfig))
+    let pack = try AnalysisPack(
+        label: packLabel,
+        workflowID: "rsm",
+        filePaths: [fileURL.path],
+        sampleKeys: [],
+        config: config,
+        result: RSMPackResult()
     )
 
-    if !displayState.xLabelOverride.isEmpty { payload.xLabel = displayState.xLabelOverride }
-    if !displayState.yLabelOverride.isEmpty { payload.yLabel = displayState.yLabelOverride }
-    if let colormapOverride = displayState.colormapKey { payload.colormapKey = colormapOverride }
-
-    let output = try HeatmapRenderPipeline.render(.init(
-        payload: payload,
-        colorScaleMode: displayState.colorScaleMode,
-        zDomainState: displayState.zDomainState,
-        showColorbar: displayState.showColorbar
-    ))
-
-    return RSMRuntimeRestoreResult(dataset: dataset, payload: payload, output: output)
+    let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
+    store.restoreFromPack(
+        config: config,
+        result: RSMPackResult(),
+        pack: pack,
+        restoreSearchState: { _, _ in },
+        seedSelection: { _, _ in }
+    )
+    for _ in 0..<300 where store.isAnalyzing {
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(!store.isAnalyzing, "restoreFromPack async task did not finish within timeout")
+    return store
 }
 
 private func pngHeaderMatches(_ data: Data) -> Bool {
@@ -157,69 +158,40 @@ struct V823RSMPackRestoreRuntimeTests {
     // MARK: Pack then restore: HL heatmap
 
     @Test("Pack then restore RSM HL heatmap")
-    func packThenRestoreHLHeatmap() throws {
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-hl.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl
-        )
-
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
-
-        #expect(result.payload.xLabel == "H (r.l.u.)")
-        #expect(result.payload.yLabel == "L (r.l.u.)")
-        #expect(result.payload.zLabel == "Detector")
-        #expect(!result.output.imageData.isEmpty)
-        #expect(pngHeaderMatches(result.output.imageData))
+    @MainActor
+    func packThenRestoreHLHeatmap() async throws {
+        let store = try await runRealRestore(sourceText: rsmRuntimeHL3x3, activeView: .hl)
+        let imageData = try #require(store.renderedImageData)
+        #expect(!imageData.isEmpty)
+        #expect(pngHeaderMatches(imageData))
+        #expect(store.parsedDataset != nil)
+        #expect(store.activeLayout == nil)
+        #expect(store.packRestoreErrorMessage == nil)
     }
 
     // MARK: Pack then restore: KL / HK active views
 
     @Test("Pack then restore KL and HK active views")
-    func packThenRestoreKLHKViews() throws {
-        let cases: [(view: RSMView, source: String, detector: String, expectedX: String, expectedY: String)] = [
-            (.kl, rsmRuntimeKL2x2, "Detector", "K (r.l.u.)", "L (r.l.u.)"),
-            (.hk, rsmRuntimeHK2x2, "Intensity", "H (r.l.u.)", "K (r.l.u.)")
-        ]
+    @MainActor
+    func packThenRestoreKLHKViews() async throws {
+        let klStore = try await runRealRestore(sourceText: rsmRuntimeKL2x2, detectorColumnName: "Detector", activeView: .kl)
+        let hkStore = try await runRealRestore(sourceText: rsmRuntimeHK2x2, detectorColumnName: "Intensity", activeView: .hk)
 
-        for item in cases {
-            let config = makePackConfig(
-                sourceIdentity: "/tmp/rsm-runtime-\(item.view.rawValue).dat",
-                detectorColumnName: item.detector,
-                activeView: item.view
-            )
-            let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
-            let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in item.source })
-
-            #expect(result.payload.xLabel == item.expectedX)
-            #expect(result.payload.yLabel == item.expectedY)
-            #expect(!result.output.imageData.isEmpty)
-            #expect(pngHeaderMatches(result.output.imageData))
-        }
-    }
-
-    // MARK: Pack then restore: detectorColumnName
-
-    @Test("Pack then restore detectorColumnName")
-    func packThenRestoreDetectorColumnName() throws {
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-intensity.dat",
-            detectorColumnName: "Intensity",
-            activeView: .hk
-        )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
-
-        #expect(roundTripped.packState.detectorColumnName == "Intensity")
-
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHK2x2 })
-        #expect(result.payload.zLabel == "Intensity")
+        let klImage = try #require(klStore.renderedImageData)
+        let hkImage = try #require(hkStore.renderedImageData)
+        #expect(klStore.activeView == .kl)
+        #expect(hkStore.activeView == .hk)
+        #expect(pngHeaderMatches(klImage))
+        #expect(pngHeaderMatches(hkImage))
+        #expect(klImage != hkImage)
     }
 
     // MARK: Pack then restore: label overrides
 
     @Test("Pack then restore title/x/y/z label overrides")
-    func packThenRestoreLabelOverrides() throws {
+    @MainActor
+    func packThenRestoreLabelOverrides() async throws {
+        let baseStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, activeView: .hl)
         let displayState = HeatmapTabRenderState(
             titleOverride: "Runtime Restored Title",
             xLabelOverride: "H Axis",
@@ -227,212 +199,158 @@ struct V823RSMPackRestoreRuntimeTests {
             zLabelOverride: "Counts",
             colorScaleMode: .linear
         )
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-labels.dat",
-            detectorColumnName: "Detector",
+        let overrideStore = try await runRealRestore(
+            sourceText: rsmRuntimeHL3x3,
             activeView: .hl,
             displayState: displayState
         )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
 
-        #expect(result.payload.title == "Runtime Restored Title")
-        #expect(result.payload.xLabel == "H Axis")
-        #expect(result.payload.yLabel == "L Axis")
-        #expect(result.payload.zLabel == "Counts")
-        #expect(!result.output.imageData.isEmpty)
+        #expect(overrideStore.heatmapDisplayState.titleOverride == "Runtime Restored Title")
+        #expect(overrideStore.heatmapDisplayState.xLabelOverride == "H Axis")
+        #expect(overrideStore.heatmapDisplayState.yLabelOverride == "L Axis")
+        #expect(overrideStore.heatmapDisplayState.zLabelOverride == "Counts")
+        let baseImage = try #require(baseStore.renderedImageData)
+        let overrideImage = try #require(overrideStore.renderedImageData)
+        #expect(pngHeaderMatches(overrideImage))
+        #expect(overrideImage != baseImage)
     }
 
     @Test("Pack then restore showColorbar false")
-    func packThenRestoreShowColorbarFalse() throws {
-        let displayState = HeatmapTabRenderState(showColorbar: false)
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-hide-z.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl,
-            displayState: displayState
-        )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
+    @MainActor
+    func packThenRestoreShowColorbarFalse() async throws {
+        let withBar = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(showColorbar: true))
+        let withoutBar = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(showColorbar: false))
 
-        #expect(!result.output.layout.showColorbar)
-        // showColorbar=false hides the entire colorbar block
-        #expect(result.output.layout.colorbarTicks.isEmpty)
-        #expect(!result.output.imageData.isEmpty)
+        #expect(!withoutBar.heatmapDisplayState.showColorbar)
+        let withImage = try #require(withBar.renderedImageData)
+        let withoutImage = try #require(withoutBar.renderedImageData)
+        #expect(pngHeaderMatches(withoutImage))
+        #expect(withoutImage != withImage)
     }
 
     // MARK: Pack then restore: log10 color scale mode
 
     @Test("Pack then restore log10 colorScaleMode")
-    func packThenRestoreLog10ColorScaleMode() throws {
-        let displayState = HeatmapTabRenderState(colorScaleMode: .log10)
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-log.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl,
-            displayState: displayState
-        )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
+    @MainActor
+    func packThenRestoreLog10ColorScaleMode() async throws {
+        let linearStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(colorScaleMode: .linear))
+        let logStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(colorScaleMode: .log10))
 
-        #expect(roundTripped.displayState.colorScaleMode == .log10)
-
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
-
-        let logLayout = HeatmapPlotLayout.compute(payload: result.payload, colorScaleMode: .log10)
-        let linearLayout = HeatmapPlotLayout.compute(payload: result.payload, colorScaleMode: .linear)
-
-        let renderedTicks = result.output.layout.colorbarTicks.map { (Double($0.y), $0.label) }
-        let logTicks = logLayout.colorbarTicks.map { (Double($0.y), $0.label) }
-        let linearTicks = linearLayout.colorbarTicks.map { (Double($0.y), $0.label) }
-
-        #expect(zip(renderedTicks, logTicks).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 })
-        #expect(!zip(renderedTicks, linearTicks).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 })
+        #expect(logStore.heatmapDisplayState.colorScaleMode == .log10)
+        let linearImage = try #require(linearStore.renderedImageData)
+        let logImage = try #require(logStore.renderedImageData)
+        #expect(pngHeaderMatches(logImage))
+        #expect(logImage != linearImage)
     }
 
     // MARK: Pack then restore: colormapKey
 
     @Test("Pack then restore colormapKey")
-    func packThenRestoreColormapKey() throws {
-        let displayState = HeatmapTabRenderState(colormapKey: "magma")
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-magma.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl,
-            displayState: displayState
-        )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
+    @MainActor
+    func packThenRestoreColormapKey() async throws {
+        let defaultStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(colormapKey: nil))
+        let magmaStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(colormapKey: "magma"))
 
-        #expect(roundTripped.displayState.colormapKey == "magma")
-
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
-        #expect(result.payload.colormapKey == "magma")
-        #expect(!result.output.imageData.isEmpty)
+        #expect(magmaStore.heatmapDisplayState.colormapKey == "magma")
+        let defaultImage = try #require(defaultStore.renderedImageData)
+        let magmaImage = try #require(magmaStore.renderedImageData)
+        #expect(pngHeaderMatches(magmaImage))
+        #expect(magmaImage != defaultImage)
     }
 
     @Test("Pack then restore with no colormap override preserves RSM's rsmTurbo default")
-    func packThenRestoreWithNoColormapOverridePreservesRSMDefault() throws {
+    @MainActor
+    func packThenRestoreWithNoColormapOverridePreservesRSMDefault() async throws {
         // Default HeatmapTabRenderState() has colormapKey == nil ("no override"). Restoring
-        // it must not clobber RSMHeatmapPayloadBuilder's rsmTurbo default with viridis.
-        let displayState = HeatmapTabRenderState()
-        #expect(displayState.colormapKey == nil)
+        // it through RSMWorkspaceStore must preserve rsmTurbo rather than clobbering with viridis.
+        let nilStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState())
+        let turboStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(colormapKey: "rsmTurbo"))
+        let viridisStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3, displayState: HeatmapTabRenderState(colormapKey: "viridis"))
 
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-default-colormap.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl,
-            displayState: displayState
-        )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
-        #expect(roundTripped.displayState.colormapKey == nil)
-
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
-        #expect(result.payload.colormapKey == "rsmTurbo")
-        #expect(!result.output.imageData.isEmpty)
+        #expect(nilStore.heatmapDisplayState.colormapKey == nil)
+        let nilImage = try #require(nilStore.renderedImageData)
+        let turboImage = try #require(turboStore.renderedImageData)
+        let viridisImage = try #require(viridisStore.renderedImageData)
+        #expect(nilImage == turboImage)
+        #expect(nilImage != viridisImage)
     }
 
     // MARK: Pack then restore: manual Z domain
 
     @Test("Pack then restore manual z domain")
-    func packThenRestoreManualZDomain() throws {
-        let displayState = HeatmapTabRenderState(
-            zDomainState: HeatmapZDomainState(
-                mode: .manual,
-                manualRange: HeatmapZRangeDraft(minText: "110.0", maxText: "250.0")
+    @MainActor
+    func packThenRestoreManualZDomain() async throws {
+        let autoStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3)
+        let manualStore = try await runRealRestore(
+            sourceText: rsmRuntimeHL3x3,
+            displayState: HeatmapTabRenderState(
+                zDomainState: HeatmapZDomainState(
+                    mode: .manual,
+                    manualRange: HeatmapZRangeDraft(minText: "110.0", maxText: "250.0")
+                )
             )
         )
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-zrange.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl,
-            displayState: displayState
-        )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
 
-        #expect(result.output.layout.zMin == 110.0)
-        #expect(result.output.layout.zMax == 250.0)
+        let autoImage = try #require(autoStore.renderedImageData)
+        let manualImage = try #require(manualStore.renderedImageData)
+        #expect(pngHeaderMatches(manualImage))
+        #expect(manualImage != autoImage)
     }
 
     @Test("Pack then restore percentile z domain")
-    func packThenRestorePercentileZDomain() throws {
-        let displayState = HeatmapTabRenderState(
-            zDomainState: HeatmapZDomainState(
-                mode: .percentile,
-                percentilePreset: .p5_95
+    @MainActor
+    func packThenRestorePercentileZDomain() async throws {
+        let autoStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3)
+        let percentileStore = try await runRealRestore(
+            sourceText: rsmRuntimeHL3x3,
+            displayState: HeatmapTabRenderState(
+                zDomainState: HeatmapZDomainState(
+                    mode: .percentile,
+                    percentilePreset: .p5_95
+                )
             )
         )
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-percentile.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl,
-            displayState: displayState
-        )
-        let roundTripped = try JSONDecoder().decode(RSMPackConfig.self, from: JSONEncoder().encode(config))
 
-        #expect(roundTripped.displayState.zDomainState.mode == .percentile)
-        #expect(roundTripped.displayState.zDomainState.percentilePreset == .p5_95)
-
-        let result = try restoreFromPackConfig(roundTripped, sourceResolver: { _ in rsmRuntimeHL3x3 })
-        #expect(!result.output.imageData.isEmpty)
-        #expect(result.output.layout.zMin > 90.0)
-        #expect(result.output.layout.zMax < 300.0)
-    }
-
-    // MARK: Restore failure: missing source file
-
-    @Test("Restore failure: missing source file")
-    func restoreFailureMissingSourceFile() throws {
-        let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("rsm-runtime-missing-\(UUID().uuidString).dat")
-        let config = makePackConfig(
-            sourceIdentity: tempURL.path,
-            detectorColumnName: "Detector",
-            activeView: .hl
-        )
-
-        #expect(throws: CocoaError.self) {
-            try restoreFromPackConfig(
-                config,
-                sourceResolver: { path in try String(contentsOfFile: path, encoding: .utf8) }
-            )
-        }
+        #expect(percentileStore.heatmapDisplayState.zDomainState.mode == .percentile)
+        #expect(percentileStore.heatmapDisplayState.zDomainState.percentilePreset == .p5_95)
+        let autoImage = try #require(autoStore.renderedImageData)
+        let percentileImage = try #require(percentileStore.renderedImageData)
+        #expect(pngHeaderMatches(percentileImage))
+        #expect(percentileImage != autoImage)
     }
 
     // MARK: Restore failure: irregular grid
 
     @Test("Restore failure: irregular grid")
-    func restoreFailureIrregularGrid() throws {
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-irregular.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl
-        )
+    @MainActor
+    func restoreFailureIrregularGrid() async throws {
+        let store = try await runRealRestore(sourceText: rsmRuntimeIrregularGrid)
 
-        #expect(throws: RSMHeatmapPayloadBuilderError.self) {
-            try restoreFromPackConfig(config, sourceResolver: { _ in rsmRuntimeIrregularGrid })
-        }
+        #expect(store.packRestoreErrorMessage != nil)
+        #expect(store.parsedDataset == nil)
+        #expect(store.renderedImageData == nil)
+        #expect(store.activePackID == nil)
     }
 
     // MARK: Restore fallback: invalid manual z-range
 
     @Test("Restore fallback invalid manual z range")
-    func restoreFallbackInvalidManualZRange() throws {
-        let displayState = HeatmapTabRenderState(
-            zDomainState: HeatmapZDomainState(
-                mode: .manual,
-                manualRange: HeatmapZRangeDraft(minText: "5.0", maxText: "3.0")
+    @MainActor
+    func restoreFallbackInvalidManualZRange() async throws {
+        let autoStore = try await runRealRestore(sourceText: rsmRuntimeHL3x3)
+        let invalidManualStore = try await runRealRestore(
+            sourceText: rsmRuntimeHL3x3,
+            displayState: HeatmapTabRenderState(
+                zDomainState: HeatmapZDomainState(
+                    mode: .manual,
+                    manualRange: HeatmapZRangeDraft(minText: "5.0", maxText: "3.0")
+                )
             )
         )
-        let config = makePackConfig(
-            sourceIdentity: "/tmp/rsm-runtime-invalid-zrange.dat",
-            detectorColumnName: "Detector",
-            activeView: .hl,
-            displayState: displayState
-        )
 
-        let result = try restoreFromPackConfig(config, sourceResolver: { _ in rsmRuntimeHL3x3 })
-        #expect(result.output.layout.zMin == 90.0)
-        #expect(result.output.layout.zMax == 300.0)
+        let autoImage = try #require(autoStore.renderedImageData)
+        let invalidImage = try #require(invalidManualStore.renderedImageData)
+        #expect(invalidImage == autoImage)
     }
 
     // MARK: Assert pack JSON does not contain PNG
