@@ -42,6 +42,17 @@ live in the config directory; the Library lives in the isolated Library Root. Th
 registry fallback is disabled. Changing the Library Root, backup path or Rules Book at runtime is
 limited to the isolated folders.
 
+## Production phone intake and web publish boundaries
+
+- **Production phone intake is disabled by construction:** Whenever `IsolatedLaunch.active != nil`,
+  background polling, manual refresh, and held-submission confirmations/discards must not read
+  production Keychain credentials (`KeychainPhoneAccessTokenStore`) or construct/invoke live
+  queue transports (`URLSessionPendingSampleTransport`, `URLSessionPhoneOperationTransport`).
+  Background triggers are silent no-ops; manual refresh reports that production phone intake is
+  disabled in isolated test mode.
+- **Web publishing path confinement:** `webLibraryRepoPath` is stripped on load and rejected on
+  update unless it points inside the isolated roots.
+
 Ordinary launches (no flags) are unchanged.
 
 ## Synthetic measurement mappings (test only)

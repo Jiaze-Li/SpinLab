@@ -195,6 +195,10 @@ final class SpinLabAppState {
     private let inboxImportFilter: InboxImportFilterService
     private let saveLibrarySampleEditsUseCase = SaveLibrarySampleEditsUseCase()
     let rulesBookSettings: RulesBookSettings
+    let isIsolatedLaunch: @Sendable () -> Bool
+    let phoneAccessTokenProvider: @Sendable () -> any PhoneAccessTokenProviding
+    let makePendingSampleTransport: @Sendable (PhoneAccessToken) -> any PendingSampleTransport
+    let makePhoneOperationTransport: @Sendable (PhoneAccessToken) -> any PhoneOperationTransport
     private let inboxWorkflowService = InboxWorkflowService()
     @ObservationIgnored
     private lazy var rulesPanelStore: RulesManagementStore = {
@@ -229,6 +233,10 @@ final class SpinLabAppState {
         self.libraryArchiveScan = environment.libraryArchiveScan
         self.archivedRecordResolverService = ArchivedRecordResolverService(registrySubstrateRules: environment.registrySubstrateRules)
         self.rulesBookSettings = rulesBookSettings
+        self.isIsolatedLaunch = environment.isIsolatedLaunch
+        self.phoneAccessTokenProvider = environment.phoneAccessTokenProvider
+        self.makePendingSampleTransport = environment.makePendingSampleTransport
+        self.makePhoneOperationTransport = environment.makePhoneOperationTransport
         self.inboxFeatureStore = InboxFeatureStore(
             inboxRepository: self.inboxRepository,
             routingCapabilities: environment.routingCapabilities,
