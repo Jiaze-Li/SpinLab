@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:19:33.793Z",
+  "updatedAt": "2026-12-05T06:19:38.501Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -8,12 +8,16 @@
     "task": "Development branch: audit/test-semantic-redundancy-sample",
     "started": "2026-12-05T14:03:14+08:00",
     "status": "In progress",
-    "current": "docs: rescope test audit to staged whole-suite random sampling",
+    "current": "docs: report first batch of the test value sampling audit",
     "next": "确认价值删除的尺度，再决定是否用便宜模型并行抽查剩下的 120 个测试",
     "history": [
       {
         "at": "2026-12-05T14:11:03+08:00",
         "text": "docs: scope bounded semantic redundancy sampling audit"
+      },
+      {
+        "at": "2026-12-05T14:19:27+08:00",
+        "text": "docs: rescope test audit to staged whole-suite random sampling"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "audit/test-semantic-redundancy-sample",
         "timestamp": "2026-12-05T14:11:03+08:00",
         "message": "docs: rescope test audit to staged whole-suite random sampling"
+      },
+      {
+        "sha": "3bb6d1a8b38a90a6942013fb383c95b37ec5e1bc",
+        "branch": "audit/test-semantic-redundancy-sample",
+        "timestamp": "2026-12-05T14:19:27+08:00",
+        "message": "docs: report first batch of the test value sampling audit"
       }
     ],
     "pr": {
