@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:24:13.599Z",
+  "updatedAt": "2026-12-05T05:25:18.948Z",
   "task": {
     "id": "docs/test-suite-lifecycle-policy",
     "branch": "docs/test-suite-lifecycle-policy",
     "title": "docs/test-suite-lifecycle-policy",
     "task": "Development branch: docs/test-suite-lifecycle-policy",
     "started": "2026-12-05T13:08:09+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "docs: name required mobile browser tests and clarify AFM skip rules",
     "next": "合并测试维护规范（PR 275），之后另起任务清理存量测试。",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 275,
-      "state": "open",
+      "state": "closed",
       "title": "docs: establish test suite lifecycle policy",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/275",
-      "merged": false,
-      "updatedAt": "2026-12-05T05:19:23Z"
+      "merged": true,
+      "mergedAt": "2026-12-05T05:25:10Z",
+      "closedAt": "2026-12-05T05:25:10Z",
+      "updatedAt": "2026-12-05T05:25:10Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-05T05:25:10Z",
+    "outcome": "Merged"
   }
 }
