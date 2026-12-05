@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:29:20.253Z",
+  "updatedAt": "2026-12-05T13:29:37.503Z",
   "task": {
     "id": "maintenance/gui-harness-reusable-fixtures",
     "branch": "maintenance/gui-harness-reusable-fixtures",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/gui-harness-reusable-fixtures",
     "started": "2026-12-05T20:54:53+08:00",
     "status": "In progress",
-    "current": "Verify Library New Sample sheet and Rules Book readiness in library_preset_flow",
+    "current": "Harden GUI validation path safety, per-run fixture isolation, selftest checks, and RT assertions",
     "next": "Wait for PR #291 merge, merge main into PR #290, then run final exact-HEAD GUI and test acceptance",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-05T21:13:21+08:00",
         "text": "Add reusable GUI validation presets, preflight, workspace lifecycle, and RT flow"
+      },
+      {
+        "at": "2026-12-05T21:29:17+08:00",
+        "text": "Verify Library New Sample sheet and Rules Book readiness in library_preset_flow"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "maintenance/gui-harness-reusable-fixtures",
         "timestamp": "2026-12-05T21:13:21+08:00",
         "message": "Verify Library New Sample sheet and Rules Book readiness in library_preset_flow"
+      },
+      {
+        "sha": "7fdd105d0bbe228e05b93b98a4e193487639415d",
+        "branch": "maintenance/gui-harness-reusable-fixtures",
+        "timestamp": "2026-12-05T21:29:17+08:00",
+        "message": "Harden GUI validation path safety, per-run fixture isolation, selftest checks, and RT assertions"
       }
     ],
     "pr": {
