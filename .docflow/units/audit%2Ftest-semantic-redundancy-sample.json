@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:03:24.562Z",
+  "updatedAt": "2026-12-05T06:03:34.648Z",
   "task": {
     "id": "audit/test-semantic-redundancy-sample",
     "branch": "audit/test-semantic-redundancy-sample",
@@ -19,7 +19,14 @@
         "message": "docs: scope bounded semantic redundancy sampling audit"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 278,
+      "state": "open",
+      "title": "docs: sample test semantic redundancy in Workbench",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/278",
+      "merged": false,
+      "updatedAt": "2026-12-05T06:03:24Z"
+    },
     "completed": null,
     "outcome": null
   }
