@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T05:26:20.431Z",
+  "updatedAt": "2026-12-05T05:29:39.041Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-b1",
     "branch": "maintenance/test-suite-cleanup-b1",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-b1",
     "started": "2026-12-05T13:26:00+08:00",
     "status": "In progress",
-    "current": "docs: scope first low-risk test cleanup batch",
+    "current": "docs: refine B1 retirement and reference repair scope",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-05T13:29:30+08:00",
+        "text": "docs: scope first low-risk test cleanup batch"
+      }
+    ],
     "commits": [
       {
         "sha": "14d49ff6cc6e64799931448050a51004584485aa",
         "branch": "maintenance/test-suite-cleanup-b1",
         "timestamp": "2026-12-05T13:26:00+08:00",
         "message": "docs: scope first low-risk test cleanup batch"
+      },
+      {
+        "sha": "5b473b8b5acf9f6ca44ac1a292a025356187ca13",
+        "branch": "maintenance/test-suite-cleanup-b1",
+        "timestamp": "2026-12-05T13:29:30+08:00",
+        "message": "docs: refine B1 retirement and reference repair scope"
       }
     ],
     "pr": {
