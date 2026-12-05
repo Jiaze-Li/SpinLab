@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:44:36.706Z",
+  "updatedAt": "2026-12-05T07:44:57.161Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -30,7 +30,14 @@
         "message": "docs(task11-p2b): record confirmed RT measurement conventions"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 280,
+      "state": "open",
+      "title": "feat(task11-p2b): integrate RT measurement mapping and semantic Workbench",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/280",
+      "merged": false,
+      "updatedAt": "2026-12-05T07:44:45Z"
+    },
     "completed": null,
     "outcome": null
   }
