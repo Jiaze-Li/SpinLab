@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:24:23.902Z",
+  "updatedAt": "2026-12-05T11:27:27.350Z",
   "task": {
     "id": "fix/mobile-new-sample-persistence",
     "branch": "fix/mobile-new-sample-persistence",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/mobile-new-sample-persistence",
     "started": "2026-12-05T18:57:03+08:00",
     "status": "In progress",
-    "current": "Fix draft queue race on submit, snapshot timing, and legacy draft substrate restore",
+    "current": "Lock form immediately on submit and block draft writes while confirming",
     "next": "Review and accept PR 283 Draft after fixing submit draft race, snapshot timing, and legacy draft substrates",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-05T19:23:16+08:00",
         "text": "Preserve mobile New Sample drafts and reusable growth parameters, compact applied receipts"
+      },
+      {
+        "at": "2026-12-05T19:26:11+08:00",
+        "text": "Fix draft queue race on submit, snapshot timing, and legacy draft substrate restore"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "fix/mobile-new-sample-persistence",
         "timestamp": "2026-12-05T19:23:16+08:00",
         "message": "Fix draft queue race on submit, snapshot timing, and legacy draft substrate restore"
+      },
+      {
+        "sha": "b1f8e764db04c71042e197de20efee13347ed0dd",
+        "branch": "fix/mobile-new-sample-persistence",
+        "timestamp": "2026-12-05T19:26:11+08:00",
+        "message": "Lock form immediately on submit and block draft writes while confirming"
       }
     ],
     "pr": {
