@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T04:23:38.988Z",
+  "updatedAt": "2026-12-05T05:06:50.030Z",
   "task": {
     "id": "design/test-suite-lifecycle-audit",
     "branch": "design/test-suite-lifecycle-audit",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/test-suite-lifecycle-audit",
     "started": "2026-12-05T10:32:28+08:00",
     "status": "In progress",
-    "current": "Exclude eight behavior tests from the source-text inventory",
+    "current": "docs: reconcile source-text audit category totals",
     "next": "验收审计报告后，先建立测试维护规则，再按批次清理",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-05T12:22:50+08:00",
         "text": "Correct the test audit and classify every source-text test after independent review"
+      },
+      {
+        "at": "2026-12-05T13:06:40+08:00",
+        "text": "Exclude eight behavior tests from the source-text inventory"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "design/test-suite-lifecycle-audit",
         "timestamp": "2026-12-05T12:22:50+08:00",
         "message": "Exclude eight behavior tests from the source-text inventory"
+      },
+      {
+        "sha": "feb0d3792fb0a71cce8f570fc5fa642f1aabdcc5",
+        "branch": "design/test-suite-lifecycle-audit",
+        "timestamp": "2026-12-05T13:06:40+08:00",
+        "message": "docs: reconcile source-text audit category totals"
       }
     ],
     "pr": {
