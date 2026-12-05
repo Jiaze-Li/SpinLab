@@ -463,7 +463,7 @@ struct V534PayloadPipelineTests {
     /// resolution and series reversal are both render-only (WorkbenchRenderPipeline.render,
     /// steps 4e/4f) and must never leak into manifestPayload, regardless of how ambiguous or
     /// destructive the render-time resolution/reversal is. See also
-    /// V532WorkbenchRenderPipelineTests.testRender_manifestPayloadExcludesChartStyleOverrides
+    /// V532WorkbenchRenderPipelineTests.testRender_manifestPayloadExcludesStyleParamsPatch
     /// and testRender_manifestPayloadPreservesOriginalSeriesRenderMode for the general pipeline
     /// purity proof this suite's fixes rely on.
     @Test("manifestPayload stays pristine across legend-dimension resolution and reversal")

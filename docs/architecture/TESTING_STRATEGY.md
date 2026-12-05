@@ -43,49 +43,68 @@ requirements; the order below optimizes execution, not the acceptance standard.
 Deliver owns check registration, exact-HEAD evidence and delivery gates.
 
 1. **Plan and preflight.** Identify affected behavior, dependencies, existing
-   coverage and required environments before running tests. Reuse trustworthy
-   baseline evidence for the same effective inputs and environment; do not
-   routinely rebuild or run the full unchanged baseline, or compile just to
-   obtain a count available from a source inventory. A baseline run is justified
-   when needed to distinguish a suspected pre-existing failure, establish
-   necessary missing/stale evidence or perform a controlled comparison.
+   coverage and required environments before running tests; when GUI acceptance
+   is required, preflight the isolated GUI environment up front. Determine and
+   register the complete set of required Deliver acceptance checks up front
+   (including full `swift test` when applicable)—do not speed up by delaying
+   registration, omitting checks or relaxing gates. Reuse trustworthy baseline
+   evidence for the same effective inputs and environment; do not routinely
+   rebuild or run the full unchanged baseline, or compile just to obtain a
+   count available from a source inventory. A baseline run is justified when
+   needed to distinguish a suspected pre-existing failure, establish necessary
+   missing/stale evidence or perform a controlled comparison.
 
 2. **Develop and diagnose.** Run diagnostics directly rather than registering
-   them as mandatory Deliver checks. Use the smallest sufficient targeted
-   tests and necessary negative checks; broaden when impact is uncertain or
-   risk requires it. Use `swift build` for app-only edit/compile iterations
-   (it neither compiles nor runs tests, so it replaces no test or acceptance
-   check); when tests immediately follow, build and run them directly rather
-   than doing both builds ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
+   or invoking `delivery.js check` as a diagnostic command. Use the smallest
+   sufficient targeted tests, `swift build`, and local isolated GUI debugging
+   iterations; by default, do not push intermediate commits merely to debug
+   or start remote CI early. Broaden verification when impact is uncertain or
+   risk requires it: earlier direct full runs remain appropriate when needed
+   for diagnosis, risk control, real-failure isolation or an explicit
+   acceptance criterion (state the reason). Use `swift build` for app-only
+   edit/compile iterations (it neither compiles nor runs tests, so it replaces
+   no test or acceptance check); when tests immediately follow, build and run
+   them directly rather than doing both builds ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
    Classify failures before retrying; fix flaky tests rather than hiding
    them behind reruns or weakening assertions. Reuse an isolated build for related
    mutation probes where safe, preserving causal attribution and restoring
    mutations; never run a stale test binary after a failed build or a change
-   to its effective inputs. Earlier full runs are appropriate when needed for
-   diagnosis, risk control or an explicit acceptance criterion.
+   to its effective inputs.
 
 3. **Stabilize the candidate.** When independent review is required before
    Draft handoff, normally complete it and its necessary fixes after targeted
    verification and before the expensive final acceptance run. Batch justified
-   fixes and decide on discretionary polish now. Do not add an independent
-   review gate to tasks that do not require one. A reviewer may require further
-   evidence; revalidate material changes and re-review where Deliver requires
-   it. After final verification, do not make a low-value optional edit merely
-   to improve wording or polish if it would invalidate evidence. Required
-   fixes always take priority.
+   fixes, resolve any necessary `main` sync or version conflicts before
+   converging the candidate (without forcing a `main` sync on every edit loop
+   or changing merge rules), and decide on discretionary polish now. Do not add
+   an independent review gate to tasks that do not require one. A reviewer may
+   require further evidence; revalidate material changes and re-review where
+   Deliver requires it. After final verification, do not make a low-value
+   optional edit merely to improve wording or polish if it would invalidate
+   evidence. Required fixes always take priority.
 
-4. **Verify the committed candidate and hand off.** Finish edits, commit and
-   execute the required Deliver checks on the exact final HEAD, then push
-   under the normal Deliver rules. When full `swift test` is required, run it
-   normally once at this stage; use the resulting build for dependent checks
-   when inputs and environment match. Never substitute an earlier diagnostic
-   or baseline run for required final checks. Reuse registered passes only
-   when Deliver accepts them for the current HEAD and their effective
-   environment and external inputs remain valid. Do not repeat a valid check
-   because the agent role changed. A later edit/commit, relevant input change,
-   doubtful evidence or genuine failure requires the revalidation mandated
-   by Deliver and the project; the same applies to post-Ready review fixes.
-   Do not weaken, omit or silently skip any required check.
+4. **Verify the committed candidate and hand off.** Finish edits, commit the
+   converged candidate, and run final verification on that exact HEAD before
+   pushing. When GUI acceptance is required, verify it against the real isolated
+   test bundle built from that same exact HEAD (do not pass off an earlier
+   debug-build result as final HEAD evidence; valid existing evidence for the
+   same effective inputs/HEAD need not be repeated). Execute the registered
+   required Deliver checks on that exact HEAD—normally one full acceptance run
+   when full `swift test` is required—then push under the normal Deliver rules;
+   use the resulting build for dependent checks when inputs and environment
+   match. Never substitute an earlier diagnostic or baseline run for required
+   final checks. Reuse registered passes only when Deliver accepts them for the
+   current HEAD and their effective environment and external inputs remain
+   valid. Do not repeat a valid check because the agent role changed. A later
+   edit/commit (including post-GUI or post-Ready fixes), relevant input change,
+   doubtful evidence or genuine failure requires the revalidation mandated by
+   Deliver and the project—never treat "once" as a hard cap. After pushing a
+   Draft PR, read remote CI status once for the exact pushed HEAD; when
+   permitted by Deliver, hand off while CI is pending (explicitly marked as
+   not final or mergeable) instead of blocking an ordinary Draft handoff with
+   `gh pr checks --watch`. Remote-only required proof, known failures,
+   Ready/merge gates and other explicit requirements still follow Deliver. Do
+   not weaken, omit or silently skip any required check.
 
 ## Test Suite Lifecycle
 
@@ -291,14 +310,18 @@ universal per-task merge gates.
   useful task work proceeds concurrently. Report cumulative command time
   separately; do not double-count overlapping waits.
 - Follow [Test Selection Rule](#test-selection-rule) to avoid repeated
-  baseline runs, premature final checks and redundant builds. After a
-  verified candidate is pushed, run remote CI and other independent work in
-  parallel when permitted by Deliver and task requirements. Do not launch a
-  second builder or bypass required pre-handoff review or acceptance.
-- When a task needs GUI acceptance and its push is authorized, push the Draft
-  head once its required local checks pass, so remote CI runs while GUI acceptance runs against that same
-  HEAD. If a GUI fix changes HEAD, invalidate the affected evidence and rerun
-  what it requires. This does not allow Ready or merge before acceptance.
+  baseline runs, premature final checks, premature Draft pushes and redundant
+  builds. Keep GUI debugging local in Stage 2–3 and run final GUI acceptance
+  plus registered Deliver checks on the same converged exact HEAD in Stage 4
+  before pushing; if a GUI fix changes HEAD, invalidate the affected evidence
+  and rerun what it requires.
+- After pushing a verified Draft candidate, read remote CI once for that exact
+  HEAD. Do not block an ordinary Draft handoff with `gh pr checks --watch`
+  when Deliver permits handing off with CI pending (explicitly marked as not
+  final or mergeable); wait only where CI is the sole required functional proof
+  or a project/user rule requires it. Other independent useful work may proceed
+  in parallel when permitted by Deliver, without launching a second builder or
+  bypassing required pre-handoff review, Ready or merge gates.
 - Retain regression coverage, task acceptance criteria and applicable GUI checks,
   especially data correctness, persistence, transactions, recovery and failure
   visibility. Preserve isolation from real user data.

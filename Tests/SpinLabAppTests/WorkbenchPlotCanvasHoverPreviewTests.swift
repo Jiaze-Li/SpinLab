@@ -50,17 +50,6 @@ struct WorkbenchPlotCanvasHoverPreviewTests {
         #expect(WorkbenchPlotCanvas.shouldMountHoverPreview(relatedCharts: [reference()]))
     }
 
-    @Test("no related charts: the hover popover modifier is not in the view tree at all")
-    func notMountedWithoutRelatedCharts() {
-        #expect(!mountsHoverPopover(canvas(related: nil)))
-        #expect(!mountsHoverPopover(canvas(related: [])))
-    }
-
-    @Test("related charts present: the hover popover is mounted")
-    func mountedWithRelatedCharts() {
-        #expect(mountsHoverPopover(canvas(related: [reference()])))
-    }
-
     @Test("the mounted state follows the current related-chart list (nil, non-empty, empty)")
     func dynamicChange() {
         #expect(!mountsHoverPopover(canvas(related: nil)))

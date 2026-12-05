@@ -158,3 +158,4 @@ end-to-end saving.
 - Measure Rules gate/main-actor interaction and real-task blocking time before
   changing concurrency architecture. Keep the real-data and regression tests.
 - The long-term policy is in [Testing Strategy](../TESTING_STRATEGY.md).
+- End-to-end critical-path audit (#280, #283, #285, reusing #260/#272) and prioritized optimization roadmap (2026-12-05): [Delivery Performance Roadmap](DELIVERY_PERFORMANCE_ROADMAP.md).

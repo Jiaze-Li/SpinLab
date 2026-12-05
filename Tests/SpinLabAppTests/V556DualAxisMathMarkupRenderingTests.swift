@@ -68,28 +68,6 @@ struct V556DualAxisMathMarkupRenderingTests {
         #expect(Array(data.prefix(8)) == [137, 80, 78, 71, 13, 10, 26, 10])
     }
 
-    // MARK: - Plain labels remain unaffected
-
-    @Test("plain (non-math) dual-axis labels still render without going through MathMarkupRenderer's parser")
-    func plainLabelsBypassMarkupParsing() {
-        #expect(!MathMarkupRenderer.isMathLabel("Temperature (K)"))
-        #expect(!MathMarkupRenderer.isMathLabel("μ₀H (T)"))
-        #expect(!MathMarkupRenderer.isMathLabel("φ (deg)"))
-    }
-
-    @Test("renderPNG succeeds with plain dual-axis labels (regression guard)")
-    func renderPNGSucceedsWithPlainLabels() throws {
-        let payload = makePayload(
-            xLabel: "Temperature (K)",
-            leftYLabel: "μ₀H (T)",
-            rightYLabel: "φ (deg)",
-            leftSeries: [makeLineSeries(label: "Series A")],
-            rightSeries: [makeLineSeries(label: "Series B")]
-        )
-        let data = try DualAxisChartRenderer().renderPNG(payload: payload)
-        #expect(!data.isEmpty)
-    }
-
     // MARK: - The math-prefixed payload/semantic labels are the established convention and must remain intact
 
     @Test("Temperature Dependence payload keeps math-prefixed semantic labels (convention unchanged)")

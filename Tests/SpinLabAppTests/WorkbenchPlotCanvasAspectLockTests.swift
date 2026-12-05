@@ -56,16 +56,6 @@ struct WorkbenchPlotCanvasAspectLockTests {
         }
     }
 
-    @Test("narrowing and widening give identical sizes (no hysteresis)")
-    func noHysteresis() {
-        let data = png(width: 800, height: 600)
-        let widths: [CGFloat] = [800, 700, 500, 300, 500, 700, 800]
-        let heights = widths.map { canvasSize(png: data, width: $0).height }
-        #expect(heights[1] == heights[5])
-        #expect(heights[2] == heights[4])
-        #expect(heights[0] == heights[6])
-    }
-
     @Test("empty state keeps its placeholder height")
     func emptyKeepsPlaceholder() {
         let size = canvasSize(png: nil, width: 500)

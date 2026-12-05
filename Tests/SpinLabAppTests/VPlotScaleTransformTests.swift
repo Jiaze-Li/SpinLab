@@ -20,22 +20,10 @@ struct PlotScaleTransformTests {
         #expect(abs(transform.normalizedValue(for: 100, lowerBound: 1, upperBound: 100) - 1) < 1e-12)
     }
 
-    @Test("PlotScaleTransform log10 handles zero safely")
-    func log10HandlesZeroSafely() {
-        let transform = PlotScaleTransform.log10
-        let value = transform.normalizedValue(for: 0, lowerBound: 0, upperBound: 100)
-        #expect(value == 0)
-        #expect(!value.isNaN)
-        #expect(value.isFinite)
-    }
-
-    @Test("PlotScaleTransform log10 handles negative values safely")
-    func log10HandlesNegativeValuesSafely() {
-        let transform = PlotScaleTransform.log10
-        let value = transform.normalizedValue(for: -25, lowerBound: -25, upperBound: 100)
-        #expect(value == 0)
-        #expect(!value.isNaN)
-        #expect(value.isFinite)
+    @Test("PlotScaleTransform log10 handles zero and negative values safely", arguments: [(0.0, 0.0), (-25.0, -25.0)])
+    func log10HandlesNonPositiveValuesSafely(value: Double, lowerBound: Double) {
+        let normalized = PlotScaleTransform.log10.normalizedValue(for: value, lowerBound: lowerBound, upperBound: 100)
+        #expect(normalized == 0)
     }
 
     @Test("PlotScaleTransform handles NaN safely")
