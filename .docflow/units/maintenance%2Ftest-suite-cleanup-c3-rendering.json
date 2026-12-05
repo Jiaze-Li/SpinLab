@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-05T11:48:15.840Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-c3-rendering",
+    "branch": "maintenance/test-suite-cleanup-c3-rendering",
+    "title": "maintenance/test-suite-cleanup-c3-rendering",
+    "task": "Development branch: maintenance/test-suite-cleanup-c3-rendering",
+    "started": "2026-12-05T19:48:01+08:00",
+    "status": "In progress",
+    "current": "docs: scope C3.1 shared rendering and geometry cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f16e9649142cd0a7a0eaaad4424860d41f565a9e",
+        "branch": "maintenance/test-suite-cleanup-c3-rendering",
+        "timestamp": "2026-12-05T19:48:01+08:00",
+        "message": "docs: scope C3.1 shared rendering and geometry cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
