@@ -10,9 +10,10 @@ struct MeasurementMappingConfiguration: Sendable {
     /// Filename tokenization of the active Rules Book; `nil` when it is not available.
     var filenameRules: @Sendable () -> FilenameRuleSet?
 
-    /// Production enables no workflow yet: real RT mapping waits for P2a-2 and the P2b decisions.
+    /// Production maps RT only (Task 11 P2b). Without a usable `measurement_mappings.json` in the active
+    /// Rules Book an RT table file stays stored only, with the reason; it never falls back to version 1.
     static let production = MeasurementMappingConfiguration(
-        enabledWorkflows: [],
+        enabledWorkflows: ["RT"],
         loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: RuleLoader.currentBookPaths?.configDirectoryURL) },
         filenameRules: {
             let loaded = RuleLoader.shared.loadCached()
