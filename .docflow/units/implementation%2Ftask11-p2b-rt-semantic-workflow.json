@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T14:18:09.909Z",
+  "updatedAt": "2026-12-05T14:25:07.210Z",
   "task": {
     "id": "implementation/task11-p2b-rt-semantic-workflow",
     "branch": "implementation/task11-p2b-rt-semantic-workflow",
@@ -9,7 +9,7 @@
     "started": "2026-12-05T15:43:43+08:00",
     "status": "In progress",
     "current": "Merge main with the reusable GUI harness into the RT branch, keeping v6.21.0",
-    "next": "界面验收已补做；由 Jack 决定是否先修提示小缺陷和测试隔离缺口，再合并",
+    "next": "RT 工作流已通过最终验证和审查，等待 Jack 决定是否合并",
     "history": [
       {
         "at": "2026-12-05T15:44:25+08:00",
