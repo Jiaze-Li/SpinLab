@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T02:32:45.108Z",
+  "updatedAt": "2026-12-05T02:32:49.498Z",
   "task": {
     "id": "design/test-suite-lifecycle-audit",
     "branch": "design/test-suite-lifecycle-audit",
@@ -19,7 +19,14 @@
         "message": "docs: scope test suite lifecycle audit and cleanup"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 274,
+      "state": "open",
+      "title": "docs: audit test suite and establish test lifecycle policy",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/274",
+      "merged": false,
+      "updatedAt": "2026-12-05T02:32:36Z"
+    },
     "completed": null,
     "outcome": null
   }
