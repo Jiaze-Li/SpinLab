@@ -126,8 +126,9 @@ if preset in ("library", "rt") or os.path.exists(rules_cfg):
             json.load(rf)
 
 if preset == "rt":
+    lib_root = os.path.realpath(os.path.join(fx, "library"))
     sidecars = []
-    for root, _, files in os.walk(os.path.join(fx, "library"), followlinks=False):
+    for root, _, files in os.walk(lib_root, followlinks=False):
         for fn in files:
             if fn.endswith(".spinlab.json"):
                 sidecars.append(os.path.join(root, fn))
@@ -138,8 +139,12 @@ if preset == "rt":
         with open(sc, "r", encoding="utf-8") as sf:
             data = json.load(sf)
         src = data.get("sourceFilePath", "")
-        if not src or not os.path.isfile(src):
-            sys.stderr.write(f"FAIL: sidecar sourceFilePath missing: {src}\n")
+        if not src or os.path.islink(src) or not os.path.isfile(src):
+            sys.stderr.write(f"FAIL: sidecar sourceFilePath missing or invalid: {src}\n")
+            sys.exit(1)
+        real_src = os.path.realpath(src)
+        if not real_src.startswith(lib_root + "/"):
+            sys.stderr.write(f"FAIL: sidecar sourceFilePath escapes isolated library ({lib_root}): {real_src}\n")
             sys.exit(1)
 PY
 

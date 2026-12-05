@@ -19,10 +19,31 @@ WORK_MARKER=".spinlab-gui-work-root"
 
 validate_task_id() {
   local tid="$1"
-  [[ "$tid" =~ ^[A-Za-z0-9._-]+$ ]] || {
-    echo "refuse: invalid task-id '$tid' (allowed: A-Za-z0-9._-)" >&2
+  [[ "$tid" != "." && "$tid" != ".." && "$tid" =~ ^[A-Za-z0-9._-]+$ ]] || {
+    echo "refuse: invalid task-id '$tid' (allowed: A-Za-z0-9._-, excluding '.' and '..')" >&2
     exit 2
   }
+}
+
+# Run <callback> while holding the GUI lock if currently free (eliminating TOCTOU
+# races with launch.sh), or after verifying any existing lock does not reference
+# <work_dir> (fail-closed if unreadable).
+with_workspace_mutation_guard() {
+  local work_dir="$1"
+  shift
+  local lock="$(gui_val_lock_path)"
+  if mkdir "$lock" 2>/dev/null; then
+    print -r -- "workspace-mutation:$work_dir" > "$lock/run"
+    trap 'rm -rf "$lock"' EXIT INT TERM
+    "$@"
+    local rc=$?
+    rm -rf "$lock"
+    trap - EXIT INT TERM
+    return $rc
+  else
+    check_not_locked_to_dir "$work_dir"
+    "$@"
+  fi
 }
 
 # Refuse if the active GUI lock's run record, fixture path, or app path points
@@ -116,12 +137,14 @@ case "$CMD" in
     }
     PRESET="$2"
     SAFE_DIR=$(gui_val_assert_owned_dir "$WORK_DIR" "$WORK_MARKER" "$REPO_ROOT")
-    check_not_locked_to_dir "$SAFE_DIR"
-    if [[ -e "$SAFE_DIR/fixture" ]]; then
-      [[ ! -L "$SAFE_DIR/fixture" ]] || { echo "refuse: symlink fixture" >&2; exit 1; }
-      rm -rf "$SAFE_DIR/fixture"
-    fi
-    "$HERE/prepare_fixture.sh" --preset "$PRESET" "$SAFE_DIR/fixture"
+    _do_reset_fixture() {
+      if [[ -e "$SAFE_DIR/fixture" ]]; then
+        [[ ! -L "$SAFE_DIR/fixture" ]] || { echo "refuse: symlink fixture" >&2; exit 1; }
+        rm -rf "$SAFE_DIR/fixture"
+      fi
+      "$HERE/prepare_fixture.sh" --preset "$PRESET" "$SAFE_DIR/fixture"
+    }
+    with_workspace_mutation_guard "$SAFE_DIR" _do_reset_fixture
     ;;
 
   new-run)
@@ -170,9 +193,11 @@ PY
       exit 0
     fi
     SAFE_DIR=$(gui_val_assert_owned_dir "$WORK_DIR" "$WORK_MARKER" "$REPO_ROOT")
-    check_not_locked_to_dir "$SAFE_DIR"
-    rm -rf "$SAFE_DIR"
-    echo "cleaned: $SAFE_DIR"
+    _do_clean() {
+      rm -rf "$SAFE_DIR"
+      echo "cleaned: $SAFE_DIR"
+    }
+    with_workspace_mutation_guard "$SAFE_DIR" _do_clean
     ;;
 
   *)
