@@ -504,7 +504,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     }
 
     /// Default read of a standard Dataset for AHE: through the Library's single input seam, then only a
-    /// confirmed AHE PPMS table qualifies. The owning Sample and revision are returned for later binding.
+    /// confirmed AHE measurement qualifies. Ownership, revision, and semantic columns are verified by the consumer.
     nonisolated static func defaultStandardInputResolver(rootPath: String) -> IngestAHESelectionsUseCase.StandardInputResolver {
         return { ref in
             guard case let .datasetV2(datasetID, _, sampleUID, _, _) = ref else { throw LibraryAssetError.v2Required }
@@ -519,14 +519,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             guard resolved.workflowID?.lowercased() == "ahe" else {
                 throw LibraryAssetError.invalidPayload("this file is not confirmed as an AHE measurement")
             }
-            let loaded = try resolved.loaded
-            guard loaded.format == .ppmsDAT else {
-                throw LibraryAssetError.invalidPayload("this dataset is not a PPMS measurement table")
-            }
-            return (loaded, AHEResolvedInput(
-                datasetID: datasetID, revision: resolved.identity.revision, sourceID: resolved.identity.sourceID,
-                sampleUID: resolved.identity.sampleUID, effectiveChannelIDs: resolved.effectiveChannels?.map(\.id)
-            ))
+            return resolved
         }
     }
 

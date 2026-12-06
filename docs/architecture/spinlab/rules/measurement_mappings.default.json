@@ -57,6 +57,26 @@
       "conditionAmplitudeBasis": {"current": "peak"},
       "undeclaredColumnPolicy": "allowDeclaredAuxiliary",
       "knownAuxiliaryRawLabels": ["1st R", "1st Theta", "2nd X", "2nd Y", "2nd R", "2nd Theta", "Frequency_after"]
+    },
+    {
+      "id": "ahe_ppms_resistivity",
+      "version": 1,
+      "displayName": "AHE · PPMS Resistivity (bridge N = Rxy)",
+      "deviceScope": "channelScoped",
+      "layout": {"id": "ppms_resistivity_dat", "version": 1},
+      "applicability": {"requiredWorkflowID": "AHE", "excludedFilenameTokens": ["2w", "3w", "2ω", "3ω", "Rxx"]},
+      "channelBinding": {"mode": "templatePerConfirmedChannel"},
+      "columnMappings": [
+        {"column": "magneticField", "role": "sweepAxis", "harmonic": {"kind": "unspecified"}, "channelSlot": "file", "required": true},
+        {"column": "temperature", "role": "auxiliary", "harmonic": {"kind": "unspecified"}, "channelSlot": "file", "required": false},
+        {"column": "bridgeResistance", "quantity": "rxy", "role": "transverse", "harmonic": {"kind": "dc"}, "channelSlot": "ch{N}", "required": true},
+        {"column": "bridgeExcitation", "role": "excitation", "harmonic": {"kind": "dc"}, "amplitudeBasis": "dc", "channelSlot": "ch{N}", "required": false}
+      ],
+      "requiredSignals": [
+        {"quantity": "field", "role": "sweepAxis", "scope": "file"},
+        {"quantity": "rxy", "role": "transverse", "harmonic": {"kind": "dc"}, "scope": "perConfirmedChannel"}
+      ],
+      "undeclaredColumnPolicy": "allowDeclaredAuxiliary"
     }
   ]
 }

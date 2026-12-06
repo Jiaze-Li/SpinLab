@@ -42,12 +42,13 @@ struct BuildAHEResultCandidatesUseCase {
                 verdicts[key] = .unavailable(reason: "The standard dataset behind this curve was not read, so it cannot be assigned.")
                 continue
             }
+            let conditions = v2Input?.conditions ?? selection.conditions
             let fileName = selection.displayFileName
             verdicts[key] = .available(AHECandidateBase(
                 sourceSampleKey: key,
                 sourceBatchID: selection.batchID,
                 inputSummary: "\(fileName) · \(selection.channel.rawValue)",
-                conditions: selection.conditions,
+                conditions: conditions,
                 hc: metric.hc,
                 rAHE: metric.rAHE,
                 sourceSampleUID: v2Input?.sampleUID,
