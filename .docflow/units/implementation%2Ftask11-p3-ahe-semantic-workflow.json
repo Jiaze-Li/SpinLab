@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-06T10:06:06.406Z",
+  "task": {
+    "id": "implementation/task11-p3-ahe-semantic-workflow",
+    "branch": "implementation/task11-p3-ahe-semantic-workflow",
+    "title": "implementation/task11-p3-ahe-semantic-workflow",
+    "task": "Development branch: implementation/task11-p3-ahe-semantic-workflow",
+    "started": "2026-12-06T18:05:53+08:00",
+    "status": "In progress",
+    "current": "docs(task11-p3): define AHE semantic alignment implementation contract",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8f1132c413d3a25d4acdf437fb1d5b75da255b06",
+        "branch": "implementation/task11-p3-ahe-semantic-workflow",
+        "timestamp": "2026-12-06T18:05:53+08:00",
+        "message": "docs(task11-p3): define AHE semantic alignment implementation contract"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
