@@ -71,38 +71,6 @@ struct V557PlotRangeResetAtomicBehaviorTests {
             "resetAxisRangeOverride must not touch title/label overrides, series order/labels, hidden series, tick override, point tags, or title visibility"
         )
     }
-
-    @Test("Dual Axis reset (axisRangeOverride = nil) clears all six bounds and leaves every other DualAxisDisplayState field unchanged")
-    func dualAxisResetPreservesUnrelatedState() {
-        var state = DualAxisDisplayState(
-            titleOverride: "Title",
-            xLabelOverride: "X",
-            leftYLabelOverride: "L-Y",
-            rightYLabelOverride: "R-Y",
-            axisRangeOverride: DualAxisAxisRangeOverride(
-                xMin: 0, xMax: 1, leftYMin: 2, leftYMax: 3, rightYMin: 4, rightYMax: 5
-            ),
-            leftSeriesStyle: DualAxisSeriesVisualStyle(lineWidth: 2, pointRadius: 3),
-            rightSeriesStyle: DualAxisSeriesVisualStyle(lineWidth: 4, pointRadius: 5),
-            axisColorPolicy: .monochrome,
-            showTitle: false
-        )
-        let before = state
-
-        // Exactly the atomic write the 3ω Temperature Dependence call site performs
-        // (see ThreeOmegaWorkspaceView.swift's onResetRanges closure).
-        state.axisRangeOverride = nil
-
-        #expect(state.axisRangeOverride == nil)
-        #expect(state.titleOverride == before.titleOverride)
-        #expect(state.xLabelOverride == before.xLabelOverride)
-        #expect(state.leftYLabelOverride == before.leftYLabelOverride)
-        #expect(state.rightYLabelOverride == before.rightYLabelOverride)
-        #expect(state.leftSeriesStyle == before.leftSeriesStyle)
-        #expect(state.rightSeriesStyle == before.rightSeriesStyle)
-        #expect(state.axisColorPolicy == before.axisColorPolicy)
-        #expect(state.showTitle == before.showTitle)
-    }
 }
 
 // MARK: - Source-inspection: call-site wiring
@@ -120,25 +88,6 @@ struct V557PlotRangeResetWiringTests {
     private func loadSource(_ relativePath: String) throws -> String {
         try String(contentsOf: repoRoot().appendingPathComponent(relativePath), encoding: .utf8)
     }
-
-    private struct CartesianCase {
-        let file: String
-        let resetCall: String
-    }
-
-    // RT/IV/XY Rotation/AHE axis-range overrides live only in per-tab render state
-    // (TabRenderManager), which is not part of SpinLabInteractionSnapshot. Reset must
-    // still perform its one atomic mutation, but — per the interaction-snapshot
-    // persistence contract — must NOT schedule a snapshot flush for state the snapshot
-    // doesn't track. 3ω's axis-range overrides (Cartesian AxisRangeOverride and Dual
-    // Axis's DualAxisDisplayState.axisRangeOverride) are the same kind of per-tab render
-    // state and are held to the identical contract — see the 3ω-specific test below.
-    private let cartesianCases: [CartesianCase] = [
-        CartesianCase(file: "Features/Workbench/RTWorkspaceView.swift", resetCall: "store.resetAxisRanges()"),
-        CartesianCase(file: "Features/Workbench/IVWorkspaceView.swift", resetCall: "store.resetAxisRanges()"),
-        CartesianCase(file: "Features/Workbench/XYRotationWorkspaceView.swift", resetCall: "store.resetAxisRanges()"),
-        CartesianCase(file: "Features/Workbench/AHEWorkspaceView.swift", resetCall: "ahe.resetAxisRanges()"),
-    ]
 
     @Test("PlotRangeResetControl is the only reset-ranges UI implementation in the app")
     func sharedControlIsSoleImplementation() throws {

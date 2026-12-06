@@ -565,7 +565,7 @@ struct ControlsSurfaceLayoutTests {
         #expect(ControlsGeometry.problems(host.probe, width: 300).isEmpty)
     }
 
-    @Test("Specific group titles are not drawn, but groups keep their identifiers")
+    @Test("Specific groups keep their identifiers (titles-not-drawn is covered for every workflow in ControlsSurfaceWorkflowTests)")
     func specificTitlesHidden() async {
         let content = WorkbenchSpecificContent {
             WorkbenchSpecificGroup("fitting", title: "Fitting") {
@@ -576,7 +576,6 @@ struct ControlsSurfaceLayoutTests {
         }
         let host = await surface(.heatmap(F.heatmap()), specific: content, width: 364)
         #expect(host.probe.frames["controls.specific.fitting"] != nil, "group stays addressable")
-        #expect(!host.probe.frames.keys.contains { $0.hasSuffix("#title") }, "no group title is drawn in Specific")
     }
 
     @Test("Checker detects a visible group title")

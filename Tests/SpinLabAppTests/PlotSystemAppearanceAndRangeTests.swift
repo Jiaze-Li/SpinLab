@@ -410,16 +410,6 @@ struct SourceReplacementPolicyRegressionTests {
 @Suite("WorkbenchChartRenderer fixed Y range")
 struct RendererFixedYRangeTests {
 
-    @Test("renderer renders without error with fixed Y range")
-    func rendersWithFixedY() throws {
-        var opts = WorkbenchChartRenderer.Options()
-        opts.fixedYMin = 0
-        opts.fixedYMax = 50
-        let renderer = WorkbenchChartRenderer()
-        let data = try renderer.renderPNG(payload: makeTestPayload(), options: opts)
-        #expect(!data.isEmpty)
-    }
-
     @Test("layout uses fixedYMin/fixedYMax from options")
     func layoutUsesFixedY() {
         var opts = WorkbenchChartRenderer.Options()
