@@ -215,7 +215,7 @@ struct V545RegistryGrowthMutationServiceTests {
         let plan = try buildPlan(fixtureURL: url, notes: [makeNote(path: "lsmo1.md", batchId: "LSMO1", material: "LSMO")])
         // The planner already marks this blocked (sheet missing), so apply
         // must refuse it as not-executable rather than silently no-op'ing.
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: ["LSMO1"], registryURL: url)
         }
     }
@@ -236,7 +236,7 @@ struct V545RegistryGrowthMutationServiceTests {
             if copy.batchId == "LNO2" { copy.action = .skipExisting(targetSheet: "LNO", rowNumber: 2) }
             return copy
         }
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: ["LNO2"], registryURL: url)
         }
         #expect(try Data(contentsOf: url) == originalBytes)

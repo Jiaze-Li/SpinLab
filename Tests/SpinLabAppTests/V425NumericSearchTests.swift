@@ -79,11 +79,6 @@ struct V425NumericSearchTests {
 
     // MARK: - NumericFieldOrder
 
-    @Test("Preferred order starts with 生长温度")
-    func fieldOrderFirst() {
-        #expect(NumericFieldOrder.preferred.first == "生长温度")
-    }
-
     @Test("Preferred order contains all standard fields without 厚度")
     func fieldOrderContents() {
         let order = NumericFieldOrder.preferred

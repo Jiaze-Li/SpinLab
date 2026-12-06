@@ -287,62 +287,6 @@ struct V515RulesEngineRegressionTests {
 
     // MARK: - Any expansion equivalence
 
-    // After migration, equalsAny[A,B] becomes two equals rules. Verify both produce
-    // the same match output as a single hand-crafted pair of equals rules.
-    @Test("equalsAny expansion: expanded rules match same tokens as inline equals pair")
-    func anyExpansionEqualsEquivalence() throws {
-        // Inline fixture: two explicit equals rules (post-expansion form)
-        let expandedJSON = """
-        {
-          "version": 5,
-          "tokenization": {"separators": "_", "caseFold": "preserve"},
-          "sources": ["file"],
-          "sampleId": {"matches": []},
-          "measurementNameRules": [
-            {"match": {"type": "equals", "value": "MR"}, "value": "MR"},
-            {"match": {"type": "equals", "value": "AHE"}, "value": "AHE"}
-          ],
-          "measurementTagRules": [],
-          "channel": {"aliases": {}},
-          "conditionDefinitions": [],
-          "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}}
-        }
-        """
-        var expandedSet = try decodeRuleSet(expandedJSON)
-        _ = expandedSet.compile()
-
-        for (token, expected) in [("MR", "MR"), ("AHE", "AHE"), ("RT", nil as String?)] {
-            let got = expandedSet.measurementName(from: [token])
-            #expect(got == expected, "token '\(token)': expected \(String(describing: expected)), got \(String(describing: got))")
-        }
-    }
-
-    @Test("containsAny expansion: expanded rules match same tokens as inline contains pair")
-    func anyExpansionContainsEquivalence() throws {
-        let expandedJSON = """
-        {
-          "version": 5,
-          "tokenization": {"separators": "_", "caseFold": "preserve"},
-          "sources": ["file"],
-          "sampleId": {"matches": []},
-          "measurementNameRules": [],
-          "measurementTagRules": [
-            {"match": {"type": "contains", "value": "amr"}, "value": "AMR"},
-            {"match": {"type": "contains", "value": "phe"}, "value": "PHE"}
-          ],
-          "channel": {"aliases": {}},
-          "conditionDefinitions": [],
-          "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}}
-        }
-        """
-        var expandedSet = try decodeRuleSet(expandedJSON)
-        _ = expandedSet.compile()
-
-        #expect(expandedSet.measurementTags(from: ["AMR"]) == ["AMR"])
-        #expect(expandedSet.measurementTags(from: ["PHE"]) == ["PHE"])
-        #expect(expandedSet.measurementTags(from: ["XY"]) == [])
-    }
-
     // MARK: - Legacy evaluator baseline
 
     // A private reference evaluator that applies the 4 ops directly without

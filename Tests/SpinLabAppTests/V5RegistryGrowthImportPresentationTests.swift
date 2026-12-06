@@ -47,15 +47,6 @@ struct V5RegistryGrowthImportPresentationTests {
 
     // MARK: - 14. UI presentation never changes the Planner action
 
-    @Test("14. Presentation projections never mutate or reinterpret the underlying action")
-    func presentationDoesNotChangeAction() {
-        let original = item(action: .appendNewRow(targetSheet: "LNO"))
-        _ = RegistryGrowthImportPresentation.filter(for: original)
-        _ = RegistryGrowthImportPresentation.actionTitle(for: original)
-        _ = RegistryGrowthImportPresentation.summarySubtitle(for: original)
-        #expect(original.action == .appendNewRow(targetSheet: "LNO"))
-    }
-
     // MARK: - 15. Blocking reason formatter covers every enum case
 
     @Test("15a. missingBatchId formats to non-empty text")

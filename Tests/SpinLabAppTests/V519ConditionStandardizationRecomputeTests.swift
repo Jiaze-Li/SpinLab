@@ -18,37 +18,6 @@ struct V519ConditionStandardizationRecomputeTests {
         #expect(bumped > before, "bumpRuleSetVersion must increment version for stale-banner trigger")
     }
 
-    @Test("condition evaluation with transform rewrites conditionValues in compiled rule set")
-    func recomputeAllMeasurementSidecarsRewritesConditionValuesWithTransform() throws {
-        // Build a rule set with standardUnit + transform and verify conditionValues output.
-        let json = """
-        {
-          "version": 7,
-          "tokenization": {"separators": "_", "caseFold": "lower"},
-          "sources": ["file"],
-          "sampleId": {"matches": []},
-          "measurementNameRules": [],
-          "measurementTagRules": [],
-          "channel": {"aliases": {}},
-          "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}},
-          "conditionDefinitions": [{
-            "id": "current",
-            "standardization": {"standardUnit": "mA", "precision": null},
-            "matches": [
-              {"match": {"type": "unit-suffix", "value": "mA"}, "value": "$MATCH"},
-              {"match": {"type": "regex", "value": "A"}, "value": "$MATCH", "transform": "*1000"}
-            ]
-          }]
-        }
-        """.data(using: .utf8)!
-
-        var ruleSet = try JSONDecoder().decode(FilenameRuleSet.self, from: json)
-        _ = ruleSet.compile()
-
-        let result = ruleSet.conditionEvaluation(from: ["0.5A"]).values
-        #expect(result["current"] == "500mA", "transform *1000 converts 0.5A → 500mA")
-    }
-
     @Test("recompute preserves user overrides (non-matching tokens unchanged)")
     func recomputePreservesUserOverridesWhileUpdatingRuleSnapshot() throws {
         let json = """

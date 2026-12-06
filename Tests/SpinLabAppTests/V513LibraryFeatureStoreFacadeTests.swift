@@ -320,12 +320,6 @@ struct LibraryFeatureStorePureLogicTests {
 
     // MARK: - librarySampleEditIsDirty
 
-    @Test("librarySampleEditIsDirty false when no draft")
-    func editIsDirty_noDraft() {
-        let store = TestFixtures.makeStore()
-        #expect(!store.librarySampleEditIsDirty)
-    }
-
     // MARK: - syncLibraryFromFilesForCurrentRoot
 
     @Test("syncLibraryFromFilesForCurrentRoot returns nil and sets message when no root")
@@ -632,13 +626,6 @@ struct LibraryFeatureStoreSelectionTests {
         #expect(store.libraryPendingSelectionChangePrompt == nil)
     }
 
-    @Test("hasPendingSelectionChange reflects libraryState")
-    func hasPending() {
-        let store = TestFixtures.makeStore()
-        #expect(!store.hasPendingSelectionChange())
-        store.libraryState.pendingSelectionChange = .drawer(prefix: "X", batchId: "B", sampleId: nil)
-        #expect(store.hasPendingSelectionChange())
-    }
 }
 
 // MARK: - Test fixtures

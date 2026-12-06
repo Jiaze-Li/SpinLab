@@ -123,14 +123,11 @@ struct V515RulesPanelCrossSectionTests {
             _ = store.saveCurrent()
         }
 
-        // measuringCondition (index 4) must appear before workflow (index 3) is not the case —
-        // allCases order is importFilters < filenameTokenization < sampleIdentification < workflow < measuringCondition
-        // so workflow saves BEFORE measuringCondition, but the cross-section check reads dirty draft
-        let workflowPos = hookOrder.firstIndex(of: "workflow")
-        let measuringPos = hookOrder.firstIndex(of: "measuringCondition")
-        if let wp = workflowPos, let mp = measuringPos {
-            #expect(wp < mp, "workflow must save before measuringCondition in allCases order")
-        }
+        // allCases order is ... < workflow < measuringCondition, so workflow saves first;
+        // the cross-section check still reads the dirty measuringCondition draft.
+        let wp = try #require(hookOrder.firstIndex(of: "workflow"))
+        let mp = try #require(hookOrder.firstIndex(of: "measuringCondition"))
+        #expect(wp < mp, "workflow must save before measuringCondition in allCases order")
     }
 
     @Test("workflow conditionFieldIDs cross-validation with measuringCondition dirty draft")

@@ -82,7 +82,7 @@ struct V761FileSampleKeySemanticTests {
         // Ambiguous multi-channel: neither channel wins at file level.
         #expect(parsed.fileSampleKey == nil)
         // Both channel hints must still be intact.
-        #expect(parsed.channelHints.count >= 2)
+        #expect(parsed.channelHints.count == 2)
     }
 
     @Test("multi-channel channelHints contain both channel samples")
@@ -111,15 +111,4 @@ struct V761FileSampleKeySemanticTests {
 
     // MARK: - 4. Migration/cleanup guard
 
-    @Test("ParsedFilenameHints exposes fileSampleKey")
-    func parsedFilenameHintsExposesFileSampleKey() throws {
-        // This test is a static contract verified by the rg check in CI.
-        // The only allowed references are the legacy Codable decode keys in Models.swift.
-        // Here we verify the domain model exposes fileSampleKey, not defaultSampleKey.
-        let hints = SpinLabDomain.ParsedFilenameHints(fileSampleKey: "X")
-        #expect(hints.fileSampleKey == "X")
-        // Confirm there is no `defaultSampleKey` property accessible on the type.
-        // (If the property existed this line would fail to compile.)
-        let _: SpinLabDomain.ParsedFilenameHints = hints
-    }
 }

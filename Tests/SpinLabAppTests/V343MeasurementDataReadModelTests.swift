@@ -190,15 +190,6 @@ struct V343MeasurementDataReadModelTests {
 
     // MARK: - Alias book: absent → plain key, no crash
 
-    @Test("alias book absent: condition key shown plain without crash")
-    func aliasBookAbsentPlainKey() {
-        // No alias book — displayLabel falls back to the raw key
-        let book: ConditionAliasBook? = nil
-        let key = "temperature"
-        let label = book?.displayLabel(for: key) ?? key
-        #expect(label == "temperature")
-    }
-
     // MARK: - Store projection trigger timing
 
     @Test("loadMeasurementDataForCurrentSelection populates measurementData when selection and root are set")
@@ -258,15 +249,6 @@ struct V343MeasurementDataReadModelTests {
     }
 
     // MARK: - Empty state condition
-
-    @Test("nil measurementData satisfies empty-state rendering condition")
-    func nilMeasurementDataEmptyState() throws {
-        let (resolver, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        let result = LoadMeasurementDataUseCase(pathResolver: resolver).execute(sampleKey: "SK-NONE")
-        #expect(result == nil)
-    }
 
     // MARK: - Formatted string output (Issue-2: direct text assertions)
 

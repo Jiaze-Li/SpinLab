@@ -226,7 +226,7 @@ struct V250SidecarTests {
             )
             Issue.record("Expected apply to fail when workflow directory path is blocked by a file.")
         } catch {
-            #expect(Bool(true))
+            // Expected failure; rollback is asserted below.
         }
 
         let destination = fixture.destination(sampleID: "PN84", category: "RT", fileName: pending.fileName)

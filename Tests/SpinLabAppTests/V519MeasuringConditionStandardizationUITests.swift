@@ -8,16 +8,7 @@ struct V519MeasuringConditionStandardizationUITests {
     // MARK: - Unit options derivation
 
     private func unitOptions(from rules: [MapRule]) -> [String] {
-        var seen: Set<String> = []
-        var result: [String] = []
-        for rule in rules {
-            let op = FilenameRuleSet.Operation(rawValue: rule.match.type)
-            guard op == .unitSuffix || op == .regex else { continue }
-            let trimmed = rule.match.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            if seen.insert(trimmed).inserted { result.append(trimmed) }
-        }
-        return result
+        MeasuringConditionRuleProjection.standardUnitOptions(from: rules)
     }
 
     @Test("standard unit options come only from unit-suffix and regex rows")
@@ -55,50 +46,7 @@ struct V519MeasuringConditionStandardizationUITests {
         #expect(options.isEmpty, "no unit-suffix/regex rows → no picker options")
     }
 
-    @Test("unit-suffix row matching standardUnit is detected as identity (case-insensitive)")
-    func unitSuffixRowMatchingStandardUnitKeepsTransformDisabled() {
-        let standardUnit = "mA"
-        let rule = MapRule(match: .init(type: "unit-suffix", value: "mA"), value: "$MATCH")
-        let isIdentity = rule.match.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased() == standardUnit.lowercased()
-        #expect(isIdentity)
-    }
-
-    @Test("unit-suffix row with different unit is non-identity (transform field grayed)")
-    func unitSuffixRowWithDifferentUnitIsNonIdentity() {
-        let standardUnit = "mA"
-        let rule = MapRule(match: .init(type: "unit-suffix", value: "A"), value: "$MATCH")
-        let isIdentity = rule.match.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased() == standardUnit.lowercased()
-        #expect(!isIdentity, "A != mA → non-identity row; transform field grayed (unit-suffix does not support transform)")
-    }
-
-    @Test("standardUnit matches row unit case-insensitively")
-    func standardUnitMatchesRowUnitCaseInsensitively() {
-        let standardUnit = "MA"  // user typed uppercase
-        let rule = MapRule(match: .init(type: "unit-suffix", value: "mA"), value: "$MATCH")
-        let isIdentity = rule.match.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased() == standardUnit.lowercased()
-        #expect(isIdentity, "MA and mA must match case-insensitively")
-    }
-
     // MARK: - Precision/transform normalization
-
-    @Test("clearing transform saves nil")
-    func clearingTransformSavesNilAndKeepsOriginalUnit() {
-        var rule = MapRule(match: .init(type: "unit-suffix", value: "A"), value: "$MATCH", transform: "*1000")
-        let newTransform = "  "  // whitespace → nil
-        rule.transform = newTransform.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : newTransform
-        #expect(rule.transform == nil, "whitespace transform saves as nil")
-    }
-
-    @Test("blank precision saves nil")
-    func precisionBlankSavesNil() {
-        var standardization = ConditionStandardization(standardUnit: "mA", precision: "0.1")
-        let newPrecision = ""
-        standardization.precision = newPrecision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : newPrecision
-        #expect(standardization.precision == nil)
-    }
 
     @Test("invalid precision string produces nil parsedPrecision")
     func precisionInvalidBlocksSaveWithAlert() {

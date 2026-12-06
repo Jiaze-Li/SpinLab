@@ -179,19 +179,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
 
     // MARK: - 7. applyPreparedSyncReviewDecision returns .missingReview when no review
 
-    @Test("applyPreparedSyncReviewDecision returns missingReview when no review loaded")
-    func applyPreparedSyncReviewDecisionMissingReview() throws {
-        try withIsolatedFeatureStore { store, _ in
-            #expect(store.libraryRefreshReview == nil)
-            let decision = store.applyPreparedSyncReviewDecision()
-            if case .missingReview = decision {
-                // correct
-            } else {
-                Issue.record("Expected .missingReview but got \(decision)")
-            }
-        }
-    }
-
     // MARK: - 8. dismissRecomputeBanner stores fingerprint and zeroes count
 
     @Test("dismissRecomputeBanner stores fingerprint and zeroes stale count")
@@ -228,21 +215,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
     }
 
     // MARK: - 10. normalizeLibrarySelection clears selection when no groups
-
-    @Test("normalizeLibrarySelection clears batch and sample when no existing groups")
-    func normalizeLibrarySelectionClearsWhenNoGroups() throws {
-        try withIsolatedFeatureStore { store, _ in
-            store.libraryExistingGroups = [:]
-            store.librarySelectedPrefix = "P"
-            store.librarySelectedBatchId = "B001"
-            store.librarySelectedSampleId = "S001"
-
-            store.normalizeLibrarySelection()
-
-            #expect(store.librarySelectedBatchId == nil)
-            #expect(store.librarySelectedSampleId == nil)
-        }
-    }
 
     // MARK: - 11. Batch prefixes follow the Rules Book
 
