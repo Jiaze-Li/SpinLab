@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:21:55.881Z",
+  "updatedAt": "2026-12-06T14:33:34.929Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-remaining",
     "started": "2026-12-06T22:21:28+08:00",
     "status": "In progress",
-    "current": "docs: scope remaining C4.2 test cleanup with consistent thresholds",
+    "current": "Retire 57 tautological and low-value tests and tighten two vacuous assertions (C4.2 first tranche)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T22:33:20+08:00",
+        "text": "docs: scope remaining C4.2 test cleanup with consistent thresholds"
+      }
+    ],
     "commits": [
       {
         "sha": "47b4e87a2a0ef6c3fbdcefaa0d6720404981b19f",
         "branch": "maintenance/test-suite-cleanup-c4-remaining",
         "timestamp": "2026-12-06T22:21:28+08:00",
         "message": "docs: scope remaining C4.2 test cleanup with consistent thresholds"
+      },
+      {
+        "sha": "e99975addadb6d582740c81f33b884621334cab5",
+        "branch": "maintenance/test-suite-cleanup-c4-remaining",
+        "timestamp": "2026-12-06T22:33:20+08:00",
+        "message": "Retire 57 tautological and low-value tests and tighten two vacuous assertions (C4.2 first tranche)"
       }
     ],
     "pr": {
