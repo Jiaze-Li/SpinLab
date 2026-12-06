@@ -130,20 +130,6 @@ struct V514InboxFeatureStoreTests {
 
     // MARK: - replacePendingImports
 
-    @Test("replacePendingImports updates list and adjusts selection")
-    func replacePendingImports() {
-        let p1 = Self.makePending(fileName: "a.dat")
-        let store = Self.makeStore(pendingImports: [p1])
-        #expect(store.selectedPendingImportID == p1.id)
-
-        let p2 = Self.makePending(fileName: "b.dat")
-        _ = store.replacePendingImports([p2])
-        #expect(store.pendingImports.count == 1)
-        #expect(store.pendingImports[0].id == p2.id)
-        // p1 no longer exists, selection should move to first available
-        #expect(store.selectedPendingImportID == p2.id)
-    }
-
     // MARK: - applyPending
 
     @Test("applyPending removes processed IDs from queue")
@@ -217,6 +203,7 @@ struct V514InboxFeatureStoreTests {
 
         // Replace imports without p2
         _ = store.replacePendingImports([p1])
+        #expect(store.pendingImports.map(\.id) == [p1.id])
         #expect(store.selectedPendingImportID == p1.id)
     }
 }

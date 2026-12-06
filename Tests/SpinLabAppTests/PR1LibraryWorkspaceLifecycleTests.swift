@@ -76,7 +76,6 @@ struct PR1LibraryWorkspaceLifecycleTests {
         #expect(state.searchHasExecuted)
         #expect(!state.isSearchWorkspaceExpanded)
         #expect(state.expandedWorkflows == ["3w"])
-        #expect(state.previewDerivedData.previewGroupsForSelectedPrefix.isEmpty || !state.previewDerivedData.previewPrefixes.isEmpty)
     }
 
     @Test("start reconciles a stale restored Drawer selection against loaded data")

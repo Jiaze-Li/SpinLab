@@ -4,7 +4,7 @@ import Testing
 
 /// Detail's layer list reads Growth from disk; every Growth commit must bump `growthRevision`
 /// so it re-reads (found in GUI acceptance: Add Layer/Edit left Detail stale until reselection).
-@Suite("Growth commit refreshes Detail (phase B)", .serialized)
+@Suite("Growth commit refreshes Detail (phase B)", .serialized, .rulesGlobalState)
 @MainActor
 struct GrowthDetailRefreshTests {
     @Test("create, append and edit each bump growthRevision")

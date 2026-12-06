@@ -215,7 +215,7 @@ struct V545RegistryGrowthMutationServiceTests {
         let plan = try buildPlan(fixtureURL: url, notes: [makeNote(path: "lsmo1.md", batchId: "LSMO1", material: "LSMO")])
         // The planner already marks this blocked (sheet missing), so apply
         // must refuse it as not-executable rather than silently no-op'ing.
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: ["LSMO1"], registryURL: url)
         }
     }
@@ -236,7 +236,7 @@ struct V545RegistryGrowthMutationServiceTests {
             if copy.batchId == "LNO2" { copy.action = .skipExisting(targetSheet: "LNO", rowNumber: 2) }
             return copy
         }
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: ["LNO2"], registryURL: url)
         }
         #expect(try Data(contentsOf: url) == originalBytes)
@@ -298,7 +298,7 @@ struct V545RegistryGrowthMutationServiceTests {
         #expect(lno2.metadata["日期"] == "2026.8.20")
     }
 
-    @Test("Apply is all-or-nothing per call: two batches on the same sheet both land")
+    @Test("Two batches on the same sheet both land in one apply call")
     func multipleItemsSameSheetBothApplied() throws {
         let url = try makeFixtureCopy()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

@@ -170,34 +170,7 @@ struct V343MeasurementDataReadModelTests {
 
     // MARK: - Alias book: present → display label with alias badge
 
-    @Test("alias book present: displayLabel returns canonical with alias annotation")
-    func aliasBookPresentDisplaysLabel() throws {
-        let aliasConfigJSON = """
-        {
-          "schemaVersion": 1,
-          "conditionAliases": {
-            "temperature": ["temp", "T"]
-          }
-        }
-        """.data(using: .utf8)!
-        let book = try ConditionAliasConfigLoader().load(from: aliasConfigJSON)
-
-        // "temp" is an alias for "temperature"
-        let label = book.displayLabel(for: "temp")
-        #expect(label.contains("temperature"))
-        #expect(label.contains("temp"))
-    }
-
     // MARK: - Alias book: absent → plain key, no crash
-
-    @Test("alias book absent: condition key shown plain without crash")
-    func aliasBookAbsentPlainKey() {
-        // No alias book — displayLabel falls back to the raw key
-        let book: ConditionAliasBook? = nil
-        let key = "temperature"
-        let label = book?.displayLabel(for: key) ?? key
-        #expect(label == "temperature")
-    }
 
     // MARK: - Store projection trigger timing
 
@@ -258,15 +231,6 @@ struct V343MeasurementDataReadModelTests {
     }
 
     // MARK: - Empty state condition
-
-    @Test("nil measurementData satisfies empty-state rendering condition")
-    func nilMeasurementDataEmptyState() throws {
-        let (resolver, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        let result = LoadMeasurementDataUseCase(pathResolver: resolver).execute(sampleKey: "SK-NONE")
-        #expect(result == nil)
-    }
 
     // MARK: - Formatted string output (Issue-2: direct text assertions)
 

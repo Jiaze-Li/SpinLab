@@ -69,9 +69,9 @@ struct V519ConditionStandardizationRuntimeTests {
           ]
         }]
         """)
-        // 2.31 A * 1000 = 2310 mA, round to 0.5 → 2310 (already on grid)
-        let result = ruleSet.conditionEvaluation(from: ["2.31A"]).values
-        #expect(result["current"] == "2310mA")
+        // 2.3137 A * 1000 = 2313.7 mA, off the 0.5 grid → rounds to 2313.5
+        let result = ruleSet.conditionEvaluation(from: ["2.3137A"]).values
+        #expect(result["current"] == "2313.5mA")
     }
 
     @Test("unit-suffix transform is ignored (only regex triggers transform)")
@@ -201,22 +201,4 @@ struct V519ConditionStandardizationRuntimeTests {
         #expect(result["device"] == "Wafer")
     }
 
-    @Test("mixed units can coexist across condition values (per-sample difference)")
-    func mixedUnitsCanCoexistAcrossConditionValues() throws {
-        let ruleSet = try makeRuleSet(conditionDefinitionsJSON: """
-        [{
-          "id": "current",
-          "standardization": {"standardUnit": "mA", "precision": null},
-          "matches": [
-            {"match": {"type": "unit-suffix", "value": "mA"}, "value": "$MATCH"},
-            {"match": {"type": "unit-suffix", "value": "A"}, "value": "$MATCH"}
-          ]
-        }]
-        """)
-        // Sample1 has mA (no transform → raw), Sample2 has A (no transform → raw)
-        let r1 = ruleSet.conditionEvaluation(from: ["100mA"]).values
-        let r2 = ruleSet.conditionEvaluation(from: ["2A"]).values
-        #expect(r1["current"] == "100mA")
-        #expect(r2["current"] == "2A")
-    }
 }

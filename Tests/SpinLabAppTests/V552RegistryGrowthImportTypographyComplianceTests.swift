@@ -15,13 +15,14 @@ struct V552RegistryGrowthImportTypographyComplianceTests {
             .deletingLastPathComponent() // Tests
             .deletingLastPathComponent() // repo root
             .appendingPathComponent("Sources/SpinLabApp/Features/Library/RegistryGrowthImportSheet.swift")
-        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        #expect(!text.isEmpty, "RegistryGrowthImportSheet.swift must be readable so scans cannot pass vacuously")
+        return text
     }
 
     @Test("No forbidden sub-12pt font tokens")
     func noForbiddenFontTokens() {
         let text = sourceText
-        #expect(!text.isEmpty)
         for token in [".caption", ".caption2", ".footnote", ".subheadline"] {
             #expect(!text.contains(token), "found forbidden font token \(token)")
         }

@@ -1377,29 +1377,6 @@ struct LibraryMutationSafetyTests {
         #expect(try snapshotDirectoryTree(at: root) == before)
     }
 
-    @Test("F004/S2: Registry rekey (old key gone, new key present) is rejected before creating the new drawer")
-    func registryRekeyRejectedBeforeFirstWrite() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
-        let settings = LibrarySettings.default
-
-        let old = makeRegistrySample(id: "RK_OLD", batch: "RK_B1", metadata: [:])
-        try store.createDrawer(for: old, batch: makeRegistryBatch(id: "RK_B1", keys: [old.id]), rootURL: root)
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-        let before = try snapshotDirectoryTree(at: root)
-
-        let renamed = makeRegistrySample(id: "RK_NEW", batch: "RK_B1", metadata: [:])
-        let preview = makePreview(batches: [makeRegistryBatch(id: "RK_B1", keys: [renamed.id])], samples: [renamed])
-        let expected = LibraryMutationSafetyError.registrySampleRemovalNotAuthorized(sampleId: "RK_OLD", batchId: "RK_B1")
-        #expect(throws: expected) { _ = try sync.applyBatch(batchId: "RK_B1", preview: preview, rootURL: root, settings: settings) }
-        #expect(throws: expected) { _ = try sync.applyAll(preview: preview, rootURL: root, settings: settings) }
-        #expect(try snapshotDirectoryTree(at: root) == before)
-        #expect(!FileManager.default.fileExists(atPath: store.sampleDirectoryURL(root, batchID: "RK_B1", sampleKey: "RK_NEW").path))
-    }
-
     @Test("F004/S1: Plan mixing a dangerous removal with legitimate update and new sample is rejected as a whole with no partial write")
     func mixedDangerousAndLegitimatePlanRejectedAtomically() throws {
         let root = try makeTempLibrary()

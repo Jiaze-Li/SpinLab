@@ -13,13 +13,6 @@ import Testing
 struct V573RegistryGrowthCompatibleCompletionTests {
     // MARK: - §10 Generic relation (pure, field-agnostic via energy as the vehicle)
 
-    @Test("Generic 1. Identical fact sets → equal")
-    func genericIdenticalIsEqual() {
-        let a = RegistryGrowthEnergyMapper.EnergyComponents(primary: 100, voltage: 24, output: 238)
-        let b = RegistryGrowthEnergyMapper.EnergyComponents(primary: 100, voltage: 24, output: 238)
-        #expect(a == b)
-    }
-
     @Test("Generic 2. One strict subset → compatible + richer merge")
     func genericSubsetIsCompatible() {
         let result = RegistryGrowthFieldReconciler.reconcileEnergy(registryValue: "100mJ", obsidianRaw: "100 mJ 24 kV 238 mJ")

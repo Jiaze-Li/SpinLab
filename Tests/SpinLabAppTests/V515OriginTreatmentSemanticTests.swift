@@ -72,19 +72,6 @@ struct V515OriginTreatmentSemanticTests {
             )
         ))
         #expect(ruleBook.hasStandaloneOriginToken(fileName: "PN001_origin_STO001", originalFilePath: .some("")))
-    }
-
-    @Test("hasStandaloneOriginToken returns true for 'original' token in filename")
-    func hasStandaloneOriginTokenForOriginal() throws {
-        let provider = try makeProvider(config: Self.configWithOrigin)
-        let ruleBook = RegistrySubstrateRuleBook(ruleLoadResult: RuleLoader.LoadResult(
-            ruleSet: provider.ruleSet(),
-            warnings: [],
-            metadata: RuleLoader.RuleMetadata(
-                schemaVersion: 4, sourceLabel: "test", sourcePath: "", contentHash: "test",
-                loadedAt: .now
-            )
-        ))
         #expect(ruleBook.hasStandaloneOriginToken(fileName: "PN001_original_STO001", originalFilePath: .some("")))
     }
 

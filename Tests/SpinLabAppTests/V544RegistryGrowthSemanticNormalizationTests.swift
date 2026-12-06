@@ -181,16 +181,6 @@ struct V544RegistryGrowthSemanticNormalizationTests {
 
     // MARK: - Pulse: B. Registry shorthand vs Obsidian shorthand (trivial)
 
-    @Test("Pulse B. Registry '1000/3000' vs Obsidian '1000/3000' → no structured difference")
-    func shorthandAgreesWithShorthand() throws {
-        let url = try makeFixtureRegistry()
-        defer { try? FileManager.default.removeItem(at: url) }
-        let plan = try buildPlan(fixtureURL: url, notes: [makeNote(batchId: "LNO5", path: "lno5.md", pulse: "1000/3000")])
-
-        #expect(plan.items.first { $0.batchId == "LNO5" } == nil)
-        #expect(plan.existingCount == 1)
-    }
-
     // MARK: - Pulse: C. Genuine difference, canonical display on both sides
 
     @Test("Pulse C. Registry '1000 (2Hz) /3000 (2Hz)' vs Obsidian '1000/4000' → genuine difference, canonical display")

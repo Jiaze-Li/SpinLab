@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-@Suite("Workflow Gallery UI and Navigation Tests")
+@Suite("Workflow Gallery UI and Navigation Tests", .rulesGlobalState)
 struct WorkflowGalleryUITests {
 
     @Test("Sidebar Menu generates Workflows group and preserves drawer prefixes")

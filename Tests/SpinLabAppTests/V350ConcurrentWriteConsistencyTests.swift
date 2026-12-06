@@ -98,34 +98,6 @@ struct V350ConcurrentWriteConsistencyTests {
 
     // MARK: - measurement_data.json: concurrent writes
 
-    @Test("concurrent appends to measurement_data.json produce a valid, parseable file")
-    func concurrentMeasurementDataWritesProduceValidJSON() async throws {
-        let (resolver, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        let sampleKey = "PN20-CONCURRENT"
-        let writeCount = 10
-
-        await withTaskGroup(of: Void.self) { group in
-            for i in 0..<writeCount {
-                group.addTask {
-                    let writer = AtomicFileWriter()
-                    let useCase = PersistMeasurementDataUseCase(writer: writer, pathResolver: resolver)
-                    let record = self.makeRecord(sampleKey: sampleKey, value: Double(i) * 0.01)
-                    try? useCase.execute(sampleKey: sampleKey, record: record)
-                }
-            }
-        }
-
-        let store = try decodeMeasurementStore(
-            at: "samples/\(sampleKey)/_spinlab/measurement_data.json",
-            resolver: resolver
-        )
-        // AtomicFileWriter's rename guarantee: the file is always a complete JSON snapshot.
-        // At least one writer must have survived.
-        #expect(!store.records.isEmpty, "at least one write must survive")
-    }
-
     @Test("concurrent appends: every record present in the file is structurally complete")
     func concurrentMeasurementDataWriteRecordsAreComplete() async throws {
         let (resolver, root) = try makeFixture()
@@ -150,6 +122,8 @@ struct V350ConcurrentWriteConsistencyTests {
             resolver: resolver
         )
 
+        // Atomic rename: the file is a complete, parseable snapshot and at least one writer survived.
+        #expect(!store.records.isEmpty, "at least one write must survive")
         // No partial records: every record in the file must have required non-empty fields.
         for record in store.records {
             #expect(!record.recordID.isEmpty)
@@ -188,33 +162,6 @@ struct V350ConcurrentWriteConsistencyTests {
 
     // MARK: - results_index.json: concurrent writes
 
-    @Test("concurrent chart persists to results_index.json produce a valid, parseable file")
-    func concurrentResultsIndexWritesProduceValidJSON() async throws {
-        let (resolver, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        let sampleKey = "PN20-IDX-CONCURRENT"
-        let pngData = Data([0x89, 0x50, 0x4E, 0x47])
-        let writeCount = 10
-
-        await withTaskGroup(of: Void.self) { group in
-            for i in 0..<writeCount {
-                group.addTask {
-                    let writer = AtomicFileWriter()
-                    let useCase = PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
-                    let payload = self.makePayload(sampleKey: sampleKey, index: i)
-                    _ = try? useCase.execute(sampleKey: sampleKey, payload: payload, imageData: pngData)
-                }
-            }
-        }
-
-        let index = try decodeResultsIndex(
-            at: "samples/\(sampleKey)/_spinlab/results_index.json",
-            resolver: resolver
-        )
-        #expect(!index.references.isEmpty, "at least one chart reference must survive")
-    }
-
     @Test("concurrent chart persists: every surviving reference has non-empty required fields")
     func concurrentResultsIndexReferencesAreComplete() async throws {
         let (resolver, root) = try makeFixture()
@@ -240,6 +187,7 @@ struct V350ConcurrentWriteConsistencyTests {
             resolver: resolver
         )
 
+        #expect(!index.references.isEmpty, "at least one chart reference must survive")
         for ref in index.references {
             #expect(!ref.chartIdentityKey.isEmpty)
             #expect(!ref.chartImagePath.isEmpty)

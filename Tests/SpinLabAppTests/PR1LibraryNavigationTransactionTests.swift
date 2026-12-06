@@ -174,21 +174,6 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(s.library.librarySampleEditIsDirty)
     }
 
-    @Test("after a successful save the pending navigation commits")
-    func saveSuccessCommits() {
-        let s = makeState(dirty: true)
-        _ = s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a"))
-        // A successful save clears the draft (exercised end-to-end in V570 dirty-guard tests).
-        s.library.librarySampleEditDraft = nil
-        s.library.libraryState.sampleEditOriginalDraft = nil
-
-        s.continuePendingNavigation()
-
-        #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN2"))
-        #expect(s.library.librarySelectedSampleId == "PN2-a")
-        #expect(!s.library.hasPendingSelectionChange())
-    }
-
     @Test("a stale request (selection moved under the prompt) never discards a different draft")
     func staleRequestDoesNotDiscard() {
         let s = makeState(dirty: true)

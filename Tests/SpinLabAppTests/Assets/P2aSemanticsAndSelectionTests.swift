@@ -257,7 +257,7 @@ struct P2aSemanticsAndSelectionTests {
         #expect(try P.count(e, "SELECT 1 AS x FROM assets WHERE format != 'measurement_table_v1' AND kind = 'dataset';") == 1)
         let mr = try P.ingest(e, name: "run_MR.dat", bytes: P.ppms(field: ["1", "2", "3"]), workflow: "mr", channels: ["ch1"])
         #expect(refusal(try e.service.standardizeSource(sourceID: mr, adapter: nil, operationID: "mr", rootURL: e.root)) == "no_adapter")
-        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT"])
+        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT", "AHE"])
     }
 
     // MARK: AC3 — one consumer for DAT, LVM and a format added only in tests

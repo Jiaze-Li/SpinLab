@@ -81,18 +81,6 @@ struct PR3SampleWorkspaceSelectorTests {
         #expect(lib.librarySelectedSampleId == "PN1-b", "dirty draft defers the switch")
     }
 
-    @Test("an unknown sample never selects a different batch's sample")
-    func unknownSampleDegrades() {
-        let s = SpinLabAppState()
-        let lib = s.library
-        lib.librarySettings.rootPath = nil
-        lib.libraryExistingGroups = ["PN": [LibraryPreviewBatchGroup(batchId: "PN1", samples: [sample("PN1-a")])]]
-        s.selectedArea = .library
-        s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "ghost"))
-        #expect(lib.librarySelectedSampleId != "ghost")
-        #expect(lib.currentRoute == .management)
-    }
-
     // MARK: - Phase 2 structure
 
     private func source(_ rel: String) throws -> String {

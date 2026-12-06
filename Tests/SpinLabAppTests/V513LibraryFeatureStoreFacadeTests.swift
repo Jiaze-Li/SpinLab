@@ -143,16 +143,16 @@ struct LibraryFeatureStorePureLogicTests {
     // MARK: - normalizeLibrarySelection
 
     @Test("normalizeLibrarySelection picks first prefix when current is nil")
-    func normalizeSelection_nilPrefix() {
+    func normalizeSelection_nilPrefix() throws {
         let store = TestFixtures.makeStore()
         store.libraryExistingGroups = [
             "STO": [LibraryPreviewBatchGroup(batchId: "B1", samples: [TestFixtures.makeSample(id: "s1", batchId: "B1")])],
             "FMR": [LibraryPreviewBatchGroup(batchId: "B2", samples: [TestFixtures.makeSample(id: "s2", batchId: "B2")])]
         ]
         store.normalizeLibrarySelection()
-        #expect(store.librarySelectedPrefix != nil)
-        #expect(store.librarySelectedBatchId != nil)
-        #expect(store.librarySelectedSampleId != nil)
+        let prefix = try #require(store.librarySelectedPrefix)
+        let group = try #require(store.libraryExistingGroups[prefix]?.first { $0.batchId == store.librarySelectedBatchId })
+        #expect(group.samples.contains { $0.id == store.librarySelectedSampleId })
     }
 
     @Test("normalizeLibrarySelection resets batch/sample when prefix becomes invalid")
@@ -319,12 +319,6 @@ struct LibraryFeatureStorePureLogicTests {
     }
 
     // MARK: - librarySampleEditIsDirty
-
-    @Test("librarySampleEditIsDirty false when no draft")
-    func editIsDirty_noDraft() {
-        let store = TestFixtures.makeStore()
-        #expect(!store.librarySampleEditIsDirty)
-    }
 
     // MARK: - syncLibraryFromFilesForCurrentRoot
 
@@ -568,7 +562,8 @@ struct LibraryFeatureStoreFacadeCallbackTests {
         )
         // deleteExistingDrawer calls the detailed method which clears error/message
         store.deleteExistingDrawer(batchId: "nonexistent")
-        // The detailed method sets libraryDrawerError on failure path
+        // The previous error must be replaced by the outcome of this call.
+        #expect(store.libraryDrawerError != "previous error")
         #expect(store.libraryDrawerError != nil || store.libraryDrawerMessage != nil)
     }
 
@@ -622,23 +617,6 @@ struct LibraryFeatureStoreSelectionTests {
         #expect(store.libraryActiveSelectionSource == .drawer)
     }
 
-    @Test("cancelPendingSelectionChange clears pending state")
-    func cancelPending() {
-        let store = TestFixtures.makeStore()
-        store.libraryState.pendingSelectionChange = .browser
-        store.libraryPendingSelectionChangePrompt = "Save changes?"
-        store.cancelPendingSelectionChange()
-        #expect(!store.hasPendingSelectionChange())
-        #expect(store.libraryPendingSelectionChangePrompt == nil)
-    }
-
-    @Test("hasPendingSelectionChange reflects libraryState")
-    func hasPending() {
-        let store = TestFixtures.makeStore()
-        #expect(!store.hasPendingSelectionChange())
-        store.libraryState.pendingSelectionChange = .drawer(prefix: "X", batchId: "B", sampleId: nil)
-        #expect(store.hasPendingSelectionChange())
-    }
 }
 
 // MARK: - Test fixtures

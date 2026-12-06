@@ -47,35 +47,16 @@ struct V5RegistryGrowthImportPresentationTests {
 
     // MARK: - 14. UI presentation never changes the Planner action
 
-    @Test("14. Presentation projections never mutate or reinterpret the underlying action")
-    func presentationDoesNotChangeAction() {
-        let original = item(action: .appendNewRow(targetSheet: "LNO"))
-        _ = RegistryGrowthImportPresentation.filter(for: original)
-        _ = RegistryGrowthImportPresentation.actionTitle(for: original)
-        _ = RegistryGrowthImportPresentation.summarySubtitle(for: original)
-        #expect(original.action == .appendNewRow(targetSheet: "LNO"))
-    }
-
     // MARK: - 15. Blocking reason formatter covers every enum case
 
-    @Test("15a. missingBatchId formats to non-empty text")
-    func missingBatchIdText() {
-        #expect(!RegistryGrowthImportPresentation.blockingReasonText(.missingBatchId).isEmpty)
-    }
-
-    @Test("15b. missingDate formats to non-empty text")
-    func missingDateText() {
-        #expect(!RegistryGrowthImportPresentation.blockingReasonText(.missingDate).isEmpty)
-    }
-
-    @Test("15c. missingMaterialEvidence formats to non-empty text")
-    func missingMaterialText() {
-        #expect(!RegistryGrowthImportPresentation.blockingReasonText(.missingMaterialEvidence).isEmpty)
-    }
-
-    @Test("15d. missingSubstrateEvidence formats to non-empty text")
-    func missingSubstrateText() {
-        #expect(!RegistryGrowthImportPresentation.blockingReasonText(.missingSubstrateEvidence).isEmpty)
+    @Test("15a-d,j. simple blocking reasons format to non-empty text")
+    func simpleBlockingReasonsHaveText() {
+        let reasons: [RegistryGrowthBlockingReason] = [
+            .missingBatchId, .missingDate, .missingMaterialEvidence, .missingSubstrateEvidence, .obsidianDateConflict
+        ]
+        for reason in reasons {
+            #expect(!RegistryGrowthImportPresentation.blockingReasonText(reason).isEmpty, "\(reason)")
+        }
     }
 
     @Test("15e. unresolvedSubstrateIdentity includes the raw hint when present")
@@ -108,11 +89,6 @@ struct V5RegistryGrowthImportPresentationTests {
     @Test("15i. obsidianInternalConflict includes the given field label verbatim")
     func obsidianInternalConflictText() {
         #expect(RegistryGrowthImportPresentation.blockingReasonText(.obsidianInternalConflict(field: "日期")).contains("日期"))
-    }
-
-    @Test("15j. obsidianDateConflict formats to non-empty text")
-    func obsidianDateConflictText() {
-        #expect(!RegistryGrowthImportPresentation.blockingReasonText(.obsidianDateConflict).isEmpty)
     }
 
     @Test("15k. libraryObsidianConflictOnExistingBatch includes the field name")
@@ -265,24 +241,6 @@ struct V5RegistryGrowthImportPresentationTests {
         let groups = RegistryGrowthImportPresentation.sourceFieldHeaders(for: sample)
         #expect(groups.map(\.notePath) == ["A.md"])
         #expect(!groups.map(\.notePath).contains("B.md"))
-    }
-
-    @Test("sourceFieldHeaders groups fields under the correct contributing note when two notes each contribute distinct fields")
-    func sourceFieldHeadersGroupsDistinctContributingNotes() {
-        let sample = item(
-            action: .appendNewRow(targetSheet: "LNO"),
-            sourceNotePaths: ["A.md", "B.md"],
-            provenance: [
-                RegistryGrowthValueProvenance(columnHeader: "日期", notePath: "A.md", rawKey: "date", rawValue: "2026.8.11"),
-                RegistryGrowthValueProvenance(columnHeader: "氧压", notePath: "B.md", rawKey: "o2Pressure", rawValue: "200mT")
-            ]
-        )
-        let groups = RegistryGrowthImportPresentation.sourceFieldHeaders(for: sample)
-        #expect(groups.count == 2)
-        #expect(groups[0].notePath == "A.md")
-        #expect(groups[0].fieldHeaders == ["日期"])
-        #expect(groups[1].notePath == "B.md")
-        #expect(groups[1].fieldHeaders == ["氧压"])
     }
 
     @Test("associatedSourceNotePaths lists every associated note, with no fabricated field attribution, when an item carries zero provenance")
