@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:35:17.354Z",
+  "updatedAt": "2026-12-06T14:55:18.400Z",
   "task": {
     "id": "implementation/task11-p3-ahe-semantic-workflow",
     "branch": "implementation/task11-p3-ahe-semantic-workflow",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p3-ahe-semantic-workflow",
     "started": "2026-12-06T18:05:53+08:00",
     "status": "In progress",
-    "current": "Populate AHE rendered label and condition snapshot during pack restore",
+    "current": "Clarify Rules Book upgrade guidance on mapping_missing and test fail-closed behavior",
     "next": "",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-06T22:31:34+08:00",
         "text": "Unify AHE rendered snapshot and title source on surviving series"
+      },
+      {
+        "at": "2026-12-06T22:43:31+08:00",
+        "text": "Populate AHE rendered label and condition snapshot during pack restore"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "implementation/task11-p3-ahe-semantic-workflow",
         "timestamp": "2026-12-06T22:31:34+08:00",
         "message": "Populate AHE rendered label and condition snapshot during pack restore"
+      },
+      {
+        "sha": "0e69452710e76fc04380188605ff25cc6dc3ccaf",
+        "branch": "implementation/task11-p3-ahe-semantic-workflow",
+        "timestamp": "2026-12-06T22:43:31+08:00",
+        "message": "Clarify Rules Book upgrade guidance on mapping_missing and test fail-closed behavior"
       }
     ],
     "pr": {
