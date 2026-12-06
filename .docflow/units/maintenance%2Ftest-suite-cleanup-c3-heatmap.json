@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T07:58:18.548Z",
+  "updatedAt": "2026-12-06T07:58:26.434Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-heatmap",
     "branch": "maintenance/test-suite-cleanup-c3-heatmap",
@@ -19,7 +19,14 @@
         "message": "docs: scope C3.2 RSM and heatmap test cleanup"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 293,
+      "state": "open",
+      "title": "test: consolidate RSM and heatmap coverage (C3.2)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/293",
+      "merged": false,
+      "updatedAt": "2026-12-06T07:58:15Z"
+    },
     "completed": null,
     "outcome": null
   }
