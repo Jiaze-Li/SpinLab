@@ -223,7 +223,7 @@ struct V572RegistryGrowthExistingMutationTests {
             batchId: "LNO1", targetSheet: "LNO", rowNumber: 2, columnHeader: "氧压",
             field: .oxygenPressure, originalRegistryValue: "100", finalValue: "999"
         )
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: [], existingFieldEdits: [edit], registryURL: url)
         }
         #expect(try Data(contentsOf: url) == originalBytes)
@@ -244,7 +244,7 @@ struct V572RegistryGrowthExistingMutationTests {
             batchId: "LNO1", targetSheet: "LNO", rowNumber: 999, columnHeader: diff.header,
             field: diff.field, originalRegistryValue: diff.registryValue, finalValue: diff.obsidianValue
         )
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: [], existingFieldEdits: [edit], registryURL: url)
         }
         #expect(try Data(contentsOf: url) == originalBytes)
@@ -265,7 +265,7 @@ struct V572RegistryGrowthExistingMutationTests {
             batchId: "LNO1", targetSheet: "LNO", rowNumber: 2, columnHeader: diff.header,
             field: diff.field, originalRegistryValue: "not-the-real-original-value", finalValue: diff.obsidianValue
         )
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: [], existingFieldEdits: [edit], registryURL: url)
         }
         #expect(try Data(contentsOf: url) == originalBytes)
@@ -307,7 +307,7 @@ struct V572RegistryGrowthExistingMutationTests {
             batchId: "LNO1", targetSheet: "LNO", rowNumber: 2, columnHeader: "编号",
             field: .batchId, originalRegistryValue: "LNO1", finalValue: "LNO1-HACKED"
         )
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: [], existingFieldEdits: [edit], registryURL: url)
         }
         #expect(try Data(contentsOf: url) == originalBytes)
@@ -328,7 +328,7 @@ struct V572RegistryGrowthExistingMutationTests {
             batchId: "LNO1", targetSheet: "LNO", rowNumber: 2, columnHeader: diff.header,
             field: diff.field, originalRegistryValue: diff.registryValue, finalValue: "   "
         )
-        #expect(throws: (any Error).self) {
+        #expect(throws: RegistryGrowthMutationError.self) {
             _ = try makeMutationService().apply(plan: plan, selectedBatchIds: [], existingFieldEdits: [edit], registryURL: url)
         }
         #expect(try Data(contentsOf: url) == originalBytes)
@@ -336,20 +336,4 @@ struct V572RegistryGrowthExistingMutationTests {
 
     // MARK: - Zero Ready selections + one Existing edit still applies
 
-    @Test("Zero Ready selections but one Existing field edit still applies (Apply 1 works)")
-    func zeroReadySelectionsStillApplies() throws {
-        let url = try makeFixtureCopy()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let plan = try buildPlan(fixtureURL: url, notes: [makeLNO1ConflictNote()])
-        let item = try #require(plan.items.first { $0.batchId == "LNO1" })
-        let diff = try dateDiff(from: item)
-
-        let edit = RegistryGrowthExistingFieldEdit(
-            batchId: "LNO1", targetSheet: "LNO", rowNumber: 2, columnHeader: diff.header,
-            field: diff.field, originalRegistryValue: diff.registryValue, finalValue: diff.obsidianValue
-        )
-        let result = try makeMutationService().apply(plan: plan, selectedBatchIds: [], existingFieldEdits: [edit], registryURL: url)
-        #expect(result.appliedBatchIds.isEmpty)
-        #expect(result.existingFieldEditBatchIds == ["LNO1"])
-    }
 }

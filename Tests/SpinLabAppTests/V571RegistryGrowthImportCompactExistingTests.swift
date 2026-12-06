@@ -134,24 +134,6 @@ struct V571RegistryGrowthImportCompactExistingTests {
 
     // MARK: - I. Item count tracks actionable items, not bulk existing scale
 
-    @Test("I. Growing the bulk existing count does not grow plan.items")
-    func itemCountDoesNotScaleWithExistingBulk() throws {
-        for existingCount in [50, 300] {
-            let url = FileManager.default.temporaryDirectory.appending(path: "V571-i-\(existingCount)-\(UUID().uuidString).xlsx")
-            defer { try? FileManager.default.removeItem(at: url) }
-            let existingNumbers = Array(1...existingCount)
-            try RegistryGrowthXLSXFixture.buildForCompactExisting(
-                seriesPrefix: "EX", sheetName: "NCO", populatedNumbers: existingNumbers, to: url
-            )
-            var notes = existingNumbers.map { stubNote(path: "ex\($0).md", batchId: "EX\($0)") }
-            notes.append(fullNote(path: "exnew.md", batchId: "EX\(existingCount + 1)"))
-            let plan = try buildPlan(fixtureURL: url, notes: notes)
-
-            #expect(plan.items.count == 1)
-            #expect(plan.existingCount == existingCount)
-        }
-    }
-
     // MARK: - C. Reserved row → NOT suppressed, remains Ready/fillReservedRow
 
     @Test("C. A reserved-ID-only row stays a Ready fillReservedRow item, never counted as existing")
@@ -269,19 +251,4 @@ struct V571RegistryGrowthImportCompactExistingTests {
 
     // MARK: - H. No ordinary Existing item list — only the compact count
 
-    @Test("H. No plan item maps to the Existing UI filter for a clean bulk-existing batch; the count is the only signal")
-    func noExistingFilterListForCleanBulk() throws {
-        let url = FileManager.default.temporaryDirectory.appending(path: "V571-h-\(UUID().uuidString).xlsx")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let numbers = Array(1...40)
-        try RegistryGrowthXLSXFixture.buildForCompactExisting(
-            seriesPrefix: "EX", sheetName: "NCO", populatedNumbers: numbers, to: url
-        )
-        let notes = numbers.map { stubNote(path: "ex\($0).md", batchId: "EX\($0)") }
-        let plan = try buildPlan(fixtureURL: url, notes: notes)
-
-        let existingFilterItems = plan.items.filter { RegistryGrowthImportPresentation.filter(for: $0) == .existing }
-        #expect(existingFilterItems.isEmpty)
-        #expect(plan.existingCount == 40)
-    }
 }

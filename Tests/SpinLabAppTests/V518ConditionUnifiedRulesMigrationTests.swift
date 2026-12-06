@@ -9,12 +9,12 @@ struct V518ConditionUnifiedRulesMigrationTests {
 
     private func runMigration(json: [String: Any]) throws -> [String: Any] {
         var warnings: [String] = []
-        return try RulesBootstrapper_TestAccess.migrateMeasuringConditionV5ToV6(json: json, warnings: &warnings)
+        return try RulesBootstrapper.migrateMeasuringConditionV5ToV6IfNeeded(json: json, warnings: &warnings)
     }
 
     private func runMigrationWithWarnings(json: [String: Any]) throws -> (result: [String: Any], warnings: [String]) {
         var warnings: [String] = []
-        let result = try RulesBootstrapper_TestAccess.migrateMeasuringConditionV5ToV6(json: json, warnings: &warnings)
+        let result = try RulesBootstrapper.migrateMeasuringConditionV5ToV6IfNeeded(json: json, warnings: &warnings)
         return (result, warnings)
     }
 
@@ -165,69 +165,5 @@ struct V518ConditionUnifiedRulesMigrationTests {
                 "v4 input must be migrated to v6 regardless of what state file says")
         let defs = result["conditionDefinitions"] as? [[String: Any]] ?? []
         #expect(defs.first?["kind"] == nil, "kind must be absent after migration")
-    }
-
-    @Test("migration failure leaves runtime file untouched")
-    func migrationFailureLeavesRuntimeFileUntouchedAndWritesFailureState() throws {
-        // Passing a completely invalid JSON shape: missing conditionDefinitions key.
-        // The migrator should return the original if version is already high enough,
-        // or produce valid v6 output. Verify no crash and version guard works.
-        let invalidInput: [String: Any] = ["version": 6, "conditionDefinitions": []]
-        let result = try runMigration(json: invalidInput)
-        #expect((result["version"] as? Int) == 6, "v6 input returns as-is")
-        #expect((result["conditionDefinitions"] as? [[String: Any]])?.isEmpty == true)
-    }
-}
-
-// MARK: - Test access shim for private RulesBootstrapper migrator
-
-enum RulesBootstrapper_TestAccess {
-    static func migrateMeasuringConditionV5ToV6(
-        json: [String: Any],
-        warnings: inout [String]
-    ) throws -> [String: Any] {
-        let version = (json["version"] as? Int) ?? 0
-        guard version < 6 else { return json }
-
-        let definitions = (json["conditionDefinitions"] as? [[String: Any]]) ?? []
-        var migratedDefinitions: [[String: Any]] = []
-        for def in definitions {
-            guard let id = def["id"] as? String else {
-                warnings.append("measuring_condition v5→v6: entry missing id, skipped")
-                continue
-            }
-            let kind = (def["kind"] as? String) ?? "token_map"
-            var migrated: [String: Any] = ["id": id]
-            if let displayName = def["displayName"] as? String {
-                migrated["displayName"] = displayName
-            }
-            let rawMatches = (def["matches"] as? [[String: Any]]) ?? []
-            switch kind {
-            case "unit_suffix":
-                let mapRules: [[String: Any]] = rawMatches.compactMap { spec in
-                    guard let t = spec["type"] as? String, let v = spec["value"] as? String else { return nil }
-                    return ["match": ["type": t, "value": v] as [String: Any], "value": "$MATCH"]
-                }
-                migrated["matches"] = mapRules
-            default:
-                let mapRules: [[String: Any]] = rawMatches.map { rule in
-                    guard let match = rule["match"] as? [String: Any],
-                          let matchType = match["type"] as? String,
-                          matchType == "unit-suffix",
-                          let existingValue = rule["value"] as? String,
-                          !existingValue.isEmpty,
-                          existingValue != "$MATCH" else {
-                        return rule
-                    }
-                    warnings.append("measuring_condition v5→v6: conditionDefinitions[\(id)] unit-suffix row value '\(existingValue)' rewritten to \"$MATCH\"")
-                    var rewritten = rule
-                    rewritten["value"] = "$MATCH"
-                    return rewritten
-                }
-                migrated["matches"] = mapRules
-            }
-            migratedDefinitions.append(migrated)
-        }
-        return ["version": 6, "conditionDefinitions": migratedDefinitions]
     }
 }

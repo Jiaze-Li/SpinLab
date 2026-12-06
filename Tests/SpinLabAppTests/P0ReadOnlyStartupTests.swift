@@ -7,7 +7,7 @@ import Testing
 /// the physical Library. Every test snapshots the whole Library tree (paths,
 /// kinds, SHA-256, mtimes) before and after and requires zero differences.
 @MainActor
-@Suite("P0 read-only startup")
+@Suite("P0 read-only startup", .rulesGlobalState)
 struct P0ReadOnlyStartupTests {
 
     // MARK: - Tree snapshot (detects any create / modify / delete / touch)
@@ -165,10 +165,10 @@ struct P0ReadOnlyStartupTests {
         let batchesURL = store.batchesDirectoryURL(root)
         let nested = store.preferredBatchDirectoryURL(root, batchID: "B1")
         let legacy = batchesURL.appending(path: "B1", directoryHint: .isDirectory)
-        if nested.standardizedFileURL != legacy.standardizedFileURL {
-            try FileManager.default.moveItem(at: nested, to: legacy)
-            try? FileManager.default.removeItem(at: nested.deletingLastPathComponent())
-        }
+        // The fixture must really be a prefix-nested layout, otherwise no legacy layout is built.
+        try #require(nested.standardizedFileURL != legacy.standardizedFileURL)
+        try FileManager.default.moveItem(at: nested, to: legacy)
+        try? FileManager.default.removeItem(at: nested.deletingLastPathComponent())
         appState.library.librarySettings.rootPath = root.path
         let before = Self.snapshot(root)
 

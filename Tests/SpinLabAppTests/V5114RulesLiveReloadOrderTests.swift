@@ -26,18 +26,31 @@ struct V5114RulesLiveReloadOrderTests {
 
     // INV-1: save → cache update → version bump → onRulesSaved in this exact order
     @Test("INV-1: reloadCached fires before bumpRuleSetVersion fires before onRulesSaved")
-    func saveCompletionOrder() {
+    @MainActor
+    func saveCompletionOrder() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SL-reload-order-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let paths = RulesConfigPaths(configDirectoryURL: dir)
+        try writeMinimalRulesBook(to: paths)
+
         let mock = MockRuleLoader()
-        var mockCallsAtCallback: [MockRuleLoader.Call] = []
-        var callbackFired = false
+        var callsAtOnRulesSaved: [MockRuleLoader.Call]?
+        let store = RulesManagementStore(
+            onRulesSaved: { callsAtOnRulesSaved = mock.calls },
+            rulesBookPaths: paths,
+            ruleLoader: mock
+        )
+        store.present()
+        var draft = try #require(store.importFiltersDraft)
+        draft.config.supportedFileExtensions.append("xyz")
+        store.updateImportFilters(draft)
+        store.selectSection(.importFilters)
 
-        // Mirror the canonical post-save sequence in RulesManagementStore.persist()
-        mock.reloadCached()
-        mock.bumpRuleSetVersion()
-        mockCallsAtCallback = mock.calls
-        callbackFired = true
-
-        #expect(callbackFired)
-        #expect(mockCallsAtCallback == [.reloadCached, .bumpRuleSetVersion])
+        guard case .saved = store.saveCurrent() else {
+            Issue.record("expected .saved"); return
+        }
+        #expect(callsAtOnRulesSaved == [.reloadCached, .bumpRuleSetVersion])
     }
 }

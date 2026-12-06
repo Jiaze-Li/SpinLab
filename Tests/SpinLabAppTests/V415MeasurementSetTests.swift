@@ -25,66 +25,10 @@ struct MeasurementSetModelTests {
         #expect(decoded == original)
     }
 
-    @Test("empty memberFileNames round-trips correctly")
-    func emptyMembers() throws {
-        let original = MeasurementSet(
-            id: "set-002",
-            name: "Empty Set",
-            workflow: "3w",
-            memberFileNames: [],
-            createdAt: Date(timeIntervalSinceReferenceDate: 700_000_000)
-        )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(original)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let decoded = try decoder.decode(MeasurementSet.self, from: data)
-        #expect(decoded == original)
-        #expect(decoded.memberFileNames.isEmpty)
-    }
-
-    @Test("Hashable conformance: sets with same id are equal")
-    func hashableEquality() {
-        let a = MeasurementSet(id: "x", name: "A", workflow: "ahe", memberFileNames: ["f1"], createdAt: .distantPast)
-        let b = MeasurementSet(id: "x", name: "A", workflow: "ahe", memberFileNames: ["f1"], createdAt: .distantPast)
-        #expect(a == b)
-    }
 }
 
 @Suite("LibraryMeasurementsDoneSection context menu")
 struct LibraryMeasurementsDoneSectionContextMenuTests {
-
-    @Test("onRemoveFromSet callback is exposed when setID is provided")
-    func removeFromSetCallbackFired() {
-        var removedSetID: String?
-        var removedFileName: String?
-        let measurement = AppliedMeasurement(
-            id: "m1",
-            workflow: "ahe",
-            workflowDisplayName: "AHE",
-            conditions: ["temperature": "5"],
-            appliedAt: .distantPast,
-            sourceFileName: "file_5K.xlsx"
-        )
-        let set = MeasurementSet(
-            id: "set-001",
-            name: "Sweep A",
-            workflow: "ahe",
-            memberFileNames: ["file_5K.xlsx"],
-            createdAt: .distantPast
-        )
-
-        // Simulate what the context menu does when Remove from Set is tapped.
-        let onRemoveFromSet: (_ setID: String, _ fileName: String) -> Void = { setID, fileName in
-            removedSetID = setID
-            removedFileName = fileName
-        }
-        onRemoveFromSet(set.id, measurement.sourceFileName)
-
-        #expect(removedSetID == "set-001")
-        #expect(removedFileName == "file_5K.xlsx")
-    }
 
     @Test("measurementRow inside set passes set id to context menu")
     func workflowOverrideMenuItemsIncludeExistingSet() {
@@ -172,13 +116,14 @@ struct MeasurementSetPersistenceTests {
         let sets = [MeasurementSet(id: "s1", name: "X", workflow: "ahe", memberFileNames: [], createdAt: .now)]
         try store.saveMeasurementSets(sets, for: sample, rootURL: rootURL)
 
-        // Verify file exists
-        let loaded1 = store.loadMeasurementSets(for: sample, rootURL: rootURL)
-        #expect(loaded1.count == 1)
+        let fileURL = store.sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
+            .appending(path: LibraryStore.measurementSetsFileName)
+        #expect(FileManager.default.fileExists(atPath: fileURL.path))
+        #expect(store.loadMeasurementSets(for: sample, rootURL: rootURL).count == 1)
 
         // Save empty → file removed
         try store.saveMeasurementSets([], for: sample, rootURL: rootURL)
-        let loaded2 = store.loadMeasurementSets(for: sample, rootURL: rootURL)
-        #expect(loaded2.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+        #expect(store.loadMeasurementSets(for: sample, rootURL: rootURL).isEmpty)
     }
 }

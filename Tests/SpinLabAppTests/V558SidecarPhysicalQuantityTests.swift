@@ -155,14 +155,6 @@ struct V558SidecarPhysicalQuantityTests {
         // whatever basis a consuming workflow later interprets it under.
         let normalized = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .current, rawValue: "10mA")
         #expect(normalized == 10.0)
-        // Same raw condition value normalizes identically no matter which basis a downstream
-        // workflow later interprets it under — normalization never reads IVCurrentBasis/
-        // WorkbenchCurrentBasis, confirmed by there being no basis parameter on this API at all.
-        let normalizedAgain = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .current, rawValue: "10mA")
-        #expect(normalized == normalizedAgain)
-        // CurrentUnit and the (unrelated) measurement-basis enum remain fully distinct types.
-        #expect(CurrentUnit.milliampere != CurrentUnit.microampere)
-        #expect(IVCurrentBasis.peak != IVCurrentBasis.rms)
     }
 
     // MARK: Unrecognized / unparseable values fall back safely

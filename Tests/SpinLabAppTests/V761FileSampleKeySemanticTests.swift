@@ -29,19 +29,6 @@ struct V761FileSampleKeySemanticTests {
         #expect(parsed.channelHints.first(where: { $0.channel == "ch1" })?.sampleID != nil)
     }
 
-    @Test("channelHints still populated after single-channel promotion")
-    func channelHintsPopulatedAfterSingleChannelPromotion() throws {
-        let parser = try makeParser()
-        let fileURL = URL(fileURLWithPath: "/tmp/misc/RT_1mA_ch1_SL134_Rxy_3T_device.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        let ch1 = parsed.channelHints.first(where: { $0.channel == "ch1" })
-        #expect(ch1 != nil)
-        // Channel hint carries the raw sample name (may include substrate tags).
-        #expect(ch1?.sampleID?.contains("SL134") == true)
-    }
-
     @Test("buildRuleSnapshot uses fileSampleKey for sidecar rule snapshot after single-channel promotion")
     func buildRuleSnapshotUsesFileSampleKeyAfterPromotion() throws {
         let loadResult = RuleLoader.shared.loadFromBundleOnly()
@@ -82,18 +69,7 @@ struct V761FileSampleKeySemanticTests {
         // Ambiguous multi-channel: neither channel wins at file level.
         #expect(parsed.fileSampleKey == nil)
         // Both channel hints must still be intact.
-        #expect(parsed.channelHints.count >= 2)
-    }
-
-    @Test("multi-channel channelHints contain both channel samples")
-    func multiChannelHintsContainBothSamples() throws {
-        let parser = try makeParser()
-        let fileURL = URL(fileURLWithPath: "/tmp/misc/RT_1mA_ch1_SL134_ch2_SL135_Rxy_3T_device.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.channelHints.contains(where: { $0.channel == "ch1" }))
-        #expect(parsed.channelHints.contains(where: { $0.channel == "ch2" }))
+        #expect(parsed.channelHints.count == 2)
     }
 
     // MARK: - 3. Existing file-level sample wins
@@ -111,15 +87,4 @@ struct V761FileSampleKeySemanticTests {
 
     // MARK: - 4. Migration/cleanup guard
 
-    @Test("ParsedFilenameHints exposes fileSampleKey")
-    func parsedFilenameHintsExposesFileSampleKey() throws {
-        // This test is a static contract verified by the rg check in CI.
-        // The only allowed references are the legacy Codable decode keys in Models.swift.
-        // Here we verify the domain model exposes fileSampleKey, not defaultSampleKey.
-        let hints = SpinLabDomain.ParsedFilenameHints(fileSampleKey: "X")
-        #expect(hints.fileSampleKey == "X")
-        // Confirm there is no `defaultSampleKey` property accessible on the type.
-        // (If the property existed this line would fail to compile.)
-        let _: SpinLabDomain.ParsedFilenameHints = hints
-    }
 }

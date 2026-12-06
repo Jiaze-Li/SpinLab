@@ -32,11 +32,6 @@ struct V515RulesBookStateTests {
     func noPathsIsNotConfigured() {
         let store = RulesManagementStore(rulesBookPaths: nil)
         #expect(store.rulesBookState == .notConfigured)
-    }
-
-    @Test("nil paths after present() → state stays notConfigured")
-    func noPathsAfterPresentStaysNotConfigured() {
-        let store = RulesManagementStore(rulesBookPaths: nil)
         store.present()
         #expect(store.rulesBookState == .notConfigured)
     }

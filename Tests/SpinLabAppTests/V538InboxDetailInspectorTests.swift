@@ -10,7 +10,7 @@ import Testing
 /// inspector into Detail, driven by the same `appState.selectedPendingImport` identity
 /// Primary (`InboxOperationPanel`'s List selection) already owns — no second Inbox state
 /// model, no new selection/routing/import behavior.
-@Suite("V5.3.8 Inbox Detail Inspector")
+@Suite("V5.3.8 Inbox Detail Inspector", .rulesGlobalState)
 struct V538InboxDetailInspectorTests {
 
     private func pending(_ fileName: String) -> SpinLabDomain.PendingImport {

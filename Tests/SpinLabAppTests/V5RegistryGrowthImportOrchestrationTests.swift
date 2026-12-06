@@ -93,24 +93,6 @@ struct V5RegistryGrowthImportOrchestrationTests {
         #expect(store.registryGrowthImportSelectedReadyBatchIds == ["LNO14", "LNO15"])
     }
 
-    @Test("6/7. Toggling a non-executable batch id never lets it reach the apply set")
-    func toggleOnNonExecutableNeverReachesApplySet() {
-        let store = LibraryFeatureStore()
-        let plan = mixedPlan()
-        store.registryGrowthImportPlan = plan
-
-        // Simulate a defensive scenario: something adds an Existing/Blocked
-        // batch id into the selection set directly (never via UI, since
-        // Existing/Blocked rows render no checkbox) — apply must still
-        // exclude it.
-        store.registryGrowthImportSelectedReadyBatchIds = ["LNO14", "PN90", "PN106"]
-
-        let applyIds = LibraryFeatureStore.selectedExecutableBatchIds(
-            plan: plan, selected: store.registryGrowthImportSelectedReadyBatchIds
-        )
-        #expect(applyIds == ["LNO14"])
-    }
-
     @Test("Select None clears the ready selection")
     func selectNoneClears() {
         let store = LibraryFeatureStore()

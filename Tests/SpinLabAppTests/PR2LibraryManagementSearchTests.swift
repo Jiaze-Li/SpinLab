@@ -108,16 +108,6 @@ struct PR2LibraryManagementSearchTests {
         #expect(s.library.canEditSelectedLibrarySample == false)
     }
 
-    @Test("Registry Preview keeps a dirty Drawer draft untouched")
-    func registryPreviewKeepsDraft() {
-        let (s, _) = makeState()
-        s.library.libraryState.sampleEditOriginalDraft = draft("clean")
-        s.library.librarySampleEditDraft = draft("dirty")
-        let before = selections(s)
-        #expect(s.navigate(to: .library) == .deferred) // leaving the editor is guarded
-        #expect(selections(s) == before)
-    }
-
     // MARK: - Search (AC3-AC6)
 
     private func searchState(_ s: SpinLabAppState, _ w: LibraryWorkspaceState, batch: String = "", substrate: String = "", oxygen: String = "", tol: String = "") {

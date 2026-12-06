@@ -235,10 +235,12 @@ struct NativeSampleCreationTests {
 
         let draft1 = CreateNativeSampleDraft(
             batchId: "PN110",
+            substrateDescription: "STO(001)",
             displayName: "Shared Display Name"
         )
         let draft2 = CreateNativeSampleDraft(
             batchId: "PN110",
+            substrateDescription: "LAO(001)",
             displayName: "Shared Display Name"
         )
 
@@ -691,7 +693,7 @@ struct NativeSampleCreationTests {
         let legacyBytes = try Data(contentsOf: legacyDir.appending(path: "sample.json"))
 
         for substrate in ["PIECE_A", "STO(110)"] {
-            let draft = CreateNativeSampleDraft(batchId: "B1")
+            let draft = CreateNativeSampleDraft(batchId: "B1", substrateDescription: substrate)
             guard case let .success(created, _, _) = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings) else {
                 Issue.record("Creation should succeed for substrate \(substrate)"); return
             }

@@ -63,8 +63,7 @@ struct V5114LibraryFeatureStoreSideEffectInjectionTests {
             librarySidecarService: fake,
             libraryRegistrySyncService: customRegistry
         )
-        // Verify the store was constructed successfully with both substitutes injected.
-        // The mere fact that this compiles and runs proves both parameters exist in the init.
-        #expect(store.librarySettings == store.librarySettings, "store constructed with all side-effect substitutes")
+        // Compile-time check: both substitutes are accepted by the init.
+        _ = store
     }
 }

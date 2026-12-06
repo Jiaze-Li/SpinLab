@@ -28,7 +28,7 @@ private func loadWorkbenchSource(_ filename: String) throws -> String {
 
 // MARK: - Shared controls wiring
 
-@Suite("V7.8C shared plot controls wiring")
+@Suite("V7.8C shared plot controls wiring", .rulesGlobalState)
 struct V78CSharedPlotControlsTests {
 
     @Test("AxisRangeFieldRow builds min/max via the validated PlotAxisBoundField leaf")
@@ -66,7 +66,7 @@ struct V78CSharedPlotControlsTests {
 // MARK: - Standard plot controls ownership
 
 @MainActor
-@Suite("Standard plot controls ownership boundary")
+@Suite("Standard plot controls ownership boundary", .rulesGlobalState)
 struct V538StoreDrivenPlotControlsBoundaryTests {
 
     @Test("Heatmap workflow stores do not adopt Cartesian XY plotting state")
@@ -88,7 +88,7 @@ struct V538StoreDrivenPlotControlsBoundaryTests {
 
 // MARK: - RSM view selection and heatmap behaviour
 
-@Suite("V7.8C RSM heatmap plot controls path")
+@Suite("V7.8C RSM heatmap plot controls path", .rulesGlobalState)
 struct V78CRSMPlotControlsPathTests {
 
     @Test("RSMViewSelector.swift offers every RSM view")
