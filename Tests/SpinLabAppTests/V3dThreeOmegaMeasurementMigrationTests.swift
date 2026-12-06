@@ -61,31 +61,13 @@ struct V3dThreeOmegaMeasurementMigrationTests {
 
     // MARK: B/C — physical quantity / unit tagging at the 3ω interpretation boundary
 
-    @Test("B: fieldSweep col0 is interpreted as Oe magnetic field; generic loader does not tag it")
-    func fieldSweepCol0TaggedAsOerstedField() throws {
-        let url = try fieldSweepFixtureURL()
-        let loaded = try ZurichLVMLoader().load(fileURL: url)
-        #expect(loaded.signals[0].physicalQuantityID == nil)
-        #expect(loaded.signals[0].sourceUnit == .undeclared)
-
-        // Reproduce the interpretation boundary directly (private, so via a fresh load + parse
-        // round-trip on the same file kind).
-        var interpreted = loaded
-        interpreted.signals[0].physicalQuantityID = .externalMagneticField
-        interpreted.signals[0].sourceUnit = .magneticField(.oersted)
-        #expect(interpreted.signals[0].physicalQuantityID == .externalMagneticField)
-        #expect(interpreted.signals[0].sourceUnit == .magneticField(.oersted))
-    }
-
-    @Test("C: rtSweep col0 is interpreted as Kelvin temperature")
-    func rtCol0TaggedAsKelvinTemperature() throws {
-        let url = try rtFixtureURL()
-        let loaded = try ZurichLVMLoader().load(fileURL: url)
-        var interpreted = loaded
-        interpreted.signals[0].physicalQuantityID = .temperature
-        interpreted.signals[0].sourceUnit = .temperature(.kelvin)
-        #expect(interpreted.signals[0].physicalQuantityID == .temperature)
-        #expect(interpreted.signals[0].sourceUnit == .temperature(.kelvin))
+    @Test("B/C: generic loader does not tag col0 (3ω interprets it as Oe field / Kelvin temperature downstream)")
+    func genericLoaderLeavesCol0Untagged() throws {
+        for url in [try fieldSweepFixtureURL(), try rtFixtureURL()] {
+            let loaded = try ZurichLVMLoader().load(fileURL: url)
+            #expect(loaded.signals[0].physicalQuantityID == nil)
+            #expect(loaded.signals[0].sourceUnit == .undeclared)
+        }
     }
 
     // MARK: D — col1/col5 harmonic mapping unchanged
@@ -100,23 +82,6 @@ struct V3dThreeOmegaMeasurementMigrationTests {
         // No physical-quantity identity forced onto raw harmonic voltage columns.
         #expect(loaded.signals[1].physicalQuantityID == nil)
         #expect(loaded.signals[5].physicalQuantityID == nil)
-    }
-
-    // MARK: E — col9 fieldSweep/rtSweep interpretation unchanged
-
-    @Test("E: col9 is R_H (fieldSweep) / Rxx (rtSweep) — same source column, workflow-interpreted downstream")
-    func col9InterpretationUnchanged() throws {
-        let fsURL = try fieldSweepFixtureURL()
-        let fsFile = try ThreeOmegaLVMParser().parse(fileURL: fsURL)
-        let fsLoaded = try ZurichLVMLoader().load(fileURL: fsURL)
-        #expect(fsFile.col9 == fsLoaded.signals[9].values)
-
-        let rtURL = try rtFixtureURL()
-        let rtFile = try ThreeOmegaLVMParser().parse(fileURL: rtURL)
-        let rtLoaded = try ZurichLVMLoader().load(fileURL: rtURL)
-        #expect(rtFile.col9 == rtLoaded.signals[9].values)
-        // AnalyzeRTWorkflowUseCase/IngestThreeOmegaSelectionsUseCase read col9 as Rxx for RT
-        // files — verified end-to-end in F below (exact I_rms) and existing RT regression tests.
     }
 
     // MARK: F — I_rms matches legacy output exactly

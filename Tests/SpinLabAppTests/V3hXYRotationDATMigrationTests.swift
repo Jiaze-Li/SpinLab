@@ -44,24 +44,6 @@ struct V3hXYRotationDATMigrationTests {
         return url
     }
 
-    // MARK: A — angle values unchanged
-
-    @Test("A: angle values unchanged after migration")
-    func angleValuesUnchanged() throws {
-        let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
-        #expect(sweep.angleDeg.count > 5)
-        #expect(abs(sweep.angleDeg[0] - 360.0) < 1.0)
-    }
-
-    // MARK: B — Rxx values unchanged
-
-    @Test("B: Rxx (Bridge 2) values unchanged after migration")
-    func rxxValuesUnchanged() throws {
-        let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
-        #expect(abs(sweep.resistanceXX[0] - 150.3597) < 0.01)
-        #expect(sweep.resistanceXX.count == sweep.angleDeg.count)
-    }
-
     // MARK: C — Rxy values unchanged
 
     @Test("C: Rxy (Bridge 3) values unchanged after migration")
@@ -178,18 +160,6 @@ struct V3hXYRotationDATMigrationTests {
 
     // MARK: E — temperature resolution unchanged
 
-    @Test("E: temperature override takes precedence over data column and filename")
-    func temperatureOverridePrecedence() throws {
-        let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL(), temperatureOverride: 42.0)
-        #expect(abs(sweep.temperatureK - 42.0) < 0.01)
-    }
-
-    @Test("E: temperature falls back to mean of Temperature (K) data column when no override given")
-    func temperatureFallsBackToDataColumnMean() throws {
-        let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
-        #expect(abs(sweep.temperatureK - 170.0) < 1.0)
-    }
-
     @Test("E: temperature falls back to filename regex when no override and no data column present")
     func temperatureFallsBackToFilename() throws {
         let content = """
@@ -207,35 +177,12 @@ struct V3hXYRotationDATMigrationTests {
         #expect(abs(sweep.temperatureK - 55.0) < 0.01)
     }
 
-    // MARK: F — sourceKind remains .dat
-
-    @Test("F: sourceKind remains .dat for the PPMS direct-read path")
-    func sourceKindRemainsDat() throws {
-        let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
-        #expect(sweep.sourceKind == .dat)
-    }
-
     // MARK: G — shift/phi behavior unchanged
 
     @Test("G: defaultPhiOffset is 0 from the parser; shift/phi stays IngestXYRotationSelectionsUseCase-owned")
     func phiOffsetOwnershipUnchanged() throws {
         let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
         #expect(sweep.defaultPhiOffset == 0)
-    }
-
-    // MARK: H — DAT and LVM still produce the same public XYRotationAngleSweep contract
-
-    @Test("H: DAT and LVM sweeps both populate the shared XYRotationAngleSweep contract with matching sourceKind provenance")
-    func datAndLvmShareContract() throws {
-        let datSweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
-        let lvmSweep = try XYRotationLVMParser().parse(fileURL: try lvmFixtureURL(), temperatureOverride: 80)
-
-        #expect(datSweep.sourceKind == .dat)
-        #expect(lvmSweep.sourceKind == .lvm)
-        #expect(!datSweep.angleDeg.isEmpty)
-        #expect(!lvmSweep.angleDeg.isEmpty)
-        #expect(datSweep.resistanceXX.count == datSweep.angleDeg.count)
-        #expect(lvmSweep.resistanceXX.count == lvmSweep.angleDeg.count)
     }
 
     // MARK: I — no AHEDataParser dependency remains

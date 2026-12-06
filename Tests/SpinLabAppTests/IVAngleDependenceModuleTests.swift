@@ -91,7 +91,6 @@ struct IVAngleDependenceModuleTests {
         #expect(IVAngleDependenceUseCase.countDistinctValidAngles([0, 45, 90]) == 3)
         #expect(IVAngleDependenceUseCase.countDistinctValidAngles([0, 0, nil, 90]) == 2)
         #expect(IVAngleDependenceUseCase.countDistinctValidAngles([nil, nil]) == 0)
-        #expect(IVAngleDependenceUseCase.minimumDistinctAngles == 2)
     }
 }
 

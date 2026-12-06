@@ -31,8 +31,8 @@ struct V3cIVMeasurementMigrationTests {
         #expect(sweep.ch2Y == loaded.signals[6].values)
     }
 
-    @Test("E: IV workflow tags col0 as .current in Amperes; generic loader does not")
-    func ivWorkflowTagsCurrentUnit() throws {
+    @Test("E: generic loader leaves col0 untagged (the IV parser owns the current/Ampere interpretation)")
+    func genericLoaderLeavesCol0Untagged() throws {
         let url = try ivXFixtureURL()
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         #expect(loaded.signals[0].physicalQuantityID == nil)

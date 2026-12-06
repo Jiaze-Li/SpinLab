@@ -163,7 +163,7 @@ struct V420XYRotationTests {
         #expect(decoded == result)
     }
 
-    @Test("AngleSweep measurementFilePath defaults to empty")
+    @Test("AngleSweep measurementFilePath defaults to nil")
     func sweepMeasurementFilePath() {
         let sweep = XYRotationAngleSweep(
             temperatureK: 80,
@@ -173,7 +173,7 @@ struct V420XYRotationTests {
             resistanceXX: [100, 101],
             defaultPhiOffset: 0
         )
-        #expect(sweep.measurementFilePath?.isEmpty != false)
+        #expect(sweep.measurementFilePath == nil)
     }
 
     @Test("InteractionSnapshot XY Rotation fields default to nil")

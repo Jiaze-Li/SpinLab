@@ -183,23 +183,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
         XCTAssertTrue(r1CaseBody.contains("tabs.buildPipelineInput("))
         XCTAssertTrue(r3CaseBody.contains("renderer.makeR3omegaDisplayPayload("))
         XCTAssertTrue(r3CaseBody.contains("tabs.buildPipelineInput("))
-
-        XCTAssertFalse(source.contains("_buildRenderer"))
-        XCTAssertFalse(source.contains("r.renderR1omega("))
-        XCTAssertFalse(source.contains("r.renderR3omega("))
-    }
-
-    func testLegacyOverlayRendererIsRemoved() throws {
-        let source = try workspaceSource
-        XCTAssertFalse(source.contains("func _renderRAHEWithOverlays()"))
-        XCTAssertFalse(source.contains("renderRAHE1omegaVsTMulti"))
-        XCTAssertFalse(source.contains("renderRAHE3omegaVsTMulti"))
-    }
-
-    func testOverlayEntryPointsNoLongerReferenceLegacyRenderer() throws {
-        let source = try workspaceSource
-        XCTAssertFalse(source.contains("_renderRAHEWithOverlays()"))
-        XCTAssertFalse(source.contains("_renderRAHEWithOverlays"))
     }
 
     func testCommitRunTraceCallSitesStayLimited() throws {

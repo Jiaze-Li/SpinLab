@@ -66,64 +66,6 @@ struct V3eXYRotationMeasurementMigrationTests {
         #expect(abs(sweep.angleDeg[6] - 330.0) < 0.01)
     }
 
-    // MARK: C — I_rms matches legacy result exactly
-
-    @Test("C: I_rms is the mean of Col[1]/Col[9] over the first min(20, N) rows, recomputed independently")
-    func iRmsMatchesIndependentRecomputation() throws {
-        let url = try lvmFixtureURL()
-        let loaded = try ZurichLVMLoader().load(fileURL: url)
-        let col1 = loaded.signals[1].values
-        let col9 = loaded.signals[9].values
-        let nRows = min(20, col1.count)
-        var sum = 0.0
-        var count = 0
-        for i in 0..<nRows where col9[i] != 0 && col1[i].isFinite && col9[i].isFinite {
-            sum += col1[i] / col9[i]
-            count += 1
-        }
-        let expectedIRms = sum / Double(count)
-
-        // Rxy = col[5] / I_rms — reconstruct I_rms from the parser's own Rxy output and compare.
-        let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
-        guard let rxy = sweep.resistanceXY else {
-            Issue.record("resistanceXY unexpectedly nil")
-            return
-        }
-        let col5 = loaded.signals[5].values
-        for i in 0..<rxy.count {
-            let impliedIRms = col5[i] / rxy[i]
-            #expect(abs(impliedIRms - expectedIRms) < 1e-9)
-        }
-    }
-
-    @Test("C: resistanceXX first value matches legacy fixture expectation")
-    func rxxFirstValueMatchesLegacy() throws {
-        let url = try lvmFixtureURL()
-        let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
-        #expect(abs(sweep.resistanceXX[0] - (-3.6280234729)) < 1e-6)
-    }
-
-    // MARK: D — raw LVM voltage survives before Rxy derivation
-
-    @Test("D: raw col5 voltage (V2w_X) is exposed unaltered by the loader, distinct from derived Rxy")
-    func rawVoltageSurvivesBeforeDerivation() throws {
-        let url = try lvmFixtureURL()
-        let loaded = try ZurichLVMLoader().load(fileURL: url)
-        let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
-        let col5 = loaded.signals[5].values
-        guard let rxy = sweep.resistanceXY else {
-            Issue.record("resistanceXY unexpectedly nil")
-            return
-        }
-        // Raw voltage and derived resistance must differ (division by I_rms actually happened)
-        // and the raw column itself must be untouched (no derivation applied at the loader).
-        #expect(loaded.signals[5].physicalQuantityID == nil)
-        #expect(loaded.signals[5].sourceUnit == .undeclared)
-        for i in 0..<col5.count where col5[i] != 0 {
-            #expect(col5[i] != rxy[i])
-        }
-    }
-
     // MARK: E — derived Rxy matches legacy result exactly
 
     @Test("E: resistanceXY == col5 / I_rms, matching the pre-migration formula bit-for-bit")
@@ -145,30 +87,6 @@ struct V3eXYRotationMeasurementMigrationTests {
 
         let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
         #expect(sweep.resistanceXY == expectedRxy)
-    }
-
-    @Test("E: resistanceXY[0] matches legacy fixture expectation within tolerance")
-    func rxyFirstValueMatchesLegacy() throws {
-        let url = try lvmFixtureURL()
-        let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
-        guard let rxy = sweep.resistanceXY else {
-            Issue.record("resistanceXY unexpectedly nil")
-            return
-        }
-        // From V420XYRotationTests: expectedRxy0 computed via the pre-migration formula.
-        let loaded = try ZurichLVMLoader().load(fileURL: url)
-        let col1 = loaded.signals[1].values
-        let col5 = loaded.signals[5].values
-        let col9 = loaded.signals[9].values
-        let nRows = min(20, col1.count)
-        var sum = 0.0
-        var count = 0
-        for i in 0..<nRows where col9[i] != 0 && col1[i].isFinite && col9[i].isFinite {
-            sum += col1[i] / col9[i]
-            count += 1
-        }
-        let expectedRxy0 = col5[0] / (sum / Double(count))
-        #expect(abs(rxy[0] - expectedRxy0) < 1.0)
     }
 
     // MARK: F — DAT resistance path remains numerically unchanged

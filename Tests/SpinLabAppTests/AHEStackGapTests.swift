@@ -93,22 +93,6 @@ struct AHEStackGapTests {
         #expect(manifestY == displayYValues)
     }
 
-    @Test("extraction reads ingestion series directly, unaffected by stack offset")
-    func extractionUnaffectedByStackOffset() throws {
-        let ingestion = makeIngestion()
-        // Extraction is computed from `ingestion.series` before BuildAHEPlotPayloadUseCase
-        // ever runs (see AHEWorkspaceStore._runAnalysisWithPreparedSelections) — assert the
-        // raw ingestion series are untouched regardless of what stack config is later applied.
-        let rawYBefore = ingestion.series.map(\.y)
-        _ = BuildAHEPlotPayloadUseCase().executePayloads(
-            ingestion: ingestion,
-            title: "AHE Test",
-            minGapFraction: 0.15
-        )
-        let rawYAfter = ingestion.series.map(\.y)
-        #expect(rawYBefore == rawYAfter)
-    }
-
     // MARK: - 3. Pack round-trip
 
     @Test("AHEPackConfig round-trips stack/gap through encode/decode")

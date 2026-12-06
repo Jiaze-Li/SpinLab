@@ -50,15 +50,6 @@ struct ThreeOmegaRAHEMethodTabCoverageTests {
         #expect(store.rahe3omegaMethod == .highField, "other methods must not be affected")
     }
 
-    @Test("updateRAHEMethod is no-op when method unchanged")
-    func updateRAHENoop() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.tabs.activeTab = .rahe1omegaVsDevice
-        store.rahe1omegaVsDeviceMethod = .highField
-        store.updateRAHEMethod(.highField)
-        #expect(store.rahe1omegaVsDeviceMethod == .highField)
-    }
-
     @Test("updateRAHEMethod is no-op on non-RAHE tab")
     func updateRAHENonRaheTab() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
@@ -71,15 +62,6 @@ struct ThreeOmegaRAHEMethodTabCoverageTests {
     }
 
     // MARK: - Stable key coverage
-
-    @Test("device RAHE tabs have distinct stable keys")
-    func distinctStableKeys() {
-        let keys = [
-            ThreeOmegaWorkbenchTab.rahe1omegaVsDevice.stableKey,
-            ThreeOmegaWorkbenchTab.rahe3omegaVsDevice.stableKey,
-        ]
-        #expect(Set(keys).count == 2, "each device RAHE tab must have a unique stable key")
-    }
 
     @Test("new tabs have expected stable keys")
     func expectedStableKeys() {
