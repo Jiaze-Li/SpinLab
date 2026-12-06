@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T08:48:23.791Z",
+  "updatedAt": "2026-12-06T08:48:40.815Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-controls",
     "branch": "maintenance/test-suite-cleanup-c3-controls",
@@ -19,7 +19,14 @@
         "message": "docs: scope C3.3 plot controls and appearance test cleanup"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 294,
+      "state": "open",
+      "title": "test: consolidate shared plot controls and appearance coverage (C3.3)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/294",
+      "merged": false,
+      "updatedAt": "2026-12-06T08:48:25Z"
+    },
     "completed": null,
     "outcome": null
   }
