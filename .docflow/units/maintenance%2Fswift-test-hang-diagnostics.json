@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T15:40:05.495Z",
+  "updatedAt": "2026-12-06T15:54:03.278Z",
   "task": {
     "id": "maintenance/swift-test-hang-diagnostics",
     "branch": "maintenance/swift-test-hang-diagnostics",
     "title": "maintenance/swift-test-hang-diagnostics",
     "task": "Development branch: maintenance/swift-test-hang-diagnostics",
     "started": "2026-12-06T23:10:55+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Ensure watchdog cleanup on I/O failure and fix build-phase detection",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 301,
-      "state": "open",
+      "state": "closed",
       "title": "test: diagnose intermittent Swift test hangs and repair confirmed concurrency defects",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/301",
-      "merged": false,
-      "updatedAt": "2026-12-06T15:39:53Z"
+      "merged": true,
+      "mergedAt": "2026-12-06T15:53:51Z",
+      "closedAt": "2026-12-06T15:53:51Z",
+      "updatedAt": "2026-12-06T15:53:51Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-06T15:53:51Z",
+    "outcome": "Merged"
   }
 }
