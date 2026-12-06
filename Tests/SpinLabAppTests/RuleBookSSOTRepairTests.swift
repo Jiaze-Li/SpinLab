@@ -10,43 +10,6 @@ struct RuleBookSSOTRepairTests {
 
     // MARK: - AC1-AC4: SpinLabImportPipeline reads live, not a startup snapshot
 
-    @Test("AC1/AC2: supported extension add/remove is visible on the same long-lived pipeline instance without reconstruction")
-    func importPipelineExtensionAddAndRemoveIsLive() throws {
-        try withTempRulesBook(prefix: "SL-ssot-import-live", supportedExtensions: ["csv"]) { paths, provider in
-            // Constructed once, like SpinLabAppState.importPipeline — never rebuilt below.
-            let pipeline = SpinLabImportPipeline(
-                workflowExtension: AMRPHEWorkflowExtension(),
-                metadataExtension: AMRPHEMetadataExtension(ruleProvider: provider),
-                ruleProvider: provider
-            )
-            #expect(pipeline.supportedFileExtensions == ["csv"])
-
-            // Simulate a Rules save that adds "ibw" as a supported extension, then a reload —
-            // mirroring RulesManagementStore.persist()'s reloadCached() step, without an ibw
-            // special case anywhere in the import pipeline itself.
-            try writeMinimalRulesBook(to: paths, supportedExtensions: ["csv", "ibw"])
-            let reloaded = RuleLoader.shared.reloadCached()
-            let liveProvider = InlineRuleProvider(loadResult: reloaded)
-            let livePipeline = SpinLabImportPipeline(
-                workflowExtension: AMRPHEWorkflowExtension(),
-                metadataExtension: AMRPHEMetadataExtension(ruleProvider: liveProvider),
-                ruleProvider: liveProvider
-            )
-            #expect(livePipeline.supportedFileExtensions.contains("ibw"))
-
-            // Removal: same pattern, "csv" dropped.
-            try writeMinimalRulesBook(to: paths, supportedExtensions: ["ibw"])
-            let reloadedAgain = RuleLoader.shared.reloadCached()
-            let removalProvider = InlineRuleProvider(loadResult: reloadedAgain)
-            let removalPipeline = SpinLabImportPipeline(
-                workflowExtension: AMRPHEWorkflowExtension(),
-                metadataExtension: AMRPHEMetadataExtension(ruleProvider: removalProvider),
-                ruleProvider: removalProvider
-            )
-            #expect(!removalPipeline.supportedFileExtensions.contains("csv"))
-        }
-    }
-
     @Test("AC1: a pipeline built with a live SpinLabRuleProviding reflects a later reload without reconstruction")
     func importPipelineReflectsLiveProviderAcrossReload() throws {
         try withTempRulesBook(prefix: "SL-ssot-import-liveprovider", supportedExtensions: ["dat"]) { paths, _ in
@@ -66,6 +29,11 @@ struct RuleBookSSOTRepairTests {
 
             // Same `pipeline` instance, no reconstruction — must see "ibw" now.
             #expect(pipeline.supportedFileExtensions.contains("ibw"))
+
+            // Removal is live too.
+            try writeMinimalRulesBook(to: paths, supportedExtensions: ["ibw"])
+            _ = RuleLoader.shared.reloadCached()
+            #expect(!pipeline.supportedFileExtensions.contains("dat"))
         }
     }
 
@@ -236,7 +204,7 @@ struct RuleBookSSOTRepairTests {
         // Either the repo's checked-in dev fixture loads (sourceLabel "Bundle"), or — only if
         // that fixture is genuinely missing from this checkout — its own documented dev-only
         // fallback kicks in. Either is legitimate for this explicitly non-production entry point.
-        #expect(result.metadata.sourceLabel == "Bundle" || result.metadata.sourceLabel == "Fallback")
+        #expect(result.metadata.sourceLabel == "Bundle")
     }
 
 }

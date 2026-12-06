@@ -71,7 +71,7 @@ struct V515SubstrateV4MigrationTests {
     }
     """
 
-    @Test("v3 fixture produces compiled material entries")
+    @Test("v3 fixture produces compiled material, treatment and orientation entries")
     func v3ProducesCompiledMaterials() throws {
         let ctx = try acquireIsolation()
         defer { releaseIsolation(ctx) }
@@ -79,22 +79,7 @@ struct V515SubstrateV4MigrationTests {
         let materialNames = result.ruleSet.compiled.substrateMaterialEntries.map(\.displayName)
         #expect(materialNames.contains("STO"))
         #expect(materialNames.contains("NGO"))
-    }
-
-    @Test("v3 fixture produces compiled treatment entries")
-    func v3ProducesCompiledTreatments() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let result = try writeConfig(sampleIdentJSON: Self.v3Fixture, paths: ctx.paths)
-        let treatmentNames = result.ruleSet.compiled.substrateTreatmentEntries.map(\.displayName)
-        #expect(treatmentNames.contains("HF"))
-    }
-
-    @Test("v3 fixture produces compiled orientation entries")
-    func v3ProducesCompiledOrientations() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let result = try writeConfig(sampleIdentJSON: Self.v3Fixture, paths: ctx.paths)
+        #expect(result.ruleSet.compiled.substrateTreatmentEntries.map(\.displayName).contains("HF"))
         let orientationNames = result.ruleSet.compiled.substrateOrientationEntries.map(\.displayName)
         #expect(orientationNames.contains("001"))
         #expect(orientationNames.contains("111"))

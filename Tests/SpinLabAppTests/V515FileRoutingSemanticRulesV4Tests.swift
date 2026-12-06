@@ -114,7 +114,7 @@ struct V515FileRoutingSemanticRulesV4Tests {
         let provider = try makeProvider(config: config)
         // "SILICATE" contains "SI" as a substring, but the rule is equals-only — must NOT match.
         let key = normalizer(provider).canonicalKey(from: "PN32-SILICATE")
-        #expect(key != "PN32||SI|UNKNOWN", "equals-only rule must not degrade to substring containment")
+        #expect(key == nil, "equals-only rule must not degrade to substring containment (no descriptor resolved)")
     }
 
     @Test("equals-only rule still matches when the token equals it exactly")

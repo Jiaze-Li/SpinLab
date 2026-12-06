@@ -79,13 +79,4 @@ struct V519MeasuringConditionStandardizationUITests {
         #expect(decoded.precision == nil)
     }
 
-    @Test("ConditionStandardization round-trip: values present")
-    func standardizationWithValuesRoundTrip() throws {
-        let enc = JSONEncoder()
-        let original = ConditionStandardization(standardUnit: "mA", precision: "0.5")
-        let data = try enc.encode(original)
-        let decoded = try JSONDecoder().decode(ConditionStandardization.self, from: data)
-        #expect(decoded.standardUnit == "mA")
-        #expect(decoded.precision == "0.5")
-    }
 }

@@ -44,16 +44,11 @@ struct V519ConditionTransformExpressionEvaluatorTests {
         #expect(result == 16)
     }
 
-    @Test("empty expression returns input value")
+    @Test("empty or whitespace-only expression returns input value")
     func emptyExpressionReturnsInputValue() throws {
         let result = try evaluator.evaluate("", value: 42)
         #expect(result == 42)
-    }
-
-    @Test("whitespace-only expression returns input value")
-    func whitespaceExpressionReturnsInputValue() throws {
-        let result = try evaluator.evaluate("   ", value: 7)
-        #expect(result == 7)
+        #expect(try evaluator.evaluate("   ", value: 7) == 7, "whitespace-only is treated as empty")
     }
 
     @Test("double operator throws unexpectedCharacter")

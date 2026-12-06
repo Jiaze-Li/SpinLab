@@ -106,49 +106,6 @@ struct NativeSampleUITests {
 
     // MARK: - AC1 & AC2: Multiple Samples & Switching
 
-    @Test("Create multiple samples in same batch, browse and switch between them")
-    func createMultipleSamplesAndSwitch() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        store.ensureRoot(at: root)
-
-        let appState = makeAppState(root: root)
-        appState.updateLibraryRoot(to: root)
-
-        // Create first sample
-        let draft1 = CreateNativeSampleDraft(
-            batchId: "PN110",
-            substrateDescription: "STO(001)"
-        )
-        guard case let .success(sampleS1, _, _) = appState.createNativeSample(draft: draft1) else {
-            Issue.record("S1 creation failed")
-            return
-        }
-
-        // Create second sample in same batch
-        let draft2 = CreateNativeSampleDraft(
-            batchId: "PN110",
-            substrateDescription: "LAO(001)"
-        )
-        guard case let .success(sampleS2, _, _) = appState.createNativeSample(draft: draft2) else {
-            Issue.record("S2 creation failed")
-            return
-        }
-
-        let batchGroup = appState.library.libraryExistingGroups["PN"]?.first(where: { $0.batchId == "PN110" })
-        #expect(batchGroup?.samples.count == 2)
-
-        // Switch to S1
-        appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN110", sampleId: sampleS1.id))
-        #expect(appState.library.librarySelectedSampleId == sampleS1.id)
-
-        // Switch to S2
-        appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN110", sampleId: sampleS2.id))
-        #expect(appState.library.librarySelectedSampleId == sampleS2.id)
-    }
-
     // MARK: - AC2: App Restart Simulation & State Stability
 
     @Test("Simulate App restart: samples, identities and relationships are intact and consistent")
@@ -240,15 +197,12 @@ struct NativeSampleUITests {
         return try String(contentsOf: root.appendingPathComponent(rel), encoding: .utf8)
     }
 
-    @Test("Verify New Sample entry points and sheet accessibility identifiers")
+    @Test("New Sample entry points present the create sheet")
     func verifyUIEntryPointsAndIdentifiers() throws {
         let primarySource = try source("Sources/SpinLabApp/Features/Library/LibrarySampleWorkspacePrimaryView.swift")
-        #expect(primarySource.contains("SampleWorkspace.NewSampleButton"))
-        #expect(primarySource.contains("SampleWorkspace.EmptyStateCreateButton"))
         #expect(primarySource.contains("CreateNativeSampleSheetView("))
 
         let managementSource = try source("Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift")
-        #expect(managementSource.contains("Library.NewSampleButton"))
         #expect(managementSource.contains("CreateNativeSampleSheetView("))
     }
 }

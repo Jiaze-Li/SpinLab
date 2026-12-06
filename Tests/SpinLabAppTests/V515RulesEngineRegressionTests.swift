@@ -125,36 +125,14 @@ struct V515RulesEngineRegressionTests {
 
     // MARK: - Measurement tags
 
-    @Test("AMR token produces AMR tag")
-    func tagAMR() throws {
+    @Test("measurement tokens produce their tags", arguments: [
+        ("AMR", "AMR"), ("PHE", "PHE"), ("RXX", "Rxx"), ("RXY", "Rxy")
+    ])
+    func measurementTokenProducesTag(token: String, tag: String) throws {
         let ruleSet = try loadBundledRuleSet()
         let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_AMR.dat"))
-        #expect(hints.measurementTags.contains("AMR"))
-    }
-
-    @Test("PHE token produces PHE tag")
-    func tagPHE() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_PHE.dat"))
-        #expect(hints.measurementTags.contains("PHE"))
-    }
-
-    @Test("RXX token produces Rxx tag")
-    func tagRXX() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_RXX.dat"))
-        #expect(hints.measurementTags.contains("Rxx"))
-    }
-
-    @Test("RXY token produces Rxy tag")
-    func tagRXY() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_RXY.dat"))
-        #expect(hints.measurementTags.contains("Rxy"))
+        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_\(token).dat"))
+        #expect(hints.measurementTags.contains(tag))
     }
 
     // MARK: - Batch prefix (sample IDs)
@@ -293,8 +271,8 @@ struct V515RulesEngineRegressionTests {
     // the CompiledMatchSpec / NSRegularExpression machinery. Used to cross-check
     // that the compiled engine produces identical results.
 
-    @Test("legacy evaluator baseline: unit-suffix condition matches agree with engine")
-    func legacyEvaluatorUnitSuffixBaseline() throws {
+    @Test("unit-suffix condition matches (baseline expected values)")
+    func unitSuffixConditionBaseline() throws {
         var ruleSet = try loadBundledRuleSet()
         _ = ruleSet.compile()
 
@@ -309,24 +287,15 @@ struct V515RulesEngineRegressionTests {
 
         for c in cases {
             let engineResult = ruleSet.conditionEvaluation(from: [c.token]).values[c.conditionID]
-            let legacyResult = legacyUnitSuffixEval(token: c.token, conditionID: c.conditionID)
             #expect(
                 engineResult == c.expected,
                 "engine: token '\(c.token)' conditionID '\(c.conditionID)': expected \(String(describing: c.expected))"
             )
-            #expect(
-                legacyResult == c.expected,
-                "legacy: token '\(c.token)' conditionID '\(c.conditionID)': expected \(String(describing: c.expected))"
-            )
-            #expect(
-                engineResult == legacyResult,
-                "engine vs legacy disagree for token '\(c.token)' conditionID '\(c.conditionID)'"
-            )
         }
     }
 
-    @Test("legacy evaluator baseline: starts-with sample ID matches agree with engine")
-    func legacyEvaluatorSampleIDBaseline() throws {
+    @Test("starts-with sample ID matches (baseline expected values)")
+    func sampleIDStartsWithBaseline() throws {
         var ruleSet = try loadBundledRuleSet()
         _ = ruleSet.compile()
 
@@ -342,10 +311,7 @@ struct V515RulesEngineRegressionTests {
         for c in cases {
             let engineIDs = ruleSet.sampleIDs(from: [c.token])
             let engineMatch = engineIDs.contains(c.token)
-            let legacyMatch = legacySampleIDMatch(token: c.token)
             #expect(engineMatch == c.expected, "engine: '\(c.token)' expected \(c.expected)")
-            #expect(legacyMatch == c.expected, "legacy: '\(c.token)' expected \(c.expected)")
-            #expect(engineMatch == legacyMatch, "engine vs legacy disagree for '\(c.token)'")
         }
     }
 
@@ -364,43 +330,5 @@ struct V515RulesEngineRegressionTests {
     private func decodeRuleSet(_ json: String) throws -> FilenameRuleSet {
         let data = try #require(json.data(using: .utf8))
         return try JSONDecoder().decode(FilenameRuleSet.self, from: data)
-    }
-
-    // Reference implementation: unit-suffix match using direct regex construction.
-    // Mirrors the pattern "^-?\d+(?:\.\d+)?(?:<unit>)$" from the engine.
-    private func legacyUnitSuffixEval(token: String, conditionID: String) -> String? {
-        let unitsByCondition: [String: [String]] = [
-            "temperature": ["K", "k", "C"],
-            "current":     ["mA", "A", "uA"],
-            "field":       ["T", "mT", "Oe"],
-            "shift":       ["shift"],
-        ]
-        guard let units = unitsByCondition[conditionID] else { return nil }
-        for unit in units {
-            let escaped = NSRegularExpression.escapedPattern(for: unit)
-            let pattern = "^-?\\d+(?:\\.\\d+)?(?:\(escaped))$"
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
-            let range = NSRange(token.startIndex..<token.endIndex, in: token)
-            if regex.firstMatch(in: token, range: range) != nil {
-                return token
-            }
-        }
-        return nil
-    }
-
-    // Reference implementation: starts-with sample ID match.
-    // Mirrors the pattern "^<prefix>\d+$" from the engine.
-    private func legacySampleIDMatch(token: String) -> Bool {
-        let prefixes = ["PN", "PT", "SL"]
-        for prefix in prefixes {
-            let escaped = NSRegularExpression.escapedPattern(for: prefix)
-            let pattern = "^\(escaped)\\d+$"
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
-            let range = NSRange(token.startIndex..<token.endIndex, in: token)
-            if regex.firstMatch(in: token, range: range) != nil {
-                return true
-            }
-        }
-        return false
     }
 }

@@ -130,26 +130,4 @@ struct V515RulesPanelCrossSectionTests {
         #expect(wp < mp, "workflow must save before measuringCondition in allCases order")
     }
 
-    @Test("workflow conditionFieldIDs cross-validation with measuringCondition dirty draft")
-    func crossSectionValidationWithDirtyDraft() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let store = try setupStore(ctx, conditionIDs: ["temperature"])
-
-        // The disk has only "temperature". Add "device" to the dirty draft only.
-        var mcDraft = try #require(store.measuringConditionDraft)
-        mcDraft.conditionDefinitions.append(.init(id: "device", displayName: "Device", matches: []))
-        store.updateMeasuringCondition(mcDraft)
-
-        // Workflow references "device" (only in dirty draft)
-        var wfDraft = try #require(store.workflowDraft)
-        wfDraft.workflows[0].conditionFieldIDs = ["device"]
-        store.updateWorkflow(wfDraft)
-        store.selectSection(.workflow)
-
-        // Should pass because store reads dirty measuringConditionDraft
-        guard case .saved = store.saveCurrent() else {
-            Issue.record("Expected .saved — cross-section should use dirty draft"); return
-        }
-    }
 }

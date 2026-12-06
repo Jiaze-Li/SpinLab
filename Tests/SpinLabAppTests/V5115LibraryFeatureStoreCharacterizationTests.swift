@@ -190,6 +190,7 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
             store.dismissRecomputeBanner()
 
             #expect(store.recomputeStaleCount == 0)
+            #expect(store.recomputeDismissedFingerprintByRoot["/tmp/fake-root"] != nil)
         }
     }
 

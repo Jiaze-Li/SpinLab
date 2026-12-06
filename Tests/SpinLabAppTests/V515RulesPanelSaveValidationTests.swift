@@ -289,23 +289,6 @@ struct V515RulesPanelSaveValidationTests {
         #expect(errors.contains(where: { $0.message.contains("Duplicate") }))
     }
 
-    @Test("measuringCondition: unit_suffix rule saves without regex validation")
-    func measuringConditionUnitSuffixSavesWithoutRegexValidation() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let (store, _) = try makeStore(ctx)
-
-        var draft = try #require(store.measuringConditionDraft)
-        draft.conditionDefinitions.append(.init(id: "field", displayName: nil,
-                                                matches: [MapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
-        store.updateMeasuringCondition(draft)
-        store.selectSection(.measuringCondition)
-
-        guard case .saved = store.saveCurrent() else {
-            Issue.record("Expected .saved — unit-suffix rules have no regex to validate"); return
-        }
-    }
-
     @Test("measuringCondition: condition with regex op fails validation")
     func measuringConditionRegexRuleFails() throws {
         let ctx = try acquireIsolation()

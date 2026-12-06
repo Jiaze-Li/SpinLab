@@ -98,9 +98,11 @@ struct V515SubstrateTagGeneratorTests {
         }
         """
         let ruleSet = try makeRuleSet(config: config)
-        // "Al_2O3" normalized → "AL2O3" equals probe
-        let tags = ruleSet.substrateTags(from: ["Al_2O3"])
-        #expect(tags.contains("Al2O3"), "underscore-stripped token matches equals probe")
+        // Separators are stripped before the equals probe.
+        for token in ["Al_2O3", "Al 2O3", "Al-2O3"] {
+            let tags = ruleSet.substrateTags(from: [token])
+            #expect(tags.contains("Al2O3"), "\(token) matches equals probe after normalization")
+        }
     }
 
     @Test("no match for unrelated token")

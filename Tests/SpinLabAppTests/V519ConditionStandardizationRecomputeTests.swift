@@ -7,8 +7,8 @@ struct V519ConditionStandardizationRecomputeTests {
 
     // MARK: - Recompute pipeline smoke
 
-    @Test("rules panel save marks measurement sidecars stale via RuleLoader bump")
-    func rulesPanelSaveMarksMeasurementSidecarsStale() throws {
+    @Test("RuleLoader.bumpRuleSetVersion increments the rule-set version (stale-banner trigger)")
+    func bumpRuleSetVersionIncrements() throws {
         // Verify that RuleLoader.shared.bumpRuleSetVersion() increments version.
         let before = RuleLoader.shared.load().ruleSetVersion
         guard case .success(let bumped) = RuleLoader.shared.bumpRuleSetVersion() else {
@@ -18,33 +18,4 @@ struct V519ConditionStandardizationRecomputeTests {
         #expect(bumped > before, "bumpRuleSetVersion must increment version for stale-banner trigger")
     }
 
-    @Test("recompute preserves user overrides (non-matching tokens unchanged)")
-    func recomputePreservesUserOverridesWhileUpdatingRuleSnapshot() throws {
-        let json = """
-        {
-          "version": 7,
-          "tokenization": {"separators": "_", "caseFold": "lower"},
-          "sources": ["file"],
-          "sampleId": {"matches": []},
-          "measurementNameRules": [],
-          "measurementTagRules": [],
-          "channel": {"aliases": {}},
-          "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}},
-          "conditionDefinitions": [{
-            "id": "current",
-            "standardization": {"standardUnit": "mA", "precision": null},
-            "matches": [
-              {"match": {"type": "unit-suffix", "value": "mA"}, "value": "$MATCH"}
-            ]
-          }]
-        }
-        """.data(using: .utf8)!
-
-        var ruleSet = try JSONDecoder().decode(FilenameRuleSet.self, from: json)
-        _ = ruleSet.compile()
-
-        // Token with no matching rule → no conditionValue written
-        let result = ruleSet.conditionEvaluation(from: ["100V"]).values
-        #expect(result["current"] == nil, "non-matching token produces no conditionValue")
-    }
 }

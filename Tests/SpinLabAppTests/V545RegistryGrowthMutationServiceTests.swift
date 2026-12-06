@@ -298,7 +298,7 @@ struct V545RegistryGrowthMutationServiceTests {
         #expect(lno2.metadata["日期"] == "2026.8.20")
     }
 
-    @Test("Apply is all-or-nothing per call: two batches on the same sheet both land")
+    @Test("Two batches on the same sheet both land in one apply call")
     func multipleItemsSameSheetBothApplied() throws {
         let url = try makeFixtureCopy()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

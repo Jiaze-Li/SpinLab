@@ -25,25 +25,6 @@ struct MeasurementSetModelTests {
         #expect(decoded == original)
     }
 
-    @Test("empty memberFileNames round-trips correctly")
-    func emptyMembers() throws {
-        let original = MeasurementSet(
-            id: "set-002",
-            name: "Empty Set",
-            workflow: "3w",
-            memberFileNames: [],
-            createdAt: Date(timeIntervalSinceReferenceDate: 700_000_000)
-        )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(original)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let decoded = try decoder.decode(MeasurementSet.self, from: data)
-        #expect(decoded == original)
-        #expect(decoded.memberFileNames.isEmpty)
-    }
-
 }
 
 @Suite("LibraryMeasurementsDoneSection context menu")
@@ -135,13 +116,14 @@ struct MeasurementSetPersistenceTests {
         let sets = [MeasurementSet(id: "s1", name: "X", workflow: "ahe", memberFileNames: [], createdAt: .now)]
         try store.saveMeasurementSets(sets, for: sample, rootURL: rootURL)
 
-        // Verify file exists
-        let loaded1 = store.loadMeasurementSets(for: sample, rootURL: rootURL)
-        #expect(loaded1.count == 1)
+        let fileURL = store.sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
+            .appending(path: LibraryStore.measurementSetsFileName)
+        #expect(FileManager.default.fileExists(atPath: fileURL.path))
+        #expect(store.loadMeasurementSets(for: sample, rootURL: rootURL).count == 1)
 
         // Save empty → file removed
         try store.saveMeasurementSets([], for: sample, rootURL: rootURL)
-        let loaded2 = store.loadMeasurementSets(for: sample, rootURL: rootURL)
-        #expect(loaded2.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+        #expect(store.loadMeasurementSets(for: sample, rootURL: rootURL).isEmpty)
     }
 }

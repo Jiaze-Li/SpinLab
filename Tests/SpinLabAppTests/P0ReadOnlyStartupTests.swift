@@ -165,10 +165,10 @@ struct P0ReadOnlyStartupTests {
         let batchesURL = store.batchesDirectoryURL(root)
         let nested = store.preferredBatchDirectoryURL(root, batchID: "B1")
         let legacy = batchesURL.appending(path: "B1", directoryHint: .isDirectory)
-        if nested.standardizedFileURL != legacy.standardizedFileURL {
-            try FileManager.default.moveItem(at: nested, to: legacy)
-            try? FileManager.default.removeItem(at: nested.deletingLastPathComponent())
-        }
+        // The fixture must really be a prefix-nested layout, otherwise no legacy layout is built.
+        try #require(nested.standardizedFileURL != legacy.standardizedFileURL)
+        try FileManager.default.moveItem(at: nested, to: legacy)
+        try? FileManager.default.removeItem(at: nested.deletingLastPathComponent())
         appState.library.librarySettings.rootPath = root.path
         let before = Self.snapshot(root)
 

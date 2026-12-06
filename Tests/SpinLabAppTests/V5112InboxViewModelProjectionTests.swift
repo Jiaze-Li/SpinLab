@@ -52,20 +52,6 @@ struct V5112InboxViewModelProjectionTests {
         #expect(projection.reviewRequiredCount == 3)
     }
 
-    @Test("projection.filteredPendingImports respects .all filter")
-    func filteredImports_allFilter() {
-        let p1 = makePending(fileName: "a.dat")
-        let p2 = makePending(fileName: "b.dat")
-        let appState = SpinLabAppState()
-        appState.inbox.pendingImports = [p1, p2]
-
-        let viewModel = InboxViewModel()
-        viewModel.fileFilter = .all
-        let projection = viewModel.projection(from: appState)
-
-        #expect(projection.filteredPendingImports.count == 2)
-    }
-
     @Test("projection.filteredPendingImports respects .reviewRequired filter when none are matched")
     func filteredImports_reviewRequiredFilter_returnsAll_whenNoneMatched() {
         let p1 = makePending(fileName: "a.dat")

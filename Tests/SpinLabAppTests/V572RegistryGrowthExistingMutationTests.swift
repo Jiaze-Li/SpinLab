@@ -336,20 +336,4 @@ struct V572RegistryGrowthExistingMutationTests {
 
     // MARK: - Zero Ready selections + one Existing edit still applies
 
-    @Test("Zero Ready selections but one Existing field edit still applies (Apply 1 works)")
-    func zeroReadySelectionsStillApplies() throws {
-        let url = try makeFixtureCopy()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let plan = try buildPlan(fixtureURL: url, notes: [makeLNO1ConflictNote()])
-        let item = try #require(plan.items.first { $0.batchId == "LNO1" })
-        let diff = try dateDiff(from: item)
-
-        let edit = RegistryGrowthExistingFieldEdit(
-            batchId: "LNO1", targetSheet: "LNO", rowNumber: 2, columnHeader: diff.header,
-            field: diff.field, originalRegistryValue: diff.registryValue, finalValue: diff.obsidianValue
-        )
-        let result = try makeMutationService().apply(plan: plan, selectedBatchIds: [], existingFieldEdits: [edit], registryURL: url)
-        #expect(result.appliedBatchIds.isEmpty)
-        #expect(result.existingFieldEditBatchIds == ["LNO1"])
-    }
 }

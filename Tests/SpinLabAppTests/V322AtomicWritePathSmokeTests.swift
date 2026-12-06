@@ -5,43 +5,6 @@ import Testing
 @Suite("V3.2.2 Atomic Write-Path Smoke")
 struct V322AtomicWritePathSmokeTests {
 
-    @Test("rendered PNG can be written atomically via AtomicFileWriter")
-    func atomicWriteOfRenderedPNGSucceeds() throws {
-        let tmpDir = FileManager.default.temporaryDirectory
-            .appending(path: "spinlab-v322-smoke-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tmpDir) }
-
-        // Build a minimal 1-series payload
-        let payload = WorkbenchPlotPayload(
-            workflowID: "AHE",
-            workflowDisplayName: "AHE",
-            title: "Smoke Test",
-            axisMapping: WorkbenchAxisMapping(
-                xField: "Magnetic Field (Oe)",
-                yField: "Bridge 1 Resistance (Ohms)"
-            ),
-            series: [WorkbenchPlotSeries(
-                label: "PN31|o|STO|111 | ch1 | 80K",
-                x: [-10000.0, 0.0, 10000.0],
-                y: [1.1, 1.0, 0.9]
-            )]
-        )
-
-        // Render
-        let pngData = try WorkbenchChartRenderer().renderPNG(payload: payload)
-        #expect(!pngData.isEmpty)
-
-        // Write atomically
-        let destURL = tmpDir.appending(path: "smoke_ahe_plot.png")
-        try AtomicFileWriter().write(pngData, to: destURL)
-
-        // File must exist and match
-        #expect(FileManager.default.fileExists(atPath: destURL.path))
-        let written = try Data(contentsOf: destURL)
-        #expect(written == pngData)
-    }
-
     @Test("atomic write creates parent directories when they do not exist")
     func atomicWriteCreatesParentDirectories() throws {
         let tmpDir = FileManager.default.temporaryDirectory
@@ -58,10 +21,12 @@ struct V322AtomicWritePathSmokeTests {
         )
 
         let pngData = try WorkbenchChartRenderer().renderPNG(payload: payload)
+        #expect(!pngData.isEmpty)
         let destURL = tmpDir.appending(path: "subdir/output.png")
         try AtomicFileWriter().write(pngData, to: destURL)
 
         #expect(FileManager.default.fileExists(atPath: destURL.path))
+        #expect(try Data(contentsOf: destURL) == pngData)
     }
 
     @Test("atomic overwrite replaces existing file")

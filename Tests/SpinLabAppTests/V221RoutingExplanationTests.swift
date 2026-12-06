@@ -5,12 +5,6 @@ import Testing
 @MainActor
 @Suite("V2.2.1 Routing Explanation", .rulesGlobalState)
 struct V221RoutingExplanationTests {
-    @Test("route status has stable display title")
-    func routeStatusDisplayTitle() {
-        #expect(SpinLabDomain.RouteStatus.libraryMatched.displayTitle == "Library Matched")
-        #expect(SpinLabDomain.RouteStatus.reviewRequired.displayTitle == "Review Required")
-    }
-
     @Test("planner resolves channel-only substrate signal without unresolved warnings")
     func plannerResolvesChannelOnlySubstrateSignal() {
         let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)

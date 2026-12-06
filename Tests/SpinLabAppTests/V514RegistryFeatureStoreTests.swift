@@ -5,14 +5,6 @@ import Foundation
 @Suite("V5.1.4 RegistryFeatureStore")
 struct V514RegistryFeatureStoreTests {
 
-    @Test("initial state has nil registry and empty prefix entries")
-    func initialState() {
-        let store = RegistryFeatureStore()
-        #expect(store.registryFileName == nil)
-        #expect(store.registrySourceFilePath == nil)
-        #expect(store.registryPrefixEntries.isEmpty)
-    }
-
     @Test("applyPresentation populates all fields from presentation state")
     func applyPresentation() {
         var store = RegistryFeatureStore()

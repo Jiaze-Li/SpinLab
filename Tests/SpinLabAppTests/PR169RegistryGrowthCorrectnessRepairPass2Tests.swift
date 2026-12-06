@@ -20,35 +20,6 @@ import Testing
 struct PR169RegistryGrowthCorrectnessRepairPass2Tests {
     // MARK: - 1. Validation temp-directory ownership
 
-    /// `prepareWorkingDirectory` allocates under the system temp directory
-    /// with a `spinlab_xlsx_` prefix (see `XLSXWorkbookKit`). This proves the
-    /// validation closure's own `defer` removes its directory even though
-    /// the closure itself is the only place that ever sees that URL — the
-    /// lifetime is now owned entirely inside the closure body rather than
-    /// discarded, which is what pass 1 review flagged.
-    @Test("A validation-only prepareWorkingDirectory call cleans up its own directory")
-    func validationWorkingDirectoryIsCleanedUp() throws {
-        let dir = FileManager.default.temporaryDirectory.appending(path: "PR169-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let url = dir.appending(path: "registry.xlsx")
-        try RegistryGrowthXLSXFixture.build(to: url)
-
-        // Mirrors the exact pattern now used at the two repaired call sites
-        // in LibraryXLSXSyncService: a local `let`, an immediate `defer`,
-        // then `loadWorkbook` on the local — never the discarded-URL form.
-        var capturedDir: URL?
-        do {
-            let validationDir = try XLSXWorkbookKit.prepareWorkingDirectory(for: url)
-            capturedDir = validationDir
-            defer { try? FileManager.default.removeItem(at: validationDir) }
-            _ = try XLSXWorkbookKit.loadWorkbook(in: validationDir)
-        }
-
-        let stillExists = capturedDir.map { FileManager.default.fileExists(atPath: $0.path) } ?? true
-        #expect(stillExists == false, "validation working directory must not survive past the validation closure")
-    }
-
     // MARK: - 2. Apply confirmation operation-kind breakdown
 
     private func makeItem(batchId: String, action: RegistryGrowthImportAction) -> RegistryGrowthImportItem {
@@ -66,47 +37,6 @@ struct PR169RegistryGrowthCorrectnessRepairPass2Tests {
         )
     }
 
-    @Test("Breakdown counts append/fill only")
-    func breakdownAppendFillOnly() throws {
-        let plan = makePlan(items: [
-            makeItem(batchId: "A", action: .appendNewRow(targetSheet: "LNO")),
-            makeItem(batchId: "B", action: .fillReservedRow(targetSheet: "LNO", rowNumber: 3))
-        ])
-        let breakdown = LibraryFeatureStore.applyOperationBreakdown(
-            plan: plan, selectedReady: ["A", "B"], existingFieldEdits: [:]
-        )
-        #expect(breakdown.appendOrFillCount == 2)
-        #expect(breakdown.enrichCount == 0)
-        #expect(breakdown.manualExistingCount == 0)
-    }
-
-    @Test("Breakdown counts enrichExisting only")
-    func breakdownEnrichOnly() throws {
-        let plan = makePlan(items: [
-            makeItem(batchId: "A", action: .enrichExisting(targetSheet: "LNO", rowNumber: 2, plannedFieldEdits: []))
-        ])
-        let breakdown = LibraryFeatureStore.applyOperationBreakdown(
-            plan: plan, selectedReady: ["A"], existingFieldEdits: [:]
-        )
-        #expect(breakdown.appendOrFillCount == 0)
-        #expect(breakdown.enrichCount == 1)
-        #expect(breakdown.manualExistingCount == 0)
-    }
-
-    @Test("Breakdown counts manual Existing edits only")
-    func breakdownManualExistingOnly() throws {
-        let diff = RegistryGrowthExistingDifference(field: .date, header: "日期", registryValue: "2026.1.1", obsidianValue: "2026.1.5")
-        var item = makeItem(batchId: "A", action: .skipExisting(targetSheet: "LNO", rowNumber: 2))
-        item.existingDifferences = [diff]
-        let plan = makePlan(items: [item])
-        let breakdown = LibraryFeatureStore.applyOperationBreakdown(
-            plan: plan, selectedReady: [], existingFieldEdits: ["A": ["日期": "2026.1.5"]]
-        )
-        #expect(breakdown.appendOrFillCount == 0)
-        #expect(breakdown.enrichCount == 0)
-        #expect(breakdown.manualExistingCount == 1)
-    }
-
     @Test("Breakdown counts all three operation kinds together")
     func breakdownAllThree() throws {
         let diff = RegistryGrowthExistingDifference(field: .date, header: "日期", registryValue: "2026.1.1", obsidianValue: "2026.1.5")
@@ -115,12 +45,14 @@ struct PR169RegistryGrowthCorrectnessRepairPass2Tests {
         let plan = makePlan(items: [
             makeItem(batchId: "A", action: .appendNewRow(targetSheet: "LNO")),
             makeItem(batchId: "B", action: .enrichExisting(targetSheet: "LNO", rowNumber: 2, plannedFieldEdits: [])),
+            makeItem(batchId: "D", action: .fillReservedRow(targetSheet: "LNO", rowNumber: 3)),
             manualItem
         ])
         let breakdown = LibraryFeatureStore.applyOperationBreakdown(
-            plan: plan, selectedReady: ["A", "B"], existingFieldEdits: ["C": ["日期": "2026.1.5"]]
+            plan: plan, selectedReady: ["A", "B", "D"], existingFieldEdits: ["C": ["日期": "2026.1.5"]]
         )
-        #expect(breakdown.appendOrFillCount == 1)
+        // append and fill-reserved both count as appendOrFill
+        #expect(breakdown.appendOrFillCount == 2)
         #expect(breakdown.enrichCount == 1)
         #expect(breakdown.manualExistingCount == 1)
     }

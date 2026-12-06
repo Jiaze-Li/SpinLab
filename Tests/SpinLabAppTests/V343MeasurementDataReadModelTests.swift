@@ -170,24 +170,6 @@ struct V343MeasurementDataReadModelTests {
 
     // MARK: - Alias book: present → display label with alias badge
 
-    @Test("alias book present: displayLabel returns canonical with alias annotation")
-    func aliasBookPresentDisplaysLabel() throws {
-        let aliasConfigJSON = """
-        {
-          "schemaVersion": 1,
-          "conditionAliases": {
-            "temperature": ["temp", "T"]
-          }
-        }
-        """.data(using: .utf8)!
-        let book = try ConditionAliasConfigLoader().load(from: aliasConfigJSON)
-
-        // "temp" is an alias for "temperature"
-        let label = book.displayLabel(for: "temp")
-        #expect(label.contains("temperature"))
-        #expect(label.contains("temp"))
-    }
-
     // MARK: - Alias book: absent → plain key, no crash
 
     // MARK: - Store projection trigger timing

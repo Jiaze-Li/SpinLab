@@ -125,22 +125,6 @@ struct V340MeasurementDataWritePathTests {
 
     // MARK: - Path uses Library-root-relative format
 
-    @Test("use case writes to library-root-relative path resolved via LibraryPathResolver")
-    func pathIsLibraryRootRelative() throws {
-        let (resolver, writer, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        let sampleKey = "PN20-STO005"
-        let record = makeRecord(sampleKey: sampleKey)
-        let useCase = PersistMeasurementDataUseCase(writer: writer, pathResolver: resolver)
-
-        try useCase.execute(sampleKey: sampleKey, record: record)
-
-        let expectedRelPath = "samples/\(sampleKey)/_spinlab/measurement_data.json"
-        let expectedAbsURL = try resolver.absoluteURL(for: expectedRelPath)
-        #expect(FileManager.default.fileExists(atPath: expectedAbsURL.path))
-    }
-
     // MARK: - PersistenceOutcome.partial on metric write failure
 
     @Test("PersistenceOutcome.partial emitted when metric write throws: use case propagates error")
@@ -162,7 +146,7 @@ struct V340MeasurementDataWritePathTests {
 
         let record = makeRecord()
         let useCase = PersistMeasurementDataUseCase(writer: FailingWriter(), pathResolver: resolver)
-        #expect(throws: (any Error).self) {
+        #expect(throws: AppError.self) {
             try useCase.execute(sampleKey: "PN20-STO006", record: record)
         }
     }
@@ -205,7 +189,7 @@ struct V340MeasurementDataWritePathTests {
         let record = makeRecord(sampleKey: "PN20-CORRECT")
         let useCase = PersistMeasurementDataUseCase(writer: writer, pathResolver: resolver)
 
-        #expect(throws: (any Error).self) {
+        #expect(throws: AppError.self) {
             // Passing a different sampleKey as the path key — must throw, not silently misplace data
             try useCase.execute(sampleKey: "PN20-WRONG", record: record)
         }

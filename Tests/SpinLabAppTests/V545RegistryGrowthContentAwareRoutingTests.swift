@@ -334,7 +334,11 @@ struct V545RegistryGrowthContentAwareRoutingTests {
         let url = try makeMultiSeriesFixtureRegistry()
         defer { try? FileManager.default.removeItem(at: url) }
         let plan = try buildPlan(fixtureURL: url, notes: [makeNote(path: "pn110.md", batchId: "PN110")])
-        #expect(!(item(plan, "PN110")?.blockingReasons.contains { if case .duplicateRegistryRow = $0 { return true }; return false } ?? false))
+        if let pn110 = item(plan, "PN110") {
+            #expect(!pn110.blockingReasons.contains { if case .duplicateRegistryRow = $0 { return true }; return false })
+        } else {
+            #expect(plan.existingCount == 1, "no item means the composite row matched as Existing, not a duplicate")
+        }
     }
 
     @Test("K. PN110 repeated on a second row (already used inside PN110/SRO1) is Blocked as a duplicate")

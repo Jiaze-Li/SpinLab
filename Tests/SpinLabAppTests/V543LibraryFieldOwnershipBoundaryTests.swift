@@ -195,7 +195,7 @@ struct V543LibraryFieldOwnershipBoundaryTests {
         newSample.metadata["生长温度"] = "700"
         let service = LibraryXLSXSyncService()
 
-        #expect(throws: LibraryXLSXSyncService.SyncError.self) {
+        #expect {
             _ = try service.syncEditedSample(
                 oldSample: oldSample,
                 updatedSample: newSample,
@@ -203,6 +203,9 @@ struct V543LibraryFieldOwnershipBoundaryTests {
                 metadataWrites: [LibraryXLSXSyncService.MetadataWrite(key: "生长温度", oldValue: "650", newValue: "700")],
                 numericWrites: []
             )
+        } throws: { error in
+            if case LibraryXLSXSyncService.SyncError.registryFieldsRejected = error { return true }
+            return false
         }
 
         let bytesAfter = try Data(contentsOf: dummyRegistryURL)
@@ -224,7 +227,7 @@ struct V543LibraryFieldOwnershipBoundaryTests {
         newSample.metadata["衬底"] = "STO(110)"
         let service = LibraryXLSXSyncService()
 
-        #expect(throws: LibraryXLSXSyncService.SyncError.self) {
+        #expect {
             _ = try service.syncEditedSample(
                 oldSample: oldSample,
                 updatedSample: newSample,
@@ -232,6 +235,9 @@ struct V543LibraryFieldOwnershipBoundaryTests {
                 metadataWrites: [LibraryXLSXSyncService.MetadataWrite(key: "衬底", oldValue: "STO(110), STO(111)", newValue: "STO(110)")],
                 numericWrites: []
             )
+        } throws: { error in
+            if case LibraryXLSXSyncService.SyncError.registryFieldsRejected = error { return true }
+            return false
         }
 
         let bytesAfter = try Data(contentsOf: dummyRegistryURL)
@@ -253,7 +259,7 @@ struct V543LibraryFieldOwnershipBoundaryTests {
         newSample.metadata["备注"] = "new"
         let service = LibraryXLSXSyncService()
 
-        #expect(throws: LibraryXLSXSyncService.SyncError.self) {
+        #expect {
             _ = try service.syncEditedSample(
                 oldSample: oldSample,
                 updatedSample: newSample,
@@ -261,6 +267,9 @@ struct V543LibraryFieldOwnershipBoundaryTests {
                 metadataWrites: [LibraryXLSXSyncService.MetadataWrite(key: "备注", oldValue: "old", newValue: "new")],
                 numericWrites: []
             )
+        } throws: { error in
+            if case LibraryXLSXSyncService.SyncError.registryFieldsRejected = error { return true }
+            return false
         }
 
         let bytesAfter = try Data(contentsOf: dummyRegistryURL)
@@ -287,7 +296,7 @@ struct V543LibraryFieldOwnershipBoundaryTests {
         newSample.metadata["生长温度"] = "700"
         let service = LibraryXLSXSyncService()
 
-        #expect(throws: LibraryXLSXSyncService.SyncError.self) {
+        #expect {
             _ = try service.syncEditedSample(
                 oldSample: oldSample,
                 updatedSample: newSample,
@@ -295,6 +304,9 @@ struct V543LibraryFieldOwnershipBoundaryTests {
                 metadataWrites: [],
                 numericWrites: []
             )
+        } throws: { error in
+            if case LibraryXLSXSyncService.SyncError.registryFieldsRejected = error { return true }
+            return false
         }
 
         let bytesAfter = try Data(contentsOf: dummyRegistryURL)
@@ -320,7 +332,7 @@ struct V543LibraryFieldOwnershipBoundaryTests {
         let sample = Self.makeSample(id: "PN109|o|STO|110", batchId: "PN109", substrateDisplay: "STO(110)", metadata: ["生长温度": "650"])
         let service = LibraryXLSXSyncService()
 
-        #expect(throws: LibraryXLSXSyncService.SyncError.self) {
+        #expect {
             _ = try service.syncEditedSample(
                 oldSample: sample,
                 updatedSample: sample,
@@ -328,6 +340,9 @@ struct V543LibraryFieldOwnershipBoundaryTests {
                 metadataWrites: [LibraryXLSXSyncService.MetadataWrite(key: "生长温度", oldValue: "650", newValue: "700")],
                 numericWrites: []
             )
+        } throws: { error in
+            if case LibraryXLSXSyncService.SyncError.registryFieldsRejected = error { return true }
+            return false
         }
 
         let bytesAfter = try Data(contentsOf: dummyRegistryURL)
@@ -347,7 +362,7 @@ struct V543LibraryFieldOwnershipBoundaryTests {
         let sample = Self.makeSample(id: "PN109|o|STO|110", batchId: "PN109", substrateDisplay: "STO(110)", metadata: ["备注": "old"])
         let service = LibraryXLSXSyncService()
 
-        #expect(throws: LibraryXLSXSyncService.SyncError.self) {
+        #expect {
             _ = try service.syncEditedSample(
                 oldSample: sample,
                 updatedSample: sample,
@@ -355,6 +370,9 @@ struct V543LibraryFieldOwnershipBoundaryTests {
                 metadataWrites: [LibraryXLSXSyncService.MetadataWrite(key: "备注", oldValue: "old", newValue: "new")],
                 numericWrites: []
             )
+        } throws: { error in
+            if case LibraryXLSXSyncService.SyncError.registryFieldsRejected = error { return true }
+            return false
         }
 
         let bytesAfter = try Data(contentsOf: dummyRegistryURL)

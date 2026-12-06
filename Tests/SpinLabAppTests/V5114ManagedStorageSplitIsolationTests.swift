@@ -21,14 +21,17 @@ struct V5114ManagedStorageSplitIsolationTests {
             try? FileManager.default.removeItem(at: tmp2)
         }
 
+        // A file only in the first directory: a shared cache would leak it into the second scan.
+        try Data().write(to: tmp1.appendingPathComponent("a.dat"))
+
         let svc1 = InboxImportFilterService()
         let svc2 = InboxImportFilterService()
 
         let r1 = svc1.scanMeasurementSourceFiles(from: [tmp1], allowedFileExtensions: ["dat"])
         let r2 = svc2.scanMeasurementSourceFiles(from: [tmp2], allowedFileExtensions: ["dat"])
 
-        #expect(r1.isEmpty, "service 1 scans empty directory — no cross-instance state")
-        #expect(r2.isEmpty, "service 2 scans empty directory — no cross-instance state")
+        #expect(r1.count == 1, "service 1 sees its own directory's file")
+        #expect(r2.isEmpty, "service 2 scans an empty directory — no cross-instance state")
     }
 
     @Test("INV-9b: ContentFingerprintService instances produce identical results for same file (no cache divergence)")
