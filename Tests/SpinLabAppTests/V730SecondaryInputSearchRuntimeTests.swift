@@ -94,6 +94,42 @@ struct V730SecondaryInputSearchRuntimeTests {
 
     // MARK: - 3. Isolation: RT slot state does not enter main search or selection
 
+    /// RT results written to secondary runtime do not appear in WorkbenchSearchSnapshot.
+    @MainActor
+    @Test("RT results in secondary runtime do not appear in WorkbenchSearchSnapshot")
+    func rtResultsNotInSearchSnapshot() {
+        let wfs = makeWFS()
+        let mainHit = makeHit(id: "main-snap-hit")
+        let rtHit   = makeHit(id: "rt-snap-hit")
+
+        wfs.restoreSearchState(results: [mainHit], queryText: "3w main", for: .threeOmega)
+        wfs.secondaryInputRuntime.setResults([rtHit], forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
+
+        let snapshot = wfs.searchSnapshot(for: .threeOmega)
+
+        #expect(snapshot.results.map(\.id) == [mainHit.id],
+                "Expected snapshot to contain only main search results")
+        #expect(!snapshot.results.map(\.id).contains(rtHit.id),
+                "Expected RT result to be absent from WorkbenchSearchSnapshot")
+    }
+
+    /// RT query in secondary runtime does not contaminate WorkbenchSearchSnapshot.queryText.
+    @MainActor
+    @Test("RT query in secondary runtime does not appear in WorkbenchSearchSnapshot.queryText")
+    func rtQueryNotInSearchSnapshot() {
+        let wfs = makeWFS()
+
+        wfs.setSearchQueryText("canonical main query", for: .threeOmega)
+        wfs.secondaryInputRuntime.setQuery("rt override query", forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
+
+        let snapshot = wfs.searchSnapshot(for: .threeOmega)
+
+        #expect(snapshot.queryText == "canonical main query",
+                "Expected snapshot.queryText to reflect canonical main query")
+        #expect(snapshot.queryText != "rt override query",
+                "Expected RT query not to contaminate WorkbenchSearchSnapshot.queryText")
+    }
+
     /// RT running/message state in secondary runtime does not affect WorkbenchSearchSnapshot.
     @MainActor
     @Test("RT running/message state in secondary runtime does not affect WorkbenchSearchSnapshot")

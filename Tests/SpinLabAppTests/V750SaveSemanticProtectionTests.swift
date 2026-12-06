@@ -387,6 +387,17 @@ struct V750AHEOverrideGuardTests {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
+    // INV-GUARD-1..3 (merged): multi-sample saves must not take the pending Hc / R_AHE overrides.
+    // A behavioural test needs a full multi-sample AHE analysis run (`lastExtractedMetrics` is private(set)),
+    // so the single-sample gate stays a source guard.
+    @Test("Hc and R_AHE overrides are applied only when exactly one sample was rendered")
+    func overridesAreGatedBySingleSample() throws {
+        let source = try loadAHESource()
+        #expect(source.contains("let isSingleSample = sampleKeys.count == 1"))
+        #expect(source.contains("if isSingleSample, let override = pendingMetricOverride"))
+        #expect(source.contains("if isSingleSample, let override = pendingRAHEOverride"))
+    }
+
     // INV-GUARD-5: .partial outcome increments persistCount but preserves pending overrides
     @MainActor
     @Test("didCompleteSave(.partial) increments persistCount but does not clear pending overrides")

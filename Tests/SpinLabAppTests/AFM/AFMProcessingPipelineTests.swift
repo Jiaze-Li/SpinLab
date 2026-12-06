@@ -27,6 +27,15 @@ struct AFMProcessingPipelineTests {
         #expect(processed.warnings.isEmpty)
     }
 
+    @Test("plane level alone flattens a pure-plane source to ~0")
+    func planeLevelAloneFlattens() {
+        let channel = makeChannel()
+        var config = AFMProcessingConfiguration(activeChannelID: channel.id)
+        config.surfaceLevel = .plane
+        let processed = AFMProcessingPipeline.process(channel: channel, xCoordinates: xs, yCoordinates: ys, configuration: config)
+        for row in processed.values { for v in row { #expect(abs(v) < 1e-9) } }
+    }
+
     @Test("pipeline never mutates the source CanonicalAFMChannel")
     func neverMutatesSourceChannel() {
         let channel = makeChannel()

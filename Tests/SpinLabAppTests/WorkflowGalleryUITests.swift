@@ -287,6 +287,24 @@ struct WorkflowGalleryUITests {
         #expect(state.imageLoadingError == nil)
     }
 
+    @Test("Production Gallery query reports unreadable sample indices")
+    @MainActor
+    func testWorkflowGalleryStateErrorHandling() async {
+        let state = WorkflowGalleryState()
+        state.queryExecutor = { _, _ in
+            WorkflowGalleryQueryResult(items: [], unreadableSampleIndices: ["corruptSample_PN99"])
+        }
+        await state.loadGallery(
+            workflowID: "3w",
+            libraryRootURL: URL(fileURLWithPath: "/tmp/spinlab_gallery_error_fixture"),
+            workflowDefinitions: [],
+            forceReload: true
+        )
+        #expect(state.items.isEmpty)
+        #expect(state.errorMessage?.contains("corruptSample_PN99") == true)
+        #expect(!state.isLoading)
+    }
+
     @Test("Gallery clears stale workflow selection and clears an unconfigured Library Root")
     @MainActor
     func testGalleryClearsStaleSelectionOnContextChange() async {

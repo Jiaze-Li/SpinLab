@@ -748,6 +748,14 @@ struct V536CurveDragOrderTests {
 
     // MARK: - Test case 8: Series identity storage
 
+    @Test("updateSeriesLabel stores override by stable identity key")
+    @MainActor
+    func updateSeriesLabelStoresByIdentityKey() {
+        let manager = TabRenderManager(defaultTab: "tab1")
+        manager.updateSeriesLabel(identityKey: "A#300", newLabel: "Custom")
+        #expect(manager.tabStates["tab1"]?.seriesLabelOverrides["A#300"] == "Custom")
+    }
+
     @Test("toIndexedOverrides translates sampleID keys to series indices")
     func toIndexedOverridesTranslatesSampleIDKeys() {
         let series = [
