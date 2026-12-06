@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T15:11:19.611Z",
+  "updatedAt": "2026-12-06T15:32:32.469Z",
   "task": {
     "id": "maintenance/swift-test-hang-diagnostics",
     "branch": "maintenance/swift-test-hang-diagnostics",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/swift-test-hang-diagnostics",
     "started": "2026-12-06T23:10:55+08:00",
     "status": "In progress",
-    "current": "docs: define Swift test hang diagnosis and targeted repair task",
+    "current": "Add Swift test hang-diagnostic watchdog and document full-suite runner",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T23:29:06+08:00",
+        "text": "docs: define Swift test hang diagnosis and targeted repair task"
+      }
+    ],
     "commits": [
       {
         "sha": "5b57b4b539565b306b4611ea663e5163fa9ccd98",
         "branch": "maintenance/swift-test-hang-diagnostics",
         "timestamp": "2026-12-06T23:10:55+08:00",
         "message": "docs: define Swift test hang diagnosis and targeted repair task"
+      },
+      {
+        "sha": "de029cce6d250323d40b04608ec6341c9c8e9ef7",
+        "branch": "maintenance/swift-test-hang-diagnostics",
+        "timestamp": "2026-12-06T23:29:06+08:00",
+        "message": "Add Swift test hang-diagnostic watchdog and document full-suite runner"
       }
     ],
     "pr": {
