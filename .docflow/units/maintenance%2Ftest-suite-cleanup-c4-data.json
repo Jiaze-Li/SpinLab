@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T10:21:38.258Z",
+  "updatedAt": "2026-12-06T10:41:19.698Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-data",
     "branch": "maintenance/test-suite-cleanup-c4-data",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-data",
     "started": "2026-12-06T18:21:11+08:00",
     "status": "In progress",
-    "current": "docs: scope C4.1 remaining data and library test cleanup",
+    "current": "test: clean up C4.1 Library/Registry/rules tests (-25 declarations)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T18:32:45+08:00",
+        "text": "docs: scope C4.1 remaining data and library test cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "0018055015e7a962092f9a6b246a2cbcf7234440",
         "branch": "maintenance/test-suite-cleanup-c4-data",
         "timestamp": "2026-12-06T18:21:11+08:00",
         "message": "docs: scope C4.1 remaining data and library test cleanup"
+      },
+      {
+        "sha": "55a0c74d21dd4ce8f7bb037d84473f57093e89c5",
+        "branch": "maintenance/test-suite-cleanup-c4-data",
+        "timestamp": "2026-12-06T18:32:45+08:00",
+        "message": "test: clean up C4.1 Library/Registry/rules tests (-25 declarations)"
       }
     ],
     "pr": {
