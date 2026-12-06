@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T08:14:02.482Z",
+  "updatedAt": "2026-12-06T08:14:10.516Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-heatmap",
     "branch": "maintenance/test-suite-cleanup-c3-heatmap",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c3-heatmap",
     "started": "2026-12-06T15:58:05+08:00",
     "status": "In progress",
-    "current": "docs: scope C3.2 RSM and heatmap test cleanup",
+    "current": "Trim duplicate RSM and heatmap tests and pin heatmap tick values (C3.2)",
     "next": "Review the trimmed RSM and heatmap tests and accept the draft, or ask for the remaining merge-style cleanups",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T16:13:54+08:00",
+        "text": "docs: scope C3.2 RSM and heatmap test cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "f179e1b8ec2e3de5fc3441cd8d661c10cfa6d49c",
         "branch": "maintenance/test-suite-cleanup-c3-heatmap",
         "timestamp": "2026-12-06T15:58:05+08:00",
         "message": "docs: scope C3.2 RSM and heatmap test cleanup"
+      },
+      {
+        "sha": "a5e39180865e56088cdff4fac0c78baef1bbe9a5",
+        "branch": "maintenance/test-suite-cleanup-c3-heatmap",
+        "timestamp": "2026-12-06T16:13:54+08:00",
+        "message": "Trim duplicate RSM and heatmap tests and pin heatmap tick values (C3.2)"
       }
     ],
     "pr": {
