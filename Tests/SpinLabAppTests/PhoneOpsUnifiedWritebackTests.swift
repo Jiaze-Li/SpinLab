@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-@Suite("Phone Ops Unified Write-Back & Fault Injection", .serialized, .isolatedWriteLease)
+@Suite("Phone Ops Unified Write-Back & Fault Injection", .serialized, .isolatedWriteLease, .rulesGlobalState)
 struct PhoneOpsUnifiedWritebackTests {
     private actor MockOpsTransport: PhoneOperationTransport {
         var ops: [PhonePendingOperation]

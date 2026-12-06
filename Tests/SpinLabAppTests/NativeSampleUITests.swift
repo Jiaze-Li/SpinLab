@@ -3,7 +3,7 @@ import Testing
 @testable import SpinLabApp
 
 @MainActor
-@Suite("Native Sample UI & Integrated Acceptance")
+@Suite("Native Sample UI & Integrated Acceptance", .rulesGlobalState)
 struct NativeSampleUITests {
     private func makeTempLibrary() throws -> URL {
         let url = FileManager.default.temporaryDirectory

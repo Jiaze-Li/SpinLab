@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import SpinLabApp
 
-@Suite("Sample Plots Overview Service and Presentation Tests (P2)")
+@Suite("Sample Plots Overview Service and Presentation Tests (P2)", .rulesGlobalState)
 struct SamplePlotsOverviewTests {
 
     @MainActor

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-@Suite("Isolated launch phone intake boundary", .serialized, .isolatedWriteLease)
+@Suite("Isolated launch phone intake boundary", .serialized, .isolatedWriteLease, .rulesGlobalState)
 struct IsolatedPhoneIntakeTests {
     private final class SpyTokenProvider: PhoneAccessTokenProviding, @unchecked Sendable {
         var readCount = 0

@@ -7,7 +7,7 @@ import Testing
 /// the physical Library. Every test snapshots the whole Library tree (paths,
 /// kinds, SHA-256, mtimes) before and after and requires zero differences.
 @MainActor
-@Suite("P0 read-only startup")
+@Suite("P0 read-only startup", .rulesGlobalState)
 struct P0ReadOnlyStartupTests {
 
     // MARK: - Tree snapshot (detects any create / modify / delete / touch)
