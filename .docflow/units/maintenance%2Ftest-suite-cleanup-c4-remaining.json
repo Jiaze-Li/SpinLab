@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T15:18:29.445Z",
+  "updatedAt": "2026-12-06T15:36:14.008Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-remaining",
     "started": "2026-12-06T22:21:28+08:00",
     "status": "In progress",
-    "current": "Screen #297-affected tests and finish C4.2 scope record",
+    "current": "Address review: restore three guards, add Plane drift check, record deferrals",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-06T23:14:57+08:00",
         "text": "Merge main (#297, #298) into C4.2 cleanup branch"
+      },
+      {
+        "at": "2026-12-06T23:33:21+08:00",
+        "text": "Screen #297-affected tests and finish C4.2 scope record"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "maintenance/test-suite-cleanup-c4-remaining",
         "timestamp": "2026-12-06T23:14:57+08:00",
         "message": "Screen #297-affected tests and finish C4.2 scope record"
+      },
+      {
+        "sha": "e2a25e7748ac5bb6f8f43c3a2e504b627b264a8a",
+        "branch": "maintenance/test-suite-cleanup-c4-remaining",
+        "timestamp": "2026-12-06T23:33:21+08:00",
+        "message": "Address review: restore three guards, add Plane drift check, record deferrals"
       }
     ],
     "pr": {
