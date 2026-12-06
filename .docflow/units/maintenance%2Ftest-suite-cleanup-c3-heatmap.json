@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-06T07:58:18.548Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-c3-heatmap",
+    "branch": "maintenance/test-suite-cleanup-c3-heatmap",
+    "title": "maintenance/test-suite-cleanup-c3-heatmap",
+    "task": "Development branch: maintenance/test-suite-cleanup-c3-heatmap",
+    "started": "2026-12-06T15:58:05+08:00",
+    "status": "In progress",
+    "current": "docs: scope C3.2 RSM and heatmap test cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f179e1b8ec2e3de5fc3441cd8d661c10cfa6d49c",
+        "branch": "maintenance/test-suite-cleanup-c3-heatmap",
+        "timestamp": "2026-12-06T15:58:05+08:00",
+        "message": "docs: scope C3.2 RSM and heatmap test cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
