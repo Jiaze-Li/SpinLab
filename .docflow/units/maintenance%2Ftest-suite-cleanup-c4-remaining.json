@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:44:26.159Z",
+  "updatedAt": "2026-12-06T15:18:28.189Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-remaining",
     "started": "2026-12-06T22:21:28+08:00",
     "status": "In progress",
-    "current": "Record C4.2 scope reconciliation and results in brief and task board",
+    "current": "Screen #297-affected tests and finish C4.2 scope record",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-06T22:39:18+08:00",
         "text": "Remove duplicate and vacuous tests, strengthen three weak checks (C4.2 second tranche)"
+      },
+      {
+        "at": "2026-12-06T23:11:09+08:00",
+        "text": "Record C4.2 scope reconciliation and results in brief and task board"
+      },
+      {
+        "at": "2026-12-06T23:14:57+08:00",
+        "text": "Merge main (#297, #298) into C4.2 cleanup branch"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "maintenance/test-suite-cleanup-c4-remaining",
         "timestamp": "2026-12-06T22:39:18+08:00",
         "message": "Record C4.2 scope reconciliation and results in brief and task board"
+      },
+      {
+        "sha": "629d879ee22187d2e395ab3a4c98e592e12177df",
+        "branch": "maintenance/test-suite-cleanup-c4-remaining",
+        "timestamp": "2026-12-06T23:11:09+08:00",
+        "message": "Merge main (#297, #298) into C4.2 cleanup branch"
+      },
+      {
+        "sha": "0012536f0a3b1d99807fb81649024695fdc27828",
+        "branch": "maintenance/test-suite-cleanup-c4-remaining",
+        "timestamp": "2026-12-06T23:14:57+08:00",
+        "message": "Screen #297-affected tests and finish C4.2 scope record"
       }
     ],
     "pr": {
