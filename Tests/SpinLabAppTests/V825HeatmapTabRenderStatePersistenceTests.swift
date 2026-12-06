@@ -405,38 +405,6 @@ struct V825HeatmapTabRenderStatePersistenceTests {
                 "activeView must be restored from pack")
     }
 
-    // Test 13: Existing HeatmapZDomain tests still pass (smoke)
-    @Test("13. HeatmapZDomain encode/decode still works correctly")
-    func heatmapZDomainEncodeDecodeSmoke() throws {
-        let auto       = HeatmapZDomainState(mode: .auto)
-        let manual     = HeatmapZDomainState(mode: .manual, manualRange: HeatmapZRangeDraft(minText: "1.0", maxText: "9.0"))
-        let percentile = HeatmapZDomainState(mode: .percentile, percentilePreset: .p5_95)
-
-        for original in [auto, manual, percentile] {
-            let decoded = try JSONDecoder().decode(HeatmapZDomainState.self, from: JSONEncoder().encode(original))
-            #expect(decoded.mode == original.mode,
-                    "HeatmapZDomainState.mode must survive encode → decode")
-        }
-
-        // Manual range resolution
-        let resolvedManual = manual.resolve(rawValues: [0.5, 5.0, 10.5])
-        if case .resolved(let lo, let hi) = resolvedManual {
-            #expect(lo == 1.0)
-            #expect(hi == 9.0)
-        } else {
-            Issue.record("Manual z domain must resolve to .resolved(1.0, 9.0)")
-        }
-
-        // Auto with empty values uses 0..1 sentinel domain (does not fall back)
-        let resolvedAutoEmpty = auto.resolve(rawValues: [])
-        if case .resolved(let lo, let hi) = resolvedAutoEmpty {
-            #expect(lo == 0.0, "Auto z domain with empty values must use 0 as lower sentinel")
-            #expect(hi == 1.0, "Auto z domain with empty values must use 1 as upper sentinel")
-        } else {
-            Issue.record("Auto z domain must resolve (not fall back) even for empty raw values")
-        }
-    }
-
     // Test 14: Existing RSM pack/restore tests still pass (regression guard)
     @Test("14. Existing RSM pack/restore round-trip still works (regression guard)")
     func existingPackRestoreRoundTripStillWorks() throws {

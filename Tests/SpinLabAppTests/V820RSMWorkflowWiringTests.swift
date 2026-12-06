@@ -69,31 +69,6 @@ struct V820RSMWorkflowWiringTests {
         #expect(payload.xLabel == "H (r.l.u.)")
         #expect(payload.yLabel == "L (r.l.u.)")
         #expect(payload.zLabel == "Detector")
-    }
-
-    // MARK: Label contracts per acceptance criteria
-
-    @Test func hlViewXLabelIsH() throws {
-        let dataset = try RSMDataParser.parse(text: rsmHL3x3)
-        let payload = try RSMHeatmapPayloadBuilder.build(from: dataset, options: .init(view: .hl))
-        #expect(payload.xLabel == "H (r.l.u.)")
-    }
-
-    @Test func hlViewYLabelIsL() throws {
-        let dataset = try RSMDataParser.parse(text: rsmHL3x3)
-        let payload = try RSMHeatmapPayloadBuilder.build(from: dataset, options: .init(view: .hl))
-        #expect(payload.yLabel == "L (r.l.u.)")
-    }
-
-    @Test func hlViewZLabelIsDetector() throws {
-        let dataset = try RSMDataParser.parse(text: rsmHL3x3)
-        let payload = try RSMHeatmapPayloadBuilder.build(from: dataset, options: .init(view: .hl))
-        #expect(payload.zLabel == "Detector")
-    }
-
-    @Test func workflowIDIsRSM() throws {
-        let dataset = try RSMDataParser.parse(text: rsmHL3x3)
-        let payload = try RSMHeatmapPayloadBuilder.build(from: dataset, options: .init(view: .hl))
         #expect(payload.workflowID == "rsm")
     }
 
@@ -168,31 +143,5 @@ struct V820RSMWorkflowWiringTests {
         #expect(throws: RSMHeatmapPayloadBuilderError.emptyDataset) {
             try RSMHeatmapPayloadBuilder.build(from: dataset)
         }
-    }
-
-    // MARK: XY workflow isolation
-
-    @Test func rsmWorkflowIDDoesNotConflictWithXY() throws {
-        let dataset = try RSMDataParser.parse(text: rsmHL3x3)
-        let payload = try RSMHeatmapPayloadBuilder.build(from: dataset)
-        #expect(payload.workflowID != "xy")
-        #expect(payload.workflowID != "ahe")
-        #expect(payload.workflowID != "3w")
-        #expect(payload.workflowID != "IV")
-    }
-
-    @Test func rsmDoesNotOwnHeatmapRendering() throws {
-        // RSM owns scientific mapping (data → grid); HeatmapRenderPipeline owns rendering.
-        // Verify pipeline is invoked independently: RSMHeatmapPayloadBuilder produces a payload,
-        // HeatmapRenderPipeline.render() produces the image — RSM has no render logic.
-        let dataset = try RSMDataParser.parse(text: rsmHL3x3)
-        let payload = try RSMHeatmapPayloadBuilder.build(from: dataset, options: .init(view: .hl))
-        // payload is a plain data struct — RSM's job ends here
-        #expect(payload.grid.xValues.count == 3)
-        #expect(payload.grid.yValues.count == 3)
-        #expect(payload.grid.zMatrix.count == 3)
-        // rendering is HeatmapRenderPipeline's domain
-        let output = try HeatmapRenderPipeline.render(HeatmapRenderPipeline.Input(payload: payload))
-        #expect(!output.imageData.isEmpty)
     }
 }

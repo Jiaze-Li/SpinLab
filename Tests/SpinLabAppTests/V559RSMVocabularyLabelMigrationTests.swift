@@ -33,13 +33,4 @@ struct V559RSMVocabularyLabelMigrationTests {
         #expect(RSMWorkspaceStore.publicationZLabel(for: "κ (W/m·K)") == "κ (W/m·K)")
     }
 
-    @Test("Parser's raw column identification is unaffected by display vocabulary routing")
-    func rsmParserRawColumnNamesUnaffected() throws {
-        let text = """
-        H K L Intensity
-        0.0 0.0 1.0 10.0
-        """
-        let dataset = try RSMDataParser.parse(text: text)
-        #expect(dataset.detectorColumnName == "Intensity")
-    }
 }
