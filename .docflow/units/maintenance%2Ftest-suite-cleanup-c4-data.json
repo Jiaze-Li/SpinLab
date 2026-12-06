@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T13:29:57.892Z",
+  "updatedAt": "2026-12-06T14:33:37.242Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-data",
     "branch": "maintenance/test-suite-cleanup-c4-data",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-data",
     "started": "2026-12-06T18:21:11+08:00",
     "status": "In progress",
-    "current": "test: re-dispose remaining C4.1 candidates on the unified standard (-50 declarations)",
+    "current": "test: serialize SpinLabAppState suites with rulesGlobalState to remove an intermittent failure",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-06T21:26:39+08:00",
         "text": "test: clean up C4.1 Library/Registry/rules tests (-25 declarations)"
+      },
+      {
+        "at": "2026-12-06T22:21:00+08:00",
+        "text": "test: re-dispose remaining C4.1 candidates on the unified standard (-50 declarations)"
+      },
+      {
+        "at": "2026-12-06T22:30:03+08:00",
+        "text": "test: address C4.1 review findings (restore dev fallback, entry identifiers)"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "maintenance/test-suite-cleanup-c4-data",
         "timestamp": "2026-12-06T21:26:39+08:00",
         "message": "test: re-dispose remaining C4.1 candidates on the unified standard (-50 declarations)"
+      },
+      {
+        "sha": "a4002e0c06213b1635de5ba4d6d60d8c936c9f81",
+        "branch": "maintenance/test-suite-cleanup-c4-data",
+        "timestamp": "2026-12-06T22:21:00+08:00",
+        "message": "test: address C4.1 review findings (restore dev fallback, entry identifiers)"
+      },
+      {
+        "sha": "b0863c4c018507bb12dcce45be5f50b23d59640b",
+        "branch": "maintenance/test-suite-cleanup-c4-data",
+        "timestamp": "2026-12-06T22:30:03+08:00",
+        "message": "test: serialize SpinLabAppState suites with rulesGlobalState to remove an intermittent failure"
       }
     ],
     "pr": {
