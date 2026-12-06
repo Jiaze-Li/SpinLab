@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T15:48:59.836Z",
+  "updatedAt": "2026-12-06T16:02:30.271Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-remaining",
     "started": "2026-12-06T22:21:28+08:00",
     "status": "In progress",
-    "current": "Address review round 2: restore six guards and merge AHE override gate check",
+    "current": "Address review round 3: restore opt-in reconciliation and three boundary guards",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-06T23:46:04+08:00",
         "text": "Address review: restore three guards, add Plane drift check, record deferrals"
+      },
+      {
+        "at": "2026-12-06T23:59:26+08:00",
+        "text": "Address review round 2: restore six guards and merge AHE override gate check"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "maintenance/test-suite-cleanup-c4-remaining",
         "timestamp": "2026-12-06T23:46:04+08:00",
         "message": "Address review round 2: restore six guards and merge AHE override gate check"
+      },
+      {
+        "sha": "aa3f424ed3c2d74803234be1c55e1bf819668eec",
+        "branch": "maintenance/test-suite-cleanup-c4-remaining",
+        "timestamp": "2026-12-06T23:59:26+08:00",
+        "message": "Address review round 3: restore opt-in reconciliation and three boundary guards"
       }
     ],
     "pr": {
