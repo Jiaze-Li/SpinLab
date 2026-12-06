@@ -20,6 +20,9 @@ struct WP1CoordinationTests {
         let lease = LibraryWriteLease(lockDirectory: lockDir)
         #expect(lease.acquire(rootURL: s.root) == .writable)
         s.service.writeLease = lease
+        s.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
         return Env(s: s, lease: lease, lockDir: lockDir)
     }
 
