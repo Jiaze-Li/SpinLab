@@ -42,3 +42,21 @@ If the failure reproduces, identify the actual blocked dependency or owner and s
 ## Initial state
 
 Task kickoff only: no implementation, Mac runtime evidence, full tests, or confirmed root-cause fix yet. The ChatGPT connector could inspect GitHub but its available local workspace was Windows rather than the SpinLab macOS host. Execute the implementation and dynamic validation on the originating Mac; do not treat this brief as completion.
+
+## 5. Investigation results (2026-12-06)
+
+### AC1: Original task-711 / task-729 evidence
+- **Recovered locally:** In the PR #297 session directory (`~/.gemini/.../4e8c180b-874f-413a-8821-5f4b95f5ac36/.system_generated/tasks/`), `task-711.log` is `0B` (terminated before `delivery.js check` wrote output), and `task-729.log` (3.3 KB) records `argv: ["swift", "test"]`, `head: 0e69452710e76fc04380188605ff25cc6dc3ccaf`, `exit_code: 0`, and `✔ Test run with 4085 tests in 480 suites passed after 136.198 seconds.`
+- **Missing artifacts:** Both raw logs (`agent-delivery/logs/1796568247561-8.log` for task-711 and `1796568736584-8.log` for task-729) were removed when the `SpinLab-main-pr297` worktree was cleaned up after PR #297 merged. No live process stacks were captured during task-711.
+- **Reproducibility of original revision:** Revision `0e694527` remains in Git history, though the exact concurrent machine load at `22:44` (including overlapping activity in `SpinLab-main-pr299`) cannot be reconstructed.
+
+### AC2 & AC3: Hang-diagnostic runner & watchdog
+- Added `scripts/swift_test_watchdog.py` and `scripts/run_full_tests.sh`, and documented `./scripts/run_full_tests.sh` in `docs/architecture/TESTING_STRATEGY.md` and `AGENTS.md` as the standard full-test acceptance command (preserving all `swift test` arguments, parallelism, stdout/stderr, and exit codes).
+- Verified via `python3 -m unittest scripts/tests/test_swift_test_watchdog.py -v` (6/6 passing): normal pass (artifact cleanup), ordinary failure (exit code & log preservation), controlled stuck parent + descendant (live macOS `sample` stack capture, `metadata.json`, `output.log`, bounded cleanup, exit `124`), `sample` failure (error recorded, cleanup still succeeds), quiet CPU-active command (not prematurely killed), and `SIGINT` cleanup (no orphaned processes).
+
+### AC4: Bounded parallel reproduction & root-cause status
+- Executed 3 bounded full parallel diagnostic runs via `./scripts/run_full_tests.sh` on this macOS host:
+  - Run 1 (cold build + parallel): `3958 tests in 479 suites passed after 166.419 seconds` (total 6m25s).
+  - Run 2 (warm `--skip-build` parallel): `3958 tests in 479 suites passed after 160.946 seconds` (total 2m47s).
+  - Run 3 (warm `--skip-build` parallel): `3958 tests in 479 suites passed after 161.284 seconds` (total 2m47s).
+- **Root-cause status:** **Unresolved.** The intermittent hang did not reproduce across the 3 bounded runs, and no causal evidence was observed. Per §3, no speculative concurrency or lock changes were made; the verified external hang-diagnostic capability is delivered so any future occurrence automatically captures process-tree state, `sample` stacks, and test-progress metadata before bounded termination.
