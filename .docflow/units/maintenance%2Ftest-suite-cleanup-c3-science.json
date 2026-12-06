@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-06T09:17:51.433Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-c3-science",
+    "branch": "maintenance/test-suite-cleanup-c3-science",
+    "title": "maintenance/test-suite-cleanup-c3-science",
+    "task": "Development branch: maintenance/test-suite-cleanup-c3-science",
+    "started": "2026-12-06T17:17:41+08:00",
+    "status": "In progress",
+    "current": "docs: scope C3.4 scientific workflow test cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "794afab785e76e28f39b3769cffcb6f716403f85",
+        "branch": "maintenance/test-suite-cleanup-c3-science",
+        "timestamp": "2026-12-06T17:17:41+08:00",
+        "message": "docs: scope C3.4 scientific workflow test cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
