@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T15:36:19.784Z",
+  "updatedAt": "2026-12-06T15:48:57.721Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-remaining",
     "started": "2026-12-06T22:21:28+08:00",
     "status": "In progress",
-    "current": "Address review: restore three guards, add Plane drift check, record deferrals",
+    "current": "Address review round 2: restore six guards and merge AHE override gate check",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-06T23:33:21+08:00",
         "text": "Screen #297-affected tests and finish C4.2 scope record"
+      },
+      {
+        "at": "2026-12-06T23:46:04+08:00",
+        "text": "Address review: restore three guards, add Plane drift check, record deferrals"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "maintenance/test-suite-cleanup-c4-remaining",
         "timestamp": "2026-12-06T23:33:21+08:00",
         "message": "Address review: restore three guards, add Plane drift check, record deferrals"
+      },
+      {
+        "sha": "49b7f7872c66834e5830f3275c71250c63b4b0a0",
+        "branch": "maintenance/test-suite-cleanup-c4-remaining",
+        "timestamp": "2026-12-06T23:46:04+08:00",
+        "message": "Address review round 2: restore six guards and merge AHE override gate check"
       }
     ],
     "pr": {
