@@ -166,9 +166,23 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     /// Tokens of the rendered sample, as the title resolver sees them.
     var titleDataTokens: [String: String] {
         guard let hit = cachedSearchResults.first(where: { lastRenderedSampleKeys.contains($0.sampleKey) }) else { return [:] }
-        var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-        for (k, v) in cachedSampleNumericDisplay[hit.sampleKey] ?? [:] { tokens[k] = v }
-        if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
+        return Self.buildTitleDataTokens(
+            sampleKey: hit.sampleKey,
+            sampleLabel: hit.sampleBatchAndSubstrate,
+            numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:],
+            conditions: lastRenderedConditionsBySampleKey[hit.sampleKey] ?? hit.conditions
+        )
+    }
+
+    private nonisolated static func buildTitleDataTokens(
+        sampleKey: String,
+        sampleLabel: String,
+        numericDisplay: [String: String],
+        conditions: [String: String]
+    ) -> [String: String] {
+        var tokens: [String: String] = ["sample": sampleLabel]
+        for (k, v) in numericDisplay { tokens[k] = v }
+        if let testTemp = conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
         return tokens
     }
     var minGapFraction: Double = 0
@@ -235,12 +249,24 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         let resolvedTitle: String = {
             if !tabState.titleOverride.isEmpty { return tabState.titleOverride }
             let hit = cachedSearchResults.first(where: { lastRenderedSampleKeys.contains($0.sampleKey) })
-            var tokens: [String: String] = ["sample": hit?.sampleBatchAndSubstrate ?? ""]
-            if let key = hit?.sampleKey {
-                let nd = cachedSampleNumericDisplay[key] ?? [:]
-                for (k, v) in nd { tokens[k] = v }
+            var tokens: [String: String]
+            if let hit {
+                tokens = Self.buildTitleDataTokens(
+                    sampleKey: hit.sampleKey,
+                    sampleLabel: hit.sampleBatchAndSubstrate,
+                    numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:],
+                    conditions: lastRenderedConditionsBySampleKey[hit.sampleKey] ?? hit.conditions
+                )
+            } else if let firstKey = lastRenderedSampleKeys.first {
+                tokens = Self.buildTitleDataTokens(
+                    sampleKey: firstKey,
+                    sampleLabel: "",
+                    numericDisplay: cachedSampleNumericDisplay[firstKey] ?? [:],
+                    conditions: lastRenderedConditionsBySampleKey[firstKey] ?? [:]
+                )
+            } else {
+                tokens = [:]
             }
-            if let testTemp = hit?.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
             tokens["tab"] = "AHE"
             return WorkbenchTitleResolver.resolve(template: titleTemplate, tokens: tokens)
         }()
@@ -742,28 +768,21 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         }
         let capturedTemplate = titleTemplate
         let capturedMinGapFraction = minGapFraction
-        let capturedTitleTokens: [String: String] = {
+        let capturedFirstSampleInfo: (sampleKey: String, sampleLabel: String, numericDisplay: [String: String])? = {
             let sortedHits = selections.sorted(by: { $0.sampleKey < $1.sampleKey })
-            guard let hit = sortedHits.first,
-                  let searchHit = sourceHits.first(where: { $0.sampleKey == hit.sampleKey }) else { return [:] }
-            var tokens: [String: String] = ["sample": searchHit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[searchHit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = searchHit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            return tokens
+            guard let hit = sortedHits.first else { return nil }
+            let searchHit = sourceHits.first(where: { $0.sampleKey == hit.sampleKey })
+            return (
+                sampleKey: hit.sampleKey,
+                sampleLabel: searchHit?.sampleBatchAndSubstrate ?? "",
+                numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
+            )
         }()
         let capturedTabState = tabs.activeState
 
         let snapshotSampleKeys: [String] = {
             var seen = Set<String>()
             return selections.compactMap { seen.insert($0.sampleKey).inserted ? $0.sampleKey : nil }
-        }()
-        let snapshotConditions: [String: [String: String]] = {
-            var map: [String: [String: String]] = [:]
-            for sel in selections where map[sel.sampleKey] == nil {
-                map[sel.sampleKey] = sel.conditions
-            }
-            return map
         }()
 
         let capturedNumericDisplay = cachedSampleNumericDisplay
@@ -796,12 +815,19 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             do {
                 // Stage 1 (detached, off the main actor): ingestion + payload assembly.
                 // I/O- and CPU-heavy; does not touch `tabs` and needs no display-override state.
-                let (ingestion, payload, extractedMetrics, candidateVerdicts, resolvedInputs) = try await Task.detached(priority: .userInitiated) {
+                let (ingestion, payload, extractedMetrics, candidateVerdicts, resolvedInputs, resolvedConditionsBySampleKey) = try await Task.detached(priority: .userInitiated) {
                     let (ingestion, resolvedInputs) = try IngestAHESelectionsUseCase().executeResolvingInputs(
                         selections: selections,
                         numericDisplayBySample: capturedNumericDisplay,
                         resolveStandardInput: resolver
                     )
+                    let resolvedConditionsBySampleKey: [String: [String: String]] = {
+                        var map: [String: [String: String]] = [:]
+                        for sel in selections where map[sel.sampleKey] == nil {
+                            map[sel.sampleKey] = resolvedInputs[sel.inputKey]?.conditions ?? sel.conditions
+                        }
+                        return map
+                    }()
                     // Metrics must come from the ordinary-Hall-background-corrected series,
                     // never the raw or stacked/display-offset one — see
                     // AHEBackgroundCorrectionUseCase and BuildAHEPlotPayloadUseCase.
@@ -809,7 +835,17 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                     let extractedMetrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: correctedSeries).get()
                     let resolvedTitle: String = {
                         if !capturedTabState.titleOverride.isEmpty { return capturedTabState.titleOverride }
-                        var tokens = capturedTitleTokens
+                        var tokens: [String: String]
+                        if let info = capturedFirstSampleInfo {
+                            tokens = Self.buildTitleDataTokens(
+                                sampleKey: info.sampleKey,
+                                sampleLabel: info.sampleLabel,
+                                numericDisplay: info.numericDisplay,
+                                conditions: resolvedConditionsBySampleKey[info.sampleKey] ?? [:]
+                            )
+                        } else {
+                            tokens = [:]
+                        }
                         tokens["tab"] = "AHE"
                         return WorkbenchTitleResolver.resolve(template: capturedTemplate, tokens: tokens)
                     }()
@@ -827,7 +863,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                         metrics: extractedMetrics,
                         resolvedInputs: resolvedInputs
                     )
-                    return (ingestion, payloads, extractedMetrics, verdicts, resolvedInputs)
+                    return (ingestion, payloads, extractedMetrics, verdicts, resolvedInputs, resolvedConditionsBySampleKey)
                 }.value
                 guard !Task.isCancelled, self._renderRevision == revision else { return }
 
@@ -878,7 +914,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                 // Session captured at run start; if the Library changed meanwhile, the verdicts stay unusable.
                 self.candidateLibrarySession = runLibrarySession
                 self.lastRenderedSampleKeys = snapshotSampleKeys
-                self.lastRenderedConditionsBySampleKey = snapshotConditions
+                self.lastRenderedConditionsBySampleKey = resolvedConditionsBySampleKey
                 self.cachedInputFiles = selections.map(\.inputKey)
                 self.commitRunTrace()
                 self.isPlotRendering = false

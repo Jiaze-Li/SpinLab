@@ -125,6 +125,47 @@ struct WP4AHEStoreFlowTests {
     }
 
     @MainActor
+    @Test("Outdated search hit conditions do not leak into plot title, lastRenderedConditionsBySampleKey, or style rerenders")
+    func liveConditionsWinOverStaleSearchHitAcrossTitleAndRerender() async throws {
+        let e = try E.makeEnv(); defer { E.cleanup(e) }
+        let a = try E.storeAHE(e, uid: e.s.uidA, channels: ["ch1"], conditions: ["temperature": "10K"])
+        let staleHit = try E.hit(e, datasetID: a.datasetIDs[0])
+        #expect(staleHit.conditions["temperature"] == "10K")
+
+        // Correct Dataset temperature from 10K -> 77K while keeping the stale search hit.
+        let state = try e.service.datasetCorrectionState(sourceID: a.sourceID, rootURL: e.s.root)
+        let profile = try #require(state.profiles.first { $0.id == "ahe_ppms_resistivity" })
+        let adapter = try #require(StandardizationAdapterRegistry.adapter(fileName: "AHE_10K.dat", confirmedWorkflowID: "ahe") as? any MeasurementTableLoadingAdapter)
+        _ = try e.service.correctSourceAndReviseDataset(
+            DatasetCorrectionRequest(
+                sourceID: a.sourceID, datasetID: a.datasetIDs[0], sampleUID: state.sampleUID,
+                expectedRevision: state.revision, expectedContextDigest: state.contextDigest,
+                conditions: ["temperature": "77K"],
+                effectiveChannels: [EffectiveChannel(id: "ch1")],
+                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
+            ),
+            adapter: adapter, operationID: "temp-fix", rootURL: e.s.root
+        )
+
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        store.lastLibraryRootPath = e.s.root.path
+        store.librarySessionProvider = { "session-1" }
+        store.titleTemplate = "#tab #测试温度 #sample"
+        store.cachedSearchResults = [staleHit]
+
+        await analyze(store, [staleHit])
+        #expect(store.lastRenderedConditionsBySampleKey[staleHit.sampleKey]?["temperature"] == "77K")
+        #expect(store.titleDataTokens["测试温度"] == "77K")
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+
+        // Style redraw must preserve the live 77K condition snapshot, never revert to staleHit's 10K.
+        store.rerenderForStyleChange()
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+    }
+
+    @MainActor
     @Test("A Sample without confirmed channels is skipped with an explanation; it never defaults to ch1")
     func unconfirmedChannelsSkipped() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }
