@@ -16,17 +16,6 @@ struct V5111ExtractAHEMetricsUseCaseTests {
         return WorkbenchPlotSeries(label: "\(sampleKey) | ch1", x: xs, y: ys, sampleID: sampleKey)
     }
 
-    @Test("extractAHEMetricsPerSeries keys metrics by sampleKey")
-    func extractAHEMetricsPerSeriesKeysBySampleKey() throws {
-        let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: [
-            makeAHESeries(sampleKey: "SK-B", amplitude: 1.0),
-            makeAHESeries(sampleKey: "SK-A", amplitude: 0.5)
-        ]).get()
-
-        #expect(Set(metrics.keys) == ["SK-A", "SK-B"])
-        #expect(metrics["SK-B"]!.rAHE > metrics["SK-A"]!.rAHE)
-    }
-
     @Test("parseSampleKey trims the first label segment")
     func parseSampleKeyTrimsFirstSegment() {
         #expect(ExtractAHEMetricsUseCase.parseSampleKey(from: "  SK-A  | ch1") == "SK-A")

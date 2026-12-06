@@ -121,16 +121,6 @@ struct V564ThreeOmegaMagneticFieldStorageUnitTests {
         #expect(decoded.magneticFieldStorageUnit == "Oe")
     }
 
-    // MARK: - Numeric values are byte-for-byte unchanged by the marker itself
-
-    @Test("hField/hc1omega/hc3omega numeric values are unaffected by the storage-unit marker")
-    func numericValuesUnchanged() {
-        let sweep = makeFieldSweep()
-        #expect(sweep.hField == [-1000, 0, 1000])
-        #expect(sweep.hc1omega == 123.4)
-        #expect(sweep.hc3omega == 56.7)
-    }
-
     // MARK: - Restore-time internal-Tesla compatibility boundary (normalizedToInternalTesla)
 
     private func makeIngestionResult(

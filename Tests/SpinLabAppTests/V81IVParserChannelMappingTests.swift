@@ -396,41 +396,8 @@ struct V81IVParserChannelMappingTests {
 
         await store.awaitAnalysisAndRenderIdle()
 
-        #expect(store.activeImageData != nil)
+        #expect(store.activeImageData?.isEmpty == false)
         #expect(store.activeLayout != nil)
-    }
-
-    @Test("IV Copy PNG rendering works after analysis")
-    @MainActor
-    func ivCopyPNGRenderingWorksAfterAnalysis() async throws {
-        let url = try makeIVTempFile(name: "iv_copy_png_render.lvm", contents: minimalIVContents())
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let hit = makeIVHit(
-            fileURL: url,
-            sampleKey: "B25|o|STO|111",
-            temperature: "293K"
-        )
-        let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "iv",
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
-        )
-
-        let store = IVWorkspaceStore(workflowID: "iv")
-        store.cachedSampleNumericDisplay = [hit.sampleKey: ["厚度": "30"]]
-        store.runAnalysis(selectedHitsSnapshot: snapshot)
-
-        await store.awaitAnalysisAndRenderIdle()
-
-        guard let png = store.activeImageData else {
-            Issue.record("Expected Copy PNG output")
-            return
-        }
-        #expect(!png.isEmpty)
     }
 
     @Test("IV field changes resolve to field legend labels")
@@ -764,8 +731,8 @@ struct V81IVParserChannelMappingTests {
         #expect(store.tabs.state(for: .resistance).xLabelOverride == IVCurrentBasis.peak.axisLabel)
     }
 
-    @Test("LVM parser: no-marker file throws markerNotFound")
-    func parserMissingMarker() throws {
+    @Test("LVM parser: file without Tableau: marker still parses via data-start fallback")
+    func parserMissingMarkerFallsBack() throws {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("no_marker_\(Int.random(in: 100_000...999_999)).lvm")
         try "0.001\t0.01\t0.001\t0.01\t5.7\t0.02\t0.002\t0.02\t5.7\t100\t317\n".write(to: tmp, atomically: true, encoding: .utf8)
@@ -1043,6 +1010,7 @@ struct IVStackOffsetTests {
             return
         }
 
+        #expect(!payload.series.isEmpty)
         for series in payload.series {
             for y in series.y {
                 // Y is always displayed in mV: yValue 1.5 (V) -> 1500.0 (mV).

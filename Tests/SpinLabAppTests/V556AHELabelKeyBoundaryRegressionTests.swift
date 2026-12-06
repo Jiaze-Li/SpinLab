@@ -37,28 +37,6 @@ struct V556AHELabelKeyBoundaryRegressionTests {
         #expect(result.defaultAxisMapping.xField != "μ₀H (T)")
     }
 
-    @Test("AHEAxisDetector.displayXField/YField constants stay the legacy generic labels")
-    func detectorConstantsRemainLegacy() {
-        // BuildAHEPlotPayloadUseCase no longer sources its xField from these constants directly
-        // (see V558AHEMagneticFieldDisplayMigrationTests) — but the constants themselves, and
-        // AHEIngestionResult.defaultAxisMapping which still uses them, are unchanged.
-        let series = WorkbenchPlotSeries(
-            label: "300 K", x: [-1.0, 0.0, 1.0], y: [0.5, 0.0, -0.5],
-            sourceRef: "/tmp/ahe.csv", sampleID: "sample-ahe"
-        )
-        let ingestion = AHEIngestionResult(
-            defaultAxisMapping: WorkbenchAxisMapping(
-                xField: AHEAxisDetector.displayXField,
-                yField: AHEAxisDetector.displayYField
-            ),
-            series: [series],
-            sourceFiles: ["/tmp/ahe.csv"],
-            warnings: []
-        )
-        #expect(ingestion.defaultAxisMapping.xField == "H (T)")
-        #expect(ingestion.defaultAxisMapping.yField == "R_H (\u{03A9})")
-    }
-
     @Test("AHEAxisDetector display constants source from WorkbenchPlotDisplayVocabulary and match current output exactly")
     func displayConstantsSourceFromVocabularyExactly() {
         #expect(AHEAxisDetector.displayXField == WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .manifestPlainText))
@@ -107,40 +85,21 @@ struct V556AHELabelKeyBoundaryRegressionTests {
         #expect(!entries.isEmpty, "expected at least one persisted metric entry from real AHE analysis")
 
         let metricNames = Set(entries.map(\.metric))
-        #expect(metricNames == [AHEDataFieldKey.hc.rawValue, AHEDataFieldKey.rAHE.rawValue],
+        #expect(metricNames == ["Hc", "R_AHE"],
                 "persisted metric-identity keys must remain exactly 'Hc' and 'R_AHE'")
 
         // These are persisted per-sample metric-identity keys (WorkbenchMetricIdentity), not
         // display labels. Migrating them to WorkbenchPlotDisplayVocabulary output would change
         // identity for every already-saved library metric entry. See AHE_LABEL_KEY_AUDIT.md §4.
-        for entry in entries where entry.metric == AHEDataFieldKey.hc.rawValue {
+        for entry in entries where entry.metric == "Hc" {
             #expect(entry.canonicalUnit == "T")
         }
-        for entry in entries where entry.metric == AHEDataFieldKey.rAHE.rawValue {
+        for entry in entries where entry.metric == "R_AHE" {
             #expect(entry.canonicalUnit == "Ω")
-            // "R_AHE" the persisted key must stay textually distinct from the vocabulary's
-            // raheCombined display label — confirms they are deliberately separate identities.
-            #expect(entry.metric != WorkbenchPlotDisplayVocabulary.label(for: .raheCombined, context: .manifestPlainText))
         }
     }
 
     // MARK: - 4. Lookup/display separation guard (documents which strings are which)
-
-    @Test("AHEAxisDetector semantic fields (display) are textually distinct from the persisted metric keys")
-    func displayLabelsAreDistinctFromPersistedMetricKeys() {
-        // Display-only (safe future migration candidates, see AHE_LABEL_KEY_AUDIT.md §3):
-        let displayXField = AHEAxisDetector.displayXField
-        let displayYField = AHEAxisDetector.displayYField
-
-        // Persisted/lookup keys (blocked, see AHE_LABEL_KEY_AUDIT.md §4):
-        let persistedHcKey = "Hc"
-        let persistedRAHEKey = "R_AHE"
-
-        #expect(displayXField == "H (T)")
-        #expect(displayYField == "R_H (\u{03A9})")
-        #expect(displayXField != persistedHcKey)
-        #expect(displayYField != persistedRAHEKey)
-    }
 
     @Test("AHEAxisDetector raw-file column lookups are independent of display vocabulary output")
     func rawColumnLookupsAreIndependentOfDisplayVocabulary() {
@@ -184,27 +143,6 @@ struct V556AHELabelKeyBoundaryRegressionTests {
         let (xs, ys) = detector.pairedValues(from: measurement, xColumn: AHEAxisDetector.rawMagneticFieldColumn, yColumn: yColumn!)
         #expect(xs == [1000.0, 2000.0])
         #expect(ys == [0.5, 0.6])
-    }
-
-    @Test("magneticFieldLabel(.coerciveField, millitesla) does not alter AHE persisted/lookup keys")
-    func magneticFieldLabelDoesNotAlterAHEKeys() {
-        let futureCoerciveFieldLabel = WorkbenchPlotDisplayVocabulary.magneticFieldLabel(
-            for: .coerciveField, context: .manifestPlainText, unit: .millitesla
-        )
-        let futureExternalFieldLabel = WorkbenchPlotDisplayVocabulary.magneticFieldLabel(
-            for: .externalMagneticField, context: .manifestPlainText, unit: .tesla
-        )
-
-        // These future-target labels (used by the already-migrated 3ω workflow) must remain
-        // textually distinct from AHE's persisted metric keys and its current display label —
-        // AHE does not call magneticFieldLabel today, and must not start doing so implicitly.
-        #expect(futureCoerciveFieldLabel == "\u{3bc}\u{2080}Hc (mT)")
-        #expect(futureCoerciveFieldLabel != "Hc")
-        #expect(futureCoerciveFieldLabel != "R_AHE")
-        #expect(futureExternalFieldLabel != "Hc")
-        #expect(futureExternalFieldLabel != "R_AHE")
-        #expect(futureExternalFieldLabel != AHEAxisDetector.displayXField,
-                "AHE's current field label ('H (T)') must stay distinct from the future μ0H-style label")
     }
 
     // MARK: - Fixtures

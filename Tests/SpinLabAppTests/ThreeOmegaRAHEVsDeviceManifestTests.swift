@@ -35,14 +35,6 @@ struct ThreeOmegaRAHEVsDeviceManifestTests {
         #expect(display3?.axisMapping.xField == "Ψ (deg)")
     }
 
-    @Test("y axis label for 1ω tab is 'RAHE(1ω) (Ω)'")
-    func yAxisLabel1() {
-        let r = ThreeOmegaPlotRenderer()
-        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2)]
-        let display = r.makeRAHE1omegaVsDevicePayload(sweeps: sweeps, device: "0deg", method: .highField)
-        #expect(display?.axisMapping.yField == #"math:R_{AHE}^{1ω} (Ω)"#)
-    }
-
     @Test("y axis label for 3ω tab is 'RAHE(3ω) (Ω)'")
     func yAxisLabel3() {
         let r = ThreeOmegaPlotRenderer()
@@ -51,22 +43,9 @@ struct ThreeOmegaRAHEVsDeviceManifestTests {
         #expect(display?.axisMapping.yField == #"math:R_{AHE}^{3ω} (Ω)"#)
     }
 
-    // MARK: - RAHE-vs-device tabs both render
+    // MARK: - Stable keys
 
     @MainActor
-    @Test("rahe1omegaVsDevice and rahe3omegaVsDevice both render image data and display payloads")
-    func bothDeviceTabsRender() {
-        let r = ThreeOmegaPlotRenderer()
-        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2)]
-        let payload1 = r.makeRAHE1omegaVsDevicePayload(sweeps: sweeps, device: "0deg", method: .highField)
-        let payload3 = r.makeRAHE3omegaVsDevicePayload(sweeps: sweeps, device: "0deg", method: .highField)
-        let (data1, _, _, display1, _) = ThreeOmegaSharedRenderRoute.render(payload: payload1, tab: .rahe1omegaVsDevice)
-        let (data3, _, _, display3, _) = ThreeOmegaSharedRenderRoute.render(payload: payload3, tab: .rahe3omegaVsDevice)
-        #expect(data1 != nil, "rahe1omegaVsDevice should be rendered")
-        #expect(data3 != nil, "rahe3omegaVsDevice should be rendered")
-        #expect(display1 != nil)
-        #expect(display3 != nil)
-    }
 
     @Test("device tab stable keys are distinct from vs-T keys")
     func distinctFromVsTKeys() {

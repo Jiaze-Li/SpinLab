@@ -203,7 +203,6 @@ These vocabulary cases exist for the 3ω workflow's RAHE-vs-device and Scaling L
 | `AHECopyPNGTests.swift` | PNG export rendering; fixture uses `"R_AHE (Ω)"` as a test-local yField value (not `AHEAxisDetector.displayYField`) — a pre-existing test-fixture naming quirk, not a production coupling risk, but worth noting so a future migration doesn't confuse this fixture string with the real metric key `"R_AHE"` (§4). |
 | `V413AHEMultiSeriesExtractionTests.swift` | Hc/R_AHE numeric extraction correctness; uses decoupled `"H"`/`"R"` column fixtures, unrelated to display labels. |
 | `V5111ExtractAHEMetricsUseCaseTests.swift`, `V5114AHEMetricSourceTests.swift` | Numeric extraction/provenance of Hc and R_AHE metric values — not label assertions, but adjacent to the blocked metric-key strings in §4. |
-| `V331AHEWorkspaceViewExtractionTests.swift` | View-extraction smoke test, no label assertions. |
 | `V333AHEWorkspaceStoreIsolationTests.swift` | State isolation from other workflow stores, no label assertions. |
 | `V537AHESearchSnapshotConsumptionTests.swift` | Search-snapshot consumption correctness, no label assertions. |
 

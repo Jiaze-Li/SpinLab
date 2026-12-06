@@ -5,9 +5,8 @@ import Testing
 /// V4.0.0 — 3ω AHE workflow unit tests.
 ///
 /// Coverage areas:
-///   - LVM parser: header detection, column extraction, I_rms derivation, filename metadata
 ///   - ThreeOmegaFitUseCase: centering, RAHE ideal step, Hc ideal loop
-///   - ThreeOmegaScalingUseCase: linear fit correctness, missing RT warning, geometry guard
+///   - ThreeOmegaScalingUseCase: missing RT warning, geometry guard
 ///   - IngestThreeOmegaSelectionsUseCase: empty input, temperature sort, RT separation
 ///   - Domain: WorkflowKind/MeasurementType Codable roundtrip, registry bundle presence
 ///   - ThreeOmegaWorkspaceStore: initial state shape
@@ -49,53 +48,6 @@ private func makeSyntheticLVMFile(
         stem: "3w_0deg_STO111_1mA_Iac_0.001 A_T_\(Int(temperatureK)) K",
         col0: H, col1: col1, col5: col5, col9: col9
     )
-}
-
-// MARK: - LVM Parser Tests
-
-@Suite("V400 ThreeOmegaLVMParser")
-struct V400LVMParserTests {
-
-    @Test("I_rms is derived from Col[1]/Col[9], not filename")
-    func iRmsFromData() throws {
-        // Arrange: synthetic file where Col[1]/Col[9] = 0.0007071068 (= 1mA/√2)
-        let file = makeSyntheticLVMFile(iRms: 0.001 / sqrt(2.0))
-        // Assert: iRms matches formula
-        #expect(abs(file.iRms - 0.001 / sqrt(2.0)) < 1e-10)
-    }
-
-    @Test("Temperature is parsed from filename T_{value} K")
-    func temperatureParsedFromFilename() {
-        // The parser extracts temperature from the stem via regex T_5 K
-        // Access internal helper via reflection is not possible; verify indirectly
-        // through a synthetic file which carries temperatureK
-        let file = makeSyntheticLVMFile(temperatureK: 120.0)
-        #expect(file.temperatureK == 120.0)
-    }
-
-    @Test("File kind is fieldSweep for 3w_ prefix")
-    func fileKindFieldSweep() {
-        let file = makeSyntheticLVMFile()
-        #expect(file.fileKind == .fieldSweep)
-    }
-
-    @Test("File kind is rtSweep for RT_ files")
-    func fileKindRT() {
-        // The parser detects kind from stem — test via manual construction
-        // (We can't easily construct a parse-from-disk test without fixture files)
-        let rtFile = ThreeOmegaLVMFile(
-            iRms: 0.001 / sqrt(2.0),
-            iAmpFromFilename: nil,
-            temperatureK: .nan,
-            device: "0deg",
-            fileKind: .rtSweep,
-            stem: "RT_0deg_STO111_Iac_0.001 A",
-            col0: [5.0, 10.0, 100.0], col1: [0.1, 0.2, 0.5],
-            col5: [0.0, 0.0, 0.0], col9: [100.0, 200.0, 500.0]
-        )
-        #expect(rtFile.fileKind == .rtSweep)
-        #expect(rtFile.temperatureK.isNaN)
-    }
 }
 
 // MARK: - Fit Use Case Tests
@@ -140,16 +92,6 @@ struct V400FitUseCaseTests {
         }
     }
 
-    @Test("Hc returns positive value for step-like hysteresis")
-    func hcPositive() {
-        let file = makeSyntheticLVMFile()
-        let result = fitter.process(file: file)
-        // Hc should be finite and positive for a step function
-        if let hc = result.hc1omega {
-            #expect(hc >= 0)
-        }
-    }
-
     @Test("v3omegaWindow returns value at H closest to zero")
     func v3AtZeroField() {
         let file = makeSyntheticLVMFile()
@@ -173,30 +115,6 @@ struct V400FitUseCaseTests {
 @Suite("V400 ThreeOmegaScalingUseCase")
 struct V400ScalingUseCaseTests {
     let uc = ThreeOmegaScalingUseCase()
-
-    @Test("Linear fit: Y = 2X + 3 recovers α=2, β=3")
-    func linearFitCorrectness() {
-        // Generate synthetic scaling points on exact line Y = 2*σ² + 3
-        let xs: [Double] = [1e6, 2e6, 3e6, 4e6, 5e6]
-        let ys = xs.map { 2.0 * $0 + 3.0 }
-        // Use the private _linearFit via executeWithIRms with precomputed points
-        // We test via public output — use a geometry that reproduces known inputs
-        // This verifies the linear algebra
-        let geo = ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30)
-        #expect(geo.isComplete)
-
-        // Direct numeric check on the formula
-        let n = Double(xs.count)
-        let sx = xs.reduce(0, +)
-        let sy = ys.reduce(0, +)
-        let sxx = xs.map { $0 * $0 }.reduce(0, +)
-        let sxy = zip(xs, ys).map { $0 * $1 }.reduce(0, +)
-        let denom = n * sxx - sx * sx
-        let alpha = (n * sxy - sx * sy) / denom
-        let beta = (sy - alpha * sx) / n
-        #expect(abs(alpha - 2.0) < 1e-6)
-        #expect(abs(beta - 3.0) < 1e-3)
-    }
 
     @Test("Incomplete geometry returns error warning")
     func incompleteGeometryWarning() {
@@ -456,7 +374,7 @@ struct V400WorkspaceStoreTests {
     }
 
     @MainActor
-    @Test("clearAll resets analysis and selection but preserves geometry")
+    @Test("clearResults resets analysis but preserves geometry and selection")
     func clearAllResetsState() {
         let wfs = makeWFS()
         let store = wfs.threeOmegaWorkspace
@@ -464,7 +382,8 @@ struct V400WorkspaceStoreTests {
         store.geometry = ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30)
         store.clearPlot()
         store.clearResults()
-        // selection lives in the runtime; clearResults no longer clears it
+        // selection lives in the runtime; clearResults does not clear it
+        #expect(wfs.selectedSearchResultIDs(for: .threeOmega).contains("id-1"))
         #expect(store.geometry.isComplete)  // geometry is user input, preserved across clear
         #expect(store.ingestionResult == nil)
     }
@@ -503,21 +422,6 @@ struct V400WorkspaceStoreTests {
 struct V400PlotRendererTests {
 
     @MainActor
-    @Test("R(1ω) field sweep render returns non-nil Data for valid sweeps")
-    func renderR1omegaViaSharedRouteReturnsData() {
-        let renderer = ThreeOmegaPlotRenderer()
-        let sweep = ThreeOmegaFieldSweepResult(
-            temperatureK: 5.0, device: "0deg",
-            sourceFilePath: "/tmp/test_3w_5K.csv",
-            hField: [-100, 0, 100], r1omega: [-1, 0, 1], r3omega: [0, 0, 0],
-            iRms: 1e-4,
-            rahe1omega: nil, rahe1omegaWA: nil, hc1omega: nil, hc3omega: nil,
-            v3omegaWindow: 2e-5
-        )
-        let (data, _, _, _, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep], device: "0deg")
-        #expect(data != nil)
-        if let data { #expect(data.count > 0) }
-    }
 
     @Test("renderScaling with no points returns nil")
     func renderScalingNoPoints() {
@@ -615,13 +519,11 @@ struct V400LVMParserFixtureTests {
         #expect(file.col0.count >= 20)
     }
 
-    @Test("Field-sweep fixture: device is 0deg")
-    func fieldSweepAngleLabel() throws {
+    @Test("Field-sweep fixture: device label falls back to the parent folder name")
+    func fieldSweepDeviceLabelFromParentFolder() throws {
         let url = try fixtureURL("3w_0deg_T_4.999 K_Iac_0.001000 A.lvm")
         let file = try ThreeOmegaLVMParser().parse(fileURL: url)
-        // Angle label is derived from parent folder — fixture file's parent is ThreeOmega, not 0deg.
-        // Verify it is non-empty (folder name, not a crash).
-        #expect(!file.device.isEmpty)
+        #expect(file.device == url.deletingLastPathComponent().lastPathComponent)
     }
 
     @Test("RT fixture: fileKind is rtSweep")

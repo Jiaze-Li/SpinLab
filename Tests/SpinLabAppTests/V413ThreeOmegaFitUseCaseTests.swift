@@ -130,13 +130,6 @@ struct V413ThreeOmegaFitUseCaseTests {
 
     // MARK: - V3ω window-average extraction
 
-    @Test("process produces non-NaN v3omegaWindow for clean hysteresis")
-    func v3omegaWindowBasic() {
-        let file = makeFieldSweepFile()
-        let result = ThreeOmegaFitUseCase().process(file: file)
-        #expect(!result.v3omegaWindow.isNaN)
-    }
-
     @Test("v3omegaWindow equals (V_desc − V_asc) / 2 near H=0")
     func v3omegaWindowValue() {
         // Set rahe3=0 so col5 = pure bias (no R³ω step contribution in the window).
@@ -181,13 +174,6 @@ struct V413ThreeOmegaFitUseCaseTests {
 
     // MARK: - RAHE extraction
 
-    @Test("rahe1omega is extracted for clean step-function hysteresis")
-    func rahe1omegaNonNil() {
-        let file = makeFieldSweepFile(rahe: 0.5, hc: 5000)
-        let result = ThreeOmegaFitUseCase().process(file: file)
-        #expect(result.rahe1omega != nil)
-    }
-
     @Test("rahe1omega value is close to input amplitude")
     func rahe1omegaValue() {
         let amplitude = 0.5
@@ -217,13 +203,6 @@ struct V413ThreeOmegaFitUseCaseTests {
 
     // MARK: - Hc zero-crossing extraction
 
-    @Test("hc1omega is extracted for clean hysteresis")
-    func hc1omegaNonNil() {
-        let file = makeFieldSweepFile(hc: 5000)
-        let result = ThreeOmegaFitUseCase().process(file: file)
-        #expect(result.hc1omega != nil)
-    }
-
     @Test("hc1omega is positive and within field range")
     func hc1omegaValue() {
         let file = makeFieldSweepFile(rahe: 0.5, hc: 5000, nHalf: 200)
@@ -233,13 +212,6 @@ struct V413ThreeOmegaFitUseCaseTests {
         }
         #expect(hc > 0, "hc1omega should be positive")
         #expect(hc < 1.0, "hc1omega should be within field range (hMax = 10000 Oe = 1.0 T)")
-    }
-
-    @Test("hc3omega is extracted for R³ω signal")
-    func hc3omegaNonNil() {
-        let file = makeFieldSweepFile(hc3: 3000)
-        let result = ThreeOmegaFitUseCase().process(file: file)
-        #expect(result.hc3omega != nil)
     }
 
     @Test("hc3omega is positive and within field range")
