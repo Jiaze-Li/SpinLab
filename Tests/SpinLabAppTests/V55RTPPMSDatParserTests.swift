@@ -85,6 +85,24 @@ struct V55RTPPMSDatParserTests {
         #expect(result.warnings.isEmpty)
     }
 
+    @Test("ch2 extracts Bridge 2 Resistance (Ohms)")
+    func ch2ExtractsBridge2Resistance() throws {
+        let url = writeTempDat(makePPMSDatContent())
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let result = try parser.parse(fileURL: url, bridgeIndex: 2)
+        #expect(result.rxx == [201.5, 210.2, 195.1])
+    }
+
+    @Test("ch3 extracts Bridge 3 Resistance (Ohms)")
+    func ch3ExtractsBridge3Resistance() throws {
+        let url = writeTempDat(makePPMSDatContent())
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let result = try parser.parse(fileURL: url, bridgeIndex: 3)
+        #expect(result.rxx == [301.5, 310.2, 295.1])
+    }
+
     @Test("Phase 4a: Resistivity-only file is rejected, not silently accepted as Resistance")
     func resistivityOnlyFileRejected() throws {
         let content = """
