@@ -178,7 +178,7 @@ struct V541LibraryRegistryFallbackRemovalTests {
         }
     }
 
-    @Test("substrateConfig() with no sample_identification.json returns nil — no fallback substrate")
+    @Test("A minimal Rules Book has no substrate materials — no fallback substrate is injected")
     func substrateConfigNilWhenAbsent() throws {
         try withTempRulesBook { _, provider in
             // The minimal book has no substrate materials; none may appear from a fallback.
