@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:21:39.131Z",
+  "updatedAt": "2026-12-06T14:21:55.881Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
@@ -19,7 +19,14 @@
         "message": "docs: scope remaining C4.2 test cleanup with consistent thresholds"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 299,
+      "state": "open",
+      "title": "test: complete remaining Swift test cleanup (C4.2)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/299",
+      "merged": false,
+      "updatedAt": "2026-12-06T14:21:45Z"
+    },
     "completed": null,
     "outcome": null
   }
