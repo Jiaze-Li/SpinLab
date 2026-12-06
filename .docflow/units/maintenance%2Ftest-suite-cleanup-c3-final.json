@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-06T09:37:09.010Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-c3-final",
+    "branch": "maintenance/test-suite-cleanup-c3-final",
+    "title": "maintenance/test-suite-cleanup-c3-final",
+    "task": "Development branch: maintenance/test-suite-cleanup-c3-final",
+    "started": "2026-12-06T17:36:57+08:00",
+    "status": "In progress",
+    "current": "docs: scope final C3.5 and C3.6 test cleanup batch",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6c54ebfa365c264b773fc5c50a1ff618b4b9aaa1",
+        "branch": "maintenance/test-suite-cleanup-c3-final",
+        "timestamp": "2026-12-06T17:36:57+08:00",
+        "message": "docs: scope final C3.5 and C3.6 test cleanup batch"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
