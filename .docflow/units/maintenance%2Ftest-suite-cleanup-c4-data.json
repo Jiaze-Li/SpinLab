@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T13:29:52.043Z",
+  "updatedAt": "2026-12-06T13:29:57.892Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-data",
     "branch": "maintenance/test-suite-cleanup-c4-data",
@@ -46,7 +46,7 @@
       "title": "test: review remaining Library, Registry and import tests (C4.1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/298",
       "merged": false,
-      "updatedAt": "2026-12-06T10:41:11Z"
+      "updatedAt": "2026-12-06T13:29:44Z"
     },
     "completed": null,
     "outcome": null
