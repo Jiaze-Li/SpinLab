@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T13:47:22.262Z",
+  "updatedAt": "2026-12-06T14:22:25.018Z",
   "task": {
     "id": "implementation/task11-p3-ahe-semantic-workflow",
     "branch": "implementation/task11-p3-ahe-semantic-workflow",
@@ -8,7 +8,7 @@
     "task": "Development branch: implementation/task11-p3-ahe-semantic-workflow",
     "started": "2026-12-06T18:05:53+08:00",
     "status": "In progress",
-    "current": "Use live resolved conditions in AHE plot titles and record real-copy parity",
+    "current": "Derive AHE condition snapshot from surviving series and await rerender in test",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-06T21:41:56+08:00",
         "text": "Update WP1 and P2a test expectations for enabled AHE mapping"
+      },
+      {
+        "at": "2026-12-06T22:18:22+08:00",
+        "text": "Use live resolved conditions in AHE plot titles and record real-copy parity"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "implementation/task11-p3-ahe-semantic-workflow",
         "timestamp": "2026-12-06T21:41:56+08:00",
         "message": "Use live resolved conditions in AHE plot titles and record real-copy parity"
+      },
+      {
+        "sha": "7db8808e5da51e3709198116244c29ce912c9dc5",
+        "branch": "implementation/task11-p3-ahe-semantic-workflow",
+        "timestamp": "2026-12-06T22:18:22+08:00",
+        "message": "Derive AHE condition snapshot from surviving series and await rerender in test"
       }
     ],
     "pr": {
