@@ -39,7 +39,7 @@ struct WP4AHEStoreFlowTests {
     @Test("Analyze → New Plot → Replace → reopen with the display state kept → Result offer bound to the Dataset")
     func fullFlow() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }
-        let stored = try W.store(e.base, uid: e.s.uidA, channels: ["ch1", "ch2"])
+        let stored = try E.storeAHE(e, uid: e.s.uidA, channels: ["ch1", "ch2"])
         let hit = try E.hit(e, datasetID: stored.datasetIDs[0])
         let store = AHEWorkspaceStore(workflowID: "ahe")
         store.lastLibraryRootPath = e.s.root.path
@@ -105,8 +105,8 @@ struct WP4AHEStoreFlowTests {
     @Test("One curve per Sample offers Hc and R_AHE bound to the Sample UID, Dataset and revision; another Sample's Dataset drops the open target")
     func resultOfferAndTargetDrop() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }
-        let a = try W.store(e.base, uid: e.s.uidA, channels: ["ch1"])
-        let b = try W.store(e.base, uid: e.s.uidB, channels: ["ch2"], conditions: ["temperature": "20K"])
+        let a = try E.storeAHE(e, uid: e.s.uidA, channels: ["ch1"])
+        let b = try E.storeAHE(e, uid: e.s.uidB, channels: ["ch2"], conditions: ["temperature": "20K"])
         let hitA = try E.hit(e, datasetID: a.datasetIDs[0]), hitB = try E.hit(e, datasetID: b.datasetIDs[0])
         let store = AHEWorkspaceStore(workflowID: "ahe")
         store.lastLibraryRootPath = e.s.root.path
@@ -128,6 +128,9 @@ struct WP4AHEStoreFlowTests {
     @Test("A Sample without confirmed channels is skipped with an explanation; it never defaults to ch1")
     func unconfirmedChannelsSkipped() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
         let u = try W.store(e.base, uid: e.s.uidA, channels: nil)
         let hit = try E.hit(e, datasetID: u.datasetIDs[0])
         let store = AHEWorkspaceStore(workflowID: "ahe")
