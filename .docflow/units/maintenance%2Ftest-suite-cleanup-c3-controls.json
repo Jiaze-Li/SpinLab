@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T09:08:31.155Z",
+  "updatedAt": "2026-12-06T09:16:16.693Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-controls",
     "branch": "maintenance/test-suite-cleanup-c3-controls",
     "title": "maintenance/test-suite-cleanup-c3-controls",
     "task": "Development branch: maintenance/test-suite-cleanup-c3-controls",
     "started": "2026-12-06T16:48:13+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Trim duplicate and tautological plot-controls tests (C3.3)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 294,
-      "state": "open",
+      "state": "closed",
       "title": "test: consolidate shared plot controls and appearance coverage (C3.3)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/294",
-      "merged": false,
-      "updatedAt": "2026-12-06T09:08:22Z"
+      "merged": true,
+      "mergedAt": "2026-12-06T09:15:58Z",
+      "closedAt": "2026-12-06T09:15:58Z",
+      "updatedAt": "2026-12-06T09:15:58Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-06T09:15:58Z",
+    "outcome": "Merged"
   }
 }
