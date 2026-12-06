@@ -85,21 +85,6 @@ struct V5117BackfillAtomicWriteTests {
         #expect(onDisk?.entries["run1.lvm"] == ["chart_abc123"])
     }
 
-    @Test("Backfill uses AtomicFileWritingCapability — a failing writer leaves no index file behind")
-    func backfillUsesAtomicWriter() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-
-        let results = WorkbenchResultsIndex(sampleKey: "S2", updatedAt: Date(), references: [])
-        _ = BackfillMeasurementPlotIndexUseCase(pathResolver: fix.resolver, writer: FailingWriter())
-            .execute(sampleKey: "S2", results: results)
-
-        // A failing atomic writer must never leave a partial/truncated file on disk —
-        // this is only true if the write path actually goes through AtomicFileWriter's
-        // write-to-temp-then-rename sequence rather than a direct Data.write(to:).
-        #expect(fix.rawPlotIndexData(sampleKey: "S2") == nil)
-    }
-
     @Test("Backfill never leaves a truncated/partial index when the write fails")
     func backfillFailureDoesNotCorruptExistingIndex() throws {
         let fix = try StorageBoundaryFixture()

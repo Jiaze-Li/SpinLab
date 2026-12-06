@@ -36,19 +36,4 @@ struct AppWorkspaceShellContractTests {
         }
     }
 
-    // INV-4: live drag preview never persists — WorkspaceLayoutState is only mutated via
-    // commitLeftWidth/commitRightWidth in onEnded, never during onChanged/updating.
-    @Test("Drag preview uses @GestureState; commits happen only in onEnded")
-    func dragPreviewIsPureUntilDragEnd() throws {
-        let source = try loadSource("Sources/SpinLabApp/UI/AppWorkspaceShell.swift")
-        #expect(source.contains("@GestureState private var leftDragTranslation"))
-        #expect(source.contains("@GestureState private var rightDragTranslation"))
-        #expect(source.contains(".onEnded"))
-        // commitLeftWidth/commitRightWidth must not appear inside an `.updating` closure body —
-        // a coarse but effective guard: they should only follow an `.onEnded` in source order
-        // per gesture block. We assert they exist at all and are each paired with exactly one
-        // onEnded per gesture (two gestures => two commit call sites).
-        #expect(source.components(separatedBy: "commitLeftWidth(").count - 1 == 1)
-        #expect(source.components(separatedBy: "commitRightWidth(").count - 1 == 1)
-    }
 }

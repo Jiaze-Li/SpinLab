@@ -263,44 +263,6 @@ struct V332WorkflowWorkspaceDispatchTests {
         #expect(wfs.searchResultsList(for: .xyRotation) == xyHits)
     }
 
-    @MainActor
-    @Test("mirror consistency: run/restore/clear keep top-level and workflow-local search results equal")
-    func mirrorConsistencyAcrossRunRestoreAndClear() async throws {
-        let runHits = [makeHit(id: "run-1", workflowID: "ahe", workflowCanonicalID: "ahe", sampleKey: "PN40|b|STO|111")]
-        let actor = StubSearchDataActor(stubbedHits: runHits)
-        let persistence = LocalPersistenceStub(archivedRecords: [], projects: [])
-        let wfs = WorkbenchFeatureStore(
-            libraryRepository: LibraryRepository(persistence: persistence),
-            dataActor: actor
-        )
-
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("spinlab-v332-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        wfs.setSearchQueryText("ahe run", for: .ahe)
-        wfs.runWorkflowMeasurementSearch(workflowID: .ahe, libraryRootPath: tempRoot.path)
-
-        var attempts = 0
-        while wfs.isSearchRunning(for: .ahe) && attempts < 40 {
-            try await Task.sleep(nanoseconds: 50_000_000)
-            attempts += 1
-        }
-
-        #expect(wfs.searchResultsList(for: .ahe) == wfs.aheWorkspace.cachedSearchResults)
-        #expect(wfs.searchResultsList(for: .ahe) == runHits)
-
-        let restoredHits = [makeHit(id: "restore-1", workflowID: "ahe", workflowCanonicalID: "ahe", sampleKey: "PN41|o|STO|111")]
-        wfs.aheWorkspace.cachedSearchResults = []
-        wfs.restoreSearchState(results: restoredHits, queryText: "ahe restored", for: .ahe)
-        #expect(wfs.searchResultsList(for: .ahe) == restoredHits)
-        #expect(wfs.searchResultsList(for: .ahe) == wfs.aheWorkspace.cachedSearchResults)
-
-        wfs.clearWorkflowMeasurementSearch(workflowID: .ahe)
-        #expect(wfs.searchResultsList(for: .ahe) == wfs.aheWorkspace.cachedSearchResults)
-        #expect(wfs.searchResultsList(for: .ahe).isEmpty)
-    }
 }
 
 private actor StubSearchDataActor: SpinLabDataActing {

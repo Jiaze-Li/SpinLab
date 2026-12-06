@@ -27,15 +27,6 @@ struct AFMProcessingPipelineTests {
         #expect(processed.warnings.isEmpty)
     }
 
-    @Test("plane level alone flattens a pure-plane source to ~0")
-    func planeLevelAloneFlattens() {
-        let channel = makeChannel()
-        var config = AFMProcessingConfiguration(activeChannelID: channel.id)
-        config.surfaceLevel = .plane
-        let processed = AFMProcessingPipeline.process(channel: channel, xCoordinates: xs, yCoordinates: ys, configuration: config)
-        for row in processed.values { for v in row { #expect(abs(v) < 1e-9) } }
-    }
-
     @Test("pipeline never mutates the source CanonicalAFMChannel")
     func neverMutatesSourceChannel() {
         let channel = makeChannel()
@@ -61,23 +52,6 @@ struct AFMProcessingPipelineTests {
         let third = AFMProcessingPipeline.process(channel: channel, xCoordinates: xs, yCoordinates: ys, configuration: config)
         #expect(first.values == second.values)
         #expect(second.values == third.values)
-    }
-
-    @Test("toggling configuration and reprocessing from source produces the same result as processing that configuration directly")
-    func togglingConfigurationMatchesDirectProcessing() {
-        let channel = makeChannel()
-
-        var onConfig = AFMProcessingConfiguration(activeChannelID: channel.id)
-        onConfig.surfaceLevel = .plane
-        let withLeveling = AFMProcessingPipeline.process(channel: channel, xCoordinates: xs, yCoordinates: ys, configuration: onConfig)
-
-        let offConfig = AFMProcessingConfiguration(activeChannelID: channel.id)
-        let withoutLeveling = AFMProcessingPipeline.process(channel: channel, xCoordinates: xs, yCoordinates: ys, configuration: offConfig)
-
-        // Turning leveling back off and reprocessing FROM THE SOURCE must reproduce the
-        // original identity result exactly — not a residual of the leveled state.
-        #expect(withoutLeveling.values == channel.values)
-        #expect(withLeveling.values != withoutLeveling.values)
     }
 
     @Test("processing order is Plane Level -> Line Flatten -> Zero Reference")

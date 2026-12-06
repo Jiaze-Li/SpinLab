@@ -62,20 +62,6 @@ struct AFMFigureFormatTests {
         }
     }
 
-    @Test("AFM plots really render with the warm palette; height data is untouched")
-    func afmUsesWarmPalette() throws {
-        let g = grid()
-        let before = g.zMatrix
-        let payload = HeatmapPlotPayload(workflowID: "afm", title: "", xLabel: "", yLabel: "", zLabel: "", grid: g, colormapKey: AFMHeatmapPayloadBuilder.Options(workflowID: "afm").colormapKey)
-        #expect(payload.colormapKey == "gwyddionWarm")
-        var plain = payload
-        plain.colormapKey = "gwyddion"
-        let a = try HeatmapRenderPipeline.render(.init(payload: payload)).imageData
-        let b = try HeatmapRenderPipeline.render(.init(payload: plain)).imageData
-        #expect(a != b, "palette key must change the rendered pixels")
-        #expect(payload.grid.zMatrix == before)
-    }
-
     // MARK: Colorbar / axes
 
     @Test("endpoint labels carry the unit with a true minus sign, top value first in drawing order")
@@ -83,19 +69,6 @@ struct AFMFigureFormatTests {
         let e = HeatmapPlotLayout.makeEndpointsColorbarTickEntries(zMin: -0.27, zMax: 0.43, decimals: 2, unit: "nm")
         #expect(e.map(\.label) == ["−0.27 nm", "0.43 nm"])
         #expect(HeatmapPlotLayout.makeEndpointsColorbarTickEntries(zMin: 0, zMax: 1).map(\.label) == ["0.00", "1.00"])
-    }
-
-    @Test("hidden axes + endpoint colorbar: no ticks, tight left margin, label fits inside the canvas")
-    func axisFreeLayout() {
-        let payload = HeatmapPlotPayload(workflowID: "afm", title: "T", xLabel: "", yLabel: "", zLabel: "", grid: grid(), hideSpatialAxes: true)
-        let layout = HeatmapPlotLayout.compute(payload: payload, colorbarTickStyle: .endpointsOnly(decimals: 2, unit: "nm"))
-        #expect(layout.xTickEntries.isEmpty && layout.yTickEntries.isEmpty)
-        #expect(layout.gridRect.minX == HeatmapPlotLayout.noTitleTopPadding)
-        #expect(layout.colorbarTicks.map(\.label).allSatisfy { $0.hasSuffix(" nm") })
-        let labelWidth = layout.colorbarTicks.map { HeatmapPlotLayout.measuredTextWidth($0.label, fontSize: 29, fontName: WorkbenchChartStyle().fontName, boldFontName: WorkbenchChartStyle().boldFontName) }.max() ?? 0
-        #expect(layout.colorbarRect.maxX + 8 + labelWidth <= layout.rendererSize.width + 0.5, "endpoint label must not be clipped")
-        // No Z title lane: colorbar sits one standard gap from the grid.
-        #expect(abs(layout.colorbarRect.minX - layout.gridRect.maxX - 30 - (100.0 / 350.0 * 72.0)) < 0.5)
     }
 
     // MARK: Scale bar

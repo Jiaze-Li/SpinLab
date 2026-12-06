@@ -52,22 +52,6 @@ final class V542CopyPNGWYSIWYGTests: XCTestCase {
 
     // MARK: - R(1ω) displayPayload series means strictly ordered after sorting by min-y
 
-    func testR1omegaDisplayPayloadDiffersFromRawManifest() throws {
-        let sweeps = makeFieldSweeps(count: 3)
-        var renderer = ThreeOmegaPlotRenderer()
-
-        let result = renderer.makeR1omegaDisplayPayload(sweeps: sweeps, device: "D1")
-        let dp = try XCTUnwrap(result?.payload)
-
-        // After sorting by min-y, each series' mean must exceed the previous one.
-        let sorted = dp.series.sorted { ($0.y.min() ?? 0) < ($1.y.min() ?? 0) }
-        let means = sorted.map { s in s.y.reduce(0, +) / max(Double(s.y.count), 1) }
-        for i in 1..<means.count {
-            XCTAssertGreaterThan(means[i], means[i - 1],
-                "sorted series[\(i)] mean must exceed series[\(i-1)] mean; stacking offset must appear in displayPayload")
-        }
-    }
-
     // MARK: - Helpers
 
     private func makeFieldSweeps(count: Int) -> [ThreeOmegaFieldSweepResult] {

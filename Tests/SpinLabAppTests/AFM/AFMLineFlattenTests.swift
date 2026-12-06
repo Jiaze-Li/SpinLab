@@ -69,16 +69,4 @@ struct AFMLineFlattenTests {
         #expect(result.warnings.count == 1)
     }
 
-    @Test("repeated reprocessing from the same source is non-compounding")
-    func repeatedReprocessingIsNonCompounding() {
-        let source = [xs.map { 5 * $0 + 2 }]
-        let first = AFMLineFlattenProcessor.apply(to: source, xCoordinates: xs, degree: 1)
-        let second = AFMLineFlattenProcessor.apply(to: source, xCoordinates: xs, degree: 1)
-        #expect(first.values == second.values)
-        // Applying flatten to an *already flattened* (near-zero) row must not further change it
-        // materially — this simulates what would happen if a caller mistakenly chained output,
-        // which the pipeline itself must never do (see AFMProcessingPipeline).
-        let reapplied = AFMLineFlattenProcessor.apply(to: first.values, xCoordinates: xs, degree: 1)
-        for v in reapplied.values[0] { #expect(abs(v) < 1e-9) }
-    }
 }

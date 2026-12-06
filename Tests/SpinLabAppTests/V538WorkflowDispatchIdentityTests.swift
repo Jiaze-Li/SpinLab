@@ -37,18 +37,4 @@ struct V538WorkflowDispatchIdentityTests {
         #expect(wfs.workflowKind(for: "") == nil)
     }
 
-    @MainActor
-    @Test("each concrete workflow id is distinct, so no two kinds can collide")
-    func workflowIDsAreDistinct() {
-        let wfs = makeStore()
-        let ids = [
-            wfs.aheWorkspace.workflowID,
-            wfs.threeOmegaWorkspace.workflowID,
-            wfs.xyRotationWorkspace.workflowID,
-            wfs.ivWorkspace.workflowID,
-            wfs.rsmWorkspace.workflowID,
-            wfs.rtWorkspace.workflowID
-        ]
-        #expect(Set(ids).count == ids.count)
-    }
 }

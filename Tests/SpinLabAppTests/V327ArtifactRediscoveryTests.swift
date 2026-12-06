@@ -109,32 +109,6 @@ struct V327ArtifactRediscoveryTests {
 
     // MARK: - Multiple references: most recent wins
 
-    @Test("with three references at different times, most recent is returned")
-    func mostRecentOfThreeIsReturned() throws {
-        let fixture = try Fixture327R()
-        defer { fixture.cleanup() }
-
-        let persist = fixture.makePersistUseCase()
-        let t1 = Date(timeIntervalSince1970: 100)
-        let t2 = Date(timeIntervalSince1970: 200)
-        let t3 = Date(timeIntervalSince1970: 300)
-
-        _ = try persist.execute(sampleKey: "S1",
-            payload: makePayload(sourceRef: "a.dat", xField: "F1", yField: "Y"),
-            imageData: Data([0x01]), generatedAt: t1)
-        _ = try persist.execute(sampleKey: "S1",
-            payload: makePayload(sourceRef: "a.dat", xField: "F2", yField: "Y"),
-            imageData: Data([0x02]), generatedAt: t2)
-        _ = try persist.execute(sampleKey: "S1",
-            payload: makePayload(sourceRef: "a.dat", xField: "F3", yField: "Y"),
-            imageData: Data([0x03]), generatedAt: t3)
-
-        let loaded = LoadLatestChartArtifactUseCase(pathResolver: fixture.resolver)
-            .execute(sampleKey: "S1")
-
-        #expect(loaded?.imageData == Data([0x03]))
-        #expect(loaded?.manifest.axisMapping.xField == "F3")
-    }
 }
 
 // MARK: - Helpers

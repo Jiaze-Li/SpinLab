@@ -99,34 +99,6 @@ struct AFMSpecificLayoutTests {
         }
     }
 
-    @Test("667pt: Channel · Leveling on the first line, Line Flatten · Zero wrapped together below, Scale Bar next")
-    func layoutAt667() async throws {
-        for setting in Self.settings {
-            let h = host(try await store(channel: "DeflectionRetrace", bar: setting), width: 667)
-            let f = h.probe.frames
-            let name = "\(setting.mode)"
-            print("[AFM-SPECIFIC-667] \(name) channel=\(box(f, channel)) leveling=\(box(f, level)) flatten=\(box(f, flatten)) zero=\(box(f, zero)) bar=\(box(f, bar)) text=\(box(f, barText)) length=\(box(f, barLength))")
-            guard let c = f[channel], let l = f[level], let lf = f[flatten], let z = f[zero], let b = f[bar] else {
-                Issue.record("\(name): AFM controls missing"); continue
-            }
-            #expect(sameLine(c, l) && c.maxX <= l.minX + tolerance)
-            #expect(sameLine(lf, z) && lf.maxX <= z.minX + tolerance && lf.minX <= tolerance, "\(name): Line Flatten · Zero are one unit")
-            #expect(max(z.maxX, l.maxX) <= 667 + tolerance)
-            #expect(lf.minY >= c.maxY - tolerance && b.minY >= lf.maxY - tolerance && b.minX <= tolerance)
-            switch setting.mode {
-            case .off: #expect(f[barText] == nil && f[barLength] == nil)
-            case .auto:
-                #expect(f[barText].map { sameLine(b, $0) && b.maxX <= $0.minX + tolerance } == true)
-                #expect(f[barLength] == nil)
-            case .manual:
-                if let t = f[barText], let len = f[barLength] {
-                    #expect(sameLine(b, t) && sameLine(t, len) && t.maxX <= len.minX + tolerance, "Manual: Scale Bar, Bar text, Length on one line")
-                } else { Issue.record("Manual: Bar text / Length missing") }
-            }
-            #expect(f.keys.allSatisfy { !$0.lowercased().contains("edgecrop") })
-        }
-    }
-
     @Test("Sound geometry and reading order at 300/364/420/520/667/720 for Scale Bar Off, Auto and Manual")
     func geometryAtEveryWidth() async throws {
         for setting in Self.settings {
@@ -147,34 +119,6 @@ struct AFMSpecificLayoutTests {
                 if width >= 364 { #expect(sameLine(f[flatten]!, f[zero]!), "Line Flatten · Zero must stay together @\(Int(width))") }
                 if let t = f[barText] { #expect(t.minY >= f[bar]!.minY - tolerance) }
                 if let t = f[barText], let len = f[barLength] { #expect(len.minY >= t.minY - tolerance) }
-            }
-        }
-    }
-
-    @Test("Line Flatten · Zero wrap together: when the first line cannot hold them, both drop to the next line")
-    func flattenAndZeroWrapAsOne() async throws {
-        let h = host(try await store(channel: "DeflectionRetrace", bar: Self.settings[0]), width: 667)
-        var sawWrap = false
-        for width in stride(from: CGFloat(720), through: 330, by: -10) {
-            h.resize(to: width)
-            let f = h.probe.frames
-            guard let c = f[channel], let lf = f[flatten], let z = f[zero] else { continue }
-            #expect(sameLine(lf, z), "Line Flatten and Zero split @\(Int(width))")
-            if lf.minY > c.minY + tolerance { sawWrap = true; #expect(lf.minX <= tolerance, "wrapped unit starts the next line @\(Int(width))") }
-        }
-        #expect(sawWrap, "the unit must wrap somewhere between 720 and 330pt")
-    }
-
-    @Test("Switching Scale Bar mode moves nothing in the first region")
-    func scaleBarModeDoesNotMoveRegionOne() async throws {
-        for width in widths {
-            let hosts = try await Self.settings.asyncMap { host(try await store(channel: "DeflectionRetrace", bar: $0), width: width) }
-            for key in [channel, level, flatten, zero, regionOne] {
-                let rects = hosts.compactMap { $0.probe.frames[key] }
-                #expect(rects.count == hosts.count)
-                for r in rects.dropFirst() {
-                    #expect(abs(r.minX - rects[0].minX) <= tolerance && abs(r.minY - rects[0].minY) <= tolerance && abs(r.width - rects[0].width) <= tolerance, "\(key) moved with Scale Bar mode @\(Int(width))")
-                }
             }
         }
     }

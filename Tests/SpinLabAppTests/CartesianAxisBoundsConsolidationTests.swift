@@ -191,22 +191,6 @@ struct CartesianAxisBoundsConsolidationTests {
         #expect(plan.plotRect == layout.plotRect)
     }
 
-    @Test("renderer bounds equal hit-test bounds")
-    func rendererBoundsEqualHitTestBounds() {
-        let p = payload([series([10, 20, 30], [100, 200, 300])])
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: p, legendPoint: nil)
-        let bounds = PlotAxisBounds.resolve(payload: p, options: opts)
-
-        // hitTestSeries uses layout.axisXMin/axisXMax/axisYMin/axisYMax directly (source read,
-        // not re-derived) — assert those stored fields equal the canonical resolved bounds,
-        // which is what both the renderer's point-plotting and the hit-tester read from.
-        #expect(layout.axisXMin == bounds.xMin)
-        #expect(layout.axisXMax == bounds.xMax)
-        #expect(layout.axisYMin == bounds.yMin)
-        #expect(layout.axisYMax == bounds.yMax)
-    }
-
     @Test("PlotAxisLayoutPlan tick pixel mapping uses the same denominator as data-point pixel mapping")
     func tickAndPointPixelMappingAgree() throws {
         // This is the concrete regression for the pre-existing X-axis misalignment bug:

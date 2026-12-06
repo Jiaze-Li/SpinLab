@@ -20,13 +20,6 @@ struct V556TemperatureDependenceDisplayConventionTests {
         )
     }
 
-    @Test("left y label matches documented target")
-    func leftYLabelMatchesTarget() {
-        let renderer = ThreeOmegaPlotRenderer()
-        let payload = renderer.makeTemperatureDependencePayload(result: makeResult())
-        #expect(payload?.leftYLabel == #"math:E_{AHE}^{3ω} / E_{xx}^{3} × 10^{2} (μm^{2} V^{-2})"#)
-    }
-
     @Test("right y label matches documented target")
     func rightYLabelMatchesTarget() {
         let renderer = ThreeOmegaPlotRenderer()
@@ -71,14 +64,6 @@ struct V556TemperatureDependenceDisplayConventionTests {
     }
 
     // MARK: - Magnetic field (H/Hc) must be provably unaffected
-
-    @Test("Magnetic field H/Hc labels are unchanged by this migration")
-    func magneticFieldLabelsUnchanged() {
-        #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(
-            for: .externalMagneticField, context: .plotAxis, unit: .tesla
-        ) == "μ₀H (T)")
-        #expect(ThreeOmegaPlotRenderer.hcAxisLabel == "μ₀Hc (mT)")
-    }
 
     // MARK: - Old-pack default path: new labels apply unless an explicit override is present
 

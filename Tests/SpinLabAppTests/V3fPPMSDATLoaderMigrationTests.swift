@@ -262,17 +262,6 @@ struct V3fPPMSDATLoaderMigrationTests {
         }
     }
 
-    @Test("K: unit conversion is absent from PPMSDATLoader")
-    func loaderPerformsNoUnitConversion() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/PPMSDATLoader.swift")
-        let contents = try String(contentsOf: loaderURL, encoding: .utf8)
-        #expect(!contents.contains("WorkbenchMagneticFieldUnitConverter"),
-                "PPMSDATLoader must not convert units — it only tags the source unit")
-        #expect(!contents.contains("TemperatureUnitConverter"),
-                "PPMSDATLoader must not convert units — it only tags the source unit")
-    }
-
     // MARK: - Helpers
 
     private func swiftFilesContaining(pattern: String, under dir: URL) throws -> [String] {

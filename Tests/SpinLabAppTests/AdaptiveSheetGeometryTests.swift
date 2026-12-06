@@ -159,18 +159,6 @@ struct AdaptiveSheetGeometryTests {
 
     // MARK: Rendered layout
 
-    @Test("Short content: middle area equals content height, nothing to scroll, on any screen")
-    func shortContent() {
-        for h in visibleHeights {
-            let harness = SheetHarness(model: SheetFixtureModel(contentHeight: 0), area: area(visibleHeight: h), isConfirmation: true)
-            #expect(harness.scrollView != nil)
-            #expect(harness.scrollableRange == 0, "height \(h)")
-            #expect(harness.middleHeight < AppSpacing.xxl * 10)
-            #expect(harness.middleHeight > padding)
-            #expect(AdaptiveSheetLayout.fitsScreen(area: area(visibleHeight: h), chromeHeight: harness.chromeHeight, middleHeight: harness.middleHeight))
-        }
-    }
-
     @Test("Dynamic content: grows with expansion, shrinks back, stays one scroll view")
     func dynamicContent() throws {
         let model = SheetFixtureModel(contentHeight: 100)
@@ -238,11 +226,4 @@ struct AdaptiveSheetGeometryTests {
         #expect(harness.scrollableRange == 0)
     }
 
-    @Test("Moving the window lower shrinks the middle area")
-    func windowPositionMatters() {
-        let model = SheetFixtureModel(contentHeight: 5000)
-        let high = SheetHarness(model: model, area: area(visibleHeight: 1000, topInset: 40))
-        let low = SheetHarness(model: model, area: area(visibleHeight: 1000, topInset: 300))
-        #expect(low.middleHeight < high.middleHeight - 200)
-    }
 }

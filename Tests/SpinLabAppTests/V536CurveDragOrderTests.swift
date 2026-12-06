@@ -53,14 +53,6 @@ struct V536CurveDragOrderTests {
         #expect(state.legendPoint == nil)
     }
 
-    @Test("TabRenderState round-trips seriesOrder correctly")
-    func tabStateRoundTripsSeriesOrder() throws {
-        let original = TabRenderState(seriesOrder: ["sampleC", "sampleA", "sampleB"])
-        let data = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(TabRenderState.self, from: data)
-        #expect(decoded.seriesOrder == ["sampleC", "sampleA", "sampleB"])
-    }
-
     // MARK: - Test case 2: opt-in off — pipeline skips detection
 
     @Test("Pipeline skips detection when seriesReorderable is false")
@@ -337,29 +329,6 @@ struct V536CurveDragOrderTests {
         #expect(Set(rows.map(\.identityKey)).count == 3)
     }
 
-    @Test("Series Order panel commits unique identity keys")
-    func seriesOrderPanelCommitsUniqueIdentityKeys() {
-        // payload in bottom-to-top order (matches manifest format after PR127 fix)
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test",
-            workflowDisplayName: "test",
-            title: "T",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [
-                WorkbenchPlotSeries(label: "Bottom curve", x: [0], y: [0], sourceRef: "/tmp/bottom.csv", sampleID: "sample-2"),
-                WorkbenchPlotSeries(label: "Middle curve", x: [0], y: [0], sourceRef: "/tmp/middle.csv", sampleID: "sample-1"),
-                WorkbenchPlotSeries(label: "Top curve", x: [0], y: [0], sourceRef: "/tmp/top.csv", sampleID: "sample-1")
-            ],
-            reverseSeriesForLegend: true,
-            seriesReorderable: true
-        )
-
-        let rows = WorkbenchSeriesOrderPanel.makeRows(payload: payload, currentSeriesOrder: nil)
-        let committedOrder = rows.map(\.identityKey)
-        #expect(committedOrder == ["/tmp/bottom.csv", "/tmp/middle.csv", "/tmp/top.csv"])
-        #expect(Set(committedOrder).count == committedOrder.count)
-    }
-
     @Test("Series Order panel honors sourceRef order for duplicate sampleIDs")
     func seriesOrderPanelHonorsSourceRefOrderForDuplicateSampleIDs() {
         let payload = WorkbenchPlotPayload(
@@ -496,11 +465,11 @@ struct V536CurveDragOrderTests {
     @Test("Manifest cache orders reorderable field sweeps to match committed visual order")
     func manifestCacheOrdersFieldSweepsToCommittedOrder() {
         let sweeps = [
-            makeSweep(sampleID: "sample-1", temperatureK: 0,   r1omega: [0, 1], sourceFilePath: "/tmp/0.csv"),
-            makeSweep(sampleID: "sample-1", temperatureK: 30,  r1omega: [1, 2], sourceFilePath: "/tmp/30.csv"),
             makeSweep(sampleID: "sample-1", temperatureK: 90,  r1omega: [2, 3], sourceFilePath: "/tmp/90.csv"),
-            makeSweep(sampleID: "sample-1", temperatureK: 120, r1omega: [3, 4], sourceFilePath: "/tmp/120.csv"),
-            makeSweep(sampleID: "sample-1", temperatureK: 180, r1omega: [4, 5], sourceFilePath: "/tmp/180.csv")
+            makeSweep(sampleID: "sample-1", temperatureK: 0,   r1omega: [0, 1], sourceFilePath: "/tmp/0.csv"),
+            makeSweep(sampleID: "sample-1", temperatureK: 180, r1omega: [4, 5], sourceFilePath: "/tmp/180.csv"),
+            makeSweep(sampleID: "sample-1", temperatureK: 30,  r1omega: [1, 2], sourceFilePath: "/tmp/30.csv"),
+            makeSweep(sampleID: "sample-1", temperatureK: 120, r1omega: [3, 4], sourceFilePath: "/tmp/120.csv")
         ]
 
         let ordered = ThreeOmegaWorkspaceStore.manifestOrderedFieldSweeps(

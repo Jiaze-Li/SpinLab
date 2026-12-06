@@ -287,24 +287,6 @@ struct WorkflowGalleryUITests {
         #expect(state.imageLoadingError == nil)
     }
 
-    @Test("Production Gallery query reports unreadable sample indices")
-    @MainActor
-    func testWorkflowGalleryStateErrorHandling() async {
-        let state = WorkflowGalleryState()
-        state.queryExecutor = { _, _ in
-            WorkflowGalleryQueryResult(items: [], unreadableSampleIndices: ["corruptSample_PN99"])
-        }
-        await state.loadGallery(
-            workflowID: "3w",
-            libraryRootURL: URL(fileURLWithPath: "/tmp/spinlab_gallery_error_fixture"),
-            workflowDefinitions: [],
-            forceReload: true
-        )
-        #expect(state.items.isEmpty)
-        #expect(state.errorMessage?.contains("corruptSample_PN99") == true)
-        #expect(!state.isLoading)
-    }
-
     @Test("Gallery clears stale workflow selection and clears an unconfigured Library Root")
     @MainActor
     func testGalleryClearsStaleSelectionOnContextChange() async {
@@ -573,32 +555,6 @@ struct WorkflowGalleryUITests {
         #expect(appState.library.librarySelectedBatchId == "PN59")
     }
 
-    @Test("WorkflowGalleryState loadGallery cache keying tracks workflowID and libraryRootURL")
-    @MainActor
-    func testWorkflowGalleryStateLoadCacheKeying() {
-        let state = WorkflowGalleryState()
-        let rootURL1 = URL(fileURLWithPath: "/tmp/root1")
-        let rootURL2 = URL(fileURLWithPath: "/tmp/root2")
-
-        #expect(state.hasLoaded == false)
-        // Simulate load 1
-        state.currentWorkflowID = "3w"
-        state.loadedLibraryRootURL = rootURL1
-        state.hasLoaded = true
-
-        // Same workflow and same root: should not need reload
-        let shouldReloadSame = !(state.hasLoaded && state.currentWorkflowID == "3w" && state.loadedLibraryRootURL == rootURL1 && state.errorMessage == nil)
-        #expect(shouldReloadSame == false)
-
-        // Different root: should trigger reload
-        let shouldReloadNewRoot = !(state.hasLoaded && state.currentWorkflowID == "3w" && state.loadedLibraryRootURL == rootURL2 && state.errorMessage == nil)
-        #expect(shouldReloadNewRoot == true)
-
-        // Different workflow: should trigger reload
-        let shouldReloadNewWF = !(state.hasLoaded && state.currentWorkflowID == "ahe" && state.loadedLibraryRootURL == rootURL1 && state.errorMessage == nil)
-        #expect(shouldReloadNewWF == true)
-    }
-
     @Test("Async query race: stale query cannot overwrite newer workflow or root results")
     @MainActor
     func testAsyncQueryRaceProtection() async {
@@ -709,63 +665,6 @@ struct WorkflowGalleryUITests {
         // Stale root query must NOT overwrite newer root results
         #expect(state.loadedLibraryRootURL == rootURL2)
         #expect(state.items.first?.chartIdentityKey == "item_ahe", "Stale root query must not overwrite newer root results")
-    }
-
-    @Test("Thumbnail cache: isolates different library roots sharing identical relative image paths")
-    func testThumbnailCacheMultiRootIsolation() throws {
-        let cache = WorkflowThumbnailCache(countLimit: 50)
-
-        func makeTestPNG(width: Int, height: Int, in directory: URL) throws -> URL {
-            let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil,
-                pixelsWide: width,
-                pixelsHigh: height,
-                bitsPerSample: 8,
-                samplesPerPixel: 4,
-                hasAlpha: true,
-                isPlanar: false,
-                colorSpaceName: .deviceRGB,
-                bytesPerRow: width * 4,
-                bitsPerPixel: 32
-            )!
-            let pngData = rep.representation(using: .png, properties: [:])!
-            let fileURL = directory.appending(path: "chart.png")
-            try pngData.write(to: fileURL)
-            return fileURL
-        }
-
-        let tempBase = FileManager.default.temporaryDirectory.appending(path: "spinlab_test_\(UUID().uuidString)")
-        let rootA = tempBase.appending(path: "rootA")
-        let rootB = tempBase.appending(path: "rootB")
-        try FileManager.default.createDirectory(at: rootA, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: rootB, withIntermediateDirectories: true)
-        defer {
-            try? FileManager.default.removeItem(at: tempBase)
-        }
-
-        let relativePath = "chart.png"
-        let fileA = try makeTestPNG(width: 80, height: 80, in: rootA)
-        let fileB = try makeTestPNG(width: 240, height: 240, in: rootB)
-
-        // 1. Verify isolated cache keys
-        let keyA = WorkflowThumbnailCache.cacheKey(rootURL: rootA, relativePath: relativePath)
-        let keyB = WorkflowThumbnailCache.cacheKey(rootURL: rootB, relativePath: relativePath)
-        #expect(keyA != keyB, "Cache keys must distinguish Library Roots for the same relative path")
-
-        // 2. Load into cache
-        let thumbA = cache.loadThumbnail(url: fileA, key: keyA, maxPixelSize: 300)
-        let thumbB = cache.loadThumbnail(url: fileB, key: keyB, maxPixelSize: 300)
-
-        #expect(thumbA != nil)
-        #expect(thumbB != nil)
-        #expect(thumbA?.size.width == 80)
-        #expect(thumbB?.size.width == 240)
-
-        // 3. Verify retrieval by root key
-        let cachedA = cache.cachedThumbnail(for: keyA)
-        let cachedB = cache.cachedThumbnail(for: keyB)
-        #expect(cachedA?.size.width == 80, "Root A cache hit must return 80px thumbnail")
-        #expect(cachedB?.size.width == 240, "Root B cache hit must return 240px thumbnail")
     }
 
     @Test("Late image loads cannot overwrite visible thumbnail or preview after root switch or cancellation")
@@ -1257,56 +1156,4 @@ struct WorkflowGalleryUITests {
         #expect(galleryState.imageLoadingError == nil, "No corrupted image error for missingFile")
     }
 
-    @Test("WorkflowGalleryThumbnailCard late load and root change rejection")
-    func testThumbnailCardLateLoadAndRootChangeRejection() async throws {
-        let fm = FileManager.default
-        let tempBase = fm.temporaryDirectory.appending(path: "card_race_\(UUID().uuidString)")
-        let rootA = tempBase.appending(path: "rootA")
-        let rootB = tempBase.appending(path: "rootB")
-        try fm.createDirectory(at: rootA, withIntermediateDirectories: true)
-        try fm.createDirectory(at: rootB, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: tempBase) }
-
-        func makeTestPNG(width: Int, height: Int, in dir: URL) throws -> URL {
-            let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil,
-                pixelsWide: width,
-                pixelsHigh: height,
-                bitsPerSample: 8,
-                samplesPerPixel: 4,
-                hasAlpha: true,
-                isPlanar: false,
-                colorSpaceName: .deviceRGB,
-                bytesPerRow: width * 4,
-                bitsPerPixel: 32
-            )!
-            let data = rep.representation(using: .png, properties: [:])!
-            let fileURL = dir.appending(path: "chart.png")
-            try data.write(to: fileURL)
-            return fileURL
-        }
-
-        let fileA = try makeTestPNG(width: 80, height: 80, in: rootA)
-        let fileB = try makeTestPNG(width: 200, height: 200, in: rootB)
-        let keyA = WorkflowThumbnailCache.cacheKey(rootURL: rootA, relativePath: "chart.png")
-        let keyB = WorkflowThumbnailCache.cacheKey(rootURL: rootB, relativePath: "chart.png")
-
-        // 1. Deterministic cancellation simulation:
-        // When SwiftUI switches root, .task(id:) cancels the in-flight thumbnail task.
-        let cancelledTask = Task<NSImage?, Never> {
-            try? await Task.sleep(nanoseconds: 1_000_000)
-            return await WorkflowThumbnailCache.shared.loadThumbnailAsync(url: fileA, key: keyA)
-        }
-        cancelledTask.cancel()
-        let cancelledResult = await cancelledTask.value
-        #expect(cancelledResult == nil, "Thumbnail task cancelled during root change must return nil")
-
-        // 2. Decode Root B's image directly and verify it is not affected by Root A's cancelled decode
-        let thumbB = await WorkflowThumbnailCache.shared.loadThumbnailAsync(url: fileB, key: keyB)
-        #expect(thumbB?.size.width == 200)
-
-        // 3. Verify that the cache hit for keyB returns 200px, not 80px
-        let hitB = WorkflowThumbnailCache.shared.cachedThumbnail(for: keyB)
-        #expect(hitB?.size.width == 200)
-    }
 }

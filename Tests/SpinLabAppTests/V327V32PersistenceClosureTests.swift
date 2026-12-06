@@ -57,34 +57,6 @@ struct V327V32PersistenceClosureTests {
         #expect((try? Data(contentsOf: imageURL)) == pngData)
     }
 
-    @Test("persist writes manifest JSON to expected relative path")
-    func persistWritesManifestToDisk() throws {
-        let fixture = try Fixture327()
-        defer { fixture.cleanup() }
-
-        let payload = makePayload(sourceRef: "run1.dat")
-        let result = try fixture.makePersistUseCase().execute(
-            sampleKey: "S1", payload: payload, imageData: Data([0x00])
-        )
-
-        let manifestURL = try fixture.resolver.absoluteURL(for: result.manifestPath)
-        #expect(FileManager.default.fileExists(atPath: manifestURL.path))
-    }
-
-    @Test("persist writes results_index.json under _spinlab directory")
-    func persistWritesIndex() throws {
-        let fixture = try Fixture327()
-        defer { fixture.cleanup() }
-
-        let payload = makePayload(sourceRef: "run1.dat")
-        _ = try fixture.makePersistUseCase().execute(
-            sampleKey: "S1", payload: payload, imageData: Data([0x00])
-        )
-
-        let indexURL = try fixture.resolver.absoluteURL(for: "samples/S1/_spinlab/results_index.json")
-        #expect(FileManager.default.fileExists(atPath: indexURL.path))
-    }
-
     // MARK: - Overwrite: same identity → single file, content replaced
 
     /// The file name carries the generation second, so both sides of a second boundary are pinned

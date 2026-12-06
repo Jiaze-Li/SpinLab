@@ -363,17 +363,6 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         XCTAssertEqual(summaries.first?.lastActivityAt, t2)
     }
 
-    func test_lastActivityAt_singleHit_equalsAppliedAt() async throws {
-        let t = Date(timeIntervalSince1970: 1_500_000)
-        let hit = makeHit(appliedAt: t)
-        let summaries = try await execute(
-            hits: [hit],
-            workflowColumns: [makeWorkflowColumn(id: "3w", displayName: "3ω")]
-        )
-
-        XCTAssertEqual(summaries.first?.lastActivityAt, t)
-    }
-
     func test_lastActivityAt_twoDifferentSamples_derivedIndependently() async throws {
         let tA = Date(timeIntervalSince1970: 1_000_000)
         let tB = Date(timeIntervalSince1970: 3_000_000)

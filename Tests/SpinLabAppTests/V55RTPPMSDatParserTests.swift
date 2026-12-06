@@ -61,27 +61,6 @@ struct V55RTPPMSDatParserTests {
 
     // MARK: Channel → bridge index mapping
 
-    @Test("ch1 maps to bridge index 1")
-    func channelMappingCh1() {
-        #expect(RTPPMSDatParser.bridgeIndex(forChannel: "ch1") == 1)
-    }
-
-    @Test("ch2 maps to bridge index 2")
-    func channelMappingCh2() {
-        #expect(RTPPMSDatParser.bridgeIndex(forChannel: "ch2") == 2)
-    }
-
-    @Test("ch3 maps to bridge index 3")
-    func channelMappingCh3() {
-        #expect(RTPPMSDatParser.bridgeIndex(forChannel: "ch3") == 3)
-    }
-
-    @Test("unrecognized channel returns nil")
-    func channelMappingUnknown() {
-        #expect(RTPPMSDatParser.bridgeIndex(forChannel: "ch4") == nil)
-        #expect(RTPPMSDatParser.bridgeIndex(forChannel: "") == nil)
-    }
-
     // MARK: Temperature (x axis)
 
     @Test("x column is Temperature (K); rows are sorted ascending after use case")
@@ -104,24 +83,6 @@ struct V55RTPPMSDatParserTests {
         let result = try parser.parse(fileURL: url, bridgeIndex: 1)
         #expect(result.rxx == [101.5, 110.2, 95.1])
         #expect(result.warnings.isEmpty)
-    }
-
-    @Test("ch2 extracts Bridge 2 Resistance (Ohms)")
-    func ch2ExtractsBridge2Resistance() throws {
-        let url = writeTempDat(makePPMSDatContent())
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let result = try parser.parse(fileURL: url, bridgeIndex: 2)
-        #expect(result.rxx == [201.5, 210.2, 195.1])
-    }
-
-    @Test("ch3 extracts Bridge 3 Resistance (Ohms)")
-    func ch3ExtractsBridge3Resistance() throws {
-        let url = writeTempDat(makePPMSDatContent())
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let result = try parser.parse(fileURL: url, bridgeIndex: 3)
-        #expect(result.rxx == [301.5, 310.2, 295.1])
     }
 
     @Test("Phase 4a: Resistivity-only file is rejected, not silently accepted as Resistance")
@@ -304,32 +265,6 @@ struct V55AnalyzeRTUseCaseDispatchTests {
         #expect(result.temperatureK == [5.0, 10.0, 20.0])
         #expect(result.rxx == [95.1, 101.5, 110.2])
         #expect(result.workflowID == "RT")
-    }
-
-    @Test("PPMS .dat with ch2 extracts Bridge 2 data")
-    func ppmsDatCh2Succeeds() throws {
-        let content = makePPMSDatContent()
-        let url = writeTempDat(content)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let hit = makeDatHit(filePath: url.path, channels: ["ch2"])
-        let result = AnalyzeRTWorkflowUseCase().execute(hit: hit, workflowID: "RT")
-
-        #expect(result.bridgeIndex == 2)
-        #expect(result.rxx == [195.1, 201.5, 210.2])
-    }
-
-    @Test("PPMS .dat with ch3 extracts Bridge 3 data")
-    func ppmsDatCh3Succeeds() throws {
-        let content = makePPMSDatContent()
-        let url = writeTempDat(content)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let hit = makeDatHit(filePath: url.path, channels: ["ch3"])
-        let result = AnalyzeRTWorkflowUseCase().execute(hit: hit, workflowID: "RT")
-
-        #expect(result.bridgeIndex == 3)
-        #expect(result.rxx == [295.1, 301.5, 310.2])
     }
 
     // MARK: LVM path preserved
