@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T10:06:07.150Z",
+  "updatedAt": "2026-12-06T10:11:33.847Z",
   "task": {
     "id": "implementation/task11-p3-ahe-semantic-workflow",
     "branch": "implementation/task11-p3-ahe-semantic-workflow",
@@ -8,15 +8,26 @@
     "task": "Development branch: implementation/task11-p3-ahe-semantic-workflow",
     "started": "2026-12-06T18:05:53+08:00",
     "status": "In progress",
-    "current": "docs(task11-p3): define AHE semantic alignment implementation contract",
+    "current": "docs(task11-p3): record Jack's AHE DAT transverse resistance convention",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T18:11:23+08:00",
+        "text": "docs(task11-p3): define AHE semantic alignment implementation contract"
+      }
+    ],
     "commits": [
       {
         "sha": "8f1132c413d3a25d4acdf437fb1d5b75da255b06",
         "branch": "implementation/task11-p3-ahe-semantic-workflow",
         "timestamp": "2026-12-06T18:05:53+08:00",
         "message": "docs(task11-p3): define AHE semantic alignment implementation contract"
+      },
+      {
+        "sha": "cfe26ee76118133b41a1125a5199047a97b93dfd",
+        "branch": "implementation/task11-p3-ahe-semantic-workflow",
+        "timestamp": "2026-12-06T18:11:23+08:00",
+        "message": "docs(task11-p3): record Jack's AHE DAT transverse resistance convention"
       }
     ],
     "pr": {
