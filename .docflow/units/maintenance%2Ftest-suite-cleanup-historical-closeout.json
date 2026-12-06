@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-06T14:46:50.839Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-historical-closeout",
+    "branch": "maintenance/test-suite-cleanup-historical-closeout",
+    "title": "maintenance/test-suite-cleanup-historical-closeout",
+    "task": "Development branch: maintenance/test-suite-cleanup-historical-closeout",
+    "started": "2026-12-06T22:46:41+08:00",
+    "status": "In progress",
+    "current": "docs: scope historical test cleanup and deferred coverage closeout",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e15ef5c28eb0cc55ced628ab88a9f323d2160d55",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-06T22:46:41+08:00",
+        "message": "docs: scope historical test cleanup and deferred coverage closeout"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
