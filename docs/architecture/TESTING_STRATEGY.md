@@ -103,7 +103,10 @@ Deliver owns check registration, exact-HEAD evidence and delivery gates.
    debug-build result as final HEAD evidence; valid existing evidence for the
    same effective inputs/HEAD need not be repeated). Execute the registered
    required Deliver checks on that exact HEAD—normally one full acceptance run
-   when full `swift test` is required—then push under the normal Deliver rules;
+   via `./scripts/run_full_tests.sh` (which wraps `swift test` with the external
+   hang-diagnostic watchdog `scripts/swift_test_watchdog.py` without dropping
+   tests or changing parallelism) when full `swift test` is required—then push
+   under the normal Deliver rules;
    use the resulting build for dependent checks when inputs and environment
    match. Never substitute an earlier diagnostic or baseline run for required
    final checks. Reuse registered passes only when Deliver accepts them for the
