@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T07:58:26.434Z",
+  "updatedAt": "2026-12-06T08:14:02.482Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-heatmap",
     "branch": "maintenance/test-suite-cleanup-c3-heatmap",
@@ -9,7 +9,7 @@
     "started": "2026-12-06T15:58:05+08:00",
     "status": "In progress",
     "current": "docs: scope C3.2 RSM and heatmap test cleanup",
-    "next": "",
+    "next": "Review the trimmed RSM and heatmap tests and accept the draft, or ask for the remaining merge-style cleanups",
     "history": [],
     "commits": [
       {
