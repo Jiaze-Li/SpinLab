@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T08:14:11.781Z",
+  "updatedAt": "2026-12-06T08:29:17.612Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-heatmap",
     "branch": "maintenance/test-suite-cleanup-c3-heatmap",
@@ -9,7 +9,7 @@
     "started": "2026-12-06T15:58:05+08:00",
     "status": "In progress",
     "current": "Trim duplicate RSM and heatmap tests and pin heatmap tick values (C3.2)",
-    "next": "Review the trimmed RSM and heatmap tests and accept the draft, or ask for the remaining merge-style cleanups",
+    "next": "Accept the draft test cleanup, then mark it ready for review",
     "history": [
       {
         "at": "2026-12-06T16:13:54+08:00",
