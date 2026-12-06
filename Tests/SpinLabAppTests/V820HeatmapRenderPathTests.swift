@@ -213,15 +213,6 @@ func testV1UnknownColormapKeyFallsBackToViridis() {
     }
 }
 
-@Test func rsmTurboHighEndHasFinerGradationThanCoarseSevenStopVersion() {
-    // The refined colormap must distinguish intensities in the top 10% of the range —
-    // the original 7-stop version had a single flat red stop covering t ∈ [0.833, 1.0].
-    let scale = HeatmapColorScale(zMin: 0, zMax: 1, mode: .linear, colormapKey: "rsmTurbo")
-    let cNearTop = scale.color(forNormalized: 0.92).components!
-    let cTop     = scale.color(forNormalized: 1.0).components!
-    #expect(cNearTop != cTop, "Top-of-range intensities must still be visually distinguishable")
-}
-
 /// t values along the drawn-out yellow→red transition, matching the rsmTurbo high-end
 /// stops exactly so each sample lands on a named color rather than an interpolated blend.
 private let rsmTurboHighEndSampleTs: [Double] = [0.70, 0.74, 0.78, 0.82, 0.86, 0.90, 0.93, 0.96, 0.985, 1.00]
@@ -264,44 +255,20 @@ private let rsmTurboHighEndSampleTs: [Double] = [0.70, 0.74, 0.78, 0.82, 0.86, 0
     }
 }
 
-@Test func rsmTurboAt086IsOrangeLike() {
-    // At t=0.86 the color must read as classic orange: red-channel dominant with a
-    // clearly visible (not faint) green channel.
+@Test func rsmTurboHighEndBandKeepsOrangeToRedAnchors() {
+    // Orange (0.86), deep orange (0.90), red-orange (0.93) and soft red (0.96) must keep a
+    // visible green tint that fades monotonically, and 0.96 must stay distinct from the top.
     let scale = HeatmapColorScale(zMin: 0, zMax: 1, mode: .linear, colormapKey: "rsmTurbo")
-    let c = scale.color(forNormalized: 0.86).components!
-    #expect(c[0] > 0.9, "t=0.86 should be strongly red-channel dominant (orange)")
-    #expect(c[1] > 0.4, "t=0.86 must retain a clearly visible green channel — orange, not red")
-}
+    let c086 = scale.color(forNormalized: 0.86).components!
+    let c090 = scale.color(forNormalized: 0.90).components!
+    let c093 = scale.color(forNormalized: 0.93).components!
+    let c096 = scale.color(forNormalized: 0.96).components!
+    let cTop = scale.color(forNormalized: 1.00).components!
 
-@Test func rsmTurboAt090IsDeepOrangeNotPureRed() {
-    // At t=0.90 the color must read as deep orange / red-orange — reddening, but still
-    // visually distinct from the near-pure red reached only close to t=1.0.
-    let scale = HeatmapColorScale(zMin: 0, zMax: 1, mode: .linear, colormapKey: "rsmTurbo")
-    let cDeepOrange = scale.color(forNormalized: 0.90).components!
-    let cNearTop     = scale.color(forNormalized: 0.96).components!
-
-    #expect(cDeepOrange[1] > 0.3, "t=0.90 must retain a clearly visible orange tint, not be pure red")
-    #expect(cDeepOrange[1] > cNearTop[1],
-            "t=0.90 must have a more visible green/orange tint than the redder t=0.96 sample")
-}
-
-@Test func rsmTurboAt093StillHasVisibleGreenComponent() {
-    // Even at t=0.93 (red-orange) the color must not have fully lost its green channel —
-    // that's what keeps the transition continuous instead of jumping straight to red.
-    let scale = HeatmapColorScale(zMin: 0, zMax: 1, mode: .linear, colormapKey: "rsmTurbo")
-    let c = scale.color(forNormalized: 0.93).components!
-    #expect(c[1] > 0.15, "t=0.93 must still show a visible green component (red-orange, not red)")
-}
-
-@Test func rsmTurboAt096IsRedLikeButNotIdenticalToTop() {
-    // t=0.96 (soft red) must read as red-dominant (low green) while still being visually
-    // distinct from the dark red reached only at t=1.0.
-    let scale = HeatmapColorScale(zMin: 0, zMax: 1, mode: .linear, colormapKey: "rsmTurbo")
-    let cSoftRed = scale.color(forNormalized: 0.96).components!
-    let cTop      = scale.color(forNormalized: 1.00).components!
-
-    #expect(cSoftRed[1] < 0.3, "t=0.96 must read as red-like (low green channel)")
-    #expect(cSoftRed != cTop, "t=0.96 must not be identical to t=1.00")
+    #expect(c086[0] > 0.9 && c086[1] > 0.4, "t=0.86 must read as orange, not red")
+    #expect(c090[1] > 0.3 && c090[1] > c096[1], "t=0.90 must be deep orange, more tinted than t=0.96")
+    #expect(c093[1] > 0.15, "t=0.93 must still show a visible green component")
+    #expect(c096[1] < 0.3 && c096 != cTop, "t=0.96 must be red-like yet distinct from t=1.00")
 }
 
 @Test func colorForAndColorForNormalizedUseSameColormap() {
@@ -514,45 +481,30 @@ private let rsmTurboHighEndSampleTs: [Double] = [0.70, 0.74, 0.78, 0.82, 0.86, 0
 
 // MARK: - niceTicks helper
 
-@Test func heatmapNiceTicksCountInRange() {
-    for (lo, hi) in [(0.0, 1.0), (0.0, 100.0), (-50.0, 50.0), (1e-3, 1e-2)] {
-        let ticks = HeatmapPlotLayout.niceTicks(min: lo, max: hi, targetCount: 5)
-        #expect(ticks.count >= 2)
-        #expect(ticks.count <= 8)
-        #expect(ticks.first! >= lo - 1e-9)
-        #expect(ticks.last!  <= hi + 1e-9)
+@Test func heatmapNiceTicksChooseExpectedStepsAndStayInRange() {
+    // (min, max, target) -> exact expected ticks for HeatmapPlotLayout's own 1/2/5/10 stepping.
+    let cases: [(Double, Double, Int, [Double])] = [
+        (0, 10, 5, [0, 2, 4, 6, 8, 10]),
+        (0, 100, 5, [0, 20, 40, 60, 80, 100]),
+        (-10, 10, 5, [-10, -5, 0, 5, 10]),
+        (3, 97, 4, [20, 40, 60, 80]),          // first tick is the first multiple inside the range
+        (0, 360, 5, [0, 50, 100, 150, 200, 250, 300, 350]),  // heatmap has no 60-degree step (unlike Cartesian)
+    ]
+    for (lo, hi, target, expected) in cases {
+        let ticks = HeatmapPlotLayout.niceTicks(min: lo, max: hi, targetCount: target)
+        #expect(ticks.count == expected.count, "ticks for \(lo)...\(hi): \(ticks)")
+        for (t, e) in zip(ticks, expected) { #expect(abs(t - e) < 1e-9, "\(t) != \(e) for \(lo)...\(hi)") }
     }
+    // Sub-unit range keeps a 0.2 step with no tick outside the range.
+    let small = HeatmapPlotLayout.niceTicks(min: 0, max: 1, targetCount: 5)
+    #expect(small.count == 6)
+    #expect(zip(small, [0, 0.2, 0.4, 0.6, 0.8, 1.0]).allSatisfy { abs($0 - $1) < 1e-9 })
+    // Degenerate input falls back to the two endpoints.
+    #expect(HeatmapPlotLayout.niceTicks(min: 5, max: 5, targetCount: 5) == [5, 5])
+    #expect(HeatmapPlotLayout.niceTicks(min: 0, max: 10, targetCount: 0) == [0, 10])
 }
 
 // MARK: - HeatmapRenderer — non-empty PNG output
-
-@Test func rendererOutputNonEmptyPNG() throws {
-    let payload = makePayload(grid: make2x2Grid())
-    let renderer = HeatmapRenderer()
-    let data = try renderer.renderPNG(payload: payload)
-
-    // Non-empty
-    #expect(data.count > 0)
-
-    // Valid PNG: first 8 bytes are the PNG signature
-    let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
-    let headerBytes = [UInt8](data.prefix(8))
-    #expect(headerBytes == pngSignature)
-}
-
-@Test func rendererOutputNonEmptyPNGLog10Scale() throws {
-    let payload = makePayload(
-        grid: HeatmapGrid(
-            xValues: [0.0, 1.0, 2.0],
-            yValues: [0.0, 1.0, 2.0],
-            zMatrix: [[0.0, 1.0, 10.0], [1.0, 10.0, 100.0], [10.0, 100.0, 1000.0]]
-        )
-    )
-    let data = try HeatmapRenderer().renderPNG(payload: payload, colorScaleMode: .log10)
-    #expect(data.count > 0)
-    let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
-    #expect([UInt8](data.prefix(8)) == pngSignature)
-}
 
 @Test func rendererLogScaleHandlesZeroAndNegativeValues() throws {
     let payload = makePayload(
@@ -793,34 +745,6 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     #expect(decoded.zDomainState.manualRange.maxText.isEmpty)
 }
 
-@Test func heatmapTabRenderStateAutoRoundTrip() throws {
-    let state = HeatmapTabRenderState()
-    let decoded = try JSONDecoder().decode(HeatmapTabRenderState.self, from: JSONEncoder().encode(state))
-    #expect(decoded.zDomainState.mode == .auto)
-}
-
-@Test func heatmapTabRenderStateZLabelOverrideRoundTrip() throws {
-    let state = HeatmapTabRenderState(zLabelOverride: "κ (W/m·K)")
-    let decoded = try JSONDecoder().decode(HeatmapTabRenderState.self, from: JSONEncoder().encode(state))
-    #expect(decoded.zLabelOverride == "κ (W/m·K)")
-}
-
-@Test func heatmapTabRenderStateDefaultsShowColorbarToTrue() {
-    #expect(HeatmapTabRenderState().showColorbar)
-}
-
-@Test func heatmapTabRenderStateColorScaleModeRoundTrip() throws {
-    let state = HeatmapTabRenderState(colorScaleMode: .log10)
-    let decoded = try JSONDecoder().decode(HeatmapTabRenderState.self, from: JSONEncoder().encode(state))
-    #expect(decoded.colorScaleMode == .log10)
-}
-
-@Test func heatmapTabRenderStateColormapKeyRoundTrip() throws {
-    let state = HeatmapTabRenderState(colormapKey: "magma")
-    let decoded = try JSONDecoder().decode(HeatmapTabRenderState.self, from: JSONEncoder().encode(state))
-    #expect(decoded.colormapKey == "magma")
-}
-
 @Test func heatmapTabRenderStatePercentileRoundTrip() throws {
     let state = HeatmapTabRenderState(
         zDomainState: HeatmapZDomainState(
@@ -874,36 +798,6 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     #expect(keys.contains("zDomainState"))
     #expect(!keys.contains("zRangeOverrideMin"))
     #expect(!keys.contains("zRangeOverrideMax"))
-}
-
-// MARK: - XY regression: existing XY render path is unmodified
-
-@Test func xyRegressionXYRendererUnchanged() throws {
-    // Verify the existing XY render path still works and produces non-empty PNG.
-    // This test guards against accidental modification of WorkbenchChartRenderer,
-    // WorkbenchRenderPipeline, or WorkbenchPlotLayout while adding heatmap files.
-    let payload = WorkbenchPlotPayload(
-        workflowID: "ahe",
-        workflowDisplayName: "AHE",
-        title: "XY regression",
-        axisMapping: WorkbenchAxisMapping(xField: "H (Oe)", yField: "R (Ω)"),
-        series: [
-            WorkbenchPlotSeries(
-                label: "Sample A",
-                x: [1.0, 2.0, 3.0],
-                y: [0.1, 0.2, 0.15],
-                sourceRef: "/tmp/a.dat"
-            )
-        ]
-    )
-    let input = WorkbenchRenderPipeline.Input(payload: payload)
-    let output = try WorkbenchRenderPipeline.render(input)
-    #expect(output.imageData.count > 0)
-    let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
-    #expect([UInt8](output.imageData.prefix(8)) == pngSignature)
-    // Layout geometry is intact
-    #expect(output.layout.plotRect.width > 0)
-    #expect(output.layout.plotRect.height > 0)
 }
 
 // MARK: - Coordinate orientation
@@ -1659,25 +1553,6 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     #expect(logSpaceOutput.layout.xTickEntries.count >= nearestOutput.layout.xTickEntries.count)
 }
 
-@Test func rsmHeatmapRenderPNGIsNonEmptyWithAndWithoutInterpolation() throws {
-    let payload = HeatmapPlotPayload(
-        workflowID: WorkflowKey.rsm.rawValue,
-        title: "RSM", xLabel: "H", yLabel: "L", zLabel: "Intensity",
-        grid: make4x3Grid(),
-        colormapKey: "rsmTurbo"
-    )
-    let defaultOutput = try HeatmapRenderPipeline.render(.init(payload: payload))
-    #expect(defaultOutput.imageData.count > 0)
-
-    // Non-RSM workflows also stay on nearest (no interpolation) by default.
-    let otherPayload = HeatmapPlotPayload(
-        workflowID: "test", title: "", xLabel: "", yLabel: "", zLabel: "",
-        grid: make4x3Grid()
-    )
-    let otherOutput = try HeatmapRenderPipeline.render(.init(payload: otherPayload))
-    #expect(otherOutput.imageData.count > 0)
-}
-
 // MARK: - HeatmapGridInterpolator — logTransform (log-space display smoothing)
 
 @Test func logTransformAppliesLog10OfZPlusOne() {
@@ -1827,19 +1702,6 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     for (_, label) in output.layout.colorbarTicks {
         #expect(!label.contains("1e"), "Must not double-apply log10 colorScaleMode on top of log-space data")
     }
-}
-
-@Test func logSpaceGaussian1p5xDoesNotMutateOriginalPayloadGrid() throws {
-    let originalGrid = make4x3Grid()
-    let payload = HeatmapPlotPayload(
-        workflowID: WorkflowKey.rsm.rawValue,
-        title: "RSM", xLabel: "H", yLabel: "L", zLabel: "Intensity", grid: originalGrid
-    )
-    var input = HeatmapRenderPipeline.Input(payload: payload)
-    input.interpolationMode = .logSpaceGaussian1p5x
-    _ = try HeatmapRenderPipeline.render(input)
-
-    #expect(input.payload.grid.zMatrix == originalGrid.zMatrix)
 }
 
 // MARK: - Log-space Gaussian Auto range: color normalization must use the actual

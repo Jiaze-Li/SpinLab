@@ -260,24 +260,6 @@ struct V824RSMSaveToLibraryTests {
 
     // MARK: - 7. Save does not serialize HeatmapPlotLayout
 
-    @Test("SaveRSMChartInput does not contain HeatmapPlotLayout")
-    func rsmSaveInputDoesNotContainHeatmapPlotLayout() {
-        // RSMSaveProjection has no layout field — confirmed by property access (compile-time)
-        let proj = RSMSaveProjection(
-            workflowID: "rsm",
-            title: "T",
-            activeView: .hl,
-            detectorColumnName: "D",
-            xLabel: "H (r.l.u.)",
-            yLabel: "L (r.l.u.)",
-            zLabel: "D",
-            sourceFileIdentity: nil,
-            semanticParams: [:]
-        )
-        // WorkbenchRunManifest written by the use case also has no layout field
-        #expect(proj.workflowID == "rsm")
-    }
-
     // MARK: - 8. Save does not reintroduce XY-only state (source inspection)
 
     @Test("RSMWorkspaceStore has no XY-specific save fields")

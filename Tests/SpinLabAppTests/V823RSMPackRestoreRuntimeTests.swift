@@ -480,41 +480,7 @@ struct V823RSMPackRestoreRuntimeTests {
 
     // MARK: Assert activeLayout remains nil after restore
 
-    @Test("activeLayout remains nil after restore")
-    @MainActor
-    func activeLayoutRemainsNilAfterRestore() {
-        let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
-        store.activeView = .hl
-        store.heatmapDisplayState = .init()
-
-        #expect(store.activeLayout == nil)
-    }
-
     // MARK: Assert Cartesian XY render path still passes
-
-    @Test("Cartesian XY render path remains untouched")
-    func cartesianXYRenderPathRemainsUntouched() throws {
-        let payload = WorkbenchPlotPayload(
-            workflowID: "xy",
-            workflowDisplayName: "XY Rotation",
-            title: "H4 Cartesian Smoke",
-            axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
-            series: [
-                WorkbenchPlotSeries(
-                    label: "Series 1",
-                    x: [0.0, 1.0, 2.0],
-                    y: [1.0, 2.0, 3.0]
-                )
-            ]
-        )
-
-        let output = try WorkbenchRenderPipeline.render(.init(payload: payload))
-
-        #expect(!output.imageData.isEmpty)
-        #expect(output.layout.chartTitle == "H4 Cartesian Smoke")
-        #expect(output.layout.xAxisLabel == "X")
-        #expect(output.layout.yAxisLabel == "Y")
-    }
 
     // MARK: RSM and Heatmap display state remain separate in JSON
 

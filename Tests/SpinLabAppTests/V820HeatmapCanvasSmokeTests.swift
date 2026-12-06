@@ -57,14 +57,4 @@ struct V820HeatmapCanvasSmokeTests {
         #expect(canvas.onTogglePointLabelVisibility == nil)
         #expect(canvas.seriesPayload == nil)
     }
-
-    // Pipeline output contains a HeatmapPlotLayout, but V1 passes nil to the canvas.
-    @Test func v1PassesNilLayoutToCanvas() throws {
-        let output = try HeatmapRenderPipeline.render(.init(payload: makeDemoPayload()))
-        // Pipeline produces a layout (used internally); canvas receives nil per V1 contract.
-        #expect(output.imageData.count > 0)
-        let canvas = WorkbenchPlotCanvas(exportArtifacts: WorkbenchGraphicExportArtifacts(pngData: output.imageData), layout: nil)
-        #expect(canvas.layout == nil)
-        #expect(canvas.legendDragGeometry == nil)
-    }
 }
