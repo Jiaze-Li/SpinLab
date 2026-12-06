@@ -562,14 +562,21 @@ private let rsmTurboHighEndSampleTs: [Double] = [0.70, 0.74, 0.78, 0.82, 0.86, 0
 }
 
 @Test func heatmapRenderPipelineAppliesOverrides() throws {
-    var input = HeatmapRenderPipeline.Input(payload: makePayload())
-    input.titleOverride  = "Override Title"
-    input.xLabelOverride = "Override X"
-    input.yLabelOverride = "Override Y"
-    input.zLabelOverride = "Override Z"
-    // Should not throw; overrides are applied to a copy, not the original payload
-    let output = try HeatmapRenderPipeline.render(input)
-    #expect(output.imageData.count > 0)
+    let payload = makePayload()
+    let baseline = try HeatmapRenderPipeline.render(.init(payload: payload)).imageData
+    // Each text override must change the rendered image on its own.
+    let edits: [(String, (inout HeatmapRenderPipeline.Input) -> Void)] = [
+        ("title", { $0.titleOverride = "Override Title" }),
+        ("x label", { $0.xLabelOverride = "Override X" }),
+        ("y label", { $0.yLabelOverride = "Override Y" }),
+        ("z label", { $0.zLabelOverride = "Override Z" }),
+    ]
+    for (name, edit) in edits {
+        var input = HeatmapRenderPipeline.Input(payload: payload)
+        edit(&input)
+        let output = try HeatmapRenderPipeline.render(input)
+        #expect(output.imageData != baseline, "\(name) override must change the rendered image")
+    }
 }
 
 @Test func heatmapRenderPipelineManualZDomain() throws {
@@ -947,7 +954,7 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
 
 // MARK: - Log10 colorbar tick alignment
 
-@Test func colorbarTicksAlignWithLogScale() {
+@Test func colorbarTicksAlignWithLogScale() throws {
     // For log10 scale, tick Y positions must match log-normalized positions in
     // the colorbar, not linear positions. Z=50 in [0,100] log scale maps to
     // t ≈ 0.95 (near top), not t = 0.5 (middle) as it would for linear.
@@ -982,13 +989,11 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
             .map(\.0)
     }
 
-    if let linearY = nearestTickY(in: linearLayout, to: 50),
-       let logY    = nearestTickY(in: logLayout,    to: 50) {
-        // On log scale z=50 out of [0,100] maps to t ≈ 0.95 → tick near top (large Y)
-        // On linear scale z=50 out of [0,100] maps to t = 0.5 → tick at middle
-        // So the log tick must be at a higher CG Y than the linear tick
-        #expect(logY > linearY)
-    }
+    let linearY = try #require(nearestTickY(in: linearLayout, to: 50), "linear layout must have a numeric tick")
+    let logY    = try #require(nearestTickY(in: logLayout,    to: 50), "log layout must have a numeric tick")
+    // On log scale z=50 out of [0,100] maps to t ≈ 0.95 → tick near top (large Y);
+    // on linear scale it maps to t = 0.5 → middle. So the log tick must sit higher.
+    #expect(logY > linearY)
 }
 
 // MARK: - Gate HeatmapLayoutPolish-Followup-2: plot width, Z label, log ticks
