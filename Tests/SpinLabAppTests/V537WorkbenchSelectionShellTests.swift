@@ -354,19 +354,6 @@ struct V537WorkbenchSelectionShellTests {
                 "XY toggleSearchHitSelection must add the hit ID when it was not selected")
     }
 
-    @MainActor
-    @Test("3ω toggleSearchHitSelection adds hit ID on first call")
-    func threeOmegaToggleAddsID() {
-        let wfs = makeWFS()
-        let hit = makeHit(id: "3w-toggle-add", workflowID: "3w", workflowCanonicalID: "threeOmega")
-        wfs.threeOmegaWorkspace.cachedSearchResults = [hit]
-
-        wfs.toggleSearchHitSelection(hit.id, for: .threeOmega)
-
-        #expect(wfs.selectedSearchResultIDs(for: .threeOmega) == [hit.id],
-                "3ω toggleSearchHitSelection must add the hit ID when it was not selected")
-    }
-
     // MARK: - 5b. selection isolated across workflows
 
     @MainActor

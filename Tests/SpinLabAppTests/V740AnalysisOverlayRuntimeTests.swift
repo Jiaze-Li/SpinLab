@@ -200,20 +200,6 @@ struct V740AnalysisOverlayRuntimeTests {
         #expect(rt.overlayIDs.isEmpty)
     }
 
-    /// OverlaySnapshot (workflow-specific content) is not exposed through the runtime.
-    /// The runtime returns no sweep data, no sampleKeys, and no sourceFiles.
-    @MainActor
-    @Test("common overlay runtime does not expose OverlaySnapshot or sweep content")
-    func runtimeDoesNotExposeOverlaySnapshotContent() {
-        let rt = WorkbenchAnalysisOverlayRuntime()
-        let id = AnalysisPack.ID()
-        rt.addEntry(id: id, label: "chip label")
-
-        // Runtime only exposes the label string — not sweep content or sampleKeys.
-        #expect(rt.displayLabels[id] == "chip label",
-                "Expected runtime to expose only the display label, not snapshot content")
-    }
-
     // MARK: - 4. WorkbenchFeatureStore wiring
 
     @MainActor

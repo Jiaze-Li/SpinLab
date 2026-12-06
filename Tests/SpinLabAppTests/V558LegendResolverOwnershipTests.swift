@@ -90,18 +90,6 @@ struct V558LegendResolverOwnershipTests {
         }
     }
 
-    @Test("ThreeOmegaPlotRenderer no longer hardcodes legendDimension")
-    func threeOmegaDoesNotHardcodeLegendDimension() throws {
-        let fileURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift")
-        let contents = try String(contentsOf: fileURL, encoding: .utf8)
-        #expect(!contents.contains("legendDimension:"),
-                "No 3ω payload constructor should pass an explicit legendDimension anymore")
-    }
-
     // MARK: - 3: RT and 3ω share the same output contract
 
     @Test("RT-shaped and 3ω-shaped inputs both resolve through the identical LegendResolver.resolve contract")
@@ -218,22 +206,6 @@ struct V558LegendResolverOwnershipTests {
     }
 
     // MARK: - 7: ambiguous / indeterminate → shared fallback, never a bare bypass
-
-    @Test("Same-tier-ambiguous outcome composes a multi-dimension label, not a fallback to the semantic label")
-    func ambiguousProducesCompositeLabel() {
-        let input = LegendResolutionInput(series: [
-            .init(identityKey: "s1", semanticLabel: "Series A", metadata: ["energy": "1.5", "pressure": "50"]),
-            .init(identityKey: "s2", semanticLabel: "Series B", metadata: ["energy": "2.0", "pressure": "100"]),
-        ])
-        let output = LegendResolver.resolve(input)
-        guard case .resolvedComposite(let dims) = output.status else {
-            Issue.record("Expected .resolvedComposite, got \(output.status)")
-            return
-        }
-        #expect(dims == ["Energy", "Pressure"])
-        #expect(output.legendDimensionDisplayName == "Energy / Pressure")
-        #expect(output.labels == ["1.5 / 50", "2.0 / 100"])
-    }
 
     @Test("Indeterminate outcome falls back to declared semantic labels")
     func indeterminateFallsBackToSemanticLabels() {

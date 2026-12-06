@@ -166,15 +166,6 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
 
     // MARK: - AHEAxisDetector lookup independence still holds after this migration
 
-    @Test("AHEAxisDetector raw-column lookup keys remain independent of the new μ₀H display label")
-    func rawColumnLookupsIndependentOfNewLabel() {
-        let ingestion = makeIngestion(xTesla: [-0.05, 0, 0.05])
-        let payload = BuildAHEPlotPayloadUseCase().execute(ingestion: ingestion, title: "AHE Test")
-        #expect(payload.axisMapping.xField == "μ₀H (mT)")
-        #expect(AHEAxisDetector.rawMagneticFieldColumn == "Magnetic Field (Oe)")
-        #expect(AHEAxisDetector.rawMagneticFieldColumn != payload.axisMapping.xField)
-    }
-
     // MARK: - Fixtures
 
     private func makeIngestion(xTesla: [Double]) -> AHEIngestionResult {

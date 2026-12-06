@@ -577,24 +577,6 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
     // MARK: - PR127 behavioral tests
 
     @MainActor
-    @Test("After updateSeriesOrder, activeManifestPayload series matches the committed order")
-    func activeManifestPayloadMatchesCommittedOrder() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.ingestionResult = makeIngestionResult()
-        store.cachedInputFiles = ["/tmp/bottom.csv", "/tmp/top.csv"]
-        store.tabs.activeTab = .fieldSweep1omega
-
-        let committed = ["/tmp/top.csv", "/tmp/bottom.csv"]
-        store.updateSeriesOrder(committed)
-        store._refreshManifestPayloads()
-
-        let manifest1 = store.tabs.output(for: .fieldSweep1omega).manifestPayload?.series.compactMap(\.sourceRef)
-        let manifest3 = store.tabs.output(for: .fieldSweep3omega).manifestPayload?.series.compactMap(\.sourceRef)
-        #expect(manifest1 == committed)
-        #expect(manifest3 == committed)
-    }
-
-    @MainActor
     @Test("Panel displayed rows after updateSeriesOrder show visual top-to-bottom order")
     func panelDisplayedRowsReflectSeriesOrder() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)

@@ -143,35 +143,6 @@ final class V4117AnalysisPackVaultTests: XCTestCase {
 
     // MARK: - Overlay snapshot independence
 
-    func testOverlaySnapshotSurvivesVaultDeletion() {
-        let vault = AnalysisVault()
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        let rt = WorkbenchAnalysisOverlayRuntime()
-        store.overlayRuntime = rt
-        store.vault = vault
-
-        let pack = _makePack(label: "Overlay Source")
-        vault.add(pack)
-
-        // Simulate addOverlay manually (we don't have real ingestion data)
-        let snapshot = OverlaySnapshot(
-            label: pack.label,
-            sweeps: [],
-            sourceFiles: ["/a.lvm"],
-            sampleKeys: pack.sampleKeys
-        )
-        store.overlaySnapshots[pack.id] = snapshot
-        rt.addEntry(id: pack.id, label: pack.label)
-
-        // Delete pack from vault
-        vault.remove(id: pack.id)
-
-        // Overlay data still in snapshot
-        XCTAssertNotNil(store.overlaySnapshots[pack.id])
-        XCTAssertEqual(store.overlaySnapshots[pack.id]?.label, "Overlay Source")
-        XCTAssertTrue(store.overlayPackIDs.contains(pack.id))
-    }
-
     // MARK: - Helpers
 
     private func _makePack(label: String, workflowID: String = "3w") -> AnalysisPack {

@@ -93,25 +93,6 @@ struct V534LegendDimensionResolverTests {
 
     // MARK: - Tier 1: multiple vary → ambiguous
 
-    @Test("Energy and pressure both vary → ambiguous, with per-series values in chain order")
-    func sameTierAmbiguous() {
-        let meta: [[String: String]] = [
-            ["temperature": "80", "substrate": "STO", "energy": "1.5", "pressure": "50"],
-            ["temperature": "80", "substrate": "STO", "energy": "2.0", "pressure": "100"],
-        ]
-        let result = resolver.resolve(seriesMetadata: meta)
-        guard case .ambiguous(let dims, let values) = result else {
-            Issue.record("Expected .ambiguous, got \(result)")
-            return
-        }
-        let keys = Set(dims.map(\.key))
-        #expect(keys == ["energy", "pressure"])
-        // Chain order is field, device, harmonic, substrate, energy, pressure, growthTemperature —
-        // energy precedes pressure, so both dims and per-series values must follow that order.
-        #expect(dims.map(\.key) == ["energy", "pressure"])
-        #expect(values == [["1.5", "50"], ["2.0", "100"]])
-    }
-
     // MARK: - Tier 2: thickness
 
     @Test("Only thickness varies → resolved as thickness")

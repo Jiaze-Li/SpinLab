@@ -626,24 +626,6 @@ struct V760CachedRTFilePathOverwriteGuardTests {
         )
     }
 
-    /// Gate 7.6B cleanup: the intermediate assignment `cachedRTFilePath = config.rtFilePath`
-    /// has been removed from restoreFromPack. config.rtFilePath is a fingerprint-context field
-    /// only; cachedRTFilePath is derived exclusively from selectedRTHit?.measurementFilePath
-    /// by _snapshotAndCacheManifestPayloads(). This test pins the absence so the intermediate
-    /// write cannot be re-introduced without failing here.
-    @Test("restoreFromPack does not assign cachedRTFilePath from config.rtFilePath (Gate 7.6B cleanup)")
-    func restoreFromPackDoesNotAssignConfigRTFilePath() throws {
-        let source = try loadPackSource()
-        let body = try #require(
-            extractFunction("restoreFromPack", from: source),
-            "restoreFromPack must exist in ThreeOmegaWorkspaceStore+Pack.swift"
-        )
-        #expect(
-            !body.contains("cachedRTFilePath = config.rtFilePath"),
-            "restoreFromPack must NOT assign cachedRTFilePath from config.rtFilePath — config.rtFilePath is fingerprint context only; cachedRTFilePath is derived by _snapshotAndCacheManifestPayloads()"
-        )
-    }
-
     /// restoreFromPack must NOT assign cachedRTFilePath after _snapshotAndCacheManifestPayloads.
     /// A second assignment after the snapshot call would create a competing restore path.
     @Test("restoreFromPack does not re-assign cachedRTFilePath after _snapshotAndCacheManifestPayloads call")

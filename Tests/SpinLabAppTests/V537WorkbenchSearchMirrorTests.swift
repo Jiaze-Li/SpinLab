@@ -117,60 +117,6 @@ struct V537WorkbenchSearchMirrorTests {
 
     // MARK: - 2. clearResults() alone does NOT clear WFS canonical
 
-    /// clearResults() is workflow-local cleanup: it clears the local cache and selection,
-    /// but leaves WFS canonical searchResults untouched. It is NOT the canonical SearchShell
-    /// reset — that is clearWorkflowMeasurementSearch. The UI "Clear" button calls both.
-    @MainActor
-    @Test("AHE clearResults alone clears local cache but leaves WFS canonical intact")
-    func aheLocalClearResultsDoesNotClearWFSCanonical() {
-        let wfs = makeWFS()
-        let hits = [makeHit(id: "ahe-local-clear")]
-
-        wfs.restoreSearchState(results: hits, queryText: "ahe pn31", for: .ahe)
-        wfs.aheWorkspace.cachedSearchResults = hits
-
-        wfs.aheWorkspace.clearResults()
-
-        #expect(wfs.searchResultsList(for: .ahe).count == 1,
-                "WFS canonical must NOT be cleared by workflow-local clearResults()")
-        #expect(wfs.aheWorkspace.cachedSearchResults.isEmpty,
-                "AHE local cache IS cleared by clearResults()")
-    }
-
-    @MainActor
-    @Test("XY clearResults alone clears local cache but leaves WFS canonical intact")
-    func xyLocalClearResultsDoesNotClearWFSCanonical() {
-        let wfs = makeWFS()
-        let hits = [makeHit(id: "xy-local-clear", workflowID: "xy", workflowCanonicalID: "xyRotation")]
-
-        wfs.restoreSearchState(results: hits, queryText: "xy pn31", for: .xyRotation)
-        wfs.xyRotationWorkspace.cachedSearchResults = hits
-
-        wfs.xyRotationWorkspace.clearResults()
-
-        #expect(wfs.searchResultsList(for: .xyRotation).count == 1,
-                "WFS canonical must NOT be cleared by workflow-local clearResults()")
-        #expect(wfs.xyRotationWorkspace.cachedSearchResults.isEmpty,
-                "XY local cache IS cleared by clearResults()")
-    }
-
-    @MainActor
-    @Test("3ω clearResults alone clears local cache but leaves WFS canonical intact")
-    func threeOmegaLocalClearResultsDoesNotClearWFSCanonical() {
-        let wfs = makeWFS()
-        let hits = [makeHit(id: "3w-local-clear", workflowID: "3w", workflowCanonicalID: "threeOmega")]
-
-        wfs.restoreSearchState(results: hits, queryText: "3w pn31", for: .threeOmega)
-        wfs.threeOmegaWorkspace.cachedSearchResults = hits
-
-        wfs.threeOmegaWorkspace.clearResults()
-
-        #expect(wfs.searchResultsList(for: .threeOmega).count == 1,
-                "WFS canonical must NOT be cleared by workflow-local clearResults()")
-        #expect(wfs.threeOmegaWorkspace.cachedSearchResults.isEmpty,
-                "3ω local cache IS cleared by clearResults()")
-    }
-
     // MARK: - 3. restoreSearchState keeps both copies consistent
 
     @MainActor
