@@ -152,4 +152,16 @@ struct AFMRobustPlaneTests {
         #expect(out.values == [[1, 2, 3, 4]])
     }
 
+    @Test("config: default Off, robustPlane round-trips, legacy bool and old packs still decode")
+    func configCompatibility() throws {
+        #expect(AFMProcessingConfiguration(activeChannelID: "a").surfaceLevel == .off)
+        var cfg = AFMProcessingConfiguration(activeChannelID: "a"); cfg.surfaceLevel = .robustPlane
+        let data = try JSONEncoder().encode(cfg)
+        #expect(String(decoding: data, as: UTF8.self).contains("\"robustPlane\""))
+        #expect(try JSONDecoder().decode(AFMProcessingConfiguration.self, from: data).surfaceLevel == .robustPlane)
+        #expect(try JSONDecoder().decode(AFMProcessingConfiguration.self, from: Data(#"{"activeChannelID":"a","planeLevelEnabled":true}"#.utf8)).surfaceLevel == .plane)
+        #expect(try JSONDecoder().decode(AFMProcessingConfiguration.self, from: Data(#"{"activeChannelID":"a","surfaceLevel":"plane"}"#.utf8)).surfaceLevel == .plane)
+        #expect(try JSONDecoder().decode(AFMProcessingConfiguration.self, from: Data(#"{"activeChannelID":"a"}"#.utf8)).surfaceLevel == .off)
+    }
+
 }

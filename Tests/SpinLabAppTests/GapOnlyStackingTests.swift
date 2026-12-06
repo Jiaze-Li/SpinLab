@@ -373,4 +373,22 @@ struct GapOnlyPackCompatibilityTests {
         }
     }
 
+    @Test("Gap 0.11 and 0 through the renderers' stacking path give identical results for old and new states")
+    func oldAndNewStateRenderTheSame() {
+        // Old state (Stack 1.6, Gap 0.11) and a new state (Gap 0.11) reduce to the same Gap value.
+        let curves = [WorkbenchPlotSeries(label: "a", x: [0, 1], y: [0, 10]), WorkbenchPlotSeries(label: "b", x: [0, 1], y: [0, 1]),
+                      WorkbenchPlotSeries(label: "c", x: [0, 1], y: [0, 1])]
+        for gap in [0.0, 0.11] {
+            let plan = SeriesVisualPlanner.plan(SeriesVisualPlanningInput(
+                series: curves, visualSeriesOrder: nil, hiddenSeriesKeys: [], stackingPolicy: .uniformGapVertical(gapFraction: gap)))
+            if gap == 0 {
+                #expect(plan.displayOffsetsByIdentityKey.values.allSatisfy { $0 == 0 })
+            } else {
+                let envelopes = plan.displaySeries.reversed().map { ($0.y.min()!, $0.y.max()!) }
+                let gaps = zip(envelopes, envelopes.dropFirst()).map { $1.0 - $0.1 }
+                #expect(gaps.allSatisfy { abs($0 - 1.1) < 1e-9 })
+            }
+        }
+    }
+
 }
