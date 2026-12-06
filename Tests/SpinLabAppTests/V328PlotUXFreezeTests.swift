@@ -7,44 +7,11 @@ struct V328PlotUXFreezeTests {
 
     // MARK: - Legend anchor: different positions produce different PNGs
 
-    @Test("top-left anchor produces different PNG than top-right (default)")
-    func topLeftDiffersFromDefault() throws {
-        let base = try render(legendAnchor: "")
-        let topLeft = try render(legendAnchor: "top-left")
-        #expect(base != topLeft)
-    }
-
-    @Test("bottom-right anchor produces different PNG than top-right")
-    func bottomRightDiffersFromDefault() throws {
-        let base = try render(legendAnchor: "")
-        let bottomRight = try render(legendAnchor: "bottom-right")
-        #expect(base != bottomRight)
-    }
-
-    @Test("bottom-left anchor produces different PNG than top-right")
-    func bottomLeftDiffersFromDefault() throws {
-        let base = try render(legendAnchor: "")
-        let bottomLeft = try render(legendAnchor: "bottom-left")
-        #expect(base != bottomLeft)
-    }
-
     @Test("missing legendAnchor styleParam renders same as empty string (top-right default)")
     func missingAnchorSameAsDefault() throws {
         let withEmpty = try render(legendAnchor: "")
         let withMissing = try renderPayload(styleParams: [:])   // no legendAnchor key at all
         #expect(withEmpty == withMissing)
-    }
-
-    // MARK: - Legend anchor maps to styleParams (workflow-agnostic)
-
-    @Test("legendAnchor is stored in styleParams, not a separate payload field")
-    func legendAnchorInStyleParams() {
-        let payload = WorkbenchPlotPayload(
-            workflowID: "AHE", workflowDisplayName: "AHE", title: "T",
-            axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
-            series: [], styleParams: ["legendAnchor": "top-left"]
-        )
-        #expect(payload.styleParams["legendAnchor"] == "top-left")
     }
 
     @Test("all four anchor values are valid and produce distinct PNGs")

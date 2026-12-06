@@ -933,29 +933,16 @@ struct V710LabelOverrideFieldSyncTests {
                 "each dirty commit of the same non-empty text must produce the same value")
     }
 
-    @Test("Empty editText commits renderedDefault as fallback, not empty string")
-    func emptyEditTextCommitsFallback() {
+    @Test("Empty or whitespace-only editText commits renderedDefault as fallback", arguments: ["", "   \t  "])
+    func blankEditTextCommitsFallback(editText: String) {
         var isDirty = true
         var commits: [String] = []
         LabelOverrideFieldSync.commitIfDirty(
-            editText: "",
+            editText: editText,
             isDirty: &isDirty,
             renderedDefault: "Workflow Default"
         ) { commits.append($0) }
         #expect(commits == ["Workflow Default"],
-                "empty field must commit the workflow default, not an empty string")
-    }
-
-    @Test("Whitespace-only editText commits renderedDefault as fallback")
-    func whitespaceOnlyEditTextCommitsFallback() {
-        var isDirty = true
-        var commits: [String] = []
-        LabelOverrideFieldSync.commitIfDirty(
-            editText: "   \t  ",
-            isDirty: &isDirty,
-            renderedDefault: "Workflow Default"
-        ) { commits.append($0) }
-        #expect(commits == ["Workflow Default"],
-                "whitespace-only field must commit the workflow default, not whitespace")
+                "blank field must commit the workflow default, not an empty or whitespace string")
     }
 }

@@ -64,19 +64,6 @@ struct V568TitleVisibilityRendererLayoutTests {
                 "layout.chartTitle must still resolve the real title text even when not drawn")
     }
 
-    @Test("XY: screen (PNG) and export (PDF) both come from the same computed layout")
-    func xyScreenAndExportShareRenderPath() throws {
-        for showTitle in [true, false] {
-            let output = try WorkbenchRenderPipeline.render(.init(payload: xyPayload(), showTitle: showTitle))
-            #expect(!output.imageData.isEmpty)
-            #expect([UInt8](output.imageData.prefix(4)) == [0x89, 0x50, 0x4E, 0x47], "PNG magic bytes")
-            #expect(output.pdfData.starts(with: Array("%PDF-".utf8)), "PDF magic bytes")
-            // Both were rendered against output.layout — one WorkbenchPlotLayout.compute call,
-            // not a second independent derivation for PDF.
-            #expect(output.layout.showTitle == showTitle)
-        }
-    }
-
     // MARK: - DualAxis
 
     private func dualAxisPayload(title: String = "DualAxis Title Test") -> DualAxisPlotPayload {
@@ -127,20 +114,6 @@ struct V568TitleVisibilityRendererLayoutTests {
         #expect(!output.layout.showTitle)
     }
 
-    @Test("DualAxis: screen (PNG) and export (PDF) both come from the same computed layout")
-    func dualAxisScreenAndExportShareRenderPath() throws {
-        for showTitle in [true, false] {
-            let output = try DualAxisRenderPipeline.render(.init(
-                payload: dualAxisPayload(),
-                displayState: DualAxisDisplayStateSnapshot(showTitle: showTitle)
-            ))
-            #expect(!output.imageData.isEmpty)
-            #expect([UInt8](output.imageData.prefix(4)) == [0x89, 0x50, 0x4E, 0x47])
-            #expect(output.pdfData.starts(with: Array("%PDF-".utf8)))
-            #expect(output.layout.showTitle == showTitle)
-        }
-    }
-
     // MARK: - Heatmap
 
     private func heatmapGrid() -> HeatmapGrid {
@@ -189,22 +162,27 @@ struct V568TitleVisibilityRendererLayoutTests {
                 "colorbar/Z-label horizontal placement must be unaffected by title visibility")
     }
 
-    @Test("Heatmap: payload title metadata preserved when showTitle=false")
-    func heatmapPayloadTitlePreserved() throws {
-        let payload = heatmapPayload(title: "Keep Me Heatmap")
-        let output = try HeatmapRenderPipeline.render(.init(payload: payload, showTitle: false))
-        #expect(!output.layout.showTitle)
-        #expect(payload.title == "Keep Me Heatmap", "original payload title must remain untouched")
-    }
+    // MARK: - Shared render path
 
-    @Test("Heatmap: screen (PNG) and export (PDF) both come from the same computed layout")
-    func heatmapScreenAndExportShareRenderPath() throws {
+    @Test("All three families: PNG and PDF are produced from the one computed layout for both showTitle values")
+    func screenAndExportShareRenderPath() throws {
         for showTitle in [true, false] {
-            let output = try HeatmapRenderPipeline.render(.init(payload: heatmapPayload(), showTitle: showTitle))
-            #expect(!output.imageData.isEmpty)
-            #expect([UInt8](output.imageData.prefix(4)) == [0x89, 0x50, 0x4E, 0x47])
-            #expect(output.pdfData.starts(with: Array("%PDF-".utf8)))
-            #expect(output.layout.showTitle == showTitle)
+            let xy = try WorkbenchRenderPipeline.render(.init(payload: xyPayload(), showTitle: showTitle))
+            let dual = try DualAxisRenderPipeline.render(.init(
+                payload: dualAxisPayload(),
+                displayState: DualAxisDisplayStateSnapshot(showTitle: showTitle)
+            ))
+            let heat = try HeatmapRenderPipeline.render(.init(payload: heatmapPayload(), showTitle: showTitle))
+            let artifacts = [
+                (xy.imageData, xy.pdfData, xy.layout.showTitle),
+                (dual.imageData, dual.pdfData, dual.layout.showTitle),
+                (heat.imageData, heat.pdfData, heat.layout.showTitle),
+            ]
+            for (png, pdf, layoutShowTitle) in artifacts {
+                #expect([UInt8](png.prefix(4)) == [0x89, 0x50, 0x4E, 0x47], "PNG magic bytes")
+                #expect(pdf.starts(with: Array("%PDF-".utf8)), "PDF magic bytes")
+                #expect(layoutShowTitle == showTitle)
+            }
         }
     }
 }

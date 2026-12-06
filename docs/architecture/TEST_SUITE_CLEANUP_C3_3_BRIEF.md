@@ -3,7 +3,7 @@
 Continue C3 after merged C3.1 #286, scientific regression fix #288 and C3.2 #293. Apply current [Testing Strategy](TESTING_STRATEGY.md), [sample audit](TEST_VALUE_SAMPLE_AUDIT.md), [C2 owner-confirmed deletion rules](TEST_SUITE_CLEANUP_C2_BRIEF.md) and the economical batch method in [C3.1](TEST_SUITE_CLEANUP_C3_1_BRIEF.md). This is bounded implementation, not another statistical study.
 
 ## Scope
-These 18 files account for 286 declarations in the original [C3 inventory](test-value-audit/c3-files.tsv), not the current count. Recount on the actual main baseline; #282 already consolidated many source-text checks in these files. Do not repeat settled C2 decisions. Examine remaining declarations and cross-suite redundancy.
+These 17 files (an 18th, V78CPlotRangeResetArchitectureTests, was already retired in 84b6ef3b) account for 286 declarations in the original [C3 inventory](test-value-audit/c3-files.tsv), not the current count. Recount on the actual main baseline; #282 already consolidated many source-text checks in these files. Do not repeat settled C2 decisions. Examine remaining declarations and cross-suite redundancy.
 
 - `Tests/SpinLabAppTests/ControlsContractRegistryTests.swift`
 - `Tests/SpinLabAppTests/ControlsRepeatedRowAndCompactMenuTests.swift`
@@ -22,7 +22,6 @@ These 18 files account for 286 declarations in the original [C3 inventory](test-
 - `Tests/SpinLabAppTests/V569TitleVisibilityUIInteractionTests.swift`
 - `Tests/SpinLabAppTests/V710PlotControlsMigrationTests.swift`
 - `Tests/SpinLabAppTests/V78CPlotControlsSpecializationTests.swift`
-- `Tests/SpinLabAppTests/V78CPlotRangeResetArchitectureTests.swift`
 
 Organize inexpensive parallel screening by related behavior: controls registry/surface/adapter and shared ownership; plot appearance, range reset and defaults/overrides; title visibility and layout. One integrator verifies candidates and performs edits. Read equivalent coverage outside this group when needed but avoid expanding the implementation scope to other workflows, selection, save/restore, rendering or heatmap suites. Verify current main and active PR overlap before starting; preserve #280's merged RT work and #293's resolved heatmap cases.
 

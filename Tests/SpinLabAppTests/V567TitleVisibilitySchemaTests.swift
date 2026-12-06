@@ -12,20 +12,32 @@ import Testing
 @Suite("Title visibility schema (Gate showTitle Phase 1)")
 struct V567TitleVisibilitySchemaTests {
 
-    // MARK: - Cartesian XY: TabRenderState
+    // MARK: - Defaults and persisted round-trip (all three families)
 
-    @Test("XY: TabRenderState.showTitle defaults to true")
-    func xyDefaultsToTrue() {
+    @Test("showTitle defaults to true in every display-state type")
+    func showTitleDefaultsToTrue() {
         #expect(TabRenderState().showTitle)
+        #expect(DualAxisDisplayState().showTitle)
+        #expect(DualAxisDisplayStateSnapshot().showTitle)
+        #expect(DualAxisDisplayStateSnapshot.default.showTitle)
+        #expect(HeatmapTabRenderState().showTitle)
     }
 
-    @Test("XY: TabRenderState.showTitle survives encode/decode round-trip as false")
-    func xyRoundTripPreservesFalse() throws {
-        let state = TabRenderState(showTitle: false)
-        let data = try JSONEncoder().encode(state)
-        let decoded = try JSONDecoder().decode(TabRenderState.self, from: data)
-        #expect(!decoded.showTitle, "showTitle = false must survive encode → decode")
+    @Test("showTitle = false survives encode/decode for every persisted display-state type")
+    func showTitleFalseRoundTrips() throws {
+        let xy = try JSONDecoder().decode(
+            TabRenderState.self, from: JSONEncoder().encode(TabRenderState(showTitle: false)))
+        let dual = try JSONDecoder().decode(
+            DualAxisDisplayStateSnapshot.self,
+            from: JSONEncoder().encode(DualAxisDisplayStateSnapshot(showTitle: false)))
+        let heatmap = try JSONDecoder().decode(
+            HeatmapTabRenderState.self, from: JSONEncoder().encode(HeatmapTabRenderState(showTitle: false)))
+        #expect(!xy.showTitle)
+        #expect(!dual.showTitle)
+        #expect(!heatmap.showTitle)
     }
+
+    // MARK: - Cartesian XY: TabRenderState
 
     @Test("XY: old pack JSON missing showTitle decodes to true")
     func xyLegacyJSONMissingFieldDefaultsToTrue() throws {
@@ -70,17 +82,6 @@ struct V567TitleVisibilitySchemaTests {
 
     // MARK: - DualAxis: DualAxisDisplayState / DualAxisDisplayStateSnapshot
 
-    @Test("DualAxis: DualAxisDisplayState.showTitle defaults to true")
-    func dualAxisStateDefaultsToTrue() {
-        #expect(DualAxisDisplayState().showTitle)
-    }
-
-    @Test("DualAxis: DualAxisDisplayStateSnapshot.showTitle defaults to true")
-    func dualAxisSnapshotDefaultsToTrue() {
-        #expect(DualAxisDisplayStateSnapshot().showTitle)
-        #expect(DualAxisDisplayStateSnapshot.default.showTitle)
-    }
-
     @Test("DualAxis: snapshot() and init(_:) round-trip showTitle between mutable state and snapshot")
     func dualAxisStateSnapshotConversionPreservesShowTitle() {
         var state = DualAxisDisplayState()
@@ -90,14 +91,6 @@ struct V567TitleVisibilitySchemaTests {
 
         let roundTrippedState = DualAxisDisplayState(snapshot)
         #expect(!roundTrippedState.showTitle, "init(_:) from snapshot must carry showTitle back")
-    }
-
-    @Test("DualAxis: DualAxisDisplayStateSnapshot (the persisted type) survives encode/decode round-trip as false")
-    func dualAxisSnapshotRoundTripPreservesFalse() throws {
-        let snapshot = DualAxisDisplayStateSnapshot(showTitle: false)
-        let data = try JSONEncoder().encode(snapshot)
-        let decoded = try JSONDecoder().decode(DualAxisDisplayStateSnapshot.self, from: data)
-        #expect(!decoded.showTitle, "showTitle = false must survive encode → decode")
     }
 
     @Test("DualAxis: old pack JSON missing showTitle decodes to true")
@@ -135,19 +128,6 @@ struct V567TitleVisibilitySchemaTests {
 
     // MARK: - Heatmap: HeatmapTabRenderState
 
-    @Test("Heatmap: HeatmapTabRenderState.showTitle defaults to true")
-    func heatmapDefaultsToTrue() {
-        #expect(HeatmapTabRenderState().showTitle)
-    }
-
-    @Test("Heatmap: HeatmapTabRenderState.showTitle survives encode/decode round-trip as false")
-    func heatmapRoundTripPreservesFalse() throws {
-        let state = HeatmapTabRenderState(showTitle: false)
-        let data = try JSONEncoder().encode(state)
-        let decoded = try JSONDecoder().decode(HeatmapTabRenderState.self, from: data)
-        #expect(!decoded.showTitle, "showTitle = false must survive encode → decode")
-    }
-
     @Test("Heatmap: old pack JSON missing showTitle decodes to true")
     func heatmapLegacyJSONMissingFieldDefaultsToTrue() throws {
         let json = """
@@ -166,12 +146,6 @@ struct V567TitleVisibilitySchemaTests {
         let decoded = try JSONDecoder().decode(HeatmapTabRenderState.self, from: Data(json.utf8))
         #expect(decoded.showTitle, "showTitle missing in old heatmap pack must default to true")
         #expect(decoded.schemaVersion == 1, "adding showTitle must not force-migrate schemaVersion on decode")
-    }
-
-    @Test("Heatmap: schemaVersion is not bumped for the additive showTitle field")
-    func heatmapSchemaVersionUnchanged() {
-        #expect(HeatmapTabRenderState.currentSchemaVersion == 2,
-                "showTitle is purely additive with a safe default — no schema migration needed, so currentSchemaVersion must stay 2")
     }
 
     @Test("Heatmap: showTitle survives RSMPackConfig round-trip")
