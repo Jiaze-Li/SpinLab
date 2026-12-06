@@ -768,15 +768,16 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         }
         let capturedTemplate = titleTemplate
         let capturedMinGapFraction = minGapFraction
-        let capturedFirstSampleInfo: (sampleKey: String, sampleLabel: String, numericDisplay: [String: String])? = {
-            let sortedHits = selections.sorted(by: { $0.sampleKey < $1.sampleKey })
-            guard let hit = sortedHits.first else { return nil }
-            let searchHit = sourceHits.first(where: { $0.sampleKey == hit.sampleKey })
-            return (
-                sampleKey: hit.sampleKey,
-                sampleLabel: searchHit?.sampleBatchAndSubstrate ?? "",
-                numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            )
+        let capturedSampleInfoByKey: [String: (sampleLabel: String, numericDisplay: [String: String])] = {
+            var map: [String: (sampleLabel: String, numericDisplay: [String: String])] = [:]
+            for sel in selections where map[sel.sampleKey] == nil {
+                let searchHit = sourceHits.first(where: { $0.sampleKey == sel.sampleKey })
+                map[sel.sampleKey] = (
+                    sampleLabel: searchHit?.sampleBatchAndSubstrate ?? "",
+                    numericDisplay: cachedSampleNumericDisplay[sel.sampleKey] ?? [:]
+                )
+            }
+            return map
         }()
         let capturedTabState = tabs.activeState
 
@@ -822,9 +823,16 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                         resolveStandardInput: resolver
                     )
                     let resolvedConditionsBySampleKey: [String: [String: String]] = {
+                        var selectionByIdentity: [String: AHEPlotSelectionItem] = [:]
+                        for sel in selections {
+                            selectionByIdentity[BuildAHEResultCandidatesUseCase.seriesIdentityKey(for: sel)] = sel
+                        }
                         var map: [String: [String: String]] = [:]
-                        for sel in selections where map[sel.sampleKey] == nil {
-                            map[sel.sampleKey] = resolvedInputs[sel.inputKey]?.conditions ?? sel.conditions
+                        for series in ingestion.series {
+                            guard let sampleKey = series.sampleID, map[sampleKey] == nil,
+                                  let identity = series.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey],
+                                  let sel = selectionByIdentity[identity] else { continue }
+                            map[sampleKey] = resolvedInputs[sel.inputKey]?.conditions ?? sel.conditions
                         }
                         return map
                     }()
@@ -836,12 +844,13 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                     let resolvedTitle: String = {
                         if !capturedTabState.titleOverride.isEmpty { return capturedTabState.titleOverride }
                         var tokens: [String: String]
-                        if let info = capturedFirstSampleInfo {
+                        if let firstSampleKey = ingestion.series.compactMap(\.sampleID).sorted().first {
+                            let info = capturedSampleInfoByKey[firstSampleKey]
                             tokens = Self.buildTitleDataTokens(
-                                sampleKey: info.sampleKey,
-                                sampleLabel: info.sampleLabel,
-                                numericDisplay: info.numericDisplay,
-                                conditions: resolvedConditionsBySampleKey[info.sampleKey] ?? [:]
+                                sampleKey: firstSampleKey,
+                                sampleLabel: info?.sampleLabel ?? "",
+                                numericDisplay: info?.numericDisplay ?? [:],
+                                conditions: resolvedConditionsBySampleKey[firstSampleKey] ?? [:]
                             )
                         } else {
                             tokens = [:]

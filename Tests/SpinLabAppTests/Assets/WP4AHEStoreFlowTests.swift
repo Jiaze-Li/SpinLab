@@ -161,6 +161,46 @@ struct WP4AHEStoreFlowTests {
 
         // Style redraw must preserve the live 77K condition snapshot, never revert to staleHit's 10K.
         store.rerenderForStyleChange()
+        await settle(store)
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+    }
+
+    @MainActor
+    @Test("When first selection for a Sample fails and second succeeds, condition snapshot and title use the surviving curve")
+    func failedFirstSelectionDoesNotPoisonConditionSnapshotOrTitle() async throws {
+        let e = try E.makeEnv(); defer { E.cleanup(e) }
+        // First: unmapped codec v1 dataset at 10K (will fail semantic ingestion).
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
+        let failed = try W.store(e.base, uid: e.s.uidA, name: "failed_10K.dat", channels: ["ch1"], conditions: ["temperature": "10K"])
+        // Second: valid mapped codec v2 dataset at 77K for the same Sample.
+        let bookDir = e.bookDir
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: ["RT", "AHE"],
+            loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: bookDir) },
+            filenameRules: { FilenameRuleSet.empty() }
+        )
+        let ok = try E.storeAHE(e, uid: e.s.uidA, name: "ok_77K.dat", channels: ["ch1"], conditions: ["temperature": "77K"])
+
+        let failedHit = try E.hit(e, datasetID: failed.datasetIDs[0])
+        let okHit = try E.hit(e, datasetID: ok.datasetIDs[0])
+
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        store.lastLibraryRootPath = e.s.root.path
+        store.librarySessionProvider = { "session-1" }
+        store.titleTemplate = "#tab #测试温度 #sample"
+        store.cachedSearchResults = [failedHit, okHit]
+
+        await analyze(store, [failedHit, okHit])
+        #expect(store.lastRenderedConditionsBySampleKey[okHit.sampleKey]?["temperature"] == "77K")
+        #expect(store.titleDataTokens["测试温度"] == "77K")
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+
+        store.rerenderForStyleChange()
+        await settle(store)
         #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
         #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
     }
