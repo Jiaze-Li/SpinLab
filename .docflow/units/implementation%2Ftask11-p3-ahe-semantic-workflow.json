@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:55:19.078Z",
+  "updatedAt": "2026-12-06T15:08:57.736Z",
   "task": {
     "id": "implementation/task11-p3-ahe-semantic-workflow",
     "branch": "implementation/task11-p3-ahe-semantic-workflow",
     "title": "implementation/task11-p3-ahe-semantic-workflow",
     "task": "Development branch: implementation/task11-p3-ahe-semantic-workflow",
     "started": "2026-12-06T18:05:53+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Clarify Rules Book upgrade guidance on mapping_missing and test fail-closed behavior",
     "next": "",
     "history": [
@@ -112,13 +112,15 @@
     ],
     "pr": {
       "number": 297,
-      "state": "open",
+      "state": "closed",
       "title": "feat(task11-p3): align AHE with shared measurement semantics",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/297",
-      "merged": false,
-      "updatedAt": "2026-12-06T14:55:09Z"
+      "merged": true,
+      "mergedAt": "2026-12-06T15:08:46Z",
+      "closedAt": "2026-12-06T15:08:47Z",
+      "updatedAt": "2026-12-06T15:08:47Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-06T15:08:46Z",
+    "outcome": "Merged"
   }
 }
