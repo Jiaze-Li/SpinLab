@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T09:37:24.499Z",
+  "updatedAt": "2026-12-06T09:52:33.400Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-final",
     "branch": "maintenance/test-suite-cleanup-c3-final",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c3-final",
     "started": "2026-12-06T17:36:57+08:00",
     "status": "In progress",
-    "current": "docs: scope final C3.5 and C3.6 test cleanup batch",
+    "current": "Trim duplicate and non-failing Workbench and plot tests (C3.5/C3.6)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T17:49:07+08:00",
+        "text": "docs: scope final C3.5 and C3.6 test cleanup batch"
+      }
+    ],
     "commits": [
       {
         "sha": "6c54ebfa365c264b773fc5c50a1ff618b4b9aaa1",
         "branch": "maintenance/test-suite-cleanup-c3-final",
         "timestamp": "2026-12-06T17:36:57+08:00",
         "message": "docs: scope final C3.5 and C3.6 test cleanup batch"
+      },
+      {
+        "sha": "c273fb48e4f74042244844951be1612c9cfd4b4c",
+        "branch": "maintenance/test-suite-cleanup-c3-final",
+        "timestamp": "2026-12-06T17:49:07+08:00",
+        "message": "Trim duplicate and non-failing Workbench and plot tests (C3.5/C3.6)"
       }
     ],
     "pr": {
