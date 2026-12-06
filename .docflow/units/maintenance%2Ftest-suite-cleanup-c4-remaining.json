@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T16:02:36.960Z",
+  "updatedAt": "2026-12-06T16:13:49.449Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c4-remaining",
     "started": "2026-12-06T22:21:28+08:00",
     "status": "In progress",
-    "current": "Address review round 3: restore opt-in reconciliation and three boundary guards",
+    "current": "Address review round 4: restore bridge 2 and 3 column selection checks",
     "next": "",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-06T23:59:26+08:00",
         "text": "Address review round 2: restore six guards and merge AHE override gate check"
+      },
+      {
+        "at": "2026-12-07T00:10:55+08:00",
+        "text": "Address review round 3: restore opt-in reconciliation and three boundary guards"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "maintenance/test-suite-cleanup-c4-remaining",
         "timestamp": "2026-12-06T23:59:26+08:00",
         "message": "Address review round 3: restore opt-in reconciliation and three boundary guards"
+      },
+      {
+        "sha": "9ac25eb52015f9bdeca7b52c98a58dee703d38f7",
+        "branch": "maintenance/test-suite-cleanup-c4-remaining",
+        "timestamp": "2026-12-07T00:10:55+08:00",
+        "message": "Address review round 4: restore bridge 2 and 3 column selection checks"
       }
     ],
     "pr": {
