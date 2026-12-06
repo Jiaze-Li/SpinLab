@@ -181,4 +181,39 @@ struct AHESemanticWorkflowTests {
         #expect(wrongWf.result.series.isEmpty)
         #expect(wrongWf.result.warnings.contains { $0.contains("not confirmed as an AHE measurement") })
     }
+
+    @Test("Missing or RT-only Mapping Book fails closed for AHE with Rules Book guidance while keeping RT working")
+    func rtOnlyOrMissingBookFailsClosedWithoutBreakingRT() throws {
+        // 1. Missing book: AHE fails closed with mapping_book_unavailable and Rules Book next step.
+        let missingEnv = try P.makeEnv(enabled: ["RT", "AHE"]); defer { P.cleanup(missingEnv) }
+        let aheMissing = try P.ingest(missingEnv, name: "ahe_missing.dat", bytes: W4.ahe41(bridges: [1]), workflow: "AHE", channels: ["ch1"])
+        let missingRes = try P.standardize(missingEnv, aheMissing, name: "ahe_missing.dat")
+        guard case let .notStandardized(missingCode, _) = missingRes else {
+            Issue.record("expected notStandardized when book missing"); return
+        }
+        #expect(missingCode == "mapping_book_unavailable")
+        #expect(StandardizationRefusalText.nextStep(missingCode)?.contains("measurement_mappings.json") == true)
+
+        // 2. RT-only book (upgrade scenario): RT still maps; AHE stays Source-only with mapping_missing + Rules Book guidance.
+        let rtOnlyEnv = try makeEnv()
+        defer { P.cleanup(rtOnlyEnv) }
+        var bookJSON = try #require(try JSONSerialization.jsonObject(with: Data(try F.defaultBookText().utf8)) as? [String: Any])
+        let allProfiles = try #require(bookJSON["profiles"] as? [[String: Any]])
+        bookJSON["profiles"] = allProfiles.filter { ($0["id"] as? String)?.hasPrefix("rt_") == true }
+        let rtOnlyData = try JSONSerialization.data(withJSONObject: bookJSON)
+        try P.writeBook(rtOnlyEnv, String(decoding: rtOnlyData, as: UTF8.self))
+
+        let rtSrc = try P.ingest(rtOnlyEnv, name: "rt_ok.dat", bytes: F.ppms(), workflow: "RT", channels: ["ch2"])
+        let rtStd = try P.standardize(rtOnlyEnv, rtSrc, name: "rt_ok.dat")
+        #expect(rtStd.datasetIDs.count == 1)
+
+        let aheSrc = try P.ingest(rtOnlyEnv, name: "ahe_upgrade.dat", bytes: W4.ahe41(bridges: [1]), workflow: "AHE", channels: ["ch1"])
+        let aheStd = try P.standardize(rtOnlyEnv, aheSrc, name: "ahe_upgrade.dat")
+        #expect(aheStd.datasetIDs.isEmpty)
+        guard case let .notStandardized(rtOnlyCode, _) = aheStd else {
+            Issue.record("expected notStandardized when book is RT-only"); return
+        }
+        #expect(rtOnlyCode == "mapping_missing")
+        #expect(StandardizationRefusalText.nextStep(rtOnlyCode)?.contains("measurement_mappings.json") == true)
+    }
 }

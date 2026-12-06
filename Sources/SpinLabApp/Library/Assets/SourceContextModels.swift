@@ -247,7 +247,7 @@ enum StandardizationRefusalText {
         case "mapping_book_unavailable", "mapping_book_corrupt", "mapping_invalid", "filename_rules_unavailable":
             return "Install or repair measurement_mappings.json in the Rules Book, then choose Standardize again."
         case "mapping_missing", "mapping_incompatible":
-            return "Check the file's confirmed workflow (Fill in missing info), then choose Standardize again. Files of an unsupported kind stay stored only."
+            return "Check the file's confirmed workflow (Fill in missing info) or update measurement_mappings.json in the Rules Book, then choose Standardize again. Files of an unsupported kind stay stored only."
         case "mapping_conflict": return "Choose which mapping to use."
         case "mapping_changed": return "Choose Standardize again."
         case "channel_unconfirmed", "missing_required_context":
