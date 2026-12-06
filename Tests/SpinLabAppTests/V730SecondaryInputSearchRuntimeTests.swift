@@ -177,6 +177,22 @@ struct V730SecondaryInputSearchRuntimeTests {
 
     // MARK: - 6. runSearch early-exit paths
 
+    /// clearSlot("rt") does not touch WorkbenchSelectionRuntime selected IDs.
+    @MainActor
+    @Test("clearSlot does not touch WorkbenchSelectionRuntime selected IDs")
+    func clearSlotDoesNotTouchSelectionRuntime() {
+        let wfs = makeWFS()
+        let mainHit = makeHit(id: "main-sel")
+
+        wfs.restoreSearchState(results: [mainHit], queryText: "3w", for: .threeOmega)
+        wfs.seedSelection(Set([mainHit.id]), hits: [mainHit], for: .threeOmega)
+
+        wfs.secondaryInputRuntime.clearSlot(WorkbenchSecondaryInputSearchRuntime.rtSlotID)
+
+        #expect(wfs.selectedSearchResultIDs(for: .threeOmega).contains(mainHit.id),
+                "Expected main selection to survive clearSlot")
+    }
+
     /// runSearch with an empty query clears results, sets the prompt message, and leaves running = false.
     /// Does not mutate Main Search state.
     @MainActor

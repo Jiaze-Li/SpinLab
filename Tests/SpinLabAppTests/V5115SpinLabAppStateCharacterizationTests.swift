@@ -103,6 +103,16 @@ struct V5115SpinLabAppStateCharacterizationTests {
 
     // MARK: - 8. openDeepLink library/P/B001 → true, navigates to library
 
+    @Test("openDeepLink workbench returns true and navigates to workbench")
+    func openDeepLinkWorkbenchNavigates() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let state = makeAppState(root: root)
+        let result = state.openDeepLink("workbench")
+        #expect(result == true)
+        #expect(state.selectedArea == .workbench)
+    }
+
     @Test("openDeepLink library/P/B001 returns true and navigates to library")
     func openDeepLinkLibraryDrawerNavigates() throws {
         let root = try makeRoot()

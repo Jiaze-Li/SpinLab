@@ -55,6 +55,14 @@ struct V536CurveDragOrderTests {
 
     // MARK: - Test case 2: opt-in off — pipeline skips detection
 
+    @Test("TabRenderState round-trips seriesOrder correctly")
+    func tabStateRoundTripsSeriesOrder() throws {
+        let original = TabRenderState(seriesOrder: ["sampleC", "sampleA", "sampleB"])
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(TabRenderState.self, from: data)
+        #expect(decoded.seriesOrder == ["sampleC", "sampleA", "sampleB"])
+    }
+
     @Test("Pipeline skips detection when seriesReorderable is false")
     func pipelineSkipsDetectionWhenOptInOff() throws {
         var input = WorkbenchRenderPipeline.Input(
