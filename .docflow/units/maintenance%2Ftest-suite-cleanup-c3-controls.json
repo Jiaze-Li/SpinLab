@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T08:48:40.815Z",
+  "updatedAt": "2026-12-06T09:08:31.266Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-controls",
     "branch": "maintenance/test-suite-cleanup-c3-controls",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c3-controls",
     "started": "2026-12-06T16:48:13+08:00",
     "status": "In progress",
-    "current": "docs: scope C3.3 plot controls and appearance test cleanup",
+    "current": "Trim duplicate and tautological plot-controls tests (C3.3)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T16:56:24+08:00",
+        "text": "docs: scope C3.3 plot controls and appearance test cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "f34e92d06fc263cec625db3fffea5dca55f55f66",
         "branch": "maintenance/test-suite-cleanup-c3-controls",
         "timestamp": "2026-12-06T16:48:13+08:00",
         "message": "docs: scope C3.3 plot controls and appearance test cleanup"
+      },
+      {
+        "sha": "cbc8d3ab7734598c91cdee344f66ea2af6912430",
+        "branch": "maintenance/test-suite-cleanup-c3-controls",
+        "timestamp": "2026-12-06T16:56:24+08:00",
+        "message": "Trim duplicate and tautological plot-controls tests (C3.3)"
       }
     ],
     "pr": {
