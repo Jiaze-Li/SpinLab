@@ -34,7 +34,7 @@ EXIT_MAX_TIMEOUT = 125
 TEST_START_RE = re.compile(r'◇ Test "(.+?)" started\.')
 TEST_END_RE = re.compile(r'[✔✘] Test "(.+?)" (?:passed|failed)')
 BUILD_PROCESS_HINTS = ("swiftc", "swift-frontend", "clang", "ld", "lld", "swift-build")
-TEST_PROCESS_HINTS = ("SpinLabPackageTests", "xctest", "swift-test")
+TEST_PROCESS_HINTS = ("SpinLabPackageTests", "xctest", "swiftpm-testing-helper")
 
 
 @dataclass
@@ -152,13 +152,13 @@ def detect_phase(owned: Sequence[ProcessInfo], saw_test_output: bool) -> str:
         return "test"
     for p in owned:
         base = os.path.basename(p.comm)
-        if any(h in base for h in TEST_PROCESS_HINTS):
-            return "test"
-    for p in owned:
-        base = os.path.basename(p.comm)
         if any(h in base for h in BUILD_PROCESS_HINTS):
             return "build"
-    return "test" if not owned else "build"
+    for p in owned:
+        base = os.path.basename(p.comm)
+        if any(h in base for h in TEST_PROCESS_HINTS):
+            return "test"
+    return "build" if owned else "test"
 
 
 def select_sample_targets(owned: Sequence[ProcessInfo], root_pid: int, max_targets: int = 5) -> List[ProcessInfo]:
@@ -413,12 +413,6 @@ def run_watchdog(args: argparse.Namespace) -> int:
     prev_sigterm = signal.signal(signal.SIGTERM, handle_signal)
 
     sel = selectors.DefaultSelector()
-    assert proc.stdout is not None and proc.stderr is not None
-    os.set_blocking(proc.stdout.fileno(), False)
-    os.set_blocking(proc.stderr.fileno(), False)
-    sel.register(proc.stdout, selectors.EVENT_READ, data="stdout")
-    sel.register(proc.stderr, selectors.EVENT_READ, data="stderr")
-
     hang_reason: Optional[str] = None
     exit_code = 0
 
@@ -448,7 +442,17 @@ def run_watchdog(args: argparse.Namespace) -> int:
                     in_flight_tests.remove(name)
         return remainder
 
+    owned_snapshot: List[ProcessInfo] = []
+    sample_files: List[str] = []
+    sample_errors: List[Dict[str, str]] = []
+
     try:
+        assert proc.stdout is not None and proc.stderr is not None
+        os.set_blocking(proc.stdout.fileno(), False)
+        os.set_blocking(proc.stderr.fileno(), False)
+        sel.register(proc.stdout, selectors.EVENT_READ, data="stdout")
+        sel.register(proc.stderr, selectors.EVENT_READ, data="stderr")
+
         with log_path.open("wb") as log_file:
             while True:
                 if interrupted_sig is not None:
@@ -538,11 +542,13 @@ def run_watchdog(args: argparse.Namespace) -> int:
                     proc.wait(timeout=2)
                 except subprocess.TimeoutExpired:
                     pass
-            else:
-                owned_snapshot = []
-                sample_files = []
-                sample_errors = []
     finally:
+        if proc.poll() is None or find_owned_processes(root_pid, root_pgid):
+            terminate_owned_tree(root_pid, root_pgid, args.term_grace_sec)
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
         sel.close()
         signal.signal(signal.SIGINT, prev_sigint)
         signal.signal(signal.SIGTERM, prev_sigterm)

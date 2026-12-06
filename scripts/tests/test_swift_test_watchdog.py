@@ -10,6 +10,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WATCHDOG = REPO_ROOT / "scripts" / "swift_test_watchdog.py"
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import swift_test_watchdog as wd  # noqa: E402
 
 
 def is_pid_alive(pid: int) -> bool:
@@ -236,6 +238,84 @@ class SwiftTestWatchdogTests(unittest.TestCase):
                 proc.stdout.close()
             if proc.stderr:
                 proc.stderr.close()
+
+    def test_detect_phase_treats_swift_test_with_swiftc_as_build(self) -> None:
+        procs_building = [
+            wd.ProcessInfo(pid=100, ppid=1, pgid=100, stat="S", pcpu=0.0, cpu_seconds=0.1, comm="/usr/bin/swift-test"),
+            wd.ProcessInfo(pid=101, ppid=100, pgid=100, stat="R", pcpu=90.0, cpu_seconds=2.0, comm="/usr/bin/swiftc"),
+        ]
+        self.assertEqual(wd.detect_phase(procs_building, saw_test_output=False), "build")
+
+        procs_only_parent = [
+            wd.ProcessInfo(pid=100, ppid=1, pgid=100, stat="S", pcpu=0.0, cpu_seconds=0.1, comm="/usr/bin/swift-test"),
+        ]
+        self.assertEqual(wd.detect_phase(procs_only_parent, saw_test_output=False), "build")
+
+        procs_testing = [
+            wd.ProcessInfo(pid=100, ppid=1, pgid=100, stat="S", pcpu=0.0, cpu_seconds=0.1, comm="/usr/bin/swift-test"),
+            wd.ProcessInfo(pid=102, ppid=100, pgid=100, stat="S", pcpu=10.0, cpu_seconds=1.0, comm="/tmp/.build/SpinLabPackageTests"),
+        ]
+        self.assertEqual(wd.detect_phase(procs_testing, saw_test_output=False), "test")
+        self.assertEqual(wd.detect_phase(procs_building, saw_test_output=True), "test")
+
+    def test_log_write_failure_cleans_up_owned_processes(self) -> None:
+        pid_file = self.tmp_path / "pids_log_fail.json"
+        child_script = (
+            "import json, subprocess, sys, time\n"
+            f"p = subprocess.Popen([{sys.executable!r}, '-c', 'import time; time.sleep(60)'])\n"
+            f"open({str(pid_file)!r}, 'w').write(json.dumps({{'parent': __import__('os').getpid(), 'child': p.pid}}))\n"
+            "print('emit-line', flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        # Create a directory at output.log before run_watchdog opens it? No, artifact_dir is unique;
+        # instead make stdout.buffer.write raise BrokenPipeError via a closed stdout pipe, or
+        # test via run_watchdog directly with a failing log_path.
+        with tempfile.TemporaryDirectory() as ro_dir:
+            ro_path = Path(ro_dir)
+            # Launch watchdog with a read-only artifact dir? build_artifact_dir creates a subdir;
+            # pass a file as --artifact-dir so build_artifact_dir raises FileExistsError/NotADirectoryError,
+            # or monkeypatch log_path open failure by pointing output.log to a directory in run_watchdog.
+            not_a_dir = ro_path / "file_not_dir"
+            not_a_dir.write_text("x", encoding="utf-8")
+            cmd = [
+                sys.executable,
+                str(WATCHDOG),
+                "--artifact-dir",
+                str(not_a_dir),
+                "--",
+                sys.executable,
+                "-c",
+                child_script,
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(res.returncode, 0)
+
+        # Also test failure AFTER Popen when output.log cannot be opened (pipe/log failure mid-startup).
+        args = wd.parse_args([
+            "--term-grace-sec", "0.3",
+            "--artifact-dir", str(self.artifact_root),
+            "--",
+            sys.executable, "-c", child_script,
+        ])
+        orig_build = wd.build_artifact_dir
+
+        def broken_artifact_dir(base_dir: str | None) -> Path:
+            d = orig_build(base_dir)
+            (d / "output.log").mkdir()  # IsADirectoryError when opening output.log for "wb"!
+            return d
+
+        wd.build_artifact_dir = broken_artifact_dir
+        try:
+            with self.assertRaises(IsADirectoryError):
+                wd.run_watchdog(args)
+        finally:
+            wd.build_artifact_dir = orig_build
+
+        if pid_file.exists():
+            pids = json.loads(pid_file.read_text(encoding="utf-8"))
+            time.sleep(0.2)
+            self.assertFalse(is_pid_alive(pids["parent"]), "parent leaked on log open failure")
+            self.assertFalse(is_pid_alive(pids["child"]), "child leaked on log open failure")
 
 
 if __name__ == "__main__":
