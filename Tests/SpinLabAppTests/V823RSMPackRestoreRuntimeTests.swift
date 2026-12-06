@@ -478,10 +478,6 @@ struct V823RSMPackRestoreRuntimeTests {
         #expect(store.lastLibraryRootPath == existingPath)
     }
 
-    // MARK: Assert activeLayout remains nil after restore
-
-    // MARK: Assert Cartesian XY render path still passes
-
     // MARK: RSM and Heatmap display state remain separate in JSON
 
     @Test("RSM pack state does not contain display fields; display state does not contain RSM fields")

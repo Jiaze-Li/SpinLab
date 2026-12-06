@@ -726,6 +726,10 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     #expect(decoded.zDomainState.manualRange.maxText == "9.5")
 }
 
+@Test func heatmapTabRenderStateDefaultsShowColorbarToTrue() {
+    #expect(HeatmapTabRenderState().showColorbar)
+}
+
 @Test func heatmapTabRenderStateDefaultDecodeMigration() throws {
     let legacyJSON = """
     {

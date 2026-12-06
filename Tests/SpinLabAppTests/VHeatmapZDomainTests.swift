@@ -29,6 +29,12 @@ struct HeatmapZDomainTests {
         #expect(resolution == .resolved(lowerBound: 1.0, upperBound: 10.0))
     }
 
+    @Test("Auto with no values uses the 0...1 sentinel domain instead of falling back")
+    func autoEmptyValuesUsesSentinelDomain() {
+        let resolution = HeatmapZDomainState(mode: .auto).resolve(rawValues: [])
+        #expect(resolution == .resolved(lowerBound: 0.0, upperBound: 1.0))
+    }
+
     @Test("Manual valid min/max resolves domain")
     func manualValidMinMaxResolvesDomain() {
         let state = HeatmapZDomainState(
