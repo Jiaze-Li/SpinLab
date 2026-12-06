@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T09:18:06.775Z",
+  "updatedAt": "2026-12-06T09:28:15.795Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-science",
     "branch": "maintenance/test-suite-cleanup-c3-science",
@@ -8,15 +8,26 @@
     "task": "Development branch: maintenance/test-suite-cleanup-c3-science",
     "started": "2026-12-06T17:17:41+08:00",
     "status": "In progress",
-    "current": "docs: scope C3.4 scientific workflow test cleanup",
+    "current": "Trim tautological and duplicate scientific-workflow tests (C3.4)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-06T17:25:30+08:00",
+        "text": "docs: scope C3.4 scientific workflow test cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "794afab785e76e28f39b3769cffcb6f716403f85",
         "branch": "maintenance/test-suite-cleanup-c3-science",
         "timestamp": "2026-12-06T17:17:41+08:00",
         "message": "docs: scope C3.4 scientific workflow test cleanup"
+      },
+      {
+        "sha": "5320cfd182d65103b28c8fd2b6221205ed72dd26",
+        "branch": "maintenance/test-suite-cleanup-c3-science",
+        "timestamp": "2026-12-06T17:25:30+08:00",
+        "message": "Trim tautological and duplicate scientific-workflow tests (C3.4)"
       }
     ],
     "pr": {
