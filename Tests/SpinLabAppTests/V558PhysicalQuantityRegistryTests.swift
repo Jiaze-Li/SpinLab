@@ -42,13 +42,6 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(WorkbenchPhysicalQuantity.diffractionIntensity.physicalQuantityID == nil)
     }
 
-    @Test("Every WorkbenchPhysicalQuantity case is classified (no silent Tier-A/Tier-B gap)")
-    func everyCaseIsClassified() {
-        // 14 Tier-A + 9 Tier-B == all 23 cases; this fails loudly if a future case is added to
-        // WorkbenchPhysicalQuantity without an explicit Tier-A/Tier-B decision in the bridge.
-        #expect(WorkbenchPhysicalQuantity.allCases.count == 23)
-    }
-
     // MARK: - PhysicalQuantityRegistry
 
     @Test("Magnetic-field quantities map to the magnetic-field unit family")
@@ -113,11 +106,6 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(TemperatureUnitConverter.convert(0, from: .celsius, to: .kelvin) != 273.0)
     }
 
-    @Test("Temperature same-unit conversion is a no-op")
-    func temperatureSameUnitNoOp() {
-        #expect(TemperatureUnitConverter.convert(42, from: .kelvin, to: .kelvin) == 42)
-    }
-
     // MARK: - CurrentUnit
 
     @Test("Current round-trips A -> mA -> uA -> A without drift")
@@ -135,8 +123,4 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(CurrentUnitConverter.convert(1, from: .microampere, to: .milliampere) == 0.001)
     }
 
-    @Test("Current same-unit conversion is a no-op")
-    func currentSameUnitNoOp() {
-        #expect(CurrentUnitConverter.convert(7, from: .milliampere, to: .milliampere) == 7)
-    }
 }

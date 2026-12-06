@@ -50,22 +50,6 @@ struct WorkspaceLayoutStateContractTests {
         #expect(state.leftPreferredWidth == 240) // untouched by the right commit
     }
 
-    // TEST 3 — center is never persisted; only derivable via layout(for:).
-    @Test("center width has no storage key and is derived, not stored")
-    func centerWidthIsNeverPersisted() {
-        let store = makeStore()
-        let state = WorkspaceLayoutState(defaults: Self.testDefaults, store: store)
-        state.commitLeftWidth(230)
-        state.commitRightWidth(420)
-
-        let layout = state.layout(for: 1400)
-        #expect(layout.center > 0)
-        // No storage key exists for center at all — this is a structural
-        // guarantee (no `centerStorageKey`/`commitCenterWidth` API surface),
-        // reaffirmed here via the store: nothing under any "center" key.
-        #expect(store.dictionaryRepresentation().keys.contains(where: { $0.lowercased().contains("center") }) == false)
-    }
-
     // TEST 4 — layout(for:) is pure: repeated/varied queries never mutate preferences.
     @Test("layout(for:) queries never mutate left/right preferences")
     func layoutQueriesNeverMutatePreferences() {

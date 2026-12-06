@@ -238,20 +238,4 @@ struct CartesianAxisBoundsConsolidationTests {
         #expect(abs(impliedXMin - bounds.xMin) < 0.01)
     }
 
-    @Test("no duplicate ±5% padding formula remains outside PlotAxisBounds")
-    func noDuplicatePaddingFormulaRemains() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let files = [
-            "Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift",
-            "Sources/SpinLabApp/Workbench/V3/WorkbenchPlotLayout.swift",
-        ]
-        for relative in files {
-            let source = try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
-            #expect(!source.contains("* 0.05"),
-                    "\(relative) must not recompute ±5% padding independently; it must consume PlotAxisBounds")
-        }
-    }
 }

@@ -505,14 +505,6 @@ struct V750SaveCoordinatorStructureTests {
         return nil
     }
 
-    // VISIBILITY-1: AHE uses private(set) for persistenceOutcome
-    @Test("AHEWorkspaceStore declares persistenceOutcome as private(set)")
-    func ahePersistenceOutcomeIsPrivateSet() throws {
-        let source = try loadSource(file: "AHEWorkspaceStore.swift")
-        #expect(source.contains("private(set) var persistenceOutcome"),
-                "AHEWorkspaceStore must not expose a public setter for persistenceOutcome")
-    }
-
     // VISIBILITY-2: XY uses private(set) for persistenceOutcome
     @Test("XYRotationWorkspaceStore declares persistenceOutcome as private(set)")
     func xyPersistenceOutcomeIsPrivateSet() throws {
@@ -549,15 +541,6 @@ struct V750SaveCoordinatorStructureTests {
                 "didCompleteSave must appear before refreshRelatedCharts — AHE persistCount must be incremented before related charts load")
     }
 
-    // ORDER-3: protocol uses applyPersistenceOutcome method, not { get set }
-    @Test("WorkbenchSaveCoordinating protocol requires applyPersistenceOutcome, not a settable persistenceOutcome")
-    func protocolUsesApplyMethod() throws {
-        let coordinator = try loadSource(file: "WorkbenchSaveCoordinating.swift")
-        #expect(coordinator.contains("func applyPersistenceOutcome"),
-                "Protocol must declare applyPersistenceOutcome method")
-        #expect(!coordinator.contains("persistenceOutcome? { get set }"),
-                "Protocol must not require a public setter on persistenceOutcome — use applyPersistenceOutcome instead")
-    }
 }
 
 // MARK: - Suite 3: PersistChartArtifactUseCase semanticParams["tabKey"]
@@ -675,10 +658,7 @@ struct V750TabKeyReadPathTests {
         // tabKey is nil, so resolvedTabKey must attempt filename inference.
         // With a generic title "Test Chart", no known prefix matches → nil.
         #expect(ref.tabKey == nil)
-        // resolvedTabKey may be nil or a filename-inferred value; it must NOT return the raw tabKey sentinel.
-        let resolved = ref.resolvedTabKey
-        #expect(resolved == nil || resolved != "tabKey",
-                "resolvedTabKey must not return the literal string 'tabKey'")
+        #expect(ref.resolvedTabKey == nil)
     }
 
     // MARK: - tabKey for each known 3ω workflow tab

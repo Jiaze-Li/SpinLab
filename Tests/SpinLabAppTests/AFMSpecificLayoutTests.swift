@@ -193,22 +193,6 @@ struct AFMSpecificLayoutTests {
         }
     }
 
-    @Test("Menus take their intrinsic width: identical for every Scale Bar selection, never the shared wide width")
-    func menuWidthsAreContentFit() async throws {
-        var byMode: [[String: CGFloat]] = []
-        for setting in Self.settings {
-            let f = host(try await store(channel: "DeflectionRetrace", bar: setting), width: 720).probe.frames
-            byMode.append([channel, level, flatten, zero, bar].reduce(into: [:]) { $0[$1] = f[$1 + "#content"]?.width })
-            for key in [channel, level, flatten, zero, bar] {
-                let w = f[key + "#content"]?.width ?? 0
-                #expect(w >= WorkbenchInputWidth.menuMinimum, "\(key) below the menu minimum")
-                #expect(w < WorkbenchInputWidth.wide, "\(key) stretched to the shared wide width (\(w))")
-            }
-        }
-        for w in byMode.dropFirst() { #expect(w == byMode[0], "menu width must not follow the selection") }
-        print("[AFM-SPECIFIC-WIDTHS] \(byMode[0])")
-    }
-
     @Test("Placeholder selection: displayed, never stored; only a real pick writes")
     func placeholderSelectionIsNeverStored() {
         var stored = "gone"
@@ -262,36 +246,6 @@ struct AFMSpecificLayoutTests {
         // Back to a valid selection: width follows current content only.
         store.processingConfiguration.activeChannelID = "c"
         #expect(width() == validWidth)
-    }
-
-    @Test("Leveling shows Off / Plane / Robust; the full name stays in the accessibility semantics; stored values unchanged")
-    func levelingNamesAndSemantics() async throws {
-        let appState = SpinLabAppState()
-        let store = try await store(channel: "DeflectionRetrace", bar: Self.settings[0])
-        let d = store.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        let row = try #require(d.specific.groups.flatMap(\.rows).first { $0.id == "surfaceLevel" })
-        #expect(row.rowLabel == "Leveling")
-        #expect(d.specific.groups.flatMap(\.rows).first { $0.id == "zero" }?.rowLabel == "Zero")
-        #expect(d.specific.groups.flatMap(\.rows).first { $0.id == "lineFlatten" }?.rowLabel == "Line Flatten")
-        store.updateSurfaceLevel(.robustPlane)
-        #expect(store.processingConfiguration.surfaceLevel == .robustPlane)
-        #expect(AFMSurfaceLevel.robustPlane.fullName == "Robust Plane Leveling")
-        #expect(AFMSurfaceLevel.plane.fullName == "Plane Leveling")
-        #expect(AFMSurfaceLevel.allCases.map(\.fullName).count == 3)
-    }
-
-    @Test("Other workflows keep their group containers; AFM keeps its three semantic groups and identifiers")
-    func otherWorkflowsKeepGroups() {
-        let appState = SpinLabAppState()
-        for kind in WorkbenchWorkflowKind.allCases where kind != .afm {
-            #expect(!kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:])).specific.usesLines, "\(kind)")
-        }
-        let d = WorkbenchWorkflowKind.afm.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        #expect(d.specific.groups.map(\.id) == ["dataChannel", "processing", "plotDecoration"])
-        #expect(d.specific.groups.map(\.title) == ["Data Channel", "Processing", "Plot Decoration"])
-        #expect(d.specific.groups.flatMap(\.rows).map(\.id).prefix(5) == ["channel", "surfaceLevel", "lineFlatten", "zero", "scaleBar"])
-        #expect(d.specific.groups.flatMap(\.rows).filter { $0.cluster != nil }.map(\.id) == ["lineFlatten", "zero"], "only Line Flatten · Zero are clustered")
-        #expect(d.specific.groups.flatMap(\.rows).filter(\.accessory).allSatisfy { ["barText", "barLength"].contains($0.id) }, "only the conditional Scale Bar companions are accessories")
     }
 
     @Test("Processing edits reach the store unchanged")

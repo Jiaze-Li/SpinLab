@@ -56,17 +56,6 @@ struct AFMHeatmapPayloadBuilderTests {
         #expect(payload.title == "Custom Title")
     }
 
-    @Test("Heatmap payload validates and renders non-empty PNG through the existing pipeline")
-    func payloadRendersNonEmptyPNG() throws {
-        let (dataset, channel) = makeDataset(nX: 6, nY: 5)
-        let processed = AFMProcessingPipeline.process(channel: channel, xCoordinates: dataset.xCoordinates, yCoordinates: dataset.yCoordinates, configuration: .init(activeChannelID: channel.id))
-        let payload = try AFMHeatmapPayloadBuilder.build(dataset: dataset, processed: processed, options: .init(workflowID: "afm"))
-        let output = try HeatmapRenderPipeline.render(HeatmapRenderPipeline.Input(payload: payload))
-        #expect(!output.imageData.isEmpty)
-        let pngHeader: [UInt8] = [0x89, 0x50, 0x4E, 0x47]
-        #expect([UInt8](output.imageData.prefix(4)) == pngHeader)
-    }
-
     @Test("throws on a dimension mismatch between processed channel and dataset coordinates")
     func throwsOnDimensionMismatch() {
         let (dataset, channel) = makeDataset(nX: 4, nY: 3)

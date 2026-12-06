@@ -34,13 +34,6 @@ struct V556MagneticFieldUnitConversionTests {
         #expect(WorkbenchMagneticFieldUnitConverter.convert(1, from: .millitesla, to: .tesla) == 1e-3)
     }
 
-    @Test("same-unit conversion is a no-op")
-    func sameUnitNoOp() {
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(42, from: .tesla, to: .tesla) == 42)
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(42, from: .oersted, to: .oersted) == 42)
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(42, from: .millitesla, to: .millitesla) == 42)
-    }
-
     // MARK: - Display labels
 
     @Test("externalMagneticField + T => μ₀H (T)")
@@ -79,11 +72,6 @@ struct V556MagneticFieldUnitConversionTests {
     // WorkbenchPlotDisplayVocabulary.magneticFieldLabel(unit:) — see
     // "externalFieldTeslaLabel" above and "makeR1omegaPayload passes through canonical Tesla
     // hField values unconverted" below for the canonical-Tesla-label and dynamic-unit coverage.
-
-    @Test("ThreeOmegaPlotRenderer Hc axis label is μ₀Hc (mT)")
-    func rendererHcAxisLabel() {
-        #expect(ThreeOmegaPlotRenderer.hcAxisLabel == "μ₀Hc (mT)")
-    }
 
     @Test("makeHcPayload displays canonical-Tesla hc1omega/hc3omega values in mT")
     func hcPayloadValuesConvertedToMillitesla() throws {

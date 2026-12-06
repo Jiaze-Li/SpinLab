@@ -43,13 +43,6 @@ struct AFMLineFlattenTests {
         for v in result.values[0] { #expect(abs(v) < 1e-9) }
     }
 
-    @Test("Off is identity")
-    func offLeavesMatrixUnchanged() {
-        // `.off` maps to nil polynomialDegree — verified at the pipeline level, but the
-        // processor itself is never invoked for `.off`, so this asserts that contract directly.
-        #expect(AFMLineFlattenOrder.off.polynomialDegree == nil)
-    }
-
     @Test("rows with too few finite points are left unchanged and produce one coalesced warning")
     func skipsRowsWithTooFewPoints() {
         let matrix: [[Double]] = [

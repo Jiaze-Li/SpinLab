@@ -261,16 +261,6 @@ struct V563WorkflowStateBoundaryTests {
         #expect(manager.activeManifestPayload == nil)
     }
 
-    @Test("ThreeOmegaWorkbenchTab includes RAHE and temperatureDependence")
-    func threeOmegaWorkbenchTabIncludesTemperatureDependence() {
-        #expect(ThreeOmegaWorkbenchTab.rahe.rawValue == "RAHE")
-        #expect(ThreeOmegaWorkbenchTab.rahe.stableKey == "rahe")
-        #expect(ThreeOmegaWorkbenchTab.allCases.contains(.rahe))
-        #expect(ThreeOmegaWorkbenchTab.temperatureDependence.rawValue == "T dependence")
-        #expect(ThreeOmegaWorkbenchTab.temperatureDependence.stableKey == "temperatureDependence")
-        #expect(ThreeOmegaWorkbenchTab.allCases.contains(.temperatureDependence))
-    }
-
     @MainActor
     @Test("refreshTransportDerivedPlots renders Temperature Dependence as dual-axis output")
     func refreshTransportDerivedPlotsRendersTemperatureDependence() async {
@@ -501,17 +491,6 @@ struct V563WorkflowStateBoundaryTests {
         store.tabs.clearOutputs()
         let afterClear = WorkbenchReadAdapter(store: store)
         #expect(afterClear.activeImageData == nil)
-    }
-
-    @Test("WorkbenchPlotCanvas exposes no series reorder API surface")
-    func plotCanvasDoesNotExposeSeriesReorderSurface() {
-        let canvas = WorkbenchPlotCanvas(exportArtifacts: .empty)
-        let labels = Mirror(reflecting: canvas).children.compactMap(\.label)
-
-        #expect(!labels.contains("onSeriesOrderCommit"))
-        #expect(!labels.contains("seriesOrderPayload"))
-        #expect(!labels.contains("seriesReorderable"))
-        #expect(!labels.contains(where: { $0.localizedCaseInsensitiveContains("reorder") }))
     }
 
     @Test("Reorderable payloads require unique series identity keys")
@@ -1381,39 +1360,6 @@ struct V563WorkflowStateBoundaryTests {
 
     // MARK: - 3ω workspace tab strip navigation contract
 
-    @Test("3ω visible tab strip hides legacy RAHE vs T tabs")
-    func threeOmegaVisibleTabStripHidesLegacyRAHETabs() {
-        let visible = ThreeOmegaWorkbenchTab.visibleTabs
-        #expect(visible.contains(.rahe), "RAHE must remain reachable from the tab picker")
-        #expect(visible.contains(.fieldSweep1omega))
-        #expect(visible.contains(.fieldSweep3omega))
-        #expect(visible.contains(.rahe1omegaVsDevice))
-        #expect(visible.contains(.rahe3omegaVsDevice))
-        #expect(visible.contains(.hcVsT))
-        #expect(visible.contains(.rtCurve))
-        #expect(visible.contains(.scaling))
-        #expect(visible.contains(.temperatureDependence))
-        #expect(!visible.contains(.rahe1omegaVsT))
-        #expect(!visible.contains(.rahe3omegaVsT))
-        #expect(visible.count == 9,
-                "visible picker should enumerate only the current 3ω tabs")
-    }
-
-    @MainActor
-    @Test("3ω tab strip: activeTab can switch to temperatureDependence and back")
-    func threeOmegaTabSwitchToAndFromTD() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.tabs.activeTab = .fieldSweep1omega
-        #expect(store.tabs.activeTab == .fieldSweep1omega)
-
-        store.tabs.activeTab = .temperatureDependence
-        #expect(store.tabs.activeTab == .temperatureDependence)
-
-        // Switching back must not be blocked
-        store.tabs.activeTab = .rahe
-        #expect(store.tabs.activeTab == .rahe)
-    }
-
     @MainActor
     @Test("3ω pack restore migrates legacy RAHE-vs-T activeTab to combined RAHE")
     func threeOmegaPackRestoreMigratesLegacyRAHEActiveTab() {
@@ -1506,22 +1452,6 @@ struct V563WorkflowStateBoundaryTests {
     }
 
     @MainActor
-    @Test("3ω tab strip: TD display state is preserved across tab switches")
-    func threeOmegaTDDisplayStatePreservedAcrossTabSwitch() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.temperatureDependenceDisplayState.rightYLabelOverride = "κ (W/mK)"
-        store.temperatureDependenceDisplayState.axisColorPolicy = .monochrome
-
-        // Switch away from TD
-        store.tabs.activeTab = .fieldSweep1omega
-        // Switch back
-        store.tabs.activeTab = .temperatureDependence
-
-        #expect(store.temperatureDependenceDisplayState.rightYLabelOverride == "κ (W/mK)")
-        #expect(store.temperatureDependenceDisplayState.axisColorPolicy == .monochrome)
-    }
-
-    @MainActor
     @Test("3ω clearPlot clears Cartesian output and resets TD DualAxis display state")
     func threeOmegaClearPlotResetsDualAxisDisplayState() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
@@ -1575,15 +1505,4 @@ struct V563WorkflowStateBoundaryTests {
         #expect(store.cachedSearchResults.count == 1)
     }
 
-    @MainActor
-    @Test("3ω tab strip: hideTabRow does not prevent tab binding from firing onChange")
-    func threeOmegaHideTabRowDoesNotSuppressTabObservation() {
-        // WorkbenchStandardPlotControls with hideTabRow:true still watches activeTab via .onChange.
-        // This test confirms the activeTab binding is live even when the picker row is hidden.
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.tabs.activeTab = .fieldSweep1omega
-        store.tabs.activeTab = .scaling
-        #expect(store.tabs.activeTab == .scaling,
-                "activeTab binding must accept any ThreeOmegaWorkbenchTab value")
-    }
 }

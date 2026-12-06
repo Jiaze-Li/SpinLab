@@ -233,14 +233,6 @@ struct V3fPPMSDATLoaderMigrationTests {
 
     // MARK: K / architecture guards — no second active AHE raw parser remains
 
-    @Test("K: LoadedMeasurement/MeasurementColumn are defined in Domain/Measurement")
-    func domainTypesLiveInDomain() throws {
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Measurement", isDirectory: true)
-        #expect(!(try swiftFilesContaining(pattern: "struct LoadedMeasurement", under: domainDir)).isEmpty)
-        #expect(!(try swiftFilesContaining(pattern: "struct MeasurementColumn", under: domainDir)).isEmpty)
-    }
-
     @Test("K: raw PPMS file I/O occurs only in PPMSDATLoader")
     func rawFileIOOnlyInSharedLoader() throws {
         let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)

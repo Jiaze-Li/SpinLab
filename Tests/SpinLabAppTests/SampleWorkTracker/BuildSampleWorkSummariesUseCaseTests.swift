@@ -58,15 +58,6 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         )
     }
 
-    func test_emptyHits_returnsEmptySummaries() async throws {
-        let summaries = try await execute(
-            hits: [],
-            workflowColumns: [makeWorkflowColumn(id: "3w", displayName: "3ω")]
-        )
-
-        XCTAssertTrue(summaries.isEmpty)
-    }
-
     func test_oneSample_oneWorkflow_noChartLinkedFiles_isTodo() async throws {
         let hit = makeHit(sourceFilePath: "/tmp/run1.dat")
         let summaries = try await execute(

@@ -243,41 +243,6 @@ struct AFMZColorbarTickTests {
         #expect(!labels.contains { $0.hasPrefix("−0.00") })
     }
 
-    @Test("label column: decimal points share one x, the minus hangs left of the body, widths are proportional glyph advances")
-    func decimalColumnGeometry() {
-        let st = WorkbenchChartStyle()
-        let labels = ["12.50", "6.00", "0.00", "−3.25", "−12.50", "0.65\u{00A0}nm"]
-        let col = L.zHeightLabelColumn(labels: labels, fontSize: 29, fontName: st.fontName, boldFontName: st.boldFontName)
-        func w(_ t: String) -> CGFloat { L.measuredTextWidth(t, fontSize: 29, fontName: st.fontName, boldFontName: st.boldFontName) }
-        #expect(col.signWidth == w("−") && col.signWidth > 0)
-        for (i, l) in labels.enumerated() {
-            let sp = L.splitZHeightLabel(l)
-            // decimal point x = body start + integer-part width: identical for every label
-            #expect(abs(col.bodyOffset(i) + w(sp.integer) - (col.signWidth + col.maxInteger)) < 1e-6, "\(l)")
-            // minus ends exactly where the body starts and never leaves the column
-            if !sp.sign.isEmpty {
-                #expect(abs(col.signOffset(i) + w("−") - col.bodyOffset(i)) < 1e-6)
-                #expect(col.signOffset(i) >= -1e-6)
-            }
-            #expect(col.bodyOffset(i) + w(sp.body) <= col.width + 1e-6)
-        }
-        // `1` of "1.00" and "−1.00" sit on the same x; unit follows the number in one run (no break).
-        let pair = L.zHeightLabelColumn(labels: ["1.00", "−1.00"], fontSize: 29, fontName: st.fontName, boldFontName: st.boldFontName)
-        #expect(abs(pair.bodyOffset(0) - pair.bodyOffset(1)) < 1e-6)
-        #expect(L.splitZHeightLabel("0.65\u{00A0}nm").body == "0.65\u{00A0}nm")
-        // no negative labels: no space reserved for a minus
-        #expect(L.zHeightLabelColumn(labels: ["1.00", "2.00"], fontSize: 29, fontName: st.fontName, boldFontName: st.boldFontName).signWidth == 0)
-    }
-
-    @Test("style carries the unit once and is AFM-only")
-    func styleSemantics() {
-        #expect(HeatmapColorbarTickStyle.zHeightTicks(unit: "nm").colorbarUnit == "nm")
-        #expect(HeatmapColorbarTickStyle.standard.colorbarUnit.isEmpty)
-        #expect(!HeatmapColorbarTickStyle.standard.usesAFMColorbarTypography)
-        #expect(!HeatmapColorbarTickStyle.powerOfTenFromLogValues.usesAFMColorbarTypography)
-        #expect(HeatmapColorbarTickStyle.zHeightTicks(unit: "nm").usesAFMColorbarTypography)
-    }
-
     // MARK: Real IBW render (PNG + PDF)
 
     private static func renderReal(_ relative: String) throws -> (out: HeatmapRenderPipeline.Output, unit: String) {

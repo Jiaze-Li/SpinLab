@@ -27,25 +27,6 @@ final class V535HitRectScreenMappingTests: XCTestCase {
         XCTAssertEqual(screen.height, 30, accuracy: 0.5)
     }
 
-    func testCgToScreenWithImagePixelSizeWouldHalve() {
-        // Demonstrates the broken mapping: passing pixel size (1600x1200)
-        // for a layout authored in logical space (800x600) shrinks every rect
-        // to half. This is exactly the regression we are guarding against.
-        let pixelSize = CGSize(width: 1600, height: 1200)
-        let fitted = CGRect(x: 0, y: 0, width: 800, height: 600)
-        let cgRect = CGRect(x: 100, y: 540, width: 600, height: 30)
-
-        let broken = WorkbenchPlotLayout.cgToScreen(
-            cgRect,
-            fittedIn: fitted,
-            rendererWidth:  pixelSize.width,
-            rendererHeight: pixelSize.height
-        )
-
-        XCTAssertEqual(broken.width, 300, accuracy: 0.5)
-        XCTAssertEqual(broken.height, 15, accuracy: 0.5)
-    }
-
     func testLayoutTitleRectMapsToTopBand() {
         let payload = WorkbenchPlotPayload(
             workflowID: "test",

@@ -10,18 +10,14 @@ struct SelectedHitsLayoutTests {
 
     @Test("width is clamped to selectedMin/selectedMax within a spacious primary width")
     func widthClampsToMinMaxWhenSpacious() {
-        let narrow = SelectedHitsLayout.width(primaryWidth: 500)
-        #expect(narrow >= SelectedHitsLayout.selectedMin)
-
-        let wide = SelectedHitsLayout.width(primaryWidth: 4000)
-        #expect(wide <= SelectedHitsLayout.selectedMax)
+        #expect(SelectedHitsLayout.width(primaryWidth: 500) == SelectedHitsLayout.selectedMin)
+        #expect(SelectedHitsLayout.width(primaryWidth: 4000) == SelectedHitsLayout.selectedMax)
     }
 
     @Test("width scales with primary width between the min and max bounds")
     func widthScalesWithPrimaryWidth() {
-        let smaller = SelectedHitsLayout.width(primaryWidth: 900)
-        let larger = SelectedHitsLayout.width(primaryWidth: 1100)
-        #expect(larger >= smaller)
+        #expect(abs(SelectedHitsLayout.width(primaryWidth: 800) - 800 * SelectedHitsLayout.ratio) < 0.001)
+        #expect(abs(SelectedHitsLayout.width(primaryWidth: 900) - 900 * SelectedHitsLayout.ratio) < 0.001)
     }
 
     @Test("Search Results retains its minimum width even when primary is narrow")

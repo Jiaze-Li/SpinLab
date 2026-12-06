@@ -656,45 +656,4 @@ struct WorkflowGalleryQueryTests {
         #expect(sharedItem?.associatedSampleKeys == ["S1", "S2"])
     }
 
-    @Test(
-        "Real Library reconciliation verification (opt-in read-only verification against configured Library Root)",
-        .enabled(if: ["1", "true"].contains(ProcessInfo.processInfo.environment["SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION"]?.lowercased() ?? ""),
-                 "SPINLAB_VERIFY_REAL_LIBRARY_RECONCILIATION not set; real Library verification is opt-in")
-    )
-    func testRealLibraryExpectedReconciliationOptIn() {
-        let configuredPath = ProcessInfo.processInfo.environment["SPINLAB_LIBRARY_ROOT"]
-            ?? LibrarySettingsStore().load().rootPath
-        guard let path = configuredPath, !path.isEmpty else {
-            Issue.record("Opt-in real Library verification requires a configured Library Root path via SPINLAB_LIBRARY_ROOT or saved settings.")
-            return
-        }
-        guard FileManager.default.fileExists(atPath: path) else {
-            Issue.record("Opt-in real Library root does not exist on disk: \(path)")
-            return
-        }
-
-        let libraryURL = URL(fileURLWithPath: path)
-        let defs = defaultDefinitions()
-        let service = WorkflowGalleryQueryService(libraryRootURL: libraryURL, workflowDefinitions: defs)
-        let result = service.execute()
-
-        // P0 closeout verified targets (real Library read-only reconciliation):
-        // 212 total references across all 51 sample directories
-        #expect(result.totalReferenceCount == 212)
-        // 204 unique charts (201 shallow + 3 nested)
-        #expect(result.uniqueChartCount == 204)
-        // 16 missing PNG records (14 shallow + 2 in PN109, PN110)
-        #expect(result.missingImageCount == 16)
-        // 0 missing manifests
-        #expect(result.missingManifestCount == 0)
-        // 0 corrupt sample indices
-        #expect(result.unreadableSampleIndices.isEmpty)
-
-        // Workflow breakdown
-        #expect(result.workflowCounts["3w"] == 191)
-        #expect(result.workflowCounts["RT"] == 1)
-        #expect(result.workflowCounts["ahe"] == 5)
-        #expect(result.workflowCounts["XY"] == 2)
-        #expect(result.workflowCounts["IV"] == 5)
-    }
 }

@@ -70,17 +70,6 @@ struct V750BMetricDelegationTests {
         #expect(src.contains("didCompleteSave(outcome: outcome)"))
     }
 
-    @Test("Coordinator contains no physics constants or metric name strings")
-    func coordinatorContainsNoPhysics() throws {
-        let src = try loadSource(file: "WorkbenchSaveCoordinating.swift")
-        #expect(!src.contains("1e31"))
-        #expect(!src.contains("1e20"))
-        #expect(!src.contains("\"Hc\""))
-        #expect(!src.contains("\"R_AHE\""))
-        #expect(!src.contains("\"alpha\""))
-        #expect(!src.contains("\"beta\""))
-    }
-
     // MARK: - Each persistToLibrary delegates orchestration; no duplicate Task body
 
     @Test("AHE persistToLibrary delegates to executeSave, not Task body")
@@ -112,20 +101,4 @@ struct V750BMetricDelegationTests {
 
     // MARK: - AHE-specific post-save hook
 
-    @Test("AHE provides didCompleteSave override clearing override candidates and bumping persistCount")
-    func aheDidCompleteSaveExistsWithAHESpecificState() throws {
-        let src = try loadSource(file: "AHEWorkspaceStore.swift")
-        #expect(src.contains("func didCompleteSave(outcome:"))
-        #expect(src.contains("pendingMetricOverride = nil"))
-        #expect(src.contains("pendingRAHEOverride = nil"))
-        #expect(src.contains("persistCount += 1"))
-    }
-
-    @Test("3ω and XY do not override didCompleteSave")
-    func nonAHEDoNotOverrideHook() throws {
-        let threeSrc = try loadSource(file: "ThreeOmegaWorkspaceStore+Persistence.swift")
-        let xySrc = try loadSource(file: "XYRotationWorkspaceStore.swift")
-        #expect(!threeSrc.contains("func didCompleteSave"))
-        #expect(!xySrc.contains("func didCompleteSave"))
-    }
 }

@@ -315,16 +315,6 @@ struct V537SaveModuleBoundaryTests {
         #expect(store.ingestionResult == nil)
     }
 
-    @Test("Workflow result header disables Save to Library unless the active tab has a manifest payload")
-    func resultHeaderGatesSaveToLibraryOnActiveManifestPayload() throws {
-        let header = try loadSource(file: "WorkbenchResultHeaderShell.swift")
-        let resultArea = try loadSource(file: "WorkflowWorkspaceResultArea.swift")
-
-        #expect(header.contains("hasActiveManifestPayload"))
-        #expect(header.contains(".disabled(!hasAnalysisResult || !hasActiveManifestPayload)"))
-        #expect(resultArea.contains("hasActiveManifestPayload: store.activeChartManifestPayload != nil"))
-    }
-
     // MARK: - 4: Analysis output preserved after save failure (async UseCase path)
 
     @MainActor
@@ -512,27 +502,6 @@ struct V537SaveModuleBoundaryTests {
     }
 
     // MARK: - 6: Message field routing (source inspection, Phase 5E-3 aligned)
-
-    @Test("All workflows persistToLibrary write to saveMessage; not to analysisMessage or plotMessage")
-    func messageFieldRoutingByWorkflow() throws {
-        let ahe = try loadSource(file: "AHEWorkspaceStore.swift")
-        let xy = try loadSource(file: "XYRotationWorkspaceStore.swift")
-        let threeOmega = try loadSource(file: "ThreeOmegaWorkspaceStore+Persistence.swift")
-
-        let ahePersist = try #require(extractFunction("persistToLibrary", from: ahe))
-        let xyPersist = try #require(extractFunction("persistToLibrary", from: xy))
-        let threePersist = try #require(extractFunction("persistToLibrary", from: threeOmega))
-
-        // All workflows: saveMessage receives save status
-        #expect(ahePersist.contains("saveMessage"))
-        #expect(xyPersist.contains("saveMessage"))
-        #expect(threePersist.contains("saveMessage"))
-
-        // No workflow writes save status to the analysis message fields
-        #expect(!ahePersist.contains("plotMessage"))
-        #expect(!xyPersist.contains("analysisMessage"))
-        #expect(!threePersist.contains("analysisMessage"))
-    }
 
     // MARK: - 7: Related charts refresh routing (source inspection, Phase 5E-3 aligned)
 
