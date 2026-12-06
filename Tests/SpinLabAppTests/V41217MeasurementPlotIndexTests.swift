@@ -188,14 +188,6 @@ struct MeasurementPlotIndexFilteringTests {
         #expect(clean.entries["run1.dat"] == ["chart_valid"])
         #expect(clean.entries["run2.dat"] == nil)   // all keys stale → entry removed
     }
-
-    @Test("nil measurementPlotIndex does not crash UI prop lookup")
-    func nilIndexIsNonFatal() {
-        // Simulates UI reading measurementPlotIndex when it is nil (e.g. no file yet)
-        let idx: MeasurementPlotIndex? = nil
-        let refs = idx?.entries["any.dat"] ?? []
-        #expect(refs.isEmpty)
-    }
 }
 
 // MARK: - Helpers

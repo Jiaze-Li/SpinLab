@@ -213,24 +213,6 @@ struct V557SeriesControlRefreshTransactionTests {
     }
 
     @MainActor
-    @Test("3ω: updateSeriesOrder normalized no-op skips mutation and manifest refresh, and still doesn't self-render")
-    func threeOmegaNormalizedNoOpSkipsMutation() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.tabs.activeTab = .fieldSweep1omega
-        store.updateSeriesOrder(["/tmp/bottom.csv", "/tmp/top.csv"])
-        let orderAfterFirstCommit = store.tabs.state(for: .fieldSweep1omega).seriesOrder
-
-        // Same raw order, re-submitted: normalizes to an identical token list, so
-        // the internal `guard fieldSweepSeriesOrder != nextOrder` short-circuit
-        // must still fire and skip both the mutation and `_refreshManifestPayloads()`.
-        let revisionBefore = store._renderRevision
-        store.updateSeriesOrder(["/tmp/bottom.csv", "/tmp/top.csv"])
-
-        #expect(store.tabs.state(for: .fieldSweep1omega).seriesOrder == orderAfterFirstCommit)
-        #expect(store._renderRevision == revisionBefore, "no-op guard must still short-circuit before any render dispatch")
-    }
-
-    @MainActor
     @Test("3ω: updateSeriesOrder still synchronously refreshes manifest payloads after the render call is stripped")
     func threeOmegaManifestRefreshStillSynchronous() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)

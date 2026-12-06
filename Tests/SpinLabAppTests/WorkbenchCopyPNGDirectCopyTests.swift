@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import PDFKit
 import XCTest
 @testable import SpinLabApp
 
@@ -55,18 +56,6 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
 
     // MARK: - Copy PDF menu item visibility follows exportArtifacts.pdfData presence
 
-    func testCanvasExportArtifactsCarriesPdfDataWhenPresent() {
-        let artifacts = WorkbenchGraphicExportArtifacts(pngData: Data([1, 2, 3]), pdfData: Data([4, 5, 6]))
-        let canvas = WorkbenchPlotCanvas(exportArtifacts: artifacts)
-        XCTAssertNotNil(canvas.exportArtifacts.pdfData, "Copy PDF should be available when pdfData is present")
-    }
-
-    func testCanvasExportArtifactsOmitsPdfDataWhenRenderPathHasNone() {
-        let artifacts = WorkbenchGraphicExportArtifacts(pngData: Data([1, 2, 3]), pdfData: nil)
-        let canvas = WorkbenchPlotCanvas(exportArtifacts: artifacts)
-        XCTAssertNil(canvas.exportArtifacts.pdfData, "Copy PDF should be hidden when the render path has no pdfData")
-    }
-
     // MARK: - Pipeline Output produces PNG and PDF from the same render pass
 
     func testRenderPipelineOutputIncludesVectorPDF() throws {
@@ -95,6 +84,9 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
             pdfString.contains("/Subtype /Image") || pdfString.contains("/Subtype/Image"),
             "Vector PDF must not embed a raster Image XObject for a plain line/scatter plot"
         )
+        // Positive vector check: extractable text (title) exists only if text was drawn as vector content.
+        let document = try XCTUnwrap(PDFDocument(data: output.pdfData))
+        XCTAssertTrue(document.string?.contains("PDF Export Test") == true)
     }
 
     // MARK: - DualAxis PDF is true vector, produced from the same drawCanvas(...) path as PNG
@@ -158,22 +150,6 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
             pdfString.contains("/Subtype /Image") || pdfString.contains("/Subtype/Image"),
             "Heatmap/RSM vector PDF must not embed a raster Image XObject for the grid body"
         )
-    }
-
-    /// Manual structural probe (not asserted, informational only): writes a rendered PDF to
-    /// disk so its object table can be inspected with external tools (`strings`, a PDF parser)
-    /// to independently confirm no full-page image XObject exists.
-    func testWriteVectorPDFProbeToDisk() throws {
-        let series = WorkbenchPlotSeries(label: "A", x: [0, 1, 2, 3], y: [0, 1, 4, 9])
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test",
-            workflowDisplayName: "Test",
-            title: "Vector Probe",
-            axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
-            series: [series]
-        )
-        let output = try WorkbenchRenderPipeline.render(.init(payload: payload))
-        try output.pdfData.write(to: URL(fileURLWithPath: "/tmp/spinlab_vector_probe.pdf"))
     }
 
     // MARK: - Live render input defaults to WorkbenchPlotRenderScale.display (3x)

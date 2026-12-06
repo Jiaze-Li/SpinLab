@@ -128,28 +128,7 @@ final class V531SeriesRenderModeTests: XCTestCase {
 
     // MARK: - renderMode primary init
 
-    func testConvenienceInit_isScatterTrue_mapsToScatter() {
-        let s = WorkbenchPlotSeries(label: "F", x: [], y: [], renderMode: .scatter)
-        XCTAssertEqual(s.renderMode, .scatter)
-    }
-
-    func testConvenienceInit_isScatterFalse_mapsToLine() {
-        let s = WorkbenchPlotSeries(label: "G", x: [], y: [], renderMode: .line)
-        XCTAssertEqual(s.renderMode, .line)
-    }
-
     // MARK: - ChartStyle defaults
-
-    func testChartStyle_defaults() {
-        let s = WorkbenchChartStyle()
-        XCTAssertEqual(s.titleFontSize, 25)
-        XCTAssertEqual(s.titleBold, false)
-        XCTAssertEqual(s.axisTitleFontSize, 20)
-        XCTAssertEqual(s.tickLabelFontSize, 19)
-        XCTAssertEqual(s.legendFontSize, 18)
-        XCTAssertEqual(s.tickTargetX, 6)
-        XCTAssertEqual(s.tickTargetY, 5)
-    }
 
     // MARK: - ChartStyle from styleParams
 

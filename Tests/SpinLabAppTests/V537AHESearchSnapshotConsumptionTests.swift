@@ -71,27 +71,6 @@ struct V537AHESearchSnapshotConsumptionTests {
 
     // MARK: - 2. selected snapshot path ignores stale cache
 
-    @MainActor
-    @Test("runAnalysis(selectedHitsSnapshot:) ignores stale cachedSearchResults")
-    func selectedSnapshotIgnoresStaleCache() {
-        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
-
-        let hitA = makeHit(sidecarPath: "sidecar-A", sampleKey: "PN31|b|STO|111")
-        let hitB = makeHit(sidecarPath: "sidecar-B", sampleKey: "PN32|b|STO|111")
-
-        // Cache contains hitB only — the selected hit (hitA) is absent
-        store.cachedSearchResults = [hitB]
-
-        // Selected snapshot contains hitA, stale cache must be ignored.
-        let snapshot = makeSelectedHitsSnapshot(selectedHits: [hitA])
-        store.runAnalysis(selectedHitsSnapshot: snapshot)
-
-        #expect(store.isPlotRendering == true,
-                "Expected analysis to start: selected snapshot path must ignore stale cache")
-        #expect(store.plotMessage == nil,
-                "Expected no guard-path message when selected snapshot provides the selected hit")
-    }
-
     // MARK: - 3. Empty selected snapshot never falls back to live cache/selection state
     //
     // Phase 5C-2: runAnalysis(selectedHitsSnapshot:) is now the sole, non-optional Analyze

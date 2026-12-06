@@ -116,6 +116,7 @@ struct V557AHESeriesMetadataBuilderTests {
             numericDisplay: ["厚度": "30"]
         )
 
+        #expect(!expected.isEmpty)
         for (key, value) in expected {
             #expect(meta[key] == value, "mismatch for key '\(key)'")
         }

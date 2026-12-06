@@ -207,11 +207,15 @@ struct V4111SaveActiveChartToLibraryUseCaseTests {
             ]
         )
         let outcome = sut.execute(input: input)
-        if case .success = outcome {
-            // OK
-        } else {
+        guard case .success = outcome else {
             Issue.record("Expected .success, got \(outcome)")
+            return
         }
+        let dataURL = root.appending(path: "samples/SK-A/_spinlab/measurement_data.json")
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(WorkbenchMeasurementDataStore.self, from: Data(contentsOf: dataURL))
+        #expect(decoded.records.map(\.metric).sorted() == ["alpha", "beta"])
     }
 
     // MARK: - Conditions normalization

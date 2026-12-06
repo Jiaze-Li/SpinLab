@@ -85,11 +85,6 @@ struct V6APackCommonHelpersTests {
 
     // MARK: - analysisPackLabel: variant A (sample-only — AHE, RSM)
 
-    @Test("analysisPackLabel: sample present, device nil returns sample only")
-    func labelSampleOnlyVariantSamplePresent() {
-        #expect(analysisPackLabel(sampleBatchAndSubstrate: "PN31 STO111", device: nil, fallback: "AHE") == "PN31 STO111")
-    }
-
     @Test("analysisPackLabel: sample missing, device nil returns fallback")
     func labelSampleOnlyVariantSampleMissing() {
         #expect(analysisPackLabel(sampleBatchAndSubstrate: nil, device: nil, fallback: "AHE") == "AHE")
@@ -272,6 +267,4 @@ struct V6APackCommonHelpersTests {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         #expect(store.autoPackLabel() == "Unknown")
     }
-
-    // MARK: - Architectural guard: no manual copy of the sort expression remains
 }

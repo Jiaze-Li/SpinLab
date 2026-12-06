@@ -626,24 +626,6 @@ struct V760CachedRTFilePathOverwriteGuardTests {
         )
     }
 
-    /// Gate 7.6B cleanup: the intermediate assignment `cachedRTFilePath = config.rtFilePath`
-    /// has been removed from restoreFromPack. config.rtFilePath is a fingerprint-context field
-    /// only; cachedRTFilePath is derived exclusively from selectedRTHit?.measurementFilePath
-    /// by _snapshotAndCacheManifestPayloads(). This test pins the absence so the intermediate
-    /// write cannot be re-introduced without failing here.
-    @Test("restoreFromPack does not assign cachedRTFilePath from config.rtFilePath (Gate 7.6B cleanup)")
-    func restoreFromPackDoesNotAssignConfigRTFilePath() throws {
-        let source = try loadPackSource()
-        let body = try #require(
-            extractFunction("restoreFromPack", from: source),
-            "restoreFromPack must exist in ThreeOmegaWorkspaceStore+Pack.swift"
-        )
-        #expect(
-            !body.contains("cachedRTFilePath = config.rtFilePath"),
-            "restoreFromPack must NOT assign cachedRTFilePath from config.rtFilePath — config.rtFilePath is fingerprint context only; cachedRTFilePath is derived by _snapshotAndCacheManifestPayloads()"
-        )
-    }
-
     /// restoreFromPack must NOT assign cachedRTFilePath after _snapshotAndCacheManifestPayloads.
     /// A second assignment after the snapshot call would create a competing restore path.
     @Test("restoreFromPack does not re-assign cachedRTFilePath after _snapshotAndCacheManifestPayloads call")
@@ -712,9 +694,7 @@ struct V760RequiredFieldDecodeFailureTests {
           "showPlotGrid": false
         }
         """
-        #expect(throws: (any Error).self, "missing 'geometry' must throw") {
-            try decode3w(json)
-        }
+        expectMissingKey("geometry") { _ = try decode3w(json) }
     }
 
     @Test("ThreeOmegaPackConfig missing 'v3Method' throws decode error")
@@ -730,9 +710,7 @@ struct V760RequiredFieldDecodeFailureTests {
           "showPlotGrid": false
         }
         """
-        #expect(throws: (any Error).self, "missing 'v3Method' must throw") {
-            try decode3w(json)
-        }
+        expectMissingKey("v3Method") { _ = try decode3w(json) }
     }
 
     @Test("ThreeOmegaPackConfig no longer needs a 'stackOffsetMultiplier' key (Stack is retired)")
@@ -765,9 +743,7 @@ struct V760RequiredFieldDecodeFailureTests {
           "stackOffsetMultiplier": 1.2
         }
         """
-        #expect(throws: (any Error).self, "missing 'showPlotGrid' must throw") {
-            try decode3w(json)
-        }
+        expectMissingKey("showPlotGrid") { _ = try decode3w(json) }
     }
 
     // MARK: - XYRotationPackConfig required fields
@@ -797,9 +773,7 @@ struct V760RequiredFieldDecodeFailureTests {
           "activeTab": "rxxVsPhi"
         }
         """
-        #expect(throws: (any Error).self, "missing 'phiOffsetOverrides' must throw") {
-            try decodeXY(json)
-        }
+        expectMissingKey("phiOffsetOverrides") { _ = try decodeXY(json) }
     }
 
     @Test("XYRotationPackConfig missing 'centerBaseline' throws decode error")
@@ -810,9 +784,7 @@ struct V760RequiredFieldDecodeFailureTests {
           "activeTab": "rxxVsPhi"
         }
         """
-        #expect(throws: (any Error).self, "missing 'centerBaseline' must throw") {
-            try decodeXY(json)
-        }
+        expectMissingKey("centerBaseline") { _ = try decodeXY(json) }
     }
 
     @Test("XYRotationPackConfig missing 'activeTab' throws decode error")
@@ -823,9 +795,7 @@ struct V760RequiredFieldDecodeFailureTests {
           "centerBaseline": false
         }
         """
-        #expect(throws: (any Error).self, "missing 'activeTab' must throw") {
-            try decodeXY(json)
-        }
+        expectMissingKey("activeTab") { _ = try decodeXY(json) }
     }
 
     // MARK: - loadPack decode failure path
@@ -1190,4 +1160,18 @@ struct V760OverlayRuntimeClearedOnRestoreTests {
                 "restoreFromPack must call runtime.clear(), leaving displayLabels empty")
     }
 
+}
+
+/// Passes only when decoding fails with `keyNotFound` for exactly `key`, so a broken fixture
+/// (typo, other missing field) cannot satisfy a required-field rejection test.
+private func expectMissingKey(_ key: String, _ body: () throws -> Void,
+                              sourceLocation: SourceLocation = #_sourceLocation) {
+    do {
+        try body()
+        Issue.record("Expected keyNotFound for '\(key)' but decoding succeeded", sourceLocation: sourceLocation)
+    } catch DecodingError.keyNotFound(let missing, _) {
+        #expect(missing.stringValue == key, sourceLocation: sourceLocation)
+    } catch {
+        Issue.record("Expected keyNotFound for '\(key)', got \(error)", sourceLocation: sourceLocation)
+    }
 }

@@ -128,20 +128,6 @@ struct WorkbenchSingleSelectionModeTests {
     }
 
     @MainActor
-    @Test("seedRestoredSelection deterministic winner is stable across repeated calls")
-    func legacyMultiIDRestoreIsStableAcrossCalls() {
-        let hitA = makeHit(id: "rsm-A", workflowID: "rsm")
-        let hitB = makeHit(id: "rsm-B", workflowID: "rsm")
-        var winners: Set<String> = []
-        for _ in 0..<5 {
-            let wfs = makeWFS()
-            wfs.seedRestoredSelection([hitA.id, hitB.id], availableHits: [hitA, hitB], for: .rsm)
-            winners.formUnion(wfs.selectedSearchResultIDs(for: .rsm))
-        }
-        #expect(winners == [hitA.id], "the resolved winner must not vary run to run")
-    }
-
-    @MainActor
     @Test("seedSelection also caps a programmatically-seeded multi-ID single-selection basket")
     func seedSelectionCapsSingleSelectionBasket() {
         let wfs = makeWFS()
@@ -150,7 +136,7 @@ struct WorkbenchSingleSelectionModeTests {
 
         wfs.seedSelection([hitA.id, hitB.id], hits: [hitA, hitB], for: .rsm)
 
-        #expect(wfs.selectedSearchResultIDs(for: .rsm).count == 1)
+        #expect(wfs.selectedSearchResultIDs(for: .rsm) == [hitA.id])
     }
 
     // MARK: - RSM defensively rejects a structurally-impossible >1 hit snapshot

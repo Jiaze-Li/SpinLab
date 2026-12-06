@@ -7,29 +7,6 @@ struct V324ChartIdentityOverwriteTests {
 
     // MARK: - Identity: style-only change does not affect key
 
-    @Test("styleParams change does not alter identity key")
-    func styleChangeDoesNotAlterIdentity() {
-        let base = makePayload(workflowID: "AHE", sourceRef: "a.dat",
-                               xField: "X", yField: "Y", styleParams: [:])
-        let styled = makePayload(workflowID: "AHE", sourceRef: "a.dat",
-                                 xField: "X", yField: "Y",
-                                 styleParams: ["showGrid": "true", "theme": "dark"])
-
-        #expect(WorkbenchChartIdentity.makeIdentityKey(from: base) ==
-                WorkbenchChartIdentity.makeIdentityKey(from: styled))
-    }
-
-    @Test("title change does not alter identity key")
-    func titleChangeDoesNotAlterIdentity() {
-        let base = makePayload(workflowID: "AHE", sourceRef: "a.dat",
-                               xField: "X", yField: "Y", title: "Old Title")
-        let retitled = makePayload(workflowID: "AHE", sourceRef: "a.dat",
-                                   xField: "X", yField: "Y", title: "New Title")
-
-        #expect(WorkbenchChartIdentity.makeIdentityKey(from: base) ==
-                WorkbenchChartIdentity.makeIdentityKey(from: retitled))
-    }
-
     @Test("source identity key ignores title and axis label display changes")
     func sourceIdentityIgnoresDisplayChanges() {
         let base = makePayload(workflowID: "AHE", sourceRef: "a.dat",

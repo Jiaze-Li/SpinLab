@@ -31,15 +31,6 @@ struct V556XYRotationLabelMigrationRegressionTests {
         #expect(display?.payload.axisMapping.yField == #"math:R_{xx} (Ω)"#)
     }
 
-    @Test("deviceAngle and angleOffset remain distinct identities")
-    func deviceAngleAndAngleOffsetRemainDistinct() {
-        #expect(WorkbenchPhysicalQuantity.deviceAngle != .angleOffset)
-        #expect(
-            WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .angleOffset)
-                != WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle)
-        )
-    }
-
     private func makeSweep(resistanceXY: [Double]? = nil) -> XYRotationAngleSweep {
         XYRotationAngleSweep(
             temperatureK: 80,

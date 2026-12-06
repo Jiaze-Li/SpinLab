@@ -74,8 +74,10 @@ struct V557TabRenderManagerSnapshotMappingTests {
 
         // And it mutated live manager state (this is the point of the "live-state" overload):
         // preparedState/applyOverrideClearing wrote the cleared state back into tabStates.
-        #expect(manager.tabStates[.first]?.titleOverride.isEmpty ?? true)
-        #expect(manager.tabStates[.first]?.axisRangeOverride == nil)
+        let liveState = manager.tabStates[.first]
+        #expect(liveState != nil)
+        #expect(liveState?.titleOverride.isEmpty == true)
+        #expect(liveState?.axisRangeOverride == nil)
     }
 
     @Test("live-state buildPipelineInput preserves overrides when source identity is unchanged")

@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Testing
 @testable import SpinLabApp
 
@@ -36,25 +37,6 @@ struct V322UnifiedPlotDefaultRenderTests {
     }
 
     // MARK: - WorkbenchChartRenderer
-
-    @Test("renderPNG returns non-empty Data for valid payload")
-    func renderPNGReturnsNonEmptyData() throws {
-        let payload = WorkbenchPlotPayload(
-            workflowID: "AHE",
-            workflowDisplayName: "AHE",
-            title: "Test",
-            axisMapping: WorkbenchAxisMapping(xField: "Magnetic Field (Oe)",
-                                              yField: "Bridge 1 Resistance (Ohms)"),
-            series: [WorkbenchPlotSeries(
-                label: "PN31|o|STO|111 | ch1 | 80K",
-                x: [-10000.0, -5000.0, 0.0, 5000.0, 10000.0],
-                y: [1.1, 1.05, 1.0, 0.95, 0.9]
-            )]
-        )
-
-        let data = try WorkbenchChartRenderer().renderPNG(payload: payload)
-        #expect(!data.isEmpty)
-    }
 
     @Test("rendered PNG starts with PNG magic bytes")
     func renderedDataStartsWithPNGMagicBytes() throws {
@@ -123,7 +105,13 @@ struct V322UnifiedPlotDefaultRenderTests {
         opts.height = 300
 
         let data = try WorkbenchChartRenderer().renderPNG(payload: payload, options: opts)
-        #expect(!data.isEmpty)
+        let src = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let props = try #require(CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any])
+        let w = try #require(props[kCGImagePropertyPixelWidth] as? Int)
+        let h = try #require(props[kCGImagePropertyPixelHeight] as? Int)
+        // Backing scale varies by host; the 400x300 aspect ratio must survive.
+        #expect(w > 0 && h > 0)
+        #expect(w * 3 == h * 4)
     }
 
     // MARK: - End-to-end: ingestion → payload → render

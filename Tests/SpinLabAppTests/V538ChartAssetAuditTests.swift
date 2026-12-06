@@ -343,32 +343,6 @@ struct V538ClassificationTests {
             return
         }
     }
-
-    @Test("Path-resolution failure and JSON-decode failure report the same .corrupt case audit relies on to exclude a sample from orphan classification")
-    func pathResolutionFailureMatchesDecodeFailureCase() throws {
-        let fix = try AuditFixture()
-        defer { fix.cleanup() }
-
-        let layout = LibraryArtifactLayout(pathResolver: fix.resolver)
-        let store = LibraryChartIndexStore(layout: layout)
-
-        try fix.writeCorruptResultsIndex(sampleKey: "SCORRUPT")
-
-        let resolutionFailureStatus = store.loadResultsIndexForAudit(sampleKey: "../../escape")
-        let decodeFailureStatus = store.loadResultsIndexForAudit(sampleKey: "SCORRUPT")
-
-        // `ChartAssetAuditService.audit` branches only on the `LibraryIndexReadStatus`
-        // case, not on why a read failed — a resolved-path decode failure is already
-        // proven (above, `corruptIndexExcludesRealFilesFromOrphans` et al.) to keep
-        // that sample's real chart files out of orphan classification. Because a
-        // path-resolution failure reports the identical `.corrupt` case, it inherits
-        // that same orphan-exclusion guarantee without requiring a directory-based
-        // reproduction of the escape case.
-        guard case .corrupt = resolutionFailureStatus, case .corrupt = decodeFailureStatus else {
-            Issue.record("expected both failure modes to report .corrupt, got \(resolutionFailureStatus) and \(decodeFailureStatus)")
-            return
-        }
-    }
 }
 
 // MARK: - Delete orphans
@@ -485,8 +459,8 @@ struct V538CleanMissingRefsTests {
 
         _ = ChartAssetAuditService.cleanMissingReferences(rootURL: fix.rootURL)
 
-        let plotIndex = fix.loadPlotIndex(sampleKey: "S9")
-        #expect(plotIndex?.entries.isEmpty ?? true)
+        let plotIndex = try #require(fix.loadPlotIndex(sampleKey: "S9"))
+        #expect(plotIndex.entries.isEmpty)
     }
 
     @Test("Clean preserves active refs whose files exist on disk")

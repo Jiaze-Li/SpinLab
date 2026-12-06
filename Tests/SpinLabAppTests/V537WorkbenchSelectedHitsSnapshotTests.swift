@@ -44,7 +44,6 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot)
         #expect(snapshot.selectedIDs == [hit2.id])
         #expect(snapshot.sourceHitCount == 2)
         #expect(snapshot.selectedHits.map(\.id) == [hit2.id])
@@ -58,10 +57,10 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
         let canonical = makeHit(id: "canonical")
         wfs.restoreSearchState(results: [canonical], queryText: "ahe canonical", for: .ahe)
         wfs.seedSelection([canonical.id], for: .ahe)
+        wfs.aheWorkspace.cachedSearchResults = [makeHit(id: "stale"), makeHit(id: "stale-2")]
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot)
         #expect(snapshot.sourceHitCount == 1)
         #expect(snapshot.selectedHits.map(\.id) == [canonical.id])
     }
@@ -78,7 +77,6 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot)
         #expect(snapshot.selectedHits.map(\.id) == [hitB.id, hitA.id, hitC.id])
     }
 
@@ -92,7 +90,6 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot)
         #expect(snapshot.selectedHits.isEmpty)
         #expect(snapshot.isEmpty)
     }
@@ -266,8 +263,6 @@ struct V711CPackRestoreProofTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot,
-                "legacyMirror must not fire after restoreSearchState populates canonical")
         #expect(snapshot.selectedHits.count == 2)
         #expect(Set(snapshot.selectedHits.map(\.id)) == selectedIDs)
         #expect(snapshot.isEmpty == false)
@@ -284,7 +279,6 @@ struct V711CPackRestoreProofTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot)
         #expect(snapshot.selectedHits.map(\.id) == [hit.id])
     }
 
@@ -304,8 +298,6 @@ struct V711CPackRestoreProofTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .threeOmega)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot,
-                "legacyMirror must not fire after restoreSearchState populates canonical")
         #expect(snapshot.selectedHits.count == 2)
         #expect(Set(snapshot.selectedHits.map(\.id)) == selectedIDs)
         #expect(snapshot.isEmpty == false)
@@ -322,7 +314,6 @@ struct V711CPackRestoreProofTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .threeOmega)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot)
         #expect(snapshot.selectedHits.map(\.id) == [hit.id])
     }
 
@@ -342,8 +333,6 @@ struct V711CPackRestoreProofTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .xyRotation)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot,
-                "legacyMirror must not fire after restoreSearchState populates canonical")
         #expect(snapshot.selectedHits.count == 2)
         #expect(Set(snapshot.selectedHits.map(\.id)) == selectedIDs)
         #expect(snapshot.isEmpty == false)
@@ -360,7 +349,6 @@ struct V711CPackRestoreProofTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .xyRotation)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot)
         #expect(snapshot.selectedHits.map(\.id) == [hit.id])
     }
 
@@ -383,12 +371,9 @@ struct V711CPackRestoreProofTests {
         let xySnapshot  = wfs.selectedHitsSnapshot(for: .xyRotation)
         let wSnapshot   = wfs.selectedHitsSnapshot(for: .threeOmega)
 
-        #expect(aheSnapshot.selectionSource == .canonicalSnapshot)
         #expect(aheSnapshot.selectedHits.map(\.id) == [aheHit.id])
-        #expect(xySnapshot.selectionSource == .canonicalSnapshot)
         #expect(xySnapshot.selectedHits.map(\.id) == [xyHit.id])
         // 3ω was never restored — empty is fine, source must still be canonicalSnapshot
-        #expect(wSnapshot.selectionSource == .canonicalSnapshot)
         #expect(wSnapshot.isEmpty)
     }
 
@@ -411,11 +396,10 @@ struct V711CPackRestoreProofTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectionSource == .canonicalSnapshot,
-                "selectionSource is always canonicalSnapshot after legacyMirror removal")
         // Without restoreSearchState, canonical results are empty → selectedHits resolves
         // through hitCache (seeded by seedSelection) rather than source list.
         // The hit was seeded into selectionRuntime, so it appears via hitCache path.
+        #expect(snapshot.sourceHitCount == 0, "canonical results stay empty; cachedSearchResults is not read")
         #expect(snapshot.selectedHits.map(\.id) == [hit.id],
                 "hit still found via hitCache even without canonical results")
     }

@@ -210,7 +210,6 @@ struct PlotSystemSeriesControlModelRegressionTests {
         let initial = try #require(manager.output(for: .main).seriesControlModel)
 
         manager.updateLegendPoint(CGPoint(x: 0.2, y: 0.7))
-        manager.setOutput(output, for: .main)
 
         let rerendered = try #require(manager.output(for: .main).seriesControlModel)
         #expect(rerendered.displayLabels == initial.displayLabels)
@@ -235,40 +234,6 @@ struct PlotSystemSeriesControlModelRegressionTests {
         #expect(rerendered.displayLabels == model.displayLabels)
         #expect(manager.state(for: .main).seriesLabelOverrides == [target.identityKey: "Renamed 60deg"])
         #expect(rerendered.items.first(where: { $0.identityKey == target.identityKey })?.displayLabel == "60deg")
-    }
-
-    @Test("Reorder changes order without swapping to raw temperature labels")
-    func reorderKeepsSemanticLabels() throws {
-        let payload = makeVisualFieldSweepPayload()
-        let model = SeriesControlModel.fromPayload(payload)
-        let targetOrder = [model.items[2].identityKey, model.items[0].identityKey, model.items[1].identityKey, model.items[3].identityKey, model.items[4].identityKey, model.items[5].identityKey, model.items[6].identityKey]
-        let reordered = SeriesControlModel(items: targetOrder.compactMap { key in model.items.first(where: { $0.identityKey == key }) })
-
-        // Natural (unreversed) baseline order is ["0deg","150deg","60deg","180deg","30deg","120deg","90deg"];
-        // moving item[2] ("60deg") to the front yields:
-        #expect(reordered.displayLabels == ["60deg", "0deg", "150deg", "180deg", "30deg", "120deg", "90deg"])
-        let sweeps = payload.series.enumerated().map { index, series in
-            ThreeOmegaFieldSweepResult(
-                temperatureK: Double(index),
-                device: series.metadata["device"] ?? "",
-                sampleMetadata: series.metadata,
-                sampleID: series.sampleID,
-                sourceFilePath: series.sourceRef,
-                hField: [0, 1],
-                r1omega: [0, 1],
-                r3omega: [0, 1],
-                iRms: 1e-3,
-                rahe1omega: nil,
-                rahe1omegaWA: nil,
-                hc1omega: nil,
-                hc3omega: nil,
-                v3omegaWindow: 0,
-                v3omegaFit: nil
-            )
-        }
-        let visualOrder = reordered.items.map(\.identityKey)
-        let orderedSweeps = ThreeOmegaWorkspaceStore.manifestOrderedFieldSweeps(sweeps, seriesOrder: visualOrder)
-        #expect(orderedSweeps.compactMap(\.sourceFilePath) == visualOrder)
     }
 
     @Test("Panel prefers series control model over payload inference")

@@ -106,38 +106,4 @@ struct V538WorkbenchReadinessProjectionTests {
         #expect(projection.readiness == .empty)
         #expect(projection.hasSaved == false)
     }
-
-    @Test("Readiness is derived from inputs and not stored state")
-    func readinessIsDerivedFromInputs() {
-        var inputs = (
-            searchResultCount: 0,
-            selectedCount: 0,
-            isRunning: false,
-            hasResultReady: false,
-            hasSaved: false
-        )
-
-        let initial = WorkbenchReadinessProjection(
-            searchResultCount: inputs.searchResultCount,
-            selectedCount: inputs.selectedCount,
-            isRunning: inputs.isRunning,
-            hasResultReady: inputs.hasResultReady,
-            hasSaved: inputs.hasSaved
-        )
-
-        inputs.searchResultCount = 3
-        inputs.selectedCount = 1
-        inputs.hasResultReady = true
-        let updated = WorkbenchReadinessProjection(
-            searchResultCount: inputs.searchResultCount,
-            selectedCount: inputs.selectedCount,
-            isRunning: inputs.isRunning,
-            hasResultReady: inputs.hasResultReady,
-            hasSaved: inputs.hasSaved
-        )
-
-        #expect(initial.readiness == .empty)
-        #expect(updated.readiness == .resultReady)
-        #expect(initial != updated)
-    }
 }

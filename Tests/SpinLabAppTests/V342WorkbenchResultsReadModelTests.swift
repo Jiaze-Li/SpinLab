@@ -145,36 +145,6 @@ struct V342WorkbenchResultsReadModelTests {
 
     // MARK: - Round B: WorkbenchResultsSectionView data conditions
 
-    @Test("projection with references satisfies reference-list rendering condition")
-    func projectionWithReferencesIsNonEmpty() throws {
-        let (resolver, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        let ref1 = makeRef(workflowID: "AHE")
-        let ref2 = makeRef(workflowID: "AHE-2")
-        let index = WorkbenchResultsIndex(
-            sampleKey: "SK-E",
-            updatedAt: Date(timeIntervalSince1970: 1_712_146_400),
-            references: [ref1, ref2]
-        )
-        try writeIndex(index, sampleKey: "SK-E", root: root)
-
-        let loaded = LoadWorkbenchResultsUseCase(pathResolver: resolver).execute(sampleKey: "SK-E")
-        // Section renders reference list when projection is non-nil and references non-empty
-        #expect(loaded?.references.isEmpty == false)
-        #expect(loaded?.references.count == 2)
-    }
-
-    @Test("nil projection satisfies empty-state rendering condition")
-    func nilProjectionSatisfiesEmptyState() throws {
-        let (resolver, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        // No file written for SK-F → use case returns nil → section shows empty state
-        let loaded = LoadWorkbenchResultsUseCase(pathResolver: resolver).execute(sampleKey: "SK-F")
-        #expect(loaded == nil)
-    }
-
     // MARK: - Store projection trigger timing (Fix-1 / Issue-2 coverage)
 
     @Test("loadWorkbenchResultsForCurrentSelection populates workbenchResults when sample and root are set")

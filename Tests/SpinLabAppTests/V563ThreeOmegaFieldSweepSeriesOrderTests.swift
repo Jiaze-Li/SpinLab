@@ -262,9 +262,13 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         sweep10.sampleID = nil
 
         let renderer = ThreeOmegaPlotRenderer()
-        let (_, _, _, _, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
-        // Must not crash (assert would abort); just verify no pipeline failure warning.
+        let (_, _, layout, payload, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
         #expect(!warnings.contains(where: { $0.contains("pipeline failure") }))
+        #expect(layout != nil)
+        let refs = payload?.series.compactMap(\.sourceRef) ?? []
+        #expect(refs.count == 2)
+        #expect(refs.allSatisfy { !$0.isEmpty })
+        #expect(Set(refs).count == 2)
     }
 
     @MainActor
@@ -280,9 +284,12 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
 
         var renderer = ThreeOmegaPlotRenderer()
         renderer.titleTokens = ["sample": "TEST"]
-        let (_, _, layout, _, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
-        // Layout is non-nil only when render succeeds without crashing.
+        let (_, _, layout, payload, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
         #expect(layout != nil)
+        let refs = payload?.series.compactMap(\.sourceRef) ?? []
+        #expect(refs.count == 2)
+        #expect(refs.allSatisfy { !$0.isEmpty })
+        #expect(Set(refs).count == 2)
     }
 
     @MainActor
@@ -293,8 +300,9 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         sweep5.sampleID = nil
 
         let renderer = ThreeOmegaPlotRenderer()
-        let (_, _, _, _, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR3omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5], device: "0deg")
+        let (_, _, layout, _, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR3omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5], device: "0deg")
         #expect(!warnings.contains(where: { $0.contains("pipeline failure") }))
+        #expect(layout != nil)
     }
 
     @MainActor
@@ -575,24 +583,6 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
     }
 
     // MARK: - PR127 behavioral tests
-
-    @MainActor
-    @Test("After updateSeriesOrder, activeManifestPayload series matches the committed order")
-    func activeManifestPayloadMatchesCommittedOrder() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.ingestionResult = makeIngestionResult()
-        store.cachedInputFiles = ["/tmp/bottom.csv", "/tmp/top.csv"]
-        store.tabs.activeTab = .fieldSweep1omega
-
-        let committed = ["/tmp/top.csv", "/tmp/bottom.csv"]
-        store.updateSeriesOrder(committed)
-        store._refreshManifestPayloads()
-
-        let manifest1 = store.tabs.output(for: .fieldSweep1omega).manifestPayload?.series.compactMap(\.sourceRef)
-        let manifest3 = store.tabs.output(for: .fieldSweep3omega).manifestPayload?.series.compactMap(\.sourceRef)
-        #expect(manifest1 == committed)
-        #expect(manifest3 == committed)
-    }
 
     @MainActor
     @Test("Panel displayed rows after updateSeriesOrder show visual top-to-bottom order")

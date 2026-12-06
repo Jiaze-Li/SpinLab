@@ -8,22 +8,6 @@ struct ThreeOmegaScalingMathLabelTests {
     private let expectedScalingXLabel = "σ_{xx}^{2} × 10^{7} (S^{2} cm^{-2})"
     private let expectedScalingYLabel = "E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm^{3}·V^{-2})"
 
-    @Test("Scaling-law X label uses math prefix")
-    func scalingLawXLabelUsesMathPrefix() {
-        let fullLabel = ThreeOmegaPlotRenderer.scalingXAxisLabel
-        #expect(MathMarkupRenderer.isMathLabel(fullLabel))
-        #expect(MathMarkupRenderer.extractMathMarkup(fullLabel) == expectedScalingXLabel)
-    }
-
-    @Test("Scaling-law Y label uses math prefix")
-    func scalingLawYLabelUsesMathPrefix() {
-        let fullLabel = ThreeOmegaPlotRenderer.scalingYAxisLabel
-        #expect(MathMarkupRenderer.isMathLabel(fullLabel))
-        #expect(MathMarkupRenderer.extractMathMarkup(fullLabel) == expectedScalingYLabel)
-        #expect(!fullLabel.contains("(3ω)"))
-        #expect(!fullLabel.contains("\\frac"))
-    }
-
     @MainActor
     @Test("Scaling-law render path still produces output")
     func renderScalingProducesOutput() {
