@@ -101,4 +101,11 @@ struct V5114SharedSingletonAbsenceTests {
                 "injected AuditLogging must receive logImportEvent() instead of AuditLogger.shared")
     }
 
+    // INV-16c: InboxArchiveApplyService init accepts SpinLabRuleProviding substitute (compile-time)
+    @Test("INV-16c: InboxArchiveApplyService init accepts SpinLabRuleProviding substitute")
+    func applyServiceAcceptsRuleProviderSubstitute() {
+        let fakeProvider = FakeRuleProvider()
+        let service = InboxArchiveApplyService(ruleProvider: fakeProvider)
+        _ = service
+    }
 }

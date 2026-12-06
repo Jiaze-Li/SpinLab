@@ -62,6 +62,20 @@ struct AFMFigureFormatTests {
         }
     }
 
+    @Test("AFM plots really render with the warm palette; height data is untouched")
+    func afmUsesWarmPalette() throws {
+        let g = grid()
+        let before = g.zMatrix
+        let payload = HeatmapPlotPayload(workflowID: "afm", title: "", xLabel: "", yLabel: "", zLabel: "", grid: g, colormapKey: AFMHeatmapPayloadBuilder.Options(workflowID: "afm").colormapKey)
+        #expect(payload.colormapKey == "gwyddionWarm")
+        var plain = payload
+        plain.colormapKey = "gwyddion"
+        let a = try HeatmapRenderPipeline.render(.init(payload: payload)).imageData
+        let b = try HeatmapRenderPipeline.render(.init(payload: plain)).imageData
+        #expect(a != b, "palette key must change the rendered pixels")
+        #expect(payload.grid.zMatrix == before)
+    }
+
     // MARK: Colorbar / axes
 
     @Test("endpoint labels carry the unit with a true minus sign, top value first in drawing order")

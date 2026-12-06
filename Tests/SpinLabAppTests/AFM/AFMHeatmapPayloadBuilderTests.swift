@@ -23,6 +23,18 @@ struct AFMHeatmapPayloadBuilderTests {
         return (dataset, channel)
     }
 
+    @Test("payload X/Y coordinate counts match the dataset and the payload renders a PNG")
+    func payloadCoordinateCountsMatchDataset() throws {
+        let (dataset, channel) = makeDataset(nX: 5, nY: 4)
+        let processed = AFMProcessingPipeline.process(channel: channel, xCoordinates: dataset.xCoordinates, yCoordinates: dataset.yCoordinates, configuration: .init(activeChannelID: channel.id))
+        let payload = try AFMHeatmapPayloadBuilder.build(dataset: dataset, processed: processed, options: .init(workflowID: "afm"))
+        #expect(payload.grid.xValues.count == 5)
+        #expect(payload.grid.yValues.count == 4)
+        #expect(payload.grid.isValid)
+        let png = try HeatmapRenderPipeline.render(.init(payload: payload)).imageData
+        #expect(png.starts(with: [0x89, 0x50, 0x4E, 0x47]))
+    }
+
     @Test("default labels/units match the selected channel's semantics")
     func defaultLabelsMatchChannelSemantics() throws {
         let (dataset, channel) = makeDataset()
