@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-06T10:21:22.499Z",
+  "task": {
+    "id": "maintenance/test-suite-cleanup-c4-data",
+    "branch": "maintenance/test-suite-cleanup-c4-data",
+    "title": "maintenance/test-suite-cleanup-c4-data",
+    "task": "Development branch: maintenance/test-suite-cleanup-c4-data",
+    "started": "2026-12-06T18:21:11+08:00",
+    "status": "In progress",
+    "current": "docs: scope C4.1 remaining data and library test cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "0018055015e7a962092f9a6b246a2cbcf7234440",
+        "branch": "maintenance/test-suite-cleanup-c4-data",
+        "timestamp": "2026-12-06T18:21:11+08:00",
+        "message": "docs: scope C4.1 remaining data and library test cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
