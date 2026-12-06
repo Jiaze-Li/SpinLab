@@ -459,8 +459,8 @@ struct V538CleanMissingRefsTests {
 
         _ = ChartAssetAuditService.cleanMissingReferences(rootURL: fix.rootURL)
 
-        let plotIndex = fix.loadPlotIndex(sampleKey: "S9")
-        #expect(plotIndex?.entries.isEmpty ?? true)
+        let plotIndex = try #require(fix.loadPlotIndex(sampleKey: "S9"))
+        #expect(plotIndex.entries.isEmpty)
     }
 
     @Test("Clean preserves active refs whose files exist on disk")

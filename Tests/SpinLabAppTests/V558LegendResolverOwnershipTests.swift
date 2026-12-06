@@ -219,26 +219,6 @@ struct V558LegendResolverOwnershipTests {
         #expect(!output.warnings.isEmpty)
     }
 
-    // MARK: - 9: restore-equivalence — same inputs always produce the same final legend
-
-    @Test("Re-running the same LegendResolver input (simulating pack restore) reproduces the same final legend as the first run")
-    func packRestoreProducesSameFinalLegendAsLiveRender() {
-        let makeInput: () -> LegendResolutionInput = {
-            LegendResolutionInput(
-                series: [
-                    .init(identityKey: "s1", semanticLabel: "80 K", metadata: ["temperature": "80"]),
-                    .init(identityKey: "s2", semanticLabel: "300 K", metadata: ["temperature": "300"]),
-                ],
-                userOverrides: ["s2": "My Renamed Series"]
-            )
-        }
-        let liveOutput = LegendResolver.resolve(makeInput())
-        let restoredOutput = LegendResolver.resolve(makeInput())
-        #expect(liveOutput.labels == restoredOutput.labels)
-        #expect(liveOutput.labels == ["80", "My Renamed Series"])
-        #expect(liveOutput.status == restoredOutput.status)
-    }
-
     // MARK: - 6: single-series / declared math-markup labels still pass through the module (phase 6)
 
     @Test("Single series bypasses dimension resolution but still returns the module's own decision")

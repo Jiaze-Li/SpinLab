@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Testing
 @testable import SpinLabApp
 
@@ -104,7 +105,13 @@ struct V322UnifiedPlotDefaultRenderTests {
         opts.height = 300
 
         let data = try WorkbenchChartRenderer().renderPNG(payload: payload, options: opts)
-        #expect(!data.isEmpty)
+        let src = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let props = try #require(CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any])
+        let w = try #require(props[kCGImagePropertyPixelWidth] as? Int)
+        let h = try #require(props[kCGImagePropertyPixelHeight] as? Int)
+        // Backing scale varies by host; the 400x300 aspect ratio must survive.
+        #expect(w > 0 && h > 0)
+        #expect(w * 3 == h * 4)
     }
 
     // MARK: - End-to-end: ingestion → payload → render

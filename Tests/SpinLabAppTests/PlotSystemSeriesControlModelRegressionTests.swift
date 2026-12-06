@@ -210,7 +210,6 @@ struct PlotSystemSeriesControlModelRegressionTests {
         let initial = try #require(manager.output(for: .main).seriesControlModel)
 
         manager.updateLegendPoint(CGPoint(x: 0.2, y: 0.7))
-        manager.setOutput(output, for: .main)
 
         let rerendered = try #require(manager.output(for: .main).seriesControlModel)
         #expect(rerendered.displayLabels == initial.displayLabels)

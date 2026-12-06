@@ -107,14 +107,8 @@ struct V740AnalysisOverlayBaselineTests {
 
         // Build config as _buildPackConfig would (it never writes overlayPackIDs).
         let configData = try JSONEncoder().encode(store._buildPackConfig())
-        let decoded = try JSONDecoder().decode(ThreeOmegaPackConfig.self, from: configData)
+        _ = try JSONDecoder().decode(ThreeOmegaPackConfig.self, from: configData)
 
-        // The decoded config has no overlay concept whatsoever — there is no property to check.
-        // The encode/decode must succeed without loss of other fields.
-        #expect(decoded.device == "",
-                "Expected round-trip to preserve unrelated fields")
-
-        // Confirm raw JSON has no overlay key — belt-and-suspenders.
         let json = try #require(String(data: configData, encoding: .utf8))
         #expect(!json.contains("overlay") && !json.contains("Overlay"),
                 "Pack config JSON must contain no overlay state after round-trip")
@@ -141,10 +135,9 @@ struct V740AnalysisOverlayBaselineTests {
         let rt = WorkbenchAnalysisOverlayRuntime()
         store.overlayRuntime = rt
 
-        // Manually simulate the snapshot capture step from addOverlay.
-        let snapshot = makeOverlaySnapshot(label: "Persisted Overlay")
-        store.overlaySnapshots[pack.id] = snapshot
-        rt.addEntry(id: pack.id, label: "Persisted Overlay")
+        // Capture through the real production path (decodes the pack result into a snapshot).
+        store.addOverlay(id: pack.id)
+        #expect(store.overlaySnapshots[pack.id] != nil, "addOverlay must capture a snapshot from the vault pack")
 
         // Delete the pack from vault (simulates user deleting the saved analysis).
         vault.remove(id: pack.id)
@@ -152,7 +145,7 @@ struct V740AnalysisOverlayBaselineTests {
         // Overlay state is still in the store — snapshot survived deletion.
         #expect(store.overlayPackIDs == [pack.id],
                 "Expected overlayPackIDs to survive vault deletion")
-        #expect(store.overlaySnapshots[pack.id]?.label == "Persisted Overlay",
+        #expect(store.overlaySnapshots[pack.id]?.label == pack.label,
                 "Expected overlaySnapshot to survive vault deletion")
     }
 
@@ -185,5 +178,8 @@ struct V740AnalysisOverlayBaselineTests {
 
         // Must not crash. The render path for .scaling never calls _renderRAHEWithOverlays.
         store._rerenderActiveTab()
+
+        #expect(store.tabs.activeTab == .scaling)
+        #expect(store.overlayPackIDs == [oid], "Overlay state must be untouched by a scaling re-render")
     }
 }

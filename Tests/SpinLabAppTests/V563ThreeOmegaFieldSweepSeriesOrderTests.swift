@@ -262,9 +262,13 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         sweep10.sampleID = nil
 
         let renderer = ThreeOmegaPlotRenderer()
-        let (_, _, _, _, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
-        // Must not crash (assert would abort); just verify no pipeline failure warning.
+        let (_, _, layout, payload, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
         #expect(!warnings.contains(where: { $0.contains("pipeline failure") }))
+        #expect(layout != nil)
+        let refs = payload?.series.compactMap(\.sourceRef) ?? []
+        #expect(refs.count == 2)
+        #expect(refs.allSatisfy { !$0.isEmpty })
+        #expect(Set(refs).count == 2)
     }
 
     @MainActor
@@ -280,9 +284,12 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
 
         var renderer = ThreeOmegaPlotRenderer()
         renderer.titleTokens = ["sample": "TEST"]
-        let (_, _, layout, _, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
-        // Layout is non-nil only when render succeeds without crashing.
+        let (_, _, layout, payload, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
         #expect(layout != nil)
+        let refs = payload?.series.compactMap(\.sourceRef) ?? []
+        #expect(refs.count == 2)
+        #expect(refs.allSatisfy { !$0.isEmpty })
+        #expect(Set(refs).count == 2)
     }
 
     @MainActor
@@ -293,8 +300,9 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         sweep5.sampleID = nil
 
         let renderer = ThreeOmegaPlotRenderer()
-        let (_, _, _, _, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR3omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5], device: "0deg")
+        let (_, _, layout, _, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR3omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5], device: "0deg")
         #expect(!warnings.contains(where: { $0.contains("pipeline failure") }))
+        #expect(layout != nil)
     }
 
     @MainActor

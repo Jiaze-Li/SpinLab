@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import PDFKit
 import XCTest
 @testable import SpinLabApp
 
@@ -83,6 +84,9 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
             pdfString.contains("/Subtype /Image") || pdfString.contains("/Subtype/Image"),
             "Vector PDF must not embed a raster Image XObject for a plain line/scatter plot"
         )
+        // Positive vector check: extractable text (title) exists only if text was drawn as vector content.
+        let document = try XCTUnwrap(PDFDocument(data: output.pdfData))
+        XCTAssertTrue(document.string?.contains("PDF Export Test") == true)
     }
 
     // MARK: - DualAxis PDF is true vector, produced from the same drawCanvas(...) path as PNG

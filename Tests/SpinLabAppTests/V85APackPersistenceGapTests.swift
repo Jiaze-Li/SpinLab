@@ -435,8 +435,8 @@ struct V85APackPersistenceGapTests {
             seedSelection: { _, _ in })
 
         let trace = try #require(store.buildRunTrace())
-        #expect(trace.axisMapping.xField == WorkbenchPlotDisplayVocabulary.label(for: .temperature, context: .manifestPlainText))
-        #expect(trace.axisMapping.yField == WorkbenchPlotDisplayVocabulary.label(for: .rxx, context: .manifestPlainText))
+        #expect(trace.axisMapping.xField == "Temperature (K)")
+        #expect(trace.axisMapping.yField == "Rxx (Ω)")
     }
 
     // MARK: - RT backward compatibility

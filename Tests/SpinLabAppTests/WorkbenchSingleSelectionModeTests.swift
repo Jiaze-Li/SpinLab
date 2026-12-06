@@ -136,7 +136,7 @@ struct WorkbenchSingleSelectionModeTests {
 
         wfs.seedSelection([hitA.id, hitB.id], hits: [hitA, hitB], for: .rsm)
 
-        #expect(wfs.selectedSearchResultIDs(for: .rsm).count == 1)
+        #expect(wfs.selectedSearchResultIDs(for: .rsm) == [hitA.id])
     }
 
     // MARK: - RSM defensively rejects a structurally-impossible >1 hit snapshot

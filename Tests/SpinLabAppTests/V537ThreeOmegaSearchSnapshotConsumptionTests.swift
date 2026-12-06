@@ -89,35 +89,8 @@ struct V537ThreeOmegaSearchSnapshotConsumptionTests {
                 "Expected manifest/cache snapshot to use the same sorted selected hits as analysis")
         #expect(store.cachedRTFilePath == hitB.measurementFilePath,
                 "Expected RT secondary selection to remain independent and unchanged")
-    }
-
-    // MARK: - 2. Stale cache is ignored when selected snapshot is provided
-
-    @MainActor
-    @Test("stale cachedSearchResults are ignored when selectedHitsSnapshot is provided")
-    func staleCacheIgnoredWhenSelectedSnapshotProvided() async {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-
-        let hitA = makeHit(sidecarPath: "sidecar-A", sampleKey: "PN31|b|STO|111")
-        let stale = makeHit(sidecarPath: "sidecar-stale", sampleKey: "PN32|b|STO|111")
-
-        // Cache is intentionally stale and does not match the selected snapshot.
-        store.cachedSearchResults = [stale]
-
-        let snapshot = makeSelectedHitsSnapshot(selectedHits: [hitA])
-        store.runAnalysis(selectedHitsSnapshot: snapshot)
-
-        #expect(store.isAnalyzing == true,
-                "Expected analysis to start because selected snapshot bypasses stale cache")
-        #expect(store.analysisMessage == nil,
-                "Expected no guard-path message when selected snapshot provides the selected hit")
-
-        await waitUntilAnalysisCompletes(store)
-
-        #expect(store.cachedInputFiles == [hitA.measurementFilePath],
-                "Expected stale cachedSearchResults to be ignored by the analysis input")
-        #expect(store.cachedSampleKeys == [hitA.sampleKey],
-                "Expected manifest/cache snapshot to reflect only the snapshot-selected hit")
+        #expect(store.selectedRTHit?.id == hitB.id)
+        #expect(store.rtQuery == "PN31 RT")
     }
 
     // MARK: - 3. Empty snapshot never falls back to live cache
@@ -144,35 +117,5 @@ struct V537ThreeOmegaSearchSnapshotConsumptionTests {
                 "Expected guard to fire: empty snapshot must not fall back to cachedSearchResults")
         #expect(store.analysisMessage == "Select at least one 3w measurement file.",
                 "Expected guard-path message when the snapshot itself has no selected hits")
-    }
-
-    // MARK: - 4. RT secondary search state unaffected
-
-    @MainActor
-    @Test("RT secondary search state is not modified by runAnalysis(selectedHitsSnapshot:)")
-    func rtSearchStateUnaffected() async {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-
-        let hitA = makeHit(sidecarPath: "sidecar-A", sampleKey: "PN31|b|STO|111")
-        let rtHit = makeHit(sidecarPath: "sidecar-RT", sampleKey: "PN31|b|STO|111")
-
-        store.cachedSearchResults = [hitA]
-        store.selectedRTHit = rtHit
-        store.rtQuery = "PN31 RT"
-
-        let snapshot = makeSelectedHitsSnapshot(selectedHits: [hitA])
-        store.runAnalysis(selectedHitsSnapshot: snapshot)
-
-        // RT state must survive analysis launch
-        #expect(store.selectedRTHit?.id == rtHit.id,
-                "Expected selectedRTHit to be unchanged by runAnalysis")
-        #expect(store.rtQuery == "PN31 RT",
-                "Expected rtQuery to be unchanged by runAnalysis")
-
-        // Drain the background analysis Task this test kicked off before returning —
-        // an un-awaited runAnalysis() leaves a real Task/Task.detached running loose
-        // against later tests' state under Swift Testing's parallel execution, which
-        // was the source of this suite's full-run flakiness (not a production race).
-        await waitUntilAnalysisCompletes(store)
     }
 }

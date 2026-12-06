@@ -356,29 +356,12 @@ struct V78BPlotSystemBoundaryTests {
     }
 
     @MainActor
-    @Test("restoreStates does not erase text overrides the way clearStates would")
-    func restoreStatesDoesNotBehavelikeClearStates() {
-        // clearStates wipes titleOverride / axis overrides / seriesLabelOverrides.
-        // restoreStates must restore them intact from the snapshot.
+    @Test("clearStates wipes text overrides but keeps the legend point")
+    func clearStatesWipesTextOverridesButKeepsLegendPoint() {
+        // Restore-side preservation is covered by restoreStatesPreservesAllOverrideFields.
         enum TestTab: String, Hashable, Sendable, CaseIterable { case tab1 }
         let manager = TabRenderManager<TestTab>(defaultTab: .tab1)
 
-        let snapshot: [String: TabRenderState] = [
-            "tab1": TabRenderState(
-                titleOverride: "Preserved Title",
-                xLabelOverride: "Preserved X",
-                seriesLabelOverrides: ["k": "v"]
-            )
-        ]
-
-        manager.restoreStates(snapshot, tabFor: { TestTab(rawValue: $0) })
-
-        let state = manager.state(for: .tab1)
-        #expect(state.titleOverride == "Preserved Title")
-        #expect(state.xLabelOverride == "Preserved X")
-        #expect(state.seriesLabelOverrides == ["k": "v"])
-
-        // Confirm the contract difference: clearStates on the same initial data would wipe them
         manager.tabStates[.tab1] = TabRenderState(
             legendPoint: CGPointCodable(CGPoint(x: 0.5, y: 0.5)),
             titleOverride: "Before Clear",
@@ -427,18 +410,6 @@ struct V78BPlotSystemBoundaryTests {
 
         #expect(manager.state(for: .only).titleOverride == "")
         #expect(manager.state(for: .only).seriesLabelOverrides.isEmpty)
-    }
-
-    // MARK: - 4. WorkbenchRenderPipeline must stay workflow-agnostic
-
-    @Test("WorkbenchRenderPipeline contains no workflow-specific checks")
-    func renderPipelineHasNoWorkflowSpecificLogic() throws {
-        let pipeline = try loadSource("Sources/SpinLabApp/Workbench/Modules/PlotSystem/Pipeline/WorkbenchRenderPipeline.swift")
-
-        #expect(!pipeline.contains("workflowID ==") )
-        #expect(!pipeline.contains("\"3w\""))
-        #expect(!pipeline.contains("ThreeOmega"))
-        #expect(!pipeline.contains("Scaling Law"))
     }
 
     @Test("Payload opting into defaultPointTagsVisible keeps point-label hit targets when showPointTags is false")

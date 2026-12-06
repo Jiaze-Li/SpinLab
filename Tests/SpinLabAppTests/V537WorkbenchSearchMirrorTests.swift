@@ -130,11 +130,10 @@ struct V537WorkbenchSearchMirrorTests {
         ]
 
         wfs.restoreSearchState(results: hits, queryText: "xy pn31", for: .xyRotation)
-        wfs.xyRotationWorkspace.cachedSearchResults = hits
 
-        #expect(wfs.searchResultsList(for: .xyRotation) == wfs.xyRotationWorkspace.cachedSearchResults,
-                "WFS canonical and XY local cache must be equal after restore")
-        #expect(wfs.searchResultsList(for: .xyRotation).count == 2)
+        // Restore must populate the canonical copy itself (not a copy the test assigned).
+        #expect(wfs.searchResultsList(for: .xyRotation) == hits)
+        #expect(wfs.searchQueryText(for: .xyRotation) == "xy pn31")
     }
 
     @MainActor
@@ -148,11 +147,10 @@ struct V537WorkbenchSearchMirrorTests {
         ]
 
         wfs.restoreSearchState(results: hits, queryText: "3w pn31", for: .threeOmega)
-        wfs.threeOmegaWorkspace.cachedSearchResults = hits
 
-        #expect(wfs.searchResultsList(for: .threeOmega) == wfs.threeOmegaWorkspace.cachedSearchResults,
-                "WFS canonical and 3ω local cache must be equal after restore")
-        #expect(wfs.searchResultsList(for: .threeOmega).count == 2)
+        // Restore must populate the canonical copy itself (not a copy the test assigned).
+        #expect(wfs.searchResultsList(for: .threeOmega) == hits)
+        #expect(wfs.searchQueryText(for: .threeOmega) == "3w pn31")
     }
 
     // MARK: - 4. isAllSelected uses workflow-local cachedSearchResults as denominator

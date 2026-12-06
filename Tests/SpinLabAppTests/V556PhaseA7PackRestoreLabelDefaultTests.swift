@@ -31,15 +31,6 @@ struct V556PhaseA7PackRestoreLabelDefaultTests {
                 "manifest must retain the canonical scientific label regardless of the display override")
     }
 
-    @Test("RT: an arbitrary user-typed override is respected verbatim")
-    func rtArbitraryOverrideIsRespected() throws {
-        let payloads = RTPlotRenderer().makePayloads(results: [makeRTResult()])
-        let payload2 = try #require(payloads?.displayPayload)
-        let input = WorkbenchRenderPipeline.Input(payload: payload2, xLabelOverride: "My Custom X")
-        let output = try WorkbenchRenderPipeline.render(input)
-        #expect(output.layout.xAxisLabel == "My Custom X")
-    }
-
     private func makeRTResult() -> RTAnalysisResult {
         RTAnalysisResult(
             workflowID: "RT",

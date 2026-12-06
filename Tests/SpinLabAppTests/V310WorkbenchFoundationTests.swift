@@ -125,7 +125,6 @@ struct V310WorkbenchFoundationTests {
                 Issue.record("Expected AppError.validation, got \(error)")
                 return
             }
-            #expect(Bool(true))
         }
     }
 
@@ -147,8 +146,13 @@ struct V310WorkbenchFoundationTests {
         do {
             _ = try resolver.absoluteURL(for: "../outside.json")
             Issue.record("Expected root-escape rejection.")
+        } catch let error as AppError {
+            guard case .validation = error else {
+                Issue.record("Expected AppError.validation, got \(error)")
+                return
+            }
         } catch {
-            #expect(Bool(true))
+            Issue.record("Expected AppError.validation, got \(error)")
         }
     }
 

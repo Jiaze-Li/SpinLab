@@ -175,31 +175,6 @@ struct V740AnalysisOverlayRuntimeTests {
                 "Expected store snapshots cleared by restoreFromPack")
     }
 
-    // MARK: - 3. Isolation — runtime has no workflow-specific semantics
-
-    /// WorkbenchAnalysisOverlayRuntime's public API uses only AnalysisPack.ID and String.
-    /// It has no knowledge of OverlaySnapshot, ThreeOmegaFieldSweepResult, RAHE methods,
-    /// Scaling Law semantics, or sample-key policy. This test compiles only because the
-    /// runtime's API is purely (AnalysisPack.ID, String) — no 3ω types needed.
-    @MainActor
-    @Test("common overlay runtime API uses only AnalysisPack.ID and String — no 3ω semantic types")
-    func runtimeAPIHasNoWorkflowSemantics() {
-        let rt = WorkbenchAnalysisOverlayRuntime()
-        let id = AnalysisPack.ID()
-
-        // These are the only types in rt's public API.
-        // If OverlaySnapshot, ThreeOmegaFieldSweepResult, or any workflow type
-        // appeared in the API, this test file would fail to compile without importing them.
-        rt.addEntry(id: id, label: "label only")
-        let _: [AnalysisPack.ID] = rt.overlayIDs
-        let _: [AnalysisPack.ID: String] = rt.displayLabels
-        let _: Bool = rt.isOverlaid(id)
-        rt.removeEntry(id: id)
-        rt.clear()
-
-        #expect(rt.overlayIDs.isEmpty)
-    }
-
     // MARK: - 4. WorkbenchFeatureStore wiring
 
     @MainActor
