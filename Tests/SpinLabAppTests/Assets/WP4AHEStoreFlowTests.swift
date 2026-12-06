@@ -167,6 +167,51 @@ struct WP4AHEStoreFlowTests {
     }
 
     @MainActor
+    @Test("When Sample A fails and Sample B succeeds, lastRenderedSampleKeys, conditions, title, and style rerender only include Sample B")
+    func crossSampleFailureExcludesFailedSampleFromSnapshotAndRerender() async throws {
+        let e = try E.makeEnv(); defer { E.cleanup(e) }
+        // Sample A: unmapped codec v1 dataset at 10K (fails semantic ingestion).
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
+        let failedA = try W.store(e.base, uid: e.s.uidA, name: "failed_A_10K.dat", channels: ["ch1"], conditions: ["temperature": "10K"])
+        // Sample B: valid mapped codec v2 dataset at 77K.
+        let bookDir = e.bookDir
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: ["RT", "AHE"],
+            loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: bookDir) },
+            filenameRules: { FilenameRuleSet.empty() }
+        )
+        let okB = try E.storeAHE(e, uid: e.s.uidB, name: "ok_B_77K.dat", channels: ["ch1"], conditions: ["temperature": "77K"])
+
+        let hitA = try E.hit(e, datasetID: failedA.datasetIDs[0])
+        let hitB = try E.hit(e, datasetID: okB.datasetIDs[0])
+
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        store.lastLibraryRootPath = e.s.root.path
+        store.librarySessionProvider = { "session-1" }
+        store.titleTemplate = "#tab #测试温度 #sample"
+        store.cachedSearchResults = [hitA, hitB]
+
+        await analyze(store, [hitA, hitB])
+        #expect(store.lastRenderedSampleKeys == [hitB.sampleKey])
+        #expect(store.lastRenderedConditionsBySampleKey[hitA.sampleKey] == nil)
+        #expect(store.lastRenderedConditionsBySampleKey[hitB.sampleKey]?["temperature"] == "77K")
+        #expect(store.titleDataTokens["测试温度"] == "77K")
+        #expect(store.titleDataTokens["sample"] == hitB.sampleBatchAndSubstrate)
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+        #expect(store.tabs.activeManifestPayload?.title.contains(hitB.sampleBatchAndSubstrate) == true)
+
+        // Style rerender must consume only the saved snapshot and never fall back to hitA in cachedSearchResults.
+        store.rerenderForStyleChange()
+        await settle(store)
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+        #expect(store.tabs.activeManifestPayload?.title.contains(hitB.sampleBatchAndSubstrate) == true)
+    }
+
+    @MainActor
     @Test("When first selection for a Sample fails and second succeeds, condition snapshot and title use the surviving curve")
     func failedFirstSelectionDoesNotPoisonConditionSnapshotOrTitle() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }

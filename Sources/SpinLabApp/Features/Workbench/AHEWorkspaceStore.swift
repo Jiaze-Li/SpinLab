@@ -165,24 +165,26 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     var titleTemplate: String = "#tab #device #sample"
     /// Tokens of the rendered sample, as the title resolver sees them.
     var titleDataTokens: [String: String] {
-        guard let hit = cachedSearchResults.first(where: { lastRenderedSampleKeys.contains($0.sampleKey) }) else { return [:] }
-        return Self.buildTitleDataTokens(
-            sampleKey: hit.sampleKey,
-            sampleLabel: hit.sampleBatchAndSubstrate,
-            numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:],
-            conditions: lastRenderedConditionsBySampleKey[hit.sampleKey] ?? hit.conditions
+        Self.buildTitleDataTokens(
+            sampleKeys: lastRenderedSampleKeys,
+            sampleLabelsByKey: lastRenderedSampleLabelsByKey,
+            numericDisplayByKey: cachedSampleNumericDisplay,
+            conditionsByKey: lastRenderedConditionsBySampleKey
         )
     }
 
     private nonisolated static func buildTitleDataTokens(
-        sampleKey: String,
-        sampleLabel: String,
-        numericDisplay: [String: String],
-        conditions: [String: String]
+        sampleKeys: [String],
+        sampleLabelsByKey: [String: String],
+        numericDisplayByKey: [String: [String: String]],
+        conditionsByKey: [String: [String: String]]
     ) -> [String: String] {
-        var tokens: [String: String] = ["sample": sampleLabel]
-        for (k, v) in numericDisplay { tokens[k] = v }
-        if let testTemp = conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
+        guard let sampleKey = sampleKeys.sorted().first else { return [:] }
+        var tokens: [String: String] = ["sample": sampleLabelsByKey[sampleKey] ?? ""]
+        for (k, v) in numericDisplayByKey[sampleKey] ?? [:] { tokens[k] = v }
+        if let testTemp = conditionsByKey[sampleKey]?["temperature"], !testTemp.isEmpty {
+            tokens["测试温度"] = testTemp
+        }
         return tokens
     }
     var minGapFraction: Double = 0
@@ -202,6 +204,9 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     /// Per-sample conditions snapshot from the render.
     @ObservationIgnored
     private(set) var lastRenderedConditionsBySampleKey: [String: [String: String]] = [:]
+    /// Per-sample display labels snapshot from the render (avoids reading stale search cache on rerender).
+    @ObservationIgnored
+    private(set) var lastRenderedSampleLabelsByKey: [String: String] = [:]
 
     // MARK: - Analysis Pack (vault integration)
 
@@ -248,25 +253,12 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         let capturedLegendAnchor = tabs.legendAnchor
         let resolvedTitle: String = {
             if !tabState.titleOverride.isEmpty { return tabState.titleOverride }
-            let hit = cachedSearchResults.first(where: { lastRenderedSampleKeys.contains($0.sampleKey) })
-            var tokens: [String: String]
-            if let hit {
-                tokens = Self.buildTitleDataTokens(
-                    sampleKey: hit.sampleKey,
-                    sampleLabel: hit.sampleBatchAndSubstrate,
-                    numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:],
-                    conditions: lastRenderedConditionsBySampleKey[hit.sampleKey] ?? hit.conditions
-                )
-            } else if let firstKey = lastRenderedSampleKeys.first {
-                tokens = Self.buildTitleDataTokens(
-                    sampleKey: firstKey,
-                    sampleLabel: "",
-                    numericDisplay: cachedSampleNumericDisplay[firstKey] ?? [:],
-                    conditions: lastRenderedConditionsBySampleKey[firstKey] ?? [:]
-                )
-            } else {
-                tokens = [:]
-            }
+            var tokens = Self.buildTitleDataTokens(
+                sampleKeys: lastRenderedSampleKeys,
+                sampleLabelsByKey: lastRenderedSampleLabelsByKey,
+                numericDisplayByKey: cachedSampleNumericDisplay,
+                conditionsByKey: lastRenderedConditionsBySampleKey
+            )
             tokens["tab"] = "AHE"
             return WorkbenchTitleResolver.resolve(template: titleTemplate, tokens: tokens)
         }()
@@ -781,11 +773,6 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         }()
         let capturedTabState = tabs.activeState
 
-        let snapshotSampleKeys: [String] = {
-            var seen = Set<String>()
-            return selections.compactMap { seen.insert($0.sampleKey).inserted ? $0.sampleKey : nil }
-        }()
-
         let capturedNumericDisplay = cachedSampleNumericDisplay
         let runPreflightWarnings = preflightWarnings
         let hasStandardInput = selections.contains { $0.inputRef != nil }
@@ -816,12 +803,17 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             do {
                 // Stage 1 (detached, off the main actor): ingestion + payload assembly.
                 // I/O- and CPU-heavy; does not touch `tabs` and needs no display-override state.
-                let (ingestion, payload, extractedMetrics, candidateVerdicts, resolvedInputs, resolvedConditionsBySampleKey) = try await Task.detached(priority: .userInitiated) {
+                let (ingestion, payload, extractedMetrics, candidateVerdicts, resolvedInputs, survivingSampleKeys, resolvedConditionsBySampleKey, resolvedSampleLabelsByKey) = try await Task.detached(priority: .userInitiated) {
                     let (ingestion, resolvedInputs) = try IngestAHESelectionsUseCase().executeResolvingInputs(
                         selections: selections,
                         numericDisplayBySample: capturedNumericDisplay,
                         resolveStandardInput: resolver
                     )
+                    var seenSamples = Set<String>()
+                    let survivingSampleKeys = ingestion.series.compactMap { series -> String? in
+                        guard let key = series.sampleID, seenSamples.insert(key).inserted else { return nil }
+                        return key
+                    }
                     let resolvedConditionsBySampleKey: [String: [String: String]] = {
                         var selectionByIdentity: [String: AHEPlotSelectionItem] = [:]
                         for sel in selections {
@@ -836,6 +828,13 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                         }
                         return map
                     }()
+                    let resolvedSampleLabelsByKey: [String: String] = {
+                        var map: [String: String] = [:]
+                        for key in survivingSampleKeys {
+                            map[key] = capturedSampleInfoByKey[key]?.sampleLabel ?? ""
+                        }
+                        return map
+                    }()
                     // Metrics must come from the ordinary-Hall-background-corrected series,
                     // never the raw or stacked/display-offset one — see
                     // AHEBackgroundCorrectionUseCase and BuildAHEPlotPayloadUseCase.
@@ -843,18 +842,12 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                     let extractedMetrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: correctedSeries).get()
                     let resolvedTitle: String = {
                         if !capturedTabState.titleOverride.isEmpty { return capturedTabState.titleOverride }
-                        var tokens: [String: String]
-                        if let firstSampleKey = ingestion.series.compactMap(\.sampleID).sorted().first {
-                            let info = capturedSampleInfoByKey[firstSampleKey]
-                            tokens = Self.buildTitleDataTokens(
-                                sampleKey: firstSampleKey,
-                                sampleLabel: info?.sampleLabel ?? "",
-                                numericDisplay: info?.numericDisplay ?? [:],
-                                conditions: resolvedConditionsBySampleKey[firstSampleKey] ?? [:]
-                            )
-                        } else {
-                            tokens = [:]
-                        }
+                        var tokens = Self.buildTitleDataTokens(
+                            sampleKeys: survivingSampleKeys,
+                            sampleLabelsByKey: resolvedSampleLabelsByKey,
+                            numericDisplayByKey: capturedSampleInfoByKey.mapValues(\.numericDisplay),
+                            conditionsByKey: resolvedConditionsBySampleKey
+                        )
                         tokens["tab"] = "AHE"
                         return WorkbenchTitleResolver.resolve(template: capturedTemplate, tokens: tokens)
                     }()
@@ -872,7 +865,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                         metrics: extractedMetrics,
                         resolvedInputs: resolvedInputs
                     )
-                    return (ingestion, payloads, extractedMetrics, verdicts, resolvedInputs, resolvedConditionsBySampleKey)
+                    return (ingestion, payloads, extractedMetrics, verdicts, resolvedInputs, survivingSampleKeys, resolvedConditionsBySampleKey, resolvedSampleLabelsByKey)
                 }.value
                 guard !Task.isCancelled, self._renderRevision == revision else { return }
 
@@ -922,8 +915,9 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                 self.candidateVerdictsRunToken = self.resultRunToken
                 // Session captured at run start; if the Library changed meanwhile, the verdicts stay unusable.
                 self.candidateLibrarySession = runLibrarySession
-                self.lastRenderedSampleKeys = snapshotSampleKeys
+                self.lastRenderedSampleKeys = survivingSampleKeys
                 self.lastRenderedConditionsBySampleKey = resolvedConditionsBySampleKey
+                self.lastRenderedSampleLabelsByKey = resolvedSampleLabelsByKey
                 self.cachedInputFiles = selections.map(\.inputKey)
                 self.commitRunTrace()
                 self.isPlotRendering = false
