@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T09:28:15.795Z",
+  "updatedAt": "2026-12-06T09:28:18.588Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c3-science",
     "branch": "maintenance/test-suite-cleanup-c3-science",
@@ -36,7 +36,7 @@
       "title": "test: consolidate scientific workflow coverage (C3.4)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/295",
       "merged": false,
-      "updatedAt": "2026-12-06T09:17:53Z"
+      "updatedAt": "2026-12-06T09:28:07Z"
     },
     "completed": null,
     "outcome": null
