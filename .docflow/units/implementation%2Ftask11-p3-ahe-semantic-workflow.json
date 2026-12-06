@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T10:11:33.847Z",
+  "updatedAt": "2026-12-06T10:11:36.664Z",
   "task": {
     "id": "implementation/task11-p3-ahe-semantic-workflow",
     "branch": "implementation/task11-p3-ahe-semantic-workflow",
@@ -36,7 +36,7 @@
       "title": "feat(task11-p3): align AHE with shared measurement semantics",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/297",
       "merged": false,
-      "updatedAt": "2026-12-06T10:05:56Z"
+      "updatedAt": "2026-12-06T10:11:25Z"
     },
     "completed": null,
     "outcome": null
