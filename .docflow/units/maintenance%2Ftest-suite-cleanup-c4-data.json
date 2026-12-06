@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:33:38.069Z",
+  "updatedAt": "2026-12-06T14:42:38.119Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-data",
     "branch": "maintenance/test-suite-cleanup-c4-data",
     "title": "maintenance/test-suite-cleanup-c4-data",
     "task": "Development branch: maintenance/test-suite-cleanup-c4-data",
     "started": "2026-12-06T18:21:11+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "test: serialize SpinLabAppState suites with rulesGlobalState to remove an intermittent failure",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 298,
-      "state": "open",
+      "state": "closed",
       "title": "test: review remaining Library, Registry and import tests (C4.1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/298",
-      "merged": false,
-      "updatedAt": "2026-12-06T14:33:28Z"
+      "merged": true,
+      "mergedAt": "2026-12-06T14:42:28Z",
+      "closedAt": "2026-12-06T14:42:28Z",
+      "updatedAt": "2026-12-06T14:42:29Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-06T14:42:28Z",
+    "outcome": "Merged"
   }
 }
