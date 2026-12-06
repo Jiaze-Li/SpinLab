@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T10:11:36.664Z",
+  "updatedAt": "2026-12-06T10:37:15.517Z",
   "task": {
     "id": "implementation/task11-p3-ahe-semantic-workflow",
     "branch": "implementation/task11-p3-ahe-semantic-workflow",
@@ -8,12 +8,24 @@
     "task": "Development branch: implementation/task11-p3-ahe-semantic-workflow",
     "started": "2026-12-06T18:05:53+08:00",
     "status": "In progress",
-    "current": "docs(task11-p3): record Jack's AHE DAT transverse resistance convention",
+    "current": "Update WP1 and P2a test expectations for enabled AHE mapping",
     "next": "",
     "history": [
       {
         "at": "2026-12-06T18:11:23+08:00",
         "text": "docs(task11-p3): define AHE semantic alignment implementation contract"
+      },
+      {
+        "at": "2026-12-06T18:25:29+08:00",
+        "text": "docs(task11-p3): record Jack's AHE DAT transverse resistance convention"
+      },
+      {
+        "at": "2026-12-06T18:29:17+08:00",
+        "text": "Align AHE V2 workflow with shared PPMS measurement semantics (v6.22.0)"
+      },
+      {
+        "at": "2026-12-06T18:32:46+08:00",
+        "text": "Align WP4 AHE store flow tests with 41-column semantic fixture"
       }
     ],
     "commits": [
@@ -28,6 +40,24 @@
         "branch": "implementation/task11-p3-ahe-semantic-workflow",
         "timestamp": "2026-12-06T18:11:23+08:00",
         "message": "docs(task11-p3): record Jack's AHE DAT transverse resistance convention"
+      },
+      {
+        "sha": "9d275d5b71c081870d93ce8660cb7959fb3ebcae",
+        "branch": "implementation/task11-p3-ahe-semantic-workflow",
+        "timestamp": "2026-12-06T18:25:29+08:00",
+        "message": "Align AHE V2 workflow with shared PPMS measurement semantics (v6.22.0)"
+      },
+      {
+        "sha": "1859c7cdfe379234bf5fa024b91963bdb6c02fd0",
+        "branch": "implementation/task11-p3-ahe-semantic-workflow",
+        "timestamp": "2026-12-06T18:29:17+08:00",
+        "message": "Align WP4 AHE store flow tests with 41-column semantic fixture"
+      },
+      {
+        "sha": "4c82cea39c5a15bdc4cc7f2c725e450c152adad2",
+        "branch": "implementation/task11-p3-ahe-semantic-workflow",
+        "timestamp": "2026-12-06T18:32:46+08:00",
+        "message": "Update WP1 and P2a test expectations for enabled AHE mapping"
       }
     ],
     "pr": {
