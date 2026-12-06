@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T15:32:34.469Z",
+  "updatedAt": "2026-12-06T15:40:01.380Z",
   "task": {
     "id": "maintenance/swift-test-hang-diagnostics",
     "branch": "maintenance/swift-test-hang-diagnostics",
@@ -8,12 +8,16 @@
     "task": "Development branch: maintenance/swift-test-hang-diagnostics",
     "started": "2026-12-06T23:10:55+08:00",
     "status": "In progress",
-    "current": "Add Swift test hang-diagnostic watchdog and document full-suite runner",
+    "current": "Ensure watchdog cleanup on I/O failure and fix build-phase detection",
     "next": "",
     "history": [
       {
         "at": "2026-12-06T23:29:06+08:00",
         "text": "docs: define Swift test hang diagnosis and targeted repair task"
+      },
+      {
+        "at": "2026-12-06T23:35:29+08:00",
+        "text": "Add Swift test hang-diagnostic watchdog and document full-suite runner"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "maintenance/swift-test-hang-diagnostics",
         "timestamp": "2026-12-06T23:29:06+08:00",
         "message": "Add Swift test hang-diagnostic watchdog and document full-suite runner"
+      },
+      {
+        "sha": "cda963ebc2d869db41743dea870c0feb57f0db39",
+        "branch": "maintenance/swift-test-hang-diagnostics",
+        "timestamp": "2026-12-06T23:35:29+08:00",
+        "message": "Ensure watchdog cleanup on I/O failure and fix build-phase detection"
       }
     ],
     "pr": {
