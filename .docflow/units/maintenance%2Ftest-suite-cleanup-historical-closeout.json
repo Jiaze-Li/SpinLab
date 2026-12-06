@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:46:50.839Z",
+  "updatedAt": "2026-12-06T14:47:08.858Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-historical-closeout",
     "branch": "maintenance/test-suite-cleanup-historical-closeout",
@@ -19,7 +19,14 @@
         "message": "docs: scope historical test cleanup and deferred coverage closeout"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 300,
+      "state": "open",
+      "title": "test: calibrate historical cleanup and close deferred coverage gaps",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/300",
+      "merged": false,
+      "updatedAt": "2026-12-06T14:46:58Z"
+    },
     "completed": null,
     "outcome": null
   }
