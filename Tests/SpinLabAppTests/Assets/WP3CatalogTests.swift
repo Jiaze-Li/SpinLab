@@ -40,7 +40,13 @@ struct WP3CatalogTests {
         var service: LibraryAssetService { s.service }
     }
 
-    static func makeEnv() throws -> Env { Env(s: try T.makeScenario()) }
+    static func makeEnv() throws -> Env {
+        let s = try T.makeScenario()
+        s.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
+        return Env(s: s)
+    }
 
     @discardableResult
     static func store(

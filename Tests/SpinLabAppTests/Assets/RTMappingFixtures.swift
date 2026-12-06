@@ -8,7 +8,7 @@ enum RTFixtures {
     static var defaultBookURL: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "docs/architecture/spinlab/rules/measurement_mappings.rt.json")
+            .appending(path: "docs/architecture/spinlab/rules/measurement_mappings.default.json")
     }
 
     static func defaultBookText() throws -> String { try String(contentsOf: defaultBookURL, encoding: .utf8) }
