@@ -708,6 +708,19 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         // Restore cached persistence state
         cachedInputFiles = pack.filePaths
         lastRenderedSampleKeys = pack.sampleKeys
+        let selectedIDs = Set(config.selectedSearchResultIDs)
+        let orderedRestoredHits = config.cachedSearchResults.filter { selectedIDs.contains($0.id) }
+            + config.cachedSearchResults.filter { !selectedIDs.contains($0.id) }
+        var restoredLabels: [String: String] = [:]
+        var restoredConditions: [String: [String: String]] = [:]
+        for key in pack.sampleKeys {
+            if let hit = orderedRestoredHits.first(where: { $0.sampleKey == key }) {
+                restoredLabels[key] = hit.sampleBatchAndSubstrate
+                restoredConditions[key] = hit.conditions
+            }
+        }
+        lastRenderedSampleLabelsByKey = restoredLabels
+        lastRenderedConditionsBySampleKey = restoredConditions
 
         // Restore library root from vault
         if lastLibraryRootPath.isEmpty, let root = vault?.libraryRootPath {
