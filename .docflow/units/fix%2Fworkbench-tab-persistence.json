@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T05:35:13.892Z",
+  "task": {
+    "id": "fix/workbench-tab-persistence",
+    "branch": "fix/workbench-tab-persistence",
+    "title": "fix/workbench-tab-persistence",
+    "task": "Development branch: fix/workbench-tab-persistence",
+    "started": "2026-12-07T13:35:04+08:00",
+    "status": "In progress",
+    "current": "docs: scope Workbench tab persistence lifecycle investigation",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "fbb02fef9454c0543b6b488dee26f05ffd3d4767",
+        "branch": "fix/workbench-tab-persistence",
+        "timestamp": "2026-12-07T13:35:04+08:00",
+        "message": "docs: scope Workbench tab persistence lifecycle investigation"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
