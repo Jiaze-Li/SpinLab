@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T06:57:47.817Z",
+  "updatedAt": "2026-12-07T07:12:37.577Z",
   "task": {
     "id": "fix/workbench-local-style-persistence",
     "branch": "fix/workbench-local-style-persistence",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/workbench-local-style-persistence",
     "started": "2026-12-07T14:38:50+08:00",
     "status": "In progress",
-    "current": "fix: keep each workflow's chart tick settings separate across restarts",
+    "current": "fix: keep cleared global plot settings cleared after restart",
     "next": "",
     "history": [
       {
         "at": "2026-12-07T14:50:17+08:00",
         "text": "docs: scope independent Workbench chart style persistence"
+      },
+      {
+        "at": "2026-12-07T15:03:28+08:00",
+        "text": "fix: keep each workflow's chart tick settings separate across restarts"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/workbench-local-style-persistence",
         "timestamp": "2026-12-07T14:50:17+08:00",
         "message": "fix: keep each workflow's chart tick settings separate across restarts"
+      },
+      {
+        "sha": "7fd2895aeb7345c3441b75e8f0074c456b3ccd08",
+        "branch": "fix/workbench-local-style-persistence",
+        "timestamp": "2026-12-07T15:03:28+08:00",
+        "message": "fix: keep cleared global plot settings cleared after restart"
       }
     ],
     "pr": {
