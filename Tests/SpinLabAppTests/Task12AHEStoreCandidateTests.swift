@@ -327,6 +327,9 @@ struct Task12AHEStoreCandidateTests {
         }
         #expect(rendered)
 
+        // The restore itself retires the run the override was entered for.
+        #expect(store.hcOverrideRunToken != store.resultRunToken)
+        #expect(store.applicableOverride(.hc) == nil)
         #expect(store.buildActiveChartMetrics().isEmpty)
         try await save(store)
         #expect(try records(library, h.sampleKey).isEmpty)
