@@ -218,24 +218,23 @@ struct ThreeOmegaFitUseCase {
     // MARK: - Hc fitting
 
     // Formula: R_mid = (max(R) + min(R)) / 2
-    // Hc⁺ = field where R(H>0) crosses R_mid
-    // Hc⁻ = field where R(H<0) crosses R_mid
-    // Hc = (|Hc⁺| + |Hc⁻|) / 2
+    // H_asc  = field where R crosses R_mid on an ascending-field scan segment
+    // H_desc = field where R crosses R_mid on a descending-field scan segment
+    // Hc = |H_asc − H_desc| / 2   (loop half-width; the two crossings need not have opposite
+    // sign, so exchange-biased/offset loops are supported).
+    // Crossings are located on adjacent samples in scan order — never after filtering or
+    // sorting by field sign — so no interpolation bridges different scan branches.
+    // Returns nil (never 0) when either direction has no valid crossing.
     private func _fitHc(H: [Double], R: [Double]) -> Double? {
         guard H.count == R.count, H.count >= 4 else { return nil }
-        let Rmid = 0.5 * ((R.max() ?? 0) + (R.min() ?? 0))
+        guard let rMax = R.max(), let rMin = R.min(), rMax.isFinite, rMin.isFinite else { return nil }
+        let rMid = 0.5 * (rMax + rMin)
 
-        var Hpos: [Double] = [], Rpos: [Double] = []
-        var Hneg: [Double] = [], Rneg: [Double] = []
-        for (h, r) in zip(H, R) {
-            if h > 0 { Hpos.append(h); Rpos.append(r) }
-            if h < 0 { Hneg.append(h); Rneg.append(r) }
-        }
+        guard let hAsc = _crossingField(H: H, R: R, target: rMid, ascending: true),
+              let hDesc = _crossingField(H: H, R: R, target: rMid, ascending: false) else { return nil }
 
-        guard let HcP = _crossingField(H: Hpos, R: Rpos, target: Rmid),
-              let HcN = _crossingField(H: Hneg, R: Rneg, target: Rmid) else { return nil }
-
-        return 0.5 * (abs(HcP) + abs(HcN))
+        let hc = 0.5 * abs(hAsc - hDesc)
+        return hc.isFinite ? hc : nil
     }
 
     // MARK: - Private math helpers
@@ -267,28 +266,26 @@ struct ThreeOmegaFitUseCase {
         return nil
     }
 
-    // Linear interpolation to find field H where R(H) crosses `target`.
-    // Returns the crossing closest to H=0 (smallest |H|).
-    private func _crossingField(H: [Double], R: [Double], target: Double) -> Double? {
+    // Linear interpolation of the field where R crosses `target`, restricted to adjacent
+    // samples whose field step has the requested direction (ascending: ΔH > 0).
+    // Samples with ΔH == 0 or non-finite values are skipped. A sample exactly on the target
+    // is counted once. If several crossings exist, returns the one closest to H = 0.
+    private func _crossingField(H: [Double], R: [Double], target: Double, ascending: Bool) -> Double? {
         guard H.count == R.count, H.count >= 2 else { return nil }
 
         var candidates: [Double] = []
         for i in 0..<(H.count - 1) {
+            let x1 = H[i], x2 = H[i + 1]
+            guard x1.isFinite, x2.isFinite, R[i].isFinite, R[i + 1].isFinite else { continue }
+            let dH = x2 - x1
+            guard dH != 0, (dH > 0) == ascending else { continue }
+
             let s1 = R[i] - target
             let s2 = R[i + 1] - target
-            guard s1 * s2 <= 0 else { continue }
-
-            let x1 = H[i], x2 = H[i + 1]
-            let xc: Double
-            if abs(s2 - s1) < 1e-30 {
-                xc = 0.5 * (x1 + x2)
-            } else {
-                xc = x1 + (-s1) * (x2 - x1) / (s2 - s1)
-            }
-            candidates.append(xc)
+            guard (s1 < 0 && s2 >= 0) || (s1 > 0 && s2 <= 0) else { continue }
+            candidates.append(x1 + (-s1) * dH / (s2 - s1))
         }
 
-        guard !candidates.isEmpty else { return nil }
         return candidates.min(by: { abs($0) < abs($1) })
     }
 }

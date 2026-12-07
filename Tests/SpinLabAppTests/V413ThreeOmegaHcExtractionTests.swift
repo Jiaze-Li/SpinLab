@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+
+/// Hc (loop half-width) extraction through the real `ThreeOmegaFitUseCase.process`.
+/// Hc = |H_asc − H_desc| / 2 with crossings located on real ascending/descending scan
+/// segments; nil (never 0) when either crossing is missing.
+@Suite("V4.1.3 ThreeOmega Hc extraction")
+struct V413ThreeOmegaHcExtractionTests {
+
+    private let iRms = 1e-4
+    private let hMax = 10_000.0   // Oe
+    private let nHalf = 200       // 100 Oe grid step = 0.01 T
+    private let gridTolT = 0.006  // half a grid step (+ margin) for midpoint interpolation
+
+    /// Square-loop fixture with independent ascending / descending switching fields (Oe).
+    /// `startPositive`: +Hmax → −Hmax → +Hmax, else −Hmax → +Hmax → −Hmax.
+    /// 1ω switches at (asc1, desc1); 3ω at (asc3, desc3). No branch bias on col5.
+    private func makeLoop(
+        startPositive: Bool = true,
+        asc1: Double = 5000, desc1: Double = -5000,
+        asc3: Double = 3000, desc3: Double = -3000,
+        halfLoopOnly: Bool = false
+    ) -> ThreeOmegaLVMFile {
+        let step = 2.0 * hMax / Double(nHalf)
+        let down = (0...nHalf).map { hMax - step * Double($0) }          // +Hmax → −Hmax
+        let up = (0...nHalf).map { -hMax + step * Double($0) }           // −Hmax → +Hmax
+        let first = startPositive ? down : up
+        let second = Array((startPositive ? up : down).dropFirst())
+        let H = halfLoopOnly ? first : first + second
+        let firstIsDescending = startPositive
+
+        func square(_ h: Double, _ amp: Double, _ hAsc: Double, _ hDesc: Double, descending: Bool) -> Double {
+            descending ? (h > hDesc ? amp : -amp) : (h > hAsc ? amp : -amp)
+        }
+        var col1 = [Double](), col5 = [Double](), col9 = [Double]()
+        for (i, h) in H.enumerated() {
+            let desc = (i < first.count) ? firstIsDescending : !firstIsDescending
+            let r1 = square(h, 0.5, asc1, desc1, descending: desc)
+            let r3 = square(h, 0.1, asc3, desc3, descending: desc)
+            col1.append(r1 * iRms); col5.append(r3 * iRms); col9.append(r1)
+        }
+        return ThreeOmegaLVMFile(
+            iRms: iRms, iAmpFromFilename: iRms * sqrt(2), temperatureK: 200, device: "0deg",
+            fileKind: .fieldSweep, stem: "hc_test", col0: H, col1: col1, col5: col5, col9: col9
+        )
+    }
+
+    private func oeToT(_ oe: Double) -> Double { oe * 1e-4 }
+
+    @Test("symmetric loop: Hc1 = 0.5 T and Hc3 = 0.3 T (no fabricated cross-branch crossing)")
+    func symmetricLoopPositiveStart() throws {
+        let r = ThreeOmegaFitUseCase().process(file: makeLoop())
+        let hc1 = try #require(r.hc1omega), hc3 = try #require(r.hc3omega)
+        #expect(abs(hc1 - 0.5) < gridTolT, "hc1 \(hc1) T; old code returned ≈0.2525 T")
+        #expect(abs(hc3 - 0.3) < gridTolT, "hc3 \(hc3) T; old code returned ≈0.152 T")
+    }
+
+    @Test("symmetric loop with negative start polarity gives the same Hc")
+    func symmetricLoopNegativeStart() throws {
+        let r = ThreeOmegaFitUseCase().process(file: makeLoop(startPositive: false))
+        let hc1 = try #require(r.hc1omega), hc3 = try #require(r.hc3omega)
+        #expect(abs(hc1 - 0.5) < gridTolT)
+        #expect(abs(hc3 - 0.3) < gridTolT)
+    }
+
+    @Test("unequal |Hc+| and |Hc−| (opposite sign): Hc is the half-width")
+    func unequalOppositeSign() throws {
+        // asc = +6000, desc = −2000 → half-width 4000 Oe = 0.4 T
+        let r = ThreeOmegaFitUseCase().process(file: makeLoop(asc1: 6000, desc1: -2000))
+        let hc1 = try #require(r.hc1omega)
+        #expect(abs(hc1 - oeToT(4000)) < gridTolT)
+    }
+
+    @Test("same-sign crossings (exchange-biased loop): Hc = |Hasc − Hdesc| / 2")
+    func sameSignOffsetLoop() throws {
+        // asc = +5000, desc = +1000 → half-width 2000 Oe = 0.2 T (old mean-of-|H| gave 0.3 T)
+        for startPositive in [true, false] {
+            let r = ThreeOmegaFitUseCase().process(
+                file: makeLoop(startPositive: startPositive, asc1: 5000, desc1: 1000, asc3: -1000, desc3: -5000)
+            )
+            let hc1 = try #require(r.hc1omega), hc3 = try #require(r.hc3omega)
+            #expect(abs(hc1 - 0.2) < gridTolT, "hc1 \(hc1) (startPositive=\(startPositive))")
+            #expect(abs(hc3 - 0.2) < gridTolT, "hc3 \(hc3) (startPositive=\(startPositive))")
+        }
+    }
+
+    @Test("one-sided scan has no ascending crossing: Hc is nil, not 0 and not a single-side value")
+    func missingCrossingIsNil() {
+        let r = ThreeOmegaFitUseCase().process(file: makeLoop(halfLoopOnly: true))
+        #expect(r.hc1omega == nil)
+        #expect(r.hc3omega == nil)
+    }
+
+    @Test("signal that never crosses its midpoint on one direction returns nil")
+    func noSwitchingOnOneBranch() {
+        // Descending branch switches at −5000 Oe, ascending branch never switches (asc beyond range).
+        let r = ThreeOmegaFitUseCase().process(file: makeLoop(asc1: 50_000, desc1: -5000))
+        #expect(r.hc1omega == nil)
+    }
+
+    // MARK: - RAHE3 (HFE) zero-bias ground truth
+
+    @Test("RAHE3 HFE recovers the 0.1 Ω input exactly when the fixture has no branch bias")
+    func rahe3HFEZeroBiasGroundTruth() throws {
+        // Diagnostic (this PR): with v3w branch bias = 0 the estimator returns 0.1 Ω to ~1e-12;
+        // the ~0.0895 Ω seen in V413 comes from the fixture's ±2 µV branch bias combined with
+        // coarse sampling (nHalf = 50) and shrinks to 0.0974 / 0.0995 at nHalf = 200 / 1000.
+        let r = ThreeOmegaFitUseCase().process(file: makeLoop())
+        let rahe3 = try #require(r.rahe(harmonic: 3, method: .highField))
+        #expect(abs(rahe3 - 0.1) < 1e-6, "rahe3 \(rahe3)")
+    }
+}
