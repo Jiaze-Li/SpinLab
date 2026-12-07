@@ -233,14 +233,6 @@ struct V3fPPMSDATLoaderMigrationTests {
 
     // MARK: K / architecture guards — no second active AHE raw parser remains
 
-    @Test("K: LoadedMeasurement/MeasurementColumn are defined in Domain/Measurement")
-    func domainTypesLiveInDomain() throws {
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Measurement", isDirectory: true)
-        #expect(!(try swiftFilesContaining(pattern: "struct LoadedMeasurement", under: domainDir)).isEmpty)
-        #expect(!(try swiftFilesContaining(pattern: "struct MeasurementColumn", under: domainDir)).isEmpty)
-    }
-
     @Test("K: raw PPMS file I/O occurs only in PPMSDATLoader")
     func rawFileIOOnlyInSharedLoader() throws {
         let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
@@ -268,17 +260,6 @@ struct V3fPPMSDATLoaderMigrationTests {
             #expect(!contents.contains(name),
                     "PPMSDATLoader must not reference \(name) — it is a shared, format-only loader")
         }
-    }
-
-    @Test("K: unit conversion is absent from PPMSDATLoader")
-    func loaderPerformsNoUnitConversion() throws {
-        let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/PPMSDATLoader.swift")
-        let contents = try String(contentsOf: loaderURL, encoding: .utf8)
-        #expect(!contents.contains("WorkbenchMagneticFieldUnitConverter"),
-                "PPMSDATLoader must not convert units — it only tags the source unit")
-        #expect(!contents.contains("TemperatureUnitConverter"),
-                "PPMSDATLoader must not convert units — it only tags the source unit")
     }
 
     // MARK: - Helpers

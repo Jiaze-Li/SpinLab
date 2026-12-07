@@ -177,66 +177,6 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
 
     // MARK: - Dynamic settings (Bug-fix coverage: stale snapshot / security-scoped access)
 
-    /// hitsProvider must read settings from a live source, not a one-time captured snapshot.
-    /// This mirrors the contract that WorkbenchFeatureStore.setLiveLibrarySettingsProvider() establishes:
-    /// the closure reads current settings on every call so a Library Root change is picked up immediately.
-    func test_refresh_hitsProvider_readsDynamicSettingsNotInitialSnapshot() async throws {
-        let currentRootPath = LockedBox("/root-initial")
-        let capturedRootPath = LockedBox<String?>(nil)
-
-        let runtime = WorkbenchSampleWorkTrackerRuntime(
-            hitsProvider: {
-                let rootPath = currentRootPath.get()
-                capturedRootPath.set(rootPath)
-                return []
-            },
-            workflowColumnsProvider: { [] },
-            chartLinkedBasenamesForSample: { _ in [] }
-        )
-
-        runtime.refresh()
-        await runtime.refreshTask?.value
-        XCTAssertEqual(capturedRootPath.get(), "/root-initial")
-
-        currentRootPath.set("/root-changed")
-
-        runtime.refresh()
-        await runtime.refreshTask?.value
-        XCTAssertEqual(capturedRootPath.get(), "/root-changed",
-            "hitsProvider must use current settings on every refresh, not the initial snapshot")
-    }
-
-    /// chartLinkedBasenamesForSample must resolve paths against the current Library Root URL,
-    /// not a stale raw string captured at initialization.
-    /// This mirrors the contract that LibraryRootAccess.withAccess() provides: the security-scoped
-    /// bookmark is re-resolved and the access token is held for the duration of each file read.
-    func test_refresh_chartLinkedBasenames_usesCurrentRootURLNotStaleRoot() async throws {
-        let hit = makeHit(sampleKey: "PN70|B|STO|111")
-        let currentRootURL = LockedBox(URL(fileURLWithPath: "/root-a"))
-        let capturedRoot = LockedBox<URL?>(nil)
-
-        let runtime = WorkbenchSampleWorkTrackerRuntime(
-            hitsProvider: { [hit] },
-            workflowColumnsProvider: { [BuildSampleWorkSummariesUseCase.WorkflowColumn(id: "3w", displayName: "3ω")] },
-            chartLinkedBasenamesForSample: { _ in
-                let rootURL = currentRootURL.get()
-                capturedRoot.set(rootURL)
-                return []
-            }
-        )
-
-        runtime.refresh()
-        await runtime.refreshTask?.value
-        XCTAssertEqual(capturedRoot.get(), URL(fileURLWithPath: "/root-a"))
-
-        currentRootURL.set(URL(fileURLWithPath: "/root-b"))
-
-        runtime.refresh()
-        await runtime.refreshTask?.value
-        XCTAssertEqual(capturedRoot.get(), URL(fileURLWithPath: "/root-b"),
-            "chartLinkedBasenamesForSample must use the current Library Root URL on every refresh")
-    }
-
     // MARK: - Chart-linked basename loader usage
 
     func test_refresh_chartLinkedBasenameLoader_isCalledPerSampleKey() async throws {

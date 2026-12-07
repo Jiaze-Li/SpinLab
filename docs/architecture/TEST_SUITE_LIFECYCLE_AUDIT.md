@@ -45,7 +45,7 @@ CI 没有全量 `swift test`。12 个 Python 测试文件在 `.github`、`script
 ### 依赖本机数据或环境变量的测试
 | 行为 | 测试 |
 |---|---|
-| 缺文件时记录失败（换机器会红） | `AFMRealDataAcceptanceTests`、`AFMRobustPlaneRealDataComparisonTests`、`AFMRealFileSmokeTests`、`AFMEndToEndRealFileTests` |
+| 缺文件时记录失败（换机器会红） | `AFMRealDataAcceptanceTests`、`AFMRealFileSmokeTests`、`AFMEndToEndRealFileTests` |
 | 缺条件时显示为跳过（推荐写法） | `AssetIngestAndReadTests` 中 `SPINLAB_REAL_IBW` 用例 |
 | 缺条件时直接返回、显示为通过 | `V544ObsidianRealVaultValidationTests`、`V545RegistryGrowthRealPreviewTests`；`Phone{Note,OpsUnified,Result}Writeback` 的 live HTTP 用例；`Task7AutoPlotServiceTests.realIBWCopies`；`SamplePlotsOverviewTests` 的真实库与截图用例；`WorkflowGalleryQueryTests` 的 opt-in 用例 |
 

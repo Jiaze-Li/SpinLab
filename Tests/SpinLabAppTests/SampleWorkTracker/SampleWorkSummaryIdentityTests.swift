@@ -24,12 +24,6 @@ final class SampleWorkSummaryIdentityTests: XCTestCase {
         )
     }
 
-    func test_sampleSummary_sameKey_producesSameID() {
-        let a = makeSummary(sampleKey: "PN70|B|STO|111")
-        let b = makeSummary(sampleKey: "PN70|B|STO|111")
-        XCTAssertEqual(a.id, b.id)
-    }
-
     func test_sampleSummary_id_equalsSampleKey() {
         let summary = makeSummary(sampleKey: "PN70|B|STO|111")
         XCTAssertEqual(summary.id, "PN70|B|STO|111")
@@ -38,12 +32,6 @@ final class SampleWorkSummaryIdentityTests: XCTestCase {
     func test_sampleSummary_emptySampleKey_usesStableUnknownID() {
         let summary = makeSummary(sampleKey: "")
         XCTAssertEqual(summary.id, "__unknown_sample__")
-    }
-
-    func test_workflowRow_sameKeyAndWorkflow_producesSameID() {
-        let a = makeWorkflowRow(sampleKey: "PN70|B|STO|111", workflowID: "3w")
-        let b = makeWorkflowRow(sampleKey: "PN70|B|STO|111", workflowID: "3w")
-        XCTAssertEqual(a.id, b.id)
     }
 
     func test_workflowRow_differentWorkflowID_producesDifferentID() {

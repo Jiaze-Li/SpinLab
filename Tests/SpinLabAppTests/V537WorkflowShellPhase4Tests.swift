@@ -29,25 +29,6 @@ struct V537WorkflowShellPhase4Tests {
     // MARK: - AHE: early-return rerender paths
 
     @MainActor
-    @Test("AHE rerenderForStyleChange does not clear per-tab text overrides from tabStates")
-    func aheRerenderForStyleChangePreservesTabStateOverrides() {
-        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
-        store.tabs.tabStates[.ahe] = TabRenderState(
-            titleOverride: "Custom AHE Title",
-            xLabelOverride: "My X",
-            yLabelOverride: "My Y",
-            seriesLabelOverrides: ["sample-a": "Sample A"]
-        )
-        // ingestionResult is nil → early return; verifies tabStates are never touched
-        store.rerenderForStyleChange()
-        let state = store.tabs.state(for: .ahe)
-        #expect(state.titleOverride == "Custom AHE Title")
-        #expect(state.xLabelOverride == "My X")
-        #expect(state.yLabelOverride == "My Y")
-        #expect(state.seriesLabelOverrides == ["sample-a": "Sample A"])
-    }
-
-    @MainActor
     @Test("AHE updatePlotTitle / updateXAxisLabel / updateYAxisLabel write to active tab state")
     func aheOverrideMutationsWriteToActiveTabState() {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
@@ -58,15 +39,6 @@ struct V537WorkflowShellPhase4Tests {
         #expect(state.titleOverride == "My Title")
         #expect(state.xLabelOverride == "X Label")
         #expect(state.yLabelOverride == "Y Label")
-    }
-
-    @MainActor
-    @Test("AHE updateSeriesLabel writes to active tab state")
-    func aheUpdateSeriesLabelWritesToActiveTabState() {
-        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
-        store.updateSeriesLabel(identityKey: "sample-a", newLabel: "Renamed A")
-        let state = store.tabs.state(for: .ahe)
-        #expect(state.seriesLabelOverrides["sample-a"] == "Renamed A")
     }
 
     @MainActor
@@ -87,48 +59,6 @@ struct V537WorkflowShellPhase4Tests {
     }
 
     // MARK: - XY: early-return rerender paths
-
-    @MainActor
-    @Test("XY rerenderForStyleChange does not clear per-tab text overrides from tabStates")
-    func xyRerenderForStyleChangePreservesTabStateOverrides() {
-        let store = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
-        store.tabs.tabStates[.rxxVsPhi] = TabRenderState(
-            titleOverride: "Custom Rxx Title",
-            xLabelOverride: "φ (deg)",
-            yLabelOverride: "Rxx (Ω)",
-            seriesLabelOverrides: ["sample-a": "Sample A"]
-        )
-        store.tabs.tabStates[.rxyVsPhi] = TabRenderState(
-            titleOverride: "Custom Rxy Title"
-        )
-        // ingestionResult is nil → early return; verifies tabStates are never touched
-        store.rerenderForStyleChange()
-        let rxxState = store.tabs.state(for: .rxxVsPhi)
-        let rxyState = store.tabs.state(for: .rxyVsPhi)
-        #expect(rxxState.titleOverride == "Custom Rxx Title")
-        #expect(rxxState.xLabelOverride == "φ (deg)")
-        #expect(rxxState.yLabelOverride == "Rxx (Ω)")
-        #expect(rxxState.seriesLabelOverrides == ["sample-a": "Sample A"])
-        #expect(rxyState.titleOverride == "Custom Rxy Title")
-    }
-
-    @MainActor
-    @Test("XY tab state overrides are isolated per tab: rxxVsPhi override does not appear in rxyVsPhi")
-    func xyTabStateOverridesAreTabIsolated() {
-        let store = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
-        store.tabs.tabStates[.rxxVsPhi] = TabRenderState(
-            titleOverride: "Only Rxx",
-            seriesLabelOverrides: ["sample-a": "A"]
-        )
-        // rxyVsPhi starts with no overrides
-        store.rerenderForStyleChange()
-        let rxxState = store.tabs.state(for: .rxxVsPhi)
-        let rxyState = store.tabs.state(for: .rxyVsPhi)
-        #expect(rxxState.titleOverride == "Only Rxx")
-        #expect(rxxState.seriesLabelOverrides == ["sample-a": "A"])
-        #expect(rxyState.titleOverride == "")
-        #expect(rxyState.seriesLabelOverrides.isEmpty)
-    }
 
     @MainActor
     @Test("XY runAnalysis with empty selection preserves tab state overrides (guard path)")

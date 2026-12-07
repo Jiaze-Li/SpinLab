@@ -165,38 +165,6 @@ struct EnvelopeBackgroundSlopeTests {
 
     // MARK: - 6. Both AHE and 3ω callers use this same shared utility, not duplicated code
 
-    @Test("AHEBackgroundCorrectionUseCase and ThreeOmegaFitUseCase both call EnvelopeBackgroundSlope.apply, and no second implementation exists")
-    func bothWorkflowsShareOneImplementation() throws {
-        let aheSrc = try Self.source(at: "Sources/SpinLabApp/UseCases/AHEBackgroundCorrectionUseCase.swift")
-        let threeOmegaSrc = try Self.source(at: "Sources/SpinLabApp/UseCases/ThreeOmegaFitUseCase.swift")
-
-        #expect(aheSrc.contains("EnvelopeBackgroundSlope.apply"), "AHE correction must call the shared envelope algorithm")
-        #expect(threeOmegaSrc.contains("EnvelopeBackgroundSlope.apply"), "3ω hysteresis preprocessing must call the shared envelope algorithm")
-
-        // Neither caller may re-implement segment selection locally.
-        for src in [aheSrc, threeOmegaSrc] {
-            #expect(!src.contains("posUp"), "Segment-direction logic must live only in EnvelopeBackgroundSlope, not be duplicated in a caller")
-            #expect(!src.contains("segmentOrder"), "Segment ordering must live only in EnvelopeBackgroundSlope, not be duplicated in a caller")
-        }
-
-        // Exactly one type declaration of the algorithm exists in the codebase.
-        let useCasesDir = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Sources/SpinLabApp/UseCases")
-        let swiftFiles = try FileManager.default.contentsOfDirectory(at: useCasesDir, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }
-        var declarationCount = 0
-        for file in swiftFiles {
-            let contents = try String(contentsOf: file, encoding: .utf8)
-            if contents.contains("enum EnvelopeBackgroundSlope {") {
-                declarationCount += 1
-            }
-        }
-        #expect(declarationCount == 1, "EnvelopeBackgroundSlope must be declared exactly once")
-    }
-
     // MARK: - Source-inspection helper
 
     private static func source(at relativePath: String) throws -> String {

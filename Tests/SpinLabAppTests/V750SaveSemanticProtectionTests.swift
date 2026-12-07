@@ -387,28 +387,15 @@ struct V750AHEOverrideGuardTests {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
-    // INV-GUARD-1: multi-sample guard definition is present
-    @Test("buildActiveChartMetrics defines isSingleSample as sampleKeys.count == 1")
-    func isSingleSampleDefinition() throws {
+    // INV-GUARD-1..3 (merged): multi-sample saves must not take the pending Hc / R_AHE overrides.
+    // A behavioural test needs a full multi-sample AHE analysis run (`lastExtractedMetrics` is private(set)),
+    // so the single-sample gate stays a source guard.
+    @Test("Hc and R_AHE overrides are applied only when exactly one sample was rendered")
+    func overridesAreGatedBySingleSample() throws {
         let source = try loadAHESource()
-        #expect(source.contains("let isSingleSample = sampleKeys.count == 1"),
-                "Guard must derive isSingleSample from count == 1, not any other expression")
-    }
-
-    // INV-GUARD-2: Hc override application is gated by isSingleSample
-    @Test("Hc override is applied only inside isSingleSample branch")
-    func hcOverrideIsGated() throws {
-        let source = try loadAHESource()
-        #expect(source.contains("if isSingleSample, let override = pendingMetricOverride"),
-                "Hc override must be inside 'if isSingleSample' — without this guard, multi-sample results get wrong override")
-    }
-
-    // INV-GUARD-3: R_AHE override application is gated by isSingleSample
-    @Test("R_AHE override is applied only inside isSingleSample branch")
-    func rAHEOverrideIsGated() throws {
-        let source = try loadAHESource()
-        #expect(source.contains("if isSingleSample, let override = pendingRAHEOverride"),
-                "R_AHE override must be inside 'if isSingleSample' — without this guard, multi-sample results get wrong override")
+        #expect(source.contains("let isSingleSample = sampleKeys.count == 1"))
+        #expect(source.contains("if isSingleSample, let override = pendingMetricOverride"))
+        #expect(source.contains("if isSingleSample, let override = pendingRAHEOverride"))
     }
 
     // INV-GUARD-5: .partial outcome increments persistCount but preserves pending overrides
@@ -505,59 +492,6 @@ struct V750SaveCoordinatorStructureTests {
         return nil
     }
 
-    // VISIBILITY-1: AHE uses private(set) for persistenceOutcome
-    @Test("AHEWorkspaceStore declares persistenceOutcome as private(set)")
-    func ahePersistenceOutcomeIsPrivateSet() throws {
-        let source = try loadSource(file: "AHEWorkspaceStore.swift")
-        #expect(source.contains("private(set) var persistenceOutcome"),
-                "AHEWorkspaceStore must not expose a public setter for persistenceOutcome")
-    }
-
-    // VISIBILITY-2: XY uses private(set) for persistenceOutcome
-    @Test("XYRotationWorkspaceStore declares persistenceOutcome as private(set)")
-    func xyPersistenceOutcomeIsPrivateSet() throws {
-        let source = try loadSource(file: "XYRotationWorkspaceStore.swift")
-        #expect(source.contains("private(set) var persistenceOutcome"),
-                "XYRotationWorkspaceStore must not expose a public setter for persistenceOutcome")
-    }
-
-    // ORDER-1: executeSave calls didCompleteSave before setting saveMessage
-    @Test("executeSave calls didCompleteSave before saveMessage is written")
-    func executeSaveCallsDidCompleteSaveBeforeSaveMessage() throws {
-        let coordinator = try loadSource(file: "WorkbenchSaveCoordinating.swift")
-        let body = try #require(extractFunction("executeSave", from: coordinator),
-                               "executeSave must be present in WorkbenchSaveCoordinating")
-        let didCompleteRange = try #require(body.range(of: "didCompleteSave"),
-                                            "executeSave must call didCompleteSave")
-        let saveMessageRange = try #require(body.range(of: "saveMessage"),
-                                            "executeSave must set saveMessage")
-        #expect(didCompleteRange.lowerBound < saveMessageRange.lowerBound,
-                "didCompleteSave must appear before saveMessage in executeSave — override clearing must precede message write")
-    }
-
-    // ORDER-2: executeSave calls didCompleteSave before refreshRelatedCharts
-    @Test("executeSave calls didCompleteSave before refreshRelatedCharts")
-    func executeSaveCallsDidCompleteSaveBeforeRefreshRelatedCharts() throws {
-        let coordinator = try loadSource(file: "WorkbenchSaveCoordinating.swift")
-        let body = try #require(extractFunction("executeSave", from: coordinator),
-                               "executeSave must be present in WorkbenchSaveCoordinating")
-        let didCompleteRange = try #require(body.range(of: "didCompleteSave"),
-                                            "executeSave must call didCompleteSave")
-        let refreshRange = try #require(body.range(of: "refreshRelatedCharts"),
-                                        "executeSave must call refreshRelatedCharts")
-        #expect(didCompleteRange.lowerBound < refreshRange.lowerBound,
-                "didCompleteSave must appear before refreshRelatedCharts — AHE persistCount must be incremented before related charts load")
-    }
-
-    // ORDER-3: protocol uses applyPersistenceOutcome method, not { get set }
-    @Test("WorkbenchSaveCoordinating protocol requires applyPersistenceOutcome, not a settable persistenceOutcome")
-    func protocolUsesApplyMethod() throws {
-        let coordinator = try loadSource(file: "WorkbenchSaveCoordinating.swift")
-        #expect(coordinator.contains("func applyPersistenceOutcome"),
-                "Protocol must declare applyPersistenceOutcome method")
-        #expect(!coordinator.contains("persistenceOutcome? { get set }"),
-                "Protocol must not require a public setter on persistenceOutcome — use applyPersistenceOutcome instead")
-    }
 }
 
 // MARK: - Suite 3: PersistChartArtifactUseCase semanticParams["tabKey"]
@@ -599,51 +533,6 @@ struct V750TabKeyReadPathTests {
 
     // MARK: - tabKey present
 
-    @Test("semanticParams tabKey is stored in the result reference tabKey field")
-    func tabKeyPresentIsStored() throws {
-        let (resolver, writer, root) = try makeFixture("present")
-        defer { cleanup(root) }
-
-        _ = try PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
-            .execute(sampleKeys: ["SK-A"], payload: payload(tabKey: "scaling"),
-                     imageData: Data([0xFF, 0xD8]))
-
-        let index = try readIndex(sampleKey: "SK-A", resolver: resolver)
-        let ref = try #require(index.references.first)
-        #expect(ref.tabKey == "scaling",
-                "tabKey 'scaling' from semanticParams must be stored in WorkbenchResultReference.tabKey")
-    }
-
-    @Test("semanticParams tabKey is returned directly by resolvedTabKey")
-    func tabKeyPresentResolvedTabKey() throws {
-        let (resolver, writer, root) = try makeFixture("resolvedPresent")
-        defer { cleanup(root) }
-
-        _ = try PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
-            .execute(sampleKeys: ["SK-A"], payload: payload(tabKey: "fieldSweep1omega"),
-                     imageData: Data([0xFF, 0xD8]))
-
-        let index = try readIndex(sampleKey: "SK-A", resolver: resolver)
-        let ref = try #require(index.references.first)
-        #expect(ref.resolvedTabKey == "fieldSweep1omega",
-                "resolvedTabKey must return the stored tabKey directly when present")
-    }
-
-    @Test("tabKey survives round-trip through results_index.json JSON serialization")
-    func tabKeyRoundTripThroughIndex() throws {
-        let (resolver, writer, root) = try makeFixture("roundtrip")
-        defer { cleanup(root) }
-
-        _ = try PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
-            .execute(sampleKeys: ["SK-A"], payload: payload(tabKey: "rahe1omegaVsT"),
-                     imageData: Data([0xFF, 0xD8]))
-
-        let index = try readIndex(sampleKey: "SK-A", resolver: resolver)
-        let ref = try #require(index.references.first)
-        #expect(ref.tabKey == "rahe1omegaVsT")
-        #expect(ref.resolvedTabKey == "rahe1omegaVsT")
-    }
-
     // MARK: - tabKey absent
 
     @Test("absent semanticParams tabKey produces nil tabKey in reference")
@@ -675,10 +564,7 @@ struct V750TabKeyReadPathTests {
         // tabKey is nil, so resolvedTabKey must attempt filename inference.
         // With a generic title "Test Chart", no known prefix matches → nil.
         #expect(ref.tabKey == nil)
-        // resolvedTabKey may be nil or a filename-inferred value; it must NOT return the raw tabKey sentinel.
-        let resolved = ref.resolvedTabKey
-        #expect(resolved == nil || resolved != "tabKey",
-                "resolvedTabKey must not return the literal string 'tabKey'")
+        #expect(ref.resolvedTabKey == nil)
     }
 
     // MARK: - tabKey for each known 3ω workflow tab

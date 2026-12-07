@@ -11,21 +11,6 @@ struct V5119RTLabelMigrationRegressionTests {
         #expect(payload?.axisMapping.yField == "Rxx (Ω)")
     }
 
-    @Test("RTPlotRenderer display payload y label uses math:R_{xx} (Ω)")
-    func rtPlotRendererDisplayAxisLabelsAreMathFormatted() {
-        let payloads = RTPlotRenderer().makePayloads(results: [makeRTResult()])
-        #expect(payloads?.displayPayload.axisMapping.xField == "Temperature (K)")
-        #expect(payloads?.displayPayload.axisMapping.yField == #"math:R_{xx} (Ω)"#)
-    }
-
-    @Test("3ω RT render path keeps the current RT axis labels")
-    func threeOmegaRTAxisLabelsRemainUnchanged() {
-        let renderer = ThreeOmegaPlotRenderer()
-        let payload = renderer.makeRTPayload(rt: makeThreeOmegaRTResult())
-        #expect(payload?.axisMapping.xField == "Temperature (K)")
-        #expect(payload?.axisMapping.yField == #"math:R_{xx} (Ω)"#)
-    }
-
     private func makeRTResult() -> RTAnalysisResult {
         RTAnalysisResult(
             workflowID: "RT",

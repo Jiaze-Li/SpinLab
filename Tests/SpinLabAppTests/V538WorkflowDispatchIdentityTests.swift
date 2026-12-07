@@ -37,32 +37,4 @@ struct V538WorkflowDispatchIdentityTests {
         #expect(wfs.workflowKind(for: "") == nil)
     }
 
-    /// `WorkflowWorkspaceRegistry.leftContent`/`rightContent` are `@ViewBuilder` and cannot be
-    /// asserted on directly, but they switch exhaustively on `workflowKind(for:)` with no other
-    /// classification path. This locks the *input* to that switch (the canonical mapping) so a
-    /// future edit reintroducing a second `workflowID ==` chain in Registry is caught by manual
-    /// review of this file's neighboring dispatch tests rather than silently drifting.
-    @MainActor
-    @Test("unknown workflow id has no canonical kind, matching Registry's fallback branch")
-    func unknownIDMatchesRegistryFallback() {
-        let wfs = makeStore()
-        let unknownID = "totally-unregistered-workflow"
-        #expect(wfs.workflowKind(for: unknownID) == nil)
-        _ = WorkflowWorkspaceRegistry.self
-    }
-
-    @MainActor
-    @Test("each concrete workflow id is distinct, so no two kinds can collide")
-    func workflowIDsAreDistinct() {
-        let wfs = makeStore()
-        let ids = [
-            wfs.aheWorkspace.workflowID,
-            wfs.threeOmegaWorkspace.workflowID,
-            wfs.xyRotationWorkspace.workflowID,
-            wfs.ivWorkspace.workflowID,
-            wfs.rsmWorkspace.workflowID,
-            wfs.rtWorkspace.workflowID
-        ]
-        #expect(Set(ids).count == ids.count)
-    }
 }

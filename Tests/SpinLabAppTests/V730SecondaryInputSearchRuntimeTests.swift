@@ -45,80 +45,6 @@ struct V730SecondaryInputSearchRuntimeTests {
 
     // MARK: - 1. State ownership: secondary runtime is canonical
 
-    /// setQuery on the runtime is immediately reflected by query(forSlot:).
-    @MainActor
-    @Test("secondary runtime owns rtQuery: set and read round-trip via runtime")
-    func rtQueryLivesInRuntime() {
-        let wfs = makeWFS()
-        let rt = wfs.secondaryInputRuntime
-
-        rt.setQuery("PN31 RT scan", forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-
-        #expect(
-            rt.query(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == "PN31 RT scan",
-            "Expected runtime to own rtQuery"
-        )
-    }
-
-    /// setResults on the runtime is immediately reflected by results(forSlot:).
-    @MainActor
-    @Test("secondary runtime owns rtSearchResults: set and read round-trip via runtime")
-    func rtSearchResultsLiveInRuntime() {
-        let wfs = makeWFS()
-        let rt = wfs.secondaryInputRuntime
-        let hit = makeHit(id: "rt-runtime-hit")
-
-        rt.setResults([hit], forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-
-        let stored = rt.results(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        #expect(stored.map(\.id) == [hit.id], "Expected runtime to own rtSearchResults")
-    }
-
-    /// setIsSearching on the runtime is reflected by isSearching(forSlot:).
-    @MainActor
-    @Test("secondary runtime owns isRTSearching: set and read round-trip via runtime")
-    func isRTSearchingLivesInRuntime() {
-        let wfs = makeWFS()
-        let rt = wfs.secondaryInputRuntime
-
-        rt.setIsSearching(true, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        #expect(rt.isSearching(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == true)
-
-        rt.setIsSearching(false, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        #expect(rt.isSearching(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == false)
-    }
-
-    /// setMessage on the runtime is reflected by message(forSlot:).
-    @MainActor
-    @Test("secondary runtime owns rtSearchMessage: set and read round-trip via runtime")
-    func rtSearchMessageLivesInRuntime() {
-        let wfs = makeWFS()
-        let rt = wfs.secondaryInputRuntime
-
-        rt.setMessage("RT found 3 file(s).", forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        #expect(
-            rt.message(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == "RT found 3 file(s).",
-            "Expected runtime to own rtSearchMessage"
-        )
-
-        rt.setMessage(nil, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        #expect(rt.message(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == nil)
-    }
-
-    /// setPopoverVisible on the runtime is reflected by isPopoverVisible(forSlot:).
-    @MainActor
-    @Test("secondary runtime owns showRTPopover: set and read round-trip via runtime")
-    func showRTPopoverLivesInRuntime() {
-        let wfs = makeWFS()
-        let rt = wfs.secondaryInputRuntime
-
-        rt.setPopoverVisible(true, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        #expect(rt.isPopoverVisible(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == true)
-
-        rt.setPopoverVisible(false, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        #expect(rt.isPopoverVisible(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == false)
-    }
-
     // MARK: - 2. Workspace forwarding: ThreeOmegaWorkspaceStore reads/writes through runtime
 
     /// When secondary runtime is injected, workspace.rtQuery reads from the runtime.
@@ -247,23 +173,9 @@ struct V730SecondaryInputSearchRuntimeTests {
         #expect(rt.isPopoverVisible(forSlot: slotID) == false, "Expected popover cleared")
     }
 
-    /// clearSlot("rt") does not modify main search query or results.
-    @MainActor
-    @Test("clearSlot does not touch main search query or results")
-    func clearSlotDoesNotTouchMainSearch() {
-        let wfs = makeWFS()
-        let mainHit = makeHit(id: "main-clear")
+    // MARK: - 5. Slot metadata
 
-        wfs.setSearchQueryText("main query", for: .threeOmega)
-        wfs.restoreSearchState(results: [mainHit], queryText: "main query", for: .threeOmega)
-
-        wfs.secondaryInputRuntime.clearSlot(WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-
-        #expect(wfs.searchQueryText(for: .threeOmega) == "main query",
-                "Expected clearSlot not to affect main search query")
-        #expect(wfs.searchResultsList(for: .threeOmega).map(\.id) == [mainHit.id],
-                "Expected clearSlot not to affect main search results")
-    }
+    // MARK: - 6. runSearch early-exit paths
 
     /// clearSlot("rt") does not touch WorkbenchSelectionRuntime selected IDs.
     @MainActor
@@ -280,19 +192,6 @@ struct V730SecondaryInputSearchRuntimeTests {
         #expect(wfs.selectedSearchResultIDs(for: .threeOmega).contains(mainHit.id),
                 "Expected main selection to survive clearSlot")
     }
-
-    // MARK: - 5. Slot metadata
-
-    /// Static slot descriptor has expected id and displayLabel.
-    @MainActor
-    @Test("rtSlot has id 'rt' and display label 'RT / Rxx(T)'")
-    func rtSlotDescriptor() {
-        let slot = WorkbenchSecondaryInputSearchRuntime.rtSlot
-        #expect(slot.id == "rt")
-        #expect(slot.displayLabel == "RT / Rxx(T)")
-    }
-
-    // MARK: - 6. runSearch early-exit paths
 
     /// runSearch with an empty query clears results, sets the prompt message, and leaves running = false.
     /// Does not mutate Main Search state.

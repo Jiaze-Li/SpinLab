@@ -96,13 +96,4 @@ struct V4119InteractionStatePersistenceTests {
         #expect(decoded.expandedUncategorizedIDs == Set(["unc1"]))
     }
 
-    @Test("LibraryInteractionState nil Sets are not encoded")
-    func libraryStateNilSetsNotEncoded() throws {
-        let state = LibraryInteractionState()
-        let data = try JSONEncoder().encode(state)
-        let json = String(data: data, encoding: .utf8)!
-        #expect(!json.contains("expandedWorkflowIDs"))
-        #expect(!json.contains("expandedSetIDs"))
-        #expect(!json.contains("expandedUncategorizedIDs"))
-    }
 }

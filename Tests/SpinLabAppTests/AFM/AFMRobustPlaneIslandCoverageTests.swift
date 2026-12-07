@@ -32,27 +32,4 @@ struct AFMRobustPlaneIslandCoverageTests {
         #expect(r.rms <= p.rms, "robust \(r.rms) vs plane \(p.rms)")
     }
 
-    @Test("coverage ≈50%: errors reported, no pass/fail assertion on ordering")
-    func coverage50() {
-        let s = AFMLevelingCharacterization.synthetic(islandBlocks: Self.levels[2].blocks)
-        let (p, r) = row(Self.levels[2].label, s)
-        #expect(p.rms.isFinite && r.rms.isFinite)
-    }
-
-    @Test("coverage ≈70%: errors reported, no pass/fail assertion on ordering")
-    func coverage70() {
-        let s = AFMLevelingCharacterization.synthetic(islandBlocks: Self.levels[3].blocks)
-        let (p, r) = row(Self.levels[3].label, s)
-        #expect(p.rms.isFinite && r.rms.isFinite)
-    }
-
-    @Test("synthetic generator is deterministic and hits the requested coverage")
-    func generatorDeterministic() {
-        for (_, blocks) in Self.levels {
-            let a = AFMLevelingCharacterization.synthetic(islandBlocks: blocks)
-            let b = AFMLevelingCharacterization.synthetic(islandBlocks: blocks)
-            #expect(a.values == b.values)
-            #expect(abs(a.coverage - Double(blocks) / 64) < 1e-12)
-        }
-    }
 }

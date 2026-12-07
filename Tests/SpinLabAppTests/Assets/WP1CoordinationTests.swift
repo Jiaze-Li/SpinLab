@@ -20,6 +20,9 @@ struct WP1CoordinationTests {
         let lease = LibraryWriteLease(lockDirectory: lockDir)
         #expect(lease.acquire(rootURL: s.root) == .writable)
         s.service.writeLease = lease
+        s.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
         return Env(s: s, lease: lease, lockDir: lockDir)
     }
 
@@ -81,7 +84,7 @@ struct WP1CoordinationTests {
         e.s.service.faultHook = nil
         try FileManager.default.removeItem(at: url)   // the retry never needs the external file for A's stored target
         let second = try apply(e, item, d)
-        #expect(second.v2TargetResults.map(\.isFinished) == [true, true] || second.v2TargetResults[1].problem != nil)
+        #expect(second.v2TargetResults.map(\.isFinished) == [true, true])
         // B's ingest replays the stored receipt only if the file is not needed: it is not.
         #expect(!second.isIncompleteV2)
         #expect(try counts(e, e.s.uidA) == (1, 1) && counts(e, e.s.uidB) == (1, 1))

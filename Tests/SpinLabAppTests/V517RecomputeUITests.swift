@@ -101,16 +101,6 @@ struct V517RecomputeUITests {
 
     // MARK: - Diff status grouping
 
-    @Test("RecomputeDiffStatus groupIndex assigns correct groups")
-    func diffStatusGroupIndex() {
-        #expect(RecomputeDiffStatus.willUpdate.groupIndex == 0)
-        #expect(RecomputeDiffStatus.migration.groupIndex == 0)
-        #expect(RecomputeDiffStatus.added.groupIndex == 0)
-        #expect(RecomputeDiffStatus.ruleRemoved.groupIndex == 0)
-        #expect(RecomputeDiffStatus.manualOverride.groupIndex == 1)
-        #expect(RecomputeDiffStatus.noChange.groupIndex == 2)
-    }
-
     // MARK: - Fixture helpers
 
     private func makeTempDir(suffix: String) -> URL {

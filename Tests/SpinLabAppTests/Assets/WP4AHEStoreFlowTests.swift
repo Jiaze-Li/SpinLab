@@ -39,7 +39,7 @@ struct WP4AHEStoreFlowTests {
     @Test("Analyze → New Plot → Replace → reopen with the display state kept → Result offer bound to the Dataset")
     func fullFlow() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }
-        let stored = try W.store(e.base, uid: e.s.uidA, channels: ["ch1", "ch2"])
+        let stored = try E.storeAHE(e, uid: e.s.uidA, channels: ["ch1", "ch2"])
         let hit = try E.hit(e, datasetID: stored.datasetIDs[0])
         let store = AHEWorkspaceStore(workflowID: "ahe")
         store.lastLibraryRootPath = e.s.root.path
@@ -105,8 +105,8 @@ struct WP4AHEStoreFlowTests {
     @Test("One curve per Sample offers Hc and R_AHE bound to the Sample UID, Dataset and revision; another Sample's Dataset drops the open target")
     func resultOfferAndTargetDrop() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }
-        let a = try W.store(e.base, uid: e.s.uidA, channels: ["ch1"])
-        let b = try W.store(e.base, uid: e.s.uidB, channels: ["ch2"], conditions: ["temperature": "20K"])
+        let a = try E.storeAHE(e, uid: e.s.uidA, channels: ["ch1"])
+        let b = try E.storeAHE(e, uid: e.s.uidB, channels: ["ch2"], conditions: ["temperature": "20K"])
         let hitA = try E.hit(e, datasetID: a.datasetIDs[0]), hitB = try E.hit(e, datasetID: b.datasetIDs[0])
         let store = AHEWorkspaceStore(workflowID: "ahe")
         store.lastLibraryRootPath = e.s.root.path
@@ -125,9 +125,138 @@ struct WP4AHEStoreFlowTests {
     }
 
     @MainActor
+    @Test("Outdated search hit conditions do not leak into plot title, lastRenderedConditionsBySampleKey, or style rerenders")
+    func liveConditionsWinOverStaleSearchHitAcrossTitleAndRerender() async throws {
+        let e = try E.makeEnv(); defer { E.cleanup(e) }
+        let a = try E.storeAHE(e, uid: e.s.uidA, channels: ["ch1"], conditions: ["temperature": "10K"])
+        let staleHit = try E.hit(e, datasetID: a.datasetIDs[0])
+        #expect(staleHit.conditions["temperature"] == "10K")
+
+        // Correct Dataset temperature from 10K -> 77K while keeping the stale search hit.
+        let state = try e.service.datasetCorrectionState(sourceID: a.sourceID, rootURL: e.s.root)
+        let profile = try #require(state.profiles.first { $0.id == "ahe_ppms_resistivity" })
+        let adapter = try #require(StandardizationAdapterRegistry.adapter(fileName: "AHE_10K.dat", confirmedWorkflowID: "ahe") as? any MeasurementTableLoadingAdapter)
+        _ = try e.service.correctSourceAndReviseDataset(
+            DatasetCorrectionRequest(
+                sourceID: a.sourceID, datasetID: a.datasetIDs[0], sampleUID: state.sampleUID,
+                expectedRevision: state.revision, expectedContextDigest: state.contextDigest,
+                conditions: ["temperature": "77K"],
+                effectiveChannels: [EffectiveChannel(id: "ch1")],
+                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
+            ),
+            adapter: adapter, operationID: "temp-fix", rootURL: e.s.root
+        )
+
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        store.lastLibraryRootPath = e.s.root.path
+        store.librarySessionProvider = { "session-1" }
+        store.titleTemplate = "#tab #测试温度 #sample"
+        store.cachedSearchResults = [staleHit]
+
+        await analyze(store, [staleHit])
+        #expect(store.lastRenderedConditionsBySampleKey[staleHit.sampleKey]?["temperature"] == "77K")
+        #expect(store.titleDataTokens["测试温度"] == "77K")
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+
+        // Style redraw must preserve the live 77K condition snapshot, never revert to staleHit's 10K.
+        store.rerenderForStyleChange()
+        await settle(store)
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+    }
+
+    @MainActor
+    @Test("When Sample A fails and Sample B succeeds, lastRenderedSampleKeys, conditions, title, and style rerender only include Sample B")
+    func crossSampleFailureExcludesFailedSampleFromSnapshotAndRerender() async throws {
+        let e = try E.makeEnv(); defer { E.cleanup(e) }
+        // Sample A: unmapped codec v1 dataset at 10K (fails semantic ingestion).
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
+        let failedA = try W.store(e.base, uid: e.s.uidA, name: "failed_A_10K.dat", channels: ["ch1"], conditions: ["temperature": "10K"])
+        // Sample B: valid mapped codec v2 dataset at 77K.
+        let bookDir = e.bookDir
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: ["RT", "AHE"],
+            loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: bookDir) },
+            filenameRules: { FilenameRuleSet.empty() }
+        )
+        let okB = try E.storeAHE(e, uid: e.s.uidB, name: "ok_B_77K.dat", channels: ["ch1"], conditions: ["temperature": "77K"])
+
+        let hitA = try E.hit(e, datasetID: failedA.datasetIDs[0])
+        let hitB = try E.hit(e, datasetID: okB.datasetIDs[0])
+
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        store.lastLibraryRootPath = e.s.root.path
+        store.librarySessionProvider = { "session-1" }
+        store.titleTemplate = "#tab #测试温度 #sample"
+        store.cachedSearchResults = [hitA, hitB]
+
+        await analyze(store, [hitA, hitB])
+        #expect(store.lastRenderedSampleKeys == [hitB.sampleKey])
+        #expect(store.lastRenderedConditionsBySampleKey[hitA.sampleKey] == nil)
+        #expect(store.lastRenderedConditionsBySampleKey[hitB.sampleKey]?["temperature"] == "77K")
+        #expect(store.titleDataTokens["测试温度"] == "77K")
+        #expect(store.titleDataTokens["sample"] == hitB.sampleBatchAndSubstrate)
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+        #expect(store.tabs.activeManifestPayload?.title.contains(hitB.sampleBatchAndSubstrate) == true)
+
+        // Style rerender must consume only the saved snapshot and never fall back to hitA in cachedSearchResults.
+        store.rerenderForStyleChange()
+        await settle(store)
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+        #expect(store.tabs.activeManifestPayload?.title.contains(hitB.sampleBatchAndSubstrate) == true)
+    }
+
+    @MainActor
+    @Test("When first selection for a Sample fails and second succeeds, condition snapshot and title use the surviving curve")
+    func failedFirstSelectionDoesNotPoisonConditionSnapshotOrTitle() async throws {
+        let e = try E.makeEnv(); defer { E.cleanup(e) }
+        // First: unmapped codec v1 dataset at 10K (will fail semantic ingestion).
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
+        let failed = try W.store(e.base, uid: e.s.uidA, name: "failed_10K.dat", channels: ["ch1"], conditions: ["temperature": "10K"])
+        // Second: valid mapped codec v2 dataset at 77K for the same Sample.
+        let bookDir = e.bookDir
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: ["RT", "AHE"],
+            loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: bookDir) },
+            filenameRules: { FilenameRuleSet.empty() }
+        )
+        let ok = try E.storeAHE(e, uid: e.s.uidA, name: "ok_77K.dat", channels: ["ch1"], conditions: ["temperature": "77K"])
+
+        let failedHit = try E.hit(e, datasetID: failed.datasetIDs[0])
+        let okHit = try E.hit(e, datasetID: ok.datasetIDs[0])
+
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        store.lastLibraryRootPath = e.s.root.path
+        store.librarySessionProvider = { "session-1" }
+        store.titleTemplate = "#tab #测试温度 #sample"
+        store.cachedSearchResults = [failedHit, okHit]
+
+        await analyze(store, [failedHit, okHit])
+        #expect(store.lastRenderedConditionsBySampleKey[okHit.sampleKey]?["temperature"] == "77K")
+        #expect(store.titleDataTokens["测试温度"] == "77K")
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+
+        store.rerenderForStyleChange()
+        await settle(store)
+        #expect(store.tabs.activeManifestPayload?.title.contains("77K") == true)
+        #expect(store.tabs.activeManifestPayload?.title.contains("10K") == false)
+    }
+
+    @MainActor
     @Test("A Sample without confirmed channels is skipped with an explanation; it never defaults to ch1")
     func unconfirmedChannelsSkipped() async throws {
         let e = try E.makeEnv(); defer { E.cleanup(e) }
+        e.base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: [], loadBook: { .failed(code: "mapping_book_unavailable", detail: "none") }, filenameRules: { nil }
+        )
         let u = try W.store(e.base, uid: e.s.uidA, channels: nil)
         let hit = try E.hit(e, datasetID: u.datasetIDs[0])
         let store = AHEWorkspaceStore(workflowID: "ahe")

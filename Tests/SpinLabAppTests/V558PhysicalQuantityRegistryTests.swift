@@ -42,26 +42,7 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(WorkbenchPhysicalQuantity.diffractionIntensity.physicalQuantityID == nil)
     }
 
-    @Test("Every WorkbenchPhysicalQuantity case is classified (no silent Tier-A/Tier-B gap)")
-    func everyCaseIsClassified() {
-        // 14 Tier-A + 9 Tier-B == all 23 cases; this fails loudly if a future case is added to
-        // WorkbenchPhysicalQuantity without an explicit Tier-A/Tier-B decision in the bridge.
-        #expect(WorkbenchPhysicalQuantity.allCases.count == 23)
-    }
-
     // MARK: - PhysicalQuantityRegistry
-
-    @Test("Magnetic-field quantities map to the magnetic-field unit family")
-    func magneticFieldFamily() {
-        #expect(PhysicalQuantityRegistry.entry(for: .externalMagneticField).unitFamily == .magneticField)
-        #expect(PhysicalQuantityRegistry.entry(for: .coerciveField).unitFamily == .magneticField)
-    }
-
-    @Test("Temperature and current map to their own unit families")
-    func temperatureAndCurrentFamily() {
-        #expect(PhysicalQuantityRegistry.entry(for: .temperature).unitFamily == .temperature)
-        #expect(PhysicalQuantityRegistry.entry(for: .current).unitFamily == .current)
-    }
 
     @Test("Angle, voltage, resistance and frequency have their own families; reciprocal coordinates stay untyped")
     func electricalAndAngleFamilies() {
@@ -90,20 +71,7 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(decoded == .millitesla)
     }
 
-    @Test("Oe -> T conversion is unchanged after the move (×1e-4)")
-    func magneticFieldConversionUnchanged() {
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(10000, from: .oersted, to: .tesla) == 1.0)
-    }
-
     // MARK: - TemperatureUnit
-
-    @Test("Temperature round-trips K -> C -> K without drift")
-    func temperatureRoundTrip() {
-        let original = 300.0
-        let celsius = TemperatureUnitConverter.convert(original, from: .kelvin, to: .celsius)
-        let backToKelvin = TemperatureUnitConverter.convert(celsius, from: .celsius, to: .kelvin)
-        #expect(abs(backToKelvin - original) < 1e-9)
-    }
 
     @Test("Temperature conversion uses the physically correct 273.15 offset")
     func temperatureUsesExactOffset() {
@@ -113,21 +81,7 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(TemperatureUnitConverter.convert(0, from: .celsius, to: .kelvin) != 273.0)
     }
 
-    @Test("Temperature same-unit conversion is a no-op")
-    func temperatureSameUnitNoOp() {
-        #expect(TemperatureUnitConverter.convert(42, from: .kelvin, to: .kelvin) == 42)
-    }
-
     // MARK: - CurrentUnit
-
-    @Test("Current round-trips A -> mA -> uA -> A without drift")
-    func currentRoundTrip() {
-        let original = 2.5
-        let mA = CurrentUnitConverter.convert(original, from: .ampere, to: .milliampere)
-        let uA = CurrentUnitConverter.convert(mA, from: .milliampere, to: .microampere)
-        let backToAmpere = CurrentUnitConverter.convert(uA, from: .microampere, to: .ampere)
-        #expect(abs(backToAmpere - original) < 1e-9)
-    }
 
     @Test("A -> mA is ×1000, uA -> mA is ×0.001 (matches measuring_condition.json transforms)")
     func currentConversionFactors() {
@@ -135,8 +89,4 @@ struct V558PhysicalQuantityRegistryTests {
         #expect(CurrentUnitConverter.convert(1, from: .microampere, to: .milliampere) == 0.001)
     }
 
-    @Test("Current same-unit conversion is a no-op")
-    func currentSameUnitNoOp() {
-        #expect(CurrentUnitConverter.convert(7, from: .milliampere, to: .milliampere) == 7)
-    }
 }

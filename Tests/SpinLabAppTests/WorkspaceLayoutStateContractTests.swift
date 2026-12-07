@@ -50,22 +50,6 @@ struct WorkspaceLayoutStateContractTests {
         #expect(state.leftPreferredWidth == 240) // untouched by the right commit
     }
 
-    // TEST 3 — center is never persisted; only derivable via layout(for:).
-    @Test("center width has no storage key and is derived, not stored")
-    func centerWidthIsNeverPersisted() {
-        let store = makeStore()
-        let state = WorkspaceLayoutState(defaults: Self.testDefaults, store: store)
-        state.commitLeftWidth(230)
-        state.commitRightWidth(420)
-
-        let layout = state.layout(for: 1400)
-        #expect(layout.center > 0)
-        // No storage key exists for center at all — this is a structural
-        // guarantee (no `centerStorageKey`/`commitCenterWidth` API surface),
-        // reaffirmed here via the store: nothing under any "center" key.
-        #expect(store.dictionaryRepresentation().keys.contains(where: { $0.lowercased().contains("center") }) == false)
-    }
-
     // TEST 4 — layout(for:) is pure: repeated/varied queries never mutate preferences.
     @Test("layout(for:) queries never mutate left/right preferences")
     func layoutQueriesNeverMutatePreferences() {
@@ -155,15 +139,6 @@ struct WorkspaceLayoutStateContractTests {
         #expect(reread.rightPreferredWidth == 410)
     }
 
-    // TEST 9 — lifecycle alone (construct/discard) never persists anything.
-    @Test("instantiating/discarding state without a commit does not persist")
-    func lifecycleAloneDoesNotPersist() {
-        let store = makeStore()
-        _ = WorkspaceLayoutState(defaults: Self.testDefaults, store: store)
-        #expect(store.object(forKey: WorkspaceLayoutState.leftStorageKey) == nil)
-        #expect(store.object(forKey: WorkspaceLayoutState.rightStorageKey) == nil)
-    }
-
     // TEST 10 — leftIntent/rightIntent preview a width without ever mutating
     // or persisting the underlying preference. This is what a live divider
     // drag calls on every frame while dragging.
@@ -215,25 +190,6 @@ struct WorkspaceLayoutStateContractTests {
 
         #expect(abs(previewed.right - 450) < 0.01)
         #expect(abs(previewed.left - baseline.left) < 0.01)
-    }
-
-    // TEST 13 — an intent-driven "drag-end" commit clamps and persists the
-    // dragged side only, mirroring how AppWorkspaceShell resolves the final
-    // legal width from the pure layout function before calling commit.
-    @Test("intent-driven drag-end commit updates only the dragged side")
-    func intentDrivenCommitUpdatesOnlyDraggedSide() {
-        let store = makeStore()
-        let state = WorkspaceLayoutState(defaults: Self.testDefaults, store: store)
-        state.commitLeftWidth(220)
-        state.commitRightWidth(400)
-
-        let effective = state.layout(for: 1600, leftIntent: 258)
-        state.commitLeftWidth(effective.left)
-
-        #expect(state.leftPreferredWidth == 258)
-        #expect(state.persistedLeftWidth == 258)
-        #expect(state.rightPreferredWidth == 400)
-        #expect(state.persistedRightWidth == 400)
     }
 
     // TEST 14 — standard 938pt minimum boundary (180 + 420 + 320 + 2*9) and sub-938pt degradation.

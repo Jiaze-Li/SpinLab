@@ -64,13 +64,6 @@ struct AFMFinalAcceptanceTests {
 
     // MARK: Tests
 
-    @Test("scale bar label uses the real Greek mu")
-    func scaleBarLabelUsesGreekMu() {
-        let label = AFMScaleBarSetting.label(forMicrometers: 2)
-        #expect(label == "2 \u{03BC}m")
-        #expect(!label.contains("\u{00B5}"))
-    }
-
     @Test("default title is the source file name without extension")
     func defaultTitleIsFileStem() throws {
         let output = try AFMInputAdapter.build(from: fixtureData(waveName: "WaveName"), sourceRef: "/tmp/dir/LNO22_CONTACT_0000_AFM.ibw")

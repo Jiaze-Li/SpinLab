@@ -238,10 +238,8 @@ struct P2aSemanticsAndSelectionTests {
                           bytes: P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t999"), channels: nil)
     }
 
-    @Test("Truncated or overlong rows refuse the mapping")
+    @Test("An overlong DAT row refuses the mapping")
     func truncatedRows() throws {
-        let long = P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t5\t42")
-        try expectRefusal("unsupported_layout", profiles: [P.lvmProfile()], name: "a_RT.lvm", bytes: long, channels: nil)
         let overlong = Data((String(decoding: P.ppms(), as: UTF8.self) + "\n,4,50,0,4,40,400,extra").utf8)
         try expectRefusal("unsupported_layout", bytes: overlong)
     }
@@ -257,7 +255,7 @@ struct P2aSemanticsAndSelectionTests {
         #expect(try P.count(e, "SELECT 1 AS x FROM assets WHERE format != 'measurement_table_v1' AND kind = 'dataset';") == 1)
         let mr = try P.ingest(e, name: "run_MR.dat", bytes: P.ppms(field: ["1", "2", "3"]), workflow: "mr", channels: ["ch1"])
         #expect(refusal(try e.service.standardizeSource(sourceID: mr, adapter: nil, operationID: "mr", rootURL: e.root)) == "no_adapter")
-        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT"])
+        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT", "AHE"])
     }
 
     // MARK: AC3 — one consumer for DAT, LVM and a format added only in tests

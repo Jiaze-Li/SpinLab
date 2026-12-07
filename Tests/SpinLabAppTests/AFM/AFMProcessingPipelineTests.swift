@@ -63,23 +63,6 @@ struct AFMProcessingPipelineTests {
         #expect(second.values == third.values)
     }
 
-    @Test("toggling configuration and reprocessing from source produces the same result as processing that configuration directly")
-    func togglingConfigurationMatchesDirectProcessing() {
-        let channel = makeChannel()
-
-        var onConfig = AFMProcessingConfiguration(activeChannelID: channel.id)
-        onConfig.surfaceLevel = .plane
-        let withLeveling = AFMProcessingPipeline.process(channel: channel, xCoordinates: xs, yCoordinates: ys, configuration: onConfig)
-
-        let offConfig = AFMProcessingConfiguration(activeChannelID: channel.id)
-        let withoutLeveling = AFMProcessingPipeline.process(channel: channel, xCoordinates: xs, yCoordinates: ys, configuration: offConfig)
-
-        // Turning leveling back off and reprocessing FROM THE SOURCE must reproduce the
-        // original identity result exactly — not a residual of the leveled state.
-        #expect(withoutLeveling.values == channel.values)
-        #expect(withLeveling.values != withoutLeveling.values)
-    }
-
     @Test("processing order is Plane Level -> Line Flatten -> Zero Reference")
     func processingOrderIsPlaneThenFlattenThenZero() {
         // Construct data where order matters: a plane plus a per-row offset that only

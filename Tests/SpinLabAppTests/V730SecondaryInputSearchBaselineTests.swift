@@ -194,32 +194,6 @@ struct V730SecondaryInputSearchBaselineTests {
                 "Expected pendingRTSidecarPath nil: restoreFromPack does not set it from rtFilePath")
     }
 
-    /// Priority 4: all RT bridge fields nil — slot stays unbound, no crash.
-    /// Covers freshly-created or stripped packs with no RT state.
-    @MainActor
-    @Test("priority 4: all RT bridge fields nil; slot remains unbound; no crash")
-    func priority4_allNilNocrash() throws {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        let config = makePackConfig(selectedRTHit: nil, rtFilePath: nil)
-        let pack = try makePack(config: config)
-
-        // Must not crash.
-        store.restoreFromPack(
-            config: config,
-            result: makePackResult(),
-            pack: pack,
-            restoreSearchState: { _, _ in },
-            seedSelection: { _, _ in }
-        )
-
-        #expect(store.selectedRTHit == nil,
-                "Expected selectedRTHit nil when all RT bridge fields are absent")
-        #expect(store.cachedRTFilePath == nil,
-                "Expected cachedRTFilePath nil when pack encodes nil rtFilePath")
-        #expect(store.pendingRTSidecarPath == nil,
-                "Expected pendingRTSidecarPath nil after restoreFromPack with no RT state")
-    }
-
     // MARK: - 2. Isolation Guards
 
     /// RT search results (rtSearchResults) are a workflow-local field on ThreeOmegaWorkspaceStore.

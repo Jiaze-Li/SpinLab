@@ -46,7 +46,7 @@ Before fixing tests or changing test expectations:
   - `withTempRulesBook`
   - `withTempRulesDirectory`
   - `withUnconfiguredRules`
-- Treat full `swift test` as closeout, not first diagnostics, unless explicitly requested.
+- Treat full `swift test` (via `./scripts/run_full_tests.sh`, which wraps `swift test` with external hang diagnostics) as closeout, not first diagnostics, unless explicitly requested.
 
 ## Technical debt governance
 

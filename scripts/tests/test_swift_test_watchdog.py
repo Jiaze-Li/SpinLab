@@ -1,0 +1,322 @@
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+WATCHDOG = REPO_ROOT / "scripts" / "swift_test_watchdog.py"
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import swift_test_watchdog as wd  # noqa: E402
+
+
+def is_pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+class SwiftTestWatchdogTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self.tmp.name)
+        self.artifact_root = self.tmp_path / "artifacts"
+        self.artifact_root.mkdir()
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_normal_pass_preserves_output_and_cleans_artifacts(self) -> None:
+        cmd = [
+            sys.executable,
+            str(WATCHDOG),
+            "--artifact-dir",
+            str(self.artifact_root),
+            "--",
+            sys.executable,
+            "-c",
+            "import sys; print('hello-out'); print('hello-err', file=sys.stderr)",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        self.assertEqual(res.returncode, 0)
+        self.assertIn("hello-out", res.stdout)
+        self.assertIn("hello-err", res.stderr)
+        self.assertEqual(list(self.artifact_root.iterdir()), [])
+
+    def test_ordinary_failure_preserves_exit_code_and_logs(self) -> None:
+        cmd = [
+            sys.executable,
+            str(WATCHDOG),
+            "--artifact-dir",
+            str(self.artifact_root),
+            "--",
+            sys.executable,
+            "-c",
+            "import sys; print('failing-output'); sys.exit(42)",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        self.assertEqual(res.returncode, 42)
+        self.assertIn("failing-output", res.stdout)
+        runs = list(self.artifact_root.iterdir())
+        self.assertEqual(len(runs), 1)
+        meta = json.loads((runs[0] / "metadata.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["exit_code"], 42)
+        self.assertIn("failing-output", (runs[0] / "output.log").read_text(encoding="utf-8"))
+
+    def test_stuck_child_and_descendant_captures_live_mac_sample_and_cleans_up(self) -> None:
+        pid_file = self.tmp_path / "pids.json"
+        stuck_script = (
+            "import json, subprocess, sys, time\n"
+            f"p = subprocess.Popen([{sys.executable!r}, '-c', 'import time; time.sleep(60)'])\n"
+            f"open({str(pid_file)!r}, 'w').write(json.dumps({{'parent': __import__('os').getpid(), 'child': p.pid}}))\n"
+            "print('◇ Test \"ControlledHangTests/stuckCase\" started.', flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        cmd = [
+            sys.executable,
+            str(WATCHDOG),
+            "--idle-sec",
+            "1.5",
+            "--build-idle-sec",
+            "1.5",
+            "--poll-sec",
+            "0.2",
+            "--term-grace-sec",
+            "0.5",
+            "--sample-duration-sec",
+            "1",
+            "--sample-timeout-sec",
+            "10",
+            "--artifact-dir",
+            str(self.artifact_root),
+            "--",
+            sys.executable,
+            "-c",
+            stuck_script,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        self.assertEqual(res.returncode, 124, msg=res.stderr)
+        self.assertIn("artifacts=", res.stderr)
+
+        pids = json.loads(pid_file.read_text(encoding="utf-8"))
+        time.sleep(0.2)
+        self.assertFalse(is_pid_alive(pids["parent"]), "parent process leaked")
+        self.assertFalse(is_pid_alive(pids["child"]), "descendant process leaked")
+
+        runs = list(self.artifact_root.iterdir())
+        self.assertEqual(len(runs), 1)
+        meta = json.loads((runs[0] / "metadata.json").read_text(encoding="utf-8"))
+        self.assertIn("idle_hang_suspected", meta["hang_reason"])
+        self.assertEqual(meta["last_started_test"], "ControlledHangTests/stuckCase")
+        self.assertIn("ControlledHangTests/stuckCase", meta["in_flight_tests"])
+        self.assertTrue(meta["sample_files"], f"expected live macOS sample files, got errors={meta['sample_errors']}")
+        for sf in meta["sample_files"]:
+            self.assertGreater(Path(sf).stat().st_size, 0)
+
+    def test_sample_failure_still_cleans_up_owned_processes(self) -> None:
+        pid_file = self.tmp_path / "pids_sample_fail.json"
+        stuck_script = (
+            "import json, subprocess, sys, time\n"
+            f"p = subprocess.Popen([{sys.executable!r}, '-c', 'import time; time.sleep(60)'])\n"
+            f"open({str(pid_file)!r}, 'w').write(json.dumps({{'parent': __import__('os').getpid(), 'child': p.pid}}))\n"
+            "time.sleep(60)\n"
+        )
+        cmd = [
+            sys.executable,
+            str(WATCHDOG),
+            "--idle-sec",
+            "1.0",
+            "--build-idle-sec",
+            "1.0",
+            "--poll-sec",
+            "0.2",
+            "--term-grace-sec",
+            "0.5",
+            "--sample-cmd",
+            "/usr/bin/false",
+            "--artifact-dir",
+            str(self.artifact_root),
+            "--",
+            sys.executable,
+            "-c",
+            stuck_script,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+        self.assertEqual(res.returncode, 124)
+
+        pids = json.loads(pid_file.read_text(encoding="utf-8"))
+        time.sleep(0.2)
+        self.assertFalse(is_pid_alive(pids["parent"]))
+        self.assertFalse(is_pid_alive(pids["child"]))
+
+        runs = list(self.artifact_root.iterdir())
+        meta = json.loads((runs[0] / "metadata.json").read_text(encoding="utf-8"))
+        self.assertTrue(meta["sample_errors"], "expected recorded sample_errors")
+
+    def test_quiet_cpu_active_command_is_not_prematurely_killed(self) -> None:
+        # Busy-loop for 2.2s with zero output while idle-sec is 1.0s.
+        # CPU activity must prevent false hang classification.
+        busy_script = (
+            "import time\n"
+            "end = time.monotonic() + 2.2\n"
+            "x = 0\n"
+            "while time.monotonic() < end:\n"
+            "    x = (x + 1) % 1000003\n"
+            "print('done', x)\n"
+        )
+        cmd = [
+            sys.executable,
+            str(WATCHDOG),
+            "--idle-sec",
+            "1.0",
+            "--build-idle-sec",
+            "1.0",
+            "--poll-sec",
+            "0.2",
+            "--artifact-dir",
+            str(self.artifact_root),
+            "--",
+            sys.executable,
+            "-c",
+            busy_script,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        self.assertIn("done ", res.stdout)
+
+    def test_sigint_interruption_cleans_up_owned_processes(self) -> None:
+        pid_file = self.tmp_path / "pids_sigint.json"
+        wait_script = (
+            "import json, subprocess, sys, time\n"
+            f"p = subprocess.Popen([{sys.executable!r}, '-c', 'import time; time.sleep(60)'])\n"
+            f"open({str(pid_file)!r}, 'w').write(json.dumps({{'parent': __import__('os').getpid(), 'child': p.pid}}))\n"
+            "print('ready', flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                str(WATCHDOG),
+                "--idle-sec",
+                "30",
+                "--term-grace-sec",
+                "0.5",
+                "--artifact-dir",
+                str(self.artifact_root),
+                "--",
+                sys.executable,
+                "-c",
+                wait_script,
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            deadline = time.monotonic() + 10
+            while not pid_file.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(pid_file.exists(), "child did not start in time")
+            pids = json.loads(pid_file.read_text(encoding="utf-8"))
+
+            proc.send_signal(signal.SIGINT)
+            rc = proc.wait(timeout=10)
+            self.assertEqual(rc, 128 + signal.SIGINT)
+            time.sleep(0.2)
+            self.assertFalse(is_pid_alive(pids["parent"]))
+            self.assertFalse(is_pid_alive(pids["child"]))
+        finally:
+            if proc.stdout:
+                proc.stdout.close()
+            if proc.stderr:
+                proc.stderr.close()
+
+    def test_detect_phase_treats_swift_test_with_swiftc_as_build(self) -> None:
+        procs_building = [
+            wd.ProcessInfo(pid=100, ppid=1, pgid=100, stat="S", pcpu=0.0, cpu_seconds=0.1, comm="/usr/bin/swift-test"),
+            wd.ProcessInfo(pid=101, ppid=100, pgid=100, stat="R", pcpu=90.0, cpu_seconds=2.0, comm="/usr/bin/swiftc"),
+        ]
+        self.assertEqual(wd.detect_phase(procs_building, saw_test_output=False), "build")
+
+        procs_only_parent = [
+            wd.ProcessInfo(pid=100, ppid=1, pgid=100, stat="S", pcpu=0.0, cpu_seconds=0.1, comm="/usr/bin/swift-test"),
+        ]
+        self.assertEqual(wd.detect_phase(procs_only_parent, saw_test_output=False), "build")
+
+        procs_testing = [
+            wd.ProcessInfo(pid=100, ppid=1, pgid=100, stat="S", pcpu=0.0, cpu_seconds=0.1, comm="/usr/bin/swift-test"),
+            wd.ProcessInfo(pid=102, ppid=100, pgid=100, stat="S", pcpu=10.0, cpu_seconds=1.0, comm="/tmp/.build/SpinLabPackageTests"),
+        ]
+        self.assertEqual(wd.detect_phase(procs_testing, saw_test_output=False), "test")
+        self.assertEqual(wd.detect_phase(procs_building, saw_test_output=True), "test")
+
+    def test_log_write_failure_cleans_up_owned_processes(self) -> None:
+        pid_file = self.tmp_path / "pids_log_fail.json"
+        child_script = (
+            "import json, subprocess, sys, time\n"
+            f"p = subprocess.Popen([{sys.executable!r}, '-c', 'import time; time.sleep(60)'])\n"
+            f"open({str(pid_file)!r}, 'w').write(json.dumps({{'parent': __import__('os').getpid(), 'child': p.pid}}))\n"
+            "print('emit-line', flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        # Create a directory at output.log before run_watchdog opens it? No, artifact_dir is unique;
+        # instead make stdout.buffer.write raise BrokenPipeError via a closed stdout pipe, or
+        # test via run_watchdog directly with a failing log_path.
+        with tempfile.TemporaryDirectory() as ro_dir:
+            ro_path = Path(ro_dir)
+            # Launch watchdog with a read-only artifact dir? build_artifact_dir creates a subdir;
+            # pass a file as --artifact-dir so build_artifact_dir raises FileExistsError/NotADirectoryError,
+            # or monkeypatch log_path open failure by pointing output.log to a directory in run_watchdog.
+            not_a_dir = ro_path / "file_not_dir"
+            not_a_dir.write_text("x", encoding="utf-8")
+            cmd = [
+                sys.executable,
+                str(WATCHDOG),
+                "--artifact-dir",
+                str(not_a_dir),
+                "--",
+                sys.executable,
+                "-c",
+                child_script,
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(res.returncode, 0)
+
+        # Also test failure AFTER Popen when output.log cannot be opened (pipe/log failure mid-startup).
+        args = wd.parse_args([
+            "--term-grace-sec", "0.3",
+            "--artifact-dir", str(self.artifact_root),
+            "--",
+            sys.executable, "-c", child_script,
+        ])
+        orig_build = wd.build_artifact_dir
+
+        def broken_artifact_dir(base_dir: str | None) -> Path:
+            d = orig_build(base_dir)
+            (d / "output.log").mkdir()  # IsADirectoryError when opening output.log for "wb"!
+            return d
+
+        wd.build_artifact_dir = broken_artifact_dir
+        try:
+            with self.assertRaises(IsADirectoryError):
+                wd.run_watchdog(args)
+        finally:
+            wd.build_artifact_dir = orig_build
+
+        if pid_file.exists():
+            pids = json.loads(pid_file.read_text(encoding="utf-8"))
+            time.sleep(0.2)
+            self.assertFalse(is_pid_alive(pids["parent"]), "parent leaked on log open failure")
+            self.assertFalse(is_pid_alive(pids["child"]), "child leaked on log open failure")
+
+
+if __name__ == "__main__":
+    unittest.main()

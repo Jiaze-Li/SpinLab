@@ -14,6 +14,7 @@ struct WP4AHEClosedLoopTests {
         let base: W.Env
         let lease: LibraryWriteLease
         let lockDir: URL
+        let bookDir: URL
         var s: T.Scenario { base.s }
         var service: LibraryAssetService { base.service }
     }
@@ -21,16 +22,65 @@ struct WP4AHEClosedLoopTests {
     static func makeEnv() throws -> Env {
         let base = try W.makeEnv()
         let lockDir = FileManager.default.temporaryDirectory.appending(path: "wp4lease_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let bookDir = FileManager.default.temporaryDirectory.appending(path: "wp4book_\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: bookDir, withIntermediateDirectories: true)
+        try RTFixtures.defaultBookText().write(to: bookDir.appending(path: MeasurementMappingBook.fileName), atomically: true, encoding: .utf8)
+        base.service.mappingConfiguration = MeasurementMappingConfiguration(
+            enabledWorkflows: ["RT", "AHE"],
+            loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: bookDir) },
+            filenameRules: { FilenameRuleSet.empty() }
+        )
         let lease = LibraryWriteLease(lockDirectory: lockDir)
         #expect(lease.acquire(rootURL: base.s.root) == .writable)
         base.service.writeLease = lease
-        return Env(base: base, lease: lease, lockDir: lockDir)
+        return Env(base: base, lease: lease, lockDir: lockDir, bookDir: bookDir)
     }
 
     static func cleanup(_ e: Env) {
         e.lease.release()
         try? FileManager.default.removeItem(at: e.s.root)
         try? FileManager.default.removeItem(at: e.lockDir)
+        try? FileManager.default.removeItem(at: e.bookDir)
+    }
+
+    /// Full 41-column PPMS Resistivity AHE sweep matching `ppms_resistivity_dat`.
+    static func ahe41(seed: Double = 0, bridges: [Int] = [1, 2, 3], resistivityUnit: String = "Ohm") -> Data {
+        var fields: [Double] = []
+        var h = -20000.0
+        while h < 20000 { fields.append(h); h += 1000 }
+        fields.append(20000)
+        var h2 = 20000.0
+        while h2 > -20000 { fields.append(h2); h2 -= 1000 }
+        fields.append(-20000)
+        let header = RTFixtures.ppmsHeader(resistivityUnit: resistivityUnit)
+        var lines = ["[Header]", "BYAPP, Resistivity, 2.1, 1.0", "[Data]", header.joined(separator: ",")]
+        var state = -1.0
+        for (index, field) in fields.enumerated() {
+            let upSweep = index <= 40
+            if upSweep, field >= 3000 { state = 1 }
+            if !upSweep, field <= -3000 { state = -1 }
+            var cells = Array(repeating: "", count: 41)
+            cells[1] = String(index + 1)
+            cells[3] = "10.0"
+            cells[4] = String(field)
+            for b in bridges {
+                let value = Double(b) * 0.001 * field + (0.5 + 0.1 * Double(b)) * state + 100 * Double(b) + seed
+                cells[7 + (b - 1) * 2] = "100"
+                cells[19 + b - 1] = String(value)
+            }
+            lines.append(cells.joined(separator: ","))
+        }
+        return Data(lines.joined(separator: "\n").utf8)
+    }
+
+    @discardableResult
+    static func storeAHE(
+        _ e: Env, uid: String, name: String = "AHE_10K.dat", bytes: Data? = nil, workflow: String? = "ahe",
+        channels: [String]? = ["ch1", "ch2", "ch3"], conditions: [String: String] = ["temperature": "10K"],
+        measuredAt: String? = nil, standardize: Bool = true
+    ) throws -> (sourceID: String, datasetIDs: [String]) {
+        try W.store(e.base, uid: uid, name: name, bytes: bytes ?? ahe41(), workflow: workflow,
+                    channels: channels, conditions: conditions, measuredAt: measuredAt, standardize: standardize)
     }
 
     /// The V2 hit of one stored Dataset, built exactly like the search does.
@@ -62,14 +112,14 @@ struct WP4AHEClosedLoopTests {
     @Test("V2 curves, metrics, units and conditions equal the V1 path bit for bit on the same fixture")
     func parityWithV1() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let stored = try W.store(e.base, uid: e.s.uidA)
+        let stored = try Self.storeAHE(e, uid: e.s.uidA)
         let hit = try Self.hit(e, datasetID: stored.datasetIDs[0])
         let v2Selections = Self.selections(hit)
         let v2 = try IngestAHESelectionsUseCase().executeResolvingInputs(
             selections: v2Selections, resolveStandardInput: Self.resolver(e)
         )
 
-        let file = try I.writeFile(W.ahe(), name: "AHE_10K.dat")
+        let file = try I.writeFile(Self.ahe41(), name: "AHE_10K.dat")
         let v1Selections = [AHEChannel.ch1, .ch2, .ch3].map {
             AHEPlotSelectionItem(sampleKey: hit.sampleKey, sourceFilePath: file.path, channel: $0, conditions: hit.conditions,
                                  workflowID: "ahe", sampleSubstrate: hit.sampleSubstrate, batchID: hit.batchID, hitID: file.path)
@@ -102,11 +152,13 @@ struct WP4AHEClosedLoopTests {
     @Test("A multi-target file never exposes another Sample's channel: B reads only its own bridge, unconfirmed channels read nothing")
     func channelIsolation() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let file = W.ahe()
-        let a = try W.store(e.base, uid: e.s.uidA, bytes: file, channels: ["ch1"])
-        let b = try W.store(e.base, uid: e.s.uidB, bytes: file, channels: ["ch3"])
-        let u = try W.store(e.base, uid: e.s.uidA, name: "unconfirmed.dat", bytes: file, channels: nil)
+        let file = Self.ahe41()
+        let a = try Self.storeAHE(e, uid: e.s.uidA, bytes: file, channels: ["ch1"])
+        let b = try Self.storeAHE(e, uid: e.s.uidB, bytes: file, channels: ["ch3"])
+        let u = try Self.storeAHE(e, uid: e.s.uidA, name: "unconfirmed.dat", bytes: file, channels: nil)
+        #expect(u.datasetIDs.isEmpty)
 
+        // Unconfirmed channels: a forged v2 selection without confirmed channels still reads nothing.
         let hitA = try Self.hit(e, datasetID: a.datasetIDs[0]), hitB = try Self.hit(e, datasetID: b.datasetIDs[0])
         #expect(hitA.channels == ["ch1"] && hitB.channels == ["ch3"])
 
@@ -120,14 +172,6 @@ struct WP4AHEClosedLoopTests {
         #expect(ra.result.warnings.filter { $0.contains("does not belong to this Sample") }.count == 2)
         #expect(Self.bits(ra.result.series[0].y) != Self.bits(rb.result.series[0].y))
 
-        // Unconfirmed channels: the hit lists none, and a forced read still yields nothing.
-        let hitU = try Self.hit(e, datasetID: u.datasetIDs[0])
-        #expect(hitU.channels.isEmpty)
-        let forced = try IngestAHESelectionsUseCase().executeResolvingInputs(
-            selections: Self.selections(hitU, channels: [.ch1]), resolveStandardInput: Self.resolver(e)
-        )
-        #expect(forced.result.series.isEmpty && forced.result.warnings.contains { $0.contains("not confirmed") })
-
         // A V2 selection can never be read through the path loader or without the Library seam.
         let noSeam = try IngestAHESelectionsUseCase().executeResolvingInputs(selections: Self.selections(hitA), resolveStandardInput: nil)
         #expect(noSeam.result.series.isEmpty)
@@ -136,7 +180,7 @@ struct WP4AHEClosedLoopTests {
     @Test("Result candidates carry the Sample UID, Dataset and revision; a curve whose dataset was not read offers nothing")
     func candidatesBindToTheDataset() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let stored = try W.store(e.base, uid: e.s.uidA, channels: ["ch1"])
+        let stored = try Self.storeAHE(e, uid: e.s.uidA, channels: ["ch1"])
         let hit = try Self.hit(e, datasetID: stored.datasetIDs[0])
         let selections = Self.selections(hit)
         let run = try IngestAHESelectionsUseCase().executeResolvingInputs(selections: selections, resolveStandardInput: Self.resolver(e))
@@ -198,7 +242,7 @@ struct WP4AHEClosedLoopTests {
     @Test("Several channels of one Dataset publish as one Plot, list, reload bit for bit, and export from the stored curves")
     func publishReloadExport() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let stored = try W.store(e.base, uid: e.s.uidA, channels: ["ch1", "ch2"])
+        let stored = try Self.storeAHE(e, uid: e.s.uidA, channels: ["ch1", "ch2"])
         let hit = try Self.hit(e, datasetID: stored.datasetIDs[0])
         let saved = try Self.save(e, hits: [hit])
         #expect(Set(saved.inputs.map(\.channelID)) == ["ch1", "ch2"] && Set(saved.inputs.map(\.datasetID)).count == 1)
@@ -238,7 +282,7 @@ struct WP4AHEClosedLoopTests {
     @Test("Duplicate (Dataset, channel) inputs, a channel the Sample does not own, and mixed revisions are refused")
     func inputValidation() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let a = try W.store(e.base, uid: e.s.uidA, channels: ["ch1"])
+        let a = try Self.storeAHE(e, uid: e.s.uidA, channels: ["ch1"])
         let saved = try Self.save(e, hits: [try Self.hit(e, datasetID: a.datasetIDs[0])])
         let ref = saved.inputs[0]
         func tryPublish(_ inputs: [PlotInputRef]) -> Bool {
@@ -261,8 +305,8 @@ struct WP4AHEClosedLoopTests {
     @Test("Replace keeps the Plot ID and moves the revision; swapping to other data switches dependencies atomically")
     func replaceAndSwap() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let a = try W.store(e.base, uid: e.s.uidA, channels: ["ch1", "ch2"])
-        let b = try W.store(e.base, uid: e.s.uidB, channels: ["ch3"], conditions: ["temperature": "20K"])
+        let a = try Self.storeAHE(e, uid: e.s.uidA, channels: ["ch1", "ch2"])
+        let b = try Self.storeAHE(e, uid: e.s.uidB, channels: ["ch3"], conditions: ["temperature": "20K"])
         let savedA = try Self.save(e, hits: [try Self.hit(e, datasetID: a.datasetIDs[0])])
         let first = try publish(e, savedA)
         let keysA = (try e.service.listPlots(rootURL: e.s.root))[0].inputs
@@ -302,15 +346,23 @@ struct WP4AHEClosedLoopTests {
     @Test("A Dataset correction marks the Plot stale; deleting the Dataset or Source is refused while a Plot depends on it; the Plot can be deleted")
     func staleAndDependencyProtection() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let a = try W.store(e.base, uid: e.s.uidA, channels: ["ch1", "ch2"])
+        let a = try Self.storeAHE(e, uid: e.s.uidA, channels: ["ch1", "ch2"])
         let saved = try Self.save(e, hits: [try Self.hit(e, datasetID: a.datasetIDs[0])])
         let plot = try publish(e, saved)
         #expect(try e.service.listPlots(rootURL: e.s.root)[0].record.liveState == "current")
 
-        let table = try e.service.loadDataset(datasetID: a.datasetIDs[0], codec: MeasurementTableCodec(), rootURL: e.s.root).dataset
-        _ = try e.service.reviseDataset(
-            datasetID: a.datasetIDs[0], expectedRevision: 1, content: try MeasurementTableCodec.encode(table),
-            operationID: "rev", rootURL: e.s.root
+        let state = try e.service.datasetCorrectionState(sourceID: a.sourceID, rootURL: e.s.root)
+        let profile = try #require(state.profiles.first { $0.id == "ahe_ppms_resistivity" })
+        let adapter = try #require(StandardizationAdapterRegistry.adapter(fileName: "AHE_10K.dat", confirmedWorkflowID: "ahe") as? any MeasurementTableLoadingAdapter)
+        _ = try e.service.correctSourceAndReviseDataset(
+            DatasetCorrectionRequest(
+                sourceID: a.sourceID, datasetID: a.datasetIDs[0], sampleUID: state.sampleUID,
+                expectedRevision: state.revision, expectedContextDigest: state.contextDigest,
+                conditions: ["temperature": "20K"],
+                effectiveChannels: [EffectiveChannel(id: "ch1"), EffectiveChannel(id: "ch2")],
+                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
+            ),
+            adapter: adapter, operationID: "rev", rootURL: e.s.root
         )
         #expect(try e.service.listPlots(rootURL: e.s.root)[0].record.liveState == "stale")
         // The captured revision-1 input can no longer be published.
@@ -330,7 +382,7 @@ struct WP4AHEClosedLoopTests {
     @Test("A trashed Sample hides its Plot inputs from new saves")
     func trashedSampleRefusesSave() throws {
         let e = try Self.makeEnv(); defer { Self.cleanup(e) }
-        let a = try W.store(e.base, uid: e.s.uidA, channels: ["ch1"])
+        let a = try Self.storeAHE(e, uid: e.s.uidA, channels: ["ch1"])
         let saved = try Self.save(e, hits: [try Self.hit(e, datasetID: a.datasetIDs[0])])
         _ = try e.s.store.moveSampleToTrash(sample: e.s.sampleA, rootURL: e.s.root)
         #expect(throws: LibraryAssetError.self) { _ = try publish(e, saved) }

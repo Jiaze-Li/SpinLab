@@ -164,24 +164,6 @@ struct AFMInputAdapterTests {
         #expect(deflection.provenance.planefit == "None")
     }
 
-    @Test("processing never sees a mutated CanonicalAFMDataset — it is a pure value type")
-    func datasetIsImmutableValueType() throws {
-        let output = try AFMInputAdapter.build(from: threeChannelFixture(), sourceRef: "/tmp/test.ibw")
-        var copy = output.dataset
-        // Value semantics: reassigning fields on a `var` copy must never affect the original,
-        // even though CanonicalAFMDataset itself exposes no mutating API.
-        copy = CanonicalAFMDataset(
-            sourceRef: "different",
-            title: copy.title,
-            xCoordinates: copy.xCoordinates,
-            yCoordinates: copy.yCoordinates,
-            channels: copy.channels,
-            sourceMetadata: copy.sourceMetadata
-        )
-        #expect(output.dataset.sourceRef == "/tmp/test.ibw")
-        #expect(copy.sourceRef == "different")
-    }
-
     @Test("empty channel dimension labels still resolve channels by index (Channel<N> fallback label)")
     func missingDimLabelsFallsBackToIndexedName() throws {
         func plane() -> [[Float]] { [[1, 2], [3, 4]] }

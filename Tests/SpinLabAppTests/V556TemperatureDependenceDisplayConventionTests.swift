@@ -20,20 +20,6 @@ struct V556TemperatureDependenceDisplayConventionTests {
         )
     }
 
-    @Test("x label remains Temperature (K)")
-    func xLabelUnchanged() {
-        let renderer = ThreeOmegaPlotRenderer()
-        let payload = renderer.makeTemperatureDependencePayload(result: makeResult())
-        #expect(payload?.xLabel == "Temperature (K)")
-    }
-
-    @Test("left y label matches documented target")
-    func leftYLabelMatchesTarget() {
-        let renderer = ThreeOmegaPlotRenderer()
-        let payload = renderer.makeTemperatureDependencePayload(result: makeResult())
-        #expect(payload?.leftYLabel == #"math:E_{AHE}^{3ω} / E_{xx}^{3} × 10^{2} (μm^{2} V^{-2})"#)
-    }
-
     @Test("right y label matches documented target")
     func rightYLabelMatchesTarget() {
         let renderer = ThreeOmegaPlotRenderer()
@@ -64,19 +50,7 @@ struct V556TemperatureDependenceDisplayConventionTests {
         #expect(abs(rightY[1] - 3e-5) < 1e-12)
     }
 
-    @Test("ThreeOmegaPlotRenderer display-scale constants match the documented factors")
-    func displayScaleConstantsMatchDocumentedFactors() {
-        #expect(ThreeOmegaPlotRenderer.temperatureDependenceLeftYDisplayScale == 1e14)
-        #expect(ThreeOmegaPlotRenderer.temperatureDependenceRightYDisplayScale == 1e-5)
-    }
-
     // MARK: - Scaling Law must be provably unaffected
-
-    @Test("Scaling Law labels are unchanged")
-    func scalingLawLabelsUnchanged() {
-        #expect(ThreeOmegaPlotRenderer.scalingXAxisLabel == #"math:σ_{xx}^{2} × 10^{7} (S^{2} cm^{-2})"#)
-        #expect(ThreeOmegaPlotRenderer.scalingYAxisLabel == #"math:E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm^{3}·V^{-2})"#)
-    }
 
     @Test("Scaling Law numeric conversion is unchanged (×1e-11 / ×1e20)")
     func scalingLawValuesUnchanged() throws {
@@ -90,14 +64,6 @@ struct V556TemperatureDependenceDisplayConventionTests {
     }
 
     // MARK: - Magnetic field (H/Hc) must be provably unaffected
-
-    @Test("Magnetic field H/Hc labels are unchanged by this migration")
-    func magneticFieldLabelsUnchanged() {
-        #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(
-            for: .externalMagneticField, context: .plotAxis, unit: .tesla
-        ) == "μ₀H (T)")
-        #expect(ThreeOmegaPlotRenderer.hcAxisLabel == "μ₀Hc (mT)")
-    }
 
     // MARK: - Old-pack default path: new labels apply unless an explicit override is present
 

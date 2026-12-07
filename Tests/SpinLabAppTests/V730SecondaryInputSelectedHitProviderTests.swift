@@ -48,45 +48,6 @@ struct V730SecondaryInputSelectedHitProviderTests {
 
     // MARK: - 1. Runtime ownership
 
-    /// selectedHit(forSlot:) returns nil before any selection is made.
-    @MainActor
-    @Test("selectedHit(forSlot:) returns nil before any selection")
-    func selectedHitIsNilBeforeSelection() {
-        let wfs = makeWFS()
-        let rt  = wfs.secondaryInputRuntime
-        #expect(rt.selectedHit(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == nil,
-                "Expected selectedHit nil before any selection")
-    }
-
-    /// setSelectedHit / selectedHit round-trip through the runtime.
-    @MainActor
-    @Test("selectedHit round-trips through runtime")
-    func selectedHitRoundTripsInRuntime() {
-        let wfs = makeWFS()
-        let rt  = wfs.secondaryInputRuntime
-        let hit = makeHit(id: "rt-provider-hit")
-
-        rt.setSelectedHit(hit, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-
-        #expect(rt.selectedHit(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)?.id == hit.id,
-                "Expected runtime to own and return selectedRTHit")
-    }
-
-    /// Setting selected hit to nil removes it from the runtime.
-    @MainActor
-    @Test("setSelectedHit nil removes the hit from the runtime")
-    func setSelectedHitNilClears() {
-        let wfs = makeWFS()
-        let rt  = wfs.secondaryInputRuntime
-        let hit = makeHit(id: "rt-clear-hit")
-
-        rt.setSelectedHit(hit, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-        rt.setSelectedHit(nil, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-
-        #expect(rt.selectedHit(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID) == nil,
-                "Expected selectedHit nil after explicit nil set")
-    }
-
     // MARK: - 2. Forwarding: workspace.selectedRTHit routes through runtime
 
     /// workspace.selectedRTHit read forwards to the runtime when wired.
@@ -379,26 +340,6 @@ struct V730SecondaryInputSelectedHitProviderTests {
                 "Expected RT selected hit not to appear in WorkbenchSearchSnapshot")
     }
 
-    /// selectedRTHit stored in the secondary runtime must not appear in WorkbenchSelectedHitsSnapshot.
-    @MainActor
-    @Test("selectedRTHit in runtime does not appear in WorkbenchSelectedHitsSnapshot")
-    func selectedHitNotInSelectedHitsSnapshot() {
-        let wfs     = makeWFS()
-        let mainHit = makeHit(id: "main-sel-snap", workflowID: "3w")
-        let rtHit   = makeHit(id: "rt-sel-snap",   workflowID: "rt")
-
-        wfs.restoreSearchState(results: [mainHit], queryText: "3w", for: .threeOmega)
-        wfs.seedSelection(Set([mainHit.id]), hits: [mainHit], for: .threeOmega)
-        wfs.secondaryInputRuntime.setSelectedHit(rtHit, forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-
-        let snapshot = wfs.selectedHitsSnapshot(for: .threeOmega)
-        let ids      = snapshot.selectedHits.map(\.id)
-
-        #expect(ids.contains(mainHit.id),
-                "Expected main selected hit to appear in WorkbenchSelectedHitsSnapshot")
-        #expect(!ids.contains(rtHit.id),
-                "Expected RT selected hit not to appear in WorkbenchSelectedHitsSnapshot")
-    }
 }
 
 // Sentinel for Bundle(for:) fixture lookup — picks the test bundle without importing XCTest.

@@ -103,6 +103,13 @@ struct V830PointTagsTests {
         // (the hit target allows re-toggling visibility). Verify 4 targets still exist.
         #expect(output.layout.pointDotHitTargets.count == 4,
             "Hit targets exist for all points regardless of label visibility")
+
+        // The hidden index must actually change what is drawn: the label for index 1 is gone.
+        var shown = WorkbenchRenderPipeline.Input(payload: Self.makeTaggedPayload())
+        shown.showPointTags = true
+        let baseline = try WorkbenchRenderPipeline.render(shown)
+        #expect(baseline.imageData != output.imageData,
+            "Hiding point index 1 must change the rendered image")
     }
 
     // MARK: - setShowPointTags does not affect axisRangeOverride

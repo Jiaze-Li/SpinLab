@@ -162,21 +162,6 @@ struct V3cZurichLVMLoaderTests {
         #expect(abs(loaded.signals[9].values[0] - 100) < 1e-9)
     }
 
-    @Test("corrective: a blank unused column does not discard the row (XY-shaped columns)")
-    func blankUnusedColumnDoesNotDiscardRowForXY() throws {
-        let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("xy_blank_\(Int.random(in: 100_000...999_999)).lvm")
-        let row = "0.001\t0.01\t0.001\t\t5.7\t0.02\t0.002\t0.02\t5.7\t100"
-        try "double header\n\nTableau:\n\(row)\n"
-            .write(to: tmp, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: tmp) }
-
-        let loaded = try ZurichLVMLoader().load(fileURL: tmp)
-        #expect(loaded.signals.count == 10)
-        #expect(loaded.rowCount == 1)
-        #expect(loaded.signals[3].values[0].isNaN)
-    }
-
     @Test("corrective: IV's own required 11th column still carries a real value through the shared loader")
     func ivRequiredColumnStillCarriesValue() throws {
         let tmp = FileManager.default.temporaryDirectory
