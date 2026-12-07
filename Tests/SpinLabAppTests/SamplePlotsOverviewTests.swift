@@ -1740,4 +1740,106 @@ struct SamplePlotsOverviewTests {
         #expect(refreshedItems.contains { $0.chartImagePath == empty2.chartImagePath })
         #expect(refreshedItems.contains { $0.chartIdentityKey == "valid-chart-1" })
     }
+
+    @Test("SamplePlotsOverviewSection renders visible error banner when delete fails in workspace-only layout")
+    @MainActor
+    func testPlotsOverviewSectionSurfacesDeleteErrorBanner() throws {
+        let fix = IsolatedFixture()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let ref = WorkbenchResultReference(
+            chartIdentityKey: "c1",
+            chartImagePath: "samples/S_ERR/charts/c1.png",
+            manifestPath: "samples/S_ERR/charts/c1.manifest.json",
+            workflowID: "3w",
+            generatedAt: now,
+            tabKey: "fieldSweep3omega"
+        )
+        let initialResults = WorkbenchResultsIndex(sampleKey: "S_ERR", updatedAt: now, references: [ref])
+        fix.createSample(sampleKey: "S_ERR", results: initialResults)
+        fix.createChartFiles(relImagePath: ref.chartImagePath, relManifestPath: ref.manifestPath, lineColor: .systemBlue)
+
+        let appState = SpinLabAppState()
+        appState.library.librarySettings.rootPath = fix.rootURL.path
+        appState.library.workbenchResults = initialResults
+        let sample = LibrarySample(
+            id: "S_ERR",
+            displayName: "Err-Sample",
+            batchId: "PN_ERR",
+            substrateRaw: "STO",
+            substrateDisplay: "STO",
+            substrateTokens: ["STO"],
+            substrateTags: [],
+            metadata: [:],
+            orderedMetadata: [],
+            numericTags: [:],
+            numericDisplay: [:],
+            sourceSheetName: nil,
+            sourceRowNumber: nil,
+            updatedAt: now
+        )
+        appState.library.libraryExistingGroups["PN"] = [LibraryPreviewBatchGroup(batchId: "PN_ERR", samples: [sample])]
+        appState.library.librarySelectedPrefix = "PN"
+        appState.library.librarySelectedBatchId = "PN_ERR"
+        appState.library.librarySelectedSampleId = "S_ERR"
+        appState.library.libraryActiveSelectionSource = .drawer
+        appState.library.currentRoute = .sampleWorkspace(prefix: "PN", batchId: "PN_ERR")
+
+        // 1. Mount LibrarySampleWorkspacePrimaryView before failure and capture baseline bitmap
+        let primaryView = LibrarySampleWorkspacePrimaryView(state: LibraryWorkspaceState()).environment(appState)
+        let hostingView = NSHostingView(rootView: primaryView)
+        hostingView.frame = NSRect(x: 0, y: 0, width: 700, height: 700)
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 100, width: 700, height: 700),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = hostingView
+        window.makeKeyAndOrderFront(nil)
+        hostingView.layoutSubtreeIfNeeded()
+        for _ in 0..<5 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        let captureRect = NSRect(x: 0, y: 0, width: 700, height: 700)
+        let repBefore = try #require(hostingView.bitmapImageRepForCachingDisplay(in: captureRect))
+        hostingView.cacheDisplay(in: captureRect, to: repBefore)
+
+        // 2. Trigger a real delete failure (missing PNG on disk)
+        let missingRef = WorkbenchResultReference(
+            chartIdentityKey: "missing",
+            chartImagePath: "samples/S_ERR/charts/missing.png",
+            manifestPath: "samples/S_ERR/charts/missing.manifest.json",
+            workflowID: "3w",
+            generatedAt: now
+        )
+        let deleted = appState.library.deleteWorkbenchResult(missingRef)
+        #expect(!deleted)
+        #expect(appState.library.librarySampleEditError != nil)
+
+        hostingView.layoutSubtreeIfNeeded()
+        for _ in 0..<5 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        let repAfter = try #require(hostingView.bitmapImageRepForCachingDisplay(in: captureRect))
+        hostingView.cacheDisplay(in: captureRect, to: repAfter)
+        window.orderOut(nil)
+
+        // 3. Verify the rendered view visibly changed and displays the red error banner
+        #expect(repBefore.tiffRepresentation != repAfter.tiffRepresentation)
+        var redDominantBefore = 0
+        var redDominantAfter = 0
+        for y in stride(from: 0, to: repAfter.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: repAfter.pixelsWide, by: 2) {
+                if let c0 = repBefore.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                   c0.redComponent > 0.6 && c0.greenComponent < 0.45 && c0.blueComponent < 0.45 {
+                    redDominantBefore += 1
+                }
+                if let c1 = repAfter.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                   c1.redComponent > 0.6 && c1.greenComponent < 0.45 && c1.blueComponent < 0.45 {
+                    redDominantAfter += 1
+                }
+            }
+        }
+        #expect(redDominantAfter > redDominantBefore)
+    }
 }

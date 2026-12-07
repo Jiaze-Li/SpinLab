@@ -37,20 +37,8 @@ struct SamplePlotsGallerySheet: View {
             Divider()
 
             if let deleteErrorMessage {
-                HStack(spacing: AppSpacing.sm) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                    Text(deleteErrorMessage)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                    Spacer()
-                    Button {
-                        self.deleteErrorMessage = nil
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
+                GalleryDeleteErrorBanner(message: deleteErrorMessage) {
+                    self.deleteErrorMessage = nil
                 }
                 .padding(.horizontal, AppSpacing.xl)
                 .padding(.vertical, AppSpacing.sm)
@@ -312,5 +300,28 @@ struct SamplePlotsGallerySheet: View {
             generatedAt: item.generatedAt,
             tabKey: item.tabKey
         )
+    }
+}
+
+/// Shared inline error banner for chart-deletion failures in Gallery views.
+struct GalleryDeleteErrorBanner: View {
+    let message: String
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: AppSpacing.sm) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.red)
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(.red)
+            Spacer()
+            Button(action: onDismiss) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .accessibilityIdentifier("Gallery.DeleteErrorBanner")
     }
 }
