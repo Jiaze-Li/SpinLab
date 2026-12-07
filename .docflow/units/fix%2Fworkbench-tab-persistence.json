@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T05:35:13.892Z",
+  "updatedAt": "2026-12-07T05:35:27.185Z",
   "task": {
     "id": "fix/workbench-tab-persistence",
     "branch": "fix/workbench-tab-persistence",
@@ -19,7 +19,14 @@
         "message": "docs: scope Workbench tab persistence lifecycle investigation"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 303,
+      "state": "open",
+      "title": "fix: verify Workbench tab persistence across lifecycle",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/303",
+      "merged": false,
+      "updatedAt": "2026-12-07T05:35:15Z"
+    },
     "completed": null,
     "outcome": null
   }
