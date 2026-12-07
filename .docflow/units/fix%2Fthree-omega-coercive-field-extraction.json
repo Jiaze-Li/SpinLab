@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T03:10:29.420Z",
+  "task": {
+    "id": "fix/three-omega-coercive-field-extraction",
+    "branch": "fix/three-omega-coercive-field-extraction",
+    "title": "fix/three-omega-coercive-field-extraction",
+    "task": "Development branch: fix/three-omega-coercive-field-extraction",
+    "started": "2026-12-07T11:10:17+08:00",
+    "status": "In progress",
+    "current": "docs: scope 3omega coercive field fix and RAHE verification",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "12d99b4238a7dd20c344ee93b8d6d3fe3ef7d612",
+        "branch": "fix/three-omega-coercive-field-extraction",
+        "timestamp": "2026-12-07T11:10:17+08:00",
+        "message": "docs: scope 3omega coercive field fix and RAHE verification"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
