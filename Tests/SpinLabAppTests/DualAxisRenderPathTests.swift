@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -326,6 +327,47 @@ func dualAxisRendererRendersNonFiniteSeries(left: DualAxisPlotSeries) throws {
 
     #expect(data.count > 0)
     #expect([UInt8](data.prefix(8)) == pngSignature)
+}
+
+// MARK: - Line width precedence (family style > global style > series)
+
+private func inkPixelCount(_ png: Data) throws -> Int {
+    let rep = try #require(NSBitmapImageRep(data: png))
+    var count = 0
+    for y in 0..<rep.pixelsHigh {
+        for x in 0..<rep.pixelsWide {
+            guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+            if c.alphaComponent > 0.1 && (c.redComponent + c.greenComponent + c.blueComponent) < 2.4 { count += 1 }
+        }
+    }
+    return count
+}
+
+@Test func dualAxisLineWidthPrecedenceFamilyOverGlobalOverSeries() throws {
+    func ink(seriesWidth: Double, globalWidth: Double?, familyWidth: Double?) throws -> Int {
+        let series = DualAxisPlotSeries(label: "L", x: [0, 5, 10], y: [0, 8, 3], lineWidth: seriesWidth)
+        let payload = makePayload(leftSeries: [series])
+        var style = WorkbenchChartStyle()
+        style.lineWidth = globalWidth
+        var state = DualAxisDisplayStateSnapshot.default
+        state.leftSeriesStyle.lineWidth = familyWidth
+        var options = DualAxisPlotLayout.Options()
+        options.width = 300
+        options.height = 200
+        options.pixelScale = 1
+        return try inkPixelCount(DualAxisChartRenderer().renderPNG(payload: payload, options: options, style: style, displayState: state))
+    }
+
+    let thin = try ink(seriesWidth: 1, globalWidth: nil, familyWidth: nil)
+    let seriesThick = try ink(seriesWidth: 8, globalWidth: nil, familyWidth: nil)
+    let globalThickOverSeriesThin = try ink(seriesWidth: 1, globalWidth: 8, familyWidth: nil)
+    let familyThinOverGlobalThick = try ink(seriesWidth: 8, globalWidth: 8, familyWidth: 1)
+    let familyThickOverBothThin = try ink(seriesWidth: 1, globalWidth: 1, familyWidth: 8)
+
+    #expect(seriesThick > thin, "series lineWidth is used when nothing overrides it")
+    #expect(globalThickOverSeriesThin > thin, "global lineWidth overrides the series value")
+    #expect(familyThinOverGlobalThick < globalThickOverSeriesThin, "family lineWidth overrides the global value")
+    #expect(familyThickOverBothThin > thin, "family lineWidth overrides both global and series")
 }
 
 // MARK: - DualAxisRenderPipeline: validation and warnings
