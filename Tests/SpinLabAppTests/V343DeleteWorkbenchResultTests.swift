@@ -384,3 +384,131 @@ struct DeleteWorkbenchResultEmptyIdentityKey {
         #expect(f.fileExists(relativePath: f.archivedRelativePath(for: emptyB, fileName: "legacy_b.png")))
     }
 }
+
+// MARK: - Archive collision, restore failure, and samples-scan failure safety
+
+@Suite("deleteWorkbenchResult — archive & scan fail-closed safety")
+struct DeleteWorkbenchResultArchiveAndScanSafety {
+
+    private final class FaultingFileManager: FileManager, @unchecked Sendable {
+        var failListingURLs: Set<URL> = []
+        var failRemoveURLs: Set<URL> = []
+        var failCopyDestinations: Set<URL> = []
+
+        override func contentsOfDirectory(
+            at url: URL,
+            includingPropertiesForKeys keys: [URLResourceKey]?,
+            options mask: FileManager.DirectoryEnumerationOptions = []
+        ) throws -> [URL] {
+            if failListingURLs.contains(url.standardizedFileURL) {
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)
+            }
+            return try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
+        }
+
+        override func removeItem(at URL: URL) throws {
+            if failRemoveURLs.contains(URL.standardizedFileURL) {
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+            }
+            try super.removeItem(at: URL)
+        }
+
+        override func copyItem(at srcURL: URL, to dstURL: URL) throws {
+            if failCopyDestinations.contains(dstURL.standardizedFileURL) {
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+            }
+            try super.copyItem(at: srcURL, to: dstURL)
+        }
+    }
+
+    @Test("pre-existing archive directory is never overwritten or deleted on collision")
+    func preExistingArchivePreserved() throws {
+        let f = try FixtureDelete()
+        defer { f.cleanup() }
+
+        let refA = makeRef()
+        try f.writeResultsIndex(sampleKey: "S1", references: [refA])
+        try f.writeChartFile(relativePath: refA.chartImagePath)
+        try f.writeChartFile(relativePath: refA.manifestPath)
+
+        // Seed a historical archive at the exact target archive directory
+        let historicalRel = f.archivedRelativePath(for: refA, fileName: "historical.png")
+        let historicalURL = try f.resolver.absoluteURL(for: historicalRel)
+        try FileManager.default.createDirectory(at: historicalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("HISTORICAL".utf8).write(to: historicalURL)
+
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(refA, rootURL: f.rootURL)
+        #expect(!outcome.succeeded)
+        #expect(outcome.errorMessage?.contains("already exists") == true)
+
+        // Historical archive must remain completely intact
+        #expect(f.fileExists(relativePath: historicalRel))
+        #expect(try Data(contentsOf: historicalURL) == Data("HISTORICAL".utf8))
+
+        // Active chart and index must also remain untouched
+        #expect(f.fileExists(relativePath: refA.chartImagePath))
+        #expect(f.fileExists(relativePath: refA.manifestPath))
+        #expect(f.loadResultsIndex(sampleKey: "S1")?.references.count == 1)
+    }
+
+    @Test("rollback file restore failure preserves archive copy and reports failure")
+    func rollbackRestoreFailurePreservesArchive() throws {
+        let f = try FixtureDelete()
+        defer { f.cleanup() }
+
+        let refA = makeRef()
+        try f.writeResultsIndex(sampleKey: "S1", references: [refA])
+        try f.writeChartFile(relativePath: refA.chartImagePath)
+        try f.writeChartFile(relativePath: refA.manifestPath)
+
+        let imageURL = try f.resolver.absoluteURL(for: refA.chartImagePath).standardizedFileURL
+        let manifestURL = try f.resolver.absoluteURL(for: refA.manifestPath).standardizedFileURL
+
+        let fm = FaultingFileManager()
+        // Allow PNG removal, fail manifest removal, then fail restoring PNG from archive
+        fm.failRemoveURLs.insert(manifestURL)
+        fm.failCopyDestinations.insert(imageURL)
+
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(
+            refA,
+            rootURL: f.rootURL,
+            fileManager: fm
+        )
+        #expect(!outcome.succeeded)
+        #expect(outcome.errorMessage?.contains("archive copy preserved") == true)
+
+        // Archive copy MUST still exist so the user can recover
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "chart-A.png")))
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "chart-A.manifest.json")))
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "archive.json")))
+    }
+
+    @Test("samples directory enumeration failure aborts without deleting files")
+    func samplesScanFailureAbortsSafely() throws {
+        let f = try FixtureDelete()
+        defer { f.cleanup() }
+
+        let refA = makeRef()
+        try f.writeResultsIndex(sampleKey: "S1", references: [refA])
+        try f.writeChartFile(relativePath: refA.chartImagePath)
+        try f.writeChartFile(relativePath: refA.manifestPath)
+
+        let fm = FaultingFileManager()
+        let samplesURL = f.rootURL.appending(path: "samples", directoryHint: .isDirectory).standardizedFileURL
+        fm.failListingURLs.insert(samplesURL)
+
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(
+            refA,
+            rootURL: f.rootURL,
+            fileManager: fm
+        )
+        #expect(!outcome.succeeded)
+        #expect(outcome.errorMessage?.contains("scan samples directory") == true)
+
+        // Nothing deleted or archived
+        #expect(f.fileExists(relativePath: refA.chartImagePath))
+        #expect(f.fileExists(relativePath: refA.manifestPath))
+        #expect(!f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "chart-A.png")))
+        #expect(f.loadResultsIndex(sampleKey: "S1")?.references.count == 1)
+    }
+}

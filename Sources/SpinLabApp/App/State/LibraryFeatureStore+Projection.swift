@@ -101,8 +101,9 @@ extension LibraryFeatureStore {
         }
         let rootURL = URL(fileURLWithPath: rootPath)
 
-        guard LibraryDiskCleanupService.deleteWorkbenchResultOnDisk(ref, rootURL: rootURL) else {
-            librarySampleEditError = "Failed to archive chart."
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(ref, rootURL: rootURL)
+        guard outcome.succeeded else {
+            librarySampleEditError = outcome.errorMessage ?? "Failed to archive chart."
             return false
         }
 

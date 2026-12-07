@@ -104,14 +104,24 @@ enum LibraryDiskCleanupService {
     @discardableResult
     nonisolated static func deleteWorkbenchResultOnDisk(
         _ ref: WorkbenchResultReference,
-        rootURL: URL
+        rootURL: URL,
+        fileManager: FileManager = .default
     ) -> Bool {
-        guard LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return false }
+        deleteWorkbenchResultOnDiskWithDetails(ref, rootURL: rootURL, fileManager: fileManager).succeeded
+    }
+
+    nonisolated static func deleteWorkbenchResultOnDiskWithDetails(
+        _ ref: WorkbenchResultReference,
+        rootURL: URL,
+        fileManager: FileManager = .default
+    ) -> (succeeded: Bool, errorMessage: String?) {
+        guard LibraryWriteLease.shared.allowsWrite(to: rootURL) else {
+            return (false, "Library write lease is not active.")
+        }
         let resolver = LibraryPathResolver(libraryRootURL: rootURL)
         let layout = LibraryArtifactLayout(pathResolver: resolver)
         let indexStore = LibraryChartIndexStore(layout: layout)
         let writer = AtomicFileWriter()
-        let fileManager = FileManager.default
         let now = Date()
 
         let imageURL: URL
@@ -121,25 +131,37 @@ enum LibraryDiskCleanupService {
             manifestURL = try resolver.absoluteURL(for: ref.manifestPath)
         } catch {
             fputs("[SpinLab] deleteWorkbenchResult: path resolve failed for \(ref.chartIdentityKey): \(error)\n", stderr)
-            return false
+            return (false, "Failed to archive chart.")
         }
 
         guard fileManager.fileExists(atPath: imageURL.path) else {
             fputs("[SpinLab] deleteWorkbenchResult: active PNG missing for \(ref.chartIdentityKey)\n", stderr)
-            return false
+            return (false, "Failed to archive chart.")
         }
         guard fileManager.fileExists(atPath: manifestURL.path) else {
             fputs("[SpinLab] deleteWorkbenchResult: active manifest missing for \(ref.chartIdentityKey)\n", stderr)
-            return false
+            return (false, "Failed to archive chart.")
         }
 
         // 1. Enumerate all sample directories directly from the filesystem.
+        // Fail-closed: if samplesRootURL exists (or is a non-directory) and cannot be listed,
+        // abort rather than treating it as empty.
         let samplesURL = layout.samplesRootURL()
-        let sampleDirs = (try? FileManager.default.contentsOfDirectory(
-            at: samplesURL,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: .skipsHiddenFiles
-        )) ?? []
+        let sampleDirs: [URL]
+        if fileManager.fileExists(atPath: samplesURL.path) {
+            do {
+                sampleDirs = try fileManager.contentsOfDirectory(
+                    at: samplesURL,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: .skipsHiddenFiles
+                )
+            } catch {
+                fputs("[SpinLab] deleteWorkbenchResult: failed to list samples directory \(samplesURL.path): \(error)\n", stderr)
+                return (false, "Failed to scan samples directory; deletion aborted.")
+            }
+        } else {
+            sampleDirs = []
+        }
 
         // 2. For every index that references this identity key, build an updated write entry.
         // Fail-closed: missing index → nothing to do; corrupt index → abort the whole
@@ -217,7 +239,7 @@ enum LibraryDiskCleanupService {
         }
 
         // Abort if any write entry could not be prepared — do not touch files.
-        guard !preparationFailed else { return false }
+        guard !preparationFailed else { return (false, "Failed to archive chart.") }
 
         let archiveFolderName = Self.archiveFolderName(for: ref, generatedAt: ref.generatedAt)
         let archiveDirectoryURL = layout.deletedChartArchiveDirectoryURL(
@@ -234,7 +256,13 @@ enum LibraryDiskCleanupService {
             archivedManifestPath = try resolver.relativePath(for: archivedManifestURL)
         } catch {
             fputs("[SpinLab] deleteWorkbenchResult: archive path resolution failed for \(ref.chartIdentityKey): \(error)\n", stderr)
-            return false
+            return (false, "Failed to archive chart.")
+        }
+
+        // Never overwrite or remove a pre-existing archive directory.
+        guard !fileManager.fileExists(atPath: archiveDirectoryURL.path) else {
+            fputs("[SpinLab] deleteWorkbenchResult: archive directory already exists at \(archiveDirectoryURL.path), aborting without modifying historical archive\n", stderr)
+            return (false, "Archive destination already exists; historical archive preserved.")
         }
 
         let archiveRecord = DeletedChartArchiveRecord(
@@ -248,7 +276,7 @@ enum LibraryDiskCleanupService {
         )
         guard let archiveRecordData = try? Self.archiveRecordEncoder.encode(archiveRecord) else {
             fputs("[SpinLab] deleteWorkbenchResult: archive record encode failed for \(ref.chartIdentityKey)\n", stderr)
-            return false
+            return (false, "Failed to archive chart.")
         }
 
         do {
@@ -258,7 +286,7 @@ enum LibraryDiskCleanupService {
         } catch {
             fputs("[SpinLab] deleteWorkbenchResult: archive staging failed for \(ref.chartIdentityKey): \(error)\n", stderr)
             try? fileManager.removeItem(at: archiveDirectoryURL)
-            return false
+            return (false, "Failed to archive chart.")
         }
 
         // 3. Atomically commit all index updates. Abort if the commit fails.
@@ -276,7 +304,7 @@ enum LibraryDiskCleanupService {
             } else {
                 try? fileManager.removeItem(at: archiveDirectoryURL)
             }
-            return false
+            return (false, "Failed to archive chart.")
         }
 
         // 4. Delete the active originals only after all indexes and archive files are in place.
@@ -294,24 +322,41 @@ enum LibraryDiskCleanupService {
 
         if deleteFailed {
             fputs("[SpinLab] deleteWorkbenchResult: restoring active indexes after filesystem failure for \(ref.chartIdentityKey)\n", stderr)
+            var fileRestoreFailed = false
             if fileManager.fileExists(atPath: imageURL.path) == false {
-                try? fileManager.copyItem(at: archivedImageURL, to: imageURL)
+                do {
+                    try fileManager.copyItem(at: archivedImageURL, to: imageURL)
+                } catch {
+                    fputs("[SpinLab] CRITICAL: deleteWorkbenchResult: failed to restore active PNG \(imageURL.path); preserving archive at \(archiveDirectoryURL.path): \(error)\n", stderr)
+                    fileRestoreFailed = true
+                }
             }
             if fileManager.fileExists(atPath: manifestURL.path) == false {
-                try? fileManager.copyItem(at: archivedManifestURL, to: manifestURL)
+                do {
+                    try fileManager.copyItem(at: archivedManifestURL, to: manifestURL)
+                } catch {
+                    fputs("[SpinLab] CRITICAL: deleteWorkbenchResult: failed to restore active manifest \(manifestURL.path); preserving archive at \(archiveDirectoryURL.path): \(error)\n", stderr)
+                    fileRestoreFailed = true
+                }
             }
+            var indexRestoreFailed = false
             if !rollbackIndexWrites.isEmpty {
                 do {
                     try writer.commit(rollbackIndexWrites)
-                    try? fileManager.removeItem(at: archiveDirectoryURL)
                 } catch {
-                    fputs("[SpinLab] deleteWorkbenchResult: failed to restore active indexes: \(error)\n", stderr)
+                    fputs("[SpinLab] CRITICAL: deleteWorkbenchResult: failed to restore active indexes; preserving archive at \(archiveDirectoryURL.path): \(error)\n", stderr)
+                    indexRestoreFailed = true
                 }
             }
-            return false
+            if !fileRestoreFailed && !indexRestoreFailed {
+                try? fileManager.removeItem(at: archiveDirectoryURL)
+                return (false, "Failed to delete active chart files; original chart restored.")
+            } else {
+                return (false, "Delete failed and original files could not be fully restored; archive copy preserved at \(archiveFolderName).")
+            }
         }
 
-        return true
+        return (true, nil)
     }
 
     private static func archiveFolderName(for ref: WorkbenchResultReference, generatedAt: Date) -> String {
