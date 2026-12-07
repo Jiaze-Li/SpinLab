@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T06:39:25.543Z",
+  "updatedAt": "2026-12-07T06:57:43.446Z",
   "task": {
     "id": "fix/workbench-local-style-persistence",
     "branch": "fix/workbench-local-style-persistence",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/workbench-local-style-persistence",
     "started": "2026-12-07T14:38:50+08:00",
     "status": "In progress",
-    "current": "docs: scope independent Workbench chart style persistence",
+    "current": "fix: keep each workflow's chart tick settings separate across restarts",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T14:50:17+08:00",
+        "text": "docs: scope independent Workbench chart style persistence"
+      }
+    ],
     "commits": [
       {
         "sha": "49eecfdf6889a0353188eef6ad4a62db8b6dae3f",
         "branch": "fix/workbench-local-style-persistence",
         "timestamp": "2026-12-07T14:38:50+08:00",
         "message": "docs: scope independent Workbench chart style persistence"
+      },
+      {
+        "sha": "f76be67e36107d02739e5877f069741c5ec546e0",
+        "branch": "fix/workbench-local-style-persistence",
+        "timestamp": "2026-12-07T14:50:17+08:00",
+        "message": "fix: keep each workflow's chart tick settings separate across restarts"
       }
     ],
     "pr": {
