@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T15:42:34.120Z",
+  "updatedAt": "2026-12-07T15:42:46.750Z",
   "task": {
     "id": "fix/plot-stability-final-governance",
     "branch": "fix/plot-stability-final-governance",
@@ -19,7 +19,14 @@
         "message": "docs: scope final plot stability fixes"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 310,
+      "state": "open",
+      "title": "fix: bounded axis ticks and preserve in-flight 3ω Scaling on redraw",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/310",
+      "merged": false,
+      "updatedAt": "2026-12-07T15:42:26Z"
+    },
     "completed": null,
     "outcome": null
   }
