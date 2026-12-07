@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T05:07:10.620Z",
+  "updatedAt": "2026-12-07T05:33:22.825Z",
   "task": {
     "id": "fix/three-omega-coercive-field-extraction",
     "branch": "fix/three-omega-coercive-field-extraction",
     "title": "fix/three-omega-coercive-field-extraction",
     "task": "Development branch: fix/three-omega-coercive-field-extraction",
     "started": "2026-12-07T11:10:17+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Add hcExtractionVersion migration on restore and handle flat H samples at crossings",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 302,
-      "state": "open",
+      "state": "closed",
       "title": "fix(3w): extract coercive fields without artificial branch crossings",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/302",
-      "merged": false,
-      "updatedAt": "2026-12-07T05:06:55Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T05:33:13Z",
+      "closedAt": "2026-12-07T05:33:13Z",
+      "updatedAt": "2026-12-07T05:33:13Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T05:33:13Z",
+    "outcome": "Merged"
   }
 }
