@@ -230,12 +230,26 @@ struct ThreeOmegaFitUseCase {
     // sorting by field sign — so no interpolation bridges different scan branches.
     // Returns nil (never 0) when either direction has no valid crossing.
     private func _fitHc(H: [Double], R: [Double]) -> Double? {
+        Self.fitHc(H: H, R: R, transitionClusterFraction: transitionClusterFraction)
+    }
+
+    static func fitHc(
+        H: [Double],
+        R: [Double],
+        transitionClusterFraction: Double = 0.05
+    ) -> Double? {
         guard H.count == R.count, H.count >= 4 else { return nil }
         guard let rMax = R.max(), let rMin = R.min(), rMax.isFinite, rMin.isFinite else { return nil }
         let rMid = 0.5 * (rMax + rMin)
 
-        guard let hAsc = _crossingField(H: H, R: R, target: rMid, ascending: true),
-              let hDesc = _crossingField(H: H, R: R, target: rMid, ascending: false) else { return nil }
+        guard let hAsc = _crossingField(
+            H: H, R: R, target: rMid, ascending: true,
+            transitionClusterFraction: transitionClusterFraction
+        ),
+        let hDesc = _crossingField(
+            H: H, R: R, target: rMid, ascending: false,
+            transitionClusterFraction: transitionClusterFraction
+        ) else { return nil }
 
         let hc = 0.5 * abs(hAsc - hDesc)
         return hc.isFinite ? hc : nil
@@ -279,20 +293,40 @@ struct ThreeOmegaFitUseCase {
     // one switching transition (noise wiggling across the midpoint) and are averaged. Crossings
     // further apart (e.g. a multi-cycle scan, or a signal that crosses the midpoint at unrelated
     // fields) are ambiguous: returns nil rather than guessing which one is the coercive field.
-    private func _crossingField(H: [Double], R: [Double], target: Double, ascending: Bool) -> Double? {
+    private static func _crossingField(
+        H: [Double],
+        R: [Double],
+        target: Double,
+        ascending: Bool,
+        transitionClusterFraction: Double
+    ) -> Double? {
         guard H.count == R.count, H.count >= 2 else { return nil }
+
+        // Seed initial direction from the first non-zero field step so a leading plateau inherits
+        // the branch direction. Subsequent plateaus (dH == 0) retain the active branch direction.
+        var currentAscending: Bool? = (0..<(H.count - 1)).lazy
+            .compactMap { i -> Bool? in
+                guard H[i].isFinite, H[i + 1].isFinite else { return nil }
+                let d = H[i + 1] - H[i]
+                return d == 0 ? nil : (d > 0)
+            }
+            .first
 
         var crossings: [Double] = []
         for i in 0..<(H.count - 1) {
             let x1 = H[i], x2 = H[i + 1]
             guard x1.isFinite, x2.isFinite, R[i].isFinite, R[i + 1].isFinite else { continue }
             let dH = x2 - x1
-            guard dH != 0, (dH > 0) == ascending else { continue }
+            if dH != 0 {
+                currentAscending = (dH > 0)
+            }
+            guard currentAscending == ascending else { continue }
 
             let s1 = R[i] - target
             let s2 = R[i + 1] - target
             guard (s1 < 0 && s2 >= 0) || (s1 > 0 && s2 <= 0) else { continue }
-            crossings.append(x1 + (-s1) * dH / (s2 - s1))
+            let xc = dH == 0 ? x1 : x1 + (-s1) * dH / (s2 - s1)
+            crossings.append(xc)
         }
         guard !crossings.isEmpty else { return nil }
 
@@ -304,7 +338,7 @@ struct ThreeOmegaFitUseCase {
         return crossings.reduce(0, +) / Double(crossings.count)
     }
 
-    private func _spread(_ values: [Double]) -> Double {
+    private static func _spread(_ values: [Double]) -> Double {
         guard let lo = values.min(), let hi = values.max() else { return 0 }
         return hi - lo
     }

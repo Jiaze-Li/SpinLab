@@ -145,6 +145,43 @@ struct V413ThreeOmegaHcExtractionTests {
         #expect(abs(try #require(series.y.first) - 100) < 6)
     }
 
+    @Test("flat/duplicate field samples at the switching point preserve the crossing")
+    func flatFieldSampleAtCrossing() throws {
+        var file = makeLoop()
+        // Duplicate a field value right at the ascending switch (5000 Oe) and force the crossing
+        // across that zero-dH pair.
+        if let idx = file.col0.lastIndex(where: { $0 == 5000 }) {
+            file.col0.insert(5000, at: idx + 1)
+            file.col1.insert(0.5 * iRms, at: idx + 1)
+            file.col1[idx] = -0.5 * iRms
+            file.col5.insert(file.col5[idx], at: idx + 1)
+            file.col9.insert(file.col9[idx], at: idx + 1)
+        }
+        let r = ThreeOmegaFitUseCase().process(file: file)
+        let hc1 = try #require(r.hc1omega)
+        #expect(abs(hc1 - 0.5) < gridTolT)
+    }
+
+    @Test("legacy pre-v6.22.1 pack without hcExtractionVersion recomputes Hc on restore")
+    func legacyPackRecomputesHcOnRestore() throws {
+        let fresh = ThreeOmegaFitUseCase().process(file: makeLoop())
+        var staleSweep = fresh
+        staleSweep.hc1omega = 0.2525
+        staleSweep.hc3omega = 0.152
+        let legacy = ThreeOmegaIngestionResult(
+            fieldSweeps: [staleSweep],
+            device: "0deg",
+            magneticFieldStorageUnit: ThreeOmegaIngestionResult.teslaStorageUnit,
+            hcExtractionVersion: ThreeOmegaIngestionResult.legacyHcExtractionVersion
+        )
+        let upgraded = legacy.normalizedToInternalTesla()
+        #expect(upgraded.hcExtractionVersion == ThreeOmegaIngestionResult.currentHcExtractionVersion)
+        let hc1 = try #require(upgraded.fieldSweeps.first?.hc1omega)
+        let hc3 = try #require(upgraded.fieldSweeps.first?.hc3omega)
+        #expect(abs(hc1 - 0.5) < gridTolT)
+        #expect(abs(hc3 - 0.3) < gridTolT)
+    }
+
     // MARK: - RAHE3 (HFE) zero-bias ground truth
 
     @Test("RAHE3 HFE recovers the 0.1 Ω input exactly when the fixture has no branch bias")

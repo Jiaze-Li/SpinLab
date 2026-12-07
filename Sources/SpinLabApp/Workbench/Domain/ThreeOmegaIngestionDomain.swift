@@ -111,6 +111,12 @@ struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
     /// `_buildPackResult()` save should ever need to write.
     static let teslaStorageUnit = "T"
 
+    /// Schema version for `ThreeOmegaFieldSweepResult.hc1omega`/`hc3omega` extraction.
+    /// - 1 (or missing key): pre-v6.22.1 packs that used sign-filtered crossing concatenation.
+    /// - 2 (v6.22.1+): loop half-width `|H_asc − H_desc| / 2` on adjacent scan-order samples.
+    static let legacyHcExtractionVersion = 1
+    static let currentHcExtractionVersion = 2
+
     var fieldSweeps: [ThreeOmegaFieldSweepResult]   // sorted by temperatureK ascending
     var rtResult: ThreeOmegaRTResult?
     var device: String
@@ -123,6 +129,8 @@ struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
     /// results are always `"T"` (the internal runtime representation) — only a legacy pack decoded
     /// without going through `normalizedToInternalTesla()` yet would ever be marked `"Oe"`.
     var magneticFieldStorageUnit: String
+    /// See `legacyHcExtractionVersion`/`currentHcExtractionVersion`.
+    var hcExtractionVersion: Int
 
     init(
         fieldSweeps: [ThreeOmegaFieldSweepResult] = [],
@@ -132,7 +140,8 @@ struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
         devices: [String] = [],
         iRmsValues: [Double: Double] = [:],
         warnings: [String] = [],
-        magneticFieldStorageUnit: String = ThreeOmegaIngestionResult.teslaStorageUnit
+        magneticFieldStorageUnit: String = ThreeOmegaIngestionResult.teslaStorageUnit,
+        hcExtractionVersion: Int = ThreeOmegaIngestionResult.currentHcExtractionVersion
     ) {
         self.fieldSweeps = fieldSweeps
         self.rtResult = rtResult
@@ -142,6 +151,7 @@ struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
         self.iRmsValues = iRmsValues
         self.warnings = warnings
         self.magneticFieldStorageUnit = magneticFieldStorageUnit
+        self.hcExtractionVersion = hcExtractionVersion
     }
 
     init(from decoder: any Decoder) throws {
@@ -156,6 +166,9 @@ struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
         // Missing key = legacy pack saved before this marker existed = always Oe.
         magneticFieldStorageUnit = try c.decodeIfPresent(String.self, forKey: .magneticFieldStorageUnit)
             ?? ThreeOmegaIngestionResult.oerstedStorageUnit
+        // Missing key = pre-v6.22.1 pack before half-width Hc extraction.
+        hcExtractionVersion = try c.decodeIfPresent(Int.self, forKey: .hcExtractionVersion)
+            ?? ThreeOmegaIngestionResult.legacyHcExtractionVersion
     }
 }
 
@@ -194,9 +207,33 @@ extension ThreeOmegaIngestionResult {
     /// - Any other value is treated defensively the same as `"T"` (pass-through) rather than
     ///   guessed at — an unrecognized marker is more likely a hand-edited or corrupt file than a
     ///   real future format worth guessing about.
+    /// Recomputes `hc1omega`/`hc3omega` for legacy (pre-v6.22.1) packs that still carry
+    /// full preprocessed field/resistance curves (`hField.count >= 4`), upgrading them to the
+    /// v6.22.1 half-width definition so old and new sweeps in one series never mix Hc formulas.
+    fileprivate func upgradedHcExtractionIfNeeded() -> ThreeOmegaIngestionResult {
+        guard hcExtractionVersion < ThreeOmegaIngestionResult.currentHcExtractionVersion else { return self }
+        var copy = self
+        copy.fieldSweeps = fieldSweeps.map { sweep in
+            var s = sweep
+            if s.hField.count >= 4 {
+                if s.r1omega.count == s.hField.count {
+                    s.hc1omega = ThreeOmegaFitUseCase.fitHc(H: s.hField, R: s.r1omega)
+                }
+                if s.r3omega.count == s.hField.count {
+                    s.hc3omega = ThreeOmegaFitUseCase.fitHc(H: s.hField, R: s.r3omega)
+                }
+            }
+            return s
+        }
+        copy.hcExtractionVersion = ThreeOmegaIngestionResult.currentHcExtractionVersion
+        return copy
+    }
+
     func normalizedToInternalTesla() -> ThreeOmegaIngestionResult {
-        guard magneticFieldStorageUnit == ThreeOmegaIngestionResult.oerstedStorageUnit else { return self }
-        return convertedFieldsToTesla()
+        let teslaResult = magneticFieldStorageUnit == ThreeOmegaIngestionResult.oerstedStorageUnit
+            ? convertedFieldsToTesla()
+            : self
+        return teslaResult.upgradedHcExtractionIfNeeded()
     }
 }
 
@@ -215,7 +252,9 @@ extension ThreeOmegaIngestionResult {
     /// forgets to normalize before saving), and passes through unchanged for `"T"` or any
     /// unrecognized marker, so it can never double-convert an already-Tesla result.
     func normalizedForPackSave() -> ThreeOmegaIngestionResult {
-        guard magneticFieldStorageUnit == ThreeOmegaIngestionResult.oerstedStorageUnit else { return self }
-        return convertedFieldsToTesla()
+        let teslaResult = magneticFieldStorageUnit == ThreeOmegaIngestionResult.oerstedStorageUnit
+            ? convertedFieldsToTesla()
+            : self
+        return teslaResult.upgradedHcExtractionIfNeeded()
     }
 }
