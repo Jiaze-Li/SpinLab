@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T04:58:56.186Z",
+  "updatedAt": "2026-12-07T05:07:04.678Z",
   "task": {
     "id": "fix/three-omega-coercive-field-extraction",
     "branch": "fix/three-omega-coercive-field-extraction",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/three-omega-coercive-field-extraction",
     "started": "2026-12-07T11:10:17+08:00",
     "status": "In progress",
-    "current": "Address PR #302 review: cluster ambiguous Hc crossings, sync contracts, add mT display test",
+    "current": "Add hcExtractionVersion migration on restore and handle flat H samples at crossings",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-07T12:57:47+08:00",
         "text": "Fix 3ω Hc extraction: use real scan crossings, half-width definition, nil if a side is missing"
+      },
+      {
+        "at": "2026-12-07T13:06:05+08:00",
+        "text": "Address PR #302 review: cluster ambiguous Hc crossings, sync contracts, add mT display test"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "fix/three-omega-coercive-field-extraction",
         "timestamp": "2026-12-07T12:57:47+08:00",
         "message": "Address PR #302 review: cluster ambiguous Hc crossings, sync contracts, add mT display test"
+      },
+      {
+        "sha": "62c645f26c15d5ed71ca50cc113898a829844e3c",
+        "branch": "fix/three-omega-coercive-field-extraction",
+        "timestamp": "2026-12-07T13:06:05+08:00",
+        "message": "Add hcExtractionVersion migration on restore and handle flat H samples at crossings"
       }
     ],
     "pr": {
