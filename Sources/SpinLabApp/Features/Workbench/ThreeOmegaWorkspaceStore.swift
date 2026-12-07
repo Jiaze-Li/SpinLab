@@ -406,6 +406,9 @@ final class ThreeOmegaWorkspaceStore {
 
     @ObservationIgnored var analysisTask: Task<Void, Never>?
     @ObservationIgnored var _renderRevision: UInt64 = 0
+    /// Supersedes only Scaling renders. Separate from `_renderRevision` so that redrawing another
+    /// tab cannot drop the plot of an in-flight Scaling calculation.
+    @ObservationIgnored var _scalingRenderRevision: UInt64 = 0
     /// Supersedes only Temperature Dependence (DualAxis) renders. It is deliberately separate from
     /// `_renderRevision`: an unrelated tab re-render must not drop an in-flight Temperature
     /// Dependence render, because nothing would ever re-issue it.

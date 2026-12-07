@@ -16,6 +16,8 @@ extension ThreeOmegaWorkspaceStore {
         _ = reason
         scalingTask?.cancel()
         scalingTask = nil
+        // A Scaling redraw still in flight belongs to the previous inputs.
+        _scalingRenderRevision &+= 1
 
         guard let result = ingestionResult else {
             isRefreshingTransportDerivedPlots = false
@@ -39,24 +41,11 @@ extension ThreeOmegaWorkspaceStore {
 
         let capturedResult = result
         let capturedGeometry = geometry
-        let capturedGlobalSettings = ThreeOmegaRendererGlobalSettings(
-            workflowID: workflowID,
-            showGrid: tabs.showPlotGrid,
-            seriesRenderMode: tabs.seriesRenderMode,
-            chartStyleOverrides: tabs.chartStyleOverrides,
-            globalPlotDefaults: globalPlotDefaults,
-            legendAnchor: tabs.legendAnchor,
-            minGapFraction: minGapFraction,
-            titleTemplate: titleTemplate,
-            titleTokens: _titleTokens
-        )
-        let capturedScalingSnapshot = tabs.displayStateSnapshot(for: .scaling)
         let capturedRanges = fitRanges
         let capturedV3Method = v3Method
         let capturedAnalysisRevision = _analysisRevision
 
         _renderRevision &+= 1
-        let revision = _renderRevision
         isRefreshingTransportDerivedPlots = true
         transportDerivedStatus = .refreshing
 
@@ -76,18 +65,25 @@ extension ThreeOmegaWorkspaceStore {
                 return computed
             }.value
 
-            guard !Task.isCancelled else { return }
-            let scalingRenderResult = await self.renderThreeOmegaTab(
-                .scaling,
-                ingestion: capturedResult,
-                scalingResult: scalingRes,
-                fieldSweepSeriesOrder: nil,
-                globalSettings: capturedGlobalSettings,
-                tabSnapshot: capturedScalingSnapshot,
-                revision: revision,
-                analysisRevision: capturedAnalysisRevision,
-                policy: .preserveDisplayOverrides
-            )
+            // Display state is read at draw time, and the plot is drawn again if a redraw arrived
+            // meanwhile, so the committed image always carries the latest style.
+            var drawnRevision: UInt64
+            var scalingRenderResult: ThreeOmegaTabRenderResult
+            repeat {
+                guard !Task.isCancelled else { return }
+                drawnRevision = self._scalingRenderRevision
+                scalingRenderResult = await self.renderThreeOmegaTab(
+                    .scaling,
+                    ingestion: capturedResult,
+                    scalingResult: scalingRes,
+                    fieldSweepSeriesOrder: nil,
+                    globalSettings: self._scalingRendererSettings(),
+                    tabSnapshot: self.tabs.displayStateSnapshot(for: .scaling),
+                    revision: drawnRevision,
+                    analysisRevision: capturedAnalysisRevision,
+                    policy: .preserveDisplayOverrides
+                )
+            } while drawnRevision != self._scalingRenderRevision
             guard !Task.isCancelled else { return }
 
             self.scalingResult = scalingRes
@@ -115,6 +111,20 @@ extension ThreeOmegaWorkspaceStore {
             // the DualAxis display-state snapshot.
             self.rerenderTemperatureDependenceForDualAxisControlChange()
         }
+    }
+
+    private func _scalingRendererSettings() -> ThreeOmegaRendererGlobalSettings {
+        ThreeOmegaRendererGlobalSettings(
+            workflowID: workflowID,
+            showGrid: tabs.showPlotGrid,
+            seriesRenderMode: tabs.seriesRenderMode,
+            chartStyleOverrides: tabs.chartStyleOverrides,
+            globalPlotDefaults: globalPlotDefaults,
+            legendAnchor: tabs.legendAnchor,
+            minGapFraction: minGapFraction,
+            titleTemplate: titleTemplate,
+            titleTokens: _titleTokens
+        )
     }
 
     private func _clearScalingTabOutput() {

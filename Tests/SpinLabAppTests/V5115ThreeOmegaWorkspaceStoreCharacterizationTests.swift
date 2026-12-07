@@ -68,8 +68,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
 
         XCTAssertTrue(refresh.contains("guard let result = ingestionResult else"))
         XCTAssertTrue(refresh.contains("transportDerivedStatus = .missing"))
-        XCTAssertTrue(refresh.contains("let capturedGlobalSettings = ThreeOmegaRendererGlobalSettings("))
-        XCTAssertTrue(refresh.contains("let capturedScalingSnapshot = tabs.displayStateSnapshot(for: .scaling)"))
         XCTAssertTrue(refresh.contains("let capturedV3Method = v3Method"))
         XCTAssertTrue(refresh.contains("v3Method: capturedV3Method"))
         XCTAssertTrue(refresh.contains("self.rerenderTemperatureDependenceForDualAxisControlChange()"))

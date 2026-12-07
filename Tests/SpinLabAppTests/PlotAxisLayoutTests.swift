@@ -18,6 +18,27 @@ private func loadPlotAxisSource(_ relativePath: String) throws -> String {
 @Suite("PlotAxisLayout")
 struct PlotAxisLayoutTests {
 
+    @Test("tick generation stays bounded when the range is below floating-point resolution")
+    func tickGenerationTerminatesForUnresolvableRanges() {
+        let cases: [(Double, Double)] = [(1, 1.0.nextUp), (1000, 1000.0.nextUp), (0, .leastNonzeroMagnitude)]
+        for (lo, hi) in cases {
+            let nice = PlotAxisSpacingCalculator.niceTicks(min: lo, max: hi)
+            #expect(nice.ticks == [lo, hi])
+            #expect(nice.step == hi - lo)
+            #expect(HeatmapPlotLayout.niceTicks(min: lo, max: hi) == [lo, hi])
+        }
+        #expect(PlotAxisSpacingCalculator.fixedTicks(min: 1, max: 2, step: 1e-17).ticks == [1, 2])
+        // A representable but absurdly fine fixed step would otherwise build a billion ticks.
+        #expect(PlotAxisSpacingCalculator.fixedTicks(min: 0, max: 1000, step: 1e-6).ticks == [0, 1000])
+    }
+
+    @Test("ordinary ranges keep their ticks")
+    func ordinaryTickRangesUnchanged() {
+        #expect(PlotAxisSpacingCalculator.niceTicks(min: 0, max: 360).ticks == [0, 60, 120, 180, 240, 300, 360])
+        #expect(PlotAxisSpacingCalculator.fixedTicks(min: -1, max: 1, step: 0.5).ticks == [-1, -0.5, 0, 0.5, 1])
+        #expect(HeatmapPlotLayout.niceTicks(min: 0, max: 10) == [0, 2, 4, 6, 8, 10])
+    }
+
     @Test("PlotTextMeasurer measures stable widths")
     func plotTextMeasurerMeasuresStableWidths() {
         let empty = PlotTextMeasurer.measuredWidth(

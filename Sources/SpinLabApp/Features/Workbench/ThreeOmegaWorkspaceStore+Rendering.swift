@@ -45,11 +45,17 @@ extension ThreeOmegaWorkspaceStore {
     /// Returns true when the current MainActor state still permits committing a render result.
     /// Re-evaluate this immediately before every tabs.setOutput call so in-flight detached work
     /// cannot publish stale output after a newer render or analysis change.
-    private func _canCommitRenderOutput(revision: UInt64?, analysisRevision: UInt64?) -> Bool {
+    private func _canCommitRenderOutput(
+        for tab: ThreeOmegaWorkbenchTab, revision: UInt64?, analysisRevision: UInt64?
+    ) -> Bool {
         guard !Task.isCancelled else { return false }
-        if let revision, revision != _renderRevision { return false }
+        if let revision, revision != _currentRenderRevision(for: tab) { return false }
         if let analysisRevision, analysisRevision != _analysisRevision { return false }
         return true
+    }
+
+    private func _currentRenderRevision(for tab: ThreeOmegaWorkbenchTab) -> UInt64 {
+        tab == .scaling ? _scalingRenderRevision : _renderRevision
     }
 
     func renderThreeOmegaTab(
@@ -83,7 +89,7 @@ extension ThreeOmegaWorkspaceStore {
 
         if tab == .scaling {
             guard scalingResult != nil, geometry.isComplete else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -92,7 +98,7 @@ extension ThreeOmegaWorkspaceStore {
 
         if tab == .temperatureDependence {
             guard scalingResult != nil, geometry.isComplete else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(
                         TabRenderOutput(
                             renderKind: .dualAxis,
@@ -136,7 +142,7 @@ extension ThreeOmegaWorkspaceStore {
                 rahe1Method: rahe1omegaMethod,
                 rahe3Method: rahe3omegaMethod
             ) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -172,7 +178,7 @@ extension ThreeOmegaWorkspaceStore {
                 device: ingestion.device,
                 seriesOrder: visualOrder
             ) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -194,7 +200,7 @@ extension ThreeOmegaWorkspaceStore {
                 seriesOrder: visualOrder,
                 hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys
             ) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -225,7 +231,7 @@ extension ThreeOmegaWorkspaceStore {
                 device: ingestion.device,
                 seriesOrder: visualOrder
             ) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -247,7 +253,7 @@ extension ThreeOmegaWorkspaceStore {
                 seriesOrder: visualOrder,
                 hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys
             ) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -265,7 +271,7 @@ extension ThreeOmegaWorkspaceStore {
             )
             preparedRender = .xy(input, manifestPayload: manifestPayload, displayPayload: displayResult.payload, warnings: displayResult.warnings)
         case .rahe1omegaVsT, .rahe3omegaVsT:
-            if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+            if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                 tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
             }
             return emptyResult()
@@ -275,7 +281,7 @@ extension ThreeOmegaWorkspaceStore {
                 device: ingestion.device,
                 method: rahe1omegaVsDeviceMethod
             ) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 let warnings = renderer.makeRAHE1omegaVsDeviceWarnings(
@@ -307,7 +313,7 @@ extension ThreeOmegaWorkspaceStore {
                 device: ingestion.device,
                 method: rahe3omegaVsDeviceMethod
             ) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 let warnings = renderer.makeRAHE3omegaVsDeviceWarnings(
@@ -335,7 +341,7 @@ extension ThreeOmegaWorkspaceStore {
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .hcVsT:
             guard let payload = renderer.makeHcPayload(sweeps: ingestion.fieldSweeps, device: ingestion.device) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -359,7 +365,7 @@ extension ThreeOmegaWorkspaceStore {
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .rtCurve:
             guard let payload = ingestion.rtResult.flatMap({ renderer.makeRTPayload(rt: $0) }) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -383,14 +389,14 @@ extension ThreeOmegaWorkspaceStore {
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .scaling:
             guard let scalingResult, geometry.isComplete else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
             }
             let method = v3Method == .highField ? "(HFE)" : "(WA)"
             guard let payload = renderer.makeScalingPayload(result: scalingResult, device: ingestion.device, method: method) else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
                 return emptyResult()
@@ -414,7 +420,7 @@ extension ThreeOmegaWorkspaceStore {
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .temperatureDependence:
             guard let scalingResult else {
-                if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(
                         TabRenderOutput(
                             renderKind: .dualAxis,
@@ -523,7 +529,7 @@ extension ThreeOmegaWorkspaceStore {
                 )
             }
 
-            guard _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) else {
+            guard _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) else {
                 return ThreeOmegaTabRenderResult(
                     imageData: imageData,
                     pdfData: pdfData,
@@ -547,7 +553,7 @@ extension ThreeOmegaWorkspaceStore {
                 warnings: warnings
             )
         } catch {
-            if _canCommitRenderOutput(revision: revision, analysisRevision: analysisRevision) {
+            if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                 if tab == .temperatureDependence {
                     tabs.setOutput(
                         TabRenderOutput(
@@ -720,19 +726,11 @@ extension ThreeOmegaWorkspaceStore {
 
         // For RAHE tabs with overlays, delegate to overlay renderer
         let tab = tabs.activeTab
-        if tab == .scaling {
-            scalingTask?.cancel()
-            scalingTask = nil
-            isRefreshingTransportDerivedPlots = false
-            if case .refreshing = transportDerivedStatus {
-                if let scalingResult {
-                    transportDerivedStatus = scalingResult.points.count >= 2
-                        ? .ready
-                        : .unavailable("Scaling Law unavailable: fewer than 2 valid points.")
-                } else {
-                    transportDerivedStatus = .idle
-                }
-            }
+        // A redraw is display-only and never cancels a Scaling calculation. While one is in flight,
+        // just supersede its render so it draws again with the current display state.
+        if tab == .scaling, isRefreshingTransportDerivedPlots {
+            _scalingRenderRevision &+= 1
+            return
         }
         let tabState       = tabs.state(for: tab)
         let capturedGrid   = tabs.showPlotGrid
@@ -750,8 +748,12 @@ extension ThreeOmegaWorkspaceStore {
         let capturedWorkflowID = workflowID
         let tabSnapshot = tabs.displayStateSnapshot(for: tab)
 
-        _renderRevision &+= 1
-        let revision = _renderRevision
+        if tab == .scaling {
+            _scalingRenderRevision &+= 1
+        } else {
+            _renderRevision &+= 1
+        }
+        let revision = _currentRenderRevision(for: tab)
 
         Task { [weak self] in
             guard let self else { return }
@@ -777,7 +779,7 @@ extension ThreeOmegaWorkspaceStore {
             )
 
             await MainActor.run { [weak self] in
-                guard let self, self._renderRevision == revision else { return }
+                guard let self, self._currentRenderRevision(for: tab) == revision else { return }
                 for warning in renderResult.warnings {
                     self.appendWarning(source: "Render", message: warning)
                 }
