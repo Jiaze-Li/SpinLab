@@ -37,6 +37,10 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
     var rtQuery: String
     var searchQueryText: String
 
+    // --- Result target (nil in Packs saved before it existed) ---
+    var scalingTargetSampleKey: String? = nil
+    var scalingTargetDevice: String? = nil
+
     init(device: String, geometry: ThreeOmegaGeometry, fitRanges: [ThreeOmegaFitRange],
          v3Method: String, rahe1Method: String, rahe3Method: String, rtFilePath: String?,
          sampleBatchAndSubstrate: String, activeTab: String, titleTemplate: String,
@@ -86,6 +90,8 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
         selectedRTHit           = try c.decodeIfPresent(WorkflowMeasurementSearchHit.self, forKey: .selectedRTHit)
         rtQuery                 = try c.decodeIfPresent(String.self, forKey: .rtQuery) ?? ""
         searchQueryText         = try c.decodeIfPresent(String.self, forKey: .searchQueryText) ?? ""
+        scalingTargetSampleKey  = try c.decodeIfPresent(String.self, forKey: .scalingTargetSampleKey)
+        scalingTargetDevice     = try c.decodeIfPresent(String.self, forKey: .scalingTargetDevice)
     }
 }
 

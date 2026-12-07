@@ -33,6 +33,10 @@ extension ThreeOmegaWorkspaceStore {
             _titleTokens = [:]
         }
 
+        let inputFiles = Set(selectedHits.map(\.measurementFilePath))
+        if !_targetInputFiles.isEmpty, inputFiles != _targetInputFiles { clearScalingTarget() }
+        _targetInputFiles = inputFiles
+
         analysisTask?.cancel()
         scalingTask?.cancel()
         scalingTask = nil
@@ -130,6 +134,8 @@ extension ThreeOmegaWorkspaceStore {
                 self.refreshTransportDerivedPlots(reason: "analysis completed")
                 self.isAnalyzing = false
                 self.refreshRelatedCharts()
+                self.refreshScalingTargetOptions()
+                self.prefillScalingTarget()
             }
         }
     }

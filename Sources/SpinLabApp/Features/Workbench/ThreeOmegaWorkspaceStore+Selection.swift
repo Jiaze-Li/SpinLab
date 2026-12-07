@@ -31,6 +31,9 @@ extension ThreeOmegaWorkspaceStore {
         cachedConditionsBySampleKey = [:]
         cachedInputFiles         = []
         cachedRTFilePath         = nil
+        clearScalingTarget()
+        pendingSaveQuestion      = nil
+        _targetInputFiles        = []
     }
 
 
