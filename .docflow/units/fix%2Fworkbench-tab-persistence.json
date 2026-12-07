@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T06:14:52.460Z",
+  "updatedAt": "2026-12-07T06:32:14.612Z",
   "task": {
     "id": "fix/workbench-tab-persistence",
     "branch": "fix/workbench-tab-persistence",
     "title": "fix/workbench-tab-persistence",
     "task": "Development branch: fix/workbench-tab-persistence",
     "started": "2026-12-07T13:35:04+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "test: pin the 3ω tab in layout and adapter tests now that tabs are remembered",
     "next": "",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 303,
-      "state": "open",
+      "state": "closed",
       "title": "fix: persist active tabs through shared Workbench lifecycle",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/303",
-      "merged": false,
-      "updatedAt": "2026-12-07T06:14:34Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T06:32:04Z",
+      "closedAt": "2026-12-07T06:32:04Z",
+      "updatedAt": "2026-12-07T06:32:05Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T06:32:04Z",
+    "outcome": "Merged"
   }
 }
