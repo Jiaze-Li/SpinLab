@@ -447,11 +447,8 @@ final class WorkbenchFeatureStore {
         }
         let legacyOverrides = workbenchChartStyleOverrides ?? [:]
         let splitLegacy = WorkbenchChartStyle.splitGlobalPlotDefaults(from: legacyOverrides)
-        if let defaults = workbenchPlotDefaults, !defaults.isEmpty {
-            globalPlotDefaults = defaults
-        } else if !splitLegacy.global.isEmpty {
-            globalPlotDefaults = splitLegacy.global
-        }
+        // An empty dictionary is a saved "no defaults"; only a missing one reads the legacy field.
+        globalPlotDefaults = workbenchPlotDefaults ?? splitLegacy.global
 
         // IV workspace plot controls.
         if let t = ivTitleTemplate { ivWorkspace.titleTemplate = t }
@@ -562,7 +559,7 @@ final class WorkbenchFeatureStore {
         snapshot.rtSeriesRenderMode = rtWorkspace.tabs.seriesRenderMode
         snapshot.workbenchSeriesRenderMode = nil
 
-        snapshot.workbenchPlotDefaults = globalPlotDefaults.isEmpty ? nil : globalPlotDefaults
+        snapshot.workbenchPlotDefaults = globalPlotDefaults
 
         snapshot.workbenchLocalStyleOverrides = Dictionary(uniqueKeysWithValues: localStyleStores.compactMap { key, store in
             let local = WorkbenchChartStyle.splitGlobalPlotDefaults(from: store.chartStyleOverrides).local

@@ -25,6 +25,7 @@ Register applicable checks up front; focused tests then current Deliver exact-HE
 ## Resulting persistence rule
 - `workbenchLocalStyleOverrides` in the interaction snapshot holds local overrides per `WorkflowKey`; it is the only field written. An empty map means no overrides.
 - `workbenchChartStyleOverrides` is decode-only. It is read only while the new field is absent: local keys go to 3ω, global keys fill the plot defaults if none were saved.
+- `workbenchPlotDefaults` is always written. An empty map means no global defaults; only a missing one reads legacy global keys.
 - Global keys found in local state are dropped; unknown workflow entries are ignored.
 - Downgrade: an older build ignores the new field, so local tick counts show defaults there, and its next save discards the new field.
 - RSM/AFM keep no local overrides. Saved analysis packs are unchanged.

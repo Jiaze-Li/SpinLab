@@ -89,6 +89,30 @@ final class WorkbenchLocalStylePersistenceTests: XCTestCase {
 
     // MARK: - Compatibility
 
+    func testExplicitlyEmptyGlobalDefaultsDoNotResurrectLegacyOnes() {
+        var both = SpinLabInteractionSnapshot()
+        both.workbenchPlotDefaults = [:]
+        both.workbenchChartStyleOverrides = ["titleFontSize": "29"]
+
+        let workbench = launchWorkbenchSession(WorkbenchSnapshotDiskStandIn(snapshot: both)).workbench
+
+        XCTAssertEqual(workbench.globalPlotDefaults, [:])
+    }
+
+    func testClearingEveryGlobalDefaultIsSavedAsEmptyRatherThanMissing() {
+        let disk = WorkbenchSnapshotDiskStandIn()
+        let first = launchWorkbenchSession(disk)
+        first.workbench.globalPlotDefaults = ["lineWidth": "3"]
+        first.saveNow()
+
+        let second = launchWorkbenchSession(disk)
+        second.workbench.globalPlotDefaults = [:]
+        second.saveNow()
+
+        XCTAssertEqual(disk.stored.workbenchPlotDefaults, [:])
+        XCTAssertEqual(launchWorkbenchSession(disk).workbench.globalPlotDefaults, [:])
+    }
+
     func testLegacyFlattenedFieldMigratesIntoThreeOmegaOnlyAndIsNotWrittenAgain() {
         var legacy = SpinLabInteractionSnapshot()
         legacy.workbenchChartStyleOverrides = ["tickTargetX": "8", "titleFontSize": "29"]
