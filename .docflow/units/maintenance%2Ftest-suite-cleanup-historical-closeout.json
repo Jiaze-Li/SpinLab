@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T01:25:01.434Z",
+  "updatedAt": "2026-12-07T01:43:49.816Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-historical-closeout",
     "branch": "maintenance/test-suite-cleanup-historical-closeout",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-historical-closeout",
     "started": "2026-12-06T22:46:41+08:00",
     "status": "In progress",
-    "current": "test: assert real non-finite PNG/PDF gap rendering; retire arrow-reorder imitation",
+    "current": "test: retire remaining duplicate/wording/source-text tests from rescreen",
     "next": "",
     "history": [
       {
@@ -26,6 +26,30 @@
       {
         "at": "2026-12-07T09:22:18+08:00",
         "text": "test: replace nil-only 3omega scaling renderer assertions with fit-line, label and title checks"
+      },
+      {
+        "at": "2026-12-07T09:31:13+08:00",
+        "text": "test: assert real non-finite PNG/PDF gap rendering; retire arrow-reorder imitation"
+      },
+      {
+        "at": "2026-12-07T09:32:43+08:00",
+        "text": "test: cover Dual Axis lineWidth family/global/series precedence on rendered output"
+      },
+      {
+        "at": "2026-12-07T09:33:34+08:00",
+        "text": "test: assert SampleWorkTracker runtime reads providers live on each refresh"
+      },
+      {
+        "at": "2026-12-07T09:36:57+08:00",
+        "text": "test: retire V536 offsets-after-reorder test superseded by V563 payload stacking assertions"
+      },
+      {
+        "at": "2026-12-07T09:40:18+08:00",
+        "text": "test: retire duplicate/source-text checks and harden weak assertions (C3.5/C3.6 rescreen)"
+      },
+      {
+        "at": "2026-12-07T09:40:22+08:00",
+        "text": "test: retire echo/duplicate/wording tests; make silent-pass assertions fail loudly"
       }
     ],
     "commits": [
@@ -58,6 +82,42 @@
         "branch": "maintenance/test-suite-cleanup-historical-closeout",
         "timestamp": "2026-12-07T09:22:18+08:00",
         "message": "test: assert real non-finite PNG/PDF gap rendering; retire arrow-reorder imitation"
+      },
+      {
+        "sha": "f2363c31eea03741fdd6d739e47d769fba601ebe",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:31:13+08:00",
+        "message": "test: cover Dual Axis lineWidth family/global/series precedence on rendered output"
+      },
+      {
+        "sha": "981bf0b23258515060519ee1bf2955f4f552bb4c",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:32:43+08:00",
+        "message": "test: assert SampleWorkTracker runtime reads providers live on each refresh"
+      },
+      {
+        "sha": "8f26cabb8cfe4b0a50082d3d43fe0c399f7f9c2c",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:33:34+08:00",
+        "message": "test: retire V536 offsets-after-reorder test superseded by V563 payload stacking assertions"
+      },
+      {
+        "sha": "76d6e4dbc036af8c36ce3da8194a6dff88d06e5d",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:36:57+08:00",
+        "message": "test: retire duplicate/source-text checks and harden weak assertions (C3.5/C3.6 rescreen)"
+      },
+      {
+        "sha": "37ce36d39dba13bef5f5570b4285de0f07af6373",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:40:18+08:00",
+        "message": "test: retire echo/duplicate/wording tests; make silent-pass assertions fail loudly"
+      },
+      {
+        "sha": "dfc5e2fac672d6e65b5f58fb733c3a8a30ce39b1",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:40:22+08:00",
+        "message": "test: retire remaining duplicate/wording/source-text tests from rescreen"
       }
     ],
     "pr": {
