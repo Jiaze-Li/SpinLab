@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T11:26:06.588Z",
+  "task": {
+    "id": "test/scientific-save-semantics",
+    "branch": "test/scientific-save-semantics",
+    "title": "test/scientific-save-semantics",
+    "task": "Development branch: test/scientific-save-semantics",
+    "started": "2026-12-07T19:25:57+08:00",
+    "status": "In progress",
+    "current": "docs: scope final scientific save semantics verification batch",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5a092726208f0af42f8bb6d73292e7853653bacb",
+        "branch": "test/scientific-save-semantics",
+        "timestamp": "2026-12-07T19:25:57+08:00",
+        "message": "docs: scope final scientific save semantics verification batch"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
