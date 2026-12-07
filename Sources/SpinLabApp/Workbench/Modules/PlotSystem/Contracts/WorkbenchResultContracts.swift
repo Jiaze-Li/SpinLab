@@ -436,8 +436,12 @@ struct WorkbenchMeasurementDataStore: Codable, Hashable, Sendable {
         self.latestIndex = latestIndex
     }
 
+    /// Device identity: case, spaces and angle spelling ("15deg", "15 °", "15.0 Deg") do not matter.
     static func deviceKey(_ conditions: [String: String]) -> String {
-        (conditions["device"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        (conditions["device"] ?? "").lowercased()
+            .replacingOccurrences(of: "(?:degrees|degree|deg|°|º|度)", with: "deg", options: .regularExpression)
+            .replacingOccurrences(of: "(\\d)\\.0+(?=\\s*deg)", with: "$1", options: .regularExpression)
+            .filter { !$0.isWhitespace }
     }
 
     mutating func append(_ record: WorkbenchMetricRecord) {

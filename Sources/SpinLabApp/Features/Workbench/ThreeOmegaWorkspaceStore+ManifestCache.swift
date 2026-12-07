@@ -238,8 +238,11 @@ extension ThreeOmegaWorkspaceStore {
             var files = inputFiles
             var params = ["v3method": methodTag, "fitRanges": rangeSig]
             if let scalingResult {
-                let temperatures = Set(scalingResult.points.map(\.temperatureK))
-                files = _contributingFiles(inputFiles, sweeps: fieldSweeps) { temperatures.contains($0.temperatureK) }
+                // From the points themselves; a result without recorded sources keeps every input.
+                let used = scalingResult.points.compactMap(\.sourceFilePath)
+                if used.count == scalingResult.points.count {
+                    files = inputFiles.filter(Set(used).contains)
+                }
                 if let rt = scalingResult.rtSourceFilePath {
                     files.append(rt)
                     params["rtSourceFile"] = rt

@@ -28,7 +28,7 @@ Follow-up to #284 A (3ω clean-manifest / AHE multi-sample override), after #307
 ## Owner decisions on 3ω Scaling (2026-12-07; supersede the attribution items above)
 - The user's selection defines the fit. The app does not group, match or block by Sample/Device.
 - RT is only the one chosen under Auxiliary Input; an RT file in the 3w selection is ignored.
-- α/β go to the sample and device the user picks. The fields are prefilled with a guess (most analyzed sweeps; a tie stays empty). No sample chosen: the chart is saved, α/β are not.
+- α/β go to the sample and device the user picks. The fields are prefilled with a guess (most analyzed sweeps; a tie stays empty); a choice the user made, "Not set" included, is kept when the same files are analyzed again. Device spellings of one angle ("15deg", "15°") are one device. Each Scaling point records its own source file. No sample chosen: the chart is saved, α/β are not.
 - One current α/β per sample and device; fit range and V3ω method are recorded but do not separate values. Saving over an existing one asks first. Earlier records stay as history.
 - With several valid fit ranges, Save asks which one gives α/β (both from that range), or saves the chart only; Cancel writes nothing. The chart and Analysis Pack keep every range.
 - Several independently fitted lines on one plot (Add Line) is a later feature.

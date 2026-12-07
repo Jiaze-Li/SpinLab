@@ -177,8 +177,10 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         scalingResult = result.scalingResult
         // Earlier versions took one current per temperature. Where that differs from a sweep's own
         // current, the stored fit is wrong: recompute it, or drop it when there is no RT curve.
+        // A fit whose points do not name their files is recomputed too, when the RT curve is there.
+        let unsourced = scalingResult?.points.contains { $0.sourceFilePath == nil } ?? false
         if let restored = ingestionResult,
-           restored.fieldSweeps.contains(where: { sweep in
+           (unsourced && restored.rtResult != nil) || restored.fieldSweeps.contains(where: { sweep in
                restored.iRmsValues[sweep.temperatureK].map { $0 != sweep.iRms } ?? false
            }) {
             scalingResult = restored.rtResult.map { rt in
@@ -193,6 +195,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         transportDerivedStatus = scalingResult == nil ? .idle : .ready
         scalingTargetSampleKey = config.scalingTargetSampleKey ?? ""
         scalingTargetDevice = config.scalingTargetDevice ?? ""
+        _targetWasChosen = config.scalingTargetSampleKey != nil
         _targetInputFiles = Set(pack.filePaths)
 
         // Build title tokens from restored search results
@@ -220,7 +223,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         }
 
         refreshScalingTargetOptions()
-        if config.scalingTargetSampleKey == nil { prefillScalingTarget() }
+        prefillScalingTarget()
 
         overlayRuntime?.clear()
         overlaySnapshots = [:]

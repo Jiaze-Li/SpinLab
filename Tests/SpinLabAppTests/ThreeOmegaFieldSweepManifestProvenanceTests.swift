@@ -488,7 +488,10 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         await analyzeForScaling(store, sweeps: sweeps, rt: makeHit(sampleKey: "SK-ONE", temperature: "5 K", fileURL: rt))
         #expect(store.scalingTargetSampleKey == "SK-TWO", "majority of the analyzed files")
 
-        store.scalingTargetSampleKey = ""
+        store.chooseScalingTargetSample("")
+        // Analyzing the same files again keeps "Not set": the guess does not return.
+        await analyzeForScaling(store, sweeps: sweeps, rt: makeHit(sampleKey: "SK-ONE", temperature: "5 K", fileURL: rt))
+        #expect(store.scalingTargetSampleKey.isEmpty)
         _ = try await saveActive(store, tab: .scaling, library: library)
         #expect(try records(library, "SK-TWO").isEmpty)
         #expect(store.saveMessage?.contains("not recorded") == true)
@@ -552,6 +555,9 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         data.append(record("c", device: "0deg", range: "20K–80K", method: "WA"))
         #expect(Set(data.latestIndex.values.map(\.recordID)) == ["b", "c"])
         #expect(data.records.count == 3, "history is kept")
+        data.append(record("d", device: "0 °", range: "10K–100K", method: "HFE"))
+        data.append(record("e", device: "90.0 Deg", range: "10K–100K", method: "HFE"))
+        #expect(Set(data.latestIndex.values.map(\.recordID)) == ["d", "e"], "one device however it is spelled")
     }
 
     @Test("two sweeps at one temperature are each evaluated with their own current")
@@ -596,6 +602,29 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let points = try #require(store.scalingResult?.points)
         #expect(points.count == 2)
         #expect(points.first?.scalingY != points.last?.scalingY)
+    }
+
+    @MainActor
+    @Test("Scaling provenance lists the files its points came from, not every file at that temperature")
+    func scalingSourcesComeFromPoints() throws {
+        func sweep(_ path: String, iRms: Double) -> ThreeOmegaFieldSweepResult {
+            var sweep = ThreeOmegaFieldSweepResult(
+                temperatureK: 10, device: "0deg", hField: [], r1omega: [], r3omega: [], iRms: iRms,
+                v3omegaWindow: 1e-6)
+            sweep.sourceFilePath = path
+            return sweep
+        }
+        let sweeps = [sweep("/data/used.lvm", iRms: 1e-3), sweep("/data/no_current.lvm", iRms: 0)]
+        let rt = ThreeOmegaRTResult(device: "0deg", temperatureK: [10, 20], rxx: [100, 110])
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.ingestionResult = ThreeOmegaIngestionResult(fieldSweeps: sweeps, rtResult: rt, device: "0deg")
+        store.cachedInputFiles = sweeps.compactMap(\.sourceFilePath)
+        store.scalingResult = ThreeOmegaScalingUseCase().executeWithIRms(
+            fieldSweeps: sweeps, rtResult: rt, geometry: ThreeOmegaGeometry(lxx: 10, lxy: 5, dNm: 20), v3Method: .window)
+        store._refreshManifestPayloads(only: .scaling)
+
+        let refs = store.tabs.output(for: .scaling).manifestPayload?.series.compactMap(\.sourceRef)
+        #expect(refs == ["/data/used.lvm"])
     }
 
     @MainActor

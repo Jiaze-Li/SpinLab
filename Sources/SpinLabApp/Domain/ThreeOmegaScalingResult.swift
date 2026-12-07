@@ -11,6 +11,8 @@ struct ThreeOmegaScalingPoint: Codable, Hashable, Sendable {
     // Formula: E_xx = I_rms × Rxx(T) / L_xx_m
     // NOTE: denominator uses E_xx to the POWER of 3, not "third harmonic"
     var scalingY: Double
+    /// Field-sweep file this point was computed from. Nil in results saved before it was recorded.
+    var sourceFilePath: String? = nil
 }
 
 /// One independent temperature range submitted for linear fitting.

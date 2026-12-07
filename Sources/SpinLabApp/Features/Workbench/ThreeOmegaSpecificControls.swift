@@ -168,12 +168,12 @@ extension ThreeOmegaWorkspaceStore {
                     WorkbenchSpecificRow("sample", label: "Sample") {
                         WorkbenchSpecificInput.menu(
                             "picker",
-                            selection: Binding(get: { self.scalingTargetSampleKey }, set: { self.scalingTargetSampleKey = $0 }),
+                            selection: Binding(get: { self.scalingTargetSampleKey }, set: { self.chooseScalingTargetSample($0) }),
                             options: targetMenuOptions)
                     }
                     WorkbenchSpecificRow("device", label: "Device") {
                         WorkbenchSpecificInput.control("field", ThreeOmegaTargetDeviceInput(
-                            device: Binding(get: { self.scalingTargetDevice }, set: { self.scalingTargetDevice = $0 })))
+                            device: Binding(get: { self.scalingTargetDevice }, set: { self.chooseScalingTargetDevice($0) })))
                     }
                 }
             }

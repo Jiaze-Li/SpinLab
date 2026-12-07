@@ -171,7 +171,7 @@ final class ThreeOmegaWorkspaceStore {
     /// A convenience guess the user can change: the sample and device most analyzed sweeps came from.
     /// A tie guesses nothing.
     func prefillScalingTarget() {
-        guard scalingTargetSampleKey.isEmpty, let sweeps = ingestionResult?.fieldSweeps else { return }
+        guard !_targetWasChosen, scalingTargetSampleKey.isEmpty, let sweeps = ingestionResult?.fieldSweeps else { return }
         func majority(_ values: [String]) -> String {
             let counts = Dictionary(values.filter { !$0.isEmpty }.map { ($0, 1) }, uniquingKeysWith: +)
             guard let top = counts.values.max() else { return "" }
@@ -184,9 +184,25 @@ final class ThreeOmegaWorkspaceStore {
         }
     }
 
+    /// True once the user has set either field, "Not set" included; the guess then stays out.
+    @ObservationIgnored var _targetWasChosen = false
+
+    func chooseScalingTargetSample(_ key: String) {
+        guard key != scalingTargetSampleKey else { return }
+        scalingTargetSampleKey = key
+        _targetWasChosen = true
+    }
+
+    func chooseScalingTargetDevice(_ device: String) {
+        guard device != scalingTargetDevice else { return }
+        scalingTargetDevice = device
+        _targetWasChosen = true
+    }
+
     func clearScalingTarget() {
         scalingTargetSampleKey = ""
         scalingTargetDevice = ""
+        _targetWasChosen = false
     }
 
     func refreshScalingTargetOptions() {

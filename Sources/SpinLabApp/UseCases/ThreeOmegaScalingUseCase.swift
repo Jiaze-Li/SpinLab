@@ -100,7 +100,8 @@ struct ThreeOmegaScalingUseCase {
             points.append(ThreeOmegaScalingPoint(
                 temperatureK: sweep.temperatureK,
                 sigma2xx: sigma2xx,
-                scalingY: scalingY
+                scalingY: scalingY,
+                sourceFilePath: sweep.sourceFilePath
             ))
         }
 
