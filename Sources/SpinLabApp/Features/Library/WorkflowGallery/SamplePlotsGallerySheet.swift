@@ -17,13 +17,14 @@ struct SamplePlotsGallerySheet: View {
     let initialSelectedItem: WorkflowGalleryItem?
     let libraryRootURL: URL?
     let canDeleteChart: Bool
-    let onDeleteChart: ((WorkbenchResultReference) -> Void)?
+    let onDeleteChart: ((WorkbenchResultReference) -> Bool)?
     let onDismiss: () -> Void
 
     @State private var galleryState = WorkflowGalleryState()
     @State private var fullScreenItem: WorkflowGalleryItem? = nil
     @State private var pendingDeleteRef: WorkbenchResultReference? = nil
     @State private var isShowingDeleteConfirm: Bool = false
+    @State private var deleteErrorMessage: String? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,6 +35,28 @@ struct SamplePlotsGallerySheet: View {
                 .background(Color(nsColor: .windowBackgroundColor))
 
             Divider()
+
+            if let deleteErrorMessage {
+                HStack(spacing: AppSpacing.sm) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                    Text(deleteErrorMessage)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                    Spacer()
+                    Button {
+                        self.deleteErrorMessage = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, AppSpacing.xl)
+                .padding(.vertical, AppSpacing.sm)
+                .background(Color.red.opacity(0.08))
+                Divider()
+            }
 
             // Main Content Area
             if galleryState.items.isEmpty {
@@ -109,6 +132,7 @@ struct SamplePlotsGallerySheet: View {
             )
         }
         .onChange(of: items) { _, newItems in
+            deleteErrorMessage = nil
             galleryState.configureForSample(
                 items: newItems,
                 libraryRootURL: libraryRootURL,
@@ -144,20 +168,21 @@ struct SamplePlotsGallerySheet: View {
         ) {
             Button("Delete Chart", role: .destructive) {
                 if let ref = pendingDeleteRef {
-                    onDeleteChart?(ref)
-                    // Remove from active sheet items (matching identity key when non-empty, image path when empty)
-                    let updated = galleryState.items.filter { item in
-                        if !ref.chartIdentityKey.isEmpty {
-                            return item.chartIdentityKey != ref.chartIdentityKey
-                        } else {
-                            return item.chartImagePath != ref.chartImagePath
-                        }
-                    }
-                    galleryState.configureForSample(
-                        items: updated,
-                        libraryRootURL: libraryRootURL,
-                        preselectedItem: updated.first
+                    let result = Self.applyDeletion(
+                        ref: ref,
+                        items: galleryState.items,
+                        onDeleteChart: onDeleteChart
                     )
+                    if result.didDelete {
+                        deleteErrorMessage = nil
+                        galleryState.configureForSample(
+                            items: result.items,
+                            libraryRootURL: libraryRootURL,
+                            preselectedItem: result.items.first
+                        )
+                    } else {
+                        deleteErrorMessage = appState.library.librarySampleEditError ?? "Failed to delete chart."
+                    }
                 }
                 pendingDeleteRef = nil
             }
@@ -263,6 +288,20 @@ struct SamplePlotsGallerySheet: View {
     }
 
     // MARK: - Helpers
+
+    /// Executes `onDeleteChart` and returns the remaining items only if deletion succeeded.
+    /// When deletion fails (returns `false` or `nil`), all items are preserved so nothing is silently hidden.
+    static func applyDeletion(
+        ref: WorkbenchResultReference,
+        items: [WorkflowGalleryItem],
+        onDeleteChart: ((WorkbenchResultReference) -> Bool)?
+    ) -> (items: [WorkflowGalleryItem], didDelete: Bool) {
+        guard onDeleteChart?(ref) == true else {
+            return (items, false)
+        }
+        let updated = items.filter { !$0.matchesDeletionTarget(ref) }
+        return (updated, true)
+    }
 
     private func makeResultReference(from item: WorkflowGalleryItem) -> WorkbenchResultReference? {
         WorkbenchResultReference(

@@ -163,12 +163,12 @@ enum LibraryDiskCleanupService {
             guard let (originalIndex, originalIndexData) = loadedResults else {
                 continue  // Missing index — nothing to do for this sample.
             }
-            guard originalIndex.references.contains(where: { $0.chartIdentityKey == ref.chartIdentityKey }) else {
+            guard originalIndex.references.contains(where: { $0.matchesDeletionTarget(ref) }) else {
                 continue  // This sample does not reference the chart — nothing to do
             }
 
             // Reference found: build the write entry. Any failure here must abort the whole operation.
-            let updatedIndex = indexStore.removingReference(chartIdentityKey: ref.chartIdentityKey, from: originalIndex, updatedAt: now)
+            let updatedIndex = indexStore.removingReference(ref, from: originalIndex, updatedAt: now)
             let indexURL: URL
             let data: Data
             do {
@@ -183,31 +183,34 @@ enum LibraryDiskCleanupService {
             rollbackIndexWrites.append(AtomicWriteEntry(destinationURL: indexURL, data: originalIndexData))
 
             // Also clean measurement_plot_index.json for this sample (P1: disk-level cleanup).
-            let loadedPlot: (index: MeasurementPlotIndex, rawData: Data)?
-            do {
-                loadedPlot = try indexStore.loadPlotIndexStrict(sampleKey: sk)
-            } catch {
-                fputs("[SpinLab] deleteWorkbenchResult: plot_index unreadable for \(sk), aborting: \(error)\n", stderr)
-                preparationFailed = true
-                break
-            }
-            if let (originalPlotIndex, originalPlotIndexData) = loadedPlot {
-                let keyToRemove = ref.chartIdentityKey
-                let changed = originalPlotIndex.entries.values.contains { $0.contains(keyToRemove) }
-                if changed {
-                    let updatedPlotIndex = indexStore.removingChartKeys([keyToRemove], from: originalPlotIndex, updatedAt: now)
-                    let plotIndexURL: URL
-                    let plotData: Data
-                    do {
-                        plotIndexURL = try layout.measurementPlotIndexURL(sampleKey: sk)
-                        plotData = try indexStore.encodePlotIndex(updatedPlotIndex)
-                    } catch {
-                        fputs("[SpinLab] deleteWorkbenchResult: plot index encode failed for \(sk): \(error)\n", stderr)
-                        preparationFailed = true
-                        break
+            // Only non-empty identity keys can be recorded in measurement_plot_index.json.
+            if !ref.chartIdentityKey.isEmpty {
+                let loadedPlot: (index: MeasurementPlotIndex, rawData: Data)?
+                do {
+                    loadedPlot = try indexStore.loadPlotIndexStrict(sampleKey: sk)
+                } catch {
+                    fputs("[SpinLab] deleteWorkbenchResult: plot_index unreadable for \(sk), aborting: \(error)\n", stderr)
+                    preparationFailed = true
+                    break
+                }
+                if let (originalPlotIndex, originalPlotIndexData) = loadedPlot {
+                    let keyToRemove = ref.chartIdentityKey
+                    let changed = originalPlotIndex.entries.values.contains { $0.contains(keyToRemove) }
+                    if changed {
+                        let updatedPlotIndex = indexStore.removingChartKeys([keyToRemove], from: originalPlotIndex, updatedAt: now)
+                        let plotIndexURL: URL
+                        let plotData: Data
+                        do {
+                            plotIndexURL = try layout.measurementPlotIndexURL(sampleKey: sk)
+                            plotData = try indexStore.encodePlotIndex(updatedPlotIndex)
+                        } catch {
+                            fputs("[SpinLab] deleteWorkbenchResult: plot index encode failed for \(sk): \(error)\n", stderr)
+                            preparationFailed = true
+                            break
+                        }
+                        indexWrites.append(AtomicWriteEntry(destinationURL: plotIndexURL, data: plotData))
+                        rollbackIndexWrites.append(AtomicWriteEntry(destinationURL: plotIndexURL, data: originalPlotIndexData))
                     }
-                    indexWrites.append(AtomicWriteEntry(destinationURL: plotIndexURL, data: plotData))
-                    rollbackIndexWrites.append(AtomicWriteEntry(destinationURL: plotIndexURL, data: originalPlotIndexData))
                 }
             }
             // measurement_plot_index.json missing → nothing to clean (not an error).
@@ -313,7 +316,14 @@ enum LibraryDiskCleanupService {
 
     private static func archiveFolderName(for ref: WorkbenchResultReference, generatedAt: Date) -> String {
         let timestamp = archiveFolderFormatter.string(from: generatedAt)
-        return "\(ref.chartIdentityKey)-\(timestamp)"
+        let keyPart: String
+        if !ref.chartIdentityKey.isEmpty {
+            keyPart = ref.chartIdentityKey
+        } else {
+            let stem = URL(fileURLWithPath: ref.chartImagePath).deletingPathExtension().lastPathComponent
+            keyPart = stem.isEmpty ? "chart" : stem
+        }
+        return "\(keyPart)-\(timestamp)"
     }
 
     private static func archiveDirectoryURL(for sourceURL: URL, folderName: String) -> URL {

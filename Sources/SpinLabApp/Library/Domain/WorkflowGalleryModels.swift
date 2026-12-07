@@ -134,6 +134,15 @@ struct WorkflowGalleryItem: Identifiable, Hashable, Sendable {
         self.displayTitle = displayTitle
     }
 
+    /// Returns true if this gallery item corresponds to `target` for deletion/filtering.
+    /// Uses `chartIdentityKey` when non-empty; falls back to `chartImagePath` when `chartIdentityKey` is empty.
+    func matchesDeletionTarget(_ target: WorkbenchResultReference) -> Bool {
+        if !target.chartIdentityKey.isEmpty {
+            return chartIdentityKey == target.chartIdentityKey
+        }
+        return chartIdentityKey.isEmpty && chartImagePath == target.chartImagePath
+    }
+
     /// Sanitizes a raw chart image path and optional tabKey into a human-readable title.
     static func cleanDisplayTitle(chartImagePath: String, tabKey: String?) -> String {
         let filename = URL(fileURLWithPath: chartImagePath).deletingPathExtension().lastPathComponent

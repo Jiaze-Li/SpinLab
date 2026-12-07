@@ -24,7 +24,7 @@ struct SamplePlotsOverviewSection: View {
     let measurementPlotIndex: MeasurementPlotIndex?
     let workflowDefinitions: [WorkflowDefinition]
     let canDeleteChart: Bool
-    let onDeleteChart: ((WorkbenchResultReference) -> Void)?
+    let onDeleteChart: ((WorkbenchResultReference) -> Bool)?
     var onItemsLoaded: (([WorkflowGalleryItem]) -> Void)? = nil
 
     @State private var items: [WorkflowGalleryItem] = []
@@ -115,8 +115,7 @@ struct SamplePlotsOverviewSection: View {
             titleVisibility: .visible
         ) {
             Button("Delete Chart", role: .destructive) {
-                if let ref = pendingDeleteRef {
-                    onDeleteChart?(ref)
+                if let ref = pendingDeleteRef, onDeleteChart?(ref) == true {
                     if let root = libraryRootURL {
                         SamplePlotsOverviewService.invalidateMultiSampleCache(for: root)
                     }
