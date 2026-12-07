@@ -67,17 +67,60 @@ ensure_cua_daemon() {
     return 1
   fi
 
+  # Serialize concurrent preflight startups so two agents do not spawn duplicate daemons.
+  local start_lock="$HOME/Library/Caches/spinlab-cua-start.lock"
+  local lock_acquired=false
+  local lock_deadline=$(( SECONDS + 8 ))
+  while (( SECONDS < lock_deadline )); do
+    if mkdir "$start_lock" 2>/dev/null; then
+      print -r -- "$$" > "$start_lock/pid" 2>/dev/null || true
+      lock_acquired=true
+      break
+    fi
+    # Reclaim only if the lock holder process is confirmed dead.
+    local holder_pid=""
+    holder_pid=$(cat "$start_lock/pid" 2>/dev/null || true)
+    if [[ -n "$holder_pid" ]] && ! kill -0 "$holder_pid" 2>/dev/null; then
+      rm -rf "$start_lock" 2>/dev/null || true
+      continue
+    fi
+    if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.25
+  done
+
+  if [[ "$lock_acquired" != true ]]; then
+    if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+      return 0
+    fi
+    echo "FAIL: timed out waiting for Cua startup lock ($start_lock)" >&2
+    return 1
+  fi
+
+  cleanup_start_lock() {
+    rm -rf "$start_lock" 2>/dev/null || true
+  }
+
+  # Double-check after acquiring lock: another preflight may have just started it.
+  if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+    cleanup_start_lock
+    return 0
+  fi
+
   # Let cua-driver's own startup clear any stale socket/pid; no manual file deletion.
   nohup cua-driver serve </dev/null >/dev/null 2>&1 &
 
   local deadline=$(( SECONDS + 8 ))
   while (( SECONDS < deadline )); do
     if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+      cleanup_start_lock
       return 0
     fi
     sleep 0.5
   done
 
+  cleanup_start_lock
   echo "FAIL: cua-driver daemon did not become ready within 8s" >&2
   run_with_timeout 2 cua-driver status >&2 || true
   return 1
