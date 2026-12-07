@@ -227,9 +227,16 @@ struct NonFiniteCartesianRenderingTests {
         #expect(rep.pixelsWide > 0 && rep.pixelsHigh > 0)
         #expect(png != (try renderer.renderPNG(payload: bridged)), "the gap must change the drawn polyline")
 
-        let pdf = try renderer.renderPDF(payload: gapped)
-        let document = try #require(PDFDocument(data: pdf))
-        #expect(document.pageCount == 1)
-        #expect(pdf != (try renderer.renderPDF(payload: bridged)), "the gap must change the PDF content")
+        // PDF bytes embed creation metadata, so compare the rasterized page instead.
+        func raster(_ payload: WorkbenchPlotPayload) throws -> Data {
+            let document = try #require(PDFDocument(data: try renderer.renderPDF(payload: payload)))
+            #expect(document.pageCount == 1)
+            let page = try #require(document.page(at: 0))
+            let image = page.thumbnail(of: CGSize(width: 450, height: 300), for: .mediaBox)
+            return try #require(image.tiffRepresentation)
+        }
+        let gappedRaster = try raster(gapped)
+        #expect(gappedRaster == (try raster(gapped)), "PDF rasterization must be deterministic for identical payloads")
+        #expect(gappedRaster != (try raster(bridged)), "the gap must change the drawn PDF content")
     }
 }

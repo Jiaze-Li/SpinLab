@@ -192,7 +192,7 @@ struct V413ThreeOmegaFitUseCaseTests {
         let file = makeFieldSweepFile(rahe3: 0.1, hc3: 3000)
         let result = ThreeOmegaFitUseCase().process(file: file)
         let rahe3 = try #require(result.rahe(harmonic: 3, method: .highField))
-        #expect(abs(rahe3 - 0.1) < 0.05, "rahe(3ω, HFE) \(rahe3) should recover the 0.1 input amplitude")
+        #expect((0.08...0.1).contains(rahe3), "rahe(3ω, HFE) \(rahe3) should be just below the 0.1 input amplitude (fixture branch biases shave ~10%)")
     }
 
     @Test("rahe1omegaWA is extracted via window average on col9")

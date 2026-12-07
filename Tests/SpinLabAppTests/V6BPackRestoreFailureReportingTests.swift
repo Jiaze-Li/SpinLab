@@ -288,8 +288,3 @@ struct V6BRSMAsyncRestoreTests {
         #expect(fixture.store.activePackID == fixture.pack.id)
     }
 }
-
-@Suite("V6B shared UI integration — no workflow-specific branching")
-struct V6BSharedUIIntegrationTests {
-
-}

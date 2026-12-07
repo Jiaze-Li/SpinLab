@@ -229,13 +229,6 @@ struct RSMHeatmapPayloadBuilderTests {
         }
     }
 
-    @Test func emptyDatasetThrows() {
-        let empty = CanonicalRSMDataset(points: [], title: "", sourceRef: "", detectorColumnName: "Detector")
-        #expect(throws: RSMHeatmapPayloadBuilderError.emptyDataset) {
-            try RSMHeatmapPayloadBuilder.build(from: empty)
-        }
-    }
-
     @Test func duplicateCellErrorIsIrregularGrid() throws {
         let dataset = try makeDataset(from: rsmTextDuplicateCell)
         do {

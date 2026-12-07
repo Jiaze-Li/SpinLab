@@ -218,9 +218,6 @@ struct V536CurveDragOrderTests {
         #expect(result == ["B", "A", "C"])
     }
 
-    // MARK: - Test case 6: R1/R3 offset recalculation after reorder
-
-    @MainActor
     // MARK: - Test case 9: Pack save / load (TabRenderState serialization)
 
     @Test("TabRenderState seriesOrder survives encode/decode round-trip with legendPoint")
