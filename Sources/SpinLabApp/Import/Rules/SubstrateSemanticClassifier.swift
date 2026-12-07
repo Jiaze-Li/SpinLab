@@ -59,7 +59,7 @@ struct SubstrateSemanticClassifier {
         let (tokens, whole) = Self.tokenizeSegment(segment)
         guard !whole.isEmpty else { return [] }
         return treatments
-            .filter { $0.matches(normalizedSegmentTokens: tokens, normalizedSegment: whole) }
+            .filter { $0.matches(normalizedSegmentTokens: tokens, segment: segment) }
             .map(\.displayName)
     }
 

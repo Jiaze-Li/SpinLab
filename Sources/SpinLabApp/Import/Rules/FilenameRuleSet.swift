@@ -80,13 +80,12 @@ struct FilenameRuleSet: Decodable {
         /// Compound-segment hit test (e.g. a Registry substrate cell like "HF STO(111)"
         /// combining treatment + material + orientation in one string): `.equals` rules
         /// require an exact hit among `normalizedSegmentTokens` (the segment's word-split
-        /// tokens); `.contains` rules test substring containment against the whole
-        /// `normalizedSegment` text.
-        func matches(normalizedSegmentTokens: [String], normalizedSegment: String) -> Bool {
+        /// tokens); `.contains` rules test the whole `segment` text via `contains(_:in:)`.
+        func matches(normalizedSegmentTokens: [String], segment: String) -> Bool {
             if normalizedSegmentTokens.contains(where: { equalsKeysNormalized.contains($0) }) {
                 return true
             }
-            return containsNeedlesNormalized.contains(where: { normalizedSegment.contains($0) })
+            return containsNeedlesNormalized.contains(where: { contains($0, in: segment) })
         }
     }
 

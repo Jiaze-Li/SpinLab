@@ -32,6 +32,13 @@ struct SubstrateMidWordMaterialTests {
         #expect(SubstrateSemanticClassifier(compiled: compiled).material(inSegment: name) == "STO")
     }
 
+    @Test("the compound-segment matcher applies the same material rule")
+    func compoundSegmentMatcher() throws {
+        let sto = try #require(try compiled().substrateMaterialEntries.first { $0.displayName == "STO" })
+        #expect(!sto.matches(normalizedSegmentTokens: ["CUSTOM", "GLASS"], segment: "Custom glass"))
+        #expect(sto.matches(normalizedSegmentTokens: ["NBSTO"], segment: "NbSTO"))
+    }
+
     @Test("treatments keep plain contains matching")
     func treatmentsUnchanged() throws {
         let compiled = try compiled()
