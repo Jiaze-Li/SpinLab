@@ -68,21 +68,33 @@ final class V539WorkbenchPersistenceContractClosureTests: XCTestCase {
         XCTAssertEqual(store.ivWorkspace.titleTemplate, defaultTemplate)
     }
 
-    /// End-to-end plumbing check at the coordinator's actual call site: this is the exact
-    /// parameter list `InteractionSnapshotCoordinator.restoreAll` now passes to
-    /// `WorkbenchFeatureStore.restoreInteraction` — mirrors it directly so a future
-    /// regression (e.g. someone dropping the argument again) fails here first.
-    func testWorkbenchFeatureStore_restoreInteractionAppliesIVTitleTemplateAlongsideOtherIVFields() {
-        let store = makeWorkbenchStore()
-        store.restoreInteraction(
-            selectedArchivedRecordID: nil,
-            workbenchResultDraft: "",
-            ivTitleTemplate: "#tab restored",
-            ivMinGapFraction: 0.3
+    /// End-to-end through the real `InteractionSnapshotCoordinator.restoreAll`: the persisted
+    /// snapshot's IV title template and min-gap must reach the IV workspace. A regression that
+    /// drops either argument from the coordinator's call fails here, not in a mirrored call.
+    func testCoordinatorRestoreAll_appliesIVTitleTemplateAndMinGap() {
+        let persistence = MockClosureTestPersistence()
+        persistence.interactionSnapshot.ivTitleTemplate = "#tab restored"
+        persistence.interactionSnapshot.ivMinGapFraction = 0.3
+        let coordinator = InteractionSnapshotCoordinator(
+            interactionMemory: InteractionMemoryStore(persistence: persistence)
+        )
+        let inboxPersistence = LocalPersistenceStub(pendingImports: [], archivedRecords: [], projects: [], interactionSnapshot: SpinLabInteractionSnapshot())
+        let inboxStore = InboxFeatureStore(
+            inboxRepository: InboxRepository(persistence: inboxPersistence),
+            routingCapabilities: .live,
+            ruleRuntime: DefaultRuleRuntimeCapability()
+        )
+        let workbenchStore = makeWorkbenchStore()
+
+        coordinator.restoreAll(
+            selectedAreaSetter: { _ in },
+            inboxStore: inboxStore,
+            libraryStore: LibraryFeatureStore(),
+            workbenchStore: workbenchStore
         )
 
-        XCTAssertEqual(store.ivWorkspace.titleTemplate, "#tab restored")
-        XCTAssertEqual(store.ivWorkspace.minGapFraction, 0.3)
+        XCTAssertEqual(workbenchStore.ivWorkspace.titleTemplate, "#tab restored")
+        XCTAssertEqual(workbenchStore.ivWorkspace.minGapFraction, 0.3)
     }
 
     // MARK: - Phase B: RT min-gap persistence trigger
