@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T12:10:54.564Z",
+  "updatedAt": "2026-12-07T13:11:43.974Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
@@ -8,7 +8,7 @@
     "task": "Development branch: test/scientific-save-semantics",
     "started": "2026-12-07T19:25:57+08:00",
     "status": "In progress",
-    "current": "fix: keep 3ω and AHE saved results tied to the data actually analyzed",
+    "current": "feat: save 3ω α/β to the sample and device the user chooses",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-07T20:06:51+08:00",
         "text": "docs: add AHE pack-restore stale metrics to the save semantics scope"
+      },
+      {
+        "at": "2026-12-07T21:08:23+08:00",
+        "text": "fix: keep 3ω and AHE saved results tied to the data actually analyzed"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "test/scientific-save-semantics",
         "timestamp": "2026-12-07T20:06:51+08:00",
         "message": "fix: keep 3ω and AHE saved results tied to the data actually analyzed"
+      },
+      {
+        "sha": "ef20ae5471e20bfee0d7d4a843de0e84b58deb93",
+        "branch": "test/scientific-save-semantics",
+        "timestamp": "2026-12-07T21:08:23+08:00",
+        "message": "feat: save 3ω α/β to the sample and device the user chooses"
       }
     ],
     "pr": {
