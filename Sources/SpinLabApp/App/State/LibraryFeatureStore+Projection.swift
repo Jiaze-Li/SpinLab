@@ -92,19 +92,26 @@ extension LibraryFeatureStore {
     // MARK: - Workbench Results deletion (V3.4.3)
 
     /// Removes `ref` from every sample's `results_index.json`, then deletes the chart files.
-    func deleteWorkbenchResult(_ ref: WorkbenchResultReference) {
+    @discardableResult
+    func deleteWorkbenchResult(_ ref: WorkbenchResultReference) -> Bool {
         guard canMutateLibraryDetailSelection,
-              let rootPath = librarySettings.rootPath else { return }
+              let rootPath = librarySettings.rootPath else {
+            librarySampleEditError = "Cannot delete chart in current selection."
+            return false
+        }
         let rootURL = URL(fileURLWithPath: rootPath)
 
-        guard LibraryDiskCleanupService.deleteWorkbenchResultOnDisk(ref, rootURL: rootURL) else {
-            librarySampleEditError = "Failed to archive chart."
-            return
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(ref, rootURL: rootURL)
+        guard outcome.succeeded else {
+            librarySampleEditError = outcome.errorMessage ?? "Failed to archive chart."
+            return false
         }
 
+        librarySampleEditError = nil
         // Refresh the in-memory projection (both indexes).
         loadWorkbenchResultsForCurrentSelection()
         loadMeasurementPlotIndexForCurrentSelection()
+        return true
     }
 
     // MARK: - Applied Measurement delete (V4.1.6)

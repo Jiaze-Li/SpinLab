@@ -279,6 +279,8 @@ struct LibrarySampleWorkspacePrimaryView: View {
             workflowDefinitions: appState.workflowDefinitions,
             canDeleteChart: canDelete,
             onDeleteChart: canDelete ? { ref in lib.deleteWorkbenchResult(ref) } : nil,
+            deleteErrorMessage: lib.librarySampleEditError,
+            onDismissDeleteError: { lib.librarySampleEditError = nil },
             onItemsLoaded: { items in lib.plotsOverviewItems = items }
         )
         // A new identity per Sample resets sheets, pending deletes and cached

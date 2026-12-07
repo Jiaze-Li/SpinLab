@@ -87,7 +87,14 @@ private struct FixtureDelete {
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "yyyyMMddHHmmss"
 
-        let archiveFolderName = "\(ref.chartIdentityKey)-\(formatter.string(from: ref.generatedAt))"
+        let keyPart: String
+        if !ref.chartIdentityKey.isEmpty {
+            keyPart = ref.chartIdentityKey
+        } else {
+            let stem = URL(fileURLWithPath: ref.chartImagePath).deletingPathExtension().lastPathComponent
+            keyPart = stem.isEmpty ? "chart" : stem
+        }
+        let archiveFolderName = "\(keyPart)-\(formatter.string(from: ref.generatedAt))"
         let components = ref.chartImagePath.split(separator: "/").map(String.init)
         guard let chartsIndex = components.firstIndex(of: "charts"), chartsIndex > 0 else {
             return "deleted-charts/\(archiveFolderName)/\(fileName)"
@@ -296,5 +303,212 @@ struct DeleteWorkbenchResultMultiSample {
         #expect(idx2?.references.isEmpty == true)
         let plot2 = f.loadPlotIndex(sampleKey: "S2")
         #expect(plot2?.entries["data.txt"] == ["chart-C"])
+    }
+}
+
+// MARK: - Empty identity key safety
+
+@Suite("deleteWorkbenchResult — empty identity key safety")
+struct DeleteWorkbenchResultEmptyIdentityKey {
+
+    @Test("deleting one empty-key chart preserves sibling empty-key, valid-key, and other-sample charts")
+    func deletingOneEmptyKeyPreservesSiblings() throws {
+        let f = try FixtureDelete()
+        defer { f.cleanup() }
+
+        let sharedTime = Date(timeIntervalSince1970: 1_700_000_000)
+        let emptyA = makeRef(
+            key: "",
+            imagePath: "samples/S1/charts/legacy_a.png",
+            manifestPath: "samples/S1/charts/legacy_a.manifest.json",
+            generatedAt: sharedTime
+        )
+        let emptyB = makeRef(
+            key: "",
+            imagePath: "samples/S1/charts/legacy_b.png",
+            manifestPath: "samples/S1/charts/legacy_b.manifest.json",
+            generatedAt: sharedTime
+        )
+        let validC = makeRef(
+            key: "chart-C",
+            imagePath: "samples/S1/charts/chart-C.png",
+            manifestPath: "samples/S1/charts/chart-C.manifest.json",
+            generatedAt: sharedTime
+        )
+        let otherSampleEmpty = makeRef(
+            key: "",
+            imagePath: "samples/S2/charts/other_legacy.png",
+            manifestPath: "samples/S2/charts/other_legacy.manifest.json",
+            generatedAt: sharedTime
+        )
+
+        try f.writeResultsIndex(sampleKey: "S1", references: [emptyA, emptyB, validC])
+        try f.writeResultsIndex(sampleKey: "S2", references: [otherSampleEmpty])
+        for ref in [emptyA, emptyB, validC, otherSampleEmpty] {
+            try f.writeChartFile(relativePath: ref.chartImagePath)
+            try f.writeChartFile(relativePath: ref.manifestPath)
+        }
+
+        let success = LibraryDiskCleanupService.deleteWorkbenchResultOnDisk(emptyA, rootURL: f.rootURL)
+        #expect(success)
+
+        // S1: only emptyA removed; emptyB and validC remain in index and on disk
+        let idx1 = f.loadResultsIndex(sampleKey: "S1")
+        #expect(idx1?.references.count == 2)
+        #expect(idx1?.references.contains { $0.chartImagePath == emptyA.chartImagePath } == false)
+        #expect(idx1?.references.contains { $0.chartImagePath == emptyB.chartImagePath } == true)
+        #expect(idx1?.references.contains { $0.chartIdentityKey == "chart-C" } == true)
+
+        #expect(!f.fileExists(relativePath: emptyA.chartImagePath))
+        #expect(!f.fileExists(relativePath: emptyA.manifestPath))
+        #expect(f.fileExists(relativePath: emptyB.chartImagePath))
+        #expect(f.fileExists(relativePath: emptyB.manifestPath))
+        #expect(f.fileExists(relativePath: validC.chartImagePath))
+        #expect(f.fileExists(relativePath: validC.manifestPath))
+
+        // Archived emptyA is recoverable under deleted-charts/legacy_a-<ts>/
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: emptyA, fileName: "legacy_a.png")))
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: emptyA, fileName: "legacy_a.manifest.json")))
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: emptyA, fileName: "archive.json")))
+
+        // S2: completely untouched
+        let idx2 = f.loadResultsIndex(sampleKey: "S2")
+        #expect(idx2?.references.count == 1)
+        #expect(f.fileExists(relativePath: otherSampleEmpty.chartImagePath))
+        #expect(f.fileExists(relativePath: otherSampleEmpty.manifestPath))
+
+        // Deleting second empty-key chart with identical generatedAt also succeeds without archive collision
+        let successB = LibraryDiskCleanupService.deleteWorkbenchResultOnDisk(emptyB, rootURL: f.rootURL)
+        #expect(successB)
+        #expect(f.loadResultsIndex(sampleKey: "S1")?.references.map(\.chartIdentityKey) == ["chart-C"])
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: emptyB, fileName: "legacy_b.png")))
+    }
+}
+
+// MARK: - Archive collision, restore failure, and samples-scan failure safety
+
+@Suite("deleteWorkbenchResult — archive & scan fail-closed safety")
+struct DeleteWorkbenchResultArchiveAndScanSafety {
+
+    private final class FaultingFileManager: FileManager, @unchecked Sendable {
+        var failListingURLs: Set<URL> = []
+        var failRemoveURLs: Set<URL> = []
+        var failCopyDestinations: Set<URL> = []
+
+        override func contentsOfDirectory(
+            at url: URL,
+            includingPropertiesForKeys keys: [URLResourceKey]?,
+            options mask: FileManager.DirectoryEnumerationOptions = []
+        ) throws -> [URL] {
+            if failListingURLs.contains(url.standardizedFileURL) {
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)
+            }
+            return try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
+        }
+
+        override func removeItem(at URL: URL) throws {
+            if failRemoveURLs.contains(URL.standardizedFileURL) {
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+            }
+            try super.removeItem(at: URL)
+        }
+
+        override func copyItem(at srcURL: URL, to dstURL: URL) throws {
+            if failCopyDestinations.contains(dstURL.standardizedFileURL) {
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+            }
+            try super.copyItem(at: srcURL, to: dstURL)
+        }
+    }
+
+    @Test("pre-existing archive directory is never overwritten or deleted on collision")
+    func preExistingArchivePreserved() throws {
+        let f = try FixtureDelete()
+        defer { f.cleanup() }
+
+        let refA = makeRef()
+        try f.writeResultsIndex(sampleKey: "S1", references: [refA])
+        try f.writeChartFile(relativePath: refA.chartImagePath)
+        try f.writeChartFile(relativePath: refA.manifestPath)
+
+        // Seed a historical archive at the exact target archive directory
+        let historicalRel = f.archivedRelativePath(for: refA, fileName: "historical.png")
+        let historicalURL = try f.resolver.absoluteURL(for: historicalRel)
+        try FileManager.default.createDirectory(at: historicalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("HISTORICAL".utf8).write(to: historicalURL)
+
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(refA, rootURL: f.rootURL)
+        #expect(!outcome.succeeded)
+        #expect(outcome.errorMessage?.contains("already exists") == true)
+
+        // Historical archive must remain completely intact
+        #expect(f.fileExists(relativePath: historicalRel))
+        #expect(try Data(contentsOf: historicalURL) == Data("HISTORICAL".utf8))
+
+        // Active chart and index must also remain untouched
+        #expect(f.fileExists(relativePath: refA.chartImagePath))
+        #expect(f.fileExists(relativePath: refA.manifestPath))
+        #expect(f.loadResultsIndex(sampleKey: "S1")?.references.count == 1)
+    }
+
+    @Test("rollback file restore failure preserves archive copy and reports failure")
+    func rollbackRestoreFailurePreservesArchive() throws {
+        let f = try FixtureDelete()
+        defer { f.cleanup() }
+
+        let refA = makeRef()
+        try f.writeResultsIndex(sampleKey: "S1", references: [refA])
+        try f.writeChartFile(relativePath: refA.chartImagePath)
+        try f.writeChartFile(relativePath: refA.manifestPath)
+
+        let imageURL = try f.resolver.absoluteURL(for: refA.chartImagePath).standardizedFileURL
+        let manifestURL = try f.resolver.absoluteURL(for: refA.manifestPath).standardizedFileURL
+
+        let fm = FaultingFileManager()
+        // Allow PNG removal, fail manifest removal, then fail restoring PNG from archive
+        fm.failRemoveURLs.insert(manifestURL)
+        fm.failCopyDestinations.insert(imageURL)
+
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(
+            refA,
+            rootURL: f.rootURL,
+            fileManager: fm
+        )
+        #expect(!outcome.succeeded)
+        #expect(outcome.errorMessage?.contains("archive copy preserved") == true)
+
+        // Archive copy MUST still exist so the user can recover
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "chart-A.png")))
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "chart-A.manifest.json")))
+        #expect(f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "archive.json")))
+    }
+
+    @Test("samples directory enumeration failure aborts without deleting files")
+    func samplesScanFailureAbortsSafely() throws {
+        let f = try FixtureDelete()
+        defer { f.cleanup() }
+
+        let refA = makeRef()
+        try f.writeResultsIndex(sampleKey: "S1", references: [refA])
+        try f.writeChartFile(relativePath: refA.chartImagePath)
+        try f.writeChartFile(relativePath: refA.manifestPath)
+
+        let fm = FaultingFileManager()
+        let samplesURL = f.rootURL.appending(path: "samples", directoryHint: .isDirectory).standardizedFileURL
+        fm.failListingURLs.insert(samplesURL)
+
+        let outcome = LibraryDiskCleanupService.deleteWorkbenchResultOnDiskWithDetails(
+            refA,
+            rootURL: f.rootURL,
+            fileManager: fm
+        )
+        #expect(!outcome.succeeded)
+        #expect(outcome.errorMessage?.contains("scan samples directory") == true)
+
+        // Nothing deleted or archived
+        #expect(f.fileExists(relativePath: refA.chartImagePath))
+        #expect(f.fileExists(relativePath: refA.manifestPath))
+        #expect(!f.fileExists(relativePath: f.archivedRelativePath(for: refA, fileName: "chart-A.png")))
+        #expect(f.loadResultsIndex(sampleKey: "S1")?.references.count == 1)
     }
 }

@@ -327,6 +327,15 @@ extension WorkbenchResultReference {
             }
             .map(\.element)
     }
+
+    /// Returns true if `self` refers to the same chart target as `target` for deletion/filtering.
+    /// Uses `chartIdentityKey` when non-empty; falls back to `chartImagePath` when `chartIdentityKey` is empty.
+    func matchesDeletionTarget(_ target: WorkbenchResultReference) -> Bool {
+        if !target.chartIdentityKey.isEmpty {
+            return chartIdentityKey == target.chartIdentityKey
+        }
+        return chartIdentityKey.isEmpty && chartImagePath == target.chartImagePath
+    }
 }
 
 struct WorkbenchResultsIndex: Codable, Hashable, Sendable {

@@ -219,8 +219,16 @@ struct LibraryChartIndexStore {
     }
 
     func removingReference(chartIdentityKey: String, from index: WorkbenchResultsIndex, updatedAt: Date) -> WorkbenchResultsIndex {
+        guard !chartIdentityKey.isEmpty else { return index }
         var mutated = index
         mutated.references.removeAll { $0.chartIdentityKey == chartIdentityKey }
+        mutated.updatedAt = updatedAt
+        return mutated
+    }
+
+    func removingReference(_ target: WorkbenchResultReference, from index: WorkbenchResultsIndex, updatedAt: Date) -> WorkbenchResultsIndex {
+        var mutated = index
+        mutated.references.removeAll { $0.matchesDeletionTarget(target) }
         mutated.updatedAt = updatedAt
         return mutated
     }

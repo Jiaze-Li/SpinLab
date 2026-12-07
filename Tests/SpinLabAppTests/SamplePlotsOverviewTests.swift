@@ -1545,4 +1545,301 @@ struct SamplePlotsOverviewTests {
         #expect(src.contains("galleryState.isFullScreenPresented = false"))
         #expect(src.contains("fullScreenItem = selected"))
     }
+
+    @Test("SamplePlotsGallerySheet.applyDeletion filters only matching empty-key or valid-key target and preserves items on failure")
+    @MainActor
+    func testGallerySheetApplyDeletionSemanticsAndFailurePreservation() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let emptyItem1 = WorkflowGalleryItem(
+            chartIdentityKey: "",
+            chartImagePath: "samples/S1/charts/legacy_1.png",
+            manifestPath: "samples/S1/charts/legacy_1.manifest.json",
+            canonicalWorkflowID: "3w",
+            rawWorkflowID: "3w",
+            generatedAt: now,
+            tabKey: nil,
+            associatedSampleKeys: ["S1"],
+            isMultiSample: false,
+            imageStatus: .available,
+            manifestStatus: .available,
+            hasMeasurementAssociation: false,
+            displayTitle: "Legacy 1"
+        )
+        let emptyItem2 = WorkflowGalleryItem(
+            chartIdentityKey: "",
+            chartImagePath: "samples/S1/charts/legacy_2.png",
+            manifestPath: "samples/S1/charts/legacy_2.manifest.json",
+            canonicalWorkflowID: "3w",
+            rawWorkflowID: "3w",
+            generatedAt: now,
+            tabKey: nil,
+            associatedSampleKeys: ["S1"],
+            isMultiSample: false,
+            imageStatus: .available,
+            manifestStatus: .available,
+            hasMeasurementAssociation: false,
+            displayTitle: "Legacy 2"
+        )
+        let validItem = WorkflowGalleryItem(
+            chartIdentityKey: "valid-key-1",
+            chartImagePath: "samples/S1/charts/valid_1.png",
+            manifestPath: "samples/S1/charts/valid_1.manifest.json",
+            canonicalWorkflowID: "3w",
+            rawWorkflowID: "3w",
+            generatedAt: now,
+            tabKey: nil,
+            associatedSampleKeys: ["S1"],
+            isMultiSample: false,
+            imageStatus: .available,
+            manifestStatus: .available,
+            hasMeasurementAssociation: true,
+            displayTitle: "Valid 1"
+        )
+        let allItems = [emptyItem1, emptyItem2, validItem]
+
+        // 1. Failed deletion (returns false or nil) must NOT hide any item
+        let refEmpty1 = WorkbenchResultReference(
+            chartIdentityKey: emptyItem1.chartIdentityKey,
+            chartImagePath: emptyItem1.chartImagePath,
+            manifestPath: emptyItem1.manifestPath,
+            workflowID: emptyItem1.rawWorkflowID,
+            generatedAt: emptyItem1.generatedAt
+        )
+        let failedResult = SamplePlotsGallerySheet.applyDeletion(
+            ref: refEmpty1,
+            items: allItems,
+            onDeleteChart: { _ in false }
+        )
+        #expect(!failedResult.didDelete)
+        #expect(failedResult.items.count == 3)
+
+        let nilHandlerResult = SamplePlotsGallerySheet.applyDeletion(
+            ref: refEmpty1,
+            items: allItems,
+            onDeleteChart: nil
+        )
+        #expect(!nilHandlerResult.didDelete)
+        #expect(nilHandlerResult.items.count == 3)
+
+        // 2. Successful empty-key deletion removes only legacy_1.png, keeping legacy_2.png and valid-key-1
+        let emptyDeleteResult = SamplePlotsGallerySheet.applyDeletion(
+            ref: refEmpty1,
+            items: allItems,
+            onDeleteChart: { _ in true }
+        )
+        #expect(emptyDeleteResult.didDelete)
+        #expect(emptyDeleteResult.items.map(\.chartImagePath) == [
+            "samples/S1/charts/legacy_2.png",
+            "samples/S1/charts/valid_1.png"
+        ])
+
+        // 3. Successful valid-key deletion removes only valid-key-1
+        let refValid = WorkbenchResultReference(
+            chartIdentityKey: validItem.chartIdentityKey,
+            chartImagePath: validItem.chartImagePath,
+            manifestPath: validItem.manifestPath,
+            workflowID: validItem.rawWorkflowID,
+            generatedAt: validItem.generatedAt
+        )
+        let validDeleteResult = SamplePlotsGallerySheet.applyDeletion(
+            ref: refValid,
+            items: emptyDeleteResult.items,
+            onDeleteChart: { _ in true }
+        )
+        #expect(validDeleteResult.didDelete)
+        #expect(validDeleteResult.items.map(\.chartImagePath) == ["samples/S1/charts/legacy_2.png"])
+    }
+
+    @Test("End-to-End: LibraryFeatureStore.deleteWorkbenchResult handles empty-key siblings and failure propagation safely")
+    @MainActor
+    func testEndToEndEmptyKeyDeletionAndFailurePropagation() throws {
+        let fix = IsolatedFixture()
+
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let empty1 = WorkbenchResultReference(
+            chartIdentityKey: "",
+            chartImagePath: "samples/S_EMPTY/charts/legacy_1.png",
+            manifestPath: "samples/S_EMPTY/charts/legacy_1.manifest.json",
+            workflowID: "3w",
+            generatedAt: now,
+            tabKey: nil
+        )
+        let empty2 = WorkbenchResultReference(
+            chartIdentityKey: "",
+            chartImagePath: "samples/S_EMPTY/charts/legacy_2.png",
+            manifestPath: "samples/S_EMPTY/charts/legacy_2.manifest.json",
+            workflowID: "3w",
+            generatedAt: now,
+            tabKey: nil
+        )
+        let valid = WorkbenchResultReference(
+            chartIdentityKey: "valid-chart-1",
+            chartImagePath: "samples/S_EMPTY/charts/valid_1.png",
+            manifestPath: "samples/S_EMPTY/charts/valid_1.manifest.json",
+            workflowID: "3w",
+            generatedAt: now,
+            tabKey: "fieldSweep3omega"
+        )
+        let initialResults = WorkbenchResultsIndex(sampleKey: "S_EMPTY", updatedAt: now, references: [empty1, empty2, valid])
+        fix.createSample(sampleKey: "S_EMPTY", results: initialResults)
+        for ref in [empty1, empty2, valid] {
+            fix.createChartFiles(relImagePath: ref.chartImagePath, relManifestPath: ref.manifestPath, lineColor: .systemBlue)
+        }
+
+        let appState = SpinLabAppState()
+        appState.library.librarySettings.rootPath = fix.rootURL.path
+        appState.library.workbenchResults = initialResults
+        let sample = LibrarySample(
+            id: "S_EMPTY",
+            displayName: "Empty-Key-Sample",
+            batchId: "PN_EMPTY",
+            substrateRaw: "STO",
+            substrateDisplay: "STO",
+            substrateTokens: ["STO"],
+            substrateTags: [],
+            metadata: [:],
+            orderedMetadata: [],
+            numericTags: [:],
+            numericDisplay: [:],
+            sourceSheetName: nil,
+            sourceRowNumber: nil,
+            updatedAt: now
+        )
+        appState.library.libraryExistingGroups["PN"] = [LibraryPreviewBatchGroup(batchId: "PN_EMPTY", samples: [sample])]
+        appState.library.librarySelectedPrefix = "PN"
+        appState.library.librarySelectedBatchId = "PN_EMPTY"
+        appState.library.librarySelectedSampleId = "S_EMPTY"
+        appState.library.libraryActiveSelectionSource = .drawer
+
+        // 1. Delete missing/nonexistent chart fails and surfaces librarySampleEditError without mutating state
+        let missingRef = WorkbenchResultReference(
+            chartIdentityKey: "",
+            chartImagePath: "samples/S_EMPTY/charts/missing.png",
+            manifestPath: "samples/S_EMPTY/charts/missing.manifest.json",
+            workflowID: "3w",
+            generatedAt: now
+        )
+        let failed = appState.library.deleteWorkbenchResult(missingRef)
+        #expect(!failed)
+        #expect(appState.library.librarySampleEditError != nil)
+        #expect(appState.library.workbenchResults?.references.count == 3)
+
+        // 2. Delete empty1 succeeds, clears error, and preserves empty2 + valid across refresh
+        let deletedEmpty1 = appState.library.deleteWorkbenchResult(empty1)
+        #expect(deletedEmpty1)
+        #expect(appState.library.librarySampleEditError == nil)
+        #expect(appState.library.workbenchResults?.references.count == 2)
+        #expect(appState.library.workbenchResults?.references.contains { $0.chartImagePath == empty1.chartImagePath } == false)
+        #expect(appState.library.workbenchResults?.references.contains { $0.chartImagePath == empty2.chartImagePath } == true)
+        #expect(appState.library.workbenchResults?.references.contains { $0.chartIdentityKey == "valid-chart-1" } == true)
+
+        // Re-query via SamplePlotsOverviewService (simulating Gallery reopen/refresh)
+        let service = SamplePlotsOverviewService(libraryRootURL: fix.rootURL, workflowDefinitions: appState.workflowDefinitions)
+        let refreshedItems = service.loadPlots(for: "S_EMPTY")
+        #expect(refreshedItems.count == 2)
+        #expect(refreshedItems.contains { $0.chartImagePath == empty2.chartImagePath })
+        #expect(refreshedItems.contains { $0.chartIdentityKey == "valid-chart-1" })
+    }
+
+    @Test("SamplePlotsOverviewSection renders visible error banner when delete fails in workspace-only layout")
+    @MainActor
+    func testPlotsOverviewSectionSurfacesDeleteErrorBanner() throws {
+        let fix = IsolatedFixture()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let ref = WorkbenchResultReference(
+            chartIdentityKey: "c1",
+            chartImagePath: "samples/S_ERR/charts/c1.png",
+            manifestPath: "samples/S_ERR/charts/c1.manifest.json",
+            workflowID: "3w",
+            generatedAt: now,
+            tabKey: "fieldSweep3omega"
+        )
+        let initialResults = WorkbenchResultsIndex(sampleKey: "S_ERR", updatedAt: now, references: [ref])
+        fix.createSample(sampleKey: "S_ERR", results: initialResults)
+        fix.createChartFiles(relImagePath: ref.chartImagePath, relManifestPath: ref.manifestPath, lineColor: .systemBlue)
+
+        let appState = SpinLabAppState()
+        appState.library.librarySettings.rootPath = fix.rootURL.path
+        appState.library.workbenchResults = initialResults
+        let sample = LibrarySample(
+            id: "S_ERR",
+            displayName: "Err-Sample",
+            batchId: "PN_ERR",
+            substrateRaw: "STO",
+            substrateDisplay: "STO",
+            substrateTokens: ["STO"],
+            substrateTags: [],
+            metadata: [:],
+            orderedMetadata: [],
+            numericTags: [:],
+            numericDisplay: [:],
+            sourceSheetName: nil,
+            sourceRowNumber: nil,
+            updatedAt: now
+        )
+        appState.library.libraryExistingGroups["PN"] = [LibraryPreviewBatchGroup(batchId: "PN_ERR", samples: [sample])]
+        appState.library.librarySelectedPrefix = "PN"
+        appState.library.librarySelectedBatchId = "PN_ERR"
+        appState.library.librarySelectedSampleId = "S_ERR"
+        appState.library.libraryActiveSelectionSource = .drawer
+        appState.library.currentRoute = .sampleWorkspace(prefix: "PN", batchId: "PN_ERR")
+
+        // 1. Mount LibrarySampleWorkspacePrimaryView before failure and capture baseline bitmap
+        let primaryView = LibrarySampleWorkspacePrimaryView(state: LibraryWorkspaceState()).environment(appState)
+        let hostingView = NSHostingView(rootView: primaryView)
+        hostingView.frame = NSRect(x: 0, y: 0, width: 700, height: 700)
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 100, width: 700, height: 700),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = hostingView
+        window.makeKeyAndOrderFront(nil)
+        hostingView.layoutSubtreeIfNeeded()
+        for _ in 0..<5 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        let captureRect = NSRect(x: 0, y: 0, width: 700, height: 700)
+        let repBefore = try #require(hostingView.bitmapImageRepForCachingDisplay(in: captureRect))
+        hostingView.cacheDisplay(in: captureRect, to: repBefore)
+
+        // 2. Trigger a real delete failure (missing PNG on disk)
+        let missingRef = WorkbenchResultReference(
+            chartIdentityKey: "missing",
+            chartImagePath: "samples/S_ERR/charts/missing.png",
+            manifestPath: "samples/S_ERR/charts/missing.manifest.json",
+            workflowID: "3w",
+            generatedAt: now
+        )
+        let deleted = appState.library.deleteWorkbenchResult(missingRef)
+        #expect(!deleted)
+        #expect(appState.library.librarySampleEditError != nil)
+
+        hostingView.layoutSubtreeIfNeeded()
+        for _ in 0..<5 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        let repAfter = try #require(hostingView.bitmapImageRepForCachingDisplay(in: captureRect))
+        hostingView.cacheDisplay(in: captureRect, to: repAfter)
+        window.orderOut(nil)
+
+        // 3. Verify the rendered view visibly changed and displays the red error banner
+        #expect(repBefore.tiffRepresentation != repAfter.tiffRepresentation)
+        var redDominantBefore = 0
+        var redDominantAfter = 0
+        for y in stride(from: 0, to: repAfter.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: repAfter.pixelsWide, by: 2) {
+                if let c0 = repBefore.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                   c0.redComponent > 0.6 && c0.greenComponent < 0.45 && c0.blueComponent < 0.45 {
+                    redDominantBefore += 1
+                }
+                if let c1 = repAfter.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                   c1.redComponent > 0.6 && c1.greenComponent < 0.45 && c1.blueComponent < 0.45 {
+                    redDominantAfter += 1
+                }
+            }
+        }
+        #expect(redDominantAfter > redDominantBefore)
+    }
 }

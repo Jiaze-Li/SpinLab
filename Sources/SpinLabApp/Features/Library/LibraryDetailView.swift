@@ -169,7 +169,7 @@ struct LibraryDetailView: View {
                                     workbenchResults: appState.library.workbenchResults,
                                     measurementPlotIndex: appState.library.measurementPlotIndex,
                                     libraryRootURL: appState.library.librarySettings.rootPath.map { URL(fileURLWithPath: $0) },
-                                    onDeleteChart: appState.library.canMutateLibraryDetailSelection ? { ref in appState.library.deleteWorkbenchResult(ref) } : nil,
+                                    onDeleteChart: appState.library.canMutateLibraryDetailSelection ? { ref in _ = appState.library.deleteWorkbenchResult(ref) } : nil,
                                     onCreateSet: appState.library.canMutateLibraryDetailSelection ? { name, wf, member in appState.library.createMeasurementSet(name: name, workflow: wf, initialMember: member) } : nil,
                                     onAddToSet: appState.library.canMutateLibraryDetailSelection ? { setID, fileName in appState.library.addToMeasurementSet(setID: setID, fileName: fileName) } : nil,
                                     onRenameSet: appState.library.canMutateLibraryDetailSelection ? { setID, newName in appState.library.renameMeasurementSet(setID: setID, newName: newName) } : nil,

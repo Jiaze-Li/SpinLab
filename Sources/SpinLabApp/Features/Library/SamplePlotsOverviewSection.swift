@@ -24,7 +24,9 @@ struct SamplePlotsOverviewSection: View {
     let measurementPlotIndex: MeasurementPlotIndex?
     let workflowDefinitions: [WorkflowDefinition]
     let canDeleteChart: Bool
-    let onDeleteChart: ((WorkbenchResultReference) -> Void)?
+    let onDeleteChart: ((WorkbenchResultReference) -> Bool)?
+    var deleteErrorMessage: String? = nil
+    var onDismissDeleteError: (() -> Void)? = nil
     var onItemsLoaded: (([WorkflowGalleryItem]) -> Void)? = nil
 
     @State private var items: [WorkflowGalleryItem] = []
@@ -33,6 +35,7 @@ struct SamplePlotsOverviewSection: View {
     @State private var fullScreenItem: WorkflowGalleryItem? = nil
     @State private var pendingDeleteRef: WorkbenchResultReference? = nil
     @State private var isShowingDeleteConfirm: Bool = false
+    @State private var fallbackDeleteError: String? = nil
     @State private var lastKnownDiskModDate: Date? = nil
     @State private var loadIssue: LoadIssue? = nil
 
@@ -50,6 +53,17 @@ struct SamplePlotsOverviewSection: View {
         VStack(alignment: .leading, spacing: 8) {
             // Section Header
             sectionHeader
+
+            if let activeDeleteError = deleteErrorMessage ?? fallbackDeleteError {
+                GalleryDeleteErrorBanner(message: activeDeleteError) {
+                    fallbackDeleteError = nil
+                    onDismissDeleteError?()
+                }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.vertical, AppSpacing.sm)
+                .background(Color.red.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: AppSpacing.sm))
+            }
 
             // Content Area
             if items.isEmpty {
@@ -69,6 +83,7 @@ struct SamplePlotsOverviewSection: View {
         }
         .onChange(of: sampleKey) { _, _ in
             lastKnownDiskModDate = nil
+            fallbackDeleteError = nil
             refreshItems()
             checkDiskUpdates()
         }
@@ -116,11 +131,15 @@ struct SamplePlotsOverviewSection: View {
         ) {
             Button("Delete Chart", role: .destructive) {
                 if let ref = pendingDeleteRef {
-                    onDeleteChart?(ref)
-                    if let root = libraryRootURL {
-                        SamplePlotsOverviewService.invalidateMultiSampleCache(for: root)
+                    if onDeleteChart?(ref) == true {
+                        fallbackDeleteError = nil
+                        if let root = libraryRootURL {
+                            SamplePlotsOverviewService.invalidateMultiSampleCache(for: root)
+                        }
+                        refreshItems()
+                    } else if deleteErrorMessage == nil {
+                        fallbackDeleteError = "Failed to delete chart."
                     }
-                    refreshItems()
                 }
                 pendingDeleteRef = nil
             }
