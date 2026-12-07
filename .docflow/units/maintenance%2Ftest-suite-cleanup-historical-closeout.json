@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T14:47:08.858Z",
+  "updatedAt": "2026-12-07T01:25:01.434Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-historical-closeout",
     "branch": "maintenance/test-suite-cleanup-historical-closeout",
@@ -8,15 +8,56 @@
     "task": "Development branch: maintenance/test-suite-cleanup-historical-closeout",
     "started": "2026-12-06T22:46:41+08:00",
     "status": "In progress",
-    "current": "docs: scope historical test cleanup and deferred coverage closeout",
+    "current": "test: assert real non-finite PNG/PDF gap rendering; retire arrow-reorder imitation",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T09:16:15+08:00",
+        "text": "docs: scope historical test cleanup and deferred coverage closeout"
+      },
+      {
+        "at": "2026-12-07T09:19:24+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into maintenance/test-suite-cleanup-historical-closeout"
+      },
+      {
+        "at": "2026-12-07T09:21:10+08:00",
+        "text": "test: make V250 rollback and INV-8b registry injection tests exercise real behavior"
+      },
+      {
+        "at": "2026-12-07T09:22:18+08:00",
+        "text": "test: replace nil-only 3omega scaling renderer assertions with fit-line, label and title checks"
+      }
+    ],
     "commits": [
       {
         "sha": "e15ef5c28eb0cc55ced628ab88a9f323d2160d55",
         "branch": "maintenance/test-suite-cleanup-historical-closeout",
         "timestamp": "2026-12-06T22:46:41+08:00",
         "message": "docs: scope historical test cleanup and deferred coverage closeout"
+      },
+      {
+        "sha": "9a2610ef6e2a3092a07eb8074c8269b1b6d5455b",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:16:15+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into maintenance/test-suite-cleanup-historical-closeout"
+      },
+      {
+        "sha": "9f742432dca1a767ed2604e2c92685fec9015668",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:19:24+08:00",
+        "message": "test: make V250 rollback and INV-8b registry injection tests exercise real behavior"
+      },
+      {
+        "sha": "9ad02a0d1b950039a9bb78bc2ac3b3a29765e09f",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:21:10+08:00",
+        "message": "test: replace nil-only 3omega scaling renderer assertions with fit-line, label and title checks"
+      },
+      {
+        "sha": "fa0c1a2a35b5a1de322f0b8305db526d3c4bbadc",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T09:22:18+08:00",
+        "message": "test: assert real non-finite PNG/PDF gap rendering; retire arrow-reorder imitation"
       }
     ],
     "pr": {
