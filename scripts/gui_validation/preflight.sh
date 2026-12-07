@@ -31,8 +31,109 @@ if [[ $# -ne 0 && $# -ne 2 ]]; then
   exit 2
 fi
 
-# 1. Cua permissions
-cua-driver permissions status --json | python3 -I -c '
+# 1. GUI single-controller lock (must check before touching Cua daemon)
+LOCK="$(gui_val_lock_path)"
+if [[ -e "$LOCK" ]]; then
+  OWNER=$(cat "$LOCK/run" 2>/dev/null || echo "owner unknown")
+  echo "FAIL: GUI lock exists ($OWNER). Confirm no GUI run is active before removing: rm -rf '$LOCK'" >&2
+  exit 1
+fi
+
+# 2. Ensure Cua Driver daemon is running (reuse live, start on demand via cua-driver itself)
+run_with_timeout() {
+  local timeout_sec="$1"
+  shift
+  python3 -I - "$timeout_sec" "$@" <<'PY'
+import subprocess, sys
+
+timeout = float(sys.argv[1])
+cmd = sys.argv[2:]
+try:
+    proc = subprocess.run(cmd, timeout=timeout)
+    sys.exit(proc.returncode)
+except subprocess.TimeoutExpired:
+    sys.stderr.write(f"TIMEOUT ({timeout:g}s): {' '.join(cmd)}\n")
+    sys.exit(124)
+PY
+}
+
+ensure_cua_daemon() {
+  if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+    return 0
+  fi
+
+  if ! command -v cua-driver >/dev/null 2>&1; then
+    echo "FAIL: cua-driver CLI not found on PATH" >&2
+    return 1
+  fi
+
+  # Serialize concurrent preflight startups so two agents do not spawn duplicate daemons.
+  local start_lock="$HOME/Library/Caches/spinlab-cua-start.lock"
+  local lock_acquired=false
+  local lock_deadline=$(( SECONDS + 8 ))
+  while (( SECONDS < lock_deadline )); do
+    if mkdir "$start_lock" 2>/dev/null; then
+      print -r -- "$$" > "$start_lock/pid" 2>/dev/null || true
+      lock_acquired=true
+      break
+    fi
+    # Reclaim only if the lock holder process is confirmed dead.
+    local holder_pid=""
+    holder_pid=$(cat "$start_lock/pid" 2>/dev/null || true)
+    if [[ -n "$holder_pid" ]] && ! kill -0 "$holder_pid" 2>/dev/null; then
+      rm -rf "$start_lock" 2>/dev/null || true
+      continue
+    fi
+    if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.25
+  done
+
+  if [[ "$lock_acquired" != true ]]; then
+    if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+      return 0
+    fi
+    echo "FAIL: timed out waiting for Cua startup lock ($start_lock)" >&2
+    return 1
+  fi
+
+  cleanup_start_lock() {
+    rm -rf "$start_lock" 2>/dev/null || true
+  }
+
+  # Double-check after acquiring lock: another preflight may have just started it.
+  if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+    cleanup_start_lock
+    return 0
+  fi
+
+  # Let cua-driver's own startup clear any stale socket/pid; no manual file deletion.
+  nohup cua-driver serve </dev/null >/dev/null 2>&1 &
+
+  local deadline=$(( SECONDS + 8 ))
+  while (( SECONDS < deadline )); do
+    if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
+      cleanup_start_lock
+      return 0
+    fi
+    sleep 0.5
+  done
+
+  cleanup_start_lock
+  echo "FAIL: cua-driver daemon did not become ready within 8s" >&2
+  run_with_timeout 2 cua-driver status >&2 || true
+  return 1
+}
+
+ensure_cua_daemon || exit 1
+
+# 3. Cua permissions (bounded timeout; never auto-modify TCC grants)
+PERMS_JSON=$(run_with_timeout 5 cua-driver permissions status --json) || {
+  echo "FAIL: cua-driver permissions status failed or timed out" >&2
+  exit 1
+}
+print -r -- "$PERMS_JSON" | python3 -I -c '
 import json, sys
 d = json.load(sys.stdin)
 if not d.get("daemon_running", True):
@@ -44,14 +145,6 @@ if not (d.get("accessibility") and d.get("screen_recording")):
     sys.stderr.write(f"FAIL: Cua permissions missing (accessibility={acc}, screen_recording={sr})\n")
     sys.exit(1)
 ' || exit 1
-
-# 2. GUI single-controller lock
-LOCK="$(gui_val_lock_path)"
-if [[ -e "$LOCK" ]]; then
-  OWNER=$(cat "$LOCK/run" 2>/dev/null || echo "owner unknown")
-  echo "FAIL: GUI lock exists ($OWNER). Confirm no GUI run is active before removing: rm -rf '$LOCK'" >&2
-  exit 1
-fi
 
 # 3. Read-only production fingerprint check
 "$HERE/prod_fingerprint.sh" >/dev/null || {
