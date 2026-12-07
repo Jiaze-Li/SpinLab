@@ -185,9 +185,9 @@ struct V250SidecarTests {
         #expect(sidecar2.channels == ["ch2"])
     }
 
-    @Test("sidecar write failure rolls back both data and sidecar")
+    @Test("a later target's commit failure rolls back the already-committed data and sidecar of an earlier target")
     func sidecarWriteFailureRollsBackAllArtifacts() throws {
-        let fixture = try Fixture.make(sampleIDs: ["PN84"])
+        let fixture = try Fixture.make(sampleIDs: ["PN84", "PN85"])
         defer { fixture.cleanup() }
 
         var pending = try fixture.makePending(fileName: "PN84_RT_rollback.dat", contents: "rollback")
@@ -202,15 +202,21 @@ struct V250SidecarTests {
             newProjectName: ""
         )
 
-        let blocker = fixture.workflowDirectory(sampleID: "PN84", category: "RT")
+        // The first target (PN84) commits its data file and sidecar successfully; the
+        // second target (PN85) then fails because a regular file blocks its workflow
+        // directory. The earlier, already-moved artifacts must be removed again.
+        let blocker = fixture.workflowDirectory(sampleID: "PN85", category: "RT")
         try FileManager.default.createDirectory(at: blocker.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("blocker".utf8).write(to: blocker)
 
         let service = InboxArchiveApplyService()
-        do {
+        #expect(throws: (any Error).self) {
             _ = try service.apply(
                 pending: pending,
-                targets: [SpinLabDomain.RouteTarget(sampleId: "PN84", channels: ["file"])],
+                targets: [
+                    SpinLabDomain.RouteTarget(sampleId: "PN84", channels: ["file"]),
+                    SpinLabDomain.RouteTarget(sampleId: "PN85", channels: ["file"])
+                ],
                 libraryIndex: fixture.libraryIndex,
                 libraryStore: fixture.libraryStore,
                 libraryRootURL: fixture.libraryRootURL,
@@ -219,20 +225,18 @@ struct V250SidecarTests {
                     WorkflowDefinition(
                         id: "RT",
                         displayName: "RT",
-                        
                         conditionFields: [WorkflowConditionField(definitionID: "current")]
                     )
                 ]
             )
-            Issue.record("Expected apply to fail when workflow directory path is blocked by a file.")
-        } catch {
-            // Expected failure; rollback is asserted below.
         }
 
-        let destination = fixture.destination(sampleID: "PN84", category: "RT", fileName: pending.fileName)
-        let sidecar = fixture.sidecarDestination(sampleID: "PN84", category: "RT", fileName: pending.fileName)
-        #expect(!FileManager.default.fileExists(atPath: destination.path))
-        #expect(!FileManager.default.fileExists(atPath: sidecar.path))
+        for sampleID in ["PN84", "PN85"] {
+            let destination = fixture.destination(sampleID: sampleID, category: "RT", fileName: pending.fileName)
+            let sidecar = fixture.sidecarDestination(sampleID: sampleID, category: "RT", fileName: pending.fileName)
+            #expect(!FileManager.default.fileExists(atPath: destination.path), "\(sampleID) data file must not survive")
+            #expect(!FileManager.default.fileExists(atPath: sidecar.path), "\(sampleID) sidecar must not survive")
+        }
     }
 
     @Test("sidecar JSON remains decode-stable across write and reload")
