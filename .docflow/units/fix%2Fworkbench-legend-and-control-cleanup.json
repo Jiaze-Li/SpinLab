@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T07:52:52.031Z",
+  "updatedAt": "2026-12-07T08:20:48.897Z",
   "task": {
     "id": "fix/workbench-legend-and-control-cleanup",
     "branch": "fix/workbench-legend-and-control-cleanup",
     "title": "fix/workbench-legend-and-control-cleanup",
     "task": "Development branch: fix/workbench-legend-and-control-cleanup",
     "started": "2026-12-07T15:36:18+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Unify Workbench legend position persistence and remove unused controls",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 305,
-      "state": "open",
+      "state": "closed",
       "title": "fix: unify legend persistence and clean up Workbench controls",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/305",
-      "merged": false,
-      "updatedAt": "2026-12-07T07:52:39Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T08:20:36Z",
+      "closedAt": "2026-12-07T08:20:36Z",
+      "updatedAt": "2026-12-07T08:20:36Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T08:20:36Z",
+    "outcome": "Merged"
   }
 }
