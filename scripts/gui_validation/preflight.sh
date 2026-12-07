@@ -39,36 +39,27 @@ if [[ -e "$LOCK" ]]; then
   exit 1
 fi
 
-# 2. Ensure Cua Driver daemon is running (reuse live, start on demand, recover stale socket/pid)
+# 2. Ensure Cua Driver daemon is running (reuse live, start on demand via cua-driver itself)
+run_with_timeout() {
+  local timeout_sec="$1"
+  shift
+  python3 -I - "$timeout_sec" "$@" <<'PY'
+import subprocess, sys
+
+timeout = float(sys.argv[1])
+cmd = sys.argv[2:]
+try:
+    proc = subprocess.run(cmd, timeout=timeout)
+    sys.exit(proc.returncode)
+except subprocess.TimeoutExpired:
+    sys.stderr.write(f"TIMEOUT ({timeout:g}s): {' '.join(cmd)}\n")
+    sys.exit(124)
+PY
+}
+
 ensure_cua_daemon() {
-  if cua-driver status >/dev/null 2>&1; then
+  if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
     return 0
-  fi
-
-  local cua_proc_pattern='/Applications/CuaDriver\.app/Contents/MacOS/cua-driver|cua-driver serve'
-  local cua_cache_dir="$HOME/Library/Caches/cua-driver"
-
-  wait_for_cua_status() {
-    local max_attempts="$1"
-    local i=0
-    while (( i < max_attempts )); do
-      if cua-driver status >/dev/null 2>&1; then
-        return 0
-      fi
-      sleep 0.5
-      (( i++ ))
-    done
-    return 1
-  }
-
-  # Never kill an already-running daemon; wait boundedly for it to answer.
-  if pgrep -f "$cua_proc_pattern" >/dev/null 2>&1; then
-    if wait_for_cua_status 10; then
-      return 0
-    fi
-    echo "FAIL: cua-driver process is running but did not respond to status within 5s" >&2
-    cua-driver status >&2 || true
-    return 1
   fi
 
   if ! command -v cua-driver >/dev/null 2>&1; then
@@ -76,48 +67,30 @@ ensure_cua_daemon() {
     return 1
   fi
 
-  # First attempt: let cua-driver's own startup clear any stale socket.
+  # Let cua-driver's own startup clear any stale socket/pid; no manual file deletion.
   nohup cua-driver serve </dev/null >/dev/null 2>&1 &
-  if wait_for_cua_status 16; then
-    return 0
-  fi
 
-  # Second attempt: only if no live cua-driver process and no GUI lock exist,
-  # remove stale socket/pid/lock files and retry once.
-  if [[ -e "$LOCK" ]]; then
-    echo "FAIL: GUI lock appeared during Cua recovery; aborting" >&2
-    return 1
-  fi
-  if pgrep -f "$cua_proc_pattern" >/dev/null 2>&1; then
-    echo "FAIL: cua-driver started but failed to become ready within 8s" >&2
-    cua-driver status >&2 || true
-    return 1
-  fi
-
-  local stale_found=false
-  for f in "$cua_cache_dir/cua-driver.sock" "$cua_cache_dir/cua-driver.pid" "$cua_cache_dir/cua-driver.sock.lock"; do
-    if [[ -e "$f" || -S "$f" ]]; then
-      stale_found=true
-      rm -f "$f"
-    fi
-  done
-
-  if [[ "$stale_found" == true ]]; then
-    nohup cua-driver serve </dev/null >/dev/null 2>&1 &
-    if wait_for_cua_status 16; then
+  local deadline=$(( SECONDS + 8 ))
+  while (( SECONDS < deadline )); do
+    if run_with_timeout 2 cua-driver status >/dev/null 2>&1; then
       return 0
     fi
-  fi
+    sleep 0.5
+  done
 
-  echo "FAIL: cua-driver daemon failed to start or recover within timeout" >&2
-  cua-driver status >&2 || true
+  echo "FAIL: cua-driver daemon did not become ready within 8s" >&2
+  run_with_timeout 2 cua-driver status >&2 || true
   return 1
 }
 
 ensure_cua_daemon || exit 1
 
-# 3. Cua permissions (never auto-modify TCC grants)
-cua-driver permissions status --json | python3 -I -c '
+# 3. Cua permissions (bounded timeout; never auto-modify TCC grants)
+PERMS_JSON=$(run_with_timeout 5 cua-driver permissions status --json) || {
+  echo "FAIL: cua-driver permissions status failed or timed out" >&2
+  exit 1
+}
+print -r -- "$PERMS_JSON" | python3 -I -c '
 import json, sys
 d = json.load(sys.stdin)
 if not d.get("daemon_running", True):
