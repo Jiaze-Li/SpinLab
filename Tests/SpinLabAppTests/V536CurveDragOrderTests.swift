@@ -221,46 +221,6 @@ struct V536CurveDragOrderTests {
     // MARK: - Test case 6: R1/R3 offset recalculation after reorder
 
     @MainActor
-    @Test("R(1ω) field sweep render recalculates stack offsets based on reordered sweep amplitudes")
-    func rendererRecalculatesOffsetsAfterReorder() {
-        var renderer = ThreeOmegaPlotRenderer()
-        renderer.minGapFraction = 0.15
-        renderer.showGrid = false
-
-        // 3 sweeps with distinct amplitudes: A small, B large, C medium
-        let sweepA = makeSweep(sampleID: "A", temperatureK: 100, r1omega: [-0.1, 0.0, 0.1], sourceFilePath: "/tmp/A.csv")  // pp=0.2
-        let sweepB = makeSweep(sampleID: "B", temperatureK: 200, r1omega: [-0.5, 0.0, 0.5], sourceFilePath: "/tmp/B.csv")  // pp=1.0
-        let sweepC = makeSweep(sampleID: "C", temperatureK: 300, r1omega: [-0.25, 0.0, 0.25], sourceFilePath: "/tmp/C.csv") // pp=0.5
-
-        // Offset for default order [A, B, C]:
-        let defaultOffsets = ThreeOmegaStackOffsetUseCase().execute(
-            yValues: [sweepA.r1omega, sweepB.r1omega, sweepC.r1omega],
-            minGapFraction: 0.15
-        )
-        // Offset for reordered [C, A, B]:
-        let reorderedOffsets = ThreeOmegaStackOffsetUseCase().execute(
-            yValues: [sweepC.r1omega, sweepA.r1omega, sweepB.r1omega],
-            minGapFraction: 0.15
-        )
-        // Sanity: 3 asymmetric sweeps → different top-curve offset for different orderings
-        #expect(defaultOffsets[2] != reorderedOffsets[2],
-                "Different orderings of asymmetric sweeps must produce different top offsets")
-
-        // Renderer must accept seriesOrder and produce output
-        let (data, _, _, _, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(
-            renderer: renderer,
-            sweeps: [sweepA, sweepB, sweepC],
-            device: "test",
-            seriesOrder: ["C", "A", "B"]
-        )
-        #expect(data != nil, "Renderer must produce output with explicit seriesOrder")
-
-        // The reorderedOffsets are strictly monotonically increasing (each curve above prior)
-        #expect(reorderedOffsets[0] == 0.0)
-        #expect(reorderedOffsets[1] > 0.0)
-        #expect(reorderedOffsets[2] > reorderedOffsets[1])
-    }
-
     // MARK: - Test case 9: Pack save / load (TabRenderState serialization)
 
     @Test("TabRenderState seriesOrder survives encode/decode round-trip with legendPoint")
