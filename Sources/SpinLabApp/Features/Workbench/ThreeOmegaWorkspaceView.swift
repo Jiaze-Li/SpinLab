@@ -64,17 +64,13 @@ private struct ThreeOmegaActionBarTabPicker: View {
     @Environment(SpinLabAppState.self) private var appState
 
     var body: some View {
-        @Bindable var store = appState.workbench.threeOmegaWorkspace
+        let store = appState.workbench.threeOmegaWorkspace
 
-        WorkbenchPlotTabPicker(
-            activeTab: $store.tabs.activeTab,
+        WorkbenchWorkflowTabPicker(
+            manager: store.tabs,
             tabs: ThreeOmegaWorkbenchTab.visibleTabs,
             tabLabel: { $0.rawValue },
-            onChange: { oldValue, newValue in
-                print("[PERF][tabs] activeTab changed old=\(oldValue) new=\(newValue)")
-                store.rerenderForStyleChange()
-                appState.scheduleInteractionSnapshotFlush(source: "threeOmegaTabSwitch")
-            }
+            rerender: { store.rerenderForStyleChange() }
         )
     }
 }

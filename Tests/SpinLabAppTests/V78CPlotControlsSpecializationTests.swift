@@ -38,11 +38,16 @@ struct V78CSharedPlotControlsTests {
                 "AxisRangeFieldRow must build its min/max fields via the shared leaf, which rejects invalid bounds")
     }
 
-    @Test("XYRotationWorkspaceView.swift flushes interaction snapshot after control changes")
-    func xyFlushesInteractionSnapshot() throws {
-        let source = try loadWorkbenchSource("XYRotationWorkspaceView.swift")
-        #expect(source.contains("scheduleInteractionSnapshotFlush(source:"),
-                "XY must flush the interaction snapshot after control changes so overrides persist promptly — the codebase migrated from the immediate flushInteractionSnapshotNow() call to the debounced scheduleInteractionSnapshotFlush(source:), consistent with the other workflow views")
+    /// SwiftUI view wiring has no behaviour-test seam; capture/restore itself is covered by
+    /// `WorkbenchActiveTabPersistenceTests`.
+    @Test("Multi-tab workflow views select tabs through the shared remembering picker", arguments: [
+        "IVWorkspaceView.swift", "XYRotationWorkspaceView.swift", "ThreeOmegaWorkspaceView.swift"
+    ])
+    func multiTabViewsUseSharedTabPicker(filename: String) throws {
+        let source = try loadWorkbenchSource(filename)
+        #expect(source.contains("WorkbenchWorkflowTabPicker("))
+        #expect(!source.contains("WorkbenchPlotTabPicker("),
+                "a view that mounts the raw picker would skip the shared save request")
     }
 
     @Test("IVWorkspaceStore.swift renders through TabRenderManager buildPipelineInput")

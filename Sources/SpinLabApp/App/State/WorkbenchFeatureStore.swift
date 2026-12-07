@@ -383,12 +383,19 @@ final class WorkbenchFeatureStore {
         xyRotationSeriesRenderMode: SeriesRenderMode? = nil,
         rtSeriesRenderMode: SeriesRenderMode? = nil,
         workbenchPlotDefaults: [String: String]? = nil,
-        workbenchChartStyleOverrides: [String: String]? = nil
+        workbenchChartStyleOverrides: [String: String]? = nil,
+        workbenchActiveTabs: [String: String]? = nil
     ) {
         if WorkbenchPerformanceDiagnostics.isEnabled { print("[PERF][snapshot] restoreInteraction start") }
         defer {
             if WorkbenchPerformanceDiagnostics.isEnabled { print("[PERF][snapshot] restoreInteraction end") }
         }
+        // Active tabs. The legacy XY field only applies while the snapshot has no XY entry.
+        ivWorkspace.tabs.restoreActiveTab(persistedID: workbenchActiveTabs?[WorkflowKey.iv.rawValue])
+        threeOmegaWorkspace.tabs.restoreActiveTab(persistedID: workbenchActiveTabs?[WorkflowKey.threeOmega.rawValue])
+        xyRotationWorkspace.tabs.restoreActiveTab(
+            persistedID: workbenchActiveTabs?[WorkflowKey.xyRotation.rawValue] ?? xyRotationActiveTab
+        )
         if let selectedArchivedRecordID,
            archivedRecords.contains(where: { $0.id == selectedArchivedRecordID }) {
             self.selectedArchivedRecordID = selectedArchivedRecordID
@@ -418,9 +425,6 @@ final class WorkbenchFeatureStore {
         // XY Rotation
         if let offsets = xyRotationPhiOffsets, !offsets.isEmpty {
             xyRotationWorkspace.phiOffsetOverrides = offsets
-        }
-        if let tabRaw = xyRotationActiveTab, let tab = XYRotationWorkbenchTab(rawValue: tabRaw) {
-            xyRotationWorkspace.tabs.activeTab = tab
         }
         if let t = xyRotationTitleTemplate { xyRotationWorkspace.titleTemplate = t }
         if let v = xyRotationMinGapFraction {
@@ -487,6 +491,12 @@ final class WorkbenchFeatureStore {
     func captureInteraction(into snapshot: inout SpinLabInteractionSnapshot) {
         snapshot.selectedArchivedRecordID = selectedArchivedRecordID
         snapshot.workbenchResultDraft = workbenchResultDraft
+        // AHE and RT have a single tab, so there is nothing to remember for them.
+        snapshot.workbenchActiveTabs = [
+            WorkflowKey.iv.rawValue: ivWorkspace.tabs.persistedActiveTabID,
+            WorkflowKey.threeOmega.rawValue: threeOmegaWorkspace.tabs.persistedActiveTabID,
+            WorkflowKey.xyRotation.rawValue: xyRotationWorkspace.tabs.persistedActiveTabID
+        ]
         let geo = threeOmegaWorkspace.geometry
         snapshot.threeOmegaGeometryLxx = geo.lxx > 0 ? geo.lxx : nil
         snapshot.threeOmegaGeometryLxy = geo.lxy > 0 ? geo.lxy : nil
@@ -513,7 +523,7 @@ final class WorkbenchFeatureStore {
         // XY Rotation
         snapshot.xyRotationPhiOffsets = xyRotationWorkspace.phiOffsetOverrides.isEmpty
             ? nil : xyRotationWorkspace.phiOffsetOverrides
-        snapshot.xyRotationActiveTab = xyRotationWorkspace.tabs.activeTab.rawValue
+        snapshot.xyRotationActiveTab = nil   // decode-only; see workbenchActiveTabs
         snapshot.xyRotationTitleTemplate = xyRotationWorkspace.titleTemplate
         snapshot.xyRotationStackOffset = nil   // decode-only marker; never written
         snapshot.xyRotationMinGapFraction = xyRotationWorkspace.minGapFraction

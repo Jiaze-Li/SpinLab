@@ -37,16 +37,13 @@ private struct IVActionBarTabPicker: View {
     @Environment(SpinLabAppState.self) private var appState
 
     var body: some View {
-        @Bindable var store = appState.workbench.ivWorkspace
+        let store = appState.workbench.ivWorkspace
 
-        WorkbenchPlotTabPicker(
-            activeTab: $store.tabs.activeTab,
+        WorkbenchWorkflowTabPicker(
+            manager: store.tabs,
             tabs: IVWorkbenchTab.allCases,
             tabLabel: { $0.displayName },
-            onChange: { _, _ in
-                // Active tab is per-session render state, not a snapshot field — no flush.
-                store.rerenderForStyleChange()
-            }
+            rerender: { store.rerenderForStyleChange() }
         )
     }
 }
