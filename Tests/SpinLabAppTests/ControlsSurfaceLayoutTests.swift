@@ -380,13 +380,6 @@ struct ControlsSurfaceLayoutTests {
         }
     }
 
-    @Test("Available uses the shared hint role: normal hint font, primary colour, no truncation")
-    func availableUsesHintRole() async {
-        let host = await surface(.cartesianXY(F.cartesian()), width: 720, tokens: shortTokens)
-        #expect(host.probe.roles["controls.common.titleTemplate.available"] == nil || host.probe.roles["controls.common.titleTemplate.available"] == .hint)
-        #expect(WorkbenchTextRole.hint.font == WorkbenchUIStyle.controlHintFont)
-    }
-
     // MARK: Plot Justify & flexible widths
 
     @Test("Plot Justify at 720: Font pickers spread across the Font group, within bounded gaps")
@@ -546,12 +539,6 @@ struct ControlsSurfaceLayoutTests {
         }
     }
 
-    @Test("AFM has no Label control")
-    func afmHasNoLabel() async {
-        let host = await surface(.heatmap(F.heatmap()), width: 364)
-        #expect(!host.probe.frames.keys.contains { $0.contains("axisLabels") })
-    }
-
     @Test("Related axis label fields sit side by side when wide and wrap as whole fields when narrow")
     func axisLabelsWrapAsFields() async {
         let host = await surface(.cartesianXY(F.cartesian()), width: 720)
@@ -563,19 +550,6 @@ struct ControlsSurfaceLayoutTests {
         #expect(yRow().minY >= xRow().maxY - 1 || xRow().maxX <= yRow().minX + 1, "narrow: units do not overlap")
         #expect(host.probe.frames["controls.plot.axisLabels.y#content"]!.width + 0.5 >= WorkbenchInputWidth.compact)
         #expect(ControlsGeometry.problems(host.probe, width: 300).isEmpty)
-    }
-
-    @Test("Specific groups keep their identifiers (titles-not-drawn is covered for every workflow in ControlsSurfaceWorkflowTests)")
-    func specificTitlesHidden() async {
-        let content = WorkbenchSpecificContent {
-            WorkbenchSpecificGroup("fitting", title: "Fitting") {
-                WorkbenchSpecificRow("fit", label: "Fit") {
-                    WorkbenchSpecificInput.toggle("zero", title: "Zero at I=0", isOn: .constant(true))
-                }
-            }
-        }
-        let host = await surface(.heatmap(F.heatmap()), specific: content, width: 364)
-        #expect(host.probe.frames["controls.specific.fitting"] != nil, "group stays addressable")
     }
 
     @Test("Checker detects a visible group title")

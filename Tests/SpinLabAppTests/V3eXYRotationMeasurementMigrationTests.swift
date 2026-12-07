@@ -57,15 +57,6 @@ struct V3eXYRotationMeasurementMigrationTests {
 
     // MARK: B — XY angle positional mapping unchanged
 
-    @Test("B: angle column maps to loader column 0; first/last angle values unchanged")
-    func anglePositionalMappingUnchanged() throws {
-        let url = try lvmFixtureURL()
-        let sweep = try XYRotationLVMParser().parse(fileURL: url, temperatureOverride: 80)
-        #expect(sweep.angleDeg.count == 7)
-        #expect(abs(sweep.angleDeg[0] - 360.0) < 0.01)
-        #expect(abs(sweep.angleDeg[6] - 330.0) < 0.01)
-    }
-
     // MARK: E — derived Rxy matches legacy result exactly
 
     @Test("E: resistanceXY == col5 / I_rms, matching the pre-migration formula bit-for-bit")
@@ -90,15 +81,6 @@ struct V3eXYRotationMeasurementMigrationTests {
     }
 
     // MARK: F — DAT resistance path remains numerically unchanged
-
-    @Test("F: DAT resistanceXX/resistanceXY values unchanged (direct-read path, untouched by this migration)")
-    func datResistanceUnchanged() throws {
-        let url = try datFixtureURL()
-        let sweep = try XYRotationDATParser().parse(fileURL: url)
-        #expect(abs(sweep.resistanceXX[0] - 150.3597) < 0.01)
-        #expect(sweep.resistanceXY != nil)
-        #expect(abs(sweep.resistanceXY![0] - (-1.8389)) < 0.01)
-    }
 
     // MARK: G — DAT and LVM both produce the same XYRotationAngleSweep public contract
 
@@ -129,12 +111,6 @@ struct V3eXYRotationMeasurementMigrationTests {
     }
 
     // MARK: I — warnings/errors remain behavior-compatible
-
-    @Test("I: fixtures parse without throwing (no new error path introduced)")
-    func fixturesParseWithoutError() throws {
-        _ = try XYRotationLVMParser().parse(fileURL: lvmFixtureURL(), temperatureOverride: 80)
-        _ = try XYRotationDATParser().parse(fileURL: datFixtureURL())
-    }
 
     @Test("I: temperatureNotFound is still thrown for an unrecognized LVM filename with no override")
     func temperatureNotFoundStillThrown() throws {

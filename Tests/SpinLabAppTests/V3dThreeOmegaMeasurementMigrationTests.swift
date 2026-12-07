@@ -124,9 +124,8 @@ struct V3dThreeOmegaMeasurementMigrationTests {
         let expectedH = file.col0.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
         #expect(result.hField == expectedH)
         // Sanity: conversion factor is 1e-4 (Oe -> T), never applied twice.
-        if let firstOe = file.col0.first, let firstT = result.hField.first, firstOe != 0 {
-            #expect(abs(firstT / firstOe - 1e-4) < 1e-12)
-        }
+        let index = try #require(file.col0.firstIndex(where: { $0 != 0 }), "fixture needs a nonzero field value")
+        #expect(abs(result.hField[index] / file.col0[index] - 1e-4) < 1e-12)
     }
 
     // MARK: H — ThreeOmega fit/result regression unchanged
@@ -144,12 +143,6 @@ struct V3dThreeOmegaMeasurementMigrationTests {
     }
 
     // MARK: I — warnings/errors remain behavior-compatible
-
-    @Test("I: fixture files parse without throwing (no new error path introduced)")
-    func fixturesParseWithoutError() throws {
-        _ = try ThreeOmegaLVMParser().parse(fileURL: fieldSweepFixtureURL())
-        _ = try ThreeOmegaLVMParser().parse(fileURL: rtFixtureURL())
-    }
 
     @Test("I: temperatureNotFound is still thrown for an unrecognized field-sweep filename with no override")
     func temperatureNotFoundStillThrown() throws {

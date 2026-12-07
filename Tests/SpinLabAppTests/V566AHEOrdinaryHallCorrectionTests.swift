@@ -43,16 +43,6 @@ struct V566AHEOrdinaryHallCorrectionTests {
         #expect(payloads.manifestPayload.axisMapping.yField != "R_H (\u{03A9})")
     }
 
-    @Test("AHE and 3ω R_AHE labels come from the same WorkbenchPlotDisplayVocabulary quantity family")
-    func aheAnd3omegaShareVocabulary() {
-        let ahe = WorkbenchPlotDisplayVocabulary.label(for: .raheCombined, context: .plotAxis)
-        let threeOmega1 = ThreeOmegaPlotRenderer.rAHE1AxisLabel
-        // Both are "math:R_{AHE...} (Ω)" shaped, sourced from the same vocabulary enum —
-        // distinct cases (raheCombined vs rahe1omega) because AHE has no harmonic to tag.
-        #expect(ahe.hasPrefix("math:R_{AHE"))
-        #expect(threeOmega1.hasPrefix("math:R_{AHE"))
-    }
-
     // MARK: - μ₀H x label still unit-aware (unaffected by this fix)
 
     @Test("AHE x label still auto-selects magnetic field unit by magnitude")

@@ -5,17 +5,6 @@ import Testing
 @Suite("V5.1.11 Extract AHE Metrics UseCase")
 struct V5111ExtractAHEMetricsUseCaseTests {
 
-    private func makeAHESeries(
-        sampleKey: String,
-        hMax: Double = 1.0,
-        amplitude: Double = 0.5,
-        yOffset: Double = 0.0
-    ) -> WorkbenchPlotSeries {
-        let xs = [hMax, hMax * 0.5, 0.0, -hMax * 0.5, -hMax, -hMax * 0.5, 0.0, hMax * 0.5, hMax]
-        let ys = xs.map { ($0 >= 0 ? amplitude : -amplitude) + yOffset }
-        return WorkbenchPlotSeries(label: "\(sampleKey) | ch1", x: xs, y: ys, sampleID: sampleKey)
-    }
-
     @Test("parseSampleKey trims the first label segment")
     func parseSampleKeyTrimsFirstSegment() {
         #expect(ExtractAHEMetricsUseCase.parseSampleKey(from: "  SK-A  | ch1") == "SK-A")

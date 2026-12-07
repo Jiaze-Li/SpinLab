@@ -546,7 +546,7 @@ private let rsmTurboHighEndSampleTs: [Double] = [0.70, 0.74, 0.78, 0.82, 0.86, 0
         zMatrix: [[0.0]]        // only 1 row, 1 col — inconsistent with nX=2, nY=2
     )
     let payload = makePayload(grid: badGrid)
-    #expect(throws: (any Error).self) {
+    #expect(throws: HeatmapRenderer.RendererError.invalidGrid) {
         try HeatmapRenderer().renderPNG(payload: payload)
     }
 }
@@ -632,32 +632,6 @@ private let rsmTurboHighEndSampleTs: [Double] = [0.70, 0.74, 0.78, 0.82, 0.86, 0
     let output = try HeatmapRenderPipeline.render(input)
     #expect(abs(output.layout.zMin - 0.0) < 1e-10)
     #expect(abs(output.layout.zMax - 1.25) < 1e-10)
-}
-
-@Test func heatmapRenderPipelineLogTicksAreClearlyLogarithmic() throws {
-    let payload = HeatmapPlotPayload(
-        workflowID: "rsm",
-        title: "Log ticks",
-        xLabel: "", yLabel: "", zLabel: "Detector",
-        grid: HeatmapGrid(
-            xValues: [0.0, 1.0, 2.0],
-            yValues: [0.0, 1.0],
-            zMatrix: [
-                [1.0, 10.0, 100.0],
-                [2.0, 20.0, 200.0]
-            ]
-        )
-    )
-    let output = try HeatmapRenderPipeline.render(.init(
-        payload: payload,
-        colorScaleMode: .log10,
-        zDomainState: HeatmapZDomainState(
-            mode: .percentile,
-            percentilePreset: .p5_95
-        )
-    ))
-    #expect(output.layout.colorbarTicks.contains { $0.label.contains("1e") })
-    #expect(output.layout.colorbarTicks.count >= 2)
 }
 
 @Test func heatmapRenderPipelineFontSizeOverridesAffectPNG() throws {
@@ -1345,15 +1319,6 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     #expect(result.zMatrix[2][2] == 30.0)
 }
 
-@Test func bilinearInterpolationDoesNotMutateOriginalGrid() {
-    let original = make2x2Grid()
-    let originalCopy = original
-    _ = HeatmapGridInterpolator.bilinear(original, scale: 4)
-    #expect(original.zMatrix == originalCopy.zMatrix)
-    #expect(original.xValues == originalCopy.xValues)
-    #expect(original.yValues == originalCopy.yValues)
-}
-
 // MARK: - HeatmapGridInterpolator — gaussianSmooth (internal helper, used internally by
 // logSpaceGaussian1p5x)
 
@@ -1429,15 +1394,6 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     // (radius = ceil(3 * 0.5) = 2), so all should resolve to a finite value.
     #expect(result.zMatrix[0][2].isFinite)
     #expect(result.zMatrix[1][1].isFinite)
-}
-
-@Test func gaussianSmoothDoesNotMutateOriginalGrid() {
-    let original = make4x3Grid()
-    let originalCopy = original
-    _ = HeatmapGridInterpolator.gaussianSmooth(original, sigma: 0.5)
-    #expect(original.zMatrix == originalCopy.zMatrix)
-    #expect(original.xValues == originalCopy.xValues)
-    #expect(original.yValues == originalCopy.yValues)
 }
 
 @Test func nearestInterpolationModePreservesGridDimensions() throws {

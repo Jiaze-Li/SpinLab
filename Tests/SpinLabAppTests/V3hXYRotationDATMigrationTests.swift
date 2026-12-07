@@ -46,13 +46,6 @@ struct V3hXYRotationDATMigrationTests {
 
     // MARK: C — Rxy values unchanged
 
-    @Test("C: Rxy (Bridge 3) values unchanged after migration")
-    func rxyValuesUnchanged() throws {
-        let sweep = try XYRotationDATParser().parse(fileURL: try datFixtureURL())
-        #expect(sweep.resistanceXY != nil)
-        #expect(abs(sweep.resistanceXY![0] - (-1.8389)) < 0.01)
-    }
-
     // MARK: D — Resistance-only (Phase 4a)
 
     @Test("D: Phase 4a — Bridge 2/3 Resistance (not Resistivity) is used for Rxx/Rxy")

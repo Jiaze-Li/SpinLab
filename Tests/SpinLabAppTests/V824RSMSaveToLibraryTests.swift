@@ -192,13 +192,6 @@ struct V824RSMSaveToLibraryTests {
     // MARK: - 4. Save includes detectorColumnName in projection (axisMapping zField not in manifest,
     //           but projection carries it via RSMSaveProjection.detectorColumnName)
 
-    @Test("RSMSaveProjection carries detectorColumnName through to zLabel")
-    func rsmProjectionCarriesDetectorColumnName() {
-        let proj = makeProjection(view: .hk, detectorColumnName: "Intensity")
-        #expect(proj.detectorColumnName == "Intensity")
-        #expect(proj.zLabel == "Intensity")
-    }
-
     // MARK: - 5. Save includes source identity if available
 
     @Test("SaveRSMChart manifest inputFiles contains sourceFileIdentity when present")

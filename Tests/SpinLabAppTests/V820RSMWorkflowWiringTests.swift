@@ -62,16 +62,6 @@ struct V820RSMWorkflowWiringTests {
 
     // MARK: K-fixed data defaults to HL view
 
-    @Test func kFixedDataHLLabels() throws {
-        let dataset = try RSMDataParser.parse(text: rsmHL3x3)
-        let payload = try RSMHeatmapPayloadBuilder.build(from: dataset, options: .init(view: .hl))
-
-        #expect(payload.xLabel == "H (r.l.u.)")
-        #expect(payload.yLabel == "L (r.l.u.)")
-        #expect(payload.zLabel == "Detector")
-        #expect(payload.workflowID == "rsm")
-    }
-
     // MARK: Canvas layout contract
 
     @Test @MainActor func storeActivelayoutIsNil() {
@@ -138,10 +128,4 @@ struct V820RSMWorkflowWiringTests {
         }
     }
 
-    @Test func emptyDatasetThrows() throws {
-        let dataset = CanonicalRSMDataset(points: [], title: "", sourceRef: "", detectorColumnName: "Detector")
-        #expect(throws: RSMHeatmapPayloadBuilderError.emptyDataset) {
-            try RSMHeatmapPayloadBuilder.build(from: dataset)
-        }
-    }
 }

@@ -136,14 +136,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
         )
     }
 
-    func testAlignSeriesOrderPreservesKnownIDsAndAppendsNewIDs() throws {
-        let align = try extractFunction("alignSeriesOrder", from: try workspaceSource)
-
-        XCTAssertTrue(align.contains("for id in old where currentSet.contains(id) && seen.insert(id).inserted"))
-        XCTAssertTrue(align.contains("for id in defaultIDs where !keptSet.contains(id)"))
-        XCTAssertTrue(align.contains("return result == defaultIDs ? nil : result"))
-    }
-
     func testUpdateRAHEMethodDoesNotMutateScalingV3Method() throws {
         // Architecture change: the action-bar/tab-picker split introduced dedicated
         // per-tab method state for the "vs Device" tabs (`rahe1omegaVsDeviceMethod`,

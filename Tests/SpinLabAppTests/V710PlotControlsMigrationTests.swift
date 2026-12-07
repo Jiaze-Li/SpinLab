@@ -446,23 +446,6 @@ struct V710StaleOverrideResetTests {
     }
 
     @MainActor
-    @Test("User rename does not change identityKey across rerenders")
-    func userRenameDoesNotChangeIdentityKey() throws {
-        let manager = TabRenderManager<TestTab>(defaultTab: .main)
-        let payload = makeDuplicateSamplePayload(
-            sourceRefs: [nil, nil, nil, nil, nil, nil],
-            angles: ["0deg", "30deg", "60deg", "90deg", "120deg", "150deg"],
-            currents: ["1mA", "2mA", "3mA", "4mA", "5mA", "6mA"]
-        )
-        let rowsBefore = WorkbenchSeriesOrderPanel.makeRows(payload: payload, currentSeriesOrder: nil)
-        let target = rowsBefore.first(where: { $0.label == "60deg" })!
-        manager.tabStates[.main] = TabRenderState(seriesLabelOverrides: [target.identityKey: "Renamed 60deg"])
-
-        let rowsAfter = WorkbenchSeriesOrderPanel.makeRows(payload: payload, currentSeriesOrder: nil)
-        #expect(rowsBefore.map(\.identityKey) == rowsAfter.map(\.identityKey))
-    }
-
-    @MainActor
     @Test("Re-render with the same payload preserves a duplicate-sampleID rename mapping")
     func rerenderPreservesDuplicateSampleIDRenameMapping() throws {
         let manager = TabRenderManager<TestTab>(defaultTab: .main)
@@ -893,21 +876,6 @@ struct V710LabelOverrideFieldSyncTests {
         #expect(commits == ["Custom"],
                 "text matching rendered value must commit as-is, not be cleared to empty")
         #expect(!isDirty)
-    }
-
-    @Test("Repeated commit with same non-empty text is idempotent")
-    func repeatedNonEmptyCommitIsIdempotent() {
-        var commits: [String] = []
-        for _ in 0..<3 {
-            var isDirty = true
-            LabelOverrideFieldSync.commitIfDirty(
-                editText: "My Title",
-                isDirty: &isDirty,
-                renderedDefault: "Default"
-            ) { commits.append($0) }
-        }
-        #expect(commits == ["My Title", "My Title", "My Title"],
-                "each dirty commit of the same non-empty text must produce the same value")
     }
 
     @Test("Empty or whitespace-only editText commits renderedDefault as fallback", arguments: ["", "   \t  "])

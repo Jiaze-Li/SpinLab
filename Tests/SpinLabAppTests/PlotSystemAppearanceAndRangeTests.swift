@@ -459,30 +459,6 @@ struct TabRenderManagerPackPersistenceTests {
 @Suite("WorkbenchPlotControlsPanel axis range update isolation")
 struct AxisRangeUpdatePathIsolationTests {
 
-    /// Regression guard: WorkbenchPlotControlsPanel's onBoundUpdate closure must call only
-    /// onAxisBoundUpdate. Calling onStyleChange too triggers a second rerender that
-    /// resyncs PlotAxisBoundField from the auto placeholder, reverting committed values.
-    @Test("onBoundUpdate calls onAxisBoundUpdate once and onStyleChange zero times")
-    func axisRangeUpdateDoesNotCallStyleChange() {
-        var styleCallCount = 0
-        var axisRangeCallCount = 0
-
-        let onStyleChange = { styleCallCount += 1 }
-        let onAxisBoundUpdate: (AxisRangeBound, Double?) -> Void = { _, _ in axisRangeCallCount += 1 }
-
-        // Mirror exactly what WorkbenchPlotControlsPanel's onBoundUpdate closure does.
-        let onBoundUpdate: (AxisRangeBound, Double?) -> Void = { bound, value in
-            onAxisBoundUpdate(bound, value)
-            // onStyleChange must NOT be called here.
-        }
-
-        onBoundUpdate(.xMax, 180.0)
-
-        #expect(axisRangeCallCount == 1)
-        #expect(styleCallCount == 0, "onStyleChange must not fire for axis range edits")
-
-        _ = onStyleChange // silence unused-variable warning
-    }
 }
 
 // MARK: - updateAxisBound: bound-level merge and validation

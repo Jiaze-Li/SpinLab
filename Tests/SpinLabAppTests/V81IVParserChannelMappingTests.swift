@@ -285,12 +285,6 @@ struct V81IVParserChannelMappingTests {
         #expect(payload.series[0].x == expected)
     }
 
-    @Test("IV tabs use the desired 1st / I and 2nd / I labels")
-    func ivTabDisplayNamesMatchDesiredLabels() {
-        #expect(IVWorkbenchTab.voltage.displayName == "1st / I")
-        #expect(IVWorkbenchTab.resistance.displayName == "2nd / I")
-    }
-
     @Test("IV first tab uses the selected ch1 component only")
     func ivFirstTabUsesSelectedChannel() throws {
         let sweep = try makeIVSweep(

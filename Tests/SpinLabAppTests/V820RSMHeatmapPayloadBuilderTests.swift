@@ -94,8 +94,11 @@ struct RSMDataParserTests {
 
     @Test func missingHKLThrows() {
         let noHKL = "X Y Z Value\n1.0 2.0 3.0 4.0"
-        #expect(throws: (any Error).self) {
+        #expect {
             try RSMDataParser.parse(text: noHKL)
+        } throws: { error in
+            guard case .missingRequiredColumns? = error as? RSMDataParser.ParseError else { return false }
+            return true
         }
     }
 }
