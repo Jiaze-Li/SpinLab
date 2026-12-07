@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T08:04:13.990Z",
+  "updatedAt": "2026-12-07T08:10:37.272Z",
   "task": {
     "id": "chore/cua-driver-preflight-recovery",
     "branch": "chore/cua-driver-preflight-recovery",
@@ -8,15 +8,26 @@
     "task": "Development branch: chore/cua-driver-preflight-recovery",
     "started": "2026-12-07T16:03:45+08:00",
     "status": "In progress",
-    "current": "Add on-demand Cua Driver startup and stale-socket recovery to GUI preflight",
+    "current": "Enforce real per-command timeouts and remove manual socket cleanup in GUI preflight",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T16:10:09+08:00",
+        "text": "Add on-demand Cua Driver startup and stale-socket recovery to GUI preflight"
+      }
+    ],
     "commits": [
       {
         "sha": "5f9e81172102079d78a611a5730d2aee1d8a236f",
         "branch": "chore/cua-driver-preflight-recovery",
         "timestamp": "2026-12-07T16:03:45+08:00",
         "message": "Add on-demand Cua Driver startup and stale-socket recovery to GUI preflight"
+      },
+      {
+        "sha": "2ee9f621fe1b609bd1b8450966db79f48f3d2e21",
+        "branch": "chore/cua-driver-preflight-recovery",
+        "timestamp": "2026-12-07T16:10:09+08:00",
+        "message": "Enforce real per-command timeouts and remove manual socket cleanup in GUI preflight"
       }
     ],
     "pr": {
