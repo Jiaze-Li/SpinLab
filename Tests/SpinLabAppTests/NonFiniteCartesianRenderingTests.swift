@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
 import Testing
+import AppKit
+import PDFKit
 @testable import SpinLabApp
 
 /// Regression coverage for safe Cartesian rendering and hit-testing of non-finite
@@ -206,22 +208,28 @@ struct NonFiniteCartesianRenderingTests {
 
     // MARK: - PNG/PDF parity
 
-    @Test("PNG and PDF exports both draw non-finite points via the same skip/gap behavior")
+    @Test("PNG and PDF exports both render a gap at the non-finite point")
     func pngAndPdfExportShareNonFiniteHandling() throws {
-        let series = WorkbenchPlotSeries(
-            label: "S1", x: [0, 1, .nan, 3], y: [0, 1, .nan, 3],
-            renderMode: .lineAndScatter
-        )
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [series]
-        )
+        func payload(x: [Double], y: [Double]) -> WorkbenchPlotPayload {
+            WorkbenchPlotPayload(
+                workflowID: "test", workflowDisplayName: "test", title: "",
+                axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
+                series: [WorkbenchPlotSeries(label: "S1", x: x, y: y, renderMode: .lineAndScatter)]
+            )
+        }
+        let gapped = payload(x: [0, 1, .nan, 3], y: [0, 1, .nan, 3])
+        // Same finite points without the invalid one: the line bridges 1→3 instead of leaving a gap.
+        let bridged = payload(x: [0, 1, 3], y: [0, 1, 3])
         let renderer = WorkbenchChartRenderer()
-        let png = try renderer.renderPNG(payload: payload)
-        let pdf = try renderer.renderPDF(payload: payload)
 
-        #expect(!png.isEmpty)
-        #expect(!pdf.isEmpty)
+        let png = try renderer.renderPNG(payload: gapped)
+        let rep = try #require(NSBitmapImageRep(data: png))
+        #expect(rep.pixelsWide > 0 && rep.pixelsHigh > 0)
+        #expect(png != (try renderer.renderPNG(payload: bridged)), "the gap must change the drawn polyline")
+
+        let pdf = try renderer.renderPDF(payload: gapped)
+        let document = try #require(PDFDocument(data: pdf))
+        #expect(document.pageCount == 1)
+        #expect(pdf != (try renderer.renderPDF(payload: bridged)), "the gap must change the PDF content")
     }
 }

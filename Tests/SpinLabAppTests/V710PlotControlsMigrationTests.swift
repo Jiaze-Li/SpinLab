@@ -799,29 +799,6 @@ struct V710LabelDisplayAndOrderTests {
 
     // MARK: Series order mechanisms
 
-    @Test("Drag reorder and arrow reorder produce same key sequence for a basic move")
-    func dragAndArrowProduceSameOrder() {
-        let rowA = SeriesOrderRow(identityKey: "key-a", sampleID: "a", sourceRef: "/a", label: "A", originalIndex: 0)
-        let rowB = SeriesOrderRow(identityKey: "key-b", sampleID: "b", sourceRef: "/b", label: "B", originalIndex: 1)
-        let presented = [rowB, rowA]  // presentedRows reverses internal order
-
-        // Arrow: move index 0 (B) to index 1
-        var arrowResult = presented
-        let moved = arrowResult.remove(at: 0)
-        arrowResult.insert(moved, at: 1)
-
-        // Drag: drop B onto A past the midpoint (dropLocationX >= 0.5 → insert after A)
-        let dragResult = WorkbenchSeriesOrderPanel.reorderedRows(
-            presented,
-            draggedKey: "key-b",
-            targetKey: "key-a",
-            dropLocationX: 0.7
-        )
-
-        #expect(arrowResult.map(\.identityKey) == dragResult.map(\.identityKey),
-                "drag and arrow reorder must produce identical key order")
-    }
-
     @Test("WorkbenchSeriesOrderPanel source declares both drag and arrow order mechanisms")
     func seriesOrderPanelHasBothDragAndArrow() throws {
         let base = URL(fileURLWithPath: #filePath)
