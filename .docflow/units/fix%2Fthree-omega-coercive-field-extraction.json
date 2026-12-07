@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T04:58:52.986Z",
+  "updatedAt": "2026-12-07T04:58:56.186Z",
   "task": {
     "id": "fix/three-omega-coercive-field-extraction",
     "branch": "fix/three-omega-coercive-field-extraction",
@@ -46,7 +46,7 @@
       "title": "fix(3w): extract coercive fields without artificial branch crossings",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/302",
       "merged": false,
-      "updatedAt": "2026-12-07T03:24:07Z"
+      "updatedAt": "2026-12-07T04:58:44Z"
     },
     "completed": null,
     "outcome": null
