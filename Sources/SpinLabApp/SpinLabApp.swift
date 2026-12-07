@@ -48,6 +48,10 @@ struct SpinLabApp: App {
                         appState.flushInteractionSnapshotNow(source: "scenePhaseInactive")
                     }
                 }
+                // Quit does not change scenePhase, so a still-debounced save must be written here.
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    appState.flushInteractionSnapshotNow(source: "appWillTerminate")
+                }
         }
         .windowStyle(.titleBar)
 

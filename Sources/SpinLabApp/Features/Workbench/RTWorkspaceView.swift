@@ -21,10 +21,6 @@ struct RTWorkspaceView: View {
             leftExtra: { EmptyView() },
             actionBarTrailing: { EmptyView() }
         )
-        .onChange(of: store.tabs.activeTab) { _, _ in
-            // Active tab is per-session render state, not a snapshot field — no flush.
-            store.rerenderForStyleChange()
-        }
         .onAppear {
             print("[PERF][workbench] workspaceAppear name=RT")
         }

@@ -37,16 +37,13 @@ private struct XYRotationActionBarTabPicker: View {
     @Environment(SpinLabAppState.self) private var appState
 
     var body: some View {
-        @Bindable var store = appState.workbench.xyRotationWorkspace
+        let store = appState.workbench.xyRotationWorkspace
 
-        WorkbenchPlotTabPicker(
-            activeTab: $store.tabs.activeTab,
+        WorkbenchWorkflowTabPicker(
+            manager: store.tabs,
             tabs: XYRotationWorkbenchTab.allCases,
             tabLabel: { $0.displayName },
-            onChange: { _, _ in
-                store.rerenderForStyleChange()
-                appState.scheduleInteractionSnapshotFlush(source: "xyRotationTabSwitch")
-            }
+            rerender: { store.rerenderForStyleChange() }
         )
     }
 }

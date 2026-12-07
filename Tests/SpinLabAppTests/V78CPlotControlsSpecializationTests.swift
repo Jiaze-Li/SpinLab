@@ -38,13 +38,6 @@ struct V78CSharedPlotControlsTests {
                 "AxisRangeFieldRow must build its min/max fields via the shared leaf, which rejects invalid bounds")
     }
 
-    @Test("XYRotationWorkspaceView.swift flushes interaction snapshot after control changes")
-    func xyFlushesInteractionSnapshot() throws {
-        let source = try loadWorkbenchSource("XYRotationWorkspaceView.swift")
-        #expect(source.contains("scheduleInteractionSnapshotFlush(source:"),
-                "XY must flush the interaction snapshot after control changes so overrides persist promptly — the codebase migrated from the immediate flushInteractionSnapshotNow() call to the debounced scheduleInteractionSnapshotFlush(source:), consistent with the other workflow views")
-    }
-
     @Test("IVWorkspaceStore.swift renders through TabRenderManager buildPipelineInput")
     func ivStoreUsesBuildPipelineInput() throws {
         let source = try loadWorkbenchSource("IVWorkspaceStore.swift")

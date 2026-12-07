@@ -442,6 +442,7 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
     var aheMinGapFraction: Double?
     // XY Rotation
     var xyRotationPhiOffsets: [String: Double]?
+    /// Decode-only: the pre-`workbenchActiveTabs` XY Rotation tab. Never written now.
     var xyRotationActiveTab: String?
     var xyRotationTitleTemplate: String?
     /// Decode-only: marks an XY Rotation snapshot written before its Gap was persisted. Never written now.
@@ -478,4 +479,7 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
 
     // Legacy chart style overrides (tick density and other workflow-local display state).
     var workbenchChartStyleOverrides: [String: String]?
+
+    /// Active tab of each multi-tab workflow, keyed by `WorkflowKey.rawValue`.
+    var workbenchActiveTabs: [String: String]?
 }

@@ -80,6 +80,7 @@ struct ControlsWorkflowAdapterTests {
         await exercise(wb.ivWorkspace, kind: .iv, appState: appState)
         await exercise(wb.rtWorkspace, kind: .rt, appState: appState)
         await exercise(wb.xyRotationWorkspace, kind: .xyRotation, appState: appState)
+        wb.threeOmegaWorkspace.tabs.activeTab = .fieldSweep1omega  // the tab is restored; pick a Cartesian one
         await exercise(wb.threeOmegaWorkspace, kind: .threeOmega, appState: appState)
     }
 
@@ -241,10 +242,14 @@ struct ControlsWorkflowViewWiringTests {
         }
     }
 
-    @Test("Multi-tab workflow views bind the active tab")
-    func multiTabViewsBindActiveTab() throws {
+    /// SwiftUI view wiring has no behaviour-test seam; capture/restore itself is covered by
+    /// `WorkbenchActiveTabPersistenceTests`.
+    @Test("Multi-tab workflow views select tabs through the shared remembering picker")
+    func multiTabViewsUseSharedTabPicker() throws {
         for name in ["IV", "XYRotation", "ThreeOmega"] {
-            #expect(try view("\(name)WorkspaceView").contains("activeTab: $store.tabs.activeTab"), "\(name)")
+            let source = try view("\(name)WorkspaceView")
+            #expect(source.contains("WorkbenchWorkflowTabPicker("), "\(name)")
+            #expect(source.contains("manager: store.tabs"), "\(name)")
         }
     }
 }

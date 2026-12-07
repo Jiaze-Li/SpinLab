@@ -109,6 +109,7 @@ Current implementation: `Sources/SpinLabApp/UI/AppWorkspaceShell.swift` and `Wor
 - `Sources/SpinLabApp/Features/Workbench/AHEResultAssignmentSection.swift` — AHE results area listing each Sample's Hc / R_AHE with an explicit "Write to Sample Result…" action
 - `Sources/SpinLabApp/Features/Workbench/AHEResultAssignmentSheet.swift` — confirmation panel: pick Definition and value, see unit conversion and old→new, then write through the Result service
 - `Sources/SpinLabApp/Features/Workbench/OverlaySnapshot.swift` — stores decoupled overlay pack data for RAHE rendering
+- `Sources/SpinLabApp/Features/Workbench/WorkbenchActiveTabPersistence.swift` — stable tab IDs and the single tab-change entry for remembering each workflow's active tab
 - `Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift` — owns IV analysis, pack, and render state for the IV workflow assembly
 - `Sources/SpinLabApp/Features/Workbench/IVWorkspaceView.swift` — mounts the IV workflow shell and workflow-specific control content
 - `Sources/SpinLabApp/Features/Workbench/IVSpecificPlotControls.swift` — IV's Controls adapter and Specific content (Input, Channel Assignment, Fitting, Angular Analysis)
