@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T15:57:55.956Z",
+  "updatedAt": "2026-12-07T15:57:58.400Z",
   "task": {
     "id": "fix/plot-stability-final-governance",
     "branch": "fix/plot-stability-final-governance",
@@ -36,7 +36,7 @@
       "title": "fix: bounded axis ticks and preserve in-flight 3ω Scaling on redraw",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/310",
       "merged": false,
-      "updatedAt": "2026-12-07T15:42:26Z"
+      "updatedAt": "2026-12-07T15:57:48Z"
     },
     "completed": null,
     "outcome": null
