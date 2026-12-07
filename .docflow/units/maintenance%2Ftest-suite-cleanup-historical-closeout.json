@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T03:01:11.752Z",
+  "updatedAt": "2026-12-07T03:08:25.478Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-historical-closeout",
     "branch": "maintenance/test-suite-cleanup-historical-closeout",
     "title": "maintenance/test-suite-cleanup-historical-closeout",
     "task": "Development branch: maintenance/test-suite-cleanup-historical-closeout",
     "started": "2026-12-06T22:46:41+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "test: address review findings (PDF raster comparison, empty suites, orphan attribute, rahe3 bound)",
     "next": "",
     "history": [
@@ -172,13 +172,15 @@
     ],
     "pr": {
       "number": 300,
-      "state": "open",
+      "state": "closed",
       "title": "test: calibrate historical cleanup and close deferred coverage gaps",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/300",
-      "merged": false,
-      "updatedAt": "2026-12-07T03:01:00Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T03:08:16Z",
+      "closedAt": "2026-12-07T03:08:16Z",
+      "updatedAt": "2026-12-07T03:08:16Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T03:08:16Z",
+    "outcome": "Merged"
   }
 }
