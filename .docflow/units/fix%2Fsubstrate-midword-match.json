@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T14:46:12.555Z",
+  "updatedAt": "2026-12-07T15:30:39.545Z",
   "task": {
     "id": "fix/substrate-midword-match",
     "branch": "fix/substrate-midword-match",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/substrate-midword-match",
     "started": "2026-12-07T21:55:48+08:00",
     "status": "In progress",
-    "current": "Merge main into substrate mid-word fix and move it to v6.23.1",
+    "current": "Apply the mid-word material rule in the compound-segment matcher too",
     "next": "",
     "history": [
       {
         "at": "2026-12-07T22:40:57+08:00",
         "text": "fix: stop reading a substrate material out of the middle of a word"
+      },
+      {
+        "at": "2026-12-07T23:03:03+08:00",
+        "text": "Merge main into substrate mid-word fix and move it to v6.23.1"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/substrate-midword-match",
         "timestamp": "2026-12-07T22:40:57+08:00",
         "message": "Merge main into substrate mid-word fix and move it to v6.23.1"
+      },
+      {
+        "sha": "7f27c0d42b0ab4461ac2e1ec198d81a9b993e6ef",
+        "branch": "fix/substrate-midword-match",
+        "timestamp": "2026-12-07T23:03:03+08:00",
+        "message": "Apply the mid-word material rule in the compound-segment matcher too"
       }
     ],
     "pr": {
