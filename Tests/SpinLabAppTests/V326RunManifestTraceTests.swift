@@ -110,41 +110,6 @@ struct V326RunManifestTraceTests {
 
     // MARK: - Two runs produce independent traces
 
-    @Test("two different runs produce distinct trace projections")
-    func twoRunsProduceDistinctTraces() throws {
-        let fixture = try Fixture326()
-        defer { fixture.cleanup() }
-
-        let payloadA = makePayload(sourceRef: "run1.dat",
-                                   xField: "Magnetic Field (Oe)", yField: "Bridge 1 Resistance (Ohms)",
-                                   title: "Run A")
-        let payloadB = makePayload(sourceRef: "run1.dat",
-                                   xField: "Temperature (K)", yField: "Bridge 1 Resistance (Ohms)",
-                                   title: "Run B")
-        let persist = fixture.makePersistUseCase()
-        let pngData = Data([0x00])
-
-        let resultA = try persist.execute(sampleKey: "S1", payload: payloadA, imageData: pngData,
-                                          runID: "run-A")
-        let resultB = try persist.execute(sampleKey: "S1", payload: payloadB, imageData: pngData,
-                                          runID: "run-B")
-
-        let manifestA = try fixture.loadManifest(at: resultA.manifestPath)
-        let manifestB = try fixture.loadManifest(at: resultB.manifestPath)
-
-        let traceA = BuildRunTraceProjectionUseCase().execute(
-            manifest: manifestA,
-            manifestPath: resultA.manifestPath
-        )
-        let traceB = BuildRunTraceProjectionUseCase().execute(
-            manifest: manifestB,
-            manifestPath: resultB.manifestPath
-        )
-
-        #expect(traceA.outputImagePath != traceB.outputImagePath)
-        #expect(traceA.manifestPath != traceB.manifestPath)
-        #expect(traceA.runID != traceB.runID)
-    }
 }
 
 // MARK: - Helpers

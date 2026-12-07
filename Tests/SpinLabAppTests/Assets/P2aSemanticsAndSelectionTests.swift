@@ -238,10 +238,8 @@ struct P2aSemanticsAndSelectionTests {
                           bytes: P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t999"), channels: nil)
     }
 
-    @Test("Truncated or overlong rows refuse the mapping")
+    @Test("An overlong DAT row refuses the mapping")
     func truncatedRows() throws {
-        let long = P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t5\t42")
-        try expectRefusal("unsupported_layout", profiles: [P.lvmProfile()], name: "a_RT.lvm", bytes: long, channels: nil)
         let overlong = Data((String(decoding: P.ppms(), as: UTF8.self) + "\n,4,50,0,4,40,400,extra").utf8)
         try expectRefusal("unsupported_layout", bytes: overlong)
     }

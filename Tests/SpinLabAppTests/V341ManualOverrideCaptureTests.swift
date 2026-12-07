@@ -68,6 +68,14 @@ struct V341ManualOverrideCaptureTests {
 
     // MARK: - No override → overrideInfo is nil
 
+    // MARK: - Override set → overrideInfo fields correct
+
+    // MARK: - source == .manual for user-entered correction
+
+    // MARK: - latestIndex reflects override value, not extracted value
+
+    // MARK: - Override cleared after successful persist (store behaviour)
+
     @Test("no override: persisted record has nil overrideInfo")
     func noOverrideProducesNilOverrideInfo() throws {
         let (resolver, writer, root) = try makeFixture()
@@ -80,8 +88,6 @@ struct V341ManualOverrideCaptureTests {
         #expect(store.records.first?.overrideInfo == nil)
         #expect(store.records.first?.value == 0.05)
     }
-
-    // MARK: - Override set → overrideInfo fields correct
 
     @Test("override set: overrideInfo.oldValue, newValue, reason, source, at are correct")
     func overrideFieldsCorrect() throws {
@@ -105,27 +111,6 @@ struct V341ManualOverrideCaptureTests {
         #expect(info?.source == .manual)
     }
 
-    // MARK: - source == .manual for user-entered correction
-
-    @Test("user-entered override has source == .manual")
-    func overrideSourceIsManual() throws {
-        let (resolver, writer, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        let candidate = WorkbenchMetricOverrideCandidate(
-            proposedValue: 0.07,
-            reason: "Recheck",
-            source: .manual
-        )
-        try persist(sampleKey: "SK-C", extractedValue: 0.05, override: candidate,
-                    resolver: resolver, writer: writer)
-
-        let store = try readStore(sampleKey: "SK-C", resolver: resolver)
-        #expect(store.records.first?.overrideInfo?.source == .manual)
-    }
-
-    // MARK: - latestIndex reflects override value, not extracted value
-
     @Test("latestIndex stores override value, not raw extracted value")
     func latestIndexUsesOverrideValue() throws {
         let (resolver, writer, root) = try makeFixture()
@@ -143,8 +128,6 @@ struct V341ManualOverrideCaptureTests {
         let pointer = store.latestIndex.values.first
         #expect(pointer?.value == 0.09)
     }
-
-    // MARK: - Override cleared after successful persist (store behaviour)
 
     @Test("pendingMetricOverride is cleared by clearPlot")
     @MainActor

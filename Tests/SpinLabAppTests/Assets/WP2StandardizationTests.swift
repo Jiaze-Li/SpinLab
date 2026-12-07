@@ -143,14 +143,18 @@ struct WP2StandardizationTests {
 
     @Test("Each adapter refuses with a typed reason instead of throwing technical errors")
     func typedRefusals() throws {
-        do { _ = try RSMTextStandardizationAdapter().standardize(sourceBytes: Data("H K L Detector\n1 2 x 4\n".utf8), originalFileName: "b.txt") }
-        catch let r as StandardizationRejected { #expect(r.code == "parse_error") }
-        do { _ = try RSMTextStandardizationAdapter().standardize(sourceBytes: Data("hello".utf8), originalFileName: "b.txt") }
-        catch let r as StandardizationRejected { #expect(r.code == "unsupported_layout") }
-        do { _ = try PPMSDATStandardizationAdapter().standardize(sourceBytes: Data("hello".utf8), originalFileName: "b.dat") }
-        catch let r as StandardizationRejected { #expect(r.code == "unsupported_layout") }
-        do { _ = try ZurichLVMStandardizationAdapter().standardize(sourceBytes: Data("hello".utf8), originalFileName: "b.lvm") }
-        catch let r as StandardizationRejected { #expect(r.code == "unsupported_layout") }
+        #expect {
+            _ = try RSMTextStandardizationAdapter().standardize(sourceBytes: Data("H K L Detector\n1 2 x 4\n".utf8), originalFileName: "b.txt")
+        } throws: { ($0 as? StandardizationRejected)?.code == "parse_error" }
+        #expect {
+            _ = try RSMTextStandardizationAdapter().standardize(sourceBytes: Data("hello".utf8), originalFileName: "b.txt")
+        } throws: { ($0 as? StandardizationRejected)?.code == "unsupported_layout" }
+        #expect {
+            _ = try PPMSDATStandardizationAdapter().standardize(sourceBytes: Data("hello".utf8), originalFileName: "b.dat")
+        } throws: { ($0 as? StandardizationRejected)?.code == "unsupported_layout" }
+        #expect {
+            _ = try ZurichLVMStandardizationAdapter().standardize(sourceBytes: Data("hello".utf8), originalFileName: "b.lvm")
+        } throws: { ($0 as? StandardizationRejected)?.code == "unsupported_layout" }
     }
 
     @Test("The registry picks by container; a confirmed MR classification vetoes, an unknown workflow does not")

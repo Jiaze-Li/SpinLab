@@ -160,7 +160,7 @@ maintenance cost, not a target test count or line count.
   permission to waive it. Keep test inputs isolated from real user data
   except for authorized read-only real-data acceptance.
   The data-dependent cases in the AFM real-data suites
-  (`AFMRealDataAcceptanceTests`, `AFMRobustPlaneRealDataComparisonTests`,
+  (`AFMRealDataAcceptanceTests`,
   `AFMRealFileSmokeTests`, and `AFMEndToEndRealFileTests`) are optional by
   default: when local input data is missing they should show as skipped, not
   as passed or failed. Cases in those suites that need no local data must

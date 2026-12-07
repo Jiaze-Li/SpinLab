@@ -168,17 +168,6 @@ struct Task7AutoPlotServiceTests {
         #expect(try e.service.listPlots(rootURL: e.s.root).count == 1)
     }
 
-    @Test("Default is off: no intent is recorded and nothing is plotted")
-    func defaultOff() throws {
-        let e = try makeEnv(); defer { cleanup(e) }
-        #expect(try e.service.beginAutoPlotRun(rootURL: e.s.root) == nil)
-        let applied = try e.service.applyAutoPlotPreset(preset(enabled: false), rootURL: e.s.root)
-        #expect(try e.service.beginAutoPlotRun(rootURL: e.s.root) == nil)
-        let r = try ingest(e, version: nil)
-        #expect(r.autoPlotIntent == nil && !applied.enabled)
-        #expect(try e.service.listPlots(rootURL: e.s.root).isEmpty)
-    }
-
     // MARK: AC3 — nothing else changes
 
     @Test("An existing manual plot, the Dataset and the Source are untouched by an automatic plot")

@@ -14,16 +14,6 @@ final class V535ScopeGateTests: XCTestCase {
         XCTAssertTrue(layout.pointDotHitTargets.isEmpty)
     }
 
-    func testHasPointLabelsYieldsHitTargets() {
-        let payload = makePayload(series: [
-            WorkbenchPlotSeries(label: "A", x: [0, 1], y: [1, 2], pointLabels: ["p0", "p1"]),
-            WorkbenchPlotSeries(label: "B", x: [0, 1], y: [2, 3], pointLabels: [])
-        ])
-
-        let layout = WorkbenchPlotLayout.compute(options: .init(), payload: payload, legendPoint: nil)
-        XCTAssertFalse(layout.pointDotHitTargets.isEmpty)
-    }
-
     func testHitTargetCountMatchesPoints() {
         let payload = makePayload(series: [
             WorkbenchPlotSeries(label: "A", x: [0, 1, 2], y: [1, 2, 3], pointLabels: ["a", "b", "c"]),

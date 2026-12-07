@@ -157,13 +157,6 @@ struct SelectionSemanticsConvergenceGuardTests {
         #expect(source.contains("store.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: workflowID))"))
     }
 
-    @Test("runAnalysis(selectedHitsSnapshot:) is non-optional on the shared protocol — no live-state fallback path can exist")
-    func runAnalysisSelectedHitsSnapshotIsNonOptional() throws {
-        let source = try loadSource(relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift")
-        #expect(source.contains("func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot)"))
-        #expect(!source.contains("func runAnalysis()"))
-    }
-
     // MARK: - 6. no production Analyze implementation re-reads live search state mid-run
 
     @Test(

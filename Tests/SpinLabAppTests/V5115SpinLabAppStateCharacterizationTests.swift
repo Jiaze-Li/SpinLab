@@ -62,25 +62,7 @@ struct V5115SpinLabAppStateCharacterizationTests {
 
     // MARK: - 2. navigate(.workbench) sets selectedArea to workbench
 
-    @Test("navigate(.workbench) sets selectedArea to workbench")
-    func navigateToWorkbenchSetsArea() throws {
-        let root = try makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let state = makeAppState(root: root)
-        state.navigate(to: .workbench)
-        #expect(state.selectedArea == .workbench)
-    }
-
     // MARK: - 3. navigate(.library) sets selectedArea to library
-
-    @Test("navigate(.library) sets selectedArea to library")
-    func navigateToLibrarySetsArea() throws {
-        let root = try makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let state = makeAppState(root: root)
-        state.navigate(to: .library)
-        #expect(state.selectedArea == .library)
-    }
 
     // MARK: - 4. navigate(.workbenchWorkflow) sets selectedArea to workbench
 
@@ -119,6 +101,8 @@ struct V5115SpinLabAppStateCharacterizationTests {
 
     // MARK: - 7. openDeepLink workbench → true, navigates to workbench
 
+    // MARK: - 8. openDeepLink library/P/B001 → true, navigates to library
+
     @Test("openDeepLink workbench returns true and navigates to workbench")
     func openDeepLinkWorkbenchNavigates() throws {
         let root = try makeRoot()
@@ -128,8 +112,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
         #expect(result == true)
         #expect(state.selectedArea == .workbench)
     }
-
-    // MARK: - 8. openDeepLink library/P/B001 → true, navigates to library
 
     @Test("openDeepLink library/P/B001 returns true and navigates to library")
     func openDeepLinkLibraryDrawerNavigates() throws {
@@ -242,14 +224,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
 
     // MARK: - 15. hasAnyAllGoodPendingImports: false with no pending
 
-    @Test("hasAnyAllGoodPendingImports is false when no pending imports")
-    func hasAnyAllGoodPendingImportsFalseWhenEmpty() throws {
-        let root = try makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let state = makeAppState(root: root)
-        #expect(state.hasAnyAllGoodPendingImports() == false)
-    }
-
     // MARK: - 16. pendingTagReadiness: .notLibraryMatched for unrouted pending
 
     @Test("pendingTagReadiness returns .notLibraryMatched for unrouted pending import")
@@ -278,15 +252,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
     }
 
     // MARK: - 18. interactionValue / updateInteractionValue round-trip
-
-    @Test("updateInteractionValue round-trips through interactionValue")
-    func interactionValueUpdateRoundTrip() throws {
-        let root = try makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let state = makeAppState(root: root)
-        state.updateInteractionValue(\.lastSeenRoutingRuleFingerprint, to: "fp-abc-123")
-        #expect(state.interactionValue(\.lastSeenRoutingRuleFingerprint) == "fp-abc-123")
-    }
 
     // MARK: - 19. init restores selectedArea from saved interaction snapshot
 

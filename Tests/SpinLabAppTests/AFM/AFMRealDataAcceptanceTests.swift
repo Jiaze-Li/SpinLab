@@ -128,6 +128,9 @@ struct AFMRealDataAcceptanceTests {
         let again = AFMRobustPlaneProcessor.apply(to: robust.values, xCoordinates: ds.xCoordinates, yCoordinates: ds.yCoordinates)
         let drift = zip(robust.values.joined(), again.values.joined()).map { abs($0 - $1) }.max() ?? 0
         #expect(drift < 1e-3, "robust leveling must be (nearly) idempotent, drift \(drift) nm")
+        let plainAgain = AFMPlaneLevelProcessor.apply(to: plain.values, xCoordinates: ds.xCoordinates, yCoordinates: ds.yCoordinates)
+        let plainDrift = zip(plain.values.joined(), plainAgain.values.joined()).map { abs($0 - $1) }.max() ?? 0
+        #expect(plainDrift < 1e-3, "plane leveling must be (nearly) idempotent, drift \(plainDrift) nm")
 
         func median(_ v: [Double]) -> Double { let s = v.sorted(); return s[s.count / 2] }
         let flat = robust.values.joined().map { $0 }

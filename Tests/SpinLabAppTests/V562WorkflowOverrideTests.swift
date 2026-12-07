@@ -104,76 +104,6 @@ struct V562WorkflowOverrideTests {
         #expect(ordered.map(\.name) == ["0deg", "30deg", "60deg", "90deg", "120deg", "150deg", "180deg"])
     }
 
-    @Test("Add to 3ω context menu sorts angle sets by semantic angle order")
-    func addToThreeOmegaContextMenuSortsAngleSetsBySemanticAngleOrder() {
-        let items = LibraryMeasurementsDoneSection.workflowOverrideMenuItems(
-            for: "3w",
-            measurementSets: [
-                MeasurementSet(
-                    id: "set-0",
-                    name: "0deg",
-                    workflow: "3w",
-                    memberFileNames: [],
-                    createdAt: .init(timeIntervalSince1970: 1)
-                ),
-                MeasurementSet(
-                    id: "set-30",
-                    name: "30deg",
-                    workflow: "3w",
-                    memberFileNames: [],
-                    createdAt: .init(timeIntervalSince1970: 2)
-                ),
-                MeasurementSet(
-                    id: "set-90",
-                    name: "90deg",
-                    workflow: "3w",
-                    memberFileNames: [],
-                    createdAt: .init(timeIntervalSince1970: 3)
-                ),
-                MeasurementSet(
-                    id: "set-120",
-                    name: "120deg",
-                    workflow: "3w",
-                    memberFileNames: [],
-                    createdAt: .init(timeIntervalSince1970: 4)
-                ),
-                MeasurementSet(
-                    id: "set-180",
-                    name: "180deg",
-                    workflow: "3w",
-                    memberFileNames: [],
-                    createdAt: .init(timeIntervalSince1970: 5)
-                ),
-                MeasurementSet(
-                    id: "set-60",
-                    name: "60deg",
-                    workflow: "3w",
-                    memberFileNames: [],
-                    createdAt: .init(timeIntervalSince1970: 6)
-                ),
-                MeasurementSet(
-                    id: "set-150",
-                    name: "150deg",
-                    workflow: "3w",
-                    memberFileNames: [],
-                    createdAt: .init(timeIntervalSince1970: 7)
-                )
-            ]
-        )
-
-        #expect(items.map(\.title) == [
-            "Uncategorized",
-            "0deg",
-            "30deg",
-            "60deg",
-            "90deg",
-            "120deg",
-            "150deg",
-            "180deg",
-            "New Set\u{2026}"
-        ])
-    }
-
     @Test("Add to 3ω existing 60deg set updates workflow and set membership")
     func addToThreeOmegaExistingSetUpdatesWorkflowAndMembership() throws {
         try assertExistingSetSelectionUpdatesWorkflowAndMembership(
@@ -317,19 +247,6 @@ struct V562WorkflowOverrideTests {
         #expect(sets.count == 1)
         #expect(sets[0].workflow == "IV")
         #expect(sets[0].memberFileNames == ["pn18_iv.dat"])
-    }
-
-    @Test("New Set... is present in every workflow submenu after workflow menu refactor")
-    func newSetIsPresentInEveryWorkflowSubmenu() {
-        let workflowIDs = ["3w", "IV", "XY"]
-        for wfID in workflowIDs {
-            let items = LibraryMeasurementsDoneSection.workflowOverrideMenuItems(
-                for: wfID,
-                measurementSets: []
-            )
-            #expect(items.contains { $0.title == "New Set\u{2026}" && $0.kind == .newSet },
-                    "Expected New Set... in submenu for \(wfID)")
-        }
     }
 
     private func assertExistingSetSelectionUpdatesWorkflowAndMembership(

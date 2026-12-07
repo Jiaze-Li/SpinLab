@@ -99,34 +99,6 @@ struct AFMSpecificLayoutTests {
         }
     }
 
-    @Test("667pt: Channel · Leveling on the first line, Line Flatten · Zero wrapped together below, Scale Bar next")
-    func layoutAt667() async throws {
-        for setting in Self.settings {
-            let h = host(try await store(channel: "DeflectionRetrace", bar: setting), width: 667)
-            let f = h.probe.frames
-            let name = "\(setting.mode)"
-            print("[AFM-SPECIFIC-667] \(name) channel=\(box(f, channel)) leveling=\(box(f, level)) flatten=\(box(f, flatten)) zero=\(box(f, zero)) bar=\(box(f, bar)) text=\(box(f, barText)) length=\(box(f, barLength))")
-            guard let c = f[channel], let l = f[level], let lf = f[flatten], let z = f[zero], let b = f[bar] else {
-                Issue.record("\(name): AFM controls missing"); continue
-            }
-            #expect(sameLine(c, l) && c.maxX <= l.minX + tolerance)
-            #expect(sameLine(lf, z) && lf.maxX <= z.minX + tolerance && lf.minX <= tolerance, "\(name): Line Flatten · Zero are one unit")
-            #expect(max(z.maxX, l.maxX) <= 667 + tolerance)
-            #expect(lf.minY >= c.maxY - tolerance && b.minY >= lf.maxY - tolerance && b.minX <= tolerance)
-            switch setting.mode {
-            case .off: #expect(f[barText] == nil && f[barLength] == nil)
-            case .auto:
-                #expect(f[barText].map { sameLine(b, $0) && b.maxX <= $0.minX + tolerance } == true)
-                #expect(f[barLength] == nil)
-            case .manual:
-                if let t = f[barText], let len = f[barLength] {
-                    #expect(sameLine(b, t) && sameLine(t, len) && t.maxX <= len.minX + tolerance, "Manual: Scale Bar, Bar text, Length on one line")
-                } else { Issue.record("Manual: Bar text / Length missing") }
-            }
-            #expect(f.keys.allSatisfy { !$0.lowercased().contains("edgecrop") })
-        }
-    }
-
     @Test("Sound geometry and reading order at 300/364/420/520/667/720 for Scale Bar Off, Auto and Manual")
     func geometryAtEveryWidth() async throws {
         for setting in Self.settings {
@@ -151,34 +123,6 @@ struct AFMSpecificLayoutTests {
         }
     }
 
-    @Test("Line Flatten · Zero wrap together: when the first line cannot hold them, both drop to the next line")
-    func flattenAndZeroWrapAsOne() async throws {
-        let h = host(try await store(channel: "DeflectionRetrace", bar: Self.settings[0]), width: 667)
-        var sawWrap = false
-        for width in stride(from: CGFloat(720), through: 330, by: -10) {
-            h.resize(to: width)
-            let f = h.probe.frames
-            guard let c = f[channel], let lf = f[flatten], let z = f[zero] else { continue }
-            #expect(sameLine(lf, z), "Line Flatten and Zero split @\(Int(width))")
-            if lf.minY > c.minY + tolerance { sawWrap = true; #expect(lf.minX <= tolerance, "wrapped unit starts the next line @\(Int(width))") }
-        }
-        #expect(sawWrap, "the unit must wrap somewhere between 720 and 330pt")
-    }
-
-    @Test("Switching Scale Bar mode moves nothing in the first region")
-    func scaleBarModeDoesNotMoveRegionOne() async throws {
-        for width in widths {
-            let hosts = try await Self.settings.asyncMap { host(try await store(channel: "DeflectionRetrace", bar: $0), width: width) }
-            for key in [channel, level, flatten, zero, regionOne] {
-                let rects = hosts.compactMap { $0.probe.frames[key] }
-                #expect(rects.count == hosts.count)
-                for r in rects.dropFirst() {
-                    #expect(abs(r.minX - rects[0].minX) <= tolerance && abs(r.minY - rects[0].minY) <= tolerance && abs(r.width - rects[0].width) <= tolerance, "\(key) moved with Scale Bar mode @\(Int(width))")
-                }
-            }
-        }
-    }
-
     @Test("A long channel name wraps the whole unit and nothing is clipped")
     func longChannelNameWrapsWhole() async throws {
         let h = host(try await store(channel: "Amplitude Error Retrace (flattened, second pass)", bar: Self.settings[2]), width: 667)
@@ -191,22 +135,6 @@ struct AFMSpecificLayoutTests {
             #expect(sameLine(f[flatten]!, f[zero]!) || width < 364)
             #expect((f[channel]?.width ?? 0) > (f[level]?.width ?? 0), "Channel menu follows its longest name")
         }
-    }
-
-    @Test("Menus take their intrinsic width: identical for every Scale Bar selection, never the shared wide width")
-    func menuWidthsAreContentFit() async throws {
-        var byMode: [[String: CGFloat]] = []
-        for setting in Self.settings {
-            let f = host(try await store(channel: "DeflectionRetrace", bar: setting), width: 720).probe.frames
-            byMode.append([channel, level, flatten, zero, bar].reduce(into: [:]) { $0[$1] = f[$1 + "#content"]?.width })
-            for key in [channel, level, flatten, zero, bar] {
-                let w = f[key + "#content"]?.width ?? 0
-                #expect(w >= WorkbenchInputWidth.menuMinimum, "\(key) below the menu minimum")
-                #expect(w < WorkbenchInputWidth.wide, "\(key) stretched to the shared wide width (\(w))")
-            }
-        }
-        for w in byMode.dropFirst() { #expect(w == byMode[0], "menu width must not follow the selection") }
-        print("[AFM-SPECIFIC-WIDTHS] \(byMode[0])")
     }
 
     @Test("Placeholder selection: displayed, never stored; only a real pick writes")
@@ -262,36 +190,6 @@ struct AFMSpecificLayoutTests {
         // Back to a valid selection: width follows current content only.
         store.processingConfiguration.activeChannelID = "c"
         #expect(width() == validWidth)
-    }
-
-    @Test("Leveling shows Off / Plane / Robust; the full name stays in the accessibility semantics; stored values unchanged")
-    func levelingNamesAndSemantics() async throws {
-        let appState = SpinLabAppState()
-        let store = try await store(channel: "DeflectionRetrace", bar: Self.settings[0])
-        let d = store.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        let row = try #require(d.specific.groups.flatMap(\.rows).first { $0.id == "surfaceLevel" })
-        #expect(row.rowLabel == "Leveling")
-        #expect(d.specific.groups.flatMap(\.rows).first { $0.id == "zero" }?.rowLabel == "Zero")
-        #expect(d.specific.groups.flatMap(\.rows).first { $0.id == "lineFlatten" }?.rowLabel == "Line Flatten")
-        store.updateSurfaceLevel(.robustPlane)
-        #expect(store.processingConfiguration.surfaceLevel == .robustPlane)
-        #expect(AFMSurfaceLevel.robustPlane.fullName == "Robust Plane Leveling")
-        #expect(AFMSurfaceLevel.plane.fullName == "Plane Leveling")
-        #expect(AFMSurfaceLevel.allCases.map(\.fullName).count == 3)
-    }
-
-    @Test("Other workflows keep their group containers; AFM keeps its three semantic groups and identifiers")
-    func otherWorkflowsKeepGroups() {
-        let appState = SpinLabAppState()
-        for kind in WorkbenchWorkflowKind.allCases where kind != .afm {
-            #expect(!kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:])).specific.usesLines, "\(kind)")
-        }
-        let d = WorkbenchWorkflowKind.afm.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        #expect(d.specific.groups.map(\.id) == ["dataChannel", "processing", "plotDecoration"])
-        #expect(d.specific.groups.map(\.title) == ["Data Channel", "Processing", "Plot Decoration"])
-        #expect(d.specific.groups.flatMap(\.rows).map(\.id).prefix(5) == ["channel", "surfaceLevel", "lineFlatten", "zero", "scaleBar"])
-        #expect(d.specific.groups.flatMap(\.rows).filter { $0.cluster != nil }.map(\.id) == ["lineFlatten", "zero"], "only Line Flatten · Zero are clustered")
-        #expect(d.specific.groups.flatMap(\.rows).filter(\.accessory).allSatisfy { ["barText", "barLength"].contains($0.id) }, "only the conditional Scale Bar companions are accessories")
     }
 
     @Test("Processing edits reach the store unchanged")

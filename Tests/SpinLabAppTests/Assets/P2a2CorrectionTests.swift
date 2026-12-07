@@ -270,7 +270,12 @@ struct P2a2CorrectionTests {
         defer { other.release(); mine.release() }
         try LibraryWriteLease.$testScoped.withValue(mine) {
             guard case .readOnly = mine.acquire(rootURL: e.root) else { Issue.record("expected read-only"); return }
-            #expect(throws: (any Error).self) { try correct(e, wanted) }
+            #expect {
+                try correct(e, wanted)
+            } throws: { error in
+                guard case .state = (error as? AppError) else { return false }
+                return true
+            }
         }
         #expect(try fingerprint(e) == untouched)
     }

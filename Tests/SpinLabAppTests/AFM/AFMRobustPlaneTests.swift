@@ -163,4 +163,5 @@ struct AFMRobustPlaneTests {
         #expect(try JSONDecoder().decode(AFMProcessingConfiguration.self, from: Data(#"{"activeChannelID":"a","surfaceLevel":"plane"}"#.utf8)).surfaceLevel == .plane)
         #expect(try JSONDecoder().decode(AFMProcessingConfiguration.self, from: Data(#"{"activeChannelID":"a"}"#.utf8)).surfaceLevel == .off)
     }
+
 }

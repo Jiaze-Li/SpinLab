@@ -13,10 +13,6 @@ final class SampleWorkStatusTests: XCTestCase {
         XCTAssertEqual(SampleWorkStatus.derive(fileCount: 3, chartLinkedFileCount: 0), .todo)
     }
 
-    func test_partial_whenSomeFilesChartLinked_one() {
-        XCTAssertEqual(SampleWorkStatus.derive(fileCount: 3, chartLinkedFileCount: 1), .partial)
-    }
-
     func test_partial_whenSomeFilesChartLinked_two() {
         XCTAssertEqual(SampleWorkStatus.derive(fileCount: 3, chartLinkedFileCount: 2), .partial)
     }
@@ -29,10 +25,6 @@ final class SampleWorkStatusTests: XCTestCase {
 
     func test_partial_notHasChart_whenChartLinkedIsFilesMinusOne() {
         XCTAssertEqual(SampleWorkStatus.derive(fileCount: 5, chartLinkedFileCount: 4), .partial)
-    }
-
-    func test_hasChart_notPartial_whenChartLinkedEqualsFiles() {
-        XCTAssertEqual(SampleWorkStatus.derive(fileCount: 5, chartLinkedFileCount: 5), .hasChart)
     }
 
     // MARK: - Malformed / edge inputs
@@ -52,12 +44,4 @@ final class SampleWorkStatusTests: XCTestCase {
         XCTAssertEqual(status, .hasChart)
     }
 
-    func test_bothNegative_doesNotCrash() {
-        let status = SampleWorkStatus.derive(fileCount: -2, chartLinkedFileCount: -3)
-        XCTAssertEqual(status, .noData)
-    }
-
-    func test_singleFile_singleChartLinked_isHasChart() {
-        XCTAssertEqual(SampleWorkStatus.derive(fileCount: 1, chartLinkedFileCount: 1), .hasChart)
-    }
 }

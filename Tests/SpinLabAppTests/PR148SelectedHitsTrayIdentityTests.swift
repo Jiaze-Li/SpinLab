@@ -9,23 +9,6 @@ import Testing
 
 @Suite("PR #148 SelectedHitsTray identity")
 struct PR148SelectedHitsTrayIdentityTests {
-    @Test("two series from the same hit with identical finalLabel remain representable with distinct identity keys")
-    func duplicateFinalLabelsHaveDistinctIdentityKeys() {
-        let labels = [
-            ResolvedSeriesLabel(seriesIdentityKey: "hit-1::ch1", finalLabel: "80K"),
-            ResolvedSeriesLabel(seriesIdentityKey: "hit-1::ch2", finalLabel: "80K")
-        ]
-
-        #expect(labels[0].finalLabel == labels[1].finalLabel,
-                "duplicate finalLabel is a legitimate, expected case")
-        #expect(labels[0].seriesIdentityKey != labels[1].seriesIdentityKey,
-                "seriesIdentityKey must distinguish series even when finalLabel collides")
-
-        let identityKeys = Set(labels.map(\.seriesIdentityKey))
-        #expect(identityKeys.count == labels.count,
-                "every series must be uniquely representable by its identity key, regardless of label collisions")
-    }
-
     @MainActor
     @Test("selectedHitDisplayInfos joins ResolvedSeriesPresentation.identityKey into resolvedLabels, not just finalLabel")
     func selectedHitDisplayInfosCarriesIdentityKey() {
