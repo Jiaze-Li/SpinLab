@@ -21,6 +21,24 @@ enum ThreeOmegaTransportDerivedStatus: Hashable, Sendable {
 ///
 /// Owned by `WorkbenchFeatureStore`. Views bind directly to this store.
 /// Geometry parameters are session-only (not persisted).
+struct ThreeOmegaSaveQuestion {
+    struct Choice: Identifiable {
+        let id = UUID()
+        let title: String
+        var isDestructive = false
+        let action: @MainActor () -> Void
+    }
+
+    let title: String
+    let message: String
+    let choices: [Choice]
+}
+
+struct ThreeOmegaTargetOption: Hashable, Sendable {
+    let key: String
+    let title: String
+}
+
 @MainActor
 @Observable
 final class ThreeOmegaWorkspaceStore {
@@ -136,6 +154,51 @@ final class ThreeOmegaWorkspaceStore {
         case .rahe3omegaVsDevice: return rahe3omegaVsDeviceMethod
         default: return nil
         }
+    }
+
+    // MARK: - Result target (where α/β are recorded; chosen by the user, never inferred)
+
+    /// Library sample key; empty = not chosen, so Save keeps the chart only.
+    var scalingTargetSampleKey: String = ""
+    var scalingTargetDevice: String = ""
+    var scalingTargetOptions: [ThreeOmegaTargetOption] = []
+    /// Inputs of the latest analysis: a target does not carry over to different files.
+    @ObservationIgnored var _targetInputFiles: Set<String> = []
+
+    /// Set when Save needs an answer (which fit range, or replacing α/β); nothing is written until then.
+    var pendingSaveQuestion: ThreeOmegaSaveQuestion?
+
+    /// A convenience guess the user can change: the sample and device most analyzed sweeps came from.
+    /// A tie guesses nothing.
+    func prefillScalingTarget() {
+        guard scalingTargetSampleKey.isEmpty, let sweeps = ingestionResult?.fieldSweeps else { return }
+        func majority(_ values: [String]) -> String {
+            let counts = Dictionary(values.filter { !$0.isEmpty }.map { ($0, 1) }, uniquingKeysWith: +)
+            guard let top = counts.values.max() else { return "" }
+            let leaders = counts.filter { $0.value == top }
+            return leaders.count == 1 ? leaders.keys.first ?? "" : ""
+        }
+        scalingTargetSampleKey = majority(sweeps.compactMap(Self.owningSampleKey))
+        if !scalingTargetSampleKey.isEmpty, scalingTargetDevice.isEmpty {
+            scalingTargetDevice = majority(sweeps.map(\.device))
+        }
+    }
+
+    func clearScalingTarget() {
+        scalingTargetSampleKey = ""
+        scalingTargetDevice = ""
+    }
+
+    func refreshScalingTargetOptions() {
+        guard !lastLibraryRootPath.isEmpty else { return }
+        let rootURL = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
+        scalingTargetOptions = (env.libraryAccess.loadIndex(from: rootURL)?.samples ?? [])
+            .map { sample in
+                // Disk-side key, as search hits carry it.
+                let key = sample.id.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
+                return ThreeOmegaTargetOption(key: key, title: sample.displayName)
+            }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     // MARK: - Fit ranges (session-only, not persisted)

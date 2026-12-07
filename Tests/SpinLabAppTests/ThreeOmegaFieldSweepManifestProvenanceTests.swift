@@ -366,6 +366,10 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         #expect(rerendered, "\(tab) should rerender")
         var done = false
         store.persistToLibrary { done = true }
+        if let question = store.pendingSaveQuestion {
+            store.pendingSaveQuestion = nil
+            question.choices.first?.action()
+        }
         let saved = await waitUntil { done }
         #expect(saved)
         guard case .success(let trace) = store.persistenceOutcome else {
@@ -374,6 +378,11 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(WorkbenchRunManifest.self, from: Data(contentsOf: library.appending(path: trace.manifestPath)))
+    }
+
+    private func records(_ library: URL, _ key: String) throws -> [WorkbenchMetricRecord] {
+        let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: library))
+        return try LibraryMeasurementDataStore(layout: layout).loadForMutation(sampleKey: key).records
     }
 
     private func metricNames(_ library: URL, _ key: String) throws -> Set<String> {
@@ -425,6 +434,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let hc = try await saveActive(store, tab: .hcVsT, library: library)
         #expect(Set(hc.inputFiles) == Set(files))
         #expect(store.activeChartSampleKeys == ["SK-GOOD"])
+        #expect(store.scalingTargetSampleKey == "SK-GOOD", "prefilled from the analyzed files")
         let scaling = try await saveActive(store, tab: .scaling, library: library)
         #expect(Set(scaling.inputFiles) == Set(files + [rt1.path]))
         #expect(scaling.semanticParams["rtSourceFile"] == rt1.path)
@@ -435,6 +445,15 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         store.selectRTHit(makeHit(sampleKey: "SK-GOOD", temperature: "5 K", fileURL: rt2))
         let recomputed = await waitUntil { store.scalingResult != previous && store.transportDerivedStatus == .ready }
         #expect(recomputed)
+        // The sample now has α/β, so Save asks first and writes nothing until confirmed.
+        store.tabs.activeTab = .scaling
+        let shown = await waitUntil { store.activeChartPNG != nil }
+        #expect(shown)
+        store.persistToLibrary()
+        let question = try #require(store.pendingSaveQuestion)
+        #expect(question.message.contains("α:"))
+        #expect(try records(library, "SK-GOOD").count == 3)
+        store.pendingSaveQuestion = nil
         let replaced = try await saveActive(store, tab: .scaling, library: library)
         #expect(Set(replaced.inputFiles) == Set(files + [rt2.path]))
         // The RT(T) image follows the replacement without any manual rerender.
@@ -449,9 +468,9 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
     }
 
     @MainActor
-    @Test("a joint Scaling fit over several samples is attached to none of them")
-    func jointScalingFitIsNotAttributed() async throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_3wJoint_\(UUID().uuidString)")
+    @Test("α/β go to the chosen sample and device, one current value each, whatever the inputs were")
+    func scalingFitFollowsChosenTarget() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_3wTarget_\(UUID().uuidString)")
         let library = root.appending(path: "library")
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -467,11 +486,116 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.lastLibraryRootPath = library.path
         await analyzeForScaling(store, sweeps: sweeps, rt: makeHit(sampleKey: "SK-ONE", temperature: "5 K", fileURL: rt))
+        #expect(store.scalingTargetSampleKey == "SK-TWO", "majority of the analyzed files")
 
+        store.scalingTargetSampleKey = ""
         _ = try await saveActive(store, tab: .scaling, library: library)
-        #expect(try metricNames(library, "SK-ONE").isEmpty)
-        #expect(try metricNames(library, "SK-TWO").isEmpty)
-        #expect(store.saveMessage?.contains("α/β") == true)
+        #expect(try records(library, "SK-TWO").isEmpty)
+        #expect(store.saveMessage?.contains("not recorded") == true)
+
+        store.scalingTargetSampleKey = "SK-CHOSEN"
+        store.scalingTargetDevice = "15deg"
+        _ = try await saveActive(store, tab: .scaling, library: library)
+        #expect(try metricNames(library, "SK-CHOSEN") == ["alpha", "beta", "r_squared"])
+        #expect(try records(library, "SK-ONE").isEmpty)
+        #expect(try records(library, "SK-TWO").isEmpty)
+
+        // Two fit ranges: Save asks which one; α and β come from that range together.
+        store.fitRanges = [ThreeOmegaFitRange(tLo: 10, tHi: 50), ThreeOmegaFitRange(tLo: 50, tHi: 100)]
+        store.refreshTransportDerivedPlots(reason: "test")
+        let refit = await waitUntil {
+            store.scalingResult?.segments.count == 2 && store.transportDerivedStatus == .ready
+        }
+        #expect(refit)
+        func ask() throws -> ThreeOmegaSaveQuestion {
+            store.pendingSaveQuestion = nil
+            store.persistToLibrary()
+            return try #require(store.pendingSaveQuestion)
+        }
+
+        let cancelled = try ask()
+        #expect(cancelled.choices.count == 3, "two ranges and chart only")
+        store.pendingSaveQuestion = nil
+        #expect(try records(library, "SK-CHOSEN").count == 3, "cancel writes nothing")
+
+        let chartOnly = try ask()
+        chartOnly.choices[2].action()
+        let savedChart = await waitUntil { store.saveMessage?.contains("chart only") == true }
+        #expect(savedChart)
+        #expect(try records(library, "SK-CHOSEN").count == 3)
+
+        let pick = try ask()
+        store.pendingSaveQuestion = nil
+        pick.choices[1].action()
+        let confirm = try #require(store.pendingSaveQuestion, "the sample already has α/β")
+        confirm.choices[0].action()
+        let written = await waitUntil { (try? records(library, "SK-CHOSEN").count) == 6 }
+        #expect(written)
+        let second = try #require(store.scalingResult?.segments.last)
+        let new = try records(library, "SK-CHOSEN").suffix(3)
+        #expect(new.allSatisfy { $0.conditions["range"] == "50K–100K" })
+        #expect(new.first { $0.metric == "alpha" }?.value == second.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor)
+        #expect(new.first { $0.metric == "beta" }?.value == second.beta * ThreeOmegaDisplayScale.scalingLawY.scaleFactor)
+    }
+
+    @Test("a new 3ω α/β replaces the current one for the same sample and device only")
+    func latestScalingMetricPerSampleAndDevice() {
+        var data = WorkbenchMeasurementDataStore()
+        func record(_ id: String, device: String, range: String, method: String) -> WorkbenchMetricRecord {
+            WorkbenchMetricRecord(
+                recordID: id, sampleKey: "S", displayKey: "S", workflowID: "3w", metric: "alpha", value: 1,
+                canonicalUnit: "", conditions: ["device": device, "range": range, "v3method": method],
+                generatedAt: Date(), runID: id)
+        }
+        data.append(record("a", device: "0deg", range: "10K–100K", method: "HFE"))
+        data.append(record("b", device: "90deg", range: "10K–100K", method: "HFE"))
+        data.append(record("c", device: "0deg", range: "20K–80K", method: "WA"))
+        #expect(Set(data.latestIndex.values.map(\.recordID)) == ["b", "c"])
+        #expect(data.records.count == 3, "history is kept")
+    }
+
+    @Test("two sweeps at one temperature are each evaluated with their own current")
+    func sameTemperatureUsesOwnCurrent() {
+        func sweep(_ iRms: Double) -> ThreeOmegaFieldSweepResult {
+            ThreeOmegaFieldSweepResult(
+                temperatureK: 10, device: "0deg", hField: [], r1omega: [], r3omega: [], iRms: iRms,
+                v3omegaWindow: 1e-6)
+        }
+        let result = ThreeOmegaScalingUseCase().executeWithIRms(
+            fieldSweeps: [sweep(1e-3), sweep(2e-3)],
+            rtResult: ThreeOmegaRTResult(device: "0deg", temperatureK: [10, 20], rxx: [100, 110]),
+            geometry: ThreeOmegaGeometry(lxx: 10, lxy: 5, dNm: 20), v3Method: .window)
+        #expect(result.points.count == 2)
+        #expect(abs(result.points[0].scalingY / result.points[1].scalingY - 8) < 1e-9, "Y ∝ 1/I³")
+    }
+
+    @MainActor
+    @Test("a restored Pack fitted with another sweep's current is recomputed with each sweep's own")
+    func restoredPackWithSharedCurrentIsRecomputed() throws {
+        func sweep(_ iRms: Double) -> ThreeOmegaFieldSweepResult {
+            ThreeOmegaFieldSweepResult(
+                temperatureK: 10, device: "0deg", hField: [], r1omega: [], r3omega: [], iRms: iRms,
+                v3omegaWindow: 1e-6)
+        }
+        // As saved before: one current per temperature, and a stored fit built from it.
+        let ingestion = ThreeOmegaIngestionResult(
+            fieldSweeps: [sweep(1e-3), sweep(2e-3)],
+            rtResult: ThreeOmegaRTResult(device: "0deg", temperatureK: [10, 20], rxx: [100, 110]),
+            device: "0deg", iRmsValues: [10: 2e-3])
+        let stale = ThreeOmegaScalingResult(points: [], segments: [])
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.geometry = ThreeOmegaGeometry(lxx: 10, lxy: 5, dNm: 20)
+        let config = store._buildPackConfig()
+        let result = ThreeOmegaPackResult(ingestionResult: ingestion, scalingResult: stale)
+        let pack = try AnalysisPack(
+            label: "old", workflowID: "3w", filePaths: [], sampleKeys: [], config: config, result: result)
+
+        store.restoreFromPack(config: config, result: result, pack: pack,
+                              restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
+
+        let points = try #require(store.scalingResult?.points)
+        #expect(points.count == 2)
+        #expect(points.first?.scalingY != points.last?.scalingY)
     }
 
     @MainActor

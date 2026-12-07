@@ -53,6 +53,23 @@ struct ThreeOmegaWorkspaceRightView: View {
                 }
             }
         )
+        .alert(
+            store.pendingSaveQuestion?.title ?? "",
+            isPresented: Binding(
+                get: { store.pendingSaveQuestion != nil },
+                set: { if !$0 { store.pendingSaveQuestion = nil } }),
+            presenting: store.pendingSaveQuestion
+        ) { question in
+            ForEach(question.choices) { choice in
+                Button(choice.title, role: choice.isDestructive ? .destructive : nil) {
+                    // After this alert has closed, so a follow-up question is not dismissed with it.
+                    Task { @MainActor in choice.action() }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { question in
+            Text(question.message)
+        }
     }
 }
 

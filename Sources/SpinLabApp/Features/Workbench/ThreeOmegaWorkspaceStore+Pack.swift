@@ -51,7 +51,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             selectionReading: selectionReading,
             workflowID: workflowID
         )
-        return ThreeOmegaPackConfig(
+        var config = ThreeOmegaPackConfig(
             device: ingestionResult?.device ?? "",
             geometry: geometry,
             fitRanges: fitRanges,
@@ -79,6 +79,9 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             rtQuery: rtQuery,
             searchQueryText: ""   // filled by caller at WorkbenchFeatureStore level
         )
+        config.scalingTargetSampleKey = scalingTargetSampleKey
+        config.scalingTargetDevice = scalingTargetDevice
+        return config
     }
 
 
@@ -172,7 +175,25 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         // of how this pack's magnetic-field values were stored (see ThreeOmegaIngestionDomain.swift).
         ingestionResult = result.ingestionResult.normalizedToInternalTesla()
         scalingResult = result.scalingResult
-        transportDerivedStatus = result.scalingResult == nil ? .idle : .ready
+        // Earlier versions took one current per temperature. Where that differs from a sweep's own
+        // current, the stored fit is wrong: recompute it, or drop it when there is no RT curve.
+        if let restored = ingestionResult,
+           restored.fieldSweeps.contains(where: { sweep in
+               restored.iRmsValues[sweep.temperatureK].map { $0 != sweep.iRms } ?? false
+           }) {
+            scalingResult = restored.rtResult.map { rt in
+                var computed = ThreeOmegaScalingUseCase().executeWithIRms(
+                    fieldSweeps: restored.fieldSweeps, rtResult: rt, geometry: geometry,
+                    fitRanges: fitRanges, v3Method: v3Method)
+                computed.rtSourceFilePath = rt.sourceFilePath
+                computed.rtChannelID = rt.channelID
+                return computed
+            }
+        }
+        transportDerivedStatus = scalingResult == nil ? .idle : .ready
+        scalingTargetSampleKey = config.scalingTargetSampleKey ?? ""
+        scalingTargetDevice = config.scalingTargetDevice ?? ""
+        _targetInputFiles = Set(pack.filePaths)
 
         // Build title tokens from restored search results
         if let hit = config.cachedSearchResults.first {
@@ -197,6 +218,9 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         if lastLibraryRootPath.isEmpty, let root = vault?.libraryRootPath {
             lastLibraryRootPath = root
         }
+
+        refreshScalingTargetOptions()
+        if config.scalingTargetSampleKey == nil { prefillScalingTarget() }
 
         overlayRuntime?.clear()
         overlaySnapshots = [:]

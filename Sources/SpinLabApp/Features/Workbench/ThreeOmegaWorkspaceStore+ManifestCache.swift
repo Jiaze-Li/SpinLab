@@ -243,6 +243,7 @@ extension ThreeOmegaWorkspaceStore {
                 if let rt = scalingResult.rtSourceFilePath {
                     files.append(rt)
                     params["rtSourceFile"] = rt
+                    if let channel = scalingResult.rtChannelID { params["rtChannel"] = channel }
                 }
             }
             return makePayload(

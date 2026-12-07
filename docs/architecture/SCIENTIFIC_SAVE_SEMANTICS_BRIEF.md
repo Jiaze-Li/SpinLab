@@ -25,7 +25,15 @@ Follow-up to #284 A (3ω clean-manifest / AHE multi-sample override), after #307
 - Historical records: within #308 investigate recoverability/schema only, using code and isolated fixtures (read-only inspection of authorized historical records if available). Existing ThreeOmega pack config has rtFilePath and selectedRTHit, but their presence does not alone prove that either identifies the RT used for a particular saved chart; verify exact analysis-run linkage and whether historical manifest/sample membership and contributing-file evidence survive. Report deterministic repair candidates, ambiguous cases, and records requiring recalculation. Do not perform bulk mutation, migration, or automatic adoption on formal Library data in #308. After the current logic is corrected, a separate read-only historical inventory and repair proposal may be undertaken. Correct deterministic metadata only when supported by evidence; never guess missing provenance or silently change previously adopted scientific results.
 - AHE Analysis Pack restore (owner agreed to include, 2026-12-07): found by code reading, not yet reproduced. `AHEWorkspaceStore.restoreFromPack` replaces the rendered sample keys but does not clear `lastExtractedMetrics`, so saving a restored pack may write Hc/R_AHE computed by an earlier analysis of the same sample on different data. Restoring a pack must not carry earlier computed values or pending-override applicability into its save; metrics are written only after an analysis of the data being saved (consistent with the existing rule that a restored plot is not a Sample Result candidate source). Reproduce through the real restore/save route first. Cover both the cached-ingestion and legacy re-analysis restore branches, and the single-sample A → single-sample B override case.
 
-## Results (#308, v6.22.6)
+## Owner decisions on 3ω Scaling (2026-12-07; supersede the attribution items above)
+- The user's selection defines the fit. The app does not group, match or block by Sample/Device.
+- RT is only the one chosen under Auxiliary Input; an RT file in the 3w selection is ignored.
+- α/β go to the sample and device the user picks. The fields are prefilled with a guess (most analyzed sweeps; a tie stays empty). No sample chosen: the chart is saved, α/β are not.
+- One current α/β per sample and device; fit range and V3ω method are recorded but do not separate values. Saving over an existing one asks first. Earlier records stay as history.
+- With several valid fit ranges, Save asks which one gives α/β (both from that range), or saves the chart only; Cancel writes nothing. The chart and Analysis Pack keep every range.
+- Several independently fitted lines on one plot (Add Line) is a later feature.
+
+## Results (#308, v6.23.0)
 
 | Subitem | Disposition |
 | --- | --- |
@@ -36,7 +44,8 @@ Follow-up to #284 A (3ω clean-manifest / AHE multi-sample override), after #307
 | 3ω rejected files recorded as inputs/owners (Hc, RAHE vs device, Scaling) | fixed |
 | 3ω derived-plot provenance lost on rerender; RT replacement not reflected | fixed |
 | 3ω Scaling did not record its RT measurement | fixed |
-| 3ω joint α/β attached to the first selected sample | fixed: not recorded when a fitted segment spans several samples (owner may choose an attribution rule later) |
+| 3ω α/β attribution | changed by owner decision: saved to the sample and device the user picks (see below) |
+| 3ω Scaling took one current per temperature | fixed: each sweep uses its own `I_rms`; an affected restored Pack is recomputed |
 
 Historical records, from code only (no formal Library was read). Nothing was migrated.
 - Chart manifests of 3ω derived plots may list rejected files (re-parsing unchanged files identifies them) or no inputs at all if saved after a rerender (not recoverable from the manifest).

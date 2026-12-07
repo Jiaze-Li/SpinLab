@@ -38,7 +38,8 @@ extension ThreeOmegaWorkspaceStore {
                     device: result.device,
                     temperatureK: result.temperatureK,
                     rxx: result.rxx,
-                    sourceFilePath: result.sourceFilePath
+                    sourceFilePath: result.sourceFilePath,
+                    channelID: result.channelID
                 )
                 self.isAnalyzingRT = false
                 self.rtAnalysisMessage = result.warnings.isEmpty ? nil : result.warnings.joined(separator: " | ")

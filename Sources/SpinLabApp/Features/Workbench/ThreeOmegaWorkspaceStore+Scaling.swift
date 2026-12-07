@@ -68,11 +68,11 @@ extension ThreeOmegaWorkspaceStore {
                     fieldSweeps: capturedResult.fieldSweeps,
                     rtResult: rt,
                     geometry: capturedGeometry,
-                    iRmsValues: capturedResult.iRmsValues,
                     fitRanges: capturedRanges,
                     v3Method: capturedV3Method
                 )
                 computed.rtSourceFilePath = rt.sourceFilePath
+                computed.rtChannelID = rt.channelID
                 return computed
             }.value
 

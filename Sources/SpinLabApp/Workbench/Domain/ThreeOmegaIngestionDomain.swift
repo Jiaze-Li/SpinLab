@@ -89,6 +89,8 @@ struct ThreeOmegaRTResult: Codable, Hashable, Sendable, Identifiable {
     var rxx: [Double]   // Ω
     /// Measurement file this curve was read from. Nil in Packs saved before it was recorded.
     var sourceFilePath: String? = nil
+    /// PPMS bridge channel the curve was read from; nil for single-curve files.
+    var channelID: String? = nil
 }
 
 // MARK: - Top-level ingestion result

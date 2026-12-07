@@ -51,7 +51,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.98)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg", deviceMode: "single")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entries = store.buildActiveChartMetrics()
@@ -73,7 +73,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.98)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "alpha" })
@@ -89,7 +89,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.98)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "beta" })
@@ -105,7 +105,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.987)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "r_squared" })
@@ -124,7 +124,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: rawAlpha, beta: 1e-20, rSquared: 0.99)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "alpha" })
@@ -143,7 +143,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: rawBeta, rSquared: 0.99)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "beta" })
@@ -162,7 +162,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: rawR2)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "r_squared" })
@@ -180,7 +180,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10.4, tHi: 49.6, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entries = store.buildActiveChartMetrics()
@@ -198,7 +198,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entries = store.buildActiveChartMetrics()
@@ -215,7 +215,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         let entries = store.buildActiveChartMetrics()
@@ -223,47 +223,20 @@ struct V750ThreeOmegaMetricProjectionTests {
     }
 
     @MainActor
-    @Test("angleSweep deviceMode adds 'deviceMode' condition, no 'device' condition")
-    func conditionAngleSweepDeviceMode() {
+    @Test("'device' condition is the chosen target device, not read from the analyzed files")
+    func conditionDeviceFollowsTarget() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.scalingResult = ThreeOmegaScalingResult(
             points: [],
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
         )
-        store.ingestionResult = ThreeOmegaIngestionResult(
-            device: "",
-            deviceMode: "angleSweep",
-            devices: ["0deg", "45deg"]
-        )
-        store.cachedSampleKeys = ["SK-A"]
+        store.ingestionResult = ThreeOmegaIngestionResult(device: "", deviceMode: "angleSweep", devices: ["0deg", "45deg"])
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
-        let entries = store.buildActiveChartMetrics()
-        #expect(entries.first?.conditions["deviceMode"] == "angleSweep",
-                "angleSweep mode must set 'deviceMode' condition")
-        #expect(entries.first?.conditions["devices"] == "0deg,45deg",
-                "angleSweep mode must join devices array into 'devices' condition")
-        #expect(entries.first?.conditions["device"] == nil,
-                "'device' condition must be absent in angleSweep mode")
-    }
-
-    @MainActor
-    @Test("single device mode adds 'device' condition, no 'deviceMode' condition")
-    func conditionSingleDeviceMode() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.scalingResult = ThreeOmegaScalingResult(
-            points: [],
-            segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
-        )
-        store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg", deviceMode: "single")
-        store.cachedSampleKeys = ["SK-A"]
-        store.tabs.activeTab = .scaling
-
-        let entries = store.buildActiveChartMetrics()
-        #expect(entries.first?.conditions["device"] == "0deg",
-                "Single mode must set 'device' condition")
-        #expect(entries.first?.conditions["deviceMode"] == nil,
-                "'deviceMode' condition must be absent in single mode")
+        #expect(store.buildActiveChartMetrics().first?.conditions["device"] == nil)
+        store.scalingTargetDevice = " 15deg "
+        #expect(store.buildActiveChartMetrics().first?.conditions["device"] == "15deg")
     }
 
     // MARK: - Tab gate
@@ -277,7 +250,7 @@ struct V750ThreeOmegaMetricProjectionTests {
             segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
         )
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
 
         let nonScalingTabs: [ThreeOmegaWorkbenchTab] = [
             .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsT, .rahe3omegaVsT, .hcVsT, .rtCurve
@@ -295,7 +268,7 @@ struct V750ThreeOmegaMetricProjectionTests {
     func nilScalingResultProducesEmpty() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.scalingResult = nil
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         #expect(store.buildActiveChartMetrics().isEmpty)
@@ -307,17 +280,17 @@ struct V750ThreeOmegaMetricProjectionTests {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.scalingResult = ThreeOmegaScalingResult(points: [], segments: [])
         store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         #expect(store.buildActiveChartMetrics().isEmpty)
     }
 
-    // MARK: - Multi-segment: one entry triplet per segment
+    // MARK: - One α/β per sample and device
 
     @MainActor
-    @Test("two segments produce six entries (alpha+beta+r_squared × 2)")
-    func twoSegmentsProduceSixEntries() {
+    @Test("two fit ranges record nothing until one is picked")
+    func twoSegmentsNeedAChoice() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.scalingResult = ThreeOmegaScalingResult(
             points: [],
@@ -326,53 +299,31 @@ struct V750ThreeOmegaMetricProjectionTests {
                 makeSegment(tLo: 100, tHi: 200, alpha: 2e-31, beta: 2e-20, rSquared: 0.8)
             ]
         )
-        store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["SK-A"]
-        store.tabs.activeTab = .scaling
-
-        let entries = store.buildActiveChartMetrics()
-        #expect(entries.count == 6, "Two segments must produce 3 entries each (alpha, beta, r²)")
-
-        let alphaEntries = entries.filter { $0.metric == "alpha" }
-        let ranges = Set(alphaEntries.compactMap { $0.conditions["range"] })
-        #expect(ranges.contains("10K–50K"))
-        #expect(ranges.contains("100K–200K"))
-    }
-
-    // MARK: - sampleKey propagation
-
-    @MainActor
-    @Test("entries use the first cachedSampleKey as sampleKey")
-    func sampleKeyFromCachedKeys() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.scalingResult = ThreeOmegaScalingResult(
-            points: [],
-            segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
-        )
-        store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = ["PN31|b|STO|111", "other"]
-        store.tabs.activeTab = .scaling
-
-        let entries = store.buildActiveChartMetrics()
-        for entry in entries {
-            #expect(entry.sampleKey == "PN31|b|STO|111",
-                    "All entries must use cachedSampleKeys.first as sampleKey")
-        }
-    }
-
-    @MainActor
-    @Test("empty cachedSampleKeys returns empty entries")
-    func emptyCachedSampleKeysProducesEmpty() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.scalingResult = ThreeOmegaScalingResult(
-            points: [],
-            segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
-        )
-        store.ingestionResult = ThreeOmegaIngestionResult(device: "0deg")
-        store.cachedSampleKeys = []
+        store.scalingTargetSampleKey = "SK-A"
         store.tabs.activeTab = .scaling
 
         #expect(store.buildActiveChartMetrics().isEmpty)
+        #expect(store.unrecordedScalingFitReason == nil)
+        let second = store.scalingMetrics(for: store.scalingResult!.segments[1])
+        #expect(Set(second.compactMap { $0.conditions["range"] }) == ["100K–200K"])
+    }
+
+    // MARK: - sampleKey
+
+    @MainActor
+    @Test("entries use the chosen target sample, and none is chosen from the loaded keys")
+    func sampleKeyFromTarget() {
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.scalingResult = ThreeOmegaScalingResult(
+            points: [],
+            segments: [makeSegment(tLo: 10, tHi: 50, alpha: 1e-31, beta: 1e-20, rSquared: 0.9)]
+        )
+        store.cachedSampleKeys = ["other"]
+        store.tabs.activeTab = .scaling
+        #expect(store.buildActiveChartMetrics().isEmpty)
+
+        store.scalingTargetSampleKey = "PN31|b|STO|111"
+        #expect(Set(store.buildActiveChartMetrics().map(\.sampleKey)) == ["PN31|b|STO|111"])
     }
 }
 
