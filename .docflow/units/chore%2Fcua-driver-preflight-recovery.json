@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T08:04:08.591Z",
+  "task": {
+    "id": "chore/cua-driver-preflight-recovery",
+    "branch": "chore/cua-driver-preflight-recovery",
+    "title": "chore/cua-driver-preflight-recovery",
+    "task": "Development branch: chore/cua-driver-preflight-recovery",
+    "started": "2026-12-07T16:03:45+08:00",
+    "status": "In progress",
+    "current": "Add on-demand Cua Driver startup and stale-socket recovery to GUI preflight",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5f9e81172102079d78a611a5730d2aee1d8a236f",
+        "branch": "chore/cua-driver-preflight-recovery",
+        "timestamp": "2026-12-07T16:03:45+08:00",
+        "message": "Add on-demand Cua Driver startup and stale-socket recovery to GUI preflight"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
