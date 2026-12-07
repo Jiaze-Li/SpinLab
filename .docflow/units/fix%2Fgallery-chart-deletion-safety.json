@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T08:23:00.378Z",
+  "updatedAt": "2026-12-07T08:39:02.515Z",
   "task": {
     "id": "fix/gallery-chart-deletion-safety",
     "branch": "fix/gallery-chart-deletion-safety",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/gallery-chart-deletion-safety",
     "started": "2026-12-07T16:22:11+08:00",
     "status": "In progress",
-    "current": "docs: scope Gallery chart deletion safety verification",
+    "current": "Fix empty-key Gallery chart deletion and failure propagation",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T16:34:15+08:00",
+        "text": "docs: scope Gallery chart deletion safety verification"
+      }
+    ],
     "commits": [
       {
         "sha": "8823a44eb1c3ac53b4a9a4c877272785e15afad6",
         "branch": "fix/gallery-chart-deletion-safety",
         "timestamp": "2026-12-07T16:22:11+08:00",
         "message": "docs: scope Gallery chart deletion safety verification"
+      },
+      {
+        "sha": "8e6db6c177a1d7cf090b712e9c95750d3d222e0b",
+        "branch": "fix/gallery-chart-deletion-safety",
+        "timestamp": "2026-12-07T16:34:15+08:00",
+        "message": "Fix empty-key Gallery chart deletion and failure propagation"
       }
     ],
     "pr": {
