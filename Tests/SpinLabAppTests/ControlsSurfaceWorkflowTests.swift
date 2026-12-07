@@ -394,6 +394,9 @@ private enum SurfaceSnapshots {
 
     private static func build() async {
         let appState = SpinLabAppState()
+        // The active tab is restored from the snapshot this test process shares; the layouts
+        // compared here are the single-axis ones.
+        appState.workbench.threeOmegaWorkspace.tabs.activeTab = .fieldSweep1omega
         // Z-range inner rows depend on the Z-domain mode (data state): compare at equal state.
         appState.workbench.rsmWorkspace.updateHeatmapZDomainState(appState.workbench.afmWorkspace.heatmapDisplayState.zDomainState)
         for kind in WorkbenchWorkflowKind.allCases {
