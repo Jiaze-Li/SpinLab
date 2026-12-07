@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T05:35:27.185Z",
+  "updatedAt": "2026-12-07T05:39:35.660Z",
   "task": {
     "id": "fix/workbench-tab-persistence",
     "branch": "fix/workbench-tab-persistence",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/workbench-tab-persistence",
     "started": "2026-12-07T13:35:04+08:00",
     "status": "In progress",
-    "current": "docs: scope Workbench tab persistence lifecycle investigation",
+    "current": "docs: require shared Workbench tab lifecycle ownership",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T13:39:24+08:00",
+        "text": "docs: scope Workbench tab persistence lifecycle investigation"
+      }
+    ],
     "commits": [
       {
         "sha": "fbb02fef9454c0543b6b488dee26f05ffd3d4767",
         "branch": "fix/workbench-tab-persistence",
         "timestamp": "2026-12-07T13:35:04+08:00",
         "message": "docs: scope Workbench tab persistence lifecycle investigation"
+      },
+      {
+        "sha": "7ffbfe29d0e207a4dcbbcde34b6c08f9f2251615",
+        "branch": "fix/workbench-tab-persistence",
+        "timestamp": "2026-12-07T13:39:24+08:00",
+        "message": "docs: require shared Workbench tab lifecycle ownership"
       }
     ],
     "pr": {
