@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T08:10:40.878Z",
+  "updatedAt": "2026-12-07T08:14:16.246Z",
   "task": {
     "id": "chore/cua-driver-preflight-recovery",
     "branch": "chore/cua-driver-preflight-recovery",
@@ -8,12 +8,16 @@
     "task": "Development branch: chore/cua-driver-preflight-recovery",
     "started": "2026-12-07T16:03:45+08:00",
     "status": "In progress",
-    "current": "Enforce real per-command timeouts and remove manual socket cleanup in GUI preflight",
+    "current": "Serialize concurrent Cua Driver startup in GUI preflight",
     "next": "",
     "history": [
       {
         "at": "2026-12-07T16:10:09+08:00",
         "text": "Add on-demand Cua Driver startup and stale-socket recovery to GUI preflight"
+      },
+      {
+        "at": "2026-12-07T16:13:50+08:00",
+        "text": "Enforce real per-command timeouts and remove manual socket cleanup in GUI preflight"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "chore/cua-driver-preflight-recovery",
         "timestamp": "2026-12-07T16:10:09+08:00",
         "message": "Enforce real per-command timeouts and remove manual socket cleanup in GUI preflight"
+      },
+      {
+        "sha": "828420e7823a1333aa5518917d01ee66f478a3f9",
+        "branch": "chore/cua-driver-preflight-recovery",
+        "timestamp": "2026-12-07T16:13:50+08:00",
+        "message": "Serialize concurrent Cua Driver startup in GUI preflight"
       }
     ],
     "pr": {
