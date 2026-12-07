@@ -168,17 +168,6 @@ struct V564GlobalPlotDefaultsTests {
         #expect(store.ivWorkspace.minGapFraction == 0.25)
     }
 
-    @Test("captureInteraction includes IV chartStyleOverrides in workbenchChartStyleOverrides")
-    func captureInteractionIncludesIVChartStyleOverrides() {
-        let store = makeWorkbenchStore()
-        store.ivWorkspace.tabs.chartStyleOverrides = ["tickTargetX": "7"]
-
-        var snapshot = SpinLabInteractionSnapshot()
-        store.captureInteraction(into: &snapshot)
-
-        #expect(snapshot.workbenchChartStyleOverrides?["tickTargetX"] == "7")
-    }
-
     @Test("SpinLabInteractionSnapshot round-trips IV titleTemplate")
     func interactionSnapshotRoundTripsIVTitleTemplate() throws {
         var snapshot = SpinLabInteractionSnapshot()
@@ -206,17 +195,6 @@ struct V564GlobalPlotDefaultsTests {
             ivTitleTemplate: snapshot.ivTitleTemplate
         )
         #expect(store2.ivWorkspace.titleTemplate == "#tab #device")
-    }
-
-    @Test("restoreInteraction mirrors chartStyleOverrides into IV workspace")
-    func restoreInteractionMirrorsOverridesToIVWorkspace() {
-        let store = makeWorkbenchStore()
-        store.restoreInteraction(
-            selectedArchivedRecordID: nil,
-            workbenchResultDraft: "",
-            workbenchChartStyleOverrides: ["tickTargetY": "6"]
-        )
-        #expect(store.ivWorkspace.tabs.chartStyleOverrides["tickTargetY"] == "6")
     }
 
     @Test("SpinLabInteractionSnapshot round-trips shared plot defaults")

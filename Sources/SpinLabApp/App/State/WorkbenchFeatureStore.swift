@@ -384,6 +384,7 @@ final class WorkbenchFeatureStore {
         rtSeriesRenderMode: SeriesRenderMode? = nil,
         workbenchPlotDefaults: [String: String]? = nil,
         workbenchChartStyleOverrides: [String: String]? = nil,
+        workbenchLocalStyleOverrides: [String: [String: String]]? = nil,
         workbenchActiveTabs: [String: String]? = nil
     ) {
         if WorkbenchPerformanceDiagnostics.isEnabled { print("[PERF][snapshot] restoreInteraction start") }
@@ -476,16 +477,26 @@ final class WorkbenchFeatureStore {
             rtWorkspace.tabs.seriesRenderMode = v
         }
 
-        let localOverrides = workbenchPlotDefaults == nil
-            ? splitLegacy.local
-            : legacyOverrides.filter { !WorkbenchChartStyle.isGlobalPlotDefaultKey($0.key) }
-        if !localOverrides.isEmpty {
-            threeOmegaWorkspace.tabs.chartStyleOverrides = localOverrides
-            xyRotationWorkspace.tabs.chartStyleOverrides = localOverrides
-            aheWorkspace.tabs.chartStyleOverrides = localOverrides
-            ivWorkspace.tabs.chartStyleOverrides = localOverrides
-            rtWorkspace.tabs.chartStyleOverrides = localOverrides
+        // The legacy flattened field lost which workflow set each value. Only 3ω has a control
+        // that writes local overrides, so that is the one workflow it migrates into.
+        let storedLocal = workbenchLocalStyleOverrides
+            ?? [WorkflowKey.threeOmega.rawValue: legacyOverrides]
+        for (key, store) in localStyleStores {
+            store.chartStyleOverrides = WorkbenchChartStyle
+                .splitGlobalPlotDefaults(from: storedLocal[key.rawValue] ?? [:]).local
         }
+    }
+
+    /// The workflows that keep chart-style overrides of their own. Heatmap workflows only use
+    /// the global plot defaults.
+    private var localStyleStores: [(WorkflowKey, any WorkbenchCartesianXYPlottingStore)] {
+        [
+            (.threeOmega, threeOmegaWorkspace),
+            (.xyRotation, xyRotationWorkspace),
+            (.ahe, aheWorkspace),
+            (.iv, ivWorkspace),
+            (.rt, rtWorkspace),
+        ]
     }
 
     func captureInteraction(into snapshot: inout SpinLabInteractionSnapshot) {
@@ -553,29 +564,11 @@ final class WorkbenchFeatureStore {
 
         snapshot.workbenchPlotDefaults = globalPlotDefaults.isEmpty ? nil : globalPlotDefaults
 
-        // Chart style overrides remain workflow-local for non-global keys.
-        var overrides: [String: String] = [:]
-        for (k, v) in threeOmegaWorkspace.tabs.chartStyleOverrides
-            where !WorkbenchChartStyle.isGlobalPlotDefaultKey(k) {
-            overrides[k] = v
-        }
-        for (k, v) in xyRotationWorkspace.tabs.chartStyleOverrides
-            where !WorkbenchChartStyle.isGlobalPlotDefaultKey(k) {
-            overrides[k] = v
-        }
-        for (k, v) in aheWorkspace.tabs.chartStyleOverrides
-            where !WorkbenchChartStyle.isGlobalPlotDefaultKey(k) {
-            overrides[k] = v
-        }
-        for (k, v) in ivWorkspace.tabs.chartStyleOverrides
-            where !WorkbenchChartStyle.isGlobalPlotDefaultKey(k) {
-            overrides[k] = v
-        }
-        for (k, v) in rtWorkspace.tabs.chartStyleOverrides
-            where !WorkbenchChartStyle.isGlobalPlotDefaultKey(k) {
-            overrides[k] = v
-        }
-        snapshot.workbenchChartStyleOverrides = overrides.isEmpty ? nil : overrides
+        snapshot.workbenchLocalStyleOverrides = Dictionary(uniqueKeysWithValues: localStyleStores.compactMap { key, store in
+            let local = WorkbenchChartStyle.splitGlobalPlotDefaults(from: store.chartStyleOverrides).local
+            return local.isEmpty ? nil : (key.rawValue, local)
+        })
+        snapshot.workbenchChartStyleOverrides = nil   // decode-only; see workbenchLocalStyleOverrides
     }
 
     /// Restores search state for any workflow (used by shell's Load Pack popover).
