@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T11:26:35.451Z",
+  "updatedAt": "2026-12-07T11:35:32.788Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
@@ -8,15 +8,26 @@
     "task": "Development branch: test/scientific-save-semantics",
     "started": "2026-12-07T19:25:57+08:00",
     "status": "In progress",
-    "current": "docs: scope final scientific save semantics verification batch",
+    "current": "docs: refine scientific provenance and analysis-run override contract",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T19:35:23+08:00",
+        "text": "docs: scope final scientific save semantics verification batch"
+      }
+    ],
     "commits": [
       {
         "sha": "5a092726208f0af42f8bb6d73292e7853653bacb",
         "branch": "test/scientific-save-semantics",
         "timestamp": "2026-12-07T19:25:57+08:00",
         "message": "docs: scope final scientific save semantics verification batch"
+      },
+      {
+        "sha": "8a3389b0052d522a88291d92c10168e3fd5e2740",
+        "branch": "test/scientific-save-semantics",
+        "timestamp": "2026-12-07T19:35:23+08:00",
+        "message": "docs: refine scientific provenance and analysis-run override contract"
       }
     ],
     "pr": {
