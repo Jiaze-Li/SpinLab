@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T07:36:51.486Z",
+  "updatedAt": "2026-12-07T07:52:46.034Z",
   "task": {
     "id": "fix/workbench-legend-and-control-cleanup",
     "branch": "fix/workbench-legend-and-control-cleanup",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/workbench-legend-and-control-cleanup",
     "started": "2026-12-07T15:36:18+08:00",
     "status": "In progress",
-    "current": "docs: scope legend persistence and low-risk Workbench cleanup",
+    "current": "Unify Workbench legend position persistence and remove unused controls",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T15:49:16+08:00",
+        "text": "docs: scope legend persistence and low-risk Workbench cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "5be4dd5b8d5a8ceea48f8e07a9724f1674fbc244",
         "branch": "fix/workbench-legend-and-control-cleanup",
         "timestamp": "2026-12-07T15:36:18+08:00",
         "message": "docs: scope legend persistence and low-risk Workbench cleanup"
+      },
+      {
+        "sha": "b1dab98e21df60c8d0abb4cac366db409ad8803c",
+        "branch": "fix/workbench-legend-and-control-cleanup",
+        "timestamp": "2026-12-07T15:49:16+08:00",
+        "message": "Unify Workbench legend position persistence and remove unused controls"
       }
     ],
     "pr": {
