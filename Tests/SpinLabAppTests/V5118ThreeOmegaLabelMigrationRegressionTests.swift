@@ -6,6 +6,7 @@ struct V5118ThreeOmegaLabelMigrationRegressionTests {
 
     @Test("renderer axis-label constants are unchanged after vocabulary migration")
     func rendererAxisLabelsUnchanged() {
+        typealias V = WorkbenchPlotDisplayVocabulary
         // Field/Hc labels migrated to the magnetic-field-unit policy (v5.5.6); Temperature
         // Dependence's σxx/E-ratio labels migrated to their approved special-case display
         // convention (v5.5.6); everything else remains the current visible label — Phase 2 only
@@ -13,18 +14,19 @@ struct V5118ThreeOmegaLabelMigrationRegressionTests {
         #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(
             for: .externalMagneticField, context: .plotAxis, unit: .tesla
         ) == "μ₀H (T)")
-        #expect(ThreeOmegaPlotRenderer.temperatureAxisLabel == "Temperature (K)")
-        #expect(ThreeOmegaPlotRenderer.deviceAngleAxisLabel == "Ψ (deg)")
-        #expect(ThreeOmegaPlotRenderer.r1AxisLabel == #"math:R^{1ω} (Ω)"#)
-        #expect(ThreeOmegaPlotRenderer.r3AxisLabel == #"math:R^{3ω} (Ω)"#)
-        #expect(ThreeOmegaPlotRenderer.rAHE1AxisLabel == #"math:R_{AHE}^{1ω} (Ω)"#)
-        #expect(ThreeOmegaPlotRenderer.rAHE3AxisLabel == #"math:R_{AHE}^{3ω} (Ω)"#)
+        #expect(ThreeOmegaPlotRenderer.temperatureAxisLabel == V.label(for: .temperature, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.deviceAngleAxisLabel == V.label(for: .deviceAngle, context: .plotAxis))
+        // Remaining renderer constants must stay wired to the vocabulary (literals are pinned in V5117).
+        #expect(ThreeOmegaPlotRenderer.r1AxisLabel == V.label(for: .resistance1omega, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.r3AxisLabel == V.label(for: .resistance3omega, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.rAHE1AxisLabel == V.label(for: .rahe1omega, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.rAHE3AxisLabel == V.label(for: .rahe3omega, context: .plotAxis))
         #expect(ThreeOmegaPlotRenderer.hcAxisLabel == "μ₀Hc (mT)")
-        #expect(ThreeOmegaPlotRenderer.rxxAxisLabel == #"math:R_{xx} (Ω)"#)
-        #expect(ThreeOmegaPlotRenderer.sigmaXXAxisLabel == #"math:σ_{xx} × 10^{3} (S cm^{-1})"#)
-        #expect(ThreeOmegaPlotRenderer.eAHEOverE3AxisLabel == #"math:E_{AHE}^{3ω} / E_{xx}^{3} × 10^{2} (μm^{2} V^{-2})"#)
-        #expect(ThreeOmegaPlotRenderer.rAHEAxisLabel == #"math:R_{AHE} (Ω)"#)
-        #expect(ThreeOmegaPlotRenderer.scalingXAxisLabel == #"math:σ_{xx}^{2} × 10^{7} (S^{2} cm^{-2})"#)
-        #expect(ThreeOmegaPlotRenderer.scalingYAxisLabel == #"math:E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm^{3}·V^{-2})"#)
+        #expect(ThreeOmegaPlotRenderer.rxxAxisLabel == V.label(for: .rxx, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.sigmaXXAxisLabel == V.label(for: .sigmaXX, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.eAHEOverE3AxisLabel == V.label(for: .temperatureDependenceERatio, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.rAHEAxisLabel == V.label(for: .raheCombined, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.scalingXAxisLabel == V.label(for: .scalingLawX, context: .plotAxis))
+        #expect(ThreeOmegaPlotRenderer.scalingYAxisLabel == V.label(for: .scalingLawY, context: .plotAxis))
     }
 }

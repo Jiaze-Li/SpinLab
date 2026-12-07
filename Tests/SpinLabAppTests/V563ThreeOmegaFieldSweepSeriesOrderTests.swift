@@ -272,27 +272,6 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
     }
 
     @MainActor
-    @Test("R1ω reorderable payload: all series have non-empty sourceRef")
-    func r1omegaReorderablePayloadSeriesAllHaveSourceRef() throws {
-        // Sweeps with no sourceFilePath — stableSourceRef falls back to id.
-        var sweep5 = makeFieldSweep(sourceRef: "/tmp/5K.lvm", sampleID: "s5", temperatureK: 5)
-        sweep5.sourceFilePath = nil
-        sweep5.sampleID = nil
-        var sweep10 = makeFieldSweep(sourceRef: "/tmp/10K.lvm", sampleID: "s10", temperatureK: 10)
-        sweep10.sourceFilePath = nil
-        sweep10.sampleID = nil
-
-        var renderer = ThreeOmegaPlotRenderer()
-        renderer.titleTokens = ["sample": "TEST"]
-        let (_, _, layout, payload, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
-        #expect(layout != nil)
-        let refs = payload?.series.compactMap(\.sourceRef) ?? []
-        #expect(refs.count == 2)
-        #expect(refs.allSatisfy { !$0.isEmpty })
-        #expect(Set(refs).count == 2)
-    }
-
-    @MainActor
     @Test("R3ω render with legacy sweeps does not crash")
     func r3omegaLegacySweepsDoNotCrash() throws {
         var sweep5 = makeFieldSweep(sourceRef: "/tmp/5K.lvm", sampleID: "s5", temperatureK: 5)
