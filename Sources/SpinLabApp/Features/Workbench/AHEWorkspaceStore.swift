@@ -372,11 +372,13 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         guard !trimmed.isEmpty else { pendingMetricOverride = nil; return }
         guard let parsed = Double(trimmed) else { pendingMetricOverride = nil; return }
         let reason = rawReason.trimmingCharacters(in: .whitespacesAndNewlines)
-        pendingMetricOverride = WorkbenchMetricOverrideCandidate(
+        let next = WorkbenchMetricOverrideCandidate(
             proposedValue: parsed,
             reason: reason.isEmpty ? "visual check" : reason,
             source: .manual
         )
+        // An unchanged value is not a new confirmation for the current analysis.
+        if next != pendingMetricOverride { pendingMetricOverride = next }
     }
 
     func updateRAHECandidate(rawValue: String, rawReason: String) {
@@ -384,11 +386,36 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         guard !trimmed.isEmpty else { pendingRAHEOverride = nil; return }
         guard let parsed = Double(trimmed) else { pendingRAHEOverride = nil; return }
         let reason = rawReason.trimmingCharacters(in: .whitespacesAndNewlines)
-        pendingRAHEOverride = WorkbenchMetricOverrideCandidate(
+        let next = WorkbenchMetricOverrideCandidate(
             proposedValue: parsed,
             reason: reason.isEmpty ? "visual check" : reason,
             source: .manual
         )
+        if next != pendingRAHEOverride { pendingRAHEOverride = next }
+    }
+
+    // MARK: - Override applicability
+
+    /// An override can only be confirmed against the computed value of exactly one analysed Sample.
+    var canConfirmOverride: Bool {
+        lastRenderedSampleKeys.count == 1 && lastExtractedMetrics[lastRenderedSampleKeys[0]] != nil
+    }
+
+    /// The pending override, only while it is confirmed for the current analysis run. A value
+    /// entered for an earlier run (or before a Pack restore) is retained but not effective.
+    func applicableOverride(_ metric: AHEResultMetric) -> WorkbenchMetricOverrideCandidate? {
+        let override = metric == .hc ? pendingMetricOverride : pendingRAHEOverride
+        let token = metric == .hc ? hcOverrideRunToken : raheOverrideRunToken
+        return canConfirmOverride && token == resultRunToken ? override : nil
+    }
+
+    /// Explicit user confirmation that a retained value applies to the current analysis.
+    func reconfirmOverride(_ metric: AHEResultMetric) {
+        guard canConfirmOverride else { return }
+        switch metric {
+        case .hc: if let override = pendingMetricOverride { pendingMetricOverride = override }
+        case .rAHE: if let override = pendingRAHEOverride { pendingRAHEOverride = override }
+        }
     }
 
     // MARK: - Save to Library
@@ -421,8 +448,9 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     func didCompleteSave(outcome: PersistenceOutcome) {
         switch outcome {
         case .success:
-            self.pendingMetricOverride = nil
-            self.pendingRAHEOverride = nil
+            // Only an override that was part of the save is consumed; a retained one stays.
+            if applicableOverride(.hc) != nil { pendingMetricOverride = nil }
+            if applicableOverride(.rAHE) != nil { pendingRAHEOverride = nil }
             self.persistCount += 1
         case .partial:
             self.persistCount += 1
@@ -584,7 +612,7 @@ extension AHEWorkspaceStore: ActiveChartProviding {
             // Hc
             let hcValue: Double
             let hcOverride: WorkbenchMetricOverrideInfo?
-            if isSingleSample, let override = pendingMetricOverride {
+            if isSingleSample, let override = applicableOverride(.hc) {
                 hcValue = override.proposedValue
                 hcOverride = WorkbenchMetricOverrideInfo(
                     oldValue: metric.hc, newValue: override.proposedValue,
@@ -602,7 +630,7 @@ extension AHEWorkspaceStore: ActiveChartProviding {
             // R_AHE
             let rAHEValue: Double
             let rAHEOverride: WorkbenchMetricOverrideInfo?
-            if isSingleSample, let override = pendingRAHEOverride {
+            if isSingleSample, let override = applicableOverride(.rAHE) {
                 rAHEValue = override.proposedValue
                 rAHEOverride = WorkbenchMetricOverrideInfo(
                     oldValue: metric.rAHE, newValue: override.proposedValue,
@@ -708,6 +736,8 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         // Restore cached persistence state
         cachedInputFiles = pack.filePaths
         lastRenderedSampleKeys = pack.sampleKeys
+        // A Pack stores no computed metrics; those of an earlier run belong to other data.
+        lastExtractedMetrics = [:]
         let selectedIDs = Set(config.selectedSearchResultIDs)
         let orderedRestoredHits = config.cachedSearchResults.filter { selectedIDs.contains($0.id) }
             + config.cachedSearchResults.filter { !selectedIDs.contains($0.id) }

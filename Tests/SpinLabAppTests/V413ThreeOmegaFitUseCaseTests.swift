@@ -89,24 +89,6 @@ struct V413ThreeOmegaFitUseCaseTests {
     }
 
     /// Builds a synthetic RT sweep file.
-    private func makeRTFile(
-        device: String = "0deg",
-        temperatures: [Double],
-        rxx: [Double],
-        stem: String = "test_RT"
-    ) -> ThreeOmegaLVMFile {
-        ThreeOmegaLVMFile(
-            iRms: 1e-4,
-            temperatureK: .nan,
-            device: device,
-            fileKind: .rtSweep,
-            stem: stem,
-            col0: temperatures,
-            col1: [Double](repeating: 0, count: temperatures.count),
-            col5: [Double](repeating: 0, count: temperatures.count),
-            col9: rxx
-        )
-    }
 
     /// Builds a minimal `WorkflowMeasurementSearchHit` for ingestion tests.
     private func makeHit(path: String, canonicalID: String = "3w", temperature: String? = nil) -> WorkflowMeasurementSearchHit {
@@ -295,65 +277,6 @@ struct V413ThreeOmegaFitUseCaseTests {
         #expect(payload == nil)
     }
 
-    // MARK: - RT file selection (via IngestThreeOmegaSelectionsUseCase)
-
-    @Test("Ingestion selects RT file with most data rows when multiple exist")
-    func rtFileSelectionPicksLongest() {
-        let rtShort = makeRTFile(temperatures: [300], rxx: [100], stem: "RT_short")
-        let rtLong = makeRTFile(
-            temperatures: [10, 50, 100, 200, 300],
-            rxx: [500, 450, 400, 350, 300],
-            stem: "RT_long"
-        )
-
-        let hits = [
-            makeHit(path: "/fake/RT_short.lvm", canonicalID: "rt"),
-            makeHit(path: "/fake/RT_long.lvm", canonicalID: "rt"),
-        ]
-
-        let fileMap: [String: ThreeOmegaLVMFile] = [
-            "/fake/RT_short.lvm": rtShort,
-            "/fake/RT_long.lvm": rtLong,
-        ]
-
-        let uc = IngestThreeOmegaSelectionsUseCase()
-        let result = uc.execute(hits: hits) { url in
-            guard let file = fileMap[url.path] else {
-                throw NSError(domain: "test", code: 1)
-            }
-            return file
-        }
-
-        #expect(result.rtResult != nil)
-        #expect(result.rtResult?.temperatureK.count == 5)
-    }
-
-    @Test("Ingestion emits warning for multiple RT files")
-    func rtFileSelectionWarning() {
-        let rt1 = makeRTFile(temperatures: [300], rxx: [100], stem: "RT_1")
-        let rt2 = makeRTFile(temperatures: [10, 300], rxx: [500, 100], stem: "RT_2")
-
-        let hits = [
-            makeHit(path: "/fake/RT_1.lvm", canonicalID: "rt"),
-            makeHit(path: "/fake/RT_2.lvm", canonicalID: "rt"),
-        ]
-        let fileMap: [String: ThreeOmegaLVMFile] = [
-            "/fake/RT_1.lvm": rt1,
-            "/fake/RT_2.lvm": rt2,
-        ]
-
-        let uc = IngestThreeOmegaSelectionsUseCase()
-        let result = uc.execute(hits: hits) { url in
-            guard let file = fileMap[url.path] else {
-                throw NSError(domain: "test", code: 1)
-            }
-            return file
-        }
-
-        let hasWarning = result.warnings.contains { $0.contains("Multiple RT files") }
-        #expect(hasWarning)
-    }
-
     @Test("Ingestion sorts field sweeps by temperature ascending")
     func fieldSweepsSortedByTemperature() {
         let f300 = makeFieldSweepFile(temperatureK: 300)
@@ -405,23 +328,6 @@ struct V413ThreeOmegaFitUseCaseTests {
         #expect(result.rtResult == nil)
     }
 
-    @Test("RT result temperature array is sorted ascending")
-    func rtResultSortedByTemperature() {
-        // Provide unsorted temperatures
-        let rt = makeRTFile(
-            temperatures: [300, 10, 200, 50, 100],
-            rxx: [300, 500, 350, 450, 400],
-            stem: "RT_unsorted"
-        )
-        let hits = [makeHit(path: "/fake/RT.lvm", canonicalID: "rt")]
-        let uc = IngestThreeOmegaSelectionsUseCase()
-        let result = uc.execute(hits: hits) { _ in rt }
-
-        #expect(result.rtResult != nil)
-        #expect(result.rtResult?.temperatureK == [10, 50, 100, 200, 300])
-        // Rxx should follow the same sort order
-        #expect(result.rtResult?.rxx == [500, 450, 400, 350, 300])
-    }
 
     // MARK: - Envelope background-slope: default path + fallback
 

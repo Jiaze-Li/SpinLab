@@ -163,6 +163,20 @@ extension ThreeOmegaWorkspaceStore {
                     }
                 }
             }
+            if tab == .scaling {
+                WorkbenchSpecificGroup("resultTarget", title: "Save α/β To") {
+                    WorkbenchSpecificRow("sample", label: "Save α/β to") {
+                        WorkbenchSpecificInput.menu(
+                            "picker",
+                            selection: Binding(get: { self.scalingTargetSampleKey }, set: { self.chooseScalingTargetSample($0) }),
+                            options: targetMenuOptions)
+                    }
+                    WorkbenchSpecificRow("device", label: "Device") {
+                        WorkbenchSpecificInput.control("field", ThreeOmegaTargetDeviceInput(
+                            device: Binding(get: { self.scalingTargetDevice }, set: { self.chooseScalingTargetDevice($0) })))
+                    }
+                }
+            }
             if tab == .rahe1omegaVsDevice || tab == .rahe3omegaVsDevice {
                 WorkbenchSpecificGroup("raheMethod", title: "RAHE Method") {
                     WorkbenchSpecificRow("method", label: "RAHE Method") {
@@ -181,6 +195,15 @@ extension ThreeOmegaWorkspaceStore {
                 }
             }
         }
+    }
+
+    /// "Not set" first; a restored choice stays listed even if the Library index no longer has it.
+    private var targetMenuOptions: [(title: String, value: String)] {
+        var options = [(title: "Not set", value: "")] + scalingTargetOptions.map { (title: $0.title, value: $0.key) }
+        if !options.contains(where: { $0.value == scalingTargetSampleKey }) {
+            options.append((title: scalingTargetSampleKey, value: scalingTargetSampleKey))
+        }
+        return options
     }
 
     @MainActor
@@ -414,6 +437,17 @@ private struct ThreeOmegaFitRangeBoundField: View {
 
     private static func format(_ value: Double?) -> String {
         value.map(WorkbenchNumericFieldText.formatRoundedIfRepresentable) ?? ""
+    }
+}
+
+struct ThreeOmegaTargetDeviceInput: WorkbenchLeafInput {
+    @Binding var device: String
+
+    var body: some View {
+        TextField("e.g. 15deg", text: $device)
+            .textFieldStyle(.roundedBorder)
+            .frame(minWidth: WorkbenchInputWidth.compact, idealWidth: 140, maxWidth: 180)
+            .accessibilityLabel("Result device")
     }
 }
 

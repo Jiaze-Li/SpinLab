@@ -89,8 +89,7 @@ struct V41216ScalingUseCaseTests {
         let result = uc.executeWithIRms(
             fieldSweeps: sweeps,
             rtResult: rig.rtResult(temps: temps),
-            geometry: rig.geo,
-            iRmsValues: rig.iRmsValues(temps: temps)
+            geometry: rig.geo
         )
         #expect(result.segments.count == 1)
         #expect(result.isSingleFullRange())
@@ -131,7 +130,6 @@ struct V41216ScalingUseCaseTests {
             fieldSweeps: sweeps,
             rtResult: rig.rtResult(temps: allTemps),
             geometry: rig.geo,
-            iRmsValues: rig.iRmsValues(temps: allTemps),
             fitRanges: ranges
         )
         #expect(result.segments.count == 2)
@@ -161,7 +159,6 @@ struct V41216ScalingUseCaseTests {
             fieldSweeps: sweeps,
             rtResult: rig.rtResult(temps: temps),
             geometry: rig.geo,
-            iRmsValues: rig.iRmsValues(temps: temps),
             fitRanges: ranges
         )
         #expect(result.segments.count == 1)
@@ -183,7 +180,6 @@ struct V41216ScalingUseCaseTests {
             fieldSweeps: sweeps,
             rtResult: rig.rtResult(temps: temps),
             geometry: rig.geo,
-            iRmsValues: rig.iRmsValues(temps: temps),
             fitRanges: ranges
         )
         // Both segments still fit (overlap is allowed, only warned)
@@ -207,7 +203,6 @@ struct V41216ScalingUseCaseTests {
             fieldSweeps: sweeps,
             rtResult: rig.rtResult(temps: temps),
             geometry: rig.geo,
-            iRmsValues: rig.iRmsValues(temps: temps),
             fitRanges: ranges
         )
         #expect(result.segments.count == 1)
@@ -227,7 +222,6 @@ struct V41216ScalingUseCaseTests {
             fieldSweeps: sweeps,
             rtResult: rig.rtResult(temps: temps),
             geometry: rig.geo,
-            iRmsValues: rig.iRmsValues(temps: temps),
             fitRanges: ranges
         )
         #expect(result.segments.count == 1)
@@ -271,7 +265,6 @@ struct V41216ScalingUseCaseTests {
             fieldSweeps: sweeps,
             rtResult: rt,
             geometry: geo,
-            iRmsValues: iRmsValues,
             v3Method: .window
         )
 

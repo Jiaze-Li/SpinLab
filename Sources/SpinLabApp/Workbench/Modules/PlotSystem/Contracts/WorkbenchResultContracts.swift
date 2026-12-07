@@ -436,7 +436,24 @@ struct WorkbenchMeasurementDataStore: Codable, Hashable, Sendable {
         self.latestIndex = latestIndex
     }
 
+    /// Device identity: case, spaces and angle spelling ("15deg", "15 °", "15.0 Deg") do not matter.
+    static func deviceKey(_ conditions: [String: String]) -> String {
+        (conditions["device"] ?? "").lowercased()
+            .replacingOccurrences(of: "(?:degrees|degree|deg|°|º|度)", with: "deg", options: .regularExpression)
+            .replacingOccurrences(of: "(\\d)\\.0+(?=\\s*deg)", with: "$1", options: .regularExpression)
+            .filter { !$0.isWhitespace }
+    }
+
     mutating func append(_ record: WorkbenchMetricRecord) {
+        // One 3ω α/β (and its r²) per sample and device: fit range and V3ω method are recorded
+        // but do not make a second current value. Earlier records stay as history.
+        if record.workflowID == WorkflowKey.threeOmega.rawValue, ["alpha", "beta", "r_squared"].contains(record.metric) {
+            let replaced = Set(records.filter {
+                $0.sampleKey == record.sampleKey && $0.workflowID == record.workflowID
+                    && $0.metric == record.metric && Self.deviceKey($0.conditions) == Self.deviceKey(record.conditions)
+            }.map(\.recordID))
+            latestIndex = latestIndex.filter { !replaced.contains($0.value.recordID) }
+        }
         records.append(record)
         let identity = WorkbenchMetricIdentity.makeIdentityKey(
             sampleKey: record.sampleKey,

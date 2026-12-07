@@ -207,37 +207,42 @@ extension ThreeOmegaWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 @MainActor
 extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
+    /// Why saving the active Scaling plot cannot record α/β; nil when it can (or there is no fit result).
+    var unrecordedScalingFitReason: String? {
+        guard tabs.activeTab == .scaling, let scalingResult else { return nil }
+        if scalingResult.segments.isEmpty { return "there is no valid fit" }
+        if scalingTargetSampleKey.isEmpty { return "no result sample is chosen" }
+        return nil
+    }
+
+    /// Metrics Save can record without asking. Several fit ranges give none: the user picks one.
     func buildActiveChartMetrics() -> [PendingMetricEntry] {
-        guard tabs.activeTab == .scaling,
-              let scaling = scalingResult, !scaling.segments.isEmpty else {
+        guard tabs.activeTab == .scaling, unrecordedScalingFitReason == nil,
+              let segments = scalingResult?.segments, segments.count == 1 else {
             return []
         }
-        guard let sampleKey = cachedSampleKeys.first else { return [] }
-        let methodTag = v3Method == .highField ? "HFE" : "WA"
-        let device = ingestionResult?.device ?? ""
-        let deviceMode = ingestionResult?.deviceMode ?? "single"
-        let devices = ingestionResult?.devices ?? []
+        return scalingMetrics(for: segments[0])
+    }
 
-        var entries: [PendingMetricEntry] = []
-        for seg in scaling.segments {
-            var segConditions: [String: String] = [
-                "range": "\(Int(seg.tLo.rounded()))K–\(Int(seg.tHi.rounded()))K",
-                "v3method": methodTag
-            ]
-            if deviceMode == "angleSweep" {
-                segConditions["deviceMode"] = "angleSweep"
-                if !devices.isEmpty {
-                    segConditions["devices"] = devices.joined(separator: ",")
-                }
-            } else if !device.isEmpty {
-                segConditions["device"] = device
-            }
+    /// One sample and device keeps one α/β, so both always come from the same fit range.
+    func scalingMetrics(for segment: ThreeOmegaScalingSegment) -> [PendingMetricEntry] {
+        let sampleKey = scalingTargetSampleKey
+        var conditions: [String: String] = [
+            "range": Self.rangeText(segment),
+            "v3method": v3Method == .highField ? "HFE" : "WA"
+        ]
+        let device = scalingTargetDevice.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !device.isEmpty { conditions["device"] = device }
 
-            entries.append(PendingMetricEntry(sampleKey: sampleKey, metric: "alpha", value: seg.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor, canonicalUnit: "Ω·μm³·cm²·V⁻²·S⁻²", conditions: segConditions))
-            entries.append(PendingMetricEntry(sampleKey: sampleKey, metric: "beta", value: seg.beta * ThreeOmegaDisplayScale.scalingLawY.scaleFactor, canonicalUnit: "Ω·μm³·V⁻²", conditions: segConditions))
-            entries.append(PendingMetricEntry(sampleKey: sampleKey, metric: "r_squared", value: seg.rSquared, canonicalUnit: "", conditions: segConditions))
-        }
-        return entries
+        return [
+            PendingMetricEntry(sampleKey: sampleKey, metric: "alpha", value: segment.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor, canonicalUnit: "Ω·μm³·cm²·V⁻²·S⁻²", conditions: conditions),
+            PendingMetricEntry(sampleKey: sampleKey, metric: "beta", value: segment.beta * ThreeOmegaDisplayScale.scalingLawY.scaleFactor, canonicalUnit: "Ω·μm³·V⁻²", conditions: conditions),
+            PendingMetricEntry(sampleKey: sampleKey, metric: "r_squared", value: segment.rSquared, canonicalUnit: "", conditions: conditions)
+        ]
+    }
+
+    static func rangeText(_ segment: ThreeOmegaScalingSegment) -> String {
+        "\(Int(segment.tLo.rounded()))K–\(Int(segment.tHi.rounded()))K"
     }
 }
 

@@ -125,8 +125,7 @@ struct V400ScalingUseCaseTests {
         let result = uc.executeWithIRms(
             fieldSweeps: [],
             rtResult: rt,
-            geometry: geo,
-            iRmsValues: [:]
+            geometry: geo
         )
         #expect(!result.warnings.isEmpty)
         #expect(result.points.isEmpty)
@@ -137,19 +136,18 @@ struct V400ScalingUseCaseTests {
         let sweep = ThreeOmegaFieldSweepResult(
             temperatureK: 5.0, device: "0deg",
             hField: [-100, 0, 100], r1omega: [-1, 0, 1], r3omega: [0, 0, 0],
-            iRms: 1e-4,
+            iRms: 0,
             rahe1omega: 1.0, rahe1omegaWA: nil, hc1omega: nil, hc3omega: nil,
             v3omegaWindow: 2e-5
         )
         let rt = ThreeOmegaRTResult(device: "0deg", temperatureK: [5.0], rxx: [100.0])
         let geo = ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30)
 
-        // Pass empty iRmsValues — should warn and skip
+        // A sweep with no measured current — should warn and skip
         let result = uc.executeWithIRms(
             fieldSweeps: [sweep],
             rtResult: rt,
-            geometry: geo,
-            iRmsValues: [:]  // no I_rms for T=5K
+            geometry: geo
         )
         #expect(!result.warnings.isEmpty)
         #expect(result.points.isEmpty)
@@ -235,7 +233,7 @@ struct V400IngestionUseCaseTests {
         }
     }
 
-    @Test("RT file is separated from field sweeps")
+    @Test("an RT file in the selection is neither a field sweep nor the RT curve")
     func rtFileSeparated() {
         let uc = IngestThreeOmegaSelectionsUseCase()
         let rtFile = ThreeOmegaLVMFile(
@@ -251,8 +249,8 @@ struct V400IngestionUseCaseTests {
         let result = uc.execute(hits: [hit]) { _ in rtFile }
 
         #expect(result.fieldSweeps.isEmpty)
-        #expect(result.rtResult != nil)
-        #expect(result.rtResult?.temperatureK.count == 3)
+        #expect(result.rtResult == nil, "the RT curve is only the one the user chose")
+        #expect(result.warnings.contains { $0.contains("Auxiliary Input") })
     }
 
     @Test("single device keeps device metadata unchanged")

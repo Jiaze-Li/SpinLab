@@ -20,6 +20,10 @@ struct AHEMetricOverrideInput: WorkbenchLeafInput {
     let valueWidth: ClosedRange<CGFloat>
     let autoValue: Double?
     let pending: AHEOverrideSeed?
+    /// The retained value was entered for an earlier analysis and is not saved until confirmed.
+    let needsConfirmation: Bool
+    let canConfirm: Bool
+    let onConfirm: () -> Void
     let onEdit: (_ value: String, _ reason: String) -> Void
     let onClear: () -> Void
 
@@ -30,6 +34,7 @@ struct AHEMetricOverrideInput: WorkbenchLeafInput {
         Binding(
             get: { valueText.isEmpty ? Self.formatAuto(autoValue) : valueText },
             set: { newValue in
+                guard newValue != (valueText.isEmpty ? Self.formatAuto(autoValue) : valueText) else { return }
                 valueText = newValue
                 onEdit(newValue, reasonText)
             }
@@ -40,6 +45,7 @@ struct AHEMetricOverrideInput: WorkbenchLeafInput {
         Binding(
             get: { reasonText.isEmpty ? (autoValue != nil ? "Auto" : "") : reasonText },
             set: { newValue in
+                guard newValue != (reasonText.isEmpty ? (autoValue != nil ? "Auto" : "") : reasonText) else { return }
                 reasonText = newValue
                 onEdit(valueText, newValue)
             }
@@ -62,6 +68,12 @@ struct AHEMetricOverrideInput: WorkbenchLeafInput {
             TextField("Reason", text: reasonBinding)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: WorkbenchInputWidth.compact, idealWidth: WorkbenchInputWidth.standard, maxWidth: .infinity)
+            if needsConfirmation {
+                Button("Confirm", action: onConfirm)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!canConfirm)
+            }
             if pending != nil {
                 Button("Clear") {
                     valueText = ""
@@ -110,6 +122,9 @@ extension AHEWorkspaceStore {
         let rAHESeed = pendingRAHEOverride.map { AHEOverrideSeed(value: String($0.proposedValue), reason: $0.reason) }
         let isMultiSample = lastExtractedMetrics.count > 1
         let hasPending = pendingMetricOverride != nil || pendingRAHEOverride != nil
+        _ = candidateEpoch  // run tokens are unobserved; the epoch refreshes applicability
+        let hcStale = pendingMetricOverride != nil && applicableOverride(.hc) == nil
+        let raheStale = pendingRAHEOverride != nil && applicableOverride(.rAHE) == nil
         return WorkbenchSpecificContent {
             WorkbenchSpecificGroup("metricOverrides", title: "Metric Overrides") {
                 if isMultiSample {
@@ -121,6 +136,8 @@ extension AHEWorkspaceStore {
                         WorkbenchSpecificInput.control("field", fills: true, AHEMetricOverrideInput(
                             metricLabel: "Hc", valuePrompt: "T", valueWidth: 56...72,
                             autoValue: lastExtractedHc, pending: hcSeed,
+                            needsConfirmation: hcStale, canConfirm: canConfirmOverride,
+                            onConfirm: { self.reconfirmOverride(.hc) },
                             onEdit: { self.updateHcCandidate(rawValue: $0, rawReason: $1) },
                             onClear: { self.pendingMetricOverride = nil }))
                     }
@@ -128,12 +145,18 @@ extension AHEWorkspaceStore {
                         WorkbenchSpecificInput.control("field", fills: true, AHEMetricOverrideInput(
                             metricLabel: "R_AHE", valuePrompt: "Ω", valueWidth: 68...88,
                             autoValue: lastExtractedRAHE, pending: rAHESeed,
+                            needsConfirmation: raheStale, canConfirm: canConfirmOverride,
+                            onConfirm: { self.reconfirmOverride(.rAHE) },
                             onEdit: { self.updateRAHECandidate(rawValue: $0, rawReason: $1) },
                             onClear: { self.pendingRAHEOverride = nil }))
                     }
                     if hasPending {
                         WorkbenchSpecificRow("pendingHint") {
-                            WorkbenchSpecificInput.readout("message", text: "Override will be applied on next Plot.")
+                            WorkbenchSpecificInput.readout("message", text: !hcStale && !raheStale
+                                ? "Override will be saved with this analysis."
+                                : canConfirmOverride
+                                    ? "Entered for an earlier analysis. Not saved until you press Confirm."
+                                    : "Not saved. Run Analyze on one sample, then press Confirm.")
                         }
                     }
                 }

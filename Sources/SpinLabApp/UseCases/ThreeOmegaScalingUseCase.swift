@@ -12,14 +12,13 @@ import Foundation
 
 struct ThreeOmegaScalingUseCase {
 
-    /// Primary entry point: takes a mapping from temperatureK → iRms (A).
+    /// Primary entry point. Each sweep is evaluated with its own measured current (`sweep.iRms`).
     /// fitRanges controls which temperature sub-ranges are fitted independently.
     /// A single default ThreeOmegaFitRange() (both bounds nil) = full-range fit.
     func executeWithIRms(
         fieldSweeps: [ThreeOmegaFieldSweepResult],
         rtResult: ThreeOmegaRTResult,
         geometry: ThreeOmegaGeometry,
-        iRmsValues: [Double: Double],   // temperatureK → iRms (A)
         fitRanges: [ThreeOmegaFitRange] = [ThreeOmegaFitRange()],
         v3Method: ThreeOmegaV3Method = .highField
     ) -> ThreeOmegaScalingResult {
@@ -49,7 +48,8 @@ struct ThreeOmegaScalingUseCase {
                 continue
             }
 
-            guard let iRms = iRmsValues[sweep.temperatureK] else {
+            let iRms = sweep.iRms
+            guard iRms > 0 else {
                 warnings.append("No I_rms for T=\(Int(sweep.temperatureK))K — skipping.")
                 continue
             }
@@ -100,7 +100,8 @@ struct ThreeOmegaScalingUseCase {
             points.append(ThreeOmegaScalingPoint(
                 temperatureK: sweep.temperatureK,
                 sigma2xx: sigma2xx,
-                scalingY: scalingY
+                scalingY: scalingY,
+                sourceFilePath: sweep.sourceFilePath
             ))
         }
 

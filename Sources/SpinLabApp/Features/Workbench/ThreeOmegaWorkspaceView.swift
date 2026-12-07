@@ -53,6 +53,51 @@ struct ThreeOmegaWorkspaceRightView: View {
                 }
             }
         )
+        // A sheet, not a native alert: macOS alerts drop buttons beyond three, Cancel included.
+        .sheet(item: Binding(
+            get: { store.pendingSaveQuestion },
+            set: { store.pendingSaveQuestion = $0 }
+        )) { question in
+            ThreeOmegaSaveQuestionSheet(question: question) { choice in
+                store.pendingSaveQuestion = nil
+                // After this sheet has closed, so a follow-up question is not dismissed with it.
+                if let choice { Task { @MainActor in choice.action() } }
+            }
+        }
+    }
+}
+
+private struct ThreeOmegaSaveQuestionSheet: View {
+    let question: ThreeOmegaSaveQuestion
+    /// Nil is Cancel.
+    let answer: (ThreeOmegaSaveQuestion.Choice?) -> Void
+
+    var body: some View {
+        AdaptiveSheet(minWidth: 420) {
+            HStack {
+                Text(question.title).font(AppFontScale.groupHeader)
+                Spacer()
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                Text(question.message)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(question.choices) { choice in
+                    Button(role: choice.isDestructive ? .destructive : nil) {
+                        answer(choice)
+                    } label: {
+                        Text(choice.title).frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        } actions: {
+            HStack {
+                Spacer()
+                Button("Cancel") { answer(nil) }
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
     }
 }
 

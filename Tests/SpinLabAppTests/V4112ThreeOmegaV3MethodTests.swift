@@ -26,7 +26,7 @@ private func makeSweepWithFit(
         hField: [-100, 0, 100],
         r1omega: [-rxx, 0, rxx],
         r3omega: [0, 0, 0],
-        iRms: 1e-4,
+        iRms: 1.0,
         rahe1omega: nil, rahe1omegaWA: nil,
         hc1omega: nil, hc3omega: nil,
         v3omegaWindow: v3window,
@@ -74,10 +74,6 @@ struct V4112ThreeOmegaV3MethodTests {
         ThreeOmegaRTResult(device: "0deg", temperatureK: temps, rxx: rxxValues)
     }
 
-    private func iRms() -> [Double: Double] {
-        Dictionary(uniqueKeysWithValues: temps.map { ($0, 1.0) })
-    }
-
     // MARK: - .highField uses v3omegaFit when present
 
     @Test("highField method uses v3omegaFit over v3omegaWindow")
@@ -91,7 +87,6 @@ struct V4112ThreeOmegaV3MethodTests {
             fieldSweeps: sweeps,
             rtResult: rt(),
             geometry: geo,
-            iRmsValues: iRms(),
             v3Method: .highField
         )
 
@@ -116,7 +111,6 @@ struct V4112ThreeOmegaV3MethodTests {
             fieldSweeps: sweeps,
             rtResult: rt(),
             geometry: geo,
-            iRmsValues: iRms(),
             v3Method: .highField
         )
 
@@ -141,7 +135,6 @@ struct V4112ThreeOmegaV3MethodTests {
             fieldSweeps: sweeps,
             rtResult: rt(),
             geometry: geo,
-            iRmsValues: iRms(),
             v3Method: .window
         )
 
@@ -167,7 +160,6 @@ struct V4112ThreeOmegaV3MethodTests {
             fieldSweeps: sweeps,
             rtResult: rt(),
             geometry: geo,
-            iRmsValues: iRms(),
             v3Method: .highField
         )
 
@@ -187,7 +179,6 @@ struct V4112ThreeOmegaV3MethodTests {
             fieldSweeps: sweeps,
             rtResult: rt(),
             geometry: geo,
-            iRmsValues: iRms(),
             v3Method: .highField
         )
 

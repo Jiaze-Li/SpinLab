@@ -11,6 +11,8 @@ struct ThreeOmegaScalingPoint: Codable, Hashable, Sendable {
     // Formula: E_xx = I_rms × Rxx(T) / L_xx_m
     // NOTE: denominator uses E_xx to the POWER of 3, not "third harmonic"
     var scalingY: Double
+    /// Field-sweep file this point was computed from. Nil in results saved before it was recorded.
+    var sourceFilePath: String? = nil
 }
 
 /// One independent temperature range submitted for linear fitting.
@@ -42,6 +44,9 @@ struct ThreeOmegaScalingResult: Codable, Hashable, Sendable {
     var points: [ThreeOmegaScalingPoint]
     var segments: [ThreeOmegaScalingSegment]
     var warnings: [String] = []
+    /// RT measurement that supplied Rxx(T) for this result. Nil when not recorded.
+    var rtSourceFilePath: String? = nil
+    var rtChannelID: String? = nil
 
     /// True when there is exactly one segment and it covers every computed point.
     /// Drives the compact (legacy) display format in the results panel.

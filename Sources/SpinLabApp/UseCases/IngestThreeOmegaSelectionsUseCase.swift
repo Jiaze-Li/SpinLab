@@ -18,7 +18,7 @@ struct IngestThreeOmegaSelectionsUseCase {
     /// Returns ingestion result for one device's worth of selected hits.
     ///
     /// - Parameter rtAnalysisResult: Pre-analyzed RT curve from AnalyzeRTWorkflowUseCase.
-    ///   When provided it is used directly; auto-detection from mixed hits still runs as fallback.
+    ///   The only RT source: RT files mixed into the 3w selection are ignored.
     /// - Parameter parseFile: Injectable for testing. Defaults to real LVM parser.
     func execute(
         hits: [WorkflowMeasurementSearchHit],
@@ -39,7 +39,6 @@ struct IngestThreeOmegaSelectionsUseCase {
 
         var warnings: [String] = []
         var fieldSweeps: [ThreeOmegaFieldSweepResult] = []
-        var rtFiles: [ThreeOmegaLVMFile] = []
         var device = ""
         var deviceValues: [String] = []
         var iRmsValues: [Double: Double] = [:]
@@ -94,7 +93,7 @@ struct IngestThreeOmegaSelectionsUseCase {
                     if !hitDevice.isEmpty { deviceValues.append(hitDevice) }
 
                 case .rtSweep:
-                    rtFiles.append(file)
+                    warnings.append("RT file in the selection is not used [\(url.lastPathComponent)] — choose it under Auxiliary Input.")
                 }
             } catch {
                 warnings.append("Parse failed [\(url.lastPathComponent)]: \(error.localizedDescription)")
@@ -113,28 +112,16 @@ struct IngestThreeOmegaSelectionsUseCase {
             }
         }
 
-        // RT result: prefer pre-analyzed result from AnalyzeRTWorkflowUseCase (user-selected RT hit),
-        // fall back to auto-detected RT files mixed into the 3w selection.
+        // RT curve: only the one the user chose. A file mixed into the 3w selection is never picked.
         let rtResult: ThreeOmegaRTResult? = {
-            if let rtAnalysisResult, !rtAnalysisResult.temperatureK.isEmpty {
-                warnings.append(contentsOf: rtAnalysisResult.warnings)
-                return ThreeOmegaRTResult(
-                    device: rtAnalysisResult.device.isEmpty ? device : rtAnalysisResult.device,
-                    temperatureK: rtAnalysisResult.temperatureK,
-                    rxx: rtAnalysisResult.rxx
-                )
-            }
-
-            guard let best = rtFiles.max(by: { $0.col0.count < $1.col0.count }),
-                  !best.col0.isEmpty else { return nil }
-            if rtFiles.count > 1 {
-                warnings.append("Multiple RT files found — using the one with most data rows (\(best.col0.count) pts, \(best.stem)).")
-            }
-            let pairs = zip(best.col0, best.col9).sorted { $0.0 < $1.0 }
+            guard let rtAnalysisResult, !rtAnalysisResult.temperatureK.isEmpty else { return nil }
+            warnings.append(contentsOf: rtAnalysisResult.warnings)
             return ThreeOmegaRTResult(
-                device: device,
-                temperatureK: pairs.map { $0.0 },
-                rxx: pairs.map { $0.1 }
+                device: rtAnalysisResult.device.isEmpty ? device : rtAnalysisResult.device,
+                temperatureK: rtAnalysisResult.temperatureK,
+                rxx: rtAnalysisResult.rxx,
+                sourceFilePath: rtAnalysisResult.sourceFilePath,
+                channelID: rtAnalysisResult.channelID
             )
         }()
 
@@ -149,7 +136,7 @@ struct IngestThreeOmegaSelectionsUseCase {
         }
 
         if rtResult == nil {
-            warnings.append("No RT files found among selections — Rxx(T) and Scaling Law unavailable.")
+            warnings.append("No RT file chosen — Rxx(T) and Scaling Law unavailable.")
         }
 
         return ThreeOmegaIngestionResult(
