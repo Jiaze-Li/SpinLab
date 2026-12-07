@@ -42,25 +42,50 @@ struct FilenameRuleSet: Decodable {
         var equalsKeysNormalized: Set<String>
         var containsNeedlesNormalized: [String]
 
-        /// Single-token/value hit test: `.equals` rules require an exact match against
-        /// `normalizedToken` itself; `.contains` rules require `normalizedToken` to contain
-        /// the needle as a substring. This is the canonical equals-vs-contains semantics
-        /// shared by every sample-identity matching entry point.
-        func matches(normalizedToken: String) -> Bool {
-            equalsKeysNormalized.contains(normalizedToken)
-                || containsNeedlesNormalized.contains(where: { normalizedToken.contains($0) })
+        /// Set for materials: a `.contains` needle buried inside a longer word is not a hit
+        /// ("Custom" does not name STO). "NbSTO", "NSTO111" and "STOsubstrate" still do.
+        var ignoresMidWordContains = false
+
+        /// Single-token/value hit test: `.equals` rules require an exact match against the
+        /// normalized token itself; `.contains` rules require the token to contain the needle.
+        /// This is the canonical equals-vs-contains semantics shared by every sample-identity
+        /// matching entry point.
+        func matches(token: String) -> Bool {
+            equalsKeysNormalized.contains(FilenameRuleSet.normalizeForSubstrate(token))
+                || containsNeedlesNormalized.contains(where: { contains($0, in: token) })
+        }
+
+        /// Whether the normalized `needle` occurs in `text` in a place that counts for this entry.
+        func contains(_ needle: String, in text: String) -> Bool {
+            guard ignoresMidWordContains else {
+                return FilenameRuleSet.normalizeForSubstrate(text).contains(needle)
+            }
+            let raw = Array(text)
+            // Each normalized character with the position it came from in `text`.
+            let kept = raw.indices.flatMap { index in
+                FilenameRuleSet.normalizeForSubstrate(String(raw[index])).map { (character: $0, source: index) }
+            }
+            let target = Array(needle)
+            guard !target.isEmpty, kept.count >= target.count else { return false }
+            func isLatinLetter(_ index: Int) -> Bool {
+                raw.indices.contains(index) && raw[index].isASCII && raw[index].isLetter
+            }
+            return (0...(kept.count - target.count)).contains { start in
+                let span = kept[start..<(start + target.count)]
+                guard span.map(\.character) == target else { return false }
+                return !(isLatinLetter(span.first!.source - 1) && isLatinLetter(span.last!.source + 1))
+            }
         }
 
         /// Compound-segment hit test (e.g. a Registry substrate cell like "HF STO(111)"
         /// combining treatment + material + orientation in one string): `.equals` rules
         /// require an exact hit among `normalizedSegmentTokens` (the segment's word-split
-        /// tokens); `.contains` rules test substring containment against the whole
-        /// `normalizedSegment` text.
-        func matches(normalizedSegmentTokens: [String], normalizedSegment: String) -> Bool {
+        /// tokens); `.contains` rules test the whole `segment` text via `contains(_:in:)`.
+        func matches(normalizedSegmentTokens: [String], segment: String) -> Bool {
             if normalizedSegmentTokens.contains(where: { equalsKeysNormalized.contains($0) }) {
                 return true
             }
-            return containsNeedlesNormalized.contains(where: { normalizedSegment.contains($0) })
+            return containsNeedlesNormalized.contains(where: { contains($0, in: segment) })
         }
     }
 
@@ -274,13 +299,12 @@ struct FilenameRuleSet: Decodable {
     }
 
     func substrateTags(from tokens: [String]) -> [String] {
-        let normalizedTokens = tokens.map(Self.normalizeForSubstrate)
         var result: [String] = []
         for entry in compiled.substrateMaterialEntries
             + compiled.substrateTreatmentEntries
             + compiled.substrateOrientationEntries
         {
-            if anyTokenHits(entry, normalizedTokens: normalizedTokens) {
+            if anyTokenHits(entry, tokens: tokens) {
                 result.append(entry.displayName)
             }
         }
@@ -288,20 +312,19 @@ struct FilenameRuleSet: Decodable {
     }
 
     func substrateTagsWithSources(from tokens: [String]) -> [(value: String, ruleRef: String)] {
-        let normalizedTokens = tokens.map(Self.normalizeForSubstrate)
         var result: [(value: String, ruleRef: String)] = []
         for (idx, entry) in compiled.substrateMaterialEntries.enumerated() {
-            if anyTokenHits(entry, normalizedTokens: normalizedTokens) {
+            if anyTokenHits(entry, tokens: tokens) {
                 result.append((entry.displayName, RuleRef.substrateMaterial(index: idx)))
             }
         }
         for (idx, entry) in compiled.substrateTreatmentEntries.enumerated() {
-            if anyTokenHits(entry, normalizedTokens: normalizedTokens) {
+            if anyTokenHits(entry, tokens: tokens) {
                 result.append((entry.displayName, RuleRef.substrateTreatment(index: idx)))
             }
         }
         for (idx, entry) in compiled.substrateOrientationEntries.enumerated() {
-            if anyTokenHits(entry, normalizedTokens: normalizedTokens) {
+            if anyTokenHits(entry, tokens: tokens) {
                 result.append((entry.displayName, RuleRef.substrateOrientation(index: idx)))
             }
         }
@@ -485,7 +508,11 @@ struct FilenameRuleSet: Decodable {
 
         guard let substrateConfig else { return }
 
-        compiled.substrateMaterialEntries = substrateConfig.materials.map(compileSubstrateEntry)
+        compiled.substrateMaterialEntries = substrateConfig.materials.map {
+            var entry = compileSubstrateEntry($0)
+            entry.ignoresMidWordContains = true
+            return entry
+        }
         compiled.substrateTreatmentEntries = substrateConfig.treatments.map(compileSubstrateEntry)
         compiled.substrateOrientationEntries = substrateConfig.orientations.map(compileSubstrateEntry)
 
@@ -528,8 +555,8 @@ struct FilenameRuleSet: Decodable {
         )
     }
 
-    private func anyTokenHits(_ entry: CompiledSubstrateEntry, normalizedTokens: [String]) -> Bool {
-        normalizedTokens.contains(where: entry.matches(normalizedToken:))
+    private func anyTokenHits(_ entry: CompiledSubstrateEntry, tokens: [String]) -> Bool {
+        tokens.contains(where: entry.matches(token:))
     }
 
     private func normalizeSampleIDToken(_ token: String) -> String? {
