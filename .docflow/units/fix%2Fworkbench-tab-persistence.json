@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T05:44:11.430Z",
+  "updatedAt": "2026-12-07T06:14:43.995Z",
   "task": {
     "id": "fix/workbench-tab-persistence",
     "branch": "fix/workbench-tab-persistence",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/workbench-tab-persistence",
     "started": "2026-12-07T13:35:04+08:00",
     "status": "In progress",
-    "current": "docs: refine shared active-tab snapshot and shutdown scope",
+    "current": "test: pin the 3ω tab in layout and adapter tests now that tabs are remembered",
     "next": "",
     "history": [
       {
@@ -18,6 +18,22 @@
       {
         "at": "2026-12-07T13:43:58+08:00",
         "text": "docs: require shared Workbench tab lifecycle ownership"
+      },
+      {
+        "at": "2026-12-07T13:54:26+08:00",
+        "text": "docs: refine shared active-tab snapshot and shutdown scope"
+      },
+      {
+        "at": "2026-12-07T14:02:55+08:00",
+        "text": "fix: remember each workflow's active tab across restarts (IV and 3ω, like XY)"
+      },
+      {
+        "at": "2026-12-07T14:03:22+08:00",
+        "text": "fix: write a pending interaction snapshot when the app quits"
+      },
+      {
+        "at": "2026-12-07T14:09:18+08:00",
+        "text": "refactor: drop redundant Sendable requirement from persistable tabs"
       }
     ],
     "commits": [
@@ -38,6 +54,30 @@
         "branch": "fix/workbench-tab-persistence",
         "timestamp": "2026-12-07T13:43:58+08:00",
         "message": "docs: refine shared active-tab snapshot and shutdown scope"
+      },
+      {
+        "sha": "0f54200f7cd85dcfa9bf5c8ea63984e426863e1c",
+        "branch": "fix/workbench-tab-persistence",
+        "timestamp": "2026-12-07T13:54:26+08:00",
+        "message": "fix: remember each workflow's active tab across restarts (IV and 3ω, like XY)"
+      },
+      {
+        "sha": "934d74bea89711576e20aab5f202944adc6ae5f4",
+        "branch": "fix/workbench-tab-persistence",
+        "timestamp": "2026-12-07T14:02:55+08:00",
+        "message": "fix: write a pending interaction snapshot when the app quits"
+      },
+      {
+        "sha": "cd65172216e0f477981c7f2c4cee58ed8b5efde4",
+        "branch": "fix/workbench-tab-persistence",
+        "timestamp": "2026-12-07T14:03:22+08:00",
+        "message": "refactor: drop redundant Sendable requirement from persistable tabs"
+      },
+      {
+        "sha": "5a4a42887b3b54e77db8ae129b1928d3f865ed7b",
+        "branch": "fix/workbench-tab-persistence",
+        "timestamp": "2026-12-07T14:09:18+08:00",
+        "message": "test: pin the 3ω tab in layout and adapter tests now that tabs are remembered"
       }
     ],
     "pr": {
