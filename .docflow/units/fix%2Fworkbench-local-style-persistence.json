@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T07:12:41.893Z",
+  "updatedAt": "2026-12-07T07:34:10.238Z",
   "task": {
     "id": "fix/workbench-local-style-persistence",
     "branch": "fix/workbench-local-style-persistence",
     "title": "fix/workbench-local-style-persistence",
     "task": "Development branch: fix/workbench-local-style-persistence",
     "started": "2026-12-07T14:38:50+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "fix: keep cleared global plot settings cleared after restart",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 304,
-      "state": "open",
+      "state": "closed",
       "title": "fix: isolate workflow-local chart style persistence",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/304",
-      "merged": false,
-      "updatedAt": "2026-12-07T07:12:30Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T07:34:01Z",
+      "closedAt": "2026-12-07T07:34:01Z",
+      "updatedAt": "2026-12-07T07:34:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T07:34:01Z",
+    "outcome": "Merged"
   }
 }
