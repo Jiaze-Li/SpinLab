@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T11:38:29.595Z",
+  "updatedAt": "2026-12-07T12:10:50.023Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
@@ -8,7 +8,7 @@
     "task": "Development branch: test/scientific-save-semantics",
     "started": "2026-12-07T19:25:57+08:00",
     "status": "In progress",
-    "current": "docs: add AHE pack-restore stale metrics to the save semantics scope",
+    "current": "fix: keep 3ω and AHE saved results tied to the data actually analyzed",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-07T19:38:11+08:00",
         "text": "docs: refine scientific provenance and analysis-run override contract"
+      },
+      {
+        "at": "2026-12-07T20:06:51+08:00",
+        "text": "docs: add AHE pack-restore stale metrics to the save semantics scope"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "test/scientific-save-semantics",
         "timestamp": "2026-12-07T19:38:11+08:00",
         "message": "docs: add AHE pack-restore stale metrics to the save semantics scope"
+      },
+      {
+        "sha": "2880a4b268abd0fe992e53e8a3faa18282883193",
+        "branch": "test/scientific-save-semantics",
+        "timestamp": "2026-12-07T20:06:51+08:00",
+        "message": "fix: keep 3ω and AHE saved results tied to the data actually analyzed"
       }
     ],
     "pr": {
