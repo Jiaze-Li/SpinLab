@@ -10,7 +10,7 @@ import Accelerate
 
 struct ThreeOmegaFitUseCase {
 
-    /// High-field fraction for linear extrapolation (RAHE, HFE intercepts, Hc).
+    /// High-field fraction for linear extrapolation (RAHE and HFE intercepts).
     /// Points with |H| > highFrac × Hmax are used for the linear fit.
     var highFrac: Double = 0.70
 
@@ -20,6 +20,10 @@ struct ThreeOmegaFitUseCase {
     /// High-field fraction for the envelope background-slope algorithm (hysteresis
     /// preprocessing only). Region is |H| >= envelopeHighFrac × Hmax.
     var envelopeHighFrac: Double = 0.80
+
+    /// Midpoint crossings in one scan direction closer than this fraction of Hmax are treated as one
+    /// switching transition (averaged); farther apart they are ambiguous and Hc is nil.
+    var transitionClusterFraction: Double = 0.05
 
     /// Number of closest-to-zero field points averaged on each branch for WA extraction.
     var zeroBranchAveragePoints: Int = 3
@@ -269,11 +273,16 @@ struct ThreeOmegaFitUseCase {
     // Linear interpolation of the field where R crosses `target`, restricted to adjacent
     // samples whose field step has the requested direction (ascending: ΔH > 0).
     // Samples with ΔH == 0 or non-finite values are skipped. A sample exactly on the target
-    // is counted once. If several crossings exist, returns the one closest to H = 0.
+    // is counted once.
+    //
+    // Ambiguity policy: crossings within `transitionClusterFraction × Hmax` of each other are
+    // one switching transition (noise wiggling across the midpoint) and are averaged. Crossings
+    // further apart (e.g. a multi-cycle scan, or a signal that crosses the midpoint at unrelated
+    // fields) are ambiguous: returns nil rather than guessing which one is the coercive field.
     private func _crossingField(H: [Double], R: [Double], target: Double, ascending: Bool) -> Double? {
         guard H.count == R.count, H.count >= 2 else { return nil }
 
-        var candidates: [Double] = []
+        var crossings: [Double] = []
         for i in 0..<(H.count - 1) {
             let x1 = H[i], x2 = H[i + 1]
             guard x1.isFinite, x2.isFinite, R[i].isFinite, R[i + 1].isFinite else { continue }
@@ -283,9 +292,20 @@ struct ThreeOmegaFitUseCase {
             let s1 = R[i] - target
             let s2 = R[i + 1] - target
             guard (s1 < 0 && s2 >= 0) || (s1 > 0 && s2 <= 0) else { continue }
-            candidates.append(x1 + (-s1) * dH / (s2 - s1))
+            crossings.append(x1 + (-s1) * dH / (s2 - s1))
         }
+        guard !crossings.isEmpty else { return nil }
 
-        return candidates.min(by: { abs($0) < abs($1) })
+        let hMax = H.filter(\.isFinite).map { abs($0) }.max() ?? 0
+        let tolerance = transitionClusterFraction * hMax
+        guard _spread(crossings) <= tolerance else {
+            return nil
+        }
+        return crossings.reduce(0, +) / Double(crossings.count)
+    }
+
+    private func _spread(_ values: [Double]) -> Double {
+        guard let lo = values.min(), let hi = values.max() else { return 0 }
+        return hi - lo
     }
 }

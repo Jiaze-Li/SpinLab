@@ -40,7 +40,9 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
     var rahe1omegaWA: Double?   // Ω, WA on col9
 
     // Formula: R_mid = (max(R) + min(R)) / 2
-    // Hc = average of |crossing field| on positive and negative branches
+    // Hc = |H_asc − H_desc| / 2 (loop half-width) from midpoint crossings on the ascending and
+    // descending scan segments; nil when either crossing is missing or ambiguous.
+    // Results saved by app versions ≤ v6.22.0 used a different (buggy) extraction; re-analyse to recompute.
     var hc1omega: Double?    // Tesla — canonical internal unit as of the Oe→Tesla migration
     var hc3omega: Double?    // Tesla — canonical internal unit as of the Oe→Tesla migration
 

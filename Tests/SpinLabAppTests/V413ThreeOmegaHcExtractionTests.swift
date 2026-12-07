@@ -99,6 +99,52 @@ struct V413ThreeOmegaHcExtractionTests {
         #expect(r.hc1omega == nil)
     }
 
+    private func appendCycle(_ a: ThreeOmegaLVMFile, _ b: ThreeOmegaLVMFile) -> ThreeOmegaLVMFile {
+        var f = a
+        f.col0 += b.col0.dropFirst(); f.col1 += b.col1.dropFirst()
+        f.col5 += b.col5.dropFirst(); f.col9 += b.col9.dropFirst()
+        return f
+    }
+
+    @Test("two cycles switching at different fields are ambiguous: nil")
+    func multiCycleDifferentFieldsIsAmbiguous() {
+        let file = appendCycle(makeLoop(), makeLoop(asc1: 2000, desc1: -2000, asc3: 1000, desc3: -1000))
+        let r = ThreeOmegaFitUseCase().process(file: file)
+        #expect(r.hc1omega == nil)
+        #expect(r.hc3omega == nil)
+    }
+
+    @Test("repeated identical cycles agree and give the same Hc")
+    func repeatedIdenticalCycles() throws {
+        let file = appendCycle(makeLoop(), makeLoop())
+        let r = ThreeOmegaFitUseCase().process(file: file)
+        #expect(abs(try #require(r.hc1omega) - 0.5) < gridTolT)
+    }
+
+    @Test("noise wiggling across the midpoint inside one transition still gives the true Hc")
+    func wiggleWithinOneTransition() throws {
+        var file = makeLoop()
+        // Flip two consecutive samples right after the ascending switch back below the midpoint.
+        let amp = 0.5 * iRms
+        if let i = file.col0.indices.last(where: { file.col0[$0] > 5000 && file.col0[$0] < 5400 && file.col1[$0] > 0 }) {
+            file.col1[i] = -amp
+            file.col1[i + 1] = amp
+        }
+        let r = ThreeOmegaFitUseCase().process(file: file)
+        let hc1 = try #require(r.hc1omega)
+        #expect(abs(hc1 - 0.5) < 0.02, "hc1 \(hc1)")
+    }
+
+    @Test("process → Hc-vs-T payload shows the half-width in mT for sub-tesla Hc")
+    func processedHcDisplaysInMillitesla() throws {
+        // asc = +1500, desc = −500 Oe → Hc = 1000 Oe = 0.1 T = 100 mT
+        let r = ThreeOmegaFitUseCase().process(file: makeLoop(asc1: 1500, desc1: -500))
+        let payload = try #require(ThreeOmegaPlotRenderer().makeHcPayload(sweeps: [r], device: "0deg"))
+        let series = try #require(payload.series.first { $0.label == ThreeOmegaPlotRenderer.hc1LegendLabel })
+        #expect(payload.axisMapping.yField == "μ₀Hc (mT)")
+        #expect(abs(try #require(series.y.first) - 100) < 6)
+    }
+
     // MARK: - RAHE3 (HFE) zero-bias ground truth
 
     @Test("RAHE3 HFE recovers the 0.1 Ω input exactly when the fixture has no branch bias")
