@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T01:43:53.865Z",
+  "updatedAt": "2026-12-07T02:38:22.964Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-historical-closeout",
     "branch": "maintenance/test-suite-cleanup-historical-closeout",
@@ -8,7 +8,7 @@
     "task": "Development branch: maintenance/test-suite-cleanup-historical-closeout",
     "started": "2026-12-06T22:46:41+08:00",
     "status": "In progress",
-    "current": "test: retire remaining duplicate/wording/source-text tests from rescreen",
+    "current": "test: assert X and Y fixed-range override through the shared render pipeline",
     "next": "",
     "history": [
       {
@@ -50,6 +50,22 @@
       {
         "at": "2026-12-07T09:40:22+08:00",
         "text": "test: retire echo/duplicate/wording tests; make silent-pass assertions fail loudly"
+      },
+      {
+        "at": "2026-12-07T10:33:16+08:00",
+        "text": "test: retire remaining duplicate/wording/source-text tests from rescreen"
+      },
+      {
+        "at": "2026-12-07T10:34:02+08:00",
+        "text": "test: assert recovered RAHE(3w) value and real Hc/R-T payload series in V413"
+      },
+      {
+        "at": "2026-12-07T10:34:48+08:00",
+        "text": "test: drive real InteractionSnapshotCoordinator.restoreAll for IV title template and min-gap"
+      },
+      {
+        "at": "2026-12-07T10:35:09+08:00",
+        "text": "test: dedupe 3w sourceRef and label-literal tests; keep vocabulary wiring assertions"
       }
     ],
     "commits": [
@@ -118,6 +134,30 @@
         "branch": "maintenance/test-suite-cleanup-historical-closeout",
         "timestamp": "2026-12-07T09:40:22+08:00",
         "message": "test: retire remaining duplicate/wording/source-text tests from rescreen"
+      },
+      {
+        "sha": "a83e16fb6ff13394b8459b76fc0f0c5e9c53d6e3",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T10:33:16+08:00",
+        "message": "test: assert recovered RAHE(3w) value and real Hc/R-T payload series in V413"
+      },
+      {
+        "sha": "81f6f2a8b2e0e20caea8170b983c585944f683d1",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T10:34:02+08:00",
+        "message": "test: drive real InteractionSnapshotCoordinator.restoreAll for IV title template and min-gap"
+      },
+      {
+        "sha": "98f6a966a9f272cf78da9c1b7886632d908d7994",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T10:34:48+08:00",
+        "message": "test: dedupe 3w sourceRef and label-literal tests; keep vocabulary wiring assertions"
+      },
+      {
+        "sha": "cc2d5b003539f85e0381998db00a0033f12e856f",
+        "branch": "maintenance/test-suite-cleanup-historical-closeout",
+        "timestamp": "2026-12-07T10:35:09+08:00",
+        "message": "test: assert X and Y fixed-range override through the shared render pipeline"
       }
     ],
     "pr": {
