@@ -200,7 +200,6 @@ final class V539WorkbenchPersistenceContractClosureTests: XCTestCase {
         var before = SpinLabInteractionSnapshot()
         store.captureInteraction(into: &before)
 
-        store.rsmWorkspace.activeView = store.rsmWorkspace.activeView
         store.rsmWorkspace.updateHeatmapColorScaleMode(.log10)
         store.rsmWorkspace.updateHeatmapShowColorbar(false)
         store.rsmWorkspace.updateHeatmapXTickCount(9)

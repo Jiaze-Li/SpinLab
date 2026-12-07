@@ -80,6 +80,7 @@ struct V537WorkbenchSelectionShellTests {
 
         let before = canonicalState(wfs, workflow: .ahe)
         wfs.toggleSearchHitSelection(hit.id, for: .ahe)
+        #expect(wfs.selectedSearchResultIDs(for: .ahe).contains(hit.id), "toggle must actually select the hit")
         let after = canonicalState(wfs, workflow: .ahe)
 
         #expect(before.query == after.query)
@@ -97,6 +98,7 @@ struct V537WorkbenchSelectionShellTests {
 
         let before = canonicalState(wfs, workflow: .xyRotation)
         wfs.toggleSearchHitSelection(hit.id, for: .xyRotation)
+        #expect(wfs.selectedSearchResultIDs(for: .xyRotation).contains(hit.id), "toggle must actually select the hit")
         let after = canonicalState(wfs, workflow: .xyRotation)
 
         #expect(before.query == after.query)
@@ -114,6 +116,7 @@ struct V537WorkbenchSelectionShellTests {
 
         let before = canonicalState(wfs, workflow: .threeOmega)
         wfs.toggleSearchHitSelection(hit.id, for: .threeOmega)
+        #expect(wfs.selectedSearchResultIDs(for: .threeOmega).contains(hit.id), "toggle must actually select the hit")
         let after = canonicalState(wfs, workflow: .threeOmega)
 
         #expect(before.query == after.query)
@@ -134,6 +137,7 @@ struct V537WorkbenchSelectionShellTests {
         wfs.toggleSearchHitSelection(hit.id, for: .ahe)
         let before = canonicalState(wfs, workflow: .ahe)
 
+        #expect(!wfs.selectedSearchResultIDs(for: .ahe).isEmpty, "precondition: a hit is selected")
         wfs.deselectAll(for: .ahe)
 
         #expect(wfs.selectedSearchResultIDs(for: .ahe).isEmpty)
@@ -154,6 +158,7 @@ struct V537WorkbenchSelectionShellTests {
         wfs.toggleSearchHitSelection(hit.id, for: .xyRotation)
         let before = canonicalState(wfs, workflow: .xyRotation)
 
+        #expect(!wfs.selectedSearchResultIDs(for: .xyRotation).isEmpty, "precondition: a hit is selected")
         wfs.deselectAll(for: .xyRotation)
 
         #expect(wfs.selectedSearchResultIDs(for: .xyRotation).isEmpty)
@@ -174,6 +179,7 @@ struct V537WorkbenchSelectionShellTests {
         wfs.toggleSearchHitSelection(hit.id, for: .threeOmega)
         let before = canonicalState(wfs, workflow: .threeOmega)
 
+        #expect(!wfs.selectedSearchResultIDs(for: .threeOmega).isEmpty, "precondition: a hit is selected")
         wfs.deselectAll(for: .threeOmega)
 
         #expect(wfs.selectedSearchResultIDs(for: .threeOmega).isEmpty)

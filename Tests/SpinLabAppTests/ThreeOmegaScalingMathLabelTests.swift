@@ -9,7 +9,7 @@ struct ThreeOmegaScalingMathLabelTests {
     private let expectedScalingYLabel = "E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm^{3}·V^{-2})"
 
     @MainActor
-    @Test("Scaling-law render path still produces output")
+    @Test("Scaling-law payload carries the math axis labels and renders")
     func renderScalingProducesOutput() {
         let result = ThreeOmegaScalingResult(
             points: [
@@ -24,6 +24,8 @@ struct ThreeOmegaScalingMathLabelTests {
 
         let renderer = ThreeOmegaPlotRenderer()
         let payload = renderer.makeScalingPayload(result: result)
+        #expect(payload?.axisMapping.xField.contains(expectedScalingXLabel) == true)
+        #expect(payload?.axisMapping.yField.contains(expectedScalingYLabel) == true)
         let (data, _, layout, _, warnings) = ThreeOmegaSharedRenderRoute.render(payload: payload, tab: .scaling)
         #expect(data != nil)
         #expect(layout != nil)

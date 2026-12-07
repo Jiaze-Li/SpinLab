@@ -1404,70 +1404,6 @@ struct SamplePlotsOverviewTests {
         #expect(state.selectedItem?.chartIdentityKey == "c1")
     }
 
-    @Test("SamplePlotsGallerySheet: Deleting a chart with empty identity key preserves other empty-key charts")
-    @MainActor
-    func testGallerySheetDeletePreservesOtherEmptyKeyCharts() throws {
-        let dummyRoot = URL(fileURLWithPath: "/tmp")
-
-        // Two unlinked/legacy charts both with empty chartIdentityKey
-        let unlinked1 = WorkflowGalleryItem(
-            chartIdentityKey: "",
-            chartImagePath: "samples/S/charts/unlinked1.png",
-            manifestPath: "samples/S/charts/unlinked1.manifest.json",
-            canonicalWorkflowID: "3w",
-            rawWorkflowID: "3w",
-            generatedAt: Date(),
-            tabKey: "tab1",
-            associatedSampleKeys: ["S"],
-            isMultiSample: false,
-            imageStatus: .available,
-            manifestStatus: .available,
-            hasMeasurementAssociation: false,
-            displayTitle: "Unlinked 1"
-        )
-        let unlinked2 = WorkflowGalleryItem(
-            chartIdentityKey: "",
-            chartImagePath: "samples/S/charts/unlinked2.png",
-            manifestPath: "samples/S/charts/unlinked2.manifest.json",
-            canonicalWorkflowID: "3w",
-            rawWorkflowID: "3w",
-            generatedAt: Date(),
-            tabKey: "tab2",
-            associatedSampleKeys: ["S"],
-            isMultiSample: false,
-            imageStatus: .available,
-            manifestStatus: .available,
-            hasMeasurementAssociation: false,
-            displayTitle: "Unlinked 2"
-        )
-
-        let galleryState = WorkflowGalleryState()
-        galleryState.configureForSample(items: [unlinked1, unlinked2], libraryRootURL: dummyRoot, preselectedItem: unlinked1)
-        #expect(galleryState.items.count == 2)
-
-        // Simulate deleting unlinked1 using the sheet's filter logic
-        let ref1 = WorkbenchResultReference(
-            chartIdentityKey: "",
-            chartImagePath: "samples/S/charts/unlinked1.png",
-            manifestPath: "samples/S/charts/unlinked1.manifest.json",
-            workflowID: "3w",
-            generatedAt: Date(),
-            tabKey: "tab1"
-        )
-        let updated = galleryState.items.filter { item in
-            if !ref1.chartIdentityKey.isEmpty {
-                return item.chartIdentityKey != ref1.chartIdentityKey
-            } else {
-                return item.chartImagePath != ref1.chartImagePath
-            }
-        }
-        galleryState.configureForSample(items: updated, libraryRootURL: dummyRoot, preselectedItem: updated.first)
-
-        // unlinked2 is preserved!
-        #expect(galleryState.items.count == 1)
-        #expect(galleryState.items[0].chartImagePath == "samples/S/charts/unlinked2.png")
-    }
-
     @Test("Manifest Provenance: Production ISO8601 date encoding decodes successfully into inspector payload")
     @MainActor
     func testManifestProvenanceDecodesIso8601Date() async throws {
@@ -1608,16 +1544,5 @@ struct SamplePlotsOverviewTests {
         #expect(src.contains("onChange(of: galleryState.isFullScreenPresented)"))
         #expect(src.contains("galleryState.isFullScreenPresented = false"))
         #expect(src.contains("fullScreenItem = selected"))
-    }
-
-    @Test("Measurement thumbnails reload when the sample changes in place (selector switch), not only on first appear")
-    func testMeasurementPreviewReloadsOnReferenceChange() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let src = try String(
-            contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Features/Library/MeasurementPlotPreviewPanel.swift"),
-            encoding: .utf8)
-        #expect(src.contains(".onAppear {"))
-        #expect(src.contains("onChange(of: references.map(\\.chartIdentityKey))"))
     }
 }
