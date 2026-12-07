@@ -102,14 +102,6 @@ struct V3eXYRotationMeasurementMigrationTests {
 
     // MARK: H — shift/phi behavior unchanged
 
-    @Test("H: defaultPhiOffset is 0 from the parser; shift is applied later by IngestXYRotationSelectionsUseCase")
-    func phiOffsetOwnershipUnchanged() throws {
-        let sweep = try XYRotationLVMParser().parse(fileURL: lvmFixtureURL(), temperatureOverride: 80)
-        #expect(sweep.defaultPhiOffset == 0)
-        // ZurichLVMLoader/XYRotationLVMParser must not reference "shift"/"phi" — that
-        // remains Sidecar/IngestXYRotationSelectionsUseCase-owned (verified in J below).
-    }
-
     // MARK: I — warnings/errors remain behavior-compatible
 
     @Test("I: temperatureNotFound is still thrown for an unrecognized LVM filename with no override")

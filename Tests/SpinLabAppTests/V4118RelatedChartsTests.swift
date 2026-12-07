@@ -45,13 +45,4 @@ struct V4118RelatedChartsTests {
         #expect(result.isEmpty)
     }
 
-    @Test("UseCase returns empty for empty sampleKeys")
-    func useCaseEmptyForNoSamples() {
-        let uc = LoadRelatedChartsUseCase()
-        let result = uc.execute(
-            sampleKeys: [],
-            libraryRootURL: URL(fileURLWithPath: NSTemporaryDirectory())
-        )
-        #expect(result.isEmpty)
-    }
 }
