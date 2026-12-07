@@ -424,8 +424,10 @@ struct RendererFixedYRangeTests {
     func pipelineAppliesAxisRange() throws {
         let s = WorkbenchPlotSeries(label: "A", x: [0, 1], y: [5, 15])
         var input = WorkbenchRenderPipeline.Input(payload: makeTestPayload(series: [s]))
-        input.axisRangeOverride = AxisRangeOverride(xMin: nil, xMax: nil, yMin: -10, yMax: 50)
+        input.axisRangeOverride = AxisRangeOverride(xMin: -2, xMax: 7, yMin: -10, yMax: 50)
         let output = try WorkbenchRenderPipeline.render(input)
+        #expect(output.layout.axisXMin == -2)
+        #expect(output.layout.axisXMax == 7)
         #expect(output.layout.axisYMin == -10)
         #expect(output.layout.axisYMax == 50)
     }
