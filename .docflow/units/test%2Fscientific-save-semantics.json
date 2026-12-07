@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T12:10:50.023Z",
+  "updatedAt": "2026-12-07T12:10:54.564Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
@@ -56,7 +56,7 @@
       "title": "test: verify 3ω manifest provenance and AHE override isolation",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/308",
       "merged": false,
-      "updatedAt": "2026-12-07T11:38:15Z"
+      "updatedAt": "2026-12-07T12:10:43Z"
     },
     "completed": null,
     "outcome": null
