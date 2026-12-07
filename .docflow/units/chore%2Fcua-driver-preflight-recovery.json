@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T08:10:37.272Z",
+  "updatedAt": "2026-12-07T08:10:40.878Z",
   "task": {
     "id": "chore/cua-driver-preflight-recovery",
     "branch": "chore/cua-driver-preflight-recovery",
@@ -36,7 +36,7 @@
       "title": "chore(gui): add on-demand Cua Driver startup and stale-socket recovery",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/306",
       "merged": false,
-      "updatedAt": "2026-12-07T08:04:02Z"
+      "updatedAt": "2026-12-07T08:10:29Z"
     },
     "completed": null,
     "outcome": null
