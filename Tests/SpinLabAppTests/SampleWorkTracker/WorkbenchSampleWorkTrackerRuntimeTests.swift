@@ -177,6 +177,30 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
 
     // MARK: - Dynamic settings (Bug-fix coverage: stale snapshot / security-scoped access)
 
+    func test_refresh_readsProvidersLiveOnEachRefresh() async throws {
+        let hits = LockedBox<[WorkflowMeasurementSearchHit]>([makeHit(sampleKey: "PN1|B|STO|111", sourceFilePath: "/lib/a.dat")])
+        let columns = LockedBox<[BuildSampleWorkSummariesUseCase.WorkflowColumn]>([makeColumn(id: "3w", displayName: "3ω")])
+        let runtime = WorkbenchSampleWorkTrackerRuntime(
+            hitsProvider: { hits.get() },
+            workflowColumnsProvider: { columns.get() },
+            chartLinkedBasenamesForSample: { _ in [] }
+        )
+
+        runtime.refresh()
+        await runtime.refreshTask?.value
+        XCTAssertEqual(runtime.summaries.map(\.sampleKey), ["PN1|B|STO|111"])
+        XCTAssertEqual(runtime.summaries.first?.workflowRows.count, 1)
+
+        // Settings change between refreshes: providers must be consulted again, not cached at init.
+        hits.set([makeHit(sampleKey: "PN2|B|STO|111", sourceFilePath: "/lib/b.dat")])
+        columns.set([makeColumn(id: "3w", displayName: "3ω"), makeColumn(id: "ahe", displayName: "AHE")])
+        runtime.refresh()
+        await runtime.refreshTask?.value
+
+        XCTAssertEqual(runtime.summaries.map(\.sampleKey), ["PN2|B|STO|111"])
+        XCTAssertEqual(runtime.summaries.first?.workflowRows.count, 2)
+    }
+
     // MARK: - Chart-linked basename loader usage
 
     func test_refresh_chartLinkedBasenameLoader_isCalledPerSampleKey() async throws {
