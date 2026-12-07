@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T07:52:46.034Z",
+  "updatedAt": "2026-12-07T07:52:52.031Z",
   "task": {
     "id": "fix/workbench-legend-and-control-cleanup",
     "branch": "fix/workbench-legend-and-control-cleanup",
@@ -36,7 +36,7 @@
       "title": "fix: unify legend persistence and clean up Workbench controls",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/305",
       "merged": false,
-      "updatedAt": "2026-12-07T07:36:40Z"
+      "updatedAt": "2026-12-07T07:52:39Z"
     },
     "completed": null,
     "outcome": null
