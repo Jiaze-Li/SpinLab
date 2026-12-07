@@ -31,7 +31,92 @@ if [[ $# -ne 0 && $# -ne 2 ]]; then
   exit 2
 fi
 
-# 1. Cua permissions
+# 1. GUI single-controller lock (must check before touching Cua daemon)
+LOCK="$(gui_val_lock_path)"
+if [[ -e "$LOCK" ]]; then
+  OWNER=$(cat "$LOCK/run" 2>/dev/null || echo "owner unknown")
+  echo "FAIL: GUI lock exists ($OWNER). Confirm no GUI run is active before removing: rm -rf '$LOCK'" >&2
+  exit 1
+fi
+
+# 2. Ensure Cua Driver daemon is running (reuse live, start on demand, recover stale socket/pid)
+ensure_cua_daemon() {
+  if cua-driver status >/dev/null 2>&1; then
+    return 0
+  fi
+
+  local cua_proc_pattern='/Applications/CuaDriver\.app/Contents/MacOS/cua-driver|cua-driver serve'
+  local cua_cache_dir="$HOME/Library/Caches/cua-driver"
+
+  wait_for_cua_status() {
+    local max_attempts="$1"
+    local i=0
+    while (( i < max_attempts )); do
+      if cua-driver status >/dev/null 2>&1; then
+        return 0
+      fi
+      sleep 0.5
+      (( i++ ))
+    done
+    return 1
+  }
+
+  # Never kill an already-running daemon; wait boundedly for it to answer.
+  if pgrep -f "$cua_proc_pattern" >/dev/null 2>&1; then
+    if wait_for_cua_status 10; then
+      return 0
+    fi
+    echo "FAIL: cua-driver process is running but did not respond to status within 5s" >&2
+    cua-driver status >&2 || true
+    return 1
+  fi
+
+  if ! command -v cua-driver >/dev/null 2>&1; then
+    echo "FAIL: cua-driver CLI not found on PATH" >&2
+    return 1
+  fi
+
+  # First attempt: let cua-driver's own startup clear any stale socket.
+  nohup cua-driver serve </dev/null >/dev/null 2>&1 &
+  if wait_for_cua_status 16; then
+    return 0
+  fi
+
+  # Second attempt: only if no live cua-driver process and no GUI lock exist,
+  # remove stale socket/pid/lock files and retry once.
+  if [[ -e "$LOCK" ]]; then
+    echo "FAIL: GUI lock appeared during Cua recovery; aborting" >&2
+    return 1
+  fi
+  if pgrep -f "$cua_proc_pattern" >/dev/null 2>&1; then
+    echo "FAIL: cua-driver started but failed to become ready within 8s" >&2
+    cua-driver status >&2 || true
+    return 1
+  fi
+
+  local stale_found=false
+  for f in "$cua_cache_dir/cua-driver.sock" "$cua_cache_dir/cua-driver.pid" "$cua_cache_dir/cua-driver.sock.lock"; do
+    if [[ -e "$f" || -S "$f" ]]; then
+      stale_found=true
+      rm -f "$f"
+    fi
+  done
+
+  if [[ "$stale_found" == true ]]; then
+    nohup cua-driver serve </dev/null >/dev/null 2>&1 &
+    if wait_for_cua_status 16; then
+      return 0
+    fi
+  fi
+
+  echo "FAIL: cua-driver daemon failed to start or recover within timeout" >&2
+  cua-driver status >&2 || true
+  return 1
+}
+
+ensure_cua_daemon || exit 1
+
+# 3. Cua permissions (never auto-modify TCC grants)
 cua-driver permissions status --json | python3 -I -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -44,14 +129,6 @@ if not (d.get("accessibility") and d.get("screen_recording")):
     sys.stderr.write(f"FAIL: Cua permissions missing (accessibility={acc}, screen_recording={sr})\n")
     sys.exit(1)
 ' || exit 1
-
-# 2. GUI single-controller lock
-LOCK="$(gui_val_lock_path)"
-if [[ -e "$LOCK" ]]; then
-  OWNER=$(cat "$LOCK/run" 2>/dev/null || echo "owner unknown")
-  echo "FAIL: GUI lock exists ($OWNER). Confirm no GUI run is active before removing: rm -rf '$LOCK'" >&2
-  exit 1
-fi
 
 # 3. Read-only production fingerprint check
 "$HERE/prod_fingerprint.sh" >/dev/null || {
