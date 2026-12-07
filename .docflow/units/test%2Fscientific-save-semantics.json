@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T13:11:43.891Z",
+  "updatedAt": "2026-12-07T13:36:07.149Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
@@ -8,7 +8,7 @@
     "task": "Development branch: test/scientific-save-semantics",
     "started": "2026-12-07T19:25:57+08:00",
     "status": "In progress",
-    "current": "feat: save 3ω α/β to the sample and device the user chooses",
+    "current": "fix: show every save choice and Cancel when picking a 3ω fit range",
     "next": "",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-07T21:08:23+08:00",
         "text": "fix: keep 3ω and AHE saved results tied to the data actually analyzed"
+      },
+      {
+        "at": "2026-12-07T21:22:27+08:00",
+        "text": "feat: save 3ω α/β to the sample and device the user chooses"
+      },
+      {
+        "at": "2026-12-07T21:29:51+08:00",
+        "text": "fix: keep a chosen \"Not set\", match angle spellings, record each scaling point's file"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "test/scientific-save-semantics",
         "timestamp": "2026-12-07T21:08:23+08:00",
         "message": "feat: save 3ω α/β to the sample and device the user chooses"
+      },
+      {
+        "sha": "0c8c31e2351301246683d901724f80b3c8fb7561",
+        "branch": "test/scientific-save-semantics",
+        "timestamp": "2026-12-07T21:22:27+08:00",
+        "message": "fix: keep a chosen \"Not set\", match angle spellings, record each scaling point's file"
+      },
+      {
+        "sha": "3cc774c7e485093f9e3a3ae5a84eb26cc8975787",
+        "branch": "test/scientific-save-semantics",
+        "timestamp": "2026-12-07T21:29:51+08:00",
+        "message": "fix: show every save choice and Cancel when picking a 3ω fit range"
       }
     ],
     "pr": {
