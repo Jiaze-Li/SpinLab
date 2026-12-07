@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T11:07:32.629Z",
+  "updatedAt": "2026-12-07T11:24:11.556Z",
   "task": {
     "id": "fix/gallery-chart-deletion-safety",
     "branch": "fix/gallery-chart-deletion-safety",
     "title": "fix/gallery-chart-deletion-safety",
     "task": "Development branch: fix/gallery-chart-deletion-safety",
     "started": "2026-12-07T16:22:11+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Surface visible delete error banner in SamplePlotsOverviewSection",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 307,
-      "state": "open",
+      "state": "closed",
       "title": "fix: verify Gallery chart deletion safety",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/307",
-      "merged": false,
-      "updatedAt": "2026-12-07T11:07:09Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T11:24:00Z",
+      "closedAt": "2026-12-07T11:24:00Z",
+      "updatedAt": "2026-12-07T11:24:00Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T11:24:00Z",
+    "outcome": "Merged"
   }
 }
