@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T11:35:42.301Z",
+  "updatedAt": "2026-12-07T11:38:23.756Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
@@ -8,12 +8,16 @@
     "task": "Development branch: test/scientific-save-semantics",
     "started": "2026-12-07T19:25:57+08:00",
     "status": "In progress",
-    "current": "docs: refine scientific provenance and analysis-run override contract",
+    "current": "docs: add AHE pack-restore stale metrics to the save semantics scope",
     "next": "",
     "history": [
       {
         "at": "2026-12-07T19:35:23+08:00",
         "text": "docs: scope final scientific save semantics verification batch"
+      },
+      {
+        "at": "2026-12-07T19:38:11+08:00",
+        "text": "docs: refine scientific provenance and analysis-run override contract"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "test/scientific-save-semantics",
         "timestamp": "2026-12-07T19:35:23+08:00",
         "message": "docs: refine scientific provenance and analysis-run override contract"
+      },
+      {
+        "sha": "651d43ee18bdf731d0b04150064792fda605069d",
+        "branch": "test/scientific-save-semantics",
+        "timestamp": "2026-12-07T19:38:11+08:00",
+        "message": "docs: add AHE pack-restore stale metrics to the save semantics scope"
       }
     ],
     "pr": {
