@@ -436,7 +436,7 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
     var threeOmegaMinGapFraction: Double?
     var threeOmegaRTSidecarPath: String?
     var threeOmegaFitRanges: [ThreeOmegaFitRange]?
-    /// Per-tab legend positions keyed by ThreeOmegaWorkbenchTab.stableKey.
+    /// Decode-only: pre-`workbenchPlotLegendPoints` 3ω legend positions. Never written now.
     var threeOmegaPlotLegendPoints: [String: [Double]]?
     var aheTitleTemplate: String?
     var aheMinGapFraction: Double?
@@ -450,7 +450,7 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
     var xyRotationMinGapFraction: Double?
     var xyRotationCenterBaseline: Bool?
     var xyRotationLinearDetrend: Bool?
-    /// Per-tab legend positions keyed by XYRotationWorkbenchTab.rawValue.
+    /// Decode-only: pre-`workbenchPlotLegendPoints` XY Rotation legend positions. Never written now.
     var xyRotationPlotLegendPoints: [String: [Double]]?
 
     // IV workspace plot controls.
@@ -487,4 +487,8 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
 
     /// Active tab of each multi-tab workflow, keyed by `WorkflowKey.rawValue`.
     var workbenchActiveTabs: [String: String]?
+
+    /// Per-workflow, per-tab legend positions keyed by `WorkflowKey.rawValue` -> `persistedTabID`.
+    /// An empty map means "no saved legend positions"; only `nil` falls back to legacy fields.
+    var workbenchPlotLegendPoints: [String: [String: [Double]]]?
 }
