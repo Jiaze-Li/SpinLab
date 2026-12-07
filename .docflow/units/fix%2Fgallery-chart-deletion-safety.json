@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T11:07:16.734Z",
+  "updatedAt": "2026-12-07T11:07:32.629Z",
   "task": {
     "id": "fix/gallery-chart-deletion-safety",
     "branch": "fix/gallery-chart-deletion-safety",
@@ -56,7 +56,7 @@
       "title": "fix: verify Gallery chart deletion safety",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/307",
       "merged": false,
-      "updatedAt": "2026-12-07T08:48:25Z"
+      "updatedAt": "2026-12-07T11:07:09Z"
     },
     "completed": null,
     "outcome": null
