@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T07:36:28.119Z",
+  "task": {
+    "id": "fix/workbench-legend-and-control-cleanup",
+    "branch": "fix/workbench-legend-and-control-cleanup",
+    "title": "fix/workbench-legend-and-control-cleanup",
+    "task": "Development branch: fix/workbench-legend-and-control-cleanup",
+    "started": "2026-12-07T15:36:18+08:00",
+    "status": "In progress",
+    "current": "docs: scope legend persistence and low-risk Workbench cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5be4dd5b8d5a8ceea48f8e07a9724f1674fbc244",
+        "branch": "fix/workbench-legend-and-control-cleanup",
+        "timestamp": "2026-12-07T15:36:18+08:00",
+        "message": "docs: scope legend persistence and low-risk Workbench cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
