@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T08:22:21.325Z",
+  "task": {
+    "id": "fix/gallery-chart-deletion-safety",
+    "branch": "fix/gallery-chart-deletion-safety",
+    "title": "fix/gallery-chart-deletion-safety",
+    "task": "Development branch: fix/gallery-chart-deletion-safety",
+    "started": "2026-12-07T16:22:11+08:00",
+    "status": "In progress",
+    "current": "docs: scope Gallery chart deletion safety verification",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8823a44eb1c3ac53b4a9a4c877272785e15afad6",
+        "branch": "fix/gallery-chart-deletion-safety",
+        "timestamp": "2026-12-07T16:22:11+08:00",
+        "message": "docs: scope Gallery chart deletion safety verification"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
