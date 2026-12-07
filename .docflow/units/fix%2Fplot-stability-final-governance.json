@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T15:42:34.120Z",
+  "task": {
+    "id": "fix/plot-stability-final-governance",
+    "branch": "fix/plot-stability-final-governance",
+    "title": "fix/plot-stability-final-governance",
+    "task": "Development branch: fix/plot-stability-final-governance",
+    "started": "2026-12-07T23:42:23+08:00",
+    "status": "In progress",
+    "current": "docs: scope final plot stability fixes",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b1bf37b4cdbcf320736be98a1b4f75773852fc37",
+        "branch": "fix/plot-stability-final-governance",
+        "timestamp": "2026-12-07T23:42:23+08:00",
+        "message": "docs: scope final plot stability fixes"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
