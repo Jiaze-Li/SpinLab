@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T06:14:43.995Z",
+  "updatedAt": "2026-12-07T06:14:52.460Z",
   "task": {
     "id": "fix/workbench-tab-persistence",
     "branch": "fix/workbench-tab-persistence",
@@ -86,7 +86,7 @@
       "title": "fix: persist active tabs through shared Workbench lifecycle",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/303",
       "merged": false,
-      "updatedAt": "2026-12-07T05:44:01Z"
+      "updatedAt": "2026-12-07T06:14:34Z"
     },
     "completed": null,
     "outcome": null
