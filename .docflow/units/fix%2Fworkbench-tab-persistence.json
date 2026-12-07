@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T05:39:37.675Z",
+  "updatedAt": "2026-12-07T05:44:10.152Z",
   "task": {
     "id": "fix/workbench-tab-persistence",
     "branch": "fix/workbench-tab-persistence",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/workbench-tab-persistence",
     "started": "2026-12-07T13:35:04+08:00",
     "status": "In progress",
-    "current": "docs: require shared Workbench tab lifecycle ownership",
+    "current": "docs: refine shared active-tab snapshot and shutdown scope",
     "next": "",
     "history": [
       {
         "at": "2026-12-07T13:39:24+08:00",
         "text": "docs: scope Workbench tab persistence lifecycle investigation"
+      },
+      {
+        "at": "2026-12-07T13:43:58+08:00",
+        "text": "docs: require shared Workbench tab lifecycle ownership"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/workbench-tab-persistence",
         "timestamp": "2026-12-07T13:39:24+08:00",
         "message": "docs: require shared Workbench tab lifecycle ownership"
+      },
+      {
+        "sha": "7efb322d65b58e4cf3d3e99b643ba462d99eab4d",
+        "branch": "fix/workbench-tab-persistence",
+        "timestamp": "2026-12-07T13:43:58+08:00",
+        "message": "docs: refine shared active-tab snapshot and shutdown scope"
       }
     ],
     "pr": {
