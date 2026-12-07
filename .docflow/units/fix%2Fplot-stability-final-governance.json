@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T15:42:46.750Z",
+  "updatedAt": "2026-12-07T15:57:55.956Z",
   "task": {
     "id": "fix/plot-stability-final-governance",
     "branch": "fix/plot-stability-final-governance",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/plot-stability-final-governance",
     "started": "2026-12-07T23:42:23+08:00",
     "status": "In progress",
-    "current": "docs: scope final plot stability fixes",
+    "current": "fix: bound axis tick loops and keep 3ω Scaling calculating through redraws",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-07T23:54:14+08:00",
+        "text": "docs: scope final plot stability fixes"
+      }
+    ],
     "commits": [
       {
         "sha": "b1bf37b4cdbcf320736be98a1b4f75773852fc37",
         "branch": "fix/plot-stability-final-governance",
         "timestamp": "2026-12-07T23:42:23+08:00",
         "message": "docs: scope final plot stability fixes"
+      },
+      {
+        "sha": "d40a29609bfd3cd87998b08c101ac60777fcba29",
+        "branch": "fix/plot-stability-final-governance",
+        "timestamp": "2026-12-07T23:54:14+08:00",
+        "message": "fix: bound axis tick loops and keep 3ω Scaling calculating through redraws"
       }
     ],
     "pr": {
