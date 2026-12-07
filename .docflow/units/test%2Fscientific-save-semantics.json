@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T11:26:06.588Z",
+  "updatedAt": "2026-12-07T11:26:35.451Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
@@ -19,7 +19,14 @@
         "message": "docs: scope final scientific save semantics verification batch"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 308,
+      "state": "open",
+      "title": "test: verify 3ω manifest provenance and AHE override isolation",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/308",
+      "merged": false,
+      "updatedAt": "2026-12-07T11:26:16Z"
+    },
     "completed": null,
     "outcome": null
   }
