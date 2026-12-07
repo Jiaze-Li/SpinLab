@@ -112,10 +112,9 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         for text in texts {
             let tokens = text.components(separatedBy: compiled.tokenSeparators).filter { !$0.isEmpty }
             if tokens.contains(where: { token in
-                let normalized = FilenameRuleSet.normalizeForSubstrate(token)
                 return compiled.originTreatmentDisplayNames.contains(where: { displayName in
                     guard let entry = compiled.compiledTreatments.first(where: { $0.displayName == displayName }) else { return false }
-                    return entry.matches(normalizedToken: normalized)
+                    return entry.matches(token: token)
                 })
             }) {
                 return true
@@ -247,10 +246,9 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
     }
 
     private func matchedTreatment(from tag: String, allowsOriginToken: Bool, compiled: Compiled) -> String? {
-        let normalized = FilenameRuleSet.normalizeForSubstrate(tag)
         for entry in compiled.compiledTreatments {
             if !allowsOriginToken, compiled.originTreatmentDisplayNames.contains(entry.displayName) { continue }
-            if entry.matches(normalizedToken: normalized) {
+            if entry.matches(token: tag) {
                 return entry.displayName
             }
         }
@@ -258,9 +256,8 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
     }
 
     private func extractOrientation(from tag: String, compiled: Compiled) -> String? {
-        let normalized = FilenameRuleSet.normalizeForSubstrate(tag)
         for entry in compiled.compiledOrientations {
-            if entry.matches(normalizedToken: normalized) {
+            if entry.matches(token: tag) {
                 return entry.displayName
             }
         }
@@ -275,16 +272,16 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
             }
         }
         for entry in compiled.compiledMaterials {
-            if entry.containsNeedlesNormalized.contains(where: { normalized.contains($0) }) {
+            if entry.containsNeedlesNormalized.contains(where: { entry.contains($0, in: source) }) {
                 return entry.displayName
             }
         }
         let allProbes = compiled.compiledMaterials.flatMap { entry in
-            entry.equalsKeysNormalized.map { (key: $0, displayName: entry.displayName) }
+            entry.equalsKeysNormalized.map { (key: $0, entry: entry) }
         }.sorted { $0.key.count > $1.key.count }
-        for probe in allProbes where normalized.contains(probe.key) {
+        for probe in allProbes where probe.entry.contains(probe.key, in: source) {
             guard !isTreatmentToken(probe.key, compiled: compiled) else { continue }
-            return probe.displayName
+            return probe.entry.displayName
         }
         return nil
     }

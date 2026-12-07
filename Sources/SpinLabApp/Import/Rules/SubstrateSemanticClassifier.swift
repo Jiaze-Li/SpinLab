@@ -84,7 +84,7 @@ struct SubstrateSemanticClassifier {
         for entry in entries where tokens.contains(where: { entry.equalsKeysNormalized.contains($0) }) {
             return entry.displayName
         }
-        for entry in entries where entry.containsNeedlesNormalized.contains(where: { whole.contains($0) }) {
+        for entry in entries where entry.containsNeedlesNormalized.contains(where: { entry.contains($0, in: segment) }) {
             return entry.displayName
         }
         return nil
