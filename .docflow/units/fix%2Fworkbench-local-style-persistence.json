@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T06:39:01.608Z",
+  "updatedAt": "2026-12-07T06:39:25.543Z",
   "task": {
     "id": "fix/workbench-local-style-persistence",
     "branch": "fix/workbench-local-style-persistence",
@@ -19,7 +19,14 @@
         "message": "docs: scope independent Workbench chart style persistence"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 304,
+      "state": "open",
+      "title": "fix: isolate workflow-local chart style persistence",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/304",
+      "merged": false,
+      "updatedAt": "2026-12-07T06:39:10Z"
+    },
     "completed": null,
     "outcome": null
   }
