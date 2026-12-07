@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T13:58:51.977Z",
+  "task": {
+    "id": "fix/substrate-midword-match",
+    "branch": "fix/substrate-midword-match",
+    "title": "fix/substrate-midword-match",
+    "task": "Development branch: fix/substrate-midword-match",
+    "started": "2026-12-07T21:55:48+08:00",
+    "status": "In progress",
+    "current": "fix: stop reading a substrate material out of the middle of a word",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f2a00726d08a131a01cc20fb2b782458f13a61ec",
+        "branch": "fix/substrate-midword-match",
+        "timestamp": "2026-12-07T21:55:48+08:00",
+        "message": "fix: stop reading a substrate material out of the middle of a word"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
