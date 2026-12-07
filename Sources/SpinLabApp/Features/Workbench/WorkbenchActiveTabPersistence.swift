@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A workflow tab the Workbench can remember across a restart. The workflow declares only the
 /// stable ID of each tab; when and how it is saved is decided here and by the Workbench snapshot.
-protocol WorkbenchPersistableTab: Hashable, Sendable {
+protocol WorkbenchPersistableTab: Hashable {
     var persistedTabID: String { get }
     static func tab(persistedID: String) -> Self?
 }
@@ -39,7 +39,7 @@ extension TabRenderManager where Tab: WorkbenchPersistableTab {
 
 /// The one tab-change entry for multi-tab workflows: re-render the new tab and request a
 /// (collapsed) interaction snapshot save.
-struct WorkbenchWorkflowTabPicker<Tab: WorkbenchPersistableTab & Identifiable>: View {
+struct WorkbenchWorkflowTabPicker<Tab: WorkbenchPersistableTab & Identifiable & Sendable>: View {
     @Environment(SpinLabAppState.self) private var appState
 
     @Bindable var manager: TabRenderManager<Tab>
