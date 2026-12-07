@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T13:48:02.088Z",
+  "updatedAt": "2026-12-07T14:29:34.905Z",
   "task": {
     "id": "test/scientific-save-semantics",
     "branch": "test/scientific-save-semantics",
     "title": "test/scientific-save-semantics",
     "task": "Development branch: test/scientific-save-semantics",
     "started": "2026-12-07T19:25:57+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "test: a Pack restore retires the AHE override entered before it",
     "next": "",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 308,
-      "state": "open",
+      "state": "closed",
       "title": "fix: scientific save semantics for 3ω α/β and AHE overrides",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/308",
-      "merged": false,
-      "updatedAt": "2026-12-07T13:47:49Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T14:29:24Z",
+      "closedAt": "2026-12-07T14:29:24Z",
+      "updatedAt": "2026-12-07T14:29:25Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T14:29:24Z",
+    "outcome": "Merged"
   }
 }
