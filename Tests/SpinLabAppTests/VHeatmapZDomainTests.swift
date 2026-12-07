@@ -245,10 +245,12 @@ struct HeatmapZDomainTests {
         ]
         for state in states {
             let resolution = state.resolve(rawValues: [0, 1, 2, 3, 4, 5])
-            if case .resolved(let lowerBound, let upperBound) = resolution {
-                #expect(lowerBound.isFinite)
-                #expect(upperBound.isFinite)
+            guard case .resolved(let lowerBound, let upperBound) = resolution else {
+                Issue.record("expected a resolved domain for \(state.mode), got \(resolution)")
+                continue
             }
+            #expect(lowerBound.isFinite)
+            #expect(upperBound.isFinite)
         }
     }
 }

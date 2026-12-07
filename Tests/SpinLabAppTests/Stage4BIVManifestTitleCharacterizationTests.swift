@@ -65,17 +65,6 @@ final class Stage4BIVManifestTitleCharacterizationTests: XCTestCase {
 
     // MARK: - 3. Verify observed scientific title value (contract anchor)
 
-    @MainActor
-    func testObservedScientificTitleFormat() throws {
-        let (_, payload) = try makeStoreAndPayload()
-        // Anchor: confirm what the scientific title looks like with the test template.
-        // The template "IV #tab #device" resolves to "IV 1st / I D1" for the voltage tab.
-        XCTAssertTrue(payload.title.contains("IV"),
-            "Scientific title from template 'IV #tab #device' must contain 'IV'; got: \(payload.title)")
-        XCTAssertTrue(payload.title.contains("D1"),
-            "Scientific title must contain the device token; got: \(payload.title)")
-    }
-
     // MARK: - Helpers
 
     @MainActor

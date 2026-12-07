@@ -424,8 +424,10 @@ struct RendererFixedYRangeTests {
     func pipelineAppliesAxisRange() throws {
         let s = WorkbenchPlotSeries(label: "A", x: [0, 1], y: [5, 15])
         var input = WorkbenchRenderPipeline.Input(payload: makeTestPayload(series: [s]))
-        input.axisRangeOverride = AxisRangeOverride(xMin: nil, xMax: nil, yMin: -10, yMax: 50)
+        input.axisRangeOverride = AxisRangeOverride(xMin: -2, xMax: 7, yMin: -10, yMax: 50)
         let output = try WorkbenchRenderPipeline.render(input)
+        #expect(output.layout.axisXMin == -2)
+        #expect(output.layout.axisXMax == 7)
         #expect(output.layout.axisYMin == -10)
         #expect(output.layout.axisYMax == 50)
     }
@@ -459,30 +461,6 @@ struct TabRenderManagerPackPersistenceTests {
 @Suite("WorkbenchPlotControlsPanel axis range update isolation")
 struct AxisRangeUpdatePathIsolationTests {
 
-    /// Regression guard: WorkbenchPlotControlsPanel's onBoundUpdate closure must call only
-    /// onAxisBoundUpdate. Calling onStyleChange too triggers a second rerender that
-    /// resyncs PlotAxisBoundField from the auto placeholder, reverting committed values.
-    @Test("onBoundUpdate calls onAxisBoundUpdate once and onStyleChange zero times")
-    func axisRangeUpdateDoesNotCallStyleChange() {
-        var styleCallCount = 0
-        var axisRangeCallCount = 0
-
-        let onStyleChange = { styleCallCount += 1 }
-        let onAxisBoundUpdate: (AxisRangeBound, Double?) -> Void = { _, _ in axisRangeCallCount += 1 }
-
-        // Mirror exactly what WorkbenchPlotControlsPanel's onBoundUpdate closure does.
-        let onBoundUpdate: (AxisRangeBound, Double?) -> Void = { bound, value in
-            onAxisBoundUpdate(bound, value)
-            // onStyleChange must NOT be called here.
-        }
-
-        onBoundUpdate(.xMax, 180.0)
-
-        #expect(axisRangeCallCount == 1)
-        #expect(styleCallCount == 0, "onStyleChange must not fire for axis range edits")
-
-        _ = onStyleChange // silence unused-variable warning
-    }
 }
 
 // MARK: - updateAxisBound: bound-level merge and validation

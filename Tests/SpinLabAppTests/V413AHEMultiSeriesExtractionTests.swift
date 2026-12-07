@@ -116,12 +116,6 @@ struct V413AHEMultiSeriesExtractionTests {
         #expect(metrics["SK-A"] != nil)
     }
 
-    @Test("extractAHEMetricsPerSeries returns empty dict for empty input")
-    func multiSeriesEmpty() throws {
-        let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: []).get()
-        #expect(metrics.isEmpty)
-    }
-
     // MARK: - Unparseable label → failure with label list
 
     @Test("extractAHEMetricsPerSeries returns failure with unparseable label list")

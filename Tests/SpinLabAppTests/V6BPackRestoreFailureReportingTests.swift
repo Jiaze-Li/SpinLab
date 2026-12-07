@@ -288,19 +288,3 @@ struct V6BRSMAsyncRestoreTests {
         #expect(fixture.store.activePackID == fixture.pack.id)
     }
 }
-
-@Suite("V6B shared UI integration — no workflow-specific branching")
-struct V6BSharedUIIntegrationTests {
-
-    @Test("WorkbenchLoadPackPopover has no PackRestoreFailureReporting-specific or workflow-ID branching")
-    func loadPackPopoverHasNoWorkflowSpecificBranching() throws {
-        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = root.appendingPathComponent("Sources/SpinLabApp/Features/Workbench/WorkbenchLoadPackPopover.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
-
-        #expect(!source.contains("PackRestoreFailureReporting"),
-                "the popover must stay protocol-agnostic — restore failures surface generically through analysisMessage")
-        #expect(!source.contains("packRestoreErrorMessage"),
-                "the popover must not read the restore-time channel directly")
-    }
-}

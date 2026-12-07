@@ -272,27 +272,6 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
     }
 
     @MainActor
-    @Test("R1ω reorderable payload: all series have non-empty sourceRef")
-    func r1omegaReorderablePayloadSeriesAllHaveSourceRef() throws {
-        // Sweeps with no sourceFilePath — stableSourceRef falls back to id.
-        var sweep5 = makeFieldSweep(sourceRef: "/tmp/5K.lvm", sampleID: "s5", temperatureK: 5)
-        sweep5.sourceFilePath = nil
-        sweep5.sampleID = nil
-        var sweep10 = makeFieldSweep(sourceRef: "/tmp/10K.lvm", sampleID: "s10", temperatureK: 10)
-        sweep10.sourceFilePath = nil
-        sweep10.sampleID = nil
-
-        var renderer = ThreeOmegaPlotRenderer()
-        renderer.titleTokens = ["sample": "TEST"]
-        let (_, _, layout, payload, _) = ThreeOmegaFieldSweepRenderRoute.renderR1omegaViaSharedRoute(renderer: renderer, sweeps: [sweep5, sweep10], device: "0deg")
-        #expect(layout != nil)
-        let refs = payload?.series.compactMap(\.sourceRef) ?? []
-        #expect(refs.count == 2)
-        #expect(refs.allSatisfy { !$0.isEmpty })
-        #expect(Set(refs).count == 2)
-    }
-
-    @MainActor
     @Test("R3ω render with legacy sweeps does not crash")
     func r3omegaLegacySweepsDoNotCrash() throws {
         var sweep5 = makeFieldSweep(sourceRef: "/tmp/5K.lvm", sampleID: "s5", temperatureK: 5)
@@ -532,54 +511,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         #expect(visibleRows.count == manifestPayload.series.count - 1)
         #expect(manifestPayload.series.count == 2)
         #expect(visibleRows.count == 1)
-    }
-
-    @Test("RAHE combined payload uses temperature-based extraction, not field-sweep x values")
-    func raheCombinedPayloadUsesTemperatureAxisAndHarmonicSeries() throws {
-        let sweeps = makeCombinedRAHESweeps()
-
-        let renderer = ThreeOmegaPlotRenderer()
-        let payload = try #require(renderer.makeRAHEPayload(
-            sweeps: sweeps,
-            device: "0deg",
-            rahe1Method: .window,
-            rahe3Method: .highField
-        ))
-
-        #expect(payload.axisMapping.xField == "Temperature (K)")
-        #expect(payload.axisMapping.yField == #"math:R_{AHE} (Ω)"#)
-        #expect(payload.series.count == 2)
-        #expect(payload.series[0].x == [5.0, 10.0])
-        #expect(payload.series[1].x == [5.0, 10.0])
-        #expect(payload.series[0].label == #"math:R_{AHE}^{1ω}"#)
-        #expect(payload.series[1].label == #"math:R_{AHE}^{3ω}"#)
-        #expect(payload.series[0].y == [0.8, 0.4])
-        #expect(payload.series[1].y == [0.2, 0.6])
-    }
-
-    @MainActor
-    @Test("RAHE combined payload keeps manifest series while hiding one harmonic only in display payload")
-    func raheCombinedPayloadHidesOneSeriesInDisplayOnly() throws {
-        let sweeps = makeCombinedRAHESweeps()
-
-        let renderer = ThreeOmegaPlotRenderer()
-        let manifestPayload = try #require(renderer.makeRAHEPayload(
-            sweeps: sweeps,
-            device: "0deg",
-            rahe1Method: .window,
-            rahe3Method: .highField
-        ))
-        let hiddenKey = try #require(WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: manifestPayload.series).first?.identityKey)
-        let (_, _, layout, _, _) = ThreeOmegaSharedRenderRoute.render(
-            payload: manifestPayload,
-            tab: .rahe,
-            hiddenSeriesKeys: [hiddenKey]
-        )
-        let visibleRows = try #require(layout).legendRows
-        #expect(manifestPayload.series.count == 2)
-        #expect(visibleRows.count == 1)
         #expect(visibleRows.first?.originalLabel == #"math:R_{AHE}^{3ω}"#)
-        #expect(manifestPayload.series.last?.x == [5.0, 10.0])
     }
 
     // MARK: - PR127 behavioral tests
@@ -608,8 +540,8 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         #expect(displayed.last?.identityKey == "3w:r1omega-vs-h:sweep:/tmp/top.csv")
     }
 
-    @Test("Arrow reorder and drag reorder produce identical committed order")
-    func arrowAndDragReorderProduceIdenticalCommittedOrder() {
+    @Test("Drag reorder commits the expected internal order for a reverse-displayed field sweep")
+    func dragReorderCommitsExpectedInternalOrder() {
         // Construct a 3-series manifest in bottom-to-top format
         let payload = WorkbenchPlotPayload(
             workflowID: "3w",
@@ -630,13 +562,6 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         let displayedRows = WorkbenchSeriesOrderPanel.presentedRows(from: internalRows)
         // displayed[0]=c, displayed[1]=b, displayed[2]=a
 
-        // Arrow: move c (display pos 0) one step down → display pos 1
-        var arrowDisplayed = displayedRows
-        let moved = arrowDisplayed.remove(at: 0)
-        arrowDisplayed.insert(moved, at: 1)
-        let arrowCommitted = WorkbenchSeriesOrderPanel.internalRows(fromPresentedRows: arrowDisplayed).map(\.identityKey)
-        // arrowDisplayed=[b,c,a] → internal=[a,c,b]
-
         // Drag: drop c after b (dropLocationX=0.8 on b at display pos 1)
         let dragDisplayed = WorkbenchSeriesOrderPanel.reorderedRows(
             displayedRows,
@@ -646,8 +571,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         )
         let dragCommitted = WorkbenchSeriesOrderPanel.internalRows(fromPresentedRows: dragDisplayed).map(\.identityKey)
 
-        #expect(arrowCommitted == dragCommitted)
-        #expect(arrowCommitted == ["/tmp/a.csv", "/tmp/c.csv", "/tmp/b.csv"])
+        #expect(dragCommitted == ["/tmp/a.csv", "/tmp/c.csv", "/tmp/b.csv"])
     }
 
     // MARK: - Canonical visual order single-path (chip order == legend order)

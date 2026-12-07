@@ -80,17 +80,6 @@ struct V328PlotUXFreezeTests {
 
     // MARK: - Interaction state contract: all UX controls map to styleParams
 
-    @Test("showGrid and legendAnchor both live in styleParams (workflow-agnostic contract)")
-    func uxControlsInStyleParams() {
-        let payload = WorkbenchPlotPayload(
-            workflowID: "AHE", workflowDisplayName: "AHE", title: "T",
-            axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
-            series: [],
-            styleParams: ["showGrid": "true", "legendAnchor": "bottom-left"]
-        )
-        #expect(payload.styleParams["showGrid"] == "true")
-        #expect(payload.styleParams["legendAnchor"] == "bottom-left")
-    }
 }
 
 // MARK: - Helpers

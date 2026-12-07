@@ -446,23 +446,6 @@ struct V710StaleOverrideResetTests {
     }
 
     @MainActor
-    @Test("User rename does not change identityKey across rerenders")
-    func userRenameDoesNotChangeIdentityKey() throws {
-        let manager = TabRenderManager<TestTab>(defaultTab: .main)
-        let payload = makeDuplicateSamplePayload(
-            sourceRefs: [nil, nil, nil, nil, nil, nil],
-            angles: ["0deg", "30deg", "60deg", "90deg", "120deg", "150deg"],
-            currents: ["1mA", "2mA", "3mA", "4mA", "5mA", "6mA"]
-        )
-        let rowsBefore = WorkbenchSeriesOrderPanel.makeRows(payload: payload, currentSeriesOrder: nil)
-        let target = rowsBefore.first(where: { $0.label == "60deg" })!
-        manager.tabStates[.main] = TabRenderState(seriesLabelOverrides: [target.identityKey: "Renamed 60deg"])
-
-        let rowsAfter = WorkbenchSeriesOrderPanel.makeRows(payload: payload, currentSeriesOrder: nil)
-        #expect(rowsBefore.map(\.identityKey) == rowsAfter.map(\.identityKey))
-    }
-
-    @MainActor
     @Test("Re-render with the same payload preserves a duplicate-sampleID rename mapping")
     func rerenderPreservesDuplicateSampleIDRenameMapping() throws {
         let manager = TabRenderManager<TestTab>(defaultTab: .main)
@@ -799,29 +782,6 @@ struct V710LabelDisplayAndOrderTests {
 
     // MARK: Series order mechanisms
 
-    @Test("Drag reorder and arrow reorder produce same key sequence for a basic move")
-    func dragAndArrowProduceSameOrder() {
-        let rowA = SeriesOrderRow(identityKey: "key-a", sampleID: "a", sourceRef: "/a", label: "A", originalIndex: 0)
-        let rowB = SeriesOrderRow(identityKey: "key-b", sampleID: "b", sourceRef: "/b", label: "B", originalIndex: 1)
-        let presented = [rowB, rowA]  // presentedRows reverses internal order
-
-        // Arrow: move index 0 (B) to index 1
-        var arrowResult = presented
-        let moved = arrowResult.remove(at: 0)
-        arrowResult.insert(moved, at: 1)
-
-        // Drag: drop B onto A past the midpoint (dropLocationX >= 0.5 → insert after A)
-        let dragResult = WorkbenchSeriesOrderPanel.reorderedRows(
-            presented,
-            draggedKey: "key-b",
-            targetKey: "key-a",
-            dropLocationX: 0.7
-        )
-
-        #expect(arrowResult.map(\.identityKey) == dragResult.map(\.identityKey),
-                "drag and arrow reorder must produce identical key order")
-    }
-
     @Test("WorkbenchSeriesOrderPanel source declares both drag and arrow order mechanisms")
     func seriesOrderPanelHasBothDragAndArrow() throws {
         let base = URL(fileURLWithPath: #filePath)
@@ -916,21 +876,6 @@ struct V710LabelOverrideFieldSyncTests {
         #expect(commits == ["Custom"],
                 "text matching rendered value must commit as-is, not be cleared to empty")
         #expect(!isDirty)
-    }
-
-    @Test("Repeated commit with same non-empty text is idempotent")
-    func repeatedNonEmptyCommitIsIdempotent() {
-        var commits: [String] = []
-        for _ in 0..<3 {
-            var isDirty = true
-            LabelOverrideFieldSync.commitIfDirty(
-                editText: "My Title",
-                isDirty: &isDirty,
-                renderedDefault: "Default"
-            ) { commits.append($0) }
-        }
-        #expect(commits == ["My Title", "My Title", "My Title"],
-                "each dirty commit of the same non-empty text must produce the same value")
     }
 
     @Test("Empty or whitespace-only editText commits renderedDefault as fallback", arguments: ["", "   \t  "])

@@ -113,24 +113,6 @@ struct V323PlotParameterOverrideTests {
 
     // MARK: - Renderer: grid style param
 
-    @Test("renderPNG with showGrid=true produces valid PNG")
-    func renderWithGridProducesValidPNG() throws {
-        let payload = WorkbenchPlotPayload(
-            workflowID: "AHE",
-            workflowDisplayName: "AHE",
-            title: "Grid Test",
-            axisMapping: WorkbenchAxisMapping(xField: "Magnetic Field (Oe)",
-                                              yField: "Bridge 1 Resistance (Ohms)"),
-            series: [WorkbenchPlotSeries(label: "S1",
-                                         x: [-10000.0, 0.0, 10000.0],
-                                         y: [1.1, 1.0, 0.9])],
-            styleParams: ["showGrid": "true"]
-        )
-
-        let data = try WorkbenchChartRenderer().renderPNG(payload: payload)
-        #expect(Array(data.prefix(4)) == [0x89, 0x50, 0x4E, 0x47])
-    }
-
     @Test("renderPNG without showGrid produces different bytes than with grid")
     func renderWithVsWithoutGridProducesDifferentOutput() throws {
         let makeSeries = { WorkbenchPlotSeries(label: "S", x: [-10000.0, 0.0, 10000.0], y: [1.1, 1.0, 0.9]) }

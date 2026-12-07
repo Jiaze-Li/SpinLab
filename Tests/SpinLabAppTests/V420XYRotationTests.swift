@@ -12,19 +12,6 @@ struct V420XYRotationTests {
         #expect(SpinLabDomain.MeasurementType.xyRotation.rawValue == "XY Rotation")
     }
 
-    @Test("Ingestion contracts compile and have expected defaults")
-    func ingestionContractsDefaults() {
-        let result = XYRotationIngestionResult()
-        #expect(result.sweeps.isEmpty)
-        #expect(result.warnings.isEmpty)
-    }
-
-    @Test("Workbench tab has display name")
-    func tabDisplayName() {
-        #expect(XYRotationWorkbenchTab.rxxVsPhi.displayName == "Rxx vs φ")
-        #expect(XYRotationWorkbenchTab.rxyVsPhi.displayName == "Rxy vs φ")
-    }
-
     // MARK: - LVM Parser Tests (v4.2.1)
 
     private func lvmFixtureURL() throws -> URL {

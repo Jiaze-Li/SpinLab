@@ -188,10 +188,11 @@ struct V413ThreeOmegaFitUseCaseTests {
     }
 
     @Test("rahe(3ω, HFE) derived from v3omegaFit / iRms")
-    func rahe3omegaHFEDerived() {
+    func rahe3omegaHFEDerived() throws {
         let file = makeFieldSweepFile(rahe3: 0.1, hc3: 3000)
         let result = ThreeOmegaFitUseCase().process(file: file)
-        #expect(result.rahe(harmonic: 3, method: .highField) != nil)
+        let rahe3 = try #require(result.rahe(harmonic: 3, method: .highField))
+        #expect((0.08...0.1).contains(rahe3), "rahe(3ω, HFE) \(rahe3) should be just below the 0.1 input amplitude (fixture branch biases shave ~10%)")
     }
 
     @Test("rahe1omegaWA is extracted via window average on col9")
@@ -254,13 +255,15 @@ struct V413ThreeOmegaFitUseCaseTests {
     }
 
     @Test("renderHcVsT produces non-nil PNG for valid sweeps")
-    func renderHcVsTNonNil() {
+    func renderHcVsTNonNil() throws {
         let sweeps = [100.0, 200.0, 300.0].map { t in
             ThreeOmegaFitUseCase().process(file: makeFieldSweepFile(temperatureK: t))
         }
         let renderer = ThreeOmegaPlotRenderer()
-        let payload = renderer.makeHcPayload(sweeps: sweeps, device: "0deg")
-        #expect(payload != nil)
+        let payload = try #require(renderer.makeHcPayload(sweeps: sweeps, device: "0deg"))
+        #expect(!payload.series.isEmpty)
+        #expect(payload.series.allSatisfy { $0.x == [100, 200, 300] }, "Hc series is plotted against temperature")
+        #expect(payload.series.allSatisfy { series in series.y.allSatisfy { $0.isFinite } })
     }
 
     @Test("renderHcVsT returns nil for empty sweeps")
@@ -271,15 +274,17 @@ struct V413ThreeOmegaFitUseCaseTests {
     }
 
     @Test("renderRT produces non-nil PNG for valid RT result")
-    func renderRTNonNil() {
+    func renderRTNonNil() throws {
         let rt = ThreeOmegaRTResult(
             device: "0deg",
             temperatureK: [10, 50, 100, 200, 300],
             rxx: [500, 450, 400, 350, 300]
         )
         let renderer = ThreeOmegaPlotRenderer()
-        let payload = renderer.makeRTPayload(rt: rt)
-        #expect(payload != nil)
+        let payload = try #require(renderer.makeRTPayload(rt: rt))
+        #expect(payload.series.count == 1)
+        #expect(payload.series[0].x == [10, 50, 100, 200, 300])
+        #expect(payload.series[0].y == [500, 450, 400, 350, 300])
     }
 
     @Test("renderRT returns nil for empty RT data")
