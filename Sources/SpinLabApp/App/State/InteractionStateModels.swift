@@ -477,8 +477,13 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
     // Shared plot defaults (font families, font sizes) across workflows.
     var workbenchPlotDefaults: [String: String]?
 
-    // Legacy chart style overrides (tick density and other workflow-local display state).
+    /// Decode-only: the pre-`workbenchLocalStyleOverrides` dictionary that all workflows were
+    /// flattened into. Never written now.
     var workbenchChartStyleOverrides: [String: String]?
+
+    /// Workflow-local chart-style overrides (tick density), keyed by `WorkflowKey.rawValue`.
+    /// An empty map means "no overrides"; only a missing one falls back to the legacy field.
+    var workbenchLocalStyleOverrides: [String: [String: String]]?
 
     /// Active tab of each multi-tab workflow, keyed by `WorkflowKey.rawValue`.
     var workbenchActiveTabs: [String: String]?
