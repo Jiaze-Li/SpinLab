@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T08:39:05.324Z",
+  "updatedAt": "2026-12-07T08:48:34.007Z",
   "task": {
     "id": "fix/gallery-chart-deletion-safety",
     "branch": "fix/gallery-chart-deletion-safety",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/gallery-chart-deletion-safety",
     "started": "2026-12-07T16:22:11+08:00",
     "status": "In progress",
-    "current": "Fix empty-key Gallery chart deletion and failure propagation",
+    "current": "Harden archive collision, rollback preservation, and samples scan fail-closed checks",
     "next": "",
     "history": [
       {
         "at": "2026-12-07T16:34:15+08:00",
         "text": "docs: scope Gallery chart deletion safety verification"
+      },
+      {
+        "at": "2026-12-07T16:45:39+08:00",
+        "text": "Fix empty-key Gallery chart deletion and failure propagation"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/gallery-chart-deletion-safety",
         "timestamp": "2026-12-07T16:34:15+08:00",
         "message": "Fix empty-key Gallery chart deletion and failure propagation"
+      },
+      {
+        "sha": "19eb515ce712e3710bd1c06db8bff6edd0e0128c",
+        "branch": "fix/gallery-chart-deletion-safety",
+        "timestamp": "2026-12-07T16:45:39+08:00",
+        "message": "Harden archive collision, rollback preservation, and samples scan fail-closed checks"
       }
     ],
     "pr": {
