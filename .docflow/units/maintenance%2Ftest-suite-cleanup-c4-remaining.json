@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T16:26:42.659Z",
+  "updatedAt": "2026-12-07T01:15:38.404Z",
   "task": {
     "id": "maintenance/test-suite-cleanup-c4-remaining",
     "branch": "maintenance/test-suite-cleanup-c4-remaining",
     "title": "maintenance/test-suite-cleanup-c4-remaining",
     "task": "Development branch: maintenance/test-suite-cleanup-c4-remaining",
     "started": "2026-12-06T22:21:28+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Address review round 5: restore override persistence and three boundary guards",
     "next": "",
     "history": [
@@ -122,13 +122,15 @@
     ],
     "pr": {
       "number": 299,
-      "state": "open",
+      "state": "closed",
       "title": "test: complete remaining Swift test cleanup (C4.2)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/299",
-      "merged": false,
-      "updatedAt": "2026-12-06T16:26:32Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T01:15:27Z",
+      "closedAt": "2026-12-07T01:15:27Z",
+      "updatedAt": "2026-12-07T01:15:27Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T01:15:27Z",
+    "outcome": "Merged"
   }
 }
