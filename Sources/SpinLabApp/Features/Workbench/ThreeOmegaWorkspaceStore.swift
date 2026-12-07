@@ -21,7 +21,8 @@ enum ThreeOmegaTransportDerivedStatus: Hashable, Sendable {
 ///
 /// Owned by `WorkbenchFeatureStore`. Views bind directly to this store.
 /// Geometry parameters are session-only (not persisted).
-struct ThreeOmegaSaveQuestion {
+struct ThreeOmegaSaveQuestion: Identifiable {
+    let id = UUID()
     struct Choice: Identifiable {
         let id = UUID()
         let title: String

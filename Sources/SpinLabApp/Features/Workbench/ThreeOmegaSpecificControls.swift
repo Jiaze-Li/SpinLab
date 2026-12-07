@@ -165,7 +165,7 @@ extension ThreeOmegaWorkspaceStore {
             }
             if tab == .scaling {
                 WorkbenchSpecificGroup("resultTarget", title: "Save α/β To") {
-                    WorkbenchSpecificRow("sample", label: "Sample") {
+                    WorkbenchSpecificRow("sample", label: "Save α/β to") {
                         WorkbenchSpecificInput.menu(
                             "picker",
                             selection: Binding(get: { self.scalingTargetSampleKey }, set: { self.chooseScalingTargetSample($0) }),
