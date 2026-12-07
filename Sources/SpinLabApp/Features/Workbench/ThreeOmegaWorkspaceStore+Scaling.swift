@@ -64,7 +64,7 @@ extension ThreeOmegaWorkspaceStore {
             guard let self else { return }
             let scalingRes = await Task.detached(priority: .userInitiated) {
                 let scalingUseCase = ThreeOmegaScalingUseCase()
-                return scalingUseCase.executeWithIRms(
+                var computed = scalingUseCase.executeWithIRms(
                     fieldSweeps: capturedResult.fieldSweeps,
                     rtResult: rt,
                     geometry: capturedGeometry,
@@ -72,6 +72,8 @@ extension ThreeOmegaWorkspaceStore {
                     fitRanges: capturedRanges,
                     v3Method: capturedV3Method
                 )
+                computed.rtSourceFilePath = rt.sourceFilePath
+                return computed
             }.value
 
             guard !Task.isCancelled else { return }

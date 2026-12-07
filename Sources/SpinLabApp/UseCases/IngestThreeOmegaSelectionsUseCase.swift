@@ -39,7 +39,7 @@ struct IngestThreeOmegaSelectionsUseCase {
 
         var warnings: [String] = []
         var fieldSweeps: [ThreeOmegaFieldSweepResult] = []
-        var rtFiles: [ThreeOmegaLVMFile] = []
+        var rtFiles: [(file: ThreeOmegaLVMFile, path: String)] = []
         var device = ""
         var deviceValues: [String] = []
         var iRmsValues: [Double: Double] = [:]
@@ -94,7 +94,7 @@ struct IngestThreeOmegaSelectionsUseCase {
                     if !hitDevice.isEmpty { deviceValues.append(hitDevice) }
 
                 case .rtSweep:
-                    rtFiles.append(file)
+                    rtFiles.append((file, hit.measurementFilePath))
                 }
             } catch {
                 warnings.append("Parse failed [\(url.lastPathComponent)]: \(error.localizedDescription)")
@@ -121,12 +121,14 @@ struct IngestThreeOmegaSelectionsUseCase {
                 return ThreeOmegaRTResult(
                     device: rtAnalysisResult.device.isEmpty ? device : rtAnalysisResult.device,
                     temperatureK: rtAnalysisResult.temperatureK,
-                    rxx: rtAnalysisResult.rxx
+                    rxx: rtAnalysisResult.rxx,
+                    sourceFilePath: rtAnalysisResult.sourceFilePath
                 )
             }
 
-            guard let best = rtFiles.max(by: { $0.col0.count < $1.col0.count }),
-                  !best.col0.isEmpty else { return nil }
+            guard let chosen = rtFiles.max(by: { $0.file.col0.count < $1.file.col0.count }),
+                  !chosen.file.col0.isEmpty else { return nil }
+            let best = chosen.file
             if rtFiles.count > 1 {
                 warnings.append("Multiple RT files found — using the one with most data rows (\(best.col0.count) pts, \(best.stem)).")
             }
@@ -134,7 +136,8 @@ struct IngestThreeOmegaSelectionsUseCase {
             return ThreeOmegaRTResult(
                 device: device,
                 temperatureK: pairs.map { $0.0 },
-                rxx: pairs.map { $0.1 }
+                rxx: pairs.map { $0.1 },
+                sourceFilePath: chosen.path
             )
         }()
 

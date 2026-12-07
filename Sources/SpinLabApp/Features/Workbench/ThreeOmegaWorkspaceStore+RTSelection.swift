@@ -37,11 +37,13 @@ extension ThreeOmegaWorkspaceStore {
                 self.ingestionResult?.rtResult = ThreeOmegaRTResult(
                     device: result.device,
                     temperatureK: result.temperatureK,
-                    rxx: result.rxx
+                    rxx: result.rxx,
+                    sourceFilePath: result.sourceFilePath
                 )
                 self.isAnalyzingRT = false
                 self.rtAnalysisMessage = result.warnings.isEmpty ? nil : result.warnings.joined(separator: " | ")
                 self.refreshTransportDerivedPlots(reason: "RT analysis completed")
+                self._rerenderRTCurveTab()
             }
         }
     }
@@ -54,6 +56,7 @@ extension ThreeOmegaWorkspaceStore {
         isAnalyzingRT = false
         rtAnalysisMessage = nil
         refreshTransportDerivedPlots(reason: "RT selection cleared")
+        _rerenderRTCurveTab()
     }
 
 

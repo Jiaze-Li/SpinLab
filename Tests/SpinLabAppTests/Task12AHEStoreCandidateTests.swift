@@ -232,4 +232,136 @@ struct Task12AHEStoreCandidateTests {
         try await settle(store)
         #expect(store.resultOffer(sampleKey: h.sampleKey, metric: .hc).candidates.isEmpty)
     }
+
+    // MARK: - Saved metrics belong to the analysis being saved
+
+    private let sampleB = "PN32|o|STO|111"
+
+    private func save(_ store: AHEWorkspaceStore) async throws {
+        var done = false
+        store.persistToLibrary { done = true }
+        let completed = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) { done }
+        #expect(completed)
+        guard case .success = store.persistenceOutcome else {
+            Issue.record("save failed: \(store.saveMessage ?? "-")"); return
+        }
+    }
+
+    private func records(_ library: URL, _ key: String) throws -> [WorkbenchMetricRecord] {
+        let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: library))
+        return try LibraryMeasurementDataStore(layout: layout).loadForMutation(sampleKey: key).records
+    }
+
+    private func loopFile(_ dir: URL, _ name: String, scale: Double = 1) throws -> URL {
+        let file = dir.appending(path: name)
+        var text = loop(bridge2: false)
+        if scale != 1 { text = text.replacingOccurrences(of: ",500,", with: ",\(500 * scale),") }
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        return file
+    }
+
+    @Test("an override confirmed for one analysis is never saved with a later one")
+    func overrideBelongsToItsAnalysisRun() async throws {
+        let dir = try makeDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let library = dir.appending(path: "library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
+        store.lastLibraryRootPath = library.path
+        let a = hit(file: try loopFile(dir, "a.dat"))
+        let b = hit(file: try loopFile(dir, "b.dat"), key: sampleB)
+
+        try await run(store, hits: [a])
+        store.updateHcCandidate(rawValue: "0.012", rawReason: "A by eye")
+        store.updateRAHECandidate(rawValue: "7", rawReason: "A by eye")
+
+        // single A → single B
+        try await run(store, hits: [b])
+        try await save(store)
+        let first = try records(library, sampleB)
+        #expect(first.count == 2)
+        #expect(first.allSatisfy { $0.overrideInfo == nil && $0.value != 0.012 && $0.value != 7 })
+        #expect(store.pendingMetricOverride?.proposedValue == 0.012, "typed value is retained")
+        #expect(store.pendingRAHEOverride?.proposedValue == 7)
+
+        // single → multi → single, then the same input again
+        for hits in [[a, b], [a], [a]] {
+            try await run(store, hits: hits)
+            if hits.count > 1 {
+                store.reconfirmOverride(.hc)
+                store.updateRAHECandidate(rawValue: "8", rawReason: "typed with two samples")
+            }
+            #expect(!store.buildActiveChartMetrics().isEmpty)
+            #expect(store.buildActiveChartMetrics().allSatisfy { $0.overrideInfo == nil })
+        }
+
+        // Re-entering the same text is not a confirmation; Confirm is.
+        store.updateHcCandidate(rawValue: "0.012", rawReason: "A by eye")
+        #expect(store.applicableOverride(.hc) == nil)
+        store.reconfirmOverride(.hc)
+        try await save(store)
+        let hc = try #require(try records(library, a.sampleKey).last { $0.metric == AHEDataFieldKey.hc.rawValue })
+        #expect(hc.value == 0.012 && hc.overrideInfo?.reason == "A by eye")
+        #expect(store.pendingMetricOverride == nil, "a saved override is consumed")
+        #expect(store.pendingRAHEOverride != nil, "the unconfirmed one is retained")
+    }
+
+    @Test("a restored Pack saves no metrics computed by an earlier analysis")
+    func restoredPackSavesNoEarlierMetrics() async throws {
+        let dir = try makeDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let library = dir.appending(path: "library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
+        store.lastLibraryRootPath = library.path
+        let file = try loopFile(dir, "a.dat")
+        let h = hit(file: file)
+        try await run(store, hits: [h])
+        store.updateHcCandidate(rawValue: "0.012", rawReason: "by eye")
+
+        let ingestion = try #require(store.ingestionResult)
+        let config = AHEPackConfig(titleTemplate: "#tab #sample", showPlotGrid: false)
+        let result = AHEPackResult(ingestionResult: ingestion)
+        let pack = try AnalysisPack(label: "p", workflowID: "ahe", filePaths: [file.path], sampleKeys: [h.sampleKey], config: config, result: result)
+        store.restoreFromPack(config: config, result: result, pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
+        let rendered = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) {
+            !store.isPlotRendering && store.activeChartPNG != nil && store.activeChartManifestPayload != nil
+        }
+        #expect(rendered)
+
+        #expect(store.buildActiveChartMetrics().isEmpty)
+        try await save(store)
+        #expect(try records(library, h.sampleKey).isEmpty)
+        #expect(store.pendingMetricOverride != nil, "an override that was not saved is retained")
+    }
+
+    @Test("a legacy Pack re-analyses on restore and saves only that analysis, without the earlier override")
+    func legacyPackRestoreSavesItsOwnAnalysis() async throws {
+        let dir = try makeDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let library = dir.appending(path: "library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
+        store.lastLibraryRootPath = library.path
+        let a = hit(file: try loopFile(dir, "a.dat"))
+        let b = hit(file: try loopFile(dir, "b.dat"), key: sampleB)
+        try await run(store, hits: [a])
+        store.updateHcCandidate(rawValue: "0.012", rawReason: "A by eye")
+
+        let selection = SelectionReadingFake()
+        store.selectionReading = selection
+        let config = AHEPackConfig(
+            titleTemplate: "#tab #sample", showPlotGrid: false,
+            cachedSearchResults: [b], selectedSearchResultIDs: [b.id])
+        let result = AHEPackResult(ingestionResult: nil)
+        let pack = try AnalysisPack(label: "p", workflowID: "ahe", filePaths: [b.measurementFilePath], sampleKeys: [b.sampleKey], config: config, result: result)
+        store.restoreFromPack(config: config, result: result, pack: pack, restoreSearchState: { _, _ in }) { ids, _ in
+            selection.idsByWorkflow[.ahe] = ids
+        }
+        try await settle(store)
+
+        try await save(store)
+        let saved = try records(library, sampleB)
+        #expect(saved.count == 2)
+        #expect(saved.allSatisfy { $0.overrideInfo == nil && $0.value != 0.012 })
+        #expect(try records(library, a.sampleKey).isEmpty)
+        #expect(store.pendingMetricOverride != nil)
+    }
 }

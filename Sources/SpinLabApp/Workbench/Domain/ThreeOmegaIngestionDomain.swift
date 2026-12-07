@@ -87,6 +87,8 @@ struct ThreeOmegaRTResult: Codable, Hashable, Sendable, Identifiable {
     // Formula: Rxx(T) = Col[9](T)  (pre-calculated R_H in RT file = longitudinal Rxx)
     var temperatureK: [Double]
     var rxx: [Double]   // Ω
+    /// Measurement file this curve was read from. Nil in Packs saved before it was recorded.
+    var sourceFilePath: String? = nil
 }
 
 // MARK: - Top-level ingestion result

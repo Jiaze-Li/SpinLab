@@ -236,7 +236,12 @@ final class ThreeOmegaWorkspaceStore {
     var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
 
     var activeChartSampleKeys: [String] {
-        cachedSampleKeys
+        let refs = Set(activeChartManifestPayload?.series.compactMap(\.sourceRef) ?? [])
+        let owners = Set((ingestionResult?.fieldSweeps ?? [])
+            .filter { $0.sourceFilePath.map(refs.contains) == true }
+            .compactMap(Self.owningSampleKey))
+        let contributing = cachedSampleKeys.filter(owners.contains)
+        return contributing.isEmpty ? cachedSampleKeys : contributing
     }
 
     // cachedManifestPayloads now managed by tabs (TabRenderManager)

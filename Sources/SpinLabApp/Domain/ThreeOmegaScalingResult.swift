@@ -42,6 +42,8 @@ struct ThreeOmegaScalingResult: Codable, Hashable, Sendable {
     var points: [ThreeOmegaScalingPoint]
     var segments: [ThreeOmegaScalingSegment]
     var warnings: [String] = []
+    /// RT measurement that supplied Rxx(T) for this result. Nil when not recorded.
+    var rtSourceFilePath: String? = nil
 
     /// True when there is exactly one segment and it covers every computed point.
     /// Drives the compact (legacy) display format in the results panel.

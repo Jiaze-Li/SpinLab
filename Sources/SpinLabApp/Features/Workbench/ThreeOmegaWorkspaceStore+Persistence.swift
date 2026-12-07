@@ -14,6 +14,7 @@ extension ThreeOmegaWorkspaceStore: WorkbenchSaveCoordinating {
             saveMessage = "No manifest payload available for the active tab."
             return
         }
+        let unattributed = hasUnattributedScalingFit
         executeSave(
             input: SaveActiveChartInput(
                 png: png,
@@ -22,7 +23,12 @@ extension ThreeOmegaWorkspaceStore: WorkbenchSaveCoordinating {
                 libraryRootPath: lastLibraryRootPath,
                 metrics: buildActiveChartMetrics()
             ),
-            onComplete: onComplete
+            onComplete: { [weak self] in
+                if unattributed, let self, case .success = self.persistenceOutcome {
+                    self.saveMessage = "Chart saved. α/β not recorded for a fit that combines several samples."
+                }
+                onComplete?()
+            }
         )
     }
 }

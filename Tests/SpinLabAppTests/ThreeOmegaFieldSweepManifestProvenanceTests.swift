@@ -332,4 +332,178 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             #expect(persisted.semanticParams["device"] == nil)
         }
     }
+
+    // MARK: - Only actual contributors are recorded
+
+    /// A full up/down loop with saturating tails, so every metric (Hc, R_AHE, V3ω) is finite.
+    private func writeSweep(_ url: URL, scale: Double) throws {
+        let header = try String(contentsOf: Self.fixtureURL, encoding: .utf8)
+            .components(separatedBy: "Tableau:")[0]
+        let down = Array(stride(from: 50_000.0, through: -50_000.0, by: -500.0))
+        let rows = (down.map { ($0, 1_000.0 * scale) } + down.reversed().map { ($0, -1_000.0 * scale) }).map { h, shift in
+            let m = tanh((h + shift) / 3_000)
+            return "\(h)\t\(1e-4 * scale * m)\t0\t0\t0\t\(2e-5 * scale * m)\t0\t0\t0\t\(0.1 * m)\t317"
+        }
+        try (header + "Tableau:\n" + rows.joined(separator: "\n")).write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    private func writeRT(_ url: URL, rxxAt10K: Double) throws -> URL {
+        let header = try String(contentsOf: Self.fixtureURL, encoding: .utf8)
+            .components(separatedBy: "Tableau:")[0]
+        let rows = stride(from: 2.0, through: 120.0, by: 2.0).map { t in
+            "\(t)\t0\t0\t0\t0\t0\t0\t0\t0\t\(rxxAt10K + t)\t0"
+        }
+        try (header + "Tableau:\n" + rows.joined(separator: "\n")).write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    @MainActor
+    private func saveActive(_ store: ThreeOmegaWorkspaceStore, tab: ThreeOmegaWorkbenchTab, library: URL) async throws -> WorkbenchRunManifest {
+        store.tabs.activeTab = tab
+        store.tabs.setOutput(TabRenderOutput(), for: tab)
+        store.rerenderForStyleChange()
+        let rerendered = await waitUntil { store.activeChartPNG != nil }
+        #expect(rerendered, "\(tab) should rerender")
+        var done = false
+        store.persistToLibrary { done = true }
+        let saved = await waitUntil { done }
+        #expect(saved)
+        guard case .success(let trace) = store.persistenceOutcome else {
+            throw AppError.validation("save of \(tab) failed: \(store.saveMessage ?? "-")")
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(WorkbenchRunManifest.self, from: Data(contentsOf: library.appending(path: trace.manifestPath)))
+    }
+
+    private func metricNames(_ library: URL, _ key: String) throws -> Set<String> {
+        let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: library))
+        return Set(try LibraryMeasurementDataStore(layout: layout).loadForMutation(sampleKey: key).records.map(\.metric))
+    }
+
+    @MainActor
+    private func analyzeForScaling(
+        _ store: ThreeOmegaWorkspaceStore, sweeps: [WorkflowMeasurementSearchHit], rt: WorkflowMeasurementSearchHit
+    ) async {
+        store.geometry = ThreeOmegaGeometry(lxx: 10, lxy: 5, dNm: 20)
+        store.selectRTHit(rt)
+        let rtReady = await waitUntil { store.cachedRTResult != nil }
+        #expect(rtReady)
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
+            workflowID: .threeOmega, queryText: "", selectedIDs: Set(sweeps.map(\.id)),
+            selectedHits: sweeps, sourceHitCount: sweeps.count, selectionSource: .canonicalSnapshot))
+        let ready = await waitUntil { !store.isAnalyzing && store.transportDerivedStatus == .ready }
+        #expect(ready, "scaling should be ready: \(String(describing: store.transportDerivedStatus))")
+    }
+
+    @MainActor
+    @Test("rejected selections are neither provenance nor owners, and Scaling records the RT it used")
+    func derivedPlotsRecordActualContributors() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_3wContrib_\(UUID().uuidString)")
+        let library = root.appending(path: "library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let bad = root.appending(path: "a_bad.lvm")
+        try "not a measurement".write(to: bad, atomically: true, encoding: .utf8)
+        var good: [WorkflowMeasurementSearchHit] = []
+        for (t, scale) in [(10, 1.0), (50, 2.0), (100, 3.0)] {
+            let url = root.appending(path: "3w_0deg_T_\(t) K_Iac_0.001 A.lvm")
+            try writeSweep(url, scale: scale)
+            good.append(makeHit(sampleKey: "SK-GOOD", temperature: "\(t) K", fileURL: url))
+        }
+        let rt1 = try writeRT(root.appending(path: "rt1.lvm"), rxxAt10K: 100)
+        let rt2 = try writeRT(root.appending(path: "rt2.lvm"), rxxAt10K: 300)
+        let files = good.map(\.measurementFilePath)
+
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.lastLibraryRootPath = library.path
+        await analyzeForScaling(
+            store, sweeps: [makeHit(sampleKey: "SK-BAD", temperature: "5 K", fileURL: bad)] + good,
+            rt: makeHit(sampleKey: "SK-GOOD", temperature: "5 K", fileURL: rt1))
+
+        let hc = try await saveActive(store, tab: .hcVsT, library: library)
+        #expect(Set(hc.inputFiles) == Set(files))
+        #expect(store.activeChartSampleKeys == ["SK-GOOD"])
+        let scaling = try await saveActive(store, tab: .scaling, library: library)
+        #expect(Set(scaling.inputFiles) == Set(files + [rt1.path]))
+        #expect(scaling.semanticParams["rtSourceFile"] == rt1.path)
+        #expect(try metricNames(library, "SK-GOOD").isSuperset(of: ["alpha", "beta"]))
+        #expect(try metricNames(library, "SK-BAD").isEmpty)
+
+        let previous = store.scalingResult
+        store.selectRTHit(makeHit(sampleKey: "SK-GOOD", temperature: "5 K", fileURL: rt2))
+        let recomputed = await waitUntil { store.scalingResult != previous && store.transportDerivedStatus == .ready }
+        #expect(recomputed)
+        let replaced = try await saveActive(store, tab: .scaling, library: library)
+        #expect(Set(replaced.inputFiles) == Set(files + [rt2.path]))
+        // The RT(T) image follows the replacement without any manual rerender.
+        let rtShown = await waitUntil {
+            store.tabs.output(for: .rtCurve).displayPayload?.series.first?.y == store.cachedRTResult?.rxx
+        }
+        #expect(rtShown)
+        let curve = try await saveActive(store, tab: .rtCurve, library: library)
+        #expect(curve.inputFiles == [rt2.path])
+        let hcAfter = try await saveActive(store, tab: .hcVsT, library: library)
+        #expect(Set(hcAfter.inputFiles) == Set(files), "RT is not an input of Hc(T)")
+    }
+
+    @MainActor
+    @Test("a joint Scaling fit over several samples is attached to none of them")
+    func jointScalingFitIsNotAttributed() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_3wJoint_\(UUID().uuidString)")
+        let library = root.appending(path: "library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        var sweeps: [WorkflowMeasurementSearchHit] = []
+        for (key, t, scale) in [("SK-ONE", 10, 1.0), ("SK-TWO", 50, 2.0), ("SK-TWO", 100, 3.0)] {
+            let url = root.appending(path: "3w_0deg_T_\(t) K_Iac_0.001 A.lvm")
+            try writeSweep(url, scale: scale)
+            sweeps.append(makeHit(sampleKey: key, temperature: "\(t) K", fileURL: url))
+        }
+        let rt = try writeRT(root.appending(path: "rt.lvm"), rxxAt10K: 100)
+
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.lastLibraryRootPath = library.path
+        await analyzeForScaling(store, sweeps: sweeps, rt: makeHit(sampleKey: "SK-ONE", temperature: "5 K", fileURL: rt))
+
+        _ = try await saveActive(store, tab: .scaling, library: library)
+        #expect(try metricNames(library, "SK-ONE").isEmpty)
+        #expect(try metricNames(library, "SK-TWO").isEmpty)
+        #expect(store.saveMessage?.contains("α/β") == true)
+    }
+
+    @MainActor
+    @Test("RAHE vs device records only the files that put a point on it")
+    func deviceAnglePlotRecordsActualContributors() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_3wDevice_\(UUID().uuidString)")
+        let library = root.appending(path: "library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let bad = root.appending(path: "a_bad.lvm")
+        try "not a measurement".write(to: bad, atomically: true, encoding: .utf8)
+        var good: [WorkflowMeasurementSearchHit] = []
+        for (device, scale) in [("0deg", 1.0), ("90deg", 2.0)] {
+            let url = root.appending(path: "3w_\(device)_T_10 K_Iac_0.001 A.lvm")
+            try writeSweep(url, scale: scale)
+            good.append(makeHit(sampleKey: "SK-GOOD", device: device, temperature: "10 K", fileURL: url))
+        }
+        let hits = [makeHit(sampleKey: "SK-BAD", device: "45deg", temperature: "10 K", fileURL: bad)] + good
+
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.lastLibraryRootPath = library.path
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
+            workflowID: .threeOmega, queryText: "", selectedIDs: Set(hits.map(\.id)),
+            selectedHits: hits, sourceHitCount: hits.count, selectionSource: .canonicalSnapshot))
+        let analyzed = await waitUntil { !store.isAnalyzing && store.ingestionResult != nil }
+        #expect(analyzed)
+
+        for tab in [ThreeOmegaWorkbenchTab.rahe1omegaVsDevice, .rahe3omegaVsDevice] {
+            let manifest = try await saveActive(store, tab: tab, library: library)
+            #expect(Set(manifest.inputFiles) == Set(good.map(\.measurementFilePath)))
+            #expect(store.activeChartSampleKeys == ["SK-GOOD"])
+        }
+    }
 }

@@ -190,7 +190,10 @@ extension ThreeOmegaWorkspaceStore {
                 title: resolveTitle("RAHE(1ω)") + " (\(tag))",
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe1omega),
-                files: inputFiles,
+                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) {
+                    ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil
+                        && $0.rahe(harmonic: 1, method: rahe1omegaVsDeviceMethod) != nil
+                },
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE1omegaVsDevice,
                 extraParams: ["v3method": tag]
             )
@@ -200,7 +203,10 @@ extension ThreeOmegaWorkspaceStore {
                 title: resolveTitle("RAHE(3ω)") + " (\(tag))",
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe3omega),
-                files: inputFiles,
+                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) {
+                    ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil
+                        && $0.rahe(harmonic: 3, method: rahe3omegaVsDeviceMethod) != nil
+                },
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE3omegaVsDevice,
                 extraParams: ["v3method": tag]
             )
@@ -212,11 +218,11 @@ extension ThreeOmegaWorkspaceStore {
                 title: resolveTitle("Hc"),
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .temperature),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .coerciveField, unit: hcUnit),
-                files: inputFiles,
+                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) { $0.hc1omega != nil || $0.hc3omega != nil },
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaHcVsT
             )
         case .rtCurve:
-            guard let rtPath = rtFilePath else { return nil }
+            guard let rtPath = ingestionResult?.rtResult?.sourceFilePath ?? rtFilePath else { return nil }
             return makePayload(
                 title: resolveTitle("RT"),
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .temperature),
@@ -229,13 +235,23 @@ extension ThreeOmegaWorkspaceStore {
                 .sorted { ($0.tLo ?? 0) < ($1.tLo ?? 0) }
                 .map { "\($0.tLo ?? 0)K-\($0.tHi ?? 9999)K" }
                 .joined(separator: ",")
+            var files = inputFiles
+            var params = ["v3method": methodTag, "fitRanges": rangeSig]
+            if let scalingResult {
+                let temperatures = Set(scalingResult.points.map(\.temperatureK))
+                files = _contributingFiles(inputFiles, sweeps: fieldSweeps) { temperatures.contains($0.temperatureK) }
+                if let rt = scalingResult.rtSourceFilePath {
+                    files.append(rt)
+                    params["rtSourceFile"] = rt
+                }
+            }
             return makePayload(
                 title: resolveTitle("Scaling Law") + " (\(methodTag))",
                 xField: ThreeOmegaPlotRenderer.scalingXAxisLabel,
                 yField: ThreeOmegaPlotRenderer.scalingYAxisLabel,
-                files: inputFiles,
+                files: files,
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaScaling,
-                extraParams: ["v3method": methodTag, "fitRanges": rangeSig]
+                extraParams: params
             )
         case .temperatureDependence:
             return nil
@@ -281,6 +297,12 @@ extension ThreeOmegaWorkspaceStore {
     /// selectedHits captured at runAnalysis entry, so stale cachedSearchResults cannot corrupt
     /// cachedInputFiles for a snapshot-driven run.
     func _snapshotAndCacheManifestPayloads(from selectedHits: [WorkflowMeasurementSearchHit]) {
+        // Only selections the analysis actually used: a rejected file is neither an input nor an owner.
+        let sweeps = ingestionResult?.fieldSweeps ?? []
+        let parsedPaths = Set(sweeps.compactMap(\.sourceFilePath))
+        let usedHits = selectedHits.filter { parsedPaths.contains($0.measurementFilePath) }
+        let selectedHits = usedHits.isEmpty || sweeps.contains { $0.sourceFilePath == nil } ? selectedHits : usedHits
+
         // Snapshot from current selection — frozen for the lifetime of this analysis run
         cachedInputFiles = selectedHits.map { $0.measurementFilePath }
         cachedRTFilePath = selectedRTHit?.measurementFilePath
@@ -338,7 +360,7 @@ extension ThreeOmegaWorkspaceStore {
 
     /// Rebuilds manifest payloads from cached (frozen) inputFiles/sampleKeys.
     /// Safe to call after scaling reruns — does NOT re-read UI selection.
-    func _refreshManifestPayloads() {
+    func _refreshManifestPayloads(only: ThreeOmegaWorkbenchTab? = nil) {
         print("[PERF][manifest] refresh workspace=ThreeOmega")
         let device = ingestionResult?.device ?? ""
         let deviceMode = ingestionResult?.deviceMode ?? "single"
@@ -351,7 +373,12 @@ extension ThreeOmegaWorkspaceStore {
                 tab: .fieldSweep1omega
             )
 
-        for tab in ThreeOmegaWorkbenchTab.visibleTabs {
+        // The RT actually held by this analysis, not whatever is selected now.
+        if let path = ingestionResult?.rtResult?.sourceFilePath {
+            cachedRTFilePath = path
+        }
+
+        for tab in ThreeOmegaWorkbenchTab.visibleTabs where only == nil || tab == only {
             if tab == .temperatureDependence {
                 continue
             }
@@ -389,6 +416,24 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
+
+    /// The input files whose sweep put a point on the plot. Legacy sweeps without a recorded
+    /// source cannot be matched, so the inputs are then left as they are.
+    private func _contributingFiles(
+        _ inputFiles: [String],
+        sweeps: [ThreeOmegaFieldSweepResult],
+        where contributes: (ThreeOmegaFieldSweepResult) -> Bool
+    ) -> [String] {
+        guard !sweeps.contains(where: { $0.sourceFilePath == nil }) else { return inputFiles }
+        let used = Set(sweeps.filter(contributes).compactMap(\.sourceFilePath))
+        return inputFiles.filter(used.contains)
+    }
+
+    /// Sample that owns a sweep (`sampleID` is "<sampleKey>#<temperature>").
+    nonisolated static func owningSampleKey(of sweep: ThreeOmegaFieldSweepResult) -> String? {
+        guard let id = sweep.sampleID, let separator = id.lastIndex(of: "#") else { return nil }
+        return String(id[..<separator])
+    }
 
     private func _temperatureLabel(_ temperatureK: Double) -> String {
         "\(Int(temperatureK.rounded())) K"

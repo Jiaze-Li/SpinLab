@@ -207,12 +207,29 @@ extension ThreeOmegaWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 @MainActor
 extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
+    /// The one Sample whose sweeps make up a fitted segment. Nil for a joint fit over several
+    /// Samples: α/β are then not attributed to any of them.
+    private func _owningSampleKey(of segment: ThreeOmegaScalingSegment, in scaling: ThreeOmegaScalingResult) -> String? {
+        let temperatures = Set(scaling.points.map(\.temperatureK).filter { $0 >= segment.tLo && $0 <= segment.tHi })
+        let owners = Set((ingestionResult?.fieldSweeps ?? [])
+            .filter { temperatures.contains($0.temperatureK) }
+            .compactMap(Self.owningSampleKey))
+        if owners.isEmpty { return cachedSampleKeys.count == 1 ? cachedSampleKeys[0] : nil }
+        guard owners.count == 1, let owner = owners.first, cachedSampleKeys.contains(owner) else { return nil }
+        return owner
+    }
+
+    /// True when a fitted segment of the active Scaling plot has no single owning Sample.
+    var hasUnattributedScalingFit: Bool {
+        guard tabs.activeTab == .scaling, let scalingResult else { return false }
+        return scalingResult.segments.contains { _owningSampleKey(of: $0, in: scalingResult) == nil }
+    }
+
     func buildActiveChartMetrics() -> [PendingMetricEntry] {
         guard tabs.activeTab == .scaling,
               let scaling = scalingResult, !scaling.segments.isEmpty else {
             return []
         }
-        guard let sampleKey = cachedSampleKeys.first else { return [] }
         let methodTag = v3Method == .highField ? "HFE" : "WA"
         let device = ingestionResult?.device ?? ""
         let deviceMode = ingestionResult?.deviceMode ?? "single"
@@ -220,6 +237,7 @@ extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
 
         var entries: [PendingMetricEntry] = []
         for seg in scaling.segments {
+            guard let sampleKey = _owningSampleKey(of: seg, in: scaling) else { continue }
             var segConditions: [String: String] = [
                 "range": "\(Int(seg.tLo.rounded()))K–\(Int(seg.tHi.rounded()))K",
                 "v3method": methodTag

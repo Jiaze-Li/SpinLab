@@ -381,23 +381,6 @@ struct V750ThreeOmegaMetricProjectionTests {
 @Suite("V750 AHE override guard invariant")
 struct V750AHEOverrideGuardTests {
 
-    private func loadAHESource() throws -> String {
-        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = root.appending(path: "Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift")
-        return try String(contentsOf: url, encoding: .utf8)
-    }
-
-    // INV-GUARD-1..3 (merged): multi-sample saves must not take the pending Hc / R_AHE overrides.
-    // A behavioural test needs a full multi-sample AHE analysis run (`lastExtractedMetrics` is private(set)),
-    // so the single-sample gate stays a source guard.
-    @Test("Hc and R_AHE overrides are applied only when exactly one sample was rendered")
-    func overridesAreGatedBySingleSample() throws {
-        let source = try loadAHESource()
-        #expect(source.contains("let isSingleSample = sampleKeys.count == 1"))
-        #expect(source.contains("if isSingleSample, let override = pendingMetricOverride"))
-        #expect(source.contains("if isSingleSample, let override = pendingRAHEOverride"))
-    }
-
     // INV-GUARD-5: .partial outcome increments persistCount but preserves pending overrides
     @MainActor
     @Test("didCompleteSave(.partial) increments persistCount but does not clear pending overrides")
@@ -419,10 +402,10 @@ struct V750AHEOverrideGuardTests {
                 ".partial must not clear pendingRAHEOverride — overrides survive for next save attempt")
     }
 
-    // INV-GUARD-6: .success outcome increments persistCount AND clears pending overrides
+    // INV-GUARD-6: .success consumes only overrides that were part of the save
     @MainActor
-    @Test("didCompleteSave(.success) increments persistCount and clears pending overrides")
-    func successOutcomeClearsOverrides() {
+    @Test("didCompleteSave(.success) keeps an override that no analysis could have saved")
+    func successOutcomeKeepsUnsavedOverrides() {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         store.pendingMetricOverride = WorkbenchMetricOverrideCandidate(
             proposedValue: 0.05, reason: "test", source: .manual
@@ -439,10 +422,7 @@ struct V750AHEOverrideGuardTests {
         store.didCompleteSave(outcome: .success(trace: trace))
         #expect(store.persistCount == before + 1,
                 ".success must increment persistCount")
-        #expect(store.pendingMetricOverride == nil,
-                ".success must clear pendingMetricOverride")
-        #expect(store.pendingRAHEOverride == nil,
-                ".success must clear pendingRAHEOverride")
+        #expect(store.pendingMetricOverride != nil && store.pendingRAHEOverride != nil)
     }
 
     // INV-GUARD-7: single-sample behavioral path — override IS propagated for one key

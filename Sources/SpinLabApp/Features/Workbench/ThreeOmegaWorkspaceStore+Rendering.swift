@@ -534,6 +534,11 @@ extension ThreeOmegaWorkspaceStore {
             }
 
             tabs.setOutput(output, for: tab, policy: policy)
+            // The renderer payload of a derived plot carries no input files; restore the
+            // provenance manifest so a rerender never changes what Save records.
+            if Self.derivedPlotTabs.contains(tab), !cachedInputFiles.isEmpty {
+                _refreshManifestPayloads(only: tab)
+            }
             return ThreeOmegaTabRenderResult(
                 imageData: imageData,
                 pdfData: pdfData,
@@ -568,6 +573,43 @@ extension ThreeOmegaWorkspaceStore {
                 displayPayload: nil,
                 warnings: ["pipeline failure: \(error)"]
             )
+        }
+    }
+
+    nonisolated static let derivedPlotTabs: Set<ThreeOmegaWorkbenchTab> = [
+        .rahe1omegaVsDevice, .rahe3omegaVsDevice, .hcVsT, .rtCurve, .scaling
+    ]
+
+    /// Keeps the RT(T) image in step with the RT curve now held by the analysis.
+    func _rerenderRTCurveTab() {
+        guard ingestionResult != nil else { return }
+        let settings = ThreeOmegaRendererGlobalSettings(
+            workflowID: workflowID,
+            showGrid: tabs.showPlotGrid,
+            seriesRenderMode: tabs.seriesRenderMode,
+            chartStyleOverrides: tabs.chartStyleOverrides,
+            globalPlotDefaults: globalPlotDefaults,
+            legendAnchor: tabs.legendAnchor,
+            minGapFraction: minGapFraction,
+            titleTemplate: titleTemplate,
+            titleTokens: _titleTokens
+        )
+        let analysisRevision = _analysisRevision
+        Task { [weak self] in
+            // Render again if the RT curve was replaced while rendering.
+            while let self, let ingestion = self.ingestionResult, self._analysisRevision == analysisRevision {
+                _ = await self.renderThreeOmegaTab(
+                    .rtCurve,
+                    ingestion: ingestion,
+                    scalingResult: nil,
+                    fieldSweepSeriesOrder: nil,
+                    globalSettings: settings,
+                    tabSnapshot: self.tabs.displayStateSnapshot(for: .rtCurve),
+                    analysisRevision: analysisRevision,
+                    policy: .preserveDisplayOverrides
+                )
+                if self.ingestionResult?.rtResult == ingestion.rtResult { break }
+            }
         }
     }
 
