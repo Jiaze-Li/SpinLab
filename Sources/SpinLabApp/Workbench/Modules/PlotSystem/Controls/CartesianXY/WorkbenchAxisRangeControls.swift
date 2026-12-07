@@ -5,9 +5,8 @@ import SwiftUI
 /// One "label [min] – [max]" range row: an axis letter plus two shared
 /// `PlotAxisBoundField` bound fields.
 ///
-/// Shared by every Cartesian XY workflow via `CompactPlotStyleRow`'s
-/// `CompactAxisRangeRow`, so callers never compose `PlotAxisBoundField`
-/// directly for a min/max pair.
+/// Shared by Cartesian XY workflows via `PlotAxesControls`, so callers
+/// never compose `PlotAxisBoundField` directly for a min/max pair.
 struct AxisRangeFieldRow: View {
     let axisLabel: String
     let minDebugName: String

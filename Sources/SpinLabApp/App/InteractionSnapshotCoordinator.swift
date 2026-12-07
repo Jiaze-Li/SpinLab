@@ -108,7 +108,8 @@ final class InteractionSnapshotCoordinator {
                 workbenchPlotDefaults: snapshot.workbenchPlotDefaults,
                 workbenchChartStyleOverrides: snapshot.workbenchChartStyleOverrides,
                 workbenchLocalStyleOverrides: snapshot.workbenchLocalStyleOverrides,
-                workbenchActiveTabs: snapshot.workbenchActiveTabs
+                workbenchActiveTabs: snapshot.workbenchActiveTabs,
+                workbenchPlotLegendPoints: snapshot.workbenchPlotLegendPoints
             )
             snapshot.inboxWorkspaceByPendingID = inboxStore.pruneWorkspaceByValidPendingIDs(
                 snapshot.inboxWorkspaceByPendingID

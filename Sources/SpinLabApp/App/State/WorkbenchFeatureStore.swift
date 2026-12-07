@@ -385,7 +385,8 @@ final class WorkbenchFeatureStore {
         workbenchPlotDefaults: [String: String]? = nil,
         workbenchChartStyleOverrides: [String: String]? = nil,
         workbenchLocalStyleOverrides: [String: [String: String]]? = nil,
-        workbenchActiveTabs: [String: String]? = nil
+        workbenchActiveTabs: [String: String]? = nil,
+        workbenchPlotLegendPoints: [String: [String: [Double]]]? = nil
     ) {
         if WorkbenchPerformanceDiagnostics.isEnabled { print("[PERF][snapshot] restoreInteraction start") }
         defer {
@@ -412,15 +413,6 @@ final class WorkbenchFeatureStore {
         if let v = threeOmegaMinGapFraction { threeOmegaWorkspace.minGapFraction = v }
         if let p = threeOmegaRTSidecarPath { threeOmegaWorkspace.pendingRTSidecarPath = p }
         if let ranges = threeOmegaFitRanges, !ranges.isEmpty { threeOmegaWorkspace.fitRanges = ranges }
-        if let legendMap = threeOmegaPlotLegendPoints {
-            for (key, arr) in legendMap where arr.count == 2 {
-                if let tab = ThreeOmegaWorkbenchTab.allCases.first(where: { $0.stableKey == key }) {
-                    var state = threeOmegaWorkspace.tabs.state(for: tab)
-                    state.legendPoint = CGPointCodable(CGPoint(x: arr[0], y: arr[1]))
-                    threeOmegaWorkspace.tabs.tabStates[tab] = state
-                }
-            }
-        }
         if let t = aheTitleTemplate { aheWorkspace.titleTemplate = t }
         if let v = aheMinGapFraction { aheWorkspace.minGapFraction = v }
         // XY Rotation
@@ -436,15 +428,11 @@ final class WorkbenchFeatureStore {
         }
         if let v = xyRotationCenterBaseline { xyRotationWorkspace.centerBaseline = v }
         if let v = xyRotationLinearDetrend { xyRotationWorkspace.linearDetrend = v }
-        if let legendMap = xyRotationPlotLegendPoints {
-            for (key, arr) in legendMap where arr.count == 2 {
-                if let tab = XYRotationWorkbenchTab(rawValue: key) {
-                    var state = xyRotationWorkspace.tabs.state(for: tab)
-                    state.legendPoint = CGPointCodable(CGPoint(x: arr[0], y: arr[1]))
-                    xyRotationWorkspace.tabs.tabStates[tab] = state
-                }
-            }
-        }
+        restoreLegendPoints(
+            unified: workbenchPlotLegendPoints,
+            legacyThreeOmega: threeOmegaPlotLegendPoints,
+            legacyXYRotation: xyRotationPlotLegendPoints
+        )
         let legacyOverrides = workbenchChartStyleOverrides ?? [:]
         let splitLegacy = WorkbenchChartStyle.splitGlobalPlotDefaults(from: legacyOverrides)
         // An empty dictionary is a saved "no defaults"; only a missing one reads the legacy field.
@@ -496,6 +484,53 @@ final class WorkbenchFeatureStore {
         ]
     }
 
+    private var legendPointManagers: [(WorkflowKey, any WorkbenchLegendPersisting)] {
+        [
+            (.ahe, aheWorkspace.tabs),
+            (.iv, ivWorkspace.tabs),
+            (.rt, rtWorkspace.tabs),
+            (.threeOmega, threeOmegaWorkspace.tabs),
+            (.xyRotation, xyRotationWorkspace.tabs),
+        ]
+    }
+
+    private func restoreLegendPoints(
+        unified: [String: [String: [Double]]]?,
+        legacyThreeOmega: [String: [Double]]?,
+        legacyXYRotation: [String: [Double]]?
+    ) {
+        if let unified {
+            for (key, manager) in legendPointManagers {
+                manager.restoreLegendPoints(unified[key.rawValue] ?? [:])
+            }
+            return
+        }
+        // Legacy fallback for snapshots written before `workbenchPlotLegendPoints`.
+        if let legendMap = legacyThreeOmega {
+            for (key, arr) in legendMap where arr.count == 2 && arr[0].isFinite && arr[1].isFinite {
+                if let tab = ThreeOmegaWorkbenchTab.tab(forStableKey: key, includeLegacyAliases: false) {
+                    var state = threeOmegaWorkspace.tabs.state(for: tab)
+                    state.legendPoint = CGPointCodable(CGPoint(x: arr[0], y: arr[1]))
+                    threeOmegaWorkspace.tabs.tabStates[tab] = state
+                }
+            }
+        }
+        if let legendMap = legacyXYRotation {
+            xyRotationWorkspace.tabs.restoreLegendPoints(legendMap)
+        }
+    }
+
+    private func captureLegendPoints() -> [String: [String: [Double]]] {
+        var unified: [String: [String: [Double]]] = [:]
+        for (key, manager) in legendPointManagers {
+            let map = manager.capturedLegendPoints()
+            if !map.isEmpty {
+                unified[key.rawValue] = map
+            }
+        }
+        return unified
+    }
+
     func captureInteraction(into snapshot: inout SpinLabInteractionSnapshot) {
         snapshot.selectedArchivedRecordID = selectedArchivedRecordID
         snapshot.workbenchResultDraft = workbenchResultDraft
@@ -515,17 +550,7 @@ final class WorkbenchFeatureStore {
         snapshot.threeOmegaRTSidecarPath = threeOmegaWorkspace.selectedRTHit?.sidecarPath
             ?? threeOmegaWorkspace.pendingRTSidecarPath
         snapshot.threeOmegaFitRanges = threeOmegaWorkspace.fitRanges
-        if !threeOmegaWorkspace.tabs.tabStates.isEmpty {
-            var legendMap: [String: [Double]] = [:]
-            for (tab, state) in threeOmegaWorkspace.tabs.tabStates {
-                if let lp = state.legendPoint {
-                    legendMap[tab.stableKey] = [lp.x, lp.y]
-                }
-            }
-            if !legendMap.isEmpty {
-                snapshot.threeOmegaPlotLegendPoints = legendMap
-            }
-        }
+        snapshot.threeOmegaPlotLegendPoints = nil   // decode-only; see workbenchPlotLegendPoints
         snapshot.aheTitleTemplate = aheWorkspace.titleTemplate
         snapshot.aheMinGapFraction = aheWorkspace.minGapFraction
         // XY Rotation
@@ -537,15 +562,8 @@ final class WorkbenchFeatureStore {
         snapshot.xyRotationMinGapFraction = xyRotationWorkspace.minGapFraction
         snapshot.xyRotationCenterBaseline = xyRotationWorkspace.centerBaseline
         snapshot.xyRotationLinearDetrend = xyRotationWorkspace.linearDetrend
-        do {
-            var legendMap: [String: [Double]] = [:]
-            for (tab, state) in xyRotationWorkspace.tabs.tabStates {
-                if let lp = state.legendPoint {
-                    legendMap[tab.rawValue] = [lp.x, lp.y]
-                }
-            }
-            if !legendMap.isEmpty { snapshot.xyRotationPlotLegendPoints = legendMap }
-        }
+        snapshot.xyRotationPlotLegendPoints = nil   // decode-only; see workbenchPlotLegendPoints
+        snapshot.workbenchPlotLegendPoints = captureLegendPoints()
         // IV workspace plot controls.
         snapshot.ivTitleTemplate = ivWorkspace.titleTemplate
         snapshot.ivMinGapFraction = ivWorkspace.minGapFraction
