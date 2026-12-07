@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T14:46:09.316Z",
+  "updatedAt": "2026-12-07T14:46:12.555Z",
   "task": {
     "id": "fix/substrate-midword-match",
     "branch": "fix/substrate-midword-match",
@@ -36,7 +36,7 @@
       "title": "fix: stop reading a substrate material out of the middle of a word",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/309",
       "merged": false,
-      "updatedAt": "2026-12-07T13:58:41Z"
+      "updatedAt": "2026-12-07T14:46:00Z"
     },
     "completed": null,
     "outcome": null
