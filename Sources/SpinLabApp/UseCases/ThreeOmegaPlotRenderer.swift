@@ -497,7 +497,7 @@ struct ThreeOmegaPlotRenderer {
             workflowID: workflowID,
             workflowDisplayName: "3w",
             title: _defaultTitle("H_c", device: device, deviceMode: _deviceMode(for: device)),
-            // Formula: Hc = (|Hc⁺| + |Hc⁻|) / 2  (midpoint crossing on each branch)
+            // Formula: Hc = |H_asc − H_desc| / 2  (midpoint crossings on ascending/descending segments)
             axisMapping: WorkbenchAxisMapping(xField: Self.temperatureAxisLabel, yField: hcAxisLabel),
             series: series
         )
