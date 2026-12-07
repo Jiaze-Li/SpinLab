@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T15:30:42.905Z",
+  "updatedAt": "2026-12-07T15:40:11.250Z",
   "task": {
     "id": "fix/substrate-midword-match",
     "branch": "fix/substrate-midword-match",
     "title": "fix/substrate-midword-match",
     "task": "Development branch: fix/substrate-midword-match",
     "started": "2026-12-07T21:55:48+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Apply the mid-word material rule in the compound-segment matcher too",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 309,
-      "state": "open",
+      "state": "closed",
       "title": "fix: stop reading a substrate material out of the middle of a word",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/309",
-      "merged": false,
-      "updatedAt": "2026-12-07T15:30:29Z"
+      "merged": true,
+      "mergedAt": "2026-12-07T15:40:00Z",
+      "closedAt": "2026-12-07T15:40:00Z",
+      "updatedAt": "2026-12-07T15:40:00Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-07T15:40:00Z",
+    "outcome": "Merged"
   }
 }
