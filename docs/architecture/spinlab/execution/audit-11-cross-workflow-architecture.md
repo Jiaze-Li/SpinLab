@@ -467,6 +467,6 @@ D-B2（无适配器工作流的原始文件）──> 决定是否增加“只�
 
 ## 附录 A：本审计读取的主要文件
 
-文档：`AGENTS.md`、`docs/architecture/INDEX.md`、`execution/README.md`、`SKELETON.md`、`brief-11`、`design-11`、`design-5`、`design-10`、`design-12`。
+文档：`AGENTS.md`、`docs/architecture/INDEX.md`、`execution/README.md`、`specs/03_DATA_MODEL.md`、`brief-11`、`design-11`、`design-5`、`design-10`、`design-12`。
 
 代码（`Sources/SpinLabApp/`）：`UseCases/PPMSDATLoader.swift`、`ZurichLVMLoader.swift`、`RTPPMSDatParser.swift`、`XYRotationDATParser.swift`、`XYRotationLVMParser.swift`、`ThreeOmegaLVMParser.swift`、`IVLVMParser.swift`、`RSMTextLoader.swift`、`RSMDataParser.swift`、`AHEAxisDetector.swift`、`Ingest*SelectionsUseCase.swift`、`AnalyzeRTWorkflowUseCase.swift`、`SaveActiveChartToLibraryUseCase.swift`、`PersistChartArtifactUseCase.swift`、`PersistMeasurementDataUseCase.swift`、`SearchWorkflowMeasurementsUseCase.swift`；`Domain/Measurement/*`、`Domain/Sidecar/*`、`Domain/AnalysisPack.swift`、`Domain/SampleResultCandidate.swift`、`Domain/WorkflowSearchModels.swift`；`AFM/*`；`Library/Assets/*`、`Library/LibraryLayoutRouter.swift`、`Library/LibraryMeasurementDataStore.swift`；`App/InboxArchiveApplyService.swift`、`App/ApplyCoordinator.swift`、`App/State/AnalysisVault.swift`、`App/State/WorkbenchFeatureStore.swift`、`App/State/WorkbenchWorkflowKind.swift`；`Features/Workbench/AFMWorkspaceStore.swift`、`AHEWorkspaceStore*.swift`、`WorkbenchSaveCoordinating.swift`、`WorkflowWorkspaceRegistry.swift`；`Features/Inbox/InboxSelectionWorkbenchPanel.swift`；`config/workflow.json`、`config/import_filters.json`。

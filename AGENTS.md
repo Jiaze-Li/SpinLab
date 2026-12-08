@@ -2,7 +2,7 @@
 
 Purpose: make repository-wide engineering constraints automatically discoverable for Claude, Codex, and other agents working in this repository.
 
-This is the maintained common engineering instruction entry. `CLAUDE.md` points here instead of duplicating repository-wide rules. Product and data requirements belong to the owning specs or task briefs.
+This is the maintained common engineering instruction entry. `CLAUDE.md` points here instead of duplicating repository-wide rules. Product and data requirements belong to the owning specs; task requirements belong to the task's PR or issue.
 
 ## Workbench controls
 
@@ -15,12 +15,13 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 
 ## Feature and architecture work
 
-- For **Sample-centred new-model work**, start with `docs/architecture/spinlab/execution/README.md`, its `SKELETON.md` and the relevant task brief. For unrelated fixes, use `docs/architecture/INDEX.md` and the owning region instead; do not force the Sample execution pack onto all work.
-- The current task's PR/brief and execution README define its authorized scope, stage, domain constraints and acceptance. A design PR does not authorize feature implementation; unresolved product/scientific choices must remain explicit and unapproved. Deliver owns the common task workflow, review, delivery mechanics and user-facing reporting. SpinLab defines project-specific checks and acceptance evidence, not a parallel reporting policy. Historical ReviewLoop commands in old briefs are not current tool requirements or approval gates.
+- For **Sample-centred new-model work**, read `specs/03_DATA_MODEL.md` (the data model) and the task's issue/PR (task 11 still has its execution pack under `docs/architecture/spinlab/execution/` until it closes). For unrelated fixes, use `docs/architecture/INDEX.md` and the owning region instead; do not force the Sample execution pack onto all work.
+- The current task's PR/issue defines its authorized scope, stage, domain constraints and acceptance. A design PR does not authorize feature implementation; unresolved product/scientific choices must remain explicit and unapproved. Deliver owns the common task workflow, review, delivery mechanics and user-facing reporting. SpinLab defines project-specific checks and acceptance evidence, not a parallel reporting policy. Historical ReviewLoop commands in old briefs are not current tool requirements or approval gates.
 - New-model rules describe an approved target, not proof of current Swift implementation. Check existing behavior before changing legacy storage or compatibility.
-- Sample-centred task order and status live in the 5.6.x segment of `docs/V5_ROADMAP.md`. Do not start a task whose prerequisites are not checked off.
-- When a task merges, check it off in `docs/V5_ROADMAP.md` in the same PR. If the work changes a rule in `SKELETON.md`, change `SKELETON.md` in the same PR.
-- Older design documents (`docs/architecture/spinlab/planning/`, `contracts/`, `docs/architecture/library/contracts/`) are reference only. Where they disagree with the execution folder, the execution folder wins. Do not implement the G1-01 supplemental designs v0.1-v0.4.
+- Task order, progress and status live only in GitHub issues; the pinned [roadmap issue #323](https://github.com/Jiaze-Li/SpinLab/issues/323) lists the order. Do not start a task whose prerequisite issues are still open.
+- A PR that completes a task closes its issue (`Closes #N` in the PR description); update the roadmap issue if the order changes. If the work changes a data-model rule, change `specs/03_DATA_MODEL.md` in the same PR.
+- Anything found but not fixed in the current PR (bug, risk, tech debt, follow-up task) gets its own GitHub issue (`bug`, `tech-debt` or `enhancement`) before handover, linked from the PR; never leave it only in chat, a PR comment or a doc. A new task goes into the roadmap issue in its place. Agents open these issues and update the roadmap without asking; ask Jack only when the order or scope changes product direction.
+- The D2/D4/D5 decision drafts in `docs/architecture/spinlab/decisions/` are scientific reference only. Where they disagree with the execution folder, the execution folder wins. Earlier designs (D6-A/B, G0, G1-01, new-database v0.2) were removed from the working tree and are not current constraints.
 
 ## Adding Swift code
 
@@ -50,13 +51,20 @@ Before fixing tests or changing test expectations:
 
 ## Technical debt governance
 
-- `docs/TASK_BOARD.md` is the repository entry point to the shared `SpinLab-shared/TASK_BOARD.md`, and that shared board is the **only lifecycle source of truth** for technical debt.
-- Before acting on a recorded debt, verify that the debt still exists against the current `HEAD`. Stale debt records must be closed or corrected rather than mechanically implemented.
-- Architecture, audit, roadmap, ADR, and handoff documents may record current architecture, invariants, rationale, historical findings, and references to a debt ID. They must **not** independently maintain debt lifecycle state such as Open, Deferred, priority, planned migration, or Resolved.
-- Do not create a second technical-debt tracker in repository docs, source comments, or handoffs. Persistent source `TODO` comments are implementation-local notes only; when they represent tracked debt, reference the canonical debt entry instead of becoming another status record.
-- Accepted or deferred debt must have an explicit trigger for reconsideration (for example: a third consumer appears, or a shared behavioral change requires synchronized edits).
-- When code resolves, supersedes, or invalidates a debt, update the canonical task-board entry in the same change and repair any architecture/audit prose that has become factually stale.
-- If the shared board is unavailable from the current tool/environment, do **not** create a substitute tracker. Record the exact required board mutation in the handoff/final report so an agent with local access can apply it.
+- Technical debt lives only in GitHub issues labelled `tech-debt`, one issue per debt, each with an explicit trigger for reconsideration (for example: a third consumer appears, or a shared behavioral change requires synchronized edits).
+- Before acting on a recorded debt, verify that it still exists against the current `HEAD`. Close or correct a stale issue rather than implementing it mechanically.
+- Docs, source comments and PRs may describe architecture, invariants, rationale and findings, and may reference a debt issue. They must **not** keep their own debt status (Open, Deferred, priority, planned migration, Resolved). Persistent source `TODO` comments are implementation-local notes; when they represent tracked debt, reference the issue.
+- When code resolves, supersedes or invalidates a debt, close or update its issue in the same change and repair any doc prose that became factually stale.
+
+## Documentation
+
+`scripts/check_docs.py` (CI: Docs Guard) enforces the location, link and path rules below; run `python3 scripts/check_docs.py` after changing docs or renaming/deleting files.
+
+- **Task material stays out of the repository.** Briefs, designs, plans, audits, evidence, review notes and cross-agent handoffs go in the PR description, PR comments or a GitHub issue. A one-off prompt for another agent goes directly in the reply. The repository is public: no private chat, credentials or unpublished data there either.
+- **Repository docs state current rules and architecture only**: `specs/` (product, data and UI rules), `docs/architecture/` (how the code is organised), this file (agent rules). Mark a rule as implemented or as a target; progress, dates and PR history do not belong in it.
+- **Markdown lives only in the allowed locations** listed in `scripts/check_docs.py`. Prefer extending an existing document. A new file needs a sentence in the PR description saying what kind of document it is and why no existing one fits; widen the allowed locations only for a lasting new kind of document. The script's exception list only shrinks.
+- **Links and code paths must be real.** When code renames or deletes a file, fix the docs that name it in the same PR. Name a removed file by its type or a commit permalink, not by its old path.
+- **Deleting obsolete docs is pre-authorized.** Within the task scope, delete or merge completed briefs, audits, superseded designs and stale sections without asking, and fix the links to them (a commit permalink when the history still matters). A change to the *meaning* of a rule in `specs/` (scientific or data semantics) needs Jack to see the diff.
 
 ## Change closeout
 
@@ -103,6 +111,6 @@ Duties for the AI:
 ## Usage assumptions
 
 - SpinLab is used by a single person, so concurrent writers to the same Library (two people editing one batch at once) are out of scope. Do not add locking or cross-writer conflict handling for it.
-- **Exception to the no-locking rule above:** `docs/architecture/spinlab/execution/brief-3-single-writer.md` explicitly requires a minimal **same-machine, same-Library process write lease** so a second SpinLab instance is read-only. This is not multi-user conflict coordination; do not interpret the general assumption as blocking Task 3.
+- **Exception to the no-locking rule above:** the existing **same-machine, same-Library process write lease** (`LibraryWriteLease`, Task 3) that makes a second SpinLab instance read-only is intentional. It is not multi-user conflict coordination; keep it.
 - A Batch ID is never reused for a different batch: once a batch number such as PN100 has been used, it is not created again later. Review findings that depend on a reused or colliding Batch ID are out of scope.
 - Keep the existing data-safety guards (path containment, fail-closed on unreadable Library, rollback on failed writes); these assumptions only remove the need for new multi-writer or batch-reuse handling.

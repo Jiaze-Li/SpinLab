@@ -2,7 +2,7 @@
 
 Status: active — existing import/confirm behavior and its safety constraints.
 
-Scope: `Import -> Confirm -> Visualize -> Analyze -> Save -> Archive` describes the existing app flow; it is **not** the required order for new Sample-centred features. The approved target domain model and Source/Dataset boundaries live in `docs/architecture/spinlab/execution/SKELETON.md` and the applicable task brief. A design document is not evidence that new behavior has been implemented in Swift.
+Scope: `Import -> Confirm -> Visualize -> Analyze -> Save -> Archive` describes the existing app flow; it is **not** the required order for new Sample-centred features. The approved target domain model and Source/Dataset boundaries live in `specs/03_DATA_MODEL.md` and the applicable task brief. A design document is not evidence that new behavior has been implemented in Swift.
 
 ## Core workflow contract
 - SpinLab follows: `Import -> Confirm -> Visualize -> Analyze -> Save -> Archive`.
@@ -38,9 +38,4 @@ Execution details: `docs/architecture/library/SAMPLE_METADATA_EDITING.md`
 - Log both edit-confirm actions and archive-apply actions.
 
 ## Build and QA gate
-- Functional iterations must be buildable.
-- Desktop QA app overwrite is required unless explicitly waived by user instruction.
-- Definition of Done (default gate for each functional change):
-  - `swift build` passes.
-  - Desktop app is rebuilt and overwritten for QA.
-  - Core acceptance checks for the changed scope are executed and pass.
+Build, install and acceptance rules live only in [AGENTS.md](../AGENTS.md) under "Change closeout".

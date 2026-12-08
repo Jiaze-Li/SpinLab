@@ -80,7 +80,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - `Sources/SpinLabApp/App/State/WorkbenchSearchSnapshot.swift`
   - `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift`
   - `Sources/SpinLabApp/Domain/WorkflowSearchModels.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceShell.swift`
+  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift`
   - `Sources/SpinLabApp/Features/Workbench/WorkflowHitRow.swift`
   - workflow-local mirror fields in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore.swift`
 - Current consumers: `WorkflowWorkspaceShell`, all three workflow stores, selection snapshot construction, pack restore callback, title/context builders, tests that inspect `WorkbenchFeatureStore` search lists.
@@ -100,7 +100,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Current implementation files:
   - `Sources/SpinLabApp/App/State/WorkbenchSelectionRuntime.swift`
   - `Sources/SpinLabApp/App/State/WorkbenchSelectedHitsSnapshot.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceShell.swift`
+  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift`
   - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift`
 - Current consumers: `WorkflowWorkspaceShell`, all workflow stores, analysis entry points, pack contracts, restore paths.
 - State it owns: workflow-keyed selected IDs, select/deselect/toggle/selectAll/deselectAll mutations, selectedCount, isAllSelected, and the seed path for pack restore.
@@ -213,7 +213,6 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - `Sources/SpinLabApp/App/State/AnalysisVault.swift`
   - `Sources/SpinLabApp/Domain/AnalysisPack.swift`
   - `Sources/SpinLabApp/Workbench/V3/AnalysisPackProviding.swift`
-  - `Sources/SpinLabApp/UseCases/RestoreAnalysisPackUseCase.swift`
   - `Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift`
   - `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift`
   - `Sources/SpinLabApp/Workbench/V3/ThreeOmegaPackContracts.swift`
@@ -321,7 +320,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Pipeline/WorkbenchRenderPipeline.swift`
   - `Sources/SpinLabApp/UseCases/WorkbenchTitleResolver.swift`
   - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderKeyResolver.swift`
-  - `Sources/SpinLabApp/UseCases/LegendDimensionResolver.swift`
+  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Legend/LegendDimensionResolver.swift`
   - workflow-local `titleTemplate`, grid, legend anchor, and chart style bindings in all workflow stores
 - Current consumers: all workflow views/stores, render pipeline, pack configs, plot canvas editors.
 - State it owns: display override state such as title template/overrides, chart style overrides, grid flag, legend anchor/position, axis and series display label overrides.

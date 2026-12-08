@@ -4,7 +4,7 @@
 
 本决策来自 Jack（2026-12-04）：#260 已合并，启动独立 P2a-2 实施 Draft PR，完成公共 Dataset 安全更正、事务恢复、原 Inbox 重试收口及最小可用人工更正入口；继承已经批准的设计，不重新开启总体设计，不提前接入真实 RT Mapping。
 
-基线 main `a569bb176305cab163f0a5a46e89c8159c2e44f2`（v6.19.1；#260 merge `be6a5cab` 已包含）。执行 [P2 设计](design-11-p2-measurement-semantics.md) §5.1–5.2、§8、§9 P2a-2 与 [P2a 实施合同](brief-11-p2a-measurement-foundation.md) 留存的全部更正验收；继承 [Task 11 §4.4](design-11-v2-migration-readiness.md)、[WP1–WP4](design-11-wp1-source-ingest.md)、[SKELETON](SKELETON.md) K4/K5/K7/K10–K13、[README](README.md)、AGENTS、Deliver 及当前 Testing Strategy。以实际 main 源码核对实现，不以历史设计中的旧行号或状态替代事实。#263 附件设计为独立任务，不改其合同。
+基线 main `a569bb176305cab163f0a5a46e89c8159c2e44f2`（v6.19.1；#260 merge `be6a5cab` 已包含）。执行 [P2 设计](design-11-p2-measurement-semantics.md) §5.1–5.2、§8、§9 P2a-2 与 [P2a 实施合同](brief-11-p2a-measurement-foundation.md) 留存的全部更正验收；继承 [Task 11 §4.4](design-11-v2-migration-readiness.md)、[WP1–WP4](design-11-wp1-source-ingest.md)、[03_DATA_MODEL](../../../../specs/03_DATA_MODEL.md) K4/K5/K7/K10–K13、[README](README.md)、AGENTS、Deliver 及当前 Testing Strategy。以实际 main 源码核对实现，不以历史设计中的旧行号或状态替代事实。#263 附件设计为独立任务，不改其合同。
 
 **本轮目标：** 允许在合成 V2 库中安全修正已生成 Dataset 的科研解释，同时完整保留 Source、身份、依赖和人工事实；一个操作或者整体提交，或者不改变旧成果。生产 Mapping 启用集合仍为空，真实 V1 Library 和真实 Rules Book 不写入、不迁移。真实 Profile/实验接线待 P2b 逐项确认。
 

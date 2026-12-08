@@ -15,7 +15,7 @@
 | Semantic item | Current behavior | Trace |
 |---|---|---|
 | Workflow match token | Workflow config matches token `3w`; RT is a separate workflow config row matching token `rt`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Workflow/WorkflowDefinitionStore.swift` |
-| Search aliases | `3w` and `3omega` are search aliases; `ω`/`Ω` normalize to `w`. | `Sources/SpinLabApp/Domain/Workflow/WorkflowID.swift`; `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
+| Search aliases | `3w` and `3omega` are search aliases; `ω`/`Ω` normalize to `w`. | `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
 | Secondary Input Search slot | 3ω declares one auxiliary search slot for RT/Rxx(T) input. It has independent query/results/selection state, persists the auxiliary query text, can select a dedicated auxiliary hit, and can rebuild that hit from a restored sidecar/file bridge. The semantic target is RT/Rxx(T), but the current runtime path is still generic and does not yet enforce an RT-only whitelist. Slot state is owned by `WorkbenchSecondaryInputSearchRuntime` (Gate 7.3); `ThreeOmegaWorkspaceStore` provides forwarding compatibility and workflow semantics. | `Sources/SpinLabApp/App/State/WorkbenchSecondaryInputSearchRuntime.swift` (slot-state owner, Gate 7.3); `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore.swift` (forwarding, workflow semantics); `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+RTSelection.swift`; `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceView.swift` |
 | Result mirror | Main 3w search results use the common `cachedSearchResults` bridge for selection, title context, pack restore, and legacy fallback. The secondary input slot adds separate workflow-local state beyond the common bridge. | `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore.swift`; `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Pack.swift` |
 
@@ -100,7 +100,7 @@ The 3ω Input Adapter converts raw Zurich Instruments `.lvm` files (both field-s
 
 | Semantic item | Current behavior | Trace |
 |---|---|---|
-| Common plot behavior | Plot canvas interactions, style editor, copy PNG, legend positioning, label overrides, and tab state preservation are common shell behavior. | `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; `Sources/SpinLabApp/Workbench/V3/TabRenderManager.swift` |
+| Common plot behavior | Plot canvas interactions, style editor, copy PNG, legend positioning, label overrides, and tab state preservation are common shell behavior. | `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift` |
 | Tabs | Field-sweep R(1ω), field-sweep R(3ω), RAHE(1ω) vs T, RAHE(3ω) vs T, Hc vs T, RT, and Scaling Law. | `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkbenchTab.swift`; `Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift` |
 | Field-sweep axes | R(1ω)/R(3ω): x `H (T)` from Oe/10000; y `R(1ω) (Ω)` / `R(3ω) (Ω)`. Series are stacked by temperature, legend reversed, and reorderable. | `Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift`; `Tests/SpinLabAppTests/V563ThreeOmegaFieldSweepSeriesOrderTests.swift` |
 | RAHE/Hc axes | RAHE tabs use x `T (K)` and y `RAHE(1ω/3ω) (Ω)`. Hc tab uses x `T (K)` and y `Hc (Oe)`. RAHE method tag is part of title and semantic params for overlays. | `Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift`; `Tests/SpinLabAppTests/V4116ThreeOmegaRAHETests.swift` |

@@ -4,7 +4,7 @@
 
 2026-11-28 用户确认：下一步先开展 **Task 11A：迁移准备度与兼容性审计 / 设计**，开独立 Design Draft；完成必要的 V2 消费者适配后，才进入 Task 11B（迁移工具与副本验收），最后真实库迁移须单独明确授权。本文件为初始任务 brief，不是已审查的最终设计，也不授权实施、读取真实 Library 内容或执行迁移。
 
-基线：main `03033959f402952f89f69834560bbf850da2bf2b`，#246 已合并（v6.12.0）。依据 [共同骨架](SKELETON.md)、[Task 10](brief-10-storage-v2.md)、[Task 5](brief-5-afm-standard-assets.md)、[Task 6](brief-6-afm-workbench.md)、[Task 7](brief-7-afm-automation.md)、[Task 12](brief-12-workbench-sample-results.md)、[Task 12 设计](design-12-workbench-sample-results.md)、[AGENTS](../../../../AGENTS.md) 和 [Roadmap](../../../V5_ROADMAP.md)。项目规则与 Deliver 职责保持分离。
+基线：main `03033959f402952f89f69834560bbf850da2bf2b`，#246 已合并（v6.12.0）。依据 [共同骨架](../../../../specs/03_DATA_MODEL.md)、[Task 10](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-10-storage-v2.md)、[Task 5](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-5-afm-standard-assets.md)、[Task 6](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-6-afm-workbench.md)、[Task 7](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-7-afm-automation.md)、[Task 12](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-12-workbench-sample-results.md)、[Task 12 设计](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-12-workbench-sample-results.md)、[AGENTS](../../../../AGENTS.md) 和 [Roadmap](https://github.com/Jiaze-Li/SpinLab/blob/99e93e30/docs/V5_ROADMAP.md)。项目规则与 Deliver 职责保持分离。
 
 ## 2026-11-28 收口（审计验收与最终设计）
 

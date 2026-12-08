@@ -83,7 +83,7 @@ Four distinct concepts, only two of which may ever be persisted:
 
 ### Source of truth
 
-`SplitWidthState` (`Sources/SpinLabApp/UI/SplitWidthState.swift`) is the sole owner of `userPreferredWidth`/`persistedPreferredWidth`. Its only mutating entry point is `commitUserWidth(_:)`. There is no other API on the type that can change stored state — this is enforced by the type's shape, not by convention.
+`SplitWidthState` (retired) was the sole owner of `userPreferredWidth`/`persistedPreferredWidth`. Its only mutating entry point is `commitUserWidth(_:)`. There is no other API on the type that can change stored state — this is enforced by the type's shape, not by convention.
 
 ### Event ownership
 
@@ -91,7 +91,7 @@ Only a completed divider drag (`UserDragEnded`) may call `commitUserWidth(_:)`. 
 
 ### Native drag detection (`NativeSplitCoordinator`)
 
-`Sources/SpinLabApp/UI/NativeSplitCoordinator.swift` bridges real AppKit signals into the drag-end event, without installing an `NSSplitViewDelegate` — runtime inspection during B3 confirmed SwiftUI's `HSplitView` already installs its own delegate (`SwiftUI.SplitViewController`) on the backing `NSSplitView`; overwriting it was never attempted. Instead:
+`NativeSplitCoordinator` (retired) bridged real AppKit signals into the drag-end event, without installing an `NSSplitViewDelegate` — runtime inspection during B3 confirmed SwiftUI's `HSplitView` already installs its own delegate (`SwiftUI.SplitViewController`) on the backing `NSSplitView`; overwriting it was never attempted. Instead:
 
 - `NSSplitView.didResizeSubviewsNotification` (public, delegate-free) observes every relayout.
 - A local `NSEvent` monitor on `leftMouseDown`/`leftMouseUp`, hit-tested against a divider rect computed from the left subview's frame and `dividerThickness` (there is no public divider-rect getter), determines whether a resize in flight originated from the user grabbing the divider — a real mouse-event signal, not a width-delta/timing heuristic.
@@ -114,10 +114,10 @@ A window shrink (or a tightened `leftMax`, e.g. across app versions) may reduce 
 
 ### Files
 
-- `Sources/SpinLabApp/UI/SplitWidthState.swift` — state + persistence.
-- `Sources/SpinLabApp/UI/NativeSplitCoordinator.swift` — native drag detection + reconciliation.
-- `Sources/SpinLabApp/UI/AppColumnShell.swift` — visual composition only; consumes `requestedWidth`, never writes preference.
-- `Tests/SpinLabAppTests/SplitWidthStateContractTests.swift` — behavioral regression guards (state-model level; real user-drag detection can only be verified by runtime/manual acceptance, not unit tests).
+- `SplitWidthState` — state + persistence.
+- `NativeSplitCoordinator` — native drag detection + reconciliation.
+- `AppColumnShell` — visual composition only; consumes `requestedWidth`, never writes preference.
+- `SplitWidthStateContractTests` — behavioral regression guards (state-model level; real user-drag detection can only be verified by runtime/manual acceptance, not unit tests).
 
 ### Still open
 

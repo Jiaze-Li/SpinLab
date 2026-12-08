@@ -4,7 +4,7 @@
 
 **本决策来自 Jack（2026-12-05）：** #260 与 #272 已验收合并，直接启动 P2b；RT 实验约定见下。能够由原始数据只读审计、采集程序、仪器手册或配置记录可靠确定的事实由 Worker 核实并留证，不再逐项询问 Jack；只有无法客观确定且确实影响科研结论/产品边界的事项再提出最小决策。不得以数值量级猜测接线、谐波或运行时单位。
 
-基线 main `581517a84977d26b42772d828f843c8958657657`（v6.20.0，包含 #272 merge `044c2a47`、#260 merge `be6a5cab`、#278 测试审计）。沿用 [P2 设计](design-11-p2-measurement-semantics.md) §0.2–0.3、§3–9、[测量语义审计](audit-11-measurement-semantics.md) A2、[P2a](brief-11-p2a-measurement-foundation.md)、[P2a-2](brief-11-p2a2-dataset-correction.md)、[Task 11](design-11-v2-migration-readiness.md)、[SKELETON](SKELETON.md)、AGENTS、Testing Strategy、Deliver。以最新 main 实际源码为准；#279 测试清理与 #263 附件设计独立，不重复或扩大其范围。
+基线 main `581517a84977d26b42772d828f843c8958657657`（v6.20.0，包含 #272 merge `044c2a47`、#260 merge `be6a5cab`、#278 测试审计）。沿用 [P2 设计](design-11-p2-measurement-semantics.md) §0.2–0.3、§3–9、[测量语义审计](audit-11-measurement-semantics.md) A2、[P2a](brief-11-p2a-measurement-foundation.md)、[P2a-2](brief-11-p2a2-dataset-correction.md)、[Task 11](design-11-v2-migration-readiness.md)、[03_DATA_MODEL](../../../../specs/03_DATA_MODEL.md)、AGENTS、Testing Strategy、Deliver。以最新 main 实际源码为准；#279 测试清理与 #263 附件设计独立，不重复或扩大其范围。
 
 目标：完成首个真实 Workflow（RT）的 V2 标准化→Catalog/Resolver→Workbench 同语义分析→正式 Plot 闭环，证明 DAT 与 LVM 不再要求消费者了解来源格式。保持 V1 真实 Library 日常行为和旧包兼容。允许在本轮证据与验收充分时只启用 RT 的生产 V2 Mapping 路线；不授权真实 Library 迁移、真实 Rules Book 写入、历史数据改写或正式切换。
 
