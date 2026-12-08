@@ -106,11 +106,11 @@ Full rules (routing note format, task routing table, compliance checklist, docum
 | Layout placement details | `MAIN_BOARD_LAYOUT.md` | `Features/Workbench/WorkflowWorkspaceRegistry.swift`; `Features/Workbench/WorkflowWorkspaceProvider.swift` |
 | Capability owner lookup | `MODULE_CAPABILITY_MAP.md` | owning module doc; `MODULE_BOUNDARIES.md`; current source files listed in the capability row |
 | Physical file layout / move-only refactor | `PHYSICAL_MODULE_LAYOUT.md` | `MODULE_CAPABILITY_MAP.md`; `MODULE_BOUNDARIES.md`; relevant module doc; current source path before moving |
-| Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `Domain/Workflow/WorkflowKey.swift`; `Workflow/WorkflowDefinition.swift`; `Workflow/WorkflowRegistry.swift`; `workflows/*/ASSEMBLY.md` |
+| Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `Shared/Domain/Workflow/WorkflowKey.swift`; `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowRegistry.swift`; `workflows/*/ASSEMBLY.md` |
 | Module ownership or forbidden mutations | `MODULE_BOUNDARIES.md` | `MODULE_CAPABILITY_MAP.md`; `Features/Workbench/WorkflowWorkspaceRegistry.swift`; relevant workflow store |
-| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `UseCases/SearchWorkflowMeasurementsUseCase.swift`; `Domain/WorkflowSearchModels.swift`; `Domain/Workflow/WorkflowKey.swift`; `Domain/Sidecar/SpinLabFileSidecar.swift` |
+| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `UseCases/SearchWorkflowMeasurementsUseCase.swift`; `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/Workflow/WorkflowKey.swift`; `Shared/Domain/Sidecar/SpinLabFileSidecar.swift` |
 | Save chart / metrics to Library | `MODULE_CAPABILITY_MAP.md` | `UseCases/SaveActiveChartToLibraryUseCase.swift`; `UseCases/PersistChartArtifactUseCase.swift`; `UseCases/PersistMeasurementDataUseCase.swift`; `Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift` |
-| Pack save / restore | `modules/PACK_RESTORE.md` | `App/State/AnalysisVault.swift`; `Domain/AnalysisPack.swift`; `Workbench/V3/AnalysisPackProviding.swift` |
+| Pack save / restore | `modules/PACK_RESTORE.md` | `App/State/AnalysisVault.swift`; `Shared/Domain/AnalysisPack.swift`; `Workbench/V3/AnalysisPackProviding.swift` |
 
 ## Boundary Rules
 

@@ -7,7 +7,7 @@
 > `AppColumnShell`, `SplitWidthState`, `NativeSplitCoordinator`, and
 > `NSSplitView.setPosition` implementation details below are superseded.
 > Current layout uses `AppWorkspaceShell` and `WorkspaceLayoutState` in
-> `Sources/SpinLabApp/UI/`, with behavioral regression tests in
+> `Sources/SpinLabApp/Shared/UI/`, with behavioral regression tests in
 > `WorkspaceLayoutStateContractTests.swift` and
 > `AppWorkspaceShellContractTests.swift`. Keep this record for the incident
 > reasoning cited by source/tests; do not revive its old APIs.
@@ -23,7 +23,7 @@
 > shared by all three areas. `AppColumnShell`, `SplitWidthState`,
 > `AppNativeSplitView` (two-pane), and `WorkbenchWorkflowSplitView` no longer
 > exist in the tree — they were superseded by `AppWorkspaceShell` /
-> `WorkspaceLayoutState` (`Sources/SpinLabApp/UI/`).
+> `WorkspaceLayoutState` (`Sources/SpinLabApp/Shared/UI/`).
 > The state-contract *principles* recorded below (four-concept model, single
 > writer, commit only on genuine user drag) still hold and were carried
 > forward unchanged into `WorkspaceLayoutState`; only the two-pane-per-area

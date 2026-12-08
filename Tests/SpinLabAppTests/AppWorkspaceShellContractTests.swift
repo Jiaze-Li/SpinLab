@@ -31,7 +31,7 @@ struct AppWorkspaceShellContractTests {
     func noNestedHostingViewForPanes() throws {
         let workspaceUIFiles = ["AppWorkspaceShell.swift", "WorkspaceDivider.swift", "WorkspaceLayoutState.swift"]
         for filename in workspaceUIFiles {
-            let source = try loadSource("Sources/SpinLabApp/UI/\(filename)")
+            let source = try loadSource("Sources/SpinLabApp/Shared/UI/\(filename)")
             #expect(!source.contains("NSHostingView("), "\(filename) must not construct an NSHostingView for pane content")
         }
     }

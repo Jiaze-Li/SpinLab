@@ -64,9 +64,9 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/UseCases/LibraryDestinationSubpath.swift` — root-relative destination subpath computation for archive writes
 - `Sources/SpinLabApp/App/ArchivedRecordResolverService.swift` — resolves archived record paths and validates archive directory integrity
 - `Sources/SpinLabApp/Repositories/DomainRepositories.swift` — AsyncStream-backed repositories for Library drawers and sidecar data
-- `Sources/SpinLabApp/Storage/AtomicFileWriter.swift` — atomic file write utility ensuring no partial writes land on disk
+- `Sources/SpinLabApp/Shared/Core/AtomicFileWriter.swift` — atomic file write utility ensuring no partial writes land on disk
 - `Sources/SpinLabApp/Storage/LibraryArchiveScanService.swift` — registry install, measurements directory management, and managed-path detection
-- `Sources/SpinLabApp/Storage/ContentFingerprintService.swift` — SHA-256 content fingerprint computation for duplicate detection
+- `Sources/SpinLabApp/Shared/Core/ContentFingerprintService.swift` — SHA-256 content fingerprint computation for duplicate detection
 - `Sources/SpinLabApp/Storage/ManagedStorage.swift` — superseded; split into LibraryArchiveScanService, InboxImportFilterService, ContentFingerprintService (14c-c5)
 
 ## Storage v2 shared assets (task 5A)

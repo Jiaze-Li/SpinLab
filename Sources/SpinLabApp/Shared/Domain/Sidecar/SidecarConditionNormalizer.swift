@@ -7,7 +7,7 @@ import Foundation
 /// string exactly as before.
 ///
 /// Deliberately independent from `FilenameRuleSet`'s `+273`/`*1000`/etc. `transform` expressions
-/// (Import/Rules/FilenameRuleSet.swift), which run once at rule-application time to produce the
+/// (Rules/Logic/FilenameRuleSet.swift), which run once at rule-application time to produce the
 /// standardized string this normalizer later reads (e.g. "25C" -> "298K"). By the time a
 /// condition value reaches Sidecar storage it already carries its `standardUnit` suffix (`K` for
 /// temperature, `T` for field, `mA` for current) — so in practice this normalizer's Celsius/

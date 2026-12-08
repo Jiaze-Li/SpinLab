@@ -187,4 +187,4 @@ Save-to-Library is chart-only for IV: the shared active-chart export path persis
 - `Sources/SpinLabApp/App/State/WorkbenchFeatureStore.swift` - workflow registration, routing, and shared search/plot ownership for IV
 - `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
 - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
-- `Sources/SpinLabApp/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls
+- `Sources/SpinLabApp/Shared/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls

@@ -110,13 +110,13 @@ fi
 # ─── helpers: candidate region / layer hints ─────────────────────────────────
 get_region() {
     local path="$1"
-    if   echo "$path" | grep -qE 'SpinLabApp/Import/Rules/|SpinLabApp/Features/RulesPanel/'; then
-        echo "inbox (rules authoring)"
+    if   echo "$path" | grep -qE 'SpinLabApp/Rules/'; then
+        echo "rules"
     elif echo "$path" | grep -qE 'SpinLabApp/Import/|SpinLabApp/Features/Inbox/'; then
         echo "inbox"
     elif echo "$path" | grep -qE 'SpinLabApp/Library/|SpinLabApp/Features/Library/'; then
         echo "library"
-    elif echo "$path" | grep -qE 'SpinLabApp/Features/Workbench/|SpinLabApp/Workflow/|SpinLabApp/UseCases/|SpinLabApp/Workbench/'; then
+    elif echo "$path" | grep -qE 'SpinLabApp/Features/Workbench/|SpinLabApp/UseCases/|SpinLabApp/Workbench/'; then
         echo "workbench"
     else
         echo "cross-cutting (check manually)"

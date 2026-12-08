@@ -198,7 +198,7 @@ struct PublishFeatureStoreTests {
     @Test("PublishFeatureStore has no #filePath repo-root inference and computes a bundle fingerprint")
     func noSourcePathInferenceAndFingerprint() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let storeSource = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Features/Publish/PublishFeatureStore.swift"), encoding: .utf8)
+        let storeSource = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Publish/PublishFeatureStore.swift"), encoding: .utf8)
         #expect(!storeSource.contains("#filePath"))
         let store = PublishFeatureStore(publishRootURL: root)
         #expect(store.bundleFingerprint != "unavailable")

@@ -13,7 +13,7 @@
 
 | Semantic item | Current behavior | Trace |
 |---|---|---|
-| Workflow match token | Workflow config matches token `AHE`; runtime workflow ID is `ahe`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Workflow/WorkflowDefinitionStore.swift` |
+| Workflow match token | Workflow config matches token `AHE`; runtime workflow ID is `ahe`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Rules/Logic/WorkflowDefinitionStore.swift` |
 | Search aliases | Search aliases are `ahe` and `a`; `anomaloushall` participates in canonicalization but not search token aliases. | `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
 | Extra search slots | None. AHE uses the common Workbench search only. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceView.swift` |
 | Result mirror | AHE keeps `cachedSearchResults` as the workflow-local mirror for selection denominator, pack state, title context, and legacy restore fallback. This is common bridge behavior, not an AHE-only search module. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift`; `docs/architecture/workbench/modules/MEASUREMENT_SEARCH.md` |
@@ -42,7 +42,7 @@ The AHE Input Adapter converts raw PPMS `.dat` files into the `AHEIngestionResul
 | Semantic item | Current behavior | Trace |
 |---|---|---|
 | Accepted file formats | PPMS `.dat` files in two variants: `[Header]` / `[Data]` followed by `Comment,...` column header, or files starting directly with `Comment,...`. | `Sources/SpinLabApp/UseCases/PPMSDATLoader.swift`; `Tests/SpinLabAppTests/V321AHEIngestionAxisDetectionTests.swift` |
-| Parser entry point | `IngestAHESelectionsUseCase` loads each file with the shared `PPMSDATLoader().load(fileURL:)`, which returns a `LoadedMeasurement`. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/UseCases/PPMSDATLoader.swift`; `Sources/SpinLabApp/Domain/Measurement/LoadedMeasurement.swift` |
+| Parser entry point | `IngestAHESelectionsUseCase` loads each file with the shared `PPMSDATLoader().load(fileURL:)`, which returns a `LoadedMeasurement`. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/UseCases/PPMSDATLoader.swift`; `Sources/SpinLabApp/Shared/Domain/Measurement/LoadedMeasurement.swift` |
 | Field column mapping | Fixed semantic x is `H (T)`, resolved from raw `Magnetic Field (Oe)` and converted by `× 1e-4`. Fixed semantic y is `R_H (Ω)`, but no raw `R_H (Ω)` column is required; ingestion resolves it per selected channel to `Bridge N Resistance (Ohms)` or active `Bridge N Resistivity...`. | `Sources/SpinLabApp/UseCases/AHEAxisDetector.swift`; `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Tests/SpinLabAppTests/V321AHEIngestionAxisDetectionTests.swift` |
 | Bridge/channel mapping | `AHEPlotSelectionItem.channel.bridgeIndex` selects Bridge 1/2/3. The selected bridge determines the internal y data column for semantic `R_H (Ω)`. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/Workbench/V3/AHEIngestionContracts.swift` |
 | Unit conversion | Magnetic field defaults to tesla display by converting Oe to T. Resistivity fallback is not converted; the warning says no unit conversion was applied. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift` |

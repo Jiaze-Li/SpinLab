@@ -55,7 +55,7 @@ The sections below document the current boundary contracts for each module and m
 - `Sources/SpinLabApp/App/State/WorkbenchFeatureStore.swift` - IV registration and shared Workbench state facade wiring
 - `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
 - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
-- `Sources/SpinLabApp/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls
+- `Sources/SpinLabApp/Shared/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls
 
 ## Module Inventory and Boundary Authority
 
@@ -79,7 +79,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift`
   - `Sources/SpinLabApp/App/State/WorkbenchSearchSnapshot.swift`
   - `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift`
-  - `Sources/SpinLabApp/Domain/WorkflowSearchModels.swift`
+  - `Sources/SpinLabApp/Shared/Domain/WorkflowSearchModels.swift`
   - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift`
   - `Sources/SpinLabApp/Features/Workbench/WorkflowHitRow.swift`
   - workflow-local mirror fields in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore.swift`
@@ -211,7 +211,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Exit condition: pack load/save orchestration, `activePackID`, vault access, and every restore write are centralized behind the explicit restore contract, while workflow Assemblies provide only workflow-specific pack config/result semantics and restore metadata.
 - Current implementation files:
   - `Sources/SpinLabApp/App/State/AnalysisVault.swift`
-  - `Sources/SpinLabApp/Domain/AnalysisPack.swift`
+  - `Sources/SpinLabApp/Shared/Domain/AnalysisPack.swift`
   - `Sources/SpinLabApp/Workbench/V3/AnalysisPackProviding.swift`
   - `Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift`
   - `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift`

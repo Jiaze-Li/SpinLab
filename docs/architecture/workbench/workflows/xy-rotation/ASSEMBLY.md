@@ -13,7 +13,7 @@
 
 | Semantic item | Current behavior | Trace |
 |---|---|---|
-| Workflow match token | Workflow config matches token `xy`; configured condition fields are `device`, `temperature`, `field`, and `shift`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Workflow/WorkflowDefinitionStore.swift` |
+| Workflow match token | Workflow config matches token `xy`; configured condition fields are `device`, `temperature`, `field`, and `shift`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Rules/Logic/WorkflowDefinitionStore.swift` |
 | Search aliases | XY is not a case in `WorkflowID`; search still tokenizes workflow ID/display name and sidecar conditions, so `xy` and `XY Rotation` are searchable through common tokenization rather than a dedicated alias enum. | `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
 | Extra search slots | None. XY uses the common Workbench search only. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift` |
 | Result routing/cache | The workflow-local `cachedSearchResults` mirror supports selection denominator, pack restore, title context, and legacy fallback. This is the common search bridge, not XY-specific search logic. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift`; `docs/architecture/workbench/modules/MEASUREMENT_SEARCH.md` |

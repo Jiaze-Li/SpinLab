@@ -332,8 +332,8 @@ docs/architecture/workbench/modules/
 
 ### File index
 
-- `Sources/SpinLabApp/Domain/SampleWorkTracker/SampleWorkSummary.swift` — defines SampleWorkSummary and WorkflowWorkSummary read-model structs
-- `Sources/SpinLabApp/Domain/SampleWorkTracker/SampleWorkStatus.swift` — defines SampleWorkStatus enum and derives status from file counts
+- `Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/SampleWorkSummary.swift` — defines SampleWorkSummary and WorkflowWorkSummary read-model structs
+- `Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/SampleWorkStatus.swift` — defines SampleWorkStatus enum and derives status from file counts
 - `Sources/SpinLabApp/UseCases/BuildSampleWorkSummariesUseCase.swift` — groups search hits by sample, loads plot indices, and derives per-cell status
 - `Sources/SpinLabApp/App/State/WorkbenchSampleWorkTrackerRuntime.swift` — holds summaries, refresh state, and error; delegates derivation to BuildSampleWorkSummariesUseCase
 - `Sources/SpinLabApp/Features/Workbench/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states

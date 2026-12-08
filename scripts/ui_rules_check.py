@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UI rules guard (specs/04_UI_RULES.md): ratchet on spacing literals, small text, and CJK UI strings.
 
-Scans Sources/SpinLabApp/Features/**/*.swift (and LibraryResultService.swift when scanning the real repo) for
+Scans the UI directories of Sources/SpinLabApp listed in UI_SCOPE (plus LibraryResultService.swift) for
   numeric-spacing   numeric literals in .padding(N), .padding(.edge, N) and spacing: N (0 is allowed)
   small-text        .font(.caption), .font(.caption2), .font(.footnote), .font(.subheadline)
   cjk-ui-literal    string literals containing CJK characters in UI views / user-facing error descriptions
@@ -58,13 +58,21 @@ def scan_file(path):
     return {r: n for r, n in per_rule.items() if n}
 
 
-def scan(root, extra_files=()):
+# UI directories scanned in the real repository, relative to Sources/SpinLabApp. Each region's
+# UI directory is scanned as a whole, so new UI files are covered automatically. Baseline keys are
+# paths relative to Sources/SpinLabApp.
+UI_SCOPE = ("Features/", "Rules/UI/", "Publish/")
+
+
+def scan(root, extra_files=(), scope=None):
     counts = {}
     for dirpath, _, files in os.walk(root):
         for name in files:
             if not name.endswith(".swift"):
                 continue
             path = os.path.join(dirpath, name)
+            if scope is not None and not os.path.relpath(path, root).startswith(scope):
+                continue
             per_rule = scan_file(path)
             if per_rule:
                 counts[os.path.relpath(path, root)] = per_rule
@@ -79,7 +87,7 @@ def scan(root, extra_files=()):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     repo = os.path.dirname(here)
-    default_root = os.path.join(repo, "Sources/SpinLabApp/Features")
+    default_root = os.path.join(repo, "Sources/SpinLabApp")
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=default_root)
     ap.add_argument("--baseline", default=os.path.join(here, "ui_rules_baseline.json"))
@@ -90,14 +98,19 @@ def main():
         print(f"tool error: {args.root} is not a directory", file=sys.stderr)
         return 2
 
-    extra_files = []
+    extra_files, scope = [], None
     if os.path.abspath(args.root) == os.path.abspath(default_root):
+        scope = UI_SCOPE
         extra_files.append((
-            "../Library/LibraryResultService.swift",
+            "Library/LibraryResultService.swift",
             os.path.join(repo, "Sources/SpinLabApp/Library/LibraryResultService.swift"),
         ))
+        missing = [d for d in UI_SCOPE if not os.path.isdir(os.path.join(args.root, d))]
+        if missing:
+            print(f"tool error: UI_SCOPE directories missing: {missing}", file=sys.stderr)
+            return 2
 
-    current = scan(args.root, extra_files)
+    current = scan(args.root, extra_files, scope)
     if args.update_baseline:
         with open(args.baseline, "w", encoding="utf-8") as fh:
             json.dump(current, fh, indent=2, sort_keys=True, ensure_ascii=False)

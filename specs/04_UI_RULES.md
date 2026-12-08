@@ -19,7 +19,7 @@ Concrete values for any rule live only in the token files named below (and the S
 
 ## Enforcement
 
-- `scripts/check_ui_rules.sh` (CI: UI Rules Guard) rejects new numeric spacing literals, `.caption`/`.caption2`/`.footnote`/`.subheadline` fonts, new hardcoded CJK UI literals (`cjk-ui-literal`), and new non-standard disclosure headers (`disclosure-group`: direct `DisclosureGroup(...)` calls or manual `chevron.down`/`chevron.right` toggles instead of `CollapsibleSectionHeader`) in `Sources/SpinLabApp/Features` (plus `Sources/SpinLabApp/Library/LibraryResultService.swift`). Existing occurrences are recorded in a per-file baseline (`scripts/ui_rules_baseline.json`) that may only shrink.
+- `scripts/check_ui_rules.sh` (CI: UI Rules Guard) rejects new numeric spacing literals, `.caption`/`.caption2`/`.footnote`/`.subheadline` fonts, new hardcoded CJK UI literals (`cjk-ui-literal`), and new non-standard disclosure headers (`disclosure-group`: direct `DisclosureGroup(...)` calls or manual `chevron.down`/`chevron.right` toggles instead of `CollapsibleSectionHeader`) in the UI directories listed in `UI_SCOPE` of `scripts/ui_rules_check.py` (plus `Sources/SpinLabApp/Library/LibraryResultService.swift`). Existing occurrences are recorded in a per-file baseline (`scripts/ui_rules_baseline.json`) that may only shrink.
 - Not yet machine-checked: semantic text contrast and sheet/narrow-pane geometry; these rely on layout tests, real-window checks, and review.
 
 ## Font Readability (v5.5.0+)
@@ -71,7 +71,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 ## Font Scale (v5.5.0+)
 
-- `[HARD][must]` Structural heading fonts must use `AppFontScale` constants (defined in `UI/AppFontScale.swift`), never inline font literals.
+- `[HARD][must]` Structural heading fonts must use `AppFontScale` constants (defined in `Shared/UI/AppFontScale.swift`), never inline font literals.
 - Three-level hierarchy:
   - `sectionTitle` = `.title2.bold()` — top-level area titles
   - `sectionHeader` = `.title3.weight(.semibold)` — collapsible section headers
@@ -81,7 +81,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 ## Spacing Scale (v5.5.0+)
 
-- `[HARD][must]` All new layout spacing must use `AppSpacing` constants (defined in `UI/AppSpacing.swift`), never bare numeric literals.
+- `[HARD][must]` All new layout spacing must use `AppSpacing` constants (defined in `Shared/UI/AppSpacing.swift`), never bare numeric literals.
 - Seven-level scale:
   - `xxs` = 2 — tight inline elements
   - `xs` = 4 — compact groups, small padding
@@ -106,7 +106,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 ## Disclosure Sections (v5.5.0+)
 
-- `[HARD][must]` All collapsible section headers must use `CollapsibleSectionHeader` component (defined in `UI/CollapsibleSectionHeader.swift`).
+- `[HARD][must]` All collapsible section headers must use `CollapsibleSectionHeader` component (defined in `Shared/UI/CollapsibleSectionHeader.swift`).
 - Full-width hit area on header row, not just chevron (enforced by component's `.contentShape(Rectangle())`).
 - Collapsed visual state must match persisted state.
 - Do not create new manual chevron+HStack implementations.
@@ -129,7 +129,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 ## Sheets and Dialogs
 
-- `[HARD][must]` New and changed form sheets use `AdaptiveSheet` (`UI/AdaptiveSheet.swift`), which implements the sizing and pinned-action rules below; do not hand-roll sheet height or scroll logic. Exceptions: native `alert` / `confirmationDialog`, and browser-style sheets whose content is a list or tree. A small fixed-content confirmation dialog may keep its own layout while it fits the screen. When the screen cannot fit even the title and actions, the action buttons win over the middle area.
+- `[HARD][must]` New and changed form sheets use `AdaptiveSheet` (`Shared/UI/AdaptiveSheet.swift`), which implements the sizing and pinned-action rules below; do not hand-roll sheet height or scroll logic. Exceptions: native `alert` / `confirmationDialog`, and browser-style sheets whose content is a list or tree. A small fixed-content confirmation dialog may keep its own layout while it fits the screen. When the screen cannot fit even the title and actions, the action buttons win over the middle area.
 - `[HARD][must]` A sheet or dialog sizes to its content: set a minimum width only; never a fixed height, and no visible scroll bar or scrollable overflow for a short form. Dialog padding uses `AppSpacing.xxl`; label columns align to the widest label (use `Grid`).
 - `[HARD][must]` **Long forms.** "Sizes to its content" holds only while the content fits the screen. A form taller than the available screen height keeps its title bar and its action buttons (Cancel / confirm) pinned and always visible, and only the middle scrolls; the middle's height is its natural height capped to the screen's visible height minus the pinned bars and a margin. An action button must never be pushed off-screen or under the Dock.
 - `[HARD][must]` **Information density on wide sheets.** A sheet wide enough for two label+control pairs puts two pairs on one line instead of one field per row; label and control columns keep identical edges across rows (VC-9). Wide, long single-field rows are used only for genuinely long input (notes, paths). Density never outranks VC-4/VC-7: when width is short the pairs wrap back to one per line.
@@ -161,13 +161,13 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 | Component | Location | Purpose |
 |---|---|---|
-| `AppWorkspaceShell` | `UI/AppWorkspaceShell.swift` | Two-column workspace shell |
-| `CollapsibleSectionHeader` | `UI/CollapsibleSectionHeader.swift` | Unified collapsible header |
-| `AdaptiveSheet` | `UI/AdaptiveSheet.swift` | Sheet layout: pinned header and actions, middle sized to content and capped to the window's screen |
-| `AppFontScale` | `UI/AppFontScale.swift` | Heading font constants |
-| `AppSpacing` | `UI/AppSpacing.swift` | Spacing scale constants |
-| `FlowLayout` | `UI/FlowLayout.swift` | Flow/wrap layout for tag chips |
-| `MetadataViews` | `UI/MetadataViews.swift` | MetadataValueRow, EditableMetadataField, WrappingValueText |
-| `HoverPopoverModifier` | `UI/HoverPopoverModifier.swift` | Standardized hover popover |
-| `WorkbenchUIStyle` | `UI/WorkbenchUIStyle.swift` | Control text-role/colour tokens; composes `AppFontScale` + `AppSpacing`, must obey the rules above |
+| `AppWorkspaceShell` | `Shared/UI/AppWorkspaceShell.swift` | Two-column workspace shell |
+| `CollapsibleSectionHeader` | `Shared/UI/CollapsibleSectionHeader.swift` | Unified collapsible header |
+| `AdaptiveSheet` | `Shared/UI/AdaptiveSheet.swift` | Sheet layout: pinned header and actions, middle sized to content and capped to the window's screen |
+| `AppFontScale` | `Shared/UI/AppFontScale.swift` | Heading font constants |
+| `AppSpacing` | `Shared/UI/AppSpacing.swift` | Spacing scale constants |
+| `FlowLayout` | `Shared/UI/FlowLayout.swift` | Flow/wrap layout for tag chips |
+| `MetadataViews` | `Shared/UI/MetadataViews.swift` | MetadataValueRow, EditableMetadataField, WrappingValueText |
+| `HoverPopoverModifier` | `Shared/UI/HoverPopoverModifier.swift` | Standardized hover popover |
+| `WorkbenchUIStyle` | `Shared/UI/WorkbenchUIStyle.swift` | Control text-role/colour tokens; composes `AppFontScale` + `AppSpacing`, must obey the rules above |
 | `WorkbenchControlMetrics`, `WorkbenchInputWidth` | `ControlsSurface/WorkbenchControlLayout.swift` | Control sizing and spacing-relation tokens (VC-4, VC-6) |
