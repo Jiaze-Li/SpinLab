@@ -43,31 +43,31 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 
 ## Code Map
 
-- `Sources/SpinLabApp/Library/LibraryStore.swift` — owns library filesystem persistence and node caches
-- `Sources/SpinLabApp/Library/LibraryStore+RootAndIndex.swift` — maintains root verification and index rebuild persistence
-- `Sources/SpinLabApp/Library/LibraryStore+Drawers.swift` — writes and removes batch and sample drawer files
-- `Sources/SpinLabApp/Library/LibraryStore+MeasurementSets.swift` — persists per-sample measurement set selections
-- `Sources/SpinLabApp/Library/LibraryStore+Backup.swift` — mirrors library root contents into backup storage
-- `Sources/SpinLabApp/Library/LibraryStore+ChangeLogs.swift` — records append-only sample and batch edit logs
-- `Sources/SpinLabApp/Library/LibraryStore+RegistryLogs.swift` — proxies registry manual and metadata log persistence
-- `Sources/SpinLabApp/Library/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
-- `Sources/SpinLabApp/Library/LibrarySyncService.swift` — filesystem scan and app-state sync (one-way: filesystem→state)
-- `Sources/SpinLabApp/Library/LibrarySettingsStore.swift` — Library Root path and user preferences persistence
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+Settings.swift` — library root/backup path updates, verification, and backup sync coordination
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+PreviewSync.swift` — sync review preparation, incremental refresh, drawer mutation commits, and file sync orchestration
-- `Sources/SpinLabApp/Library/LibraryLogger.swift` — audit log append writer (Library Root + App Support)
+- `Sources/SpinLabApp/Library/Storage/LibraryStore.swift` — owns library filesystem persistence and node caches
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+RootAndIndex.swift` — maintains root verification and index rebuild persistence
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+Drawers.swift` — writes and removes batch and sample drawer files
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+MeasurementSets.swift` — persists per-sample measurement set selections
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+Backup.swift` — mirrors library root contents into backup storage
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — records append-only sample and batch edit logs
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+RegistryLogs.swift` — proxies registry manual and metadata log persistence
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
+- `Sources/SpinLabApp/Library/Logic/LibrarySyncService.swift` — filesystem scan and app-state sync (one-way: filesystem→state)
+- `Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift` — Library Root path and user preferences persistence
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Settings.swift` — library root/backup path updates, verification, and backup sync coordination
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+PreviewSync.swift` — sync review preparation, incremental refresh, drawer mutation commits, and file sync orchestration
+- `Sources/SpinLabApp/Library/Logic/LibraryLogger.swift` — audit log append writer (Library Root + App Support)
 - `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Tier 2 Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, AppliedMeasurement, LibraryWarning, change log types)
-- `Sources/SpinLabApp/Library/LibraryModels.swift` — Tier 3 Library UI projections (LibraryPreview, LibraryDiff, LibraryRefreshReview, edit drafts, log entry display types)
-- `Sources/SpinLabApp/Library/LibrarySort.swift` — sort key and direction logic for measurement list
-- `Sources/SpinLabApp/Library/LibraryWriteTransaction.swift` — sole write interface for paired file + sidecar archive operations
-- `Sources/SpinLabApp/App/LibraryDiskCleanupService.swift` — artifact directory cleanup on measurement deletion
-- `Sources/SpinLabApp/UseCases/LibraryDestinationSubpath.swift` — root-relative destination subpath computation for archive writes
+- `Sources/SpinLabApp/Library/Logic/LibraryModels.swift` — Tier 3 Library UI projections (LibraryPreview, LibraryDiff, LibraryRefreshReview, edit drafts, log entry display types)
+- `Sources/SpinLabApp/Library/Logic/LibrarySort.swift` — sort key and direction logic for measurement list
+- `Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift` — sole write interface for paired file + sidecar archive operations
+- `Sources/SpinLabApp/Library/State/LibraryDiskCleanupService.swift` — artifact directory cleanup on measurement deletion
+- `Sources/SpinLabApp/Library/Storage/LibraryDestinationSubpath.swift` — root-relative destination subpath computation for archive writes
 - `Sources/SpinLabApp/Inbox/State/ArchivedRecordResolverService.swift` — resolves archived record paths and validates archive directory integrity
-- `Sources/SpinLabApp/Repositories/DomainRepositories.swift` — AsyncStream-backed repositories for Library drawers and sidecar data
+- `Sources/SpinLabApp/Library/Storage/DomainRepositories.swift` — AsyncStream-backed repositories for Library drawers and sidecar data
 - `Sources/SpinLabApp/Shared/Core/AtomicFileWriter.swift` — atomic file write utility ensuring no partial writes land on disk
-- `Sources/SpinLabApp/Storage/LibraryArchiveScanService.swift` — registry install, measurements directory management, and managed-path detection
+- `Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift` — registry install, measurements directory management, and managed-path detection
 - `Sources/SpinLabApp/Shared/Core/ContentFingerprintService.swift` — SHA-256 content fingerprint computation for duplicate detection
-- `Sources/SpinLabApp/Storage/ManagedStorage.swift` — superseded; split into LibraryArchiveScanService, InboxImportFilterService, ContentFingerprintService (14c-c5)
+- `Sources/SpinLabApp/Library/Storage/ManagedStorage.swift` — superseded; split into LibraryArchiveScanService, InboxImportFilterService, ContentFingerprintService (14c-c5)
 
 ## Storage v2 shared assets (task 5A)
 

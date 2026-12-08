@@ -347,7 +347,7 @@ UI, and the Web exporter against these observations and the invariants in
 
 `LibraryRegistryParser.parse` reads one `metadata` dictionary per registry
 row and assigns the *same* dictionary both to the row's `LibraryBatch`
-(`Sources/SpinLabApp/Library/LibraryRegistryParser.swift:173-192`) and to
+(`Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift:173-192`) and to
 every `LibrarySample` derived from that row's substrate cell
 (`LibraryRegistryParser.swift:203-218`, `sample.metadata = metadata`). Today
 there is no structural separation between "this is a growth-level field
@@ -362,8 +362,8 @@ Sample-level edit path from diverging a copy from its Batch's copy).
 `RegistryFacade`, `RegistryCoordinator`, and `SpinLabAppState` all name the
 Registry load/reload operations `loadSampleRegistry` /
 `reloadSampleRegistry` / `canReloadSampleRegistry`
-(`Sources/SpinLabApp/App/RegistryFacade.swift`,
-`Sources/SpinLabApp/App/RegistryCoordinator.swift`), while each Registry row
+(`Sources/SpinLabApp/Library/State/RegistryFacade.swift`,
+`Sources/SpinLabApp/Library/State/RegistryCoordinator.swift`), while each Registry row
 is parsed as one Batch that may fan out into multiple Samples
 (`LibraryRegistryParser.swift:147-226`). The naming conflates "the registry
 of batches, which happens to expand into samples" with "a registry of
@@ -395,7 +395,7 @@ alone. In the current implementation this is true of the *Registry parse*
 path (`LibraryRegistryParser.parse`), but `LibraryStore` also rebuilds
 `LibraryIndex` from on-disk `batch.json`/sample JSON files under
 `samples/**` via `buildIndexFromFilesystem`
-(`Sources/SpinLabApp/Library/LibraryStore+RootAndIndex.swift:66-106`), which
+(`Sources/SpinLabApp/Library/Storage/LibraryStore+RootAndIndex.swift:66-106`), which
 does not touch the Registry XLSX at all. This means the persisted
 `LibraryIndex` is not purely a live Registry projection today — the
 on-disk per-batch/per-sample JSON is itself a second, filesystem-resident
@@ -413,7 +413,7 @@ intentional (a durability cache) or an unmanaged second source.
 not treat "corrupt" the same as "missing": a corrupt `measurement_data.json`
 or `results_index.json` throws rather than silently regenerating an empty
 store, specifically to avoid data loss
-(`Sources/SpinLabApp/Library/LibraryMeasurementDataStore.swift:29-41`,
+(`Sources/SpinLabApp/Library/Storage/LibraryMeasurementDataStore.swift:29-41`,
 `LibraryChartIndexStore.swift` doc comments). This is correct
 data-loss-avoidance behavior, but it also means these sidecars are not
 "rebuildable indices" in the same sense as `LibraryIndex`/

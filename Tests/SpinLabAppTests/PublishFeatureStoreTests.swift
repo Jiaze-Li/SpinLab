@@ -240,10 +240,10 @@ struct PublishFeatureStoreTests {
     func libraryHasNoPublish() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let files = [
-            "Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift",
-            "Sources/SpinLabApp/Features/Library/LibraryViewModel.swift",
-            "Sources/SpinLabApp/App/State/LibraryFeatureStore.swift",
-            "Sources/SpinLabApp/App/State/LibraryFeatureStore+Facade.swift",
+            "Sources/SpinLabApp/Library/UI/LibraryPrimaryView.swift",
+            "Sources/SpinLabApp/Library/UI/LibraryViewModel.swift",
+            "Sources/SpinLabApp/Library/State/LibraryFeatureStore.swift",
+            "Sources/SpinLabApp/Library/State/LibraryFeatureStore+Facade.swift",
         ]
         for file in files {
             let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)

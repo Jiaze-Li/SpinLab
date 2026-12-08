@@ -2,7 +2,7 @@
 
 Verifies field parity across:
 1. `Sources/SpinLabApp/config/new_sample_form_schema.json`
-2. `Sources/SpinLabApp/Library/NewSampleFields.swift`
+2. `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift`
 3. `Resources/WebLibraryTemplate/new-sample.js`
 4. `Resources/WebLibraryTemplate/` note API usage (`GET/PUT /api/note`)
 5. `docs/phone_writeback_contract.md`

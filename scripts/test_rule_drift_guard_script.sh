@@ -158,6 +158,14 @@ git add Sources/SpinLabApp/Inbox/Logic/Parse/FilenameRuleParser.swift && git com
 assert_case "inbox routing logic change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 
+# 6e. Registry lookup rule book (moved to Library/Registry/ in B3) -> triggers
+git checkout -q -b feat/registry-lookup-change "$BASE_SHA"
+mkdir -p Sources/SpinLabApp/Library/Registry
+echo "// lookup" > Sources/SpinLabApp/Library/Registry/RegistryLookupRuleBook.swift
+git add Sources/SpinLabApp/Library/Registry/RegistryLookupRuleBook.swift && git commit -q -m "update registry lookup rules"
+assert_case "registry lookup rule book change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
+  env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
+
 # 7. Rule file deletion -> triggers
 git checkout -q -b feat/rule-delete "$BASE_SHA"
 git rm -q Sources/SpinLabApp/config/workflow.json

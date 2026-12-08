@@ -95,25 +95,25 @@ four passes against the contract's invariants and the finding taxonomy in
 
 **Scope covered** (files actually read, not assumed from names):
 
-- `Sources/SpinLabApp/Library/LibraryRegistryParser.swift`
-- `Sources/SpinLabApp/Library/LibraryStore+RootAndIndex.swift`,
+- `Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift`
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+RootAndIndex.swift`,
   `LibraryStore+PathsAndCache.swift`, `LibraryStore+Drawers.swift`,
   `LibraryStore+ChangeLogs.swift`, `LibraryStore+MeasurementSets.swift`,
   `LibraryStore+SidecarEnumeration.swift`
 - `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift`
-- `Sources/SpinLabApp/Library/LibraryArtifactLayout.swift`,
+- `Sources/SpinLabApp/Library/Storage/LibraryArtifactLayout.swift`,
   `LibraryPathResolver.swift`
-- `Sources/SpinLabApp/Library/LibraryMeasurementDataStore.swift`,
+- `Sources/SpinLabApp/Library/Storage/LibraryMeasurementDataStore.swift`,
   `LibraryChartIndexStore.swift`
-- `Sources/SpinLabApp/Library/LibrarySampleEditService.swift`,
+- `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift`,
   `LibraryRegistrySyncService.swift`, `LibraryXLSXSyncService.swift`,
   `LibraryDiffEngine.swift`
-- `Sources/SpinLabApp/Registry/SampleRegistry.swift`,
+- `Sources/SpinLabApp/Library/Registry/SampleRegistry.swift`,
   `RegistryLookupRuleBook.swift`
-- `Sources/SpinLabApp/App/RegistryFacade.swift`,
+- `Sources/SpinLabApp/Library/State/RegistryFacade.swift`,
   `RegistryCoordinator.swift`, `SpinLabAppState+RoutingPresentation.swift`,
   `SpinLabAppState+LibraryCoordination.swift`
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+SampleEdit.swift`,
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+SampleEdit.swift`,
   `LibraryFeatureStore+PreviewSync.swift`
 - `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift`,
   `FileRoutingRuleBook.swift`, `FileRoutingSemanticRules` (since removed),
@@ -128,7 +128,7 @@ four passes against the contract's invariants and the finding taxonomy in
   `migrations/0001_sample_notes.sql`, `functions/api/note.js`,
   `Resources/WebLibraryTemplate/app.js`
 - `Sources/SpinLabApp/App/RootSplitView.swift`,
-  `Sources/SpinLabApp/App/LibraryMutationService.swift`,
+  `Sources/SpinLabApp/Library/State/LibraryMutationService.swift`,
   `Sources/SpinLabApp/Inbox/State/ApplyCoordinator.swift`,
   `Sources/SpinLabApp/App/SpinLabDataActor.swift`
 
@@ -211,7 +211,7 @@ between these two paths no longer exists at HEAD — a rule authored as
 `equals: "O"` now resolves identically regardless of which import path
 invokes it.
 
-`SampleRegistry` (`Registry/SampleRegistry.swift`) is **not** part of the
+`SampleRegistry` (`Library/Registry/SampleRegistry.swift`) is **not** part of the
 canonical-identity system at all — see F6 (§9) — it is a separate,
 batch-row-keyed lookup used only for Inbox filename routing, despite its
 "sampleID"-shaped API.

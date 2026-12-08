@@ -38,15 +38,15 @@ Start with `V220LibraryDiffEngineTests.swift`.
 
 ## Code Map
 
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+SampleEdit.swift` — FeatureStore edit surface: initiates, validates, and applies sample edits
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+Logs.swift` — FeatureStore edit history log for the UI audit panel
-- `Sources/SpinLabApp/Library/LibrarySampleEditService.swift` — edit transaction execution; enforces display name protection
-- `Sources/SpinLabApp/Library/LibraryRegistryParser.swift` — parses XLSX registry file into diff-engine input
-- `Sources/SpinLabApp/Library/LibraryDiffEngine.swift` — computes delta between XLSX registry state and Library drawer state
-- `Sources/SpinLabApp/Library/LibraryXLSXSyncService.swift` — atomic XLSX→Library sync with rollback
-- `Sources/SpinLabApp/Library/LibraryRegistrySyncService.swift` — registry XLSX write-back for edited samples; metadata + numeric log dispatch
-- `Sources/SpinLabApp/App/LibraryMutationService.swift` — cross-layer coordinator for metadata edit and registry sync operations
-- `Sources/SpinLabApp/UseCases/SaveLibrarySampleEditsUseCase.swift` — validates and persists sample edit batch atomically
-- `Sources/SpinLabApp/Library/LibraryResultService.swift` — single write authority for the Result Definition Catalog (`_spinlab/result_definitions.json`) and Sample `results` in `sample.json`; `LibraryStore.updateSample`/`createDrawer` always carry disk `results` forward, so Registry Apply and metadata edits never change them
-- `Sources/SpinLabApp/Features/Library/SampleResultsSection.swift` — Sample detail Results rows (empty slots, confirm/overwrite/clear)
-- `Sources/SpinLabApp/Features/Library/ResultDefinitionManagerView.swift` — Library Result Manager (create/edit/delete Definitions), shown in the Library Overview (`LibraryManagementDetailView`)
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+SampleEdit.swift` — FeatureStore edit surface: initiates, validates, and applies sample edits
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Logs.swift` — FeatureStore edit history log for the UI audit panel
+- `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift` — edit transaction execution; enforces display name protection
+- `Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift` — parses XLSX registry file into diff-engine input
+- `Sources/SpinLabApp/Library/Logic/LibraryDiffEngine.swift` — computes delta between XLSX registry state and Library drawer state
+- `Sources/SpinLabApp/Library/Logic/LibraryXLSXSyncService.swift` — atomic XLSX→Library sync with rollback
+- `Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift` — registry XLSX write-back for edited samples; metadata + numeric log dispatch
+- `Sources/SpinLabApp/Library/State/LibraryMutationService.swift` — cross-layer coordinator for metadata edit and registry sync operations
+- `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — validates and persists sample edit batch atomically
+- `Sources/SpinLabApp/Library/Logic/LibraryResultService.swift` — single write authority for the Result Definition Catalog (`_spinlab/result_definitions.json`) and Sample `results` in `sample.json`; `LibraryStore.updateSample`/`createDrawer` always carry disk `results` forward, so Registry Apply and metadata edits never change them
+- `Sources/SpinLabApp/Library/UI/SampleResultsSection.swift` — Sample detail Results rows (empty slots, confirm/overwrite/clear)
+- `Sources/SpinLabApp/Library/UI/ResultDefinitionManagerView.swift` — Library Result Manager (create/edit/delete Definitions), shown in the Library Overview (`LibraryManagementDetailView`)

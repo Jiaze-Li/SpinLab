@@ -199,12 +199,12 @@ struct NativeSampleUITests {
 
     @Test("Verify New Sample entry points and sheet accessibility identifiers")
     func verifyUIEntryPointsAndIdentifiers() throws {
-        let primarySource = try source("Sources/SpinLabApp/Features/Library/LibrarySampleWorkspacePrimaryView.swift")
+        let primarySource = try source("Sources/SpinLabApp/Library/UI/LibrarySampleWorkspacePrimaryView.swift")
         #expect(primarySource.contains("SampleWorkspace.NewSampleButton"))
         #expect(primarySource.contains("SampleWorkspace.EmptyStateCreateButton"))
         #expect(primarySource.contains("CreateNativeSampleSheetView("))
 
-        let managementSource = try source("Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift")
+        let managementSource = try source("Sources/SpinLabApp/Library/UI/LibraryPrimaryView.swift")
         #expect(managementSource.contains("Library.NewSampleButton"))
         #expect(managementSource.contains("CreateNativeSampleSheetView("))
     }

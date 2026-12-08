@@ -88,7 +88,7 @@ is_guard_target() {
     Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift|\
     Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift|\
     Sources/SpinLabApp/Rules/*|\
-    Sources/SpinLabApp/Registry/RegistryLookupRuleBook.swift|\
+    Sources/SpinLabApp/Library/Registry/RegistryLookupRuleBook.swift|\
     Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift|\
     scripts/test_rule_drift_guard.sh|\
     scripts/test_rule_drift_guard_script.sh|\

@@ -159,22 +159,30 @@ struct Phase2bLibrarySidecarGatewayTests {
 
     // MARK: - Architecture guard: no non-Library production code decodes *.spinlab.json directly
 
-    @Test("No production code outside Library/ decodes SpinLabFileSidecar directly")
+    // Library UI, interaction state, Registry and Obsidian code sit under Library/ too, but they
+    // read sidecars through the Library gateway like any other consumer, so only the Library
+    // data layers below may decode the sidecar.
+    @Test("No production code outside the Library data layers decodes SpinLabFileSidecar directly")
     func noDirectSidecarDecodeOutsideLibrary() throws {
         let projectRoot = Self.projectRoot
         let sourcesDir = projectRoot.appendingPathComponent("Sources/SpinLabApp", isDirectory: true)
-        let libraryDir = projectRoot.appendingPathComponent("Sources/SpinLabApp/Library", isDirectory: true)
+        let dataLayerDirs = ["Logic", "Storage", "Phone", "Growth", "Assets", "Domain"].map {
+            projectRoot.appendingPathComponent("Sources/SpinLabApp/Library/\($0)", isDirectory: true).path + "/"
+        }
+        for dir in dataLayerDirs {
+            #expect(FileManager.default.fileExists(atPath: dir), "Library data layer directory missing: \(dir)")
+        }
 
         var violations: [String] = []
         for url in try requiredSwiftFiles(under: sourcesDir) {
-            guard !url.path.hasPrefix(libraryDir.path) else { continue }
+            guard !dataLayerDirs.contains(where: { url.path.hasPrefix($0) }) else { continue }
             let contents = try String(contentsOf: url, encoding: .utf8)
             if contents.contains("decode(SpinLabFileSidecar.self") {
                 violations.append(url.path.replacingOccurrences(of: sourcesDir.path + "/", with: ""))
             }
         }
 
-        #expect(violations.isEmpty, "Direct SpinLabFileSidecar decode found outside Library/: \(violations)")
+        #expect(violations.isEmpty, "Direct SpinLabFileSidecar decode found outside the Library data layers: \(violations)")
     }
 
     private static let projectRoot: URL = {

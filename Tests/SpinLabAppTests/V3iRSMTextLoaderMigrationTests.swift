@@ -173,7 +173,8 @@ struct V3iRSMTextLoaderMigrationTests {
         let ioSites = try swiftFilesContaining(pattern: "String(contentsOf", under: useCasesDir)
         #expect(!ioSites.contains("RSMDataParser.swift"),
                 "RSMDataParser must no longer perform raw file I/O directly — it must delegate to RSMTextLoader")
-        #expect(ioSites.contains("RSMTextLoader.swift"),
+        let assetsDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Library/Assets", isDirectory: true)
+        #expect(try swiftFilesContaining(pattern: "String(contentsOf", under: assetsDir).contains("RSMTextLoader.swift"),
                 "RSMTextLoader must own raw file I/O for the RSM text grammar")
 
         let workbenchDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Features/Workbench", isDirectory: true)
@@ -194,7 +195,7 @@ struct V3iRSMTextLoaderMigrationTests {
     @Test("L: recommendedView/isViewCompatible logic does not live in RSMTextLoader (raw loader)")
     func viewLogicNotInRawLoader() throws {
         let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/RSMTextLoader.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Library/Assets/RSMTextLoader.swift")
         let contents = try codeOnly(loaderURL)
         #expect(!contents.contains("recommendedView"),
                 "RSMTextLoader must not know about view selection")
@@ -207,7 +208,7 @@ struct V3iRSMTextLoaderMigrationTests {
     @Test("L: RSMTextLoader has no Workbench/heatmap dependency")
     func loaderHasNoWorkbenchDependency() throws {
         let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/RSMTextLoader.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Library/Assets/RSMTextLoader.swift")
         let contents = try codeOnly(loaderURL)
         let forbidden = ["RSMWorkspaceStore", "RSMHeatmapPayloadBuilder", "HeatmapRenderPipeline", "CanonicalRSMDataset"]
         for name in forbidden {

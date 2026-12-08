@@ -33,7 +33,7 @@ Do not infer ownership from physical directory alone. Some `App/` and `UseCases/
 | Workbench | Measurement search, workflow analysis, shell blocks, plot shell, chart/metric persistence | [`architecture/workbench/INDEX.md`](workbench/INDEX.md) |
 | Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets (`Contents/Resources/Publish/`), task status, script output, script launcher (Library data stays with Library) | `Publish/PublishFeatureStore.swift`; `Publish/WebLibraryAutoPublisher.swift`; `Publish/WebLibraryPublishService.swift`; `Publish/PublishPrimaryView.swift`; `scripts/publish_web_library.sh`; `docs/web_library.md` |
 | Rules | Runtime rule config, rule loading/migration, RulesPanel UI | `Rules/UI/RulesManagementStore.swift`; `Rules/UI/RulesPanelView.swift`; `Rules/Logic/RuleLoader.swift`; `Rules/Logic/FilenameRuleSet.swift`; `Rules/Logic/RulesBootstrapper.swift` |
-| Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | `App/SpinLabAppState.swift`; `App/AppEnvironment.swift`; `Shared/Domain/Models.swift`; `Registry/SampleRegistry.swift`; `Shared/UI/AppWorkspaceShell.swift` |
+| Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | `App/SpinLabAppState.swift`; `App/AppEnvironment.swift`; `Shared/Domain/Models.swift`; `Library/Registry/SampleRegistry.swift`; `Shared/UI/AppWorkspaceShell.swift` |
 
 ## Inbox
 
@@ -86,7 +86,7 @@ Start with `V515RulesPanelStoreTests.swift`, `V515RulesPanelSaveValidationTests.
 | App shell / global coordination | `App/SpinLabAppState.swift` | Feature stores under `App/State/`; `App/SpinLabDataActor.swift`; `App/AppEnvironment.swift` |
 | Navigation/root UI | `App/RootSplitView.swift` | `App/State/AppRouter.swift`; `App/SidebarTreeView.swift`; `App/SpinLabSidebarMenuProvider.swift` |
 | Shared Domain models | `Shared/Domain/Models.swift` | `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/AnalysisPack.swift`; `Shared/Domain/RecomputePreviewItem.swift` |
-| Registry bridge | `Registry/SampleRegistry.swift` | `Registry/RegistryLookupRuleBook.swift`; `Inbox/Logic/RegistrySubstrateRuleBook.swift`; `App/RegistryCoordinator.swift` |
+| Registry bridge | `Library/Registry/SampleRegistry.swift` | `Library/Registry/RegistryLookupRuleBook.swift`; `Inbox/Logic/RegistrySubstrateRuleBook.swift`; `Library/State/RegistryCoordinator.swift` |
 | Shared storage/UI infrastructure | `Shared/Core/AtomicFileWriter.swift`; `Shared/UI/AppWorkspaceShell.swift` | `Shared/UI/MetadataViews.swift`; `Shared/UI/HoverPopoverModifier.swift` |
 | Workflow identity/config | `Shared/Domain/Workflow/WorkflowKey.swift` | `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowDefinitionStore.swift`; `Rules/Logic/WorkflowRegistry.swift` |
 

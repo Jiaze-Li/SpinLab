@@ -90,19 +90,19 @@ focus).
 
 ## Code Map
 
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore.swift` — Library feature store: stored state, init, and configureFacade wiring
-- `Sources/SpinLabApp/App/State/LibraryFeatureStoreOutcomes.swift` — outcome enums and result structs for library feature store operations
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+Facade.swift` — public facade API wrapping detailed methods with injected cross-store callbacks
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+DrawerSelection.swift` — selection state changes, deferred selection guard, and selection normalization
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+Projection.swift` — selection-driven projection load + measurement set CRUD + cascade deletion
-- `Sources/SpinLabApp/App/State/LibraryState.swift` — raw Library state model (drawers, measurements, selection IDs)
-- `Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift` — Primary-pane content (Registry/Preview browser, Existing Drawer, search); current split-view replacement for the retired `LibraryView*.swift` family — see `Tests/SpinLabAppTests/PR1LibraryWorkspaceLifecycleTests.swift`
-- `Sources/SpinLabApp/Features/Library/LibraryDetailView.swift` — Detail pane; resolves the displayed sample from whichever selection triple is currently focused
-- `Sources/SpinLabApp/Features/Library/LibraryWorkspaceState.swift` — cross-pane UI state shared between Primary and Detail (dialogs, disclosure state, preview-derived data, `selectionEntry`/`resolveSelectedSample`)
-- `Sources/SpinLabApp/Features/Library/LibraryViewModel.swift` — AppState action forwarder + interaction state binding for the Library panes
-- `Sources/SpinLabApp/Features/Library/LibrarySelectionSync.swift` — pure browser/drawer selection reconciliation functions (`syncBrowserSelection` / `syncDrawerSelection`)
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore.swift` — Library feature store: stored state, init, and configureFacade wiring
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStoreOutcomes.swift` — outcome enums and result structs for library feature store operations
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Facade.swift` — public facade API wrapping detailed methods with injected cross-store callbacks
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+DrawerSelection.swift` — selection state changes, deferred selection guard, and selection normalization
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Projection.swift` — selection-driven projection load + measurement set CRUD + cascade deletion
+- `Sources/SpinLabApp/Library/State/LibraryState.swift` — raw Library state model (drawers, measurements, selection IDs)
+- `Sources/SpinLabApp/Library/UI/LibraryPrimaryView.swift` — Primary-pane content (Registry/Preview browser, Existing Drawer, search); current split-view replacement for the retired `LibraryView*.swift` family — see `Tests/SpinLabAppTests/PR1LibraryWorkspaceLifecycleTests.swift`
+- `Sources/SpinLabApp/Library/UI/LibraryDetailView.swift` — Detail pane; resolves the displayed sample from whichever selection triple is currently focused
+- `Sources/SpinLabApp/Library/UI/LibraryWorkspaceState.swift` — cross-pane UI state shared between Primary and Detail (dialogs, disclosure state, preview-derived data, `selectionEntry`/`resolveSelectedSample`)
+- `Sources/SpinLabApp/Library/UI/LibraryViewModel.swift` — AppState action forwarder + interaction state binding for the Library panes
+- `Sources/SpinLabApp/Library/UI/LibrarySelectionSync.swift` — pure browser/drawer selection reconciliation functions (`syncBrowserSelection` / `syncDrawerSelection`)
 - `Sources/SpinLabApp/App/State/InteractionStateModels.swift` — `LibrarySelectionSource`, `LibraryInteractionState`, and the `SpinLabInteractionSnapshot` fields that persist both selection triples
-- `Sources/SpinLabApp/Features/Library/LibraryWorkspaceSections.swift` — defines and orders detail column sections
-- `Sources/SpinLabApp/Features/Library/LibraryViewSupport.swift` — shared view helpers and modifiers
-- `Sources/SpinLabApp/Features/Library/LibrarySampleDetailHeaderView.swift` — sample detail header (name, drawer, status badges)
+- `Sources/SpinLabApp/Library/UI/LibraryWorkspaceSections.swift` — defines and orders detail column sections
+- `Sources/SpinLabApp/Library/UI/LibraryViewSupport.swift` — shared view helpers and modifiers
+- `Sources/SpinLabApp/Library/UI/LibrarySampleDetailHeaderView.swift` — sample detail header (name, drawer, status badges)
 - `Sources/SpinLabApp/Shared/UI/MetadataViews.swift` — shared metadata display views (condition chips, tag badges) used in Library panels

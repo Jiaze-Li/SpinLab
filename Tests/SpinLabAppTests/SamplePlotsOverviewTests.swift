@@ -1537,7 +1537,7 @@ struct SamplePlotsOverviewTests {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let src = try String(
-            contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Features/Library/WorkflowGallery/SamplePlotsGallerySheet.swift"),
+            contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Library/UI/WorkflowGallery/SamplePlotsGallerySheet.swift"),
             encoding: .utf8)
         // The detail pane only raises galleryState.isFullScreenPresented; the sheet must observe it,
         // reset it, and present through its own fullScreenItem sheet (otherwise the button is a no-op).

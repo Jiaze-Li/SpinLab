@@ -17,8 +17,8 @@ SpinLab owns the canonical field definitions, required-field rules, and desktop 
 | `scripts/export_static_library.py` (`build_new_sample_form`) | `SpinLab` | Combines `new_sample_form_schema.json` with Rules Book option lists (`labs`, `growthMaterials`, `batchPrefixes`, `substrate.{treatments,defaultTreatment,materials,orientations}`) into `<web_repo>/public/data/new_sample_form.json`. |
 | `Resources/WebLibraryTemplate/new-sample.js` | `SpinLab` | Renders the phone form from `data/new_sample_form.json`, collects raw user entries into `{ submission_id, fields }`, and submits `POST ./api/samples`. Performs no unit conversions. |
 | `functions/api/samples.js` (Cloudflare D1 `pending_samples`) | `SpinLab-Web-Library` | Validates `submission_id` and `REQUIRED_TEXT_FIELDS`, stores pending JSON payloads (`POST /api/samples`), lists uncollected rows where `received_at IS NULL` (`GET /api/samples`), and marks rows received (`PUT /api/samples`). |
-| `Sources/SpinLabApp/Library/NewSampleFields.swift` | `SpinLab` | Decodes `fields` from `GET /api/samples`, validates required fields and substrate choices, attaches units via `LibraryRegistryParser.numericDisplay`, and produces `CreateNativeSampleDraft`s. |
-| `Sources/SpinLabApp/Library/PhoneSamplePickup.swift` | `SpinLab` | Polls `GET /api/samples` using the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`), creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and acknowledges via `PUT /api/samples`. |
+| `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift` | `SpinLab` | Decodes `fields` from `GET /api/samples`, validates required fields and substrate choices, attaches units via `LibraryRegistryParser.numericDisplay`, and produces `CreateNativeSampleDraft`s. |
+| `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Polls `GET /api/samples` using the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`), creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and acknowledges via `PUT /api/samples`. |
 | `Resources/WebLibraryTemplate/app.js` & `functions/api/note.js` | `SpinLab` / `SpinLab-Web-Library` | Reads (`GET /api/note?sample_id=...`) and updates (`PUT /api/note`) sample-scoped plain-text notes in Cloudflare D1 (`sample_notes`). |
 
 ---
@@ -111,7 +111,7 @@ Optional `Double` values inside `fields.rheed`:
 
 `scripts/tests/test_phone_writeback_contract.py` enforces field parity across:
 1. `Sources/SpinLabApp/config/new_sample_form_schema.json`
-2. `Sources/SpinLabApp/Library/NewSampleFields.swift`
+2. `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift`
 3. `Resources/WebLibraryTemplate/new-sample.js`
 4. `Resources/WebLibraryTemplate/app.js` (note API contract)
 

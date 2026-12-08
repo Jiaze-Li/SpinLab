@@ -8,7 +8,7 @@
 
 ## 0. 结论速览
 
-1. **LVM 文件本身带表头，现有加载器把它丢了（V/S）。** 第一行写明首列是 `Field` / `Position` / `Current` / `Temp`，与已确认的工作流 917/917 一致。`ZurichLVMLoader` 把这行当作无用行，标准 Dataset 里列名为空（`UseCases/ZurichLVMLoader.swift:160`）。此前“LVM 无表头”的说法（含 audit-11-cross-workflow §2.2.2）不成立。表头不写单位。
+1. **LVM 文件本身带表头，现有加载器把它丢了（V/S）。** 第一行写明首列是 `Field` / `Position` / `Current` / `Temp`，与已确认的工作流 917/917 一致。`ZurichLVMLoader` 把这行当作无用行，标准 Dataset 里列名为空（`Library/Assets/ZurichLVMLoader.swift:160`）。此前“LVM 无表头”的说法（含 audit-11-cross-workflow §2.2.2）不成立。表头不写单位。
 2. **“1st / 2nd”是解调器序号，不是谐波阶数（V/I）。** 同一表头下，有的文件两路读数一致，有的第二路比第一路小一两个数量级以上，有的第二路远大于第一路。谐波阶数、接线和通道角色不在数值列里。
 3. **审计时发现的三处疑似现有错误（I）。** 三处均已有处理决定（见 A2“已决定事项”），下面保留审计当时的发现，不是待办清单：
    - XY-LVM 有 6 个文件的文件名声明顺序为“横向在前、纵向在后”，当前解析器固定按“第一路=Rxx、第二路=Rxy”解释（`UseCases/XYRotationLVMParser.swift:133-134`）。数值特征支持文件名；若属实，这些文件现在的 Rxx 与 Rxy 对调。
@@ -174,7 +174,7 @@ B 类说明：目前用户确认过的只有入库时的工作流、通道→样
 | 能力 | 现状（证据） | 判断 |
 |---|---|---|
 | Source 保存、归属、哈希、删除/恢复、依赖 | `Library/Assets/LibraryAssetService*`（S） | 直接复用 |
-| DAT 解析 | `PPMSDATLoader` 保留全部列名与列内单位；只给温度、磁场打物理量（S/V）。**不保留文件头**（单位声明、几何、打开时间）。尾部省略列逐行记 `malformedRow.tooFewFields`（`UseCases/PPMSDATLoader.swift:117`，V：403/404）；RT-DAT 把每条诊断转成用户警告，而 3ω 与 LVM 路径丢掉诊断（S） | 复用；需修噪声、让真实诊断到达用户，按需保留文件头事实 |
+| DAT 解析 | `PPMSDATLoader` 保留全部列名与列内单位；只给温度、磁场打物理量（S/V）。**不保留文件头**（单位声明、几何、打开时间）。尾部省略列逐行记 `malformedRow.tooFewFields`（`Library/Assets/PPMSDATLoader.swift:117`，V：403/404）；RT-DAT 把每条诊断转成用户警告，而 3ω 与 LVM 路径丢掉诊断（S） | 复用；需修噪声、让真实诊断到达用户，按需保留文件头事实 |
 | LVM 解析 | 丢弃表头行，列名/单位为空（S/V）；列宽封顶 11（`ZurichLVMLoader.swift:50`），L1x 超出部分仅记截断（V：15/15） | 复用；需保留表头原文与首列名，并让超出前 11 列的数据可见（保留或拒绝） |
 | 标准表格 Dataset | `MeasurementTableCodec`（`measurement_table_v1`）忠实存列、原名、单位、可选物理量、诊断（S） | 复用编码；缺语义属性与映射记录 |
 | 物理量与单位 | `PhysicalQuantityID` 已有 field/temperature/current/voltage/rxx/rxy/resistance1omega/3omega 等；仅磁场、温度、电流有类型化单位（S） | 扩展它作为唯一权威，不另建；缺电阻/电压/角度单位与电流峰值/有效值、谐波、分量 |

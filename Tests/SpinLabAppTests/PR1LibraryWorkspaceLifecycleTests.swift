@@ -194,8 +194,8 @@ struct PR1LibraryWorkspaceLifecycleTests {
 
     @Test("exactly one Unsaved Edits dialog and one of each global sheet exist, all in the host")
     func singleDialogAndSheetPresenters() throws {
-        let host = try source("Sources/SpinLabApp/Features/Library/LibraryWorkspaceLifecycle.swift")
-        let sheets = try source("Sources/SpinLabApp/Features/Library/LibrarySheets.swift")
+        let host = try source("Sources/SpinLabApp/Library/UI/LibraryWorkspaceLifecycle.swift")
+        let sheets = try source("Sources/SpinLabApp/Library/UI/LibrarySheets.swift")
         #expect(occurrences(of: "LibraryDialogsModifier(", in: host) == 1)
         #expect(occurrences(of: "confirmationDialog(\"Unsaved Edits\"", in: sheets) == 1)
         #expect(occurrences(of: ".sheet(item: $state.conditionDetailMeasurement)", in: host) == 1)
@@ -219,9 +219,9 @@ struct PR1LibraryWorkspaceLifecycleTests {
     @Test("Library Primary/Detail views no longer own lifecycle, persistence or global presentations")
     func primaryViewOwnsNoGlobalDuties() throws {
         for path in [
-            "Sources/SpinLabApp/Features/Library/LibraryPrimaryView.swift",
-            "Sources/SpinLabApp/Features/Library/WorkflowGallery/WorkflowGalleryDetailView.swift",
-            "Sources/SpinLabApp/Features/Library/WorkflowGallery/WorkflowGalleryPrimaryView.swift"
+            "Sources/SpinLabApp/Library/UI/LibraryPrimaryView.swift",
+            "Sources/SpinLabApp/Library/UI/WorkflowGallery/WorkflowGalleryDetailView.swift",
+            "Sources/SpinLabApp/Library/UI/WorkflowGallery/WorkflowGalleryPrimaryView.swift"
         ] {
             let text = try source(path)
             #expect(!text.contains("LibraryDialogsModifier"), "\(path)")
