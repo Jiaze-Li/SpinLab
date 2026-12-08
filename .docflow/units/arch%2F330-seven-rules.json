@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T13:06:10.420Z",
+  "task": {
+    "id": "arch/330-seven-rules",
+    "branch": "arch/330-seven-rules",
+    "title": "arch/330-seven-rules",
+    "task": "Development branch: arch/330-seven-rules",
+    "started": "2026-12-08T21:05:59+08:00",
+    "status": "In progress",
+    "current": "Open the pull request for seven machine-kept architecture rules",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "41da0d5edd505f65bc07a6494c6e46a7fe96b53a",
+        "branch": "arch/330-seven-rules",
+        "timestamp": "2026-12-08T21:05:59+08:00",
+        "message": "Open the pull request for seven machine-kept architecture rules"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
