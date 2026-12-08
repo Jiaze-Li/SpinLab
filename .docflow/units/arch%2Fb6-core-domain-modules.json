@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T12:43:07.160Z",
+  "updatedAt": "2026-12-08T12:43:13.860Z",
   "task": {
     "id": "arch/b6-core-domain-modules",
     "branch": "arch/b6-core-domain-modules",
@@ -19,7 +19,14 @@
         "message": "Open the B6 pull request to extract Core and Domain modules"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 335,
+      "state": "open",
+      "title": "Extract Shared Core and Domain into modules (#324 B6)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/335",
+      "merged": false,
+      "updatedAt": "2026-12-08T12:43:01Z"
+    },
     "completed": null,
     "outcome": null
   }
