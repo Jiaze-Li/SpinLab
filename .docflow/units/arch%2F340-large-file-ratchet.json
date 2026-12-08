@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T15:22:47.915Z",
+  "updatedAt": "2026-12-08T15:22:49.167Z",
   "task": {
     "id": "arch/340-large-file-ratchet",
     "branch": "arch/340-large-file-ratchet",
@@ -56,7 +56,7 @@
       "title": "Large files and large types may only shrink (#340)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/355",
       "merged": false,
-      "updatedAt": "2026-12-08T15:16:13Z"
+      "updatedAt": "2026-12-08T15:22:34Z"
     },
     "completed": null,
     "outcome": null
