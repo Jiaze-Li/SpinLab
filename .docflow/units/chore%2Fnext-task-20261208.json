@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T01:57:54.702Z",
+  "updatedAt": "2026-12-08T01:57:59.884Z",
   "task": {
     "id": "chore/next-task-20261208",
     "branch": "chore/next-task-20261208",
@@ -19,7 +19,14 @@
         "message": "Open blank draft PR for the next task"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 311,
+      "state": "open",
+      "title": "chore: placeholder for the next task",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/311",
+      "merged": false,
+      "updatedAt": "2026-12-08T01:57:49Z"
+    },
     "completed": null,
     "outcome": null
   }
