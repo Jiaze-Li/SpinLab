@@ -6,7 +6,7 @@ struct InboxSelectionWorkbenchPanel: View {
     let pending: SpinLabDomain.PendingImport
     let applySelected: () -> Void
     let applyAll: () -> Void
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any InboxAppContext
     @State private var draft = PendingImportConfirmationDraft(
         batchName: "",
         sampleName: "",
@@ -100,7 +100,7 @@ struct InboxSelectionWorkbenchPanel: View {
 
     @ViewBuilder
     private func conditionField(_ field: WorkflowConditionField) -> some View {
-        let label = appState.workbench.conditionLabel(for: field.definitionID)
+        let label = appState.conditionLabel(for: field.definitionID)
         EditableMetadataField(
             label: label,
             value: Binding(
@@ -295,7 +295,7 @@ struct InboxSelectionWorkbenchPanel: View {
     }
 
     private func syncTargetProgressFromWorkspace() {
-        guard let recorded = appState.interactionEntryValue(for: pending.id, in: \.inboxWorkspaceByPendingID)?.draft.v2Targets,
+        guard let recorded = appState.inboxWorkspace(for: pending.id)?.draft.v2Targets,
               recorded != draft.v2Targets else { return }
         draft.v2Targets = recorded
     }
@@ -303,7 +303,7 @@ struct InboxSelectionWorkbenchPanel: View {
     private func restoreDraftState() {
         let baseDraft = appState.pendingDisplayDraft(for: pending)
         let baseRoutingDraft = appState.routingDraft(for: pending)
-        if let restored = appState.interactionEntryValue(for: pending.id, in: \.inboxWorkspaceByPendingID) {
+        if let restored = appState.inboxWorkspace(for: pending.id) {
             draft = restored.draft
             draft.sampleName = normalizedSampleDisplay(draft.sampleName)
             routingDraft = baseRoutingDraft
@@ -315,16 +315,15 @@ struct InboxSelectionWorkbenchPanel: View {
     }
 
     private func persistDraftState() {
-        let existing = appState.interactionEntryValue(for: pending.id, in: \.inboxWorkspaceByPendingID)
-        appState.updateInteractionEntryValue(
-            for: pending.id,
-            in: \.inboxWorkspaceByPendingID,
-            value: InboxPendingWorkspaceState.snapshotSafe(
+        let existing = appState.inboxWorkspace(for: pending.id)
+        appState.updateInboxWorkspace(
+            InboxPendingWorkspaceState.snapshotSafe(
                 draft: draft,
                 editableFileContents: existing?.editableFileContents ?? "",
                 hasEditableFileContents: existing?.hasEditableFileContents ?? false,
                 routingDraft: nil
             ),
+            for: pending.id,
             source: "inboxDraftEdit"
         )
     }

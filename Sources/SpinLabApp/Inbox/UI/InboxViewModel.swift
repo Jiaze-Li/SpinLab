@@ -25,16 +25,15 @@ final class InboxViewModel {
     var applySelected: () -> Void = { }
     var applyAll: () -> Void = { }
 
-    func restoreInteractionState(from appState: SpinLabAppState) {
-        let restored = appState.interactionValue(\.inboxView)
+    func restoreInteractionState(from appState: any InboxAppContext) {
+        let restored = appState.inboxViewInteractionState()
         isPendingQueueExpanded = restored.isPendingQueueExpanded
         fileFilter = restored.fileFilter.flatMap { FileFilter(rawValue: $0) } ?? .all
     }
 
-    func persistInteractionState(to appState: SpinLabAppState) {
-        appState.updateInteractionValue(
-            \.inboxView,
-            to: InboxInteractionState(
+    func persistInteractionState(to appState: any InboxAppContext) {
+        appState.updateInboxViewInteractionState(
+            InboxInteractionState(
                 isPendingQueueExpanded: isPendingQueueExpanded,
                 fileFilter: fileFilter.rawValue
             ),
@@ -42,7 +41,7 @@ final class InboxViewModel {
         )
     }
 
-    func projection(from appState: SpinLabAppState) -> InboxOperationProjection {
+    func projection(from appState: any InboxAppContext) -> InboxOperationProjection {
         _ = appState.inbox.routingSnapshotRevision  // @Observable invalidation trigger — do not remove
         let routePresentationByID = appState.pendingRoutePresentationByID()
 

@@ -4,7 +4,7 @@ import SwiftUI
 /// `LibraryWorkspaceState`; matches are rebuilt here from current Library data.
 @MainActor
 struct LibrarySearchPrimaryView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Bindable var state: LibraryWorkspaceState
     @State private var debounceTask: Task<Void, Never>?
 
@@ -74,7 +74,7 @@ struct LibrarySearchPrimaryView: View {
 /// reads or writes Drawer/Browser selection and exposes no edit/delete action.
 @MainActor
 struct LibrarySearchPreviewDetailView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Bindable var state: LibraryWorkspaceState
     private let computation = LibraryViewComputationService()
 

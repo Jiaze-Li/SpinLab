@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct WorkflowGalleryPrimaryView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let workflowID: String
     @Bindable var galleryState: WorkflowGalleryState
 
@@ -13,7 +13,7 @@ struct WorkflowGalleryPrimaryView: View {
     }
 
     private var workflowDisplayName: String {
-        let defs = appState.workflowDefinitions.isEmpty ? appState.workbench.workflowDefinitions : appState.workflowDefinitions
+        let defs = appState.workflowDefinitions.isEmpty ? appState.workbenchWorkflowDefinitions : appState.workflowDefinitions
         if let def = defs.first(where: { $0.id.caseInsensitiveCompare(workflowID) == .orderedSame }) {
             return def.displayName.isEmpty ? def.id : def.displayName
         }
@@ -197,7 +197,7 @@ struct WorkflowGalleryPrimaryView: View {
             galleryState.clearForUnconfiguredRoot()
             return
         }
-        let defs = appState.workflowDefinitions.isEmpty ? appState.workbench.workflowDefinitions : appState.workflowDefinitions
+        let defs = appState.workflowDefinitions.isEmpty ? appState.workbenchWorkflowDefinitions : appState.workflowDefinitions
         await galleryState.loadGallery(
             workflowID: workflowID,
             libraryRootURL: rootURL,

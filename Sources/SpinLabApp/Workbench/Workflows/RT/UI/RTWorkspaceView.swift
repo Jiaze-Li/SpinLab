@@ -3,7 +3,7 @@ import SwiftUI
 /// RT workflow workspace — left column (search/action bar/controls/results).
 /// RT has no Specific controls, so the Surface renders only Common and Plot.
 struct RTWorkspaceView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         let store = appState.workbench.rtWorkspace
@@ -31,7 +31,7 @@ extension RTWorkspaceStore {
     /// RT has no Specific controls, so the Surface renders only Common and Plot.
     @MainActor
     func controlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
         standardControlsDescriptor(

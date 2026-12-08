@@ -3,7 +3,7 @@ import SwiftUI
 /// Phone Growth submissions that need the user: confirm (apply once, with the confirmation) or discard.
 /// Nothing here is applied automatically, and arrival order never stands in for the real growth order.
 struct PhoneHeldSubmissionsButton: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @State private var isShowing = false
 
     var body: some View {
@@ -19,7 +19,7 @@ struct PhoneHeldSubmissionsButton: View {
 }
 
 struct PhoneHeldSubmissionsSheetView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Binding var isPresented: Bool
     @State private var confirmProblem: String?
     @State private var noteMergeDrafts: [String: String] = [:]

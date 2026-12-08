@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MeasuringConditionSection: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any RulesAppContext
 
     @State private var draft: MeasuringConditionFileDraft?
     @State private var selectedConditionID: String? = nil

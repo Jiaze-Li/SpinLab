@@ -8,7 +8,7 @@ import SwiftUI
 /// interaction-state persistence effect needs to observe them.
 @MainActor
 struct LibraryDetailView: View {
-    @Environment(SpinLabAppState.self) var appState
+    @AppContext var appState: any LibraryAppContext
     @Environment(\.openWindow) private var openWindow
     @Bindable var state: LibraryWorkspaceState
     let computationService = LibraryViewComputationService()
@@ -222,7 +222,7 @@ struct LibraryDetailView: View {
                 .padding(.horizontal, 12)
             }
         }
-        .onChange(of: appState.workbench.aheWorkspace.persistCount) { _, _ in
+        .onChange(of: appState.aheResultPersistCount) { _, _ in
             appState.library.loadWorkbenchResultsForCurrentSelection()
             appState.library.loadMeasurementDataForCurrentSelection()
         }

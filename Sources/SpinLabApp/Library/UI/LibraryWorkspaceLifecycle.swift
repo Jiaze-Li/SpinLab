@@ -11,7 +11,7 @@ import SwiftUI
 extension LibraryWorkspaceState {
 
     /// One-time initialisation. Idempotent: route switches never call this again.
-    func start(appState: SpinLabAppState) {
+    func start(appState: any LibraryAppContext) {
         viewModel.bindActions(from: appState)
         guard !hasStarted else {
             return
@@ -27,7 +27,7 @@ extension LibraryWorkspaceState {
 
     /// Work that used to happen each time the Library page appeared. Now keyed
     /// to entering the Library *area* (not any one route's view).
-    func didEnterLibraryArea(appState: SpinLabAppState) {
+    func didEnterLibraryArea(appState: any LibraryAppContext) {
         viewModel.validateLibraryCacheOnAppear()
         // onChange(of: selectedSampleId) does not fire for a value that was
         // already set (restored/initial selection), so load explicitly.
@@ -38,7 +38,7 @@ extension LibraryWorkspaceState {
 
     // MARK: Selection reconciliation
 
-    func syncSelection(appState: SpinLabAppState) {
+    func syncSelection(appState: any LibraryAppContext) {
         // Browser and drawer selections are independent full triples — each is
         // reconciled against its own data source regardless of which pane is
         // focused. Neither call touches the other's fields.
@@ -48,7 +48,7 @@ extension LibraryWorkspaceState {
 
     // Validate browser selection against combined groups (preview + changed existing batches),
     // the same data source rebuildPreviewDerivedData() and the Pending Queue render from.
-    func syncBrowserSelection(appState: SpinLabAppState) {
+    func syncBrowserSelection(appState: any LibraryAppContext) {
         let lib = appState.library
         let output = LibrarySelectionSync.syncBrowserSelection(
             input: .init(
@@ -63,7 +63,7 @@ extension LibraryWorkspaceState {
         lib.libraryBrowserSelectedSampleId = output.selectedSampleId
     }
 
-    func syncDrawerSelection(appState: SpinLabAppState) {
+    func syncDrawerSelection(appState: any LibraryAppContext) {
         let lib = appState.library
         let output = LibrarySelectionSync.syncDrawerSelection(
             input: .init(
@@ -80,7 +80,7 @@ extension LibraryWorkspaceState {
 
     // MARK: Preview-derived data
 
-    func rebuildPreviewDerivedData(appState: SpinLabAppState) {
+    func rebuildPreviewDerivedData(appState: any LibraryAppContext) {
         let combined = computeCombinedPreviewGroupsByPrefix(appState: appState)
         let prefixes = computePreviewPrefixes(from: combined, appState: appState)
         let browserPrefix = appState.library.libraryBrowserSelectedPrefix
@@ -91,7 +91,7 @@ extension LibraryWorkspaceState {
         )
     }
 
-    func computeCombinedPreviewGroupsByPrefix(appState: SpinLabAppState) -> [String: [LibraryPreviewBatchGroup]] {
+    func computeCombinedPreviewGroupsByPrefix(appState: any LibraryAppContext) -> [String: [LibraryPreviewBatchGroup]] {
         let lib = appState.library
         var groups = lib.libraryPreviewGroups
         for (batchID, status) in lib.libraryBatchSyncStatusByID where status != .unchanged {
@@ -115,7 +115,7 @@ extension LibraryWorkspaceState {
 
     func computePreviewPrefixes(
         from groups: [String: [LibraryPreviewBatchGroup]],
-        appState: SpinLabAppState
+        appState: any LibraryAppContext
     ) -> [String] {
         let configured = appState.library.librarySettings.allowedBatchPrefixes
         let available = Array(groups.keys).sorted()
@@ -129,7 +129,7 @@ extension LibraryWorkspaceState {
 
     // MARK: Interaction state (restore + persist; schema unchanged)
 
-    func interactionSnapshot(appState: SpinLabAppState) -> LibraryInteractionState {
+    func interactionSnapshot(appState: any LibraryAppContext) -> LibraryInteractionState {
         let lib = appState.library
         return LibraryInteractionState(
             selectedPrefix: lib.librarySelectedPrefix,
@@ -158,7 +158,7 @@ extension LibraryWorkspaceState {
         )
     }
 
-    func applyRestoredInteractionState(appState: SpinLabAppState) {
+    func applyRestoredInteractionState(appState: any LibraryAppContext) {
         let restored = viewModel.restoredInteractionState()
         let lib = appState.library
         lib.librarySelectedPrefix = restored.selectedPrefix
@@ -188,7 +188,7 @@ extension LibraryWorkspaceState {
         searchHasExecuted = restored.searchHasExecuted
     }
 
-    func scheduleInteractionStatePersist(appState: SpinLabAppState, immediate: Bool = false) {
+    func scheduleInteractionStatePersist(appState: any LibraryAppContext, immediate: Bool = false) {
         interactionPersistTask?.cancel()
         interactionPersistTask = Task { @MainActor [weak appState, weak self] in
             if !immediate {
@@ -204,7 +204,7 @@ extension LibraryWorkspaceState {
         }
     }
 
-    func flushInteractionState(appState: SpinLabAppState) {
+    func flushInteractionState(appState: any LibraryAppContext) {
         interactionPersistTask?.cancel()
         interactionPersistTask = nil
         viewModel.persistInteractionState(interactionSnapshot(appState: appState))
@@ -217,7 +217,7 @@ extension LibraryWorkspaceState {
 /// Library observer and every dialog/sheet that must survive a route change.
 /// No Library Primary/Detail view presents a global dialog or sheet itself.
 struct LibraryWorkspaceHost: ViewModifier {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Bindable var state: LibraryWorkspaceState
 
     private var lib: LibraryFeatureStore { appState.library }
@@ -341,7 +341,7 @@ struct LibraryWorkspaceHost: ViewModifier {
 /// Root-level `onChange` observers: selection reconciliation, projection
 /// loading, preview-derived data and interaction-state persistence.
 private struct LibraryWorkspaceObservers: ViewModifier {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let state: LibraryWorkspaceState
 
     private var lib: LibraryFeatureStore { appState.library }

@@ -4,7 +4,7 @@ import SwiftUI
 /// Allows selecting an existing Batch or creating a new Batch, specifying
 /// and a structured substrate (treatment, material, orientation) per sample.
 struct CreateNativeSampleSheetView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Binding var isPresented: Bool
     var initialBatchId: String? = nil
     /// Registry/Excel row that pre-fills the form (V2). Only fills fields; saving still needs the user's confirmation.

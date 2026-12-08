@@ -7,7 +7,7 @@ import SpinLabDomain
 /// explicitly. Nothing is written until "Write" is pressed, and only through `LibraryResultService`.
 @MainActor
 struct AHEResultAssignmentSheet: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
     let store: AHEWorkspaceStore
     let sampleKey: String
     let sampleTitle: String

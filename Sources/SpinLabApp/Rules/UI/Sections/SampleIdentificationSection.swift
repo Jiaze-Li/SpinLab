@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SampleIdentificationSection: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any RulesAppContext
 
     @State private var draft: SampleIdentificationFileDraft?
     @State private var expandedMaterialIndex: Int? = nil

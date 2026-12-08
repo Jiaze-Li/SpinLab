@@ -38,7 +38,7 @@ extension LibraryWorkspaceState {
     }
 
     /// Every existing-drawer sample in the legacy sort order.
-    func allExistingDrawerSamples(_ appState: SpinLabAppState) -> [SearchResultItem] {
+    func allExistingDrawerSamples(_ appState: any LibraryAppContext) -> [SearchResultItem] {
         let flat = appState.library.libraryExistingGroups.flatMap { prefix, batchGroups in
             batchGroups.flatMap { group in
                 group.samples.map { SearchResultItem(prefix: prefix, sample: $0) }
@@ -47,7 +47,7 @@ extension LibraryWorkspaceState {
         return LibrarySort.sortedExistingDrawerSamples(flat, prefix: \.prefix, batchId: \.sample.batchId, substrate: \.sample.substrateDisplay)
     }
 
-    func executeSearch(appState: SpinLabAppState) {
+    func executeSearch(appState: any LibraryAppContext) {
         let service = LibraryViewComputationService()
         let filters = searchFilters
         let batchesByID = appState.library.libraryExistingBatchesByID
@@ -111,7 +111,7 @@ extension LibraryWorkspaceState {
 
     /// Current sample for the preview target, resolved from live Library data
     /// and required to still be a match. Nil when anything no longer lines up.
-    func resolvedSearchPreviewSample(_ appState: SpinLabAppState) -> LibrarySample? {
+    func resolvedSearchPreviewSample(_ appState: any LibraryAppContext) -> LibrarySample? {
         guard let target = searchPreviewTarget, searchHasExecuted else {
             return nil
         }
@@ -126,7 +126,7 @@ extension LibraryWorkspaceState {
     }
 
     /// Drops a preview whose result vanished (filters changed / data refreshed).
-    func reconcileSearchPreview(appState: SpinLabAppState) {
+    func reconcileSearchPreview(appState: any LibraryAppContext) {
         if searchPreviewTarget != nil, resolvedSearchPreviewSample(appState) == nil {
             searchPreviewTarget = nil
         }

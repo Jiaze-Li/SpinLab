@@ -90,13 +90,13 @@ struct PreviewDerivedData {
 }
 
 extension LibraryWorkspaceState {
-    func selectedBatchSamples(_ appState: SpinLabAppState) -> [LibrarySample] {
+    func selectedBatchSamples(_ appState: any LibraryAppContext) -> [LibrarySample] {
         guard let batchId = appState.library.libraryBrowserSelectedBatchId else { return [] }
         return previewDerivedData.previewGroupsForSelectedPrefix
             .first(where: { $0.batchId == batchId })?.samples ?? []
     }
 
-    func selectedExistingSample(_ appState: SpinLabAppState) -> LibrarySample? {
+    func selectedExistingSample(_ appState: any LibraryAppContext) -> LibrarySample? {
         guard let prefix = appState.library.librarySelectedPrefix,
               let batchId = appState.library.librarySelectedBatchId,
               let sampleId = appState.library.librarySelectedSampleId else {
@@ -107,7 +107,7 @@ extension LibraryWorkspaceState {
         return samples.first(where: { $0.id == sampleId })
     }
 
-    func selectedExistingBatchSamples(_ appState: SpinLabAppState) -> [LibrarySample] {
+    func selectedExistingBatchSamples(_ appState: any LibraryAppContext) -> [LibrarySample] {
         guard let prefix = appState.library.librarySelectedPrefix,
               let batchId = appState.library.librarySelectedBatchId else {
             return []
@@ -116,7 +116,7 @@ extension LibraryWorkspaceState {
         return groups.first(where: { $0.batchId == batchId })?.samples ?? []
     }
 
-    func selectionEntry(_ appState: SpinLabAppState) -> SelectionEntry {
+    func selectionEntry(_ appState: any LibraryAppContext) -> SelectionEntry {
         SelectionEntry(
             source: appState.library.libraryActiveSelectionSource,
             browserSampleId: appState.library.libraryBrowserSelectedSampleId,
@@ -126,7 +126,7 @@ extension LibraryWorkspaceState {
         )
     }
 
-    func resolveSelectedSample(from entry: SelectionEntry, appState: SpinLabAppState) -> LibrarySample? {
+    func resolveSelectedSample(from entry: SelectionEntry, appState: any LibraryAppContext) -> LibrarySample? {
         switch entry.source {
         case .browser:
             guard let sampleId = entry.browserSampleId else {
@@ -138,7 +138,7 @@ extension LibraryWorkspaceState {
         }
     }
 
-    func selectedSample(_ appState: SpinLabAppState) -> LibrarySample? {
+    func selectedSample(_ appState: any LibraryAppContext) -> LibrarySample? {
         resolveSelectedSample(from: selectionEntry(appState), appState: appState)
     }
 }

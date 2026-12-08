@@ -9,7 +9,7 @@ import SpinLabCore
 /// (`LibraryWorkspaceState`, owned by `RootSplitView`).
 @MainActor
 struct LibraryPrimaryView: View {
-    @Environment(SpinLabAppState.self) var appState
+    @AppContext var appState: any LibraryAppContext
     @Environment(\.openWindow) private var openWindow
     @Bindable var state: LibraryWorkspaceState
     var mode: Mode = .management
@@ -376,28 +376,3 @@ extension LibraryPrimaryView {
         }
     }
 }
-
-#if DEBUG
-struct LibraryPrimaryView_Previews: PreviewProvider {
-    static var previews: some View {
-        let registry = WorkflowRegistry.shared
-        let bundle = registry.defaultBundle()
-        let appState = SpinLabAppState(
-            workflowBundle: bundle,
-            persistence: LocalJSONPersistence(),
-            libraryArchiveScan: LibraryArchiveScanService(
-                rootURL: FileManager.default.temporaryDirectory
-                    .appendingPathComponent("spinlab-library-preview", isDirectory: true)
-            )
-        )
-        let state = LibraryWorkspaceState()
-
-        return HStack(spacing: 0) {
-            LibrarySampleWorkspacePrimaryView(state: state)
-            LibraryDetailView(state: state)
-        }
-            .environment(appState)
-            .frame(width: 1200, height: 760)
-    }
-}
-#endif

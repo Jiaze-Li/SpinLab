@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     let workflowID: String
     let store: Store

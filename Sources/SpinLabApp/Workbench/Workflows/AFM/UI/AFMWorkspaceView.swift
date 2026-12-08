@@ -2,7 +2,7 @@ import SwiftUI
 
 /// AFM workflow workspace — left column (search/action bar/controls/results).
 struct AFMWorkspaceView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         let store = appState.workbench.afmWorkspace

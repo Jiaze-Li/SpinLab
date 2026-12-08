@@ -5,9 +5,9 @@ import Observation
 @Observable
 final class LibraryViewModel {
     @ObservationIgnored
-    private weak var appState: SpinLabAppState?
+    private weak var appState: (any LibraryAppContext)?
 
-    func bindActions(from appState: SpinLabAppState) {
+    func bindActions(from appState: any LibraryAppContext) {
         self.appState = appState
     }
 
@@ -63,10 +63,10 @@ final class LibraryViewModel {
     }
 
     func persistInteractionState(_ state: LibraryInteractionState) {
-        appState?.updateInteractionValue(\.libraryView, to: state, source: "libraryInteractionState")
+        appState?.updateLibraryViewInteractionState(state, source: "libraryInteractionState")
     }
 
     func restoredInteractionState() -> LibraryInteractionState {
-        appState?.interactionValue(\.libraryView) ?? LibraryInteractionState()
+        appState?.libraryViewInteractionState() ?? LibraryInteractionState()
     }
 }

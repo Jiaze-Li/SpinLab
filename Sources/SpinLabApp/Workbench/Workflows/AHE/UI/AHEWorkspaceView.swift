@@ -3,7 +3,7 @@ import AppKit
 
 /// AHE workflow workspace — left column (search/action bar/controls/results).
 struct AHEWorkspaceView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         let ahe = appState.workbench.aheWorkspace
