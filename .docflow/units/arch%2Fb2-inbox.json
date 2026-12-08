@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T08:16:06.931Z",
+  "updatedAt": "2026-12-08T08:16:14.885Z",
   "task": {
     "id": "arch/b2-inbox",
     "branch": "arch/b2-inbox",
@@ -19,7 +19,14 @@
         "message": "Move Inbox code into the Inbox domain directory (B2)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 329,
+      "state": "open",
+      "title": "Move Inbox code into the Inbox domain directory (B2)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/329",
+      "merged": false,
+      "updatedAt": "2026-12-08T08:16:00Z"
+    },
     "completed": null,
     "outcome": null
   }
