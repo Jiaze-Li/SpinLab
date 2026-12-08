@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T15:36:52.859Z",
+  "task": {
+    "id": "arch/b8-library-workbench-deps",
+    "branch": "arch/b8-library-workbench-deps",
+    "title": "arch/b8-library-workbench-deps",
+    "task": "Development branch: arch/b8-library-workbench-deps",
+    "started": "2026-12-08T23:36:41+08:00",
+    "status": "In progress",
+    "current": "Open the B8 pull request for removing Library-to-Workbench reverse dependencies",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5d212da480f56ebf0e89a7eb9e9c6ddc86f3e955",
+        "branch": "arch/b8-library-workbench-deps",
+        "timestamp": "2026-12-08T23:36:41+08:00",
+        "message": "Open the B8 pull request for removing Library-to-Workbench reverse dependencies"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
