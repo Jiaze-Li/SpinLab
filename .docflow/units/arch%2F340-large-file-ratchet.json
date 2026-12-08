@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T14:33:22.281Z",
+  "task": {
+    "id": "arch/340-large-file-ratchet",
+    "branch": "arch/340-large-file-ratchet",
+    "title": "arch/340-large-file-ratchet",
+    "task": "Development branch: arch/340-large-file-ratchet",
+    "started": "2026-12-08T22:33:09+08:00",
+    "status": "In progress",
+    "current": "Open the pull request for the shrink-only large-file and large-type check",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "24e1b54ac01776d37c91fd0344032af91208f2c0",
+        "branch": "arch/340-large-file-ratchet",
+        "timestamp": "2026-12-08T22:33:09+08:00",
+        "message": "Open the pull request for the shrink-only large-file and large-type check"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
