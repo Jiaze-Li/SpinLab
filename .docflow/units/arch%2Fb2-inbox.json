@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T08:16:06.931Z",
+  "task": {
+    "id": "arch/b2-inbox",
+    "branch": "arch/b2-inbox",
+    "title": "arch/b2-inbox",
+    "task": "Development branch: arch/b2-inbox",
+    "started": "2026-12-08T16:14:50+08:00",
+    "status": "In progress",
+    "current": "Move Inbox code into the Inbox domain directory (B2)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9d8e77494e7688080579b51c190b15b425110e0d",
+        "branch": "arch/b2-inbox",
+        "timestamp": "2026-12-08T16:14:50+08:00",
+        "message": "Move Inbox code into the Inbox domain directory (B2)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
