@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T07:14:48.016Z",
+  "updatedAt": "2026-12-08T07:14:57.565Z",
   "task": {
     "id": "chore/roadmap-guard",
     "branch": "chore/roadmap-guard",
@@ -19,7 +19,14 @@
         "message": "Flag open issues missing from the roadmap automatically"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 326,
+      "state": "open",
+      "title": "ci: flag open issues missing from the roadmap",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/326",
+      "merged": false,
+      "updatedAt": "2026-12-08T07:14:41Z"
+    },
     "completed": null,
     "outcome": null
   }
