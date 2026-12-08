@@ -23,15 +23,6 @@ private struct CanonicalMetricIdentityPayload: Codable {
 
 enum WorkbenchChartIdentity {
     /// Identity of the analyzed source input, independent of display-only axis labels.
-    static func makeSourceIdentityKey(from payload: WorkbenchPlotPayload) -> String {
-        let sourceFiles = payload.series.compactMap(\.sourceRef)
-        return makeSourceIdentityKey(
-            workflowID: payload.workflowID,
-            inputFiles: sourceFiles,
-            semanticParams: payload.semanticParams
-        )
-    }
-
     static func makeSourceIdentityKey(
         workflowID: String,
         inputFiles: [String],
@@ -43,16 +34,6 @@ enum WorkbenchChartIdentity {
             semanticParams: normalizeDictionary(semanticParams)
         )
         return "source_\(hashHex(for: canonicalInput))"
-    }
-
-    static func makeIdentityKey(from payload: WorkbenchPlotPayload) -> String {
-        let sourceFiles = payload.series.compactMap(\.sourceRef)
-        return makeIdentityKey(
-            workflowID: payload.workflowID,
-            inputFiles: sourceFiles,
-            axisMapping: payload.axisMapping,
-            semanticParams: payload.semanticParams
-        )
     }
 
     static func makeIdentityKey(

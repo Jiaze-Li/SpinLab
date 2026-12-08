@@ -136,11 +136,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
     var heatmapDisplayState: HeatmapTabRenderState = AFMWorkspaceStore.defaultDisplayState
     var scaleBar: AFMScaleBarSetting = .init()
 
-    nonisolated static var defaultDisplayState: HeatmapTabRenderState {
-        var state = HeatmapTabRenderState()
-        state.zDomainState = HeatmapZDomainState(mode: .percentile, percentilePreset: .p5_99)
-        return state
-    }
+    nonisolated static var defaultDisplayState: HeatmapTabRenderState { AFMAutoPlotPreset.defaultDisplayState }
     var globalPlotDefaults: [String: String] = [:]
 
     // MARK: - Identity

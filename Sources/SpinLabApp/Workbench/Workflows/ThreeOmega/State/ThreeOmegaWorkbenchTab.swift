@@ -79,9 +79,4 @@ enum ThreeOmegaWorkbenchTab: String, CaseIterable, Identifiable {
         }
         return nil
     }
-
-    /// Index in `allCases` order, used for sort rank.
-    static let stableKeyRank: [String: Int] = {
-        Dictionary(uniqueKeysWithValues: allCases.enumerated().map { ($1.stableKey, $0) })
-    }()
 }

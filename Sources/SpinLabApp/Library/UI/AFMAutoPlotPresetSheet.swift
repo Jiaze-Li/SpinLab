@@ -18,7 +18,7 @@ struct AFMAutoPlotPresetSheet: View {
         AFMAutoPlotPreset(
             enabled: false, presetVersionID: "", channelRule: .init(semanticType: "Height", sourceLabel: nil),
             surfaceLevel: .off, lineFlattenOrder: .off, zeroReference: .none,
-            displayState: AFMWorkspaceStore.defaultDisplayState, scaleBar: .init(), globalPlotDefaults: [:]
+            displayState: AFMAutoPlotPreset.defaultDisplayState, scaleBar: .init(), globalPlotDefaults: [:]
         )
     }
 

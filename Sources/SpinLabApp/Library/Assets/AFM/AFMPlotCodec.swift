@@ -4,6 +4,9 @@ import Foundation
 /// lossless Float64 little-endian (so numbers never depend on the PNG), and a manifest with
 /// coordinates, unit, diagnostics, the effective science/display configuration and input identity.
 /// PDF is never stored; it is redrawn from the matrix on export.
+///
+/// The format (manifest, files, decoding) is Library data; encoding from a computed candidate and
+/// redrawing live in the Workbench (`AFMPlotCodec+Rendering.swift`).
 struct AFMPlotCodec {
     static let format = "afm_plot_v1"
     static let pngName = "plot.png"
@@ -70,47 +73,6 @@ struct AFMPlotCodec {
         case matrixMismatch
     }
 
-    static func encode(
-        candidate: AFMPlotComputation.Candidate, input: PlotInputRef, sampleUIDs: [String],
-        title: String, displayState: HeatmapTabRenderState, savedAt: Date, appVersion: String,
-        automatic: AutomaticProvenance? = nil
-    ) throws -> StandardizedDatasetContent {
-        let processed = candidate.processed
-        var blob = Data()
-        blob.reserveCapacity(processed.values.count * (processed.values.first?.count ?? 0) * 8)
-        for row in processed.values {
-            for value in row {
-                var bits = value.bitPattern.littleEndian
-                withUnsafeBytes(of: &bits) { blob.append(contentsOf: $0) }
-            }
-        }
-        let manifest = Manifest(
-            schemaVersion: 1, format: format, title: title, savedAt: savedAt, appVersion: appVersion,
-            scienceMethodID: processed.scienceMethodID,
-            input: .init(datasetID: input.datasetID, datasetRevision: input.revision, channelID: input.channelID),
-            sampleUIDs: sampleUIDs, channelLabel: processed.displayLabel, unit: processed.unit,
-            xUnit: CanonicalAFMDataset.xUnit, yUnit: CanonicalAFMDataset.yUnit,
-            nX: processed.xCoordinates.count, nY: processed.yCoordinates.count,
-            xCoordinates: processed.xCoordinates, yCoordinates: processed.yCoordinates,
-            nonFiniteCount: processed.nonFiniteCount, warnings: processed.warnings,
-            processingConfiguration: processed.configuration, displayState: displayState,
-            scaleBar: candidate.display.scaleBar,
-            resolvedTitle: candidate.display.displayState.titleOverride,
-            matrixSHA256: AssetHashing.sha256Hex(blob), matrixByteLength: blob.count,
-            origin: automatic == nil ? nil : Manifest.automaticOrigin,
-            presetVersionID: automatic?.presetVersionID,
-            globalPlotDefaults: automatic == nil ? nil : candidate.display.globalPlotDefaults
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        return StandardizedDatasetContent(format: format, files: [
-            StandardizedFile(name: pngName, data: candidate.imageData),
-            StandardizedFile(name: matrixName, data: blob),
-            StandardizedFile(name: manifestName, data: try encoder.encode(manifest)),
-        ])
-    }
-
     static func decodeManifest(_ data: Data) throws -> Manifest {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -142,29 +104,5 @@ struct AFMPlotCodec {
             }
         }
         return StoredPlot(manifest: manifest, values: values, png: png)
-    }
-
-    /// Redraws the figure from a stored matrix alone (no Dataset needed): used for PDF export.
-    static func render(stored: StoredPlot, styleDefaults: [String: String]) throws -> HeatmapRenderPipeline.Output {
-        let m = stored.manifest
-        let channel = ProcessedAFMChannel(
-            sourceChannelID: m.input.channelID, values: stored.values, canonicalUnit: m.unit,
-            displayLabel: m.channelLabel, configuration: m.processingConfiguration, warnings: m.warnings
-        )
-        let dataset = CanonicalAFMDataset(
-            sourceRef: "", title: m.title, xCoordinates: m.xCoordinates, yCoordinates: m.yCoordinates, channels: [],
-            sourceMetadata: .init(sourceFilePath: "", waveName: "", sourceWidth: m.nX, sourceHeight: m.nY, rawNote: "")
-        )
-        var display = m.displayState
-        display.titleOverride = m.resolvedTitle
-        let payload = try AFMHeatmapPayloadBuilder.build(
-            dataset: dataset, processed: channel, options: .init(workflowID: "afm", title: m.resolvedTitle, scaleBar: m.scaleBar)
-        )
-        return try HeatmapRenderPipeline.render(.init(
-            payload: payload, colorScaleMode: display.colorScaleMode, zDomainState: display.zDomainState,
-            chartStyle: WorkbenchChartStyle.from(styleParams: m.globalPlotDefaults ?? styleDefaults), showColorbar: display.showColorbar,
-            showTitle: display.showTitle, interpolationMode: display.interpolationMode,
-            colorbarTickStyleOverride: .zHeightTicks(unit: m.unit)
-        ))
     }
 }

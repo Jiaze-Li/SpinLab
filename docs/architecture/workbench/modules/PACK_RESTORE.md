@@ -351,14 +351,14 @@ Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspa
 - `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift` — stores and retrieves AnalysisPack instances across Workbench sessions
 - `Sources/SpinLabDomain/AnalysisPack.swift` — domain model for a completed analysis artifact (pack result + provenance metadata)
 - `Sources/SpinLabApp/Workbench/Plot/AnalysisPackProviding.swift` — protocol for providing AnalysisPack instances to the Workbench shell
-- `Sources/SpinLabApp/Workbench/Plot/WorkbenchArtifactIdentity.swift` — uniquely identifies a Workbench artifact by workflow, session, and version
+- `Sources/SpinLabApp/Library/Storage/WorkbenchArtifactIdentity.swift` — uniquely identifies a Workbench artifact by workflow, session, and version
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift` — sole save entry point; orchestrates chart PNG and metric persistence
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift` — persists a chart artifact to app-support storage and returns its identifier
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift` — persists processed measurement data as a typed artifact
-- `Sources/SpinLabApp/Workbench/Shell/Logic/BackfillMeasurementPlotIndexUseCase.swift` — backfills missing plot index entries for existing measurement artifacts
+- `Sources/SpinLabApp/Library/Logic/BackfillMeasurementPlotIndexUseCase.swift` — backfills missing plot index entries for existing measurement artifacts
 - `Sources/SpinLabApp/Workbench/Shell/Logic/LoadLatestChartArtifactUseCase.swift` — loads the most recently saved chart artifact for a given measurement
-- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadMeasurementDataUseCase.swift` — loads processed measurement data from artifact storage by session key
-- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadWorkbenchResultsUseCase.swift` — loads saved Workbench analysis results for a given session identifier
+- `Sources/SpinLabApp/Library/Logic/LoadMeasurementDataUseCase.swift` — loads processed measurement data from artifact storage by session key
+- `Sources/SpinLabApp/Library/Logic/LoadWorkbenchResultsUseCase.swift` — loads saved Workbench analysis results for a given session identifier
 - `Sources/SpinLabDomain/RecomputePreviewItem.swift` — domain model for a queued chart preview recomputation item
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift` — pack config and result contracts for the 3ω workflow
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaIngestionDomain.swift` — Tier 2 domain contracts for 3ω: file kind, raw LVM file, V3 method enum, RT result, and ingestion result
@@ -371,6 +371,6 @@ Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspa
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` — ingests selected files into XY Rotation analysis via LVM/DAT parsing
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — RSM workflow store: analysis, pack/restore, render state, save bridge
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift` — RSM-owned pack state: source file identity, detector column name, active view
-- `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state: title/axis/colorbar overrides, colormap, Z-range
+- `Sources/SpinLabApp/Library/Assets/Plot/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state: title/axis/colorbar overrides, colormap, Z-range
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — RSM Assembly save metadata projection: title, view, labels, semantic params
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; does not use Cartesian XY save path

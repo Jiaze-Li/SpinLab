@@ -2,16 +2,6 @@ import Foundation
 import Observation
 import SpinLabCore
 
-/// What the user can see about one automatic attempt.
-struct AutoPlotReport: Identifiable, Equatable, Sendable {
-    let datasetID: String
-    let revision: Int?
-    let sampleUID: String?
-    let result: AutoPlotRunResult
-    let finishedAt: Date
-    var id: String { "\(datasetID)#\(revision.map(String.init) ?? "now")" }
-}
-
 /// Runs automatic AFM plots in the background, one at a time, after an import has committed.
 /// It owns no storage: intents live in the Library (persisted with the ingest), receipts in
 /// `asset_operations`. Failures never touch the import that triggered them.
