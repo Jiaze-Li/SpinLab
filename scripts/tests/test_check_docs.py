@@ -71,6 +71,15 @@ class CheckDocsTests(unittest.TestCase):
                              "Markdown not allowed here")
         self.assertFailsWith({"docs/handoff-2026.md": "handoff\n"}, "Markdown not allowed here")
 
+    def test_single_star_does_not_cross_folders(self):
+        self.assertFailsWith({"docs/agent-notes/2026/meeting.md": "x\n"}, "Markdown not allowed here")
+        self.assertFailsWith({"specs/old/rules.md": "x\n"}, "Markdown not allowed here")
+        self.assertPasses({"docs/architecture/workbench/workflows/ahe/ASSEMBLY.md": "x\n"})
+
+    def test_plural_and_folder_task_material_fails(self):
+        self.assertFailsWith({"docs/plans.md": "x\n"}, "Markdown not allowed here")
+        self.assertFailsWith({"docs/architecture/briefs/task.md": "x\n"}, "Markdown not allowed here")
+
     def test_exception_allows_listed_file_and_reports_when_gone(self):
         listed = "docs/architecture/workbench/OLD_AUDIT.md"
         self.assertEqual(self.run_guard({listed: "old\n"}, frozenset({listed})), "")

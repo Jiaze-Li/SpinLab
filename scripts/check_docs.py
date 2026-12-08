@@ -20,7 +20,6 @@ Exit status 1 lists every violation.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import re
 import subprocess
 import sys
@@ -45,7 +44,7 @@ ALLOWED_LOCATIONS = [
 ]
 
 # Task-material names are never allowed, wherever they are.
-TASK_MATERIAL = re.compile(r"(^|[-_/])(brief|design|audit|evidence|plan|handoff)[-_.]", re.I)
+TASK_MATERIAL = re.compile(r"(^|[-_/])(brief|design|audit|evidence|plan|handoff)s?([-_./]|$)", re.I)
 
 # Existing exceptions. This list only shrinks: never add a file to it.
 GRANDFATHERED = {
@@ -91,14 +90,23 @@ def tracked(root: Path, *patterns: str) -> list[str]:
     return sorted(p for p in out.split("\0") if p and (root / p).exists())
 
 
+def glob_regex(pattern: str) -> re.Pattern:
+    """``*`` stays inside one path segment; ``**/`` spans any number of folders."""
+    out = ""
+    for part in re.split(r"(\*\*/|\*)", pattern):
+        out += {"**/": "(?:[^/]+/)*", "*": "[^/]*"}.get(part, re.escape(part))
+    return re.compile(out + r"\Z")
+
+
+ALLOWED_REGEXES = [glob_regex(p) for p in ALLOWED_LOCATIONS]
+
+
 def location_allowed(path: str, exceptions: set[str]) -> bool:
     if path in exceptions:
         return True
     if TASK_MATERIAL.search(path):
         return False
-    return any(fnmatch.fnmatchcase(path, pattern) or
-               (pattern.endswith("/**/*.md") and path.startswith(pattern[:-7]))
-               for pattern in ALLOWED_LOCATIONS)
+    return any(regex.match(path) for regex in ALLOWED_REGEXES)
 
 
 def is_code_path(token: str) -> bool:
