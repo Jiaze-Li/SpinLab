@@ -6,10 +6,15 @@ architecture checkup. This script makes the trigger a machine step instead of
 something to remember: when no checkup issue exists yet, or at least
 ``EVERY`` pull requests were merged into main since the newest one was opened,
 it opens a new issue labelled ``architecture-checkup`` carrying the current
-baseline numbers, so each checkup can compare against the previous one.
+baseline numbers, so each checkup can compare against the previous one. While
+the newest checkup issue is still open, no new one is opened.
+
+``--check-overdue`` (run by the Docs Guard workflow on every PR) fails when a
+checkup issue has been open for more than ``DEADLINE_DAYS`` days, so a checkup
+cannot be forgotten: the checkup needs no PR, and closing its issue unblocks.
 
 Run by .github/workflows/architecture-checkup.yml after every merge into main.
-Usage: python3 scripts/architecture_checkup.py [--dry-run]   (needs `gh` and GH_REPO)
+Usage: python3 scripts/architecture_checkup.py [--dry-run | --check-overdue]   (needs `gh`)
 """
 from __future__ import annotations
 
@@ -22,12 +27,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LABEL = "architecture-checkup"
 EVERY = 10
+DEADLINE_DAYS = 7
 LARGE_FILE_LINES = 800
 TITLE = "架构体检"
 
 
 def should_open(last_checkup: dict | None, merged_since: int) -> bool:
-    return last_checkup is None or merged_since >= EVERY
+    if last_checkup is None:
+        return True
+    # The open checkup covers everything merged since; do not pile up a second one.
+    return last_checkup["state"] != "OPEN" and merged_since >= EVERY
+
+
+def overdue(open_checkups: list[dict], now: datetime) -> list[str]:
+    """Problems for checkup issues open longer than DEADLINE_DAYS."""
+    problems = []
+    for issue in open_checkups:
+        created = datetime.fromisoformat(issue["createdAt"].replace("Z", "+00:00"))
+        days = (now - created).total_seconds() / 86400
+        if days > DEADLINE_DAYS:
+            problems.append(
+                f"Architecture checkup #{issue['number']} has been open {int(days)} days "
+                f"(limit {DEADLINE_DAYS}). Do the checkup first (AGENTS.md, 'Architecture rules'): "
+                f"post the report on the issue and close it; every PR fails until then.")
+    return problems
 
 
 def baseline_numbers(root: Path) -> dict[str, int]:
@@ -74,6 +97,8 @@ def issue_body(numbers: dict[str, int], previous: dict | None, merged_since: int
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
 - 不再起作用的规矩提议删除。
 - 报告作为本 issue 的评论，写完关闭本 issue。
+
+本 issue 排在所有其他任务之前；开出 {DEADLINE_DAYS} 天后仍未关闭，所有 PR 的 Docs Guard 都会失败，直到关闭。
 """
 
 
@@ -81,17 +106,31 @@ def gh(*args: str) -> str:
     return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
 
 
+def check_overdue() -> int:
+    found = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open",
+                          "--limit", "100", "--json", "number,createdAt"))
+    problems = overdue(found, datetime.now(timezone.utc))
+    for problem in problems:
+        print(problem)
+    if not problems:
+        print(f"Architecture checkup: none overdue ({len(found)} open).")
+    return 1 if problems else 0
+
+
 def main() -> int:
+    if "--check-overdue" in sys.argv:
+        return check_overdue()
     dry = "--dry-run" in sys.argv
     found = json.loads(gh("issue", "list", "--label", LABEL, "--state", "all",
-                          "--limit", "1", "--json", "number,createdAt"))
+                          "--limit", "1", "--json", "number,createdAt,state"))
     previous = found[0] if found else None
     merged_since = 0
     if previous:
         merged = json.loads(gh("pr", "list", "--state", "merged", "--base", "main", "--limit", "200",
                                "--search", f"merged:>{previous['createdAt']}", "--json", "number"))
         merged_since = len(merged)
-    print(f"last checkup: {previous and previous['number']}; merged since: {merged_since}")
+    print(f"last checkup: {previous and previous['number']} ({previous and previous['state']}); "
+          f"merged since: {merged_since}")
     if not should_open(previous, merged_since):
         return 0
     body = issue_body(baseline_numbers(ROOT), previous, merged_since)
