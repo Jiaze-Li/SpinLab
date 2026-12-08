@@ -17,7 +17,7 @@ class CheckDocsTests(unittest.TestCase):
             root = Path(tmp)
             subprocess.run(["git", "init", "-q", "."], cwd=root, check=True)
             base = {
-                "Sources/SpinLabApp/UI/AppWorkspaceShell.swift": "",
+                "Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift": "",
                 "Sources/SpinLabApp/Library/LibraryAssetService+SourceIngest.swift": "",
                 "scripts/check_ui_rules.sh": "",
                 "specs/01_PRODUCT_RULES.md": "# Rules\n",
@@ -40,8 +40,8 @@ class CheckDocsTests(unittest.TestCase):
         self.assertPasses({
             "AGENTS.md": (
                 "See [rules](specs/01_PRODUCT_RULES.md#build), "
-                "[web](https://example.com), `Sources/SpinLabApp/UI/AppWorkspaceShell.swift`, "
-                "`UI/AppWorkspaceShell.swift`, `./scripts/check_ui_rules.sh`, "
+                "[web](https://example.com), `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift`, "
+                "`Shared/UI/AppWorkspaceShell.swift`, `./scripts/check_ui_rules.sh`, "
                 "`SourceIngest.swift:12`, `Sources/SpinLabApp/Features/<Name>View.swift`, "
                 "`SplitWidthState`.\n"
                 "```\n[ignored](missing.md) `Sources/Gone.swift`\n```\n"

@@ -139,41 +139,41 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 
 ## Code Map
 
-- `Sources/SpinLabApp/Features/RulesPanel/RulesManagementStore.swift` — Rules Panel state; section lifecycle; save/discard; dirty tracking
-- `Sources/SpinLabApp/Features/RulesPanel/RulesPanelView.swift` — top-level Rules Panel window UI
-- `Sources/SpinLabApp/Features/RulesPanel/RulesPanelSection.swift` — section enum; allCases canonical iteration order
-- `Sources/SpinLabApp/Features/RulesPanel/RulesSectionShell.swift` — per-section shell with save/discard buttons
-- `Sources/SpinLabApp/Features/RulesPanel/SectionPersistenceStrategy.swift` — section read/write strategy abstraction
-- `Sources/SpinLabApp/Features/RulesPanel/Sections/WorkflowSection.swift` — Workflow section UI; conditionFieldIDs multi-select
-- `Sources/SpinLabApp/Features/RulesPanel/Sections/MeasuringConditionSection.swift` — Measuring Condition section UI; unified rule list editor
-- `Sources/SpinLabApp/Features/RulesPanel/Sections/SampleIdentificationSection.swift` — Sample Identification section UI; v4 substrate schema editor
-- `Sources/SpinLabApp/Features/RulesPanel/Sections/ImportFiltersSection.swift` — Import Filters section UI
-- `Sources/SpinLabApp/Features/RulesPanel/Sections/FilenameTokenizationSection.swift` — Filename Tokenization section UI
-- `Sources/SpinLabApp/Features/RulesPanel/Sections/LibraryRegistrySection.swift` — Registry Import section UI; alias list editors + numeric/metadata key map editors
-- `Sources/SpinLabApp/Import/Rules/LegacyRegistryImportRulesDefaults.swift` — seed/repair helper for `library_import_rules.json`; never used in runtime lookup
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper+LibraryRegistrySeed.swift` — seeds/merges `library_import_rules.json` on startup
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper.swift` — type declaration shell for the migration and seed namespace
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper+MigrationOrchestration.swift` — coordinates full schema migration: reads runtime JSONs, applies all migration steps, atomic-writes results
-- `Sources/SpinLabApp/Storage/AppInternalPaths.swift` — resolves Application Support paths for internal state files (migration state, rules book pointer, rule set version)
-- `Sources/SpinLabApp/Storage/RulesBookSettings.swift` — persists the user-configured Rules Book URL; exposes `rulesBookPaths` and `rulesBookState`
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper+MeasuringConditionMigration.swift` — migrates measuring_condition.json from v1 through v7
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper+SampleIdentificationMigration.swift` — migrates sample_identification.json from v1 through v5
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper+WorkflowMigration.swift` — migrates workflow.json from v1 through v3
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper+MigrationFiles.swift` — writes migration state, failure, and SHA files to disk
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapper+MigrationHelpers.swift` — shared legacy match-spec expansion used by measuring_condition and workflow migrations
-- `Sources/SpinLabApp/Import/Rules/RulesBootstrapperVerificationModels.swift` — decodable verification structs for post-migration decode-verify step
-- `Sources/SpinLabApp/Import/Rules/WorkflowRegistryRetirementService.swift` — one-time legacy registry retirement
-- `Sources/SpinLabApp/Import/Rules/RulesConfigPaths.swift` — config file path resolution; test environment detection
-- `Sources/SpinLabApp/Import/Rules/SpinLabRuleProvider.swift` — rule loading abstraction backing RuleLoader
-- `Sources/SpinLabApp/Import/Rules/RuleCanonicalizer.swift` — rule normalization and compilation
-- `Sources/SpinLabApp/Import/Rules/RulesPersistenceHook.swift` — post-save persistence hook wiring
-- `Sources/SpinLabApp/Import/Rules/RuleRef.swift` — rule reference model
-- `Sources/SpinLabApp/Domain/Capabilities/RuleProviding.swift` — capability protocol abstracting RuleLoader cache-reload and version-bump operations across regions <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Domain/Capabilities/AuditLogging.swift` — capability protocol abstracting AuditLogger import and rule-write event logging <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Domain/Capabilities/AppLogging.swift` — general-purpose injectable logging capability abstracting AppLogger info/warning/error <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Features/RulesPanel/MeasuringConditionRuleProjection.swift` — pure stateless projections for measuring condition rules: normalize rules with standardUnit handling and derive unit picker options
-- `Sources/SpinLabApp/Features/RulesPanel/Components/MatchRulesEditor.swift` — interactive rule match condition editor component
-- `Sources/SpinLabApp/Features/RulesPanel/Components/RuleExpandableRow.swift` — expandable row shell shared by all five rule sections (collapse/expand, header click area, dead-zone fix)
-- `Sources/SpinLabApp/Features/RulesPanel/Components/RegexField.swift` — regex pattern input field with live validation feedback
-- `Sources/SpinLabApp/Features/RulesPanel/Components/RulesPanelErrorMatching.swift` — visualizes rule error matching state in the rules panel
-- `Sources/SpinLabApp/Features/RulesPanel/Components/SaveErrorsBadge.swift` — badge displaying count of unsaved rule errors
+- `Sources/SpinLabApp/Rules/UI/RulesManagementStore.swift` — Rules Panel state; section lifecycle; save/discard; dirty tracking
+- `Sources/SpinLabApp/Rules/UI/RulesPanelView.swift` — top-level Rules Panel window UI
+- `Sources/SpinLabApp/Rules/UI/RulesPanelSection.swift` — section enum; allCases canonical iteration order
+- `Sources/SpinLabApp/Rules/UI/RulesSectionShell.swift` — per-section shell with save/discard buttons
+- `Sources/SpinLabApp/Rules/UI/SectionPersistenceStrategy.swift` — section read/write strategy abstraction
+- `Sources/SpinLabApp/Rules/UI/Sections/WorkflowSection.swift` — Workflow section UI; conditionFieldIDs multi-select
+- `Sources/SpinLabApp/Rules/UI/Sections/MeasuringConditionSection.swift` — Measuring Condition section UI; unified rule list editor
+- `Sources/SpinLabApp/Rules/UI/Sections/SampleIdentificationSection.swift` — Sample Identification section UI; v4 substrate schema editor
+- `Sources/SpinLabApp/Rules/UI/Sections/ImportFiltersSection.swift` — Import Filters section UI
+- `Sources/SpinLabApp/Rules/UI/Sections/FilenameTokenizationSection.swift` — Filename Tokenization section UI
+- `Sources/SpinLabApp/Rules/UI/Sections/LibraryRegistrySection.swift` — Registry Import section UI; alias list editors + numeric/metadata key map editors
+- `Sources/SpinLabApp/Rules/Logic/LegacyRegistryImportRulesDefaults.swift` — seed/repair helper for `library_import_rules.json`; never used in runtime lookup
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+LibraryRegistrySeed.swift` — seeds/merges `library_import_rules.json` on startup
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper.swift` — type declaration shell for the migration and seed namespace
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationOrchestration.swift` — coordinates full schema migration: reads runtime JSONs, applies all migration steps, atomic-writes results
+- `Sources/SpinLabApp/Shared/Core/AppInternalPaths.swift` — resolves Application Support paths for internal state files (migration state, rules book pointer, rule set version)
+- `Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift` — persists the user-configured Rules Book URL; exposes `rulesBookPaths` and `rulesBookState`
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MeasuringConditionMigration.swift` — migrates measuring_condition.json from v1 through v7
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+SampleIdentificationMigration.swift` — migrates sample_identification.json from v1 through v5
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+WorkflowMigration.swift` — migrates workflow.json from v1 through v3
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationFiles.swift` — writes migration state, failure, and SHA files to disk
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationHelpers.swift` — shared legacy match-spec expansion used by measuring_condition and workflow migrations
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapperVerificationModels.swift` — decodable verification structs for post-migration decode-verify step
+- `Sources/SpinLabApp/Rules/Logic/WorkflowRegistryRetirementService.swift` — one-time legacy registry retirement
+- `Sources/SpinLabApp/Rules/Logic/RulesConfigPaths.swift` — config file path resolution; test environment detection
+- `Sources/SpinLabApp/Rules/Logic/SpinLabRuleProvider.swift` — rule loading abstraction backing RuleLoader
+- `Sources/SpinLabApp/Rules/Logic/RuleCanonicalizer.swift` — rule normalization and compilation
+- `Sources/SpinLabApp/Rules/Logic/RulesPersistenceHook.swift` — post-save persistence hook wiring
+- `Sources/SpinLabApp/Rules/Logic/RuleRef.swift` — rule reference model
+- `Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift` — capability protocol abstracting RuleLoader cache-reload and version-bump operations across regions <!-- legitimate_cross_cutting -->
+- `Sources/SpinLabApp/Shared/Domain/Capabilities/AuditLogging.swift` — capability protocol abstracting AuditLogger import and rule-write event logging <!-- legitimate_cross_cutting -->
+- `Sources/SpinLabApp/Shared/Domain/Capabilities/AppLogging.swift` — general-purpose injectable logging capability abstracting AppLogger info/warning/error <!-- legitimate_cross_cutting -->
+- `Sources/SpinLabApp/Rules/UI/MeasuringConditionRuleProjection.swift` — pure stateless projections for measuring condition rules: normalize rules with standardUnit handling and derive unit picker options
+- `Sources/SpinLabApp/Rules/UI/Components/MatchRulesEditor.swift` — interactive rule match condition editor component
+- `Sources/SpinLabApp/Rules/UI/Components/RuleExpandableRow.swift` — expandable row shell shared by all five rule sections (collapse/expand, header click area, dead-zone fix)
+- `Sources/SpinLabApp/Rules/UI/Components/RegexField.swift` — regex pattern input field with live validation feedback
+- `Sources/SpinLabApp/Rules/UI/Components/RulesPanelErrorMatching.swift` — visualizes rule error matching state in the rules panel
+- `Sources/SpinLabApp/Rules/UI/Components/SaveErrorsBadge.swift` — badge displaying count of unsaved rule errors

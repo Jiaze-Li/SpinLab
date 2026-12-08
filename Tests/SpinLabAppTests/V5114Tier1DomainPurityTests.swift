@@ -13,7 +13,7 @@ struct V5114Tier1DomainPurityTests {
             .deletingLastPathComponent()  // SpinLabAppTests/
             .deletingLastPathComponent()  // Tests/
             .deletingLastPathComponent()  // project root
-            .appendingPathComponent("Sources/SpinLabApp/Domain", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain", isDirectory: true)
     }()
 
     // Forbidden I/O patterns in Tier 1 Domain files.

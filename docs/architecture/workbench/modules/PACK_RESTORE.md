@@ -349,7 +349,7 @@ Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspa
 ## Code Map
 
 - `Sources/SpinLabApp/App/State/AnalysisVault.swift` — stores and retrieves AnalysisPack instances across Workbench sessions
-- `Sources/SpinLabApp/Domain/AnalysisPack.swift` — domain model for a completed analysis artifact (pack result + provenance metadata)
+- `Sources/SpinLabApp/Shared/Domain/AnalysisPack.swift` — domain model for a completed analysis artifact (pack result + provenance metadata)
 - `Sources/SpinLabApp/Workbench/V3/AnalysisPackProviding.swift` — protocol for providing AnalysisPack instances to the Workbench shell
 - `Sources/SpinLabApp/Workbench/V3/WorkbenchArtifactIdentity.swift` — uniquely identifies a Workbench artifact by workflow, session, and version
 - `Sources/SpinLabApp/UseCases/SaveActiveChartToLibraryUseCase.swift` — sole save entry point; orchestrates chart PNG and metric persistence
@@ -359,7 +359,7 @@ Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspa
 - `Sources/SpinLabApp/UseCases/LoadLatestChartArtifactUseCase.swift` — loads the most recently saved chart artifact for a given measurement
 - `Sources/SpinLabApp/UseCases/LoadMeasurementDataUseCase.swift` — loads processed measurement data from artifact storage by session key
 - `Sources/SpinLabApp/UseCases/LoadWorkbenchResultsUseCase.swift` — loads saved Workbench analysis results for a given session identifier
-- `Sources/SpinLabApp/Domain/RecomputePreviewItem.swift` — domain model for a queued chart preview recomputation item
+- `Sources/SpinLabApp/Shared/Domain/RecomputePreviewItem.swift` — domain model for a queued chart preview recomputation item
 - `Sources/SpinLabApp/Workbench/V3/ThreeOmegaPackContracts.swift` — pack config and result contracts for the 3ω workflow
 - `Sources/SpinLabApp/Workbench/Domain/ThreeOmegaIngestionDomain.swift` — Tier 2 domain contracts for 3ω: file kind, raw LVM file, V3 method enum, RT result, and ingestion result
 - `Sources/SpinLabApp/UseCases/IngestThreeOmegaSelectionsUseCase.swift` — ingests selected files into 3ω analysis via LVM parsing and condition mapping

@@ -1,7 +1,7 @@
 import Foundation
 
 struct FilenameRuleSet: Decodable {
-    // MARK: - Schema typealiases (physical location: Domain/Routing/FilenameRuleSetSchema.swift)
+    // MARK: - Schema typealiases (physical location: Shared/Domain/Routing/FilenameRuleSetSchema.swift)
     typealias Operation = FilenameRuleSetSchema.Operation
     typealias MatchSpec = FilenameRuleSetSchema.MatchSpec
     typealias ConditionStandardization = FilenameRuleSetSchema.ConditionStandardization

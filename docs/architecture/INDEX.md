@@ -31,9 +31,9 @@ Do not infer ownership from physical directory alone. Some `App/`, `Import/`, an
 | Inbox | Import, parse, route, match, pending review, apply-to-library | [`architecture/inbox/INDEX.md`](inbox/INDEX.md) |
 | Library | Archived measurement browsing/editing, library persistence, registry sync, sidecar viewing | [`architecture/library/INDEX.md`](library/INDEX.md) |
 | Workbench | Measurement search, workflow analysis, shell blocks, plot shell, chart/metric persistence | [`architecture/workbench/INDEX.md`](workbench/INDEX.md) |
-| Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets (`Contents/Resources/Publish/`), task status, script output, script launcher (Library data stays with Library) | `Features/Publish/PublishFeatureStore.swift`; `Features/Publish/WebLibraryAutoPublisher.swift`; `Features/Publish/WebLibraryPublishService.swift`; `Features/Publish/PublishPrimaryView.swift`; `scripts/publish_web_library.sh`; `docs/web_library.md` |
-| Rules | Runtime rule config, rule loading/migration, RulesPanel UI | `Features/RulesPanel/RulesManagementStore.swift`; `Features/RulesPanel/RulesPanelView.swift`; `Import/Rules/RuleLoader.swift`; `Import/Rules/FilenameRuleSet.swift`; `Import/Rules/RulesBootstrapper.swift` |
-| Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | `App/SpinLabAppState.swift`; `App/AppEnvironment.swift`; `Domain/Models.swift`; `Registry/SampleRegistry.swift`; `UI/AppWorkspaceShell.swift` |
+| Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets (`Contents/Resources/Publish/`), task status, script output, script launcher (Library data stays with Library) | `Publish/PublishFeatureStore.swift`; `Publish/WebLibraryAutoPublisher.swift`; `Publish/WebLibraryPublishService.swift`; `Publish/PublishPrimaryView.swift`; `scripts/publish_web_library.sh`; `docs/web_library.md` |
+| Rules | Runtime rule config, rule loading/migration, RulesPanel UI | `Rules/UI/RulesManagementStore.swift`; `Rules/UI/RulesPanelView.swift`; `Rules/Logic/RuleLoader.swift`; `Rules/Logic/FilenameRuleSet.swift`; `Rules/Logic/RulesBootstrapper.swift` |
+| Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | `App/SpinLabAppState.swift`; `App/AppEnvironment.swift`; `Shared/Domain/Models.swift`; `Registry/SampleRegistry.swift`; `Shared/UI/AppWorkspaceShell.swift` |
 
 ## Inbox
 
@@ -59,11 +59,11 @@ Key risks: `SP-002` (condition projection from Rules), `SP-009` (search reads Li
 
 | Task area | Start here | Then inspect |
 |---|---|---|
-| Rule runtime loading/cache | `Import/Rules/RuleLoader.swift` | `Import/Rules/SpinLabRuleProvider.swift`; `Import/Rules/RulesConfigPaths.swift` |
-| Rule schema / matching semantics | `Import/Rules/FilenameRuleSet.swift` | `Import/Rules/RuleCanonicalizer.swift`; `Import/Rules/ConditionFieldCatalog.swift` |
-| Runtime migration | `Import/Rules/RulesBootstrapper.swift` | `Import/Rules/WorkflowRegistryRetirementService.swift` |
-| RulesPanel state/save | `Features/RulesPanel/RulesManagementStore.swift` | `Features/RulesPanel/SectionPersistenceStrategy.swift`; `Features/RulesPanel/RulesSectionShell.swift` |
-| RulesPanel UI sections | `Features/RulesPanel/RulesPanelView.swift` | `Features/RulesPanel/Sections/WorkflowSection.swift`; `Features/RulesPanel/Sections/MeasuringConditionSection.swift`; `Features/RulesPanel/Sections/SampleIdentificationSection.swift` |
+| Rule runtime loading/cache | `Rules/Logic/RuleLoader.swift` | `Rules/Logic/SpinLabRuleProvider.swift`; `Rules/Logic/RulesConfigPaths.swift` |
+| Rule schema / matching semantics | `Rules/Logic/FilenameRuleSet.swift` | `Rules/Logic/RuleCanonicalizer.swift`; `Rules/Logic/ConditionFieldCatalog.swift` |
+| Runtime migration | `Rules/Logic/RulesBootstrapper.swift` | `Rules/Logic/WorkflowRegistryRetirementService.swift` |
+| RulesPanel state/save | `Rules/UI/RulesManagementStore.swift` | `Rules/UI/SectionPersistenceStrategy.swift`; `Rules/UI/RulesSectionShell.swift` |
+| RulesPanel UI sections | `Rules/UI/RulesPanelView.swift` | `Rules/UI/Sections/WorkflowSection.swift`; `Rules/UI/Sections/MeasuringConditionSection.swift`; `Rules/UI/Sections/SampleIdentificationSection.swift` |
 
 **Boundary Rules**
 
@@ -85,10 +85,10 @@ Start with `V515RulesPanelStoreTests.swift`, `V515RulesPanelSaveValidationTests.
 |---|---|---|
 | App shell / global coordination | `App/SpinLabAppState.swift` | Feature stores under `App/State/`; `App/SpinLabDataActor.swift`; `App/AppEnvironment.swift` |
 | Navigation/root UI | `App/RootSplitView.swift` | `App/State/AppRouter.swift`; `App/SidebarTreeView.swift`; `App/SpinLabSidebarMenuProvider.swift` |
-| Shared Domain models | `Domain/Models.swift` | `Domain/WorkflowSearchModels.swift`; `Domain/AnalysisPack.swift`; `Domain/RecomputePreviewItem.swift` |
+| Shared Domain models | `Shared/Domain/Models.swift` | `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/AnalysisPack.swift`; `Shared/Domain/RecomputePreviewItem.swift` |
 | Registry bridge | `Registry/SampleRegistry.swift` | `Registry/RegistryLookupRuleBook.swift`; `Import/RegistrySubstrateRuleBook.swift`; `App/RegistryCoordinator.swift` |
-| Shared storage/UI infrastructure | `Storage/AtomicFileWriter.swift`; `UI/AppWorkspaceShell.swift` | `UI/MetadataViews.swift`; `UI/HoverPopoverModifier.swift` |
-| Workflow identity/config | `Domain/Workflow/WorkflowKey.swift` | `Workflow/WorkflowDefinition.swift`; `Workflow/WorkflowDefinitionStore.swift`; `Workflow/WorkflowRegistry.swift` |
+| Shared storage/UI infrastructure | `Shared/Core/AtomicFileWriter.swift`; `Shared/UI/AppWorkspaceShell.swift` | `Shared/UI/MetadataViews.swift`; `Shared/UI/HoverPopoverModifier.swift` |
+| Workflow identity/config | `Shared/Domain/Workflow/WorkflowKey.swift` | `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowDefinitionStore.swift`; `Rules/Logic/WorkflowRegistry.swift` |
 
 **Boundary Rules**
 

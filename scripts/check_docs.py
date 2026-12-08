@@ -9,7 +9,7 @@ Checks every tracked ``*.md`` file:
 2. Links: every relative Markdown link must resolve to an existing file or
    directory.
 3. Code paths: every backticked repository path (``Sources/...``, ``scripts/...``
-   and so on) must exist. A shorter source path such as ``UI/AppWorkspaceShell.swift``
+   and so on) must exist. A shorter source path such as ``Shared/UI/AppWorkspaceShell.swift``
    or a bare ``Foo.swift`` must match the end of some tracked file. Name a
    removed file by its type (``SplitWidthState``) or a permalink instead.
 

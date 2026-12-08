@@ -51,7 +51,7 @@
 补充（E）：
 
 - 默认 `config/workflow.json` 只有 `MR / ahe / 3w / RT / XY / IV / afm`，**没有 `rsm`**。RSM 的默认 workflow.json 缺位，是否在用户真实规则里启用属于 U。
-- `WorkflowKey.legacyKind`（`Domain/Workflow/WorkflowKey.swift:34-47`）把 MR、IV、RT 都映射到旧 `.amrPhe`，说明旧领域模型的工作流分类已不能区分这几个。这条路径只在 import 管线边界使用，不影响本审计结论。
+- `WorkflowKey.legacyKind`（`Shared/Domain/Workflow/WorkflowKey.swift:34-47`）把 MR、IV、RT 都映射到旧 `.amrPhe`，说明旧领域模型的工作流分类已不能区分这几个。这条路径只在 import 管线边界使用，不影响本审计结论。
 
 ---
 
@@ -68,10 +68,10 @@
 
 判断：
 
-- **C**：解析层没有重复实现，不需要重写。`LoadedMeasurement`（`Domain/Measurement/LoadedMeasurement.swift:22`）已经是三种文本格式共用的一维“列集合”形态，字段包括 `values`、`rawLabel`、`sourceUnit`、`physicalQuantityID`、`diagnostics`。
+- **C**：解析层没有重复实现，不需要重写。`LoadedMeasurement`（`Shared/Domain/Measurement/LoadedMeasurement.swift:22`）已经是三种文本格式共用的一维“列集合”形态，字段包括 `values`、`rawLabel`、`sourceUnit`、`physicalQuantityID`、`diagnostics`。
 - **C**：三个文本加载器的容错策略和编码处理彼此不一致（PPMS 容忍并报告，LVM 静默丢弃，RSM 整体拒绝；只有 PPMS 有 Latin-1 回退）。这不阻塞迁移，但标准化时必须明确“忠实记录什么”。K7/K13 要求标准化忠实、损坏不当作不存在：LVM 的静默丢行属于无声改写，进入 V2 前应至少产出诊断（U：是否对已入库的旧数据有行为影响，需 11B 夹具对比）。
-- **E**：`MeasurementFileFormat` 的注释写着“只有 `.zurichLVM` 被产出”（`Domain/Measurement/MeasurementFileFormat.swift:4-7`），已过时（PPMS、RSM 加载器已产出对应枚举值）。小问题，不影响结论。
-- **E**：`LoadedMeasurement` / `MeasurementColumn` / `PhysicalQuantityUnitTag` 都不是 `Codable`（`Domain/Measurement/*.swift`，`PhysicalQuantityUnitTag.swift:19`），且文档明确“never persisted verbatim”（`LoadedMeasurement.swift:11`）。这是做标准 Dataset 编码时要补的点（§8 C2）。
+- **E**：`MeasurementFileFormat` 的注释写着“只有 `.zurichLVM` 被产出”（`Shared/Domain/Measurement/MeasurementFileFormat.swift:4-7`），已过时（PPMS、RSM 加载器已产出对应枚举值）。小问题，不影响结论。
+- **E**：`LoadedMeasurement` / `MeasurementColumn` / `PhysicalQuantityUnitTag` 都不是 `Codable`（`Shared/Domain/Measurement/*.swift`，`PhysicalQuantityUnitTag.swift:19`），且文档明确“never persisted verbatim”（`LoadedMeasurement.swift:11`）。这是做标准 Dataset 编码时要补的点（§8 C2）。
 
 ### 2.2 第 2 层：语义映射（扫描轴、物理量、单位、通道、测量条件）
 
@@ -83,7 +83,7 @@
 |---|---|---|---|
 | 扫描轴（x） | `"Magnetic Field (Oe)"`，字面量 `AHEAxisDetector.swift:19`，使用于 `IngestAHESelectionsUseCase.swift:72` | `"Temperature (K)"`，字面量 `RTPPMSDatParser.swift:78` | `"Sample Position (deg)"`，`XYRotationDATParser.swift:81-86` |
 | 信号（y） | `"Bridge N Resistance (Ohms)"`，N 来自侧车通道（`AHEAxisDetector.swift:38`；`IngestAHESelectionsUseCase.swift:61`） | 同写法，N 来自侧车通道（`RTPPMSDatParser.swift:84`） | **固定** Bridge 2 = Rxx、Bridge 3 = Rxy（可选）（`XYRotationDATParser.swift:88-97`），不看侧车通道 |
-| 通道含义 | `ch1/2/3 → bridge 1/2/3`，共享映射 `Domain/Measurement/PPMSBridgeChannelMapping.swift:11` | 同一共享映射 | 无通道概念，写死 |
+| 通道含义 | `ch1/2/3 → bridge 1/2/3`，共享映射 `Shared/Domain/Measurement/PPMSBridgeChannelMapping.swift:11` | 同一共享映射 | 无通道概念，写死 |
 | 列匹配 | 精确字符串（`rawLabel ==`，`AHEAxisDetector.swift:50,71`） | 精确（`firstIndex(of:)`） | **大小写不敏感**（`_findColumn`，`XYRotationDATParser.swift:156-162`） |
 | 列有效性 | 要求列内至少一个非 NaN（`hasActiveColumn`，:70-73） | 只检查列存在（注释特别声明保留旧行为，`RTPPMSDatParser.swift:12-18`） | 只检查存在；Bridge 3 存在则要求行内可解析 |
 | 坏行 | NaN 对剔除（`pairedValues`，:56-62） | 丢行并报警（`RTPPMSDatParser.swift:98-107`） | 丢行（无警告，`XYRotationDATParser.swift:109-124`） |
@@ -115,9 +115,9 @@
 
 #### 2.2.3 测量条件的传递（各工作流如何拿到温度、device、角度等）
 
-- 条件来自 Inbox 确认时写入的侧车：`SpinLabFileSidecar.ruleSnapshot.fields.conditions` + `userOverrides`，取有效值用 `effectiveConditions`（`Domain/Sidecar/SpinLabFileSidecar.swift:~190-205`）。条件值是**带单位的自由字符串**（如 `"5K"`、`"90shift"`），键是规则里的 ID（`temperature`、`field`、`current`、`device`、自定义如 `shift`），默认字段见 `Import/Rules/ConditionFieldCatalog.swift`。
+- 条件来自 Inbox 确认时写入的侧车：`SpinLabFileSidecar.ruleSnapshot.fields.conditions` + `userOverrides`，取有效值用 `effectiveConditions`（`Shared/Domain/Sidecar/SpinLabFileSidecar.swift:~190-205`）。条件值是**带单位的自由字符串**（如 `"5K"`、`"90shift"`），键是规则里的 ID（`temperature`、`field`、`current`、`device`、自定义如 `shift`），默认字段见 `Rules/Logic/ConditionFieldCatalog.swift`。
 - 每个工作流的 Ingest 自己把字符串解析成数值：IV `IngestIVSelectionsUseCase.swift:99-104`，XY `IngestXYRotationSelectionsUseCase.swift:100-106`（另有 `shift` 的前导数字解析 :~110），3ω `IngestThreeOmegaSelectionsUseCase.swift:163-170`，RT `AnalyzeRTWorkflowUseCase.swift:224-231`（E，共 4 份，写法略有差异：有的去掉大小写 K，有的只去掉大写 K）。
-- 仓库**已经有**类型化的统一入口：`Domain/Sidecar/SidecarConditionNormalizer.swift:20`（`<数字><单位>` → 规范单位数值）和 `SidecarPhysicalQuantityMapping`（条件 ID → `PhysicalQuantityID`）。在 `Sources` 内除 `Domain/Sidecar` 自身外**没有调用方**（grep 仅命中定义文件）。属于“已有能力未被消费”。
+- 仓库**已经有**类型化的统一入口：`Shared/Domain/Sidecar/SidecarConditionNormalizer.swift:20`（`<数字><单位>` → 规范单位数值）和 `SidecarPhysicalQuantityMapping`（条件 ID → `PhysicalQuantityID`）。在 `Sources` 内除 `Domain/Sidecar` 自身外**没有调用方**（grep 仅命中定义文件）。属于“已有能力未被消费”。
 
 ### 2.3 第 3 层：标准 Dataset 形态与公共合同
 
@@ -133,11 +133,11 @@
 | 遗留物 | 内容 | 权威/可重算 | 证据 |
 |---|---|---|---|
 | 原始文件 | `<sample>/measurements/<workflow>/<文件>`（`measurements/General` 为无工作流） | 不可再生 | `UseCases/LibraryDestinationSubpath.swift:4-13` |
-| `<文件>.spinlab.json` 侧车 | 用户确认的工作流、**通道→样品归属**、条件与手动覆盖、`sampleKey`、测量时间戳 | **用户确认类信息，不可由文件内容重建**（C） | `Domain/Sidecar/SpinLabFileSidecar.swift:40-72` |
+| `<文件>.spinlab.json` 侧车 | 用户确认的工作流、**通道→样品归属**、条件与手动覆盖、`sampleKey`、测量时间戳 | **用户确认类信息，不可由文件内容重建**（C） | `Shared/Domain/Sidecar/SpinLabFileSidecar.swift:40-72` |
 | `measurement_data.json` | 标量指标账本（`WorkbenchMetricRecord`：sampleKey、metric、value、conditions、`overrideInfo`），目前只有 AHE 写入 | 多数可重算；含手动覆盖 `overrideInfo` 的记录属“用户判断” | `Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift:202-214,415`；`UseCases/SaveActiveChartToLibraryUseCase.swift:95-118`；仅 `AHEWorkspaceStore.swift:746` 产出指标 |
 | `measurement_sets.json` | 用户建的文件分组（只存文件名） | UI 组织，可再生成但属用户整理 | `Library/Domain/LibraryDomainModels.swift:188-198`；`LibraryStore+MeasurementSets.swift` |
 | 图 + `results_index.json` + `measurement_plot_index.json` | PNG、manifest（`inputFiles` 为路径） | 可重算 | `UseCases/PersistChartArtifactUseCase.swift:~58,106-112` |
-| Analysis Pack | 工作流自定义的 config/result JSON 块；`filePaths`、`sampleKeys`、路径指纹 | 可重算 | `Domain/AnalysisPack.swift:6-31`；`App/State/AnalysisVault.swift:8,23-32` |
+| Analysis Pack | 工作流自定义的 config/result JSON 块；`filePaths`、`sampleKeys`、路径指纹 | 可重算 | `Shared/Domain/AnalysisPack.swift:6-31`；`App/State/AnalysisVault.swift:8,23-32` |
 
 #### 2.3.3 各工作流解析之后的内存形态（E）
 
@@ -158,7 +158,7 @@
 - `assets` 表和 `SourceManifest` 均无“条件/通道/测量时间/确认工作流”字段（上文）。
 - `applyV2` 只用 `draft.v2TargetSampleUID`、操作 ID、复用 SourceID 调 `ingestAsset`，不传条件与通道（`App/InboxArchiveApplyService.swift:~480-545`）。
 - V2 命中：`workflowID: "afm"`、`workflowCanonicalID: "afm"`、`conditions: [:]`、`appliedAt: .distantPast`（`UseCases/SearchWorkflowMeasurementsUseCase.swift:107-118`）。数字检索对 V2 命中被显式关闭（:136）。
-- V2 没有测量时间戳记录；V1 靠 `MeasurementTimestampResolver` 写入侧车（`InboxArchiveApplyService.swift:~125`，`Domain/Sidecar/SidecarMeasurementTimestamp.swift`）。
+- V2 没有测量时间戳记录；V1 靠 `MeasurementTimestampResolver` 写入侧车（`InboxArchiveApplyService.swift:~125`，`Shared/Domain/Sidecar/SidecarMeasurementTimestamp.swift`）。
 
 ### 2.4 第 4 层：Library 入库、查询、Workbench 读取接口
 
@@ -166,8 +166,8 @@
 
 | 环节 | V1 | V2 | 证据 |
 |---|---|---|---|
-| 工作流判定 | 规则本 `workflow.json` / 文件名规则（`Import/Rules/*`、`Import/Parse/FilenameRuleParser.swift`） | 同 | `config/workflow.json` |
-| 目标 Sample | `RouteTarget(sampleId, channels)`，**同一文件可按通道分别归属多个 Sample** | **单 Sample 确认**（`v2SingleSampleDepositRows`） | `Domain/Models.swift:90-93`；`Features/Inbox/InboxSelectionWorkbenchPanel.swift:162,357` |
+| 工作流判定 | 规则本 `workflow.json` / 文件名规则（`Rules/Logic/*`、`Import/Parse/FilenameRuleParser.swift`） | 同 | `config/workflow.json` |
+| 目标 Sample | `RouteTarget(sampleId, channels)`，**同一文件可按通道分别归属多个 Sample** | **单 Sample 确认**（`v2SingleSampleDepositRows`） | `Shared/Domain/Models.swift:90-93`；`Features/Inbox/InboxSelectionWorkbenchPanel.swift:162,357` |
 | 复制原文件 | 每个目标复制一份到 `<drawer>/measurements/<workflow>/`，并配一份侧车（成对写入，缺一报错） | 原字节入 `storage/<src>/payload.bin` | `InboxArchiveApplyService.swift:~125-185` / `LibraryAssetService.swift:~320-330` |
 | 适配器选择 | 无（V1 不标准化） | `standardizationAdapter(forWorkflowID:)` 仅 `"afm"` 返回 `AFMIBWStandardizationAdapter`，其余 `nil` → `LibraryLayoutError.v2UnsupportedOperation` | `InboxArchiveApplyService.swift:57-66,494-497` |
 | 是否可 Apply | 路由裁决 `libraryMatched` | 适配器非空且目标 UID 有效 | `InboxSelectionWorkbenchPanel.swift:125-130`；`App/ApplyCoordinator.swift:148-170` |
@@ -177,8 +177,8 @@
 
 #### 2.4.2 查询与 Workbench 读取
 
-- V1：`SearchWorkflowMeasurementsUseCase.execute` 递归扫描全库侧车（`LibrarySidecarBulkReader`），由侧车拼出 `WorkflowMeasurementSearchHit`，包含路径、工作流、条件、通道（`:48-104`，`buildHit` :150-）。命中 ID 暂用侧车路径（注释标明“TEMPORARY IDENTITY DEBT”，`Domain/WorkflowSearchModels.swift:~118-122`）。
-- V2：在 V1 扫描后追加 AFM 标准 Dataset 命中（`:94-103`），`standardDatasetHits` 固定调用 `listAnalysisDatasets(format: AFMDatasetCodec.format)`（:131）。`WorkbenchInputRef` 只有一个 case `.datasetV2`（`Domain/WorkflowSearchModels.swift:~96-110`）。
+- V1：`SearchWorkflowMeasurementsUseCase.execute` 递归扫描全库侧车（`LibrarySidecarBulkReader`），由侧车拼出 `WorkflowMeasurementSearchHit`，包含路径、工作流、条件、通道（`:48-104`，`buildHit` :150-）。命中 ID 暂用侧车路径（注释标明“TEMPORARY IDENTITY DEBT”，`Shared/Domain/WorkflowSearchModels.swift:~118-122`）。
+- V2：在 V1 扫描后追加 AFM 标准 Dataset 命中（`:94-103`），`standardDatasetHits` 固定调用 `listAnalysisDatasets(format: AFMDatasetCodec.format)`（:131）。`WorkbenchInputRef` 只有一个 case `.datasetV2`（`Shared/Domain/WorkflowSearchModels.swift:~96-110`）。
 - 读取：**只有 AFM Workbench 有 `inputRef` 分支**（`Features/Workbench/AFMWorkspaceStore.swift:504`）。其余工作流的 Ingest 一律读 `hit.measurementFilePath` / `sourceFilePath`（`IngestIVSelectionsUseCase.swift:25`，`IngestXYRotationSelectionsUseCase.swift:~27`，`AnalyzeRTWorkflowUseCase.swift:77`，`IngestAHESelectionsUseCase.swift:34`），在 V2 下 `measurementFilePath` 为空。
 - 其他 V2 读侧已就绪：`loadDatasetForAnalysis<Codec>`（泛型，`LibraryAssetService+Analysis.swift:41-72`）、`listAnalysisDatasets(format:)`（参数化，:75-114）、命中行显示 `WorkflowHitRow.swift:112`。
 
@@ -210,7 +210,7 @@
 | Plot 候选排序/选择器 | — | `FormalPlotRanker` 只用 datasetID、sample、`workflowLabel` 字符串（`FormalPlotCandidates.swift:62-98`） | 通用 |
 | 自动出图 | — | 持久意图/回执通用（`LibraryAssetService+AutoPlot.swift`），但预设文件 `_spinlab/afm_auto_plot_preset.json`、操作前缀 `auto-afm-`、`AFMAutoPlotPreset` 为 AFM 命名（:19,80） | AFM 专用 |
 | 标量指标账本 | `PersistMeasurementDataUseCase`（`:52` 守卫），仅 AHE 写入 | 无；V2 的权威是 Sample Result | AHE |
-| Sample Result 候选 | — | `SampleResultCandidate`（`Domain/SampleResultCandidate.swift:6-41`）形态通用，**目前仅 AHE 产出**（`AHEWorkspaceStore+ResultCandidates.swift`），带 `sourceSampleKey`、`sourceBatchID`（V1 身份） | 通用壳，AHE 首个消费者（Task 12） |
+| Sample Result 候选 | — | `SampleResultCandidate`（`Shared/Domain/SampleResultCandidate.swift:6-41`）形态通用，**目前仅 AHE 产出**（`AHEWorkspaceStore+ResultCandidates.swift`），带 `sourceSampleKey`、`sourceBatchID`（V1 身份） | 通用壳，AHE 首个消费者（Task 12） |
 | Analysis Pack | `AnalysisVault`：`<root>/_spinlab/analysis_packs/<workflowID>/<uuid>.json`，内含路径/sampleKey/路径指纹；`AnalysisPackProviding` 被全部 7 个 Workbench Store 实现 | `AnalysisVault._writeToDisk` 只检查写租约，**没有 V2 布局守卫**（`AnalysisVault.swift:~95-110`） | 外壳通用（config/result 为工作流自定义 Data 块） |
 
 **C**：
@@ -301,11 +301,11 @@
 
 | 能力 | 位置 | 现状 |
 |---|---|---|
-| 条件字符串 → 规范单位数值 | `Domain/Sidecar/SidecarConditionNormalizer.swift:20` | `Sources` 内无调用方（除自身扩展） |
-| 条件 ID ↔ 物理量 | `Domain/Sidecar/SidecarPhysicalQuantityMapping.swift:15` | 同上 |
+| 条件字符串 → 规范单位数值 | `Shared/Domain/Sidecar/SidecarConditionNormalizer.swift:20` | `Sources` 内无调用方（除自身扩展） |
+| 条件 ID ↔ 物理量 | `Shared/Domain/Sidecar/SidecarPhysicalQuantityMapping.swift:15` | 同上 |
 | PPMS 列的类型化（温度、磁场） | `PPMSDATLoader.classify`（:179-197） | 只被 `load()` 路径使用（AHE）；RT/XY 走 `loadRawTable` 绕开 |
-| 加载诊断 | `MeasurementDiagnostic`（`Domain/Measurement/MeasurementDiagnostic.swift:11`） | PPMS 使用；LVM 恒空 |
-| `PhysicalQuantityID` 注册表 | `Domain/PhysicalQuantity/*` | 含 `deviceAngle`、`current`、`reciprocalH/K/L` 等；LVM 的 `col1/col5` 刻意未标（文档说明无合适枚举） |
+| 加载诊断 | `MeasurementDiagnostic`（`Shared/Domain/Measurement/MeasurementDiagnostic.swift:11`） | PPMS 使用；LVM 恒空 |
+| `PhysicalQuantityID` 注册表 | `Shared/Domain/PhysicalQuantity/*` | 含 `deviceAngle`、`current`、`reciprocalH/K/L` 等；LVM 的 `col1/col5` 刻意未标（文档说明无合适枚举） |
 
 ### 5.3 真正需要新增的（C）
 
@@ -408,7 +408,7 @@ D-B2（无适配器工作流的原始文件）──> 决定是否增加“只�
 
 **D-B1：PPMS 一个文件里有多个通道属于不同样品，V2 怎么存？**
 
-- 现状：V1 里用户可以把 `ch1` 归 A 样品、`ch2` 归 B 样品，系统给每个样品各存一份拷贝加一份说明（`RouteTarget.channels`，`Domain/Models.swift:90-93`）。V2 规则是一个原始文件只属于一个样品，V2 入库界面现在也只能选一个样品。
+- 现状：V1 里用户可以把 `ch1` 归 A 样品、`ch2` 归 B 样品，系统给每个样品各存一份拷贝加一份说明（`RouteTarget.channels`，`Shared/Domain/Models.swift:90-93`）。V2 规则是一个原始文件只属于一个样品，V2 入库界面现在也只能选一个样品。
 - 影响：不决定的话，这类文件在 V2 里没法按原来的习惯入库，迁移旧库时也没法对应。
 - 推荐方案：仍然“一次入库一个样品”，同一份文件按需对多个样品各入库一次，每次只勾选属于该样品的通道（Dataset 里记录通道范围）。代价是同字节文件会在库里出现多份 Source；好处是不改 K5。
 - U：用户日常这种“一文件多样品”的比例未知，需要用户说明。
@@ -469,4 +469,4 @@ D-B2（无适配器工作流的原始文件）──> 决定是否增加“只�
 
 文档：`AGENTS.md`、`docs/architecture/INDEX.md`、`execution/README.md`、`specs/03_DATA_MODEL.md`、`brief-11`、`design-11`、`design-5`、`design-10`、`design-12`。
 
-代码（`Sources/SpinLabApp/`）：`UseCases/PPMSDATLoader.swift`、`ZurichLVMLoader.swift`、`RTPPMSDatParser.swift`、`XYRotationDATParser.swift`、`XYRotationLVMParser.swift`、`ThreeOmegaLVMParser.swift`、`IVLVMParser.swift`、`RSMTextLoader.swift`、`RSMDataParser.swift`、`AHEAxisDetector.swift`、`Ingest*SelectionsUseCase.swift`、`AnalyzeRTWorkflowUseCase.swift`、`SaveActiveChartToLibraryUseCase.swift`、`PersistChartArtifactUseCase.swift`、`PersistMeasurementDataUseCase.swift`、`SearchWorkflowMeasurementsUseCase.swift`；`Domain/Measurement/*`、`Domain/Sidecar/*`、`Domain/AnalysisPack.swift`、`Domain/SampleResultCandidate.swift`、`Domain/WorkflowSearchModels.swift`；`AFM/*`；`Library/Assets/*`、`Library/LibraryLayoutRouter.swift`、`Library/LibraryMeasurementDataStore.swift`；`App/InboxArchiveApplyService.swift`、`App/ApplyCoordinator.swift`、`App/State/AnalysisVault.swift`、`App/State/WorkbenchFeatureStore.swift`、`App/State/WorkbenchWorkflowKind.swift`；`Features/Workbench/AFMWorkspaceStore.swift`、`AHEWorkspaceStore*.swift`、`WorkbenchSaveCoordinating.swift`、`WorkflowWorkspaceRegistry.swift`；`Features/Inbox/InboxSelectionWorkbenchPanel.swift`；`config/workflow.json`、`config/import_filters.json`。
+代码（`Sources/SpinLabApp/`）：`UseCases/PPMSDATLoader.swift`、`ZurichLVMLoader.swift`、`RTPPMSDatParser.swift`、`XYRotationDATParser.swift`、`XYRotationLVMParser.swift`、`ThreeOmegaLVMParser.swift`、`IVLVMParser.swift`、`RSMTextLoader.swift`、`RSMDataParser.swift`、`AHEAxisDetector.swift`、`Ingest*SelectionsUseCase.swift`、`AnalyzeRTWorkflowUseCase.swift`、`SaveActiveChartToLibraryUseCase.swift`、`PersistChartArtifactUseCase.swift`、`PersistMeasurementDataUseCase.swift`、`SearchWorkflowMeasurementsUseCase.swift`；`Shared/Domain/Measurement/*`、`Domain/Sidecar/*`、`Shared/Domain/AnalysisPack.swift`、`Shared/Domain/SampleResultCandidate.swift`、`Shared/Domain/WorkflowSearchModels.swift`；`AFM/*`；`Library/Assets/*`、`Library/LibraryLayoutRouter.swift`、`Library/LibraryMeasurementDataStore.swift`；`App/InboxArchiveApplyService.swift`、`App/ApplyCoordinator.swift`、`App/State/AnalysisVault.swift`、`App/State/WorkbenchFeatureStore.swift`、`App/State/WorkbenchWorkflowKind.swift`；`Features/Workbench/AFMWorkspaceStore.swift`、`AHEWorkspaceStore*.swift`、`WorkbenchSaveCoordinating.swift`、`WorkflowWorkspaceRegistry.swift`；`Features/Inbox/InboxSelectionWorkbenchPanel.swift`；`config/workflow.json`、`config/import_filters.json`。

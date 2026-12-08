@@ -31,8 +31,8 @@ Adding a workflow requires touching exactly these surfaces. Each surface serves 
 
 | Surface | What it registers | File |
 |---|---|---|
-| Workflow identity enum | Typed workflow key; Workbench kind classification | `Domain/Workflow/WorkflowKey.swift` + `App/State/WorkbenchWorkflowKind.swift` |
-| Workflow definition | Display name, condition-field definitions | `Workflow/WorkflowDefinitionStore.swift` + `config/workflow.json` |
+| Workflow identity enum | Typed workflow key; Workbench kind classification | `Shared/Domain/Workflow/WorkflowKey.swift` + `App/State/WorkbenchWorkflowKind.swift` |
+| Workflow definition | Display name, condition-field definitions | `Rules/Logic/WorkflowDefinitionStore.swift` + `config/workflow.json` |
 | Workspace registry | Maps workflow ID to the concrete workspace view | `Features/Workbench/WorkflowWorkspaceRegistry.swift` |
 | Feature store search dispatch | Adds workflow-ID case to measurement search routing | `App/State/WorkbenchFeatureStore.swift` |
 | Feature store workspace store | Registers the workflow's workspace store | `App/State/WorkbenchFeatureStore.swift` |

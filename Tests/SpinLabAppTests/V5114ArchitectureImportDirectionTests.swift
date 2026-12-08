@@ -60,19 +60,19 @@ struct V5114ArchitectureImportDirectionTests {
                 "ThreeOmegaIngestionResult domain contract must not be in Features/ — found in: \(found)")
     }
 
-    // MARK: - INV-13: WorkflowKey single definition in Domain/Workflow/
+    // MARK: - INV-13: WorkflowKey single definition in Shared/Domain/Workflow/
     // WorkflowID was replaced by WorkflowKey; this invariant now locks WorkflowKey's location
     // and uniqueness and must not be reverted to check for WorkflowID.
 
-    // INV-13a: WorkflowKey is defined in Domain/Workflow/
-    @Test("INV-13a: WorkflowKey enum is defined in Domain/Workflow")
+    // INV-13a: WorkflowKey is defined in Shared/Domain/Workflow/
+    @Test("INV-13a: WorkflowKey enum is defined in Shared/Domain/Workflow")
     func workflowKeyDefinedInDomain() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Workflow", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/Workflow", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "enum WorkflowKey:", under: domainDir)
         #expect(!found.isEmpty,
-                "WorkflowKey must be defined in Sources/SpinLabApp/Domain/Workflow/ — found in: \(found)")
+                "WorkflowKey must be defined in Sources/SpinLabApp/Shared/Domain/Workflow/ — found in: \(found)")
     }
 
     // INV-13b: WorkflowKey has no duplicate definition elsewhere in Sources
@@ -131,17 +131,17 @@ struct V5114ArchitectureImportDirectionTests {
                 "UseCase layer must not reference Library UI projections — violations: \(violations)")
     }
 
-    // MARK: - INV-6: SpinLabFileSidecar lives in Domain/Sidecar (not Library/)
+    // MARK: - INV-6: SpinLabFileSidecar lives in Shared/Domain/Sidecar (not Library/)
 
-    // INV-6a: SpinLabFileSidecar is defined in Domain/Sidecar/
-    @Test("INV-6a: SpinLabFileSidecar is defined in Domain/Sidecar")
+    // INV-6a: SpinLabFileSidecar is defined in Shared/Domain/Sidecar/
+    @Test("INV-6a: SpinLabFileSidecar is defined in Shared/Domain/Sidecar")
     func sidecarInDomain() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Sidecar", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/Sidecar", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "struct SpinLabFileSidecar:", under: domainDir)
         #expect(!found.isEmpty,
-                "SpinLabFileSidecar must be in Sources/SpinLabApp/Domain/Sidecar/ — found in: \(found)")
+                "SpinLabFileSidecar must be in Sources/SpinLabApp/Shared/Domain/Sidecar/ — found in: \(found)")
     }
 
     // INV-6b: SpinLabFileSidecar is NOT defined in Library/
@@ -155,71 +155,71 @@ struct V5114ArchitectureImportDirectionTests {
                 "SpinLabFileSidecar must not remain in Library/ — found in: \(found)")
     }
 
-    // MARK: - INV-14: FilenameRuleSetSchema lives in Domain/Routing; compiled types stay in Import
+    // MARK: - INV-14: FilenameRuleSetSchema lives in Shared/Domain/Routing; compiled types stay in Import
 
-    // INV-14a: FilenameRuleSetSchema enum is defined in Domain/Routing/
-    @Test("INV-14a: FilenameRuleSetSchema is defined in Domain/Routing")
+    // INV-14a: FilenameRuleSetSchema enum is defined in Shared/Domain/Routing/
+    @Test("INV-14a: FilenameRuleSetSchema is defined in Shared/Domain/Routing")
     func filenameRuleSchemaInDomain() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Routing", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/Routing", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "enum FilenameRuleSetSchema", under: domainDir)
         #expect(!found.isEmpty,
-                "FilenameRuleSetSchema must be in Sources/SpinLabApp/Domain/Routing/ — found in: \(found)")
+                "FilenameRuleSetSchema must be in Sources/SpinLabApp/Shared/Domain/Routing/ — found in: \(found)")
     }
 
-    // INV-14b: FilenameRuleSetSchema is NOT defined in Import/Rules/
-    @Test("INV-14b: FilenameRuleSetSchema is absent from Import/Rules")
+    // INV-14b: FilenameRuleSetSchema is NOT defined in Rules/Logic/
+    @Test("INV-14b: FilenameRuleSetSchema is absent from Rules/Logic")
     func filenameRuleSchemaAbsentFromImport() throws {
         let importDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Import/Rules", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Rules/Logic", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "enum FilenameRuleSetSchema", under: importDir)
         #expect(found.isEmpty,
-                "FilenameRuleSetSchema must not be defined in Import/Rules/ — found in: \(found)")
+                "FilenameRuleSetSchema must not be defined in Rules/Logic/ — found in: \(found)")
     }
 
-    // INV-14c: CompiledMatchSpec (compiled/runtime type) is NOT in Domain/Routing/
-    @Test("INV-14c: CompiledMatchSpec compiled type is absent from Domain/Routing")
+    // INV-14c: CompiledMatchSpec (compiled/runtime type) is NOT in Shared/Domain/Routing/
+    @Test("INV-14c: CompiledMatchSpec compiled type is absent from Shared/Domain/Routing")
     func compiledMatchSpecAbsentFromDomain() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Routing", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/Routing", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "struct CompiledMatchSpec", under: domainDir)
         #expect(found.isEmpty,
-                "CompiledMatchSpec must not leak into Domain/Routing/ — found in: \(found)")
+                "CompiledMatchSpec must not leak into Shared/Domain/Routing/ — found in: \(found)")
     }
 
-    // INV-14d: FilenameRuleSet evaluator struct remains in Import/Rules/
-    @Test("INV-14d: FilenameRuleSet evaluator struct is defined in Import/Rules")
+    // INV-14d: FilenameRuleSet evaluator struct remains in Rules/Logic/
+    @Test("INV-14d: FilenameRuleSet evaluator struct is defined in Rules/Logic")
     func filenameRuleSetEvaluatorInImport() throws {
         let importDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Import/Rules", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Rules/Logic", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "struct FilenameRuleSet:", under: importDir)
         #expect(!found.isEmpty,
-                "FilenameRuleSet evaluator must remain in Sources/SpinLabApp/Import/Rules/ — found in: \(found)")
+                "FilenameRuleSet evaluator must remain in Sources/SpinLabApp/Rules/Logic/ — found in: \(found)")
     }
 
-    // MARK: - INV-15: PhysicalQuantity domain types live only under Domain/PhysicalQuantity
+    // MARK: - INV-15: PhysicalQuantity domain types live only under Shared/Domain/PhysicalQuantity
 
-    // INV-15a: PhysicalQuantityID is defined in Domain/PhysicalQuantity
-    @Test("INV-15a: PhysicalQuantityID is defined in Domain/PhysicalQuantity")
+    // INV-15a: PhysicalQuantityID is defined in Shared/Domain/PhysicalQuantity
+    @Test("INV-15a: PhysicalQuantityID is defined in Shared/Domain/PhysicalQuantity")
     func physicalQuantityIDInDomain() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PhysicalQuantity", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/PhysicalQuantity", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "enum PhysicalQuantityID", under: domainDir)
         #expect(!found.isEmpty,
-                "PhysicalQuantityID must be defined in Sources/SpinLabApp/Domain/PhysicalQuantity/ — found in: \(found)")
+                "PhysicalQuantityID must be defined in Sources/SpinLabApp/Shared/Domain/PhysicalQuantity/ — found in: \(found)")
     }
 
-    // INV-15b: MagneticFieldUnit has exactly one definition, in Domain/PhysicalQuantity
-    @Test("INV-15b: MagneticFieldUnit has exactly one definition, in Domain/PhysicalQuantity")
+    // INV-15b: MagneticFieldUnit has exactly one definition, in Shared/Domain/PhysicalQuantity
+    @Test("INV-15b: MagneticFieldUnit has exactly one definition, in Shared/Domain/PhysicalQuantity")
     func magneticFieldUnitDefinedOnceInDomain() throws {
         let sourcesDir = Self.projectRoot.appendingPathComponent("Sources", isDirectory: true)
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PhysicalQuantity", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/PhysicalQuantity", isDirectory: true)
 
         let allDefinitions = try swiftFilesContaining(pattern: "enum MagneticFieldUnit", under: sourcesDir)
         #expect(allDefinitions.count == 1,
@@ -227,15 +227,15 @@ struct V5114ArchitectureImportDirectionTests {
 
         let domainDefinitions = try swiftFilesContaining(pattern: "enum MagneticFieldUnit", under: domainDir)
         #expect(!domainDefinitions.isEmpty,
-                "MagneticFieldUnit's single definition must live in Sources/SpinLabApp/Domain/PhysicalQuantity/")
+                "MagneticFieldUnit's single definition must live in Sources/SpinLabApp/Shared/Domain/PhysicalQuantity/")
     }
 
-    // INV-15c: WorkbenchMagneticFieldUnitConverter has exactly one definition, in Domain/PhysicalQuantity
-    @Test("INV-15c: WorkbenchMagneticFieldUnitConverter has exactly one definition, in Domain/PhysicalQuantity")
+    // INV-15c: WorkbenchMagneticFieldUnitConverter has exactly one definition, in Shared/Domain/PhysicalQuantity
+    @Test("INV-15c: WorkbenchMagneticFieldUnitConverter has exactly one definition, in Shared/Domain/PhysicalQuantity")
     func magneticFieldConverterDefinedOnceInDomain() throws {
         let sourcesDir = Self.projectRoot.appendingPathComponent("Sources", isDirectory: true)
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PhysicalQuantity", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/PhysicalQuantity", isDirectory: true)
 
         let allDefinitions = try swiftFilesContaining(pattern: "enum WorkbenchMagneticFieldUnitConverter", under: sourcesDir)
         #expect(allDefinitions.count == 1,
@@ -243,7 +243,7 @@ struct V5114ArchitectureImportDirectionTests {
 
         let domainDefinitions = try swiftFilesContaining(pattern: "enum WorkbenchMagneticFieldUnitConverter", under: domainDir)
         #expect(!domainDefinitions.isEmpty,
-                "WorkbenchMagneticFieldUnitConverter's single definition must live in Sources/SpinLabApp/Domain/PhysicalQuantity/")
+                "WorkbenchMagneticFieldUnitConverter's single definition must live in Sources/SpinLabApp/Shared/Domain/PhysicalQuantity/")
     }
 
     // INV-15d: PhysicalQuantityID/PhysicalQuantityRegistry do not leak into Workbench/
@@ -261,15 +261,15 @@ struct V5114ArchitectureImportDirectionTests {
                 "PhysicalQuantityRegistry must not be (re)defined under Workbench display — found in: \(registryFound)")
     }
 
-    // INV-15e: Domain/PhysicalQuantity does not depend on Workbench (no "Workbench" identifier
+    // INV-15e: Shared/Domain/PhysicalQuantity does not depend on Workbench (no "Workbench" identifier
     // prefix referencing Workbench-only types such as WorkbenchPhysicalQuantity or
     // WorkbenchPlotDisplayVocabulary). WorkbenchMagneticFieldUnitConverter/
     // WorkbenchMagneticFieldDisplayPolicy are pre-existing type *names* carried over unchanged by
     // the move (not new Workbench dependencies), so they are explicitly allowed here.
-    @Test("INV-15e: Domain/PhysicalQuantity does not reference Workbench-only display types")
+    @Test("INV-15e: Shared/Domain/PhysicalQuantity does not reference Workbench-only display types")
     func domainPhysicalQuantityDoesNotDependOnWorkbench() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PhysicalQuantity", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/PhysicalQuantity", isDirectory: true)
 
         let forbidden = ["WorkbenchPhysicalQuantity", "WorkbenchPlotDisplayVocabulary", "WorkbenchDisplayContext"]
         var violations: [String] = []
@@ -280,16 +280,16 @@ struct V5114ArchitectureImportDirectionTests {
             }
         }
         #expect(violations.isEmpty,
-                "Domain/PhysicalQuantity must not depend on Workbench display types — violations: \(violations)")
+                "Shared/Domain/PhysicalQuantity must not depend on Workbench display types — violations: \(violations)")
     }
 
     // MARK: - INV-16: Sidecar <-> PhysicalQuantity dependency direction (Phase 3b)
 
-    // INV-16a: Domain/PhysicalQuantity does not depend on Domain/Sidecar
-    @Test("INV-16a: Domain/PhysicalQuantity does not reference Sidecar types")
+    // INV-16a: Shared/Domain/PhysicalQuantity does not depend on Shared/Domain/Sidecar
+    @Test("INV-16a: Shared/Domain/PhysicalQuantity does not reference Sidecar types")
     func domainPhysicalQuantityDoesNotDependOnSidecar() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PhysicalQuantity", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/PhysicalQuantity", isDirectory: true)
 
         let forbidden = ["SpinLabFileSidecar", "SourcedValue", "ManualValueOverride", "SidecarRuleFields"]
         var violations: [String] = []
@@ -300,18 +300,18 @@ struct V5114ArchitectureImportDirectionTests {
             }
         }
         #expect(violations.isEmpty,
-                "Domain/PhysicalQuantity must not depend on Sidecar — violations: \(violations)")
+                "Shared/Domain/PhysicalQuantity must not depend on Sidecar — violations: \(violations)")
     }
 
-    // INV-16b: Domain/PhysicalQuantity does not depend on Library
-    @Test("INV-16b: Domain/PhysicalQuantity does not reference Library types")
+    // INV-16b: Shared/Domain/PhysicalQuantity does not depend on Library
+    @Test("INV-16b: Shared/Domain/PhysicalQuantity does not reference Library types")
     func domainPhysicalQuantityDoesNotDependOnLibrary() throws {
         let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/PhysicalQuantity", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/PhysicalQuantity", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "LibrarySample", under: domainDir)
         #expect(found.isEmpty,
-                "Domain/PhysicalQuantity must not depend on Library — found in: \(found)")
+                "Shared/Domain/PhysicalQuantity must not depend on Library — found in: \(found)")
     }
 
     // INV-16c: the canonical built-in condition -> PhysicalQuantity mapping exists only once
@@ -324,16 +324,16 @@ struct V5114ArchitectureImportDirectionTests {
                 "SidecarPhysicalQuantityMapping must be defined exactly once — found \(found.count) definition(s) in: \(found)")
     }
 
-    // INV-16d: SidecarPhysicalQuantityMapping is defined in Domain/Sidecar (may depend on
-    // Domain/PhysicalQuantity — that dependency direction is allowed and expected)
-    @Test("INV-16d: SidecarPhysicalQuantityMapping is defined in Domain/Sidecar")
+    // INV-16d: SidecarPhysicalQuantityMapping is defined in Shared/Domain/Sidecar (may depend on
+    // Shared/Domain/PhysicalQuantity — that dependency direction is allowed and expected)
+    @Test("INV-16d: SidecarPhysicalQuantityMapping is defined in Shared/Domain/Sidecar")
     func sidecarPhysicalQuantityMappingInDomainSidecar() throws {
         let sidecarDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Domain/Sidecar", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Shared/Domain/Sidecar", isDirectory: true)
 
         let found = try swiftFilesContaining(pattern: "enum SidecarPhysicalQuantityMapping", under: sidecarDir)
         #expect(!found.isEmpty,
-                "SidecarPhysicalQuantityMapping must be defined in Sources/SpinLabApp/Domain/Sidecar/ — found in: \(found)")
+                "SidecarPhysicalQuantityMapping must be defined in Sources/SpinLabApp/Shared/Domain/Sidecar/ — found in: \(found)")
     }
 
     // MARK: - Helpers

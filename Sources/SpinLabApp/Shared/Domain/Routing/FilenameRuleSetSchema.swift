@@ -1,7 +1,7 @@
 import Foundation
 
 // Tier 1 cross-region schema: pure Codable/Hashable/Sendable value contracts for filename rule sets.
-// Evaluator logic and compiled runtime types stay in Import/Rules/FilenameRuleSet.swift.
+// Evaluator logic and compiled runtime types stay in Rules/Logic/FilenameRuleSet.swift.
 enum FilenameRuleSetSchema {
 
     // MARK: - Operation

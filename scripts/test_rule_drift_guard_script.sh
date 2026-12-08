@@ -10,7 +10,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 REPO="$TMP/repo"
 RUNTIME_DIR="$TMP/private-user-rules-dir"
-mkdir -p "$REPO/scripts" "$REPO/Sources/SpinLabApp/config" "$REPO/Sources/SpinLabApp/Import/Rules" "$REPO/Sources/SpinLabApp/Domain/Routing" "$REPO/Sources/SpinLabApp/Features/RulesPanel" "$REPO/Tests/SpinLabAppTests" "$REPO/docs" "$RUNTIME_DIR"
+mkdir -p "$REPO/scripts" "$REPO/Sources/SpinLabApp/config" "$REPO/Sources/SpinLabApp/Rules/Logic" "$REPO/Sources/SpinLabApp/Rules/UI" "$REPO/Sources/SpinLabApp/Shared/Domain/Routing" "$REPO/Sources/SpinLabApp/Shared/Domain/Capabilities" "$REPO/Tests/SpinLabAppTests" "$REPO/docs" "$RUNTIME_DIR"
 
 cp "$SRC_SCRIPT" "$REPO/scripts/test_rule_drift_guard.sh"
 chmod +x "$REPO/scripts/test_rule_drift_guard.sh"
@@ -56,7 +56,7 @@ git config user.name test
 for f in import_filters.json filename_tokenization.json sample_identification.json workflow.json measuring_condition.json library_import_rules.json; do
   echo "{\"file\":\"$f\"}" > "Sources/SpinLabApp/config/$f"
 done
-echo "// bootstrap" > Sources/SpinLabApp/Import/Rules/RulesBootstrapper.swift
+echo "// bootstrap" > Sources/SpinLabApp/Rules/Logic/RulesBootstrapper.swift
 echo "// test" > Tests/SpinLabAppTests/V515RulesBookStateTests.swift
 echo "readme" > docs/note.md
 git add -A
@@ -122,8 +122,8 @@ assert_case "rule json change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] P
 
 # 5. RulesBootstrapper change -> triggers
 git checkout -q -b feat/bootstrap "$BASE_SHA"
-echo "// updated" >> Sources/SpinLabApp/Import/Rules/RulesBootstrapper.swift
-git add Sources/SpinLabApp/Import/Rules/RulesBootstrapper.swift && git commit -q -m "update bootstrapper"
+echo "// updated" >> Sources/SpinLabApp/Rules/Logic/RulesBootstrapper.swift
+git add Sources/SpinLabApp/Rules/Logic/RulesBootstrapper.swift && git commit -q -m "update bootstrapper"
 assert_case "bootstrapper change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 
@@ -136,11 +136,18 @@ assert_case "selected test change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard
 
 # 6b. Rule schema decoder / RulesPanel store change -> triggers
 git checkout -q -b feat/schema-panel-change "$BASE_SHA"
-echo "// schema" > Sources/SpinLabApp/Domain/Routing/FilenameRuleSetSchema.swift
-echo "// store" > Sources/SpinLabApp/Features/RulesPanel/RulesManagementStore.swift
-git add Sources/SpinLabApp/Domain/Routing/FilenameRuleSetSchema.swift Sources/SpinLabApp/Features/RulesPanel/RulesManagementStore.swift
+echo "// schema" > Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift
+echo "// store" > Sources/SpinLabApp/Rules/UI/RulesManagementStore.swift
+git add Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift Sources/SpinLabApp/Rules/UI/RulesManagementStore.swift
 git commit -q -m "update schema and panel store"
 assert_case "rule schema and panel store change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
+  env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
+
+# 6c. Rule-critical file outside Rules/ (moved by the domain reorganisation) -> triggers
+git checkout -q -b feat/rule-provider-change "$BASE_SHA"
+echo "// provider" > Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift
+git add Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift && git commit -q -m "update rule provider protocol"
+assert_case "rule-critical file outside Rules/ triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 
 # 7. Rule file deletion -> triggers
