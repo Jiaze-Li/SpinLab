@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T15:57:58.400Z",
+  "updatedAt": "2026-12-08T01:45:14.998Z",
   "task": {
     "id": "fix/plot-stability-final-governance",
     "branch": "fix/plot-stability-final-governance",
@@ -8,12 +8,20 @@
     "task": "Development branch: fix/plot-stability-final-governance",
     "started": "2026-12-07T23:42:23+08:00",
     "status": "In progress",
-    "current": "fix: bound axis tick loops and keep 3ω Scaling calculating through redraws",
+    "current": "test: make the continuous-redraw regression independent of machine load",
     "next": "",
     "history": [
       {
         "at": "2026-12-07T23:54:14+08:00",
         "text": "docs: scope final plot stability fixes"
+      },
+      {
+        "at": "2026-12-08T09:38:31+08:00",
+        "text": "fix: bound axis tick loops and keep 3ω Scaling calculating through redraws"
+      },
+      {
+        "at": "2026-12-08T09:42:04+08:00",
+        "text": "fix: publish the 3ω Scaling result even while redraws keep arriving"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "fix/plot-stability-final-governance",
         "timestamp": "2026-12-07T23:54:14+08:00",
         "message": "fix: bound axis tick loops and keep 3ω Scaling calculating through redraws"
+      },
+      {
+        "sha": "8a92849365e5b4fffaec9c631c90077985113bdf",
+        "branch": "fix/plot-stability-final-governance",
+        "timestamp": "2026-12-08T09:38:31+08:00",
+        "message": "fix: publish the 3ω Scaling result even while redraws keep arriving"
+      },
+      {
+        "sha": "c7410a8d28f3c2d840f957b1461917a7a47fa690",
+        "branch": "fix/plot-stability-final-governance",
+        "timestamp": "2026-12-08T09:42:04+08:00",
+        "message": "test: make the continuous-redraw regression independent of machine load"
       }
     ],
     "pr": {
