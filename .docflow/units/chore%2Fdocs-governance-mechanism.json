@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T05:19:12.681Z",
+  "updatedAt": "2026-12-08T05:19:18.406Z",
   "task": {
     "id": "chore/docs-governance-mechanism",
     "branch": "chore/docs-governance-mechanism",
@@ -76,7 +76,7 @@
       "title": "docs: governance mechanism so docs stop accumulating",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/312",
       "merged": false,
-      "updatedAt": "2026-12-08T04:53:08Z"
+      "updatedAt": "2026-12-08T05:19:06Z"
     },
     "completed": null,
     "outcome": null
