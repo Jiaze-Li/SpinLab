@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T13:56:55.199Z",
+  "updatedAt": "2026-12-08T14:05:07.647Z",
   "task": {
     "id": "arch/346-checkup-semi-auto",
     "branch": "arch/346-checkup-semi-auto",
     "title": "arch/346-checkup-semi-auto",
     "task": "Development branch: arch/346-checkup-semi-auto",
     "started": "2026-12-08T21:56:29+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep architecture checkups from being forgotten: first in line, block PRs after 7 days",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 347,
-      "state": "open",
+      "state": "closed",
       "title": "Keep architecture checkups from being forgotten (#346)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/347",
-      "merged": false,
-      "updatedAt": "2026-12-08T13:56:35Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T14:04:55Z",
+      "closedAt": "2026-12-08T14:04:55Z",
+      "updatedAt": "2026-12-08T14:04:57Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T14:04:55Z",
+    "outcome": "Merged"
   }
 }
