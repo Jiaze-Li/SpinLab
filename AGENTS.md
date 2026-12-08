@@ -15,12 +15,12 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 
 ## Feature and architecture work
 
-- For **Sample-centred new-model work**, start with `docs/architecture/spinlab/execution/README.md`, its `SKELETON.md` and the relevant task brief. For unrelated fixes, use `docs/architecture/INDEX.md` and the owning region instead; do not force the Sample execution pack onto all work.
+- For **Sample-centred new-model work**, read `specs/03_DATA_MODEL.md` (the data model) and the relevant task brief under `docs/architecture/spinlab/execution/`. For unrelated fixes, use `docs/architecture/INDEX.md` and the owning region instead; do not force the Sample execution pack onto all work.
 - The current task's PR/brief and execution README define its authorized scope, stage, domain constraints and acceptance. A design PR does not authorize feature implementation; unresolved product/scientific choices must remain explicit and unapproved. Deliver owns the common task workflow, review, delivery mechanics and user-facing reporting. SpinLab defines project-specific checks and acceptance evidence, not a parallel reporting policy. Historical ReviewLoop commands in old briefs are not current tool requirements or approval gates.
 - New-model rules describe an approved target, not proof of current Swift implementation. Check existing behavior before changing legacy storage or compatibility.
 - Sample-centred task order and status live in the 5.6.x segment of `docs/V5_ROADMAP.md`. Do not start a task whose prerequisites are not checked off.
-- When a task merges, check it off in `docs/V5_ROADMAP.md` in the same PR. If the work changes a rule in `SKELETON.md`, change `SKELETON.md` in the same PR.
-- Older design documents (`docs/architecture/spinlab/planning/`, `contracts/`, `docs/architecture/library/contracts/`) are reference only. Where they disagree with the execution folder, the execution folder wins. Do not implement the G1-01 supplemental designs v0.1-v0.4.
+- When a task merges, check it off in `docs/V5_ROADMAP.md` in the same PR. If the work changes a data-model rule, change `specs/03_DATA_MODEL.md` in the same PR.
+- The D2/D4/D5 decision drafts in `docs/architecture/spinlab/decisions/` are scientific reference only. Where they disagree with the execution folder, the execution folder wins. Earlier designs (D6-A/B, G0, G1-01, new-database v0.2) were removed from the working tree and are not current constraints.
 
 ## Adding Swift code
 
@@ -103,6 +103,6 @@ Duties for the AI:
 ## Usage assumptions
 
 - SpinLab is used by a single person, so concurrent writers to the same Library (two people editing one batch at once) are out of scope. Do not add locking or cross-writer conflict handling for it.
-- **Exception to the no-locking rule above:** `docs/architecture/spinlab/execution/brief-3-single-writer.md` explicitly requires a minimal **same-machine, same-Library process write lease** so a second SpinLab instance is read-only. This is not multi-user conflict coordination; do not interpret the general assumption as blocking Task 3.
+- **Exception to the no-locking rule above:** the existing **same-machine, same-Library process write lease** (`LibraryWriteLease`, Task 3) that makes a second SpinLab instance read-only is intentional. It is not multi-user conflict coordination; keep it.
 - A Batch ID is never reused for a different batch: once a batch number such as PN100 has been used, it is not created again later. Review findings that depend on a reused or colliding Batch ID are out of scope.
 - Keep the existing data-safety guards (path containment, fail-closed on unreadable Library, rollback on failed writes); these assumptions only remove the need for new multi-writer or batch-reuse handling.

@@ -77,7 +77,7 @@ Deliver owns check registration, exact-HEAD evidence and delivery gates.
    acceptance criterion (state the reason). Use `swift build` for app-only
    edit/compile iterations (it neither compiles nor runs tests, so it replaces
    no test or acceptance check); when tests immediately follow, build and run
-   them directly rather than doing both builds ([measurements](test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
+   them directly rather than doing both builds ([measurements](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
    Classify failures before retrying; fix flaky tests rather than hiding
    them behind reruns or weakening assertions. Reuse an isolated build for related
    mutation probes where safe, preserving causal attribution and restoring
@@ -348,6 +348,6 @@ universal per-task merge gates.
   delivery policy or task tracker here.
 
 The dated baseline and reproduction method are in
-[test-run-cost-2026-12-04](test-run-cost-2026-12-04/README.md).
+[test-run-cost-2026-12-04](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/README.md) (Git history).
 Technical-debt lifecycle state lives only on the shared TASK_BOARD
 (entry "测试耗时优化").

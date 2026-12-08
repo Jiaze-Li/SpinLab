@@ -305,4 +305,4 @@ Render-path-specific tests live with their corresponding workflow or render-path
 
 ## Historical Notes
 
-Historical gate records and removed implementation details should live under `docs/architecture/workbench/history/`, not in this active module contract. If a past gate detail becomes a current rule, restate it above as a short rule rather than pasting the old implementation record here.
+Historical gate records and removed implementation details belong in Git history and PR records, not in this active module contract. If a past gate detail becomes a current rule, restate it above as a short rule rather than pasting the old implementation record here.

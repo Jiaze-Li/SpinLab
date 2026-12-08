@@ -12,11 +12,12 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERIFY_SRC="$REPO_ROOT/scripts/verify_architecture_code_coverage.sh"
 SMOKE_BASE="$REPO_ROOT/../tmp-spinlab-smoke-$$"
 
-# A registered swift file used as fixture (must exist and be in a Code Map)
-FIXTURE_REGISTERED="Sources/SpinLabApp/App/State/InboxFeatureStore.swift"
+# A registered swift file used as fixture (must exist and be in the Workbench
+# Code Map; the verifier only covers Sources/SpinLabApp/Features/Workbench)
+FIXTURE_REGISTERED="Sources/SpinLabApp/Features/Workbench/WorkbenchView.swift"
 # New paths that are definitely not registered
-FIXTURE_NEW="Sources/SpinLabApp/App/SmokeTestFixture_$$.swift"
-FIXTURE_RENAMED="Sources/SpinLabApp/App/SmokeTestFixture_renamed_$$.swift"
+FIXTURE_NEW="Sources/SpinLabApp/Features/Workbench/SmokeTestFixture_$$.swift"
+FIXTURE_RENAMED="Sources/SpinLabApp/Features/Workbench/SmokeTestFixture_renamed_$$.swift"
 
 pass=0
 fail=0
@@ -89,13 +90,13 @@ check 1 "new unregistered swift file" "$wt1" \
 wt2="$(new_worktree 2)"
 mv "${wt2}/${FIXTURE_REGISTERED}" "${wt2}/${FIXTURE_RENAMED}"
 check 2 "rename: old path missing + new path unmapped" "$wt2" \
-    '\[missing\].*InboxFeatureStore' 1
+    '\[missing\].*WorkbenchView' 1
 
 # ─── scenario 3: delete registered file ─────────────────────────────────────
 wt3="$(new_worktree 3)"
 rm "${wt3}/${FIXTURE_REGISTERED}"
 check 3 "delete registered swift file" "$wt3" \
-    '\[missing\].*InboxFeatureStore' 1
+    '\[missing\].*WorkbenchView' 1
 
 # ─── scenario 4: combined add + rename + delete → all signals in one run ─────
 wt4="$(new_worktree 4)"
@@ -107,7 +108,7 @@ output4="$(bash "${wt4}/scripts/verify_architecture_code_coverage.sh" --no-forma
 
 has_unmapped_new=0; has_missing_old=0; has_unmapped_renamed=0
 echo "$output4" | grep -qE '\[unmapped\].*SmokeTestFixture_[0-9]+\.'   && has_unmapped_new=1     || true
-echo "$output4" | grep -qE '\[missing\].*InboxFeatureStore'            && has_missing_old=1      || true
+echo "$output4" | grep -qE '\[missing\].*WorkbenchView'            && has_missing_old=1      || true
 echo "$output4" | grep -qE '\[unmapped\].*SmokeTestFixture_renamed'    && has_unmapped_renamed=1 || true
 
 if [[ $has_unmapped_new -eq 1 && $has_missing_old -eq 1 && $has_unmapped_renamed -eq 1 && $actual_exit4 -eq 1 ]]; then

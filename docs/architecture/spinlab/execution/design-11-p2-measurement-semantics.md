@@ -2,7 +2,7 @@
 
 - **状态**：设计由 PR #259 合并。2026-12-04 在 #260 补充实施分界（见 §0.1、§5.2、§8、§9）；不授权真实 Rules Book/Library 写入或迁移。
 - **基线**：`main` `113418bd2edaed0d5ef65f8fb8ee987ff8d42480`（v6.15.1，#257 Parser 保真已合并；#255 Audit `2253b50c`）
-- **继承合同**：[SKELETON](SKELETON.md)、[执行包 README](README.md)、[Task 11 §4.4](design-11-v2-migration-readiness.md#44-wp5wp6测量语义审计与标准化架构收口2552026-12-03-sgt)、[WP1–WP4 合同](design-11-wp1-source-ingest.md)、[P1 Parser 合同](brief-11-parser-fidelity.md)、[P2 任务合同](brief-11-p2-measurement-semantics.md)、[测量语义 Audit](audit-11-measurement-semantics.md)
+- **继承合同**：[03_DATA_MODEL](../../../../specs/03_DATA_MODEL.md)、[执行包 README](README.md)、[Task 11 §4.4](design-11-v2-migration-readiness.md#44-wp5wp6测量语义审计与标准化架构收口2552026-12-03-sgt)、[WP1–WP4 合同](design-11-wp1-source-ingest.md)、[P1 Parser 合同](brief-11-parser-fidelity.md)、[P2 任务合同](brief-11-p2-measurement-semantics.md)、[测量语义 Audit](audit-11-measurement-semantics.md)
 
 ---
 
@@ -467,7 +467,7 @@ enum SemanticColumnLookupError: Error, Equatable {
 
 ## 10. 独立设计审查记录
 
-- **方式**：只读 fresh-context 子代理（`research`），对照 `brief-11-p2-measurement-semantics.md`、`SKELETON.md`、`design-11 §4.4` 与当前 HEAD（`113418bd`）源码逐项核验，不编辑、不提交。
+- **方式**：只读 fresh-context 子代理（`research`），对照 `brief-11-p2-measurement-semantics.md`、`specs/03_DATA_MODEL.md`、`design-11 §4.4` 与当前 HEAD（`113418bd`）源码逐项核验，不编辑、不提交。
 - **第 1 轮（`NEEDS_REVISION`）**：提出 4 项 P1（`MeasurementCatalog` 纯 SQLite 与 `deviceScope` 落盘、`LibraryAssetDatabase` `schemaVersion` 3→4 与 `standardizeSource`/`correctSourceAndReviseDataset` 同步、`.fallback`/`[]` 在 `amendSourceContext` 的处理、`LoadedMeasurement`/`MeasurementColumn` 边界与 `knownAuxiliary` 白名单）、3 项 P2（`AFMIBWStandardizationAdapter` 隔离、`amplitudeBasis` 校验时机、`coordinator_followup` 重试对齐 `settleFollowups`）及 2 项 P3 命名核对。已全部采纳并修订。
 - **第 2 轮（`PASS`）**：复核上述全部 P1/P2/P3 均已解决且无新阻塞项。
 - **第 3 轮（`PASS`，达到上限）**：纳入用户补充审查的四项收口要求（按 Workflow 渐进启用、原始/标准单位接口隔离防二次换算、Dataset 生成后锁定 `amendSourceContext` 与 `.fallback` 排除及快照绑定重试、`rxx`/`rxy` + `HarmonicSpec` 统一表达与 LVM `rawLabel == nil` 对齐）后复审通过，无新阻塞项。

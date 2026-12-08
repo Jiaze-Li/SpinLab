@@ -4,7 +4,7 @@ Status: active
 Owner: Jack (product owner) — AI supplements, Jack confirms
 
 This document captures Jack's development philosophy, habits, and preferences.
-This is non-normative rationale: shared engineering rules live in `AGENTS.md`, while product, data and UI rules live in their owning specs and Sample-centred `SKELETON.md`.
+This is non-normative rationale: shared engineering rules live in `AGENTS.md`, while product, data and UI rules live in their owning specs and Sample-centred `specs/03_DATA_MODEL.md`.
 It helps AI assistants understand *how Jack thinks* so they can collaborate more effectively.
 
 ---

@@ -1,6 +1,6 @@
 # 任务 11A 设计：旧 Library → Storage V2 迁移准备度与兼容性审计
 
-对应需求合同：[brief-11-v2-migration.md](brief-11-v2-migration.md)；共同语义：[SKELETON.md](SKELETON.md) K1–K13；前置：[design-10](design-10-storage-v2.md)、[design-5](design-5-afm-standard-assets.md)、[design-12](design-12-workbench-sample-results.md)。
+对应需求合同：[brief-11-v2-migration.md](brief-11-v2-migration.md)；共同语义：[03_DATA_MODEL](../../../../specs/03_DATA_MODEL.md) K1–K13；前置：[design-10](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-10-storage-v2.md)、[design-5](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-5-afm-standard-assets.md)、[design-12](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-12-workbench-sample-results.md)。
 
 基线：main `03033959`（v6.12.0）+ 本分支 brief 提交。2026-11-28 收口修订：依据 Audit A/B 与 #247 评论中的用户决策，§0、§3.2、§4、§5、§6.5、§8 已改写为最终路线；其余章节为证据与细则。**本文只含设计与静态审计**：没有改 Swift，没有运行 App，本文自身没有读取真实 Library（真实库只读审计另见 Audit A，且无写入），没有任何迁移。除 Audit A（经授权的真实库只读检查，脱敏汇总见 audit-11-real-library-summary.md）外，所有“代码证据”均为静态读码（文件/符号），证据类型已逐项标明；凡未运行验证的都列在 §8。
 
@@ -81,7 +81,7 @@
 | RT / 3ω / XY / IV / MR | 同 AHE（旧侧车 + 路径推导身份）；Workbench Store 中无 V2 分支（S：对这些 `*WorkspaceStore` 检索 `v2/V2` 无命中） | 同上 | ✖ | 同上 | RT/3ω 新增 Result 赋值是**新功能**，非阻塞 |
 | RSM | 同上；`SaveRSMChartToLibraryUseCase` V2 返回 failure | ✖ | ✖ | 同上 | 按实际使用决定是否纳入 |
 | 历史图 / Analysis Pack 打开 | 路径 `samples/<sampleKey>/charts`、`samples/<sampleKey>/_spinlab/*.json`（`LibraryArtifactLayout`）；Analysis Pack 在 `_spinlab/analysis_packs/<workflowID>/<packID>.json`（`AnalysisVault`，库级而非样品级） | — | **无 V2 读取方**（V2 样品目录无这些文件） | 历史成果在 V2 不可见 | 不迁移，随静态备份（§3.2） |
-| 跨样品图 | `_spinlab/multi-sample/charts/`，manifest 记录**绝对原始路径**（SKELETON，D） | — | 无 V2 落点 | 绝对路径迁移后失效 | 只报告，不改写（§4） |
+| 跨样品图 | `_spinlab/multi-sample/charts/`，manifest 记录**绝对原始路径**（03_DATA_MODEL，D） | — | 无 V2 落点 | 绝对路径迁移后失效 | 只报告，不改写（§4） |
 | 搜索 | `SearchWorkflowMeasurementsUseCase`：先扫全库侧车（根目录递归 `LibrarySidecarBulkReader`），V2 再追加 AFM 标准 Dataset 命中；`parsePathInfo` 用路径中的 `batches/…/samples/<key>/measurements/<workflow>` 推 batchID/sampleKey（S） | ✔ | AFM ✔；旧侧车命中在 V2 下**无物理来源** | 同上 | 路径即身份是迁移不能“搬目录”的直接证据 |
 
 ### 2.4 其它
@@ -102,7 +102,7 @@
 
 ### 2.5 V1 必须保留
 
-当前 App 对合法 V1 旧库继续完整读写，直到真实库正式切换并验收。11A/11B 都不得削弱 V1（AGENTS 与 SKELETON 已规定）。
+当前 App 对合法 V1 旧库继续完整读写，直到真实库正式切换并验收。11A/11B 都不得削弱 V1（AGENTS 与 03_DATA_MODEL 已规定）。
 
 ---
 
@@ -152,7 +152,7 @@
 
 ### 3.3 身份映射
 
-输入键 `sampleKey`（V1，路径身份）→ 输出 `sampleUID`（V2，稳定）；映射表来自 `sample.json`（`sampleUID` + `legacySampleKey`），**迁移报告留存**该表；PR #220 的补发备份保留到验收完成（SKELETON）。Batch ID 不变。Asset ID 由 `ingestAsset` 生成并记录“旧原始文件路径 → Source ID → sha256”。
+输入键 `sampleKey`（V1，路径身份）→ 输出 `sampleUID`（V2，稳定）；映射表来自 `sample.json`（`sampleUID` + `legacySampleKey`），**迁移报告留存**该表；PR #220 的补发备份保留到验收完成（03_DATA_MODEL）。Batch ID 不变。Asset ID 由 `ingestAsset` 生成并记录“旧原始文件路径 → Source ID → sha256”。
 
 ### 3.4 冲突原则
 
@@ -211,7 +211,7 @@ WP0 技术上独立可并行，计划中与 WP8 安全交付合组；其依赖�
 
 ### 4.4 WP5–WP6：测量语义审计与标准化架构收口（#255，2026-12-03 SGT）
 
-**本决策来自 Jack：** 原 #255 的一次性 WP5–WP6 联合实施调整为分阶段交付。当前仅授权 Audit：对本地真实 DAT/LVM、相关实际测量程序/说明（若已在本地且可读）、现有 Rules Book 与源码进行只读调查，核实科研语义、现有能力及设计缺口，给出最小架构方案与分步实施建议。**不授权功能代码、正式规则修改、迁移或全部 Workflow 一次性适配。** Audit 完成后先集中确认科研问题与技术合同，再决定后续实施任务的拆分及授权。基线 main `326a01a3c7602a0237f7b1beba2a61bf1d2d5f1b`（v6.15.0，#254 merge），审计记录实际源码 HEAD 与只读数据范围；继承 SKELETON、WP1–WP4、Growth 合同及 AGENTS/Deliver。
+**本决策来自 Jack：** 原 #255 的一次性 WP5–WP6 联合实施调整为分阶段交付。当前仅授权 Audit：对本地真实 DAT/LVM、相关实际测量程序/说明（若已在本地且可读）、现有 Rules Book 与源码进行只读调查，核实科研语义、现有能力及设计缺口，给出最小架构方案与分步实施建议。**不授权功能代码、正式规则修改、迁移或全部 Workflow 一次性适配。** Audit 完成后先集中确认科研问题与技术合同，再决定后续实施任务的拆分及授权。基线 main `326a01a3c7602a0237f7b1beba2a61bf1d2d5f1b`（v6.15.0，#254 merge），审计记录实际源码 HEAD 与只读数据范围；继承 03_DATA_MODEL、WP1–WP4、Growth 合同及 AGENTS/Deliver。
 
 #### 4.4.1 已确认的产品与架构原则（不重新选路线）
 
@@ -323,7 +323,7 @@ Audit 后根据证据和用户确认拆分公共架构、首个跨格式消费�
 - 构建中断：**Router 并不可靠地 fail-closed**（无 `records/` 时判为未初始化，仅有 `index/` 时判为 V1，S）。安全来自三点：构建目录在对账通过且迁移进行中哨兵删除前从不被设为 Library 根（并由 §6.2 步骤 4 的哨兵守卫兜底）；构建先初始化 V2 布局；切换以设置更新为唯一提交点。可删除重建，源库无变化。11B 故障注入须覆盖“仅 `storage/`/`_spinlab/`”“仅 `index/`”“有 `records/` 无标记”三种中断状态。
 - 对账失败：不切换；报告差异。
 - 切换后发现问题：回退，完整保留 V2 新写入，不自动回灌（§5.1、§6.4）。
-- 不做：半迁移、双写、静默回退 V1 路径、旧 App 写 V2（SKELETON 已声明不支持）。
+- 不做：半迁移、双写、静默回退 V1 路径、旧 App 写 V2（03_DATA_MODEL 已声明不支持）。
 - 复用现有机制：`LibraryWriteLease`、`AtomicFileWriter`、`LibraryAssetService` 的 `asset_operations` 与幂等 `operationID`、`ContentFingerprintService`；不新建迁移引擎或第二套数据库。
 
 ### 6.4 租约交接与源库只读保证
@@ -334,7 +334,7 @@ Audit 后根据证据和用户确认拆分公共架构、首个跨格式消费�
 2. **源库墓碑**：验收通过后在源库写入 `_spinlab/migrated_to.json`（目标位置、迁移时间、映射表与哈希清单的指引）。11B 新增最小守卫：App 打开带墓碑的库一律只读并提示“此库已迁移到 …”，**不提供在界面里一键解除**。墓碑是对源库唯一的一次写入（内容不触及任何科研数据），须在迁移授权说明中单列。
 3. **回退**：回退 = 在显式用户操作下（重新取得源库写锁后）移除墓碑 + 恢复切换前 `LibrarySettings`（§6.2 步骤 7）；回退前先生成副本上“切换后新写入清单”（§5.1）。回退后副本同样须写墓碑，避免两库同时可写。
 4. **纵深**：可选再把源库目录设为文件系统只读（权限位），但这是辅助，不是保证（可被改回）；以墓碑守卫为准。
-5. **适用范围**：不含这两个守卫的 App 版本（11B 之前的构建）不会识别哨兵和墓碑；按 SKELETON 约定所有电脑只运行当前兼容版本，不为旧版提供互操作。
+5. **适用范围**：不含这两个守卫的 App 版本（11B 之前的构建）不会识别哨兵和墓碑；按 03_DATA_MODEL 约定所有电脑只运行当前兼容版本，不为旧版提供互操作。
 6. **后台任务**：墓碑与锁只覆盖 App；不由 App 管理的外部写者（云同步、手工改文件）属使用前提（“用户不绕过 SpinLab 改库”），不在设计保证范围，需在迁移前向用户说明。
 
 ### 6.5 放行条件（实际迁移）

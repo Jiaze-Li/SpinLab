@@ -2,7 +2,7 @@
 
 ## 任务、合同和授权范围
 
-基线 main `c71474236d8913d2ac8d81605e9fa8a0891f365a`（v6.15.1；#255 Audit、#257 Parser、#259 Design 均已合并）。执行 [已批准的 P2 设计](design-11-p2-measurement-semantics.md) §2–§5、§7–§9 P2a，继承 [P2 brief](brief-11-p2-measurement-semantics.md)、[Task 11 §4.4](design-11-v2-migration-readiness.md)、[SKELETON](SKELETON.md)、[执行包 README](README.md)、WP1–WP4、[P1 Parser 合同](brief-11-parser-fidelity.md)、AGENTS 与 Deliver。以当前代码核实实现细节，不重开架构选型。
+基线 main `c71474236d8913d2ac8d81605e9fa8a0891f365a`（v6.15.1；#255 Audit、#257 Parser、#259 Design 均已合并）。执行 [已批准的 P2 设计](design-11-p2-measurement-semantics.md) §2–§5、§7–§9 P2a，继承 [P2 brief](brief-11-p2-measurement-semantics.md)、[Task 11 §4.4](design-11-v2-migration-readiness.md)、[03_DATA_MODEL](../../../../specs/03_DATA_MODEL.md)、[执行包 README](README.md)、WP1–WP4、[P1 Parser 合同](brief-11-parser-fidelity.md)、AGENTS 与 Deliver。以当前代码核实实现细节，不重开架构选型。
 
 本轮授权实施 P2a 公共底座，以隔离合成数据完成首次标准化端到端验证。**生产 Mapping 启用集合保持为空**；仅通过测试/隔离夹具走新语义路径。P2b 才确认并启用真实 RT Profile、接入 RT Workbench 和最小人工选择/诊断界面；AHE、XY、3ω、IV 另行实施。首版必须可以配置复用 Mapping，而非把合成 Profile 硬编码进 Swift。
 

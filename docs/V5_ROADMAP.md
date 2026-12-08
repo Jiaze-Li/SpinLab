@@ -203,7 +203,7 @@ _(预留)_
 ### 5.3.7 — _(范围并入 5.3.6，2026-04-27)_
 
 原计划将曲线身份存储从 5.3.6 拆分为独立版本，Jack 决策合并执行。
-历史实施方案见 [归档交接](handoff/archive/2026-04-27-5.3.6-series-identity-storage.md)。
+历史实施方案见 [归档交接](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/handoff/archive/2026-04-27-5.3.6-series-identity-storage.md)。
 
 ---
 
@@ -256,33 +256,33 @@ _(预留)_
 > 需求、数据骨架和每个任务怎么走见 [`architecture/spinlab/execution/`](architecture/spinlab/execution/README.md)。这里只记顺序和状态；任务合并时在同一个 PR 里勾选并写上 PR 编号。
 
 ### 5.6.0 — 样品编号与数据安全
-- [x] 任务 1：新建样品，编号永久不变（PR #194）→ [`brief-1`](architecture/spinlab/execution/brief-1-create-sample.md)
-- [x] 任务 2：Registry 少一行不再删样品，删除暂时关闭（PR #195，前置：任务 1）→ [`brief-2`](architecture/spinlab/execution/brief-2-safety-guard.md)
+- [x] 任务 1：新建样品，编号永久不变（PR #194）→ [`brief-1`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-1-create-sample.md)
+- [x] 任务 2：Registry 少一行不再删样品，删除暂时关闭（PR #195，前置：任务 1）→ [`brief-2`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-2-safety-guard.md)
   - 2026-11-17 收尾：原计划是给删除加安全检查，审查发现删除流程牵涉面过大（读不到索引、共享图表、并发覆盖索引等），改为整体关闭删除，只保留“Registry 缺行不删样品”。可用的删除（含规则、二次确认、回收站）未做，需另起任务并先由用户定规则。并发写入不处理，见 AGENTS.md 使用假设，由任务 3 收口。
-- [x] 任务 3：同一个 Library 只允许一个 SpinLab 可写（PR #224；自动测试与手动双开验收均已通过）→ [`brief-3`](architecture/spinlab/execution/brief-3-single-writer.md)
+- [x] 任务 3：同一个 Library 只允许一个 SpinLab 可写（PR #224；自动测试与手动双开验收均已通过）→ [`brief-3`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-3-single-writer.md)
 
 ### 5.6.1 — Result Definitions 与 Sample 当前结果
-- [x] 任务 4：Library 管理统一 Result Definition 格子，Sample 填写当前数值（可手填；同格子将来由 Workbench 显式确认写入）。无自动来源追踪/计算配置/依赖图（PR #225，前置：任务 1、3；自动测试与手动验收已通过，仅废纸篓二次确认的界面未手动验，由自动测试覆盖，真实遇到再看）→ [`brief-4`](architecture/spinlab/execution/brief-4-parameters.md)
+- [x] 任务 4：Library 管理统一 Result Definition 格子，Sample 填写当前数值（可手填；同格子将来由 Workbench 显式确认写入）。无自动来源追踪/计算配置/依赖图（PR #225，前置：任务 1、3；自动测试与手动验收已通过，仅废纸篓二次确认的界面未手动验，由自动测试覆盖，真实遇到再看）→ [`brief-4`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-4-parameters.md)
 
 ### 5.6.2 — AFM 标准数据与自动出图
-- [x] 任务 5：AFM 文件入库成标准数据，Source/Dataset 关系及彻底删除引用保护；不重复存储任务 4 的 Sample Result 值（前置：任务 1、10 已完成；设计 #231、5A #232、5B #233 已合并；5C PR #234 收口唯一 Source—Sample 归属、Source 一对多 Dataset、Plot—Dataset 推导与统一用户入口，AC10 实机验收已通过）→ [`brief-5`](architecture/spinlab/execution/brief-5-afm-standard-assets.md)
-- [x] 任务 6：AFM 处理与出图改读标准数据（前置：任务 5；设计 #240 已合并；实施 PR #241 完成标准 Dataset 读取、共享分析入口与正式 Plot 的新建/替换/打开/删除，隔离 GUI 验收已通过，其中并发冲突拒绝与 V1 Analysis Pack 重新加载的最后一步点击以自动化测试为证）→ [`brief-6`](architecture/spinlab/execution/brief-6-afm-workbench.md)
-- [x] 任务 7：AFM 自动出图（已实施并验收，v6.11.0）→ [`brief-7`](architecture/spinlab/execution/brief-7-afm-automation.md)
+- [x] 任务 5：AFM 文件入库成标准数据，Source/Dataset 关系及彻底删除引用保护；不重复存储任务 4 的 Sample Result 值（前置：任务 1、10 已完成；设计 #231、5A #232、5B #233 已合并；5C PR #234 收口唯一 Source—Sample 归属、Source 一对多 Dataset、Plot—Dataset 推导与统一用户入口，AC10 实机验收已通过）→ [`brief-5`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-5-afm-standard-assets.md)
+- [x] 任务 6：AFM 处理与出图改读标准数据（前置：任务 5；设计 #240 已合并；实施 PR #241 完成标准 Dataset 读取、共享分析入口与正式 Plot 的新建/替换/打开/删除，隔离 GUI 验收已通过，其中并发冲突拒绝与 V1 Analysis Pack 重新加载的最后一步点击以自动化测试为证）→ [`brief-6`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-6-afm-workbench.md)
+- [x] 任务 7：AFM 自动出图（已实施并验收，v6.11.0）→ [`brief-7`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-7-afm-automation.md)
 
 ### 5.6.3 — 手机新建样品
-- [x] 任务 8：手机网页新建样品，电脑自动收进 Library（PR #206，前置：任务 1）→ [`brief-8`](architecture/spinlab/execution/brief-8-phone-new-sample.md)
+- [x] 任务 8：手机网页新建样品，电脑自动收进 Library（PR #206，前置：任务 1）→ [`brief-8`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-8-phone-new-sample.md)
 
 ### 5.6.4 — 废纸篓与分级删除
-- [x] 任务 9：删除改为“进废纸篓、可恢复”，按是否有数据分级（空样品直接进；有测量/图/参数的二次确认；永久保留不自动清空；彻底清空另行确认）（PR #219，前置：任务 2）→ [`brief-9`](architecture/spinlab/execution/brief-9-trash-and-delete.md)
+- [x] 任务 9：删除改为“进废纸篓、可恢复”，按是否有数据分级（空样品直接进；有测量/图/参数的二次确认；永久保留不自动清空；彻底清空另行确认）（PR #219，前置：任务 2）→ [`brief-9`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-9-trash-and-delete.md)
 
 ### 5.6.5 — Library Storage v2（目标规划；未实施）
-- [x] 任务 10：Storage v2（`records/` 下平级 Batch/Sample；显式版本/路由；V1 两种 Batch 路径兼容）及 Batch Growth Parameters 唯一权威（审计旧 Numeric Tags 重复、字段归属与 `sampleKeys` 读写点）；测试 Library 设计/验证，不支持旧版 App 降级写 V2，不迁移真实旧库（Design Draft PR #227，前置：任务 3；10A 路由与写保护 PR #228，10B Batch 生长参数唯一权威与 Sample 备注 PR #229）→ [`brief-10`](architecture/spinlab/execution/brief-10-storage-v2.md)
+- [x] 任务 10：Storage v2（`records/` 下平级 Batch/Sample；显式版本/路由；V1 两种 Batch 路径兼容）及 Batch Growth Parameters 唯一权威（审计旧 Numeric Tags 重复、字段归属与 `sampleKeys` 读写点）；测试 Library 设计/验证，不支持旧版 App 降级写 V2，不迁移真实旧库（Design Draft PR #227，前置：任务 3；10A 路由与写保护 PR #228，10B Batch 生长参数唯一权威与 Sample 备注 PR #229）→ [`brief-10`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-10-storage-v2.md)
 - [ ] 任务 11：旧 Library 受控迁移至 V2（前提：全部 Sample 有合法唯一 `sampleUID`，历史样品旧 key 映射已校验）；核对 Batch/Sample 旧生长字段重复与冲突、Result Definitions/Values、Registry、测量、图、共享资产和废纸篓，独立设计预演、备份、校验、切换与恢复（前置：任务 10、5 及相关旧消费者兼容验证；需再次明确授权） → [`brief-11`](architecture/spinlab/execution/brief-11-v2-migration.md)
 
-> Storage v2 目标布局与权威分工见 [`SKELETON.md`](architecture/spinlab/execution/SKELETON.md) 的“存在哪里”。任务 10 完成路径基础与 Batch 共同生长字段读写权威收敛后，任务 5 才引入 SQLite 资产关联；任务 11 单独迁移真实旧库。任务 4 Result 数值只保存在 Sample，Catalog 只定义格子；不得因后续任务产生第二套数值权威。
+> Storage v2 目标布局与权威分工见 [`specs/03_DATA_MODEL.md`](../specs/03_DATA_MODEL.md) 的“存在哪里”。任务 10 完成路径基础与 Batch 共同生长字段读写权威收敛后，任务 5 才引入 SQLite 资产关联；任务 11 单独迁移真实旧库。任务 4 Result 数值只保存在 Sample，Catalog 只定义格子；不得因后续任务产生第二套数值权威。
 
 ### 5.6.6 — Workbench 向 Sample Result 显式赋值
-- [x] 任务 12：Workbench 提取的数值经用户选择目标 Result Definition、明确确认后写入对应 Sample 当前格子；先接 AHE `Hc/R_AHE`，RT `Rxx` 和 3ω `alpha/beta` 后续逐个接入。可以提示限定文字/实际条件不一致，但人工拥有最终判断；不自动同步、不反向改原始数据、不引入依赖图（PR #246；前置：任务 4；先设计，实施时与任务 10 的读写路由保持兼容）→ [`brief-12`](architecture/spinlab/execution/brief-12-workbench-sample-results.md)。
+- [x] 任务 12：Workbench 提取的数值经用户选择目标 Result Definition、明确确认后写入对应 Sample 当前格子；先接 AHE `Hc/R_AHE`，RT `Rxx` 和 3ω `alpha/beta` 后续逐个接入。可以提示限定文字/实际条件不一致，但人工拥有最终判断；不自动同步、不反向改原始数据、不引入依赖图（PR #246；前置：任务 4；先设计，实施时与任务 10 的读写路由保持兼容）→ [`brief-12`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-12-workbench-sample-results.md)。
 
 ---
 
