@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T12:21:50.640Z",
+  "updatedAt": "2026-12-08T12:21:55.893Z",
   "task": {
     "id": "arch/b5-permanent-checks",
     "branch": "arch/b5-permanent-checks",
@@ -19,7 +19,14 @@
         "message": "Open the B5 pull request for permanent architecture checks"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 334,
+      "state": "open",
+      "title": "Add permanent architecture checks (#324 B5)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/334",
+      "merged": false,
+      "updatedAt": "2026-12-08T12:21:45Z"
+    },
     "completed": null,
     "outcome": null
   }
