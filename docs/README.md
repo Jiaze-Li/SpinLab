@@ -6,10 +6,10 @@ This page is a **navigation index**, not a new contract or progress board. Read 
 
 | Work | Read first | Then, as needed |
 |---|---|---|
-| New Sample-centred feature | [Execution entry](architecture/spinlab/execution/README.md) → [SKELETON](architecture/spinlab/execution/SKELETON.md) → relevant brief | [Library](architecture/library/INDEX.md) and [Inbox](architecture/inbox/INDEX.md) architecture, actual code |
+| New Sample-centred feature | [Data model](../specs/03_DATA_MODEL.md) → relevant brief in [execution/](architecture/spinlab/execution/README.md) | [Library](architecture/library/INDEX.md) and [Inbox](architecture/inbox/INDEX.md) architecture, actual code |
 | Existing bug / refactor | [Architecture index](architecture/INDEX.md) → owning region | Relevant specs and tests |
 | Workbench / plots | [Workbench index](architecture/workbench/INDEX.md) | [UI rules](../specs/04_UI_RULES.md), [plot rules](../specs/05_PLOT_RULES.md), [controls](../specs/06_WORKBENCH_CONTROLS_UI.md) |
-| Inbox / archive behavior | [Product rules](../specs/01_PRODUCT_RULES.md), [Inbox index](architecture/inbox/INDEX.md) | [Library index](architecture/library/INDEX.md), [data-rule entry](../specs/02_DATA_RULES.md) |
+| Inbox / archive behavior | [Product rules](../specs/01_PRODUCT_RULES.md), [Inbox index](architecture/inbox/INDEX.md) | [Library index](architecture/library/INDEX.md), [data model](../specs/03_DATA_MODEL.md) |
 | Agent engineering / tests | [AGENTS.md](../AGENTS.md) | [Test strategy](architecture/TESTING_STRATEGY.md) and owning module |
 | Web variants and export | [Ecosystem boundaries](ecosystem.md) | [Web Library](web_library.md), [design notes](WebLibraryDesignPrinciples.md) |
 
@@ -17,7 +17,7 @@ This page is a **navigation index**, not a new contract or progress board. Read 
 
 | Subject | Source of truth | Scope |
 |---|---|---|
-| Approved new Sample-centred data model and safeguards | [SKELETON.md](architecture/spinlab/execution/SKELETON.md) | Target for new work; not proof of current implementation |
+| Approved new Sample-centred data model and safeguards | [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md) | Target for new work; not proof of current implementation |
 | Sample task requirements, order and dependencies | [Execution README / briefs](architecture/spinlab/execution/README.md) | One brief per task; task progress is elsewhere |
 | Task progress | [V5_ROADMAP.md](V5_ROADMAP.md) | 5.6.x for Sample-centred work; no parallel task board |
 | Technical-debt lifecycle | `docs/TASK_BOARD.md` (shared symlink) | Only the shared task board tracks debt state |

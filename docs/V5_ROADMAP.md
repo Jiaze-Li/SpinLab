@@ -279,7 +279,7 @@ _(预留)_
 - [x] 任务 10：Storage v2（`records/` 下平级 Batch/Sample；显式版本/路由；V1 两种 Batch 路径兼容）及 Batch Growth Parameters 唯一权威（审计旧 Numeric Tags 重复、字段归属与 `sampleKeys` 读写点）；测试 Library 设计/验证，不支持旧版 App 降级写 V2，不迁移真实旧库（Design Draft PR #227，前置：任务 3；10A 路由与写保护 PR #228，10B Batch 生长参数唯一权威与 Sample 备注 PR #229）→ [`brief-10`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-10-storage-v2.md)
 - [ ] 任务 11：旧 Library 受控迁移至 V2（前提：全部 Sample 有合法唯一 `sampleUID`，历史样品旧 key 映射已校验）；核对 Batch/Sample 旧生长字段重复与冲突、Result Definitions/Values、Registry、测量、图、共享资产和废纸篓，独立设计预演、备份、校验、切换与恢复（前置：任务 10、5 及相关旧消费者兼容验证；需再次明确授权） → [`brief-11`](architecture/spinlab/execution/brief-11-v2-migration.md)
 
-> Storage v2 目标布局与权威分工见 [`SKELETON.md`](architecture/spinlab/execution/SKELETON.md) 的“存在哪里”。任务 10 完成路径基础与 Batch 共同生长字段读写权威收敛后，任务 5 才引入 SQLite 资产关联；任务 11 单独迁移真实旧库。任务 4 Result 数值只保存在 Sample，Catalog 只定义格子；不得因后续任务产生第二套数值权威。
+> Storage v2 目标布局与权威分工见 [`specs/03_DATA_MODEL.md`](../specs/03_DATA_MODEL.md) 的“存在哪里”。任务 10 完成路径基础与 Batch 共同生长字段读写权威收敛后，任务 5 才引入 SQLite 资产关联；任务 11 单独迁移真实旧库。任务 4 Result 数值只保存在 Sample，Catalog 只定义格子；不得因后续任务产生第二套数值权威。
 
 ### 5.6.6 — Workbench 向 Sample Result 显式赋值
 - [x] 任务 12：Workbench 提取的数值经用户选择目标 Result Definition、明确确认后写入对应 Sample 当前格子；先接 AHE `Hc/R_AHE`，RT `Rxx` 和 3ω `alpha/beta` 后续逐个接入。可以提示限定文字/实际条件不一致，但人工拥有最终判断；不自动同步、不反向改原始数据、不引入依赖图（PR #246；前置：任务 4；先设计，实施时与任务 10 的读写路由保持兼容）→ [`brief-12`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-12-workbench-sample-results.md)。

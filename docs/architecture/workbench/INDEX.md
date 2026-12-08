@@ -135,7 +135,7 @@ Inbox core verbs: parse/route/review/apply. Library core verbs: browse/select/ed
 This directory describes Workbench-internal behavior only. Cross-domain contracts live in:
 
 - `specs/01_PRODUCT_RULES.md` - PO promises (core workflow, workflow registration invariants)
-- `specs/02_DATA_RULES.md` - canonical domain entities (AnalysisPack, sidecar schema, measurement models)
+- `specs/03_DATA_MODEL.md` - Sample-centred data model (Source/Dataset/Result/Plot, K1–K13)
 - `specs/04_UI_RULES.md` - design tokens (fonts, spacing, buttons, AppColumnShell) consumed by Workbench UI
 - `docs/architecture/inbox/OUTPUT_CONTRACTS.md` - sidecar schema canonical source of truth
 - `docs/architecture/library/SIDECAR_AND_CONDITIONS.md` - sidecar display in Library view

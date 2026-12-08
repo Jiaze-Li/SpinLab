@@ -12,7 +12,7 @@
 
 根本问题不是 JSON 格式错误，而是输入、科研语义、存储、显示没有稳定分离。目标不是建立更复杂的兼容层，而是建立一套可长期使用的数据契约并完成一次性迁移。
 
-本设计是 [SKELETON 的统一数据治理原则](SKELETON.md#统一数据治理原则2026-11-30-用户确认) 在 Growth 业务上的具体落地；Measurement 已通过 Source → Dataset 的独立入库与标准化合同落实同一思想，Result 的后续增量接入遵循 [brief-4 补充原则](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。不把三类业务合并为一个巨型写入模块，也不扩大本 PR 到 Result 重构。正式迁移仍只进行一次，保留已有 Result Definitions 与当前值。
+本设计是 [03_DATA_MODEL 的统一数据治理原则](../../../../specs/03_DATA_MODEL.md#统一数据治理原则2026-11-30-用户确认) 在 Growth 业务上的具体落地；Measurement 已通过 Source → Dataset 的独立入库与标准化合同落实同一思想，Result 的后续增量接入遵循 [brief-4 补充原则](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。不把三类业务合并为一个巨型写入模块，也不扩大本 PR 到 Result 重构。正式迁移仍只进行一次，保留已有 Result Definitions 与当前值。
 
 ## 2. 产品决定与不变量
 
@@ -38,7 +38,7 @@
 
 ### 3.1 对原有模型的最小修订
 
-旧 `execution/SKELETON.md` §“Batch 与 Sample 是什么”把 Batch 定义为一次 PLD 生长，`design-10-storage-v2.md` §2.2 规定 Growth 参数以 Batch 上的单组字段为权威。这无法表示在同一 Batch 中选择部分样品追加不同工艺层。以下为本设计对该旧约束的**明确替换**，不是与旧模型并存的第二套定义：
+旧 `specs/03_DATA_MODEL.md` §“Batch 与 Sample 是什么”把 Batch 定义为一次 PLD 生长，`design-10-storage-v2.md` §2.2 规定 Growth 参数以 Batch 上的单组字段为权威。这无法表示在同一 Batch 中选择部分样品追加不同工艺层。以下为本设计对该旧约束的**明确替换**，不是与旧模型并存的第二套定义：
 
 | 对象 | 科研含义及权威 |
 |---|---|
@@ -261,14 +261,14 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 
 | 现有文件 | 需要的修订 |
 |---|---|
-| `docs/architecture/spinlab/execution/SKELETON.md` | 修订 Batch 定义（含“Batch = 一次 PLD 生长”及两处 Growth 唯一权威条款）、生长归属、Growth 关系和 V2 权威位置；保留 UID、单写者、资产依赖等不受影响的不变量。避免新旧定义同时有效。 |
+| `specs/03_DATA_MODEL.md` | 修订 Batch 定义（含“Batch = 一次 PLD 生长”及两处 Growth 唯一权威条款）、生长归属、Growth 关系和 V2 权威位置；保留 UID、单写者、资产依赖等不受影响的不变量。避免新旧定义同时有效。 |
 | `.../execution/brief-10-storage-v2.md`（“生长参数只在 Batch 上修改”）、`README.md`（“Batch 持有共用生长条件”）、`brief-11-v2-migration.md` | 同步改为 Batch 内 Growth 单权威，避免新旧定义同时有效。 |
 | `.../execution/design-10-storage-v2.md` §2.2、10B | 从“Batch 单组生长字段 + NewSampleFormSchema 为物理定义”改为“独立 Tag Dictionary + Batch 内 Growth 单权威 + 参与 UID”。10B 已合并的实现不等于新合同已实现。 |
 | `.../execution/brief-8-phone-new-sample.md` / `design-8-phone-new-sample.md` | 保留桌面正式写入、幂等、待收；明确本次设计有意扩展旧 Task 8 的“不编辑已有样品”边界，增加手机 Add Layer/Edit 请求能力（C11）及过期检查。 |
 | `.../execution/design-11-v2-migration-readiness.md` §3–§7 / WP8、WP9 | 将 Growth 清洗、参与关系、默认来源、歧义对账、旧 pending、消费者适配列为正式迁移前置条件。保留真实迁移独立授权。 |
 | [G0 identity contract v1.4](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/library/contracts/spinlab-g0-identity-association-v1.4.md)（已移出工作区） | 作为历史候审/身份保护参考，不直接改写冻结历史。明确继续保留 UID、明确创建意图、保守对账及旧引用保护；不借新增 Growth 重启整个身份重构。 |
 
-注：表中 brief/design-8、brief/design-10 已移出工作区（PR #311），对应约束以 `SKELETON.md` 和本稿为准。
+注：表中 brief/design-8、brief/design-10 已移出工作区（PR #311），对应约束以 `specs/03_DATA_MODEL.md` 和本稿为准。
 
 **过渡规则：** 在对应实施 PR 合并前，上述现有文档仍为现行权威，本稿只是候审设计；每个实施 PR 必须在同一 PR 改写其涉及的行（含 design-11 P4/P5 “未知 JSON 字段字节保留”与 Growth 写入的关系）。实际任务板及最新未合并 PR 在执行前重新核对，不依据本稿推断其状态。以当前权威文档和已确认任务计划为准，更新既有文档而非长期再维护一份并行总架构。
 
@@ -336,7 +336,7 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 ## 12. 证据索引与设计限制
 
 - 本地审计报告：`spinlab_library_audit_report.md`，§A–I（用户提供，2026-11-30）；真实数量及风险为报告结论，未独立复验。
-- [SKELETON.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/SKELETON.md) §Batch 与 Sample、Storage V2、K5。
+- [03_DATA_MODEL](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/SKELETON.md) §Batch 与 Sample、Storage V2、K5。
 - [design-10-storage-v2.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/design-10-storage-v2.md#L55-L65) §2.2。
 - [design-11-v2-migration-readiness.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/design-11-v2-migration-readiness.md) §0、§4、WP8/WP9。
 - [brief-8-phone-new-sample.md](https://github.com/Jiaze-Li/SpinLab/blob/4e1b789dab4557905b0d0b0a7267e8475b6370dc/docs/architecture/spinlab/execution/brief-8-phone-new-sample.md#L10-L52) 原手机提交合同。

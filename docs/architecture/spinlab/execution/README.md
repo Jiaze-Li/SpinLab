@@ -4,7 +4,7 @@
 
 ## 里面有什么
 
-- [`SKELETON.md`](SKELETON.md)：数据骨架。一页，每次派任务都附上。
+- [`specs/03_DATA_MODEL.md`](../../../../specs/03_DATA_MODEL.md)：数据模型规范（原 SKELETON，已移到 specs/）。
 - `brief-N-*.md`：每个任务一份需求。写的是"我要什么、不要什么、怎么验收"，以及 Agent 需要知道的代码现状。任务 PR 与 brief 决定本次工作的阶段、范围和验收标准。
 
 ## 任务顺序
@@ -38,7 +38,7 @@
 ### Storage v2 实施边界
 
 - **任务 10（Design Draft #227；以 [`brief-10`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-10-storage-v2.md) 为合同）**：同时收敛 Batch Growth Parameters 的唯一权威：盘点 `LibraryRegistryParser` 对 Batch/Sample `numericTags` 的重复投影、`LibraryFieldOwnershipRuleBook` 对生长字段和 Unknown 字段的分类、Registry Apply、Native Sample 新建/编辑、展示/索引的读写路径。V2 统一由 Batch 提供已确认的共同生长条件，Sample 通过 `batchId` 读取；不能把全部 Numeric Tag 都当作生长字段，也不能此时自动删除或修改真实 V1 数据。保留任务 4 新 Result Catalog/数值的唯一路径与身份。随后在测试 Library 中定义并验证存储布局版本、统一路径解析和 V1 兼容读取；建立新 Sample 记录的唯一落点（顶层 `records/`，不复用 V1 的 `batches/`、`samples/` 名字）及写入保护；用户约定单人受控升级、所有设备运行兼容新版，不支持旧版 App 对 V2 Library 降级写入，因此**不以旧版写 V2 的互操作/拦截机制作为验收**；不能凭目录改名宣称旧版安全。必须验证当前新版对既有 V1 Library 的读写兼容、V2 明确布局版本及混合/损坏 fail-closed；盘点 `batch.json.sampleKeys` 的全部读写点，并把 V1 已有的两种 Batch 路径形态（`batches/<前缀>/<批次>` 与 `batches/<批次>`）收进显式版本，不靠探测目录是否存在来决定。不移动既有用户库，不附带 SQLite 资产关系实现；其验收须覆盖新版对 V1 Library 的新建/读取、重启、Registry 同步、废纸篓和路径冲突的安全拒绝。
-- **任务 5（先设计；以 [`brief-5`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-5-afm-standard-assets.md) 为合同）**：不把任务 4 的 Result Definitions / 当前 Sample Result 值另存进 SQLite；须同时设计彻底删除的完整引用保护、删除提交和中断恢复（见 SKELETON“彻底删除”的安全不变量；不预设删除顺序），并定义多样品 Plot 在其中一个样品被删后的 K10 过期标记；仍只做 AFM Source → Dataset 标准入库及首个 SQLite Sample—Asset 关联消费者，并把新资产写入 V2 `storage/`；不能把所有旧图、旧数据与跨工作流消费者迁移都塞进 AFM 任务。
+- **任务 5（先设计；以 [`brief-5`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-5-afm-standard-assets.md) 为合同）**：不把任务 4 的 Result Definitions / 当前 Sample Result 值另存进 SQLite；须同时设计彻底删除的完整引用保护、删除提交和中断恢复（见 03_DATA_MODEL“彻底删除”的安全不变量；不预设删除顺序），并定义多样品 Plot 在其中一个样品被删后的 K10 过期标记；仍只做 AFM Source → Dataset 标准入库及首个 SQLite Sample—Asset 关联消费者，并把新资产写入 V2 `storage/`；不能把所有旧图、旧数据与跨工作流消费者迁移都塞进 AFM 任务。
 - **任务 11（先设计、另行授权）**：前提含全部 Sample 有合法且唯一的 `sampleUID`、历史样品旧 Key 映射已校验；还须核对 Batch/Sample 旧生长字段重复及冲突、Result Definitions/各 Sample 当前值的完整性与空值语义，在所有相关旧路径消费者、共享资产关系、删除/恢复与备份策略核验后，才考虑真实 Library 的预演、备份、可验证迁移、原子切换和恢复。未验收之前 V1 保持原位，禁止自动迁移、批量重写或删除旧目录。
 - **不增加第四套权威**：`sample.json` 管 Sample 属性、Batch 归属和当前 Result Value；全库 Result Definition Catalog 只定义格子，不存具体 Sample 值；Batch 内的 Growth 记录（`batch.json.growths`）持有生长参数与参与 Sample 的唯一权威（未采用 Growth 契约的旧 Batch 暂持有 Batch 级共用生长条件，直到迁移；V2 中 Registry 只预填 New Sample，不再创建样品或刷新 Growth）；SQLite 管 Source/Dataset/Plot 等资产登记和关联，大文件由 `storage/` 保管。UI 分组是查询结果，不是磁盘父子关系；不因目录整理而暗改现有生长数值。
 
@@ -56,7 +56,7 @@
 
 | 原关卡 | 现在 |
 |---|---|
-| G0 设计准备 | `SKELETON.md` 与相关任务的设计合同 |
+| G0 设计准备 | `specs/03_DATA_MODEL.md` 与相关任务的设计合同 |
 | G1 数据安全 | 任务 2、任务 3 |
 | G2 样品编号 | 任务 1 |
 | G3 样品当前科研数值 | 任务 4 的 Result Definitions/Values；照片和笔记之后另开 |
@@ -71,7 +71,7 @@
 
 **任务 5–7、10–12：先确定设计合同。** 任务 10 见 [`brief-10`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-10-storage-v2.md)，任务 5 涉及 SQLite/链接表/标准数据，任务 11 涉及真实数据迁移，任务 12 将 Workbench 数值接入任务 4 的 Sample Result。设计成果应明确：
 
-- 已确认的产品和科研语义、未确认的选项（建议、依据与影响）以及适用的 SKELETON 约束；不得把假设写成用户决定。
+- 已确认的产品和科研语义、未确认的选项（建议、依据与影响）以及适用的 03_DATA_MODEL 约束；不得把假设写成用户决定。
 - 当前代码事实、涉及的真实接口与数据权威、最小实现边界、安全与恢复合同，以及对应的可执行验收方案。新增机制（锁、日志、重试、状态等）必须有明确需求依据；无法证明必要性则不纳入设计。合同过大时考虑缩小范围，不降低原有验收。
 - 设计阶段不实施功能代码、不操作生产 Library、不宣称已经通过未来实施阶段的运行测试。需用户决定的产品/科研事项及未验证事项明确列出。设计确认并合并后，实施属于另行授权的任务。
 

@@ -12,4 +12,4 @@
 
 ## 已移出工作区的历史材料
 
-D6-A / D6-B 各版本、G0 身份合同 v1.4、新数据库简化架构合同 v0.2、G1-01 合同与补充设计、2026-11-11 收敛计划都已被 `execution/SKELETON.md` 承接，不再是现行约束。原文保留在 Git 历史中（最后存在于提交 [`ca2c7dbe`](https://github.com/Jiaze-Li/SpinLab/tree/ca2c7dbe/docs/architecture)），需要回溯时按该提交读取。
+D6-A / D6-B 各版本、G0 身份合同 v1.4、新数据库简化架构合同 v0.2、G1-01 合同与补充设计、2026-11-11 收敛计划都已被 `specs/03_DATA_MODEL.md` 承接，不再是现行约束。原文保留在 Git 历史中（最后存在于提交 [`ca2c7dbe`](https://github.com/Jiaze-Li/SpinLab/tree/ca2c7dbe/docs/architecture)），需要回溯时按该提交读取。

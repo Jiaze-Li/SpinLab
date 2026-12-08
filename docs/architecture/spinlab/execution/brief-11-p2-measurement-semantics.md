@@ -4,7 +4,7 @@
 
 本轮先设计公共科研数据语义合同及最小实现路线，不实施功能代码、不同时迁移全部 Workbench。目标是把 #255 调查结果和 #257 的忠实解析能力衔接起来，使后续具体实验配置可由用户一次性定义、重复使用，并让等价的科研数据不因原始文件格式不同而需要不同分析代码。
 
-基线 main `113418bd2edaed0d5ef65f8fb8ee987ff8d42480`（v6.15.1，#257 merge；#255 merge `2253b50c`）。继承 [SKELETON](SKELETON.md)、[执行包 README](README.md)、[Task 11 §4.4](design-11-v2-migration-readiness.md)、[WP1–WP4 合同](design-11-wp1-source-ingest.md)、[测量语义 Audit](audit-11-measurement-semantics.md)、[P1 Parser 合同](brief-11-parser-fidelity.md) 以及 AGENTS/Deliver。审计中的源码判断须重新核实于当前 HEAD；Audit A4 是设计候选，不是全部已批准的技术决定。
+基线 main `113418bd2edaed0d5ef65f8fb8ee987ff8d42480`（v6.15.1，#257 merge；#255 merge `2253b50c`）。继承 [03_DATA_MODEL](../../../../specs/03_DATA_MODEL.md)、[执行包 README](README.md)、[Task 11 §4.4](design-11-v2-migration-readiness.md)、[WP1–WP4 合同](design-11-wp1-source-ingest.md)、[测量语义 Audit](audit-11-measurement-semantics.md)、[P1 Parser 合同](brief-11-parser-fidelity.md) 以及 AGENTS/Deliver。审计中的源码判断须重新核实于当前 HEAD；Audit A4 是设计候选，不是全部已批准的技术决定。
 
 ## 已确认、不重新选择的架构原则
 
