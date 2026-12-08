@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct WorkflowGalleryDetailView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     var workflowID: String? = nil
     @Bindable var galleryState: WorkflowGalleryState
 
@@ -388,7 +388,7 @@ struct WorkflowGalleryDetailView: View {
     /// Save, then run the waiting navigation. A failed save keeps the Gallery
     /// route and the pending edit for retry. Returns whether the jump ran.
     @discardableResult
-    static func saveThenSwitchIfPossible(in appState: SpinLabAppState) -> Bool {
+    static func saveThenSwitchIfPossible(in appState: any LibraryAppContext) -> Bool {
         guard appState.library.hasPendingSelectionChange() else { return false }
         appState.saveAndContinuePendingLibrarySelectionChange()
         return !appState.library.hasPendingSelectionChange()
@@ -398,7 +398,7 @@ struct WorkflowGalleryDetailView: View {
     /// shared transaction. A dirty Drawer draft defers it behind the prompt.
     static func requestJumpToSample(
         sampleKey: String,
-        in appState: SpinLabAppState,
+        in appState: any LibraryAppContext,
         onRequiresConfirmation: () -> Void
     ) {
         // Look up drawer info strictly from existing groups
@@ -416,7 +416,7 @@ struct WorkflowGalleryDetailView: View {
         }
     }
 
-    static func findDrawerInfo(for sampleKey: String, in appState: SpinLabAppState) -> (prefix: String, batchId: String, sampleId: String)? {
+    static func findDrawerInfo(for sampleKey: String, in appState: any LibraryAppContext) -> (prefix: String, batchId: String, sampleId: String)? {
         for (prefix, groups) in appState.library.libraryExistingGroups {
             for group in groups {
                 if let sample = group.samples.first(where: { $0.id == sampleKey || $0.displayName == sampleKey }) {

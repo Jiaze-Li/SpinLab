@@ -55,7 +55,7 @@ extension AFMSurfaceLevel {
 extension AFMWorkspaceStore {
     @MainActor
     func controlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
         let channels = parsedDataset?.channels ?? []

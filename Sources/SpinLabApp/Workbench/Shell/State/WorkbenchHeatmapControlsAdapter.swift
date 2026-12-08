@@ -33,7 +33,7 @@ extension AFMWorkspaceStore: WorkbenchHeatmapControlsStore {
 
 extension WorkbenchHeatmapControlsStore {
     func heatmapControlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>,
         flushSource: String,
         defaultTitle: String,

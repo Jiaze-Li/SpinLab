@@ -7,7 +7,7 @@ import SwiftUI
 /// Detail owns no state of its own, it only renders off the shared Inbox state owner.
 @MainActor
 struct InboxDetailView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any InboxAppContext
 
     var body: some View {
         ScrollView(.vertical) {

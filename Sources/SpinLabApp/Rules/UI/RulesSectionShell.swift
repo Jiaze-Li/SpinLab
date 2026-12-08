@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct RulesSectionShell<Content: View>: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any RulesAppContext
 
     let section: RulesPanelSection
     let isDraftAvailable: Bool

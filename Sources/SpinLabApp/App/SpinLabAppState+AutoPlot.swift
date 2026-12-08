@@ -57,15 +57,3 @@ extension SpinLabAppState {
         afmAutoPlotRunner.rerun(datasetID: datasetID, rootURL: rootURL, libraryStore: libraryFeatureStore.libraryStore)
     }
 }
-
-enum AutoPlotText {
-    static func describe(_ result: AutoPlotRunResult) -> String {
-        switch result {
-        case .published: return "Plot saved automatically."
-        case .alreadyPublished: return "An automatic plot was already saved for this measurement."
-        case let .skipped(reason): return "Skipped: \(reason)"
-        case let .failed(reason, _): return "Failed: \(reason)"
-        case let .cancelled(reason): return "Not made: \(reason)"
-        }
-    }
-}

@@ -16,7 +16,7 @@ extension WorkbenchWorkflowKind {
     /// adapter can return is a descriptor for the shared Surface (AC7).
     @MainActor
     func controlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
         let workbench = appState.workbench

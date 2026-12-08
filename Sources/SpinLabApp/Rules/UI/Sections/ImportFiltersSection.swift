@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ImportFiltersSection: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any RulesAppContext
 
     @State private var draft: ImportFiltersFileDraft?
 

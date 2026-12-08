@@ -9,7 +9,7 @@ import SwiftUI
 /// - `WorkflowGalleryDetailView` for provenance, parameters, and input files
 /// - `WorkflowGalleryFullScreenView` for full-resolution pan/zoom inspection
 struct SamplePlotsGallerySheet: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let sampleKey: String
     var sampleUIDText: String = "Not issued yet"
     let sampleDisplayName: String

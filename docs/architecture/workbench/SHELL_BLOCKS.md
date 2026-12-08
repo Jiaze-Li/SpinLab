@@ -180,6 +180,9 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift` — owns saved analysis packs in memory with optional disk persistence
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchAnalysisOverlayRuntime.swift` — owns workflow-agnostic overlay display and control state for the session
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` — coordinates Workbench routing, search, selection, and workspace stores
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchAppContext.swift` — declares what the Workbench reads from the running app; App implements it
+- `Sources/SpinLabApp/Workbench/Shell/State/SpinLabDataActor.swift` — runs registry, Library preview and workflow-search reads off the main thread
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchPerformanceDiagnostics.swift` — switches the temporary `[PERF]` rebuild and snapshot-flush logging on or off
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` — owns main search session state
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSampleWorkTrackerRuntime.swift` — owns Sample Work Tracker loading state
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSearchSnapshot.swift` — exposes per-workflow search fields as one immutable value

@@ -8,7 +8,7 @@ struct GrowthEditorSheetView: View {
         case edit(LibraryGrowth)
     }
 
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Binding var isPresented: Bool
     let batchID: String
     let mode: Mode

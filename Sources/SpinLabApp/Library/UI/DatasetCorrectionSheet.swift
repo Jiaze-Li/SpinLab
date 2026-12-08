@@ -3,7 +3,7 @@ import SwiftUI
 /// Task 11 P2a-2: correct the scientific information or mapping of one table dataset. The user sees
 /// what is stored now, enters the change, reviews the effect and confirms; the service does the rest.
 struct DatasetCorrectionSheet: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let source: AssetRecord
     let onFinished: () -> Void
     @Environment(\.dismiss) private var dismiss

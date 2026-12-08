@@ -51,7 +51,7 @@ struct XYRotationPhiOffsetInput: WorkbenchLeafInput {
 extension XYRotationWorkspaceStore {
     @MainActor
     func controlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
         standardControlsDescriptor(
@@ -66,7 +66,7 @@ extension XYRotationWorkspaceStore {
     }
 
     @MainActor
-    func controlsSpecificContent(appState: SpinLabAppState) -> WorkbenchSpecificContent {
+    func controlsSpecificContent(appState: any WorkbenchAppContext) -> WorkbenchSpecificContent {
         let rows: [XYRotationPhiOffsetRow] = (ingestionResult?.sweeps ?? []).map { sweep in
             XYRotationPhiOffsetRow(
                 id: sweep.id, stem: sweep.stem,

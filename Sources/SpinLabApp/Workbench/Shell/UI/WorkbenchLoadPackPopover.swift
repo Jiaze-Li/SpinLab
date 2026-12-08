@@ -2,7 +2,7 @@ import SwiftUI
 import SpinLabDomain
 
 private struct WorkbenchVaultRow<Store: WorkbenchWorkspaceProviding>: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     let pack: AnalysisPack
     @Binding var editingPackID: UUID?
@@ -91,7 +91,7 @@ private struct WorkbenchVaultRow<Store: WorkbenchWorkspaceProviding>: View {
 }
 
 struct WorkbenchLoadPackPopover<Store: WorkbenchWorkspaceProviding>: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     let workflowID: String
     let store: Store

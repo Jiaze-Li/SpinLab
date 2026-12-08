@@ -3,7 +3,7 @@ import SwiftUI
 /// The Library-level AFM automatic plot preset: visible, editable, applied only on request.
 /// Nothing here is a built-in research default; the user's values are what gets applied.
 struct AFMAutoPlotPresetSheet: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Binding var isPresented: Bool
 
     @State private var applied: AFMAutoPlotPreset?
@@ -177,13 +177,13 @@ struct AFMAutoPlotPresetSheet: View {
 
     @ViewBuilder
     private var recentBlock: some View {
-        let reports = appState.afmAutoPlotRunner.reports.suffix(5).reversed()
+        let reports = appState.autoPlotReports.suffix(5).reversed()
         if !reports.isEmpty {
             GroupBox {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text("Recent automatic plots").font(AppFontScale.groupHeader)
                     ForEach(Array(reports)) { report in
-                        Text(AutoPlotText.describe(report.result))
+                        Text(report.result.displayText)
                             .font(.callout)
                             .foregroundStyle(report.result.isSuccess ? Color.secondary : Color.orange)
                     }

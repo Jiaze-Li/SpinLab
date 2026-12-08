@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Publish area: the one place that configures and starts web library publishing and shows its status.
 struct PublishPrimaryView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any PublishAppContext
 
     private var publish: PublishFeatureStore { appState.publish }
     private var selectedLibraryPath: String? { appState.library.librarySettings.rootPath }

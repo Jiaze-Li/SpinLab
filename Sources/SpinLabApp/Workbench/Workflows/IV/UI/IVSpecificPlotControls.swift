@@ -8,7 +8,7 @@ import SwiftUI
 extension IVWorkspaceStore {
     @MainActor
     func controlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
         standardControlsDescriptor(

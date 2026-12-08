@@ -2,7 +2,7 @@ import SwiftUI
 
 /// IV workflow workspace — left column (search/action bar/controls/results).
 struct IVWorkspaceView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         let store = appState.workbench.ivWorkspace
@@ -20,7 +20,7 @@ struct IVWorkspaceView: View {
             leftExtra: { EmptyView() },
             actionBarTrailing: {
                 IVActionBarTabPicker()
-                    .environment(appState)
+                    .environment(\.appContext, appState)
             }
         )
         .onAppear {
@@ -34,7 +34,7 @@ struct IVWorkspaceView: View {
 /// Tab picker only — rendered in the workflow action bar's trailing slot, after Load.
 /// Stack offset / gap belong to the shared Cartesian XY Plot section.
 private struct IVActionBarTabPicker: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         let store = appState.workbench.ivWorkspace

@@ -7,7 +7,7 @@ import SwiftUI
 /// around a per-workflow shell, so identity in the app-wide Primary pane
 /// survives workflow switches.
 struct WorkbenchPrimaryView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         switch appState.workbench.currentRoute {
@@ -32,7 +32,7 @@ struct WorkbenchPrimaryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .workflow(let id):
-            WorkflowWorkspaceRegistry.leftContent(for: id, featureStore: appState.workbenchFeatureStore)
+            WorkflowWorkspaceRegistry.leftContent(for: id, featureStore: appState.workbench)
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
                 .padding(.bottom, 16)
@@ -45,7 +45,7 @@ struct WorkbenchPrimaryView: View {
 /// (which has no right-hand content), or the active workflow's right column
 /// (results/status).
 struct WorkbenchDetailView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         switch appState.workbench.currentRoute {
@@ -53,7 +53,7 @@ struct WorkbenchDetailView: View {
             EmptyView()
 
         case .workflow(let id):
-            WorkflowWorkspaceRegistry.rightContent(for: id, featureStore: appState.workbenchFeatureStore)
+            WorkflowWorkspaceRegistry.rightContent(for: id, featureStore: appState.workbench)
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
                 .padding(.bottom, 16)

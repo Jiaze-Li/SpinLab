@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct LibraryTrashPrimaryView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @State private var confirmationContext: DeletionConfirmationContext?
 
     private var trashedSamples: [LibrarySample] {
@@ -165,7 +165,7 @@ struct LibraryTrashPrimaryView: View {
 }
 
 struct LibraryTrashDetailView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {

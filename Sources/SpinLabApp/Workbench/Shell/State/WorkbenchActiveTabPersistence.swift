@@ -76,7 +76,7 @@ extension TabRenderManager where Tab: WorkbenchPersistableTab {
 /// The one tab-change entry for multi-tab workflows: re-render the new tab and request a
 /// (collapsed) interaction snapshot save.
 struct WorkbenchWorkflowTabPicker<Tab: WorkbenchPersistableTab & Identifiable & Sendable>: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     @Bindable var manager: TabRenderManager<Tab>
     let tabs: [Tab]

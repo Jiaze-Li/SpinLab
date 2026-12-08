@@ -6,7 +6,7 @@ import SpinLabCore
 /// read-only Sample Preview only after an explicit Registry Preview pick.
 @MainActor
 struct LibraryManagementDetailView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Bindable var state: LibraryWorkspaceState
 
     private var lib: LibraryFeatureStore { appState.library }
@@ -46,7 +46,7 @@ struct LibraryManagementDetailView: View {
 
 /// Lightweight overview: reuses existing trusted status only (no new scans).
 struct LibraryOverviewView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
 
     private var lib: LibraryFeatureStore { appState.library }
 

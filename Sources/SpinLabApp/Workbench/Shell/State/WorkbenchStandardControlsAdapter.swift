@@ -10,7 +10,7 @@ import SwiftUI
 extension WorkbenchStandardPlotWorkspaceStore {
     @MainActor
     func standardControlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>,
         flushSource: String,
         canReorderSeries: Bool,

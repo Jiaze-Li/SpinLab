@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Sheet for editing a Batch's shared growth parameters (single authority on `batch.json`).
 struct EditBatchGrowthSheetView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Binding var isPresented: Bool
     let batch: LibraryBatch
 

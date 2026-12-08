@@ -2,7 +2,7 @@ import SwiftUI
 
 /// RSM workflow workspace — left column (search/action bar/controls/results).
 struct RSMWorkspaceView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         let store = appState.workbench.rsmWorkspace

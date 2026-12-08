@@ -2,7 +2,7 @@ import Foundation
 import SpinLabDomain
 
 final class InboxRepository {
-    private let persistence: SpinLabPersistence
+    private let persistence: DomainRecordPersistence
     private(set) var pendingImports: [SpinLabDomain.PendingImport]
     let pendingImportsStream: AsyncStream<[SpinLabDomain.PendingImport]>
     private let pendingImportsContinuation: AsyncStream<[SpinLabDomain.PendingImport]>.Continuation
@@ -10,7 +10,7 @@ final class InboxRepository {
     private var pendingPersist = false
     private var pendingEmit = false
 
-    init(persistence: SpinLabPersistence) {
+    init(persistence: DomainRecordPersistence) {
         let stream = AsyncStream<[SpinLabDomain.PendingImport]>.makeStream()
         self.pendingImportsStream = stream.stream
         self.pendingImportsContinuation = stream.continuation
@@ -89,7 +89,7 @@ final class InboxRepository {
 }
 
 final class LibraryRepository {
-    private let persistence: SpinLabPersistence
+    private let persistence: DomainRecordPersistence
     private(set) var archivedRecords: [SpinLabDomain.ArchivedRecord]
     private(set) var projects: [SpinLabDomain.Project]
     let archivedRecordsStream: AsyncStream<[SpinLabDomain.ArchivedRecord]>
@@ -102,7 +102,7 @@ final class LibraryRepository {
     private var pendingEmitArchivedRecords = false
     private var pendingEmitProjects = false
 
-    init(persistence: SpinLabPersistence) {
+    init(persistence: DomainRecordPersistence) {
         let archivedStream = AsyncStream<[SpinLabDomain.ArchivedRecord]>.makeStream()
         let projectsStream = AsyncStream<[SpinLabDomain.Project]>.makeStream()
         self.archivedRecordsStream = archivedStream.stream
