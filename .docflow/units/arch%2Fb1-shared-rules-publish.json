@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T07:29:16.437Z",
+  "updatedAt": "2026-12-08T07:39:40.164Z",
   "task": {
     "id": "arch/b1-shared-rules-publish",
     "branch": "arch/b1-shared-rules-publish",
@@ -8,12 +8,16 @@
     "task": "Development branch: arch/b1-shared-rules-publish",
     "started": "2026-12-08T15:27:26+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into arch/b1-shared-rules-publish",
+    "current": "Point the controls contract self-test at the moved UI files",
     "next": "",
     "history": [
       {
         "at": "2026-12-08T15:27:58+08:00",
         "text": "Move shared, rules and publish code into domain directories"
+      },
+      {
+        "at": "2026-12-08T15:38:43+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into arch/b1-shared-rules-publish"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "arch/b1-shared-rules-publish",
         "timestamp": "2026-12-08T15:27:58+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into arch/b1-shared-rules-publish"
+      },
+      {
+        "sha": "5286db3b124ea4272fa73ac31143895eb770b314",
+        "branch": "arch/b1-shared-rules-publish",
+        "timestamp": "2026-12-08T15:38:43+08:00",
+        "message": "Point the controls contract self-test at the moved UI files"
       }
     ],
     "pr": {
