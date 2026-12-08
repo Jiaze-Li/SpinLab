@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T06:19:39.572Z",
+  "updatedAt": "2026-12-08T06:19:43.969Z",
   "task": {
     "id": "design/code-structure-by-domain",
     "branch": "design/code-structure-by-domain",
@@ -36,7 +36,7 @@
       "title": "design: reorganize Swift code by domain and enforce boundaries with modules",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/313",
       "merged": false,
-      "updatedAt": "2026-12-08T02:35:14Z"
+      "updatedAt": "2026-12-08T06:19:32Z"
     },
     "completed": null,
     "outcome": null
