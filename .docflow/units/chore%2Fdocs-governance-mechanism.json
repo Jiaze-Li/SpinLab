@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T02:29:54.340Z",
+  "task": {
+    "id": "chore/docs-governance-mechanism",
+    "branch": "chore/docs-governance-mechanism",
+    "title": "chore/docs-governance-mechanism",
+    "task": "Development branch: chore/docs-governance-mechanism",
+    "started": "2026-12-08T10:29:37+08:00",
+    "status": "In progress",
+    "current": "Open draft PR for the documentation governance mechanism",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3f9701506de0350d474e83815e2a5a7a7c5bcf14",
+        "branch": "chore/docs-governance-mechanism",
+        "timestamp": "2026-12-08T10:29:37+08:00",
+        "message": "Open draft PR for the documentation governance mechanism"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
