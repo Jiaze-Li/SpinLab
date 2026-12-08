@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:29:57.472Z",
+  "updatedAt": "2026-12-08T04:46:02.960Z",
   "task": {
     "id": "chore/docs-governance-mechanism",
     "branch": "chore/docs-governance-mechanism",
@@ -8,15 +8,36 @@
     "task": "Development branch: chore/docs-governance-mechanism",
     "started": "2026-12-08T10:29:37+08:00",
     "status": "In progress",
-    "current": "Open draft PR for the documentation governance mechanism",
+    "current": "Add docs guard and move progress and tech debt to GitHub issues",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-08T12:25:14+08:00",
+        "text": "Open draft PR for the documentation governance mechanism"
+      },
+      {
+        "at": "2026-12-08T12:45:17+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into chore/docs-governance-mechanism"
+      }
+    ],
     "commits": [
       {
         "sha": "3f9701506de0350d474e83815e2a5a7a7c5bcf14",
         "branch": "chore/docs-governance-mechanism",
         "timestamp": "2026-12-08T10:29:37+08:00",
         "message": "Open draft PR for the documentation governance mechanism"
+      },
+      {
+        "sha": "15bea2493e46513b146d22fc5725a5a02287bc40",
+        "branch": "chore/docs-governance-mechanism",
+        "timestamp": "2026-12-08T12:25:14+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into chore/docs-governance-mechanism"
+      },
+      {
+        "sha": "6258d539c7e7679ffe135c7ad4bfd368728eabcc",
+        "branch": "chore/docs-governance-mechanism",
+        "timestamp": "2026-12-08T12:45:17+08:00",
+        "message": "Add docs guard and move progress and tech debt to GitHub issues"
       }
     ],
     "pr": {
