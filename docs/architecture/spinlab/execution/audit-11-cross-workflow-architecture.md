@@ -156,7 +156,7 @@
 #### 2.3.4 V2 的上下文缺口（E，关键）
 
 - `assets` 表和 `SourceManifest` 均无“条件/通道/测量时间/确认工作流”字段（上文）。
-- `applyV2` 只用 `draft.v2TargetSampleUID`、操作 ID、复用 SourceID 调 `ingestAsset`，不传条件与通道（`App/InboxArchiveApplyService.swift:~480-545`）。
+- `applyV2` 只用 `draft.v2TargetSampleUID`、操作 ID、复用 SourceID 调 `ingestAsset`，不传条件与通道（`Inbox/State/InboxArchiveApplyService.swift:~480-545`）。
 - V2 命中：`workflowID: "afm"`、`workflowCanonicalID: "afm"`、`conditions: [:]`、`appliedAt: .distantPast`（`UseCases/SearchWorkflowMeasurementsUseCase.swift:107-118`）。数字检索对 V2 命中被显式关闭（:136）。
 - V2 没有测量时间戳记录；V1 靠 `MeasurementTimestampResolver` 写入侧车（`InboxArchiveApplyService.swift:~125`，`Shared/Domain/Sidecar/SidecarMeasurementTimestamp.swift`）。
 
@@ -166,11 +166,11 @@
 
 | 环节 | V1 | V2 | 证据 |
 |---|---|---|---|
-| 工作流判定 | 规则本 `workflow.json` / 文件名规则（`Rules/Logic/*`、`Import/Parse/FilenameRuleParser.swift`） | 同 | `config/workflow.json` |
-| 目标 Sample | `RouteTarget(sampleId, channels)`，**同一文件可按通道分别归属多个 Sample** | **单 Sample 确认**（`v2SingleSampleDepositRows`） | `Shared/Domain/Models.swift:90-93`；`Features/Inbox/InboxSelectionWorkbenchPanel.swift:162,357` |
+| 工作流判定 | 规则本 `workflow.json` / 文件名规则（`Rules/Logic/*`、`Inbox/Logic/Parse/FilenameRuleParser.swift`） | 同 | `config/workflow.json` |
+| 目标 Sample | `RouteTarget(sampleId, channels)`，**同一文件可按通道分别归属多个 Sample** | **单 Sample 确认**（`v2SingleSampleDepositRows`） | `Shared/Domain/Models.swift:90-93`；`Inbox/UI/InboxSelectionWorkbenchPanel.swift:162,357` |
 | 复制原文件 | 每个目标复制一份到 `<drawer>/measurements/<workflow>/`，并配一份侧车（成对写入，缺一报错） | 原字节入 `storage/<src>/payload.bin` | `InboxArchiveApplyService.swift:~125-185` / `LibraryAssetService.swift:~320-330` |
 | 适配器选择 | 无（V1 不标准化） | `standardizationAdapter(forWorkflowID:)` 仅 `"afm"` 返回 `AFMIBWStandardizationAdapter`，其余 `nil` → `LibraryLayoutError.v2UnsupportedOperation` | `InboxArchiveApplyService.swift:57-66,494-497` |
-| 是否可 Apply | 路由裁决 `libraryMatched` | 适配器非空且目标 UID 有效 | `InboxSelectionWorkbenchPanel.swift:125-130`；`App/ApplyCoordinator.swift:148-170` |
+| 是否可 Apply | 路由裁决 `libraryMatched` | 适配器非空且目标 UID 有效 | `InboxSelectionWorkbenchPanel.swift:125-130`；`Inbox/State/ApplyCoordinator.swift:148-170` |
 | 去重/幂等 | 目标已存在则跳过 | `operationID` 幂等；`reuseSourceID` 仅同 Sample | `LibraryAssetService.swift:257-325` |
 
 **E**：`ingestAsset` 本身不是 AFM 专用：入参是任意适配器；`payload.datasets` 可多个（:293-295、:~345-365）；SHA 不要求全库唯一，同字节第二次可作为新 Source 入库（`reuseSourceID` 只在显式复用时校验，:299-318）。
@@ -469,4 +469,4 @@ D-B2（无适配器工作流的原始文件）──> 决定是否增加“只�
 
 文档：`AGENTS.md`、`docs/architecture/INDEX.md`、`execution/README.md`、`specs/03_DATA_MODEL.md`、`brief-11`、`design-11`、`design-5`、`design-10`、`design-12`。
 
-代码（`Sources/SpinLabApp/`）：`UseCases/PPMSDATLoader.swift`、`ZurichLVMLoader.swift`、`RTPPMSDatParser.swift`、`XYRotationDATParser.swift`、`XYRotationLVMParser.swift`、`ThreeOmegaLVMParser.swift`、`IVLVMParser.swift`、`RSMTextLoader.swift`、`RSMDataParser.swift`、`AHEAxisDetector.swift`、`Ingest*SelectionsUseCase.swift`、`AnalyzeRTWorkflowUseCase.swift`、`SaveActiveChartToLibraryUseCase.swift`、`PersistChartArtifactUseCase.swift`、`PersistMeasurementDataUseCase.swift`、`SearchWorkflowMeasurementsUseCase.swift`；`Shared/Domain/Measurement/*`、`Domain/Sidecar/*`、`Shared/Domain/AnalysisPack.swift`、`Shared/Domain/SampleResultCandidate.swift`、`Shared/Domain/WorkflowSearchModels.swift`；`AFM/*`；`Library/Assets/*`、`Library/LibraryLayoutRouter.swift`、`Library/LibraryMeasurementDataStore.swift`；`App/InboxArchiveApplyService.swift`、`App/ApplyCoordinator.swift`、`App/State/AnalysisVault.swift`、`App/State/WorkbenchFeatureStore.swift`、`App/State/WorkbenchWorkflowKind.swift`；`Features/Workbench/AFMWorkspaceStore.swift`、`AHEWorkspaceStore*.swift`、`WorkbenchSaveCoordinating.swift`、`WorkflowWorkspaceRegistry.swift`；`Features/Inbox/InboxSelectionWorkbenchPanel.swift`；`config/workflow.json`、`config/import_filters.json`。
+代码（`Sources/SpinLabApp/`）：`UseCases/PPMSDATLoader.swift`、`ZurichLVMLoader.swift`、`RTPPMSDatParser.swift`、`XYRotationDATParser.swift`、`XYRotationLVMParser.swift`、`ThreeOmegaLVMParser.swift`、`IVLVMParser.swift`、`RSMTextLoader.swift`、`RSMDataParser.swift`、`AHEAxisDetector.swift`、`Ingest*SelectionsUseCase.swift`、`AnalyzeRTWorkflowUseCase.swift`、`SaveActiveChartToLibraryUseCase.swift`、`PersistChartArtifactUseCase.swift`、`PersistMeasurementDataUseCase.swift`、`SearchWorkflowMeasurementsUseCase.swift`；`Shared/Domain/Measurement/*`、`Domain/Sidecar/*`、`Shared/Domain/AnalysisPack.swift`、`Shared/Domain/SampleResultCandidate.swift`、`Shared/Domain/WorkflowSearchModels.swift`；`AFM/*`；`Library/Assets/*`、`Library/LibraryLayoutRouter.swift`、`Library/LibraryMeasurementDataStore.swift`；`Inbox/State/InboxArchiveApplyService.swift`、`Inbox/State/ApplyCoordinator.swift`、`App/State/AnalysisVault.swift`、`App/State/WorkbenchFeatureStore.swift`、`App/State/WorkbenchWorkflowKind.swift`；`Features/Workbench/AFMWorkspaceStore.swift`、`AHEWorkspaceStore*.swift`、`WorkbenchSaveCoordinating.swift`、`WorkflowWorkspaceRegistry.swift`；`Inbox/UI/InboxSelectionWorkbenchPanel.swift`；`config/workflow.json`、`config/import_filters.json`。

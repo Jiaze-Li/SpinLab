@@ -95,19 +95,19 @@ The right column is no longer blank/reserved — it is actively used for inspect
 
 ## Code Map
 
-- `Sources/SpinLabApp/App/State/InboxFeatureStore.swift` — pending queue state; selection; queue lifecycle
-- `Sources/SpinLabApp/App/ApplyCoordinator.swift` — coordinates Apply/Apply All across InboxArchiveApplyService and Library
-- `Sources/SpinLabApp/App/InboxArchiveApplyService.swift` — per-file atomic archive: file copy + sidecar write + audit log
-- `Sources/SpinLabApp/App/InboxWorkflowService.swift` — workflow-level Inbox service orchestration
-- `Sources/SpinLabApp/App/InboxFacade.swift` — App-level Inbox capability facade
-- `Sources/SpinLabApp/Features/Inbox/InboxView.swift` — Inbox two-column root view
-- `Sources/SpinLabApp/Features/Inbox/InboxViewModel.swift` — transient UI state (selection, filter, expansion) + InboxOperationProjection computation from AppState
-- `Sources/SpinLabApp/Features/Inbox/InboxOperationPanel.swift` — Apply / Apply All / Clear Imports button bar
-- `Sources/SpinLabApp/Features/Inbox/InboxInspectorPanel.swift` — right-column inspector/output panel
-- `Sources/SpinLabApp/Features/Inbox/InboxSelectionWorkbenchPanel.swift` — route edit panel for selected pending item
-- `Sources/SpinLabApp/Features/Inbox/InboxProgressOverlays.swift` — progress overlay during apply operations
+- `Sources/SpinLabApp/Inbox/State/InboxFeatureStore.swift` — pending queue state; selection; queue lifecycle
+- `Sources/SpinLabApp/Inbox/State/ApplyCoordinator.swift` — coordinates Apply/Apply All across InboxArchiveApplyService and Library
+- `Sources/SpinLabApp/Inbox/State/InboxArchiveApplyService.swift` — per-file atomic archive: file copy + sidecar write + audit log
+- `Sources/SpinLabApp/Inbox/State/InboxWorkflowService.swift` — workflow-level Inbox service orchestration
+- `Sources/SpinLabApp/Inbox/State/InboxFacade.swift` — App-level Inbox capability facade
+- `Sources/SpinLabApp/Inbox/UI/InboxView.swift` — Inbox two-column root view
+- `Sources/SpinLabApp/Inbox/UI/InboxViewModel.swift` — transient UI state (selection, filter, expansion) + InboxOperationProjection computation from AppState
+- `Sources/SpinLabApp/Inbox/UI/InboxOperationPanel.swift` — Apply / Apply All / Clear Imports button bar
+- `Sources/SpinLabApp/Inbox/UI/InboxInspectorPanel.swift` — right-column inspector/output panel
+- `Sources/SpinLabApp/Inbox/UI/InboxSelectionWorkbenchPanel.swift` — route edit panel for selected pending item
+- `Sources/SpinLabApp/Inbox/UI/InboxProgressOverlays.swift` — progress overlay during apply operations
 - `Sources/SpinLabApp/Shared/Core/AuditEvent.swift` — domain model for an auditable archive operation event
 - `Sources/SpinLabApp/Shared/Core/AuditLogger.swift` — append-only audit log writer for Library archive operations
-- `Sources/SpinLabApp/App/DuplicateGuard.swift` — guards against duplicate file imports by tracking known content hashes
-- `Sources/SpinLabApp/App/PendingCleanupService.swift` — removes temp files for cancelled or expired pending import items
+- `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — guards against duplicate file imports by tracking known content hashes
+- `Sources/SpinLabApp/Inbox/State/PendingCleanupService.swift` — removes temp files for cancelled or expired pending import items
 - `Sources/SpinLabApp/Shared/Core/ServiceOutcome.swift` — result type for service operations (success/skip/failure with reason)

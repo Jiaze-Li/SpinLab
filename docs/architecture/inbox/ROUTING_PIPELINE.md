@@ -6,14 +6,14 @@ The pipeline transforms a dropped file into a pending routing item with resolved
 
 ## Layer Boundaries
 
-Directory contract for `Sources/SpinLabApp/Import`:
+Directory contract for `Sources/SpinLabApp/Inbox/Logic`:
 
 - `Parse/`: filename tokenization and semantic extraction only.
 - `Route/`: route planning only (candidate generation, no final verdict).
 - `Match/`: Library drawer matching/indexing only.
 - `Evaluate/`: final routing verdict and warning reasoning only.
 - `Presentation/`: UI-facing route/warning projection only.
-- `Rules/`: rule loading/compilation/runtime metadata only.
+- Rule loading/compilation/runtime metadata lives in the Rules region (`Sources/SpinLabApp/Rules/Logic`), not here.
 
 Minimum dependency constraints:
 
@@ -54,9 +54,9 @@ flowchart LR
 ### Evaluate Decision Rules
 
 Source of truth:
-- `Sources/SpinLabApp/Import/Evaluate/PendingRoutingSnapshotEvaluator.swift`
-- `Sources/SpinLabApp/Import/Evaluate/PendingRoutingRuleBook.swift`
-- `Sources/SpinLabApp/Import/Evaluate/RoutingExplanationBook.swift`
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingSnapshotEvaluator.swift`
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingRuleBook.swift`
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/RoutingExplanationBook.swift`
 
 | Condition | Output |
 |---|---|
@@ -173,23 +173,23 @@ Persist both raw and normalized values in archive metadata.
 
 ## Code Map
 
-- `Sources/SpinLabApp/Import/ImportPipeline.swift` — entry point; orchestrates the 5-stage pipeline
-- `Sources/SpinLabApp/Import/Parse/FilenameRuleParser.swift` — tokenization and source-filtered semantic extraction
-- `Sources/SpinLabApp/Import/Parse/SampleKeyNormalizer.swift` — sample key normalization for drawer matching
-- `Sources/SpinLabApp/Import/Parse/SampleSemanticDescriptor.swift` — semantic descriptor model for parsed fields
-- `Sources/SpinLabApp/Import/Parse/SampleTokenization.swift` — token-set construction for coverage matching
-- `Sources/SpinLabApp/Import/Route/RoutePlanner.swift` — builds candidate RoutePlan and channel resolutions
-- `Sources/SpinLabApp/Import/Route/FileRoutingRuleBook.swift` — routing rule evaluation logic
-- `Sources/SpinLabApp/Import/Route/RoutingCapabilities.swift` — capability contract consumed by App layer
-- `Sources/SpinLabApp/Import/Match/DrawerMatchEngine.swift` — token-coverage drawer matching against Library index
-- `Sources/SpinLabApp/Import/Evaluate/PendingRoutingSnapshotEvaluator.swift` — builds PendingRoutingSnapshot from route + match signals
-- `Sources/SpinLabApp/Import/Evaluate/PendingRoutingRuleBook.swift` — verdict rules (empty scope → reviewRequired, etc.)
-- `Sources/SpinLabApp/Import/Evaluate/RoutingExplanationBook.swift` — warning reason construction
-- `Sources/SpinLabApp/Import/Presentation/PendingRoutePresentation.swift` — UI-facing route/warning projection
-- `Sources/SpinLabApp/App/State/InboxRoutingState.swift` — App-level routing façade; sole routing surface for App layer
+- `Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift` — entry point; orchestrates the 5-stage pipeline
+- `Sources/SpinLabApp/Inbox/Logic/Parse/FilenameRuleParser.swift` — tokenization and source-filtered semantic extraction
+- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift` — sample key normalization for drawer matching
+- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleSemanticDescriptor.swift` — semantic descriptor model for parsed fields
+- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleTokenization.swift` — token-set construction for coverage matching
+- `Sources/SpinLabApp/Inbox/Logic/Route/RoutePlanner.swift` — builds candidate RoutePlan and channel resolutions
+- `Sources/SpinLabApp/Inbox/Logic/Route/FileRoutingRuleBook.swift` — routing rule evaluation logic
+- `Sources/SpinLabApp/Inbox/Logic/Route/RoutingCapabilities.swift` — capability contract consumed by App layer
+- `Sources/SpinLabApp/Inbox/Logic/Match/DrawerMatchEngine.swift` — token-coverage drawer matching against Library index
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingSnapshotEvaluator.swift` — builds PendingRoutingSnapshot from route + match signals
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingRuleBook.swift` — verdict rules (empty scope → reviewRequired, etc.)
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/RoutingExplanationBook.swift` — warning reason construction
+- `Sources/SpinLabApp/Inbox/Logic/Presentation/PendingRoutePresentation.swift` — UI-facing route/warning projection
+- `Sources/SpinLabApp/Inbox/State/InboxRoutingState.swift` — App-level routing façade; sole routing surface for App layer
 - `Sources/SpinLabApp/Rules/Logic/RuleLoader.swift` — runtime rule loading and cache
 - `Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift` — Tier 1 pure Codable/Hashable/Sendable schema contracts for filename rule sets; consumed by Inbox routing and Rules authoring <!-- legitimate_cross_cutting -->
 - `Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift` — compiled rule set and evaluator; aliases Tier 1 schema types via typealiases
 - `Sources/SpinLabApp/Rules/Logic/ConditionFieldCatalog.swift` — condition field definitions consumed by pipeline
 - `Sources/SpinLabApp/Rules/Logic/ConditionTransformExpressionEvaluator.swift` — evaluates numeric condition transform expressions
-- `Sources/SpinLabApp/Import/InboxImportFilterService.swift` — file scan, deduplication, and import filtering for inbox ingestion pipeline
+- `Sources/SpinLabApp/Inbox/Logic/InboxImportFilterService.swift` — file scan, deduplication, and import filtering for inbox ingestion pipeline

@@ -1,23 +1,23 @@
 {
-  "Features/Inbox/InboxDetailView.swift": {
+  "Inbox/UI/InboxDetailView.swift": {
     "numeric-spacing": 2
   },
-  "Features/Inbox/InboxInspectorPanel.swift": {
+  "Inbox/UI/InboxInspectorPanel.swift": {
     "numeric-spacing": 4
   },
-  "Features/Inbox/InboxOperationPanel.swift": {
+  "Inbox/UI/InboxOperationPanel.swift": {
     "numeric-spacing": 12,
     "small-text": 5
   },
-  "Features/Inbox/InboxProgressOverlays.swift": {
+  "Inbox/UI/InboxProgressOverlays.swift": {
     "numeric-spacing": 4,
     "small-text": 4
   },
-  "Features/Inbox/InboxSelectionWorkbenchPanel.swift": {
+  "Inbox/UI/InboxSelectionWorkbenchPanel.swift": {
     "numeric-spacing": 14,
     "small-text": 5
   },
-  "Features/Inbox/InboxView.swift": {
+  "Inbox/UI/InboxView.swift": {
     "numeric-spacing": 1
   },
   "Features/Library/ChartAssetAuditView.swift": {

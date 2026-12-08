@@ -61,7 +61,7 @@ def scan_file(path):
 # UI directories scanned in the real repository, relative to Sources/SpinLabApp. Each region's
 # UI directory is scanned as a whole, so new UI files are covered automatically. Baseline keys are
 # paths relative to Sources/SpinLabApp.
-UI_SCOPE = ("Features/", "Rules/UI/", "Publish/")
+UI_SCOPE = ("Features/", "Inbox/UI/", "Rules/UI/", "Publish/")
 
 
 def scan(root, extra_files=(), scope=None):

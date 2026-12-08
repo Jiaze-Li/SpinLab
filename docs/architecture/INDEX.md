@@ -22,7 +22,7 @@ For a change request, pick the region first, then read:
 3. **Shared risks**: check before editing fields, paths, stores, or runtime config.
 4. **Tests**: run or extend these when behavior changes.
 
-Do not infer ownership from physical directory alone. Some `App/`, `Import/`, and `UseCases/` files belong to a feature region by consumer.
+Do not infer ownership from physical directory alone. Some `App/` and `UseCases/` files belong to a feature region by consumer.
 
 ## Region Summary
 
@@ -86,7 +86,7 @@ Start with `V515RulesPanelStoreTests.swift`, `V515RulesPanelSaveValidationTests.
 | App shell / global coordination | `App/SpinLabAppState.swift` | Feature stores under `App/State/`; `App/SpinLabDataActor.swift`; `App/AppEnvironment.swift` |
 | Navigation/root UI | `App/RootSplitView.swift` | `App/State/AppRouter.swift`; `App/SidebarTreeView.swift`; `App/SpinLabSidebarMenuProvider.swift` |
 | Shared Domain models | `Shared/Domain/Models.swift` | `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/AnalysisPack.swift`; `Shared/Domain/RecomputePreviewItem.swift` |
-| Registry bridge | `Registry/SampleRegistry.swift` | `Registry/RegistryLookupRuleBook.swift`; `Import/RegistrySubstrateRuleBook.swift`; `App/RegistryCoordinator.swift` |
+| Registry bridge | `Registry/SampleRegistry.swift` | `Registry/RegistryLookupRuleBook.swift`; `Inbox/Logic/RegistrySubstrateRuleBook.swift`; `App/RegistryCoordinator.swift` |
 | Shared storage/UI infrastructure | `Shared/Core/AtomicFileWriter.swift`; `Shared/UI/AppWorkspaceShell.swift` | `Shared/UI/MetadataViews.swift`; `Shared/UI/HoverPopoverModifier.swift` |
 | Workflow identity/config | `Shared/Domain/Workflow/WorkflowKey.swift` | `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowDefinitionStore.swift`; `Rules/Logic/WorkflowRegistry.swift` |
 

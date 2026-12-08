@@ -84,7 +84,7 @@ runtime_rule_hash_report() {
 is_guard_target() {
   case "$1" in
     Sources/SpinLabApp/config/*|\
-    Sources/SpinLabApp/Import/*|\
+    Sources/SpinLabApp/Inbox/Logic/*|\
     Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift|\
     Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift|\
     Sources/SpinLabApp/Rules/*|\
