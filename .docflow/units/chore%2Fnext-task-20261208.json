@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:31:56.058Z",
+  "updatedAt": "2026-12-08T02:40:18.974Z",
   "task": {
     "id": "chore/next-task-20261208",
     "branch": "chore/next-task-20261208",
     "title": "chore/next-task-20261208",
     "task": "Development branch: chore/next-task-20261208",
     "started": "2026-12-08T09:57:44+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Repair the architecture coverage smoke test and run it in CI",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 311,
-      "state": "open",
+      "state": "closed",
       "title": "docs: remove completed briefs, audits and superseded designs",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/311",
-      "merged": false,
-      "updatedAt": "2026-12-08T02:31:44Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T02:40:09Z",
+      "closedAt": "2026-12-08T02:40:09Z",
+      "updatedAt": "2026-12-08T02:40:09Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T02:40:09Z",
+    "outcome": "Merged"
   }
 }
