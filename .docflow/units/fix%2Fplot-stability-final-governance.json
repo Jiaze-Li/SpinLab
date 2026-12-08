@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T01:45:14.998Z",
+  "updatedAt": "2026-12-08T01:55:34.266Z",
   "task": {
     "id": "fix/plot-stability-final-governance",
     "branch": "fix/plot-stability-final-governance",
     "title": "fix/plot-stability-final-governance",
     "task": "Development branch: fix/plot-stability-final-governance",
     "started": "2026-12-07T23:42:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "test: make the continuous-redraw regression independent of machine load",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 310,
-      "state": "open",
+      "state": "closed",
       "title": "fix: bounded axis ticks and preserve in-flight 3ω Scaling on redraw",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/310",
-      "merged": false,
-      "updatedAt": "2026-12-08T01:45:02Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T01:55:24Z",
+      "closedAt": "2026-12-08T01:55:24Z",
+      "updatedAt": "2026-12-08T01:55:24Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T01:55:24Z",
+    "outcome": "Merged"
   }
 }
