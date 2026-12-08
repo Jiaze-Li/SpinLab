@@ -2,7 +2,7 @@
 
 ## Column Shell
 
-Library uses `AppColumnShell` (two-column layout shell). Never use raw `HSplitView` with hardcoded frames in Library views.
+Library renders inside the app-wide `AppWorkspaceShell` (see [SHELL_BLOCKS](../workbench/SHELL_BLOCKS.md)). Never use raw `HSplitView` with hardcoded frames in Library workspace views.
 
 - Left column width is persisted via `@AppStorage`.
 - The right column is the inspector/output panel: details, measurement conditions, sidecar data, artifact previews.
@@ -64,17 +64,17 @@ unchanged).
 
 ## Search and Filter
 
-Search is presented in `LibraryView+Search.swift`. The ViewModel owns transient filter text; the FeatureStore applies it to the projected item list.
+Search is presented in `LibrarySearchViews.swift`, with search state in `LibraryWorkspaceState+Search.swift`. The ViewModel owns transient filter text; the FeatureStore applies it to the projected item list.
 
 ## Detail Section Ordering
 
 The detail column (`LibraryDetailView.swift`) renders sections in a fixed order defined by `LibraryWorkspaceSections.swift`. Section order must not vary by selection state or be driven by individual view logic.
 
-Visual rules (spacing, fonts, AppColumnShell usage): `specs/04_UI_RULES.md`.
+Visual rules (spacing, fonts): `specs/04_UI_RULES.md`.
 
 ## Invariants
 
-- All Library views use `AppColumnShell`, never raw `HSplitView`.
+- Library workspace views use `AppWorkspaceShell`, never raw `HSplitView`.
 - Left column width persists across sessions.
 - Detail section order is fixed and driven by `LibraryWorkspaceSections`; views must not reorder it locally.
 

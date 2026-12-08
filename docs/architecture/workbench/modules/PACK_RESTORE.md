@@ -352,8 +352,6 @@ Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspa
 - `Sources/SpinLabApp/Domain/AnalysisPack.swift` — domain model for a completed analysis artifact (pack result + provenance metadata)
 - `Sources/SpinLabApp/Workbench/V3/AnalysisPackProviding.swift` — protocol for providing AnalysisPack instances to the Workbench shell
 - `Sources/SpinLabApp/Workbench/V3/WorkbenchArtifactIdentity.swift` — uniquely identifies a Workbench artifact by workflow, session, and version
-- `Sources/SpinLabApp/Domain/Capabilities/AnalysisVaultReading.swift` — capability protocol for reading packs from AnalysisVault; enables stateless UseCase injection
-- `Sources/SpinLabApp/UseCases/RestoreAnalysisPackUseCase.swift` — stateless UseCase: resolves a pack from vault and returns it as a Result
 - `Sources/SpinLabApp/UseCases/SaveActiveChartToLibraryUseCase.swift` — sole save entry point; orchestrates chart PNG and metric persistence
 - `Sources/SpinLabApp/UseCases/PersistChartArtifactUseCase.swift` — persists a chart artifact to app-support storage and returns its identifier
 - `Sources/SpinLabApp/UseCases/PersistMeasurementDataUseCase.swift` — persists processed measurement data as a typed artifact

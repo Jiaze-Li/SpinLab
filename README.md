@@ -28,11 +28,10 @@ Key entry points:
 
 | Document | Purpose |
 |---|---|
-| [`docs/README.md`](docs/README.md) | Documentation index (architecture / specs / history / handoff) |
+| [`docs/README.md`](docs/README.md) | Documentation index (architecture / specs) |
 | [`docs/ecosystem.md`](docs/ecosystem.md) | SpinLab / Web Library / Web Tools responsibilities and relationships |
 | [`docs/architecture/INDEX.md`](docs/architecture/INDEX.md) | Architecture dispatch entry |
-| [`docs/V5_ROADMAP.md`](docs/V5_ROADMAP.md) | Active roadmap |
-| [`docs/TASK_BOARD.md`](docs/TASK_BOARD.md) | Cross-version task overview |
+| [Roadmap issue #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Task order, progress and technical debt (GitHub issues) |
 
 ## Setup
 
@@ -48,7 +47,7 @@ The Web Library is maintained across two repositories:
 ### Where to edit Web Library UI
 
 - Correct: edit [`Resources/WebLibraryTemplate/`](Resources/WebLibraryTemplate)
-- Wrong: edit [`../SpinLab-Web-Library/public/app.js`](../SpinLab-Web-Library/public/app.js) directly
+- Wrong: edit `../SpinLab-Web-Library/public/app.js` (the published copy) directly
 - Publish: run [`./scripts/publish_web_library.sh`](scripts/publish_web_library.sh)
 - Reference: [`docs/web_library.md`](docs/web_library.md)
 

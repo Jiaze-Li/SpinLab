@@ -14,7 +14,7 @@
 | Semantic item | Current behavior | Trace |
 |---|---|---|
 | Workflow match token | Workflow config matches token `xy`; configured condition fields are `device`, `temperature`, `field`, and `shift`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Workflow/WorkflowDefinitionStore.swift` |
-| Search aliases | XY is not a case in `WorkflowID`; search still tokenizes workflow ID/display name and sidecar conditions, so `xy` and `XY Rotation` are searchable through common tokenization rather than a dedicated alias enum. | `Sources/SpinLabApp/Domain/Workflow/WorkflowID.swift`; `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
+| Search aliases | XY is not a case in `WorkflowID`; search still tokenizes workflow ID/display name and sidecar conditions, so `xy` and `XY Rotation` are searchable through common tokenization rather than a dedicated alias enum. | `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
 | Extra search slots | None. XY uses the common Workbench search only. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift` |
 | Result routing/cache | The workflow-local `cachedSearchResults` mirror supports selection denominator, pack restore, title context, and legacy fallback. This is the common search bridge, not XY-specific search logic. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift`; `docs/architecture/workbench/modules/MEASUREMENT_SEARCH.md` |
 
@@ -73,7 +73,7 @@ The XY Rotation Input Adapter converts raw Zurich Instruments `.lvm` files and P
 
 | Semantic item | Current behavior | Trace |
 |---|---|---|
-| Common plot behavior | Plot canvas interactions, style editor, copy PNG, legend positioning, series label overrides, and tab state preservation are common shell behavior. | `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; `Sources/SpinLabApp/Workbench/V3/TabRenderManager.swift` |
+| Common plot behavior | Plot canvas interactions, style editor, copy PNG, legend positioning, series label overrides, and tab state preservation are common shell behavior. | `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift` |
 | Tabs | Two workflow tabs: `Rxx vs φ` and `Rxy vs φ`. | `Sources/SpinLabApp/Workbench/V3/XYRotationIngestionContracts.swift`; `Tests/SpinLabAppTests/V420XYRotationTests.swift` |
 | Default axes | X is `φ (deg)` on both tabs. Y is `Rxx (Ω)` or `Rxy (Ω)` by tab. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift` |
 | Stacking and order | Stacking uses `SeriesVisualPlanner` with `.uniformGapVertical(gapFraction:)`; legend order is reversed; series are reorderable. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift`; `Tests/SpinLabAppTests/V5111AlignXYSeriesOrderUseCaseTests.swift` |

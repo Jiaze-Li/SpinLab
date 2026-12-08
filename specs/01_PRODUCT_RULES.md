@@ -38,9 +38,4 @@ Execution details: `docs/architecture/library/SAMPLE_METADATA_EDITING.md`
 - Log both edit-confirm actions and archive-apply actions.
 
 ## Build and QA gate
-- Functional iterations must be buildable.
-- Desktop QA app overwrite is required unless explicitly waived by user instruction.
-- Definition of Done (default gate for each functional change):
-  - `swift build` passes.
-  - Desktop app is rebuilt and overwritten for QA.
-  - Core acceptance checks for the changed scope are executed and pass.
+Build, install and acceptance rules live only in [AGENTS.md](../AGENTS.md) under "Change closeout".

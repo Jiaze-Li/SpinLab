@@ -1,8 +1,8 @@
 # Architecture Index
 
-> **Status**: 5.1.6 current architecture dispatch entry.
+> **Status**: current architecture dispatch entry.
 > **Source**: distilled from the 5.1.6 region scan ([`REGION_MAP.md`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/REGION_MAP.md), now in Git history only).
-> **Code coverage**: 55/55 source files mapped. Last verified: 2026-07-01 by `scripts/verify_architecture_code_coverage.sh`.
+> **Code coverage**: every Workbench Feature Swift file must be mapped; `scripts/verify_architecture_code_coverage.sh` enforces this and prints the current counts.
 > **Scope**: this metric and checker currently cover `Sources/SpinLabApp/Features/Workbench/**/*.swift` against `workbench/SHELL_BLOCKS.md`, **not** repository-wide Swift. Re-run the checker to establish current counts.
 
 ## How To Use
@@ -11,7 +11,7 @@
 
 Follow the current steps in [AGENTS.md](../../AGENTS.md) under **Adding Swift code**. Locate the owner area here before editing. For Workbench Feature Swift, keep `workbench/SHELL_BLOCKS.md`'s `## Code Map` updated and run `./scripts/verify_architecture_code_coverage.sh`; its current coverage is limited to that subtree. Install the local hook with `./scripts/install_git_hooks.sh` when applicable.
 
-The checker `--write-index` mode updates the Workbench coverage line above. Do not present this as a full-repository Code Map guarantee.
+Do not present this as a full-repository Code Map guarantee.
 
 ### Reading the index
 
@@ -33,7 +33,7 @@ Do not infer ownership from physical directory alone. Some `App/`, `Import/`, an
 | Workbench | Measurement search, workflow analysis, shell blocks, plot shell, chart/metric persistence | [`architecture/workbench/INDEX.md`](workbench/INDEX.md) |
 | Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets (`Contents/Resources/Publish/`), task status, script output, script launcher (Library data stays with Library) | `Features/Publish/PublishFeatureStore.swift`; `Features/Publish/WebLibraryAutoPublisher.swift`; `Features/Publish/WebLibraryPublishService.swift`; `Features/Publish/PublishPrimaryView.swift`; `scripts/publish_web_library.sh`; `docs/web_library.md` |
 | Rules | Runtime rule config, rule loading/migration, RulesPanel UI | `Features/RulesPanel/RulesManagementStore.swift`; `Features/RulesPanel/RulesPanelView.swift`; `Import/Rules/RuleLoader.swift`; `Import/Rules/FilenameRuleSet.swift`; `Import/Rules/RulesBootstrapper.swift` |
-| Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | `App/SpinLabAppState.swift`; `App/AppEnvironment.swift`; `Domain/Models.swift`; `Registry/SampleRegistry.swift`; `UI/AppColumnShell.swift` |
+| Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | `App/SpinLabAppState.swift`; `App/AppEnvironment.swift`; `Domain/Models.swift`; `Registry/SampleRegistry.swift`; `UI/AppWorkspaceShell.swift` |
 
 ## Inbox
 
@@ -59,8 +59,8 @@ Key risks: `SP-002` (condition projection from Rules), `SP-009` (search reads Li
 
 | Task area | Start here | Then inspect |
 |---|---|---|
-| Rule runtime loading/cache | `Import/Rules/RuleLoader.swift` | `Import/Rules/SpinLabRuleProvider.swift`; `Import/Rules/RulesConfigPaths.swift`; `Storage/RulesSyncEngine.swift` |
-| Rule schema / matching semantics | `Import/Rules/FilenameRuleSet.swift` | `Import/Rules/RuleCanonicalizer.swift`; `Import/Rules/FileRoutingSemanticRules.swift`; `Import/Rules/ConditionFieldCatalog.swift` |
+| Rule runtime loading/cache | `Import/Rules/RuleLoader.swift` | `Import/Rules/SpinLabRuleProvider.swift`; `Import/Rules/RulesConfigPaths.swift` |
+| Rule schema / matching semantics | `Import/Rules/FilenameRuleSet.swift` | `Import/Rules/RuleCanonicalizer.swift`; `Import/Rules/ConditionFieldCatalog.swift` |
 | Runtime migration | `Import/Rules/RulesBootstrapper.swift` | `Import/Rules/WorkflowRegistryRetirementService.swift` |
 | RulesPanel state/save | `Features/RulesPanel/RulesManagementStore.swift` | `Features/RulesPanel/SectionPersistenceStrategy.swift`; `Features/RulesPanel/RulesSectionShell.swift` |
 | RulesPanel UI sections | `Features/RulesPanel/RulesPanelView.swift` | `Features/RulesPanel/Sections/WorkflowSection.swift`; `Features/RulesPanel/Sections/MeasuringConditionSection.swift`; `Features/RulesPanel/Sections/SampleIdentificationSection.swift` |
@@ -69,7 +69,7 @@ Key risks: `SP-002` (condition projection from Rules), `SP-009` (search reads Li
 
 | Shared point | Classification | Risk |
 |---|---|---|
-| `ConditionDefinition.tokenMap` carried two semantics | `suspect_coupling` (`SP-001`) | Field removed in 5.1.8; kept for history only. `ConditionDefinition.matches` / `ConditionStandardization` now carry the split semantics. See `docs/TASK_BOARD.md` for lifecycle status. |
+| `ConditionDefinition.tokenMap` carried two semantics | `suspect_coupling` (`SP-001`) | Field removed in 5.1.8; kept for history only. `ConditionDefinition.matches` / `ConditionStandardization` now carry the split semantics. Lifecycle status, if tracked, is in a `tech-debt` GitHub issue. |
 | RulesPanel save reloads runtime rules consumed by multiple regions | `coordination_surface` (`SP-003`) | Save/reload changes can affect Inbox route, Registry lookup, Workbench condition options. |
 | `workflow.json` owned by Rules but consumed by Workbench | `coordination_surface` (`SP-004`) | Keep config ownership in Rules; Workbench is read/display consumer. |
 
@@ -87,20 +87,20 @@ Start with `V515RulesPanelStoreTests.swift`, `V515RulesPanelSaveValidationTests.
 | Navigation/root UI | `App/RootSplitView.swift` | `App/State/AppRouter.swift`; `App/SidebarTreeView.swift`; `App/SpinLabSidebarMenuProvider.swift` |
 | Shared Domain models | `Domain/Models.swift` | `Domain/WorkflowSearchModels.swift`; `Domain/AnalysisPack.swift`; `Domain/RecomputePreviewItem.swift` |
 | Registry bridge | `Registry/SampleRegistry.swift` | `Registry/RegistryLookupRuleBook.swift`; `Import/RegistrySubstrateRuleBook.swift`; `App/RegistryCoordinator.swift` |
-| Shared storage/UI infrastructure | `Storage/AtomicFileWriter.swift`; `UI/AppColumnShell.swift` | `Storage/RepositoryPointer.swift`; `UI/MetadataViews.swift`; `UI/HoverPopoverModifier.swift` |
-| Workflow identity/config | `Workflow/WorkflowID.swift` | `Workflow/WorkflowDefinition.swift`; `Workflow/WorkflowDefinitionStore.swift`; `Workflow/WorkflowRegistry.swift` |
+| Shared storage/UI infrastructure | `Storage/AtomicFileWriter.swift`; `UI/AppWorkspaceShell.swift` | `UI/MetadataViews.swift`; `UI/HoverPopoverModifier.swift` |
+| Workflow identity/config | `Domain/Workflow/WorkflowKey.swift` | `Workflow/WorkflowDefinition.swift`; `Workflow/WorkflowDefinitionStore.swift`; `Workflow/WorkflowRegistry.swift` |
 
 **Boundary Rules**
 
 | Shared point | Classification | Risk |
 |---|---|---|
 | Registry serves Inbox + Library and reads Rules aliases | `coordination_surface` (`SP-005`) | Treat Registry as cross-cutting bridge, not a single-region feature. |
-| Import sample helpers used outside Import | `migration_candidate` (`SP-013`, `SP-014`) | Shared semantic placement candidate; revisit when touching sample semantics. Audited 2026-08-19. See `docs/TASK_BOARD.md` for lifecycle status. |
+| Import sample helpers used outside Import | `migration_candidate` (`SP-013`, `SP-014`) | Shared semantic placement candidate; revisit when touching sample semantics. Audited 2026-08-19. Lifecycle status, if tracked, is in a `tech-debt` GitHub issue. |
 | Workflow identity aliases | `legitimate_cross_cutting` (`SP-015`) | Keep as shared Workflow config contract. |
 
 ## Architecture Debt References
 
-Structural debt lifecycle (Open/Deferred/priority/planned migration/Resolved) is tracked exclusively in `docs/TASK_BOARD.md`. This section records architectural facts, current invariants, and future reconsideration triggers only — not lifecycle state.
+Structural debt lifecycle (Open/Deferred/priority/planned migration/Resolved) is tracked exclusively in `tech-debt` GitHub issues. This section records architectural facts, current invariants, and future reconsideration triggers only — not lifecycle state.
 
 - **Dynamic workspace store ownership** — see [`workbench/TECH_DEBT_DYNAMIC_WORKSPACE_STORE_OWNERSHIP.md`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/workbench/TECH_DEBT_DYNAMIC_WORKSPACE_STORE_OWNERSHIP.md). Current invariant: the fixed six-store model matches the product schema (one workspace store per implemented workflow); `WorkspaceWorkflowIDResolver` is bootstrap-only. Reconsideration trigger: the product supports multiple Rule Book entries per workspace implementation, or workflowID-keyed workspace instances become a real requirement.
 - **`ConditionDefinition.tokenMap` split** (`SP-001`) — field removed and semantics split in 5.1.8; `ConditionDefinition.matches` / `ConditionStandardization` now carry the split semantics. See [5.1.8 s1 design](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/handoff/archive/2026-04-30-5.1.8-s1-design.md).

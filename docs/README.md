@@ -19,17 +19,14 @@ This page is a **navigation index**, not a new contract or progress board. Read 
 |---|---|---|
 | Approved new Sample-centred data model and safeguards | [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md) | Target for new work; not proof of current implementation |
 | Sample task requirements, order and dependencies | [Execution README / briefs](architecture/spinlab/execution/README.md) | One brief per task; task progress is elsewhere |
-| Task progress | [V5_ROADMAP.md](V5_ROADMAP.md) | 5.6.x for Sample-centred work; no parallel task board |
-| Technical-debt lifecycle | `docs/TASK_BOARD.md` (shared symlink) | Only the shared task board tracks debt state |
+| Task order, progress and technical debt | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues); pinned [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | No progress or debt tracker in repository files |
 | Current implemented architecture | [Architecture index](architecture/INDEX.md) and region documents | Verify against actual Swift when touching code |
 | UI and figures | [specs](../specs/) | Global UI, plot typography and Workbench controls have separate owners |
 | Common Agent rules | [AGENTS.md](../AGENTS.md) | [CLAUDE.md](../CLAUDE.md) is a compatibility pointer |
 | Scientific research and past design rationale | [Historical design index](architecture/spinlab/README.md) | Reference, not an implementation mandate |
 
-## History and handoffs
+## History and task material
 
-[D2/D4/D5 decision drafts](architecture/spinlab/README.md) preserve scientific examples and domain reasoning, but are not automatically binding on current implementation. Completed task briefs, audits, handoffs and superseded designs are not kept in the working tree; read them from Git history or their PRs. Use [handoff rules](handoff/README.md) for short-lived cross-agent context; prefer PR discussion to a permanent file for each review comment.
+[D2/D4/D5 decision drafts](architecture/spinlab/README.md) preserve scientific examples and domain reasoning, but are not automatically binding on current implementation. Task briefs, designs, audits, evidence and handoffs live in PRs and GitHub issues, not in the working tree (see [AGENTS.md](../AGENTS.md) › Documentation); older ones are in Git history.
 
-`docs/history` and `docs/TASK_BOARD.md` are symlinks to the sibling `SpinLab-shared` directory in the intended local multi-worktree layout. They may not resolve in GitHub or an ordinary clone. Do not replace them with local copies or infer an empty task board after a failed read.
-
-Further references: [developer philosophy](philosophy.md) and [V5 roadmap](V5_ROADMAP.md).
+Further reference: [developer philosophy](philosophy.md).
