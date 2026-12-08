@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T17:48:16.979Z",
+  "updatedAt": "2026-12-08T17:54:27.999Z",
   "task": {
     "id": "arch/b8-library-workbench-deps",
     "branch": "arch/b8-library-workbench-deps",
@@ -8,7 +8,7 @@
     "task": "Development branch: arch/b8-library-workbench-deps",
     "started": "2026-12-08T23:36:41+08:00",
     "status": "In progress",
-    "current": "Point the tick-configuration source test at the file's Library location",
+    "current": "Point the AFM dataset contract at the adapter's Library folder",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-09T01:38:34+08:00",
         "text": "Tighten the large-file baseline after moving plot state out of TabRenderManager"
+      },
+      {
+        "at": "2026-12-09T01:50:53+08:00",
+        "text": "Point the tick-configuration source test at the file's Library location"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "arch/b8-library-workbench-deps",
         "timestamp": "2026-12-09T01:38:34+08:00",
         "message": "Point the tick-configuration source test at the file's Library location"
+      },
+      {
+        "sha": "6e44df13047fc23f02864bdec4a55e2c784ed7df",
+        "branch": "arch/b8-library-workbench-deps",
+        "timestamp": "2026-12-09T01:50:53+08:00",
+        "message": "Point the AFM dataset contract at the adapter's Library folder"
       }
     ],
     "pr": {
