@@ -135,6 +135,40 @@ class GuardTests(unittest.TestCase):
         self.baseline.write_text(json.dumps({"files": {"Sources/Library/Big.swift": 900}, "types": {"Big": 900}}))
         self.assertEqual(self.run_guard("--base-baseline", str(base))[0], 0)
 
+    def test_moving_a_baselined_file_can_be_recorded_and_checked(self):
+        self.write("App/Big.swift", LIMIT + 50)
+        self.seed()
+        base = self.root / "base.json"
+        base.write_text(self.baseline.read_text())
+        (self.root / "Sources/App/Big.swift").unlink()
+        self.write("Library/Big.swift", LIMIT + 50)
+        code, out = self.run_guard()
+        self.assertEqual(code, 1)
+        self.assertIn("moved to Sources/Library/Big.swift", out)
+        self.assertNotIn("over the", out)
+        self.assertEqual(self.run_guard("--update-baseline")[0], 0)
+        self.assertIn("Sources/Library/Big.swift", json.loads(self.baseline.read_text())["files"])
+        self.assertEqual(self.run_guard("--base-baseline", str(base))[0], 0)
+        # A moved file still may not grow.
+        self.write("Library/Big.swift", LIMIT + 51)
+        self.assertEqual(self.run_guard()[0], 1)
+
+    def test_one_moved_entry_cannot_vouch_for_a_second_new_file_of_the_same_name(self):
+        base = self.root / "base.json"
+        base.write_text(json.dumps({"files": {"Sources/App/Big.swift": 900}, "types": {"Big": 1800}}))
+        self.write("A/Big.swift", 900)
+        self.write("B/Big.swift", 900)
+        self.baseline.write_text(json.dumps({
+            "files": {"Sources/A/Big.swift": 900, "Sources/B/Big.swift": 900}, "types": {"Big": 1800}}))
+        code, out = self.run_guard("--base-baseline", str(base))
+        self.assertEqual(code, 1)
+        self.assertIn("new files entry Sources/B/Big.swift", out)
+        # Without the base baseline, the tree check also refuses the second file.
+        self.baseline.write_text(json.dumps({"files": {"Sources/App/Big.swift": 900}, "types": {"Big": 1800}}))
+        code, out = self.run_guard()
+        self.assertEqual(code, 1)
+        self.assertIn("file Sources/B/Big.swift has 900 lines", out)
+
     def test_real_repository_matches_its_baseline(self):
         repo = SCRIPT.parents[1]
         out = io.StringIO()

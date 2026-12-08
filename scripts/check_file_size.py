@@ -16,8 +16,9 @@ baseline must stay tight: when one shrinks, run ``--update-baseline`` to lower i
 it once it is under the limit). Anything else over the limit fails.
 
 --base-baseline FILE is the baseline as it is on the target branch. No entry of the baseline may be
-higher than there and no entry may be new (a file moved to another folder keeps its file name, so
-it is matched by file name), so a PR cannot pass by raising the baseline.
+higher than there and no entry may be new, so a PR cannot pass by raising the baseline. A recorded
+file moved to another folder keeps its file name: it is matched to its old entry by file name
+(each old entry once) and ``--update-baseline`` records the new path.
 
 Usage: check_file_size.py [--root DIR] [--baseline FILE] [--base-baseline FILE] [--update-baseline]
 Exit 0 = ok, 1 = violations, 2 = tool error.
@@ -65,30 +66,53 @@ def over_limit(sizes: dict[str, dict[str, int]]) -> dict[str, dict[str, int]]:
     }
 
 
+def moved_from(key: str, recorded: dict[str, int], present: dict[str, int],
+               taken: set[str]) -> str | None:
+    """The recorded path a file was moved from: same file name, old path gone, not yet claimed.
+
+    Each recorded entry can be claimed by one file only, so a moved entry cannot vouch for a
+    second, new file of the same name.
+    """
+    name = os.path.basename(key)
+    for old in recorded:
+        if old not in present and old not in taken and os.path.basename(old) == name:
+            taken.add(old)
+            return old
+    return None
+
+
 def check(sizes: dict[str, dict[str, int]], baseline: dict[str, dict[str, int]]) -> list[str]:
     problems = []
     current = over_limit(sizes)
     for kind, limit, what in (("files", FILE_LIMIT, "file"), ("types", TYPE_LIMIT, "type")):
         recorded = baseline.get(kind, {})
+        moved: dict[str, str] = {}  # recorded old path -> current path
         for key, lines in current[kind].items():
-            if key not in recorded:
+            source = key if key in recorded else None
+            if source is None and kind == "files":
+                source = moved_from(key, recorded, sizes[kind], set(moved))
+                if source is not None:
+                    moved[source] = key
+            if source is None:
                 problems.append(f"{what} {key} has {lines} lines, over the {limit}-line limit. "
                                 + HOW_TO_FIX)
-            elif lines > recorded[key]:
-                problems.append(f"{what} {key} grew to {lines} lines (baseline {recorded[key]}); "
+            elif lines > recorded[source]:
+                problems.append(f"{what} {key} grew to {lines} lines (baseline {recorded[source]}); "
                                 f"large {kind} may only shrink. " + HOW_TO_FIX)
         for key, base in recorded.items():
             now = current[kind].get(key)
             if now is not None and now >= base:
                 continue
-            if now is not None:
+            if key in moved:
+                state = f"moved to {moved[key]}"
+            elif now is not None:
                 state = f"shrank to {now} lines"
             elif key in sizes[kind]:
                 state = f"is now {sizes[kind][key]} lines, under the limit"
             else:
                 state = "no longer exists"
             problems.append(f"{what} {key} {state} (baseline {base}): tighten the baseline with "
-                                f"`python3 scripts/check_file_size.py --update-baseline`.")
+                            f"`python3 scripts/check_file_size.py --update-baseline`.")
     return problems
 
 
@@ -97,16 +121,17 @@ def check_not_raised(baseline: dict[str, dict[str, int]], base: dict[str, dict[s
     problems = []
     for kind in ("files", "types"):
         old = base.get(kind, {})
-        for key, value in baseline.get(kind, {}).items():
-            match = old.get(key)
-            if match is None and kind == "files":  # a moved file keeps its file name
-                match = next((v for k, v in old.items()
-                              if os.path.basename(k) == os.path.basename(key)), None)
-            if match is None:
+        entries = baseline.get(kind, {})
+        taken: set[str] = set()
+        for key, value in entries.items():
+            source = key if key in old else None
+            if source is None and kind == "files":  # a moved file keeps its file name
+                source = moved_from(key, old, entries, taken)
+            if source is None:
                 problems.append(f"baseline: new {kind} entry {key} ({value}); the baseline only "
                                 f"shrinks. Split the code instead of recording it.")
-            elif value > match:
-                problems.append(f"baseline: {kind} entry {key} raised from {match} to {value}; "
+            elif value > old[source]:
+                problems.append(f"baseline: {kind} entry {key} raised from {old[source]} to {value}; "
                                 f"the baseline only shrinks.")
     return problems
 
