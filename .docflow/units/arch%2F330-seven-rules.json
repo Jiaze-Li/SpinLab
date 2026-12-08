@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T13:15:14.909Z",
+  "updatedAt": "2026-12-08T13:22:39.269Z",
   "task": {
     "id": "arch/330-seven-rules",
     "branch": "arch/330-seven-rules",
@@ -8,12 +8,16 @@
     "task": "Development branch: arch/330-seven-rules",
     "started": "2026-12-08T21:05:59+08:00",
     "status": "In progress",
-    "current": "Condense architecture rules to seven, each machine-checked, with periodic checkups",
+    "current": "Retry transient GitHub API failures when checking Planned issues",
     "next": "",
     "history": [
       {
         "at": "2026-12-08T21:14:27+08:00",
         "text": "Open the pull request for seven machine-kept architecture rules"
+      },
+      {
+        "at": "2026-12-08T21:22:10+08:00",
+        "text": "Condense architecture rules to seven, each machine-checked, with periodic checkups"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "arch/330-seven-rules",
         "timestamp": "2026-12-08T21:14:27+08:00",
         "message": "Condense architecture rules to seven, each machine-checked, with periodic checkups"
+      },
+      {
+        "sha": "a520bcfba700d53098fb9ca7bfc8e22c8cfa7638",
+        "branch": "arch/330-seven-rules",
+        "timestamp": "2026-12-08T21:22:10+08:00",
+        "message": "Retry transient GitHub API failures when checking Planned issues"
       }
     ],
     "pr": {
