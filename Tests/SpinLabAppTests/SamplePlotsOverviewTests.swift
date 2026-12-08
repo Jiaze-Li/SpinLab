@@ -769,7 +769,7 @@ struct SamplePlotsOverviewTests {
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
-        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(appState)
+        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(\.appContext, appState)
 
         // Pre-warm thumbnail cache so synchronous rendering is guaranteed during UI tests
         let img1URL = fix.rootURL.appending(path: ref1.chartImagePath)
@@ -883,7 +883,7 @@ struct SamplePlotsOverviewTests {
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
-        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(appState)
+        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(\.appContext, appState)
 
         let hostingView = NSHostingView(rootView: detailView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 500, height: 600)
@@ -992,7 +992,7 @@ struct SamplePlotsOverviewTests {
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
-        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(appState)
+        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(\.appContext, appState)
         let hostingView = NSHostingView(rootView: detailView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 700)
 
@@ -1093,7 +1093,7 @@ struct SamplePlotsOverviewTests {
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
-        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(appState)
+        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(\.appContext, appState)
         let hostingView = NSHostingView(rootView: detailView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 700)
 
@@ -1192,7 +1192,7 @@ struct SamplePlotsOverviewTests {
         let galleryState = WorkflowGalleryState()
         galleryState.configureForSample(items: [plot], libraryRootURL: fix.rootURL, preselectedItem: plot)
         let appState = SpinLabAppState()
-        let detailView = WorkflowGalleryDetailView(galleryState: galleryState).environment(appState)
+        let detailView = WorkflowGalleryDetailView(galleryState: galleryState).environment(\.appContext, appState)
         let hostingView = NSHostingView(rootView: detailView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 320, height: 400)
         hostingView.layoutSubtreeIfNeeded()
@@ -1232,7 +1232,7 @@ struct SamplePlotsOverviewTests {
             canDeleteChart: false,
             onDeleteChart: nil,
             onDismiss: { dismissed = true }
-        ).environment(appState)
+        ).environment(\.appContext, appState)
 
         let hostingView = NSHostingView(rootView: sheet)
         hostingView.frame = NSRect(x: 0, y: 0, width: 880, height: 620)
@@ -1266,7 +1266,7 @@ struct SamplePlotsOverviewTests {
             canDeleteChart: false,
             onDeleteChart: nil,
             onDismiss: { dismissed = true }
-        ).environment(appState)
+        ).environment(\.appContext, appState)
 
         let hostingView2 = NSHostingView(rootView: sheetBrowser)
         hostingView2.frame = NSRect(x: 0, y: 0, width: 880, height: 620)
@@ -1341,7 +1341,7 @@ struct SamplePlotsOverviewTests {
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
-        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(appState)
+        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(\.appContext, appState)
         let hostingView = NSHostingView(rootView: detailView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 700)
         hostingView.layoutSubtreeIfNeeded()
@@ -1458,7 +1458,7 @@ struct SamplePlotsOverviewTests {
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
-        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(appState)
+        let detailView = LibrarySampleWorkspacePrimaryView(state: state).environment(\.appContext, appState)
         let hostingView = NSHostingView(rootView: detailView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 700)
         let window = NSWindow(
@@ -1785,7 +1785,7 @@ struct SamplePlotsOverviewTests {
         appState.library.currentRoute = .sampleWorkspace(prefix: "PN", batchId: "PN_ERR")
 
         // 1. Mount LibrarySampleWorkspacePrimaryView before failure and capture baseline bitmap
-        let primaryView = LibrarySampleWorkspacePrimaryView(state: LibraryWorkspaceState()).environment(appState)
+        let primaryView = LibrarySampleWorkspacePrimaryView(state: LibraryWorkspaceState()).environment(\.appContext, appState)
         let hostingView = NSHostingView(rootView: primaryView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 700, height: 700)
         let window = NSWindow(

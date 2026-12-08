@@ -5,7 +5,7 @@ import SpinLabCore
 /// (name, unit, optional qualifier).
 @MainActor
 struct ResultDefinitionManagerView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @State private var catalog: ResultCatalogLoad = .missing
     @State private var usage: [String: Int] = [:]
     @State private var usageError: String?

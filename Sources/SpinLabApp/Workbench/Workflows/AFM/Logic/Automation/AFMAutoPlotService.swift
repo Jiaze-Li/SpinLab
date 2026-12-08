@@ -18,6 +18,17 @@ enum AutoPlotRunResult: Equatable, Sendable {
         default: return false
         }
     }
+
+    /// The one-line status shown to the user for this result.
+    var displayText: String {
+        switch self {
+        case .published: return "Plot saved automatically."
+        case .alreadyPublished: return "An automatic plot was already saved for this measurement."
+        case let .skipped(reason): return "Skipped: \(reason)"
+        case let .failed(reason, _): return "Failed: \(reason)"
+        case let .cancelled(reason): return "Not made: \(reason)"
+        }
+    }
 }
 
 /// Headless AFM auto plot: standard Dataset + applied preset -> formal Plot. No page, no WorkspaceStore,

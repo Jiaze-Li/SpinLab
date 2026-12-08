@@ -4,7 +4,7 @@ import SwiftUI
 /// scrollable list), so search and the confirm/cancel row stay outside the scroll area. It only consumes
 /// `FormalPlotSummary` values; it never reads the Library database or decides research ownership itself.
 struct FormalPlotSelectorSheet: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
     @Environment(\.dismiss) private var dismiss
 
     let plots: [RankedFormalPlot]
@@ -180,7 +180,7 @@ enum FormalPlotText {
 
 /// Stored PNG, loaded on demand so a long list never decodes everything up front.
 struct FormalPlotThumbnail: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
     let plotID: String
     let size: CGFloat
     @State private var image: NSImage?

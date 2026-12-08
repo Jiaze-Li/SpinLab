@@ -99,7 +99,7 @@ struct AHEMetricOverrideInput: WorkbenchLeafInput {
 extension AHEWorkspaceStore {
     @MainActor
     func controlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
         standardControlsDescriptor(

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct RulesPanelView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any RulesAppContext
 
     @State private var isPresentingCloseAlert = false
     @State private var pendingCloseWindow: NSWindow?

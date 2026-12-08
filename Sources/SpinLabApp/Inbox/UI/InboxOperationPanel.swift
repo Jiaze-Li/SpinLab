@@ -3,7 +3,7 @@ import SwiftUI
 import SpinLabCore
 
 struct InboxOperationPanel: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any InboxAppContext
     @Environment(\.openWindow) private var openWindow
     let inboxViewModel: InboxViewModel
     @Binding var isPendingQueueExpanded: Bool

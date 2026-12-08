@@ -8,7 +8,7 @@ import SwiftUI
 /// (the guarded navigation transaction); this view never writes selection.
 @MainActor
 struct LibrarySampleWorkspacePrimaryView: View {
-    @Environment(SpinLabAppState.self) var appState
+    @AppContext var appState: any LibraryAppContext
     @Bindable var state: LibraryWorkspaceState
 
     @State private var menuQuery = ""

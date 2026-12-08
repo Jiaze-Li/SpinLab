@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Publish area detail pane: the script output of the latest run.
 struct PublishDetailView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any PublishAppContext
 
     var body: some View {
         let lines = appState.publish.outputLines

@@ -3,7 +3,7 @@ import SwiftUI
 /// All Growth records of one Batch in real growth order, with Add Layer and Edit. This is the single
 /// desktop place to correct or extend a Batch's growths once it has adopted the Growth contract.
 struct BatchGrowthSheetView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     @Binding var isPresented: Bool
     let batchID: String
     /// Live Samples of the Batch.

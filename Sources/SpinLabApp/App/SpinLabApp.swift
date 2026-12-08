@@ -43,6 +43,7 @@ struct SpinLabApp: App {
         WindowGroup {
             RootSplitView()
                 .environment(appState)
+                .environment(\.appContext, appState)
                 .frame(minWidth: WorkspaceLayoutDefaults.standard.minimumTotalWindowWidth, minHeight: 520)
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase != .active {
@@ -59,6 +60,7 @@ struct SpinLabApp: App {
         Window("Rules", id: "spin-rules") {
             RulesPanelView()
                 .environment(appState)
+                .environment(\.appContext, appState)
         }
 
         Window("Recompute Preview", id: "recompute-preview") {

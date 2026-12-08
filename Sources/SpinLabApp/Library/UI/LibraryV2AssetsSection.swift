@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct LibraryV2AssetsSection: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let sample: LibrarySample
 
     @State private var sourceGroups: [SampleSourceGroup] = []
@@ -77,7 +77,7 @@ struct LibraryV2AssetsSection: View {
         .sheet(isPresented: $showsAutoPlotPreset) {
             AFMAutoPlotPresetSheet(isPresented: $showsAutoPlotPreset)
         }
-        .onChange(of: appState.afmAutoPlotRunner.reportVersion) { _, _ in reloadToken += 1 }
+        .onChange(of: appState.autoPlotReportVersion) { _, _ in reloadToken += 1 }
     }
 
     // MARK: Plots
@@ -413,10 +413,10 @@ struct LibraryV2AssetsSection: View {
 
     @ViewBuilder
     private func autoPlotRow(for datasetID: String) -> some View {
-        let report = appState.afmAutoPlotRunner.latestReport(datasetID: datasetID)
+        let report = appState.latestAutoPlotReport(datasetID: datasetID)
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
             if let report {
-                Text(AutoPlotText.describe(report.result))
+                Text(report.result.displayText)
                     .font(.callout)
                     .foregroundStyle(report.result.isSuccess ? Color.secondary : Color.orange)
             }

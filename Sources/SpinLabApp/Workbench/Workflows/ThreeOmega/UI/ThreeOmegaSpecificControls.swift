@@ -15,7 +15,7 @@ extension ThreeOmegaWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
 extension ThreeOmegaWorkspaceStore {
     @MainActor
     func controlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
         let specific = controlsSpecificContent(appState: appState)
@@ -37,7 +37,7 @@ extension ThreeOmegaWorkspaceStore {
 
     @MainActor
     private func temperatureDependenceControlsDescriptor(
-        appState: SpinLabAppState,
+        appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>,
         specific: WorkbenchSpecificContent
     ) -> WorkbenchControlsDescriptor {
@@ -100,7 +100,7 @@ extension ThreeOmegaWorkspaceStore {
     }
 
     @MainActor
-    func controlsSpecificContent(appState: SpinLabAppState) -> WorkbenchSpecificContent {
+    func controlsSpecificContent(appState: any WorkbenchAppContext) -> WorkbenchSpecificContent {
         let tab = tabs.activeTab
         let commitGeometry: () -> Void = {
             print("[PERF][scaling] geometry commit")
@@ -207,7 +207,7 @@ extension ThreeOmegaWorkspaceStore {
     }
 
     @MainActor
-    private func rtSelectionInput(appState: SpinLabAppState) -> ThreeOmegaRTSelectionInput {
+    private func rtSelectionInput(appState: any WorkbenchAppContext) -> ThreeOmegaRTSelectionInput {
         let libraryRoot = appState.library.librarySettings.rootPath
         let search: () -> Void = {
             self.clearRTSelection()

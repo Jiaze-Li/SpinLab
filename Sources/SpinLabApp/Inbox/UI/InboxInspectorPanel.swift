@@ -3,7 +3,7 @@ import SpinLabDomain
 
 struct InboxInspectorPanel: View {
     let pending: SpinLabDomain.PendingImport
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any InboxAppContext
     private var routingSnapshot: SpinLabDomain.PendingRoutingSnapshot {
         appState.pendingRoutingSnapshot(for: pending)
     }

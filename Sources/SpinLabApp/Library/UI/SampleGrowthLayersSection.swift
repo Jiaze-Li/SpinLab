@@ -3,7 +3,7 @@ import SwiftUI
 /// Detail view of the real growth layers a Sample took part in (Library Detail, V2). Layers are derived
 /// from the Batch's Growth records; nothing here is a second copy of the parameters.
 struct SampleGrowthLayersSection: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let sample: LibrarySample
 
     var body: some View {

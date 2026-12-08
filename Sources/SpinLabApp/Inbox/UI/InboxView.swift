@@ -8,7 +8,7 @@ import SwiftUI
 /// already a reference type, so passing it by value is enough to share one
 /// live instance across Primary and Detail without an intermediate box.
 struct InboxPrimaryView: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any InboxAppContext
     var viewModel: InboxViewModel
 
     var body: some View {

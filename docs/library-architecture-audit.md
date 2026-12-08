@@ -130,7 +130,7 @@ four passes against the contract's invariants and the finding taxonomy in
 - `Sources/SpinLabApp/App/RootSplitView.swift`,
   `Sources/SpinLabApp/Library/State/LibraryMutationService.swift`,
   `Sources/SpinLabApp/Inbox/State/ApplyCoordinator.swift`,
-  `Sources/SpinLabApp/App/SpinLabDataActor.swift`
+  `Sources/SpinLabApp/Workbench/Shell/State/SpinLabDataActor.swift`
 
 Not separately re-audited beyond the above: pure-visual UI layout code (per
 task instruction), and the full Workbench analysis pipeline beyond its

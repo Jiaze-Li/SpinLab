@@ -1,18 +1,5 @@
 import Foundation
 
-/// Result of a navigation request. Only `.committed` changes any state.
-enum NavigationOutcome: Equatable {
-    /// Guard cleared; Route, Selection and Focus were committed together.
-    case committed
-    /// Deferred behind the unsaved-edit prompt; nothing was changed.
-    case deferred
-    /// A different request is already waiting on the prompt; nothing changed.
-    case blockedByPendingRequest
-    /// The target no longer exists (e.g. archived record gone); nothing changed
-    /// and the user was told.
-    case aborted
-}
-
 // MARK: - Navigation transaction: Request → Evaluate Guard → Defer or Commit
 //
 // Every entry point (Sidebar, Drawer/Search/Gallery sample jumps, Deep Links,

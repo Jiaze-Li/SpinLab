@@ -2,16 +2,6 @@ import Foundation
 import SpinLabCore
 import SpinLabDomain
 
-/// Handed to the automatic-plot runner once an ingest has committed. Carries the *persisted* intent,
-/// so a replay of an old ingest cannot be turned into a new task by a later preset.
-struct AutoPlotTrigger: Equatable, Sendable {
-    let datasetIDs: [String]
-    let datasetRevision: Int
-    let sampleUID: String
-    let intent: AutoPlotIntent
-    let rootURL: URL
-}
-
 /// Stage-by-stage outcome of one V2 target (WP1 §3.2 ④). The three statements stay separate:
 /// "the original file is stored" is not "a Dataset exists" is not "it can be analysed".
 struct V2TargetApplyResult: Equatable {

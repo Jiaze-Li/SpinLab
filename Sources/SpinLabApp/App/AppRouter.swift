@@ -1,27 +1,5 @@
 import Foundation
 
-enum AppRoutePath: Equatable {
-    case inbox
-    case workbench
-    /// Switch to the Workbench area keeping whatever Workbench route it had.
-    case workbenchArea
-    /// Open a specific archived record in the Workbench. The record ID is part
-    /// of the target so a deferred request keeps (and is compared by) it.
-    case workbenchArchivedRecord(id: UUID)
-    case workbenchWorkflow(id: String)
-    /// Library Management (Library root).
-    case library
-    /// Library Search workspace.
-    case librarySearch
-    /// Library Trash workspace.
-    case libraryTrash
-    /// Library Sample Workspace for the given Batch / Sample.
-    case libraryDrawer(prefix: String, batchId: String, sampleId: String?)
-    case libraryWorkflowGallery(id: String)
-    /// Publish area: web library publishing status and trigger.
-    case publish
-}
-
 struct AppRouteStack: Equatable {
     var paths: [AppRoutePath]
 

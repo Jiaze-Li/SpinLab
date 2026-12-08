@@ -66,13 +66,8 @@ enum InteractionSnapshotMigration {
     }
 }
 
-protocol SpinLabPersistence {
-    func loadPendingImports() -> [SpinLabDomain.PendingImport]
-    func savePendingImports(_ imports: [SpinLabDomain.PendingImport])
-    func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord]
-    func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord])
-    func loadProjects() -> [SpinLabDomain.Project]
-    func saveProjects(_ projects: [SpinLabDomain.Project])
+/// The app's local store: the domain records the repositories read plus the app-wide interaction snapshot.
+protocol SpinLabPersistence: DomainRecordPersistence {
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot
     func saveInteractionSnapshot(_ snapshot: SpinLabInteractionSnapshot)
 }

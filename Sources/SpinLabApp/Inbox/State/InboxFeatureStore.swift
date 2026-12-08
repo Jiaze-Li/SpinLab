@@ -63,10 +63,6 @@ final class InboxFeatureStore {
         }
     }
 
-    func captureInteraction(into snapshot: inout SpinLabInteractionSnapshot) {
-        snapshot.selectedPendingImportID = selectedPendingImportID
-    }
-
     func pruneWorkspaceByValidPendingIDs(
         _ workspaceByPendingID: [String: InboxPendingWorkspaceState]
     ) -> [String: InboxPendingWorkspaceState] {

@@ -5,7 +5,7 @@ import SpinLabCore
 /// only a value the user explicitly confirms is written (to this Sample's `sample.json`).
 @MainActor
 struct SampleResultsSection: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let sample: LibrarySample
     @State private var catalog: ResultCatalogLoad = .missing
     @State private var drafts: [String: String] = [:]

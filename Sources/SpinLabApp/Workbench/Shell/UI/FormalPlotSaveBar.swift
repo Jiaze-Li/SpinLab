@@ -3,7 +3,7 @@ import SwiftUI
 /// The single formal Save for a workflow that stores Live Plots: “New Plot” and “Replace Plot”.
 /// The Library record decides which one is recommended; the user can always pick either.
 struct FormalPlotSaveBar: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any WorkbenchAppContext
     let store: any FormalPlotSaving
 
     @State private var summaries: [FormalPlotSummary] = []
@@ -43,7 +43,7 @@ struct FormalPlotSaveBar: View {
                 Text(loadError).font(.callout).foregroundStyle(.red)
             }
         }
-        .task(id: appState.libraryFeatureStore.librarySettings.rootPath) { reload() }
+        .task(id: appState.library.librarySettings.rootPath) { reload() }
         .onChange(of: store.formalPlotSaveSubject) { _, _ in reload() }
         .sheet(isPresented: $showSelector) {
             FormalPlotSelectorSheet(

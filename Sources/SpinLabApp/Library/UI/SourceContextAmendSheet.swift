@@ -3,7 +3,7 @@ import SwiftUI
 /// Audited supplement of what a stored Source does not know yet (workflow, channels, measurement time).
 /// Only unknown values can be filled; confirmed values are shown and cannot be changed here.
 struct SourceContextAmendSheet: View {
-    @Environment(SpinLabAppState.self) private var appState
+    @AppContext private var appState: any LibraryAppContext
     let source: AssetRecord
     let onFinished: () -> Void
     @Environment(\.dismiss) private var dismiss
