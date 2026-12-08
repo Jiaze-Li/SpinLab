@@ -99,6 +99,28 @@ git add "$src/Added.swift"
 git commit -qm 'ordinary source modification'
 test ! -e tmp
 
+# The architecture check runs on the staged snapshot, also for a plain modification
+# that adds a dependency pointing upwards.
+cp "$SOURCE_ROOT/scripts/check_architecture.py" scripts/
+cat > scripts/architecture_rules.json <<'JSON'
+{"governance_deadline": "2099-12-31", "governance_complete": false, "source_root": "Sources",
+ "layers": [
+  {"name": "Shell", "rank": 0, "roots": ["Sources/SpinLabApp/Workbench/Shell"], "subdirs": [""]},
+  {"name": "Flows", "rank": 1, "roots": ["Sources/SpinLabApp/Workbench/Workflows"], "subdirs": ["Existing"]}],
+ "workflows": [], "workflow_named_layers": [], "workflow_name_exempt_dirs": [], "forbidden_dir_names": [],
+ "modules": [], "required_check": "Architecture", "exceptions": []}
+JSON
+printf '{"reverse_dependencies": []}\n' > scripts/architecture_baseline.json
+printf 'struct Existing {}\n' > "$src/Existing.swift"
+printf 'struct ExistingWorkflow { let base: Existing }\n' > "$wf/ExistingWorkflow.swift"
+git add scripts "$src/Existing.swift" "$wf/ExistingWorkflow.swift"
+git commit -qm 'architecture rules'
+printf 'struct Existing { let flow: ExistingWorkflow? }\n' > "$src/Existing.swift"
+git add "$src/Existing.swift"
+expect_failure git commit -qm 'upward dependency'
+test -z "$(find "$TMPDIR" -mindepth 1 -print -quit)"
+git restore --staged --worktree "$src/Existing.swift"
+
 # Malformed markers or foreign non-shell hooks are never overwritten.
 cd "$REPO"
 printf '%s\n' '# spinlab-architecture-coverage:start' >> "$hook"
@@ -115,4 +137,4 @@ expect_failure bash "$installer"
 test -L "$hook"
 printf '#!/usr/bin/env python3\nprint("foreign")\n' | cmp - "$ROOT/foreign"
 
-echo "PASS: install, stale upgrade, foreign hook preservation, linked-worktree staged validation, no residue, refusal cases"
+echo "PASS: install, stale upgrade, foreign hook preservation, linked-worktree staged validation, architecture check on staged snapshot, no residue, refusal cases"

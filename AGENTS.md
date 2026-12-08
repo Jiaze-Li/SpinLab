@@ -25,9 +25,12 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 
 ## Adding Swift code
 
-1. Find the owning area with `docs/architecture/INDEX.md`; update its Code Map where that area maintains one. Do not decide ownership from physical directory alone.
-2. When adding/removing/renaming `Sources/SpinLabApp/Workbench/{Shell,Workflows}/**/*.swift`, update `docs/architecture/workbench/SHELL_BLOCKS.md` under `## Code Map`: one backticked source path and one short stable responsibility per entry.
-3. Run `./scripts/verify_architecture_code_coverage.sh`; the current verifier covers **Workbench Shell and Workflows files only**, not all Swift files. For local pre-commit integration use `./scripts/install_git_hooks.sh`.
+The directory is the owner: a file belongs to the area whose folder it is in. `scripts/architecture_rules.json` is the only record of areas, allowed sub-folders, layer order and workflows; `python3 scripts/check_architecture.py` enforces it and its messages say how to fix a failure.
+
+1. Put the file in the owning area's folder (`UI/`, `State/`, `Logic/`, `Storage/` as the area allows); a file named after a workflow goes under `Workbench/Workflows/<Workflow>/`. A lasting new folder or workflow is added to the rules file in the same PR. Adding or removing an area or changing the layer order needs the `architecture-approved` label, which, like `major-approved`, is added only with Jack's explicit say-so in the current conversation.
+2. Dependencies point downwards (`Shared/Core` → `Shared/Domain`, `Shared/UI` → `Rules` → `Library` → `Inbox` → `Workbench` → `Publish` → `App`). The reverse-dependency baseline `scripts/architecture_baseline.json` and the rules' exceptions only shrink: when the check fails, move the code or invert the dependency, never add an entry. After removing a reverse dependency, run `python3 scripts/check_architecture.py --write-baseline` to drop it.
+3. The Architecture Guard workflow runs `main`'s copy of the check on every PR and is a required check on `main`; governance (issue #324) must finish by the rules' `governance_deadline` or every PR fails. Install the local pre-commit hook with `./scripts/install_git_hooks.sh`; it runs this check and the Workbench Code Map check on the staged snapshot.
+4. When adding/removing/renaming `Sources/SpinLabApp/Workbench/{Shell,Workflows}/**/*.swift`, update `docs/architecture/workbench/SHELL_BLOCKS.md` under `## Code Map` (one backticked source path and one short stable responsibility per entry) and run `./scripts/verify_architecture_code_coverage.sh`.
 
 ## Testing
 
