@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Read-only: reports whether the Controls Contract check is a REQUIRED status check on `main`
+# Read-only: reports whether a check (default Controls Contract; set CONTROLS_CONTRACT_CHECK_NAME)
+# is a REQUIRED status check on `main`
 # (AC9 / spec invariant I16). Never modifies repository settings.
 # Exit 0 = required and enforced; 1 = not enforced (HUMAN REQUIRED to configure); 2 = cannot determine.
 set -uo pipefail

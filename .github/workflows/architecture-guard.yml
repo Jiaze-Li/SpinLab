@@ -1,0 +1,61 @@
+name: Architecture Guard
+
+# Directory = ownership and dependencies point downwards (scripts/architecture_rules.json, issue #324).
+# "Architecture" is a required status check on main; the job also verifies that it still is.
+# Pull requests are checked by the copy of check_architecture.py on main, so a PR cannot relax
+# the check applied to itself; rule, baseline and exception loosening against main fails.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches:
+      - main
+  # Daily run on main: the governance deadline fails here even when no PR is open.
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: architecture-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  architecture:
+    name: Architecture
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Test the guard
+        run: python3 -m unittest scripts/tests/test_check_architecture.py
+
+      - name: Check the source tree with main's guard
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          guard=scripts/check_architecture.py
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            # Run main's copy. Only the change that introduces the guard has none to use.
+            if git cat-file -e origin/main:scripts/check_architecture.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_architecture.py"
+              git show origin/main:scripts/check_architecture.py > "$guard"
+            fi
+            python3 -I "$guard" --root . --base-ref origin/main --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY"
+          else
+            python3 -I "$guard" --root . --summary "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Verify Architecture is a required check on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTROLS_CONTRACT_CHECK_NAME: Architecture
+        run: ./scripts/check_main_required_checks.sh "${{ github.repository }}"
