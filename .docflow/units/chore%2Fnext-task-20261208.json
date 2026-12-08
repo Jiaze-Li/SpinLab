@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:15:55.147Z",
+  "updatedAt": "2026-12-08T02:19:06.052Z",
   "task": {
     "id": "chore/next-task-20261208",
     "branch": "chore/next-task-20261208",
@@ -8,7 +8,7 @@
     "task": "Development branch: chore/next-task-20261208",
     "started": "2026-12-08T09:57:44+08:00",
     "status": "In progress",
-    "current": "Remove the last archived handoff left in docs/handoff/archive",
+    "current": "Remove merged Sample task briefs and self-declared historical docs",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-08T10:15:41+08:00",
         "text": "Remove completed task briefs, audits and superseded designs from docs"
+      },
+      {
+        "at": "2026-12-08T10:18:54+08:00",
+        "text": "Remove the last archived handoff left in docs/handoff/archive"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "chore/next-task-20261208",
         "timestamp": "2026-12-08T10:15:41+08:00",
         "message": "Remove the last archived handoff left in docs/handoff/archive"
+      },
+      {
+        "sha": "b1363a0672ef7e317d793ae6f1b954f693a09b5f",
+        "branch": "chore/next-task-20261208",
+        "timestamp": "2026-12-08T10:18:54+08:00",
+        "message": "Remove merged Sample task briefs and self-declared historical docs"
       }
     ],
     "pr": {
