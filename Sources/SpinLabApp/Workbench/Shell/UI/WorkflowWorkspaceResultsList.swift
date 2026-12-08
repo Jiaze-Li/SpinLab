@@ -1,3 +1,4 @@
+import SpinLabDomain
 import SwiftUI
 
 struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {

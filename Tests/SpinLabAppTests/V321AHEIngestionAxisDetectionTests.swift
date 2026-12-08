@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V3.2.1 AHE Ingestion + Axis Detection")
 struct V321AHEIngestionAxisDetectionTests {

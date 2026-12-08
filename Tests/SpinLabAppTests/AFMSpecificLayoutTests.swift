@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Real SwiftUI layout of the AFM Specific section (CS-18b): region one `Channel · Leveling ·
 /// (Line Flatten · Zero)`, region two `Scale Bar · Bar text (· Length)`, over a real AFM store.

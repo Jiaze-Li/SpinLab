@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Task 11 P2a — unit symbols a Mapping Profile may name, canonical units and conversion
 

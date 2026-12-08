@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Observation
+import SpinLabDomain
 
 /// Isolated state and actions for the XY Rotation workflow workspace.
 ///

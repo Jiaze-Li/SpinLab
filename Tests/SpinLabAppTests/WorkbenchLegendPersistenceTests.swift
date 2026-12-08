@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Legend positions persist per workflow and per tab across app restarts.
 /// Drives the production path: `InteractionSnapshotCoordinator` -> JSON round trip -> `restoreAll`.

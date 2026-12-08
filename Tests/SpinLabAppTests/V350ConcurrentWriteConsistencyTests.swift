@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Concurrent write consistency tests for V3.5.
 ///

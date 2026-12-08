@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Task 3: one local SpinLab process may write to a given Library; a second one is read-only.
 /// Each test runs against its own `LibraryWriteLease.shared` (see `IsolatedWriteLeaseTrait`).

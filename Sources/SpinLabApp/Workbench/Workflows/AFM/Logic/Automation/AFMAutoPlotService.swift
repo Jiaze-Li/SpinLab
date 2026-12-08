@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Final state of one automatic-plot attempt for one Dataset.
 enum AutoPlotRunResult: Equatable, Sendable {

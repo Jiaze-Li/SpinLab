@@ -1,5 +1,6 @@
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 final class V4117AnalysisPackVaultTests: XCTestCase {

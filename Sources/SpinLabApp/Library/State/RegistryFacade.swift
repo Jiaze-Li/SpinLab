@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 @MainActor
 final class RegistryFacade {

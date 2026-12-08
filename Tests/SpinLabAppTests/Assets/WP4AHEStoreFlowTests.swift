@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// WP4: the AHE Workbench store on standard Datasets — run, formal save, replace, reopen, display versus
 /// science changes, and Sample Result offers. Isolated synthetic Library; no GUI.

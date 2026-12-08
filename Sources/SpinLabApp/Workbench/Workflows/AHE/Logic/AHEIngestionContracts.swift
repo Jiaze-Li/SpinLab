@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 enum AHEChannel: String, Codable, Hashable, Sendable, CaseIterable {
     case ch1

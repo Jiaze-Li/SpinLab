@@ -1,5 +1,6 @@
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 final class LocalPersistenceStub: SpinLabPersistence {
     private var pendingImports: [SpinLabDomain.PendingImport]

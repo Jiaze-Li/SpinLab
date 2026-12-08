@@ -1,5 +1,6 @@
 import CoreXLSX
 import Foundation
+import SpinLabCore
 
 struct SampleRegistryLookupResult {
     let sampleID: String

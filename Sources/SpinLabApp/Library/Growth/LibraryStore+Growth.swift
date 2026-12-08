@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 // MARK: - Submissions and results
 

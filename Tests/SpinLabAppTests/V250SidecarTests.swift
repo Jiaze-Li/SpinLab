@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V2.5.0 Sidecar Writing")

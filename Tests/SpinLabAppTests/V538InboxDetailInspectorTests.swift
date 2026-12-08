@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V5.3.8 — Inbox Detail / Inspector resolution.
 ///

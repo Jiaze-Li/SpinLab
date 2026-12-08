@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 final class LibraryStore {
     struct SidecarSnapshot: Equatable {

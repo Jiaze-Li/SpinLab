@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SpinLabDomain
 
 struct LibrarySearchFilters {
     var batchText: String

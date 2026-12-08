@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct RoutingExplanation {
     let message: String

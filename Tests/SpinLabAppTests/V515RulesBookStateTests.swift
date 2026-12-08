@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V5.1.5 Rules Book State", .serialized, .rulesGlobalState)

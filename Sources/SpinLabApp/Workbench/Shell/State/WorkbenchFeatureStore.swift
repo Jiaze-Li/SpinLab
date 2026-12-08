@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabDomain
 
 /// Routing state for the Workbench area.
 ///

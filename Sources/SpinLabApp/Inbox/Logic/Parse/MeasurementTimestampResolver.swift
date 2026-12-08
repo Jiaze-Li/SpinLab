@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Single shared entry point for turning a source measurement file into a
 /// `SidecarMeasurementTimestamp`. This is the only place in the codebase that

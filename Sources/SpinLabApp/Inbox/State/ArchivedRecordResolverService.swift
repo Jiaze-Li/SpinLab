@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct ArchivedRecordResolverService {
     let registrySubstrateRules: any RegistrySubstrateRuleProviding

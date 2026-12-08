@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Task 11 P2a — one derivation of the channels a table Dataset offers (design-11-p2 §4.1)
 

@@ -16,9 +16,22 @@ let package = Package(
         .package(url: "https://github.com/CoreOffice/CoreXLSX.git", from: "0.14.0")
     ],
     targets: [
+        .target(
+            name: "SpinLabCore",
+            path: "Sources/SpinLabCore"
+        ),
+        .target(
+            name: "SpinLabDomain",
+            dependencies: [
+                "SpinLabCore"
+            ],
+            path: "Sources/SpinLabDomain"
+        ),
         .executableTarget(
             name: "SpinLabApp",
             dependencies: [
+                "SpinLabCore",
+                "SpinLabDomain",
                 "CoreXLSX"
             ],
             path: "Sources/SpinLabApp",
@@ -29,7 +42,9 @@ let package = Package(
         .testTarget(
             name: "SpinLabAppTests",
             dependencies: [
-                "SpinLabApp"
+                "SpinLabApp",
+                "SpinLabCore",
+                "SpinLabDomain"
             ],
             path: "Tests/SpinLabAppTests",
             exclude: [

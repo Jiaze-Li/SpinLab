@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// What one run read from the Library: the exact Dataset revisions and channels behind each curve.
 struct XYCurvesAnalysisCapture: Equatable, Sendable {

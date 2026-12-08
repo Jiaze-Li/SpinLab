@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct FilenameRuleSet: Decodable {
     // MARK: - Schema typealiases (physical location: Shared/Domain/Routing/FilenameRuleSetSchema.swift)

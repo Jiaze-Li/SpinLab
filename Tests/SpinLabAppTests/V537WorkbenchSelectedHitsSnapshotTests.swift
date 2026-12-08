@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V5.3.7 Workbench SelectedHitsSnapshot")
 struct V537WorkbenchSelectedHitsSnapshotTests {

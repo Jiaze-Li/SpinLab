@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("Phase 3 Unified Sample Note Write-Back", .serialized, .isolatedWriteLease)
 struct PhoneNoteWritebackTests {

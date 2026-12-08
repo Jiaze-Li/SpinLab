@@ -1,5 +1,6 @@
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Each workflow's local chart-style overrides (today: the 3ω dual-axis tick counts) survive a
 /// restart without reaching, or being overwritten by, another workflow.

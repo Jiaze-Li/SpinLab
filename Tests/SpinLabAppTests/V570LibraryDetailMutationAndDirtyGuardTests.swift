@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Regression coverage for two Codex findings on the Library browser/drawer
 /// selection-ownership split:

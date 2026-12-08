@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Task 11 P3: AHE semantic mapping, consumer alignment, codec v1 refusal + #272 upgrade, and negative cases.
 @Suite("AHE semantic workflow (P3)")

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Task 12: candidates produced by a real AHE Analyze run and their invalidation.
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct AppEnvironment {
     var persistence: SpinLabPersistence

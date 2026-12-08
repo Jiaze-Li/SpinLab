@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
 import Observation
+import SpinLabCore
+import SpinLabDomain
 
 /// Isolated state and actions for the AHE workflow workspace.
 ///

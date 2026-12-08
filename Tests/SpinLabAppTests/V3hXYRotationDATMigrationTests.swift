@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // Phase 3h: XY Rotation PPMS .dat migration to the shared PPMSDATLoader (mirrors Phase 3f's AHE
 // and Phase 3g's RT migrations). XYRotationDATParser no longer reaches PPMS data through

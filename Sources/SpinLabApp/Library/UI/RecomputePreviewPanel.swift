@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 struct RecomputePreviewPanel: View {
     let library: LibraryFeatureStore

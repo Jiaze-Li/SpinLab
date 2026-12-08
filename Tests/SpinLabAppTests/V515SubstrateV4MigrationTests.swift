@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 // Verifies that v3 JSON (old material/treatment/orientation structure + substrateTagRules)
 // is inline-converted to v4 on load, producing correct compiled substrate entries.

@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // Phase 3d: ThreeOmega migration to LoadedMeasurement / ZurichLVMLoader.
 // Tests A-J from the Phase 3d handoff — 3ω-specific mapping fidelity, plus architecture guards

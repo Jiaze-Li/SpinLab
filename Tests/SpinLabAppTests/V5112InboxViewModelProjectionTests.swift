@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V5.1.12 InboxViewModel projection", .serialized, .rulesGlobalState)

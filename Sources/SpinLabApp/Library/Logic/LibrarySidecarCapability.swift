@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 protocol LibrarySidecarCapability {
     func loadSidecar(atPath path: String) -> SpinLabFileSidecar?

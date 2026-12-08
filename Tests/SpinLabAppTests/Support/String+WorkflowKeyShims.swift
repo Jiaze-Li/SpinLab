@@ -1,5 +1,6 @@
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // Test-only shim: static String members matching WorkflowKey rawValues
 // so tests can keep using `for: .ahe`, `for: .threeOmega`, etc. with String parameters.

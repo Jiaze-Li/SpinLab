@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 // MARK: - Task 7: automatic AFM plotting — durable intent, receipts, commit guard
 //

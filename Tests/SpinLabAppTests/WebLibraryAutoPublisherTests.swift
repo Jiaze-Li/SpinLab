@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("Web Library Auto Publisher", .serialized)
 struct WebLibraryAutoPublisherTests {

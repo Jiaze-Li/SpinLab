@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 enum InboxApplyOutcome: Equatable {
     case nothingToApply

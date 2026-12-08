@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V2.1.3 Inbox Closed Loop", .serialized, .rulesGlobalState)

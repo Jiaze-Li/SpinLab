@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import SpinLabCore
 
 extension RulesBootstrapper {
 

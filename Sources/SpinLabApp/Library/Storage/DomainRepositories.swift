@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 final class InboxRepository {
     private let persistence: SpinLabPersistence

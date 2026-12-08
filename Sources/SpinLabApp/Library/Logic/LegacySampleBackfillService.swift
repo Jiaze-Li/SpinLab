@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// One-time, in-place issue of permanent `smp_` identities to samples created before the unified rule.
 /// Only `sampleUID` and `legacySampleKey` are added to each `sample.json`; ids, folders, measurements

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Regression tests for the final Workbench interaction-snapshot persistence-contract
 /// closeout pass. Covers the four confirmed gaps from the prior pass's audit:

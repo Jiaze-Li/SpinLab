@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V7.6.0 Pack / Restore — Protection Tests (Gate 7.6A)
 ///

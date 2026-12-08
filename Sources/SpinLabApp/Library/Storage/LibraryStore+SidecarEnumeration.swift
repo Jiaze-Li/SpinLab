@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 extension LibraryStore {
     func scanAppliedMeasurements(in sampleDirectory: URL) -> [AppliedMeasurement] {

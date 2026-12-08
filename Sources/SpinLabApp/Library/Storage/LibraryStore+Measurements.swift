@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 extension LibraryStore {
     func copyMeasurementFile(from sourcePath: String, to sample: LibrarySample, rootURL: URL) -> URL? {

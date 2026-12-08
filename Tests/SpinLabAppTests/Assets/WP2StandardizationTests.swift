@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// WP2 (Task 11 batch A): table Dataset codec, the three adapters, and the independent
 /// standardize step (own commit/recovery, typed refusal, retries). Synthetic fixtures only.

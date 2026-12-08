@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Formal headless migration runner for applying verified Phase 3 D1 `sample_notes` imports
 /// through `LibraryWriteLease` and `LibraryNoteService.setNote`.

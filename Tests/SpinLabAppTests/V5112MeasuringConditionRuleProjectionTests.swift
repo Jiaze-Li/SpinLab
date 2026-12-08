@@ -7,9 +7,9 @@ struct V5112MeasuringConditionRuleProjectionTests {
 
     // MARK: - Helpers
 
-    private func makeRule(type: FilenameRuleSet.Operation, matchValue: String, outputValue: String = "", transform: String? = nil) -> MapRule {
-        MapRule(
-            match: MapRule.MatchSpec(type: type.rawValue, value: matchValue),
+    private func makeRule(type: FilenameRuleSet.Operation, matchValue: String, outputValue: String = "", transform: String? = nil) -> RulesPanelMapRule {
+        RulesPanelMapRule(
+            match: RulesPanelMapRule.MatchSpec(type: type.rawValue, value: matchValue),
             value: outputValue,
             transform: transform
         )
@@ -19,7 +19,7 @@ struct V5112MeasuringConditionRuleProjectionTests {
 
     @Test("standardUnitOptions returns unitSuffix and regex match values deduplicated and trimmed")
     func standardUnitOptionsFiltersAndDeduplicates() {
-        let rules: [MapRule] = [
+        let rules: [RulesPanelMapRule] = [
             makeRule(type: .unitSuffix, matchValue: "K"),
             makeRule(type: .unitSuffix, matchValue: " T "),
             makeRule(type: .regex, matchValue: "mT"),
@@ -35,7 +35,7 @@ struct V5112MeasuringConditionRuleProjectionTests {
 
     @Test("standardUnitOptions returns empty for rules with no unitSuffix or regex ops")
     func standardUnitOptionsEmptyWhenNoUnitOps() {
-        let rules: [MapRule] = [
+        let rules: [RulesPanelMapRule] = [
             makeRule(type: .equals, matchValue: "RT"),
             makeRule(type: .contains, matchValue: "sample"),
         ]
@@ -46,7 +46,7 @@ struct V5112MeasuringConditionRuleProjectionTests {
 
     @Test("normalize without standardUnit sets $MATCH on unit rows and clears transform")
     func normalizeNoStandardUnit_setsMatchAndClearsTransform() {
-        let rules: [MapRule] = [
+        let rules: [RulesPanelMapRule] = [
             makeRule(type: .unitSuffix, matchValue: "K", outputValue: "old", transform: "*1"),
             makeRule(type: .equals, matchValue: "RT", outputValue: "some"),
         ]
@@ -69,7 +69,7 @@ struct V5112MeasuringConditionRuleProjectionTests {
 
     @Test("normalize with valid standardUnit keeps it and marks identity row with *1")
     func normalizeWithValidStandardUnit_keepsAndMarksIdentity() {
-        let rules: [MapRule] = [
+        let rules: [RulesPanelMapRule] = [
             makeRule(type: .unitSuffix, matchValue: "K", outputValue: "any"),   // identity row
             makeRule(type: .unitSuffix, matchValue: "T", outputValue: "any"),   // non-identity
             makeRule(type: .equals, matchValue: "RT", outputValue: "RT_val"),
@@ -97,7 +97,7 @@ struct V5112MeasuringConditionRuleProjectionTests {
     @Test("normalize sets didInvalidateStandardUnit when standardUnit no longer exists in rules")
     func normalizeInvalidatesStandardUnit_whenUnitRemovedFromRules() {
         // Rules no longer contain "K" as a unitSuffix/regex match value
-        let rules: [MapRule] = [
+        let rules: [RulesPanelMapRule] = [
             makeRule(type: .unitSuffix, matchValue: "T"),
             makeRule(type: .equals, matchValue: "RT"),
         ]
@@ -114,7 +114,7 @@ struct V5112MeasuringConditionRuleProjectionTests {
 
     @Test("normalize is case-insensitive when checking standardUnit validity")
     func normalizeStandardUnitCaseInsensitive() {
-        let rules: [MapRule] = [
+        let rules: [RulesPanelMapRule] = [
             makeRule(type: .unitSuffix, matchValue: "k"),  // lowercase
         ]
 

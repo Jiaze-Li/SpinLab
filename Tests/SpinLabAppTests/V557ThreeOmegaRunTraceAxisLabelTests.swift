@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.7 — 3ω run trace axisMapping must reflect the active tab's actually-rendered
 /// payload (field sweep / Scaling / RAHE-vs-Device all plot different quantities), not

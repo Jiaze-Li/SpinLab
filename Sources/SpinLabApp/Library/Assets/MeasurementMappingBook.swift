@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SpinLabDomain
 
 // MARK: - Task 11 P2a — Mapping Book (`measurement_mappings.json`, design-11-p2 §3.1)
 //

@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 // INV-9: ManagedStorage split into three services; no shared mutable cache state
 // between instances of each service type.

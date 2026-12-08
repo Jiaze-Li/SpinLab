@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @MainActor
 @Suite("V2.2.0 Library Diff Engine", .serialized, .rulesGlobalState)

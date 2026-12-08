@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Observation
+import SpinLabDomain
 
 enum ThreeOmegaTransportRequirement: String, CaseIterable, Hashable, Sendable {
     case rt = "RT"

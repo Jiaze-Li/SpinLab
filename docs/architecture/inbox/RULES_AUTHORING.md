@@ -154,7 +154,7 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+LibraryRegistrySeed.swift` — seeds/merges `library_import_rules.json` on startup
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper.swift` — type declaration shell for the migration and seed namespace
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationOrchestration.swift` — coordinates full schema migration: reads runtime JSONs, applies all migration steps, atomic-writes results
-- `Sources/SpinLabApp/Shared/Core/AppInternalPaths.swift` — resolves Application Support paths for internal state files (migration state, rules book pointer, rule set version)
+- `Sources/SpinLabCore/AppInternalPaths.swift` — resolves Application Support paths for internal state files (migration state, rules book pointer, rule set version)
 - `Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift` — persists the user-configured Rules Book URL; exposes `rulesBookPaths` and `rulesBookState`
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MeasuringConditionMigration.swift` — migrates measuring_condition.json from v1 through v7
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+SampleIdentificationMigration.swift` — migrates sample_identification.json from v1 through v5
@@ -167,10 +167,10 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 - `Sources/SpinLabApp/Rules/Logic/SpinLabRuleProvider.swift` — rule loading abstraction backing RuleLoader
 - `Sources/SpinLabApp/Rules/Logic/RuleCanonicalizer.swift` — rule normalization and compilation
 - `Sources/SpinLabApp/Rules/Logic/RulesPersistenceHook.swift` — post-save persistence hook wiring
-- `Sources/SpinLabApp/Rules/Logic/RuleRef.swift` — rule reference model
-- `Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift` — capability protocol abstracting RuleLoader cache-reload and version-bump operations across regions <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Shared/Domain/Capabilities/AuditLogging.swift` — capability protocol abstracting AuditLogger import and rule-write event logging <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Shared/Domain/Capabilities/AppLogging.swift` — general-purpose injectable logging capability abstracting AppLogger info/warning/error <!-- legitimate_cross_cutting -->
+- `Sources/SpinLabDomain/Sidecar/RuleRef.swift` — rule reference model
+- `Sources/SpinLabApp/Rules/Logic/RuleProviding.swift` — capability protocol abstracting RuleLoader cache-reload and version-bump operations across regions <!-- legitimate_cross_cutting -->
+- `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — capability protocol abstracting AuditLogger import and rule-write event logging <!-- legitimate_cross_cutting -->
+- `Sources/SpinLabDomain/Capabilities/AppLogging.swift` — general-purpose injectable logging capability abstracting AppLogger info/warning/error <!-- legitimate_cross_cutting -->
 - `Sources/SpinLabApp/Rules/UI/MeasuringConditionRuleProjection.swift` — pure stateless projections for measuring condition rules: normalize rules with standardUnit handling and derive unit picker options
 - `Sources/SpinLabApp/Rules/UI/Components/MatchRulesEditor.swift` — interactive rule match condition editor component
 - `Sources/SpinLabApp/Rules/UI/Components/RuleExpandableRow.swift` — expandable row shell shared by all five rule sections (collapse/expand, header click area, dead-zone fix)

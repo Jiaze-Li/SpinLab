@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // Layer boundary:
 // App state talks to routing only through this state/service and capability contracts.

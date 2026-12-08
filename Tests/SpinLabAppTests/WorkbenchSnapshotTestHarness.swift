@@ -1,5 +1,6 @@
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // Drives the production snapshot path: capture through `InteractionSnapshotCoordinator`, the
 // debounced store, a JSON round trip standing in for the disk, then `restoreAll` into fresh stores.

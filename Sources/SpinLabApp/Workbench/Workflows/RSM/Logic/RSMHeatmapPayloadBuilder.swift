@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Errors produced during RSM → HeatmapPlotPayload conversion.
 enum RSMHeatmapPayloadBuilderError: Error, Sendable, LocalizedError, Equatable {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 private struct BundledRuleProvider: SpinLabRuleProviding {
     func loadResult() -> RuleLoader.LoadResult { RuleLoader().loadFromBundleOnly() }

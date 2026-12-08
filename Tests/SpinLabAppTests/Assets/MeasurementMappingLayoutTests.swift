@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Task 11 P2b A0: one instrument layout, referenced once, expands into the ordinary complete
 /// profile. Synthetic data only; the second "experiment" here exists only to prove reuse.

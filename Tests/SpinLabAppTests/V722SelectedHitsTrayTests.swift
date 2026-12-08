@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V7.2.2 Selected Hits Tray — Gate 7.2 follow-up
 ///

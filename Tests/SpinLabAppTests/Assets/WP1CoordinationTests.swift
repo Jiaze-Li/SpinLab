@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// WP1 step ④ (Task 11 batch A): the coordinator sequences ingest → standardize → AFM follow-up,
 /// per target, without cross-step or cross-target transactions. Isolated temporary libraries only.

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 private enum RegistryMetadataField: String {
     case batch

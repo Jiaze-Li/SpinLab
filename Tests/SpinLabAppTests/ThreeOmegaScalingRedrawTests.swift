@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// A redraw is display-only: it must neither cancel nor outlive-and-replace an in-flight Scaling
 /// calculation. Each redraw below is issued in the same MainActor turn as the calculation start,

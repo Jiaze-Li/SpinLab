@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct PhoneOpJournalEntry: Codable, Equatable, Sendable {
     var operationId: String

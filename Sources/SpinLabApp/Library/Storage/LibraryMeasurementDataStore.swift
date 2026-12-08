@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Sole owner of `measurement_data.json` codec and canonical path access.
 ///

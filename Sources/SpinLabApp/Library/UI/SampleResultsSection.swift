@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabCore
 
 /// Detail-pane section: one row per Library Result Definition. Empty slots are shown for every Sample;
 /// only a value the user explicitly confirms is written (to this Sample's `sample.json`).

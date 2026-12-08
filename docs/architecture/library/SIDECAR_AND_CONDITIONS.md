@@ -40,7 +40,7 @@ Start with `V250SidecarTests.swift`.
 
 ## Code Map
 
-- `Sources/SpinLabApp/Shared/Domain/Sidecar/SpinLabFileSidecar.swift` — Tier 1 sidecar schema and Codable contract shared by Inbox, Library, and Workbench <!-- legitimate_cross_cutting -->
+- `Sources/SpinLabDomain/Sidecar/SpinLabFileSidecar.swift` — Tier 1 sidecar schema and Codable contract shared by Inbox, Library, and Workbench <!-- legitimate_cross_cutting -->
 - `Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift` — sidecar recompute and dry-run diff business logic extracted from LibraryStore
 - `Sources/SpinLabApp/Library/Logic/LibrarySidecarCapability.swift` — capability protocol abstracting sidecar read/write/recompute operations for injectable testing
 - `Sources/SpinLabApp/Library/Storage/LibrarySidecarReader.swift` — reads and decodes SpinLabFileSidecar from disk; injectable via LibrarySidecarReaderCapability

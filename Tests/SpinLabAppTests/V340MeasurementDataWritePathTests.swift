@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("V3.4.0 Measurement Data Write Path")
 struct V340MeasurementDataWritePathTests {

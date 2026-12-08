@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // MARK: - Stage 4B: AHE manifest title contract
 //

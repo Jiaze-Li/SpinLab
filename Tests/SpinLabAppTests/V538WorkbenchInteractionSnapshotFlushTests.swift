@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Regression tests for the standard-workflow (AHE/IV/RT/XY) interaction-snapshot
 /// persistence contract:

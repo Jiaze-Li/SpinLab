@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // MARK: - Gate 8.2: HeatmapTabRenderState persistence audit (items 1–15)
 //

@@ -18,9 +18,9 @@ struct V518ConditionUnifiedRulesRoundTripTests {
             version: 6,
             conditionDefinitions: [
                 .init(id: "temperature", displayName: "Temperature", matches: [
-                    MapRule(match: .init(type: "unit-suffix", value: "K"), value: "$MATCH"),
-                    MapRule(match: .init(type: "unit-suffix", value: "C"), value: "$MATCH"),
-                    MapRule(match: .init(type: "equals", value: "RT"), value: "RoomTemp")
+                    RulesPanelMapRule(match: .init(type: "unit-suffix", value: "K"), value: "$MATCH"),
+                    RulesPanelMapRule(match: .init(type: "unit-suffix", value: "C"), value: "$MATCH"),
+                    RulesPanelMapRule(match: .init(type: "equals", value: "RT"), value: "RoomTemp")
                 ])
             ]
         )
@@ -42,7 +42,7 @@ struct V518ConditionUnifiedRulesRoundTripTests {
             version: 6,
             conditionDefinitions: [
                 .init(id: "field", displayName: nil, matches: [
-                    MapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")
+                    RulesPanelMapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")
                 ])
             ]
         )
@@ -59,8 +59,8 @@ struct V518ConditionUnifiedRulesRoundTripTests {
             version: 6,
             conditionDefinitions: [
                 .init(id: "device", displayName: "Device", matches: [
-                    MapRule(match: .init(type: "equals", value: "wafer"), value: "Wafer"),
-                    MapRule(match: .init(type: "contains", value: "chip"), value: "Chip Device")
+                    RulesPanelMapRule(match: .init(type: "equals", value: "wafer"), value: "Wafer"),
+                    RulesPanelMapRule(match: .init(type: "contains", value: "chip"), value: "Chip Device")
                 ])
             ]
         )
@@ -77,7 +77,7 @@ struct V518ConditionUnifiedRulesRoundTripTests {
             version: 6,
             conditionDefinitions: [
                 .init(id: "temperature", displayName: "Temperature", matches: [
-                    MapRule(match: .init(type: "unit-suffix", value: "K"), value: "$MATCH")
+                    RulesPanelMapRule(match: .init(type: "unit-suffix", value: "K"), value: "$MATCH")
                 ])
             ]
         )

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("V3.2.7 Artifact Rediscovery")
 struct V327ArtifactRediscoveryTests {

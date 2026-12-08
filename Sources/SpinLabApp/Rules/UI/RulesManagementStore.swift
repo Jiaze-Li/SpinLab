@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import Observation
+import SpinLabCore
 
 // MARK: - Save outcome
 
@@ -19,7 +20,7 @@ enum RulesPanelSaveOutcome {
 
 // MARK: - Shared types
 
-struct ConditionStandardization: Codable, Hashable {
+struct RulesPanelConditionStandardization: Codable, Hashable {
     var standardUnit: String?
     var precision: String?
 
@@ -30,7 +31,7 @@ struct ConditionStandardization: Codable, Hashable {
     }
 }
 
-struct MapRule: Codable, Hashable {
+struct RulesPanelMapRule: Codable, Hashable {
     var match: MatchSpec
     var value: String
     var transform: String?
@@ -181,7 +182,7 @@ struct SampleIdentificationFileDraft: Codable {
 struct WorkflowFileDraft: Codable {
     var version: Int
     var workflows: [WorkflowEntry]
-    var measurementTagRules: [MapRule]
+    var measurementTagRules: [RulesPanelMapRule]
 
     struct WorkflowEntry: Codable, Identifiable {
         var id: String
@@ -300,14 +301,14 @@ struct MeasuringConditionFileDraft: Codable {
     struct ConditionDefinition: Identifiable, Codable {
         var id: String
         var displayName: String?
-        var standardization: ConditionStandardization
-        var matches: [MapRule]
+        var standardization: RulesPanelConditionStandardization
+        var matches: [RulesPanelMapRule]
 
         private enum CodingKeys: String, CodingKey {
             case id, displayName, label, standardization, matches
         }
 
-        init(id: String, displayName: String?, standardization: ConditionStandardization = ConditionStandardization(), matches: [MapRule]) {
+        init(id: String, displayName: String?, standardization: RulesPanelConditionStandardization = RulesPanelConditionStandardization(), matches: [RulesPanelMapRule]) {
             self.id = id
             self.displayName = displayName
             self.standardization = standardization
@@ -319,9 +320,9 @@ struct MeasuringConditionFileDraft: Codable {
             id = try c.decode(String.self, forKey: .id)
             displayName = try c.decodeIfPresent(String.self, forKey: .displayName)
                 ?? c.decodeIfPresent(String.self, forKey: .label)
-            standardization = try c.decodeIfPresent(ConditionStandardization.self, forKey: .standardization)
-                ?? ConditionStandardization()
-            matches = try c.decodeIfPresent([MapRule].self, forKey: .matches) ?? []
+            standardization = try c.decodeIfPresent(RulesPanelConditionStandardization.self, forKey: .standardization)
+                ?? RulesPanelConditionStandardization()
+            matches = try c.decodeIfPresent([RulesPanelMapRule].self, forKey: .matches) ?? []
         }
 
         func encode(to encoder: Encoder) throws {

@@ -1,4 +1,6 @@
 import Foundation
+import SpinLabCore
+import SpinLabDomain
 
 struct LibraryPreviewParseSnapshot: Sendable {
     let index: LibraryIndex

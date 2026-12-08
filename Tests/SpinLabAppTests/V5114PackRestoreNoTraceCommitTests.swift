@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V5.1.14 Pack Restore No Trace Commit")
 @MainActor

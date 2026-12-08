@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.8 — Adversarial verification that the AHE hit → selection → series identity
 /// path (historically prone to sample/channel cross-contamination) is closed end to end.

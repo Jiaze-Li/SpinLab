@@ -130,7 +130,7 @@ struct V515RulesPanelStoreTests {
 
         var draft = try #require(store.measuringConditionDraft)
         draft.conditionDefinitions.append(.init(id: "field", displayName: "Field",
-                                                matches: [MapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
+                                                matches: [RulesPanelMapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
         store.updateMeasuringCondition(draft)
 
         #expect(store.availableConditionFieldIDs.contains("field"))

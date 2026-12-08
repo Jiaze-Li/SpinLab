@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Task 6 batch 1 (AC1–AC3): standard Dataset selection/read, shared page-independent analysis.
 @Suite("Task 6: standard Dataset analysis (AC1–AC3)")

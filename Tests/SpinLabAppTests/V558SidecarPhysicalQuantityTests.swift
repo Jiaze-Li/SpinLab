@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.8 Phase 3b — connects built-in Sidecar conditions to the PhysicalQuantity domain
 /// registry without redesigning Sidecar storage. See the 2026-08-08 registry audit and Phase 3b

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 final class ArchivedRecordDomainContextAdapter: SpinLabDomainContext {
     private let normalizedValueProvider: @MainActor (String?) -> String?

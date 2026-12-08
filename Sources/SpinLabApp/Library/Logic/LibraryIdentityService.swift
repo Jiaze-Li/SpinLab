@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct LibraryIdentityRecord: Codable, Equatable, Sendable {
     var schemaVersion: Int

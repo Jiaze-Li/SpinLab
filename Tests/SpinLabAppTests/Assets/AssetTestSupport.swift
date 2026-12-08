@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Shared helpers for the asset-storage suites (task 5A). Everything runs in isolated temp libraries.
 enum AssetTestSupport {

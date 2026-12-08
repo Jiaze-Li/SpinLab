@@ -1,5 +1,6 @@
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Test-only helpers for Rules-dependent tests.
 ///

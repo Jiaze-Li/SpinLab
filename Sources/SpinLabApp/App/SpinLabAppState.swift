@@ -2,6 +2,8 @@ import Foundation
 import CryptoKit
 import Observation
 import SwiftUI
+import SpinLabCore
+import SpinLabDomain
 
 @MainActor
 @Observable

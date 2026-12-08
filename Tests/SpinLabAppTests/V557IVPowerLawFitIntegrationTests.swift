@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V5.5.7 IV Power-Law Fit Integration")
 struct V557IVPowerLawFitIntegrationTests {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Deterministic fault injection for `LibraryWriteTransaction.commit()`/`rollback()`.
 /// Wraps the real `FileManager` for every operation except `moveItem`/`removeItem`

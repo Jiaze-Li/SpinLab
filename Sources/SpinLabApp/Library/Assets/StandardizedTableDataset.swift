@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Task 11 P2a — the mapped form of `measurement_table_v1` (codec version 2)
 //

@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V8.1 IV Parser + Channel Mapping")
 struct V81IVParserChannelMappingTests {

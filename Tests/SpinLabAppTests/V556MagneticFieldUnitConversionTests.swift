@@ -1,5 +1,6 @@
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.6 — magnetic-field display unit architecture (H / Hc).
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct WorkbenchAxisMapping: Codable, Hashable, Sendable {
     var xField: String

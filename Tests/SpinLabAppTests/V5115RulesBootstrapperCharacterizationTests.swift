@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @MainActor
 @Suite("V5.1.15 RulesBootstrapper Characterization", .serialized)

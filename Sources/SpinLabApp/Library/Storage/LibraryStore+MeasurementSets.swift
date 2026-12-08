@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 extension LibraryStore {
     // MARK: - Measurement Sets

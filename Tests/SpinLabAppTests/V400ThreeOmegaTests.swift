@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V4.0.0 — 3ω AHE workflow unit tests.
 ///

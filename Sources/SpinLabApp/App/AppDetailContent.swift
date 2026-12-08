@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabCore
 
 /// Top-level Detail-pane routing for the app-wide workspace. Knows nothing
 /// about Inbox/Library/Workbench internals beyond which content to show —

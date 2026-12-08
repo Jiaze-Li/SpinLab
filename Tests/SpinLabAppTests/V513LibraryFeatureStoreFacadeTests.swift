@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 // MARK: - Pure logic tests (no filesystem, no mocks)
 

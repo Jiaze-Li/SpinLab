@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// A Library sync/mutation baseline could not be established completely, or an
 /// index could not be written.

@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// End-to-end regression: a Rules Panel save of Import Filters must change what the SAME
 /// long-lived pipeline lets through Inbox scanning + Pending Import on the very next import.

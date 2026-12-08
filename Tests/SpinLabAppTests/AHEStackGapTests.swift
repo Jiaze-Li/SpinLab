@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// AHE single-tab stack/gap support — AHE joins RT/IV/XYRotation as a CartesianXY
 /// stacked-curve workflow while keeping exactly one tab (no tab picker shown).

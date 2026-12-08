@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 private actor LibraryFeatureStoreIsolation {
     static let shared = LibraryFeatureStoreIsolation()

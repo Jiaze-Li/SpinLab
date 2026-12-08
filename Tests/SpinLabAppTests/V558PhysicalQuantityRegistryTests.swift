@@ -1,10 +1,11 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.8 Phase 3a — PhysicalQuantity domain registry. Locks the Tier-A/Tier-B bridge, the new
 /// typed unit families (Temperature, Current), and that MagneticFieldUnit's move to
-/// Shared/Domain/PhysicalQuantity preserved its exact numeric behavior. See the 2026-08-08 registry
+/// SpinLabDomain/PhysicalQuantity preserved its exact numeric behavior. See the 2026-08-08 registry
 /// audit report for the design this implements.
 @Suite("v5.5.8 - PhysicalQuantity domain registry")
 struct V558PhysicalQuantityRegistryTests {

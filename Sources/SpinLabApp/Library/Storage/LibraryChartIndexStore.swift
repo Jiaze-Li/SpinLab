@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Explicit read status for audit-grade index loads. Unlike the fail-soft and
 /// strict loaders, audit callers must be able to tell "nothing here" apart from

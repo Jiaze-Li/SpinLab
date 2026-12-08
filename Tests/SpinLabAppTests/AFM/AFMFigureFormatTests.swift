@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("AFM paper-figure format")
 struct AFMFigureFormatTests {

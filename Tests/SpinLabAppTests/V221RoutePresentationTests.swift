@@ -1,5 +1,6 @@
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V2.2.1 Route Presentation", .rulesGlobalState)

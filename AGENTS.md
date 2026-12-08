@@ -29,6 +29,7 @@ The directory is the owner: a file belongs to the area whose folder it is in. `s
 
 1. Put the file in the owning area's folder (`UI/`, `State/`, `Logic/`, `Storage/` as the area allows); a file named after a workflow goes under `Workbench/Workflows/<Workflow>/`. A lasting new folder or workflow is added to the rules file in the same PR. Adding or removing an area or changing the layer order needs the `architecture-approved` label, which, like `major-approved`, is added only with Jack's explicit say-so in the current conversation.
 2. Dependencies point downwards (`Shared/Core` → `Shared/Domain`, `Shared/UI` → `Rules` → `Library` → `Inbox` → `Workbench` → `Publish` → `App`). The reverse-dependency baseline `scripts/architecture_baseline.json` and the rules' exceptions only shrink: when the check fails, move the code or invert the dependency, never add an entry. After removing a reverse dependency, run `python3 scripts/check_architecture.py --write-baseline` to drop it.
+   `Shared/Core` and `Shared/Domain` are the SwiftPM modules `Sources/SpinLabCore` and `Sources/SpinLabDomain`, so the compiler also refuses any dependency of theirs on a higher layer. A declaration in them that another module uses is `package`, a struct that another module constructs needs an explicit `package init`, and a file that uses them imports the module (`@testable import` in tests).
 3. The Architecture Guard workflow runs `main`'s copy of the check on every PR and is a required check on `main`; governance (issue #324) must finish by the rules' `governance_deadline` or every PR fails. Install the local pre-commit hook with `./scripts/install_git_hooks.sh`; it runs this check and the Workbench Code Map check on the staged snapshot.
 4. When adding/removing/renaming `Sources/SpinLabApp/Workbench/{Shell,Workflows}/**/*.swift`, update `docs/architecture/workbench/SHELL_BLOCKS.md` under `## Code Map` (one backticked source path and one short stable responsibility per entry) and run `./scripts/verify_architecture_code_coverage.sh`.
 
@@ -87,7 +88,7 @@ After any code change:
 
 This section is the single source of the version rules. Other places (version file comment, Version Guard messages) only point here.
 
-- The app version lives in one place: `Sources/SpinLabApp/App/AppVersion.swift`. `build_desktop_app.sh` reads it; branch names never carry version meaning.
+- The app version lives in one place: `Sources/SpinLabCore/AppVersion.swift`. `build_desktop_app.sh` reads it; branch names never carry version meaning.
 - Bump it on every PR merged into `main`. After merge, CI tags `main` with the same `vX.Y.Z`. Docs/CI-only PRs use the `no-release` label instead of bumping.
 - **Patch and minor are the AI's call; Jack does not decide them.** Patch = fixes only. Minor = a new user-visible capability (reset patch to 0). Mixed PR → highest level, bump once. Ordinary UI changes or new features, however large, only bump the minor digit.
 - **Every bumping PR description must contain one line** `Version: vX.Y.Z - <why this digit moved>`. Version Guard fails without it, and also rejects bumps that do not reset the lower digits.

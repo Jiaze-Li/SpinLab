@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import SpinLabCore
 
 /// Failures of the shared asset store. Every case is fail-closed (K13): none of them is ever
 /// treated as "empty library".

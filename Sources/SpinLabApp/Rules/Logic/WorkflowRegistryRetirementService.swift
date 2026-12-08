@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct WorkflowRegistryRetirementService {
     private let paths: RulesConfigPaths?

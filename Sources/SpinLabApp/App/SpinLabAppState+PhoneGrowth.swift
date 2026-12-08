@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 extension SpinLabAppState {
     /// Nil unless the open Library is V2 and the Rules Book Growth configuration is valid (otherwise

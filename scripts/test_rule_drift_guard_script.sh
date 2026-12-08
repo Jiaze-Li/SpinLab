@@ -10,7 +10,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 REPO="$TMP/repo"
 RUNTIME_DIR="$TMP/private-user-rules-dir"
-mkdir -p "$REPO/scripts" "$REPO/Sources/SpinLabApp/config" "$REPO/Sources/SpinLabApp/Rules/Logic" "$REPO/Sources/SpinLabApp/Rules/UI" "$REPO/Sources/SpinLabApp/Shared/Domain/Routing" "$REPO/Sources/SpinLabApp/Shared/Domain/Capabilities" "$REPO/Tests/SpinLabAppTests" "$REPO/docs" "$RUNTIME_DIR"
+mkdir -p "$REPO/scripts" "$REPO/Sources/SpinLabApp/config" "$REPO/Sources/SpinLabApp/Rules/Logic" "$REPO/Sources/SpinLabApp/Rules/UI" "$REPO/Sources/SpinLabDomain/Routing" "$REPO/Tests/SpinLabAppTests" "$REPO/docs" "$RUNTIME_DIR"
 
 cp "$SRC_SCRIPT" "$REPO/scripts/test_rule_drift_guard.sh"
 chmod +x "$REPO/scripts/test_rule_drift_guard.sh"
@@ -136,17 +136,18 @@ assert_case "selected test change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard
 
 # 6b. Rule schema decoder / RulesPanel store change -> triggers
 git checkout -q -b feat/schema-panel-change "$BASE_SHA"
-echo "// schema" > Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift
+echo "// schema" > Sources/SpinLabDomain/Routing/FilenameRuleSetSchema.swift
 echo "// store" > Sources/SpinLabApp/Rules/UI/RulesManagementStore.swift
-git add Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift Sources/SpinLabApp/Rules/UI/RulesManagementStore.swift
+git add Sources/SpinLabDomain/Routing/FilenameRuleSetSchema.swift Sources/SpinLabApp/Rules/UI/RulesManagementStore.swift
 git commit -q -m "update schema and panel store"
 assert_case "rule schema and panel store change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 
 # 6c. Rule-critical file outside Rules/ (moved by the domain reorganisation) -> triggers
-git checkout -q -b feat/rule-provider-change "$BASE_SHA"
-echo "// provider" > Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift
-git add Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift && git commit -q -m "update rule provider protocol"
+git checkout -q -b feat/rule-ref-change "$BASE_SHA"
+mkdir -p Sources/SpinLabDomain/Sidecar
+echo "// rule ref grammar" > Sources/SpinLabDomain/Sidecar/RuleRef.swift
+git add Sources/SpinLabDomain/Sidecar/RuleRef.swift && git commit -q -m "update rule ref grammar"
 assert_case "rule-critical file outside Rules/ triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 

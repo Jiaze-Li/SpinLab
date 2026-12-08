@@ -1,4 +1,6 @@
 import Foundation
+import SpinLabCore
+import SpinLabDomain
 
 /// Narrow filesystem seam so `LibraryWriteTransaction` can be exercised under
 /// deterministic fault injection (e.g. "second move fails", "rollback delete

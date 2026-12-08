@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Regression coverage for the series-control refresh transaction refactor:
 /// `updateSeriesOrder` / `updateSeriesVisibility` / `updateSeriesLabel` on all

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @MainActor
 @Suite("V2.2.1 Drawer Match Engine", .rulesGlobalState)

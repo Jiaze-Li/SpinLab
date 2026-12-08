@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Resolves workspace workflow IDs from the active Rule Book definitions.
 ///

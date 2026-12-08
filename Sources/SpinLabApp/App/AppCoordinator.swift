@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct WorkbenchRouteResolution {
     var archivedRecordID: UUID

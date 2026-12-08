@@ -70,7 +70,7 @@ struct V515RulesPanelCrossSectionTests {
         // Add a new condition only in the draft (not yet saved to disk)
         var mcDraft = try #require(store.measuringConditionDraft)
         mcDraft.conditionDefinitions.append(.init(id: "field", displayName: "Field",
-                                                  matches: [MapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
+                                                  matches: [RulesPanelMapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
         store.updateMeasuringCondition(mcDraft)
 
         // Workflow references the new "field" condition that exists only in draft

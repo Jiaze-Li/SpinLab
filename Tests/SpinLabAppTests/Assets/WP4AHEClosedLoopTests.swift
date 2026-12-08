@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// WP4 (Task 11 batch B): AHE on standard Datasets — V1/V2 parity, channel isolation, the
 /// `xy_curves_plot_v1` formal Plot lifecycle and its dependency protection. Isolated synthetic Libraries only.

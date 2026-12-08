@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum LibraryArchiveScanError: LocalizedError {
     case createDirectoryFailed(path: String, reason: String)

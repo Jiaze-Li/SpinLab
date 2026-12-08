@@ -1,5 +1,6 @@
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 final class StderrCapture {
     private let pipe = Pipe()

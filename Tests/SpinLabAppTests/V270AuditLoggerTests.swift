@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("V2.7.0 Audit Logger")
 struct V270AuditLoggerTests {

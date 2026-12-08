@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Generic import filtering + pending-import construction for one workflow.
 ///

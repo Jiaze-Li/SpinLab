@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// Task 6 batch 3 (AC4/AC5/AC7 logic): save/replace through the Workbench store, recommendation and
 /// shared selector ranking, Open target semantics, sample deletion with formal Plots.

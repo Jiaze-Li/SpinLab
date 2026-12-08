@@ -1,5 +1,6 @@
 import Foundation
 import Accelerate
+import SpinLabDomain
 
 // MARK: - ThreeOmegaFitUseCase
 //

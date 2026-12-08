@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Pack / Restore through the shared Controls Surface: restored state must come back into the
 /// controls and produce the same plot result as setting it live (spec 06 CS-28, AC6).

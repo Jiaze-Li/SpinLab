@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("Task 11 P1 Parser Fidelity and Diagnostics")
 struct Task11P1ParserFidelityTests {

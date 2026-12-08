@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // INV-8: LibraryFeatureStore all side-effect deps can be injected via init
 // substitute parameters and are actually used (not replaced by default-constructed instances).

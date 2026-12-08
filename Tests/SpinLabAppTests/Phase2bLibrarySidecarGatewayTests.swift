@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 // Phase 2b: Library as the single Sidecar gateway.
 // Covers: bulk-read skip+warning behavior, Search resilience to a corrupt

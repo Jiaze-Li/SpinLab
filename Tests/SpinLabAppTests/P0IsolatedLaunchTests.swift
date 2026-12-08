@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// P0 Library data safety, Phase 2: the isolated launch contract is fail-closed.
 /// All fixtures are synthetic temp directories; nothing here touches real data.

@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// Task 11 P2a AC1–AC3: units and semantics, configurable selection and typed refusals, and the
 /// DAT / LVM / test-only CSV paths up to the same semantic consumer. Synthetic data only.

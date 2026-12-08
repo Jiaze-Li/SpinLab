@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - WP2 — standard table Dataset (`measurement_table_v1`)
 //

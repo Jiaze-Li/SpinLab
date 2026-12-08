@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // INV-6: sidecar contract 三 region round-trip JSON 不丢字段
 // Full encode/decode cycle + v1→v2 migration. Fields verified by consumer region.
