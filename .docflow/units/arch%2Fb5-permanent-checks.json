@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T12:35:35.950Z",
+  "updatedAt": "2026-12-08T12:40:05.235Z",
   "task": {
     "id": "arch/b5-permanent-checks",
     "branch": "arch/b5-permanent-checks",
     "title": "arch/b5-permanent-checks",
     "task": "Development branch: arch/b5-permanent-checks",
     "started": "2026-12-08T20:21:38+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Document why the required-check step needs only read access",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 334,
-      "state": "open",
+      "state": "closed",
       "title": "Add permanent architecture checks (#324 B5)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/334",
-      "merged": false,
-      "updatedAt": "2026-12-08T12:35:24Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T12:39:55Z",
+      "closedAt": "2026-12-08T12:39:55Z",
+      "updatedAt": "2026-12-08T12:39:55Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T12:39:55Z",
+    "outcome": "Merged"
   }
 }
