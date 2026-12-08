@@ -26,6 +26,9 @@ class PlanTests(unittest.TestCase):
     def test_tech_debt_is_exempt(self):
         self.assertEqual(guard.plan("", [issue(12, "tech-debt")]), ([], []))
 
+    def test_architecture_checkup_is_exempt(self):
+        self.assertEqual(guard.plan("", [issue(15, "architecture-checkup")]), ([], []))
+
     def test_roadmap_itself_is_exempt(self):
         self.assertEqual(guard.plan("", [issue(R)]), ([], []))
 

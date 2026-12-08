@@ -12,18 +12,26 @@ Checks every tracked ``*.md`` file:
    and so on) must exist. A shorter source path such as ``Shared/UI/AppWorkspaceShell.swift``
    or a bare ``Foo.swift`` must match the end of some tracked file. Name a
    removed file by its type (``SplitWidthState``) or a permalink instead.
+4. Architecture rules: the "Architecture Rules" table in docs/architecture/INDEX.md
+   (and any "Area Rules" table in an area's INDEX.md) gives every row exactly one
+   status. "Enforced" checks must exist and be run by a CI workflow; "Planned"
+   issues must exist and be open (checked through the GitHub API: required in CI,
+   skipped with a notice when offline); the tables stay within one page.
 
-The rules live in AGENTS.md ("Documentation"). Usage:
+The rules live in AGENTS.md ("Documentation", "Architecture rules"). Usage:
     python3 scripts/check_docs.py [--root DIR]
 Exit status 1 lists every violation.
 """
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Callable
 from urllib.parse import unquote
 
 # Where Markdown may live. Add a pattern here only together with an AGENTS.md
@@ -164,7 +172,147 @@ def check_file(root: Path, rel: str, files: list[str]) -> list[str]:
     return problems
 
 
-def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED) -> list[str]:
+RULES_INDEX = "docs/architecture/INDEX.md"
+RULES_HEADING = "## Architecture Rules"
+AREA_RULES_HEADING = "## Area Rules"
+RULE_COUNT = 7
+MAX_AREA_RULES = 5
+# "One page": all rule rows together, global and per area.
+MAX_RULE_ROWS = 30
+STATUS = re.compile(r"(Enforced|Checkup|Planned #(\d+))\Z")
+TEST_CLASS = re.compile(r"[A-Z]\w*Tests\Z")
+
+# Looks up an issue number and returns "open", "closed", "missing" or "pull request".
+IssueLookup = Callable[[int], str]
+
+
+def section_lines(text: str, heading: str) -> list[str] | None:
+    lines = text.splitlines()
+    if heading not in lines:
+        return None
+    out = []
+    for line in lines[lines.index(heading) + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line)
+    return out
+
+
+def table_rows(lines: list[str]) -> list[list[str]]:
+    rows = [[c.strip() for c in line.strip().strip("|").split("|")]
+            for line in lines if line.strip().startswith("|")]
+    # Drop the header and the separator row.
+    return rows[2:]
+
+
+def check_rule_rows(root: Path, rel: str, rows: list[list[str]], files: list[str],
+                    workflows: str, planned: dict[int, str]) -> list[str]:
+    problems = []
+    for row in rows:
+        if len(row) != 3:
+            problems.append(f"{rel}: rule row needs ID | Status | How it is kept: {' | '.join(row)}")
+            continue
+        rule_id, status, how = row
+        match = STATUS.match(status)
+        if not match:
+            problems.append(f"{rel}: rule {rule_id}: status must be exactly one of "
+                            f"Enforced, Planned #N, Checkup (got {status!r})")
+            continue
+        if not how:
+            problems.append(f"{rel}: rule {rule_id}: say how the rule is kept")
+            continue
+        if match.group(2):
+            planned[int(match.group(2))] = f"{rel}: rule {rule_id}"
+        elif status == "Enforced":
+            checks = BACKTICK.findall(how)
+            if not checks:
+                problems.append(f"{rel}: rule {rule_id}: Enforced names no check in backticks")
+            for check in checks:
+                if check.startswith("scripts/"):
+                    exists = (root / check).is_file()
+                elif TEST_CLASS.match(check):
+                    exists = any(f.startswith("Tests/") and f.endswith("/" + check + ".swift")
+                                 for f in files)
+                else:
+                    problems.append(f"{rel}: rule {rule_id}: {check} is not a script under "
+                                    f"scripts/ or a Swift test class")
+                    continue
+                if not exists:
+                    problems.append(f"{rel}: rule {rule_id}: Enforced check {check} does not exist")
+                elif check not in workflows:
+                    problems.append(f"{rel}: rule {rule_id}: Enforced check {check} is not run "
+                                    f"by any .github/workflows file")
+    return problems
+
+
+def rule_problems(root: Path, files: list[str], issue_state: IssueLookup | None) -> list[str]:
+    index = root / RULES_INDEX
+    if not index.is_file():
+        return [f"{RULES_INDEX}: missing; it holds the architecture rules"]
+    lines = section_lines(index.read_text(encoding="utf-8"), RULES_HEADING)
+    if lines is None:
+        return [f"{RULES_INDEX}: no '{RULES_HEADING}' section"]
+    problems = []
+    numbered = [int(m.group(1)) for m in (re.match(r"(\d+)\. ", l) for l in lines) if m]
+    if numbered != list(range(1, RULE_COUNT + 1)):
+        problems.append(f"{RULES_INDEX}: the rule list must be numbered 1-{RULE_COUNT} "
+                        f"(found {numbered})")
+    workflows = "\n".join((root / f).read_text(encoding="utf-8") for f in files
+                          if f.startswith(".github/workflows/") and f.endswith((".yml", ".yaml")))
+    planned: dict[int, str] = {}
+    rows = table_rows(lines)
+    covered = set()
+    for row in rows:
+        match = re.match(r"(\d+)[a-z]?\Z", row[0])
+        if match and 1 <= int(match.group(1)) <= RULE_COUNT:
+            covered.add(int(match.group(1)))
+        else:
+            problems.append(f"{RULES_INDEX}: row ID {row[0]!r} does not name rule 1-{RULE_COUNT}")
+    for number in sorted(set(range(1, RULE_COUNT + 1)) - covered):
+        problems.append(f"{RULES_INDEX}: rule {number} has no status row")
+    problems.extend(check_rule_rows(root, RULES_INDEX, rows, files, workflows, planned))
+    total = len(rows)
+    for rel in files:
+        if not re.fullmatch(r"docs/architecture/[^/]+/INDEX\.md", rel):
+            continue
+        area = section_lines((root / rel).read_text(encoding="utf-8"), AREA_RULES_HEADING)
+        if area is None:
+            continue
+        area_rows = table_rows(area)
+        total += len(area_rows)
+        if len(area_rows) > MAX_AREA_RULES:
+            problems.append(f"{rel}: {len(area_rows)} area rules; keep at most {MAX_AREA_RULES} "
+                            f"(drop rules that no longer catch anything)")
+        problems.extend(check_rule_rows(root, rel, area_rows, files, workflows, planned))
+    if total > MAX_RULE_ROWS:
+        problems.append(f"architecture rules: {total} rows; keep them to one page "
+                        f"(at most {MAX_RULE_ROWS})")
+    if issue_state is not None:
+        for number, where in sorted(planned.items()):
+            state = issue_state(number)
+            if state != "open":
+                problems.append(f"{where}: Planned issue #{number} is {state}; build the check "
+                                f"and mark the row Enforced, or link an open issue")
+    return problems
+
+
+def github_issue_state(number: int) -> str:
+    """State of issue ``number`` through the GitHub API (``gh``); raises when unreachable."""
+    repo = os.environ.get("GITHUB_REPOSITORY") or os.environ.get("GH_REPO") or "{owner}/{repo}"
+    result = subprocess.run(["gh", "api", f"repos/{repo}/issues/{number}"],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        if "Not Found" in result.stdout + result.stderr:
+            return "missing"
+        raise RuntimeError(result.stderr.strip() or "gh api failed")
+    data = json.loads(result.stdout)
+    if "pull_request" in data:
+        return "pull request"
+    return data["state"]
+
+
+def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED,
+                  issue_state: IssueLookup | None = None) -> list[str]:
     root = root.resolve()
     files = tracked(root)
     problems = []
@@ -176,13 +324,27 @@ def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED) -> list[str]
     for path in sorted(exceptions):
         if not (root / path).exists():
             problems.append(f"{path}: listed in GRANDFATHERED but gone; remove the entry")
+    problems.extend(rule_problems(root, files, issue_state))
     return problems
+
+
+def issue_lookup_for_run() -> IssueLookup | None:
+    """In CI the issue check is required; offline it is skipped with a notice."""
+    try:
+        github_issue_state(1)
+    except (OSError, RuntimeError) as error:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            raise SystemExit(f"Docs guard: cannot reach the GitHub API to check Planned issues: {error}")
+        print("Docs guard: Planned issues NOT checked (GitHub API unreachable); CI checks them.")
+        return None
+    return github_issue_state
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
-    problems = find_problems(parser.parse_args().root.resolve())
+    root = parser.parse_args().root.resolve()
+    problems = find_problems(root, issue_state=issue_lookup_for_run())
     if problems:
         print("\n".join(problems))
         print(f"\nDocs guard: {len(problems)} problem(s).")

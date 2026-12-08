@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check_docs.py"
 _spec = importlib.util.spec_from_file_location("check_docs", SCRIPT)
@@ -11,8 +12,21 @@ check_docs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_docs)
 
 
+RULES_HEAD = (
+    "# Architecture\n\n## Architecture Rules\n\n"
+    + "".join(f"{n}. Rule {n}.\n" for n in range(1, 8))
+    + "\n| ID | Status | How it is kept |\n|---|---|---|\n"
+)
+CHECKUP_ROWS = "".join(f"| {n} | Checkup | Looked at by the checkup |\n" for n in range(2, 8))
+
+
+def rules_index(first_row="| 1 | Enforced | `scripts/check_ui_rules.sh` |", rest=CHECKUP_ROWS):
+    return RULES_HEAD + first_row + "\n" + rest + "\n## Next\n"
+
+
 class CheckDocsTests(unittest.TestCase):
-    def run_guard(self, files: dict[str, str], exceptions: frozenset = frozenset()) -> str:
+    def run_guard(self, files: dict[str, str], exceptions: frozenset = frozenset(),
+                  issues: dict[int, str] | None = None) -> str:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             subprocess.run(["git", "init", "-q", "."], cwd=root, check=True)
@@ -21,6 +35,13 @@ class CheckDocsTests(unittest.TestCase):
                 "Sources/SpinLabApp/Library/LibraryAssetService+SourceIngest.swift": "",
                 "scripts/check_ui_rules.sh": "",
                 "specs/01_PRODUCT_RULES.md": "# Rules\n",
+                "Tests/SpinLabAppTests/ControlsSurfaceLayoutTests.swift": "",
+                "scripts/check_unused.sh": "",
+                ".github/workflows/guard.yml": (
+                    "run: ./scripts/check_ui_rules.sh\n"
+                    "run: swift test --filter ControlsSurfaceLayoutTests\n"
+                ),
+                "docs/architecture/INDEX.md": rules_index(),
             }
             base.update(files)
             for rel, text in base.items():
@@ -28,13 +49,17 @@ class CheckDocsTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
-            return "\n".join(check_docs.find_problems(root, set(exceptions)))
+            lookup = None if issues is None else (lambda n: issues.get(n, "missing"))
+            return "\n".join(check_docs.find_problems(root, set(exceptions), lookup))
 
     def assertPasses(self, files):
         self.assertEqual(self.run_guard(files), "")
 
-    def assertFailsWith(self, files, message, exceptions=frozenset()):
-        self.assertIn(message, self.run_guard(files, exceptions))
+    def assertFailsWith(self, files, message, exceptions=frozenset(), issues=None):
+        self.assertIn(message, self.run_guard(files, exceptions, issues))
+
+    def index(self, first_row, rest=CHECKUP_ROWS):
+        return {"docs/architecture/INDEX.md": rules_index(first_row, rest)}
 
     def test_valid_docs_pass(self):
         self.assertPasses({
@@ -91,6 +116,70 @@ class CheckDocsTests(unittest.TestCase):
         listed = "docs/architecture/workbench/OLD_AUDIT.md"
         self.assertEqual(self.run_guard({listed: "old\n"}, frozenset({listed})), "")
         self.assertFailsWith({}, "listed in GRANDFATHERED but gone", frozenset({listed}))
+
+    def test_rules_with_real_checks_and_open_issue_pass(self):
+        files = self.index("| 1a | Enforced | `scripts/check_ui_rules.sh`, `ControlsSurfaceLayoutTests` |\n"
+                           "| 1b | Planned #12 | Done when it runs in CI |")
+        self.assertEqual(self.run_guard(files, issues={12: "open"}), "")
+
+    def test_enforced_check_that_does_not_exist_fails(self):
+        self.assertFailsWith(self.index("| 1 | Enforced | `scripts/check_gone.sh` |"),
+                             "Enforced check scripts/check_gone.sh does not exist")
+        self.assertFailsWith(self.index("| 1 | Enforced | `GoneLayoutTests` |"),
+                             "Enforced check GoneLayoutTests does not exist")
+
+    def test_enforced_check_not_run_by_ci_fails(self):
+        self.assertFailsWith(self.index("| 1 | Enforced | `scripts/check_unused.sh` |"),
+                             "Enforced check scripts/check_unused.sh is not run by any .github/workflows file")
+
+    def test_enforced_without_named_check_fails(self):
+        self.assertFailsWith(self.index("| 1 | Enforced | the UI rules script |"),
+                             "Enforced names no check in backticks")
+        self.assertFailsWith(self.index("| 1 | Enforced | `LibrarySampleEditService` |"),
+                             "is not a script under scripts/ or a Swift test class")
+
+    def test_planned_issue_closed_or_missing_fails(self):
+        files = self.index("| 1 | Planned #12 | Done when it runs in CI |")
+        self.assertFailsWith(files, "Planned issue #12 is closed", issues={12: "closed"})
+        self.assertFailsWith(files, "Planned issue #12 is missing", issues={})
+        self.assertFailsWith(files, "Planned issue #12 is pull request", issues={12: "pull request"})
+
+    def test_status_must_be_exactly_one(self):
+        self.assertFailsWith(self.index("| 1 | Enforced, Planned #12 | `scripts/check_ui_rules.sh` |"),
+                             "status must be exactly one of")
+        self.assertFailsWith(self.index("| 1 |  | `scripts/check_ui_rules.sh` |"),
+                             "status must be exactly one of")
+        self.assertFailsWith(self.index("| 1 | Checkup |  |"), "say how the rule is kept")
+
+    def test_every_rule_needs_a_row_and_the_list_has_seven(self):
+        self.assertFailsWith(self.index("| 1 | Checkup | x |", CHECKUP_ROWS.replace("| 5 |", "| 9 |")),
+                             "rule 5 has no status row")
+        self.assertFailsWith(self.index("| 1 | Checkup | x |", CHECKUP_ROWS.replace("| 5 |", "| 9 |")),
+                             "row ID '9' does not name rule 1-7")
+        broken = {"docs/architecture/INDEX.md": rules_index().replace("7. Rule 7.\n", "")}
+        self.assertFailsWith(broken, "the rule list must be numbered 1-7")
+        self.assertFailsWith({"docs/architecture/INDEX.md": "# Architecture\n"},
+                             "no '## Architecture Rules' section")
+
+    def test_area_rules_are_checked_and_capped(self):
+        area = "## Area Rules\n\n| ID | Status | How it is kept |\n|---|---|---|\n"
+        self.assertFailsWith({"docs/architecture/inbox/INDEX.md": area + "| I1 | Enforced | `scripts/gone.sh` |\n"},
+                             "docs/architecture/inbox/INDEX.md: rule I1: Enforced check scripts/gone.sh does not exist")
+        six = "".join(f"| I{n} | Checkup | x |\n" for n in range(6))
+        self.assertFailsWith({"docs/architecture/inbox/INDEX.md": area + six}, "6 area rules; keep at most 5")
+
+    def test_rules_stay_on_one_page(self):
+        many = "".join(f"| 1{chr(97 + n)} | Checkup | x |\n" for n in range(25))
+        self.assertFailsWith(self.index("| 1 | Checkup | x |", CHECKUP_ROWS + many),
+                             "rows; keep them to one page")
+
+    def test_unreachable_github_fails_in_ci_and_is_skipped_offline(self):
+        down = mock.patch.object(check_docs, "github_issue_state", side_effect=RuntimeError("offline"))
+        with down, mock.patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}):
+            with self.assertRaises(SystemExit):
+                check_docs.issue_lookup_for_run()
+        with down, mock.patch.dict("os.environ", {"GITHUB_ACTIONS": ""}):
+            self.assertIsNone(check_docs.issue_lookup_for_run())
 
     def test_current_repository_passes(self):
         root = SCRIPT.parents[1]

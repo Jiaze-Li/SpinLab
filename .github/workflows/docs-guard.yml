@@ -6,6 +6,10 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+  issues: read
+
 jobs:
   guard:
     name: Check docs locations, links and code paths
@@ -14,8 +18,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      # Also checks that every "Planned" architecture rule links an open issue (GitHub API).
       - name: Run docs guard
         run: python3 scripts/check_docs.py
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Test docs guard
         run: python3 -m unittest scripts/tests/test_check_docs.py
