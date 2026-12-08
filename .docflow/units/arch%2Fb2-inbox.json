@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T08:16:14.885Z",
+  "updatedAt": "2026-12-08T08:25:38.814Z",
   "task": {
     "id": "arch/b2-inbox",
     "branch": "arch/b2-inbox",
     "title": "arch/b2-inbox",
     "task": "Development branch: arch/b2-inbox",
     "started": "2026-12-08T16:14:50+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Move Inbox code into the Inbox domain directory (B2)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 329,
-      "state": "open",
+      "state": "closed",
       "title": "Move Inbox code into the Inbox domain directory (B2)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/329",
-      "merged": false,
-      "updatedAt": "2026-12-08T08:16:00Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T08:25:29Z",
+      "closedAt": "2026-12-08T08:25:29Z",
+      "updatedAt": "2026-12-08T08:25:29Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T08:25:29Z",
+    "outcome": "Merged"
   }
 }
