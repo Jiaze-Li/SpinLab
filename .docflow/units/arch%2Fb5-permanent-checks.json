@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T12:21:55.893Z",
+  "updatedAt": "2026-12-08T12:26:21.572Z",
   "task": {
     "id": "arch/b5-permanent-checks",
     "branch": "arch/b5-permanent-checks",
@@ -8,15 +8,26 @@
     "task": "Development branch: arch/b5-permanent-checks",
     "started": "2026-12-08T20:21:38+08:00",
     "status": "In progress",
-    "current": "Open the B5 pull request for permanent architecture checks",
+    "current": "Add permanent architecture checks: placement, dependency direction and governance deadline",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-08T20:26:00+08:00",
+        "text": "Open the B5 pull request for permanent architecture checks"
+      }
+    ],
     "commits": [
       {
         "sha": "8e45dfff977ef5a14b1807e19532afc6782c8a8c",
         "branch": "arch/b5-permanent-checks",
         "timestamp": "2026-12-08T20:21:38+08:00",
         "message": "Open the B5 pull request for permanent architecture checks"
+      },
+      {
+        "sha": "89868851fa0ca02edd5a0b7cb4416327bb0cc560",
+        "branch": "arch/b5-permanent-checks",
+        "timestamp": "2026-12-08T20:26:00+08:00",
+        "message": "Add permanent architecture checks: placement, dependency direction and governance deadline"
       }
     ],
     "pr": {
