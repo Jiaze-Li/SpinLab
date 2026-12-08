@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:35:02.185Z",
+  "updatedAt": "2026-12-08T02:35:36.898Z",
   "task": {
     "id": "design/user-tasks-and-ui-flow",
     "branch": "design/user-tasks-and-ui-flow",
@@ -19,7 +19,14 @@
         "message": "Open draft PR for user tasks and UI flow"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 314,
+      "state": "open",
+      "title": "design: user task flows and UI design process for agents",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/314",
+      "merged": false,
+      "updatedAt": "2026-12-08T02:35:16Z"
+    },
     "completed": null,
     "outcome": null
   }
