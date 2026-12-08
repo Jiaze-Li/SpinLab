@@ -1,5 +1,6 @@
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 final class MeasurementsSortOrderTests: XCTestCase {
 

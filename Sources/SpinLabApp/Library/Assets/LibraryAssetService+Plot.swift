@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 // MARK: - Formal Live Plot assets (Task 6 design §2.6-D)
 //

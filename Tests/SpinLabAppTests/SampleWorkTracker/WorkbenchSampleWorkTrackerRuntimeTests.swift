@@ -1,5 +1,7 @@
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 private actor CallCounter {
     private(set) var count = 0

@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 @Suite("V3.4.1 Manual Override Capture")
 struct V341ManualOverrideCaptureTests {

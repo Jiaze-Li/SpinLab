@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V7.4.0 Analysis Overlay — Baseline (Gate 7.4 Step 1)
 ///

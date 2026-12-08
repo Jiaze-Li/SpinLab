@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import SpinLabCore
+import SpinLabDomain
 
 /// Library route identity. Management and Search have their own Primary/Detail
 /// pages; Sample Workspace still presents through the legacy Library page

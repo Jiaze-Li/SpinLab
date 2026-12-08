@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v8.5A Pack Persistence Gap — AHE and XYRotation PlotControl fields
 ///

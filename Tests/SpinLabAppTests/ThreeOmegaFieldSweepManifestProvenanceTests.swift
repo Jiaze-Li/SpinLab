@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 @Suite("3ω Field-Sweep Manifest Provenance", .serialized)
 struct ThreeOmegaFieldSweepManifestProvenanceTests {

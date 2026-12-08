@@ -1,5 +1,6 @@
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("ThreeOmegaWorkspaceStore — RAHE method tab coverage")
 @MainActor

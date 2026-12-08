@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V5.1.16 Recompute Banner False Positive", .rulesGlobalState)

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// PR 1 / Phase 2 — Explicit Library routes and the unified
 /// Request → Guard → Defer/Commit navigation transaction.

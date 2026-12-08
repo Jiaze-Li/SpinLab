@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Stage 2A-1: manifestPayload must be the raw/scientific payload.
 ///

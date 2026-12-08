@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("XY Rotation Sidecar Shift → φ Offset", .serialized)
 struct XYRotationSidecarShiftPhiOffsetTests {

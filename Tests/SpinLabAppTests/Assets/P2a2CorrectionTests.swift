@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// Task 11 P2a-2 AC1–AC5: formal correction of a table Dataset, replay and recovery, dependents,
 /// retries of older tasks, reuse of a stored file, and the isolated-launch-only enablement.

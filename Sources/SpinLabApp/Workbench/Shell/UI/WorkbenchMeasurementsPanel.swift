@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 struct WorkbenchMeasurementsPanel: View {
     let runtime: WorkbenchSampleWorkTrackerRuntime

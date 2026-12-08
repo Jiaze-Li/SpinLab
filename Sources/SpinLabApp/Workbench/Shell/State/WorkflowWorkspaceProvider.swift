@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 // MARK: - ActiveChartProviding
 //

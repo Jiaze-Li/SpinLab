@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// How the user wants to save the current AFM analysis as a formal Plot.
 enum FormalPlotSaveMode: Equatable, Sendable {

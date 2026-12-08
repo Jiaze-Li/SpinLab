@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("Phone Ops Unified Write-Back & Fault Injection", .serialized, .isolatedWriteLease, .rulesGlobalState)
 struct PhoneOpsUnifiedWritebackTests {

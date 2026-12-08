@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.7 — AHE series metadata now flows through the shared
 /// `WorkbenchSeriesMetadataBuilder` (same path as RT/IV/XY Rotation/3ω) instead of a

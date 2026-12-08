@@ -15,7 +15,7 @@ cd "$repo_root"
 inputs=(
   Package.swift
   Package.resolved
-  Sources/SpinLabApp
+  Sources
   Resources/AppIcon.icns
   Resources/WebLibraryTemplate
   scripts/build_desktop_app.sh
@@ -120,7 +120,7 @@ guard_install() {
   fi
 
   installed="$(plist_value "$app" CFBundleShortVersionString)"
-  mine="$(sed -n 's/^[[:space:]]*static let library = "\([^"]*\)".*/\1/p' Sources/SpinLabApp/App/AppVersion.swift | head -n 1)"
+  mine="$(sed -n 's/^[[:space:]]*\(package[[:space:]]\{1,\}\)\{0,1\}static let library = "\([^"]*\)".*/\2/p' Sources/SpinLabCore/AppVersion.swift | head -n 1)"
   [[ -n "$installed" && -n "$mine" ]] || refuse "its version or this checkout's version cannot be read"
   local installed_major="${installed#v}" my_major="${mine#v}"
   if (( ${installed_major%%.*} > ${my_major%%.*} )); then

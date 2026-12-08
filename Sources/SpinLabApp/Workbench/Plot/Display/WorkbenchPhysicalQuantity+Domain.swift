@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Bridges Tier-A `WorkbenchPhysicalQuantity` cases (primitive physical quantities) to the
 /// shared Domain `PhysicalQuantityID` (2026-08-08 registry migration, Phase 3a). Lives in

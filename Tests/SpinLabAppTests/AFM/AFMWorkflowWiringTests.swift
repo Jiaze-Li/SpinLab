@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("AFM workflow wiring (Phase 4A)")
 struct AFMWorkflowWiringTests {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 final class V531SeriesRenderModePersistenceTests: XCTestCase {

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 final class LibraryLogger {
     private let fileManager = FileManager.default

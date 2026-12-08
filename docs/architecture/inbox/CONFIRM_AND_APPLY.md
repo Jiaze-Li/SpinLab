@@ -106,8 +106,8 @@ The right column is no longer blank/reserved — it is actively used for inspect
 - `Sources/SpinLabApp/Inbox/UI/InboxInspectorPanel.swift` — right-column inspector/output panel
 - `Sources/SpinLabApp/Inbox/UI/InboxSelectionWorkbenchPanel.swift` — route edit panel for selected pending item
 - `Sources/SpinLabApp/Inbox/UI/InboxProgressOverlays.swift` — progress overlay during apply operations
-- `Sources/SpinLabApp/Shared/Core/AuditEvent.swift` — domain model for an auditable archive operation event
-- `Sources/SpinLabApp/Shared/Core/AuditLogger.swift` — append-only audit log writer for Library archive operations
+- `Sources/SpinLabCore/AuditEvent.swift` — domain model for an auditable archive operation event
+- `Sources/SpinLabCore/AuditLogger.swift` — append-only audit log writer for Library archive operations
 - `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — guards against duplicate file imports by tracking known content hashes
 - `Sources/SpinLabApp/Inbox/State/PendingCleanupService.swift` — removes temp files for cancelled or expired pending import items
-- `Sources/SpinLabApp/Shared/Core/ServiceOutcome.swift` — result type for service operations (success/skip/failure with reason)
+- `Sources/SpinLabCore/ServiceOutcome.swift` — result type for service operations (success/skip/failure with reason)

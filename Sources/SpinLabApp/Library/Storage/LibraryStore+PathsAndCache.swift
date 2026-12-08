@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 extension LibraryStore {
     func resolveLayout(at rootURL: URL) -> LibraryLayoutResolution {

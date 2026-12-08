@@ -125,7 +125,7 @@ struct MeasuringConditionSection: View {
 
     // MARK: - Bindings
 
-    private func rulesBinding(condIdx: Int) -> Binding<[MapRule]> {
+    private func rulesBinding(condIdx: Int) -> Binding<[RulesPanelMapRule]> {
         Binding(
             get: {
                 guard let d = draft, d.conditionDefinitions.indices.contains(condIdx) else { return [] }

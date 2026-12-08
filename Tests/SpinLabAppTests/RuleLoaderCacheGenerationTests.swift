@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Deterministic regression tests for the loadCached/configure interleaving: a load that
 /// started before a Rule Book switch must not publish its (stale) result into the cache.

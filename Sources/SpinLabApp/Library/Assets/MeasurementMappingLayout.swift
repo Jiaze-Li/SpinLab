@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Task 11 P2b A0 — one level of shared instrument layout (design-11-p2 §0.3)
 //

@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // PR #148 corrective pass round 3: after the shared ZurichLVMLoader began preserving
 // malformed rows as NaN instead of dropping them, ThreeOmegaLVMParser/XYRotationLVMParser's

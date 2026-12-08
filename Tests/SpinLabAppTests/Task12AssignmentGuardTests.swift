@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Task 12: the confirmation-time guard on `LibraryResultService.setValue` and target resolution.
 /// Extends `LibraryWriteLeaseTests` so these tests share its serialisation of the process-wide lease.

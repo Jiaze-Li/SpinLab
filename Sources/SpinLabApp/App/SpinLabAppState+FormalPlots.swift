@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SpinLabDomain
 
 /// Formal Plot access for the Library and the Workbench: summaries, Open, permanent delete, PDF export.
 /// All reads go through `LibraryAssetService`; nothing here reads SQLite or storage files itself.

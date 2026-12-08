@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import SpinLabCore
+import SpinLabDomain
 
 /// In-memory vault for saved analysis packs, with optional disk persistence.
 /// Owned by WorkbenchFeatureStore.

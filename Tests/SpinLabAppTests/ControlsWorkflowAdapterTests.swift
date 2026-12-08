@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Behaviour of the workflow adapters behind the shared Controls Surface (spec 06 CS-28):
 /// what each Common/Plot control writes into the real store and whether it schedules an

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Task 11 P2a — deterministic Selector and one-pass Standardizer (design-11-p2 §3.2)
 //

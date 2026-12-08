@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V5.1.4 InboxFeatureStore")

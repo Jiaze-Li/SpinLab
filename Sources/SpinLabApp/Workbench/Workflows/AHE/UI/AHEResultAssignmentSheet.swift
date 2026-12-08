@@ -1,4 +1,6 @@
 import SwiftUI
+import SpinLabCore
+import SpinLabDomain
 
 /// Confirmation panel for assigning one AHE metric of one Sample to an existing Result Definition
 /// (Task 12). Source Sample is read-only; Definition and (when a correction exists) the value are chosen

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct SidecarCompositionBase {
     var workflow: String

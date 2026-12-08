@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// A standard Dataset an AHE run actually read: what a later formal Plot and Result assignment bind to.
 struct AHEResolvedInput: Equatable, Sendable {

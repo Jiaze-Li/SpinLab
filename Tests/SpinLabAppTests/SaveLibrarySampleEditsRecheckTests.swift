@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("Save sample edits re-checks the version before writing")
 struct SaveLibrarySampleEditsRecheckTests {

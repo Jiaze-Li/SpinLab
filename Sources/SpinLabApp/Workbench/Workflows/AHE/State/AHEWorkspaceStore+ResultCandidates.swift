@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// The two AHE metrics that can be offered for Sample Result assignment.
 enum AHEResultMetric: String, CaseIterable, Sendable {

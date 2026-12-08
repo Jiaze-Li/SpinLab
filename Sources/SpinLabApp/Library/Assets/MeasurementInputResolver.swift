@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - WP3 — the single read seam for Workbench inputs (design-11-wp1-source-ingest §3.4)
 //

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - WP2 — standardization adapters for the table loaders, and the container registry
 //

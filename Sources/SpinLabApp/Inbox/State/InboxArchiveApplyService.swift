@@ -1,4 +1,6 @@
 import Foundation
+import SpinLabCore
+import SpinLabDomain
 
 /// Handed to the automatic-plot runner once an ingest has committed. Carries the *persisted* intent,
 /// so a replay of an old ingest cannot be turned into a new task by a later preset.

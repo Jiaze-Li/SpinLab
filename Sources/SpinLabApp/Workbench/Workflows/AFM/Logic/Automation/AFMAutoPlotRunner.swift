@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabCore
 
 /// What the user can see about one automatic attempt.
 struct AutoPlotReport: Identifiable, Equatable, Sendable {

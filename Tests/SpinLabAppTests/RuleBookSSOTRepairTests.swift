@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Regression coverage for the Rule Book SSOT repair task: the configured Rule Book must be the
 /// sole runtime source of truth for user-configurable rule data, with no silent production

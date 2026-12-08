@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 // Regression coverage for the RulesManagementStore.persist -> SpinLabAppState.refreshAfterRulesBookChange
 // chain: a single Rules save must not require a second disk reload of the canonical RuleLoader for

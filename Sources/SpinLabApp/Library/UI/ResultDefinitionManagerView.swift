@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabCore
 
 /// Library Result Manager, shown inside the Library Overview: create, view and edit Result Definitions
 /// (name, unit, optional qualifier).

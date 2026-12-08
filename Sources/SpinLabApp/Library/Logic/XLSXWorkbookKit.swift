@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SpinLabCore
 
 /// Shared low-level OOXML (.xlsx) working-copy primitives, used by both
 /// `LibraryXLSXSyncService` (Sample-edit → existing Registry row) and

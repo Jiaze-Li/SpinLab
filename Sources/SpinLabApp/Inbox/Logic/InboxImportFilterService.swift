@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct ImportedMeasurementFile {
     let fileName: String

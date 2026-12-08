@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Distinguishes why a sidecar failed to load, so callers can react differently
 /// to a malformed file versus one written by an older/incompatible schema.

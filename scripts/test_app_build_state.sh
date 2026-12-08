@@ -28,10 +28,10 @@ git init -q --bare -b main "$TMP/origin.git"
 git clone -q "$TMP/origin.git" "$TMP/repo" 2>/dev/null
 cd "$TMP/repo"
 git checkout -q -b main 2>/dev/null
-mkdir -p Sources/SpinLabApp/App Sources/SpinLabApp/config Resources/WebLibraryTemplate \
+mkdir -p Sources/SpinLabCore Sources/SpinLabApp/config Resources/WebLibraryTemplate \
   scripts/tests scripts/web_library_export docs Tests
 cp "$ROOT"/scripts/{app_build_state,build_desktop_app,check_required_actions}.sh scripts/
-setv() { printf 'enum AppVersion {\n    static let library = "v%s"\n}\n' "$1" > Sources/SpinLabApp/App/AppVersion.swift; }
+setv() { printf 'package enum AppVersion {\n    package static let library = "v%s"\n}\n' "$1" > Sources/SpinLabCore/AppVersion.swift; }
 setv 6.1.0
 echo 'package' > Package.swift
 echo icon > Resources/AppIcon.icns

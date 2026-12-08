@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // MARK: - Fakes
 

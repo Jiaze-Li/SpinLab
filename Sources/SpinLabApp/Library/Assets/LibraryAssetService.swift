@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SpinLabCore
 
 /// Workflow-neutral owner of Source / Dataset assets in a Storage v2 library: identity, sample
 /// links, payload registration, revisions, reference-safe deletion and crash recovery.

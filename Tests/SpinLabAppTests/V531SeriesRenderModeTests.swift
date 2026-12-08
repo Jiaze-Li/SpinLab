@@ -1,5 +1,6 @@
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Tests for the isScatter → SeriesRenderMode Codable migration
 /// and ChartStyle parsing from styleParams.

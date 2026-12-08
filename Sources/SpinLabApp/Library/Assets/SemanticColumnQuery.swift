@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Task 11 P2a — source-independent semantic column lookup (design-11-p2 §4.2)
 //

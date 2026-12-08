@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 enum WorkbenchDisplayContext: Hashable, Sendable {
     case plotAxis

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // TestRecord architecture Phase 1: SpinLabFileSidecar.sampleKey write path + backward compat.
 // Covers regression cases A, B, F from the Phase 1 implementation spec.

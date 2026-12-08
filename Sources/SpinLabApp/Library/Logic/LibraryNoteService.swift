@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SpinLabCore
 
 enum LibraryNoteError: LocalizedError, Equatable {
     case sampleUnreadable(String)

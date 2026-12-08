@@ -6,15 +6,18 @@
 #   PR_BODY    pull request description
 set -euo pipefail
 BASE_REF="${1:?usage: check_version_bump.sh <base-ref>}"
-FILE="Sources/SpinLabApp/App/AppVersion.swift"
+FILE="Sources/SpinLabCore/AppVersion.swift"
 RULES="AGENTS.md section 'Versioning'"
 LABELS="${PR_LABELS:-}"
 BODY="${PR_BODY:-}"
 
-extract() { sed -n 's/^[[:space:]]*static let library = "v\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' | head -n 1; }
+extract() { sed -n 's/^[[:space:]]*\(package[[:space:]]\{1,\}\)\{0,1\}static let library = "v\([0-9]*\.[0-9]*\.[0-9]*\)".*/\2/p' | head -n 1; }
 
 NEW="$(extract < "$FILE")"
-OLD="$(git show "${BASE_REF}:${FILE}" | extract)"
+# The base may keep the version file elsewhere (it moved once); find it by name there.
+BASE_FILE="$(git ls-tree -r --name-only "$BASE_REF" -- Sources | grep '/AppVersion\.swift$' || true)"
+[[ "$(printf '%s' "$BASE_FILE" | grep -c .)" == 1 ]] || { echo "Expected one AppVersion.swift on ${BASE_REF}, found: ${BASE_FILE:-none}"; exit 2; }
+OLD="$(git show "${BASE_REF}:${BASE_FILE}" | extract)"
 [[ -n "$NEW" && -n "$OLD" ]] || { echo "Could not read version (new='$NEW' old='$OLD')"; exit 2; }
 
 has_label() { printf '%s\n' "$LABELS" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -Fxq "$1"; }

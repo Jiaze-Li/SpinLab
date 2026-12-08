@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Gives every test case of a tagged suite its own `LibraryWriteLease.shared`.
 ///

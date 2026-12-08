@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// File encoding of a formal XY-curves Live Plot (`xy_curves_plot_v1`; AHE and RT).
 ///

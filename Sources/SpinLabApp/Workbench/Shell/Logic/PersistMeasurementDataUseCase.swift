@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Outcome of a single render-and-persist cycle.
 ///

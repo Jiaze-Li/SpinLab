@@ -1,4 +1,6 @@
 import Foundation
+import SpinLabCore
+import SpinLabDomain
 
 struct SidecarRecord: Sendable {
     let sidecar: SpinLabFileSidecar

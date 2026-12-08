@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabCore
 
 /// Management's right column. Defaults to a light Library Overview built only
 /// from state the management page already shows; switches to the existing

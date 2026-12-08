@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("Title visibility UI interactions (Gate showTitle Phase 3)")
 struct V569TitleVisibilityUIInteractionTests {

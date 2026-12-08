@@ -1,4 +1,6 @@
 import Foundation
+import SpinLabCore
+import SpinLabDomain
 
 struct LibrarySidecarService {
     let libraryStore: LibraryStore

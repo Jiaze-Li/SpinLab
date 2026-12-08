@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabDomain
 
 // MARK: - Pack types (Phase 4D)
 

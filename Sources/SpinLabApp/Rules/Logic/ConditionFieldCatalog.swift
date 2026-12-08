@@ -1,10 +1,11 @@
 import Foundation
+import SpinLabDomain
 
 struct ConditionFieldCatalog {
-    static let temperatureID = "temperature"
-    static let currentID = "current"
-    static let fieldID = "field"
-    static let deviceID = "device"
+    static let temperatureID = BuiltInConditionID.temperature
+    static let currentID = BuiltInConditionID.current
+    static let fieldID = BuiltInConditionID.field
+    static let deviceID = BuiltInConditionID.device
 
     static let builtInConditionIDs: Set<String> = [
         temperatureID,

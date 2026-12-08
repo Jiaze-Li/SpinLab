@@ -2,6 +2,7 @@ import Foundation
 import os
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @MainActor
 @Suite("Publish feature store and orchestration", .serialized, .rulesGlobalState)

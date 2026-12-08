@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// The Workbench remembers each multi-tab workflow's active tab across a restart. Every case
 /// drives the production path: capture through `InteractionSnapshotCoordinator`, the debounced

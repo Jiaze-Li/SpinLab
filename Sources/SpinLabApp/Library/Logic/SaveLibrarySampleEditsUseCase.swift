@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct SaveLibrarySampleEditsUseCase {
     enum RegistrySyncIssue {

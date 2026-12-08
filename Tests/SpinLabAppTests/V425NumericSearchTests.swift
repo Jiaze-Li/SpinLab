@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V4.2.5 Numeric Search")
 struct V425NumericSearchTests {

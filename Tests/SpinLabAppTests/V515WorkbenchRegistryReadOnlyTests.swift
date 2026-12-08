@@ -89,7 +89,7 @@ struct V515WorkbenchRegistryReadOnlyTests {
     @Test("WorkflowFileDraft decodes match rules and measurementTagRules without scope field")
     func decodesMatchRulesWithoutScope() throws {
         // Regression: scope was decoded as required; real workflow.json never wrote it.
-        // Both WorkflowMatchSpec and MapRule.MatchSpec must tolerate a missing scope key.
+        // Both WorkflowMatchSpec and RulesPanelMapRule.MatchSpec must tolerate a missing scope key.
         let json = """
         {
           "version": 2,

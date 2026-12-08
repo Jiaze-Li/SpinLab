@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabCore
 
 enum RulesBookState: Equatable {
     case notConfigured

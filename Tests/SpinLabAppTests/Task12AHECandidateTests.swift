@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Task 12: unit reconciliation and the AHE candidate verdicts (pure, no Library, no lease).
 @Suite("Task 12 AHE Sample Result candidates")

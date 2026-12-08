@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 @MainActor
 extension ThreeOmegaWorkspaceStore {

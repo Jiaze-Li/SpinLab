@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabDomain
 
 /// Common runtime that owns session-level overlay display and control state.
 ///

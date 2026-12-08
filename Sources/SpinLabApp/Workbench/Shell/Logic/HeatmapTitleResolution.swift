@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Title semantics of the heatmap workflows (spec 06 CS-9a), built on the one shared template
 /// resolver: manual Plot title > Title Template result > source default title.

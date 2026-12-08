@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V5.3.7 3ω SearchSnapshot Consumption — Phase 5A-3.5
 ///

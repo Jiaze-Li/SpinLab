@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V4.1.3 — 3ω field-sweep physics extraction and ingestion pipeline.
 ///

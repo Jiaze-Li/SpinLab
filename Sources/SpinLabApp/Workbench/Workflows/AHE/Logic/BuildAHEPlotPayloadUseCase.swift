@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct AHEPlotPayloads: Sendable {
     let manifestPayload: WorkbenchPlotPayload

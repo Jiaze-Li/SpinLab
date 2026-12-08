@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 private struct WorkbenchVaultRow<Store: WorkbenchWorkspaceProviding>: View {
     @Environment(SpinLabAppState.self) private var appState

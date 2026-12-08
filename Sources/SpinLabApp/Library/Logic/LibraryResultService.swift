@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Library-level Result slot. Meaning is entirely user-defined; the software never interprets
 /// `qualifier` (e.g. "300 K", "30° device") as a verified measurement condition.

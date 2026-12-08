@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabCore
 
 @main
 struct SpinLabApp: App {

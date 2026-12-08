@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Read surface for workflow-selected hits.
 struct WorkbenchSelectedHitsSnapshot: Sendable {

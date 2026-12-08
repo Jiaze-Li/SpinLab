@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Gate 7.10 — Plot Controls controls-first migration and regression guards.
 ///

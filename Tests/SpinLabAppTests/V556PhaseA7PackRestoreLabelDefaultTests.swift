@@ -1,5 +1,6 @@
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Phase 7A diagnosis: proves that restoring an old pack (no stored label override)
 /// renders the current vocabulary default, and that a pack carrying an explicit

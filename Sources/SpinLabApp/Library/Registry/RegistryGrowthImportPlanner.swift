@@ -1,5 +1,6 @@
 import CoreXLSX
 import Foundation
+import SpinLabCore
 
 /// Builds a `RegistryGrowthImportPlan` by comparing Obsidian-observed
 /// growth batches (`ObsidianVaultIndex`) against the Registry's *current

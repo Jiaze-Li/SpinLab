@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 extension LibraryFeatureStore {
     // MARK: - Sample Edit Operations

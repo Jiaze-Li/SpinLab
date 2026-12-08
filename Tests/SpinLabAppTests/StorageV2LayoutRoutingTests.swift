@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 @Suite("Storage v2 Layout Routing & Write Protection (Task 10A)")
 struct StorageV2LayoutRoutingTests {

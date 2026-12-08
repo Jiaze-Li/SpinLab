@@ -79,7 +79,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift`
   - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSearchSnapshot.swift`
   - `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`
-  - `Sources/SpinLabApp/Shared/Domain/WorkflowSearchModels.swift`
+  - `Sources/SpinLabDomain/WorkflowSearchModels.swift`
   - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`
   - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift`
   - workflow-local mirror fields in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore.swift`
@@ -211,7 +211,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Exit condition: pack load/save orchestration, `activePackID`, vault access, and every restore write are centralized behind the explicit restore contract, while workflow Assemblies provide only workflow-specific pack config/result semantics and restore metadata.
 - Current implementation files:
   - `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift`
-  - `Sources/SpinLabApp/Shared/Domain/AnalysisPack.swift`
+  - `Sources/SpinLabDomain/AnalysisPack.swift`
   - `Sources/SpinLabApp/Workbench/Plot/AnalysisPackProviding.swift`
   - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift`
   - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift`

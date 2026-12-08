@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // 5.4.2: LibrarySidecarReader distinguishes why a sidecar failed to load
 // instead of collapsing every failure into a bare nil.

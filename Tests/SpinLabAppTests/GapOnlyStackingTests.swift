@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Gap-only stacking: net gap between adjacent vertical envelopes = max peak-to-peak × Gap,
 /// Gap = 0 leaves curves in place. There is one algorithm; Stack never takes part.

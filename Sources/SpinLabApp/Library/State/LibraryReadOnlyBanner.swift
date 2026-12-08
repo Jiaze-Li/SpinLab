@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabCore
 
 /// Persistent notice shown when another SpinLab process holds this Library's write lease.
 struct LibraryReadOnlyBanner: View {

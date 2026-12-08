@@ -1,5 +1,6 @@
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.6 — magnitude-based magnetic-field display unit selection.
 ///

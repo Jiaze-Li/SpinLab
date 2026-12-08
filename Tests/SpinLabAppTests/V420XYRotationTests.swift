@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Tests for the XY Rotation workflow (v4.2.0+).
 @Suite("V4.2.0 XY Rotation")

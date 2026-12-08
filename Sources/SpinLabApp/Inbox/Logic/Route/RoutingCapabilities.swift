@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 protocol RoutePlanningCapability {
     func makeRoutePlan(from parsed: SpinLabDomain.ParsedFilenameHints) -> SpinLabDomain.RoutePlan

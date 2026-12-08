@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 @MainActor
 final class InboxFacade {

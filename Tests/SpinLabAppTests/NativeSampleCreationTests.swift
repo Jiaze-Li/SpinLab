@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("Native Sample Creation & Stable Identity")
 struct NativeSampleCreationTests {

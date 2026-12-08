@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Task 6 batch 2 (AC4–AC6, service layer): formal Live Plot publish/update/recover/delete.
 @Suite("Task 6: formal Plot commit, recovery, deletion (AC4–AC6)")

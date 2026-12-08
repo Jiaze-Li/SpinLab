@@ -1,5 +1,6 @@
 import CoreXLSX
 import Foundation
+import SpinLabCore
 
 final class LibraryRegistryParser {
     struct ParsedResult {

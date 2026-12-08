@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("Task 9 Trash and Tiered Deletion")

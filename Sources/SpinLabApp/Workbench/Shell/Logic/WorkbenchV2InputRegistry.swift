@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// One Workbench workflow that can consume standard (V2) Datasets today (design-11 §3.4).
 /// A Dataset whose workflow is not registered never becomes a search hit, so an unadapted Workbench

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.4-fix: XYRotation run trace axisMapping must reflect the active tab's
 /// real physical quantity (Rxx vs Rxy), not the ambiguous workflow-level

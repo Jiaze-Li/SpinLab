@@ -124,10 +124,10 @@ struct V519ConditionStandardizationMigrationTests {
                 .init(
                     id: "current",
                     displayName: "Current",
-                    standardization: ConditionStandardization(standardUnit: "mA", precision: "0.1"),
+                    standardization: RulesPanelConditionStandardization(standardUnit: "mA", precision: "0.1"),
                     matches: [
-                        MapRule(match: .init(type: "unit-suffix", value: "mA"), value: "$MATCH", transform: nil),
-                        MapRule(match: .init(type: "unit-suffix", value: "A"), value: "$MATCH", transform: "*1000")
+                        RulesPanelMapRule(match: .init(type: "unit-suffix", value: "mA"), value: "$MATCH", transform: nil),
+                        RulesPanelMapRule(match: .init(type: "unit-suffix", value: "A"), value: "$MATCH", transform: "*1000")
                     ]
                 )
             ]

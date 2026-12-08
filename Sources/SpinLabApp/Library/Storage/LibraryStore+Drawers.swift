@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum LibraryDrawerError: LocalizedError, Equatable {
     case nativeSampleConflict(sampleId: String, path: String)

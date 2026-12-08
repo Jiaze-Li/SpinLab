@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 /// Heatmap workflows (AFM, RSM) share one state shape for the controls Surface: the Common
 /// title controls and the `heatmap` Plot section read the same display state and call the same

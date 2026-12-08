@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V5.6.4 Global Plot Defaults")

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabDomain
 
 struct InboxOperationProjection {
     let libraryMatchedCount: Int

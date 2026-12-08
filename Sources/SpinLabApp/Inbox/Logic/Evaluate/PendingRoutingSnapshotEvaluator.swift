@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct PendingRoutingSnapshotEvaluator {
     private let rules = PendingRoutingRuleBook()

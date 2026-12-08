@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Observation
+import SpinLabCore
 
 /// What started a web library publish.
 enum PublishTrigger: String, Sendable, Equatable {

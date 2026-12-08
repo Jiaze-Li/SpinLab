@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// WP4: Sample Result assignment for a standard (V2) AHE input. The target Sample is resolved by Sample UID
 /// and the exact Dataset revision, and re-verified at write time. Extends `LibraryWriteLeaseTests` so these

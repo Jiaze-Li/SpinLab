@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import SpinLabCore
 
 struct InboxOperationPanel: View {
     @Environment(SpinLabAppState.self) private var appState

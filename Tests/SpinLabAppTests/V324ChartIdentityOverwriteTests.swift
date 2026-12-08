@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("V3.2.4 Chart Identity + Overwrite Behavior")
 struct V324ChartIdentityOverwriteTests {

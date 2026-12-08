@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Persisted per-sample metric-identity keys for AHE (`WorkbenchMetricIdentity`, sample-library
 /// metric ledger). These are data keys, not display text — they must never be derived from or

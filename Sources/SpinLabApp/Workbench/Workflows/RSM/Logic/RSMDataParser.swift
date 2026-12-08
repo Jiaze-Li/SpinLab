@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Thin interpretation adapter over `RSMTextLoader` (Phase 3i RSM migration). All raw RSM text
 /// grammar — comment skipping, header detection, H/K/L/detector column resolution, whitespace

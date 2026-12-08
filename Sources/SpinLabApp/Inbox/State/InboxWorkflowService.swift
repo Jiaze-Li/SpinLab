@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct InboxRecomputeHintsOutcome {
     var recomputedPendingImports: [SpinLabDomain.PendingImport]

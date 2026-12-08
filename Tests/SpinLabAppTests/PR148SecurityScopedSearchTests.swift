@@ -1,6 +1,8 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 // PR #148 corrective pass: SearchWorkflowMeasurementsUseCase must keep security-scoped Library
 // access active for the entire bulk sidecar enumeration + decode, not just the initial root

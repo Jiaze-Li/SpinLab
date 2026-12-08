@@ -102,11 +102,11 @@ Full rules (routing note format, task routing table, compliance checklist, docum
 | Workbench readiness or shell gating | `MAIN_BOARD_READINESS.md` | `Workbench/Shell/UI/WorkbenchView.swift`; `Workbench/Shell/UI/WorkbenchResultHeaderShell.swift` |
 | Layout placement details | `MAIN_BOARD_LAYOUT.md` | `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`; `Workbench/Shell/State/WorkflowWorkspaceProvider.swift` |
 | Capability owner lookup | `MODULE_CAPABILITY_MAP.md` | owning module doc; `MODULE_BOUNDARIES.md`; current source files listed in the capability row |
-| Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `Shared/Domain/Workflow/WorkflowKey.swift`; `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowRegistry.swift`; `workflows/*/ASSEMBLY.md` |
+| Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `SpinLabDomain/Workflow/WorkflowKey.swift`; `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowRegistry.swift`; `workflows/*/ASSEMBLY.md` |
 | Module ownership or forbidden mutations | `MODULE_BOUNDARIES.md` | `MODULE_CAPABILITY_MAP.md`; `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`; relevant workflow store |
-| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`; `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/Workflow/WorkflowKey.swift`; `Shared/Domain/Sidecar/SpinLabFileSidecar.swift` |
+| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `SpinLabDomain/Workflow/WorkflowKey.swift`; `SpinLabDomain/Sidecar/SpinLabFileSidecar.swift` |
 | Save chart / metrics to Library | `MODULE_CAPABILITY_MAP.md` | `Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift`; `Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`; `Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift`; `Workbench/Plot/Contracts/WorkbenchResultContracts.swift` |
-| Pack save / restore | `modules/PACK_RESTORE.md` | `Workbench/Shell/State/AnalysisVault.swift`; `Shared/Domain/AnalysisPack.swift`; `Workbench/Plot/AnalysisPackProviding.swift` |
+| Pack save / restore | `modules/PACK_RESTORE.md` | `Workbench/Shell/State/AnalysisVault.swift`; `SpinLabDomain/AnalysisPack.swift`; `Workbench/Plot/AnalysisPackProviding.swift` |
 
 ## Boundary Rules
 

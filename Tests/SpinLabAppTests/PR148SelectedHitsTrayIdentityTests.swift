@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // PR #148 corrective pass: SelectedHitDisplayInfo.resolvedLabels must carry a stable per-series
 // identity (ResolvedSeriesPresentation.identityKey) alongside finalLabel, because one hit can

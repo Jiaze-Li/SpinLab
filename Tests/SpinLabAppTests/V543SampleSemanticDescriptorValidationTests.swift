@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Phase 3B / F4 hardening: `SampleSemanticDescriptor.init` now validates `material` and
 /// `orientation` against the compiled substrate rules the same way it already validated

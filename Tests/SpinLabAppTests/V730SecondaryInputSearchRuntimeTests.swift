@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V7.3.0 Secondary Input Search — Runtime Extraction (Gate 7.3 Step 2)
 ///

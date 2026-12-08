@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Input parameters for creating a new native Sample without XLSX Registry or instrument files.
 struct CreateNativeSampleDraft: Sendable, Equatable {

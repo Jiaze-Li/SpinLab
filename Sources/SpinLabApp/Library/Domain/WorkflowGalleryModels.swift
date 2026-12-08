@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Status of a gallery asset on disk (image or manifest).
 enum WorkflowGalleryAssetStatus: String, Sendable, Codable, Hashable {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 // R1 acceptance gate: after saving any section, the next in-process read must use new data.
 // WorkbenchFeatureStore.conditionDefinitionOptions is the B-class snapshot that requires
@@ -102,7 +103,7 @@ struct V515RulesSaveImmediateEffectTests {
 
         var draft = try #require(store.workflowDraft)
         draft.measurementTagRules.append(
-            MapRule(match: .init(type: "equals", value: "NEWTAG"), value: "NEWTAG")
+            RulesPanelMapRule(match: .init(type: "equals", value: "NEWTAG"), value: "NEWTAG")
         )
         store.updateWorkflow(draft)
         store.selectSection(.workflow)
@@ -147,7 +148,7 @@ struct V515RulesSaveImmediateEffectTests {
         // Add "field" condition
         var draft = try #require(store.measuringConditionDraft)
         draft.conditionDefinitions.append(.init(id: "field", displayName: "Field", matches: [
-            MapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")
+            RulesPanelMapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")
         ]))
         store.updateMeasuringCondition(draft)
         store.selectSection(.measuringCondition)
@@ -176,7 +177,7 @@ struct V515RulesSaveImmediateEffectTests {
 
         var draft = try #require(store.measuringConditionDraft)
         draft.conditionDefinitions.append(.init(id: "current", displayName: "Current", matches: [
-            MapRule(match: .init(type: "unit-suffix", value: "mA"), value: "$MATCH")
+            RulesPanelMapRule(match: .init(type: "unit-suffix", value: "mA"), value: "$MATCH")
         ]))
         store.updateMeasuringCondition(draft)
         store.selectSection(.measuringCondition)

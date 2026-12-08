@@ -11,7 +11,7 @@ APP_BUNDLE_PATH="${SPINLAB_APP_BUNDLE_PATH:-/Applications/${APP_BUNDLE_NAME}}"
 [[ "${APP_BUNDLE_PATH}" == *.app ]] || { echo "App bundle path must end in .app: ${APP_BUNDLE_PATH}"; exit 1; }
 BUILD_STATE="${ROOT_DIR}/scripts/app_build_state.sh"
 BUILD_CONFIGURATION="${1:-debug}"
-APP_VERSION_SOURCE="${ROOT_DIR}/Sources/SpinLabApp/App/AppVersion.swift"
+APP_VERSION_SOURCE="${ROOT_DIR}/Sources/SpinLabCore/AppVersion.swift"
 APP_ICON_SOURCE="${ROOT_DIR}/Resources/AppIcon.icns"
 
 if [[ "${BUILD_CONFIGURATION}" != "debug" && "${BUILD_CONFIGURATION}" != "release" ]]; then
@@ -23,7 +23,7 @@ cd "${ROOT_DIR}"
 
 APP_VERSION_RAW=""
 if [[ -f "${APP_VERSION_SOURCE}" ]]; then
-  APP_VERSION_RAW="$(sed -n 's/^[[:space:]]*static let library = "\([^"]*\)".*/\1/p' "${APP_VERSION_SOURCE}" | head -n 1)"
+  APP_VERSION_RAW="$(sed -n 's/^[[:space:]]*\(package[[:space:]]\{1,\}\)\{0,1\}static let library = "\([^"]*\)".*/\2/p' "${APP_VERSION_SOURCE}" | head -n 1)"
 fi
 APP_VERSION="${SPINLAB_APP_VERSION:-${APP_VERSION_RAW:-0.1.0}}"
 APP_BUILD_VERSION="${SPINLAB_APP_BUILD_VERSION:-$(date +%Y%m%d%H%M)}"

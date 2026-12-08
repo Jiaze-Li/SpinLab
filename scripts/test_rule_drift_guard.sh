@@ -85,8 +85,9 @@ is_guard_target() {
   case "$1" in
     Sources/SpinLabApp/config/*|\
     Sources/SpinLabApp/Inbox/Logic/*|\
-    Sources/SpinLabApp/Shared/Domain/Routing/FilenameRuleSetSchema.swift|\
-    Sources/SpinLabApp/Shared/Domain/Capabilities/RuleProviding.swift|\
+    Sources/SpinLabDomain/Routing/FilenameRuleSetSchema.swift|\
+    Sources/SpinLabDomain/Sidecar/RuleRef.swift|\
+    Sources/SpinLabDomain/BuiltInConditionID.swift|\
     Sources/SpinLabApp/Rules/*|\
     Sources/SpinLabApp/Library/Registry/RegistryLookupRuleBook.swift|\
     Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift|\

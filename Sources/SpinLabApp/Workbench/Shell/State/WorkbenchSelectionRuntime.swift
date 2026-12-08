@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Read-only surface for querying selection state from workspace stores.
 /// Declared class-constrained so stores can hold a weak reference.

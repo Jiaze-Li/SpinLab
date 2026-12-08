@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @MainActor
 @Suite("V5.1.12 RulesPersistence FailSoft", .serialized)

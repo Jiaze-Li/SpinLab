@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Regression coverage for the 3ω magnetic-field storage-unit migration
 /// (docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md): the `magneticFieldStorageUnit`

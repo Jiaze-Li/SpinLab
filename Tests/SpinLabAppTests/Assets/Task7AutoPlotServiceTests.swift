@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// Task 7 batch 2 (AC1–AC4): headless computation, formal save, runner and recovery.
 @Suite("Task 7: automatic AFM plot service and runner")

@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// Task 11 P2b AC3/AC4: RT on standard Datasets — one semantic read for DAT and LVM, channel isolation,
 /// refusals, and the formal Plot lifecycle. Isolated synthetic Libraries only.

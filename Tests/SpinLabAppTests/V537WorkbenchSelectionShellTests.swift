@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V5.3.7 Selection Shell Boundary — Phase 5C-1B (Gate 7.2 Step 3)
 ///

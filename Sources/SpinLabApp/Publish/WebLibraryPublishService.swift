@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum WebLibraryPublishOutputKind: Sendable {
     case stdout

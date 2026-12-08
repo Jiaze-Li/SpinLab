@@ -14,11 +14,11 @@ enum MatchRuleOutputBehavior {
 
 // Unified rule editor — two init overloads:
 // • specs: Binding<[MatchSpec]>   – no output column; for Batch ID / Substrate
-// • rules: Binding<[MapRule]>     – with output column; for Workflow tag rules / Condition
+// • rules: Binding<[RulesPanelMapRule]>     – with output column; for Workflow tag rules / Condition
 struct MatchRulesEditor: View {
     private enum Content {
         case specs(Binding<[FilenameRuleSet.MatchSpec]>)
-        case rules(Binding<[MapRule]>, MatchRuleOutputBehavior)
+        case rules(Binding<[RulesPanelMapRule]>, MatchRuleOutputBehavior)
     }
     private let content: Content
     let allowedOps: [FilenameRuleSet.Operation]
@@ -37,7 +37,7 @@ struct MatchRulesEditor: View {
     }
 
     init(
-        rules: Binding<[MapRule]>,
+        rules: Binding<[RulesPanelMapRule]>,
         allowedOps: [FilenameRuleSet.Operation],
         defaultOp: FilenameRuleSet.Operation,
         outputBehavior: MatchRuleOutputBehavior,
@@ -101,7 +101,7 @@ private struct SpecsEditorBody: View {
 }
 
 private struct MapRulesEditorBody: View {
-    @Binding var rules: [MapRule]
+    @Binding var rules: [RulesPanelMapRule]
     let allowedOps: [FilenameRuleSet.Operation]
     let defaultOp: FilenameRuleSet.Operation
     let outputBehavior: MatchRuleOutputBehavior
@@ -154,7 +154,7 @@ private struct MapRulesEditorBody: View {
             Button("Add") {
                 let op = defaultOp
                 let outputValue = isOpLocked(op) ? lockedSentinel() : ""
-                rules.append(MapRule(match: .init(type: op.rawValue, value: ""), value: outputValue))
+                rules.append(RulesPanelMapRule(match: .init(type: op.rawValue, value: ""), value: outputValue))
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

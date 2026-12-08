@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabDomain
 
 // MARK: - Pack types (Gate H4: RSM pack/restore runtime integration)
 

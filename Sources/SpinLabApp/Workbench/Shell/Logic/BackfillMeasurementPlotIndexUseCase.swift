@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// One-time backfill: rebuilds `MeasurementPlotIndex` from existing manifest files
 /// when the index JSON does not yet exist for a sample (e.g. charts generated before v4.1.2.17).

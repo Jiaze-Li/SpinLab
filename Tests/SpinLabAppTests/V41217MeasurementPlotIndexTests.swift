@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 // MARK: - v4.1.2.17 — MeasurementPlotIndex tests
 //

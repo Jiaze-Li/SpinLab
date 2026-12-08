@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct ChartArtifactPersistenceResult: Sendable {
     var chartIdentityKey: String

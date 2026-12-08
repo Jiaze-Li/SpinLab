@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Decides, per Sample, whether an AHE run produced exactly one trustworthy curve whose Hc / R_AHE may be
 /// offered for Sample Result assignment (Task 12, design §3). Pure: it never changes the extraction

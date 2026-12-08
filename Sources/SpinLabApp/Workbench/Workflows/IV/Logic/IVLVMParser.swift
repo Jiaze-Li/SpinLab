@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - IVLVMParser
 //

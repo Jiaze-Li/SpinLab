@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // TestRecord architecture Phase 2: Search becomes a pure TestRecord index.
 // Covers regression cases A–F from the Phase 2 implementation spec.

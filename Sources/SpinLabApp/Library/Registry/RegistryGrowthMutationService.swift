@@ -1,5 +1,6 @@
 import CoreXLSX
 import Foundation
+import SpinLabCore
 
 /// Executes a subset of a previously-built `RegistryGrowthImportPlan`
 /// against the real Registry workbook. This is the only type in Phase 5A

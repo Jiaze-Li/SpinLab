@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// End-to-end AFM workspace smoke test against the representative real `.ibw` file, exercised
 /// through `AFMWorkspaceStore` (Analyze -> channel default -> Plane Level/Line Flatten/Zero

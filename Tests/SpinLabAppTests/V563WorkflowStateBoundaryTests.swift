@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("Workflow State Boundaries")
 struct V563WorkflowStateBoundaryTests {

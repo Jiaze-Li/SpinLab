@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // INV-7: SearchWorkflowMeasurementsUseCase accepts a LibraryAccessCapability
 // and works without ever constructing LibraryStore() internally.

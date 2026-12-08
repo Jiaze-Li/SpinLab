@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Phase 1A (AFM common architecture gate) — generic single-selection workflow semantics.
 ///

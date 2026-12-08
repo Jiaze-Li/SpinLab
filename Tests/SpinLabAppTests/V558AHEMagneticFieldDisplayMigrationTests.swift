@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// v5.5.6 — AHE magnetic-field visible-label migration.
 ///

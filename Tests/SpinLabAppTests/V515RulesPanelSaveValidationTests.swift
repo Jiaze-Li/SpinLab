@@ -279,7 +279,7 @@ struct V515RulesPanelSaveValidationTests {
 
         var draft = try #require(store.measuringConditionDraft)
         draft.conditionDefinitions.append(.init(id: "temperature", displayName: nil,
-                                                matches: [MapRule(match: .init(type: "unit-suffix", value: "K"), value: "$MATCH")]))
+                                                matches: [RulesPanelMapRule(match: .init(type: "unit-suffix", value: "K"), value: "$MATCH")]))
         store.updateMeasuringCondition(draft)
         store.selectSection(.measuringCondition)
 
@@ -297,7 +297,7 @@ struct V515RulesPanelSaveValidationTests {
 
         var draft = try #require(store.measuringConditionDraft)
         draft.conditionDefinitions.append(.init(id: "field", displayName: nil,
-                                                matches: [MapRule(match: .init(type: "regex", value: "[invalid"), value: "x")]))
+                                                matches: [RulesPanelMapRule(match: .init(type: "regex", value: "[invalid"), value: "x")]))
         store.updateMeasuringCondition(draft)
         store.selectSection(.measuringCondition)
 
@@ -315,7 +315,7 @@ struct V515RulesPanelSaveValidationTests {
 
         var draft = try #require(store.measuringConditionDraft)
         draft.conditionDefinitions.append(.init(id: "field", displayName: "Field",
-                                                matches: [MapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
+                                                matches: [RulesPanelMapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
         store.updateMeasuringCondition(draft)
         store.selectSection(.measuringCondition)
 
@@ -354,7 +354,7 @@ struct V515RulesPanelSaveValidationTests {
 
         var draft = try #require(store.workflowDraft)
         draft.measurementTagRules = [
-            MapRule(match: .init(type: "regex", value: "[bad"), value: "TAG")
+            RulesPanelMapRule(match: .init(type: "regex", value: "[bad"), value: "TAG")
         ]
         store.updateWorkflow(draft)
         store.selectSection(.workflow)

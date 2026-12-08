@@ -297,7 +297,7 @@ condition resolution. Do not run full `swift test` until all targeted tests pass
 ## Code Map
 
 ```
-Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/
+Sources/SpinLabDomain/SampleWorkTracker/
   SampleWorkSummary.swift              — SampleWorkSummary, WorkflowWorkSummary structs (Step 2)
   SampleWorkStatus.swift               — SampleWorkStatus enum + derivation logic (Step 2)
 
@@ -332,8 +332,8 @@ docs/architecture/workbench/modules/
 
 ### File index
 
-- `Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/SampleWorkSummary.swift` — defines SampleWorkSummary and WorkflowWorkSummary read-model structs
-- `Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/SampleWorkStatus.swift` — defines SampleWorkStatus enum and derives status from file counts
+- `Sources/SpinLabDomain/SampleWorkTracker/SampleWorkSummary.swift` — defines SampleWorkSummary and WorkflowWorkSummary read-model structs
+- `Sources/SpinLabDomain/SampleWorkTracker/SampleWorkStatus.swift` — defines SampleWorkStatus enum and derives status from file counts
 - `Sources/SpinLabApp/Workbench/Shell/Logic/BuildSampleWorkSummariesUseCase.swift` — groups search hits by sample, loads plot indices, and derives per-cell status
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSampleWorkTrackerRuntime.swift` — holds summaries, refresh state, and error; delegates derivation to BuildSampleWorkSummariesUseCase
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states

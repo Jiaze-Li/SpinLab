@@ -3,12 +3,12 @@ import Foundation
 struct MeasuringConditionRuleProjection {
 
     struct NormalizationOutcome {
-        let normalizedRules: [MapRule]
+        let normalizedRules: [RulesPanelMapRule]
         let standardUnit: String?
         let didInvalidateStandardUnit: Bool
     }
 
-    static func normalize(rules: [MapRule], standardUnit: String?) -> NormalizationOutcome {
+    static func normalize(rules: [RulesPanelMapRule], standardUnit: String?) -> NormalizationOutcome {
         let normalized = rules.map { normalizeRule($0, standardUnit: standardUnit) }
 
         if let su = standardUnit {
@@ -36,7 +36,7 @@ struct MeasuringConditionRuleProjection {
         )
     }
 
-    static func standardUnitOptions(from rules: [MapRule]) -> [String] {
+    static func standardUnitOptions(from rules: [RulesPanelMapRule]) -> [String] {
         var seen: Set<String> = []
         var result: [String] = []
         for rule in rules {
@@ -51,7 +51,7 @@ struct MeasuringConditionRuleProjection {
         return result
     }
 
-    private static func normalizeRule(_ rule: MapRule, standardUnit: String?) -> MapRule {
+    private static func normalizeRule(_ rule: RulesPanelMapRule, standardUnit: String?) -> RulesPanelMapRule {
         let op = FilenameRuleSet.Operation(rawValue: rule.match.type)
         guard op == .unitSuffix || op == .regex else {
             var r = rule

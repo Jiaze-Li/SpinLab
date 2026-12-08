@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum LibraryRefreshIncrementalMutationOutcome {
     case failure(message: String)

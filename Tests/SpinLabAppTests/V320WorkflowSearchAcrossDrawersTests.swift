@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V3.2.0 Workflow Search Across Drawers")
 struct V320WorkflowSearchAcrossDrawersTests {

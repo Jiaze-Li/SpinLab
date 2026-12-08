@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum PhoneOperationAckStatus: String, Codable, Equatable, Sendable {
     case applied

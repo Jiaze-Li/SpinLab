@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @MainActor
 @Suite("V7.2 Inbox Workflow ID Preservation", .serialized, .rulesGlobalState)

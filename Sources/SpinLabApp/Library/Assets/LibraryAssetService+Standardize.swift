@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - WP1 step ② — standardization of an already committed Source
 //

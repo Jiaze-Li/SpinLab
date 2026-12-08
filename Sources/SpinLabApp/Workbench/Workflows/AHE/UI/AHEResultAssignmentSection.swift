@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 /// AHE results area: one row per rendered Sample and metric with an explicit "Write to Sample Result…"
 /// action. Nothing here writes; it only opens the confirmation panel (Task 12).

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("Task 5B: fileExtension rules and V2 Inbox AFM integration")
 struct Task5BIntegrationTests {

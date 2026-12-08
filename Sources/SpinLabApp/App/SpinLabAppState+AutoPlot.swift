@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Task 7: user-facing automatic AFM plotting actions on the app state. Reads/writes go through
 /// `LibraryAssetService`; slow work (it waits on the commit lock) never runs on the main actor.

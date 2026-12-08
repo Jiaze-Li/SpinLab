@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import SpinLabCore
 
 /// Library's Primary-pane content. Owns Primary-only leaf state (search
 /// fields, section-collapse flags read only here, transient task handles)

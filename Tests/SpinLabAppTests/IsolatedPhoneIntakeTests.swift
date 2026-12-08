@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("Isolated launch phone intake boundary", .serialized, .isolatedWriteLease, .rulesGlobalState)
 struct IsolatedPhoneIntakeTests {

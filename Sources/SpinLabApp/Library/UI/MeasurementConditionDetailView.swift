@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 struct MeasurementConditionDetailView: View {
     let measurement: AppliedMeasurement

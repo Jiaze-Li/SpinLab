@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Regression gate for the Pack-restore numeric-display cache gap:
 ///

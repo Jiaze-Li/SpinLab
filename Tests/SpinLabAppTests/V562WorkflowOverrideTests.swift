@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V5.6.2 Workflow Override")
 struct V562WorkflowOverrideTests {

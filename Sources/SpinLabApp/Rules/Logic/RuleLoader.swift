@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import SpinLabCore
 
 struct RuleLoader {
     static let shared = RuleLoader()

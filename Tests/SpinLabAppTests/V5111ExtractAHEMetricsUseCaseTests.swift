@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V5.1.11 Extract AHE Metrics UseCase")
 struct V5111ExtractAHEMetricsUseCaseTests {

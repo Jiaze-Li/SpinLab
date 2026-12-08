@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct WorkflowBundle {
     let workflowExtension: WorkflowExtension

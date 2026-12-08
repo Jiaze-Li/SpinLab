@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 /// Task 7 batch 1 (AC4/AC5, storage layer): durable intent, receipts, commit guard, preset gate.
 @Suite("Task 7: auto plot intent, receipt and commit guard")

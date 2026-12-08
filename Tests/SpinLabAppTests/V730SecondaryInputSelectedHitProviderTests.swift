@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V7.3.0 Secondary Input Search — Selected Hit Provider (Gate 7.3 Step 3)
 ///

@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("AFM V1 final acceptance fixes")
 struct AFMFinalAcceptanceTests {

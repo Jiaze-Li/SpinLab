@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 enum PendingWarningSeverity: String, Hashable {
     case info

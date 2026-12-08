@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabCore
 
 @Suite("V5.5.2 WebLibraryPublishService")
 struct V552WebLibraryPublishServiceTests {

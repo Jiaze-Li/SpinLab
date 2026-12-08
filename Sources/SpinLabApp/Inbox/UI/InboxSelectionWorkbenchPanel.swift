@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import SpinLabDomain
 
 struct InboxSelectionWorkbenchPanel: View {
     let pending: SpinLabDomain.PendingImport

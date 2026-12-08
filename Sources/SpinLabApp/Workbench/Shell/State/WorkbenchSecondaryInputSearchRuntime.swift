@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Runtime that owns session state for secondary-input search slots.
 ///

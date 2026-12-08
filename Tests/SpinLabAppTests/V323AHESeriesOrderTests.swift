@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 @Suite("V3.2.3 AHE Series Order Migration")
 struct V323AHESeriesOrderTests {
