@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T13:06:15.268Z",
+  "updatedAt": "2026-12-08T13:15:14.005Z",
   "task": {
     "id": "arch/330-seven-rules",
     "branch": "arch/330-seven-rules",
@@ -8,15 +8,26 @@
     "task": "Development branch: arch/330-seven-rules",
     "started": "2026-12-08T21:05:59+08:00",
     "status": "In progress",
-    "current": "Open the pull request for seven machine-kept architecture rules",
+    "current": "Condense architecture rules to seven, each machine-checked, with periodic checkups",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-08T21:14:27+08:00",
+        "text": "Open the pull request for seven machine-kept architecture rules"
+      }
+    ],
     "commits": [
       {
         "sha": "41da0d5edd505f65bc07a6494c6e46a7fe96b53a",
         "branch": "arch/330-seven-rules",
         "timestamp": "2026-12-08T21:05:59+08:00",
         "message": "Open the pull request for seven machine-kept architecture rules"
+      },
+      {
+        "sha": "9f979b8446a86d85384be78ab6f6e2ddbd83bbbf",
+        "branch": "arch/330-seven-rules",
+        "timestamp": "2026-12-08T21:14:27+08:00",
+        "message": "Condense architecture rules to seven, each machine-checked, with periodic checkups"
       }
     ],
     "pr": {
