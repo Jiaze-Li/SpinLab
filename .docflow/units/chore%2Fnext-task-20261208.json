@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:19:21.355Z",
+  "updatedAt": "2026-12-08T02:24:03.559Z",
   "task": {
     "id": "chore/next-task-20261208",
     "branch": "chore/next-task-20261208",
@@ -8,7 +8,7 @@
     "task": "Development branch: chore/next-task-20261208",
     "started": "2026-12-08T09:57:44+08:00",
     "status": "In progress",
-    "current": "Remove merged Sample task briefs and self-declared historical docs",
+    "current": "Promote the Sample data skeleton to specs/03_DATA_MODEL.md",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-08T10:18:54+08:00",
         "text": "Remove the last archived handoff left in docs/handoff/archive"
+      },
+      {
+        "at": "2026-12-08T10:23:51+08:00",
+        "text": "Remove merged Sample task briefs and self-declared historical docs"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "chore/next-task-20261208",
         "timestamp": "2026-12-08T10:18:54+08:00",
         "message": "Remove merged Sample task briefs and self-declared historical docs"
+      },
+      {
+        "sha": "b290713fa924dd10627f8122fa8d25d7987ce178",
+        "branch": "chore/next-task-20261208",
+        "timestamp": "2026-12-08T10:23:51+08:00",
+        "message": "Promote the Sample data skeleton to specs/03_DATA_MODEL.md"
       }
     ],
     "pr": {
