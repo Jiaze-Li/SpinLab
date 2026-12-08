@@ -103,14 +103,14 @@ Full rules (routing note format, task routing table, compliance checklist, docum
 | Task area | Start here | Then inspect |
 |---|---|---|
 | Workbench readiness or shell gating | `MAIN_BOARD_READINESS.md` | `Features/Workbench/WorkbenchView.swift`; `Features/Workbench/WorkbenchResultHeaderShell.swift` |
-| Layout placement details | `MAIN_BOARD_LAYOUT.md` | `Features/Workbench/WorkflowWorkspaceShell.swift`; `Features/Workbench/WorkflowWorkspaceProvider.swift` |
+| Layout placement details | `MAIN_BOARD_LAYOUT.md` | `Features/Workbench/WorkflowWorkspaceRegistry.swift`; `Features/Workbench/WorkflowWorkspaceProvider.swift` |
 | Capability owner lookup | `MODULE_CAPABILITY_MAP.md` | owning module doc; `MODULE_BOUNDARIES.md`; current source files listed in the capability row |
 | Physical file layout / move-only refactor | `PHYSICAL_MODULE_LAYOUT.md` | `MODULE_CAPABILITY_MAP.md`; `MODULE_BOUNDARIES.md`; relevant module doc; current source path before moving |
-| Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `Workflow/WorkflowID.swift`; `Workflow/WorkflowDefinition.swift`; `Workflow/WorkflowRegistry.swift`; `workflows/*/ASSEMBLY.md` |
-| Module ownership or forbidden mutations | `MODULE_BOUNDARIES.md` | `MODULE_CAPABILITY_MAP.md`; `Features/Workbench/WorkflowWorkspaceShell.swift`; relevant workflow store |
-| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `UseCases/SearchWorkflowMeasurementsUseCase.swift`; `Domain/WorkflowSearchModels.swift`; `Workflow/WorkflowID.swift`; `Library/SpinLabFileSidecar.swift` |
+| Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `Domain/Workflow/WorkflowKey.swift`; `Workflow/WorkflowDefinition.swift`; `Workflow/WorkflowRegistry.swift`; `workflows/*/ASSEMBLY.md` |
+| Module ownership or forbidden mutations | `MODULE_BOUNDARIES.md` | `MODULE_CAPABILITY_MAP.md`; `Features/Workbench/WorkflowWorkspaceRegistry.swift`; relevant workflow store |
+| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `UseCases/SearchWorkflowMeasurementsUseCase.swift`; `Domain/WorkflowSearchModels.swift`; `Domain/Workflow/WorkflowKey.swift`; `Domain/Sidecar/SpinLabFileSidecar.swift` |
 | Save chart / metrics to Library | `MODULE_CAPABILITY_MAP.md` | `UseCases/SaveActiveChartToLibraryUseCase.swift`; `UseCases/PersistChartArtifactUseCase.swift`; `UseCases/PersistMeasurementDataUseCase.swift`; `Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift` |
-| Pack save / restore | `modules/PACK_RESTORE.md` | `App/State/AnalysisVault.swift`; `Domain/AnalysisPack.swift`; `Workbench/V3/AnalysisPackProviding.swift`; `UseCases/RestoreAnalysisPackUseCase.swift` |
+| Pack save / restore | `modules/PACK_RESTORE.md` | `App/State/AnalysisVault.swift`; `Domain/AnalysisPack.swift`; `Workbench/V3/AnalysisPackProviding.swift` |
 
 ## Boundary Rules
 
@@ -136,7 +136,7 @@ This directory describes Workbench-internal behavior only. Cross-domain contract
 
 - `specs/01_PRODUCT_RULES.md` - PO promises (core workflow, workflow registration invariants)
 - `specs/03_DATA_MODEL.md` - Sample-centred data model (Source/Dataset/Result/Plot, K1–K13)
-- `specs/04_UI_RULES.md` - design tokens (fonts, spacing, buttons, AppColumnShell) consumed by Workbench UI
+- `specs/04_UI_RULES.md` - design tokens (fonts, spacing, buttons) consumed by Workbench UI
 - `docs/architecture/inbox/OUTPUT_CONTRACTS.md` - sidecar schema canonical source of truth
 - `docs/architecture/library/SIDECAR_AND_CONDITIONS.md` - sidecar display in Library view
 - `docs/architecture/library/ARTIFACTS_AND_PREVIEWS.md` - Library view of chart/metric artifacts and preview

@@ -172,7 +172,7 @@ maintenance cost, not a target test count or line count.
 - Do not hide suites behind undefined compilation flags or comment them out
   to obtain a green run. Repair, replace or retire them with evidence; if a
   temporary skip is necessary, make it visible, explain why and record the
-  follow-up in the canonical shared TASK_BOARD with a reconsideration
+  follow-up in a `tech-debt` GitHub issue with a reconsideration
   trigger. Do not create a separate test-debt tracker.
 
 Evidence for retiring or consolidating a test:
@@ -349,5 +349,4 @@ universal per-task merge gates.
 
 The dated baseline and reproduction method are in
 [test-run-cost-2026-12-04](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/README.md) (Git history).
-Technical-debt lifecycle state lives only on the shared TASK_BOARD
-(entry "测试耗时优化").
+Technical-debt lifecycle state lives only in GitHub issue #318.

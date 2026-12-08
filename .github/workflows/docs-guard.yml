@@ -1,0 +1,21 @@
+name: Docs Guard
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  guard:
+    name: Check docs locations, links and code paths
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Run docs guard
+        run: python3 scripts/check_docs.py
+
+      - name: Test docs guard
+        run: python3 -m unittest scripts/tests/test_check_docs.py

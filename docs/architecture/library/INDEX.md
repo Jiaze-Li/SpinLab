@@ -32,5 +32,5 @@ This directory describes Library-internal behavior only. Cross-domain contracts 
 
 - `specs/01_PRODUCT_RULES.md` — PO promises (audit log, Clear Imports safety, display name protection)
 - `specs/03_DATA_MODEL.md` — Sample-centred data model (entities, identifiers, K1–K13); existing formats must still be checked in code and owning contracts
-- `specs/04_UI_RULES.md` — Design tokens (fonts, spacing, buttons, AppColumnShell) consumed by Library UI
+- `specs/04_UI_RULES.md` — Design tokens (fonts, spacing, buttons) consumed by Library UI
 - `docs/architecture/inbox/OUTPUT_CONTRACTS.md` — Sidecar schema canonical source of truth (Library is read-only consumer; see SIDECAR_AND_CONDITIONS.md)

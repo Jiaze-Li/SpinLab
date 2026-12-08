@@ -115,11 +115,11 @@ four passes against the contract's invariants and the finding taxonomy in
   `SpinLabAppState+LibraryCoordination.swift`
 - `Sources/SpinLabApp/App/State/LibraryFeatureStore+SampleEdit.swift`,
   `LibraryFeatureStore+PreviewSync.swift`
-- `Sources/SpinLabApp/Import/SampleKeyNormalizer.swift`,
-  `FileRoutingRuleBook.swift`, `Import/Rules/FileRoutingSemanticRules.swift`,
+- `Sources/SpinLabApp/Import/Parse/SampleKeyNormalizer.swift`,
+  `FileRoutingRuleBook.swift`, `FileRoutingSemanticRules` (since removed),
   `FilenameRuleSet.swift`
-- `Sources/SpinLabApp/Library/SampleSemanticDescriptor.swift`
-- `Sources/SpinLabApp/Import/DrawerMatchEngine.swift`
+- `Sources/SpinLabApp/Import/Parse/SampleSemanticDescriptor.swift`
+- `Sources/SpinLabApp/Import/Match/DrawerMatchEngine.swift`
 - `Sources/SpinLabApp/UseCases/PersistChartArtifactUseCase.swift`
 - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift`
 - `scripts/export_static_library.py`, `scripts/publish_web_library.sh`,
@@ -501,8 +501,8 @@ resolved here:
 This section is a historical record of how this audit characterized each
 finding's bearing on Phase 3/Obsidian work at the time it was written. It is
 not a lifecycle tracker: current Open/Deferred/Resolved status for any
-finding that still represents tracked technical debt lives only in the
-canonical shared `TASK_BOARD.md` (see `docs/TASK_BOARD.md`), per this repo's
+finding that still represents tracked technical debt lives only in
+`tech-debt` GitHub issues, per this repo's
 `AGENTS.md` governance. Where a finding has since been addressed, that is
 noted as a fact below and in §13/§14; this section does not re-derive or
 maintain that status independently.

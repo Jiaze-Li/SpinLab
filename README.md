@@ -28,11 +28,10 @@ Key entry points:
 
 | Document | Purpose |
 |---|---|
-| [`docs/README.md`](docs/README.md) | Documentation index (architecture / specs / history / handoff) |
+| [`docs/README.md`](docs/README.md) | Documentation index (architecture / specs) |
 | [`docs/ecosystem.md`](docs/ecosystem.md) | SpinLab / Web Library / Web Tools responsibilities and relationships |
 | [`docs/architecture/INDEX.md`](docs/architecture/INDEX.md) | Architecture dispatch entry |
-| [`docs/V5_ROADMAP.md`](docs/V5_ROADMAP.md) | Active roadmap |
-| [`docs/TASK_BOARD.md`](docs/TASK_BOARD.md) | Cross-version task overview |
+| [Roadmap issue #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Task order, progress and technical debt (GitHub issues) |
 
 ## Setup
 

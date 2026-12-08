@@ -24,7 +24,7 @@
 | 12 | Workbench → Sample Result 显式写入（首个 AHE 消费者，后续 RT/3ω 分步接入） | [`brief-12`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-12-workbench-sample-results.md) / [设计](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-12-workbench-sample-results.md) | 设计 #245 已合并；实施 | 任务 4 已合并 |
 | 11 | 旧 Library 受控迁移到 V2 | [`brief-11`](brief-11-v2-migration.md) | 11A 总体设计 #247 已合并；[WP1–WP4 统一设计入口](design-11-wp1-source-ingest.md)（#248）；WP0–WP9 依赖与八 PR 目标见 [design-11 §4](design-11-v2-migration-readiness.md#4-阻塞项与实施拆分ac3)；实施及真实切换另行授权 | 任务 10、5 及相关旧消费者兼容验证（11A 负责核实） |
 
-**进度不记在这里。** 哪个任务做完了、下一个是什么，看 [`docs/V5_ROADMAP.md`](../../../V5_ROADMAP.md) 的 5.6.x 段，用的是仓库原有的勾选方式（`[ ]` 未开始、`[~]` 进行中、`[x]` 已完成）。任务合并时在同一个 PR 里勾选。
+**进度不记在这里。** 任务顺序与进度见置顶的 [路线图 issue #323](https://github.com/Jiaze-Li/SpinLab/issues/323)；任务 11 见 [#322](https://github.com/Jiaze-Li/SpinLab/issues/322)。任务 11 完成后本目录整体删除。
 
 任务 11 先按 brief-11 做迁移准备度与兼容性审计；必要适配完成后再独立授权迁移工具和副本验收，真实切换另行授权。
 
