@@ -49,15 +49,24 @@ struct V5114ArchitectureImportDirectionTests {
                 "ThreeOmegaIngestionResult must be in Workflows/ThreeOmega/Logic/ — found in: \(found)")
     }
 
-    // INV-11d: ThreeOmegaIngestionResult is absent from ThreeOmega/State and UI
-    @Test("INV-11d: ThreeOmegaIngestionResult is absent from ThreeOmega/State and UI")
-    func ingestionResultAbsentFromStateAndUI() throws {
-        let found = try ["State", "UI"].flatMap {
-            try swiftFilesContaining(pattern: "struct ThreeOmegaIngestionResult", under: Self.projectRoot
-                .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/\($0)", isDirectory: true))
-        }
+    // INV-11d: domain contract is NOT defined in the shell or in any workflow's State or UI
+    @Test("INV-11d: ThreeOmegaIngestionResult is absent from the shell and workflow State/UI")
+    func ingestionResultAbsentFromShellStateAndUI() throws {
+        let workbench = Self.projectRoot
+            .appendingPathComponent("Sources/SpinLabApp/Workbench", isDirectory: true)
+        let logicDirs = try workbenchLogicDirectories(projectRoot: Self.projectRoot).map(\.standardizedFileURL.path)
+        let scanned = try ["Shell", "Workflows"]
+            .flatMap { try requiredSwiftFiles(under: workbench.appendingPathComponent($0, isDirectory: true)) }
+            .filter { file in
+                file.path.contains("/Workbench/Shell/")
+                    || !logicDirs.contains { file.standardizedFileURL.path.hasPrefix($0 + "/") }
+            }
+
+        let found = try scanned
+            .filter { try String(contentsOf: $0, encoding: .utf8).contains("struct ThreeOmegaIngestionResult") }
+            .map(\.lastPathComponent)
         #expect(found.isEmpty,
-                "ThreeOmegaIngestionResult must not be in the 3ω State or UI directories — found in: \(found)")
+                "ThreeOmegaIngestionResult domain contract must not be in the shell or a State/UI directory — found in: \(found)")
     }
 
     // MARK: - INV-13: WorkflowKey single definition in Shared/Domain/Workflow/
