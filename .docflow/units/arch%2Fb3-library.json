@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T08:38:05.349Z",
+  "updatedAt": "2026-12-08T08:47:31.014Z",
   "task": {
     "id": "arch/b3-library",
     "branch": "arch/b3-library",
     "title": "arch/b3-library",
     "task": "Development branch: arch/b3-library",
     "started": "2026-12-08T16:32:41+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Move Library code into the Library domain directory (B3)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 332,
-      "state": "open",
+      "state": "closed",
       "title": "Move Library code into the Library domain directory (B3)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/332",
-      "merged": false,
-      "updatedAt": "2026-12-08T08:37:54Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T08:47:20Z",
+      "closedAt": "2026-12-08T08:47:20Z",
+      "updatedAt": "2026-12-08T08:47:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T08:47:20Z",
+    "outcome": "Merged"
   }
 }
