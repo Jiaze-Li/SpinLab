@@ -54,6 +54,27 @@ jobs:
             python3 -I "$guard" --root . --summary "$GITHUB_STEP_SUMMARY"
           fi
 
+      # Rule 3c (issue #340): Swift files and types over 800 lines may only shrink. Same pattern as
+      # above: pull requests run main's copy of the check against main's baseline.
+      - name: Test the large-file guard
+        run: python3 -m unittest scripts/tests/test_check_file_size.py
+
+      - name: Large files and large types only shrink
+        run: |
+          set -euo pipefail
+          guard=scripts/check_file_size.py
+          args=()
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if git cat-file -e origin/main:scripts/check_file_size.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_file_size.py"
+              git show origin/main:scripts/check_file_size.py > "$guard"
+            fi
+            if git show origin/main:scripts/file_size_baseline.json > "$RUNNER_TEMP/file_size_base.json" 2>/dev/null; then
+              args=(--base-baseline "$RUNNER_TEMP/file_size_base.json")
+            fi
+          fi
+          python3 -I "$guard" --root . "${args[@]}"
+
       # GET repos/{repo}/rules/branches/main (rules that apply to a branch) needs only read access,
       # so `contents: read` suffices; it is not the admin-only rulesets endpoint. Run 48059625854
       # printed "ENFORCED: 'Architecture'" with this token. Unreadable rules exit 2 and fail the job.

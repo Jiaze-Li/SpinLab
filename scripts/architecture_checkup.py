@@ -28,7 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 LABEL = "architecture-checkup"
 EVERY = 10
 DEADLINE_DAYS = 7
-LARGE_FILE_LINES = 800
 TITLE = "架构体检"
 
 
@@ -60,6 +59,7 @@ def baseline_numbers(root: Path) -> dict[str, int]:
 
     arch = json.loads((root / "scripts/architecture_baseline.json").read_text(encoding="utf-8"))
     ui = json.loads((root / "scripts/ui_rules_baseline.json").read_text(encoding="utf-8"))
+    sizes = json.loads((root / "scripts/file_size_baseline.json").read_text(encoding="utf-8"))
     swift = sorted((root / "Sources").rglob("*.swift"))
     index = (root / check_docs.RULES_INDEX).read_text(encoding="utf-8")
     rows = check_docs.table_rows(check_docs.section_lines(index, check_docs.RULES_HEADING) or [])
@@ -69,8 +69,8 @@ def baseline_numbers(root: Path) -> dict[str, int]:
         "UI 规则基线违规数（scripts/ui_rules_baseline.json）": sum(
             sum(counts.values()) for counts in ui.values()),
         "豁免文档数（check_docs.py GRANDFATHERED）": len(check_docs.GRANDFATHERED),
-        f"超过 {LARGE_FILE_LINES} 行的 Swift 文件": sum(
-            1 for f in swift if len(f.read_text(encoding="utf-8").splitlines()) > LARGE_FILE_LINES),
+        "超过 800 行的 Swift 文件（scripts/file_size_baseline.json）": len(sizes["files"]),
+        "超过 800 行的类型，含 extension（scripts/file_size_baseline.json）": len(sizes["types"]),
         "Swift 文件数": len(swift),
         "规矩行 Enforced": sum(s == "Enforced" for s in status),
         "规矩行 Planned": sum(s.startswith("Planned") for s in status),
