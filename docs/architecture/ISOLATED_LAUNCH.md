@@ -1,6 +1,6 @@
 # Isolated launch mode (GUI test isolation)
 
-Status: active. Owner: `IsolatedLaunch` (`Sources/SpinLabApp/Storage/IsolatedLaunch.swift`).
+Status: active. Owner: `IsolatedLaunch` (`Sources/SpinLabApp/App/IsolatedLaunch.swift`).
 
 Changing `HOME`, the bundle identifier or copying the `.app` does **not** isolate SpinLab:
 Application Support resolves through the user record. Use this explicit contract instead.

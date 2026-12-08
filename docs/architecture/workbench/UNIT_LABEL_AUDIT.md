@@ -112,7 +112,7 @@ display standard is designed. This document intentionally does not implement any
 
 ## 3. Hardcoded label inventory
 
-**`Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift`** (lines 16–39, canonical 3ω display-path constants):
+**`Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift`** (lines 16–39, canonical 3ω display-path constants):
 - `"H (T)"` → magnetic field axis (`fieldAxisLabel`)
 - `"T (K)"` → temperature axis (`temperatureAxisLabel`)
 - `"Device angle (deg)"` → device angle axis (`deviceAngleAxisLabel`)
@@ -136,7 +136,7 @@ display standard is designed. This document intentionally does not implement any
 - `math:σ_{xx}` → σxx legend (`sigmaXXLegendLabel`)
 - Titles: `"R(1ω)"` (line 239), `"R(3ω)"` (line 257), `"H_c"` (line 592), `"R_xx(T)"` (line 615), `"R_AHE(\(hLabel)) (\(methodTag))"` (line 535, composed)
 
-**`Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+ManifestCache.swift`** (plain-text duplicate set):
+**`Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+ManifestCache.swift`** (plain-text duplicate set):
 - `"H (T)"` → field axis, lines 135, 150
 - `"H (Oe)"` → run-trace field axis (not display), `ThreeOmegaWorkspaceStore+Plotting.swift:289`
 - `"R(1ω) (Ω)"` → R¹ω axis, line 135
@@ -149,33 +149,33 @@ display standard is designed. This document intentionally does not implement any
 - `"Rxx (Ω)"` → Rxx axis, line 179
 - Titles composed via `resolveTitle("R(1ω)")` etc. (lines 134, 149, 161, 169, 176)
 
-**`Sources/SpinLabApp/UseCases/RTPlotRenderer.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPlotRenderer.swift`**:
 - `"T (K)"` → temperature axis, line 59
 - `"Rxx (Ω)"` → Rxx axis, line 59
 
-**`Sources/SpinLabApp/Features/Workbench/RTWorkspaceStore.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/RT/State/RTWorkspaceStore.swift`**:
 - `"T (K)"` / `"Rxx (Ω)"` → run-trace mapping, line 442
 
-**`Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift`**:
 - `"φ (deg)"` → device angle axis, lines 263, 273
 - `"Rxx (Ω)"` → Rxx axis, line 165
 - `"Rxy (Ω)"` → Rxy axis, line 181
 
-**`Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift`**:
 - `"φ (deg)"` / `"R (Ω)"` → run-trace mapping, line 579
 
-**`Sources/SpinLabApp/UseCases/AHEAxisDetector.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEAxisDetector.swift`**:
 - `"H (T)"` → AHE field axis / semantic field key, line 5
 - `"R_H (Ω)"` → AHE Hall resistance axis / semantic field key, line 6
 - `"Magnetic Field (Oe)"` → raw PPMS column name (input side, not display), line 7
 
-**`Sources/SpinLabApp/UseCases/IVPlotRenderer.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift`**:
 - `"V (V)"` → voltage axis, lines 56, 113
 
-**`Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift`**:
 - `"V (V)"` → voltage axis, line 573
 
-**`Sources/SpinLabApp/Workbench/V3/IVIngestionContracts.swift`**:
+**`Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift`**:
 - `"Current (mA, peak)"` / `"Current (mA, RMS)"` → current axis, lines 33-34
 - `"Current (A, peak)"` / `"Current (A, RMS)"` → legacy current axis, lines 40-41
 

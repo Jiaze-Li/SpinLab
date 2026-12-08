@@ -7,7 +7,7 @@ import Testing
 // v5.5.8.1: same-tier-ambiguous outcomes now compose a multi-dimension legend label
 // (e.g. "100 mJ / 150 mT") instead of falling back to the workflow's declared semantic
 // label. Composite-building lives entirely inside LegendResolver/LegendDimensionResolver
-// (Sources/SpinLabApp/Workbench/Modules/PlotSystem/Legend/) — no workflow renderer
+// (Sources/SpinLabApp/Workbench/Plot/Legend/) — no workflow renderer
 // changed to support this.
 
 @Suite("v5.5.8.1 — LegendResolver composite ambiguous-tier labels")

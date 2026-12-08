@@ -14,7 +14,7 @@ struct V538WorkbenchReadinessConsumptionTests {
     @Test("WorkflowWorkspaceActionBar consumes readiness projection for selection and analysis gating")
     func actionBarConsumesReadinessProjection() throws {
         let source = try loadSource(
-            relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift"
+            relativePath: "Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift"
         )
 
         #expect(source.contains(".disabled(!readiness.hasFoundData)"))
@@ -24,10 +24,10 @@ struct V538WorkbenchReadinessConsumptionTests {
     @Test("WorkflowWorkspaceResultArea keeps result-header availability on store.hasAnalysisResult")
     func resultAreaConsumesReadinessProjectionSafely() throws {
         let source = try loadSource(
-            relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceResultArea.swift"
+            relativePath: "Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultArea.swift"
         )
         let shellSource = try loadSource(
-            relativePath: "Sources/SpinLabApp/Features/Workbench/WorkbenchResultHeaderShell.swift"
+            relativePath: "Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchResultHeaderShell.swift"
         )
 
         #expect(source.contains("hasAnalysisResult: store.hasAnalysisResult"))
@@ -40,10 +40,10 @@ struct V538WorkbenchReadinessConsumptionTests {
     @Test("Explicit library-root and vault availability checks remain direct preflights")
     func directPreflightsRemainExplicit() throws {
         let actionBarSource = try loadSource(
-            relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift"
+            relativePath: "Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift"
         )
         let loadPackSource = try loadSource(
-            relativePath: "Sources/SpinLabApp/Features/Workbench/WorkbenchLoadPackPopover.swift"
+            relativePath: "Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchLoadPackPopover.swift"
         )
 
         #expect(actionBarSource.contains("WorkbenchLoadPackPopover(workflowID: workflowID, store: store)"))

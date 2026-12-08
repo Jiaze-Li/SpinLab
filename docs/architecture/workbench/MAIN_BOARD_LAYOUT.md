@@ -55,13 +55,13 @@ The placement map is not fully explicit yet. Current runtime still keeps part of
 
 ## Code Map
 
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` — dispatches the route workflow to its left/right column content inside the app-wide `AppWorkspaceShell`
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceLeftColumn.swift` — composes the shared left workspace column around search, controls, and results
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceResultsList.swift` — renders the searchable hit list and empty-state messaging
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRightColumn.swift` — composes the shared right workspace column around results, traces, warnings, and workflow extras
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceResultArea.swift` — wires result header, pack loading, and plot canvas presentation for the shared result stack
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchLoadPackPopover.swift` — presents saved-analysis loading and vault-row editing in the shared pack popover
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchWarningPanel.swift` — renders the shared warning log disclosure and empty-state panel
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceStatusBlock.swift` — composes the shared lower-right trace and warning block
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — dispatches the route workflow to its left/right column content inside the app-wide `AppWorkspaceShell`
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceLeftColumn.swift` — composes the shared left workspace column around search, controls, and results
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift` — renders the searchable hit list and empty-state messaging
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceRightColumn.swift` — composes the shared right workspace column around results, traces, warnings, and workflow extras
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultArea.swift` — wires result header, pack loading, and plot canvas presentation for the shared result stack
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchLoadPackPopover.swift` — presents saved-analysis loading and vault-row editing in the shared pack popover
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchWarningPanel.swift` — renders the shared warning log disclosure and empty-state panel
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceStatusBlock.swift` — composes the shared lower-right trace and warning block

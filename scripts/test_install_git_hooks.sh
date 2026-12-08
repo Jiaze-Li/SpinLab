@@ -16,12 +16,16 @@ git init -q -b main
 git config user.name "SpinLab hook test"
 git config user.email "hook-test@example.invalid"
 git config commit.gpgsign false
-mkdir -p scripts Sources/SpinLabApp/Features/Workbench docs/architecture/workbench
+mkdir -p scripts Sources/SpinLabApp/Workbench/Shell Sources/SpinLabApp/Workbench/Workflows docs/architecture/workbench
 cp "$SOURCE_ROOT/scripts/install_git_hooks.sh" "$SOURCE_ROOT/scripts/verify_architecture_code_coverage.sh" scripts/
-src=Sources/SpinLabApp/Features/Workbench
+src=Sources/SpinLabApp/Workbench/Shell
 map=docs/architecture/workbench/SHELL_BLOCKS.md
 printf 'let existing = 1\n' > "$src/Existing.swift"
 printf '# Workbench\n\n## Code Map\n- %s/Existing.swift — fixture\n' "$src" | sed 's|- Sources/|- \`Sources/|; s|.swift —|.swift\` —|' > "$map"
+wf=Sources/SpinLabApp/Workbench/Workflows/Existing
+mkdir -p "$wf"
+printf 'let workflow = 1\n' > "$wf/ExistingWorkflow.swift"
+printf -- '- \x60%s/ExistingWorkflow.swift\x60 — fixture\n' "$wf" >> "$map"
 git add .
 git commit -qm fixture
 hook="$(git rev-parse --git-path hooks/pre-commit)"

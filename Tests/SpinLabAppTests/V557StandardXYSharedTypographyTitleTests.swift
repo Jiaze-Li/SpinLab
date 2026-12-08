@@ -21,14 +21,14 @@ struct V557StandardXYSharedTypographyTitleTests {
 
     @Test("Show Title is owned by shared Common and not duplicated by any Plot Mode")
     func sharedCommonOwnsTitle() throws {
-        let surface = try loadSource("Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchControlsSurface.swift")
-        let common = try loadSource("Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchCommonControls.swift")
+        let surface = try loadSource("Sources/SpinLabApp/Workbench/Plot/ControlsSurface/WorkbenchControlsSurface.swift")
+        let common = try loadSource("Sources/SpinLabApp/Workbench/Plot/ControlsSurface/WorkbenchCommonControls.swift")
         #expect(surface.contains("WorkbenchCommonControls(model: descriptor.common)"))
         #expect(common.contains("title: \"Show Title\""))
         #expect(common.contains("model.onShowTitleChange($0)"))
         #expect(common.contains("SharedPlotTransparentBackgroundToggle("))
         for file in ["CartesianXYPlotControls.swift", "DualAxisPlotControls.swift", "HeatmapPlotControls.swift"] {
-            let src = try loadSource("Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface/" + file)
+            let src = try loadSource("Sources/SpinLabApp/Workbench/Plot/ControlsSurface/" + file)
             #expect(!src.contains("title: \"Show Title\""), "\(file) must not duplicate Common's toggle")
             #expect(!src.contains("WorkbenchCommonControls("), "\(file) must not mount a second Common")
         }
@@ -55,10 +55,10 @@ struct V557StandardXYSharedTypographyTitleTests {
     @Test("Range reset is owned by shared Axes and wired from both Cartesian and dual-axis adapters")
     func resetRangesSharedWiring() throws {
         let root = "Sources/SpinLabApp/"
-        let axes = try loadSource(root + "Workbench/Modules/PlotSystem/ControlsSurface/PlotAxesControls.swift")
+        let axes = try loadSource(root + "Workbench/Plot/ControlsSurface/PlotAxesControls.swift")
         #expect(axes.contains("PlotRangeResetControl(hasActiveOverride: model.hasRangeOverride, onReset: model.onResetRanges, alwaysPresent: true)"))
         for name in ["CartesianXYPlotControls.swift", "DualAxisPlotControls.swift"] {
-            let src = try loadSource(root + "Workbench/Modules/PlotSystem/ControlsSurface/" + name)
+            let src = try loadSource(root + "Workbench/Plot/ControlsSurface/" + name)
             #expect(src.contains("PlotAxesControls(model: axesModel"), "\(name) must use shared Axes")
             #expect(src.contains("onResetRanges: model.onResetRanges"), "\(name) must forward its reset callback")
             #expect(!src.contains("PlotRangeResetControl("), "\(name) must not create a second reset control")

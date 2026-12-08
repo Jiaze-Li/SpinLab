@@ -167,7 +167,7 @@ This gate documents the boundary plan for saving, packing, and restoring the RSM
 
 ### 1. RSM Workflow-Owned Pack State
 
-Gate H1 is implemented in `Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMPackState.swift`. The model carries only:
+Gate H1 is implemented in `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift`. The model carries only:
 
 - `schemaVersion`
 - `sourceFileIdentity` / `importedFileReference`

@@ -21,7 +21,7 @@ final class WorkbenchCopyPNGDirectCopyTests: XCTestCase {
             .deletingLastPathComponent()   // Tests
             .deletingLastPathComponent()   // repo root
         let url = base.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift"
+            "Sources/SpinLabApp/Workbench/Plot/Canvas/WorkbenchPlotCanvas.swift"
         )
         return try String(contentsOf: url, encoding: .utf8)
     }

@@ -138,7 +138,7 @@ Future test (Save / Pack Module):
 ## Code Map
 
 - `Sources/SpinLabApp/Shared/Domain/Capabilities/LibraryAccessCapability.swift` — capability protocol abstracting LibraryStore index reads for workbench search and workspace stores <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift` — coordinates canonical search execution, restore, clear, and mirror sync behind the WorkbenchFeatureStore facade
-- `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` — executes measurement search queries against Library using sidecar conditions
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` — coordinates canonical search execution, restore, clear, and mirror sync behind the WorkbenchFeatureStore facade
+- `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` — executes measurement search queries against Library using sidecar conditions
 - `Sources/SpinLabApp/Shared/Domain/WorkflowSearchModels.swift` — domain models for search query parameters and search result types
-- `Sources/SpinLabApp/Features/Workbench/WorkflowHitRow.swift` — renders a single measurement search result row in the hit list
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift` — renders a single measurement search result row in the hit list

@@ -191,7 +191,7 @@ struct V5115SpinLabAppStateCharacterizationTests {
             .deletingLastPathComponent()   // SpinLabAppTests
             .deletingLastPathComponent()   // Tests
             .deletingLastPathComponent()   // repo root
-            .appendingPathComponent("Sources/SpinLabApp/SpinLabApp.swift")
+            .appendingPathComponent("Sources/SpinLabApp/App/SpinLabApp.swift")
         let source = try String(contentsOf: path, encoding: .utf8)
         #expect(source.contains(#"flushInteractionSnapshotNow(source: "scenePhaseInactive")"#),
                 "Scene-phase teardown must call the synchronous flushInteractionSnapshotNow, not the debounced scheduleInteractionSnapshotFlush, or the latest interaction state can be lost on close/quit")

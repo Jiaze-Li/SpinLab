@@ -4,7 +4,7 @@
 
 DualAxis is the Plot System render path for charts with one X axis and two independent Y axes.
 
-This document records the control/state contract for DualAxis before the template implementation. It supplements `PLOT_SYSTEM.md`, [the Workbench Controls UI specification](../../../../specs/06_WORKBENCH_CONTROLS_UI.md), `PHYSICAL_MODULE_LAYOUT.md`, and the 3ω Assembly record; it does not replace their current ownership rules.
+This document records the control/state contract for DualAxis before the template implementation. It supplements `PLOT_SYSTEM.md`, [the Workbench Controls UI specification](../../../../specs/06_WORKBENCH_CONTROLS_UI.md), and the 3ω Assembly record; it does not replace their current ownership rules.
 
 ## Ownership
 
@@ -19,10 +19,10 @@ Plot System must not infer physics meaning from workflow ID, tab name, axis labe
 
 Workflow Assemblies must not own renderer geometry, generic dual-axis style controls, or persistent dual-axis display overrides.
 
-## Target Physical Home
+## Physical Home
 
 ```text
-Sources/SpinLabApp/Workbench/Modules/PlotSystem/DualAxis/
+Sources/SpinLabApp/Workbench/Plot/DualAxis/
   DualAxisPlotPayload.swift
   DualAxisPlotLayout.swift
   DualAxisChartRenderer.swift

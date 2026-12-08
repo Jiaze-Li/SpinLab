@@ -1,8 +1,8 @@
 import Testing
 import Foundation
 
-// INV-17: Tier 1 Sources/Domain files must not contain filesystem/network I/O patterns.
-// Only Codable/Hashable/Sendable pure value contracts belong in Sources/SpinLabApp/Domain/.
+// INV-17: Tier 1 Shared/Domain files must not contain filesystem/network I/O patterns.
+// Only Codable/Hashable/Sendable pure value contracts belong in Sources/SpinLabApp/Shared/Domain/.
 
 @Suite("V5.1.14 Tier 1 Domain Purity")
 struct V5114Tier1DomainPurityTests {

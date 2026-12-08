@@ -5,7 +5,7 @@ import Testing
 // MARK: - V558LegendResolverOwnershipTests
 //
 // v5.5.8 legend-ownership consolidation: LegendResolver (Sources/SpinLabApp/Workbench/
-// Modules/PlotSystem/Legend/LegendResolver.swift) is now the single authority for final
+// Plot/Legend/LegendResolver.swift) is now the single authority for final
 // legend display text. These tests cover the phase-7 checklist from the architecture spec:
 //   1. No workflow directly sets final legend output.
 //   2. No ordinary XY workflow hardcodes legendDimension.
@@ -45,6 +45,8 @@ struct V558LegendResolverOwnershipTests {
                                                // narrower struct/renderer (Temperature Dependence dual-
                                                // axis chart) that never goes through WorkbenchChartRenderer
                                                // or LegendResolver; out of this contract's scope.
+            "HeatmapPlotPayload.swift",       // a heatmap payload type's own init assignment, not a
+                                               // WorkbenchPlotSeries label
         ]
         // Scoped to the areas that actually construct/mutate WorkbenchPlotSeries (plot payload
         // construction + the shared render pipeline). Unrelated `.label` properties elsewhere in
@@ -52,10 +54,8 @@ struct V558LegendResolverOwnershipTests {
         // that never goes through WorkbenchChartRenderer/LegendResolver, NotImplementedWorkflowView's
         // own unrelated `label`, pack-rename UI writing AnalysisPack labels) are out of this
         // contract's scope entirely and must not be flagged.
-        let scanRoots = [
-            "Workbench/Modules/PlotSystem",
-            "UseCases",
-        ].map { root.appendingPathComponent($0) }
+        let scanRoots = try [root.appendingPathComponent("Workbench/Plot")]
+            + workbenchLogicDirectories(projectRoot: root.deletingLastPathComponent().deletingLastPathComponent())
 
         var offenders: [String] = []
         for scanRoot in scanRoots {
@@ -79,7 +79,7 @@ struct V558LegendResolverOwnershipTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/V3")
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Plot")
         for name in ["WorkbenchPlotLayout.swift", "WorkbenchChartRenderer.swift"] {
             let fileURL = root.appendingPathComponent(name)
             let contents = try String(contentsOf: fileURL, encoding: .utf8)

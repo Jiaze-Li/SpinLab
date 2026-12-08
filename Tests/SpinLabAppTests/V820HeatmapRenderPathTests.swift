@@ -653,7 +653,7 @@ func heatmapRendererRoutesMathLabelsThroughMathMarkupRenderer() throws {
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()
-    let sourceURL = root.appendingPathComponent("Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapRenderer.swift")
+    let sourceURL = root.appendingPathComponent("Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapRenderer.swift")
     let source = try String(contentsOf: sourceURL, encoding: .utf8)
 
     #expect(source.contains("MathMarkupRenderer.isMathLabel"))
@@ -1171,7 +1171,7 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
 // MARK: - Boundary: Heatmap render outputs stay outside TabRenderOutput semantics
 
 @Test func heatmapRenderPathDoesNotUseTabRenderOutputPayloads() throws {
-    let source = try loadHeatmapSource("Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift")
+    let source = try loadHeatmapSource("Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift")
     #expect(!source.contains("TabRenderOutput"))
     #expect(!source.contains("manifestPayload"))
     #expect(!source.contains("displayPayload"))

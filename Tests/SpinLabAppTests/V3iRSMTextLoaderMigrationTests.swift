@@ -169,24 +169,21 @@ struct V3iRSMTextLoaderMigrationTests {
 
     @Test("K: raw RSM file I/O occurs only in RSMTextLoader")
     func rawFileIOOnlyInSharedLoader() throws {
-        let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
-        let ioSites = try swiftFilesContaining(pattern: "String(contentsOf", under: useCasesDir)
+        let workbenchDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Workbench", isDirectory: true)
+        let ioSites = try swiftFilesContaining(pattern: "String(contentsOf", under: workbenchDir)
         #expect(!ioSites.contains("RSMDataParser.swift"),
                 "RSMDataParser must no longer perform raw file I/O directly — it must delegate to RSMTextLoader")
+        #expect(!ioSites.contains("RSMWorkspaceStore.swift"),
+                "RSMWorkspaceStore must no longer perform raw file I/O directly")
         let assetsDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Library/Assets", isDirectory: true)
         #expect(try swiftFilesContaining(pattern: "String(contentsOf", under: assetsDir).contains("RSMTextLoader.swift"),
                 "RSMTextLoader must own raw file I/O for the RSM text grammar")
-
-        let workbenchDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Features/Workbench", isDirectory: true)
-        let workbenchIOSites = try swiftFilesContaining(pattern: "String(contentsOf", under: workbenchDir)
-        #expect(!workbenchIOSites.contains("RSMWorkspaceStore.swift"),
-                "RSMWorkspaceStore must no longer perform raw file I/O directly")
     }
 
     @Test("K: only one active RSM grammar parser remains (RSMDataParser delegates to RSMTextLoader)")
     func onlyOneActiveGrammarParser() throws {
         let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/RSMDataParser.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMDataParser.swift")
         let contents = try String(contentsOf: parserURL, encoding: .utf8)
         #expect(contents.contains("RSMTextLoader.parseMeasurement"),
                 "RSMDataParser must delegate grammar parsing to RSMTextLoader, not reimplement it")
@@ -220,7 +217,7 @@ struct V3iRSMTextLoaderMigrationTests {
     @Test("L: view interpretation (recommendedView/isViewCompatible) lives in RSMViewClassifier, not duplicated")
     func viewInterpretationLivesInClassifier() throws {
         let datasetURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/CanonicalRSMDataset.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift")
         let datasetContents = try String(contentsOf: datasetURL, encoding: .utf8)
         #expect(!datasetContents.contains("allSatisfy"),
                 "CanonicalRSMDataset must delegate axis-fixed logic to RSMViewClassifier, not reimplement it")

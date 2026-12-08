@@ -370,6 +370,6 @@ func rahe(harmonic: 1|3, method: HFE|WA) → Double?
 
 ## Code Map
 
-- `Sources/SpinLabApp/Domain/ThreeOmegaFieldSweepResult.swift` — captures field-sweep output for 3ω analysis
-- `Sources/SpinLabApp/Domain/ThreeOmegaGeometry.swift` — describes 3ω sample geometry
-- `Sources/SpinLabApp/Domain/ThreeOmegaScalingResult.swift` — encodes 3ω scaling-law fit output
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift` — captures field-sweep output for 3ω analysis
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift` — describes 3ω sample geometry
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` — encodes 3ω scaling-law fit output

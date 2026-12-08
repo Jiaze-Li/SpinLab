@@ -36,7 +36,7 @@ struct AppWorkspaceOwnershipRegressionTests {
     }
 
     private func loadWorkbenchSource(_ filename: String) throws -> String {
-        try loadSource("Sources/SpinLabApp/Features/Workbench/\(filename)")
+        try String(contentsOf: workbenchSourceURL(filename, projectRoot: repoRoot()), encoding: .utf8)
     }
 
     private func allSwiftFiles() throws -> [URL] {

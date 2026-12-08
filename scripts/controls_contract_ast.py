@@ -25,12 +25,17 @@ SPECIFIC_MARKERS = {
 }
 COMMON_LITERALS = {"Show Title", "Plot title", "Title size", "Transparent"}
 # Shared UI directories: they must never reference a concrete workflow, store or app state.
-SHARED_DIRS = ("/ControlsSurface/", "/PlotSystem/Controls/")
+SHARED_DIRS = ("/Workbench/Plot/ControlsSurface/", "/Workbench/Plot/Controls/")
+# Workflow and Workbench shell code: where concrete workspace stores, tabs and views live.
+WORKFLOW_DIRS = ("/Workbench/Workflows/", "/Workbench/Shell/")
 # VC-2/VC-3: shared control code takes text styles from WorkbenchUIStyle, and checkboxes come
 # from WorkbenchCheckbox (the only file allowed to wrap a native Toggle).
 LITERAL_TEXT_STYLES = {"system", "caption", "caption2", "footnote", "subheadline"}
 NATIVE_CHECKBOX_OWNER = "WorkbenchControlLayout.swift"
 SHARED_FORBIDDEN_EXTRA = {"workflowID", "SpinLabAppState", "WorkbenchWorkflowKind", "WorkbenchFeatureStore"}
+
+
+REAL_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Sources", "SpinLabApp")
 
 
 def dump(path):
@@ -117,15 +122,27 @@ def main():
     deny = deny_identifiers(args.root, facts)
     violations = []
 
+    def is_workflow_side(f):
+        path = f.path.replace(os.sep, "/")
+        return any(d in path for d in WORKFLOW_DIRS)
+
     def in_surface(f):
         return any(d in f.path.replace(os.sep, "/") for d in SHARED_DIRS)
 
     # Workflow-side vocabulary comes from the actual declarations, not a hand list.
     workflow_types = set()
     for f in facts:
-        if "/Features/Workbench/" in f.path or "/Features/Workbench" in os.path.dirname(f.path):
+        if is_workflow_side(f):
             workflow_types |= {d for d in f.decls if d.endswith(("WorkspaceStore", "WorkbenchTab", "WorkspaceView"))}
     shared_forbidden = workflow_types | SHARED_FORBIDDEN_EXTRA
+
+    # On the real tree an empty match means a directory moved and a rule silently stopped applying.
+    shared_count = sum(1 for f in facts if in_surface(f))
+    if os.path.abspath(args.root) == REAL_ROOT:
+        empty = [d for d in SHARED_DIRS if not any(d in f.path.replace(os.sep, "/") for f in facts)]
+        if empty or not workflow_types:
+            print(f"controls-contract: tool error: no files under {empty} or no workflow types discovered", file=sys.stderr)
+            return 2
 
     for f in facts:
         # I3 — shared UI layers never reference concrete workflows/stores.
@@ -144,7 +161,7 @@ def main():
         uses_legacy_label = "legacyPlotControls" in f.idents
 
         declares_workspace_view = any(d.endswith("WorkspaceView") for d in f.decls) \
-            and "/Features/Workbench/" in f.path.replace(os.sep, "/") + ""
+            and is_workflow_side(f)
         if declares_workspace_view and not is_workspace_view:
             violations.append(("bypasses-surface", f, "a workspace view must mount through WorkflowWorkspaceLeftColumn(controls:), not build its own left column"))
 
@@ -183,7 +200,7 @@ def main():
         print(f"VIOLATION {rule} {os.path.relpath(f.path, args.root)}: {detail}")
     if violations:
         return 1
-    print(f"controls-contract: OK ({len(files)} files, {len(workflow_types)} workflow types discovered)")
+    print(f"controls-contract: OK ({len(files)} files, {len(workflow_types)} workflow types discovered, {shared_count} shared files)")
     return 0
 
 

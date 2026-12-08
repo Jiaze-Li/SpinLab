@@ -157,8 +157,8 @@ struct V3eXYRotationMeasurementMigrationTests {
 
     @Test("J: one shared active Zurich LVM parser exists for IV, ThreeOmega, and XY Rotation")
     func oneSharedActiveLoaderForAllThreeWorkflows() throws {
-        // Workflow parsers live in UseCases; the shared loader lives in Library/Assets.
-        let markerScanSites = try ["UseCases", "Library/Assets"].flatMap {
+        // Workflow parsers live in Workbench; the shared loader lives in Library/Assets.
+        let markerScanSites = try ["Workbench", "Library/Assets"].flatMap {
             try _swiftFilesContaining(pattern: "hasPrefix(marker)",
                                       under: Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/\($0)", isDirectory: true))
         }.sorted()
@@ -182,7 +182,7 @@ struct ZurichLVMParserDelegationTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         // Each file is read by name, so a rename fails instead of passing vacuously.
         for name in ["IVLVMParser", "ThreeOmegaLVMParser", "XYRotationLVMParser"] {
-            let source = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/UseCases/\(name).swift"), encoding: .utf8)
+            let source = try String(contentsOf: workbenchSourceURL("\(name).swift", projectRoot: root), encoding: .utf8)
             #expect(!source.contains("String(contentsOf"), "\(name)")
             #expect(!source.contains(".components(separatedBy: \"\\t\")"), "\(name)")
         }

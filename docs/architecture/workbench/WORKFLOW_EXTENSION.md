@@ -150,11 +150,11 @@ Default modules attach automatically. Do not redeclare them in the Workflow Asse
 
 | Artifact | Destination |
 |---|---|
-| New workflow workspace store | `Sources/SpinLabApp/Features/Workbench/<Name>WorkspaceStore.swift` conforming `WorkbenchWorkspaceProviding` |
-| New workflow workspace view | `Sources/SpinLabApp/Features/Workbench/<Name>WorkspaceView.swift` wrapping `WorkflowWorkspaceShell` |
-| New workflow ingestion UseCase | `Sources/SpinLabApp/UseCases/Ingest<Name>SelectionsUseCase.swift` |
-| New workflow pack contracts | `Sources/SpinLabApp/Workbench/V3/<Name>PackContracts.swift` (`PackConfig` + `PackResult`) |
-| New workflow ingestion contracts | `Sources/SpinLabApp/Workbench/V3/<Name>IngestionContracts.swift` |
+| New workflow workspace store | `Sources/SpinLabApp/Workbench/Workflows/<Name>/State/<Name>WorkspaceStore.swift` conforming `WorkbenchWorkspaceProviding` |
+| New workflow workspace view | `Sources/SpinLabApp/Workbench/Workflows/<Name>/UI/<Name>WorkspaceView.swift` wrapping `WorkflowWorkspaceShell` |
+| New workflow ingestion UseCase | `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/Ingest<Name>SelectionsUseCase.swift` |
+| New workflow pack contracts | `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/<Name>PackContracts.swift` (`PackConfig` + `PackResult`) |
+| New workflow ingestion contracts | `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/<Name>IngestionContracts.swift` |
 
 ## [HARD] Main Board Invariants
 

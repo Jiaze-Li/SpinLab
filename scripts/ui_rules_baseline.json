@@ -101,69 +101,69 @@
   "Library/UI/WorkflowGallery/WorkflowGalleryThumbnailCard.swift": {
     "numeric-spacing": 14
   },
-  "Features/Workbench/AHESpecificPlotControls.swift": {
+  "Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift": {
     "cjk-ui-literal": 1
   },
-  "Features/Workbench/AHEWorkspaceStore.swift": {
+  "Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": {
     "cjk-ui-literal": 1
   },
-  "Features/Workbench/HeatmapTitleResolution.swift": {
+  "Workbench/Shell/Logic/HeatmapTitleResolution.swift": {
     "cjk-ui-literal": 1
   },
-  "Features/Workbench/IVWorkspaceStore.swift": {
+  "Workbench/Workflows/IV/State/IVWorkspaceStore.swift": {
     "cjk-ui-literal": 2
   },
-  "Features/Workbench/RTWorkspaceStore.swift": {
+  "Workbench/Workflows/RT/State/RTWorkspaceStore.swift": {
     "cjk-ui-literal": 2
   },
-  "Features/Workbench/SelectedHitsTray.swift": {
+  "Workbench/Shell/UI/SelectedHitsTray.swift": {
     "numeric-spacing": 13
   },
-  "Features/Workbench/ThreeOmegaSpecificControls.swift": {
+  "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift": {
     "numeric-spacing": 7
   },
-  "Features/Workbench/ThreeOmegaWorkspaceStore+Analysis.swift": {
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift": {
     "cjk-ui-literal": 1
   },
-  "Features/Workbench/ThreeOmegaWorkspaceStore+Pack.swift": {
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift": {
     "cjk-ui-literal": 1
   },
-  "Features/Workbench/ThreeOmegaWorkspaceStore+Rendering.swift": {
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": {
     "cjk-ui-literal": 1
   },
-  "Features/Workbench/ThreeOmegaWorkspaceStore.swift": {
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift": {
     "cjk-ui-literal": 1
   },
-  "Features/Workbench/ThreeOmegaWorkspaceView.swift": {
+  "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift": {
     "numeric-spacing": 6
   },
-  "Features/Workbench/WorkbenchPlotActionStrip.swift": {
+  "Workbench/Shell/UI/WorkbenchPlotActionStrip.swift": {
     "numeric-spacing": 1
   },
-  "Features/Workbench/WorkbenchResultHeaderShell.swift": {
+  "Workbench/Shell/UI/WorkbenchResultHeaderShell.swift": {
     "numeric-spacing": 1,
     "small-text": 1
   },
-  "Features/Workbench/WorkbenchTracePanel.swift": {
+  "Workbench/Shell/UI/WorkbenchTracePanel.swift": {
     "numeric-spacing": 4,
     "small-text": 3
   },
-  "Features/Workbench/WorkbenchView.swift": {
+  "Workbench/Shell/UI/WorkbenchView.swift": {
     "numeric-spacing": 10
   },
-  "Features/Workbench/WorkbenchWarningPanel.swift": {
+  "Workbench/Shell/UI/WorkbenchWarningPanel.swift": {
     "small-text": 6
   },
-  "Features/Workbench/WorkflowHitRow.swift": {
+  "Workbench/Shell/UI/WorkflowHitRow.swift": {
     "numeric-spacing": 11
   },
-  "Features/Workbench/WorkflowWorkspaceResultsList.swift": {
+  "Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift": {
     "small-text": 1
   },
-  "Features/Workbench/WorkflowWorkspaceSearchSection.swift": {
+  "Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift": {
     "small-text": 2
   },
-  "Features/Workbench/XYRotationWorkspaceStore.swift": {
+  "Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift": {
     "cjk-ui-literal": 2
   },
   "Rules/UI/Components/MatchRulesEditor.swift": {

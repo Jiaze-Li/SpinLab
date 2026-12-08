@@ -21,7 +21,7 @@ struct V3gRTPPMSDATLoaderMigrationTests {
     @Test("RTPPMSDatParser no longer performs [Header]/[Data] grammar detection itself")
     func noDuplicateHeaderScanForRT() throws {
         let adapterURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/RTPPMSDatParser.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPPMSDatParser.swift")
         let contents = try String(contentsOf: adapterURL, encoding: .utf8)
         #expect(!contents.contains("firstIndex(where:"),
                 "RTPPMSDatParser must not re-implement [Header]/[Data] line scanning — that belongs to PPMSDATLoader only")

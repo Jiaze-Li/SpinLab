@@ -153,7 +153,7 @@ struct SelectionSemanticsConvergenceGuardTests {
 
     @Test("WorkflowWorkspaceActionBar's Analyze action calls runAnalysis(selectedHitsSnapshot:) built from the facade")
     func shippedAnalyzePathUsesSelectedHitsSnapshot() throws {
-        let source = try loadSource(relativePath: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift")
+        let source = try loadSource(relativePath: "Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift")
         #expect(source.contains("store.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: workflowID))"))
     }
 
@@ -162,12 +162,12 @@ struct SelectionSemanticsConvergenceGuardTests {
     @Test(
         "no workspace store's runAnalysis(selectedHitsSnapshot:) implementation reads cachedSearchResults or selectionReading",
         arguments: [
-            "Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift",
-            "Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift",
-            "Sources/SpinLabApp/Features/Workbench/RTWorkspaceStore.swift",
-            "Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift",
-            "Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Analysis.swift",
-            "Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/RT/State/RTWorkspaceStore.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift",
         ]
     )
     func runAnalysisImplementationDoesNotReadLiveState(relativePath: String) throws {
@@ -271,10 +271,10 @@ struct SelectionSemanticsConvergenceGuardTests {
     @Test(
         "cachedSearchResults remains a persisted field on every workflow pack config",
         arguments: [
-            "Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift",
-            "Sources/SpinLabApp/Workbench/V3/IVPackContracts.swift",
-            "Sources/SpinLabApp/Workbench/V3/RTPackContracts.swift",
-            "Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPackContracts.swift",
+            "Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift",
         ]
     )
     func cachedSearchResultsRemainsPersisted(relativePath: String) throws {

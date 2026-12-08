@@ -297,21 +297,21 @@ condition resolution. Do not run full `swift test` until all targeted tests pass
 ## Code Map
 
 ```
-Sources/SpinLabApp/Domain/SampleWorkTracker/
+Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/
   SampleWorkSummary.swift              — SampleWorkSummary, WorkflowWorkSummary structs (Step 2)
   SampleWorkStatus.swift               — SampleWorkStatus enum + derivation logic (Step 2)
 
-Sources/SpinLabApp/UseCases/
+Sources/SpinLabApp/Workbench/Shell/Logic/
   BuildSampleWorkSummariesUseCase.swift  — groups hits, loads plot indices, derives status (Step 3)
   LoadSampleWorkSummaryUseCase.swift     — per-sample refresh (post-chart-save path) (deferred)
 
-Sources/SpinLabApp/App/State/
+Sources/SpinLabApp/Workbench/Shell/State/
   WorkbenchSampleWorkTrackerRuntime.swift  — @MainActor @Observable runtime; owns summaries,
                                             isRefreshing, lastRefreshAt, lastErrorMessage;
                                             delegates derivation to BuildSampleWorkSummariesUseCase;
                                             wired into WorkbenchFeatureStore as lazy private var (Step 4)
 
-Features/Workbench/
+Sources/SpinLabApp/Workbench/Shell/UI/
   WorkbenchMeasurementsPanel.swift         — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
   WorkbenchMeasurementsSampleRow.swift     — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
   WorkbenchMeasurementsWorkflowCell.swift  — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
@@ -334,11 +334,11 @@ docs/architecture/workbench/modules/
 
 - `Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/SampleWorkSummary.swift` — defines SampleWorkSummary and WorkflowWorkSummary read-model structs
 - `Sources/SpinLabApp/Shared/Domain/SampleWorkTracker/SampleWorkStatus.swift` — defines SampleWorkStatus enum and derives status from file counts
-- `Sources/SpinLabApp/UseCases/BuildSampleWorkSummariesUseCase.swift` — groups search hits by sample, loads plot indices, and derives per-cell status
-- `Sources/SpinLabApp/App/State/WorkbenchSampleWorkTrackerRuntime.swift` — holds summaries, refresh state, and error; delegates derivation to BuildSampleWorkSummariesUseCase
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
+- `Sources/SpinLabApp/Workbench/Shell/Logic/BuildSampleWorkSummariesUseCase.swift` — groups search hits by sample, loads plot indices, and derives per-cell status
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSampleWorkTrackerRuntime.swift` — holds summaries, refresh state, and error; delegates derivation to BuildSampleWorkSummariesUseCase
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
 
 ---
 

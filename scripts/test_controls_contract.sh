@@ -54,9 +54,9 @@ fi
 # API files (Specific content + shared layout + style tokens).
 API="$ROOT_DIR/Sources/SpinLabApp"
 API_FILES=(
-  "$API/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchSpecificContent.swift"
-  "$API/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchControlLayout.swift"
-  "$API/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchContentFitMenu.swift"
+  "$API/Workbench/Plot/ControlsSurface/WorkbenchSpecificContent.swift"
+  "$API/Workbench/Plot/ControlsSurface/WorkbenchControlLayout.swift"
+  "$API/Workbench/Plot/ControlsSurface/WorkbenchContentFitMenu.swift"
   "$API/Shared/UI/AppSpacing.swift" "$API/Shared/UI/AppFontScale.swift" "$API/Shared/UI/WorkbenchUIStyle.swift"
 )
 # A moved or missing API file must fail loudly: otherwise every "must be rejected" case below would

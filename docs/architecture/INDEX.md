@@ -2,8 +2,8 @@
 
 > **Status**: current architecture dispatch entry.
 > **Source**: distilled from the 5.1.6 region scan ([`REGION_MAP.md`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/REGION_MAP.md), now in Git history only).
-> **Code coverage**: every Workbench Feature Swift file must be mapped; `scripts/verify_architecture_code_coverage.sh` enforces this and prints the current counts.
-> **Scope**: this metric and checker currently cover `Sources/SpinLabApp/Features/Workbench/**/*.swift` against `workbench/SHELL_BLOCKS.md`, **not** repository-wide Swift. Re-run the checker to establish current counts.
+> **Code coverage**: every Workbench Shell and Workflows Swift file must be mapped; `scripts/verify_architecture_code_coverage.sh` enforces this and prints the current counts.
+> **Scope**: this metric and checker currently cover `Sources/SpinLabApp/Workbench/{Shell,Workflows}/**/*.swift` against `workbench/SHELL_BLOCKS.md`, **not** repository-wide Swift. Re-run the checker to establish current counts.
 
 ## How To Use
 
@@ -22,7 +22,7 @@ For a change request, pick the region first, then read:
 3. **Shared risks**: check before editing fields, paths, stores, or runtime config.
 4. **Tests**: run or extend these when behavior changes.
 
-Do not infer ownership from physical directory alone. Some `App/` and `UseCases/` files belong to a feature region by consumer.
+Do not infer ownership from physical directory alone. Some `App/` files belong to a feature region by consumer.
 
 ## Region Summary
 
@@ -84,7 +84,7 @@ Start with `V515RulesPanelStoreTests.swift`, `V515RulesPanelSaveValidationTests.
 | Task area | Start here | Then inspect |
 |---|---|---|
 | App shell / global coordination | `App/SpinLabAppState.swift` | Feature stores under `App/State/`; `App/SpinLabDataActor.swift`; `App/AppEnvironment.swift` |
-| Navigation/root UI | `App/RootSplitView.swift` | `App/State/AppRouter.swift`; `App/SidebarTreeView.swift`; `App/SpinLabSidebarMenuProvider.swift` |
+| Navigation/root UI | `App/RootSplitView.swift` | `App/AppRouter.swift`; `App/SidebarTreeView.swift`; `App/SpinLabSidebarMenuProvider.swift` |
 | Shared Domain models | `Shared/Domain/Models.swift` | `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/AnalysisPack.swift`; `Shared/Domain/RecomputePreviewItem.swift` |
 | Registry bridge | `Library/Registry/SampleRegistry.swift` | `Library/Registry/RegistryLookupRuleBook.swift`; `Inbox/Logic/RegistrySubstrateRuleBook.swift`; `Library/State/RegistryCoordinator.swift` |
 | Shared storage/UI infrastructure | `Shared/Core/AtomicFileWriter.swift`; `Shared/UI/AppWorkspaceShell.swift` | `Shared/UI/MetadataViews.swift`; `Shared/UI/HoverPopoverModifier.swift` |

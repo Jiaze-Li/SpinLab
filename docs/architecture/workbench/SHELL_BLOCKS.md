@@ -82,81 +82,182 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 
 ## Code Map
 
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceLeftColumn.swift` — composes the shared left workspace column around search, controls, and results
-- `Sources/SpinLabApp/Features/Workbench/SelectedHitsLayout.swift` — pure responsive width policy computing the Selected Hits pane width from the current Primary pane width
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceResultsList.swift` — renders the searchable hit list and empty-state messaging
-- `Sources/SpinLabApp/Features/Workbench/SelectedHitsTray.swift` — compact tray panel showing selected hit display cards after search results change, with per-row remove and basket clear
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchStandardControlsAdapter.swift` — reads a Cartesian XY workflow store and builds the shared Controls Surface descriptor (AHE, IV, RT, XY Rotation, 3ω)
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchHeatmapControlsAdapter.swift` — reads a Heatmap workflow store and builds the shared Controls Surface descriptor (AFM, RSM)
-- `Sources/SpinLabApp/Features/Workbench/HeatmapTitleResolution.swift` — resolves the Heatmap title (manual title, then Title Template through the shared resolver, then the source default) and lists the template tokens the data supports
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaSpecificControls.swift` — 3ω's Controls adapter (Plot Mode per tab) and Specific content (Transport Geometry, Fit Range, RAHE Method, Auxiliary Input)
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRightColumn.swift` — composes the shared right workspace column around results, traces, warnings, and workflow extras
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceResultArea.swift` — wires result header, pack loading, and plot canvas presentation for the shared result stack
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchLoadPackPopover.swift` — presents saved-analysis loading and vault-row editing in the shared pack popover
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchWarningPanel.swift` — renders the shared warning log disclosure and empty-state panel
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceStatusBlock.swift` — composes the shared lower-right trace and warning block
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchPlotActionStrip.swift` — shared Clear Plot action strip mounted inside the shared result header
-- `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` — owns AHE selection, plot, warning, pack, and render state
-- `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceView.swift` — mounts the AHE workflow shell and workflow-specific panels
-- `Sources/SpinLabApp/Features/Workbench/AHESpecificPlotControls.swift` — AHE's Controls adapter and Specific content (Metric Overrides: Hc and R_AHE pre-persist overrides)
-- `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore+ResultCandidates.swift` — builds per-Sample Hc / R_AHE assignment offers from the latest run and judges whether a candidate is still current
-- `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore+FormalPlot.swift` — gives the AHE workspace its formal Plot save, replace and Open-target behaviour on standard Datasets
-- `Sources/SpinLabApp/Features/Workbench/AHEResultAssignmentSection.swift` — AHE results area listing each Sample's Hc / R_AHE with an explicit "Write to Sample Result…" action
-- `Sources/SpinLabApp/Features/Workbench/AHEResultAssignmentSheet.swift` — confirmation panel: pick Definition and value, see unit conversion and old→new, then write through the Result service
-- `Sources/SpinLabApp/Features/Workbench/OverlaySnapshot.swift` — stores decoupled overlay pack data for RAHE rendering
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchActiveTabPersistence.swift` — stable tab IDs and the single tab-change entry for remembering each workflow's active tab
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift` — owns IV analysis, pack, and render state for the IV workflow assembly
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceView.swift` — mounts the IV workflow shell and workflow-specific control content
-- `Sources/SpinLabApp/Features/Workbench/IVSpecificPlotControls.swift` — IV's Controls adapter and Specific content (Input, Channel Assignment, Fitting, Angular Analysis)
-- `Sources/SpinLabApp/Features/Workbench/IVPowerLawFitAdapter.swift` — IV-owned adapter wiring the generic PowerLawFit module and WorkbenchPlotSeriesOverlay contract into IV: channel selection, Peak/RMS + A→mA/V→mV conversion, IV harmonic labels, and overlay projection
-- `Sources/SpinLabApp/Features/Workbench/IVAngularFitAdapter.swift` — IV-owned adapter wiring the generic AngularFit module and WorkbenchPlotSeriesOverlay contract into the Angular plot: builds a fit-line overlay anchored to the existing Angular scatter series, additive-only
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaRenderedPlots.swift` — carries rendered 3ω plot images, layouts, and pipeline warnings
-- `Sources/SpinLabApp/Features/Workbench/RTWorkbenchTab.swift` — defines RT tab identities and stable persistence keys
-- `Sources/SpinLabApp/Features/Workbench/RTWorkspaceStore.swift` — owns RT analysis, pack, render, and save state for the RT workflow assembly
-- `Sources/SpinLabApp/Features/Workbench/RTWorkspaceStore+FormalPlot.swift` — gives the RT workspace its formal Plot input capture and Open-target restore on standard Datasets
-- `Sources/SpinLabApp/Features/Workbench/XYCurvesFormalPlotSaving.swift` — shares formal XY-curves Plot save, replace and retry identity between the workflows that store that format
-- `Sources/SpinLabApp/Features/Workbench/RTWorkspaceView.swift` — mounts the RT workflow shell and workflow-specific plot controls
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkbenchTab.swift` — defines 3ω tab identities and stable persistence keys
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Analysis.swift` — runs 3ω selection ingestion, rendering, and trace capture
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+FitRanges.swift` — manages 3ω fit range rows
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+ManifestCache.swift` — builds 3ω manifest payloads from rendered analysis state
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Pack.swift` — builds 3ω pack configs, results, and overlays
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Persistence.swift` — saves the active 3ω chart to Library
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Plotting.swift` — keeps 3ω series ordering and render-order helpers
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+RTSelection.swift` — manages 3ω RT search selection and sidecar rebuilds
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+RelatedCharts.swift` — refreshes 3ω related-chart caches from library indices
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+DualAxisControls.swift` — bridges 3ω temperature-dependence results into DualAxis tab controls and manifest-free tab outputs
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Rendering.swift` — rerenders 3ω tabs and scaling outputs from cached state
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Scaling.swift` — runs 3ω scaling analysis from geometry and fit ranges
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Selection.swift` — owns 3ω selection clearing and search-hit toggling
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore.swift` — owns core 3ω workspace state, analysis lifecycle, and caches
-- `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceView.swift` — mounts the 3ω workflow shell and workflow-specific panels
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchEnvironment.swift` — carries the workbench file-system and library access dependencies
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchRunTraceProviding.swift` — defines the workspace-level read surface for the most recent run trace
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchReadAdapter.swift` — projects workspace state into a read-only shell-facing snapshot
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchResultHeaderShell.swift` — renders the shared result header, Clear Plot action strip, and save actions
-- `Sources/SpinLabApp/Features/Workbench/FormalPlotSaveBar.swift` — shows the New Plot and Replace Plot actions with the recommended default and the reason when saving is unavailable
-- `Sources/SpinLabApp/Features/Workbench/FormalPlotSelectorSheet.swift` — shared searchable Plot Selector that groups replaceable plots by relevance and confirms the old-to-new replacement
-- `Sources/SpinLabApp/Features/Workbench/AFMWorkspaceStore+FormalPlot.swift` — gives the AFM workspace its formal Plot save, replace and Open-target behaviour
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchTracePanel.swift` — renders the shared run-trace disclosure
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchView.swift` — Workbench root shows WorkbenchMeasurementsPanel directly; workflow child selections open the corresponding workspace
-- `Sources/SpinLabApp/Features/Workbench/WorkflowHitRow.swift` — renders the shared search-result row
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift` — defines workspace-view and shell-facing workbench contracts
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol; owns the common Task body (outcome, trace, message, refreshRelatedCharts) and the per-workflow didCompleteSave hook
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` — dispatches workflow IDs to workspace views
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchControlsRegistry.swift` — declares each workflow kind's Plot Modes and its Controls adapter dispatch (exhaustive) for the Controls Contract (`specs/06_WORKBENCH_CONTROLS_UI.md`)
-- `Sources/SpinLabApp/Features/Workbench/NotImplementedWorkflowView.swift` — placeholder view rendered when a Rule Book workflow is recognized but has no workspace implementation yet
-- `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift` — owns XY Rotation search, analysis, and render state
-- `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift` — mounts the XY Rotation workflow shell through the shared Controls Surface
-- `Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift` — owns RSM search, file parsing, heatmap payload build, and render state; passes nil layout to canvas
-- `Sources/SpinLabApp/Features/Workbench/XYRotationSpecificControls.swift` — XY Rotation's Controls adapter and Specific content (Data Correction, Plot Annotation, per-file φ calibration)
-- `Sources/SpinLabApp/Features/Workbench/RSMWorkspaceView.swift` — mounts the RSM workflow shell through the shared Controls Surface
-- `Sources/SpinLabApp/Features/Workbench/RSMSpecificControls.swift` — RSM's Controls adapter and Specific content (View Selection with HL/KL/HK, RSM axis controls)
-- `Sources/SpinLabApp/Features/Workbench/AFMWorkspaceStore.swift` — owns AFM search, IBW ingestion, processing (Plane Level/Line Flatten/Zero), heatmap payload build, and render state; passes nil layout to canvas
-- `Sources/SpinLabApp/Features/Workbench/AFMWorkspaceView.swift` — mounts the AFM workflow shell through the shared Controls Surface
-- `Sources/SpinLabApp/Features/Workbench/AFMPlotControls.swift` — AFM's Controls adapter and Specific content (Data Channel, Processing, Plot Decoration/Scale Bar)
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceLeftColumn.swift` — composes the shared left workspace column around search, controls, and results
+- `Sources/SpinLabApp/Workbench/Shell/Logic/SelectedHitsLayout.swift` — pure responsive width policy computing the Selected Hits pane width from the current Primary pane width
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift` — renders the searchable hit list and empty-state messaging
+- `Sources/SpinLabApp/Workbench/Shell/UI/SelectedHitsTray.swift` — compact tray panel showing selected hit display cards after search results change, with per-row remove and basket clear
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchStandardControlsAdapter.swift` — reads a Cartesian XY workflow store and builds the shared Controls Surface descriptor (AHE, IV, RT, XY Rotation, 3ω)
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchHeatmapControlsAdapter.swift` — reads a Heatmap workflow store and builds the shared Controls Surface descriptor (AFM, RSM)
+- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — resolves the Heatmap title (manual title, then Title Template through the shared resolver, then the source default) and lists the template tokens the data supports
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift` — 3ω's Controls adapter (Plot Mode per tab) and Specific content (Transport Geometry, Fit Range, RAHE Method, Auxiliary Input)
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceRightColumn.swift` — composes the shared right workspace column around results, traces, warnings, and workflow extras
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultArea.swift` — wires result header, pack loading, and plot canvas presentation for the shared result stack
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchLoadPackPopover.swift` — presents saved-analysis loading and vault-row editing in the shared pack popover
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchWarningPanel.swift` — renders the shared warning log disclosure and empty-state panel
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceStatusBlock.swift` — composes the shared lower-right trace and warning block
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchPlotActionStrip.swift` — shared Clear Plot action strip mounted inside the shared result header
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` — owns AHE selection, plot, warning, pack, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift` — mounts the AHE workflow shell and workflow-specific panels
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift` — AHE's Controls adapter and Specific content (Metric Overrides: Hc and R_AHE pre-persist overrides)
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore+ResultCandidates.swift` — builds per-Sample Hc / R_AHE assignment offers from the latest run and judges whether a candidate is still current
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore+FormalPlot.swift` — gives the AHE workspace its formal Plot save, replace and Open-target behaviour on standard Datasets
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEResultAssignmentSection.swift` — AHE results area listing each Sample's Hc / R_AHE with an explicit "Write to Sample Result…" action
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEResultAssignmentSheet.swift` — confirmation panel: pick Definition and value, see unit conversion and old→new, then write through the Result service
+- `Sources/SpinLabApp/Workbench/Shell/State/OverlaySnapshot.swift` — stores decoupled overlay pack data for RAHE rendering
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchActiveTabPersistence.swift` — stable tab IDs and the single tab-change entry for remembering each workflow's active tab
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` — owns IV analysis, pack, and render state for the IV workflow assembly
+- `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` — mounts the IV workflow shell and workflow-specific control content
+- `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVSpecificPlotControls.swift` — IV's Controls adapter and Specific content (Input, Channel Assignment, Fitting, Angular Analysis)
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVPowerLawFitAdapter.swift` — IV-owned adapter wiring the generic PowerLawFit module and WorkbenchPlotSeriesOverlay contract into IV: channel selection, Peak/RMS + A→mA/V→mV conversion, IV harmonic labels, and overlay projection
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVAngularFitAdapter.swift` — IV-owned adapter wiring the generic AngularFit module and WorkbenchPlotSeriesOverlay contract into the Angular plot: builds a fit-line overlay anchored to the existing Angular scatter series, additive-only
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaRenderedPlots.swift` — carries rendered 3ω plot images, layouts, and pipeline warnings
+- `Sources/SpinLabApp/Workbench/Workflows/RT/State/RTWorkbenchTab.swift` — defines RT tab identities and stable persistence keys
+- `Sources/SpinLabApp/Workbench/Workflows/RT/State/RTWorkspaceStore.swift` — owns RT analysis, pack, render, and save state for the RT workflow assembly
+- `Sources/SpinLabApp/Workbench/Workflows/RT/State/RTWorkspaceStore+FormalPlot.swift` — gives the RT workspace its formal Plot input capture and Open-target restore on standard Datasets
+- `Sources/SpinLabApp/Workbench/Shell/Logic/XYCurvesFormalPlotSaving.swift` — shares formal XY-curves Plot save, replace and retry identity between the workflows that store that format
+- `Sources/SpinLabApp/Workbench/Workflows/RT/UI/RTWorkspaceView.swift` — mounts the RT workflow shell and workflow-specific plot controls
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkbenchTab.swift` — defines 3ω tab identities and stable persistence keys
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift` — runs 3ω selection ingestion, rendering, and trace capture
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+FitRanges.swift` — manages 3ω fit range rows
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+ManifestCache.swift` — builds 3ω manifest payloads from rendered analysis state
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift` — builds 3ω pack configs, results, and overlays
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Persistence.swift` — saves the active 3ω chart to Library
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Plotting.swift` — keeps 3ω series ordering and render-order helpers
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+RTSelection.swift` — manages 3ω RT search selection and sidecar rebuilds
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+RelatedCharts.swift` — refreshes 3ω related-chart caches from library indices
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+DualAxisControls.swift` — bridges 3ω temperature-dependence results into DualAxis tab controls and manifest-free tab outputs
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift` — rerenders 3ω tabs and scaling outputs from cached state
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Scaling.swift` — runs 3ω scaling analysis from geometry and fit ranges
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Selection.swift` — owns 3ω selection clearing and search-hit toggling
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift` — owns core 3ω workspace state, analysis lifecycle, and caches
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift` — mounts the 3ω workflow shell and workflow-specific panels
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchEnvironment.swift` — carries the workbench file-system and library access dependencies
+- `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchRunTraceProviding.swift` — defines the workspace-level read surface for the most recent run trace
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchReadAdapter.swift` — projects workspace state into a read-only shell-facing snapshot
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchResultHeaderShell.swift` — renders the shared result header, Clear Plot action strip, and save actions
+- `Sources/SpinLabApp/Workbench/Shell/UI/FormalPlotSaveBar.swift` — shows the New Plot and Replace Plot actions with the recommended default and the reason when saving is unavailable
+- `Sources/SpinLabApp/Workbench/Shell/UI/FormalPlotSelectorSheet.swift` — shared searchable Plot Selector that groups replaceable plots by relevance and confirms the old-to-new replacement
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMWorkspaceStore+FormalPlot.swift` — gives the AFM workspace its formal Plot save, replace and Open-target behaviour
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchTracePanel.swift` — renders the shared run-trace disclosure
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchView.swift` — Workbench root shows WorkbenchMeasurementsPanel directly; workflow child selections open the corresponding workspace
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift` — renders the shared search-result row
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift` — defines workspace-view and shell-facing workbench contracts
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol; owns the common Task body (outcome, trace, message, refreshRelatedCharts) and the per-workflow didCompleteSave hook
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — dispatches workflow IDs to workspace views
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` — declares each workflow kind's Plot Modes and its Controls adapter dispatch (exhaustive) for the Controls Contract (`specs/06_WORKBENCH_CONTROLS_UI.md`)
+- `Sources/SpinLabApp/Workbench/Shell/UI/NotImplementedWorkflowView.swift` — placeholder view rendered when a Rule Book workflow is recognized but has no workspace implementation yet
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` — owns XY Rotation search, analysis, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift` — mounts the XY Rotation workflow shell through the shared Controls Surface
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — owns RSM search, file parsing, heatmap payload build, and render state; passes nil layout to canvas
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationSpecificControls.swift` — XY Rotation's Controls adapter and Specific content (Data Correction, Plot Annotation, per-file φ calibration)
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMWorkspaceView.swift` — mounts the RSM workflow shell through the shared Controls Surface
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMSpecificControls.swift` — RSM's Controls adapter and Specific content (View Selection with HL/KL/HK, RSM axis controls)
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMWorkspaceStore.swift` — owns AFM search, IBW ingestion, processing (Plane Level/Line Flatten/Zero), heatmap payload build, and render state; passes nil layout to canvas
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/UI/AFMWorkspaceView.swift` — mounts the AFM workflow shell through the shared Controls Surface
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/UI/AFMPlotControls.swift` — AFM's Controls adapter and Specific content (Data Channel, Processing, Plot Decoration/Scale Bar)
+- `Sources/SpinLabApp/Workbench/Shell/Logic/AlignXYSeriesOrderUseCase.swift` — aligns XY series order across persisted state, selected hits, and legend display
+- `Sources/SpinLabApp/Workbench/Shell/Logic/BackfillMeasurementPlotIndexUseCase.swift` — rebuilds a sample's measurement-plot index from existing run manifests when the index is missing
+- `Sources/SpinLabApp/Workbench/Shell/Logic/BuildRunTraceProjectionUseCase.swift` — builds the read-only run-trace projection from a persisted run manifest
+- `Sources/SpinLabApp/Workbench/Shell/Logic/BuildSampleWorkSummariesUseCase.swift` — builds per-sample workflow progress summaries for the Sample Work Tracker
+- `Sources/SpinLabApp/Workbench/Shell/Logic/EnvelopeBackgroundSlope.swift` — estimates the high-field linear background slope of a loop from its envelope segments
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LinearBackgroundCorrection.swift` — subtracts a shared high-field linear background from a Hall-type signal
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadLatestChartArtifactUseCase.swift` — loads the latest persisted chart artifact
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadMeasurementDataUseCase.swift` — loads persisted measurement data
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadMeasurementPlotIndexUseCase.swift` — loads a sample's measurement-plot index
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadRelatedChartsUseCase.swift` — loads persisted chart manifests and groups them by their input files
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadWorkbenchResultsUseCase.swift` — loads stored Workbench results
+- `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift` — persists a rendered chart artifact
+- `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift` — persists measurement data and reports partial metric-write failures
+- `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift` — saves the active chart and its pending metrics to the Library
+- `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` — searches Library measurements and standard Datasets for a workflow's hits
+- `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift` — resolves title templates against the tokens the current data provides
+- `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchV2InputRegistry.swift` — registers which workflows can consume standard Datasets
+- `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift` — owns saved analysis packs in memory with optional disk persistence
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchAnalysisOverlayRuntime.swift` — owns workflow-agnostic overlay display and control state for the session
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` — coordinates Workbench routing, search, selection, and workspace stores
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` — owns main search session state
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSampleWorkTrackerRuntime.swift` — owns Sample Work Tracker loading state
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSearchSnapshot.swift` — exposes per-workflow search fields as one immutable value
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSecondaryInputSearchRuntime.swift` — owns session state for secondary-input search slots
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectedHitsSnapshot.swift` — exposes workflow-selected hits as a read-only value
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectionMode.swift` — defines the selection cardinality policy of a workflow
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectionRuntime.swift` — owns selection state and the read surface workspace stores use
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchState.swift` — holds the Workbench state values
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchWorkflowKind.swift` — defines the typed identity of the concrete Workbench workflows
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkspaceWorkflowIDResolver.swift` — resolves workspace workflow IDs from the active Rule Book
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMChannelResolver.swift` — picks the default active AFM channel
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMDatasetCodec.swift` — encodes canonical AFM datasets losslessly and standardizes IBW sources
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMHeatmapPayloadBuilder.swift` — converts a processed AFM channel into a heatmap payload
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMInputAdapter.swift` — converts a decoded IBW wave into a unit-explicit canonical AFM dataset
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMLengthUnit.swift` — recognizes IBW length units and converts them to meters
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMNoteFields.swift` — parses IBW wave-note fields for channel semantics and provenance
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMPlotCodec.swift` — encodes and decodes formal AFM plot files
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMPlotComputation.swift` — computes an AFM plot candidate from a standard matrix and explicit configuration
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMSaveProjection.swift` — carries the metadata needed to save an AFM heatmap
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMScaleBarSetting.swift` — defines the display-only AFM scale bar choice
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotPreset.swift` — defines and loads the automatic AFM plot preset and its channel rule
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotRunner.swift` — runs automatic AFM plot attempts and reports what the user sees
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift` — produces the automatic AFM plot for one Dataset and records its final state
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/CanonicalAFMDataset.swift` — defines the immutable canonical AFM dataset and its provenance
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift` — decodes Igor Binary Wave v5 files with typed failures
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMLineFlattenProcessor.swift` — fits and subtracts a polynomial from each fast-scan row
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMPlaneLevelProcessor.swift` — fits and subtracts a least-squares plane
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingConfiguration.swift` — defines AFM leveling, flattening, and zero-reference options
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingPipeline.swift` — applies AFM processing steps in fixed order from the immutable source channel
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMRobustPlaneProcessor.swift` — fits and subtracts an outlier-resistant plane
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMZeroReferenceProcessor.swift` — subtracts the zero-reference offset after leveling and flattening
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/LinearSystemSolver.swift` — solves the small dense linear systems of AFM fitting
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/ProcessedAFMChannel.swift` — holds the derived channel matrix produced by processing
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/SaveAFMChartToLibraryUseCase.swift` — saves an AFM chart to the Library
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMPackState.swift` — persists the AFM channel and processing configuration for pack restore
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEAxisDetector.swift` — detects AHE data axes and defines persisted AHE metric keys
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEBackgroundCorrectionUseCase.swift` — removes the ordinary-Hall linear background from AHE series
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEIngestionContracts.swift` — defines AHE channel, selection, and ingestion result contracts
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` — defines the AHE pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEPlotPayloadUseCase.swift` — builds AHE plot payloads
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEResultCandidatesUseCase.swift` — decides which Samples have an Hc / R_AHE trustworthy enough to offer for assignment
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift` — extracts AHE Hc and R_AHE from sweep series
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` — ingests selected AHE inputs and records which standard Datasets were read
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IngestIVSelectionsUseCase.swift` — ingests selected IV files into sweeps and channel state
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` — defines IV signal, sweep, and ingestion result contracts
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` — interprets IV LVM data
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` — defines the IV pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` — renders IV plots including angle-dependence views
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMDataParser.swift` — interprets loaded RSM text data into the canonical dataset
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMHeatmapPayloadBuilder.swift` — converts an RSM dataset into a heatmap payload
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — carries the metadata needed to save an RSM heatmap
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMViewClassifier.swift` — classifies which reciprocal-space views a dataset supports
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMViewSelector.swift` — presents the RSM view selector in the heatmap controls
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — saves an RSM chart to the Library
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift` — persists the RSM state needed to re-open and rebuild the heatmap
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMView.swift` — defines which reciprocal-space axes map to the heatmap plane
+- `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/AnalyzeRTWorkflowUseCase.swift` — analyzes selected RT inputs from raw files or standard Datasets
+- `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPackContracts.swift` — defines the RT pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPlotRenderer.swift` — builds and renders RT plot payloads
+- `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPPMSDatParser.swift` — interprets PPMS data for RT bridges
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift` — ingests selected 3ω field-sweep and RT files
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaDeviceAngleParser.swift` — parses a device or angle string into degrees
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaDisplayScaleSpec.swift` — defines 3ω display scales and plot labels
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift` — holds one temperature's processed field-sweep data
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift` — processes 3ω field sweeps and fits Hc
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift` — defines the 3ω transport geometry
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaIngestionDomain.swift` — defines 3ω file kinds, V3 method, and ingestion results
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLVMParser.swift` — interprets 3ω LVM data
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift` — defines the 3ω pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift` — builds 3ω plot payloads
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+DualAxis.swift` — renders the 3ω temperature-dependence dual-axis plot
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` — defines 3ω scaling points, fit ranges, and segments
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingUseCase.swift` — computes the 3ω scaling-law analysis
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStackOffsetUseCase.swift` — computes 3ω stacked-series offsets and filters hidden series
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` — ingests selected XY Rotation files into angle sweeps
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationDATParser.swift` — interprets XY Rotation DAT data
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationIngestionContracts.swift` — defines XY Rotation file kinds, angle sweeps, tabs, and ingestion results
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationLVMParser.swift` — interprets XY Rotation LVM data
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` — defines the XY Rotation pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` — builds XY Rotation plot payloads

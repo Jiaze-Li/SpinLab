@@ -16,7 +16,10 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ARCH_DIR="$REPO_ROOT/docs/architecture"
 INDEX_FILE="$ARCH_DIR/INDEX.md"
 WORKBENCH_DOC="$ARCH_DIR/workbench/SHELL_BLOCKS.md"
-WORKBENCH_SOURCES_DIR="$REPO_ROOT/Sources/SpinLabApp/Features/Workbench"
+WORKBENCH_SOURCES_DIRS=(
+    "$REPO_ROOT/Sources/SpinLabApp/Workbench/Shell"
+    "$REPO_ROOT/Sources/SpinLabApp/Workbench/Workflows"
+)
 
 # ─── parse flags ─────────────────────────────────────────────────────────────
 MODE="check-only"
@@ -82,7 +85,7 @@ grep '^FORMAT:' "$RAW_FILE" | sed 's/^FORMAT://' > "$FORMAT_FILE" || true
 sort "$MAPPED_FILE" | uniq -d > "$DUP_FILE" || true
 
 # ─── step 2: actual Workbench swift files ────────────────────────────────────
-find "$WORKBENCH_SOURCES_DIR" -name '*.swift' -type f | sed "s|$REPO_ROOT/||" | sort > "$ACTUAL_FILE"
+find "${WORKBENCH_SOURCES_DIRS[@]}" -name '*.swift' -type f | sed "s|$REPO_ROOT/||" | sort > "$ACTUAL_FILE"
 
 # ─── step 3: set differences ─────────────────────────────────────────────────
 comm -23 "$ACTUAL_FILE" "$MAPPED_FILE" > "$UNMAPPED_FILE" || true
@@ -116,7 +119,7 @@ get_region() {
         echo "inbox"
     elif echo "$path" | grep -qE 'SpinLabApp/Library/'; then
         echo "library"
-    elif echo "$path" | grep -qE 'SpinLabApp/Features/Workbench/|SpinLabApp/UseCases/|SpinLabApp/Workbench/'; then
+    elif echo "$path" | grep -qE 'SpinLabApp/Workbench/'; then
         echo "workbench"
     else
         echo "cross-cutting (check manually)"

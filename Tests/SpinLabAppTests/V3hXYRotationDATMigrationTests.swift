@@ -187,7 +187,7 @@ struct V3hXYRotationDATMigrationTests {
     @Test("K: XYRotationDATParser no longer performs [Header]/[Data] grammar detection itself")
     func noDuplicateHeaderScanForXYRotation() throws {
         let parserURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/XYRotationDATParser.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationDATParser.swift")
         let contents = try String(contentsOf: parserURL, encoding: .utf8)
         #expect(contents.contains("PPMSDATLoader().loadRawTable"),
                 "XYRotationDATParser is expected to consume PPMSDATLoader.loadRawTable directly")
