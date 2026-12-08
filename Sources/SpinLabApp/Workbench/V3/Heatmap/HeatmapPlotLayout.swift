@@ -698,15 +698,7 @@ struct HeatmapPlotLayout: Sendable {
         else if normalized < 7.5 { niceNorm = 5 }
         else                     { niceNorm = 10 }
         let step = niceNorm * magnitude
-        let firstTick = Darwin.ceil(min / step) * step
-        var ticks: [Double] = []
-        var tick = firstTick
-        let eps = step * 1e-9
-        while tick <= max + eps {
-            ticks.append(tick)
-            tick += step
-        }
-        return ticks
+        return PlotAxisSpacingCalculator.steppedTicks(min: min, max: max, step: step) ?? [min, max]
     }
 
     static func formatLinearTickValue(_ value: Double, range: Double) -> String {

@@ -324,16 +324,28 @@ struct PlotAxisSpacingCalculator {
         )
     }
 
-    static func fixedTicks(min: Double, max: Double, step: Double) -> (ticks: [Double], step: Double) {
-        guard max > min, step > 0 else { return ([min, max], max - min) }
-        let firstTick = ceil(min / step) * step
+    /// Far above any readable axis; only a step that is absurdly fine for its range reaches it.
+    static let maxTickCount = 1000
+
+    /// Multiples of `step` inside `min...max`. Returns nil when the step cannot be walked: not a
+    /// usable number, too small to advance a tick at this magnitude, or more than `maxTickCount`
+    /// ticks. Callers fall back to the two endpoints.
+    static func steppedTicks(min: Double, max: Double, step: Double) -> [Double]? {
+        guard step > 0, step.isFinite else { return nil }
         var ticks: [Double] = []
-        var tick = firstTick
+        var tick = ceil(min / step) * step
         let eps = step * 1e-9
         while tick <= max + eps {
+            guard ticks.count < maxTickCount, tick + step > tick else { return nil }
             ticks.append(tick)
             tick += step
         }
+        return ticks
+    }
+
+    static func fixedTicks(min: Double, max: Double, step: Double) -> (ticks: [Double], step: Double) {
+        guard max > min, step > 0 else { return ([min, max], max - min) }
+        guard let ticks = steppedTicks(min: min, max: max, step: step) else { return ([min, max], max - min) }
         return (ticks, step)
     }
 
@@ -358,14 +370,7 @@ struct PlotAxisSpacingCalculator {
         let magnitude = pow(10.0, floor(log10(abs(roughStep))))
         let normalized = roughStep / magnitude
         let step = niceMantissa(for: normalized) * magnitude
-        let firstTick = ceil(min / step) * step
-        var ticks: [Double] = []
-        var tick = firstTick
-        let eps = step * 1e-9
-        while tick <= max + eps {
-            ticks.append(tick)
-            tick += step
-        }
+        guard let ticks = steppedTicks(min: min, max: max, step: step) else { return ([min, max], max - min) }
         return (ticks, step)
     }
 
