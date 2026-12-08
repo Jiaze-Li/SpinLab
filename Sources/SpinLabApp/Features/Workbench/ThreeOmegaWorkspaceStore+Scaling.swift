@@ -65,25 +65,29 @@ extension ThreeOmegaWorkspaceStore {
                 return computed
             }.value
 
-            // Display state is read at draw time, and the plot is drawn again if a redraw arrived
-            // meanwhile, so the committed image always carries the latest style.
-            var drawnRevision: UInt64
-            var scalingRenderResult: ThreeOmegaTabRenderResult
-            repeat {
-                guard !Task.isCancelled else { return }
-                drawnRevision = self._scalingRenderRevision
-                scalingRenderResult = await self.renderThreeOmegaTab(
+            // Display state is read at draw time. A redraw arriving during the first draw earns one
+            // more, which is published regardless: redraws that never pause (a dragged control)
+            // must not hold back the result.
+            guard !Task.isCancelled else { return }
+            func draw(revision: UInt64?) async -> ThreeOmegaTabRenderResult {
+                await self.renderThreeOmegaTab(
                     .scaling,
                     ingestion: capturedResult,
                     scalingResult: scalingRes,
                     fieldSweepSeriesOrder: nil,
                     globalSettings: self._scalingRendererSettings(),
                     tabSnapshot: self.tabs.displayStateSnapshot(for: .scaling),
-                    revision: drawnRevision,
+                    revision: revision,
                     analysisRevision: capturedAnalysisRevision,
                     policy: .preserveDisplayOverrides
                 )
-            } while drawnRevision != self._scalingRenderRevision
+            }
+            var drawnRevision = self._scalingRenderRevision
+            var scalingRenderResult = await draw(revision: drawnRevision)
+            if !Task.isCancelled, drawnRevision != self._scalingRenderRevision {
+                drawnRevision = self._scalingRenderRevision
+                scalingRenderResult = await draw(revision: nil)
+            }
             guard !Task.isCancelled else { return }
 
             self.scalingResult = scalingRes
@@ -100,6 +104,10 @@ extension ThreeOmegaWorkspaceStore {
             }
 
             self.isRefreshingTransportDerivedPlots = false
+            // A redraw that arrived during the published draw is now an ordinary one.
+            if drawnRevision != self._scalingRenderRevision {
+                self._rerender(tab: .scaling)
+            }
 
             for warning in scalingRenderResult.warnings + scalingRes.warnings {
                 self.appendWarning(source: "Scaling", message: warning)

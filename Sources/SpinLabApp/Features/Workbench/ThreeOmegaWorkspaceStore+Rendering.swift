@@ -722,10 +722,13 @@ extension ThreeOmegaWorkspaceStore {
 
     /// Re-renders only the active tab using cached ingestion/scaling result.
     func _rerenderActiveTab() {
+        _rerender(tab: tabs.activeTab)
+    }
+
+    /// Re-renders one tab using cached ingestion/scaling result.
+    func _rerender(tab: ThreeOmegaWorkbenchTab) {
         guard let ingestion = ingestionResult else { return }
 
-        // For RAHE tabs with overlays, delegate to overlay renderer
-        let tab = tabs.activeTab
         // A redraw is display-only and never cancels a Scaling calculation. While one is in flight,
         // just supersede its render so it draws again with the current display state.
         if tab == .scaling, isRefreshingTransportDerivedPlots {

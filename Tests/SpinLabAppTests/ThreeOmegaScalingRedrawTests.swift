@@ -90,6 +90,23 @@ struct ThreeOmegaScalingRedrawTests {
     }
 
     @MainActor
+    @Test("redraws that never pause cannot hold back the result")
+    func continuousRedrawsDoNotStarveTheCalculation() async {
+        let store = makeStore()
+        store.refreshTransportDerivedPlots(reason: "test")
+
+        // As a control being dragged does: a new redraw before the previous draw can finish.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while store.isRefreshingTransportDerivedPlots, ContinuousClock.now < deadline {
+            store.rerenderForStyleChange()
+            await Task.yield()
+        }
+
+        #expect(store.transportDerivedStatus == .ready)
+        #expect(scalingImage(store) != nil)
+    }
+
+    @MainActor
     @Test("redrawing another tab does not drop the new Scaling plot")
     func otherTabRedrawKeepsScalingOutput() async {
         let store = makeStore()
