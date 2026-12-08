@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T14:22:08.257Z",
+  "updatedAt": "2026-12-08T14:22:13.863Z",
   "task": {
     "id": "arch/b7-app-reverse-deps",
     "branch": "arch/b7-app-reverse-deps",
@@ -19,7 +19,14 @@
         "message": "Open the B7 pull request for removing area-to-App reverse dependencies"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 354,
+      "state": "open",
+      "title": "B7: remove area-to-App reverse dependencies (#324)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/354",
+      "merged": false,
+      "updatedAt": "2026-12-08T14:22:00Z"
+    },
     "completed": null,
     "outcome": null
   }
