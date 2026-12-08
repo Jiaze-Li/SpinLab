@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:15:31.342Z",
+  "updatedAt": "2026-12-08T02:15:52.005Z",
   "task": {
     "id": "chore/next-task-20261208",
     "branch": "chore/next-task-20261208",
@@ -8,12 +8,16 @@
     "task": "Development branch: chore/next-task-20261208",
     "started": "2026-12-08T09:57:44+08:00",
     "status": "In progress",
-    "current": "Remove completed task briefs, audits and superseded designs from docs",
+    "current": "Remove the last archived handoff left in docs/handoff/archive",
     "next": "",
     "history": [
       {
         "at": "2026-12-08T10:15:16+08:00",
         "text": "Open blank draft PR for the next task"
+      },
+      {
+        "at": "2026-12-08T10:15:41+08:00",
+        "text": "Remove completed task briefs, audits and superseded designs from docs"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "chore/next-task-20261208",
         "timestamp": "2026-12-08T10:15:16+08:00",
         "message": "Remove completed task briefs, audits and superseded designs from docs"
+      },
+      {
+        "sha": "5757829a2d90879096cea2ae814db443f404d8f1",
+        "branch": "chore/next-task-20261208",
+        "timestamp": "2026-12-08T10:15:41+08:00",
+        "message": "Remove the last archived handoff left in docs/handoff/archive"
       }
     ],
     "pr": {
