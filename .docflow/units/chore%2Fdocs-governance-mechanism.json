@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T05:22:32.912Z",
+  "updatedAt": "2026-12-08T06:12:28.562Z",
   "task": {
     "id": "chore/docs-governance-mechanism",
     "branch": "chore/docs-governance-mechanism",
     "title": "chore/docs-governance-mechanism",
     "task": "Development branch: chore/docs-governance-mechanism",
     "started": "2026-12-08T10:29:37+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Check every word inside backticks so annotated paths cannot hide stale ones",
     "next": "",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 312,
-      "state": "open",
+      "state": "closed",
       "title": "docs: governance mechanism so docs stop accumulating",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/312",
-      "merged": false,
-      "updatedAt": "2026-12-08T05:22:20Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T06:12:17Z",
+      "closedAt": "2026-12-08T06:12:17Z",
+      "updatedAt": "2026-12-08T06:12:17Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T06:12:17Z",
+    "outcome": "Merged"
   }
 }
