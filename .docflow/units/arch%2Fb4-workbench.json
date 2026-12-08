@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T11:32:26.355Z",
+  "updatedAt": "2026-12-08T11:38:39.722Z",
   "task": {
     "id": "arch/b4-workbench",
     "branch": "arch/b4-workbench",
@@ -8,12 +8,16 @@
     "task": "Development branch: arch/b4-workbench",
     "started": "2026-12-08T17:04:47+08:00",
     "status": "In progress",
-    "current": "Restore the 3ω domain-contract guard coverage across shell and workflow State/UI",
+    "current": "Remove leftover references to the retired layout plan and record the UI scan scope",
     "next": "",
     "history": [
       {
         "at": "2026-12-08T19:28:47+08:00",
         "text": "Move Workbench code into the Workbench domain directory (B4)"
+      },
+      {
+        "at": "2026-12-08T19:35:26+08:00",
+        "text": "Restore the 3ω domain-contract guard coverage across shell and workflow State/UI"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "arch/b4-workbench",
         "timestamp": "2026-12-08T19:28:47+08:00",
         "message": "Restore the 3ω domain-contract guard coverage across shell and workflow State/UI"
+      },
+      {
+        "sha": "aea530495a1966dff42de4d398630c719cacd136",
+        "branch": "arch/b4-workbench",
+        "timestamp": "2026-12-08T19:35:26+08:00",
+        "message": "Remove leftover references to the retired layout plan and record the UI scan scope"
       }
     ],
     "pr": {
