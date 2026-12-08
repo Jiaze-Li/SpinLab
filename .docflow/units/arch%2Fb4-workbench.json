@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T09:08:53.770Z",
+  "task": {
+    "id": "arch/b4-workbench",
+    "branch": "arch/b4-workbench",
+    "title": "arch/b4-workbench",
+    "task": "Development branch: arch/b4-workbench",
+    "started": "2026-12-08T17:04:47+08:00",
+    "status": "In progress",
+    "current": "Move Workbench code into the Workbench domain directory (B4)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "41978b2ad3676763de2a680168ba3c83f54f023b",
+        "branch": "arch/b4-workbench",
+        "timestamp": "2026-12-08T17:04:47+08:00",
+        "message": "Move Workbench code into the Workbench domain directory (B4)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
