@@ -20,7 +20,7 @@ HeatmapPlotPayload
 
 `IBWReader` and `IBWWave` (`Sources/SpinLabApp/Library/Assets/AFM/IBWReader.swift`) know the Igor Binary
 Wave v5 binary format and nothing about AFM. `AFMInputAdapter` and `CanonicalAFMDataset`
-(`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/`) are where IBW's raw bytes become an immutable, unit-explicit AFM
+(`Sources/SpinLabApp/Library/Assets/AFM/`) are where IBW's raw bytes become an immutable, unit-explicit AFM
 dataset. Everything from `CanonicalAFMDataset` onward is Heatmap-agnostic domain logic; Heatmap
 only ever receives a `HeatmapPlotPayload`.
 
