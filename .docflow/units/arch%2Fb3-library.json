@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T08:38:05.349Z",
+  "task": {
+    "id": "arch/b3-library",
+    "branch": "arch/b3-library",
+    "title": "arch/b3-library",
+    "task": "Development branch: arch/b3-library",
+    "started": "2026-12-08T16:32:41+08:00",
+    "status": "In progress",
+    "current": "Move Library code into the Library domain directory (B3)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "cafca64fc7a6a091d6890eea328275a5a34f960e",
+        "branch": "arch/b3-library",
+        "timestamp": "2026-12-08T16:32:41+08:00",
+        "message": "Move Library code into the Library domain directory (B3)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
