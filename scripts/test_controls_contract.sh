@@ -57,13 +57,19 @@ API_FILES=(
   "$API/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchSpecificContent.swift"
   "$API/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchControlLayout.swift"
   "$API/Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchContentFitMenu.swift"
-  "$API/UI/AppSpacing.swift" "$API/UI/AppFontScale.swift" "$API/UI/WorkbenchUIStyle.swift"
+  "$API/Shared/UI/AppSpacing.swift" "$API/Shared/UI/AppFontScale.swift" "$API/Shared/UI/WorkbenchUIStyle.swift"
 )
+# A moved or missing API file must fail loudly: otherwise every "must be rejected" case below would
+# pass on the missing-file error instead of the type error it is meant to prove.
+for f in "${API_FILES[@]}"; do
+  [[ -f "$f" ]] || { echo "[FAIL]   typecheck API file missing: $f"; exit 1; }
+done
 tc() { swiftc -typecheck -module-name ControlsContractProbe "${API_FILES[@]}" "$1" 2>&1; }
 if out="$(tc "$FIX/typecheck/ok_typed_specific.swift")"; then echo "[ok]     compiles  ok_typed_specific"
 else echo "[FAIL]   ok_typed_specific should compile"; echo "$out"; fail=1; fi
 for bad in bad_arbitrary_view_as_input bad_view_as_group bad_stack_as_row bad_anyview_input; do
   if out="$(tc "$FIX/typecheck/$bad.swift")"; then echo "[FAIL]   $bad compiled but must be rejected"; fail=1
+  elif [[ "$out" == *"error opening input file"* ]]; then echo "[FAIL]   $bad failed on a missing input file, not a type error"; echo "$out"; fail=1
   elif [[ "$out" == *"error:"* ]]; then echo "[ok]     rejected  $bad (compiler error)"
   else echo "[FAIL]   $bad failed without a compiler diagnostic"; echo "$out"; fail=1; fi
 done
