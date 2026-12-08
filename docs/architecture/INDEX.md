@@ -3,6 +3,42 @@
 > **Status**: current architecture dispatch entry: what each region is responsible for, and its boundary risks.
 > **Ownership**: the directory is the owner. Which folders, layers and workflows exist is recorded only in `scripts/architecture_rules.json` and enforced by `scripts/check_architecture.py`; this index does not list source files.
 
+## Architecture Rules
+
+These seven rules apply to every area, including ones added later. How rules are added, removed and checked is in [AGENTS.md](../../AGENTS.md) under **Architecture rules**.
+
+1. **One thing is done in one place.** Shared behaviour is written once and everything goes through it: no copies, no detours.
+2. **One fact has one authoritative record.** Other places read it; they do not keep their own copy.
+3. **Dependencies point one way, in layers; new features start as their own block.** UI → business logic → storage, handing over only through the agreed entry points: no skipped layers, no reverse dependencies. A new feature lives in its own module (a folder now, its own compiled module once that is possible) and uses existing parts only through their entry points; it is not added into an existing large file or store.
+4. **The UI is uniform and usable.** Only the prescribed components, spacing and text roles; clickable controls do not overlap and are not smaller than the minimum size.
+5. **Uncertainty is reported, not guessed.** When something cannot be read, conflicts or is uncertain, fail or ask for human confirmation; never guess silently.
+6. **No leftovers.** Unused code, files, docs, old implementations and rules are deleted in the same task, or get an issue with an end condition.
+7. **Every code file has an owner; docs state only current rules, and their references are real.**
+
+Each row below has exactly one status, verified by `scripts/check_docs.py`:
+**Enforced** names the checks that run in CI (a script under `scripts/`, or a Swift test class run by a workflow);
+**Planned** links an open issue on the roadmap and states when it is done;
+**Checkup** has no automated check and is looked at only by the periodic architecture checkup.
+
+| ID | Status | How it is kept |
+|---|---|---|
+| 1a | Enforced | `scripts/check_controls_contract.sh` (workflows do not re-implement Common/Plot controls), `scripts/check_plot_style.sh` (plot text goes through the shared text policy) |
+| 1b | Planned #337 | Done when a duplicate-implementation check with a shrink-only baseline runs in CI and the Workbench style methods are written once |
+| 1c | Planned #338 | Done when writing sample metadata outside `LibrarySampleEditService` fails a CI check |
+| 2 | Checkup | The checkup looks for facts stored in more than one place |
+| 3a | Enforced | `scripts/check_architecture.py` (dependencies between areas point downwards; the reverse-dependency baseline only shrinks) |
+| 3b | Planned #339 | Done when skipped or reversed layers inside an area (UI → State → Logic → Storage) fail the Architecture check |
+| 3c | Planned #340 | Done when Swift files over the size threshold may only shrink, checked in CI |
+| 3d | Planned #341 | Done when a new area or workflow must be its own SwiftPM module, checked by the Architecture check (starts once #324 closes) |
+| 4a | Enforced | `scripts/check_ui_rules.sh` (spacing tokens, text roles, sheet sizing; the baseline only shrinks) |
+| 4b | Enforced | `ControlsSurfaceLayoutTests` (no overlap and minimum size in the Workbench controls panel; run by Controls Contract Guard when Workbench controls change) |
+| 4c | Planned #342 | Done when the overlap and minimum-size checks cover the other main screens and run in CI |
+| 5 | Checkup | The checkup looks for silent fallbacks, swallowed errors and guessed values |
+| 6a | Planned #343 | Done when unused-code detection with a shrink-only baseline runs in CI |
+| 6b | Enforced | `scripts/check_docs.py` (no task material in the repository; the grandfathered-docs list only shrinks) |
+| 7a | Enforced | `scripts/check_architecture.py` (every Swift file sits in an owning area's folder) |
+| 7b | Enforced | `scripts/check_docs.py` (docs in allowed places, real links and code paths, and this table's statuses) |
+
 ## How To Use
 
 ### Adding new Swift code

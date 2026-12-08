@@ -1,0 +1,43 @@
+name: Architecture Checkup
+
+# Opens an "architecture-checkup" issue after every 10 PRs merged into main, and on its
+# first run on main (issue #330). The checkup itself is described in AGENTS.md.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/architecture_checkup.py
+      - scripts/tests/test_architecture_checkup.py
+      - .github/workflows/architecture-checkup.yml
+
+concurrency:
+  group: architecture-checkup
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test checkup trigger
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -m unittest scripts/tests/test_architecture_checkup.py
+
+  trigger:
+    name: Open a checkup issue when due
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/architecture_checkup.py
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
