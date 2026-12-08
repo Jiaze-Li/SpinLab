@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T12:26:34.413Z",
+  "updatedAt": "2026-12-08T12:35:33.026Z",
   "task": {
     "id": "arch/b5-permanent-checks",
     "branch": "arch/b5-permanent-checks",
@@ -8,12 +8,16 @@
     "task": "Development branch: arch/b5-permanent-checks",
     "started": "2026-12-08T20:21:38+08:00",
     "status": "In progress",
-    "current": "Add permanent architecture checks: placement, dependency direction and governance deadline",
+    "current": "Document why the required-check step needs only read access",
     "next": "",
     "history": [
       {
         "at": "2026-12-08T20:26:00+08:00",
         "text": "Open the B5 pull request for permanent architecture checks"
+      },
+      {
+        "at": "2026-12-08T20:35:14+08:00",
+        "text": "Add permanent architecture checks: placement, dependency direction and governance deadline"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "arch/b5-permanent-checks",
         "timestamp": "2026-12-08T20:26:00+08:00",
         "message": "Add permanent architecture checks: placement, dependency direction and governance deadline"
+      },
+      {
+        "sha": "c3b71547ca89b41bad7c65a8328d2f4e3464b512",
+        "branch": "arch/b5-permanent-checks",
+        "timestamp": "2026-12-08T20:35:14+08:00",
+        "message": "Document why the required-check step needs only read access"
       }
     ],
     "pr": {
