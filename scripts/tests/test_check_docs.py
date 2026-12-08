@@ -177,9 +177,22 @@ class CheckDocsTests(unittest.TestCase):
         down = mock.patch.object(check_docs, "github_issue_state", side_effect=RuntimeError("offline"))
         with down, mock.patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}):
             with self.assertRaises(SystemExit):
-                check_docs.issue_lookup_for_run()
+                check_docs.issue_lookup_for_run()(12)
         with down, mock.patch.dict("os.environ", {"GITHUB_ACTIONS": ""}):
-            self.assertIsNone(check_docs.issue_lookup_for_run())
+            self.assertEqual(check_docs.issue_lookup_for_run()(12), "unchecked")
+        files = self.index("| 1 | Planned #12 | Done when it runs in CI |")
+        self.assertEqual(self.run_guard(files, issues={12: "unchecked"}), "")
+
+    def test_transient_api_failure_is_retried(self):
+        fail = mock.Mock(returncode=1, stdout="", stderr="HTTP 403: API rate limit exceeded")
+        ok = mock.Mock(returncode=0, stdout='{"state": "open"}', stderr="")
+        with mock.patch.object(check_docs.subprocess, "run", side_effect=[fail, ok]), \
+                mock.patch.object(check_docs.time, "sleep"):
+            self.assertEqual(check_docs.github_issue_state(12, retry_delays=(1,)), "open")
+        with mock.patch.object(check_docs.subprocess, "run", return_value=fail), \
+                mock.patch.object(check_docs.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                check_docs.github_issue_state(12, retry_delays=(1,))
 
     def test_current_repository_passes(self):
         root = SCRIPT.parents[1]

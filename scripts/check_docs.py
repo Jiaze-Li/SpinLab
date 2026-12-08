@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable
 from urllib.parse import unquote
@@ -182,7 +183,8 @@ MAX_RULE_ROWS = 30
 STATUS = re.compile(r"(Enforced|Checkup|Planned #(\d+))\Z")
 TEST_CLASS = re.compile(r"[A-Z]\w*Tests\Z")
 
-# Looks up an issue number and returns "open", "closed", "missing" or "pull request".
+# Looks up an issue number and returns "open", "closed", "missing", "pull request",
+# or "unchecked" when the lookup was skipped offline.
 IssueLookup = Callable[[int], str]
 
 
@@ -290,21 +292,28 @@ def rule_problems(root: Path, files: list[str], issue_state: IssueLookup | None)
     if issue_state is not None:
         for number, where in sorted(planned.items()):
             state = issue_state(number)
-            if state != "open":
+            if state not in ("open", "unchecked"):
                 problems.append(f"{where}: Planned issue #{number} is {state}; build the check "
                                 f"and mark the row Enforced, or link an open issue")
     return problems
 
 
-def github_issue_state(number: int) -> str:
-    """State of issue ``number`` through the GitHub API (``gh``); raises when unreachable."""
+def github_issue_state(number: int, retry_delays: tuple[int, ...] = (5, 20)) -> str:
+    """State of issue ``number`` through the GitHub API (``gh``).
+
+    Transient failures (rate limit, 5xx, network) are retried; raises when they persist.
+    """
     repo = os.environ.get("GITHUB_REPOSITORY") or os.environ.get("GH_REPO") or "{owner}/{repo}"
-    result = subprocess.run(["gh", "api", f"repos/{repo}/issues/{number}"],
-                            capture_output=True, text=True)
-    if result.returncode != 0:
+    for delay in (*retry_delays, None):
+        result = subprocess.run(["gh", "api", f"repos/{repo}/issues/{number}"],
+                                capture_output=True, text=True)
+        if result.returncode == 0:
+            break
         if "Not Found" in result.stdout + result.stderr:
             return "missing"
-        raise RuntimeError(result.stderr.strip() or "gh api failed")
+        if delay is None:
+            raise RuntimeError(result.stderr.strip() or "gh api failed")
+        time.sleep(delay)
     data = json.loads(result.stdout)
     if "pull_request" in data:
         return "pull request"
@@ -328,16 +337,26 @@ def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED,
     return problems
 
 
-def issue_lookup_for_run() -> IssueLookup | None:
+def issue_lookup_for_run() -> IssueLookup:
     """In CI the issue check is required; offline it is skipped with a notice."""
-    try:
-        github_issue_state(1)
-    except (OSError, RuntimeError) as error:
-        if os.environ.get("GITHUB_ACTIONS") == "true":
-            raise SystemExit(f"Docs guard: cannot reach the GitHub API to check Planned issues: {error}")
-        print("Docs guard: Planned issues NOT checked (GitHub API unreachable); CI checks them.")
-        return None
-    return github_issue_state
+    in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
+    offline = False
+
+    def lookup(number: int) -> str:
+        nonlocal offline
+        if offline:
+            return "unchecked"
+        try:
+            return github_issue_state(number, retry_delays=(5, 20) if in_ci else ())
+        except (OSError, RuntimeError) as error:
+            if in_ci:
+                raise SystemExit(f"Docs guard: cannot reach the GitHub API to check Planned "
+                                 f"issue #{number}: {error}")
+            print("Docs guard: Planned issues NOT checked (GitHub API unreachable); CI checks them.")
+            offline = True
+            return "unchecked"
+
+    return lookup
 
 
 def main() -> int:
