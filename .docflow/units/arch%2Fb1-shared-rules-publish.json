@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T07:29:13.347Z",
+  "updatedAt": "2026-12-08T07:29:16.437Z",
   "task": {
     "id": "arch/b1-shared-rules-publish",
     "branch": "arch/b1-shared-rules-publish",
@@ -30,7 +30,14 @@
         "message": "Merge remote-tracking branch 'origin/main' into arch/b1-shared-rules-publish"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 327,
+      "state": "open",
+      "title": "Move shared, rules and publish code into domain directories (B1)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/327",
+      "merged": false,
+      "updatedAt": "2026-12-08T07:29:05Z"
+    },
     "completed": null,
     "outcome": null
   }
