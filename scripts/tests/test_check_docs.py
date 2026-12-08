@@ -59,6 +59,13 @@ class CheckDocsTests(unittest.TestCase):
         self.assertFailsWith({"docs/README.md": "`Sources/SpinLabApp/Gone.swift`\n"},
                              "missing path: Sources/SpinLabApp/Gone.swift")
 
+    def test_annotated_or_command_path_is_still_checked(self):
+        self.assertFailsWith({"docs/README.md": "`Sources/SpinLabApp/Gone.swift (removed)`\n"},
+                             "missing path: Sources/SpinLabApp/Gone.swift")
+        self.assertFailsWith({"docs/README.md": "run `python3 scripts/gone.py --fast`\n"},
+                             "missing path: scripts/gone.py")
+        self.assertPasses({"docs/README.md": "run `./scripts/check_ui_rules.sh --update-baseline`\n"})
+
     def test_missing_partial_path_fails(self):
         self.assertFailsWith({"docs/README.md": "`UI/AppColumnShell.swift`\n"},
                              "missing file: UI/AppColumnShell.swift")

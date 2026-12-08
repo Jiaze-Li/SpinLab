@@ -122,6 +122,17 @@ def source_file_exists(token: str, files: list[str]) -> bool:
     return any(f == token or f.endswith("/" + token) or f.endswith("+" + token) for f in files)
 
 
+def check_path_word(root: Path, word: str, files: list[str]) -> str | None:
+    token = word.strip("()[]{}'\"").split("#", 1)[0].split(":", 1)[0].rstrip(".,;")
+    token = token[2:] if token.startswith("./") else token
+    if is_code_path(token):
+        return None if (root / token).exists() else f"missing path: {token}"
+    if (SOURCE_FILE.fullmatch(token) and "..." not in token
+            and not token.startswith(("+", "/", "~"))):
+        return None if source_file_exists(token, files) else f"missing file: {token}"
+    return None
+
+
 def check_file(root: Path, rel: str, files: list[str]) -> list[str]:
     problems = []
     base = (root / rel).parent
@@ -143,16 +154,13 @@ def check_file(root: Path, rel: str, files: list[str]) -> list[str]:
                 problems.append(f"{rel}:{lineno}: link leaves the repository: {target}")
             elif not resolved.exists():
                 problems.append(f"{rel}:{lineno}: broken link: {target}")
-        for token in BACKTICK.findall(line):
-            token = token.strip().split("#", 1)[0].split(":", 1)[0].rstrip(".,;")
-            token = token[2:] if token.startswith("./") else token
-            if is_code_path(token):
-                if not (root / token).exists():
-                    problems.append(f"{rel}:{lineno}: missing path: {token}")
-            elif (SOURCE_FILE.fullmatch(token) and "..." not in token
-                  and not token.startswith(("+", "/", "~"))):
-                if not source_file_exists(token, files):
-                    problems.append(f"{rel}:{lineno}: missing file: {token}")
+        for span in BACKTICK.findall(line):
+            # Every word is checked, so `Sources/Foo.swift (removed)` or a command
+            # line cannot hide a stale path.
+            for word in span.split():
+                problem = check_path_word(root, word, files)
+                if problem:
+                    problems.append(f"{rel}:{lineno}: {problem}")
     return problems
 
 
