@@ -95,11 +95,12 @@ struct ThreeOmegaScalingRedrawTests {
         let store = makeStore()
         store.refreshTransportDerivedPlots(reason: "test")
 
-        // As a control being dragged does: a new redraw before the previous draw can finish.
-        let deadline = ContinuousClock.now + .seconds(10)
-        while store.isRefreshingTransportDerivedPlots, ContinuousClock.now < deadline {
+        // As a control being dragged does: every poll issues a redraw, far faster than a draw
+        // completes. Counted polls rather than a deadline, so a busy test run cannot expire it.
+        _ = await MainActorPolling.wait(polls: 5_000, interval: .milliseconds(1)) {
+            guard store.isRefreshingTransportDerivedPlots else { return true }
             store.rerenderForStyleChange()
-            await Task.yield()
+            return false
         }
 
         #expect(store.transportDerivedStatus == .ready)
