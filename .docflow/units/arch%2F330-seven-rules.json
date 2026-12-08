@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T13:06:10.420Z",
+  "updatedAt": "2026-12-08T13:06:15.268Z",
   "task": {
     "id": "arch/330-seven-rules",
     "branch": "arch/330-seven-rules",
@@ -19,7 +19,14 @@
         "message": "Open the pull request for seven machine-kept architecture rules"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 336,
+      "state": "open",
+      "title": "Condense architecture rules to seven machine-kept ones (#330)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/336",
+      "merged": false,
+      "updatedAt": "2026-12-08T13:06:05Z"
+    },
     "completed": null,
     "outcome": null
   }
