@@ -18,9 +18,9 @@ ProcessedAFMChannel
 HeatmapPlotPayload
 ```
 
-`IBWReader` and `IBWWave` (`Sources/SpinLabApp/AFM/IBW/IBWReader.swift`) know the Igor Binary
+`IBWReader` and `IBWWave` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift`) know the Igor Binary
 Wave v5 binary format and nothing about AFM. `AFMInputAdapter` and `CanonicalAFMDataset`
-(`Sources/SpinLabApp/AFM/`) are where IBW's raw bytes become an immutable, unit-explicit AFM
+(`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/`) are where IBW's raw bytes become an immutable, unit-explicit AFM
 dataset. Everything from `CanonicalAFMDataset` onward is Heatmap-agnostic domain logic; Heatmap
 only ever receives a `HeatmapPlotPayload`.
 
@@ -116,7 +116,7 @@ regardless of what the source note reports).
 
 - AFM processing (Phase 3) must never mutate a `CanonicalAFMDataset` or any of its channels —
   every reprocess starts a fresh transform from the immutable source matrix.
-- Heatmap must never import anything from `Sources/SpinLabApp/AFM/` — the only contact point is
+- Heatmap must never import anything from `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/` — the only contact point is
   the `HeatmapPlotPayload` that `AFMHeatmapPayloadBuilder` produces (Phase 3).
 - No code may parse IBW units, or decide µm/nm conversions, outside `AFMInputAdapter`/
   `AFMLengthUnit`.

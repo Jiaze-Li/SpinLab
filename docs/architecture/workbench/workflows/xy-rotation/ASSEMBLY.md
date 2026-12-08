@@ -14,9 +14,9 @@
 | Semantic item | Current behavior | Trace |
 |---|---|---|
 | Workflow match token | Workflow config matches token `xy`; configured condition fields are `device`, `temperature`, `field`, and `shift`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Rules/Logic/WorkflowDefinitionStore.swift` |
-| Search aliases | XY is not a case in `WorkflowID`; search still tokenizes workflow ID/display name and sidecar conditions, so `xy` and `XY Rotation` are searchable through common tokenization rather than a dedicated alias enum. | `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
-| Extra search slots | None. XY uses the common Workbench search only. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift` |
-| Result routing/cache | The workflow-local `cachedSearchResults` mirror supports selection denominator, pack restore, title context, and legacy fallback. This is the common search bridge, not XY-specific search logic. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift`; `docs/architecture/workbench/modules/MEASUREMENT_SEARCH.md` |
+| Search aliases | XY is not a case in `WorkflowID`; search still tokenizes workflow ID/display name and sidecar conditions, so `xy` and `XY Rotation` are searchable through common tokenization rather than a dedicated alias enum. | `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` |
+| Extra search slots | None. XY uses the common Workbench search only. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift` |
+| Result routing/cache | The workflow-local `cachedSearchResults` mirror supports selection denominator, pack restore, title context, and legacy fallback. This is the common search bridge, not XY-specific search logic. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift`; `docs/architecture/workbench/modules/MEASUREMENT_SEARCH.md` |
 
 ## Input Adapter Surface
 
@@ -43,42 +43,42 @@ The XY Rotation Input Adapter converts raw Zurich Instruments `.lvm` files and P
 
 | Semantic item | Current behavior | Trace |
 |---|---|---|
-| Accepted file formats | `.lvm` Zurich Instruments angle sweeps and PPMS `.dat` files. Unsupported extensions are skipped with warnings. | `Sources/SpinLabApp/UseCases/IngestXYRotationSelectionsUseCase.swift` |
-| LVM parser mapping | Positional LVM mapping: column 0 angle degrees, column 1 V1ω_X, column 5 V2ω_X for Rxy, column 9 R_H for Rxx. `I_rms = mean(col1 / col9)` over leading rows; `Rxx = col9`; `Rxy = col5 / I_rms`. Temperature prefers sidecar override, then filename. | `Sources/SpinLabApp/UseCases/XYRotationLVMParser.swift`; `Tests/SpinLabAppTests/V420XYRotationTests.swift` |
-| DAT parser mapping | Named PPMS mapping: `Sample Position (deg)` → angle; Bridge 2 resistance/resistivity → Rxx; Bridge 3 resistance/resistivity → optional Rxy; `Temperature (K)` mean or filename supplies temperature when no override exists. | `Sources/SpinLabApp/UseCases/XYRotationDATParser.swift`; `Tests/SpinLabAppTests/V420XYRotationTests.swift` |
-| Condition mapping | Sidecar `temperature` overrides parser temperature. Sidecar `shift` leading number becomes per-sweep default φ offset. Sidecar `device` participates in device title/metadata and mixed-device warnings. | `Sources/SpinLabApp/UseCases/IngestXYRotationSelectionsUseCase.swift` |
-| Unit conversions | LVM derives resistance from voltage/current for Rxy; DAT uses stored resistance/resistivity values without conversion. Angle remains degrees. | `Sources/SpinLabApp/UseCases/XYRotationLVMParser.swift`; `Sources/SpinLabApp/UseCases/XYRotationDATParser.swift` |
-| Derived transforms | Optional linear detrend subtracts first-to-last line. Optional center baseline subtracts per-curve mean. φ rebasing subtracts sweep offset, wraps to `[0, 360)`, sorts, and adds ghost points for near-full cycles. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift` |
-| UI overrides | Workflow exposes Gap-only stacking, baseline centering, linear detrend, `x=180` reference line, title template, and per-sweep φ offset controls. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift`; `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift` |
+| Accepted file formats | `.lvm` Zurich Instruments angle sweeps and PPMS `.dat` files. Unsupported extensions are skipped with warnings. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` |
+| LVM parser mapping | Positional LVM mapping: column 0 angle degrees, column 1 V1ω_X, column 5 V2ω_X for Rxy, column 9 R_H for Rxx. `I_rms = mean(col1 / col9)` over leading rows; `Rxx = col9`; `Rxy = col5 / I_rms`. Temperature prefers sidecar override, then filename. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationLVMParser.swift`; `Tests/SpinLabAppTests/V420XYRotationTests.swift` |
+| DAT parser mapping | Named PPMS mapping: `Sample Position (deg)` → angle; Bridge 2 resistance/resistivity → Rxx; Bridge 3 resistance/resistivity → optional Rxy; `Temperature (K)` mean or filename supplies temperature when no override exists. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationDATParser.swift`; `Tests/SpinLabAppTests/V420XYRotationTests.swift` |
+| Condition mapping | Sidecar `temperature` overrides parser temperature. Sidecar `shift` leading number becomes per-sweep default φ offset. Sidecar `device` participates in device title/metadata and mixed-device warnings. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` |
+| Unit conversions | LVM derives resistance from voltage/current for Rxy; DAT uses stored resistance/resistivity values without conversion. Angle remains degrees. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationLVMParser.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationDATParser.swift` |
+| Derived transforms | Optional linear detrend subtracts first-to-last line. Optional center baseline subtracts per-curve mean. φ rebasing subtracts sweep offset, wraps to `[0, 360)`, sorts, and adds ghost points for near-full cycles. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` |
+| UI overrides | Workflow exposes Gap-only stacking, baseline centering, linear detrend, `x=180` reference line, title template, and per-sweep φ offset controls. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
 
 ## Analysis Pipeline
 
 | Stage | Current behavior | Trace |
 |---|---|---|
-| Parse | Deduplicate hits by measurement path, sort by path, then dispatch by extension to LVM or DAT parser. | `Sources/SpinLabApp/UseCases/IngestXYRotationSelectionsUseCase.swift` |
-| Ingest | Build `XYRotationAngleSweep` values, attach metadata, apply sidecar temperature/shift/device, sort sweeps by temperature. | `Sources/SpinLabApp/UseCases/IngestXYRotationSelectionsUseCase.swift` |
-| Transform | Optional detrend/centering, stack offsets, φ rebasing, and periodic ghost points are applied in renderer. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift` |
-| Render payload | Render two tabs: Rxx vs φ and Rxy vs φ. Rxy tab silently has no payload when no sweep has Rxy data. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift`; `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift` |
-| Metrics | No current XY chart metrics are saved; `buildActiveChartMetrics()` returns empty pending implementation. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift` |
-| Warnings/failure | Empty selected input produces "No files selected." Unsupported extensions and parser failures become warnings. Mixed device values warn and use the first sorted device. Pipeline failures are logged and returned as warnings. | `Sources/SpinLabApp/UseCases/IngestXYRotationSelectionsUseCase.swift`; `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift` |
+| Parse | Deduplicate hits by measurement path, sort by path, then dispatch by extension to LVM or DAT parser. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` |
+| Ingest | Build `XYRotationAngleSweep` values, attach metadata, apply sidecar temperature/shift/device, sort sweeps by temperature. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` |
+| Transform | Optional detrend/centering, stack offsets, φ rebasing, and periodic ghost points are applied in renderer. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` |
+| Render payload | Render two tabs: Rxx vs φ and Rxy vs φ. Rxy tab silently has no payload when no sweep has Rxy data. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
+| Metrics | No current XY chart metrics are saved; `buildActiveChartMetrics()` returns empty pending implementation. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
+| Warnings/failure | Empty selected input produces "No files selected." Unsupported extensions and parser failures become warnings. Mixed device values warn and use the first sorted device. Pipeline failures are logged and returned as warnings. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` |
 
 ## Optional Contributions
 
 | Contribution | Assembly-owned semantics | Trace |
 |---|---|---|
-| XY plot controls | Gap-only spacing, baseline centering, linear detrend, grid/render/style controls, and `x=180` reference line are workflow contributions. XY uses the shared Cartesian XY Plot section for Gap/title/grid; Center, Detrend, x=180 and the per-file φ offsets are XY Specific groups. `minGapFraction` alone is Assembly-owned, bound into the shared Plot section and serialized by the XY workspace store. Legacy Stack is ignored on restore (CS-35a). | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift` |
-| φ offset panel | Per-sweep φ offsets are editable after analysis and immediately rerender the active tab. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift`; `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift` |
+| XY plot controls | Gap-only spacing, baseline centering, linear detrend, grid/render/style controls, and `x=180` reference line are workflow contributions. XY uses the shared Cartesian XY Plot section for Gap/title/grid; Center, Detrend, x=180 and the per-file φ offsets are XY Specific groups. `minGapFraction` alone is Assembly-owned, bound into the shared Plot section and serialized by the XY workspace store. Legacy Stack is ignored on restore (CS-35a). | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift` |
+| φ offset panel | Per-sweep φ offsets are editable after analysis and immediately rerender the active tab. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
 
 ## Plot Contract / Overrides
 
 | Semantic item | Current behavior | Trace |
 |---|---|---|
-| Common plot behavior | Plot canvas interactions, style editor, copy PNG, legend positioning, series label overrides, and tab state preservation are common shell behavior. | `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift` |
-| Tabs | Two workflow tabs: `Rxx vs φ` and `Rxy vs φ`. | `Sources/SpinLabApp/Workbench/V3/XYRotationIngestionContracts.swift`; `Tests/SpinLabAppTests/V420XYRotationTests.swift` |
-| Default axes | X is `φ (deg)` on both tabs. Y is `Rxx (Ω)` or `Rxy (Ω)` by tab. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift` |
-| Stacking and order | Stacking uses `SeriesVisualPlanner` with `.uniformGapVertical(gapFraction:)`; legend order is reversed; series are reorderable. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift`; `Tests/SpinLabAppTests/V5111AlignXYSeriesOrderUseCaseTests.swift` |
-| Special plot modes | Optional baseline centering, linear detrend, φ offset override, 180-degree vertical reference line, and ghost-point periodic extension are XY-specific. | `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift` |
-| Title/legend | Default title template `#tab #device #sample` is Assembly-owned (Layer 1 of the three-layer title model; see `docs/architecture/workbench/modules/PLOT_SYSTEM.md`). The editable template state (`titleTemplate` on the workspace store) is workflow-store-owned boundary debt; the per-tab inline title override is `TabRenderState.titleOverride` (Plot Preservation-owned). Series labels default to temperature. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift`; `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift` |
+| Common plot behavior | Plot canvas interactions, style editor, copy PNG, legend positioning, series label overrides, and tab state preservation are common shell behavior. | `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; `Sources/SpinLabApp/Workbench/Plot/Preservation/TabRenderManager.swift` |
+| Tabs | Two workflow tabs: `Rxx vs φ` and `Rxy vs φ`. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationIngestionContracts.swift`; `Tests/SpinLabAppTests/V420XYRotationTests.swift` |
+| Default axes | X is `φ (deg)` on both tabs. Y is `Rxx (Ω)` or `Rxy (Ω)` by tab. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` |
+| Stacking and order | Stacking uses `SeriesVisualPlanner` with `.uniformGapVertical(gapFraction:)`; legend order is reversed; series are reorderable. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift`; `Tests/SpinLabAppTests/V5111AlignXYSeriesOrderUseCaseTests.swift` |
+| Special plot modes | Optional baseline centering, linear detrend, φ offset override, 180-degree vertical reference line, and ghost-point periodic extension are XY-specific. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` |
+| Title/legend | Default title template `#tab #device #sample` is Assembly-owned (Layer 1 of the three-layer title model; see `docs/architecture/workbench/modules/PLOT_SYSTEM.md`). The editable template state (`titleTemplate` on the workspace store) is workflow-store-owned boundary debt; the per-tab inline title override is `TabRenderState.titleOverride` (Plot Preservation-owned). Series labels default to temperature. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` |
 
 ## Validation / Warning Policy
 
@@ -93,11 +93,11 @@ The XY Rotation Input Adapter converts raw Zurich Instruments `.lvm` files and P
 
 | State | Current persistence behavior | Trace |
 |---|---|---|
-| Analysis parameters | Saves φ offset overrides, center baseline, and linear detrend. | `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift` |
-| Display state | Saves active tab, title template, Gap fraction, grid flag, and per-tab render states. `legendAnchor` is not serialized in `XYRotationPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is required at Gate 7.8. | `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift` |
-| Search/selection state | Saves cached search results, selected IDs, and search query text. | `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift` |
-| Result snapshot | Saves `XYRotationIngestionResult` so restore can rerender both tabs without re-ingestion. | `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift`; `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift` |
-| Metadata for saved results | Saves chart artifacts from active tab; no XY metrics are currently emitted. | `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift` |
+| Analysis parameters | Saves φ offset overrides, center baseline, and linear detrend. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` |
+| Display state | Saves active tab, title template, Gap fraction, grid flag, and per-tab render states. `legendAnchor` is not serialized in `XYRotationPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is required at Gate 7.8. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` |
+| Search/selection state | Saves cached search results, selected IDs, and search query text. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` |
+| Result snapshot | Saves `XYRotationIngestionResult` so restore can rerender both tabs without re-ingestion. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
+| Metadata for saved results | Saves chart artifacts from active tab; no XY metrics are currently emitted. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
 
 ## Save Metadata / Metric Contract
 

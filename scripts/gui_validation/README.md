@@ -42,5 +42,5 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 - **Preflight fails on GUI lock**: Another GUI run is active (`cat ~/Library/Caches/spinlab-gui-validation.lock/run`). Confirm with `ps aux | grep SpinLabGUITest` before ever removing the lock manually.
 - **Preflight fails on permissions**: Grant Accessibility and Screen Recording to `CuaDriver.app` (`cua-driver permissions status --json`).
 - **Selftest exits 78**: Isolated launch refused a path (symlink, missing `.spinlab-isolated-test-root`, or overlap with real settings). Re-run `selftest.sh <app> <fixture>` directly to read the JSON refusal reason.
-- **`run_flow.sh` times out waiting for an element**: Check the returned `error` message (`timeout waiting for ...`), inspect the exact `accessibilityIdentifier` in `Sources/SpinLabApp/Features/`, and verify the preset matches the flow (`rt` for `rt_workflow_flow.js`).
+- **`run_flow.sh` times out waiting for an element**: Check the returned `error` message (`timeout waiting for ...`), inspect the exact `accessibilityIdentifier` in `Sources/SpinLabApp/`, and verify the preset matches the flow (`rt` for `rt_workflow_flow.js`).
 - **`finish.sh` fails on production fingerprint**: Do not ignore. Inspect the `diff` output and timestamps against launch time (e.g., concurrent `swift test` runs write `logs/app_events.log`).

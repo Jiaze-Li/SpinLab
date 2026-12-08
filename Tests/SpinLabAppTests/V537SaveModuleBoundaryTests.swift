@@ -107,7 +107,7 @@ struct V537SaveModuleBoundaryTests {
 
     private func loadSource(file: String) throws -> String {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = root.appending(path: "Sources/SpinLabApp/Features/Workbench/\(file)")
+        let url = try workbenchSourceURL(file, projectRoot: root)
         return try String(contentsOf: url, encoding: .utf8)
     }
 

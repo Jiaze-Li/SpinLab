@@ -23,8 +23,8 @@
 | Field | Detail |
 |---|---|
 | Accepted file format | Igor Binary Wave (`.ibw`), version 5, little-endian, `NT_FP32` (Float32) numeric type only |
-| Parser entry point | `IBWReader.read(_:)` (`Sources/SpinLabApp/AFM/IBW/IBWReader.swift`) — pure byte-level decode, returns `IBWWave`; knows nothing about AFM |
-| Adapter entry point | `AFMInputAdapter.build(from:sourceRef:)` (`Sources/SpinLabApp/AFM/AFMInputAdapter.swift`) — converts `IBWWave` → `CanonicalAFMDataset`, performs unit interpretation and channel/provenance extraction |
+| Parser entry point | `IBWReader.read(_:)` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift`) — pure byte-level decode, returns `IBWWave`; knows nothing about AFM |
+| Adapter entry point | `AFMInputAdapter.build(from:sourceRef:)` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMInputAdapter.swift`) — converts `IBWWave` → `CanonicalAFMDataset`, performs unit interpretation and channel/provenance extraction |
 | Supported wave shape | 2D spatial + 1 channel dimension: `nDim[0]` = fast-scan X, `nDim[1]` = slow-scan Y, `nDim[2]` = channel count (0 or absent treated as 1 channel) |
 | Binary layout reference | `BinHeader5` (64 bytes) + `WaveHeader5` (320 bytes to `wData`) = 384-byte header, verified against Igor's own `TN003` reference implementation and cross-checked against real Asylum Research `.ibw` files on this machine (not committed to the repo) |
 | Data storage order | Column-major / Fortran order per IBW spec ("row/column/layer/chunk"): linear index `= x + y·nDim[0] + channel·nDim[0]·nDim[1]` |
@@ -67,7 +67,7 @@ from the already-parsed, immutable `CanonicalAFMDataset`.
 
 ## Processing (Phase 3 — implemented)
 
-`AFMProcessingConfiguration` (`Sources/SpinLabApp/AFM/Processing/AFMProcessingConfiguration.swift`):
+`AFMProcessingConfiguration` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingConfiguration.swift`):
 
 | Field | Type | Default |
 |---|---|---|
@@ -107,18 +107,18 @@ Implementation notes:
 
 ## Heatmap Payload Mapping (Phase 3 — implemented)
 
-`AFMHeatmapPayloadBuilder` (`Sources/SpinLabApp/Workbench/V3/Heatmap/AFM/`, mirroring
+`AFMHeatmapPayloadBuilder` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/`, mirroring
 `RSMHeatmapPayloadBuilder`'s placement): `CanonicalAFMDataset` + `ProcessedAFMChannel` → direct
 `HeatmapPlotPayload` (no grid-fitting needed — AFM data is already a dense rectangular matrix).
 Default X/Y labels are in µm; default Z/colorbar label is `"<channel display label> (<canonical
 unit>)"` (e.g. `"HeightRetrace (nm)"`), each overridable via `Options`. Heatmap owns all
 rendering; no AFM conditional branches exist in Heatmap renderer/pipeline/layout/Z-domain code —
-`AFMHeatmapPayloadBuilder` and everything above it in `Sources/SpinLabApp/AFM/` are the only AFM
+`AFMHeatmapPayloadBuilder` and everything above it in `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/` are the only AFM
 code that exists so far, and neither is imported by any Heatmap-module file.
 
 ## Workspace / UI (Phase 4 — implemented)
 
-`AFMWorkspaceStore` (`Sources/SpinLabApp/Features/Workbench/AFMWorkspaceStore.swift`) +
+`AFMWorkspaceStore` (`Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMWorkspaceStore.swift`) +
 `AFMWorkspaceView`, following RSM's structure exactly (shared search, single selected-hit
 snapshot, Analyze lifecycle, warning/status area, plot canvas, Save, Pack/Restore, common
 Heatmap controls). Registered through the five standard surfaces (see
@@ -171,26 +171,26 @@ Interaction architecture gate (see task acceptance criteria "Out of Scope for AF
 
 ## Code Map
 
-- `Sources/SpinLabApp/AFM/IBW/IBWReader.swift` - native Igor Binary Wave v5 byte-level decoder, AFM-agnostic
-- `Sources/SpinLabApp/AFM/CanonicalAFMDataset.swift` - immutable canonical AFM dataset/channel/provenance contract
-- `Sources/SpinLabApp/AFM/AFMInputAdapter.swift` - converts a parsed IBW wave into a unit-explicit `CanonicalAFMDataset`
-- `Sources/SpinLabApp/AFM/AFMLengthUnit.swift` - IBW length-unit string to meters conversion
-- `Sources/SpinLabApp/AFM/AFMNoteFields.swift` - parses IBW wave note key:value fields (channel semantic type, Planefit/Flatten provenance)
-- `Sources/SpinLabApp/AFM/AFMChannelResolver.swift` - default active-channel resolution policy (Height-first)
-- `Sources/SpinLabApp/AFM/Processing/AFMProcessingConfiguration.swift` - user-controlled Plane Level/Line Flatten/Zero Reference state
-- `Sources/SpinLabApp/AFM/Processing/AFMProcessingPipeline.swift` - deterministic source-to-`ProcessedAFMChannel` pipeline
-- `Sources/SpinLabApp/AFM/Processing/AFMPlaneLevelProcessor.swift` - least-squares first-order plane leveling
-- `Sources/SpinLabApp/AFM/Processing/AFMLineFlattenProcessor.swift` - per-row polynomial line flattening
-- `Sources/SpinLabApp/AFM/Processing/AFMZeroReferenceProcessor.swift` - mean/minimum zero-reference subtraction
-- `Sources/SpinLabApp/AFM/Processing/LinearSystemSolver.swift` - shared small dense linear-system solver for the two fits above
-- `Sources/SpinLabApp/AFM/Processing/ProcessedAFMChannel.swift` - processing pipeline output contract
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/AFM/AFMHeatmapPayloadBuilder.swift` - AFM dataset/processed channel to `HeatmapPlotPayload` mapping
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/AFM/AFMPackState.swift` - AFM pack-persisted channel/processing state
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/AFM/AFMSaveProjection.swift` - AFM Save-to-Library metadata projection
-- `Sources/SpinLabApp/Features/Workbench/AFMWorkspaceStore.swift` - AFM workflow workspace store owning analysis, processing, pack, and render state
-- `Sources/SpinLabApp/Features/Workbench/AFMWorkspaceView.swift` - AFM workflow shell view mounting the Heatmap plugin controls
-- `Sources/SpinLabApp/Features/Workbench/AFMPlotControls.swift` - AFM's Controls adapter and Specific content (channel, processing, scale bar)
-- `Sources/SpinLabApp/UseCases/SaveAFMChartToLibraryUseCase.swift` - AFM-specific Save-to-Library use case (mirrors RSM's)
-- `Sources/SpinLabApp/App/State/WorkbenchFeatureStore.swift` - workflow registration, routing, and shared search/plot ownership for AFM
-- `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and AFM search mirror sync
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` - dispatches `AFMWorkspaceView` for `afm`
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift` - native Igor Binary Wave v5 byte-level decoder, AFM-agnostic
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/CanonicalAFMDataset.swift` - immutable canonical AFM dataset/channel/provenance contract
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMInputAdapter.swift` - converts a parsed IBW wave into a unit-explicit `CanonicalAFMDataset`
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMLengthUnit.swift` - IBW length-unit string to meters conversion
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMNoteFields.swift` - parses IBW wave note key:value fields (channel semantic type, Planefit/Flatten provenance)
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMChannelResolver.swift` - default active-channel resolution policy (Height-first)
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingConfiguration.swift` - user-controlled Plane Level/Line Flatten/Zero Reference state
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingPipeline.swift` - deterministic source-to-`ProcessedAFMChannel` pipeline
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMPlaneLevelProcessor.swift` - least-squares first-order plane leveling
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMLineFlattenProcessor.swift` - per-row polynomial line flattening
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMZeroReferenceProcessor.swift` - mean/minimum zero-reference subtraction
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/LinearSystemSolver.swift` - shared small dense linear-system solver for the two fits above
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/ProcessedAFMChannel.swift` - processing pipeline output contract
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMHeatmapPayloadBuilder.swift` - AFM dataset/processed channel to `HeatmapPlotPayload` mapping
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMPackState.swift` - AFM pack-persisted channel/processing state
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMSaveProjection.swift` - AFM Save-to-Library metadata projection
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMWorkspaceStore.swift` - AFM workflow workspace store owning analysis, processing, pack, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/UI/AFMWorkspaceView.swift` - AFM workflow shell view mounting the Heatmap plugin controls
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/UI/AFMPlotControls.swift` - AFM's Controls adapter and Specific content (channel, processing, scale bar)
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/SaveAFMChartToLibraryUseCase.swift` - AFM-specific Save-to-Library use case (mirrors RSM's)
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` - workflow registration, routing, and shared search/plot ownership for AFM
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and AFM search mirror sync
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` - dispatches `AFMWorkspaceView` for `afm`

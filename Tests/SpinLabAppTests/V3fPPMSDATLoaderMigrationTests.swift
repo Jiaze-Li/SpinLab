@@ -235,11 +235,10 @@ struct V3fPPMSDATLoaderMigrationTests {
 
     @Test("K: raw PPMS file I/O occurs only in PPMSDATLoader")
     func rawFileIOOnlyInSharedLoader() throws {
-        let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
         // Each consumer is read by name, so a rename fails instead of passing vacuously.
         for name in ["AHEAxisDetector", "IngestAHESelectionsUseCase", "RTPPMSDatParser",
                      "XYRotationDATParser", "AnalyzeRTWorkflowUseCase"] {
-            let source = try String(contentsOf: useCasesDir.appendingPathComponent("\(name).swift"), encoding: .utf8)
+            let source = try String(contentsOf: workbenchSourceURL("\(name).swift", projectRoot: Self.projectRoot), encoding: .utf8)
             #expect(!source.contains("String(contentsOf:"), "\(name) must not perform raw file I/O")
         }
         let assetsDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Library/Assets", isDirectory: true)

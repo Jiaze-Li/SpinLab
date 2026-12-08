@@ -36,10 +36,10 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
 
     @Test("active payload builders route through SeriesVisualPlanner")
     func activePayloadBuildersRouteThroughPlanner() throws {
-        let aheSource = try loadSource("Sources/SpinLabApp/UseCases/BuildAHEPlotPayloadUseCase.swift")
-        let xySource = try loadSource("Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift")
-        let ivSource = try loadSource("Sources/SpinLabApp/UseCases/IVPlotRenderer.swift")
-        let threeOmegaSource = try loadSource("Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift")
+        let aheSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEPlotPayloadUseCase.swift")
+        let xySource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift")
+        let ivSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift")
+        let threeOmegaSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift")
 
         let ahe = try #require(extractFunction("executePayloads", from: aheSource))
         let xy = try #require(extractFunction("makePlannedStackedRotationPayloads", from: xySource))
@@ -56,7 +56,7 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
 
     @Test("XY renders through the shared pipeline-input route")
     func xyLabelOrderBridgeRemovedFromProductionSources() throws {
-        let storeSource = try loadSource("Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift")
+        let storeSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift")
         // rxxVsPhi/rxyVsPhi render through the shared XY route, where TabRenderManager applies
         // title/axis/tick/series-label overrides.
         #expect(storeSource.contains("tabs.buildPipelineInput("))
@@ -64,7 +64,7 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
 
     @Test("3ω manifest cache ordering derives from planner output")
     func threeOmegaManifestCacheOrderingDerivesFromPlannerOutput() throws {
-        let cacheSource = try loadSource("Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+ManifestCache.swift")
+        let cacheSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+ManifestCache.swift")
         let buildPayload = try #require(extractFunction("_buildManifestPayload", from: cacheSource))
         let helper = try #require(extractFunction("_plannedFieldSweepManifestSeries", from: cacheSource))
 
@@ -83,7 +83,7 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
         // via a bespoke `_buildRenderer` + `renderR1omega`/`renderR3omega` pair. They
         // resolve a payload-only display payload and call `tabs.buildPipelineInput(...)`,
         // the same shared route RAHE/Hc/RT/Scaling (and XYRotation, since v5.5.4) use.
-        let renderingSource = try loadSource("Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Rendering.swift")
+        let renderingSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift")
 
         #expect(renderingSource.contains("renderer.makeR1omegaDisplayPayload("))
         #expect(renderingSource.contains("renderer.makeR3omegaDisplayPayload("))

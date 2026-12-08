@@ -173,7 +173,7 @@ struct AFMFigureFormatTests {
 
     @Test("Selected tray is gated on multiple-selection workflows only")
     func selectedTrayGated() throws {
-        let left = try source("Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceLeftColumn.swift")
+        let left = try source("Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceLeftColumn.swift")
         #expect(left.contains("workbench.selectionMode(for: workflowID) == .multiple"))
         #expect(left.contains("SelectedHitsTray(workflowID: workflowID, workbench: workbench)"))
     }

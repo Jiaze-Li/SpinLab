@@ -789,7 +789,7 @@ struct V710LabelDisplayAndOrderTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let url = base.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderPanel.swift"
+            "Sources/SpinLabApp/Workbench/Plot/SeriesOrder/WorkbenchSeriesOrderPanel.swift"
         )
         let src = try String(contentsOf: url, encoding: .utf8)
         #expect(src.contains(".draggable("), "chip must use .draggable for drag reorder")

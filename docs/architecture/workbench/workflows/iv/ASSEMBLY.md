@@ -163,13 +163,13 @@ Save-to-Library is chart-only for IV: the shared active-chart export path persis
 
 | Layer | File |
 |---|---|
-| Ingestion contracts | `Sources/SpinLabApp/Workbench/V3/IVIngestionContracts.swift` |
-| LVM parser | `Sources/SpinLabApp/UseCases/IVLVMParser.swift` |
-| Ingestion use case | `Sources/SpinLabApp/UseCases/IngestIVSelectionsUseCase.swift` |
-| Plot renderer | `Sources/SpinLabApp/UseCases/IVPlotRenderer.swift` |
-| Pack contracts | `Sources/SpinLabApp/Workbench/V3/IVPackContracts.swift` |
-| Workspace store | `Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift` |
-| Workspace view | `Sources/SpinLabApp/Features/Workbench/IVWorkspaceView.swift` |
+| Ingestion contracts | `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` |
+| LVM parser | `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` |
+| Ingestion use case | `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IngestIVSelectionsUseCase.swift` |
+| Plot renderer | `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` |
+| Pack contracts | `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` |
+| Workspace store | `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` |
+| Workspace view | `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` |
 | Workflow ID registration | `WorkflowKey.iv` case in `WorkflowKey.swift`; dispatched via `WorkflowWorkspaceRegistry` |
 | View dispatch | `WorkflowWorkspaceRegistry.swift` case `"iv"` |
 | Search / mirror wiring | `WorkbenchMainSearchRuntime.swift` three switch cases |
@@ -177,14 +177,14 @@ Save-to-Library is chart-only for IV: the shared active-chart export path persis
 
 ## Code Map
 
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceView.swift` - IV workflow shell view and workflow-specific control content
-- `Sources/SpinLabApp/UseCases/IVLVMParser.swift` - IV LVM parser that preserves raw channels and audit columns
-- `Sources/SpinLabApp/UseCases/IVPlotRenderer.swift` - IV workflow renderer that builds plot payloads from IV sweeps
-- `Sources/SpinLabApp/UseCases/IngestIVSelectionsUseCase.swift` - IV ingestion use case that derives `IVIngestionResult` from selected hits
-- `Sources/SpinLabApp/Workbench/V3/IVIngestionContracts.swift` - IV ingestion result and sweep contracts
-- `Sources/SpinLabApp/Workbench/V3/IVPackContracts.swift` - IV pack config and pack result contracts
-- `Sources/SpinLabApp/App/State/WorkbenchFeatureStore.swift` - workflow registration, routing, and shared search/plot ownership for IV
-- `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` - IV workflow shell view and workflow-specific control content
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` - IV LVM parser that preserves raw channels and audit columns
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` - IV workflow renderer that builds plot payloads from IV sweeps
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IngestIVSelectionsUseCase.swift` - IV ingestion use case that derives `IVIngestionResult` from selected hits
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` - IV ingestion result and sweep contracts
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` - IV pack config and pack result contracts
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` - workflow registration, routing, and shared search/plot ownership for IV
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
 - `Sources/SpinLabApp/Shared/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls

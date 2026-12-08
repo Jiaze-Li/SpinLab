@@ -28,9 +28,9 @@ Controls (not figure text) composition and layout: see `06_WORKBENCH_CONTROLS_UI
 
 | Concern | Entry point | Location |
 |---|---|---|
-| Font family + text color resolution, shared text line factory | `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/V3/PlotTextPolicy.swift` |
-| Per-figure style carrier (sizes, font slots, transparent bg) | `WorkbenchChartStyle` (`makeTextLine`, `ctFont`) | `Sources/SpinLabApp/Workbench/V3/WorkbenchChartStyle.swift` |
-| Math markup (sub/superscript, Greek) | `MathMarkupRenderer` — uses `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/V3/MathMarkupRenderer.swift` |
+| Font family + text color resolution, shared text line factory | `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/Plot/PlotTextPolicy.swift` |
+| Per-figure style carrier (sizes, font slots, transparent bg) | `WorkbenchChartStyle` (`makeTextLine`, `ctFont`) | `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartStyle.swift` |
+| Math markup (sub/superscript, Greek) | `MathMarkupRenderer` — uses `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/Plot/MathMarkupRenderer.swift` |
 
 Rules for code:
 

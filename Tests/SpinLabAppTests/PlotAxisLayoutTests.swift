@@ -607,15 +607,8 @@ struct PlotAxisLayoutTests {
     @Test("Shared axis-spacing logic stays out of RSM-owned sources")
     func axisSpacingLogicStaysOutOfRSM() throws {
         let rsmDirectory = plotAxisLayoutRepoRoot()
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/V3/Heatmap/RSM")
-        let files = try FileManager.default.contentsOfDirectory(
-            at: rsmDirectory,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ).filter { $0.pathExtension == "swift" }
-
-        #expect(!files.isEmpty)
-        for url in files {
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/RSM")
+        for url in try requiredSwiftFiles(under: rsmDirectory) {
             let source = try String(contentsOf: url, encoding: .utf8)
             #expect(!source.contains("PlotAxisSpacingCalculator"))
             #expect(!source.contains("PlotTextMeasurer"))
@@ -624,8 +617,8 @@ struct PlotAxisLayoutTests {
 
     @Test("Source uses the shared helper from both render paths")
     func sourceUsesSharedHelper() throws {
-        let xyLayoutSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/V3/WorkbenchPlotLayout.swift")
-        let heatmapLayoutSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapPlotLayout.swift")
+        let xyLayoutSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/Plot/WorkbenchPlotLayout.swift")
+        let heatmapLayoutSource = try loadPlotAxisSource("Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapPlotLayout.swift")
 
         #expect(xyLayoutSource.contains("PlotAxisLayoutPlan.compute"))
         #expect(heatmapLayoutSource.contains("PlotAxisSpacingCalculator.yAxisLane"))

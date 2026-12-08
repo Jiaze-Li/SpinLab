@@ -13,11 +13,11 @@ VERIFY_SRC="$REPO_ROOT/scripts/verify_architecture_code_coverage.sh"
 SMOKE_BASE="$REPO_ROOT/../tmp-spinlab-smoke-$$"
 
 # A registered swift file used as fixture (must exist and be in the Workbench
-# Code Map; the verifier only covers Sources/SpinLabApp/Features/Workbench)
-FIXTURE_REGISTERED="Sources/SpinLabApp/Features/Workbench/WorkbenchView.swift"
+# Code Map; the verifier only covers Workbench/Shell and Workbench/Workflows)
+FIXTURE_REGISTERED="Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchView.swift"
 # New paths that are definitely not registered
-FIXTURE_NEW="Sources/SpinLabApp/Features/Workbench/SmokeTestFixture_$$.swift"
-FIXTURE_RENAMED="Sources/SpinLabApp/Features/Workbench/SmokeTestFixture_renamed_$$.swift"
+FIXTURE_NEW="Sources/SpinLabApp/Workbench/Shell/UI/SmokeTestFixture_$$.swift"
+FIXTURE_RENAMED="Sources/SpinLabApp/Workbench/Shell/UI/SmokeTestFixture_renamed_$$.swift"
 
 pass=0
 fail=0

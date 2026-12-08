@@ -101,7 +101,7 @@ focus).
 - `Sources/SpinLabApp/Library/UI/LibraryWorkspaceState.swift` — cross-pane UI state shared between Primary and Detail (dialogs, disclosure state, preview-derived data, `selectionEntry`/`resolveSelectedSample`)
 - `Sources/SpinLabApp/Library/UI/LibraryViewModel.swift` — AppState action forwarder + interaction state binding for the Library panes
 - `Sources/SpinLabApp/Library/UI/LibrarySelectionSync.swift` — pure browser/drawer selection reconciliation functions (`syncBrowserSelection` / `syncDrawerSelection`)
-- `Sources/SpinLabApp/App/State/InteractionStateModels.swift` — `LibrarySelectionSource`, `LibraryInteractionState`, and the `SpinLabInteractionSnapshot` fields that persist both selection triples
+- `Sources/SpinLabApp/App/InteractionStateModels.swift` — `LibrarySelectionSource`, `LibraryInteractionState`, and the `SpinLabInteractionSnapshot` fields that persist both selection triples
 - `Sources/SpinLabApp/Library/UI/LibraryWorkspaceSections.swift` — defines and orders detail column sections
 - `Sources/SpinLabApp/Library/UI/LibraryViewSupport.swift` — shared view helpers and modifiers
 - `Sources/SpinLabApp/Library/UI/LibrarySampleDetailHeaderView.swift` — sample detail header (name, drawer, status badges)

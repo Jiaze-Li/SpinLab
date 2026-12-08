@@ -14,7 +14,10 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WORKBENCH_DIR="$REPO_ROOT/Sources/SpinLabApp/Features/Workbench"
+WORKBENCH_DIRS=(
+    "$REPO_ROOT/Sources/SpinLabApp/Workbench/Shell"
+    "$REPO_ROOT/Sources/SpinLabApp/Workbench/Workflows"
+)
 WORKBENCH_DOC="$REPO_ROOT/docs/architecture/workbench/SHELL_BLOCKS.md"
 INDEX_FILE="$REPO_ROOT/docs/architecture/INDEX.md"
 VERIFY="$REPO_ROOT/scripts/verify_architecture_code_coverage.sh"
@@ -40,9 +43,9 @@ while IFS= read -r rel; do
     [[ -n "$rel" ]] && WORKBENCH_FILES+=("$rel")
 done < <(
     {
-        git -C "$REPO_ROOT" diff --name-only --cached --diff-filter=ACMR -- "$WORKBENCH_DIR"
-        git -C "$REPO_ROOT" diff --name-only --diff-filter=ACMR -- "$WORKBENCH_DIR"
-        git -C "$REPO_ROOT" ls-files --others --exclude-standard -- "$WORKBENCH_DIR"
+        git -C "$REPO_ROOT" diff --name-only --cached --diff-filter=ACMR -- "${WORKBENCH_DIRS[@]}"
+        git -C "$REPO_ROOT" diff --name-only --diff-filter=ACMR -- "${WORKBENCH_DIRS[@]}"
+        git -C "$REPO_ROOT" ls-files --others --exclude-standard -- "${WORKBENCH_DIRS[@]}"
     } | sort -u
 )
 
@@ -154,7 +157,7 @@ fi
 git -C "$REPO_ROOT" add -A -- \
     "$WORKBENCH_DOC" \
     "$INDEX_FILE" \
-    "$WORKBENCH_DIR"
+    "${WORKBENCH_DIRS[@]}"
 
 if [[ -z "$(git -C "$REPO_ROOT" diff --cached --name-only)" ]]; then
     echo "[phase-x] nothing staged after refresh"

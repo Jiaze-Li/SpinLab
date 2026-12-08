@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UI rules guard (specs/04_UI_RULES.md): ratchet on spacing literals, small text, and CJK UI strings.
 
-Scans the UI directories of Sources/SpinLabApp listed in UI_SCOPE (plus LibraryResultService.swift) for
+Scans the UI directories of Sources/SpinLabApp listed in UI_SCOPE (plus EXTRA_FILES) for
   numeric-spacing   numeric literals in .padding(N), .padding(.edge, N) and spacing: N (0 is allowed)
   small-text        .font(.caption), .font(.caption2), .font(.footnote), .font(.subheadline)
   cjk-ui-literal    string literals containing CJK characters in UI views / user-facing error descriptions
@@ -61,7 +61,36 @@ def scan_file(path):
 # UI directories scanned in the real repository, relative to Sources/SpinLabApp. Each region's
 # UI directory is scanned as a whole, so new UI files are covered automatically. Baseline keys are
 # paths relative to Sources/SpinLabApp.
-UI_SCOPE = ("Features/", "Inbox/UI/", "Library/UI/", "Rules/UI/", "Publish/")
+UI_SCOPE = (
+    "Inbox/UI/", "Library/UI/", "Rules/UI/", "Publish/",
+    "Workbench/Shell/UI/", "Workbench/Shell/State/",
+)
+# Every workflow's UI and State directory, discovered so a new workflow is covered automatically.
+WORKFLOW_ROOT = "Workbench/Workflows"
+WORKFLOW_UI_DIRS = ("UI", "State")
+# User-facing text or layout that lives outside those directories. The Workbench entries are every
+# file of the former Features/Workbench directory that now sits under a Logic directory, so the
+# scope covers all that directory's files. Other Logic and Plot files were never in the UI scope.
+EXTRA_FILES = (
+    "Library/Logic/LibraryResultService.swift",
+    "Workbench/Shell/Logic/HeatmapTitleResolution.swift",
+    "Workbench/Shell/Logic/SelectedHitsLayout.swift",
+    "Workbench/Shell/Logic/WorkbenchRunTraceProviding.swift",
+    "Workbench/Shell/Logic/XYCurvesFormalPlotSaving.swift",
+    "Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaRenderedPlots.swift",
+)
+
+
+def workflow_scope(root):
+    base = os.path.join(root, WORKFLOW_ROOT)
+    if not os.path.isdir(base):
+        return ()
+    return tuple(
+        f"{WORKFLOW_ROOT}/{name}/{sub}/"
+        for name in sorted(os.listdir(base))
+        for sub in WORKFLOW_UI_DIRS
+        if os.path.isdir(os.path.join(base, name, sub))
+    )
 
 
 def scan(root, extra_files=(), scope=None):
@@ -100,14 +129,13 @@ def main():
 
     extra_files, scope = [], None
     if os.path.abspath(args.root) == os.path.abspath(default_root):
-        scope = UI_SCOPE
-        extra_files.append((
-            "Library/Logic/LibraryResultService.swift",
-            os.path.join(repo, "Sources/SpinLabApp/Library/Logic/LibraryResultService.swift"),
-        ))
+        workflows = workflow_scope(args.root)
+        scope = UI_SCOPE + workflows
+        extra_files = [(rel, os.path.join(args.root, rel)) for rel in EXTRA_FILES]
         missing = [d for d in UI_SCOPE if not os.path.isdir(os.path.join(args.root, d))]
-        if missing:
-            print(f"tool error: UI_SCOPE directories missing: {missing}", file=sys.stderr)
+        missing += [rel for rel, path in extra_files if not os.path.isfile(path)]
+        if missing or not workflows:
+            print(f"tool error: UI scope entries missing: {missing or [WORKFLOW_ROOT]}", file=sys.stderr)
             return 2
 
     current = scan(args.root, extra_files, scope)

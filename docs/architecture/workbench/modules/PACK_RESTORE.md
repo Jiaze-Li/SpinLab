@@ -348,29 +348,29 @@ Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspa
 
 ## Code Map
 
-- `Sources/SpinLabApp/App/State/AnalysisVault.swift` — stores and retrieves AnalysisPack instances across Workbench sessions
+- `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift` — stores and retrieves AnalysisPack instances across Workbench sessions
 - `Sources/SpinLabApp/Shared/Domain/AnalysisPack.swift` — domain model for a completed analysis artifact (pack result + provenance metadata)
-- `Sources/SpinLabApp/Workbench/V3/AnalysisPackProviding.swift` — protocol for providing AnalysisPack instances to the Workbench shell
-- `Sources/SpinLabApp/Workbench/V3/WorkbenchArtifactIdentity.swift` — uniquely identifies a Workbench artifact by workflow, session, and version
-- `Sources/SpinLabApp/UseCases/SaveActiveChartToLibraryUseCase.swift` — sole save entry point; orchestrates chart PNG and metric persistence
-- `Sources/SpinLabApp/UseCases/PersistChartArtifactUseCase.swift` — persists a chart artifact to app-support storage and returns its identifier
-- `Sources/SpinLabApp/UseCases/PersistMeasurementDataUseCase.swift` — persists processed measurement data as a typed artifact
-- `Sources/SpinLabApp/UseCases/BackfillMeasurementPlotIndexUseCase.swift` — backfills missing plot index entries for existing measurement artifacts
-- `Sources/SpinLabApp/UseCases/LoadLatestChartArtifactUseCase.swift` — loads the most recently saved chart artifact for a given measurement
-- `Sources/SpinLabApp/UseCases/LoadMeasurementDataUseCase.swift` — loads processed measurement data from artifact storage by session key
-- `Sources/SpinLabApp/UseCases/LoadWorkbenchResultsUseCase.swift` — loads saved Workbench analysis results for a given session identifier
+- `Sources/SpinLabApp/Workbench/Plot/AnalysisPackProviding.swift` — protocol for providing AnalysisPack instances to the Workbench shell
+- `Sources/SpinLabApp/Workbench/Plot/WorkbenchArtifactIdentity.swift` — uniquely identifies a Workbench artifact by workflow, session, and version
+- `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift` — sole save entry point; orchestrates chart PNG and metric persistence
+- `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift` — persists a chart artifact to app-support storage and returns its identifier
+- `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift` — persists processed measurement data as a typed artifact
+- `Sources/SpinLabApp/Workbench/Shell/Logic/BackfillMeasurementPlotIndexUseCase.swift` — backfills missing plot index entries for existing measurement artifacts
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadLatestChartArtifactUseCase.swift` — loads the most recently saved chart artifact for a given measurement
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadMeasurementDataUseCase.swift` — loads processed measurement data from artifact storage by session key
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadWorkbenchResultsUseCase.swift` — loads saved Workbench analysis results for a given session identifier
 - `Sources/SpinLabApp/Shared/Domain/RecomputePreviewItem.swift` — domain model for a queued chart preview recomputation item
-- `Sources/SpinLabApp/Workbench/V3/ThreeOmegaPackContracts.swift` — pack config and result contracts for the 3ω workflow
-- `Sources/SpinLabApp/Workbench/Domain/ThreeOmegaIngestionDomain.swift` — Tier 2 domain contracts for 3ω: file kind, raw LVM file, V3 method enum, RT result, and ingestion result
-- `Sources/SpinLabApp/UseCases/IngestThreeOmegaSelectionsUseCase.swift` — ingests selected files into 3ω analysis via LVM parsing and condition mapping
-- `Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift` — pack config and result contracts for the AHE workflow
-- `Sources/SpinLabApp/Workbench/V3/AHEIngestionContracts.swift` — ingestion input contracts and result types for the AHE workflow
-- `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift` — ingests AHE selections with fixed axes and bridge-aware y data
-- `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift` — pack config and result contracts for the XY Rotation workflow
-- `Sources/SpinLabApp/Workbench/V3/XYRotationIngestionContracts.swift` — ingestion input contracts and result types for the XY Rotation workflow
-- `Sources/SpinLabApp/UseCases/IngestXYRotationSelectionsUseCase.swift` — ingests selected files into XY Rotation analysis via LVM/DAT parsing
-- `Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift` — RSM workflow store: analysis, pack/restore, render state, save bridge
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMPackState.swift` — RSM-owned pack state: source file identity, detector column name, active view
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state: title/axis/colorbar overrides, colormap, Z-range
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMSaveProjection.swift` — RSM Assembly save metadata projection: title, view, labels, semantic params
-- `Sources/SpinLabApp/UseCases/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; does not use Cartesian XY save path
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift` — pack config and result contracts for the 3ω workflow
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaIngestionDomain.swift` — Tier 2 domain contracts for 3ω: file kind, raw LVM file, V3 method enum, RT result, and ingestion result
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift` — ingests selected files into 3ω analysis via LVM parsing and condition mapping
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` — pack config and result contracts for the AHE workflow
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEIngestionContracts.swift` — ingestion input contracts and result types for the AHE workflow
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` — ingests AHE selections with fixed axes and bridge-aware y data
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` — pack config and result contracts for the XY Rotation workflow
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationIngestionContracts.swift` — ingestion input contracts and result types for the XY Rotation workflow
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` — ingests selected files into XY Rotation analysis via LVM/DAT parsing
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — RSM workflow store: analysis, pack/restore, render state, save bridge
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift` — RSM-owned pack state: source file identity, detector column name, active view
+- `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state: title/axis/colorbar overrides, colormap, Z-range
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — RSM Assembly save metadata projection: title, view, labels, semantic params
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; does not use Cartesian XY save path

@@ -42,8 +42,7 @@ Up-to-date reference documents that are not full architecture contracts.
 |---|---|---|
 | `WORKFLOW_EXTENSION_PROTOCOL.md` | Conditional workflow-onboarding reference | Read for new reusable module capabilities; `WORKFLOW_EXTENSION.md` remains the canonical workflow onboarding checklist |
 | `MAIN_BOARD_LAYOUT.md` | Placement notes | Current shell injection points and placement names |
-| `PHYSICAL_MODULE_LAYOUT.md` | Physical layout plan | Target Swift file layout for Main Board / Modules / Workflows and the move-only migration gates |
-| `MODULE_CAPABILITY_MAP.md` | Capability reverse index | Lookup from capability/task to owning module, start docs, current files, and target physical home |
+| `MODULE_CAPABILITY_MAP.md` | Capability reverse index | Lookup from capability/task to owning module, start docs, and current files |
 | `PLOT_DISPLAY_SPEC.md` | Display-label/unit architecture | Physical quantity identity vs. unit dimension, magnetic-field display policy, special-case display transforms (Scaling Law, Temperature Dependence), `math:` markup rendering, and protected label/key boundaries — read before adding a quantity to `WorkbenchPlotDisplayVocabulary` or changing an axis/legend label anywhere in Workbench. `UNIT_LABEL_AUDIT.md` and `AHE_LABEL_KEY_AUDIT.md` are its pre-migration audit history, not current-state references. |
 
 ### Workflow Records
@@ -70,13 +69,12 @@ Covers current contracts and references only.
 5. [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md) - capability-first reverse lookup for owner/module/file discovery
 6. [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md) - canonical workflow extension contract: implementation checklist, code placement, and rules
 7. [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md) - implementation-level placement notes only
-8. [PHYSICAL_MODULE_LAYOUT.md](PHYSICAL_MODULE_LAYOUT.md) - target physical layout and move-only migration gates
-9. [modules/MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) - search semantics and condition projection
-10. [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) - plot system entry contract and routing
-11. [modules/HEATMAP_RENDER_PATH.md](modules/HEATMAP_RENDER_PATH.md) - heatmap payload/layout/render/state boundary
-12. [modules/DUAL_AXIS_CONTROL_CONTRACT.md](modules/DUAL_AXIS_CONTROL_CONTRACT.md) - DualAxis controls, display-state snapshot, template, and 3ω adapter boundary
-13. [modules/PACK_RESTORE.md](modules/PACK_RESTORE.md) - pack / restore lifecycle and write boundaries
-14. [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) - state ownership contract for plot defaults, tabs, packs, sidecars, and measurement sets
+8. [modules/MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) - search semantics and condition projection
+9. [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) - plot system entry contract and routing
+10. [modules/HEATMAP_RENDER_PATH.md](modules/HEATMAP_RENDER_PATH.md) - heatmap payload/layout/render/state boundary
+11. [modules/DUAL_AXIS_CONTROL_CONTRACT.md](modules/DUAL_AXIS_CONTROL_CONTRACT.md) - DualAxis controls, display-state snapshot, template, and 3ω adapter boundary
+12. [modules/PACK_RESTORE.md](modules/PACK_RESTORE.md) - pack / restore lifecycle and write boundaries
+13. [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) - state ownership contract for plot defaults, tabs, packs, sidecars, and measurement sets
 
 ## Dispatch Rules
 
@@ -88,7 +86,6 @@ Covers current contracts and references only.
 - If changing DualAxis controls, display state, export behavior, or the 3ω Temperature Dependence adapter, read [modules/DUAL_AXIS_CONTROL_CONTRACT.md](modules/DUAL_AXIS_CONTROL_CONTRACT.md) before editing Swift.
 - If adding a physical quantity to `WorkbenchPlotDisplayVocabulary`, changing an axis/legend label, or touching magnetic-field unit conversion, read [PLOT_DISPLAY_SPEC.md](PLOT_DISPLAY_SPEC.md) before editing Swift.
 - If looking for who owns a capability or task, start with [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md), then read the owning module/workflow docs it references.
-- If changing physical Swift file layout, start with [PHYSICAL_MODULE_LAYOUT.md](PHYSICAL_MODULE_LAYOUT.md) and [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md), and keep the commit move-only unless a separate architecture gate authorizes behavior changes.
 - If adding a workflow, start with [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md), then [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) and [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md).
 - If changing implementation injection points or placement details, read [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md).
 
@@ -102,15 +99,14 @@ Full rules (routing note format, task routing table, compliance checklist, docum
 
 | Task area | Start here | Then inspect |
 |---|---|---|
-| Workbench readiness or shell gating | `MAIN_BOARD_READINESS.md` | `Features/Workbench/WorkbenchView.swift`; `Features/Workbench/WorkbenchResultHeaderShell.swift` |
-| Layout placement details | `MAIN_BOARD_LAYOUT.md` | `Features/Workbench/WorkflowWorkspaceRegistry.swift`; `Features/Workbench/WorkflowWorkspaceProvider.swift` |
+| Workbench readiness or shell gating | `MAIN_BOARD_READINESS.md` | `Workbench/Shell/UI/WorkbenchView.swift`; `Workbench/Shell/UI/WorkbenchResultHeaderShell.swift` |
+| Layout placement details | `MAIN_BOARD_LAYOUT.md` | `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`; `Workbench/Shell/State/WorkflowWorkspaceProvider.swift` |
 | Capability owner lookup | `MODULE_CAPABILITY_MAP.md` | owning module doc; `MODULE_BOUNDARIES.md`; current source files listed in the capability row |
-| Physical file layout / move-only refactor | `PHYSICAL_MODULE_LAYOUT.md` | `MODULE_CAPABILITY_MAP.md`; `MODULE_BOUNDARIES.md`; relevant module doc; current source path before moving |
 | Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `Shared/Domain/Workflow/WorkflowKey.swift`; `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowRegistry.swift`; `workflows/*/ASSEMBLY.md` |
-| Module ownership or forbidden mutations | `MODULE_BOUNDARIES.md` | `MODULE_CAPABILITY_MAP.md`; `Features/Workbench/WorkflowWorkspaceRegistry.swift`; relevant workflow store |
-| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `UseCases/SearchWorkflowMeasurementsUseCase.swift`; `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/Workflow/WorkflowKey.swift`; `Shared/Domain/Sidecar/SpinLabFileSidecar.swift` |
-| Save chart / metrics to Library | `MODULE_CAPABILITY_MAP.md` | `UseCases/SaveActiveChartToLibraryUseCase.swift`; `UseCases/PersistChartArtifactUseCase.swift`; `UseCases/PersistMeasurementDataUseCase.swift`; `Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift` |
-| Pack save / restore | `modules/PACK_RESTORE.md` | `App/State/AnalysisVault.swift`; `Shared/Domain/AnalysisPack.swift`; `Workbench/V3/AnalysisPackProviding.swift` |
+| Module ownership or forbidden mutations | `MODULE_BOUNDARIES.md` | `MODULE_CAPABILITY_MAP.md`; `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`; relevant workflow store |
+| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`; `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/Workflow/WorkflowKey.swift`; `Shared/Domain/Sidecar/SpinLabFileSidecar.swift` |
+| Save chart / metrics to Library | `MODULE_CAPABILITY_MAP.md` | `Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift`; `Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`; `Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift`; `Workbench/Plot/Contracts/WorkbenchResultContracts.swift` |
+| Pack save / restore | `modules/PACK_RESTORE.md` | `Workbench/Shell/State/AnalysisVault.swift`; `Shared/Domain/AnalysisPack.swift`; `Workbench/Plot/AnalysisPackProviding.swift` |
 
 ## Boundary Rules
 

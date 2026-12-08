@@ -166,8 +166,8 @@ struct V78BPlotSystemBoundaryTests {
 
     @Test("Clear Plot stays in the shared result shell, not in the Controls Surface")
     func clearPlotActionStripStaysInSharedResultShell() throws {
-        let resultHeader = try loadSource("Sources/SpinLabApp/Features/Workbench/WorkbenchResultHeaderShell.swift")
-        let strip = try loadSource("Sources/SpinLabApp/Features/Workbench/WorkbenchPlotActionStrip.swift")
+        let resultHeader = try loadSource("Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchResultHeaderShell.swift")
+        let strip = try loadSource("Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchPlotActionStrip.swift")
         #expect(resultHeader.contains("WorkbenchPlotActionStrip("))
         #expect(resultHeader.contains("hasActiveImageData: hasActiveImageData"))
         #expect(strip.contains("Button(\"Clear Plot\")"))
@@ -176,11 +176,11 @@ struct V78BPlotSystemBoundaryTests {
         // The old panel classes were retired. Guard all three replacement Plot Modes,
         // the unified Surface, and its mount point against duplicate Clear Plot actions.
         let controls = [
-            "Workbench/Modules/PlotSystem/ControlsSurface/CartesianXYPlotControls.swift",
-            "Workbench/Modules/PlotSystem/ControlsSurface/DualAxisPlotControls.swift",
-            "Workbench/Modules/PlotSystem/ControlsSurface/HeatmapPlotControls.swift",
-            "Workbench/Modules/PlotSystem/ControlsSurface/WorkbenchControlsSurface.swift",
-            "Features/Workbench/WorkflowWorkspaceLeftColumn.swift",
+            "Workbench/Plot/ControlsSurface/CartesianXYPlotControls.swift",
+            "Workbench/Plot/ControlsSurface/DualAxisPlotControls.swift",
+            "Workbench/Plot/ControlsSurface/HeatmapPlotControls.swift",
+            "Workbench/Plot/ControlsSurface/WorkbenchControlsSurface.swift",
+            "Workbench/Shell/UI/WorkflowWorkspaceLeftColumn.swift",
         ]
         for relativePath in controls {
             let source = try loadSource("Sources/SpinLabApp/" + relativePath)
@@ -189,7 +189,7 @@ struct V78BPlotSystemBoundaryTests {
         }
 
         let surface = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface")
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Plot/ControlsSurface")
         for file in try requiredSwiftFiles(under: surface) {
             let source = try String(contentsOf: file, encoding: .utf8)
             #expect(!source.contains("clearPlot"), "\(file.lastPathComponent)")

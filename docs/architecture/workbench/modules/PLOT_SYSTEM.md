@@ -12,7 +12,7 @@ Read this file for the shared Plot System rules. Then route to the specific rend
 | Change Heatmap rendering, colorbar, colormap, or heatmap display state | `HEATMAP_RENDER_PATH.md` |
 | Change DualAxis rendering, controls, display state, export, or 3ω Temperature Dependence adapter | `DUAL_AXIS_CONTROL_CONTRACT.md` |
 | Change pack / restore behavior | `../PACK_RESTORE.md` |
-| Decide capability ownership or physical home | `../MODULE_CAPABILITY_MAP.md`; `../PHYSICAL_MODULE_LAYOUT.md` |
+| Decide capability ownership or physical home | `../MODULE_CAPABILITY_MAP.md` |
 
 ## Terminology
 
@@ -114,7 +114,7 @@ Copy PNG and Copy PDF are global `WorkbenchPlotCanvas` capabilities, not a Carte
 
 ### The export envelope
 
-- `WorkbenchGraphicExportArtifacts` (`Sources/.../PlotSystem/Export/WorkbenchGraphicExportArtifacts.swift`) is a plain `{ pngData: Data?, pdfData: Data? }` struct. It carries no render-path identity.
+- `WorkbenchGraphicExportArtifacts` (`Sources/.../Plot/Export/WorkbenchGraphicExportArtifacts.swift`) is a plain `{ pngData: Data?, pdfData: Data? }` struct. It carries no render-path identity.
 - `WorkbenchPlotCanvas` takes a single `exportArtifacts: WorkbenchGraphicExportArtifacts` parameter. It displays `exportArtifacts.pngData` and copies whichever of `pngData`/`pdfData` the user asks for. It must not accept separate `imageData`/`pdfData` parameters, and it must not infer which render path produced the artifacts.
 - Each caller assembles the envelope from its own render-path output. `WorkbenchWorkspaceProviding` provides a default `activeExportArtifacts` composed from `activeImageData`/`activePdfData`, so Cartesian XY/DualAxis workflow stores (all backed by `TabRenderManager`/`TabRenderOutput`) get it for free. RSM assembles it directly from `renderedImageData`/`renderedPdfData` (RSM does not use `TabRenderManager`).
 - `WorkbenchPasteboardWriter` remains the only pasteboard-writing helper (`copyPNG(_:)` / `copyPDF(_:)`). Nothing else in Plot System calls `NSPasteboard` directly.
@@ -252,33 +252,33 @@ Developer checklist before modifying chip / legend / display controls:
 
 ### Shared / Cartesian XY Plot System
 
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift` — PNG display shell and direct interaction callbacks.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/PlotCanvasMouseTracker.swift` — pointer tracking and hit-test support for supported layouts.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlottingStore.swift` — plot interaction contracts and Cartesian XY plot-state protocols.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift` — Cartesian XY payload/result contracts.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Pipeline/WorkbenchRenderPipeline.swift` — Cartesian XY render pipeline.
-- `Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift` — Cartesian XY CoreGraphics renderer.
-- `Sources/SpinLabApp/Workbench/V3/WorkbenchPlotLayout.swift` — Cartesian XY layout geometry.
-- `Sources/SpinLabApp/Workbench/V3/WorkbenchChartStyle.swift` — Cartesian XY chart style.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift` — Cartesian XY tab display state and active rendered output.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Legend/LegendDimensionResolver.swift` — Cartesian XY legend dimension resolver.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Legend/PlotLegendDragGeometry.swift` — shared legend drag geometry and clamp helper.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderPanel.swift` — Cartesian XY series order UI.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderKeyResolver.swift` — stable series identity keys.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlotSeriesOverlay.swift` — explicit parent-anchored overlay contract and display-resolution helper.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Export/WorkbenchGraphicExportArtifacts.swift` — render-path-agnostic `{ pngData, pdfData }` envelope consumed by `WorkbenchPlotCanvas`.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Export/WorkbenchPasteboardWriter.swift` — direct PNG/PDF-to-pasteboard writer; no rendering.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/*` — common text/font/tick controls.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/*` — Cartesian XY controls.
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchPlotNavigationStrip.swift` — `WorkbenchPlotTabPicker` (workspace tab picker) and the stack/gap inline control used by the Cartesian XY Plot section.
+- `Sources/SpinLabApp/Workbench/Plot/Canvas/WorkbenchPlotCanvas.swift` — PNG display shell and direct interaction callbacks.
+- `Sources/SpinLabApp/Workbench/Plot/Canvas/PlotCanvasMouseTracker.swift` — pointer tracking and hit-test support for supported layouts.
+- `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchPlottingStore.swift` — plot interaction contracts and Cartesian XY plot-state protocols.
+- `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift` — Cartesian XY payload/result contracts.
+- `Sources/SpinLabApp/Workbench/Plot/Pipeline/WorkbenchRenderPipeline.swift` — Cartesian XY render pipeline.
+- `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartRenderer.swift` — Cartesian XY CoreGraphics renderer.
+- `Sources/SpinLabApp/Workbench/Plot/WorkbenchPlotLayout.swift` — Cartesian XY layout geometry.
+- `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartStyle.swift` — Cartesian XY chart style.
+- `Sources/SpinLabApp/Workbench/Plot/Preservation/TabRenderManager.swift` — Cartesian XY tab display state and active rendered output.
+- `Sources/SpinLabApp/Workbench/Plot/Legend/LegendDimensionResolver.swift` — Cartesian XY legend dimension resolver.
+- `Sources/SpinLabApp/Workbench/Plot/Legend/PlotLegendDragGeometry.swift` — shared legend drag geometry and clamp helper.
+- `Sources/SpinLabApp/Workbench/Plot/SeriesOrder/WorkbenchSeriesOrderPanel.swift` — Cartesian XY series order UI.
+- `Sources/SpinLabApp/Workbench/Plot/SeriesOrder/WorkbenchSeriesOrderKeyResolver.swift` — stable series identity keys.
+- `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchPlotSeriesOverlay.swift` — explicit parent-anchored overlay contract and display-resolution helper.
+- `Sources/SpinLabApp/Workbench/Plot/Export/WorkbenchGraphicExportArtifacts.swift` — render-path-agnostic `{ pngData, pdfData }` envelope consumed by `WorkbenchPlotCanvas`.
+- `Sources/SpinLabApp/Workbench/Plot/Export/WorkbenchPasteboardWriter.swift` — direct PNG/PDF-to-pasteboard writer; no rendering.
+- `Sources/SpinLabApp/Workbench/Plot/Controls/Common/*` — common text/font/tick controls.
+- `Sources/SpinLabApp/Workbench/Plot/Controls/CartesianXY/*` — Cartesian XY controls.
+- `Sources/SpinLabApp/Workbench/Plot/Controls/CartesianXY/WorkbenchPlotNavigationStrip.swift` — `WorkbenchPlotTabPicker` (workspace tab picker) and the stack/gap inline control used by the Cartesian XY Plot section.
 
 ### Controls Surface
 
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/ControlsSurface/*` — the shared Common / Plot / Specific assembly (`WorkbenchControlsSurface`, Plot-Mode components, responsive layout primitives); rules in `specs/06_WORKBENCH_CONTROLS_UI.md`.
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchControlsRegistry.swift` — exhaustive per-workflow Plot Modes and Controls adapter dispatch (a new workflow must add both or it does not compile).
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchStandardControlsAdapter.swift` — Cartesian XY state adapter shared by AHE, IV, RT, XY Rotation (and 3ω's non-Temperature-Dependence tabs).
-- `Sources/SpinLabApp/Features/Workbench/WorkbenchHeatmapControlsAdapter.swift` — Heatmap state adapter shared by AFM and RSM.
-- `Sources/SpinLabApp/Features/Workbench/HeatmapTitleResolution.swift` — Heatmap title precedence (manual title, then Title Template through the shared resolver, then the source default) and the template tokens the data supports.
+- `Sources/SpinLabApp/Workbench/Plot/ControlsSurface/*` — the shared Common / Plot / Specific assembly (`WorkbenchControlsSurface`, Plot-Mode components, responsive layout primitives); rules in `specs/06_WORKBENCH_CONTROLS_UI.md`.
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` — exhaustive per-workflow Plot Modes and Controls adapter dispatch (a new workflow must add both or it does not compile).
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchStandardControlsAdapter.swift` — Cartesian XY state adapter shared by AHE, IV, RT, XY Rotation (and 3ω's non-Temperature-Dependence tabs).
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchHeatmapControlsAdapter.swift` — Heatmap state adapter shared by AFM and RSM.
+- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — Heatmap title precedence (manual title, then Title Template through the shared resolver, then the source default) and the template tokens the data supports.
 
 ### Heatmap
 

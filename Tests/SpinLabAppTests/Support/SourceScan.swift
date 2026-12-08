@@ -8,6 +8,7 @@ enum SourceScanError: Error {
     case notADirectory(String)
     case cannotEnumerate(String)
     case noSwiftFiles(String)
+    case notExactlyOne(String, [String])
 }
 
 func requiredSwiftFiles(under directory: URL) throws -> [URL] {
@@ -39,4 +40,22 @@ func swiftFileNames(containing pattern: String, under directory: URL) throws -> 
     try requiredSwiftFiles(under: directory)
         .filter { try String(contentsOf: $0, encoding: .utf8).contains(pattern) }
         .map(\.lastPathComponent)
+}
+
+/// The one Workbench source named `fileName`, wherever its Shell or workflow directory is.
+/// Throws unless exactly one exists, so a renamed or duplicated file never passes silently.
+func workbenchSourceURL(_ fileName: String, projectRoot: URL) throws -> URL {
+    let workbench = projectRoot.appendingPathComponent("Sources/SpinLabApp/Workbench", isDirectory: true)
+    let matches = try requiredSwiftFiles(under: workbench).filter { $0.lastPathComponent == fileName }
+    guard matches.count == 1 else { throw SourceScanError.notExactlyOne(fileName, matches.map(\.path)) }
+    return matches[0]
+}
+
+/// The `Logic` directories of the Workbench shell and of every workflow.
+func workbenchLogicDirectories(projectRoot: URL) throws -> [URL] {
+    let workbench = projectRoot.appendingPathComponent("Sources/SpinLabApp/Workbench", isDirectory: true)
+    let workflows = workbench.appendingPathComponent("Workflows", isDirectory: true)
+    let names = try FileManager.default.contentsOfDirectory(atPath: workflows.path).filter { !$0.hasPrefix(".") }
+    return [workbench.appendingPathComponent("Shell/Logic", isDirectory: true)]
+        + names.sorted().map { workflows.appendingPathComponent("\($0)/Logic", isDirectory: true) }
 }

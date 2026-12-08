@@ -11,7 +11,7 @@
 1. **LVM 文件本身带表头，现有加载器把它丢了（V/S）。** 第一行写明首列是 `Field` / `Position` / `Current` / `Temp`，与已确认的工作流 917/917 一致。`ZurichLVMLoader` 把这行当作无用行，标准 Dataset 里列名为空（`Library/Assets/ZurichLVMLoader.swift:160`）。此前“LVM 无表头”的说法（含 audit-11-cross-workflow §2.2.2）不成立。表头不写单位。
 2. **“1st / 2nd”是解调器序号，不是谐波阶数（V/I）。** 同一表头下，有的文件两路读数一致，有的第二路比第一路小一两个数量级以上，有的第二路远大于第一路。谐波阶数、接线和通道角色不在数值列里。
 3. **审计时发现的三处疑似现有错误（I）。** 三处均已有处理决定（见 A2“已决定事项”），下面保留审计当时的发现，不是待办清单：
-   - XY-LVM 有 6 个文件的文件名声明顺序为“横向在前、纵向在后”，当前解析器固定按“第一路=Rxx、第二路=Rxy”解释（`UseCases/XYRotationLVMParser.swift:133-134`）。数值特征支持文件名；若属实，这些文件现在的 Rxx 与 Rxy 对调。
+   - XY-LVM 有 6 个文件的文件名声明顺序为“横向在前、纵向在后”，当前解析器固定按“第一路=Rxx、第二路=Rxy”解释（`Workbench/Workflows/XYRotation/Logic/XYRotationLVMParser.swift:133-134`）。数值特征支持文件名；若属实，这些文件现在的 Rxx 与 Rxy 对调。
    - 21 列文件（见下）中现在只分析前一组；15 个里 12 个前一组处于噪声底，其余 3 个两路一致，而后一组信号高出一个量级以上。现有 3ω 结果很可能用错了数据，且 3ω 路径不显示加载器诊断，界面上看不出来（S/V）。
    - 4 个按 `ch2_Rxx_ch3_Rxy` 命名的 XY-DAT 实际只有桥 1、桥 2 有电阻，桥 3 全空。与代码写死的桥号矛盾；按读码，现在解析不出任何数据行（S，未实跑该解析器）。
 4. **15 个文件是 21 列布局（V）。** 它与表头写的两段列名按位置对应，但当前只读前 11 列，后 10 列不进入标准 Dataset（仅留截断诊断）；两段列名相同，表头不说明区别，后组部分列关系已核实。这批文件现已决定暂不处理（A2“已决定事项” Q4）。
@@ -131,7 +131,7 @@ B 类说明：目前用户确认过的只有入库时的工作流、通道→样
 
 ### RT–3ω 引用
 
-3ω 分析优先使用用户选定的 RT 结果（可来自 DAT 或 LVM），否则在同一选择里取行数最多的 RT-LVM（`UseCases/IngestThreeOmegaSelectionsUseCase.swift:107-127`）（S）。回退路径不按器件匹配，跨格式时 RT 的“Rxx”来自两套不同解释，需要标准化后的同一科研量才可比。
+3ω 分析优先使用用户选定的 RT 结果（可来自 DAT 或 LVM），否则在同一选择里取行数最多的 RT-LVM（`Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift:107-127`）（S）。回退路径不按器件匹配，跨格式时 RT 的“Rxx”来自两套不同解释，需要标准化后的同一科研量才可比。
 
 ### A2.4 测量程序与说明
 
@@ -191,7 +191,7 @@ B 类说明：目前用户确认过的只有入库时的工作流、通道→样
 
 | 工作流 | 写死的解释 |
 |---|---|
-| AHE（含 V2） | 列名 `Magnetic Field (Oe)`、`Bridge N Resistance (Ohms)`（`UseCases/AHEAxisDetector.swift:19,38`）；只认 DAT |
+| AHE（含 V2） | 列名 `Magnetic Field (Oe)`、`Bridge N Resistance (Ohms)`（`Workbench/Workflows/AHE/Logic/AHEAxisDetector.swift:19,38`）；只认 DAT |
 | RT-DAT | `Temperature (K)`、`Bridge N Resistance (Ohms)`（`RTPPMSDatParser.swift:78,84`） |
 | RT-LVM | 借 3ω 解析器：col0=T、col9=Rxx |
 | XY-DAT | 桥 2=Rxx、桥 3=Rxy（`XYRotationDATParser.swift:89-96`） |

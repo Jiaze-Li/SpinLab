@@ -232,7 +232,7 @@ struct ControlsWorkflowViewWiringTests {
     private func view(_ name: String) throws -> String {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        return try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Features/Workbench/\(name).swift"), encoding: .utf8)
+        return try String(contentsOf: workbenchSourceURL("\(name).swift", projectRoot: root), encoding: .utf8)
     }
 
     @Test("Every workflow view binds the shared plot defaults")

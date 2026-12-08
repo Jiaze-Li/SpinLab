@@ -5,11 +5,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
     private var workspaceSource: String {
         get throws {
             let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            let directory = root
-                .appendingPathComponent("Sources")
-                .appendingPathComponent("SpinLabApp")
-                .appendingPathComponent("Features")
-                .appendingPathComponent("Workbench")
             let names = [
                 "ThreeOmegaWorkspaceStore.swift",
                 "ThreeOmegaWorkspaceStore+RTSelection.swift",
@@ -27,10 +22,8 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
                 "ThreeOmegaRenderedPlots.swift",
                 "OverlaySnapshot.swift"
             ]
-            return try names.compactMap { name in
-                let url = directory.appendingPathComponent(name)
-                guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-                return try String(contentsOf: url, encoding: .utf8)
+            return try names.map { name in
+                try String(contentsOf: workbenchSourceURL(name, projectRoot: root), encoding: .utf8)
             }.joined(separator: "\n")
         }
     }
@@ -38,12 +31,7 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
     private var workspaceViewSource: String {
         get throws {
             let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            let url = root
-                .appendingPathComponent("Sources")
-                .appendingPathComponent("SpinLabApp")
-                .appendingPathComponent("Features")
-                .appendingPathComponent("Workbench")
-                .appendingPathComponent("ThreeOmegaWorkspaceView.swift")
+            let url = try workbenchSourceURL("ThreeOmegaWorkspaceView.swift", projectRoot: root)
             return try String(contentsOf: url, encoding: .utf8)
         }
     }

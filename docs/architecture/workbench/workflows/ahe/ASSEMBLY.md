@@ -14,9 +14,9 @@
 | Semantic item | Current behavior | Trace |
 |---|---|---|
 | Workflow match token | Workflow config matches token `AHE`; runtime workflow ID is `ahe`. | `Sources/SpinLabApp/config/workflow.json`; `Sources/SpinLabApp/Rules/Logic/WorkflowDefinitionStore.swift` |
-| Search aliases | Search aliases are `ahe` and `a`; `anomaloushall` participates in canonicalization but not search token aliases. | `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift` |
-| Extra search slots | None. AHE uses the common Workbench search only. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceView.swift` |
-| Result mirror | AHE keeps `cachedSearchResults` as the workflow-local mirror for selection denominator, pack state, title context, and legacy restore fallback. This is common bridge behavior, not an AHE-only search module. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift`; `docs/architecture/workbench/modules/MEASUREMENT_SEARCH.md` |
+| Search aliases | Search aliases are `ahe` and `a`; `anomaloushall` participates in canonicalization but not search token aliases. | `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` |
+| Extra search slots | None. AHE uses the common Workbench search only. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift` |
+| Result mirror | AHE keeps `cachedSearchResults` as the workflow-local mirror for selection denominator, pack state, title context, and legacy restore fallback. This is common bridge behavior, not an AHE-only search module. | `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift`; `docs/architecture/workbench/modules/MEASUREMENT_SEARCH.md` |
 
 ## Input Adapter Surface
 
@@ -42,41 +42,41 @@ The AHE Input Adapter converts raw PPMS `.dat` files into the `AHEIngestionResul
 | Semantic item | Current behavior | Trace |
 |---|---|---|
 | Accepted file formats | PPMS `.dat` files in two variants: `[Header]` / `[Data]` followed by `Comment,...` column header, or files starting directly with `Comment,...`. | `Sources/SpinLabApp/Library/Assets/PPMSDATLoader.swift`; `Tests/SpinLabAppTests/V321AHEIngestionAxisDetectionTests.swift` |
-| Parser entry point | `IngestAHESelectionsUseCase` loads each file with the shared `PPMSDATLoader().load(fileURL:)`, which returns a `LoadedMeasurement`. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/Library/Assets/PPMSDATLoader.swift`; `Sources/SpinLabApp/Shared/Domain/Measurement/LoadedMeasurement.swift` |
-| Field column mapping | Fixed semantic x is `H (T)`, resolved from raw `Magnetic Field (Oe)` and converted by `× 1e-4`. Fixed semantic y is `R_H (Ω)`, but no raw `R_H (Ω)` column is required; ingestion resolves it per selected channel to `Bridge N Resistance (Ohms)` or active `Bridge N Resistivity...`. | `Sources/SpinLabApp/UseCases/AHEAxisDetector.swift`; `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Tests/SpinLabAppTests/V321AHEIngestionAxisDetectionTests.swift` |
-| Bridge/channel mapping | `AHEPlotSelectionItem.channel.bridgeIndex` selects Bridge 1/2/3. The selected bridge determines the internal y data column for semantic `R_H (Ω)`. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/Workbench/V3/AHEIngestionContracts.swift` |
-| Unit conversion | Magnetic field defaults to tesla display by converting Oe to T. Resistivity fallback is not converted; the warning says no unit conversion was applied. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift` |
-| Derived metrics | Hc and R_AHE are extracted from rendered series. Hc uses midpoint crossings where possible, otherwise nearest midpoint. R_AHE uses high-field plateau medians when both plateaus exist, otherwise half range. | `Sources/SpinLabApp/UseCases/ExtractAHEMetricsUseCase.swift`; `Tests/SpinLabAppTests/V5111ExtractAHEMetricsUseCaseTests.swift`; `Tests/SpinLabAppTests/V5114AHEMetricSourceTests.swift` |
-| UI controls | The workflow exposes title template, grid toggle, Hc override, and R_AHE override. X/y raw-column axis pickers are retired. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
+| Parser entry point | `IngestAHESelectionsUseCase` loads each file with the shared `PPMSDATLoader().load(fileURL:)`, which returns a `LoadedMeasurement`. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/Library/Assets/PPMSDATLoader.swift`; `Sources/SpinLabApp/Shared/Domain/Measurement/LoadedMeasurement.swift` |
+| Field column mapping | Fixed semantic x is `H (T)`, resolved from raw `Magnetic Field (Oe)` and converted by `× 1e-4`. Fixed semantic y is `R_H (Ω)`, but no raw `R_H (Ω)` column is required; ingestion resolves it per selected channel to `Bridge N Resistance (Ohms)` or active `Bridge N Resistivity...`. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEAxisDetector.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift`; `Tests/SpinLabAppTests/V321AHEIngestionAxisDetectionTests.swift` |
+| Bridge/channel mapping | `AHEPlotSelectionItem.channel.bridgeIndex` selects Bridge 1/2/3. The selected bridge determines the internal y data column for semantic `R_H (Ω)`. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEIngestionContracts.swift` |
+| Unit conversion | Magnetic field defaults to tesla display by converting Oe to T. Resistivity fallback is not converted; the warning says no unit conversion was applied. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` |
+| Derived metrics | Hc and R_AHE are extracted from rendered series. Hc uses midpoint crossings where possible, otherwise nearest midpoint. R_AHE uses high-field plateau medians when both plateaus exist, otherwise half range. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift`; `Tests/SpinLabAppTests/V5111ExtractAHEMetricsUseCaseTests.swift`; `Tests/SpinLabAppTests/V5114AHEMetricSourceTests.swift` |
+| UI controls | The workflow exposes title template, grid toggle, Hc override, and R_AHE override. X/y raw-column axis pickers are retired. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
 
 ## Analysis Pipeline
 
 | Stage | Current behavior | Trace |
 |---|---|---|
-| Parse | Parse unique selected file paths once into `PPMSParsedFile`. Structural parser failures are captured as warnings by ingestion. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift` |
-| Ingest | Build one `WorkbenchPlotSeries` per selected sample/channel. Selection order is preserved after unique file parsing. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift` |
-| Transform | Convert magnetic field to T for fixed semantic x; resolve y to bridge resistance/resistivity; attach metadata for title/legend resolvers. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift` |
-| Render payload | Build a single-tab `WorkbenchPlotPayload` with the resolved axis mapping and series; render through the common `WorkbenchRenderPipeline`. | `Sources/SpinLabApp/UseCases/BuildAHEPlotPayloadUseCase.swift`; `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
-| Metrics | Extract Hc and R_AHE from active chart series and allow pre-persist manual overrides. | `Sources/SpinLabApp/UseCases/ExtractAHEMetricsUseCase.swift`; `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
-| Warnings/failure | Empty selection returns an empty result. Parse failures, unparseable files, inactive bridges, resistivity fallback, and empty paired data become warnings/skips rather than silent fallback. | `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift`; `Tests/SpinLabAppTests/V321AHEIngestionAxisDetectionTests.swift` |
+| Parse | Parse unique selected file paths once into `PPMSParsedFile`. Structural parser failures are captured as warnings by ingestion. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` |
+| Ingest | Build one `WorkbenchPlotSeries` per selected sample/channel. Selection order is preserved after unique file parsing. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` |
+| Transform | Convert magnetic field to T for fixed semantic x; resolve y to bridge resistance/resistivity; attach metadata for title/legend resolvers. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` |
+| Render payload | Build a single-tab `WorkbenchPlotPayload` with the resolved axis mapping and series; render through the common `WorkbenchRenderPipeline`. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEPlotPayloadUseCase.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
+| Metrics | Extract Hc and R_AHE from active chart series and allow pre-persist manual overrides. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
+| Warnings/failure | Empty selection returns an empty result. Parse failures, unparseable files, inactive bridges, resistivity fallback, and empty paired data become warnings/skips rather than silent fallback. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift`; `Tests/SpinLabAppTests/V321AHEIngestionAxisDetectionTests.swift` |
 
 ## Optional Contributions
 
 | Contribution | Assembly-owned semantics | Trace |
 |---|---|---|
-| AHE plot controls | Title template, grid, render mode, stack offset/gap and style controls come from the shared Cartesian XY Plot section via `AHEWorkspaceStore.controlsDescriptor` (AHE is single-tab, so no tab picker is shown). Only AHE's Hc/R_AHE override controls remain workflow-owned, supplied as the Metric Overrides Specific group. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceView.swift`, `Sources/SpinLabApp/Features/Workbench/AHESpecificPlotControls.swift` |
-| Hc override panel | AHE allows manual Hc correction before persistence. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
-| R_AHE override panel | AHE allows manual R_AHE correction before persistence. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
+| AHE plot controls | Title template, grid, render mode, stack offset/gap and style controls come from the shared Cartesian XY Plot section via `AHEWorkspaceStore.controlsDescriptor` (AHE is single-tab, so no tab picker is shown). Only AHE's Hc/R_AHE override controls remain workflow-owned, supplied as the Metric Overrides Specific group. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`, `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift` |
+| Hc override panel | AHE allows manual Hc correction before persistence. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
+| R_AHE override panel | AHE allows manual R_AHE correction before persistence. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
 
 ## Plot Contract / Overrides
 
 | Semantic item | Current behavior | Trace |
 |---|---|---|
 | Common plot behavior | Legend editing, label overrides, render mode, style params, copy PNG, related-chart display, and tab render-state preservation remain common plot shell behavior. | `docs/architecture/workbench/modules/PLOT_SYSTEM.md` |
-| Workflow-specific axes | Fixed x is `H (T)`. Fixed y is semantic `R_H (Ω)` and resolves internally to the selected bridge resistance/resistivity data. | `Sources/SpinLabApp/UseCases/AHEAxisDetector.swift`; `Sources/SpinLabApp/UseCases/IngestAHESelectionsUseCase.swift` |
-| Tabs | AHE is a single-tab workflow. | `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift`; `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
-| Title default | `#tab #device #sample` (with `#tab` resolved to `AHE`) is the Assembly-owned default title template (Layer 1 of the three-layer title model; see `docs/architecture/workbench/modules/PLOT_SYSTEM.md`). The editable template state (`titleTemplate` on the workspace store) is workflow-store-owned boundary debt; the per-tab inline title override is `TabRenderState.titleOverride` (Plot Preservation-owned). | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
-| Metrics/annotations | Hc and R_AHE are workflow metrics saved with chart artifacts; manual overrides are AHE-specific. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift`; `Sources/SpinLabApp/UseCases/ExtractAHEMetricsUseCase.swift` |
+| Workflow-specific axes | Fixed x is `H (T)`. Fixed y is semantic `R_H (Ω)` and resolves internally to the selected bridge resistance/resistivity data. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEAxisDetector.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` |
+| Tabs | AHE is a single-tab workflow. | `Sources/SpinLabApp/Workbench/Plot/Preservation/TabRenderManager.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
+| Title default | `#tab #device #sample` (with `#tab` resolved to `AHE`) is the Assembly-owned default title template (Layer 1 of the three-layer title model; see `docs/architecture/workbench/modules/PLOT_SYSTEM.md`). The editable template state (`titleTemplate` on the workspace store) is workflow-store-owned boundary debt; the per-tab inline title override is `TabRenderState.titleOverride` (Plot Preservation-owned). | `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
+| Metrics/annotations | Hc and R_AHE are workflow metrics saved with chart artifacts; manual overrides are AHE-specific. | `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift` |
 
 ## Validation / Warning Policy
 
@@ -90,10 +90,10 @@ The AHE Input Adapter converts raw PPMS `.dat` files into the `AHEIngestionResul
 
 | State | Current persistence behavior | Trace |
 |---|---|---|
-| Display state | Saves title template, grid flag, and per-tab render states. `legendAnchor` is not serialized in `AHEPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is required at Gate 7.8. | `Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift` |
-| Search/selection state | Saves cached search results, selected IDs, and common search query text for restore bridging. | `Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift` |
-| Result snapshot | Saves `AHEIngestionResult` so restore can rerender without re-ingestion. | `Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift` |
-| Metrics | Saved chart metrics are built from active render state at persistence time, including pending Hc/R_AHE overrides if present. | `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift` |
+| Display state | Saves title template, grid flag, and per-tab render states. `legendAnchor` is not serialized in `AHEPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is required at Gate 7.8. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` |
+| Search/selection state | Saves cached search results, selected IDs, and common search query text for restore bridging. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` |
+| Result snapshot | Saves `AHEIngestionResult` so restore can rerender without re-ingestion. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` |
+| Metrics | Saved chart metrics are built from active render state at persistence time, including pending Hc/R_AHE overrides if present. | `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
 
 ## Save Metadata / Metric Contract
 

@@ -33,7 +33,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
 
     @Test("WorkbenchPlotCanvas does not store canonical plot preservation state")
     func canvasDoesNotStorePreservationState() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift")
+        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Plot/Canvas/WorkbenchPlotCanvas.swift")
         // Canvas must not hold TabRenderState or TabRenderManager as stored properties
         // (var/let stored property patterns — "@State" or "var x: TabRenderState" etc.)
         #expect(!src.contains("TabRenderState("), "Canvas must not construct TabRenderState instances")
@@ -57,7 +57,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
 
     @Test("WorkbenchPlottingStore does not contain currentRunTrace")
     func plottingStoreHasNoRunTrace() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlottingStore.swift")
+        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchPlottingStore.swift")
         // Verify the protocol body does not declare currentRunTrace
         // Find the protocol block for WorkbenchPlottingStore and check it has no currentRunTrace
         let lines = src.components(separatedBy: "\n")
@@ -85,7 +85,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
 
     @Test("WorkbenchWorkspaceProviding composes WorkbenchPlottingStore and WorkbenchRunTraceProviding")
     func workspaceProvidingComposesBoth() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift")
+        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift")
         // The protocol declaration line must include both
         guard let declLine = src.components(separatedBy: "\n").first(where: { $0.contains("protocol WorkbenchWorkspaceProviding") }) else {
             Issue.record("WorkbenchWorkspaceProviding declaration not found")
@@ -97,7 +97,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
 
     @Test("WorkbenchPlottingStore remains interaction-only")
     func plottingStoreIsInteractionOnly() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlottingStore.swift")
+        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchPlottingStore.swift")
         let lines = src.components(separatedBy: "\n")
         var inPlottingStore = false
         var braceDepth = 0
@@ -133,7 +133,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
 
     @Test("WorkbenchRenderPipeline does not reference workflow store state")
     func renderPipelineIsOneWay() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Pipeline/WorkbenchRenderPipeline.swift")
+        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Plot/Pipeline/WorkbenchRenderPipeline.swift")
         #expect(!src.contains("cachedSearchResults"), "Render pipeline must not reference cachedSearchResults")
         #expect(!src.contains("selectedSearchResultIDs"), "Render pipeline must not reference selectedSearchResultIDs")
         #expect(!src.contains("ingestionResult"), "Render pipeline must not reference ingestionResult")
@@ -145,7 +145,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
 
     @Test("WorkbenchChartRenderer does not reference workflow store state")
     func chartRendererIsOneWay() throws {
-        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift")
+        let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Plot/WorkbenchChartRenderer.swift")
         #expect(!src.contains("cachedSearchResults"), "Renderer must not reference cachedSearchResults")
         #expect(!src.contains("ingestionResult"), "Renderer must not reference ingestionResult")
         #expect(!src.contains("currentRunTrace"), "Renderer must not reference currentRunTrace")

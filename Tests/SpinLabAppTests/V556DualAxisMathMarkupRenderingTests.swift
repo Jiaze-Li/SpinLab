@@ -43,7 +43,7 @@ struct V556DualAxisMathMarkupRenderingTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let sourceURL = root.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/DualAxis/DualAxisChartRenderer.swift"
+            "Sources/SpinLabApp/Workbench/Plot/DualAxis/DualAxisChartRenderer.swift"
         )
         let source = try String(contentsOf: sourceURL, encoding: .utf8)
 
@@ -98,7 +98,7 @@ struct V556DualAxisMathMarkupRenderingTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let sourceURL = root.appendingPathComponent(
-            "Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift"
+            "Sources/SpinLabApp/Workbench/Plot/WorkbenchChartRenderer.swift"
         )
         let source = try String(contentsOf: sourceURL, encoding: .utf8)
         #expect(source.contains("MathMarkupRenderer.isMathLabel"))

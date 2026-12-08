@@ -73,7 +73,7 @@ struct SharedPlotTickCountControlsTests {
     func controlUsesPlotTickConfigurationValidRange() throws {
         let src = try String(contentsOfFile: #filePath.replacingOccurrences(
             of: "Tests/SpinLabAppTests/PlotTickConfigurationTests.swift",
-            with: "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotTickCountControls.swift"
+            with: "Sources/SpinLabApp/Workbench/Plot/Controls/Common/SharedPlotTickCountControls.swift"
         ), encoding: .utf8)
         #expect(src.contains("PlotTickConfiguration.validRange"),
                 "SharedPlotTickCountControls must reference PlotTickConfiguration.validRange, not a hardcoded range")
@@ -177,9 +177,9 @@ struct PlotTickConfigurationArchitectureTests {
     // Test E27: Heatmap and XY renderers are not merged
     @Test("E27. Heatmap and XY render paths do not depend on each other")
     func heatmapAndXYRenderersAreNotMerged() throws {
-        let heatmapSrc = try source(at: "Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapRenderer.swift")
-        let xySrc = try source(at: "Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift")
-        let tickSrc = try source(at: "Sources/SpinLabApp/Workbench/V3/PlotTickConfiguration.swift")
+        let heatmapSrc = try source(at: "Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapRenderer.swift")
+        let xySrc = try source(at: "Sources/SpinLabApp/Workbench/Plot/WorkbenchChartRenderer.swift")
+        let tickSrc = try source(at: "Sources/SpinLabApp/Workbench/Plot/PlotTickConfiguration.swift")
 
         #expect(!tickSrc.contains("HeatmapGrid"), "PlotTickConfiguration must not depend on Heatmap types")
         // XY renderer does not call into HeatmapGrid or HeatmapPlotLayout

@@ -101,14 +101,14 @@ struct V557PlotRangeResetWiringTests {
                 filesWithResetButtonText.append(relativePath)
             }
         }
-        #expect(filesWithResetButtonText == ["Workbench/Modules/PlotSystem/Controls/Common/PlotRangeResetControl.swift"],
+        #expect(filesWithResetButtonText == ["Workbench/Plot/Controls/Common/PlotRangeResetControl.swift"],
                 "exactly one file may build the \"Reset ranges\" button; found: \(filesWithResetButtonText)")
     }
 
     @Test("The reset control is composed at the panel level, not inside the per-bound numeric leaf")
     func resetControlNotInsideNumericLeaf() throws {
         let axisRangeFieldRowSrc = try loadSource(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchAxisRangeControls.swift"
+            "Sources/SpinLabApp/Workbench/Plot/Controls/CartesianXY/WorkbenchAxisRangeControls.swift"
         )
         #expect(!axisRangeFieldRowSrc.contains("PlotRangeResetControl"),
                 "the shared row atom (AxisRangeFieldRow) must not know about reset")
@@ -116,7 +116,7 @@ struct V557PlotRangeResetWiringTests {
         // v5.5.7: AxisBoundField (Cartesian) and CompactNumericField (Dual Axis)
         // were unified into this one shared leaf.
         let sharedLeafSrc = try loadSource(
-            "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/PlotAxisBoundField.swift"
+            "Sources/SpinLabApp/Workbench/Plot/Controls/Common/PlotAxisBoundField.swift"
         )
         #expect(!sharedLeafSrc.contains("PlotRangeResetControl"),
                 "the per-bound leaf (PlotAxisBoundField) must not know about reset")

@@ -26,8 +26,8 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 ## Adding Swift code
 
 1. Find the owning area with `docs/architecture/INDEX.md`; update its Code Map where that area maintains one. Do not decide ownership from physical directory alone.
-2. When adding/removing/renaming `Sources/SpinLabApp/Features/Workbench/**/*.swift`, update `docs/architecture/workbench/SHELL_BLOCKS.md` under `## Code Map`: one backticked source path and one short stable responsibility per entry.
-3. Run `./scripts/verify_architecture_code_coverage.sh`; the current verifier covers **Workbench Feature files only**, not all Swift files. For local pre-commit integration use `./scripts/install_git_hooks.sh`.
+2. When adding/removing/renaming `Sources/SpinLabApp/Workbench/{Shell,Workflows}/**/*.swift`, update `docs/architecture/workbench/SHELL_BLOCKS.md` under `## Code Map`: one backticked source path and one short stable responsibility per entry.
+3. Run `./scripts/verify_architecture_code_coverage.sh`; the current verifier covers **Workbench Shell and Workflows files only**, not all Swift files. For local pre-commit integration use `./scripts/install_git_hooks.sh`.
 
 ## Testing
 

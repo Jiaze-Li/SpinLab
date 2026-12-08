@@ -94,30 +94,29 @@ The contract below is idealized. The current repository implementation splits th
 In this repository, the current implementation surface is realized across a small set of files:
 
 - `Sources/SpinLabApp/Rules/Logic/WorkflowDefinitionStore.swift` and `config/workflow.json` provide workflow display names and condition-field definitions.
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` maps workflow IDs to concrete workspace views.
-- `Sources/SpinLabApp/Features/Workbench/*WorkspaceView.swift` composes the shared shell with workflow-specific panels.
-- `Sources/SpinLabApp/Features/Workbench/*WorkspaceStore.swift` and related extensions own analysis, rendering, persistence, and pack restore.
-- `Sources/SpinLabApp/Workbench/V3/*PackContracts.swift` and `*IngestionContracts.swift` provide typed workflow snapshots and restore payloads.
-- `Sources/SpinLabApp/UseCases/*` contains workflow-specific parsing, ingestion, rendering, fitting, and scaling helpers.
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` maps workflow IDs to concrete workspace views.
+- `Sources/SpinLabApp/Workbench/Workflows/<Name>/UI/` composes the shared shell with workflow-specific panels.
+- `Sources/SpinLabApp/Workbench/Workflows/<Name>/State/` workspace stores and their extensions own analysis, rendering, persistence, and pack restore.
+- `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/` provides typed workflow snapshots and restore payloads (`*PackContracts.swift`, `*IngestionContracts.swift`) and workflow-specific parsing, ingestion, rendering, fitting, and scaling helpers.
 - `Tests/SpinLabAppTests/*` carries the workflow-specific regression coverage.
 
 The per-workflow records under `workflows/*/ASSEMBLY.md` map those surfaces to concrete files and call out where the contract is explicit versus implicit.
 
 ## Code Map
 
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceView.swift` - IV workflow shell view and workflow-specific control content
-- `Sources/SpinLabApp/UseCases/IVLVMParser.swift` - IV LVM parser that preserves raw channels and audit columns
-- `Sources/SpinLabApp/UseCases/IVPlotRenderer.swift` - IV workflow renderer that builds plot payloads from IV sweeps
-- `Sources/SpinLabApp/UseCases/IngestIVSelectionsUseCase.swift` - IV ingestion use case that derives `IVIngestionResult` from selected hits
-- `Sources/SpinLabApp/Workbench/V3/IVIngestionContracts.swift` - IV ingestion result and sweep contracts
-- `Sources/SpinLabApp/Workbench/V3/IVPackContracts.swift` - IV pack config and pack result contracts
-- `Sources/SpinLabApp/Features/Workbench/IVPowerLawFitAdapter.swift` - IV-owned adapter wiring the generic PowerLawFit module and WorkbenchPlotSeriesOverlay contract into IV: channel selection, Peak/RMS + A→mA/V→mV conversion, IV harmonic labels, and overlay projection
-- `Sources/SpinLabApp/Features/Workbench/IVAngularFitAdapter.swift` - IV-owned adapter wiring the generic AngularFit module and WorkbenchPlotSeriesOverlay contract into the Angular plot: builds a fit-line overlay anchored to the existing Angular scatter series, additive-only
-- `Sources/SpinLabApp/App/State/WorkbenchFeatureStore.swift` - IV registration and shared Workbench state facade wiring
-- `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
-- `Sources/SpinLabApp/Features/Workbench/NotImplementedWorkflowView.swift` — placeholder view rendered when a Rule Book workflow is recognized but has no workspace implementation yet
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` - IV workflow shell view and workflow-specific control content
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` - IV LVM parser that preserves raw channels and audit columns
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` - IV workflow renderer that builds plot payloads from IV sweeps
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IngestIVSelectionsUseCase.swift` - IV ingestion use case that derives `IVIngestionResult` from selected hits
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` - IV ingestion result and sweep contracts
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` - IV pack config and pack result contracts
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVPowerLawFitAdapter.swift` - IV-owned adapter wiring the generic PowerLawFit module and WorkbenchPlotSeriesOverlay contract into IV: channel selection, Peak/RMS + A→mA/V→mV conversion, IV harmonic labels, and overlay projection
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVAngularFitAdapter.swift` - IV-owned adapter wiring the generic AngularFit module and WorkbenchPlotSeriesOverlay contract into the Angular plot: builds a fit-line overlay anchored to the existing Angular scatter series, additive-only
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` - IV registration and shared Workbench state facade wiring
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
+- `Sources/SpinLabApp/Workbench/Shell/UI/NotImplementedWorkflowView.swift` — placeholder view rendered when a Rule Book workflow is recognized but has no workspace implementation yet
 - `Sources/SpinLabApp/Shared/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls
 
 ## Secondary Input Search Slots

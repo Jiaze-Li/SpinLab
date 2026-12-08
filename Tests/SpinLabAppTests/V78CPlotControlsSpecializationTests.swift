@@ -17,11 +17,11 @@ private func loadWorkbenchSource(_ filename: String) throws -> String {
     let path: String
     switch filename {
     case "RSMViewSelector.swift":
-        path = "Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMViewSelector.swift"
+        path = "Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMViewSelector.swift"
     case "WorkbenchAxisRangeControls.swift":
-        path = "Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchAxisRangeControls.swift"
+        path = "Sources/SpinLabApp/Workbench/Plot/Controls/CartesianXY/WorkbenchAxisRangeControls.swift"
     default:
-        path = "Sources/SpinLabApp/Features/Workbench/\(filename)"
+        return try String(contentsOf: workbenchSourceURL(filename, projectRoot: repoRoot), encoding: .utf8)
     }
     return try String(contentsOf: repoRoot.appendingPathComponent(path), encoding: .utf8)
 }

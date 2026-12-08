@@ -1,8 +1,8 @@
 import Testing
 import Foundation
 
-// INV-11: ThreeOmegaIngestionContracts split — UI tab enum must live in Features/Workbench,
-// domain contracts must live in Workbench/Domain. Neither may cross into the other's directory.
+// INV-11: ThreeOmegaIngestionContracts split — the UI tab enum lives in the 3ω State directory,
+// domain contracts live in the 3ω Logic directory. Neither may cross into the other's directory.
 
 @Suite("V5.1.14 Architecture Import Direction")
 struct V5114ArchitectureImportDirectionTests {
@@ -16,48 +16,57 @@ struct V5114ArchitectureImportDirectionTests {
             .deletingLastPathComponent()  // project root
     }()
 
-    // INV-11a: ThreeOmegaWorkbenchTab is defined in Features/Workbench/
-    @Test("INV-11a: ThreeOmegaWorkbenchTab definition is in Features/Workbench")
-    func threeOmegaTabDefinedInFeatures() throws {
-        let featuresDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Features/Workbench", isDirectory: true)
+    // INV-11a: ThreeOmegaWorkbenchTab is defined in ThreeOmega/State
+    @Test("INV-11a: ThreeOmegaWorkbenchTab is defined in ThreeOmega/State")
+    func threeOmegaTabDefinedInState() throws {
+        let dir = Self.projectRoot
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State", isDirectory: true)
 
-        let found = try swiftFilesContaining(pattern: "enum ThreeOmegaWorkbenchTab", under: featuresDir)
+        let found = try swiftFilesContaining(pattern: "enum ThreeOmegaWorkbenchTab", under: dir)
         #expect(!found.isEmpty,
-                "ThreeOmegaWorkbenchTab must be defined in Sources/SpinLabApp/Features/Workbench/ — found in: \(found)")
+                "ThreeOmegaWorkbenchTab must be defined in Workflows/ThreeOmega/State/ — found in: \(found)")
     }
 
-    // INV-11b: ThreeOmegaWorkbenchTab is NOT defined in Workbench/Domain
-    @Test("INV-11b: ThreeOmegaWorkbenchTab is absent from Workbench/Domain")
-    func threeOmegaTabAbsentFromDomain() throws {
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/Domain", isDirectory: true)
+    // INV-11b: ThreeOmegaWorkbenchTab is absent from ThreeOmega/Logic
+    @Test("INV-11b: ThreeOmegaWorkbenchTab is absent from ThreeOmega/Logic")
+    func threeOmegaTabAbsentFromLogic() throws {
+        let dir = Self.projectRoot
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic", isDirectory: true)
 
-        let found = try swiftFilesContaining(pattern: "enum ThreeOmegaWorkbenchTab", under: domainDir)
+        let found = try swiftFilesContaining(pattern: "enum ThreeOmegaWorkbenchTab", under: dir)
         #expect(found.isEmpty,
-                "ThreeOmegaWorkbenchTab must not leak into Workbench/Domain — found in: \(found)")
+                "ThreeOmegaWorkbenchTab must not leak into Workflows/ThreeOmega/Logic/ — found in: \(found)")
     }
 
-    // INV-11c: ThreeOmegaIngestionResult domain type is defined in Workbench/Domain
-    @Test("INV-11c: ThreeOmegaIngestionResult domain contract is in Workbench/Domain")
-    func ingestionResultDefinedInWorkbenchDomain() throws {
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/Domain", isDirectory: true)
+    // INV-11c: ThreeOmegaIngestionResult is defined in ThreeOmega/Logic
+    @Test("INV-11c: ThreeOmegaIngestionResult is defined in ThreeOmega/Logic")
+    func ingestionResultDefinedInLogic() throws {
+        let dir = Self.projectRoot
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic", isDirectory: true)
 
-        let found = try swiftFilesContaining(pattern: "struct ThreeOmegaIngestionResult", under: domainDir)
+        let found = try swiftFilesContaining(pattern: "struct ThreeOmegaIngestionResult", under: dir)
         #expect(!found.isEmpty,
-                "ThreeOmegaIngestionResult must be in Sources/SpinLabApp/Workbench/Domain/ — found in: \(found)")
+                "ThreeOmegaIngestionResult must be in Workflows/ThreeOmega/Logic/ — found in: \(found)")
     }
 
-    // INV-11d: domain contract is NOT defined in Features
-    @Test("INV-11d: ThreeOmegaIngestionResult is absent from Features")
-    func ingestionResultAbsentFromFeatures() throws {
-        let featuresDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Features", isDirectory: true)
+    // INV-11d: domain contract is NOT defined in the shell or in any workflow's State or UI
+    @Test("INV-11d: ThreeOmegaIngestionResult is absent from the shell and workflow State/UI")
+    func ingestionResultAbsentFromShellStateAndUI() throws {
+        let workbench = Self.projectRoot
+            .appendingPathComponent("Sources/SpinLabApp/Workbench", isDirectory: true)
+        let logicDirs = try workbenchLogicDirectories(projectRoot: Self.projectRoot).map(\.standardizedFileURL.path)
+        let scanned = try ["Shell", "Workflows"]
+            .flatMap { try requiredSwiftFiles(under: workbench.appendingPathComponent($0, isDirectory: true)) }
+            .filter { file in
+                file.path.contains("/Workbench/Shell/")
+                    || !logicDirs.contains { file.standardizedFileURL.path.hasPrefix($0 + "/") }
+            }
 
-        let found = try swiftFilesContaining(pattern: "struct ThreeOmegaIngestionResult", under: featuresDir)
+        let found = try scanned
+            .filter { try String(contentsOf: $0, encoding: .utf8).contains("struct ThreeOmegaIngestionResult") }
+            .map(\.lastPathComponent)
         #expect(found.isEmpty,
-                "ThreeOmegaIngestionResult domain contract must not be in Features/ — found in: \(found)")
+                "ThreeOmegaIngestionResult domain contract must not be in the shell or a State/UI directory — found in: \(found)")
     }
 
     // MARK: - INV-13: WorkflowKey single definition in Shared/Domain/Workflow/
@@ -110,25 +119,24 @@ struct V5114ArchitectureImportDirectionTests {
                 "LibraryPreview UI projection must not be in Library/Domain/ — found in: \(found)")
     }
 
-    // INV-12c: UI projection types are not used by the UseCase layer
-    @Test("INV-12c: UseCases do not reference UI-only Library projections")
-    func useCasesDoNotUseLibraryProjections() throws {
-        let useCasesDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
+    // INV-12c: UI projection types are not used by the Workbench logic layer
+    @Test("INV-12c: Workbench Logic does not reference UI-only Library projections")
+    func logicDoesNotUseLibraryProjections() throws {
+        let logicDirs = try workbenchLogicDirectories(projectRoot: Self.projectRoot)
 
         let uiOnlyTypes = ["LibraryPreview", "LibraryPreviewBatchGroup", "LibraryRefreshReview",
                            "LibrarySyncBatchStatus", "LibraryDiff"]
         var violations: [String] = []
 
         for typeName in uiOnlyTypes {
-            let found = try swiftFilesContaining(pattern: typeName, under: useCasesDir)
+            let found = try logicDirs.flatMap { try swiftFilesContaining(pattern: typeName, under: $0) }
             if !found.isEmpty {
                 violations.append("\(typeName) found in: \(found)")
             }
         }
 
         #expect(violations.isEmpty,
-                "UseCase layer must not reference Library UI projections — violations: \(violations)")
+                "Workbench Logic must not reference Library UI projections — violations: \(violations)")
     }
 
     // MARK: - INV-6: SpinLabFileSidecar lives in Shared/Domain/Sidecar (not Library/)
@@ -247,10 +255,10 @@ struct V5114ArchitectureImportDirectionTests {
     }
 
     // INV-15d: PhysicalQuantityID/PhysicalQuantityRegistry do not leak into Workbench/
-    @Test("INV-15d: PhysicalQuantity domain types are absent from Workbench/Modules/PlotSystem/Display")
+    @Test("INV-15d: PhysicalQuantity domain types are absent from Workbench/Plot/Display")
     func physicalQuantityAbsentFromWorkbenchDisplay() throws {
         let displayDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Workbench/Modules/PlotSystem/Display", isDirectory: true)
+            .appendingPathComponent("Sources/SpinLabApp/Workbench/Plot/Display", isDirectory: true)
 
         let idFound = try swiftFilesContaining(pattern: "enum PhysicalQuantityID", under: displayDir)
         #expect(idFound.isEmpty,

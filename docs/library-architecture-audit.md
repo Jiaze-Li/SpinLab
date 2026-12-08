@@ -120,8 +120,8 @@ four passes against the contract's invariants and the finding taxonomy in
   `FilenameRuleSet.swift`
 - `Sources/SpinLabApp/Inbox/Logic/Parse/SampleSemanticDescriptor.swift`
 - `Sources/SpinLabApp/Inbox/Logic/Match/DrawerMatchEngine.swift`
-- `Sources/SpinLabApp/UseCases/PersistChartArtifactUseCase.swift`
-- `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift`
+- `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`
+- `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`
 - `scripts/export_static_library.py`, `scripts/publish_web_library.sh`,
   `docs/web_library.md`
 - `SpinLab-Web-Library` sibling repo: `wrangler.toml`,

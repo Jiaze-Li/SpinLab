@@ -258,7 +258,7 @@ struct V824RSMSaveToLibraryTests {
     @Test("RSMWorkspaceStore has no XY-specific save fields")
     func rsmWorkspaceStoreHasNoXYSaveFields() throws {
         let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = base.appending(path: "Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift")
+        let url = base.appending(path: "Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         // XY-only fields that must not appear
         #expect(!source.contains("ingestionResult"))
@@ -480,7 +480,7 @@ struct V824RSMSaveToLibraryTests {
     @Test("RSMPackState does not contain rendered PNG or HeatmapPlotLayout fields")
     func rsmPackStateRemainsClean() throws {
         let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = base.appending(path: "Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMPackState.swift")
+        let url = base.appending(path: "Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         #expect(!source.contains("renderedImageData"))
         #expect(!source.contains("imageData"))
@@ -493,7 +493,7 @@ struct V824RSMSaveToLibraryTests {
     @Test("RSMSaveProjection does not contain HeatmapPlotLayout or XY-specific fields")
     func rsmSaveProjectionIsClean() throws {
         let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = base.appending(path: "Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMSaveProjection.swift")
+        let url = base.appending(path: "Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         #expect(!source.contains("HeatmapPlotLayout"))
         #expect(!source.contains("WorkbenchPlotPayload"))
@@ -505,7 +505,7 @@ struct V824RSMSaveToLibraryTests {
     @Test("SaveActiveChartToLibraryUseCase does not reference RSM or heatmap types")
     func saveModuleDoesNotInferRSMSemantics() throws {
         let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = base.appending(path: "Sources/SpinLabApp/UseCases/SaveActiveChartToLibraryUseCase.swift")
+        let url = base.appending(path: "Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         #expect(!source.contains("rsm"))
         #expect(!source.contains("RSM"))
@@ -519,7 +519,7 @@ struct V824RSMSaveToLibraryTests {
     @Test("RSM persistToLibrary does not call commitRunTrace")
     func rsmPersistNeverCallsCommitRunTrace() throws {
         let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let url = base.appending(path: "Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift")
+        let url = base.appending(path: "Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         guard let sig = source.range(of: "func persistToLibrary") else {
             Issue.record("Could not find persistToLibrary in RSMWorkspaceStore.swift")

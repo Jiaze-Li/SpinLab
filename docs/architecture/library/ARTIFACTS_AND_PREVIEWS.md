@@ -51,8 +51,8 @@ Start with `V41217MeasurementPlotIndexTests.swift`.
 - `Sources/SpinLabApp/Library/UI/LibraryViewComputationService.swift` — UI-layer bridge for preview loading; surfaces results to view
 - `Sources/SpinLabApp/Publish/WebLibraryPublishService.swift` — shells out to the separate web-library publish script, streams publish output, and returns the exit code for UI summarization
 - `Sources/SpinLabApp/Library/Storage/LibraryPathResolver.swift` — root-relative path construction for artifact and sidecar locations (shared: Library + Workbench, SP-008)
-- `Sources/SpinLabApp/UseCases/LoadMeasurementPlotIndexUseCase.swift` — reads _spinlab/ plot index to discover available charts
-- `Sources/SpinLabApp/UseCases/LoadRelatedChartsUseCase.swift` — resolves related chart paths for multi-chart measurements
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadMeasurementPlotIndexUseCase.swift` — reads _spinlab/ plot index to discover available charts
+- `Sources/SpinLabApp/Workbench/Shell/Logic/LoadRelatedChartsUseCase.swift` — resolves related chart paths for multi-chart measurements
 - `Sources/SpinLabApp/Library/State/LibraryPreviewComputationService.swift` — preview group + actionable preview index pure computation
 - `Sources/SpinLabApp/Library/Logic/ChartAssetAuditService.swift` — scans library root to classify chart assets as active, orphan, or missing; archives orphan files into deleted-charts/
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+ChartAudit.swift` — triggers chart asset audit and orphan archive operations; refreshes audit state

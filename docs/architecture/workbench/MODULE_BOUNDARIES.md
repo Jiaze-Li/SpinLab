@@ -40,21 +40,21 @@ The sections below document the current boundary contracts for each module and m
 
 ## Code Map
 
-- `Sources/SpinLabApp/Features/Workbench/RSMWorkspaceStore.swift` — RSM workflow store: parse, view selection, heatmap render, pack/restore, save bridge; conforms to `WorkbenchPlottingStore` (not `WorkbenchCartesianXYPlottingStore`)
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMPackState.swift` — RSM-owned pack state (source file identity, detector column name, active view); no renderer or XY fields
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state; parallel type to `TabRenderState`
-- `Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMSaveProjection.swift` — RSM Assembly save metadata projection; used exclusively by `SaveRSMChartToLibraryUseCase`
-- `Sources/SpinLabApp/UseCases/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; does not call Cartesian XY save path
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
-- `Sources/SpinLabApp/Features/Workbench/IVWorkspaceView.swift` - IV workflow shell view and workflow-specific control content
-- `Sources/SpinLabApp/UseCases/IVLVMParser.swift` - IV LVM parser that preserves raw channels and audit columns
-- `Sources/SpinLabApp/UseCases/IVPlotRenderer.swift` - IV workflow renderer that builds plot payloads from IV sweeps
-- `Sources/SpinLabApp/UseCases/IngestIVSelectionsUseCase.swift` - IV ingestion use case that derives `IVIngestionResult` from selected hits
-- `Sources/SpinLabApp/Workbench/V3/IVIngestionContracts.swift` - IV ingestion result and sweep contracts
-- `Sources/SpinLabApp/Workbench/V3/IVPackContracts.swift` - IV pack config and pack result contracts
-- `Sources/SpinLabApp/App/State/WorkbenchFeatureStore.swift` - IV registration and shared Workbench state facade wiring
-- `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
-- `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — RSM workflow store: parse, view selection, heatmap render, pack/restore, save bridge; conforms to `WorkbenchPlottingStore` (not `WorkbenchCartesianXYPlottingStore`)
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift` — RSM-owned pack state (source file identity, detector column name, active view); no renderer or XY fields
+- `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state; parallel type to `TabRenderState`
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — RSM Assembly save metadata projection; used exclusively by `SaveRSMChartToLibraryUseCase`
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; does not call Cartesian XY save path
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` - IV workflow shell view and workflow-specific control content
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` - IV LVM parser that preserves raw channels and audit columns
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` - IV workflow renderer that builds plot payloads from IV sweeps
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IngestIVSelectionsUseCase.swift` - IV ingestion use case that derives `IVIngestionResult` from selected hits
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` - IV ingestion result and sweep contracts
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` - IV pack config and pack result contracts
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` - IV registration and shared Workbench state facade wiring
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
 - `Sources/SpinLabApp/Shared/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls
 
 ## Module Inventory and Boundary Authority
@@ -75,13 +75,13 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 
 - Classification: Module-owned — common module.
 - Current implementation files:
-  - `Sources/SpinLabApp/App/State/WorkbenchFeatureStore.swift`
-  - `Sources/SpinLabApp/App/State/WorkbenchMainSearchRuntime.swift`
-  - `Sources/SpinLabApp/App/State/WorkbenchSearchSnapshot.swift`
-  - `Sources/SpinLabApp/UseCases/SearchWorkflowMeasurementsUseCase.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSearchSnapshot.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`
   - `Sources/SpinLabApp/Shared/Domain/WorkflowSearchModels.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkflowHitRow.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift`
   - workflow-local mirror fields in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore.swift`
 - Current consumers: `WorkflowWorkspaceShell`, all three workflow stores, selection snapshot construction, pack restore callback, title/context builders, tests that inspect `WorkbenchFeatureStore` search lists.
 - State it owns: workflow-keyed query text, result list, running flag, status message, and `WorkbenchSearchSnapshot`.
@@ -98,10 +98,10 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Classification: Module-owned — common module.
 - Canonical owner: `WorkbenchSelectionRuntime` (extracted in Gate 7.2).
 - Current implementation files:
-  - `Sources/SpinLabApp/App/State/WorkbenchSelectionRuntime.swift`
-  - `Sources/SpinLabApp/App/State/WorkbenchSelectedHitsSnapshot.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceRegistry.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectionRuntime.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectedHitsSnapshot.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift`
 - Current consumers: `WorkflowWorkspaceShell`, all workflow stores, analysis entry points, pack contracts, restore paths.
 - State it owns: workflow-keyed selected IDs, select/deselect/toggle/selectAll/deselectAll mutations, selectedCount, isAllSelected, and the seed path for pack restore.
 - State it must not own: query text, search execution, search running/message state, ingestion/output, pack vault state, plot output, save state, 3ω RT auxiliary state.
@@ -117,12 +117,12 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Classification: Module-owned — optional module candidate.
 - Ownership rule: the module owns auxiliary slot state and slot UI only; the Workflow Assembly owns the file meaning, analysis contribution, and requiredness policy.
 - Current implementation files:
-  - `Sources/SpinLabApp/App/State/WorkbenchSecondaryInputSearchRuntime.swift` — canonical slot-state owner (Gate 7.3)
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore.swift` — forwarding compatibility surface; workflow semantics, RT eligibility/whitelist policy, analysis contribution
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+RTSelection.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceView.swift`
-  - `Sources/SpinLabApp/Workbench/V3/ThreeOmegaPackContracts.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Pack.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSecondaryInputSearchRuntime.swift` — canonical slot-state owner (Gate 7.3)
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift` — forwarding compatibility surface; workflow semantics, RT eligibility/whitelist policy, analysis contribution
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+RTSelection.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift`
 - Current consumers: 3ω scaling ingestion/analysis, 3ω view popover, 3ω pack/restore, 3ω search snapshot boundary tests.
 - Slot state owned by `WorkbenchSecondaryInputSearchRuntime` (Gate 7.3): `rtQuery`, `rtSearchResults`, `isRTSearching`, `rtSearchMessage`, `showRTPopover`, `selectedRTHit`. Note: `pendingRTSidecarPath` and `cachedRTFilePath` remain in `ThreeOmegaWorkspaceStore`; `cachedRTFilePath` is derived output, not a standalone restore input.
 - State it must not own: main search query/results/running/message, main selected IDs, primary workflow selection, physics calculations, plot output, generic pack vault orchestration.
@@ -165,22 +165,22 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Classification: Module-owned — common module group.
 - Current implementation files:
   - Cartesian XY render path:
-    - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/WorkbenchPlotCanvas.swift` — workflow-independent PNG display shell; reused by heatmap with `layout: nil`
-    - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Canvas/PlotCanvasMouseTracker.swift`
-  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/Common/SharedPlotLabelOverrideField.swift`
-    - `Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMViewSelector.swift`
-    - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderPanel.swift`
-    - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlottingStore.swift` — defines `WorkbenchPlottingStore` (interaction-only), `WorkbenchCartesianXYPlottingStore` (Cartesian XY state), `WorkbenchGlobalPlotDefaultsProviding` (shared font defaults)
-    - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchPlotSeriesOverlay.swift`
-    - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift`
-    - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Pipeline/WorkbenchRenderPipeline.swift`
-    - `Sources/SpinLabApp/Workbench/V3/WorkbenchChartRenderer.swift`
-    - `Sources/SpinLabApp/Workbench/V3/WorkbenchChartStyle.swift`
-    - `Sources/SpinLabApp/Workbench/V3/WorkbenchPlotLayout.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/Canvas/WorkbenchPlotCanvas.swift` — workflow-independent PNG display shell; reused by heatmap with `layout: nil`
+    - `Sources/SpinLabApp/Workbench/Plot/Canvas/PlotCanvasMouseTracker.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/Controls/Common/SharedPlotLabelOverrideField.swift`
+    - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMViewSelector.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/SeriesOrder/WorkbenchSeriesOrderPanel.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchPlottingStore.swift` — defines `WorkbenchPlottingStore` (interaction-only), `WorkbenchCartesianXYPlottingStore` (Cartesian XY state), `WorkbenchGlobalPlotDefaultsProviding` (shared font defaults)
+    - `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchPlotSeriesOverlay.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/Preservation/TabRenderManager.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/Pipeline/WorkbenchRenderPipeline.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartRenderer.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartStyle.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/WorkbenchPlotLayout.swift`
   - Heatmap render path:
-    - `Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapRenderPipeline.swift`
-    - `Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapRenderer.swift`
-    - `Sources/SpinLabApp/Workbench/V3/Heatmap/HeatmapTabRenderState.swift` — per-tab heatmap display override state; parallel to `TabRenderState`
+    - `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapRenderPipeline.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapRenderer.swift`
+    - `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapTabRenderState.swift` — per-tab heatmap display override state; parallel to `TabRenderState`
 - Current consumers: all workflow views/stores, renderers, save-to-library, pack/restore, plot tests.
 - State it owns: tab render states, tab outputs, active tab, grid flag, legend anchor, chart style overrides, series label/title/axis overrides, point-label visibility, series order where opted in.
 - State it must not own: search/selection state, ingestion result, workflow physics parameters, save/pack vault state, metric extraction semantics.
@@ -199,7 +199,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Risks if extracted too early: moving workflow semantics into common plot code, breaking tab override survival, using sample ID instead of sourceRef for reorder, serializing render output instead of rerendering.
 - Sub-module structure (Gate 7.8 audit): Plot System is a module group with three distinct sub-modules:
   - **Plot Display**: render output (`tabOutputs`, projections `activeImageData` / `activeLayout` / `activeManifestPayload`), active tab switching, and shared display settings (`showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`, `legendAnchor`). Canonical owner: `TabRenderManager`.
-- **Plot Controls**: user-facing display override input components. Every workflow mounts them through `WorkbenchControlsSurface` (Common → Plot → Workflow Specific) under `Workbench/Modules/PlotSystem/ControlsSurface/`; layout, ownership and extension rules are defined solely in `specs/06_WORKBENCH_CONTROLS_UI.md`. The Cartesian XY Plot section is `CartesianXYPlotControls`, adapted from stacked-curve workflow stores by `WorkbenchStandardControlsAdapter` (AHE, IV, RT, XY Rotation, 3ω); the shared title input is `WorkbenchTitleTemplateField`'s successor inside the Plot section. Stack offset/gap belong to the Cartesian XY Plot section; the tab picker lives in the workspace action bar (`WorkbenchPlotTabPicker`).
+- **Plot Controls**: user-facing display override input components. Every workflow mounts them through `WorkbenchControlsSurface` (Common → Plot → Workflow Specific) under `Workbench/Plot/ControlsSurface/`; layout, ownership and extension rules are defined solely in `specs/06_WORKBENCH_CONTROLS_UI.md`. The Cartesian XY Plot section is `CartesianXYPlotControls`, adapted from stacked-curve workflow stores by `WorkbenchStandardControlsAdapter` (AHE, IV, RT, XY Rotation, 3ω); the shared title input is `WorkbenchTitleTemplateField`'s successor inside the Plot section. Stack offset/gap belong to the Cartesian XY Plot section; the tab picker lives in the workspace action bar (`WorkbenchPlotTabPicker`).
 
 - **Workbench control styling**: `WorkbenchUIStyle` owns the compact control visual tokens used by Workbench control surfaces. It composes `AppSpacing` and `AppFontScale`; those base layers remain the source of truth for spacing and typography scale values.
   - **Plot Preservation**: per-tab display overrides and pack round-trip. `TabRenderState` stores legend position, title/axis/label overrides, series order, and point label visibility. Canonical owner: `TabRenderManager`. `TabRenderManager` is the **existing extracted** Plot Preservation owner — no new top-level module is introduced by Gate 7.8.
@@ -210,12 +210,12 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Target owner: Module-owned — common Pack / Restore module with a documented cross-module restore exception.
 - Exit condition: pack load/save orchestration, `activePackID`, vault access, and every restore write are centralized behind the explicit restore contract, while workflow Assemblies provide only workflow-specific pack config/result semantics and restore metadata.
 - Current implementation files:
-  - `Sources/SpinLabApp/App/State/AnalysisVault.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift`
   - `Sources/SpinLabApp/Shared/Domain/AnalysisPack.swift`
-  - `Sources/SpinLabApp/Workbench/V3/AnalysisPackProviding.swift`
-  - `Sources/SpinLabApp/Workbench/V3/AHEPackContracts.swift`
-  - `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift`
-  - `Sources/SpinLabApp/Workbench/V3/ThreeOmegaPackContracts.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/AnalysisPackProviding.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift`
   - workflow restore/save-pack code in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore+Pack.swift`
 - Current consumers: workflow stores, Workbench shell pack controls, restore use case, save-after-restore paths, tests.
 - Target state it would own: active pack ID, vault contents, pack load/save orchestration, explicit restore write map.
@@ -233,18 +233,18 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Exit condition: `SaveActiveChartToLibraryUseCase` receives an explicit workflow save metadata projection whose metric names, units, conditions, overrides, and semantic identity are already Assembly-owned, while the save writer owns only validation and artifact writes.
 - Current implementation files:
   - Cartesian XY save path (AHE, XY Rotation, 3ω, IV):
-    - `Sources/SpinLabApp/UseCases/SaveActiveChartToLibraryUseCase.swift`
-    - `Sources/SpinLabApp/UseCases/PersistChartArtifactUseCase.swift`
-    - `Sources/SpinLabApp/UseCases/PersistMeasurementDataUseCase.swift`
-    - `Sources/SpinLabApp/UseCases/BackfillMeasurementPlotIndexUseCase.swift`
-    - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift`
-    - `Sources/SpinLabApp/Features/Workbench/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol + extension; owns `executeSave`, outcome/trace/message writes, and `refreshRelatedCharts()` call pattern
+    - `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift`
+    - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`
+    - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift`
+    - `Sources/SpinLabApp/Workbench/Shell/Logic/BackfillMeasurementPlotIndexUseCase.swift`
+    - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift`
+    - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol + extension; owns `executeSave`, outcome/trace/message writes, and `refreshRelatedCharts()` call pattern
     - save methods in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore+Persistence.swift`
     - save-metadata builders in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore+Plotting.swift`
-    - metric/provider contracts in `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift`
+    - metric/provider contracts in `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`
   - RSM heatmap save path (Gate H5):
-    - `Sources/SpinLabApp/UseCases/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; parallel to `SaveActiveChartToLibraryUseCase`; receives RSMSaveProjection directly
-    - `Sources/SpinLabApp/Workbench/V3/Heatmap/RSM/RSMSaveProjection.swift` — RSM Assembly-owned save metadata: title, active view, axis labels, source file identity, semantic params
+    - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; parallel to `SaveActiveChartToLibraryUseCase`; receives RSMSaveProjection directly
+    - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — RSM Assembly-owned save metadata: title, active view, axis labels, source file identity, semantic params
 - Current consumers: all workflow stores, Library artifact preview/read model, related chart refresh, save boundary tests.
 - Target common save-writer state it would own: save status/message target, `persistenceOutcome`, save-side trace update from `PersistenceOutcome.trace`, and chart/data artifact write orchestration.
 - Target common save-writer state it must not own: search/selection, analysis trigger, ingestion result mutation, tab override state, pack vault state, metric definitions, unit conversions, workflow semantic identity rules, or any physics/analysis interpretation.
@@ -261,9 +261,9 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Target owner: split ownership. Display/projection is Module-owned — common Analysis Lifecycle / Warning Display module. Workflow-specific warning meaning remains Assembly-owned.
 - Exit condition: warnings and trace projections have a common read/display owner, while workflow Assemblies emit typed warnings/trace inputs without the display module interpreting physics.
 - Current implementation files:
-  - `Sources/SpinLabApp/Features/Workbench/WorkbenchTracePanel.swift`
-  - `Sources/SpinLabApp/UseCases/BuildRunTraceProjectionUseCase.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkbenchResultHeaderShell.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchTracePanel.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/Logic/BuildRunTraceProjectionUseCase.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchResultHeaderShell.swift`
   - workflow-local `warningLog`, `currentRunTrace`, `analysisMessage`, `plotMessage`, `saveMessage` fields in all workflow stores
 - Current consumers: workflow views, result header, save/persist paths, analysis lifecycle tests.
 - Target state it would own: warning log display/projection and run trace display/projection. Current stores own raw warning log and trace fields.
@@ -279,10 +279,10 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Classification: Module-owned — optional module candidate.
 - Ownership rule: the module owns overlay pack IDs, overlay snapshots, overlay chips, and active-tab rerender requests; the Workflow Assembly owns eligibility, labels, snapshot-to-series mapping, warning policy, saved-manifest/sample-key policy, and metric-persistence policy.
 - Current implementation files:
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Pack.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceView.swift`
-  - `Sources/SpinLabApp/UseCases/ThreeOmegaPlotRenderer.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift`
 - Current consumers: 3ω RAHE "Add Analysis" overlay today; 3ω Scaling Law overlay target next.
 - Target state it would own: eligible overlay pack list, add/remove overlay actions, overlay IDs and snapshots, overlay chips, and session-only overlay state.
 - Target state it must not own: primary ingestionResult/scalingResult mutation, combined pack creation, saved chart manifest policy, sample-key policy, or metric persistence.
@@ -315,12 +315,12 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 
 - Classification: Module-owned — common module group within Plot System.
 - Current implementation files:
-  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Controls/CartesianXY/WorkbenchTitleTemplateField.swift`
-  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Preservation/TabRenderManager.swift`
-  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Pipeline/WorkbenchRenderPipeline.swift`
-  - `Sources/SpinLabApp/UseCases/WorkbenchTitleResolver.swift`
-  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/SeriesOrder/WorkbenchSeriesOrderKeyResolver.swift`
-  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Legend/LegendDimensionResolver.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/Controls/CartesianXY/WorkbenchTitleTemplateField.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/Preservation/TabRenderManager.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/Pipeline/WorkbenchRenderPipeline.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/SeriesOrder/WorkbenchSeriesOrderKeyResolver.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/Legend/LegendDimensionResolver.swift`
   - workflow-local `titleTemplate`, grid, legend anchor, and chart style bindings in all workflow stores
 - Current consumers: all workflow views/stores, render pipeline, pack configs, plot canvas editors.
 - State it owns: display override state such as title template/overrides, chart style overrides, grid flag, legend anchor/position, axis and series display label overrides.
@@ -344,13 +344,13 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Target owner: split ownership. Metric definitions, extraction semantics, unit conversions, and overrides are Assembly-owned. Generic save metadata envelope and artifact writer are Module-owned and common. The boundary debt is the projection from workflow metrics into generic save records.
 - Exit condition: AHE Hc / R_AHE extraction, 3ω alpha/beta/R² mapping, XY metric choices, unit conversions, and override rules are exposed through workflow Assembly save projections; the common Save module receives already-semantic metadata and never invents or transforms metric meaning.
 - Current implementation files:
-  - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift`
-  - `Sources/SpinLabApp/Features/Workbench/WorkflowWorkspaceProvider.swift`
-  - `Sources/SpinLabApp/UseCases/ExtractAHEMetricsUseCase.swift`
-  - `Sources/SpinLabApp/Features/Workbench/AHEWorkspaceStore.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Plotting.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Persistence.swift`
-  - `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift`
+  - `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Plotting.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Persistence.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift`
 - Current consumers: save-to-library use case, Library result index/data artifacts, AHE UI override controls, 3ω scaling save metadata, XY chart-only persistence.
 - Target state ownership: no standalone module state yet. Current workflow stores own metric records to save, metric override candidates/info, active chart sample keys, and semantic chart identity metadata. Current AHE owns pending Hc/R_AHE overrides and extracted metrics. Current 3ω owns alpha/beta/R² save inputs when scaling is active. Current XY owns the explicit absence of a saved metric contract.
 - Target state it must not own: plot image/layout generation, search/selection, pack vault state, generic save write mechanics, or any common-module definition of workflow metrics.
@@ -364,13 +364,13 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 
 - Classification: Assembly-owned. This is not a module candidate.
 - Current implementation files:
-  - `Sources/SpinLabApp/Domain/ThreeOmegaGeometry.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+FitRanges.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceStore+Scaling.swift`
-  - `Sources/SpinLabApp/Features/Workbench/ThreeOmegaWorkspaceView.swift`
-  - `Sources/SpinLabApp/UseCases/ThreeOmegaScalingUseCase.swift`
-  - `Sources/SpinLabApp/Domain/ThreeOmegaScalingResult.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+FitRanges.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Scaling.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingUseCase.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift`
 - Current consumers: 3ω scaling, 3ω right-side controls, 3ω pack/restore, 3ω save metadata.
 - State it owns: geometry values, fit range list, scaling result, V3/RAHE method choices where used by scaling or field-sweep semantics.
 - State it must not own: common search/selection, generic plot controls, save write orchestration, pack vault mechanics.
@@ -384,11 +384,11 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 
 - Classification: Assembly-owned. This is not a module candidate.
 - Current implementation files:
-  - `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceStore.swift`
-  - `Sources/SpinLabApp/Features/Workbench/XYRotationWorkspaceView.swift`
-  - `Sources/SpinLabApp/Workbench/V3/XYRotationPackContracts.swift`
-  - `Sources/SpinLabApp/UseCases/XYRotationPlotRenderer.swift`
-  - `Sources/SpinLabApp/UseCases/AlignXYSeriesOrderUseCase.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift`
+  - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift`
+  - `Sources/SpinLabApp/Workbench/Shell/Logic/AlignXYSeriesOrderUseCase.swift`
 - Current consumers: XY Rotation view/store, XY renderer, XY pack/restore, XY analysis tests.
 - State it owns: `phiOffsetOverrides`, baseline-centering flag, linear detrend flag, and XY-specific rerender inputs.
 - State it must not own: common title/style/legend controls, search/selection, save write mechanics, generic plot output.
