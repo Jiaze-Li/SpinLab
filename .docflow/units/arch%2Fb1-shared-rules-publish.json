@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T07:39:40.164Z",
+  "updatedAt": "2026-12-08T07:39:43.273Z",
   "task": {
     "id": "arch/b1-shared-rules-publish",
     "branch": "arch/b1-shared-rules-publish",
@@ -46,7 +46,7 @@
       "title": "Move shared, rules and publish code into domain directories (B1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/327",
       "merged": false,
-      "updatedAt": "2026-12-08T07:29:05Z"
+      "updatedAt": "2026-12-08T07:39:32Z"
     },
     "completed": null,
     "outcome": null
