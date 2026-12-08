@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T02:35:02.185Z",
+  "task": {
+    "id": "design/user-tasks-and-ui-flow",
+    "branch": "design/user-tasks-and-ui-flow",
+    "title": "design/user-tasks-and-ui-flow",
+    "task": "Development branch: design/user-tasks-and-ui-flow",
+    "started": "2026-12-08T10:34:52+08:00",
+    "status": "In progress",
+    "current": "Open draft PR for user tasks and UI flow",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6d8ae481ad1ef85705d7cf0268b08d152d89668f",
+        "branch": "design/user-tasks-and-ui-flow",
+        "timestamp": "2026-12-08T10:34:52+08:00",
+        "message": "Open draft PR for user tasks and UI flow"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
