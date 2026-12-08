@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:35:24.613Z",
+  "updatedAt": "2026-12-08T06:19:39.572Z",
   "task": {
     "id": "design/code-structure-by-domain",
     "branch": "design/code-structure-by-domain",
@@ -8,15 +8,26 @@
     "task": "Development branch: design/code-structure-by-domain",
     "started": "2026-12-08T10:34:50+08:00",
     "status": "In progress",
-    "current": "Open draft PR for reorganizing code by domain",
+    "current": "Merge remote-tracking branch 'origin/main' into design/code-structure-by-domain",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-08T14:15:19+08:00",
+        "text": "Open draft PR for reorganizing code by domain"
+      }
+    ],
     "commits": [
       {
         "sha": "094af8678eed32b9167d9df976c00fa4723cf474",
         "branch": "design/code-structure-by-domain",
         "timestamp": "2026-12-08T10:34:50+08:00",
         "message": "Open draft PR for reorganizing code by domain"
+      },
+      {
+        "sha": "206b7dfd94f03bc1dd00cc12fc203b867106218d",
+        "branch": "design/code-structure-by-domain",
+        "timestamp": "2026-12-08T14:15:19+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into design/code-structure-by-domain"
       }
     ],
     "pr": {
