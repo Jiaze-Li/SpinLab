@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T02:15:52.005Z",
+  "updatedAt": "2026-12-08T02:15:55.147Z",
   "task": {
     "id": "chore/next-task-20261208",
     "branch": "chore/next-task-20261208",
@@ -43,10 +43,10 @@
     "pr": {
       "number": 311,
       "state": "open",
-      "title": "chore: placeholder for the next task",
+      "title": "docs: remove completed briefs, audits and superseded designs",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/311",
       "merged": false,
-      "updatedAt": "2026-12-08T02:15:19Z"
+      "updatedAt": "2026-12-08T02:15:44Z"
     },
     "completed": null,
     "outcome": null
