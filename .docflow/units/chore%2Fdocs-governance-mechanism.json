@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T05:19:18.406Z",
+  "updatedAt": "2026-12-08T05:22:27.776Z",
   "task": {
     "id": "chore/docs-governance-mechanism",
     "branch": "chore/docs-governance-mechanism",
@@ -8,7 +8,7 @@
     "task": "Development branch: chore/docs-governance-mechanism",
     "started": "2026-12-08T10:29:37+08:00",
     "status": "In progress",
-    "current": "Require an issue for every unfixed finding and let agents maintain the roadmap",
+    "current": "Check every word inside backticks so annotated paths cannot hide stale ones",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-08T13:19:01+08:00",
         "text": "Keep docs guard patterns inside one folder per star and catch plural task names"
+      },
+      {
+        "at": "2026-12-08T13:22:15+08:00",
+        "text": "Require an issue for every unfixed finding and let agents maintain the roadmap"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "chore/docs-governance-mechanism",
         "timestamp": "2026-12-08T13:19:01+08:00",
         "message": "Require an issue for every unfixed finding and let agents maintain the roadmap"
+      },
+      {
+        "sha": "d1576a4baaa6f8aa0ac0fc234911682495e4f5b1",
+        "branch": "chore/docs-governance-mechanism",
+        "timestamp": "2026-12-08T13:22:15+08:00",
+        "message": "Check every word inside backticks so annotated paths cannot hide stale ones"
       }
     ],
     "pr": {
