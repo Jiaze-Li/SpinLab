@@ -4,7 +4,7 @@
 
 **本决策来自 Jack（2026-12-03 SGT）：** 接受 #255 的 A1–A5 审计成果作为设计依据；先独立实施 P1 忠实解析，与本地三组待确认科研材料整理并行，不等待 Q1/Q4/Q6d 的接线结论，不替用户决定科研语义。
 
-基线 main `326a01a3c7602a0237f7b1beba2a61bf1d2d5f1b`（v6.15.0）。审计证据：[Audit #255，固定 HEAD 20fc3f73](https://github.com/Jiaze-Li/SpinLab/blob/20fc3f73dc4349ba9113e3c0c322cfc15ad1a361/docs/architecture/spinlab/execution/audit-11-measurement-semantics.md) A1/A2/A3、A4 P1；[验收与并行任务](https://github.com/Jiaze-Li/SpinLab/pull/255#issuecomment-7373456845)。继承 [AGENTS](../../../../AGENTS.md)、[SKELETON](SKELETON.md)、[WP1–WP4 共同数据合同](design-11-wp1-source-ingest.md) 及 Deliver。#255 尚为审计 Draft；本 PR 直接基于 main，审计文档是固定证据，不将未合并 PR 的其余改动纳入本分支。
+基线 main `326a01a3c7602a0237f7b1beba2a61bf1d2d5f1b`（v6.15.0）。审计证据：[Audit #255，固定 HEAD 20fc3f73](https://github.com/Jiaze-Li/SpinLab/blob/20fc3f73dc4349ba9113e3c0c322cfc15ad1a361/docs/architecture/spinlab/execution/audit-11-measurement-semantics.md) A1/A2/A3、A4 P1；[验收与并行任务](https://github.com/Jiaze-Li/SpinLab/pull/255#issuecomment-7373456845)。继承 [AGENTS](../../../../AGENTS.md)、[03_DATA_MODEL](../../../../specs/03_DATA_MODEL.md)、[WP1–WP4 共同数据合同](design-11-wp1-source-ingest.md) 及 Deliver。#255 尚为审计 Draft；本 PR 直接基于 main，审计文档是固定证据，不将未合并 PR 的其余改动纳入本分支。
 
 ## 目标
 

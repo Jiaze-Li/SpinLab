@@ -10,7 +10,6 @@ This document names the stable top-level model. Detailed contracts live in:
 - [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md)
 - [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md)
 - [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md)
-- [WORKBENCH_ROADMAP.md](WORKBENCH_ROADMAP.md)
 - [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md) - implementation-level placement notes only
 - `modules/`
 
@@ -75,10 +74,8 @@ Current implementation: `Sources/SpinLabApp/UI/AppWorkspaceShell.swift` and `Wor
 - [Module Boundaries](MODULE_BOUNDARIES.md)
 - [Workflow Assembly](WORKFLOW_ASSEMBLY.md)
 - [Workflow Extension](WORKFLOW_EXTENSION.md)
-- [Workbench Roadmap](WORKBENCH_ROADMAP.md)
 - [Main Board layout notes](MAIN_BOARD_LAYOUT.md)
 - `modules/MEASUREMENT_SEARCH.md`
-- `history/gate7/SELECTION_DENOMINATOR_AUDIT.md`
 - `modules/PLOT_SYSTEM.md`
 - `modules/PACK_RESTORE.md`
 - `workflows/three-omega/THREE_OMEGA_PHYSICS.md`

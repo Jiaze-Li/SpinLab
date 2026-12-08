@@ -218,7 +218,7 @@ The layout above is a target map, not a statement that every listed file already
 
 Completed:
 
-- Gate 8.4 aligned the PlotSystem physical module layout and controls split. Historical closeout: `history/gate8/GATE8_4_CLOSEOUT.md`.
+- Gate 8.4 aligned the PlotSystem physical module layout and controls split.
 - `MODULE_CAPABILITY_MAP.md` now provides capability-first routing.
 - Current controls organisation and ownership are defined by `specs/06_WORKBENCH_CONTROLS_UI.md`. The Plot System and capability map document physical integration; the five-way split plan is retired.
 - DualAxis controls/display-state target is documented in `modules/DUAL_AXIS_CONTROL_CONTRACT.md`.
