@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T15:36:59.494Z",
+  "updatedAt": "2026-12-08T17:48:15.969Z",
   "task": {
     "id": "arch/b8-library-workbench-deps",
     "branch": "arch/b8-library-workbench-deps",
@@ -8,15 +8,56 @@
     "task": "Development branch: arch/b8-library-workbench-deps",
     "started": "2026-12-08T23:36:41+08:00",
     "status": "In progress",
-    "current": "Open the B8 pull request for removing Library-to-Workbench reverse dependencies",
+    "current": "Point the tick-configuration source test at the file's Library location",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-09T01:34:39+08:00",
+        "text": "Open the B8 pull request for removing Library-to-Workbench reverse dependencies"
+      },
+      {
+        "at": "2026-12-09T01:34:43+08:00",
+        "text": "Move the data formats the Library stores into the Library (B8, #324)"
+      },
+      {
+        "at": "2026-12-09T01:34:55+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into arch/b8-library-workbench-deps"
+      },
+      {
+        "at": "2026-12-09T01:38:34+08:00",
+        "text": "Tighten the large-file baseline after moving plot state out of TabRenderManager"
+      }
+    ],
     "commits": [
       {
         "sha": "5d212da480f56ebf0e89a7eb9e9c6ddc86f3e955",
         "branch": "arch/b8-library-workbench-deps",
         "timestamp": "2026-12-08T23:36:41+08:00",
         "message": "Open the B8 pull request for removing Library-to-Workbench reverse dependencies"
+      },
+      {
+        "sha": "28fbb3fe28a6f1c2f9bf05d0b6af54df98c84bca",
+        "branch": "arch/b8-library-workbench-deps",
+        "timestamp": "2026-12-09T01:34:39+08:00",
+        "message": "Move the data formats the Library stores into the Library (B8, #324)"
+      },
+      {
+        "sha": "967371ff2f3a13afb2cc026e61199fc907037cb0",
+        "branch": "arch/b8-library-workbench-deps",
+        "timestamp": "2026-12-09T01:34:43+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into arch/b8-library-workbench-deps"
+      },
+      {
+        "sha": "408720ec821bc09b1e3c6e3df2aedba956ed6cd1",
+        "branch": "arch/b8-library-workbench-deps",
+        "timestamp": "2026-12-09T01:34:55+08:00",
+        "message": "Tighten the large-file baseline after moving plot state out of TabRenderManager"
+      },
+      {
+        "sha": "8e3020c235dcfd1eff88afdaac2e6d6bcfd5ac33",
+        "branch": "arch/b8-library-workbench-deps",
+        "timestamp": "2026-12-09T01:38:34+08:00",
+        "message": "Point the tick-configuration source test at the file's Library location"
       }
     ],
     "pr": {
