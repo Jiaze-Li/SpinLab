@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T12:43:13.860Z",
+  "updatedAt": "2026-12-08T13:10:53.429Z",
   "task": {
     "id": "arch/b6-core-domain-modules",
     "branch": "arch/b6-core-domain-modules",
@@ -8,15 +8,26 @@
     "task": "Development branch: arch/b6-core-domain-modules",
     "started": "2026-12-08T20:42:57+08:00",
     "status": "In progress",
-    "current": "Open the B6 pull request to extract Core and Domain modules",
+    "current": "Extract Shared Core and Domain into SpinLabCore and SpinLabDomain modules",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-08T21:05:45+08:00",
+        "text": "Open the B6 pull request to extract Core and Domain modules"
+      }
+    ],
     "commits": [
       {
         "sha": "39275882be3efb47d0a4edb1691eaa2f76125e45",
         "branch": "arch/b6-core-domain-modules",
         "timestamp": "2026-12-08T20:42:57+08:00",
         "message": "Open the B6 pull request to extract Core and Domain modules"
+      },
+      {
+        "sha": "5721a32a587732586923901605b32c284dbcd27f",
+        "branch": "arch/b6-core-domain-modules",
+        "timestamp": "2026-12-08T21:05:45+08:00",
+        "message": "Extract Shared Core and Domain into SpinLabCore and SpinLabDomain modules"
       }
     ],
     "pr": {
