@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T04:53:27.017Z",
+  "updatedAt": "2026-12-08T05:19:12.681Z",
   "task": {
     "id": "chore/docs-governance-mechanism",
     "branch": "chore/docs-governance-mechanism",
@@ -8,7 +8,7 @@
     "task": "Development branch: chore/docs-governance-mechanism",
     "started": "2026-12-08T10:29:37+08:00",
     "status": "In progress",
-    "current": "Keep docs guard patterns inside one folder per star and catch plural task names",
+    "current": "Require an issue for every unfixed finding and let agents maintain the roadmap",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-08T12:53:04+08:00",
         "text": "Reject doc links that point outside the repository"
+      },
+      {
+        "at": "2026-12-08T13:19:01+08:00",
+        "text": "Keep docs guard patterns inside one folder per star and catch plural task names"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "chore/docs-governance-mechanism",
         "timestamp": "2026-12-08T12:53:04+08:00",
         "message": "Keep docs guard patterns inside one folder per star and catch plural task names"
+      },
+      {
+        "sha": "1278cfa61557e40ce0d45a866a99f6a7c4ea0763",
+        "branch": "chore/docs-governance-mechanism",
+        "timestamp": "2026-12-08T13:19:01+08:00",
+        "message": "Require an issue for every unfixed finding and let agents maintain the roadmap"
       }
     ],
     "pr": {
