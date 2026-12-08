@@ -95,7 +95,7 @@ struct RuleBookSSOTRepairTests {
         // No hardcoded "ibw" branch anywhere in the generic import pipeline source.
         let source = try String(contentsOfFile: #filePath.replacingOccurrences(
             of: "Tests/SpinLabAppTests/RuleBookSSOTRepairTests.swift",
-            with: "Sources/SpinLabApp/Import/ImportPipeline.swift"
+            with: "Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift"
         ), encoding: .utf8)
         #expect(!source.lowercased().contains("ibw"), "SpinLabImportPipeline must stay format-agnostic — no ibw special case")
     }

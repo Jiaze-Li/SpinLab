@@ -115,11 +115,11 @@ four passes against the contract's invariants and the finding taxonomy in
   `SpinLabAppState+LibraryCoordination.swift`
 - `Sources/SpinLabApp/App/State/LibraryFeatureStore+SampleEdit.swift`,
   `LibraryFeatureStore+PreviewSync.swift`
-- `Sources/SpinLabApp/Import/Parse/SampleKeyNormalizer.swift`,
+- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift`,
   `FileRoutingRuleBook.swift`, `FileRoutingSemanticRules` (since removed),
   `FilenameRuleSet.swift`
-- `Sources/SpinLabApp/Import/Parse/SampleSemanticDescriptor.swift`
-- `Sources/SpinLabApp/Import/Match/DrawerMatchEngine.swift`
+- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleSemanticDescriptor.swift`
+- `Sources/SpinLabApp/Inbox/Logic/Match/DrawerMatchEngine.swift`
 - `Sources/SpinLabApp/UseCases/PersistChartArtifactUseCase.swift`
 - `Sources/SpinLabApp/Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift`
 - `scripts/export_static_library.py`, `scripts/publish_web_library.sh`,
@@ -129,7 +129,7 @@ four passes against the contract's invariants and the finding taxonomy in
   `Resources/WebLibraryTemplate/app.js`
 - `Sources/SpinLabApp/App/RootSplitView.swift`,
   `Sources/SpinLabApp/App/LibraryMutationService.swift`,
-  `Sources/SpinLabApp/App/ApplyCoordinator.swift`,
+  `Sources/SpinLabApp/Inbox/State/ApplyCoordinator.swift`,
   `Sources/SpinLabApp/App/SpinLabDataActor.swift`
 
 Not separately re-audited beyond the above: pure-visual UI layout code (per

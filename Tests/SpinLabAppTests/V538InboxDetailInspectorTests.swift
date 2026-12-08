@@ -33,18 +33,18 @@ struct V538InboxDetailInspectorTests {
         let content = try loadSource("Sources/SpinLabApp/App/AppDetailContent.swift")
         #expect(content.contains("InboxDetailView()"),
                 "Inbox Detail must render the real InboxDetailView, not a placeholder")
-        let detail = try loadSource("Sources/SpinLabApp/Features/Inbox/InboxDetailView.swift")
+        let detail = try loadSource("Sources/SpinLabApp/Inbox/UI/InboxDetailView.swift")
         #expect(detail.contains("appState.selectedPendingImport"),
                 "InboxDetailView must read the same selectedPendingImport identity Primary drives")
         #expect(detail.contains("InboxInspectorPanel(pending: pending)"),
                 "InboxDetailView must mount the real inspector when a pending import is selected")
-        let primary = try loadSource("Sources/SpinLabApp/Features/Inbox/InboxOperationPanel.swift")
+        let primary = try loadSource("Sources/SpinLabApp/Inbox/UI/InboxOperationPanel.swift")
         #expect(primary.contains("selectedPendingImportID"), "Primary must drive the selection Detail reads")
     }
 
     @Test("Inbox inspector shows the pending import's warnings")
     func inspectorShowsPendingWarnings() throws {
-        let source = try loadSource("Sources/SpinLabApp/Features/Inbox/InboxInspectorPanel.swift")
+        let source = try loadSource("Sources/SpinLabApp/Inbox/UI/InboxInspectorPanel.swift")
         #expect(source.contains("appState.pendingDisplayWarningItems(for: pending)"),
                 "import warnings must stay visible in the inspector")
     }

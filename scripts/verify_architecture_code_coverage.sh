@@ -112,7 +112,7 @@ get_region() {
     local path="$1"
     if   echo "$path" | grep -qE 'SpinLabApp/Rules/'; then
         echo "rules"
-    elif echo "$path" | grep -qE 'SpinLabApp/Import/|SpinLabApp/Features/Inbox/'; then
+    elif echo "$path" | grep -qE 'SpinLabApp/Inbox/'; then
         echo "inbox"
     elif echo "$path" | grep -qE 'SpinLabApp/Library/|SpinLabApp/Features/Library/'; then
         echo "library"
