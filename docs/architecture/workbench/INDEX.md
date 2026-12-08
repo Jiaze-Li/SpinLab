@@ -40,7 +40,6 @@ Up-to-date reference documents that are not full architecture contracts.
 
 | File | Role | Scope |
 |---|---|---|
-| `WORKBENCH_ROADMAP.md` | Workbench phase history/tracking | Shell migration Gate status; Sample task progress belongs in `docs/V5_ROADMAP.md` |
 | `WORKFLOW_EXTENSION_PROTOCOL.md` | Conditional workflow-onboarding reference | Read for new reusable module capabilities; `WORKFLOW_EXTENSION.md` remains the canonical workflow onboarding checklist |
 | `MAIN_BOARD_LAYOUT.md` | Placement notes | Current shell injection points and placement names |
 | `PHYSICAL_MODULE_LAYOUT.md` | Physical layout plan | Target Swift file layout for Main Board / Modules / Workflows and the move-only migration gates |
@@ -60,24 +59,9 @@ Per-workflow assembly specs and physics references.
 | `workflows/three-omega/THREE_OMEGA_PHYSICS.md` | 3-Omega physics reference | 3-Omega physical model and derivation notes |
 | `workflows/rsm/DRAFT_ASSEMBLY.md` | RSM future workflow draft | RSM adapter rules and CanonicalRSMDataset contract target (not yet implemented) |
 
-### Historical / Audit Records
-
-Completed gate audits and closeout records. Do not update these; they are read-only records of past work.
-
-| File | Role | Scope |
-|---|---|---|
-| `history/gate8/GATE8_4_CLOSEOUT.md` | Gate 8.4 closeout | PlotSystem physical layout alignment, controls split outcome, and deferred workflow physical migration |
-| `history/gate7/GATE7_WORKBENCH_ARCHITECTURE_CLOSEOUT.md` | Gate 7.9 closeout | Final module map, Gates 7.1–7.8 outcomes, accepted bridges, deferred cleanup, non-candidates, and closeout rule |
-| `history/gate7/GATE7_MAIN_SEARCH_HANDOFF.md` | Gate 7 preflight audit | Main Search extraction readiness, bridge inventory, and forbidden changes |
-| `history/gate7/GATE7_PACK_RESTORE_AUDIT.md` | Gate 7.6 pack/restore audit | Schema, restore ownership, RT path, overlay, save interaction, test gaps |
-| `history/gate7/SELECTION_DENOMINATOR_AUDIT.md` | Selection denominator audit | `isAllSelected` / `selectAll` ownership split and migration decision |
-| `history/gate7/SEARCH_READ_SURFACE_AUDIT.md` | Search read surface audit | Phase 5A-3 audit of `cachedSearchResults` mirror usage |
-| `history/gate6/READINESS_CONSUMPTION_AUDIT.md` | Gate 6 audit | Readiness consumption audit and closeout linkage |
-| `history/gate4/LAYOUT_AUDIT.md` | Gate 4 audit / Gate 5 prep | Shell layout map, layout debts, and Gate 5-safe refactor targets |
-
 ## Reading Order
 
-Covers current contracts and references only. For historical audit records, see Historical / Audit Records above.
+Covers current contracts and references only.
 
 1. [SHELL_BLOCKS.md](SHELL_BLOCKS.md) - first-read overview of the stable architecture model
 2. [MAIN_BOARD_READINESS.md](MAIN_BOARD_READINESS.md) - readiness and gating projection
@@ -85,20 +69,18 @@ Covers current contracts and references only. For historical audit records, see 
 4. [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) - module ownership boundaries and forbidden mutations
 5. [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md) - capability-first reverse lookup for owner/module/file discovery
 6. [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md) - canonical workflow extension contract: implementation checklist, code placement, and rules
-7. [WORKBENCH_ROADMAP.md](WORKBENCH_ROADMAP.md) - gate status and completion notes
-8. [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md) - implementation-level placement notes only
-9. [PHYSICAL_MODULE_LAYOUT.md](PHYSICAL_MODULE_LAYOUT.md) - target physical layout and move-only migration gates
-10. [modules/MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) - search semantics and condition projection
-11. [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) - plot system entry contract and routing
-12. [modules/HEATMAP_RENDER_PATH.md](modules/HEATMAP_RENDER_PATH.md) - heatmap payload/layout/render/state boundary
-13. [modules/DUAL_AXIS_CONTROL_CONTRACT.md](modules/DUAL_AXIS_CONTROL_CONTRACT.md) - DualAxis controls, display-state snapshot, template, and 3ω adapter boundary
-14. [modules/PACK_RESTORE.md](modules/PACK_RESTORE.md) - pack / restore lifecycle and write boundaries
-15. [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) - state ownership contract for plot defaults, tabs, packs, sidecars, and measurement sets
+7. [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md) - implementation-level placement notes only
+8. [PHYSICAL_MODULE_LAYOUT.md](PHYSICAL_MODULE_LAYOUT.md) - target physical layout and move-only migration gates
+9. [modules/MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) - search semantics and condition projection
+10. [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) - plot system entry contract and routing
+11. [modules/HEATMAP_RENDER_PATH.md](modules/HEATMAP_RENDER_PATH.md) - heatmap payload/layout/render/state boundary
+12. [modules/DUAL_AXIS_CONTROL_CONTRACT.md](modules/DUAL_AXIS_CONTROL_CONTRACT.md) - DualAxis controls, display-state snapshot, template, and 3ω adapter boundary
+13. [modules/PACK_RESTORE.md](modules/PACK_RESTORE.md) - pack / restore lifecycle and write boundaries
+14. [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) - state ownership contract for plot defaults, tabs, packs, sidecars, and measurement sets
 
 ## Dispatch Rules
 
 - If changing readiness, gating, or preflight behavior, read [MAIN_BOARD_READINESS.md](MAIN_BOARD_READINESS.md).
-- If reviewing the Gate 6 readiness closeout history, see `history/gate6/READINESS_CONSUMPTION_AUDIT.md` (historical audit record).
 - If changing workflow assembly or registration, read [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md). Specific workflow assembly records live at `workflows/*/ASSEMBLY.md`.
 - If changing module ownership, read [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md).
 - If adding or moving plot controls, follow [the Workbench Controls UI specification](../../../specs/06_WORKBENCH_CONTROLS_UI.md) as the sole ownership authority, then read [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) for render-path integration.
@@ -108,8 +90,7 @@ Covers current contracts and references only. For historical audit records, see 
 - If looking for who owns a capability or task, start with [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md), then read the owning module/workflow docs it references.
 - If changing physical Swift file layout, start with [PHYSICAL_MODULE_LAYOUT.md](PHYSICAL_MODULE_LAYOUT.md) and [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md), and keep the commit move-only unless a separate architecture gate authorizes behavior changes.
 - If adding a workflow, start with [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md), then [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) and [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md).
-- If checking gate status, read [WORKBENCH_ROADMAP.md](WORKBENCH_ROADMAP.md).
-- If changing implementation injection points or placement details, read [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md). For historical Gate 4/5 layout audit, see `history/gate4/LAYOUT_AUDIT.md`.
+- If changing implementation injection points or placement details, read [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md).
 
 ## Architecture Usage Rules
 

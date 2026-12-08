@@ -266,7 +266,7 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 | `.../execution/design-10-storage-v2.md` §2.2、10B | 从“Batch 单组生长字段 + NewSampleFormSchema 为物理定义”改为“独立 Tag Dictionary + Batch 内 Growth 单权威 + 参与 UID”。10B 已合并的实现不等于新合同已实现。 |
 | `.../execution/brief-8-phone-new-sample.md` / `design-8-phone-new-sample.md` | 保留桌面正式写入、幂等、待收；明确本次设计有意扩展旧 Task 8 的“不编辑已有样品”边界，增加手机 Add Layer/Edit 请求能力（C11）及过期检查。 |
 | `.../execution/design-11-v2-migration-readiness.md` §3–§7 / WP8、WP9 | 将 Growth 清洗、参与关系、默认来源、歧义对账、旧 pending、消费者适配列为正式迁移前置条件。保留真实迁移独立授权。 |
-| `docs/architecture/library/contracts/spinlab-g0-identity-association-v1.4.md` | 作为历史候审/身份保护参考，不直接改写冻结历史。明确继续保留 UID、明确创建意图、保守对账及旧引用保护；不借新增 Growth 重启整个身份重构。 |
+| [G0 identity contract v1.4](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/library/contracts/spinlab-g0-identity-association-v1.4.md)（已移出工作区） | 作为历史候审/身份保护参考，不直接改写冻结历史。明确继续保留 UID、明确创建意图、保守对账及旧引用保护；不借新增 Growth 重启整个身份重构。 |
 
 **过渡规则：** 在对应实施 PR 合并前，上述现有文档仍为现行权威，本稿只是候审设计；每个实施 PR 必须在同一 PR 改写其涉及的行（含 design-11 P4/P5 “未知 JSON 字段字节保留”与 Growth 写入的关系）。实际任务板及最新未合并 PR 在执行前重新核对，不依据本稿推断其状态。以当前权威文档和已确认任务计划为准，更新既有文档而非长期再维护一份并行总架构。
 

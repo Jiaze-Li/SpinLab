@@ -1,8 +1,6 @@
 # Render Route Architecture
 
 Current-state reference for how Workbench plots get from workflow state to pixels.
-For the cleanup history that produced this state, see `docs/RenderRouteAudit.md` and
-the detailed audits under `docs/archive/render-route-cleanup/`.
 
 ## 1. Model
 
@@ -62,8 +60,7 @@ payload-only accessor (`make*Payload`) → `tabs.buildPipelineInput(...)` →
 `WorkbenchRenderPipeline.render(...)`. No workflow-owned code calls
 `WorkbenchRenderPipeline.render` from inside a `PlotRenderer` method for any of these
 tabs — that pattern (custom `_render`/`_consume` entry points bypassing
-`TabRenderManager`) was the obsolete route this cleanup removed (§8.3 of
-`docs/RenderRouteAudit.md`).
+`TabRenderManager`) was the obsolete route this cleanup removed.
 
 Workflows/tabs on this route:
 

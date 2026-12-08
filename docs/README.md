@@ -28,9 +28,7 @@ This page is a **navigation index**, not a new contract or progress board. Read 
 
 ## History and handoffs
 
-[D1–D6, G0/G1 and new database designs](architecture/spinlab/README.md) document earlier decisions and review evidence. D2/D4/D5 preserve scientific examples and important domain reasoning, but are not automatically binding on current implementation. The G1-01 supplemental designs v0.1–v0.4 are retired.
-
-History also exists under `docs/archive/`, `docs/handoff/archive/`, and area-specific history folders. Use [handoff rules](handoff/README.md) for short-lived cross-agent context; prefer PR discussion to a permanent file for each review comment.
+[D2/D4/D5 decision drafts](architecture/spinlab/README.md) preserve scientific examples and domain reasoning, but are not automatically binding on current implementation. Completed task briefs, audits, handoffs and superseded designs are not kept in the working tree; read them from Git history or their PRs. Use [handoff rules](handoff/README.md) for short-lived cross-agent context; prefer PR discussion to a permanent file for each review comment.
 
 `docs/history` and `docs/TASK_BOARD.md` are symlinks to the sibling `SpinLab-shared` directory in the intended local multi-worktree layout. They may not resolve in GitHub or an ordinary clone. Do not replace them with local copies or infer an empty task board after a failed read.
 

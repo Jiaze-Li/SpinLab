@@ -203,7 +203,7 @@ _(预留)_
 ### 5.3.7 — _(范围并入 5.3.6，2026-04-27)_
 
 原计划将曲线身份存储从 5.3.6 拆分为独立版本，Jack 决策合并执行。
-历史实施方案见 [归档交接](handoff/archive/2026-04-27-5.3.6-series-identity-storage.md)。
+历史实施方案见 [归档交接](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/handoff/archive/2026-04-27-5.3.6-series-identity-storage.md)。
 
 ---
 
