@@ -18,8 +18,7 @@ This is intentionally different from `MODULE_BOUNDARIES.md`, which is ownership-
 - **Owner** is the architectural owner.
 - **Layer** is one of Main Board, Module, Workflow, or cross-domain bridge.
 - **Start docs** are the first architecture documents to read.
-- **Primary files today** use the current repository layout. Some files are expected to move during Gate 8.4.
-- **Target physical home** is the intended location after physical module layout normalization.
+- **Primary files today** use the current repository layout.
 
 If this map conflicts with `MODULE_BOUNDARIES.md`, `MODULE_BOUNDARIES.md` wins.
 
@@ -83,18 +82,3 @@ Use these synonyms when searching this map or the repository:
 | dual-axis, two y axes, secondary y axis, left/right y axis | Dual-axis render path; Dual-axis plot controls / display state |
 | workflow renderer, x/y units, plot semantics | Workflow-specific plot renderer |
 | file parser, ingestion, raw data columns | Workflow-specific parsing |
-
-## Gate 8.4 Usage Rule
-
-Before moving a file, use this map to classify its capability and owner.
-
-A Gate 8.4 move-only commit should state:
-
-```text
-Capability: <row name from this map>
-Owner: <owner from this map>
-Target home: <target physical home>
-Behavior change: none
-```
-
-If the file does not fit any row, do not guess. Add or revise a capability row first, then perform the move in a later commit.

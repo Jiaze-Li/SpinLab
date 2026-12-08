@@ -42,7 +42,7 @@ Up-to-date reference documents that are not full architecture contracts.
 |---|---|---|
 | `WORKFLOW_EXTENSION_PROTOCOL.md` | Conditional workflow-onboarding reference | Read for new reusable module capabilities; `WORKFLOW_EXTENSION.md` remains the canonical workflow onboarding checklist |
 | `MAIN_BOARD_LAYOUT.md` | Placement notes | Current shell injection points and placement names |
-| `MODULE_CAPABILITY_MAP.md` | Capability reverse index | Lookup from capability/task to owning module, start docs, current files, and target physical home |
+| `MODULE_CAPABILITY_MAP.md` | Capability reverse index | Lookup from capability/task to owning module, start docs, and current files |
 | `PLOT_DISPLAY_SPEC.md` | Display-label/unit architecture | Physical quantity identity vs. unit dimension, magnetic-field display policy, special-case display transforms (Scaling Law, Temperature Dependence), `math:` markup rendering, and protected label/key boundaries — read before adding a quantity to `WorkbenchPlotDisplayVocabulary` or changing an axis/legend label anywhere in Workbench. `UNIT_LABEL_AUDIT.md` and `AHE_LABEL_KEY_AUDIT.md` are its pre-migration audit history, not current-state references. |
 
 ### Workflow Records

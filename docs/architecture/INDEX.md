@@ -83,7 +83,7 @@ Start with `V515RulesPanelStoreTests.swift`, `V515RulesPanelSaveValidationTests.
 
 | Task area | Start here | Then inspect |
 |---|---|---|
-| App shell / global coordination | `App/SpinLabAppState.swift` | Feature stores under `App/State/`; `App/SpinLabDataActor.swift`; `App/AppEnvironment.swift` |
+| App shell / global coordination | `App/SpinLabAppState.swift` | Feature stores under `Inbox/State/`, `Library/State/`, `Workbench/Shell/State/`; `App/SpinLabDataActor.swift`; `App/AppEnvironment.swift` |
 | Navigation/root UI | `App/RootSplitView.swift` | `App/AppRouter.swift`; `App/SidebarTreeView.swift`; `App/SpinLabSidebarMenuProvider.swift` |
 | Shared Domain models | `Shared/Domain/Models.swift` | `Shared/Domain/WorkflowSearchModels.swift`; `Shared/Domain/AnalysisPack.swift`; `Shared/Domain/RecomputePreviewItem.swift` |
 | Registry bridge | `Library/Registry/SampleRegistry.swift` | `Library/Registry/RegistryLookupRuleBook.swift`; `Inbox/Logic/RegistrySubstrateRuleBook.swift`; `Library/State/RegistryCoordinator.swift` |

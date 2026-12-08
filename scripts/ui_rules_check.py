@@ -68,7 +68,9 @@ UI_SCOPE = (
 # Every workflow's UI and State directory, discovered so a new workflow is covered automatically.
 WORKFLOW_ROOT = "Workbench/Workflows"
 WORKFLOW_UI_DIRS = ("UI", "State")
-# User-facing text or layout that lives outside those directories.
+# User-facing text or layout that lives outside those directories. The Workbench entries are every
+# file of the former Features/Workbench directory that now sits under a Logic directory, so the
+# scope covers all that directory's files. Other Logic and Plot files were never in the UI scope.
 EXTRA_FILES = (
     "Library/Logic/LibraryResultService.swift",
     "Workbench/Shell/Logic/HeatmapTitleResolution.swift",
