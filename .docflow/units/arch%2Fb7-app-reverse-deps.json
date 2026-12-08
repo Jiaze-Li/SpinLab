@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T14:22:13.863Z",
+  "updatedAt": "2026-12-08T14:45:11.575Z",
   "task": {
     "id": "arch/b7-app-reverse-deps",
     "branch": "arch/b7-app-reverse-deps",
@@ -8,15 +8,36 @@
     "task": "Development branch: arch/b7-app-reverse-deps",
     "started": "2026-12-08T22:21:56+08:00",
     "status": "In progress",
-    "current": "Open the B7 pull request for removing area-to-App reverse dependencies",
+    "current": "Add a GUI smoke flow that opens every area and the Rules window",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-08T22:35:30+08:00",
+        "text": "Open the B7 pull request for removing area-to-App reverse dependencies"
+      },
+      {
+        "at": "2026-12-08T22:39:23+08:00",
+        "text": "Stop the feature areas from depending on App (B7, #324)"
+      }
+    ],
     "commits": [
       {
         "sha": "f736308208a23dd61e5a6f1d5f3bf5ee526b06e3",
         "branch": "arch/b7-app-reverse-deps",
         "timestamp": "2026-12-08T22:21:56+08:00",
         "message": "Open the B7 pull request for removing area-to-App reverse dependencies"
+      },
+      {
+        "sha": "d7896d9d489679ea869de6a93a2eeb946fa154bb",
+        "branch": "arch/b7-app-reverse-deps",
+        "timestamp": "2026-12-08T22:35:30+08:00",
+        "message": "Stop the feature areas from depending on App (B7, #324)"
+      },
+      {
+        "sha": "d47b783a90b84a3844b033ce07660ae34cdd3758",
+        "branch": "arch/b7-app-reverse-deps",
+        "timestamp": "2026-12-08T22:39:23+08:00",
+        "message": "Add a GUI smoke flow that opens every area and the Rules window"
       }
     ],
     "pr": {
