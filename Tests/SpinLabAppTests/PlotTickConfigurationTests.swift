@@ -180,7 +180,7 @@ struct PlotTickConfigurationArchitectureTests {
     func heatmapAndXYRenderersAreNotMerged() throws {
         let heatmapSrc = try source(at: "Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapRenderer.swift")
         let xySrc = try source(at: "Sources/SpinLabApp/Workbench/Plot/WorkbenchChartRenderer.swift")
-        let tickSrc = try source(at: "Sources/SpinLabApp/Workbench/Plot/PlotTickConfiguration.swift")
+        let tickSrc = try source(at: "Sources/SpinLabApp/Library/Assets/Plot/PlotTickConfiguration.swift")
 
         #expect(!tickSrc.contains("HeatmapGrid"), "PlotTickConfiguration must not depend on Heatmap types")
         // XY renderer does not call into HeatmapGrid or HeatmapPlotLayout
