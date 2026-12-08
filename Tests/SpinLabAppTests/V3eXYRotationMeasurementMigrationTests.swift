@@ -122,7 +122,7 @@ struct V3eXYRotationMeasurementMigrationTests {
     @Test("J: ZurichLVMLoader stays workflow-agnostic (no IV/ThreeOmega/XYRotation types, no shift/phi)")
     func genericLoaderHasNoWorkflowDependency() throws {
         let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Library/Assets/ZurichLVMLoader.swift")
         let contents = try String(contentsOf: loaderURL, encoding: .utf8)
         let forbidden = ["IVSweep", "IVLVMParser", "ThreeOmegaLVMFile", "ThreeOmegaLVMParser",
                           "XYRotationAngleSweep", "XYRotationLVMParser"]
@@ -138,7 +138,7 @@ struct V3eXYRotationMeasurementMigrationTests {
     @Test("J: I_rms derivation no longer lives in ZurichLVMLoader")
     func iRmsDerivationNotInLoader() throws {
         let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Library/Assets/ZurichLVMLoader.swift")
         let contents = try String(contentsOf: loaderURL, encoding: .utf8)
         #expect(!contents.contains("iRmsSum") && !contents.contains("iRmsCount"),
                 "ZurichLVMLoader must not derive I_rms — that is workflow interpretation")
@@ -147,7 +147,7 @@ struct V3eXYRotationMeasurementMigrationTests {
     @Test("J: Rxy derivation (division by I_rms) no longer lives in ZurichLVMLoader")
     func rxyDerivationNotInLoader() throws {
         let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/ZurichLVMLoader.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Library/Assets/ZurichLVMLoader.swift")
         let contents = try String(contentsOf: loaderURL, encoding: .utf8)
         // Matches an actual derivation expression (dividing a column by I_rms), not the loader's
         // doc comment stating it performs "no Rxy" derivation.
@@ -157,8 +157,11 @@ struct V3eXYRotationMeasurementMigrationTests {
 
     @Test("J: one shared active Zurich LVM parser exists for IV, ThreeOmega, and XY Rotation")
     func oneSharedActiveLoaderForAllThreeWorkflows() throws {
-        let useCasesDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/UseCases", isDirectory: true)
-        let markerScanSites = try _swiftFilesContaining(pattern: "hasPrefix(marker)", under: useCasesDir)
+        // Workflow parsers live in UseCases; the shared loader lives in Library/Assets.
+        let markerScanSites = try ["UseCases", "Library/Assets"].flatMap {
+            try _swiftFilesContaining(pattern: "hasPrefix(marker)",
+                                      under: Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/\($0)", isDirectory: true))
+        }.sorted()
         #expect(markerScanSites == ["ZurichLVMLoader.swift"],
                 "Exactly one active Tableau-marker scan implementation should exist, in ZurichLVMLoader — found in: \(markerScanSites)")
     }

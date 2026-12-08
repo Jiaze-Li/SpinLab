@@ -14,7 +14,7 @@ struct V552RegistryGrowthImportTypographyComplianceTests {
             .deletingLastPathComponent() // Tests/SpinLabAppTests
             .deletingLastPathComponent() // Tests
             .deletingLastPathComponent() // repo root
-            .appendingPathComponent("Sources/SpinLabApp/Features/Library/RegistryGrowthImportSheet.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Library/UI/RegistryGrowthImportSheet.swift")
         let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         #expect(!text.isEmpty, "RegistryGrowthImportSheet.swift must be readable so scans cannot pass vacuously")
         return text

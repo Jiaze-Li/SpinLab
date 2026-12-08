@@ -242,14 +242,15 @@ struct V3fPPMSDATLoaderMigrationTests {
             let source = try String(contentsOf: useCasesDir.appendingPathComponent("\(name).swift"), encoding: .utf8)
             #expect(!source.contains("String(contentsOf:"), "\(name) must not perform raw file I/O")
         }
-        #expect(try swiftFilesContaining(pattern: "String(contentsOf:", under: useCasesDir).contains("PPMSDATLoader.swift"),
+        let assetsDir = Self.projectRoot.appendingPathComponent("Sources/SpinLabApp/Library/Assets", isDirectory: true)
+        #expect(try swiftFilesContaining(pattern: "String(contentsOf:", under: assetsDir).contains("PPMSDATLoader.swift"),
                 "PPMSDATLoader must own raw file I/O for the shared PPMS .dat grammar")
     }
 
     @Test("K: PPMSDATLoader does not depend on AHE/RT/XYRotation workflow types")
     func loaderHasNoWorkflowDependency() throws {
         let loaderURL = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/UseCases/PPMSDATLoader.swift")
+            .appendingPathComponent("Sources/SpinLabApp/Library/Assets/PPMSDATLoader.swift")
         let contents = try String(contentsOf: loaderURL, encoding: .utf8)
         // "Rxx"/"Rxy" appear in the loader's own doc comments, so only concrete references are listed.
         let forbidden = ["AHEAxisDetector", "IngestAHESelectionsUseCase", "AHEIngestionResult",

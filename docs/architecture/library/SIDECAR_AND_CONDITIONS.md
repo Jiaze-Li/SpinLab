@@ -41,16 +41,16 @@ Start with `V250SidecarTests.swift`.
 ## Code Map
 
 - `Sources/SpinLabApp/Shared/Domain/Sidecar/SpinLabFileSidecar.swift` — Tier 1 sidecar schema and Codable contract shared by Inbox, Library, and Workbench <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Library/LibrarySidecarService.swift` — sidecar recompute and dry-run diff business logic extracted from LibraryStore
-- `Sources/SpinLabApp/Library/LibrarySidecarCapability.swift` — capability protocol abstracting sidecar read/write/recompute operations for injectable testing
-- `Sources/SpinLabApp/Library/LibrarySidecarReader.swift` — reads and decodes SpinLabFileSidecar from disk; injectable via LibrarySidecarReaderCapability
-- `Sources/SpinLabApp/Library/LibrarySidecarWriter.swift` — encodes and atomically writes SpinLabFileSidecar to disk; injectable via LibrarySidecarWriterCapability
-- `Sources/SpinLabApp/Library/LibraryRootAccess.swift` — activates scoped library-root traversal and enumerates measurement sidecars for search
-- `Sources/SpinLabApp/Library/LibraryStore+Measurements.swift` — copies measurement files and loads applied sidecar projections
-- `Sources/SpinLabApp/Library/LibraryStore+SidecarEnumeration.swift` — enumerates sidecar URLs, snapshots, and decodes applied sidecars
-- `Sources/SpinLabApp/Features/Library/MeasurementConditionDetailView.swift` — condition fields display (temperature, current, field) from sidecar
-- `Sources/SpinLabApp/Features/Library/MeasurementDataSectionView.swift` — measurement data section with normalized/raw tags
-- `Sources/SpinLabApp/Features/Library/LibraryMeasurementDataPresenter.swift` — groups WorkbenchMeasurementDataStore records into device/method/range hierarchy for display
-- `Sources/SpinLabApp/Features/Library/LibraryMeasurementsDoneSection.swift` — measurements list section within drawer view
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+AppliedMeasurements.swift` — applied measurement projection, sidecar loading, and condition override persistence
-- `Sources/SpinLabApp/App/State/LibraryFeatureStore+Recompute.swift` — stale sidecar detection, recompute preview, and bulk recompute apply
+- `Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift` — sidecar recompute and dry-run diff business logic extracted from LibraryStore
+- `Sources/SpinLabApp/Library/Logic/LibrarySidecarCapability.swift` — capability protocol abstracting sidecar read/write/recompute operations for injectable testing
+- `Sources/SpinLabApp/Library/Storage/LibrarySidecarReader.swift` — reads and decodes SpinLabFileSidecar from disk; injectable via LibrarySidecarReaderCapability
+- `Sources/SpinLabApp/Library/Storage/LibrarySidecarWriter.swift` — encodes and atomically writes SpinLabFileSidecar to disk; injectable via LibrarySidecarWriterCapability
+- `Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift` — activates scoped library-root traversal and enumerates measurement sidecars for search
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+Measurements.swift` — copies measurement files and loads applied sidecar projections
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+SidecarEnumeration.swift` — enumerates sidecar URLs, snapshots, and decodes applied sidecars
+- `Sources/SpinLabApp/Library/UI/MeasurementConditionDetailView.swift` — condition fields display (temperature, current, field) from sidecar
+- `Sources/SpinLabApp/Library/UI/MeasurementDataSectionView.swift` — measurement data section with normalized/raw tags
+- `Sources/SpinLabApp/Library/UI/LibraryMeasurementDataPresenter.swift` — groups WorkbenchMeasurementDataStore records into device/method/range hierarchy for display
+- `Sources/SpinLabApp/Library/UI/LibraryMeasurementsDoneSection.swift` — measurements list section within drawer view
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+AppliedMeasurements.swift` — applied measurement projection, sidecar loading, and condition override persistence
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Recompute.swift` — stale sidecar detection, recompute preview, and bulk recompute apply

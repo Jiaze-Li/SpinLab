@@ -20,85 +20,85 @@
   "Inbox/UI/InboxView.swift": {
     "numeric-spacing": 1
   },
-  "Features/Library/ChartAssetAuditView.swift": {
+  "Library/UI/ChartAssetAuditView.swift": {
     "numeric-spacing": 27,
     "small-text": 11
   },
-  "Features/Library/LibraryDetailView.swift": {
+  "Library/UI/LibraryDetailView.swift": {
     "numeric-spacing": 22,
     "small-text": 6
   },
-  "Features/Library/LibraryManagementDetailView.swift": {
+  "Library/UI/LibraryManagementDetailView.swift": {
     "numeric-spacing": 5,
     "small-text": 4
   },
-  "Features/Library/LibraryMeasurementsDoneSection.swift": {
+  "Library/UI/LibraryMeasurementsDoneSection.swift": {
     "numeric-spacing": 15,
     "small-text": 3
   },
-  "Features/Library/LibraryPrimaryView.swift": {
+  "Library/UI/LibraryPrimaryView.swift": {
     "numeric-spacing": 5,
     "small-text": 1
   },
-  "Features/Library/LibrarySampleWorkspacePrimaryView.swift": {
+  "Library/UI/LibrarySampleWorkspacePrimaryView.swift": {
     "numeric-spacing": 20,
     "small-text": 7
   },
-  "Features/Library/LibrarySearchViews.swift": {
+  "Library/UI/LibrarySearchViews.swift": {
     "numeric-spacing": 6,
     "small-text": 1
   },
-  "Features/Library/LibrarySheets.swift": {
+  "Library/UI/LibrarySheets.swift": {
     "numeric-spacing": 8,
     "small-text": 11
   },
-  "Features/Library/LibraryWorkspaceSections.swift": {
+  "Library/UI/LibraryWorkspaceSections.swift": {
     "numeric-spacing": 26,
     "small-text": 33
   },
-  "Features/Library/MeasurementConditionDetailView.swift": {
+  "Library/UI/MeasurementConditionDetailView.swift": {
     "cjk-ui-literal": 22,
     "small-text": 8
   },
-  "Features/Library/MeasurementDataSectionView.swift": {
+  "Library/UI/MeasurementDataSectionView.swift": {
     "numeric-spacing": 6,
     "small-text": 3
   },
-  "Features/Library/MeasurementPlotPreviewPanel.swift": {
+  "Library/UI/MeasurementPlotPreviewPanel.swift": {
     "numeric-spacing": 4,
     "small-text": 1
   },
-  "Features/Library/RecomputePreviewPanel.swift": {
+  "Library/UI/RecomputePreviewPanel.swift": {
     "cjk-ui-literal": 22,
     "small-text": 8
   },
-  "Features/Library/RecomputeStaleBannerView.swift": {
+  "Library/UI/RecomputeStaleBannerView.swift": {
     "cjk-ui-literal": 3
   },
-  "Features/Library/RegistryGrowthImportSheet.swift": {
+  "Library/UI/RegistryGrowthImportSheet.swift": {
     "numeric-spacing": 12
   },
-  "Features/Library/SamplePlotsOverviewSection.swift": {
+  "Library/UI/SamplePlotsOverviewSection.swift": {
     "numeric-spacing": 11,
     "small-text": 3
   },
-  "Features/Library/WorkflowGallery/SamplePlotsGallerySheet.swift": {
+  "Library/UI/WorkflowGallery/SamplePlotsGallerySheet.swift": {
     "numeric-spacing": 17,
     "small-text": 5
   },
-  "Features/Library/WorkflowGallery/WorkflowGalleryDetailView.swift": {
+  "Library/UI/WorkflowGallery/WorkflowGalleryDetailView.swift": {
     "numeric-spacing": 31,
     "small-text": 18
   },
-  "Features/Library/WorkflowGallery/WorkflowGalleryFullScreenView.swift": {
+  "Library/UI/WorkflowGallery/WorkflowGalleryFullScreenView.swift": {
     "numeric-spacing": 6,
     "small-text": 1
   },
-  "Features/Library/WorkflowGallery/WorkflowGalleryPrimaryView.swift": {
+  "Library/UI/WorkflowGallery/WorkflowGalleryPrimaryView.swift": {
     "numeric-spacing": 19,
     "small-text": 1
   },
-  "Features/Library/WorkflowGallery/WorkflowGalleryThumbnailCard.swift": {
+  "Library/UI/WorkflowGallery/WorkflowGalleryThumbnailCard.swift": {
     "numeric-spacing": 14
   },
   "Features/Workbench/AHESpecificPlotControls.swift": {

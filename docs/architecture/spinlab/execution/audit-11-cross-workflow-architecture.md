@@ -61,9 +61,9 @@
 
 | 容器格式 | 读取实现（唯一） | 使用者 | 产出 | 编码 | 异常行策略 |
 |---|---|---|---|---|---|
-| PPMS DAT | `UseCases/PPMSDATLoader.swift:26`（`loadRawTable` :61、`load` :141） | AHE `IngestAHESelectionsUseCase.swift:8`；RT `RTPPMSDatParser.swift:67`；XY-DAT `XYRotationDATParser.swift:68` | `LoadedMeasurement`（`format: .ppmsDAT`）或字符串表 | UTF-8，失败回退 Latin-1（:62-70） | 补齐/截断 + `MeasurementDiagnostic`（:115-131） |
-| Zurich LVM | `UseCases/ZurichLVMLoader.swift:25`（`load` :60） | IV `IVLVMParser.swift:64`；3ω `ThreeOmegaLVMParser.swift:101`；XY-LVM `XYRotationLVMParser.swift:77`；RT-LVM 经 3ω 解析器（`AnalyzeRTWorkflowUseCase.swift:~159-175`） | `LoadedMeasurement`（`.zurichLVM`），10 或 11 个位置列，无表头 | **仅 UTF-8**（:61） | 字段不足的行**静默丢弃**，`diagnostics` 恒为 `[]`（:117、:145） |
-| RSM 文本 | `UseCases/RSMTextLoader.swift:28`（`load` :51） | `RSMWorkspaceStore.swift:378,558` → `RSMDataParser.interpret` | `LoadedMeasurement`（H/K/L/detector 4 列）→ `CanonicalRSMDataset` | 仅 UTF-8（:51） | 任一异常行**整体抛错** |
+| PPMS DAT | `Library/Assets/PPMSDATLoader.swift:26`（`loadRawTable` :61、`load` :141） | AHE `IngestAHESelectionsUseCase.swift:8`；RT `RTPPMSDatParser.swift:67`；XY-DAT `XYRotationDATParser.swift:68` | `LoadedMeasurement`（`format: .ppmsDAT`）或字符串表 | UTF-8，失败回退 Latin-1（:62-70） | 补齐/截断 + `MeasurementDiagnostic`（:115-131） |
+| Zurich LVM | `Library/Assets/ZurichLVMLoader.swift:25`（`load` :60） | IV `IVLVMParser.swift:64`；3ω `ThreeOmegaLVMParser.swift:101`；XY-LVM `XYRotationLVMParser.swift:77`；RT-LVM 经 3ω 解析器（`AnalyzeRTWorkflowUseCase.swift:~159-175`） | `LoadedMeasurement`（`.zurichLVM`），10 或 11 个位置列，无表头 | **仅 UTF-8**（:61） | 字段不足的行**静默丢弃**，`diagnostics` 恒为 `[]`（:117、:145） |
+| RSM 文本 | `Library/Assets/RSMTextLoader.swift:28`（`load` :51） | `RSMWorkspaceStore.swift:378,558` → `RSMDataParser.interpret` | `LoadedMeasurement`（H/K/L/detector 4 列）→ `CanonicalRSMDataset` | 仅 UTF-8（:51） | 任一异常行**整体抛错** |
 | IBW（AFM） | `AFM/IBW/IBWReader.swift:60`；`AFMInputAdapter.swift:25` | AFM Workbench、`AFMIBWStandardizationAdapter`（`AFM/AFMDatasetCodec.swift:200`） | `CanonicalAFMDataset`（**不经过** `LoadedMeasurement`） | 二进制 | 类型化错误，全拒绝 |
 
 判断：
@@ -99,7 +99,7 @@
 
 #### 2.2.2 Zurich LVM：IV / 3ω / XY / RT-LVM 并排（深度对比）
 
-容器：第 2 行 `Tableau:` 标记，之后制表符分隔数值，**无表头**，10 或 11 列（`UseCases/ZurichLVMLoader.swift:10-19,45-50`）。文件自身不提供任何列含义，所以含义完全由“用户确认的工作流”赋予（C）。
+容器：第 2 行 `Tableau:` 标记，之后制表符分隔数值，**无表头**，10 或 11 列（`Library/Assets/ZurichLVMLoader.swift:10-19,45-50`）。文件自身不提供任何列含义，所以含义完全由“用户确认的工作流”赋予（C）。
 
 | 工作流 | col0 | col1/2 | col5/6 | col9 | col10 | 其他规则 | 证据 |
 |---|---|---|---|---|---|---|---|
@@ -132,7 +132,7 @@
 
 | 遗留物 | 内容 | 权威/可重算 | 证据 |
 |---|---|---|---|
-| 原始文件 | `<sample>/measurements/<workflow>/<文件>`（`measurements/General` 为无工作流） | 不可再生 | `UseCases/LibraryDestinationSubpath.swift:4-13` |
+| 原始文件 | `<sample>/measurements/<workflow>/<文件>`（`measurements/General` 为无工作流） | 不可再生 | `Library/Storage/LibraryDestinationSubpath.swift:4-13` |
 | `<文件>.spinlab.json` 侧车 | 用户确认的工作流、**通道→样品归属**、条件与手动覆盖、`sampleKey`、测量时间戳 | **用户确认类信息，不可由文件内容重建**（C） | `Shared/Domain/Sidecar/SpinLabFileSidecar.swift:40-72` |
 | `measurement_data.json` | 标量指标账本（`WorkbenchMetricRecord`：sampleKey、metric、value、conditions、`overrideInfo`），目前只有 AHE 写入 | 多数可重算；含手动覆盖 `overrideInfo` 的记录属“用户判断” | `Workbench/Modules/PlotSystem/Contracts/WorkbenchResultContracts.swift:202-214,415`；`UseCases/SaveActiveChartToLibraryUseCase.swift:95-118`；仅 `AHEWorkspaceStore.swift:746` 产出指标 |
 | `measurement_sets.json` | 用户建的文件分组（只存文件名） | UI 组织，可再生成但属用户整理 | `Library/Domain/LibraryDomainModels.swift:188-198`；`LibraryStore+MeasurementSets.swift` |
@@ -257,7 +257,7 @@
 | Plot 资产存储 | `+Plot.swift` | 仅白名单限制 |
 | Plot 选择器/排序 | `FormalPlotCandidates.swift:62-98` | 只用 ID 与字符串标签 |
 | 命中引用与行显示 | `WorkbenchInputRef.datasetV2`、`WorkflowHitRow.swift:112`、`WorkbenchSelectionRuntime.swift:42` | 不含 AFM 专有字段 |
-| 单写者与租约 | `Storage/LibraryWriteLease.swift`；`requireWritable` | 通用 |
+| 单写者与租约 | `Library/Storage/LibraryWriteLease.swift`；`requireWritable` | 通用 |
 
 ### 4.2 AFM 专用、复用前必须泛化或绕开（E）
 
@@ -469,4 +469,4 @@ D-B2（无适配器工作流的原始文件）──> 决定是否增加“只�
 
 文档：`AGENTS.md`、`docs/architecture/INDEX.md`、`execution/README.md`、`specs/03_DATA_MODEL.md`、`brief-11`、`design-11`、`design-5`、`design-10`、`design-12`。
 
-代码（`Sources/SpinLabApp/`）：`UseCases/PPMSDATLoader.swift`、`ZurichLVMLoader.swift`、`RTPPMSDatParser.swift`、`XYRotationDATParser.swift`、`XYRotationLVMParser.swift`、`ThreeOmegaLVMParser.swift`、`IVLVMParser.swift`、`RSMTextLoader.swift`、`RSMDataParser.swift`、`AHEAxisDetector.swift`、`Ingest*SelectionsUseCase.swift`、`AnalyzeRTWorkflowUseCase.swift`、`SaveActiveChartToLibraryUseCase.swift`、`PersistChartArtifactUseCase.swift`、`PersistMeasurementDataUseCase.swift`、`SearchWorkflowMeasurementsUseCase.swift`；`Shared/Domain/Measurement/*`、`Domain/Sidecar/*`、`Shared/Domain/AnalysisPack.swift`、`Shared/Domain/SampleResultCandidate.swift`、`Shared/Domain/WorkflowSearchModels.swift`；`AFM/*`；`Library/Assets/*`、`Library/LibraryLayoutRouter.swift`、`Library/LibraryMeasurementDataStore.swift`；`Inbox/State/InboxArchiveApplyService.swift`、`Inbox/State/ApplyCoordinator.swift`、`App/State/AnalysisVault.swift`、`App/State/WorkbenchFeatureStore.swift`、`App/State/WorkbenchWorkflowKind.swift`；`Features/Workbench/AFMWorkspaceStore.swift`、`AHEWorkspaceStore*.swift`、`WorkbenchSaveCoordinating.swift`、`WorkflowWorkspaceRegistry.swift`；`Inbox/UI/InboxSelectionWorkbenchPanel.swift`；`config/workflow.json`、`config/import_filters.json`。
+代码（`Sources/SpinLabApp/`）：`Library/Assets/PPMSDATLoader.swift`、`ZurichLVMLoader.swift`、`RTPPMSDatParser.swift`、`XYRotationDATParser.swift`、`XYRotationLVMParser.swift`、`ThreeOmegaLVMParser.swift`、`IVLVMParser.swift`、`RSMTextLoader.swift`、`RSMDataParser.swift`、`AHEAxisDetector.swift`、`Ingest*SelectionsUseCase.swift`、`AnalyzeRTWorkflowUseCase.swift`、`SaveActiveChartToLibraryUseCase.swift`、`PersistChartArtifactUseCase.swift`、`PersistMeasurementDataUseCase.swift`、`SearchWorkflowMeasurementsUseCase.swift`；`Shared/Domain/Measurement/*`、`Domain/Sidecar/*`、`Shared/Domain/AnalysisPack.swift`、`Shared/Domain/SampleResultCandidate.swift`、`Shared/Domain/WorkflowSearchModels.swift`；`AFM/*`；`Library/Assets/*`、`Library/Logic/LibraryLayoutRouter.swift`、`Library/Storage/LibraryMeasurementDataStore.swift`；`Inbox/State/InboxArchiveApplyService.swift`、`Inbox/State/ApplyCoordinator.swift`、`App/State/AnalysisVault.swift`、`App/State/WorkbenchFeatureStore.swift`、`App/State/WorkbenchWorkflowKind.swift`；`Features/Workbench/AFMWorkspaceStore.swift`、`AHEWorkspaceStore*.swift`、`WorkbenchSaveCoordinating.swift`、`WorkflowWorkspaceRegistry.swift`；`Inbox/UI/InboxSelectionWorkbenchPanel.swift`；`config/workflow.json`、`config/import_filters.json`。

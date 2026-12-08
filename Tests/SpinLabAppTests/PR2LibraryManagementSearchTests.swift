@@ -309,7 +309,7 @@ struct PR2LibraryManagementSearchTests {
     @Test("Search routes to its own pages; Search page has no Drawer/Browser selection writes")
     func searchPageStructure() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let views = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Features/Library/LibrarySearchViews.swift"), encoding: .utf8)
+        let views = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Library/UI/LibrarySearchViews.swift"), encoding: .utf8)
         for forbidden in ["librarySelected", "libraryBrowserSelected", "selectExistingDrawer", "selectBrowserSample", "beginEditing", "libraryActiveSelectionSource"] {
             #expect(!views.contains(forbidden), "\(forbidden)")
         }

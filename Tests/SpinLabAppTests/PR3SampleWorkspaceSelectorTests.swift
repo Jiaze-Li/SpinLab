@@ -90,18 +90,18 @@ struct PR3SampleWorkspaceSelectorTests {
 
     @Test("Sample Workspace Primary hosts the plots grid and no management/search/publish controls; Detail no longer hosts it")
     func primaryOwnsPlotsDetailDoesNot() throws {
-        let primary = try source("Sources/SpinLabApp/Features/Library/LibrarySampleWorkspacePrimaryView.swift")
+        let primary = try source("Sources/SpinLabApp/Library/UI/LibrarySampleWorkspacePrimaryView.swift")
         for forbidden in ["LibrarySettingsSectionView", "RegistryWorkspaceSectionView", "publishWebLibrary", "syncLibraryBackup", "SearchWorkspaceSectionView"] {
             #expect(!primary.contains(forbidden), "\(forbidden) must not appear in the Sample Workspace page")
         }
-        let detail = try source("Sources/SpinLabApp/Features/Library/LibraryDetailView.swift")
+        let detail = try source("Sources/SpinLabApp/Library/UI/LibraryDetailView.swift")
         #expect(detail.contains("MeasurementDataSectionView("))
         #expect(detail.contains("LibraryMeasurementsDoneSection("))
     }
 
     @Test("Sample switching writes no selection directly; it uses the guarded transaction")
     func selectorUsesTransaction() throws {
-        let primary = try source("Sources/SpinLabApp/Features/Library/LibrarySampleWorkspacePrimaryView.swift")
+        let primary = try source("Sources/SpinLabApp/Library/UI/LibrarySampleWorkspacePrimaryView.swift")
         #expect(primary.contains("selectExistingDrawer("))
         #expect(!primary.contains("librarySelectedSampleId = "))
         #expect(!primary.contains("librarySelectedBatchId = "))

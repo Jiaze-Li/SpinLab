@@ -61,7 +61,7 @@ def scan_file(path):
 # UI directories scanned in the real repository, relative to Sources/SpinLabApp. Each region's
 # UI directory is scanned as a whole, so new UI files are covered automatically. Baseline keys are
 # paths relative to Sources/SpinLabApp.
-UI_SCOPE = ("Features/", "Inbox/UI/", "Rules/UI/", "Publish/")
+UI_SCOPE = ("Features/", "Inbox/UI/", "Library/UI/", "Rules/UI/", "Publish/")
 
 
 def scan(root, extra_files=(), scope=None):
@@ -102,8 +102,8 @@ def main():
     if os.path.abspath(args.root) == os.path.abspath(default_root):
         scope = UI_SCOPE
         extra_files.append((
-            "Library/LibraryResultService.swift",
-            os.path.join(repo, "Sources/SpinLabApp/Library/LibraryResultService.swift"),
+            "Library/Logic/LibraryResultService.swift",
+            os.path.join(repo, "Sources/SpinLabApp/Library/Logic/LibraryResultService.swift"),
         ))
         missing = [d for d in UI_SCOPE if not os.path.isdir(os.path.join(args.root, d))]
         if missing:
