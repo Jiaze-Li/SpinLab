@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T07:29:13.347Z",
+  "task": {
+    "id": "arch/b1-shared-rules-publish",
+    "branch": "arch/b1-shared-rules-publish",
+    "title": "arch/b1-shared-rules-publish",
+    "task": "Development branch: arch/b1-shared-rules-publish",
+    "started": "2026-12-08T15:27:26+08:00",
+    "status": "In progress",
+    "current": "Merge remote-tracking branch 'origin/main' into arch/b1-shared-rules-publish",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-08T15:27:58+08:00",
+        "text": "Move shared, rules and publish code into domain directories"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "f9140efd755b2f933e94d6ea4b99b73501631d0e",
+        "branch": "arch/b1-shared-rules-publish",
+        "timestamp": "2026-12-08T15:27:26+08:00",
+        "message": "Move shared, rules and publish code into domain directories"
+      },
+      {
+        "sha": "65c187f74f14309bd8105f36a9e4aaf3057286f3",
+        "branch": "arch/b1-shared-rules-publish",
+        "timestamp": "2026-12-08T15:27:58+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into arch/b1-shared-rules-publish"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
