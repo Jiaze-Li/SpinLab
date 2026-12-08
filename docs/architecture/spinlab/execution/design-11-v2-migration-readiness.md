@@ -1,6 +1,6 @@
 # 任务 11A 设计：旧 Library → Storage V2 迁移准备度与兼容性审计
 
-对应需求合同：[brief-11-v2-migration.md](brief-11-v2-migration.md)；共同语义：[SKELETON.md](SKELETON.md) K1–K13；前置：[design-10](design-10-storage-v2.md)、[design-5](design-5-afm-standard-assets.md)、[design-12](design-12-workbench-sample-results.md)。
+对应需求合同：[brief-11-v2-migration.md](brief-11-v2-migration.md)；共同语义：[SKELETON.md](SKELETON.md) K1–K13；前置：[design-10](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-10-storage-v2.md)、[design-5](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-5-afm-standard-assets.md)、[design-12](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/design-12-workbench-sample-results.md)。
 
 基线：main `03033959`（v6.12.0）+ 本分支 brief 提交。2026-11-28 收口修订：依据 Audit A/B 与 #247 评论中的用户决策，§0、§3.2、§4、§5、§6.5、§8 已改写为最终路线；其余章节为证据与细则。**本文只含设计与静态审计**：没有改 Swift，没有运行 App，本文自身没有读取真实 Library（真实库只读审计另见 Audit A，且无写入），没有任何迁移。除 Audit A（经授权的真实库只读检查，脱敏汇总见 audit-11-real-library-summary.md）外，所有“代码证据”均为静态读码（文件/符号），证据类型已逐项标明；凡未运行验证的都列在 §8。
 

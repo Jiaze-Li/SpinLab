@@ -36,7 +36,7 @@
 
 - Growth：桌面、手机 HTML、Excel 等来源通过共同的字段定义、类型、单位、归属与写入契约形成正式生长记录。具体 Growth 模型见 [Growth 数据契约](design-growth-data-contract.md)。阶段 A 已落地 Tag Dictionary、V2 `batch.json.growths` 存储与统一提交边界（`LibraryStore+Growth`）；阶段 B 已接入 Desktop/HTML 表单、Rules Book Growth Type、Registry 预填（V2 中 Registry 只预填 New Sample，不直接创建样品、不写 Growth）、手机待收（确认/放弃）及 Search/Compare/Workbench/Web 消费者；外部手机云端与 Web 的部署不在本交付范围，真实库迁移属阶段 C，尚未实现。
 - Measurement：原始 Source 不改写；独立标准化入口只负责忠实解析、结构及有依据的单位表达，未知保留未知。Workbench 和自动化消费标准 Dataset；平滑、背景扣除、拟合等属于独立分析步骤（K7、K12）。
-- Result：人工录入与 Workbench 输出遵守共同的指标含义、规范单位与确认写入契约。实验条件、拟合范围及分析配置可作参考或留在科研过程记录中，不强制成为 Result 身份、不自动生成新 Definition。一个 Sample 在一个 Definition 下仍只有一个人工确认的当前值（K8–K10）。物理量及模型不同必须区分，单位可在已知兼容时规范换算；代表性与可比性由人判断。后续标准指标的具体接入见 [brief-4 补充原则](brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。
+- Result：人工录入与 Workbench 输出遵守共同的指标含义、规范单位与确认写入契约。实验条件、拟合范围及分析配置可作参考或留在科研过程记录中，不强制成为 Result 身份、不自动生成新 Definition。一个 Sample 在一个 Definition 下仍只有一个人工确认的当前值（K8–K10）。物理量及模型不同必须区分，单位可在已知兼容时规范换算；代表性与可比性由人判断。后续标准指标的具体接入见 [brief-4 补充原则](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。
 - 同一科研事实只保留一份正式权威；Notebook、Workbench、Compare、Web、AI 等通过共同查询/投影消费，不各自定义或重复维护权威。来源适配、标准化、校验、正式写入及分析各自负责，共用真正可复用的底层能力，不要求不同业务使用相同存储形态。
 - 不确定的来源信息保留原文或明确未知，必要时请求人工确认；不编造数值、单位、物理量和归属。人工确认不能绕过身份、类型、单位兼容、数据安全与写入保护。
 
@@ -86,7 +86,7 @@ Library/
 └── _spinlab/library.sqlite            # Asset 登记、关系、位置与校验
 ```
 
-> V2 记录树放在新的顶层 `records/` 下，不复用 V1 已占用的 `batches/` 与 `samples/` 名字，避免已知路径冲突。**这不能保证旧版 App 安全**：旧版打开 Library 可能创建 `index/`、`batches/` 并重建索引。按用户的单人、所有电脑受控升级约定，**不支持旧版 SpinLab 对 V2 Library 降级写入**，任务 10 不建设旧版互操作/防写兼容层，也不以旧版写入 V2 为验收；必须保证当前新版继续正确读写既有 V1 Library，并对 V2 版式异常、重复正式记录与混合状态 fail-closed。详细路线见 [`brief-10`](brief-10-storage-v2.md)。
+> V2 记录树放在新的顶层 `records/` 下，不复用 V1 已占用的 `batches/` 与 `samples/` 名字，避免已知路径冲突。**这不能保证旧版 App 安全**：旧版打开 Library 可能创建 `index/`、`batches/` 并重建索引。按用户的单人、所有电脑受控升级约定，**不支持旧版 SpinLab 对 V2 Library 降级写入**，任务 10 不建设旧版互操作/防写兼容层，也不以旧版写入 V2 为验收；必须保证当前新版继续正确读写既有 V1 Library，并对 V2 版式异常、重复正式记录与混合状态 fail-closed。详细路线见 [`brief-10`](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-10-storage-v2.md)。
 
 - **科研组织不变**：UI 按 Batch → Sample 展示。Batch 仍是一次 PLD 生长的分组信息，`sample.json` 的 `batchId` 表示其归属；`records/` 下磁盘不再以 Batch 目录嵌套 Sample。保留 `batch.json` 不意味着引入新的独立 Batch 机器身份。
 - **权威只有一处**：一个 Sample 只有一个可写的正式 `sample.json`；Batch 下有哪些 Sample 由归属查询得出，不把 `batch.json.sampleKeys` 当成第二套独立权威。Growth Parameters 在 V2 的 `records/batches/<batchID>/batch.json` 持有唯一科研权威；同一生长数值不在 Sample 中独立维护。**已采用 Growth 契约的 Batch**（带 `growthSchemaVersion`）其权威是 `batch.json.growths`（顺序为生长先后的唯一依据），旧 Batch 级 `numericTags`/`numericDisplay` 对这类 Batch 关闭写入；`growths` 只能经共享提交边界修改，Batch 的其它写入保留该段及未知字段。尚未采用的 Batch 暂维持旧权威，直到阶段 C 迁移。任务 10 须盘点并改造 Registry 解析/同步、Sample 新建/编辑、展示/索引与 `numericTags` 读写点，保留 V1 兼容；任务 11 才准对真实旧库逐项校验冲突和迁移，不借目录切换擅自改数据。Result Definition Catalog/各 Sample Result Value 则各有唯一权威，任务 10/11 保留其身份、数值和未填写状态，不在 SQLite 复制当前值。

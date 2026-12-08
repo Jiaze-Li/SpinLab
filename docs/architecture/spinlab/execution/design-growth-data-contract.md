@@ -12,7 +12,7 @@
 
 根本问题不是 JSON 格式错误，而是输入、科研语义、存储、显示没有稳定分离。目标不是建立更复杂的兼容层，而是建立一套可长期使用的数据契约并完成一次性迁移。
 
-本设计是 [SKELETON 的统一数据治理原则](SKELETON.md#统一数据治理原则2026-11-30-用户确认) 在 Growth 业务上的具体落地；Measurement 已通过 Source → Dataset 的独立入库与标准化合同落实同一思想，Result 的后续增量接入遵循 [brief-4 补充原则](brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。不把三类业务合并为一个巨型写入模块，也不扩大本 PR 到 Result 重构。正式迁移仍只进行一次，保留已有 Result Definitions 与当前值。
+本设计是 [SKELETON 的统一数据治理原则](SKELETON.md#统一数据治理原则2026-11-30-用户确认) 在 Growth 业务上的具体落地；Measurement 已通过 Source → Dataset 的独立入库与标准化合同落实同一思想，Result 的后续增量接入遵循 [brief-4 补充原则](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。不把三类业务合并为一个巨型写入模块，也不扩大本 PR 到 Result 重构。正式迁移仍只进行一次，保留已有 Result Definitions 与当前值。
 
 ## 2. 产品决定与不变量
 
@@ -267,6 +267,8 @@ Library Detail、Search、Compare、Workbench 的生长参数搜索、Web Export
 | `.../execution/brief-8-phone-new-sample.md` / `design-8-phone-new-sample.md` | 保留桌面正式写入、幂等、待收；明确本次设计有意扩展旧 Task 8 的“不编辑已有样品”边界，增加手机 Add Layer/Edit 请求能力（C11）及过期检查。 |
 | `.../execution/design-11-v2-migration-readiness.md` §3–§7 / WP8、WP9 | 将 Growth 清洗、参与关系、默认来源、歧义对账、旧 pending、消费者适配列为正式迁移前置条件。保留真实迁移独立授权。 |
 | [G0 identity contract v1.4](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/library/contracts/spinlab-g0-identity-association-v1.4.md)（已移出工作区） | 作为历史候审/身份保护参考，不直接改写冻结历史。明确继续保留 UID、明确创建意图、保守对账及旧引用保护；不借新增 Growth 重启整个身份重构。 |
+
+注：表中 brief/design-8、brief/design-10 已移出工作区（PR #311），对应约束以 `SKELETON.md` 和本稿为准。
 
 **过渡规则：** 在对应实施 PR 合并前，上述现有文档仍为现行权威，本稿只是候审设计；每个实施 PR 必须在同一 PR 改写其涉及的行（含 design-11 P4/P5 “未知 JSON 字段字节保留”与 Growth 写入的关系）。实际任务板及最新未合并 PR 在执行前重新核对，不依据本稿推断其状态。以当前权威文档和已确认任务计划为准，更新既有文档而非长期再维护一份并行总架构。
 
