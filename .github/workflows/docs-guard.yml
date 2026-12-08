@@ -24,5 +24,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # An architecture checkup issue open longer than its deadline fails every PR (issue #346).
+      - name: Architecture checkup not overdue
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/architecture_checkup.py --check-overdue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
       - name: Test docs guard
         run: python3 -m unittest scripts/tests/test_check_docs.py

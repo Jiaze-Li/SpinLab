@@ -31,7 +31,7 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 | 3c | Planned #340 | Done when Swift files over the size threshold may only shrink, checked in CI |
 | 3d | Planned #341 | Done when a new area or workflow must be its own SwiftPM module, checked by the Architecture check (starts once #324 closes) |
 | 4a | Enforced | `scripts/check_ui_rules.sh` (spacing tokens, text roles, sheet sizing; the baseline only shrinks) |
-| 4b | Enforced | `ControlsSurfaceLayoutTests` (no overlap and minimum size in the Workbench controls panel; run by Controls Contract Guard when Workbench controls change) |
+| 4b | Enforced | `ControlsSurfaceLayoutTests` (no overlap and minimum size in the Workbench controls panel; Controls Contract Guard runs it after merging into main and daily, not on pull requests) |
 | 4c | Planned #342 | Done when the overlap and minimum-size checks cover the other main screens and run in CI |
 | 5 | Checkup | The checkup looks for silent fallbacks, swallowed errors and guessed values |
 | 6a | Planned #343 | Done when unused-code detection with a shrink-only baseline runs in CI |
