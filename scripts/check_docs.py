@@ -131,7 +131,9 @@ def check_file(root: Path, rel: str, files: list[str]) -> list[str]:
             if not path:
                 continue
             resolved = (root / path.lstrip("/")) if path.startswith("/") else (base / path)
-            if not resolved.exists():
+            if not resolved.resolve().is_relative_to(root):
+                problems.append(f"{rel}:{lineno}: link leaves the repository: {target}")
+            elif not resolved.exists():
                 problems.append(f"{rel}:{lineno}: broken link: {target}")
         for token in BACKTICK.findall(line):
             token = token.strip().split("#", 1)[0].split(":", 1)[0].rstrip(".,;")
@@ -147,6 +149,7 @@ def check_file(root: Path, rel: str, files: list[str]) -> list[str]:
 
 
 def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED) -> list[str]:
+    root = root.resolve()
     files = tracked(root)
     problems = []
     for rel in tracked(root, "*.md"):

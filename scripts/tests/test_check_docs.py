@@ -51,6 +51,10 @@ class CheckDocsTests(unittest.TestCase):
     def test_broken_link_fails(self):
         self.assertFailsWith({"docs/README.md": "[x](missing.md)\n"}, "broken link: missing.md")
 
+    def test_link_outside_repository_fails(self):
+        self.assertFailsWith({"README.md": "[web](../Sibling/app.js)\n"},
+                             "link leaves the repository: ../Sibling/app.js")
+
     def test_missing_full_path_fails(self):
         self.assertFailsWith({"docs/README.md": "`Sources/SpinLabApp/Gone.swift`\n"},
                              "missing path: Sources/SpinLabApp/Gone.swift")

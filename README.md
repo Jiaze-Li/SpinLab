@@ -47,7 +47,7 @@ The Web Library is maintained across two repositories:
 ### Where to edit Web Library UI
 
 - Correct: edit [`Resources/WebLibraryTemplate/`](Resources/WebLibraryTemplate)
-- Wrong: edit [`../SpinLab-Web-Library/public/app.js`](../SpinLab-Web-Library/public/app.js) directly
+- Wrong: edit `../SpinLab-Web-Library/public/app.js` (the published copy) directly
 - Publish: run [`./scripts/publish_web_library.sh`](scripts/publish_web_library.sh)
 - Reference: [`docs/web_library.md`](docs/web_library.md)
 
