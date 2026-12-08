@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T07:14:48.016Z",
+  "task": {
+    "id": "chore/roadmap-guard",
+    "branch": "chore/roadmap-guard",
+    "title": "chore/roadmap-guard",
+    "task": "Development branch: chore/roadmap-guard",
+    "started": "2026-12-08T15:14:36+08:00",
+    "status": "In progress",
+    "current": "Flag open issues missing from the roadmap automatically",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5f48c62ccc747522203cef733b1786c6e4fd5a45",
+        "branch": "chore/roadmap-guard",
+        "timestamp": "2026-12-08T15:14:36+08:00",
+        "message": "Flag open issues missing from the roadmap automatically"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
