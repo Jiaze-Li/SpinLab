@@ -28,7 +28,7 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 | 2 | Checkup | The checkup looks for facts stored in more than one place |
 | 3a | Enforced | `scripts/check_architecture.py` (dependencies between areas point downwards; the reverse-dependency baseline only shrinks) |
 | 3b | Planned #339 | Done when skipped or reversed layers inside an area (UI → State → Logic → Storage) fail the Architecture check |
-| 3c | Planned #340 | Done when Swift files over the size threshold may only shrink, checked in CI |
+| 3c | Enforced | `scripts/check_file_size.py` (Swift files and types — main file plus Type+Xxx extension files — over 800 lines may only shrink; the baseline only shrinks) |
 | 3d | Planned #341 | Done when a new area or workflow must be its own SwiftPM module, checked by the Architecture check (starts once #324 closes) |
 | 4a | Enforced | `scripts/check_ui_rules.sh` (spacing tokens, text roles, sheet sizing; the baseline only shrinks) |
 | 4b | Enforced | `ControlsSurfaceLayoutTests` (no overlap and minimum size in the Workbench controls panel; Controls Contract Guard runs it after merging into main and daily, not on pull requests) |
