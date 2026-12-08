@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T09:08:53.770Z",
+  "updatedAt": "2026-12-08T09:09:11.844Z",
   "task": {
     "id": "arch/b4-workbench",
     "branch": "arch/b4-workbench",
@@ -19,7 +19,14 @@
         "message": "Move Workbench code into the Workbench domain directory (B4)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 333,
+      "state": "open",
+      "title": "Move Workbench code into the Workbench domain directory (B4)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/333",
+      "merged": false,
+      "updatedAt": "2026-12-08T09:08:46Z"
+    },
     "completed": null,
     "outcome": null
   }
