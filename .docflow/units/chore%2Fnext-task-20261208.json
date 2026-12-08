@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T01:57:59.884Z",
+  "updatedAt": "2026-12-08T02:15:31.342Z",
   "task": {
     "id": "chore/next-task-20261208",
     "branch": "chore/next-task-20261208",
@@ -8,15 +8,26 @@
     "task": "Development branch: chore/next-task-20261208",
     "started": "2026-12-08T09:57:44+08:00",
     "status": "In progress",
-    "current": "Open blank draft PR for the next task",
+    "current": "Remove completed task briefs, audits and superseded designs from docs",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-08T10:15:16+08:00",
+        "text": "Open blank draft PR for the next task"
+      }
+    ],
     "commits": [
       {
         "sha": "eb3bf57e5925cbc64d9e7ea1ffec4e46512279f3",
         "branch": "chore/next-task-20261208",
         "timestamp": "2026-12-08T09:57:44+08:00",
         "message": "Open blank draft PR for the next task"
+      },
+      {
+        "sha": "31796ba46ef8a52d927070142037f8efc1cc3633",
+        "branch": "chore/next-task-20261208",
+        "timestamp": "2026-12-08T10:15:16+08:00",
+        "message": "Remove completed task briefs, audits and superseded designs from docs"
       }
     ],
     "pr": {
