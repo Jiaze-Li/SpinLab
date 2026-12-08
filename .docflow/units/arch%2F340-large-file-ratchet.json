@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T15:22:49.167Z",
+  "updatedAt": "2026-12-08T16:06:59.698Z",
   "task": {
     "id": "arch/340-large-file-ratchet",
     "branch": "arch/340-large-file-ratchet",
     "title": "arch/340-large-file-ratchet",
     "task": "Development branch: arch/340-large-file-ratchet",
     "started": "2026-12-08T22:33:09+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Let a large file move to another folder without failing the size check",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 355,
-      "state": "open",
+      "state": "closed",
       "title": "Large files and large types may only shrink (#340)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/355",
-      "merged": false,
-      "updatedAt": "2026-12-08T15:22:34Z"
+      "merged": true,
+      "mergedAt": "2026-12-08T16:06:39Z",
+      "closedAt": "2026-12-08T16:06:39Z",
+      "updatedAt": "2026-12-08T16:06:39Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-08T16:06:39Z",
+    "outcome": "Merged"
   }
 }
