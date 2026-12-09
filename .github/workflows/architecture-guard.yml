@@ -120,6 +120,28 @@ jobs:
           fi
           python3 -I "$guard" --root . "${args[@]}"
 
+      # Library area rule L1: Library read/write failures are reported, not swallowed. Same
+      # pattern: pull requests run main's copy of the check against main's baseline; only the pull
+      # request that introduces the check runs its own copy without --base-baseline.
+      - name: Test the Library failure-reporting guard
+        run: python3 -m unittest scripts/tests/test_check_library_failures_reported.py
+
+      - name: Library failures are reported
+        run: |
+          set -euo pipefail
+          guard=scripts/check_library_failures_reported.py
+          args=()
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if git cat-file -e origin/main:scripts/check_library_failures_reported.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_library_failures_reported.py"
+              git show origin/main:scripts/check_library_failures_reported.py > "$guard"
+            fi
+            if git show origin/main:scripts/library_failures_reported_baseline.json > "$RUNNER_TEMP/library_failures_reported_base.json" 2>/dev/null; then
+              args=(--base-baseline "$RUNNER_TEMP/library_failures_reported_base.json")
+            fi
+          fi
+          python3 -I "$guard" --root . "${args[@]}"
+
       # GET repos/{repo}/rules/branches/main (rules that apply to a branch) needs only read access,
       # so `contents: read` suffices; it is not the admin-only rulesets endpoint. Run 48059625854
       # printed "ENFORCED: 'Architecture'" with this token. Unreadable rules exit 2 and fail the job.

@@ -14,6 +14,16 @@
 | `SIDECAR_AND_CONDITIONS.md` | Contract | Sidecar reading/display in Library, conditions/tags, Inbox/Workbench shared boundary |
 | `ARTIFACTS_AND_PREVIEWS.md` | Artifacts | `_spinlab` chart/metric artifacts, preview, path resolver, Workbench write boundary |
 
+## Area Rules
+
+Area rules add to the seven architecture rules in [`../INDEX.md`](../INDEX.md); statuses are verified the same way.
+
+- **L1. Library read and write failures are reported.** A failed read or write of Library data is thrown, logged through `AppLogger`/`LibraryLogger`, or handed on so the UI can show it; it is never turned into `false`, `nil` or an empty value, or only printed to stderr. (Rule 5 in Library; checkups #345 and #366 found the same problem twice.)
+
+| ID | Status | How it is kept |
+|---|---|---|
+| L1 | Enforced | `scripts/check_library_failures_reported.py` (silent catch blocks and try? on file or JSON operations in the Library area; the baseline only shrinks, cleared by #375) |
+
 ## Reading Order
 
 1. **BROWSE_AND_SELECTION.md** — how Library presents and navigates archived measurements
