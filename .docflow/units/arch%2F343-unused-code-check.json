@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T06:27:43.811Z",
+  "updatedAt": "2026-12-09T06:39:44.072Z",
   "task": {
     "id": "arch/343-unused-code-check",
     "branch": "arch/343-unused-code-check",
@@ -8,7 +8,7 @@
     "task": "Development branch: arch/343-unused-code-check",
     "started": "2026-12-09T11:32:08+08:00",
     "status": "In progress",
-    "current": "Restore the Controls Contract deny list and fail closed when it is missing",
+    "current": "Verify that each unused-code allowlist entry is still read by its script",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-09T14:21:33+08:00",
         "text": "Record the unused-code baseline as CI's Xcode reports it"
+      },
+      {
+        "at": "2026-12-09T14:36:32+08:00",
+        "text": "Restore the Controls Contract deny list and fail closed when it is missing"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "arch/343-unused-code-check",
         "timestamp": "2026-12-09T14:21:33+08:00",
         "message": "Restore the Controls Contract deny list and fail closed when it is missing"
+      },
+      {
+        "sha": "30b4992893b3414dfe2698bf6c24b713c86c676c",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T14:36:32+08:00",
+        "message": "Verify that each unused-code allowlist entry is still read by its script"
       }
     ],
     "pr": {
