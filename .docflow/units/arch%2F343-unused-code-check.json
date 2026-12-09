@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T05:43:51.898Z",
+  "updatedAt": "2026-12-09T05:57:11.700Z",
   "task": {
     "id": "arch/343-unused-code-check",
     "branch": "arch/343-unused-code-check",
@@ -8,7 +8,7 @@
     "task": "Development branch: arch/343-unused-code-check",
     "started": "2026-12-09T11:32:08+08:00",
     "status": "In progress",
-    "current": "Report the unused-code baseline in each architecture checkup",
+    "current": "Key private unused declarations by file name and delete the unused RegexField",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-09T13:40:35+08:00",
         "text": "Fail CI on new unused code and delete 102 unused declarations"
+      },
+      {
+        "at": "2026-12-09T13:52:08+08:00",
+        "text": "Report the unused-code baseline in each architecture checkup"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "arch/343-unused-code-check",
         "timestamp": "2026-12-09T13:40:35+08:00",
         "message": "Report the unused-code baseline in each architecture checkup"
+      },
+      {
+        "sha": "c595671e565dd134b7e627d05b17d70ba3af4b1c",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T13:52:08+08:00",
+        "message": "Key private unused declarations by file name and delete the unused RegexField"
       }
     ],
     "pr": {
