@@ -39,13 +39,6 @@ import Foundation
         libraryRootVerificationMessage = "Recovery cancelled. The damaged index was not changed."
     }
 
-    func backfillLibraryMeasurementSidecars() {
-        assertFacadeConfigured()
-        guard let outcome = backfillSidecarsForCurrentRoot() else { return }
-        libraryRootVerificationMessage = outcome.summaryMessage
-        libraryRootVerificationPath = outcome.rootPath
-    }
-
     func deleteExistingDrawer(batchId: String) {
         assertFacadeConfigured()
         guard let mutationService else { return }
@@ -130,14 +123,6 @@ import Foundation
         guard let mutationService else { return }
         if let context = refreshLibraryIncremental(mutationService: mutationService) {
             onCommitLibraryMutation?(context.rootURL, context.previewIndex)
-        }
-    }
-
-    func confirmLibraryNumericRefreshChanges() {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if confirmLibraryNumericRefreshChanges(mutationService: mutationService) {
-            onLoadExistingDrawers?()
         }
     }
 

@@ -432,13 +432,6 @@ struct LibraryDetailView: View {
         }
     }
 
-    var substrateTagsBinding: Binding<String> {
-        Binding(
-            get: { lib.librarySampleEditDraft?.substrateTagsText ?? "" },
-            set: { appState.library.updateLibrarySampleEditSubstrateTags($0) }
-        )
-    }
-
     func numericValueBinding(for key: String) -> Binding<String> {
         Binding(
             get: {

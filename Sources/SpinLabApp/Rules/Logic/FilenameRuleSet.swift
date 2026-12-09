@@ -293,12 +293,6 @@ struct FilenameRuleSet: Decodable {
         collectMatchedRules(from: compiled.measurementTagRules, tokens: tokens).map(\.value)
     }
 
-    func measurementTagsWithSources(from tokens: [String]) -> [(value: String, ruleRef: String)] {
-        collectMatchedRules(from: compiled.measurementTagRules, tokens: tokens).map {
-            ($0.value, RuleRef.measurementTagRule(index: $0.ruleIndex))
-        }
-    }
-
     func substrateTags(from tokens: [String]) -> [String] {
         var result: [String] = []
         for entry in compiled.substrateMaterialEntries
@@ -403,14 +397,6 @@ struct FilenameRuleSet: Decodable {
 
     func normalizeChannel(_ token: String) -> String? {
         compiled.channelAliases[token.lowercased()]
-    }
-
-    func normalizeChannelWithSource(_ token: String) -> (value: String, ruleRef: String)? {
-        let key = token.lowercased()
-        guard let value = compiled.channelAliases[key] else {
-            return nil
-        }
-        return (value, RuleRef.channelAlias(normalizedKey: key))
     }
 
     // MARK: - Normalization (shared for substrate matching and FileRoutingSemanticRules)

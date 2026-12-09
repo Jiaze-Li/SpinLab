@@ -22,8 +22,6 @@ struct RegexField: View {
         }
     }
 
-    var currentError: String? { compileErrorMessage }
-
     private func validate() {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

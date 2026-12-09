@@ -65,36 +65,6 @@ import SpinLabCore
         }
     }
 
-    func confirmLibraryNumericRefreshChanges(
-        mutationService: LibraryMutationService
-    ) -> Bool {
-        libraryDrawerError = nil
-        libraryDrawerMessage = nil
-
-        switch mutationService.confirmNumericRefreshChanges(
-            review: libraryRefreshReview,
-            preview: libraryPreview,
-            rootPath: librarySettings.rootPath,
-            settings: librarySettings,
-            libraryStore: libraryStore
-        ) {
-        case let .failure(message):
-            if message == "No numeric changes pending confirmation." {
-                libraryDrawerMessage = message
-            } else {
-                libraryDrawerError = message
-            }
-            return false
-        case let .success(updatedReview, appliedCount, lastRefreshAt):
-            librarySettings.lastRefreshAt = lastRefreshAt
-            librarySettingsStore.save(librarySettings)
-            libraryRefreshReview = updatedReview
-            libraryDrawerMessage = "Confirmed and applied \(appliedCount) numeric changes."
-            refreshSyncChangeIndicators(using: mutationService)
-            return true
-        }
-    }
-
     func createDrawersFromPreview(
         mutationService: LibraryMutationService
     ) -> MutationCommitContext? {
@@ -360,36 +330,6 @@ import SpinLabCore
         libraryPreviewWarnings = snapshot.warnings
         refreshActionablePreviewGroups()
         libraryLogger.write(snapshot.warnings)
-    }
-
-    func loadLibraryPreview(
-        resolvedRegistryPath: String?,
-        dataActor: any SpinLabDataActing,
-        refreshActionablePreviewGroups: @escaping () -> Void,
-        onFailure: @escaping (AppError) -> Void
-    ) {
-        guard let registryPath = resolvedRegistryPath else {
-            libraryPreviewMessage = "No registry available. Load it from Library first."
-            return
-        }
-
-        let settings = librarySettings
-        Task {
-            do {
-                let snapshot = try await dataActor.parseLibraryPreview(registryPath: registryPath, settings: settings)
-                await MainActor.run {
-                    self.applyLoadedLibraryPreview(snapshot, refreshActionablePreviewGroups: refreshActionablePreviewGroups)
-                }
-            } catch {
-                await MainActor.run {
-                    let appError = AppError.from(error, fallback: "Failed to load registry preview.")
-                    self.libraryPreview = nil
-                    self.libraryPreviewWarnings = []
-                    self.libraryPreviewMessage = appError.localizedDescription
-                    onFailure(appError)
-                }
-            }
-        }
     }
 
     func syncLibraryFromRegistry(

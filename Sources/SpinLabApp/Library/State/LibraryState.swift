@@ -36,18 +36,4 @@ final class LibraryState {
     var sampleEditBaseSample: LibrarySample?
     var sampleEditOriginalDraft: LibrarySampleEditDraft?
     var pendingNavigation: LibraryPendingNavigation?
-
-    /// Selection-level view of the pending record (kept for existing callers).
-    var pendingSelectionChange: LibraryPendingSelectionChange? {
-        get { pendingNavigation?.selection }
-        set {
-            if let newValue {
-                pendingNavigation = LibraryPendingNavigation(selection: newValue, target: pendingNavigation?.target)
-            } else if pendingNavigation?.target == nil {
-                pendingNavigation = nil
-            } else {
-                pendingNavigation?.selection = nil
-            }
-        }
-    }
 }

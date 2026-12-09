@@ -19,10 +19,8 @@ enum WorkbenchUIStyle {
     static let confidenceBadgeForeground: Color = .accentColor
     static let confidenceBadgeBackground: Color = Color.accentColor.opacity(0.12)
 
-    static let chipBackground: Color = Color.secondary.opacity(0.12)
     static let chipCornerRadius: CGFloat = 4
     static let chipHorizontalPadding: CGFloat = AppSpacing.xs
     static let chipVerticalPadding: CGFloat = AppSpacing.xxs
-    static let controlRowSpacing: CGFloat = AppSpacing.xs
     static let controlInlineSpacing: CGFloat = AppSpacing.xs
 }

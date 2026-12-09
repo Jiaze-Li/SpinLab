@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Unused-code guard (docs/architecture/INDEX.md rule 6a): code nobody uses is deleted.
+
+What it finds: types, functions, initialisers, properties and enum cases in the product sources
+(``Sources/``) that no product code uses. The scan is Periphery (https://github.com/peripheryapp/
+periphery), which reads the compiler's index of the product targets. Test targets are not
+indexed, so code that only tests call counts as unused as well: product code does not need it.
+A property that is set but never read is reported too. Code under ``Tests/`` is not checked.
+
+What it does not report, because the code is used from outside the source: conformances to
+system protocols (``NSWindowDelegate`` methods, SwiftUI ``body``, ``Codable`` members and
+coding keys), ``@main`` entry points, implementations of protocol requirements that are used,
+``@objc`` members reached through selectors, and SwiftUI previews. Unused function parameters
+and unused imports are left to the compiler. A file is not reported as such; when everything in
+it is unused, each declaration is.
+
+What it cannot see: code reached only by name at run time (``NSClassFromString``, key paths
+built from strings) would be reported although it is used; there is none in SpinLab today. A
+declaration that only unused code uses is reported together with that code, so delete them
+together.
+
+Every current finding is recorded in scripts/unused_code_baseline.json (declaration -> count),
+which only shrinks: no new declaration may appear, a count may not grow, and a stale entry must
+be tightened with ``--update-baseline`` (which writes a missing baseline from scratch, for
+the first run only). ``--base-baseline`` is the baseline on the target
+branch; no entry may be new or higher than there. Entries are keyed by the compiler's symbol
+name (USR), so moving a file does not change them.
+
+Without ``--results`` the script builds the product targets with an index store
+(``swift build --build-system native``; the default build system writes no index store) into
+``.build/unused-code`` and runs ``periphery scan``. It needs macOS, Xcode and Periphery
+(``PERIPHERY`` or ``periphery`` on ``PATH``); CI installs the pinned release.
+
+Usage: check_unused_code.py [--root DIR] [--results PERIPHERY_JSON] [--baseline FILE]
+                            [--base-baseline FILE] [--update-baseline]
+Exit 0 = ok, 1 = violations, 2 = tool error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASELINE = "scripts/unused_code_baseline.json"
+SCRATCH = ".build/unused-code"
+
+HOW_TO_FIX = ("Delete it (and whatever only it used). If it has a real use, call it from product "
+              "code; code that only tests call is unused too. Never add it to the baseline; see "
+              "docs/architecture/INDEX.md rule 6a.")
+
+# Periphery options: the single place that says what counts as used.
+PERIPHERY_OPTIONS = [
+    "--exclude-tests",                      # test-only use does not count as use
+    "--retain-codable-properties",          # Codable members belong to the data format
+    "--retain-swift-ui-previews",           # previews are used by Xcode
+    "--retain-unused-protocol-func-params",
+    "--disable-unused-import-analysis",     # imports and parameters are not code to delete
+    "--disable-redundant-public-analysis",  # access levels are not unused code
+    "--disable-update-check",
+    "--relative-results",
+    "--format", "json",
+    "--quiet",
+]
+
+SKIPPED_KINDS = {"var.parameter", "module"}
+
+KIND_NAMES = {
+    "class": "class", "struct": "struct", "enum": "enum", "protocol": "protocol",
+    "typealias": "typealias", "associatedtype": "associated type", "enumelement": "enum case",
+    "function.constructor": "initialiser", "function.free": "function",
+    "function.method.instance": "method", "function.method.static": "static method",
+    "function.method.class": "class method", "function.operator": "operator",
+    "function.subscript": "subscript", "var.instance": "property", "var.static": "static property",
+    "var.class": "class property", "var.global": "global variable",
+}
+
+
+@dataclass(frozen=True)
+class Finding:
+    key: str
+    location: str
+    description: str
+
+
+def describe(item: dict) -> str:
+    kind = KIND_NAMES.get(item["kind"], item["kind"])
+    if "assignOnlyProperty" in item.get("hints", []):
+        kind += " (set but never read)"
+    return f"{kind} {item['name']}"
+
+
+def findings_from(items: list[dict]) -> list[Finding]:
+    found = []
+    for item in items:
+        if item.get("kind") in SKIPPED_KINDS:
+            continue
+        location = item.get("location", "")
+        if not location.startswith("Sources/"):
+            continue
+        usr = (item.get("ids") or [""])[0]
+        if not usr:
+            raise ValueError(f"periphery result without a symbol id: {item}")
+        description = describe(item)
+        found.append(Finding(f"{description} @ {usr}", location, description))
+    return sorted(found, key=lambda f: (f.location, f.key))
+
+
+def counts(found: list[Finding]) -> dict[str, int]:
+    result: dict[str, int] = {}
+    for finding in found:
+        result[finding.key] = result.get(finding.key, 0) + 1
+    return dict(sorted(result.items()))
+
+
+def check(found: list[Finding], baseline: dict[str, int]) -> list[str]:
+    problems = []
+    current = counts(found)
+    for key, count in current.items():
+        recorded = baseline.get(key, 0)
+        if count > recorded:
+            where = ", ".join(f.location for f in found if f.key == key)
+            description = next(f.description for f in found if f.key == key)
+            problems.append(f"{where}: unused {description}. " + HOW_TO_FIX)
+    for key, recorded in baseline.items():
+        if current.get(key, 0) < recorded:
+            problems.append(f"`{key}` is no longer unused (deleted or now used); tighten the "
+                            f"baseline with `python3 scripts/check_unused_code.py "
+                            f"--update-baseline`.")
+    return problems
+
+
+def check_not_raised(baseline: dict[str, int], base: dict[str, int]) -> list[str]:
+    """The baseline may not gain entries or raise one relative to the target branch."""
+    problems = []
+    for key, value in baseline.items():
+        if key not in base:
+            problems.append(f"baseline: new entry `{key}`; the baseline only shrinks. " + HOW_TO_FIX)
+        elif value > base[key]:
+            problems.append(f"baseline: entry `{key}` raised from {base[key]} to {value}; the "
+                            f"baseline only shrinks.")
+    return problems
+
+
+def load(path: Path) -> dict[str, int]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not all(isinstance(v, int) for v in data.values()):
+        raise ValueError(f"{path}: expected a JSON object of declaration -> count")
+    return data
+
+
+def periphery_binary() -> str:
+    binary = os.environ.get("PERIPHERY") or shutil.which("periphery")
+    if not binary:
+        raise ValueError("periphery not found; install it (`brew install periphery`) or set "
+                         "PERIPHERY to its path")
+    return binary
+
+
+def scan(root: Path) -> list[dict]:
+    """Build the product targets with an index store and run Periphery on it."""
+    binary = periphery_binary()
+    scratch = root / SCRATCH
+    build = ["swift", "build", "--build-system", "native", "--scratch-path", str(scratch),
+             "--enable-index-store"]
+    result = subprocess.run(build, cwd=root, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise ValueError("swift build failed:\n" + (result.stdout + result.stderr)[-4000:])
+    store = scratch / "debug" / "index" / "store"
+    if not store.is_dir():
+        raise ValueError(f"{store}: no index store after the build")
+    command = [binary, "scan", "--project-root", str(root), "--index-store-path", str(store),
+               *PERIPHERY_OPTIONS]
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise ValueError("periphery scan failed:\n" + (result.stdout + result.stderr)[-4000:])
+    return json.loads(result.stdout or "[]")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--results", type=Path, help="Periphery JSON results instead of a scan")
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--base-baseline", type=Path)
+    parser.add_argument("--update-baseline", action="store_true")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    baseline_path = args.baseline or root / BASELINE
+    try:
+        baseline = load(baseline_path) if baseline_path.exists() else {}
+        base = load(args.base_baseline) if args.base_baseline else None
+        if args.results:
+            items = json.loads(args.results.read_text(encoding="utf-8"))
+        else:
+            items = scan(root)
+        if not isinstance(items, list):
+            raise ValueError("periphery results: expected a JSON list")
+        found = findings_from(items)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"check_unused_code: {error}", file=sys.stderr)
+        return 2
+
+    current = counts(found)
+    if args.update_baseline:
+        grown = [p for p in check(found, baseline) if "tighten the baseline" not in p]
+        if grown and baseline_path.exists():
+            print("Refusing to update the baseline; it may only shrink:")
+            print("\n".join(f"  - {p}" for p in grown))
+            return 1
+        baseline_path.write_text(json.dumps(current, indent=2, ensure_ascii=False) + "\n",
+                                 encoding="utf-8")
+        print(f"Wrote {baseline_path}: {sum(current.values())} recorded unused declarations.")
+        return 0
+
+    problems = check(found, baseline)
+    if base is not None:
+        problems += check_not_raised(baseline, base)
+    if problems:
+        print("Unused-code check failed (rule 6a, docs/architecture/INDEX.md):")
+        print("\n".join(f"  - {p}" for p in problems))
+        return 1
+    print(f"Unused-code check: OK ({sum(current.values())} recorded unused declarations in the "
+          f"baseline, none new).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

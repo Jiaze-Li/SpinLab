@@ -1,24 +1,24 @@
 {
   "files": {
     "Sources/SpinLabApp/Library/Registry/RegistryGrowthImportPlanner.swift": 892,
-    "Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift": 841,
-    "Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift": 929,
-    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 966,
-    "Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": 1027
+    "Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift": 827,
+    "Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift": 826,
+    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 956,
+    "Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": 1014
   },
   "types": {
-    "AFMWorkspaceStore": 929,
-    "AHEWorkspaceStore": 1130,
-    "FilenameRuleSet": 841,
-    "LibraryAssetService": 4687,
-    "LibraryFeatureStore": 2564,
-    "LibraryStore": 2529,
+    "AFMWorkspaceStore": 926,
+    "AHEWorkspaceStore": 1120,
+    "FilenameRuleSet": 827,
+    "LibraryAssetService": 4676,
+    "LibraryFeatureStore": 2473,
+    "LibraryStore": 2471,
     "NativeSampleCreationService": 813,
     "RegistryGrowthImportPlanner": 892,
     "RulesBootstrapper": 1303,
-    "SpinLabAppState": 3470,
-    "TabRenderManager": 808,
-    "ThreeOmegaWorkspaceStore": 3174,
-    "WorkbenchFeatureStore": 929
+    "SpinLabAppState": 3339,
+    "TabRenderManager": 804,
+    "ThreeOmegaWorkspaceStore": 3143,
+    "WorkbenchFeatureStore": 826
   }
 }

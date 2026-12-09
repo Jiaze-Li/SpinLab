@@ -7,12 +7,6 @@ struct WorkbenchRouteResolution {
 }
 
 struct AppCoordinator {
-    func routeToWorkbenchForPendingSelection(hasPendingSelection: Bool) -> AppArea? {
-        guard hasPendingSelection else {
-            return nil
-        }
-        return .workbench
-    }
 
     func routeToWorkbenchForArchivedRecord(
         recordID: UUID,

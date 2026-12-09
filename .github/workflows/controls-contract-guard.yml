@@ -86,6 +86,51 @@ jobs:
         if: steps.changes.outputs.needs_build == 'true'
         run: ./scripts/check_controls_contract.sh
 
+      # Rule 6a (issue #343): unused code may only shrink. It runs in this job because it needs a
+      # macOS build and this job already has Xcode and the build cache; the scan itself builds the
+      # product targets once more with an index store (about a minute) and takes seconds.
+      # Periphery is pinned (version and checksum) so a new release cannot change the result.
+      - name: Install Periphery
+        if: steps.changes.outputs.needs_build == 'true'
+        run: |
+          set -euo pipefail
+          version=3.8.0
+          sha=07d4e286e31dd79164df39097e0b59f533c94badbe18158464a455ea88a166d7
+          dir="$RUNNER_TEMP/periphery"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/periphery.zip" \
+            "https://github.com/peripheryapp/periphery/releases/download/$version/periphery-$version.zip"
+          echo "$sha  $dir/periphery.zip" | shasum -a 256 -c -
+          unzip -q "$dir/periphery.zip" -d "$dir"
+          echo "PERIPHERY=$dir/periphery" >> "$GITHUB_ENV"
+
+      - name: Test the unused-code guard
+        if: steps.changes.outputs.needs_build == 'true'
+        env:
+          REQUIRE_PERIPHERY: '1'
+        run: python3 -m unittest scripts/tests/test_check_unused_code.py
+
+      # Same pattern as the Architecture guards: pull requests run main's copy of the check against
+      # main's baseline. Only the pull request that introduces the check runs its own copy without
+      # --base-baseline; once merged, every later pull request is held to main's.
+      - name: Unused code only shrinks
+        if: steps.changes.outputs.needs_build == 'true'
+        run: |
+          set -euo pipefail
+          guard=scripts/check_unused_code.py
+          args=()
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin main
+            if git cat-file -e origin/main:scripts/check_unused_code.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_unused_code.py"
+              git show origin/main:scripts/check_unused_code.py > "$guard"
+            fi
+            if git show origin/main:scripts/unused_code_baseline.json > "$RUNNER_TEMP/unused_code_base.json" 2>/dev/null; then
+              args=(--base-baseline "$RUNNER_TEMP/unused_code_base.json")
+            fi
+          fi
+          python3 -I "$guard" --root . ${args[@]+"${args[@]}"}
+
       # Pull requests leave out the two real-layout suites (ControlsSurfaceLayoutTests and
       # ControlsSurfaceWorkflowTests). Pushes to main, the daily run and manual runs include
       # them, as does the full `swift test`. Any event other than pull_request runs everything.

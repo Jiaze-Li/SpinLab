@@ -92,11 +92,6 @@ final class InteractionMemoryStore {
         scheduleSaveIfReady(source: source)
     }
 
-    func mutateSnapshot(source: String, _ mutate: (inout SpinLabInteractionSnapshot) -> Void) {
-        mutate(&snapshot)
-        scheduleSaveIfReady(source: source)
-    }
-
     private func scheduleSaveIfReady(source: String) {
         guard isReady, !isRestoring else {
             if WorkbenchPerformanceDiagnostics.isEnabled {

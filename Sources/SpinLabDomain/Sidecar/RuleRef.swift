@@ -35,12 +35,6 @@ package enum RuleRef {
         "rule:substrate.treatments#\(index)"
     }
 
-    // MARK: - channel namespace
-
-    package static func channelAlias(normalizedKey: String) -> String {
-        "rule:channel.aliases@\(sanitizeKey(normalizedKey))"
-    }
-
     // MARK: - measurementName / measurementTag namespaces
 
     package static func measurementNameRule(index: Int) -> String {
@@ -59,19 +53,5 @@ package enum RuleRef {
 
     package static func migrationV1(fieldPath: String) -> String {
         "rule:migration.v1.\(fieldPath).default"
-    }
-
-    // MARK: - @key length guard (spec §1.1: ≤160 chars; truncate + 8-char hex hash suffix)
-
-    private static func sanitizeKey(_ key: String) -> String {
-        guard key.count > 160 else { return key }
-        let prefix = String(key.prefix(152))
-        // FNV-1a 32-bit: deterministic across process restarts (unlike hashValue)
-        var hash: UInt32 = 2166136261
-        for byte in key.utf8 {
-            hash ^= UInt32(byte)
-            hash &*= 16777619
-        }
-        return "\(prefix)\(String(format: "%08x", hash))"
     }
 }

@@ -6,10 +6,6 @@ extension SpinLabAppState {
         registryFacade.canReloadSampleRegistry()
     }
 
-    var registryPrefixMap: [String: String] {
-        sampleRegistry.prefixToSheet
-    }
-
     func loadSampleRegistry(from url: URL) {
         registryFacade.loadSampleRegistry(from: url)
     }

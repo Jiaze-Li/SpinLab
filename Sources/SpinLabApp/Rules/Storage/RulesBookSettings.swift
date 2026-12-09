@@ -19,17 +19,6 @@ final class RulesBookSettings {
         return RulesConfigPaths(configDirectoryURL: url)
     }
 
-    var hasLegacyApplicationSupportRules: Bool {
-        let legacyDir = internalPaths.appSupportDirectoryURL.appendingPathComponent("config")
-        let legacyPaths = RulesConfigPaths(configDirectoryURL: legacyDir)
-        return FileManager.default.fileExists(atPath: legacyPaths.importFiltersURL.path)
-    }
-
-    var legacyApplicationSupportPaths: RulesConfigPaths {
-        RulesConfigPaths(configDirectoryURL:
-            internalPaths.appSupportDirectoryURL.appendingPathComponent("config"))
-    }
-
     init(internalPaths: AppInternalPaths = AppInternalPaths()) {
         self.internalPaths = internalPaths
         loadFromDisk()

@@ -57,10 +57,6 @@ struct SpinLabImportPipeline {
             )
         }
     }
-
-    static func fromBundle(_ bundle: WorkflowBundle) -> SpinLabImportPipeline {
-        SpinLabImportPipeline(workflowExtension: bundle.workflowExtension, metadataExtension: bundle.metadataExtension)
-    }
 }
 
 extension WorkflowBundle {

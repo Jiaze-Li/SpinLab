@@ -48,10 +48,6 @@ enum IVCurrentBasis: String, Codable, Hashable, Sendable, CaseIterable {
         [axisLabel, legacyAxisLabel]
     }
 
-    func matchesAutoAxisLabel(_ label: String) -> Bool {
-        autoAxisLabels.contains(label)
-    }
-
     var workbenchCurrentBasis: WorkbenchCurrentBasis {
         switch self {
         case .peak: return .peak

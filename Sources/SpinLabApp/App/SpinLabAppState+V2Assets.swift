@@ -162,15 +162,6 @@ extension SpinLabAppState {
         return Result { try body(service, rootURL) }
     }
 
-    func loadV2Assets(for sample: LibrarySample) -> Result<[AssetRecord], Error> {
-        guard let rootURL = v2LibraryRootURL else { return .success([]) }
-        let uid = sample.sampleUID ?? sample.id
-        let service = LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
-        return Result {
-            try service.listAssets(forSampleUID: uid, rootURL: rootURL)
-        }
-    }
-
     func loadV2AFMDataset(datasetID: String) -> Result<LoadedDataset<CanonicalAFMDataset>, Error> {
         guard let rootURL = v2LibraryRootURL else {
             return .failure(LibraryAssetError.v2Required)

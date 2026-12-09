@@ -208,8 +208,6 @@ extension WorkbenchPlotSeries {
 enum WorkbenchPlotSeriesIdentityTabKey {
     static let threeOmegaR1omegaVsH = "r1omega-vs-h"
     static let threeOmegaR3omegaVsH = "r3omega-vs-h"
-    static let threeOmegaRAHE1omegaVsT = "rahe-1omega-vs-t"
-    static let threeOmegaRAHE3omegaVsT = "rahe-3omega-vs-t"
     static let threeOmegaRAHE1omegaVsDevice = "rahe-1omega-vs-device"
     static let threeOmegaRAHE3omegaVsDevice = "rahe-3omega-vs-device"
     static let threeOmegaRAHE = "rahe"

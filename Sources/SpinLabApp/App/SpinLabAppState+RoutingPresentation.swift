@@ -12,33 +12,11 @@ extension SpinLabAppState {
         workbenchFeatureStore.selectedArchivedRecord()
     }
 
-    var workbenchTitle: String {
-        if let archived = selectedArchivedRecord {
-            return archived.measurement.name
-        }
-
-        if let pending = selectedPendingImport {
-            return pending.fileName
-        }
-
-        return "No measurement selected"
-    }
-
-    var defaultViewDisplayName: String {
-        viewExtension.displayName
-    }
-
     var pendingDrawerMatchByID: [UUID: Bool] {
         Dictionary(uniqueKeysWithValues: inboxFeatureStore.pendingImports.map { pending in
             let presentation = pendingRoutePresentation(for: pending)
             return (pending.id, presentation.isLibraryMatched)
         })
-    }
-
-    var knownProjectNames: [String] {
-        let archivedNames = workbenchFeatureStore.archivedRecords.compactMap { $0.project?.name }
-        let catalogNames = workbenchFeatureStore.projectCatalog.map(\.name)
-        return Array(Set(archivedNames + catalogNames)).sorted()
     }
 
     var selectedPendingImportID: UUID? {
@@ -99,26 +77,6 @@ extension SpinLabAppState {
 
     func pendingDisplayWarningItems(for pending: SpinLabDomain.PendingImport) -> [PendingDisplayWarning] {
         pendingRoutePresentation(for: pending).warningItems
-    }
-
-    func pendingDisplayInfoTags(for pending: SpinLabDomain.PendingImport) -> [String] {
-        var tags: [String] = []
-        tags.append(contentsOf: pending.parsedHints.measurementTags.compactMap { normalized($0) })
-        tags.append(contentsOf: pending.parsedHints.substrateTags.compactMap { normalized($0) })
-
-        if let rotation = normalized(pending.parsedHints.rotationHint) {
-            tags.append("rotation: \(rotation)")
-        }
-
-        var seen: Set<String> = []
-        return tags.filter { tag in
-            let key = tag.lowercased()
-            guard !seen.contains(key) else {
-                return false
-            }
-            seen.insert(key)
-            return true
-        }
     }
 
     func pendingDisplayAutoValues(for pending: SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft {
@@ -230,24 +188,6 @@ extension SpinLabAppState {
             return sampleRegistry.lookup(sampleID: sampleID)
         }
         return sampleRegistry.lookup(from: pending.fileName)
-    }
-
-    func parsedSampleIDFromFilename(for pending: SpinLabDomain.PendingImport) -> String? {
-        pending.parsedHints.sampleIDs.first ?? sampleRegistry.sampleID(from: pending.fileName)
-    }
-
-    func parsedPrefixFromFilename(for pending: SpinLabDomain.PendingImport) -> String? {
-        guard let sampleID = parsedSampleIDFromFilename(for: pending) else {
-            return nil
-        }
-        return SampleIDParser.extractPrefix(fromSampleID: sampleID)
-    }
-
-    func resolvedSampleDisplayName(for pending: SpinLabDomain.PendingImport) -> String? {
-        pending.parsedHints.sampleName
-            ?? pending.parsedHints.batchName
-            ?? pending.parsedHints.sampleIDs.first
-            ?? sampleRegistry.sampleID(from: pending.fileName)
     }
 
     func clearActiveAlert() {

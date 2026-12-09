@@ -40,8 +40,6 @@ protocol XYCurvesFormalPlotHost: FormalPlotSaving {
 extension XYCurvesFormalPlotHost {
     var figureOutOfDateReason: String { "The preview is out of date. Wait for it to render, then save." }
 
-    var formalPlotSaveMessage: String? { saveMessage }
-
     func usesFormalPlotSave(isV2Library: Bool) -> Bool { isV2Library && analysisCapture != nil }
 
     var formalPlotSubjectDescription: String {

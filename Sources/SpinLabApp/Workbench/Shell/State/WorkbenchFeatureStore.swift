@@ -11,77 +11,6 @@ enum WorkbenchRoute: Equatable {
     case workflow(id: String)
 }
 
-struct RulePatternCodec {
-    static let canonicalPrefix = #"^-?\d+(?:\.\d+)?(?:"#
-    static let canonicalSuffix = #")$"#
-
-    static func isCanonical(_ pattern: String) -> Bool {
-        pattern.hasPrefix(canonicalPrefix) && pattern.hasSuffix(canonicalSuffix)
-    }
-
-    static func units(from pattern: String) -> [String]? {
-        guard isCanonical(pattern) else { return nil }
-        let inner = String(pattern.dropFirst(canonicalPrefix.count).dropLast(canonicalSuffix.count))
-        guard !inner.isEmpty else { return nil }
-        return inner
-            .components(separatedBy: "|")
-            .map(unescapeRegexLiteral)
-            .filter { !$0.isEmpty }
-    }
-
-    static func pattern(from units: [String]) -> String {
-        let escaped = units.map { NSRegularExpression.escapedPattern(for: $0) }
-        return canonicalPrefix + escaped.joined(separator: "|") + canonicalSuffix
-    }
-
-    static func regexPattern(from shorthandOrRegex: String) -> String {
-        let trimmed = shorthandOrRegex.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let suffix = numericSuffixShorthandSuffix(from: trimmed) {
-            let escaped = NSRegularExpression.escapedPattern(for: suffix)
-            return canonicalPrefix + escaped + canonicalSuffix
-        }
-        return trimmed
-    }
-
-    static func displayPattern(from storedPattern: String) -> String {
-        if let suffix = numericSuffixRegexSuffix(from: storedPattern) {
-            return "xx\(suffix)"
-        }
-        return storedPattern
-    }
-
-    private static func numericSuffixShorthandSuffix(from value: String) -> String? {
-        guard value.lowercased().hasPrefix("xx"), value.count > 2 else {
-            return nil
-        }
-        return String(value.dropFirst(2))
-    }
-
-    private static func numericSuffixRegexSuffix(from pattern: String) -> String? {
-        guard isCanonical(pattern) else { return nil }
-        let inner = String(pattern.dropFirst(canonicalPrefix.count).dropLast(canonicalSuffix.count))
-        guard !inner.isEmpty, !inner.contains("|") else { return nil }
-        return unescapeRegexLiteral(inner)
-    }
-
-    private static func unescapeRegexLiteral(_ value: String) -> String {
-        var output = ""
-        var escaping = false
-        for char in value {
-            if escaping {
-                output.append(char)
-                escaping = false
-            } else if char == "\\" {
-                escaping = true
-            } else {
-                output.append(char)
-            }
-        }
-        if escaping { output.append("\\") }
-        return output
-    }
-}
-
 @MainActor
 @Observable
 final class WorkbenchFeatureStore {
@@ -291,12 +220,6 @@ final class WorkbenchFeatureStore {
     func replaceArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord], persist: Bool = true) -> [SpinLabDomain.ArchivedRecord] {
         let updated = libraryRepository.replaceArchivedRecords(records, persist: persist)
         archivedRecords = updated
-        return updated
-    }
-
-    func replaceProjectCatalog(_ projects: [SpinLabDomain.Project], persist: Bool = true) -> [SpinLabDomain.Project] {
-        let updated = libraryRepository.replaceProjects(projects, persist: persist)
-        projectCatalog = updated
         return updated
     }
 
@@ -768,32 +691,6 @@ final class WorkbenchFeatureStore {
             analysisModule: analysisModule
         )
         return true
-    }
-
-    func saveWorkbenchResult(analysisModule: AnalysisModuleExtension) -> [SpinLabDomain.ArchivedRecord]? {
-        guard let selectedArchivedRecordID else {
-            return nil
-        }
-        guard let recordIndex = archivedRecords.firstIndex(where: { $0.id == selectedArchivedRecordID }) else {
-            return nil
-        }
-
-        var record = archivedRecords[recordIndex]
-        let existingResultID = record.latestResult?.id ?? UUID()
-        record.latestResult = SpinLabDomain.Result(
-            id: existingResultID,
-            measurementID: record.measurement.id,
-            summary: workbenchState.resolvedSummary(
-                for: record.measurement,
-                draftSummary: workbenchResultDraft,
-                analysisModule: analysisModule
-            ),
-            rating: record.latestResult?.rating,
-            updatedAt: .now
-        )
-
-        archivedRecords[recordIndex] = record
-        return archivedRecords
     }
 
     func runWorkflowMeasurementSearch(

@@ -11,7 +11,6 @@ struct MeasurementDataSectionView: View {
     let availableWidth: CGFloat
     var onDeleteMetric: ((String) -> Void)? = nil  // identity key
     @State private var isExpanded = false
-    @State private var pendingDeleteKeys: Set<String> = []
 
     private var useTwoColumns: Bool { availableWidth >= 320 }
 

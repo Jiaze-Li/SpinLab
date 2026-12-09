@@ -109,28 +109,6 @@ final class InboxFacade {
         bumpAppStateRevision()
     }
 
-    func dryRunConditionRecompute() -> [ConditionChangeProposal] {
-        inboxWorkflowService.dryRunConditionRecompute(
-            pendingImports: inboxStore.pendingImports,
-            recomputeHints: { [recomputedParsedHints] pending in recomputedParsedHints(pending) },
-            conditionDefinitions: conditionDefinitions()
-        )
-    }
-
-    func applyConditionProposals(pendingIDs: Set<UUID>) {
-        guard !pendingIDs.isEmpty else { return }
-        let outcome = inboxWorkflowService.recomputeSpecificPending(
-            pendingIDs: pendingIDs,
-            inboxStore: inboxStore,
-            existingWorkspaceByPendingID: readInboxWorkspace(),
-            recomputeHints: { [recomputedParsedHints] pending in recomputedParsedHints(pending) },
-            pendingDisplayDraft: { [pendingDisplayDraft] pending in pendingDisplayDraft(pending) }
-        )
-        writeInboxWorkspace(outcome.workspaceByPendingID)
-        persistInteractionSnapshotIfReady()
-        bumpAppStateRevision()
-    }
-
     func recomputeAllPendingParsedHints() {
         refreshRoutingRuleMetadata()
         let recomputeOutcome = inboxWorkflowService.recomputeAllPendingParsedHints(

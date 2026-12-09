@@ -7,11 +7,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
     typealias PackResult = ThreeOmegaPackResult
 
 
-    func availableOverlayPacks(in vault: AnalysisVault) -> [AnalysisPack] {
-        let excludeIDs: Set<AnalysisPack.ID> = Set(overlayPackIDs).union(activePackID.map { [$0] } ?? [])
-        return vault.packs(forWorkflow: "3w").filter { !excludeIDs.contains($0.id) }
-    }
-
 
     // MARK: - Analysis Pack (overlay support)
 

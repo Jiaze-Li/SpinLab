@@ -192,14 +192,6 @@ import Foundation
         )
     }
 
-    /// Just the Ready half of `registryGrowthImportApplyCount` — split out so
-    /// UI copy (e.g. the Apply confirmation dialog) can say "add/fill N new,
-    /// update M existing" without re-deriving the split itself.
-    var registryGrowthImportSelectedReadyCount: Int {
-        guard let plan = registryGrowthImportPlan else { return 0 }
-        return Self.selectedExecutableBatchIds(plan: plan, selected: registryGrowthImportSelectedReadyBatchIds).count
-    }
-
     /// Operation-type breakdown of what an Apply would actually do — split
     /// out so confirmation copy can describe append/fill, `.enrichExisting`,
     /// and manual Existing edits as three distinct operation kinds rather

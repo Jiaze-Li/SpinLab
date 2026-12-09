@@ -222,12 +222,6 @@ final class LibraryAssetService: @unchecked Sendable {
 
     // MARK: - Sample validation
 
-    func validateTargets(_ uids: [String], rootURL: URL) throws {
-        for uid in uids {
-            try validateSample(uid, rootURL: rootURL)
-        }
-    }
-
     func validateSample(_ uid: String, rootURL: URL) throws {
         guard SampleIdentityRule.isValidUID(uid) else {
             throw LibraryAssetError.invalidSample("'\(uid)' is not a valid sample UID")

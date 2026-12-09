@@ -226,21 +226,6 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         }
     }
 
-    func recomputeSpecificPendingHints(
-        pendingIDs: Set<UUID>,
-        recomputeParsedHints: (SpinLabDomain.PendingImport) -> SpinLabDomain.ParsedFilenameHints
-    ) -> [SpinLabDomain.PendingImport] {
-        let updated = pendingImports.map { pending -> SpinLabDomain.PendingImport in
-            guard pendingIDs.contains(pending.id) else { return pending }
-            var next = pending
-            next.parsedHints = recomputeParsedHints(pending)
-            return next
-        }
-        _ = replacePendingImports(updated)
-        refreshPendingDrawerMatches(for: Array(pendingIDs))
-        return updated
-    }
-
     func recomputeAllPendingParsedHints(
         recomputeParsedHints: (SpinLabDomain.PendingImport) -> SpinLabDomain.ParsedFilenameHints
     ) -> [SpinLabDomain.PendingImport] {

@@ -67,14 +67,6 @@ struct LibraryBatchChange: Identifiable, Hashable {
     var fieldChanges: [LibraryFieldChange]
 }
 
-struct LibraryMatchStatus: Hashable {
-    var batchMatched: Bool
-    var sampleMatched: Bool
-    var matchedBatchId: String?
-    var matchedSampleKey: String?
-    var candidates: [LibrarySample]
-}
-
 struct LibraryEditableKeyValue: Identifiable, Hashable {
     var id: String { key }
     var key: String

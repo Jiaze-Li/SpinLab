@@ -9,7 +9,6 @@ struct WorkflowGalleryThumbnailCard: View {
     let onDoubleClick: () -> Void
 
     @State private var thumbnail: NSImage?
-    @State private var isLoadingImage = false
     @State private var isDecodingFailed = false
 
     private let cardCornerRadius: CGFloat = 8

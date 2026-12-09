@@ -706,19 +706,6 @@ extension ThreeOmegaWorkspaceStore {
 
     // MARK: - Private helpers
 
-    func _applyPlots(_ plots: ThreeOmegaRenderedPlots, policy: DisplayOverridePolicy = .preserveDisplayOverrides) {
-        tabs.setOutput(TabRenderOutput(imageData: plots.rahe, pdfData: plots.pdfRAHE, layout: plots.layoutRAHE, manifestPayload: nil, displayPayload: plots.displayRAHE), for: .rahe, policy: policy)
-        tabs.setOutput(TabRenderOutput(imageData: plots.r1omega, pdfData: plots.pdfR1omega, layout: plots.layoutR1omega, manifestPayload: nil, displayPayload: plots.displayR1omega), for: .fieldSweep1omega, policy: policy)
-        tabs.setOutput(TabRenderOutput(imageData: plots.r3omega, pdfData: plots.pdfR3omega, layout: plots.layoutR3omega, manifestPayload: nil, displayPayload: plots.displayR3omega), for: .fieldSweep3omega, policy: policy)
-        tabs.setOutput(TabRenderOutput(imageData: plots.rahe1omegaVsDevice, pdfData: plots.pdfRAHE1omegaVsDevice, layout: plots.layoutRAHE1omegaVsDevice, manifestPayload: nil, displayPayload: plots.displayRAHE1omegaVsDevice), for: .rahe1omegaVsDevice, policy: policy)
-        tabs.setOutput(TabRenderOutput(imageData: plots.rahe3omegaVsDevice, pdfData: plots.pdfRAHE3omegaVsDevice, layout: plots.layoutRAHE3omegaVsDevice, manifestPayload: nil, displayPayload: plots.displayRAHE3omegaVsDevice), for: .rahe3omegaVsDevice, policy: policy)
-        tabs.setOutput(TabRenderOutput(imageData: plots.hcVsT, pdfData: plots.pdfHcVsT, layout: plots.layoutHcVsT, manifestPayload: nil, displayPayload: plots.displayHcVsT), for: .hcVsT, policy: policy)
-        tabs.setOutput(TabRenderOutput(imageData: plots.rtCurve, pdfData: plots.pdfRTCurve, layout: plots.layoutRTCurve, manifestPayload: nil, displayPayload: plots.displayRTCurve), for: .rtCurve, policy: policy)
-        if plots.scaling != nil {
-            tabs.setOutput(TabRenderOutput(imageData: plots.scaling, pdfData: plots.pdfScaling, layout: plots.layoutScaling, manifestPayload: nil, displayPayload: plots.displayScaling), for: .scaling, policy: policy)
-        }
-    }
-
 
     /// Re-renders only the active tab using cached ingestion/scaling result.
     func _rerenderActiveTab() {
