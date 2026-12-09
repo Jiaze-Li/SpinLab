@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T11:14:47.315Z",
+  "task": {
+    "id": "design/322-p5-3omega-v2",
+    "branch": "design/322-p5-3omega-v2",
+    "title": "design/322-p5-3omega-v2",
+    "task": "Development branch: design/322-p5-3omega-v2",
+    "started": "2026-12-09T19:01:44+08:00",
+    "status": "In progress",
+    "current": "State that a file-name batch still wins over folders",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-09T19:11:13+08:00",
+        "text": "Freeze the standard table format and define devices for 3ω on V2"
+      },
+      {
+        "at": "2026-12-09T19:13:13+08:00",
+        "text": "Keep table format records and stored vocabulary from being rewritten"
+      },
+      {
+        "at": "2026-12-09T19:14:14+08:00",
+        "text": "Keep batch disagreements across folder levels review-required"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "9cb40512cecf9046ac4da5667e23c0e91044d0fb",
+        "branch": "design/322-p5-3omega-v2",
+        "timestamp": "2026-12-09T19:01:44+08:00",
+        "message": "Freeze the standard table format and define devices for 3ω on V2"
+      },
+      {
+        "sha": "f535a8cd0d706cd2a7651c2946c4454db14636ef",
+        "branch": "design/322-p5-3omega-v2",
+        "timestamp": "2026-12-09T19:11:13+08:00",
+        "message": "Keep table format records and stored vocabulary from being rewritten"
+      },
+      {
+        "sha": "3b38cea121e6b88279303b71a473dfbeb6c27314",
+        "branch": "design/322-p5-3omega-v2",
+        "timestamp": "2026-12-09T19:13:13+08:00",
+        "message": "Keep batch disagreements across folder levels review-required"
+      },
+      {
+        "sha": "e82a1625ccd03687ceb4c40bb46bef18981deef7",
+        "branch": "design/322-p5-3omega-v2",
+        "timestamp": "2026-12-09T19:14:14+08:00",
+        "message": "State that a file-name batch still wins over folders"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
