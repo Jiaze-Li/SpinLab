@@ -476,7 +476,6 @@
   "property selectedExistingBatchSamples @ s:10SpinLabApp18LibraryPrimaryViewV28selectedExistingBatchSamplesSayAA0D6SampleVGvp": 1,
   "property selectedPrefix @ s:10SpinLabApp18LibraryPrimaryViewV14selectedPrefixSSSgvp": 1,
   "property selectedSample @ s:10SpinLabApp18LibraryPrimaryViewV14selectedSampleAA0dH0VSgvp": 1,
-  "property showRepairConfirm @ s:10SpinLabApp22LibraryRegistrySectionV17showRepairConfirm<LibraryRegistrySection.swift>LLSbvp": 1,
   "property skipExistingCount @ s:10SpinLabApp24RegistryGrowthImportPlanV17skipExistingCountSivp": 1,
   "property splitPairs @ s:10SpinLabApp20WorkbenchLayoutProbeC10splitPairsSaySSGvp": 1,
   "property supportedMeasurementTypes @ s:10SpinLabApp17WorkflowExtensionP25supportedMeasurementTypesSay0aB6DomainAEO0G4TypeOGvp": 1,
