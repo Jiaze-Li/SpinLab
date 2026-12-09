@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T00:37:04.578Z",
+  "updatedAt": "2026-12-09T00:37:05.114Z",
   "task": {
     "id": "arch/338-sample-edit-entry-check",
     "branch": "arch/338-sample-edit-entry-check",
@@ -19,7 +19,14 @@
         "message": "Open the pull request for checking that sample metadata is written only through its edit service"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 358,
+      "state": "open",
+      "title": "Sample metadata is written only through LibrarySampleEditService (#338)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/358",
+      "merged": false,
+      "updatedAt": "2026-12-09T00:36:54Z"
+    },
     "completed": null,
     "outcome": null
   }
