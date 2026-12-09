@@ -463,54 +463,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Plot label / position overrides (delegate to TabRenderManager)
 
-    func updateSeriesLabel(identityKey: String, newLabel: String) {
-        tabs.updateSeriesLabel(identityKey: identityKey, newLabel: newLabel)
-    }
-
-    func updateSeriesVisibility(identityKey: String, isVisible: Bool) {
-        tabs.updateSeriesVisibility(identityKey: identityKey, isVisible: isVisible)
-    }
-
-    func updateSeriesOrder(_ order: [String]) {
-        tabs.updateSeriesOrder(order)
-    }
-
-    func updateLegendPoint(_ point: CGPoint) {
-        tabs.updateLegendPoint(point)
-        _rerenderActiveTab()
-    }
-
-    func updatePlotTitle(_ title: String) {
-        tabs.updateTitleOverride(title)
-        _rerenderActiveTab()
-    }
-
-    func updateXAxisLabel(_ label: String) {
-        tabs.updateXLabelOverride(label)
-        _rerenderActiveTab()
-    }
-
-    func updateYAxisLabel(_ label: String) {
-        tabs.updateYLabelOverride(label)
-        _rerenderActiveTab()
-    }
-
-    func updateAxisBound(_ bound: AxisRangeBound, value: Double?) {
-        guard tabs.updateAxisBound(bound, value: value) else { return }
-        _rerenderActiveTab()
-    }
-
-    /// Atomically clears all four axis-range bounds for the active tab.
-    func resetAxisRanges() {
-        guard tabs.resetAxisRangeOverride() else { return }
-        _rerenderActiveTab()
-    }
-
-    func updateTickCount(axis: PlotTickAxis, count: Int) {
-        guard tabs.updateTickCount(axis: axis, count: count) else { return }
-        _rerenderActiveTab()
-    }
-
     // MARK: - Private helpers
 
     private func buildAHESelections(fromSelectedHits hits: [WorkflowMeasurementSearchHit]) -> [AHEPlotSelectionItem] {
@@ -576,18 +528,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 // MARK: - WorkbenchCartesianXYPlottingStore conformance
 
 extension AHEWorkspaceStore: WorkbenchCartesianXYPlottingStore {
-    var showPlotGrid: Bool {
-        get { tabs.showPlotGrid }
-        set { tabs.showPlotGrid = newValue }
-    }
-    var seriesRenderMode: SeriesRenderMode {
-        get { tabs.seriesRenderMode }
-        set { tabs.seriesRenderMode = newValue }
-    }
-    var chartStyleOverrides: [String: String] {
-        get { tabs.chartStyleOverrides }
-        set { tabs.chartStyleOverrides = newValue }
-    }
 }
 
 // MARK: - ActiveChartProviding conformance

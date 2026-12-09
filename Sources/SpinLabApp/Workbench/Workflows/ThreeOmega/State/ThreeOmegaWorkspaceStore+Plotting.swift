@@ -149,55 +149,13 @@ extension ThreeOmegaWorkspaceStore {
 @MainActor
 extension ThreeOmegaWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
+    /// Unlike the shared default (`WorkbenchTabRenderedPlotStore`), a dragged legend also clears
+    /// the named legend anchor, which is shared by all of 3ω's tabs.
     func updateLegendPoint(_ point: CGPoint) {
         tabs.updateLegendPoint(point)
         tabs.legendAnchor = ""
         _rerenderActiveTab()
     }
-
-
-    func updatePlotTitle(_ title: String) {
-        tabs.updateTitleOverride(title)
-        _rerenderActiveTab()
-    }
-
-
-    func updateXAxisLabel(_ label: String) {
-        tabs.updateXLabelOverride(label)
-        _rerenderActiveTab()
-    }
-
-
-    func updateYAxisLabel(_ label: String) {
-        tabs.updateYLabelOverride(label)
-        _rerenderActiveTab()
-    }
-
-
-    func updateSeriesLabel(identityKey: String, newLabel: String) {
-        tabs.updateSeriesLabel(identityKey: identityKey, newLabel: newLabel)
-    }
-
-    func updateSeriesVisibility(identityKey: String, isVisible: Bool) {
-        tabs.updateSeriesVisibility(identityKey: identityKey, isVisible: isVisible)
-    }
-
-    func updateAxisBound(_ bound: AxisRangeBound, value: Double?) {
-        guard tabs.updateAxisBound(bound, value: value) else { return }
-        _rerenderActiveTab()
-    }
-
-    /// Atomically clears all four axis-range bounds for the active tab.
-    func resetAxisRanges() {
-        guard tabs.resetAxisRangeOverride() else { return }
-        _rerenderActiveTab()
-    }
-
-    func updateTickCount(axis: PlotTickAxis, count: Int) {
-        guard tabs.updateTickCount(axis: axis, count: count) else { return }
-        _rerenderActiveTab()
-    }
-
 
     func togglePointLabelVisibility(sampleID: String, pointIndex: Int) {
         tabs.togglePointLabelVisibility(sampleID: sampleID, pointIndex: pointIndex)
