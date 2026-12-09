@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T16:03:40.584Z",
+  "task": {
+    "id": "feat/322-p5b-3omega",
+    "branch": "feat/322-p5b-3omega",
+    "title": "feat/322-p5b-3omega",
+    "task": "Development branch: feat/322-p5b-3omega",
+    "started": "2026-12-09T21:46:02+08:00",
+    "status": "In progress",
+    "current": "3ω Workbench on standard Datasets: per-device α/β, shared Result panel, Plot reopen, real-data check",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-09T21:57:34+08:00",
+        "text": "Read standard Datasets in the 3ω Workbench: harmonic choice, current check, device sizes"
+      },
+      {
+        "at": "2026-12-09T23:25:54+08:00",
+        "text": "Plan 3ω α/β from Sample device tables and RT; mark geometry-dependent Plots stale"
+      },
+      {
+        "at": "2026-12-09T23:57:21+08:00",
+        "text": "Save and reopen 3ω field-sweep Plots on standard Datasets; add 3ω Result and dimension controls"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "037ead7a3ba7f67dee50850bd6813f247fbbf008",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-09T21:46:02+08:00",
+        "message": "Read standard Datasets in the 3ω Workbench: harmonic choice, current check, device sizes"
+      },
+      {
+        "sha": "963151b088fb768c3dc72dd7bc029f13f4eb6299",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-09T21:57:34+08:00",
+        "message": "Plan 3ω α/β from Sample device tables and RT; mark geometry-dependent Plots stale"
+      },
+      {
+        "sha": "8a88d4176904c9221dbdc08e81255bd52dea15fd",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-09T23:25:54+08:00",
+        "message": "Save and reopen 3ω field-sweep Plots on standard Datasets; add 3ω Result and dimension controls"
+      },
+      {
+        "sha": "a9740048c19ade5c305cb5e52142d066b3aadbb8",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-09T23:57:21+08:00",
+        "message": "3ω Workbench on standard Datasets: per-device α/β, shared Result panel, Plot reopen, real-data check"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
