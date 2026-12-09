@@ -75,6 +75,27 @@ jobs:
           fi
           python3 -I "$guard" --root . "${args[@]}"
 
+      # Rule 1c (issue #338): sample metadata is written only through LibrarySampleEditService.
+      # Same pattern: pull requests run main's copy of the check against main's baseline.
+      - name: Test the sample-edit entry guard
+        run: python3 -m unittest scripts/tests/test_check_sample_edit_entry.py
+
+      - name: Sample metadata is written only through its edit entry
+        run: |
+          set -euo pipefail
+          guard=scripts/check_sample_edit_entry.py
+          args=()
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if git cat-file -e origin/main:scripts/check_sample_edit_entry.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_sample_edit_entry.py"
+              git show origin/main:scripts/check_sample_edit_entry.py > "$guard"
+            fi
+            if git show origin/main:scripts/sample_edit_entry_baseline.json > "$RUNNER_TEMP/sample_edit_entry_base.json" 2>/dev/null; then
+              args=(--base-baseline "$RUNNER_TEMP/sample_edit_entry_base.json")
+            fi
+          fi
+          python3 -I "$guard" --root . "${args[@]}"
+
       # GET repos/{repo}/rules/branches/main (rules that apply to a branch) needs only read access,
       # so `contents: read` suffices; it is not the admin-only rulesets endpoint. Run 48059625854
       # printed "ENFORCED: 'Architecture'" with this token. Unreadable rules exit 2 and fail the job.
