@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T11:35:37.863Z",
+  "updatedAt": "2026-12-09T11:47:17.830Z",
   "task": {
     "id": "design/322-p5-3omega-v2",
     "branch": "design/322-p5-3omega-v2",
     "title": "design/322-p5-3omega-v2",
     "task": "Development branch: design/322-p5-3omega-v2",
     "started": "2026-12-09T19:01:44+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Fail the format freeze suite visibly when its records are missing",
     "next": "",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 381,
-      "state": "open",
+      "state": "closed",
       "title": "design(task11-p5): 3ω on V2 and frozen standard table format",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/381",
-      "merged": false,
-      "updatedAt": "2026-12-09T11:35:25Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T11:47:05Z",
+      "closedAt": "2026-12-09T11:47:06Z",
+      "updatedAt": "2026-12-09T11:47:06Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T11:47:05Z",
+    "outcome": "Merged"
   }
 }
