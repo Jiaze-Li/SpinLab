@@ -58,6 +58,7 @@ def baseline_numbers(root: Path) -> dict[str, int]:
     import check_docs  # noqa: E402  (sibling script)
 
     arch = json.loads((root / "scripts/architecture_baseline.json").read_text(encoding="utf-8"))
+    layers = json.loads((root / "scripts/architecture_layer_baseline.json").read_text(encoding="utf-8"))
     ui = json.loads((root / "scripts/ui_rules_baseline.json").read_text(encoding="utf-8"))
     sizes = json.loads((root / "scripts/file_size_baseline.json").read_text(encoding="utf-8"))
     swift = sorted((root / "Sources").rglob("*.swift"))
@@ -66,6 +67,7 @@ def baseline_numbers(root: Path) -> dict[str, int]:
     status = [row[1] for row in rows if len(row) == 3]
     return {
         "反向依赖基线条目（scripts/architecture_baseline.json）": len(arch["reverse_dependencies"]),
+        "区内跳层/反向基线条目（scripts/architecture_layer_baseline.json）": len(layers["in_area_dependencies"]),
         "UI 规则基线违规数（scripts/ui_rules_baseline.json）": sum(
             sum(counts.values()) for counts in ui.values()),
         "豁免文档数（check_docs.py GRANDFATHERED）": len(check_docs.GRANDFATHERED),

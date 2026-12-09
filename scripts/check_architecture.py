@@ -2,14 +2,18 @@
 """Directory = ownership, and dependencies point downwards. Rules: scripts/architecture_rules.json.
 
 Checks the tree: file placement, workflow-named files, duplicate file names per target, unique
-top-level type names, reverse dependencies (ratcheted by scripts/architecture_baseline.json),
-the governance deadline, and that the check itself still sees what it is meant to see.
+top-level type names, reverse dependencies between areas (ratcheted by scripts/architecture_baseline.json),
+skipped or reversed layers inside an area (UI -> State -> Logic -> Storage, ratcheted by
+scripts/architecture_layer_baseline.json), the governance deadline, and that the check itself still
+sees what it is meant to see.
 With --base-ref it also refuses rule or baseline loosening compared with that ref. CI runs the
 copy of this script found on the base branch, so a PR cannot relax the check applied to itself.
 
 Dependency detection is by name, an approximation. It does NOT see:
   - calls to extension methods, free functions or global constants declared in another layer;
-  - calls forwarded through SpinLabAppState (only the type names written in a file count);
+  - calls forwarded through SpinLabAppState or an <Area>AppContext protocol, or through any other
+    protocol or closure handed in from outside (only the type names written in a file count);
+  - a layer mix inside one folder (a folder has one layer; files are not classified one by one);
 and a nested type or generic parameter sharing a top-level type's name can be a false positive.
 """
 import argparse
@@ -22,8 +26,10 @@ import sys
 
 RULES = "scripts/architecture_rules.json"
 BASELINE = "scripts/architecture_baseline.json"
+LAYER_BASELINE = "scripts/architecture_layer_baseline.json"
+SHARED = "shared"
 APPROVAL_LABEL = "architecture-approved"
-WATCHED = (RULES, BASELINE, "scripts/check_architecture.py", ".github/workflows/architecture-guard.yml",
+WATCHED = (RULES, BASELINE, LAYER_BASELINE, "scripts/check_architecture.py", ".github/workflows/architecture-guard.yml",
            "Package.swift")
 VERB = r"(?:Ingest|Build|Analyze|Extract|Save|Load)?"
 IDENT = re.compile(r"(?<![\w$#])`?([A-Za-z_]\w*)`?")
@@ -149,6 +155,52 @@ def workflow_of(rules, filename):
     return None
 
 
+def sublayer_of(layer, rel):
+    """Return the in-area layer of a folder ('UI', 'State', 'Logic', 'Storage' or SHARED), or None."""
+    if "sublayers" not in layer:
+        return None
+    parts = rel.split("/") if rel else []
+    if len(parts) > 2 and parts[0] == "Workflows":
+        rel = "/".join(parts[2:])
+        table, shared = layer.get("workflow_sublayers", {}), {}
+    else:
+        table, shared = layer["sublayers"], layer.get("shared_dirs", {})
+    return SHARED if rel in shared else table.get(rel)
+
+
+def check_sublayer_rules(rules, errors):
+    """Every folder of a layered area has exactly one in-area layer; shared folders give a reason."""
+    order = rules.get("in_area_layers")
+    if order is None:
+        return
+    for layer in rules["layers"]:
+        name = layer["name"]
+        if ("sublayers" in layer) == bool(str(layer.get("unlayered_reason", "")).strip()):
+            errors.append(f"{RULES}: {name} needs either 'sublayers' (each folder's layer: {', '.join(order)}) "
+                          "or an 'unlayered_reason' saying why the area has no UI/State/Logic/Storage layers.")
+        if "sublayers" not in layer:
+            continue
+        for table, folders, shared in (("sublayers", layer["subdirs"], layer.get("shared_dirs", {})),
+                                       ("workflow_sublayers", layer.get("workflow_subdirs", []), {})):
+            declared = layer.get(table, {})
+            for folder in folders:
+                if (folder in declared) == (folder in shared):
+                    errors.append(f"{RULES}: {name} folder '{folder or '.'}' needs exactly one in-area layer: "
+                                  f"add it to '{table}' as one of {', '.join(order)}, or to 'shared_dirs' "
+                                  "with the reason it fits no layer.")
+            for folder, value in declared.items():
+                if folder not in folders:
+                    errors.append(f"{RULES}: {name} '{table}' names '{folder}', which is not an allowed folder.")
+                if value not in order:
+                    errors.append(f"{RULES}: {name} folder '{folder}' has unknown layer '{value}'; "
+                                  f"use one of {', '.join(order)}.")
+            for folder, reason in shared.items():
+                if folder not in folders:
+                    errors.append(f"{RULES}: {name} 'shared_dirs' names '{folder}', which is not an allowed folder.")
+                if not str(reason).strip():
+                    errors.append(f"{RULES}: {name} shared folder '{folder}' needs a reason.")
+
+
 def check_placement(rules, files, errors):
     exceptions = {e["path"]: e for e in rules["exceptions"]}
     used_exceptions, used_dirs, layer_counts, used_workflows = set(), set(), {}, set()
@@ -220,7 +272,8 @@ def check_placement(rules, files, errors):
 
 
 def dependencies(rules, root, classified, errors):
-    """Return {(from_layer, to_layer, type): [files]} for every dependency that points upwards."""
+    """Return ({(from_layer, to_layer, type): [files]} for every dependency that points upwards,
+    {(area, from_sublayer, to_sublayer, type): [files]} for every skipped or reversed layer inside an area)."""
     modules = {"SpinLabApp", *rules["modules"]}
     sources, declared = {}, {}
     for path, layer in classified.items():
@@ -230,7 +283,7 @@ def dependencies(rules, root, classified, errors):
         if balance:
             errors.append(f"self-check: {path}: braces do not balance after stripping comments and strings "
                           "(#if branches that split a brace, or a construct the scanner cannot read).")
-        sources[path] = (layer, code, set(private))
+        sources[path] = (layer, code, set(private), sublayer_of(layer, classify(rules, path)[1]))
         for name in shared:
             if name in declared:
                 errors.append(f"{path}: top-level type {name} is already declared in {declared[name][0]}; "
@@ -239,28 +292,68 @@ def dependencies(rules, root, classified, errors):
                 declared[name] = (path, layer)
     if not declared:
         errors.append("self-check: no top-level type declaration found.")
-    found = {}
-    for path, (layer, code, private) in sources.items():
+    found, inside = {}, {}
+    for path, (layer, code, private, sub) in sources.items():
         for name in referenced_names(code, modules) - private:
             if name not in declared:
                 continue
             target = declared[name][1]
-            if target["name"] != layer["name"] and target["rank"] >= layer["rank"]:
-                found.setdefault((layer["name"], target["name"], name), []).append(path)
-    return found
+            if target["name"] != layer["name"]:
+                if target["rank"] >= layer["rank"]:
+                    found.setdefault((layer["name"], target["name"], name), []).append(path)
+            elif sub and in_area_violation(rules, layer, sub, sources[declared[name][0]][3]):
+                inside.setdefault((layer["name"], sub, sources[declared[name][0]][3], name), []).append(path)
+    return found, inside
+
+
+def area_order(rules, layer):
+    """The in-area layers this area actually has, top first: a skip is measured over these."""
+    present = {*layer.get("sublayers", {}).values(), *layer.get("workflow_sublayers", {}).values()}
+    return [name for name in rules.get("in_area_layers", []) if name in present]
+
+
+def in_area_violation(rules, layer, source, target):
+    """'reverse', 'skip' or None for a use of a `target`-layer type from a `source`-layer file."""
+    if not target or target == source or target == SHARED:
+        return None
+    if source == SHARED:
+        return "reverse"  # a shared folder sits below every layer of its area
+    order = area_order(rules, layer)
+    i, j = order.index(source), order.index(target)
+    return "reverse" if j < i else "skip" if j > i + 1 else None
 
 
 def load_baseline(data):
     return {(e["from"], e["to"], e["type"]) for e in data["reverse_dependencies"]}
 
 
+def load_layer_baseline(data):
+    return {(e["area"], e["from"], e["to"], e["type"]) for e in data["in_area_dependencies"]}
+
+
+def read_layer_baseline(root):
+    path = os.path.join(root, LAYER_BASELINE)
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as handle:
+        return load_layer_baseline(json.load(handle))
+
+
+def write_layer_baseline(root, keep):
+    rows = [json.dumps({"area": a, "from": f, "to": t, "type": n}) for a, f, t, n in sorted(keep)]
+    with open(os.path.join(root, LAYER_BASELINE), "w", encoding="utf-8") as handle:
+        handle.write('{"in_area_dependencies": [\n' + ",\n".join("  " + r for r in rows) + "\n]}\n")
+
+
 def check_tree(root, rules):
     errors = []
     files = swift_files(root, rules["source_root"])
     if not files:
-        return [f"self-check: no Swift file under {rules['source_root']}/."], {}, set()
+        return [f"self-check: no Swift file under {rules['source_root']}/."], {}, {}, set()
+    check_sublayer_rules(rules, errors)
     classified = check_placement(rules, files, errors)
-    return errors, dependencies(rules, root, classified, errors), set(classified)
+    found, inside = dependencies(rules, root, classified, errors)
+    return errors, found, inside, set(classified)
 
 
 def check_governance(root, rules, baseline, files, today, errors):
@@ -298,17 +391,31 @@ def structure(rules):
         "modules": rules["modules"],
         "required_check": rules["required_check"],
         "workflow_named_layers": rules["workflow_named_layers"],
+        "in-area layer order": rules.get("in_area_layers"),
     }
 
 
-def compare_with_base(root, base_ref, rules, baseline, labels, errors):
+def sublayer_assignments(rules):
+    """{(area, table, folder): layer} for every folder that has an in-area layer (SHARED included)."""
+    out = {}
+    for layer in rules["layers"]:
+        out[(layer["name"], "area", "")] = "layered" if "sublayers" in layer else "unlayered"
+        for table in ("sublayers", "workflow_sublayers"):
+            for folder, value in layer.get(table, {}).items():
+                out[(layer["name"], table, folder)] = value
+        for folder in layer.get("shared_dirs", {}):
+            out[(layer["name"], "sublayers", folder)] = SHARED
+    return out
+
+
+def compare_with_base(root, base_ref, rules, baseline, layer_baseline, labels, errors):
     """Refuse loosening relative to base_ref. Returns the watched files changed by this branch."""
     if git(root, "rev-parse", "--verify", "--quiet", base_ref + "^{commit}").returncode:
         errors.append(f"cannot read base ref {base_ref}.")
         return []
     diff = git(root, "diff", "--name-only", base_ref + "...HEAD", "--", *WATCHED)
     changed = diff.stdout.split() if not diff.returncode else list(WATCHED)
-    present = git(root, "ls-tree", "--name-only", base_ref, "--", RULES, BASELINE)
+    present = git(root, "ls-tree", "--name-only", base_ref, "--", RULES, BASELINE, LAYER_BASELINE)
     if present.returncode:
         errors.append(f"cannot list {base_ref}.")
         return changed
@@ -317,12 +424,18 @@ def compare_with_base(root, base_ref, rules, baseline, labels, errors):
     try:
         old = json.loads(git(root, "show", f"{base_ref}:{RULES}").stdout)
         old_baseline = load_baseline(json.loads(git(root, "show", f"{base_ref}:{BASELINE}").stdout))
+        old_layer_baseline = (load_layer_baseline(json.loads(git(root, "show", f"{base_ref}:{LAYER_BASELINE}").stdout))
+                              if LAYER_BASELINE in present.stdout.split() else None)
     except (ValueError, KeyError):
         errors.append(f"cannot read the rules or baseline of {base_ref}.")
         return changed
 
     for entry in sorted(baseline - old_baseline):
         errors.append(f"{BASELINE}: new entry {entry[0]} -> {entry[1]}: {entry[2]}; the baseline only shrinks.")
+    if old_layer_baseline is not None:
+        for entry in sorted(layer_baseline - old_layer_baseline):
+            errors.append(f"{LAYER_BASELINE}: new entry {entry[0]} {entry[1]} -> {entry[2]}: {entry[3]}; "
+                          "the baseline only shrinks.")
     old_exceptions = {e["path"] for e in old["exceptions"]}
     for entry in rules["exceptions"]:
         if entry["path"] not in old_exceptions:
@@ -333,7 +446,15 @@ def compare_with_base(root, base_ref, rules, baseline, labels, errors):
         errors.append(f"{RULES}: governance_deadline cannot be postponed.")
 
     directional = [key for key, value in structure(old).items()
-                   if json.dumps(structure(rules)[key]) != json.dumps(value)]
+                   if json.dumps(structure(rules)[key]) != json.dumps(value)
+                   and not (key == "in-area layer order" and value is None)]
+    new_assignments = sublayer_assignments(rules)
+    old_assignments = sublayer_assignments(old) if "in_area_layers" in old else {}
+    moved = sorted(f"{area} {'(whole area)' if table == 'area' else repr(folder)}"
+                   for (area, table, folder), value in old_assignments.items()
+                   if (area, table, folder) in new_assignments and new_assignments[(area, table, folder)] != value)
+    if moved:
+        directional.append("the in-area layer of " + ", ".join(moved))
     if set(old["forbidden_dir_names"]) - set(rules["forbidden_dir_names"]):
         directional.append("forbidden_dir_names (removal)")
     if set(rules["workflow_name_exempt_dirs"]) - set(old["workflow_name_exempt_dirs"]):
@@ -342,6 +463,23 @@ def compare_with_base(root, base_ref, rules, baseline, labels, errors):
         errors.append(f"{RULES}: changing {', '.join(directional)} needs the '{APPROVAL_LABEL}' PR label, "
                       "added only with Jack's explicit say-so.")
     return changed
+
+
+def in_area_message(rules, key, users):
+    area, source, target, name = key
+    layer = next(l for l in rules["layers"] if l["name"] == area)
+    more = f" (+{len(users) - 1} more files)" if len(users) > 1 else ""
+    head = f"{users[0]}: in {area}, {source} uses {name} from {target}"
+    if source == SHARED:
+        return (f"{head}{more}; a shared folder sits below every layer of {area}. Move {name} into a shared "
+                "folder, or move the using code into the layer it belongs to.")
+    if in_area_violation(rules, layer, source, target) == "skip":
+        order = area_order(rules, layer)
+        middle = " / ".join(order[order.index(source) + 1:order.index(target)])
+        return (f"{head}, skipping {middle}{more}. Call it through a {middle} entry point instead, or move the "
+                f"using code to the layer just above {target}.")
+    return (f"{head}, a higher layer{more}. Move {name} down to {source} or below, move the using code up to "
+            f"{target} or above, or invert it with a protocol declared in {source}.")
 
 
 def main(argv=None):
@@ -359,7 +497,7 @@ def main(argv=None):
     try:
         with open(os.path.join(root, RULES), encoding="utf-8") as handle:
             rules = json.load(handle)
-        errors, found, files = check_tree(root, rules)
+        errors, found, inside, files = check_tree(root, rules)
         path = os.path.join(root, BASELINE)
         if args.write_baseline:
             previous = None
@@ -370,8 +508,12 @@ def main(argv=None):
             with open(path, "w", encoding="utf-8") as handle:
                 rows = [json.dumps({"from": f, "to": t, "type": n}) for f, t, n in sorted(keep)]
                 handle.write('{"reverse_dependencies": [\n' + ",\n".join("  " + r for r in rows) + "\n]}\n")
+            if "in_area_layers" in rules:
+                exists = os.path.exists(os.path.join(root, LAYER_BASELINE))
+                write_layer_baseline(root, read_layer_baseline(root) & set(inside) if exists else set(inside))
         with open(path, encoding="utf-8") as handle:
             baseline = load_baseline(json.load(handle))
+        layer_baseline = read_layer_baseline(root)
     except (OSError, ValueError, KeyError) as error:
         print(f"[architecture] cannot run: {type(error).__name__}: {error}", file=sys.stderr)
         return 2
@@ -385,14 +527,21 @@ def main(argv=None):
     for source, target, name in sorted(baseline - set(found)):
         errors.append(f"{BASELINE}: {source} -> {target}: {name} no longer exists; remove it "
                       "(python3 scripts/check_architecture.py --write-baseline).")
+    for key in sorted(set(inside) - layer_baseline):
+        errors.append(in_area_message(rules, key, inside[key]))
+    for area, source, target, name in sorted(layer_baseline - set(inside)):
+        errors.append(f"{LAYER_BASELINE}: {area} {source} -> {target}: {name} no longer occurs; remove it "
+                      "(python3 scripts/check_architecture.py --write-baseline).")
     check_governance(root, rules, baseline, files, args.today, errors)
     changed = []
     if args.base_ref:
         labels = {label.strip() for label in args.labels.split(",") if label.strip()}
-        changed = compare_with_base(root, args.base_ref, rules, baseline, labels, errors)
+        changed = compare_with_base(root, args.base_ref, rules, baseline, layer_baseline, labels, errors)
 
     status = ("治理完成" if rules["governance_complete"] and not errors else
               f"治理未完成：剩余 {len(baseline)} 条反向依赖（截止 {rules['governance_deadline']}）")
+    if "in_area_layers" in rules:
+        status += f"；区内跳层/反向基线 {len(layer_baseline)} 条（只减不增）"
     for error in errors:
         print(f"[architecture] {error}")
     print(f"[architecture] {'FAIL: %d problem(s)' % len(errors) if errors else 'OK'}; {len(files)} files. {status}")
