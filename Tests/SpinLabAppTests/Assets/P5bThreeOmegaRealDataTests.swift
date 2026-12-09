@@ -73,6 +73,9 @@ struct P5bThreeOmegaRealDataTests {
         print("[P5b real 3ω] files=\(files.count) equal=\(equal) differ=\(differ.count) v2Refused=\(v2Refused) v1Failed=\(v1Only) unreadable=\(unreadable) noMeta=\(noMeta)")
         for name in differ.prefix(20) { print("[P5b real 3ω] differs: \(name)") }
         #expect(differ.isEmpty)
-        #expect(equal > 0)
+        // Not vacuous: nearly every file whose name carries temperature and current must be read by both routes and agree.
+        let comparable = files.count - noMeta
+        #expect(files.count > 0 && Double(equal) >= 0.9 * Double(comparable), "equal \(equal) of \(comparable)")
+        #expect(equal + differ.count + v2Refused.values.reduce(0, +) + v1Only + unreadable + noMeta == files.count)
     }
 }

@@ -85,6 +85,7 @@ extension ThreeOmegaWorkspaceStore {
             message: "The file has \(hit.channels.count) channels; Rxx(T) is read from one of them.",
             choices: hit.channels.map { channel in
                 ThreeOmegaSaveQuestion.Choice(title: channel) { [weak self] in
+                    self?.pendingSaveQuestion = nil
                     var chosen = hit
                     chosen.channels = [channel]
                     self?.selectRTHit(chosen)
