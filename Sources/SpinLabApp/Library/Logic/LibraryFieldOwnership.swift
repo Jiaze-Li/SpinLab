@@ -95,13 +95,6 @@ struct LibraryFieldOwnershipRuleBook: Sendable {
         return .unknown
     }
 
-    /// Batch-owned keys among `changedKeys`, in stable sorted order.
-    /// Exposed for diagnostics/tests; enforcement should use
-    /// `nonSampleOwnedKeys`, which also fail-closes on Unknown.
-    func batchOwnedKeys(among changedKeys: some Sequence<String>) -> [String] {
-        changedKeys.filter { scope(for: $0) == .batch }.sorted()
-    }
-
     /// Keys among `changedKeys` that are NOT confirmed Sample-owned — i.e.
     /// `.batch` or `.unknown`. This is the fail-closed check both
     /// enforcement layers use for Sample→Registry mutation: only an

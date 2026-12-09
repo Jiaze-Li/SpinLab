@@ -75,10 +75,6 @@ struct SamplePlotsOverviewService: Sendable {
         self.cache = cache
     }
 
-    static func clearMultiSampleCache() {
-        MultiSampleChartDirectoryCache.shared.clear()
-    }
-
     static func invalidateMultiSampleCache(for rootURL: URL) {
         MultiSampleChartDirectoryCache.shared.invalidate(for: rootURL)
     }

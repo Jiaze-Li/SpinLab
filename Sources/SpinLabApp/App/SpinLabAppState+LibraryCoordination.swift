@@ -9,21 +9,6 @@ extension SpinLabAppState {
         return formatter
     }()
 
-    func loadLibraryPreview() {
-        libraryFeatureStore.loadLibraryPreview(
-            resolvedRegistryPath: resolvedLibraryRegistryPath(),
-            dataActor: dataActor,
-            refreshActionablePreviewGroups: { [weak self] in
-                self?.refreshActionablePreviewGroups()
-            },
-            onFailure: { [weak self] appError in
-                guard let self else { return }
-                present(error: appError, title: "Preview Load Failed")
-                appLogger.warning(.library, "Library preview load failed", metadata: ["error": appError.localizedDescription])
-            }
-        )
-    }
-
     func syncLibraryFromRegistry(onComplete: (() -> Void)? = nil) {
         appLogger.info(.function, "Library sync requested", metadata: ["area": "registry"])
         let resolvedPath = resolvedLibraryRegistryPath()

@@ -55,12 +55,3 @@ struct AxisRangeFieldRow: View {
         }
     }
 }
-
-// MARK: - Shared axis range debug helpers
-
-func axisRangeFmtD(_ v: Double?) -> String { v.map { String(format: "%g", $0) } ?? "nil" }
-
-func axisRangeLayoutDebugStr(_ layout: WorkbenchPlotLayout?) -> String {
-    guard let layout else { return "xMin=nil xMax=nil yMin=nil yMax=nil" }
-    return "xMin=\(String(format: "%g", layout.axisXMin)) xMax=\(String(format: "%g", layout.axisXMax)) yMin=\(String(format: "%g", layout.axisYMin)) yMax=\(String(format: "%g", layout.axisYMax))"
-}

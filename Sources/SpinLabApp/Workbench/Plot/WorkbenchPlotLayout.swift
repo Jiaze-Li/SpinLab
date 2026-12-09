@@ -602,16 +602,4 @@ extension WorkbenchPlotLayout {
         let result = best.map { ($0.sampleID, $0.screenY) }
         return result
     }
-
-    private static func _dist(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
-        hypot(a.x - b.x, a.y - b.y)
-    }
-
-    private static func _distToSegment(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
-        let dx = b.x - a.x, dy = b.y - a.y
-        let lenSq = dx * dx + dy * dy
-        if lenSq == 0 { return _dist(p, a) }
-        let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
-        return _dist(p, CGPoint(x: a.x + t * dx, y: a.y + t * dy))
-    }
 }

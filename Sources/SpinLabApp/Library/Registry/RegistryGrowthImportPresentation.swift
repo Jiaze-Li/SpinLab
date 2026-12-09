@@ -66,36 +66,6 @@ enum RegistryGrowthImportPresentation {
         }
     }
 
-    static func actionTitle(for item: RegistryGrowthImportItem) -> String {
-        switch item.action {
-        case .appendNewRow:
-            return "Add new row"
-        case .fillReservedRow:
-            return "Fill reserved row"
-        case .enrichExisting:
-            return "Enrich existing row"
-        case .skipExisting:
-            return "Already in Registry · Skip"
-        case .blocked:
-            return "Blocked"
-        }
-    }
-
-    static func actionIcon(for item: RegistryGrowthImportItem) -> String {
-        switch item.action {
-        case .appendNewRow:
-            return "plus.circle"
-        case .fillReservedRow:
-            return "pencil.circle"
-        case .enrichExisting:
-            return "sparkles"
-        case .skipExisting:
-            return "checkmark.circle"
-        case .blocked:
-            return "xmark.octagon"
-        }
-    }
-
     static func targetSheetText(for item: RegistryGrowthImportItem) -> String {
         item.targetSheetHint ?? "—"
     }

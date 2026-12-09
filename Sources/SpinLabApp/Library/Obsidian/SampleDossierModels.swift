@@ -8,11 +8,6 @@ import Foundation
 // or "Obsidian-owned" only insofar as one side actually carries evidence for
 // it, never as a global precedence rule.
 
-enum DossierRecordSide: Hashable, Sendable {
-    case library
-    case obsidian
-}
-
 enum DossierFieldReconciliation<Value: Hashable & Sendable>: Hashable, Sendable {
     /// Only the Library side has a value for this field.
     case libraryOnly(Value)

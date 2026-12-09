@@ -461,10 +461,6 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         tabStates[activeTab] = state
     }
 
-    func resetHiddenSeries() {
-        tabStates[activeTab]?.hiddenSeriesKeys = []
-    }
-
     func updateAxisRangeOverride(_ override: AxisRangeOverride?) {
         if let override, !override.isEmpty {
             tabStates[activeTab, default: TabRenderState()].axisRangeOverride = override

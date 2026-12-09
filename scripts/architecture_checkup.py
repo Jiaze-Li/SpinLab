@@ -61,6 +61,7 @@ def baseline_numbers(root: Path) -> dict[str, int]:
     layers = json.loads((root / "scripts/architecture_layer_baseline.json").read_text(encoding="utf-8"))
     ui = json.loads((root / "scripts/ui_rules_baseline.json").read_text(encoding="utf-8"))
     sizes = json.loads((root / "scripts/file_size_baseline.json").read_text(encoding="utf-8"))
+    unused = json.loads((root / "scripts/unused_code_baseline.json").read_text(encoding="utf-8"))
     swift = sorted((root / "Sources").rglob("*.swift"))
     index = (root / check_docs.RULES_INDEX).read_text(encoding="utf-8")
     rows = check_docs.table_rows(check_docs.section_lines(index, check_docs.RULES_HEADING) or [])
@@ -73,6 +74,7 @@ def baseline_numbers(root: Path) -> dict[str, int]:
         "豁免文档数（check_docs.py GRANDFATHERED）": len(check_docs.GRANDFATHERED),
         "超过 800 行的 Swift 文件（scripts/file_size_baseline.json）": len(sizes["files"]),
         "超过 800 行的类型，含 extension（scripts/file_size_baseline.json）": len(sizes["types"]),
+        "未用代码基线条目（scripts/unused_code_baseline.json）": sum(unused.values()),
         "Swift 文件数": len(swift),
         "规矩行 Enforced": sum(s == "Enforced" for s in status),
         "规矩行 Planned": sum(s.startswith("Planned") for s in status),

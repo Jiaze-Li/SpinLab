@@ -77,11 +77,6 @@ struct LibrarySidecarService {
         )
     }
 
-    @available(*, deprecated, renamed: "recomputeAllMeasurementSidecars")
-    func backfillMissingMeasurementSidecars(rootURL: URL) -> LibraryStore.BackfillSidecarsResult {
-        recomputeAllMeasurementSidecars(rootURL: rootURL)
-    }
-
     // MARK: - Dry-run diff
 
     func computeRecomputeDiff(rootURL: URL) -> [RecomputeDiffItem] {

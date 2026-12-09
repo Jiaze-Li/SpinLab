@@ -161,14 +161,6 @@ extension LibraryStore {
         return checked.index
     }
 
-    /// Validates that the whole Library reads completely before a mutation; throws if any part was
-    /// unreadable (nothing is changed then). When the read is complete it delegates to the throwing
-    /// sync, which also refreshes the on-disk index. For a strictly read-only check use
-    /// `readOnlyCompleteIndex`.
-    func completeIndexForMutation(rootURL: URL) throws -> LibraryIndex {
-        try syncIndexFromFilesystem(rootURL: rootURL)
-    }
-
     /// Fail-closed sync. If any source file, folder or the existing index could
     /// not be read, the scan is incomplete: the index on disk is left exactly as
     /// it was (`persisted == false`) and the issues are returned to be shown.

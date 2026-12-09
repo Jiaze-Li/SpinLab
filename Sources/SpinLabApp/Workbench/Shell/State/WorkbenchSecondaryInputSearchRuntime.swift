@@ -26,7 +26,6 @@ final class WorkbenchSecondaryInputSearchRuntime {
     }
 
     static let rtSlotID = "rt"
-    static let rtSlot   = Slot(id: rtSlotID, displayLabel: "RT / Rxx(T)")
 
     // MARK: - Dependencies
 

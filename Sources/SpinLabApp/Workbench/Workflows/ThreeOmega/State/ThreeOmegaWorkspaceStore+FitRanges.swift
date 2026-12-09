@@ -15,10 +15,4 @@ extension ThreeOmegaWorkspaceStore {
         fitRanges.removeAll { $0.id == id }
     }
 
-
-    func updateFitRange(id: UUID, tLo: Double?, tHi: Double?) {
-        guard let idx = fitRanges.firstIndex(where: { $0.id == id }) else { return }
-        fitRanges[idx].tLo = tLo
-        fitRanges[idx].tHi = tHi
-    }
 }

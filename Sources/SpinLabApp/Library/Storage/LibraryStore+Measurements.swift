@@ -25,12 +25,6 @@ extension LibraryStore {
         }
     }
 
-    func listMeasurementFiles(batchID: String, sampleKey: String, rootURL: URL) -> [URL] {
-        let sampleURL = sampleDirectoryURL(rootURL, batchID: batchID, sampleKey: sampleKey)
-        let measurementsURL = sampleURL.appending(path: "measurements", directoryHint: .isDirectory)
-        return cachedFileEntries(in: measurementsURL)
-    }
-
     func sidecarSnapshot(for sample: LibrarySample, rootURL: URL) -> SidecarSnapshot {
         let sampleDirectory = sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
         let signatures = sidecarSignatures(in: sampleDirectory)

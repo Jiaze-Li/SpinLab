@@ -38,13 +38,6 @@ final class InboxRepository {
     }
 
     @discardableResult
-    func removePendingImport(id: UUID, persist: Bool = true) -> [SpinLabDomain.PendingImport] {
-        var next = pendingImports
-        next.removeAll { $0.id == id }
-        return replacePendingImports(next, persist: persist)
-    }
-
-    @discardableResult
     func performTransaction(
         persist: Bool = true,
         _ operation: (inout [SpinLabDomain.PendingImport]) -> Void
@@ -139,27 +132,6 @@ final class LibraryRepository {
     }
 
     @discardableResult
-    func replaceProjects(_ projects: [SpinLabDomain.Project], persist: Bool = true) -> [SpinLabDomain.Project] {
-        self.projects = projects
-        if persist {
-            if transactionDepth > 0 {
-                pendingPersistProjects = true
-            } else {
-                persistence.saveProjects(projects)
-            }
-        }
-        scheduleProjectsEmission()
-        return self.projects
-    }
-
-    @discardableResult
-    func prependArchivedRecord(_ record: SpinLabDomain.ArchivedRecord, persist: Bool = true) -> [SpinLabDomain.ArchivedRecord] {
-        var next = archivedRecords
-        next.insert(record, at: 0)
-        return replaceArchivedRecords(next, persist: persist)
-    }
-
-    @discardableResult
     func performTransaction(
         persist: Bool = true,
         _ operation: (_ archivedRecords: inout [SpinLabDomain.ArchivedRecord], _ projects: inout [SpinLabDomain.Project]) -> Void
@@ -190,14 +162,6 @@ final class LibraryRepository {
             return
         }
         archivedRecordsContinuation.yield(archivedRecords)
-    }
-
-    private func scheduleProjectsEmission() {
-        if transactionDepth > 0 {
-            pendingEmitProjects = true
-            return
-        }
-        projectsContinuation.yield(projects)
     }
 
     private func flushTransactionIfNeeded() {

@@ -234,13 +234,6 @@ final class ThreeOmegaWorkspaceStore {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    var missingTransportRequirements: [ThreeOmegaTransportRequirement] {
-        if case let .missing(requirements) = transportDerivedStatus {
-            return requirements
-        }
-        return []
-    }
-
     var transportDerivedStatusMessage: String? {
         switch transportDerivedStatus {
         case .idle:

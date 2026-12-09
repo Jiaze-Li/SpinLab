@@ -142,14 +142,6 @@ extension LibraryFeatureStore {
         librarySampleEditMessage = "Edit discarded."
     }
 
-    func updateLibrarySampleEditSubstrateTags(_ value: String) {
-        guard var draft = librarySampleEditDraft else {
-            return
-        }
-        draft.substrateTagsText = value
-        librarySampleEditDraft = draft
-    }
-
     func updateLibrarySampleEditNumericValue(key: String, value: String) {
         guard var draft = librarySampleEditDraft,
               let index = draft.numericValues.firstIndex(where: { $0.key == key }) else {

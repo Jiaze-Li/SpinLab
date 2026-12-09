@@ -84,20 +84,6 @@ struct GrowthFormDefinition: Hashable, Sendable {
     var initialInputs: [String: String] {
         fields.reduce(into: [:]) { if let text = $1.defaultText { $0[$1.tagID] = text } }
     }
-
-    /// JSON published to the phone page: the same fields, labels, units, options and required flags.
-    func publishedJSON() -> [String: Any] {
-        [
-            "growthType": growthTypeID, "label": growthTypeLabel, "rulesVersion": rulesVersion,
-            "fields": fields.map { f -> [String: Any] in
-                var item: [String: Any] = ["tag": f.tagID, "label": f.label, "kind": f.kind.rawValue, "required": f.isRequired]
-                if let unit = f.unit { item["unit"] = unit }
-                if !f.options.isEmpty { item["options"] = f.options }
-                if let d = f.defaultText { item["default"] = d }
-                return item
-            }
-        ]
-    }
 }
 
 /// The single read entry for the effective Growth rules (built-in Tag defaults ⊕ the user's increment

@@ -96,13 +96,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     /// Convenience: R_AHE from the first (or only) extracted metric, for single-sample UI binding.
     var lastExtractedRAHE: Double? { lastExtractedMetrics.values.first?.rAHE }
 
-    var sortedExtractedMetrics: [AHEExtractedMetric] {
-        lastExtractedMetrics.values.sorted { lhs, rhs in
-            if lhs.sampleKey != rhs.sampleKey { return lhs.sampleKey < rhs.sampleKey }
-            return lhs.hc < rhs.hc
-        }
-    }
-
     // MARK: - Warning log
 
     var warningLog: WorkbenchWarningLog = WorkbenchWarningLog()
@@ -461,8 +454,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         }
     }
 
-    // MARK: - Plot label / position overrides (delegate to TabRenderManager)
-
     // MARK: - Private helpers
 
     private func buildAHESelections(fromSelectedHits hits: [WorkflowMeasurementSearchHit]) -> [AHEPlotSelectionItem] {
@@ -522,7 +513,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             return resolved
         }
     }
-
 }
 
 // MARK: - WorkbenchCartesianXYPlottingStore conformance

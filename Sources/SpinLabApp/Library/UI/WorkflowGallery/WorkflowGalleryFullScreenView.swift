@@ -8,7 +8,6 @@ struct WorkflowGalleryFullScreenView: View {
 
     @State private var fullImage: NSImage?
     @State private var isLoading = true
-    @State private var zoomScale: CGFloat = 1.0
 
     var body: some View {
         VStack(spacing: 0) {

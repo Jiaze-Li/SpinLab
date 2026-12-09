@@ -10,8 +10,6 @@ struct LibraryRegistrySection: View {
     @State private var repairError: String?
     @State private var showRepairConfirm = false
 
-    private var loadState: LibraryRegistryLoadState { store.libraryRegistryLoadState }
-
     var body: some View {
         RulesSectionShell(
             section: .libraryRegistry,

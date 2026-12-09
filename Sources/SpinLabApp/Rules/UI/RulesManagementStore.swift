@@ -510,11 +510,6 @@ final class RulesManagementStore {
         dirtySections.remove(currentSection)
     }
 
-    func reloadFromDisk(_ section: RulesPanelSection) {
-        loadSection(section)
-        dirtySections.remove(section)
-    }
-
     func overrideWithCurrentDraft(section: RulesPanelSection) -> RulesPanelSaveOutcome {
         openTimeHashes.removeValue(forKey: section)
         return saveSection(section)

@@ -6,10 +6,6 @@ extension LibraryStore {
         LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager)
     }
 
-    func layoutVersionFileURL(_ rootURL: URL) -> URL {
-        LibraryLayoutRouter.markerURL(at: rootURL)
-    }
-
     func indexDirectoryURL(_ rootURL: URL) -> URL {
         rootURL.appending(path: "index", directoryHint: .isDirectory)
     }
@@ -405,38 +401,11 @@ extension LibraryStore {
         return entries
     }
 
-    func removeDirectoryIfEmpty(_ url: URL) {
-        guard isDirectory(url) else {
-            return
-        }
-        guard let entries = directoryEntries(at: url), entries.isEmpty else {
-            return
-        }
-        guard LibraryWriteLease.shared.allowsWrite(to: url) else { return }
-        try? fileManager.removeItem(at: url)
-        invalidateNodeCache(at: url)
-    }
-
     func modificationDate(of url: URL) -> Date? {
         guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]) else {
             return nil
         }
         return values.contentModificationDate
-    }
-
-    func cachedFileEntries(in directoryURL: URL) -> [URL] {
-        let key = directoryURL.path
-        let modificationDate = modificationDate(of: directoryURL)
-        if let cached = fileListCache[key], cached.modificationDate == modificationDate {
-            return cached.files
-        }
-        guard let entries = directoryEntries(at: directoryURL) else {
-            fileListCache.removeValue(forKey: key)
-            return []
-        }
-        let files = entries.filter { !isDirectory($0) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        fileListCache[key] = FileListCacheEntry(modificationDate: modificationDate, files: files)
-        return files
     }
 
     func invalidateNodeCache(at url: URL) {

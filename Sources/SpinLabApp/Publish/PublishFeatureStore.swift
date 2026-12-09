@@ -93,10 +93,6 @@ final class PublishFeatureStore {
         "Selected Web Repository is not a Git repository (missing .git): \(path). Choose a Git clone of SpinLab-Web-Library."
     }
 
-    nonisolated static func missingBundledAssetsMessage(_ path: String) -> String {
-        "Bundled Publish scripts or templates were not found at \(path). Rebuild SpinLab.app with build_desktop_app.sh."
-    }
-
     /// Resolves the bundled Publish runtime directory (`Contents/Resources/Publish` in a packaged `.app`),
     /// falling back to the current working directory only during non-packaged CLI test runs (`swift test`).
     nonisolated static var defaultPublishRootURL: URL {

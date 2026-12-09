@@ -20,5 +20,4 @@ enum AppFontScale {
     /// Nothing in the UI should use .caption, .caption2, .footnote, or .subheadline
     /// unless it is purely decorative or explicitly exempted.
     static let minimumReadable: Font = .callout
-    static let minimumReadableSize: CGFloat = 12
 }

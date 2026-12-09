@@ -476,11 +476,6 @@ extension LibraryAssetService {
         return result
     }
 
-    /// Removes `records/samples/<uid>/` (strictly contained) and rebuilds the index.
-    func removeSampleRecord(sampleUID: String, rootURL: URL) throws {
-        try removeSampleRecords(sampleUIDs: [sampleUID], rootURL: rootURL)
-    }
-
     func removeSampleRecords(sampleUIDs: [String], rootURL: URL) throws {
         let samplesRoot = libraryStore.v2SamplesDirectoryURL(rootURL)
         for sampleUID in sampleUIDs {

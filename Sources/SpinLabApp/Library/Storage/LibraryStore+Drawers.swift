@@ -552,19 +552,6 @@ extension LibraryStore {
         try writeJSONChecked(sample, to: url)
     }
 
-    func writeBatch(_ batch: LibraryBatch, to batchURL: URL) {
-        let url = batchURL.appending(path: "batch.json")
-        if isV2BatchDirectory(batchURL) {
-            do {
-                try writeV2BatchPayload(V2BatchDiskPayload(batch), to: url, batchID: batch.id)
-            } catch {
-                fputs("[SpinLab] LibraryStore: V2 batch write refused for \(batch.id): \(error)\n", stderr)
-            }
-        } else {
-            writeJSON(batch, to: url)
-        }
-    }
-
     func writeBatchChecked(_ batch: LibraryBatch, to batchURL: URL) throws {
         let url = batchURL.appending(path: "batch.json")
         if isV2BatchDirectory(batchURL) {

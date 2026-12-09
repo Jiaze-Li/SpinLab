@@ -7,12 +7,6 @@ struct RoutingExplanation {
 }
 
 enum RoutingExplanationBook {
-    static func unresolvedChannelSampleSignal() -> RoutingExplanation {
-        RoutingExplanation(
-            message: "Channel sample signal exists but no filetoken was resolved.",
-            reason: .channelSampleSignalWithoutToken
-        )
-    }
 
     static func nameConflictInLibrary() -> RoutingExplanation {
         RoutingExplanation(

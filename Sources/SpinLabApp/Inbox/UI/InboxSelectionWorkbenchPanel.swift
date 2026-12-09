@@ -328,11 +328,6 @@ struct InboxSelectionWorkbenchPanel: View {
         )
     }
 
-    private func displayOrDash(_ value: String) -> String {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "—" : trimmed
-    }
-
     private func commitActiveEditor() {
         let window = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first(where: \.isVisible)
         window?.endEditing(for: nil)

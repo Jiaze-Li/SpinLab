@@ -203,10 +203,6 @@ package enum FilenameRuleSetSchema {
             try c.encode(tokenMapRules, forKey: .tokenMapRules)
             try c.encode(displayLabels, forKey: .displayLabels)
         }
-
-        package func patternMap() -> [String: String] {
-            extraConditions
-        }
     }
 
     // MARK: - RegistryRules

@@ -28,12 +28,6 @@ final class WorkflowRegistry {
         }
     }
 
-    func setDefaultWorkflow(_ workflow: WorkflowKey) {
-        withLock {
-            fallbackKind = workflow
-        }
-    }
-
     func bundle(for workflow: WorkflowKey) -> WorkflowBundle? {
         withLock {
             bundlesByKind[workflow]

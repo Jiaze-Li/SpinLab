@@ -3,10 +3,6 @@ import SpinLabDomain
 
 extension SpinLabAppState {
 
-    func hasExistingLibraryDrawer(sampleKey: String) -> Bool {
-        matchedExistingLibraryDrawer(sampleInput: sampleKey) != nil
-    }
-
     func matchedExistingLibraryDrawer(sampleInput: String) -> String? {
         inboxFeatureStore.matchedExistingLibraryDrawer(sampleInput: sampleInput)
     }

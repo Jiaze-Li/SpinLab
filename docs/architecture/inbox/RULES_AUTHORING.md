@@ -174,6 +174,5 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 - `Sources/SpinLabApp/Rules/UI/MeasuringConditionRuleProjection.swift` — pure stateless projections for measuring condition rules: normalize rules with standardUnit handling and derive unit picker options
 - `Sources/SpinLabApp/Rules/UI/Components/MatchRulesEditor.swift` — interactive rule match condition editor component
 - `Sources/SpinLabApp/Rules/UI/Components/RuleExpandableRow.swift` — expandable row shell shared by all five rule sections (collapse/expand, header click area, dead-zone fix)
-- `Sources/SpinLabApp/Rules/UI/Components/RegexField.swift` — regex pattern input field with live validation feedback
 - `Sources/SpinLabApp/Rules/UI/Components/RulesPanelErrorMatching.swift` — visualizes rule error matching state in the rules panel
 - `Sources/SpinLabApp/Rules/UI/Components/SaveErrorsBadge.swift` — badge displaying count of unsaved rule errors

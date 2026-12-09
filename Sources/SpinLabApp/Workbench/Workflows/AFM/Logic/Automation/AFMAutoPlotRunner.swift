@@ -75,8 +75,6 @@ final class AFMAutoPlotRunner {
         reports.last { $0.datasetID == datasetID }
     }
 
-    func clearReports() { reports.removeAll(); reportVersion += 1 }
-
     // MARK: Internals
 
     struct WorkItem: Sendable {

@@ -1,0 +1,6 @@
+{
+  "enum WorkbenchLayoutPolicyIdentifiers @ s:10SpinLabApp32WorkbenchLayoutPolicyIdentifiersO": {
+    "read_by": "scripts/controls_contract_ast.py",
+    "reason": "The Controls Contract scan reads widthMeasuring from this file as text: the identifiers rule I4b denies in Specific content (specs/06_WORKBENCH_CONTROLS_UI.md). check_controls_contract.sh fails if the list is missing."
+  }
+}
