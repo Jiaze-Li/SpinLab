@@ -187,6 +187,7 @@ struct ThreeOmegaStandardReader {
     private func current(
         _ resolved: ResolvedMeasurement, v1: [Double], hall: [Double]?, conditionRmsA: Double?
     ) throws -> (iRms: Double, source: ThreeOmegaStandardInput.CurrentSource, blocked: String?) {
+        let conditionPresent = resolved.conditions["current"] != nil
         let query = SemanticColumnQuery(quantity: .current, role: .excitation)
         if let column = try resolved.matchingColumns(query).first {
             guard column.canonicalUnit == .current(.milliampere) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the excitation current") }
@@ -194,7 +195,7 @@ struct ThreeOmegaStandardReader {
             guard !finite.isEmpty else { throw ThreeOmegaStandardReadError.missingCurrent }
             let mA = finite.reduce(0, +) / Double(finite.count)
             let rms = column.semantics.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
-            return (rms, .fileColumn, Self.mismatch(fileRmsA: rms, conditionRmsA: conditionRmsA))
+            return (rms, .fileColumn, Self.mismatch(fileRmsA: rms, conditionRmsA: conditionRmsA, conditionPresent: conditionPresent))
         }
         if let hall {
             var sum = 0.0, used = 0
@@ -216,8 +217,10 @@ struct ThreeOmegaStandardReader {
     }
 
     /// Why α/β is not derived when the file's current and the confirmed current condition disagree by more than 1%.
-    private static func mismatch(fileRmsA: Double, conditionRmsA: Double?) -> String? {
-        guard let conditionRmsA else { return nil }
+    private static func mismatch(fileRmsA: Double, conditionRmsA: Double?, conditionPresent: Bool = false) -> String? {
+        guard let conditionRmsA else {
+            return conditionPresent ? "the confirmed current condition has no amplitude convention (peak or rms), so the file's current cannot be checked against it; correct the current in the Library" : nil
+        }
         let relative = abs(fileRmsA - conditionRmsA) / conditionRmsA
         guard relative > currentTolerance else { return nil }
         return String(

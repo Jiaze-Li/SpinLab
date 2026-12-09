@@ -250,6 +250,21 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(wrongHarmonic.fieldSweeps.isEmpty && wrongHarmonic.warnings.joined().contains("no 5ω signal"))
     }
 
+    @Test("A CSV with a confirmed current condition of unknown convention cannot be cross-checked, so α/β is blocked")
+    func csvConditionWithoutConvention() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let bad = try Self.dataset(e, csv: Self.csv(Self.fieldsOe(steps: 25)), conditions: Self.conditions(temperature: nil, current: "2"))
+        let reason = try #require(try ThreeOmegaStandardReader().read(bad, harmonic: 3).input.scalingBlockedReason)
+        #expect(reason.contains("amplitude convention"))
+    }
+
+    @Test("A sweep that starts and ends inside the band is one loop; one and a half loops are refused")
+    func loopsInsideBand() {
+        let loop = [2000.0, 6000, 10000, 6000, 0, -6000, -10000, -6000, 0, 6000, 10000, 6000, 2000]
+        #expect(ThreeOmegaStandardReader.halfLoops(field: loop) == 2)
+        #expect(ThreeOmegaStandardReader.halfLoops(field: loop + [0, -6000, -10000]) == 3)
+    }
+
     @Test("A Dataset that is not confirmed as 3ω is not read")
     func notThreeOmega() throws {
         let e = try Self.env(); defer { P.cleanup(e) }

@@ -16,7 +16,6 @@ extension ThreeOmegaWorkspaceStore {
     func selectRTHit(_ hit: WorkflowMeasurementSearchHit) {
         if askRTChannelIfNeeded(hit) { return }
         selectedRTHit = hit
-        standardRun.rememberRT(hit, device: standardPlan?.device)
         rtSearchResults = []
         showRTPopover = false
         launchRTAnalysis(for: hit)

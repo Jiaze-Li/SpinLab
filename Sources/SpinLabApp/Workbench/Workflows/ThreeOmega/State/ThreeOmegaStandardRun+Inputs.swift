@@ -53,9 +53,16 @@ extension ThreeOmegaWorkspaceStore {
 
     /// A chosen RT Dataset that gives no curve (not an RT, channel unreadable) is reported and not bound.
     func acceptStandardRT(_ result: RTAnalysisResult, hit: WorkflowMeasurementSearchHit) -> Bool {
-        guard hit.inputRef != nil, result.temperatureK.isEmpty || result.rxx.isEmpty else { return true }
+        guard hit.inputRef != nil else { return true }
+        guard result.temperatureK.isEmpty || result.rxx.isEmpty else {
+            standardRun.rememberRT(hit, device: standardPlan?.device)   // only a curve that was read is remembered
+            return true
+        }
         isAnalyzingRT = false
         selectedRTHit = nil
+        cachedRTResult = nil            // an earlier RT must not stay bound while the control shows none
+        ingestionResult?.rtResult = nil
+        refreshTransportDerivedPlots(reason: "RT rejected")
         rtAnalysisMessage = "This file gives no RT curve: " + (result.warnings.isEmpty ? "it is not confirmed as RT." : result.warnings.joined(separator: " | "))
         return false
     }
@@ -209,20 +216,19 @@ extension ThreeOmegaWorkspaceStore {
         do {
             let sample = try service.resolveV2AssignmentTarget(sampleUID: uid, datasetID: dataset.datasetID, datasetRevision: dataset.revision, rootURL: root)
             var table = sample.deviceGeometry ?? SampleDeviceGeometry()
-            if let index = table.devices.firstIndex(where: { $0.key == table.row(for: key)?.key }) {
+            let index = table.devices.firstIndex { $0.key == table.row(for: key)?.key }
+            if index == nil, value != nil {
+                table.devices.append(SampleDeviceGeometry.Device(angleDeg: key.angleDeg, number: key.number))
+            }
+            if let at = index ?? (value != nil ? table.devices.count - 1 : nil) {
                 switch field {
-                case .lxx: table.devices[index].lxxUm = value
-                case .lxy: table.devices[index].lxyUm = value
-                case .thickness: table.devices[index].thicknessNm = value
+                case .lxx: table.devices[at].lxxUm = value
+                case .lxy: table.devices[at].lxyUm = value
+                case .thickness: table.devices[at].thicknessNm = value
                 }
-            } else if let value {
-                var row = SampleDeviceGeometry.Device(angleDeg: key.angleDeg, number: key.number)
-                switch field {
-                case .lxx: row.lxxUm = value
-                case .lxy: row.lxyUm = value
-                case .thickness: row.thicknessNm = value
-                }
-                table.devices.append(row)
+                // A row that no longer overrides anything is removed, so clearing a field restores the Sample default.
+                let row = table.devices[at]
+                if row.lxxUm == nil, row.lxyUm == nil, row.thicknessNm == nil { table.devices.remove(at: at) }
             }
             standardRun.geometryEditMessage = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: root)
             standardRun.geometryBySample.updateValue(table.isEmpty ? nil : table, forKey: uid)

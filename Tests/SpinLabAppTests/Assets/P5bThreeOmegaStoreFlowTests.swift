@@ -128,6 +128,12 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(reopened.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
         #expect(reopened.standardRun.notice == nil)
         #expect(reopened.openedFormalPlot?.plotID == row.record.id)
+
+        // Replacing the opened Plot with the same data and RT succeeds.
+        for _ in 0..<500 where reopened.isFigureOutOfDate || reopened.figurePNG == nil { try await Task.sleep(for: .milliseconds(10)) }
+        reopened.saveFormalPlot(mode: .replace(try #require(reopened.openedFormalPlot)), currentRootURL: f.e.root, service: f.e.service)
+        for _ in 0..<500 where reopened.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(reopened.saveMessage == "Replaced the plot in the Library.", "\(reopened.saveMessage ?? "")")
     }
 
     @Test("α/β is offered with device, dimensions and RT in its conditions; a dimension change outdates the offer")
@@ -155,6 +161,11 @@ struct P5bThreeOmegaStoreFlowTests {
         let moved = try #require(store.scalingResult?.segments.first)
         let again = try #require(store.resultCandidate(segment: moved, metric: .alpha))
         #expect(again.value != alpha.value)
+
+        // Clearing the device's own dimension removes the override: the Sample default applies again, no empty row stays.
+        store.setDeviceDimension(.lxx, to: nil)
+        let table = try #require(try LibraryDeviceGeometryService.read(sampleUID: f.e.s.uidA, rootURL: f.e.root, libraryStore: f.e.s.store))
+        #expect(table.devices.allSatisfy { $0.lxxUm == nil })
     }
 
     @Test("Two devices are fitted each with its own dimensions and its own RT choice")
