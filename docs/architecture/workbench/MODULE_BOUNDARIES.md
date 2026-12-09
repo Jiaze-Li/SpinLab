@@ -42,7 +42,7 @@ The sections below document the current boundary contracts for each module and m
 
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — RSM workflow store: parse, view selection, heatmap render, pack/restore, save bridge; conforms to `WorkbenchPlottingStore` (not `WorkbenchCartesianXYPlottingStore`)
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift` — RSM-owned pack state (source file identity, detector column name, active view); no renderer or XY fields
-- `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state; parallel type to `TabRenderState`
+- `Sources/SpinLabApp/Library/Assets/Plot/HeatmapTabRenderState.swift` — Plot System-owned heatmap display override state; parallel type to `TabRenderState`
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — RSM Assembly save metadata projection; used exclusively by `SaveRSMChartToLibraryUseCase`
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; does not call Cartesian XY save path
 - `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
@@ -180,7 +180,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - Heatmap render path:
     - `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapRenderPipeline.swift`
     - `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapRenderer.swift`
-    - `Sources/SpinLabApp/Workbench/Plot/Heatmap/HeatmapTabRenderState.swift` — per-tab heatmap display override state; parallel to `TabRenderState`
+    - `Sources/SpinLabApp/Library/Assets/Plot/HeatmapTabRenderState.swift` — per-tab heatmap display override state; parallel to `TabRenderState`
 - Current consumers: all workflow views/stores, renderers, save-to-library, pack/restore, plot tests.
 - State it owns: tab render states, tab outputs, active tab, grid flag, legend anchor, chart style overrides, series label/title/axis overrides, point-label visibility, series order where opted in.
 - State it must not own: search/selection state, ingestion result, workflow physics parameters, save/pack vault state, metric extraction semantics.
@@ -236,12 +236,12 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
     - `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift`
     - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`
     - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift`
-    - `Sources/SpinLabApp/Workbench/Shell/Logic/BackfillMeasurementPlotIndexUseCase.swift`
+    - `Sources/SpinLabApp/Library/Logic/BackfillMeasurementPlotIndexUseCase.swift`
     - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift`
     - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol + extension; owns `executeSave`, outcome/trace/message writes, and `refreshRelatedCharts()` call pattern
     - save methods in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore+Persistence.swift`
     - save-metadata builders in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore+Plotting.swift`
-    - metric/provider contracts in `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`
+    - metric/provider contracts in `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`; the stored metric records and run manifests in `Sources/SpinLabApp/Library/Storage/WorkbenchResultRecords.swift`
   - RSM heatmap save path (Gate H5):
     - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; parallel to `SaveActiveChartToLibraryUseCase`; receives RSMSaveProjection directly
     - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — RSM Assembly-owned save metadata: title, active view, axis labels, source file identity, semantic params
@@ -345,6 +345,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Exit condition: AHE Hc / R_AHE extraction, 3ω alpha/beta/R² mapping, XY metric choices, unit conversions, and override rules are exposed through workflow Assembly save projections; the common Save module receives already-semantic metadata and never invents or transforms metric meaning.
 - Current implementation files:
   - `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`
+  - `Sources/SpinLabApp/Library/Storage/WorkbenchResultRecords.swift`
   - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift`
   - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift`
   - `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift`

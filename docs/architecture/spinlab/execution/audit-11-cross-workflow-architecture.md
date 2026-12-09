@@ -64,7 +64,7 @@
 | PPMS DAT | `Library/Assets/PPMSDATLoader.swift:26`（`loadRawTable` :61、`load` :141） | AHE `IngestAHESelectionsUseCase.swift:8`；RT `RTPPMSDatParser.swift:67`；XY-DAT `XYRotationDATParser.swift:68` | `LoadedMeasurement`（`format: .ppmsDAT`）或字符串表 | UTF-8，失败回退 Latin-1（:62-70） | 补齐/截断 + `MeasurementDiagnostic`（:115-131） |
 | Zurich LVM | `Library/Assets/ZurichLVMLoader.swift:25`（`load` :60） | IV `IVLVMParser.swift:64`；3ω `ThreeOmegaLVMParser.swift:101`；XY-LVM `XYRotationLVMParser.swift:77`；RT-LVM 经 3ω 解析器（`AnalyzeRTWorkflowUseCase.swift:~159-175`） | `LoadedMeasurement`（`.zurichLVM`），10 或 11 个位置列，无表头 | **仅 UTF-8**（:61） | 字段不足的行**静默丢弃**，`diagnostics` 恒为 `[]`（:117、:145） |
 | RSM 文本 | `Library/Assets/RSMTextLoader.swift:28`（`load` :51） | `RSMWorkspaceStore.swift:378,558` → `RSMDataParser.interpret` | `LoadedMeasurement`（H/K/L/detector 4 列）→ `CanonicalRSMDataset` | 仅 UTF-8（:51） | 任一异常行**整体抛错** |
-| IBW（AFM） | `Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift:60`；`AFMInputAdapter.swift:25` | AFM Workbench、`AFMIBWStandardizationAdapter`（`Workbench/Workflows/AFM/Logic/AFMDatasetCodec.swift:200`） | `CanonicalAFMDataset`（**不经过** `LoadedMeasurement`） | 二进制 | 类型化错误，全拒绝 |
+| IBW（AFM） | `Library/Assets/AFM/IBWReader.swift:60`；`AFMInputAdapter.swift:25` | AFM Workbench、`AFMIBWStandardizationAdapter`（`Library/Assets/AFM/AFMDatasetCodec.swift:200`） | `CanonicalAFMDataset`（**不经过** `LoadedMeasurement`） | 二进制 | 类型化错误，全拒绝 |
 
 判断：
 
@@ -125,7 +125,7 @@
 
 - 存储记录：SQLite（`Library/Assets/LibraryAssetDatabase.swift:246-326`）四张表：`schema_meta`、`assets`（`asset_id/kind/format/status/storage_rel_path/current_revision/sha256/byte_size/original_filename/live_state/files_json`）、`sample_asset_links`（仅 Source 有 Sample 归属，触发器强制）、`asset_dependencies`（`dataset_source` / `live_input` / `snapshot_input`，带 `signal_locator`）、`asset_operations`。
 - 适配器协议（工作流无关）：`AssetStandardizationAdapter.standardize(sourceFileURL:) -> StandardizedDatasetPayload`，`DatasetPayloadCodec.decode(files:)`（`Library/Assets/LibraryAssetModels.swift:36-45`）。一个 Source 可对应多个 `StandardizedDatasetItem`，每项带 `signalLocators`（:18-23）。
-- AFM 编码：`manifest.json` + `matrices.bin`（Float64 小端，NaN/Inf 无损，带 SHA-256），格式 `afm_canonical_v1`（`Workbench/Workflows/AFM/Logic/AFMDatasetCodec.swift:9-65,118-121`）。
+- AFM 编码：`manifest.json` + `matrices.bin`（Float64 小端，NaN/Inf 无损，带 SHA-256），格式 `afm_canonical_v1`（`Library/Assets/AFM/AFMDatasetCodec.swift:9-65,118-121`）。
 - Source 存原字节 `payload.bin` + `manifest.json`（`Library/Assets/LibraryAssetService.swift:230-237,~320-330`；`SourceManifest` 为 `private`，字段固定为 format/原文件名/原路径/大小/SHA/时间）。
 
 #### 2.3.2 V1 遗留形态
@@ -227,7 +227,7 @@
 
 | Workflow | L1 解析 | L2 语义映射（轴/量/单位/通道/条件） | L3 V2 标准 Dataset | L4a V2 Inbox 入库 | L4b V2 命中与读取 | L5 算法与 IO 分离 | L6 Plot/Pack V2 |
 |---|---|---|---|---|---|---|---|
-| **AFM** | ✔ `IBWReader`（Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift:60） | ✔ 通道由 IBW 自描述（`AFMInputAdapter.swift:46-82`），`AFMChannelResolver` 仅作默认展示 | ✔ `afm_canonical_v1`（AFMDatasetCodec.swift:12） | ✔ 单 Sample；**不记录条件/时间/确认工作流**（InboxArchiveApplyService.swift:~500-545） | ✔ `inputRef` 分支（AFMWorkspaceStore.swift:504）；命中无条件（Search…:107-118） | ✔ `AFMPlotComputation.run` | ✔ `afm_plot_v1`；自动出图（仅 AFM） |
+| **AFM** | ✔ `IBWReader`（Library/Assets/AFM/IBWReader.swift:60） | ✔ 通道由 IBW 自描述（`AFMInputAdapter.swift:46-82`），`AFMChannelResolver` 仅作默认展示 | ✔ `afm_canonical_v1`（AFMDatasetCodec.swift:12） | ✔ 单 Sample；**不记录条件/时间/确认工作流**（InboxArchiveApplyService.swift:~500-545） | ✔ `inputRef` 分支（AFMWorkspaceStore.swift:504）；命中无条件（Search…:107-118） | ✔ `AFMPlotComputation.run` | ✔ `afm_plot_v1`；自动出图（仅 AFM） |
 | **AHE** | ✔ PPMS（IngestAHESelectionsUseCase.swift:8） | ◐ 列名字面量在 `AHEAxisDetector.swift:19,38`；通道→桥由共享映射；条件字符串由侧车提供 | ✖ | ✖ 无适配器（Apply…:57-66） | ✖ 读 `sourceFilePath`（Ingest…:34） | ◐ 纯函数作用于 series；Store 内调度（AHEWorkspaceStore.swift:746） | ✖ 图/账本 V1 守卫；Result 候选已有，目标按 V1 身份 |
 | **RT** | ✔ PPMS + LVM（经 3ω 解析器） | ◐ `"Temperature (K)"` 字面量（RTPPMSDatParser.swift:78）；LVM 借 3ω `rtSweep` | ✖ | ✖ | ✖ 读 `measurementFilePath`（AnalyzeRT…:77） | ✖ 读文件与计算同函数（AnalyzeRT…:76-） | ✖ |
 | **3ω** | ✔ LVM（ThreeOmegaLVMParser.swift:101） | ◐ 位置映射在解析器；文件类型由侧车/文件名；`I_rms` 解释层重复（:190） | ✖ | ✖ | ✖ | ✔ `ThreeOmegaFitUseCase.process(file:)`；有 `parseFile` 注入点（Ingest…:22-27） | ✖；Pack 含 RT 文件路径（`AnalysisPack.swift:15-19`） |

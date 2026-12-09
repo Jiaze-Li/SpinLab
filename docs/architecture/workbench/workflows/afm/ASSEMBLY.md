@@ -23,8 +23,8 @@
 | Field | Detail |
 |---|---|
 | Accepted file format | Igor Binary Wave (`.ibw`), version 5, little-endian, `NT_FP32` (Float32) numeric type only |
-| Parser entry point | `IBWReader.read(_:)` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift`) — pure byte-level decode, returns `IBWWave`; knows nothing about AFM |
-| Adapter entry point | `AFMInputAdapter.build(from:sourceRef:)` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMInputAdapter.swift`) — converts `IBWWave` → `CanonicalAFMDataset`, performs unit interpretation and channel/provenance extraction |
+| Parser entry point | `IBWReader.read(_:)` (`Sources/SpinLabApp/Library/Assets/AFM/IBWReader.swift`) — pure byte-level decode, returns `IBWWave`; knows nothing about AFM |
+| Adapter entry point | `AFMInputAdapter.build(from:sourceRef:)` (`Sources/SpinLabApp/Library/Assets/AFM/AFMInputAdapter.swift`) — converts `IBWWave` → `CanonicalAFMDataset`, performs unit interpretation and channel/provenance extraction |
 | Supported wave shape | 2D spatial + 1 channel dimension: `nDim[0]` = fast-scan X, `nDim[1]` = slow-scan Y, `nDim[2]` = channel count (0 or absent treated as 1 channel) |
 | Binary layout reference | `BinHeader5` (64 bytes) + `WaveHeader5` (320 bytes to `wData`) = 384-byte header, verified against Igor's own `TN003` reference implementation and cross-checked against real Asylum Research `.ibw` files on this machine (not committed to the repo) |
 | Data storage order | Column-major / Fortran order per IBW spec ("row/column/layer/chunk"): linear index `= x + y·nDim[0] + channel·nDim[0]·nDim[1]` |
@@ -67,7 +67,7 @@ from the already-parsed, immutable `CanonicalAFMDataset`.
 
 ## Processing (Phase 3 — implemented)
 
-`AFMProcessingConfiguration` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingConfiguration.swift`):
+`AFMProcessingConfiguration` (`Sources/SpinLabApp/Library/Assets/AFM/AFMProcessingConfiguration.swift`):
 
 | Field | Type | Default |
 |---|---|---|
@@ -171,13 +171,13 @@ Interaction architecture gate (see task acceptance criteria "Out of Scope for AF
 
 ## Code Map
 
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/IBW/IBWReader.swift` - native Igor Binary Wave v5 byte-level decoder, AFM-agnostic
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/CanonicalAFMDataset.swift` - immutable canonical AFM dataset/channel/provenance contract
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMInputAdapter.swift` - converts a parsed IBW wave into a unit-explicit `CanonicalAFMDataset`
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMLengthUnit.swift` - IBW length-unit string to meters conversion
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMNoteFields.swift` - parses IBW wave note key:value fields (channel semantic type, Planefit/Flatten provenance)
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMChannelResolver.swift` - default active-channel resolution policy (Height-first)
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingConfiguration.swift` - user-controlled Plane Level/Line Flatten/Zero Reference state
+- `Sources/SpinLabApp/Library/Assets/AFM/IBWReader.swift` - native Igor Binary Wave v5 byte-level decoder, AFM-agnostic
+- `Sources/SpinLabApp/Library/Assets/AFM/CanonicalAFMDataset.swift` - immutable canonical AFM dataset/channel/provenance contract
+- `Sources/SpinLabApp/Library/Assets/AFM/AFMInputAdapter.swift` - converts a parsed IBW wave into a unit-explicit `CanonicalAFMDataset`
+- `Sources/SpinLabApp/Library/Assets/AFM/AFMLengthUnit.swift` - IBW length-unit string to meters conversion
+- `Sources/SpinLabApp/Library/Assets/AFM/AFMNoteFields.swift` - parses IBW wave note key:value fields (channel semantic type, Planefit/Flatten provenance)
+- `Sources/SpinLabApp/Library/Assets/AFM/AFMChannelResolver.swift` - default active-channel resolution policy (Height-first)
+- `Sources/SpinLabApp/Library/Assets/AFM/AFMProcessingConfiguration.swift` - user-controlled Plane Level/Line Flatten/Zero Reference state
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingPipeline.swift` - deterministic source-to-`ProcessedAFMChannel` pipeline
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMPlaneLevelProcessor.swift` - least-squares first-order plane leveling
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMLineFlattenProcessor.swift` - per-row polynomial line flattening

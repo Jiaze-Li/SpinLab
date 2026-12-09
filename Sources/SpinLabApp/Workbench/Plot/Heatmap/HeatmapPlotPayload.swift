@@ -56,12 +56,6 @@ enum HeatmapAspectPolicy: String, Codable, Hashable, Sendable {
     case physical
 }
 
-/// Scale bar colour choice: the bar and its label are drawn in this one solid colour (no outline).
-enum HeatmapScaleBarColor: String, Codable, Hashable, Sendable, CaseIterable {
-    case white
-    case black
-}
-
 /// Visual scale bar overlay configuration for spatial heatmap display.
 /// Workflow-agnostic display contract (Plot System-owned).
 struct HeatmapScaleBarOverlay: Codable, Hashable, Sendable {

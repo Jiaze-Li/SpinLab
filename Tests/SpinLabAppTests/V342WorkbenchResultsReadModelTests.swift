@@ -197,4 +197,27 @@ struct V342WorkbenchResultsReadModelTests {
 
         #expect(store.workbenchResults == nil)
     }
+
+    // MARK: - Tab rank order
+
+    /// The Library sorts stored results by tab key without naming the Workbench's tab type; its key
+    /// order must stay the 3ω tab order.
+    @Test func resultTabKeyOrderMatchesThreeOmegaTabs() {
+        #expect(WorkbenchResultReference.tabKeyOrder == ThreeOmegaWorkbenchTab.allCases.map(\.stableKey))
+    }
+
+    @Test func sortedByTabRankOrdersByTabThenTime() {
+        func ref(_ key: String?, _ seconds: TimeInterval) -> WorkbenchResultReference {
+            WorkbenchResultReference(
+                chartIdentityKey: "\(key ?? "none")-\(seconds)", chartImagePath: "c.png", manifestPath: "m.json",
+                workflowID: "w", generatedAt: Date(timeIntervalSince1970: seconds), tabKey: key
+            )
+        }
+        let sorted = WorkbenchResultReference.sortedByTabRank([
+            ref(nil, 0), ref("scaling", 1), ref("fieldSweep1omega", 5), ref("fieldSweep1omega", 2), ref("hcVsT", 0),
+        ])
+        #expect(sorted.map(\.chartIdentityKey) == [
+            "fieldSweep1omega-2.0", "fieldSweep1omega-5.0", "hcVsT-0.0", "scaling-1.0", "none-0.0",
+        ])
+    }
 }

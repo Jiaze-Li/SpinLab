@@ -11,5 +11,4 @@ protocol WorkbenchAppContext: AnyObject {
     func libraryResultContext() -> (service: LibraryResultService, rootURL: URL)?
     func refreshLibraryAfterResultChange()
     func loadFormalPlotSummaries() -> Result<[FormalPlotSummary], Error>
-    func formalPlotThumbnail(plotID: String) -> Data?
 }

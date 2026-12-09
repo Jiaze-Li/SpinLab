@@ -78,6 +78,13 @@ struct AFMAutoPlotPreset: Codable, Equatable, Sendable {
 
     static func newVersionID() -> String { UUID().uuidString.lowercased() }
 
+    /// The AFM heatmap display defaults: a fresh AFM workspace and a new preset start from these.
+    static var defaultDisplayState: HeatmapTabRenderState {
+        var state = HeatmapTabRenderState()
+        state.zDomainState = HeatmapZDomainState(mode: .percentile, percentilePreset: .p5_99)
+        return state
+    }
+
     func processingConfiguration(channelID: String) -> AFMProcessingConfiguration {
         AFMProcessingConfiguration(
             activeChannelID: channelID, surfaceLevel: surfaceLevel, lineFlattenOrder: lineFlattenOrder,
