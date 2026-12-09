@@ -164,3 +164,8 @@ jobs:
       - name: Standard table format is frozen
         if: steps.changes.outputs.needs_build == 'true'
         run: swift test --filter MeasurementTableFormatFreezeTests
+
+      # The records themselves are never rewritten: compared with the parent commit (the base of a
+      # pull request merge commit), recorded codec files may only be added and the vocabulary only grows.
+      - name: Table format records are never rewritten
+        run: python3 -I scripts/check_table_format_record.py --base HEAD^1 --head HEAD

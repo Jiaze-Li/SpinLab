@@ -1,0 +1,89 @@
+{
+  "amplitudeBasis" : [
+    "rms",
+    "peak",
+    "dc"
+  ],
+  "contextOrigin" : [
+    "rule",
+    "manual",
+    "fallback",
+    "unknown"
+  ],
+  "deviceScope" : [
+    "channelScoped",
+    "singleDevice"
+  ],
+  "harmonicKind" : [
+    "dc",
+    "order",
+    "unknown",
+    "unspecified"
+  ],
+  "loaderFormat" : [
+    "zurichLVM",
+    "ppmsDAT",
+    "rsmText",
+    "delimitedText"
+  ],
+  "physicalQuantityID" : [
+    "field",
+    "Hc",
+    "temperature",
+    "deviceAngle",
+    "angleOffset",
+    "current",
+    "voltage",
+    "resistance1omega",
+    "resistance3omega",
+    "rxx",
+    "rxy",
+    "reciprocalH",
+    "reciprocalK",
+    "reciprocalL",
+    "frequency"
+  ],
+  "signalComponent" : [
+    "x",
+    "y",
+    "r",
+    "theta"
+  ],
+  "signalRole" : [
+    "sweepAxis",
+    "longitudinal",
+    "transverse",
+    "reference",
+    "excitation",
+    "frequency",
+    "auxiliary"
+  ],
+  "unit" : [
+    "magneticField:oersted",
+    "magneticField:tesla",
+    "magneticField:millitesla",
+    "temperature:kelvin",
+    "temperature:celsius",
+    "current:ampere",
+    "current:milliampere",
+    "current:microampere",
+    "resistance:ohm",
+    "resistance:kiloohm",
+    "resistance:milliohm",
+    "voltage:volt",
+    "voltage:millivolt",
+    "voltage:microvolt",
+    "voltage:nanovolt",
+    "angle:degree",
+    "angle:radian",
+    "frequency:hertz",
+    "frequency:kilohertz",
+    "undeclared",
+    "raw"
+  ],
+  "valueOrigin" : [
+    "measured",
+    "setpoint",
+    "instrumentComputed"
+  ]
+}

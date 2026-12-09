@@ -92,6 +92,68 @@ struct MeasurementTableFormatFreezeTests {
         }
     }
 
+    // MARK: Vocabulary (stored strings may be added, never renamed or removed)
+
+    /// Every enumerated string the format stores, as the code knows it today. The exhaustive
+    /// switches below stop compiling when a case is added, so a new value cannot skip the record.
+    static func currentVocabulary() -> [String: [String]] {
+        func sw(_ v: MeasurementFileFormat) -> String { switch v { case .zurichLVM, .ppmsDAT, .rsmText, .delimitedText: return v.rawValue } }
+        func sw(_ v: SignalRole) -> String {
+            switch v { case .sweepAxis, .longitudinal, .transverse, .reference, .excitation, .frequency, .auxiliary: return v.rawValue }
+        }
+        func sw(_ v: SignalComponent) -> String { switch v { case .x, .y, .r, .theta: return v.rawValue } }
+        func sw(_ v: AmplitudeBasis) -> String { switch v { case .rms, .peak, .dc: return v.rawValue } }
+        func sw(_ v: SignalValueOrigin) -> String { switch v { case .measured, .setpoint, .instrumentComputed: return v.rawValue } }
+        func sw(_ v: MeasurementDeviceScope) -> String { switch v { case .channelScoped, .singleDevice: return v.rawValue } }
+        func sw(_ v: ContextOrigin) -> String { switch v { case .rule, .manual, .fallback, .unknown: return v.rawValue } }
+        func kind(_ v: HarmonicSpec) -> String {
+            switch v { case .dc: return "dc"; case .order: return "order"; case .unknown: return "unknown"; case .unspecified: return "unspecified" }
+        }
+        let units: [PhysicalQuantityUnitTag] =
+            MagneticFieldUnit.allCases.map { .magneticField($0) } + TemperatureUnit.allCases.map { .temperature($0) }
+            + CurrentUnit.allCases.map { .current($0) } + ResistanceUnit.allCases.map { .resistance($0) }
+            + VoltageUnit.allCases.map { .voltage($0) } + AngleUnit.allCases.map { .angle($0) }
+            + FrequencyUnit.allCases.map { .frequency($0) } + [.undeclared, .raw("x")]
+        return [
+            "loaderFormat": [MeasurementFileFormat.zurichLVM, .ppmsDAT, .rsmText, .delimitedText].map(sw),
+            "physicalQuantityID": PhysicalQuantityID.allCases.map(\.rawValue),
+            "unit": units.map {
+                let stored = MeasurementTableCodec.storedUnit($0)
+                return stored.kind == "raw" ? "raw" : stored.kind + (stored.value.map { ":" + $0 } ?? "")
+            },
+            "signalRole": [SignalRole.sweepAxis, .longitudinal, .transverse, .reference, .excitation, .frequency, .auxiliary].map(sw),
+            "signalComponent": [SignalComponent.x, .y, .r, .theta].map(sw),
+            "amplitudeBasis": [AmplitudeBasis.rms, .peak, .dc].map(sw),
+            "valueOrigin": [SignalValueOrigin.measured, .setpoint, .instrumentComputed].map(sw),
+            "harmonicKind": [HarmonicSpec.dc, .order(1), .unknown, .unspecified].map(kind),
+            "deviceScope": [MeasurementDeviceScope.channelScoped, .singleDevice].map(sw),
+            "contextOrigin": [ContextOrigin.rule, .manual, .fallback, .unknown].map(sw),
+        ]
+    }
+
+    private static let vocabularyFile = recordRoot.appendingPathComponent("vocabulary.json")
+
+    @Test("stored vocabulary only grows: no recorded value is renamed or removed, every new value is recorded")
+    func vocabularyOnlyGrows() throws {
+        let current = Self.currentVocabulary()
+        if ProcessInfo.processInfo.environment["SPINLAB_RECORD_MEASUREMENT_TABLE_FORMAT"] == "1",
+           !FileManager.default.fileExists(atPath: Self.vocabularyFile.path) {
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(current).write(to: Self.vocabularyFile)
+        }
+        let recorded = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: Self.vocabularyFile))
+        #expect(Set(recorded.keys) == Set(current.keys), "vocabulary groups changed")
+        for (group, values) in recorded {
+            let now = Set(current[group] ?? [])
+            for value in values {
+                #expect(now.contains(value), "stored value '\(value)' (\(group)) was renamed or removed: existing Datasets would no longer read. \(Self.driftMessage)")
+            }
+            for value in now.subtracting(values) {
+                Issue.record("new stored value '\(value)' (\(group)) is not in TestData/MeasurementTableFormat/vocabulary.json: append it there and to specs/07")
+            }
+        }
+    }
+
     // MARK: Comparison
 
     private func expectMatchesRecord(_ encoded: StandardizedDatasetContent, version: Int) throws {
@@ -217,7 +279,7 @@ struct MeasurementTableFormatFreezeTests {
                    semantics(.externalMagneticField, role: .sweepAxis, harmonic: .unspecified, origin: .measured)),
             mapped(1, "target_temperature_k", unit: .temperature(.kelvin), source: .temperature(.kelvin),
                    semantics(.temperature, role: nil, harmonic: .unspecified, origin: .setpoint)),
-            mapped(2, "Sample Position (deg)", unit: .angle(.degree), source: .angle(.degree),
+            mapped(2, "angle_column", unit: .angle(.degree), source: .angle(.degree),
                    semantics(.deviceAngle, role: nil, harmonic: .unspecified, origin: .measured)),
             mapped(3, "f_ref", unit: .frequency(.hertz), source: .frequency(.hertz),
                    semantics(.frequency, role: .frequency, harmonic: .unspecified, origin: .measured)),

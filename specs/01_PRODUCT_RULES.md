@@ -20,7 +20,7 @@ Execution details: `docs/architecture/inbox/CONFIRM_AND_APPLY.md`
 
 ## Value priority for file attribution
 
-- Sample, substrate, device angle and conditions read from a file's path follow **file name > nearest folder > farther folder**: the nearest level that states a value decides it, and a farther level never overrides or merges into it. A conflict between levels is reported as a warning, never resolved by mixing values. Example: `PN120_110_0deg_3w/PN120_001_0deg_3w/PPMS_<time>/PPMS_<time>.csv` belongs to `PN120_001`, device `0deg`. (Target: current parsing reads only the file name, parent and grandparent folders and merges parent and grandparent tags; task 11 P5 brings it to this rule.)
+- Sample, substrate, device angle and conditions read from a file's path follow **file name > nearest folder > farther folder**: the nearest level that states a value decides it, and a farther level never overrides or merges into it. Batch and substrate are taken together from the nearest level that names a sample, never assembled from two levels. A difference between levels is shown as a warning and does not make the item review-required; two different values at the same level remain a conflict under the safety contract below. Example: `PN120_110_0deg_3w/PN120_001_0deg_3w/PPMS_<time>/PPMS_<time>.csv` belongs to `PN120_001`, device `0deg`. (Target: current parsing reads only the file name, parent and grandparent folders and merges parent and grandparent tags; task 11 P5 brings it to this rule.)
 
 ## Safety contract
 - No silent fallback when sample route is unresolved or conflicting.

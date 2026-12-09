@@ -48,7 +48,7 @@
     },
     {
       "physicalQuantityID" : "deviceAngle",
-      "rawLabel" : "Sample Position (deg)",
+      "rawLabel" : "angle_column",
       "semantics" : {
         "channelSlot" : "file",
         "harmonic" : {
