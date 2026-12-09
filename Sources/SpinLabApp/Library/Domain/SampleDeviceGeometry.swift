@@ -64,3 +64,82 @@ struct SampleDeviceGeometry: Codable, Equatable, Hashable, Sendable {
         return nil
     }
 }
+
+// MARK: - Task 11 P5b — reading a device from a condition text, and the effective dimensions of a row
+
+extension SampleDeviceKey {
+    private static let numberPattern = try! NSRegularExpression(pattern: #"^device[\s_]*(\d+)$"#, options: .caseInsensitive)
+    private static let anglePattern = try! NSRegularExpression(pattern: #"^([+-]?\d+(?:\.\d+)?)\s*(?:deg|°)?$"#, options: .caseInsensitive)
+
+    /// `30deg`, `30`, `30.0`, `30°` → angle 30; `device2` → number 2 (angle unknown). Anything else
+    /// (`wafer`, empty, free text) is not a device name and gives `nil`: it is never guessed.
+    init?(conditionText: String) {
+        let text = conditionText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let whole = NSRange(text.startIndex..., in: text)
+        if let match = Self.numberPattern.firstMatch(in: text, range: whole),
+           let range = Range(match.range(at: 1), in: text), let number = Int(text[range]) {
+            self.init(number: number)
+        } else if let match = Self.anglePattern.firstMatch(in: text, range: whole),
+                  let range = Range(match.range(at: 1), in: text), let angle = Double(text[range]), angle.isFinite {
+            self.init(angleDeg: angle)
+        } else {
+            return nil
+        }
+    }
+}
+
+/// Where one effective dimension came from.
+enum DeviceDimensionOrigin: String, Codable, Equatable, Sendable {
+    case deviceRow
+    case sampleDefault
+}
+
+/// The dimensions an analysis uses for one device, each with its origin. `nil` = not entered anywhere.
+struct EffectiveDeviceDimensions: Codable, Equatable, Hashable, Sendable {
+    struct Value: Codable, Equatable, Hashable, Sendable {
+        let value: Double
+        let origin: DeviceDimensionOrigin
+    }
+    let device: String
+    let lxxUm: Value?
+    let lxyUm: Value?
+    let thicknessNm: Value?
+
+    var isComplete: Bool { lxxUm != nil && lxyUm != nil && thicknessNm != nil }
+    var missingNames: [String] {
+        [(lxxUm, "Lxx"), (lxyUm, "Lxy"), (thicknessNm, "d")].compactMap { $0.0 == nil ? $0.1 : nil }
+    }
+}
+
+extension SampleDeviceGeometry {
+    /// The row of this device. An exact name wins; a name with only an angle (or only a number) also
+    /// finds the one row that agrees on it. Two candidates, or none, give `nil`: no device is guessed.
+    func row(for key: SampleDeviceKey) -> Device? {
+        if let exact = devices.first(where: { $0.key == key }) { return exact }
+        let candidates: [Device]
+        if key.number == nil, let angle = key.angleDeg {
+            candidates = devices.filter { $0.angleDeg == angle }
+        } else if key.angleDeg == nil, let number = key.number {
+            candidates = devices.filter { $0.number == number }
+        } else {
+            candidates = []
+        }
+        return candidates.count == 1 ? candidates[0] : nil
+    }
+
+    /// Row value first, then the Sample default (inherited, never copied). `nil` = the device has no row.
+    func effectiveDimensions(for key: SampleDeviceKey) -> EffectiveDeviceDimensions? {
+        guard let device = row(for: key) else { return nil }
+        func pick(_ own: Double?, _ fallback: Double?) -> EffectiveDeviceDimensions.Value? {
+            if let own { return .init(value: own, origin: .deviceRow) }
+            if let fallback { return .init(value: fallback, origin: .sampleDefault) }
+            return nil
+        }
+        return EffectiveDeviceDimensions(
+            device: device.key.canonical,
+            lxxUm: pick(device.lxxUm, defaults.lxxUm),
+            lxyUm: pick(device.lxyUm, defaults.lxyUm),
+            thicknessNm: pick(device.thicknessNm, defaults.thicknessNm)
+        )
+    }
+}

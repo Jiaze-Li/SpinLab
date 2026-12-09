@@ -1,0 +1,292 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabDomain
+
+/// Task 11 P5b §2 (1–3) — the 3ω analysis reads a standard Dataset and reaches the same numbers as the
+/// V1 LVM path, whichever file format the Dataset came from. All numbers are invented.
+@Suite("3ω standard Dataset read")
+struct P5bThreeOmegaStandardReadTests {
+    typealias P = P2a
+
+    // MARK: Synthetic physics (a hysteretic Hall loop with a linear background)
+
+    static let iRms = 0.5e-3 / 2.0.squareRoot() * 2   // A; peak 1 mA ↔ 0.7071 mA rms
+
+    /// +H → −H → +H, `steps` points a leg, in oersted.
+    static func fieldsOe(steps: Int = 24, legs: Int = 1) -> [Double] {
+        var out: [Double] = []
+        for _ in 0..<legs {
+            for i in 0..<steps { out.append(10000 - 20000 * Double(i) / Double(steps)) }
+            for i in 0..<steps { out.append(-10000 + 20000 * Double(i) / Double(steps)) }
+        }
+        out.append(10000)
+        return out
+    }
+
+    /// Hall resistance (ohm) and the 3ω voltage (V) at a point of the sweep; `descending` is the branch.
+    static func signals(_ fields: [Double]) -> (r1: [Double], v1: [Double], v3: [Double]) {
+        var r1: [Double] = [], v1: [Double] = [], v3: [Double] = []
+        for (i, h) in fields.enumerated() {
+            let descending = i + 1 < fields.count ? fields[i + 1] < h : false
+            let state = tanh((h - (descending ? -1 : 1) * 1500) / 600)
+            let r = 0.8 + 2.5 * state + 3e-5 * h
+            r1.append(r)
+            v1.append(r * iRms)
+            v3.append(2e-7 * state + 4e-11 * h + 1e-8)
+        }
+        return (r1, v1, v3)
+    }
+
+    static func g(_ x: Double) -> String { String(format: "%.17g", x) }
+
+    // MARK: Files
+
+    static func lvm(_ fields: [Double], currentScale: Double = 1) -> Data {
+        let s = signals(fields)
+        let header = P5aLVMDispositionTests.headerLine
+        var lines = [header, " ", " "]
+        for i in fields.indices {
+            var cells = Array(repeating: "0.002", count: 11)
+            cells[0] = g(fields[i]); cells[1] = g(s.v1[i]); cells[5] = g(s.v3[i]); cells[9] = g(s.r1[i] * currentScale)
+            cells[10] = "317.2"
+            lines.append(cells.joined(separator: "\t"))
+        }
+        return Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
+    }
+
+    static func csv(_ fields: [Double], harmonics: [String] = ["1", "2", "3"], temperature: String = "10") -> Data {
+        let s = signals(fields)
+        let header = P5aSlicingTests.header
+        var lines = [header.joined(separator: ",")]
+        for (row, field) in fields.enumerated() {
+            let cells = header.map { name -> String in
+                switch name {
+                case "target_angle_deg", "measured_angle_deg", "angle_index", "temperature_index": return "0"
+                case "target_temperature_k": return temperature
+                case "temperature_k": return temperature + ".01"
+                case "loop": return "1"
+                case "point": return String(row)
+                case "points_per_loop": return String(fields.count)
+                case "harmonic_pass": return "0"
+                case "target_field_oe", "measured_field_oe": return g(field)
+                case "field_status", "temperature_status": return "stable"
+                case "6221_measurement_condition": return "ON / sine setpoint 0.1 mA RMS / 317.3 Hz"
+                case "6221_output_on": return "True"
+                case "6221_current_rms_ma": return g(iRms * 1e3)
+                case "6221_frequency_hz": return "317.3"
+                case "sr830_8_harmonic": return harmonics[0]
+                case "sr830_9_harmonic": return harmonics[1]
+                case "sr830_10_harmonic": return harmonics[2]
+                case "sr830_8_x_v": return g(s.v1[row])
+                case "sr830_9_x_v": return g(s.v1[row] * 0.1)
+                case "sr830_10_x_v": return g(s.v3[row])
+                default: return "1.5"
+                }
+            }
+            lines.append(cells.joined(separator: ","))
+        }
+        return Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
+    }
+
+    static func env() throws -> P2a.Env { try P5aLVMDispositionTests.env() }
+
+    static func conditions(device: String? = "30deg", temperature: String? = "10", current: String? = "1") -> [String: ContextConditionValue] {
+        var out: [String: ContextConditionValue] = [:]
+        if let device { out["device"] = ContextConditionValue(value: device, origin: .manual) }
+        if let temperature { out["temperature"] = ContextConditionValue(value: temperature, origin: .manual) }
+        if let current { out["current"] = ContextConditionValue(value: current, origin: .manual) }
+        return out
+    }
+
+    /// Ingests, standardizes and resolves one Dataset.
+    static func dataset(
+        _ e: P2a.Env, lvm bytes: Data? = nil, csv csvBytes: Data? = nil, conditions: [String: ContextConditionValue]
+    ) throws -> ResolvedMeasurement {
+        let name = bytes != nil ? "SL1_30deg_3w_10K.lvm" : "PPMS_20261029_132550.csv"
+        let file = try WP1SourceIngestTests.writeFile(bytes ?? csvBytes!, name: name)
+        let source = try e.service.ingestSource(
+            SourceIngestRequest(
+                sourceFileURL: file, targetSampleUID: e.s.uidA, operationID: UUID().uuidString,
+                context: SourceContextInput(workflowID: "3w", workflowOrigin: .manual, conditions: conditions),
+                effectiveChannels: nil
+            ), rootURL: e.root
+        ).sourceID
+        let adapter: any AssetStandardizationAdapter = bytes != nil ? ZurichLVMStandardizationAdapter() : DelimitedTextStandardizationAdapter()
+        let result = try P2a.standardize(e, source, name: name, adapter: adapter)
+        return try P.resolve(e, try #require(result.datasetIDs.first))
+    }
+
+    /// The V1 route: the real LVM parser and fitter on the same bytes.
+    static func v1Result(_ bytes: Data, temperature: Double = 10) throws -> ThreeOmegaFieldSweepResult {
+        let url = try WP1SourceIngestTests.writeFile(bytes, name: "SL1_30deg_3w_T_10 K.lvm")
+        let file = try ThreeOmegaLVMParser().parse(fileURL: url, temperatureOverride: temperature, kindOverride: .fieldSweep)
+        return ThreeOmegaFitUseCase().process(file: file, deviceOverride: "30deg")
+    }
+
+    static func v2Result(_ resolved: ResolvedMeasurement, harmonic: Int = 3) throws -> (ThreeOmegaFieldSweepResult, ThreeOmegaStandardReader.Reading) {
+        let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: harmonic)
+        return (ThreeOmegaFitUseCase().process(signals: reading.signals), reading)
+    }
+
+    static func close(_ a: Double?, _ b: Double?) -> Bool {
+        guard let a, let b else { return a == nil && b == nil }
+        return abs(a - b) <= 1e-9 * max(abs(a), abs(b), 1e-300)
+    }
+
+    static func same(_ a: ThreeOmegaFieldSweepResult, _ b: ThreeOmegaFieldSweepResult) -> Bool {
+        close(a.rahe1omega, b.rahe1omega) && close(a.rahe1omegaWA, b.rahe1omegaWA) && close(a.hc1omega, b.hc1omega)
+            && close(a.hc3omega, b.hc3omega) && close(a.v3omegaWindow, b.v3omegaWindow) && close(a.v3omegaFit, b.v3omegaFit)
+            && close(a.iRms, b.iRms) && a.temperatureK == b.temperatureK
+            && a.hField.count == b.hField.count && zip(a.r3omega, b.r3omega).allSatisfy { close($0, $1) }
+            && zip(a.r1omega, b.r1omega).allSatisfy { close($0, $1) }
+    }
+
+    // MARK: Acceptance 1 and 2
+
+    @Test("The LVM Dataset gives the V1 numbers: RAHE, Hc, V3ω, I_rms")
+    func lvmMatchesV1() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let bytes = Self.lvm(Self.fieldsOe())
+        let (v2, reading) = try Self.v2Result(try Self.dataset(e, lvm: bytes, conditions: Self.conditions()))
+        let v1 = try Self.v1Result(bytes)
+        #expect(Self.same(v1, v2))
+        #expect(v1.rahe1omega != nil && v1.hc1omega != nil && v1.hc3omega != nil && v1.v3omegaFit != nil)
+        #expect(reading.input.currentSource == .hallRatio && reading.input.scalingBlockedReason == nil)
+        #expect(reading.input.device == "30deg" && v2.device == "30deg")
+    }
+
+    @Test("The CSV Dataset of the same measurement gives the same numbers as the LVM Dataset")
+    func csvMatchesLVM() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let fields = Self.fieldsOe()
+        let (fromLVM, _) = try Self.v2Result(try Self.dataset(e, lvm: Self.lvm(fields), conditions: Self.conditions()))
+        let (fromCSV, reading) = try Self.v2Result(try Self.dataset(e, csv: Self.csv(fields), conditions: Self.conditions(temperature: nil, current: nil)))
+        #expect(Self.same(fromLVM, fromCSV))
+        #expect(reading.input.currentSource == .fileColumn)
+    }
+
+    // MARK: Acceptance 3
+
+    @Test("A harmonic the data does not have, and 1ω as the analysed harmonic, are refused with the reason")
+    func harmonicChoice() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let resolved = try Self.dataset(e, csv: Self.csv(Self.fieldsOe()), conditions: Self.conditions(temperature: nil, current: nil))
+        #expect(ThreeOmegaStandardReader.availableHarmonics(resolved) == [1, 2, 3])
+        #expect(throws: ThreeOmegaStandardReadError.harmonicNotAvailable(requested: 4, available: [1, 2, 3])) {
+            try ThreeOmegaStandardReader().read(resolved, harmonic: 4)
+        }
+        #expect(throws: ThreeOmegaStandardReadError.harmonicNeedsHigherOrder) { try ThreeOmegaStandardReader().read(resolved, harmonic: 1) }
+        let (second, reading) = try Self.v2Result(resolved, harmonic: 2)
+        #expect(reading.input.harmonic == 2 && second.rahe1omega != nil)
+    }
+
+    @Test("Two lock-ins on the same harmonic are refused for that harmonic only")
+    func sameHarmonicTwice() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let resolved = try Self.dataset(
+            e, csv: Self.csv(Self.fieldsOe(), harmonics: ["1", "3", "3"]), conditions: Self.conditions(temperature: nil, current: nil)
+        )
+        #expect(throws: ThreeOmegaStandardReadError.sameHarmonicTwice(3)) { try ThreeOmegaStandardReader().read(resolved, harmonic: 3) }
+    }
+
+    @Test("More than one loop is refused; a single loop with chatter near zero is not")
+    func loops() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let two = try Self.dataset(e, csv: Self.csv(Self.fieldsOe(legs: 2)), conditions: Self.conditions(temperature: nil, current: nil))
+        #expect(throws: ThreeOmegaStandardReadError.multipleLoops(4)) { try ThreeOmegaStandardReader().read(two, harmonic: 3) }
+        #expect(ThreeOmegaStandardReader.halfLoops(field: Self.fieldsOe()) == 2)
+        var chatter = Self.fieldsOe()
+        chatter[11] = 120; chatter[12] = -80; chatter[13] = 60   // wiggles around zero on the way down
+        #expect(ThreeOmegaStandardReader.halfLoops(field: chatter) == 2)
+    }
+
+    @Test("A file current that disagrees with the confirmed current blocks α/β, and says why; plots stay possible")
+    func currentMismatch() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        // The file's R_H implies 1.0 mA peak; the Source says 2 mA peak (a mistyped file name).
+        let resolved = try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe()), conditions: Self.conditions(current: "2"))
+        let (result, reading) = try Self.v2Result(resolved)
+        #expect(result.rahe1omega != nil)
+        let reason = try #require(reading.input.scalingBlockedReason)
+        #expect(reason.contains("differs") && reason.contains("%"))
+    }
+
+    @Test("A standard hit goes through the Workbench ingest use case and matches the V1 hit of the same file")
+    func ingestUseCase() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let bytes = Self.lvm(Self.fieldsOe())
+        let resolved = try Self.dataset(e, lvm: bytes, conditions: Self.conditions())
+        let ref = WorkbenchInputRef.datasetV2(
+            datasetID: resolved.identity.datasetID, sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
+            originalFileName: resolved.identity.originalFileName, channelIDs: ["file"]
+        )
+        func hit(_ ref: WorkbenchInputRef?, path: String) -> WorkflowMeasurementSearchHit {
+            WorkflowMeasurementSearchHit(
+                sidecarPath: "", measurementFilePath: path, sourceFilePath: path, workflowID: "3w", workflowDisplayName: "3ω",
+                workflowCanonicalID: "3w", batchID: "B", sampleKey: "SL1", sampleSubstrate: "", conditions: resolved.conditions,
+                channels: ["file"], appliedAt: .distantPast, inputRef: ref
+            )
+        }
+        let v2 = IngestThreeOmegaSelectionsUseCase().execute(
+            hits: [hit(ref, path: "")], harmonic: 3, resolveStandard: { _ in resolved }
+        )
+        let url = try WP1SourceIngestTests.writeFile(bytes, name: "SL1_30deg_3w_T_10 K.lvm")
+        let v1 = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(nil, path: url.path)])
+        let a = try #require(v1.fieldSweeps.first), b = try #require(v2.fieldSweeps.first)
+        #expect(Self.same(a, b))
+        #expect(b.standardInput?.datasetID == resolved.identity.datasetID && b.sourceFilePath == resolved.identity.datasetID)
+        #expect(v2.devices == ["30deg"])
+
+        // Not reachable without the Library seam, and a read failure is a warning, never a number.
+        let none = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(ref, path: "")], harmonic: 3, resolveStandard: nil)
+        #expect(none.fieldSweeps.isEmpty && none.warnings.contains { $0.hasPrefix("Skipped [") })
+        let wrongHarmonic = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(ref, path: "")], harmonic: 5, resolveStandard: { _ in resolved })
+        #expect(wrongHarmonic.fieldSweeps.isEmpty && wrongHarmonic.warnings.joined().contains("no 5ω signal"))
+    }
+
+    @Test("A Dataset that is not confirmed as 3ω is not read")
+    func notThreeOmega() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let resolved = try Self.dataset(e, csv: Self.csv(Self.fieldsOe()), conditions: Self.conditions(temperature: nil, current: nil))
+        let other = ResolvedMeasurement(
+            table: resolved.table, identity: resolved.identity, workflowID: "ahe", conditions: resolved.conditions,
+            effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: resolved.sourceAvailability
+        )
+        #expect(throws: ThreeOmegaStandardReadError.notThreeOmega) { try ThreeOmegaStandardReader().read(other, harmonic: 3) }
+    }
+}
+
+@Suite("Device names and effective dimensions")
+struct P5bDeviceDimensionTests {
+    @Test("Angle spellings agree; a number alone is a device with an unknown angle; free text is not a device")
+    func keys() {
+        for text in ["30deg", "30", "30.0", " 30° ", "30 DEG"] { #expect(SampleDeviceKey(conditionText: text) == SampleDeviceKey(angleDeg: 30)) }
+        #expect(SampleDeviceKey(conditionText: "-15deg") == SampleDeviceKey(angleDeg: -15))
+        #expect(SampleDeviceKey(conditionText: "device2") == SampleDeviceKey(number: 2))
+        #expect(SampleDeviceKey(conditionText: "device_10") == SampleDeviceKey(number: 10))
+        for text in ["wafer", "", "abc30deg", "30 mm"] { #expect(SampleDeviceKey(conditionText: text) == nil) }
+        #expect(SampleDeviceKey(conditionText: "180deg") != SampleDeviceKey(conditionText: "0deg"))
+    }
+
+    @Test("A row's own value wins, the Sample default fills the rest and is not copied, and an unknown device has no dimensions")
+    func inheritance() throws {
+        var geometry = SampleDeviceGeometry()
+        geometry.defaults = .init(lxxUm: 100, lxyUm: 20, thicknessNm: 5)
+        geometry.devices = [
+            .init(angleDeg: 0), .init(angleDeg: 30, lxxUm: 150), .init(number: 2), .init(angleDeg: 90, number: 3),
+        ]
+        let zero = try #require(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 0)))
+        #expect(zero.lxxUm == .init(value: 100, origin: .sampleDefault) && zero.isComplete)
+        let thirty = try #require(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 30)))
+        #expect(thirty.lxxUm == .init(value: 150, origin: .deviceRow) && thirty.lxyUm?.origin == .sampleDefault)
+        geometry.defaults.lxxUm = 120   // the inherited value follows; the overridden one does not
+        #expect(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 0))?.lxxUm?.value == 120)
+        #expect(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 30))?.lxxUm?.value == 150)
+        #expect(geometry.effectiveDimensions(for: SampleDeviceKey(number: 2)) != nil)
+        #expect(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 90)) != nil)   // one row agrees on the angle
+        #expect(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 60)) == nil)
+        geometry.defaults = .init()
+        #expect(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 0))?.missingNames == ["Lxx", "Lxy", "d"])
+    }
+}

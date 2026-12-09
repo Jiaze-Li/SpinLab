@@ -127,6 +127,14 @@ final class ThreeOmegaWorkspaceStore {
     // MARK: - RT analysis state (set by selectRTHit, cleared by clearRTSelection)
 
     var cachedRTResult: RTAnalysisResult?
+
+    // MARK: - Standard (V2) inputs (Task 11 P5b)
+
+    /// The harmonic n analysed besides 1ω (2 or higher). α/β scaling exists for 3 only.
+    var analyzedHarmonic: Int = 3
+    /// Test seam: how a standard Dataset is read. Default: the Library's single input seam.
+    @ObservationIgnored var standardResolverFactory: ((String) -> IngestThreeOmegaSelectionsUseCase.StandardResolver)?
+
     var isAnalyzingRT: Bool = false
     var rtAnalysisMessage: String?
 

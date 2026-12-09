@@ -39,6 +39,10 @@ enum WorkbenchV2InputRegistry {
             requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
         ),
         WorkbenchV2InputRegistration(
+            workflowID: "3w", defaultDisplayName: "3ω", datasetFormat: MeasurementTableCodec.format,
+            requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
+        ),
+        WorkbenchV2InputRegistration(
             workflowID: WorkflowKey.rt.rawValue, defaultDisplayName: "RT", datasetFormat: MeasurementTableCodec.format,
             requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
         ),

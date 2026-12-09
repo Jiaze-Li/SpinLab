@@ -24,6 +24,9 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
     /// Optional so legacy packs without this field decode safely.
     var sourceHitID: String? = nil
 
+    /// Set only for a sweep read from a standard (V2) Dataset: the Dataset, device and harmonic behind it.
+    var standardInput: ThreeOmegaStandardInput? = nil
+
     // Formula: R¹ω(H) = V¹ω_X(H) / I_rms   (Col[1] / I_rms)
     // Then centered: R¹ω_c(H) = R¹ω(H) - (max(R¹ω) + min(R¹ω)) / 2
     var hField: [Double]    // Tesla — canonical internal unit as of the Oe→Tesla migration

@@ -28,10 +28,14 @@ extension ThreeOmegaWorkspaceStore {
         cachedRTResult = nil
         let useCase = AnalyzeRTWorkflowUseCase()
         let capturedWorkflowID = workflowID
+        let resolver = standardResolverFactory?(lastLibraryRootPath) ?? Self.libraryResolver(rootPath: lastLibraryRootPath)
         Task { [weak self] in
             guard let self else { return }
             let result = await Task.detached(priority: .userInitiated) {
-                useCase.execute(hit: hit, workflowID: capturedWorkflowID)
+                guard hit.inputRef != nil else { return useCase.execute(hit: hit, workflowID: capturedWorkflowID) }
+                // One curve is used: the first channel of the chosen Dataset that could be read.
+                let curves = useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, resolve: resolver)
+                return curves.first { !$0.temperatureK.isEmpty } ?? curves[0]
             }.value
             await MainActor.run {
                 self.cachedRTResult = result
