@@ -115,6 +115,7 @@ extension ThreeOmegaWorkspaceStore {
         let showsGeometry = tab == .scaling || tab == .temperatureDependence
         let rtSelection = rtSelectionInput(appState: appState)
         let ranges = fitRanges
+        let store_hasStandard = hasStandardSweeps
 
         return WorkbenchSpecificContent {
             if showsGeometry {
@@ -163,7 +164,33 @@ extension ThreeOmegaWorkspaceStore {
                     }
                 }
             }
-            if tab == .scaling {
+            if store_hasStandard {
+                WorkbenchSpecificGroup("standardRun", title: "Standard Datasets") {
+                    WorkbenchSpecificRow("harmonic", label: "Harmonic n") {
+                        WorkbenchSpecificInput.menu(
+                            "picker",
+                            selection: Binding(get: { self.analyzedHarmonic }, set: { self.analyzedHarmonic = $0 }),
+                            options: [2, 3, 4, 5].map { (title: "\($0)ω", value: $0) })
+                    }
+                    if self.standardDevices.count > 1 {
+                        WorkbenchSpecificRow("scalingDevice", label: "α/β device") {
+                            WorkbenchSpecificInput.menu(
+                                "picker",
+                                selection: Binding(get: { self.standardPlan?.device ?? "" }, set: { self.selectScalingDevice($0) }),
+                                options: self.standardDevices.compactMap { $0 }.map { (title: $0, value: $0) })
+                        }
+                    }
+                    WorkbenchSpecificRow("status") {
+                        WorkbenchSpecificInput.control("status", fills: true, ThreeOmegaStandardStatusControl(store: self))
+                    }
+                    if tab == .scaling {
+                        WorkbenchSpecificRow("write") {
+                            WorkbenchSpecificInput.control("write", fills: true, ThreeOmegaStandardResultControl(store: self))
+                        }
+                    }
+                }
+            }
+            if tab == .scaling && !store_hasStandard {
                 WorkbenchSpecificGroup("resultTarget", title: "Save α/β To") {
                     WorkbenchSpecificRow("sample", label: "Save α/β to") {
                         WorkbenchSpecificInput.menu(

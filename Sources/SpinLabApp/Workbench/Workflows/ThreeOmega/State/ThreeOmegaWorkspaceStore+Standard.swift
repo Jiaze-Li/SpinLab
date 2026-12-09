@@ -72,6 +72,19 @@ extension ThreeOmegaWorkspaceStore {
               let uid = plan.sweeps.first?.standardInput?.sampleUID else { return }
         let device = plan.device
         let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
+        if let restored = restoredRTBinding {
+            // A stored Plot declared this RT curve: use it, with no reminder (the Plot keeps the choice).
+            restoredRTBinding = nil
+            if let catalog = try? LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: root),
+               let entry = catalog.datasets.first(where: { $0.datasetID == restored.datasetID && $0.sampleUID == uid }),
+               let registration = WorkbenchV2InputRegistry.registration(for: entry) {
+                var hit = SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: "RT")
+                hit.channels = [restored.channelID]
+                selectRTHit(hit)
+                return
+            }
+            standardNotice = "The RT curve this Plot used is no longer available; choose one under Auxiliary Input."
+        }
         guard !lastLibraryRootPath.isEmpty, let catalog = try? LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: root) else {
             standardNotice = "RT: the Library's measurements could not be listed; choose an RT under Auxiliary Input."
             return

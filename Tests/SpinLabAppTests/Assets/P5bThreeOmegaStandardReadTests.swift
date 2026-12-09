@@ -352,3 +352,19 @@ struct P5bScalingPlanTests {
         #expect(sixty.usesOtherDeviceRT)
     }
 }
+
+@Suite("P5b geometry declaration")
+struct P5bGeometryDeclarationTests {
+    @Test("a changed dimension changes the declaration; a missing table is stable")
+    func declarationChanges() {
+        var table = SampleDeviceGeometry()
+        let none = SampleDeviceGeometry.declaration(nil, device: "30deg")
+        #expect(none == SampleDeviceGeometry.declaration(nil, device: "30deg"))
+        table.devices = [SampleDeviceGeometry.Device(angleDeg: 30, number: nil)]
+        table.devices[0].lxxUm = 26
+        let a = SampleDeviceGeometry.declaration(table, device: "30deg")
+        table.devices[0].lxxUm = 27
+        #expect(a != SampleDeviceGeometry.declaration(table, device: "30deg"))
+        #expect(a != none)
+    }
+}

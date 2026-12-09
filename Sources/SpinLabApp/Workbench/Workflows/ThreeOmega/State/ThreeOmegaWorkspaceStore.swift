@@ -161,6 +161,7 @@ final class ThreeOmegaWorkspaceStore {
     var rtAnalysisMessage: String?
 
     init(workflowID: String, relatedRTWorkflowID: String? = nil, env: WorkbenchEnvironment = .live) {
+        XYCurvesPlotCodec.storedRenderers[Self.formalWorkflowID] = { stored, defaults in try Self.renderStored(stored, styleDefaults: defaults) }
         self.workflowID = workflowID
         self.relatedRTWorkflowID = relatedRTWorkflowID
         self.env = env

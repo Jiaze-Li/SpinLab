@@ -240,6 +240,8 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardReader.swift` — reads one 3ω field sweep from a standard Dataset by meaning
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardScalingPlan.swift` — says what α/β needs and what is missing for sweeps read from standard Datasets
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Standard.swift` — reads device dimensions and RT for a standard run and offers α/β for a Sample Result
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+FormalPlot.swift` — saves and reopens the 3ω field-sweep figures as formal Plots with their declared inputs
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaStandardControls.swift` — shows what α/β still needs and offers α/β to the Sample Result panel
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift` — defines the 3ω transport geometry
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaIngestionDomain.swift` — defines 3ω file kinds, V3 method, and ingestion results
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLVMParser.swift` — interprets 3ω LVM data
