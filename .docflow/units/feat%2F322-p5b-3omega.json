@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T16:45:20.345Z",
+  "updatedAt": "2026-12-09T16:55:15.246Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
     "status": "In progress",
-    "current": "Review fixes: shared CSV/LVM current check, clearer Trash message, α/β provenance lists all Datasets",
+    "current": "Review fixes: clear dimension overrides, validate RT before remembering it, check current convention",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-10T00:39:03+08:00",
         "text": "Share formal Plot host defaults, return a geometry-save warning, bump to v6.25.0"
+      },
+      {
+        "at": "2026-12-10T00:52:13+08:00",
+        "text": "Review fixes: shared CSV/LVM current check, clearer Trash message, α/β provenance lists all Datasets"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "feat/322-p5b-3omega",
         "timestamp": "2026-12-10T00:39:03+08:00",
         "message": "Review fixes: shared CSV/LVM current check, clearer Trash message, α/β provenance lists all Datasets"
+      },
+      {
+        "sha": "3994f384ee52c6372889fa1c88b5fddc15ef241c",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-10T00:52:13+08:00",
+        "message": "Review fixes: clear dimension overrides, validate RT before remembering it, check current convention"
       }
     ],
     "pr": {
