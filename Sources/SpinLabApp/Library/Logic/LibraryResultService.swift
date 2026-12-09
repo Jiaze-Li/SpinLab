@@ -350,19 +350,20 @@ struct LibraryResultService {
     }
 
     /// Writes the Sample's device dimension table (Task 11 P5a); see `LibraryDeviceGeometryService`.
+    /// Returns a warning when the table is saved but Plots made with the old dimensions could not be marked out of date.
     @discardableResult
     func setDeviceGeometry(
         _ table: SampleDeviceGeometry?, expected: SampleDeviceGeometry?, sample: LibrarySample, rootURL: URL
-    ) throws -> DeviceGeometryWrite {
+    ) throws -> String? {
         let written = try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
         // K10: the table is saved; if marking old Plots out of date fails, say so instead of reporting a failed save.
         do {
             try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
                 sampleUID: sample.sampleUID ?? sample.id, geometry: written.deviceGeometry, rootURL: rootURL
             )
-            return DeviceGeometryWrite(sample: written, staleMarkingWarning: nil)
+            return nil
         } catch {
-            return DeviceGeometryWrite(sample: written, staleMarkingWarning: "Dimensions saved, but Plots made with the old ones could not be marked out of date: \(error.localizedDescription)")
+            return "Dimensions saved, but Plots made with the old ones could not be marked out of date: \(error.localizedDescription)"
         }
     }
 

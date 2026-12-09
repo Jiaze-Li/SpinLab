@@ -224,7 +224,7 @@ extension ThreeOmegaWorkspaceStore {
                 }
                 table.devices.append(row)
             }
-            standardRun.geometryEditMessage = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: root).staleMarkingWarning
+            standardRun.geometryEditMessage = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: root)
             standardRun.geometryBySample.updateValue(table.isEmpty ? nil : table, forKey: uid)
             standardRun.geometryErrors[uid] = nil
             standardRun.candidateEpoch &+= 1

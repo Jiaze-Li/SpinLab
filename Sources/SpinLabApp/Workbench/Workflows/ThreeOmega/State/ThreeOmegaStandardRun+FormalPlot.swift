@@ -97,13 +97,6 @@ extension ThreeOmegaWorkspaceStore {
 
 extension ThreeOmegaWorkspaceStore: XYCurvesFormalPlotHost {
     var isFigureOutOfDate: Bool { isAnalyzing || isRefreshingTransportDerivedPlots || isAnalyzingRT }
-    var isRunningAnalysis: Bool { isAnalyzing }
-    var figureTabState: TabRenderState { tabs.activeState }
-    var figurePNG: Data? { tabs.activeImageData }
-    var figurePayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
-    var figureShowsGrid: Bool { tabs.showPlotGrid }
-    var figureLegendAnchor: String { tabs.legendAnchor }
-    var figureStyleOverrides: [String: String] { tabs.chartStyleOverrides }
     var formalPlotWorkflowID: String { Self.formalWorkflowID }
     var formalPlotWorkflowLabel: String { "3ω" }
     var formalPlotSampleNames: [String] {

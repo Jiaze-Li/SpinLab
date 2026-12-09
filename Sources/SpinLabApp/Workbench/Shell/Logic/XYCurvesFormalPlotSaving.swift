@@ -39,6 +39,16 @@ protocol XYCurvesFormalPlotHost: FormalPlotSaving {
     var formalPlotSampleNames: [String] { get }
 }
 
+/// A store that draws through its `tabs` shows exactly what the active tab shows.
+extension XYCurvesFormalPlotHost where Self: WorkbenchTabRenderedPlotStore {
+    var figureTabState: TabRenderState { tabs.activeState }
+    var figurePNG: Data? { tabs.activeImageData }
+    var figurePayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
+    var figureShowsGrid: Bool { tabs.showPlotGrid }
+    var figureLegendAnchor: String { tabs.legendAnchor }
+    var figureStyleOverrides: [String: String] { tabs.chartStyleOverrides }
+}
+
 extension XYCurvesFormalPlotHost {
     var figureOutOfDateReason: String { "The preview is out of date. Wait for it to render, then save." }
 

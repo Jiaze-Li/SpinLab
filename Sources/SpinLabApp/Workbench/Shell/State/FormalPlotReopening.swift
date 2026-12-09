@@ -9,3 +9,8 @@ protocol FormalPlotReopening: AnyObject {
 }
 extension RTWorkspaceStore: FormalPlotReopening {}
 extension ThreeOmegaWorkspaceStore: FormalPlotReopening {}
+
+/// A store that already knows whether its analysis is running says so to the formal Plot save.
+extension XYCurvesFormalPlotHost where Self: WorkbenchWorkspaceProviding {
+    var isRunningAnalysis: Bool { isAnalyzing }
+}

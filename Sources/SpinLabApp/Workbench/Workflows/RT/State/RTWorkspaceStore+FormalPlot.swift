@@ -47,13 +47,6 @@ extension RTWorkspaceStore: XYCurvesFormalPlotHost {
             ? "The figure could not be redrawn. Change a plot setting to redraw it, then save."
             : "The preview is out of date. Wait for it to render, then save."
     }
-    var isRunningAnalysis: Bool { isAnalyzing }
-    var figureTabState: TabRenderState { tabs.activeState }
-    var figurePNG: Data? { tabs.activeImageData }
-    var figurePayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
-    var figureShowsGrid: Bool { tabs.showPlotGrid }
-    var figureLegendAnchor: String { tabs.legendAnchor }
-    var figureStyleOverrides: [String: String] { tabs.chartStyleOverrides }
     var formalPlotWorkflowID: String { RTPlotRenderer.formalWorkflowID }
     var formalPlotWorkflowLabel: String { "RT" }
     var formalPlotScience: XYCurvesPlotCodec.ScienceParameters {
