@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T03:32:18.755Z",
+  "updatedAt": "2026-12-09T03:32:23.131Z",
   "task": {
     "id": "arch/343-unused-code-check",
     "branch": "arch/343-unused-code-check",
@@ -19,7 +19,14 @@
         "message": "Open the pull request for the shrink-only unused-code check"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 362,
+      "state": "open",
+      "title": "Unused code may only shrink (#343)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/362",
+      "merged": false,
+      "updatedAt": "2026-12-09T03:32:12Z"
+    },
     "completed": null,
     "outcome": null
   }
