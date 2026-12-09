@@ -76,7 +76,9 @@ jobs:
           python3 -I "$guard" --root . "${args[@]}"
 
       # Rule 1c (issue #338): sample metadata is written only through LibrarySampleEditService.
-      # Same pattern: pull requests run main's copy of the check against main's baseline.
+      # Same pattern: pull requests run main's copy of the check against main's baseline. Only the
+      # pull request that introduces the check (main has no copy or baseline yet) runs its own copy
+      # without --base-baseline; once merged, every later pull request is held to main's.
       - name: Test the sample-edit entry guard
         run: python3 -m unittest scripts/tests/test_check_sample_edit_entry.py
 
