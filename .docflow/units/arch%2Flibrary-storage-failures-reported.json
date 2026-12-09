@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:02:00.141Z",
+  "updatedAt": "2026-12-09T08:04:41.497Z",
   "task": {
     "id": "arch/library-storage-failures-reported",
     "branch": "arch/library-storage-failures-reported",
@@ -8,12 +8,16 @@
     "task": "Development branch: arch/library-storage-failures-reported",
     "started": "2026-12-09T15:56:17+08:00",
     "status": "In progress",
-    "current": "Check typed catches that pick out no failure kind (area rule L1)",
+    "current": "Check typed catches with optional, generic or composed casts too (area rule L1)",
     "next": "",
     "history": [
       {
         "at": "2026-12-09T16:01:33+08:00",
         "text": "Library read and write failures must be reported (area rule L1)"
+      },
+      {
+        "at": "2026-12-09T16:04:19+08:00",
+        "text": "Check typed catches that pick out no failure kind (area rule L1)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "arch/library-storage-failures-reported",
         "timestamp": "2026-12-09T16:01:33+08:00",
         "message": "Check typed catches that pick out no failure kind (area rule L1)"
+      },
+      {
+        "sha": "23eada158365cbbd7aa96b71ed05da02aaa39a71",
+        "branch": "arch/library-storage-failures-reported",
+        "timestamp": "2026-12-09T16:04:19+08:00",
+        "message": "Check typed catches with optional, generic or composed casts too (area rule L1)"
       }
     ],
     "pr": {
