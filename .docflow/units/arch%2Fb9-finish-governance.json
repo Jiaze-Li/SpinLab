@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T00:36:56.099Z",
+  "updatedAt": "2026-12-09T00:37:09.195Z",
   "task": {
     "id": "arch/b9-finish-governance",
     "branch": "arch/b9-finish-governance",
@@ -19,7 +19,14 @@
         "message": "Open the B9 pull request for clearing the last reverse dependencies"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 357,
+      "state": "open",
+      "title": "B9: clear the last reverse dependencies and complete governance (#324)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/357",
+      "merged": false,
+      "updatedAt": "2026-12-09T00:36:51Z"
+    },
     "completed": null,
     "outcome": null
   }
