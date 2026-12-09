@@ -14,6 +14,8 @@ struct SampleResultAssignmentSheet: View {
     /// Qualifier a Definition for this value is expected to carry (e.g. `30° device`); a Definition that does
     /// not carry it is allowed but reminded, and one that does is preselected when it is the only match.
     var qualifierHint: String? = nil
+    /// Spellings of the metric a Definition name may contain (a Definition for α may be called `alpha`); used to preselect.
+    var nameHints: [String] = []
     /// Offered at the moment the panel was opened. Staleness is judged against the live store.
     let candidates: [SampleResultCandidate]
     let onClose: () -> Void
@@ -252,7 +254,7 @@ struct SampleResultAssignmentSheet: View {
             loadError = error.localizedDescription
         }
         if let hint = qualifierHint, let context {
-            let matches = context.definitions.filter { $0.qualifier == hint && $0.name.localizedCaseInsensitiveContains(metricName) }
+            let matches = context.definitions.filter { definition in definition.qualifier == hint && ([metricName] + nameHints).contains { definition.name.localizedCaseInsensitiveContains($0) } }
             if matches.count == 1 { selectedDefinitionID = matches[0].definitionID }
         }
         // A single computed value is not a choice; with a correction present the user must pick.

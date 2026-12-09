@@ -194,7 +194,7 @@ struct ThreeOmegaStandardReader {
             guard !finite.isEmpty else { throw ThreeOmegaStandardReadError.missingCurrent }
             let mA = finite.reduce(0, +) / Double(finite.count)
             let rms = column.semantics.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
-            return (rms, .fileColumn, nil)
+            return (rms, .fileColumn, Self.mismatch(fileRmsA: rms, conditionRmsA: conditionRmsA))
         }
         if let hall {
             var sum = 0.0, used = 0
@@ -205,23 +205,25 @@ struct ThreeOmegaStandardReader {
             if used > 0 {
                 let fromFile = sum / Double(used)
                 guard fromFile.isFinite, fromFile > 0 else { throw ThreeOmegaStandardReadError.missingCurrent }
-                var blocked: String?
-                if let conditionRmsA {
-                    let relative = abs(fromFile - conditionRmsA) / conditionRmsA
-                    if relative > Self.currentTolerance {
-                        blocked = String(
-                            format: "the current in the file (%.4g mA rms) differs from the confirmed current condition (%.4g mA rms) by %.1f%%; α/β would be off by that factor, so it is not derived. Correct the current in the Library",
-                            fromFile * 1e3, conditionRmsA * 1e3, relative * 100
-                        )
-                    }
-                } else {
-                    blocked = "the file's own current could not be checked against a confirmed current condition; set the current in the Library to derive α/β"
-                }
+                let blocked = conditionRmsA == nil
+                    ? "the file's own current could not be checked against a confirmed current condition; set the current in the Library to derive α/β"
+                    : Self.mismatch(fileRmsA: fromFile, conditionRmsA: conditionRmsA)
                 return (fromFile, .hallRatio, blocked)
             }
         }
         if let conditionRmsA { return (conditionRmsA, .condition, nil) }
         throw ThreeOmegaStandardReadError.missingCurrent
+    }
+
+    /// Why α/β is not derived when the file's current and the confirmed current condition disagree by more than 1%.
+    private static func mismatch(fileRmsA: Double, conditionRmsA: Double?) -> String? {
+        guard let conditionRmsA else { return nil }
+        let relative = abs(fileRmsA - conditionRmsA) / conditionRmsA
+        guard relative > currentTolerance else { return nil }
+        return String(
+            format: "the current in the file (%.4g mA rms) differs from the confirmed current condition (%.4g mA rms) by %.1f%%; α/β would be off by that factor, so it is not derived. Correct the current in the Library",
+            fileRmsA * 1e3, conditionRmsA * 1e3, relative * 100
+        )
     }
 
     // MARK: One loop

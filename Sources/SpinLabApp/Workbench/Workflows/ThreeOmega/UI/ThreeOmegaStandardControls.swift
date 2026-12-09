@@ -74,7 +74,7 @@ struct ThreeOmegaStandardResultControl: WorkbenchLeafInput {
             SampleResultAssignmentSheet(
                 store: store, sampleTitle: item.candidate.sourceSampleKey,
                 metricName: item.metric.displayName,
-                qualifierHint: item.candidate.conditions["device"].map { "\($0)" },
+                qualifierHint: item.candidate.conditions["device"], nameHints: [item.metric.entryName],
                 candidates: [item.candidate], onClose: { presented = nil })
         }
     }

@@ -183,7 +183,7 @@ struct IngestThreeOmegaSelectionsUseCase {
             guard let resolve else { throw LibraryAssetError.v2Required }
             let resolved = try resolve(ref)
             name = resolved.identity.originalFileName
-            if resolved.isSampleTrashed { throw LibraryAssetError.ownershipViolation("the owning sample is in the Trash") }
+            if resolved.isSampleTrashed { throw LibraryAssetError.ownershipViolation("its Sample is in the Trash; restore the Sample to analyse this file") }
             let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: harmonic)
             var result = fitter.process(signals: reading.signals)
             result.standardInput = reading.input

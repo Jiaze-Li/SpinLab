@@ -254,6 +254,8 @@ extension ThreeOmegaWorkspaceStore {
             func text(_ v: EffectiveDeviceDimensions.Value?) -> String { v.map { "\($0.value) (\($0.origin == .sampleDefault ? "default" : "device"))" } ?? "-" }
             entry.conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
         }
+        // Every Dataset the value was fitted from (the write itself is verified against the first one).
+        entry.conditions["datasets"] = plan.sweeps.compactMap { $0.standardInput.map { "\($0.datasetID)@\($0.revision)" } }.sorted().joined(separator: ", ")
         if let rt = scalingResult?.rtSourceFilePath { entry.conditions["rt"] = "\(rt) \(scalingResult?.rtChannelID ?? "")" }
         return SampleResultCandidate(
             metricName: metric.displayName, value: entry.value, unit: entry.canonicalUnit,
