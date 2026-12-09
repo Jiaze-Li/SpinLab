@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T03:03:26.896Z",
+  "updatedAt": "2026-12-09T03:11:18.994Z",
   "task": {
     "id": "arch/339-in-area-layer-check",
     "branch": "arch/339-in-area-layer-check",
@@ -8,12 +8,16 @@
     "task": "Development branch: arch/339-in-area-layer-check",
     "started": "2026-12-09T10:54:54+08:00",
     "status": "In progress",
-    "current": "Fail the Architecture check on skipped or reversed layers inside an area",
+    "current": "Count skipped layers only for classes, actors and protocols; lower structs and enums pass up",
     "next": "",
     "history": [
       {
         "at": "2026-12-09T11:02:17+08:00",
         "text": "Open the pull request for checking layer direction inside each area"
+      },
+      {
+        "at": "2026-12-09T11:10:50+08:00",
+        "text": "Fail the Architecture check on skipped or reversed layers inside an area"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "arch/339-in-area-layer-check",
         "timestamp": "2026-12-09T11:02:17+08:00",
         "message": "Fail the Architecture check on skipped or reversed layers inside an area"
+      },
+      {
+        "sha": "4f184e53e47c7cf9dd042a54accf74f6d0299e07",
+        "branch": "arch/339-in-area-layer-check",
+        "timestamp": "2026-12-09T11:10:50+08:00",
+        "message": "Count skipped layers only for classes, actors and protocols; lower structs and enums pass up"
       }
     ],
     "pr": {
