@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:42:47.029Z",
+  "updatedAt": "2026-12-09T10:06:39.354Z",
   "task": {
     "id": "fix/349-inbox-duplicate-check",
     "branch": "fix/349-inbox-duplicate-check",
     "title": "fix/349-inbox-duplicate-check",
     "task": "Development branch: fix/349-inbox-duplicate-check",
     "started": "2026-12-09T16:29:27+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Drop a hidden Reuse choice when the duplicate check no longer offers it",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 378,
-      "state": "open",
+      "state": "closed",
       "title": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read (#349)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/378",
-      "merged": false,
-      "updatedAt": "2026-12-09T08:42:24Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T10:06:16Z",
+      "closedAt": "2026-12-09T10:06:16Z",
+      "updatedAt": "2026-12-09T10:06:16Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T10:06:16Z",
+    "outcome": "Merged"
   }
 }
