@@ -18,6 +18,8 @@ struct InboxSelectionWorkbenchPanel: View {
     )
     @State private var routingDraft = PendingRoutingDraft(fileSampleKey: "", channelSampleKeyOverrides: [:])
     @State private var isPresentingTagsMissingConfirm = false
+    /// Duplicate-content check per target Sample UID, computed once per selection (not in `body`).
+    @State private var v2DuplicateChecks: (pendingID: UUID?, results: [String: V2DuplicateSourceCheck]) = (nil, [:])
     private var routingSnapshot: SpinLabDomain.PendingRoutingSnapshot {
         appState.pendingRoutingPreviewSnapshot(
             for: pending,
@@ -275,8 +277,13 @@ struct InboxSelectionWorkbenchPanel: View {
         // Apply records per-target progress (stored, finished, source unavailable) in the workspace state;
         // the local draft must follow it, otherwise the next edit would write the stale progress back.
         .onChange(of: appState.applyProgressState.isRunning) { _, running in
-            if !running { syncTargetProgressFromWorkspace() }
+            if !running {
+                syncTargetProgressFromWorkspace()
+                // A finished apply may have stored this file for a target: check again.
+                Task { await loadV2DuplicateChecks() }
+            }
         }
+        .task(id: v2DuplicateCheckKey) { await loadV2DuplicateChecks() }
         .onChange(of: routingDraft) { _, _ in
             persistDraftState()
         }
@@ -354,6 +361,47 @@ struct InboxSelectionWorkbenchPanel: View {
             try? await Task.sleep(nanoseconds: 60_000_000)
             performSaveDraft()
             applySelected()
+        }
+    }
+
+    private struct V2DuplicateCheckKey: Equatable {
+        let pendingID: UUID
+        let path: String
+        let sampleUIDs: [String]
+    }
+
+    private var v2DuplicateCheckKey: V2DuplicateCheckKey {
+        V2DuplicateCheckKey(
+            pendingID: pending.id, path: pending.sourceFilePath,
+            sampleUIDs: draft.v2Targets.filter { !$0.isIngested }.map(\.sampleUID)
+        )
+    }
+
+    private func loadV2DuplicateChecks() async {
+        let key = v2DuplicateCheckKey
+        let results = await appState.v2DuplicateSourceChecks(forFilePath: key.path, sampleUIDs: key.sampleUIDs)
+        // Keep a result only while it still describes the current selection; a cancelled run whose key
+        // is still current keeps its (correct) result rather than leaving the row on "Checking…".
+        guard key == v2DuplicateCheckKey else { return }
+        v2DuplicateChecks = (key.pendingID, results)
+        clearReuseChoicesNoLongerOffered(results)
+    }
+
+    /// A "Reuse" choice stays only while the check still offers that Source; otherwise Apply would reuse
+    /// a Source the user can no longer see. An `unknown` check keeps the choice and shows it.
+    private func clearReuseChoicesNoLongerOffered(_ results: [String: V2DuplicateSourceCheck]) {
+        for index in draft.v2Targets.indices where !draft.v2Targets[index].isIngested {
+            guard let reuseID = draft.v2Targets[index].reuseSourceID else { continue }
+            let stillOffered: Bool
+            switch results[draft.v2Targets[index].sampleUID] {
+            case .duplicate(let sources, _): stillOffered = sources.contains { $0.id == reuseID }
+            case .noDuplicate: stillOffered = false
+            case .unknown, nil: stillOffered = true
+            }
+            if !stillOffered {
+                draft.v2Targets[index].reuseSourceID = nil
+                draft.v2Targets[index].ingestOperationID = UUID().uuidString
+            }
         }
     }
 
@@ -471,8 +519,9 @@ struct InboxSelectionWorkbenchPanel: View {
                 }
             }
             if !target.isIngested {
-                let existingSources = appState.findExistingV2Sources(forFilePath: pending.sourceFilePath, ownedBySampleUID: target.sampleUID)
-                if !existingSources.isEmpty {
+                // Results of a previously selected file never stand in for this one while it is checked.
+                switch v2DuplicateChecks.pendingID == pending.id ? v2DuplicateChecks.results[target.sampleUID] : nil {
+                case .duplicate(let existingSources, let hasStandardizedDataset):
                     Picker("Duplicate Content Action", selection: Binding(
                         get: { target.reuseSourceID ?? "" },
                         set: { next in
@@ -486,12 +535,35 @@ struct InboxSelectionWorkbenchPanel: View {
                             Text("Reuse \(src.id) (\(src.originalFilename ?? "source"))").tag(src.id)
                         }
                     }
-                    if appState.hasStandardizedV2Dataset(sourceIDs: existingSources.map(\.id), sampleUID: target.sampleUID) {
+                    if hasStandardizedDataset {
                         Text("This Sample already has a dataset from this file. To change its scientific information, use \"Correct scientific info\" in the Library instead of storing it again.")
                             .font(.callout)
                             .foregroundStyle(.orange)
                             .accessibilityIdentifier("inbox.useCorrectionHint")
                     }
+                case .unknown(let reason):
+                    Text("Cannot confirm whether this file is already stored for this Sample (\(reason)). Storing it may create a duplicate Source.")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .accessibilityIdentifier("inbox.duplicateCheckUnknown")
+                    if let reuseID = target.reuseSourceID {
+                        HStack(spacing: AppSpacing.sm) {
+                            Text("Reusing \(reuseID), chosen earlier.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Button("Store as a new Source instead") {
+                                guard let index = draft.v2Targets.firstIndex(where: { $0.sampleUID == target.sampleUID }) else { return }
+                                draft.v2Targets[index].reuseSourceID = nil
+                                draft.v2Targets[index].ingestOperationID = UUID().uuidString
+                            }
+                        }
+                    }
+                case nil:
+                    Text("Checking whether this file is already stored for this Sample…")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                case .noDuplicate:
+                    EmptyView()
                 }
             }
         }

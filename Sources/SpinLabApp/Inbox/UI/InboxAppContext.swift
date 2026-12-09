@@ -52,6 +52,5 @@ protocol InboxAppContext: AnyObject {
     func saveRoutingDraft(_ draft: PendingRoutingDraft, for pendingID: UUID)
 
     func isValidActiveV2TargetSampleUID(_ uid: String?) -> Bool
-    func findExistingV2Sources(forFilePath path: String, ownedBySampleUID sampleUID: String) -> [AssetRecord]
-    func hasStandardizedV2Dataset(sourceIDs: [String], sampleUID: String) -> Bool
+    func v2DuplicateSourceChecks(forFilePath path: String, sampleUIDs: [String]) async -> [String: V2DuplicateSourceCheck]
 }
