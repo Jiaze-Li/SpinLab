@@ -302,7 +302,7 @@ struct LibraryMutationService {
         }
 
         var batchesByID = Dictionary(uniqueKeysWithValues: baselineIndex.batches.map { ($0.id, $0) })
-        var mergedBatch = batchesByID[batch.id] ?? batch
+        var mergedBatch: LibraryBatch = batchesByID[batch.id] ?? batch
         if mergedBatch.origin == nil || mergedBatch.origin?.isEmpty == true {
             mergedBatch.origin = batchesByID[batch.id]?.origin
         }

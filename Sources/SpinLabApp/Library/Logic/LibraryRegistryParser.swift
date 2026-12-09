@@ -155,7 +155,7 @@ final class LibraryRegistryParser {
                     updatedAt: now
                 )
 
-                var updatedBatch = batch
+                var updatedBatch: LibraryBatch = batch
                 if updatedBatch.metadata != metadata {
                     updatedBatch.metadata = mergeMetadata(existing: updatedBatch.metadata, incoming: metadata)
                     let numeric = Self.numericTags(from: updatedBatch.metadata, aliases: numericKeyAliases)

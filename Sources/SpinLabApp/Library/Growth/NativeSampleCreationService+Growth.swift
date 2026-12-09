@@ -64,7 +64,7 @@ extension NativeSampleCreationService {
 
         // Growth parameters belong to the Growth only: nothing growth-shaped goes into Sample/Batch.
         let drafts = rawDrafts.map { draft -> CreateNativeSampleDraft in
-            var copy = draft
+            var copy: CreateNativeSampleDraft = draft
             copy.metadata = draft.metadata.filter { !LibraryBatch.isGrowthMetadataKey($0.key) }
             copy.numericTags = [:]
             copy.numericDisplay = [:]
