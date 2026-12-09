@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T02:55:10.283Z",
+  "task": {
+    "id": "arch/339-in-area-layer-check",
+    "branch": "arch/339-in-area-layer-check",
+    "title": "arch/339-in-area-layer-check",
+    "task": "Development branch: arch/339-in-area-layer-check",
+    "started": "2026-12-09T10:54:54+08:00",
+    "status": "In progress",
+    "current": "Open the pull request for checking layer direction inside each area",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "72648420c730325f01b6b4dba1bdea6b3646b73e",
+        "branch": "arch/339-in-area-layer-check",
+        "timestamp": "2026-12-09T10:54:54+08:00",
+        "message": "Open the pull request for checking layer direction inside each area"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
