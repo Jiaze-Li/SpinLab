@@ -77,6 +77,601 @@
         {"quantity": "rxy", "role": "transverse", "harmonic": {"kind": "dc"}, "scope": "perConfirmedChannel"}
       ],
       "undeclaredColumnPolicy": "allowDeclaredAuxiliary"
+    },
+    {
+      "id": "threeomega_zurich_lvm",
+      "version": 1,
+      "displayName": "3ω · LVM field sweep (1st lock-in 1ω, 2nd lock-in 3ω)",
+      "deviceScope": "singleDevice",
+      "applicability": {
+        "containerFormat": "zurichLVM",
+        "requiredWorkflowID": "3w",
+        "firstColumnHeaderName": "Field",
+        "expectedDataColumnCount": 11,
+        "requiredRawLabels": [
+          "Field",
+          "1st X",
+          "2nd X",
+          "1st R_H"
+        ]
+      },
+      "columnMappings": [
+        {
+          "match": {
+            "sourceColumnIndex": 0,
+            "declaredColumnName": "Field"
+          },
+          "channelSlot": "file",
+          "quantity": "field",
+          "sourceUnit": "Oe",
+          "role": "sweepAxis",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "measured",
+          "required": true
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 1,
+            "declaredColumnName": "1st X"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "x",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": true
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 2,
+            "declaredColumnName": "1st Y"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "y",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 3,
+            "declaredColumnName": "1st R"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "r",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 5,
+            "declaredColumnName": "2nd X"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 3
+          },
+          "component": "x",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": true
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 6,
+            "declaredColumnName": "2nd Y"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 3
+          },
+          "component": "y",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 7,
+            "declaredColumnName": "2nd R"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 3
+          },
+          "component": "r",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 9,
+            "declaredColumnName": "1st R_H"
+          },
+          "channelSlot": "file",
+          "quantity": "rxy",
+          "sourceUnit": "ohm",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "valueOrigin": "instrumentComputed",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 10,
+            "declaredColumnName": "Frequency_after"
+          },
+          "channelSlot": "file",
+          "quantity": "frequency",
+          "sourceUnit": "hertz",
+          "role": "frequency",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "measured",
+          "required": false
+        }
+      ],
+      "requiredSignals": [
+        {
+          "quantity": "field",
+          "role": "sweepAxis",
+          "scope": "file"
+        },
+        {
+          "quantity": "voltage",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "x",
+          "scope": "file"
+        },
+        {
+          "quantity": "voltage",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 3
+          },
+          "component": "x",
+          "scope": "file"
+        }
+      ],
+      "requiredContext": [
+        "current"
+      ],
+      "conditionAmplitudeBasis": {
+        "current": "peak"
+      },
+      "undeclaredColumnPolicy": "allowDeclaredAuxiliary",
+      "knownAuxiliaryRawLabels": [
+        "1st Theta",
+        "2nd Theta"
+      ]
+    },
+    {
+      "id": "threeomega_zurich_lvm_1omega_only",
+      "version": 1,
+      "displayName": "3ω · LVM field sweep, 1ω only (explicit choice)",
+      "deviceScope": "singleDevice",
+      "applicability": {
+        "containerFormat": "zurichLVM",
+        "requiredWorkflowID": "3w",
+        "firstColumnHeaderName": "Field",
+        "expectedDataColumnCount": 11,
+        "requiredRawLabels": [
+          "Field",
+          "1st X",
+          "2nd X",
+          "1st R_H"
+        ]
+      },
+      "columnMappings": [
+        {
+          "match": {
+            "sourceColumnIndex": 0,
+            "declaredColumnName": "Field"
+          },
+          "channelSlot": "file",
+          "quantity": "field",
+          "sourceUnit": "Oe",
+          "role": "sweepAxis",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "measured",
+          "required": true
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 1,
+            "declaredColumnName": "1st X"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "x",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": true
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 2,
+            "declaredColumnName": "1st Y"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "y",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 3,
+            "declaredColumnName": "1st R"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "r",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 9,
+            "declaredColumnName": "1st R_H"
+          },
+          "channelSlot": "file",
+          "quantity": "rxy",
+          "sourceUnit": "ohm",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "valueOrigin": "instrumentComputed",
+          "required": false
+        },
+        {
+          "match": {
+            "sourceColumnIndex": 10,
+            "declaredColumnName": "Frequency_after"
+          },
+          "channelSlot": "file",
+          "quantity": "frequency",
+          "sourceUnit": "hertz",
+          "role": "frequency",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "measured",
+          "required": false
+        }
+      ],
+      "requiredSignals": [
+        {
+          "quantity": "field",
+          "role": "sweepAxis",
+          "scope": "file"
+        },
+        {
+          "quantity": "voltage",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "x",
+          "scope": "file"
+        }
+      ],
+      "requiredContext": [
+        "current"
+      ],
+      "conditionAmplitudeBasis": {
+        "current": "peak"
+      },
+      "undeclaredColumnPolicy": "allowDeclaredAuxiliary",
+      "knownAuxiliaryRawLabels": [
+        "1st Theta",
+        "2nd X",
+        "2nd Y",
+        "2nd R",
+        "2nd Theta"
+      ],
+      "explicitOnly": true
+    },
+    {
+      "id": "threeomega_csv_sr830",
+      "version": 1,
+      "displayName": "3ω · CSV, SR830 lock-ins (harmonic read from the file)",
+      "deviceScope": "singleDevice",
+      "applicability": {
+        "containerFormat": "delimitedText",
+        "requiredWorkflowID": "3w",
+        "requiredRawLabels": [
+          "measured_field_oe",
+          "target_temperature_k",
+          "target_angle_deg",
+          "6221_current_rms_ma",
+          "6221_frequency_hz",
+          "harmonic_pass"
+        ]
+      },
+      "columnMappings": [
+        {
+          "match": {
+            "rawLabel": "measured_field_oe"
+          },
+          "channelSlot": "file",
+          "quantity": "field",
+          "sourceUnit": "Oe",
+          "role": "sweepAxis",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "measured",
+          "required": true
+        },
+        {
+          "match": {
+            "rawLabel": "target_field_oe"
+          },
+          "channelSlot": "file",
+          "quantity": "field",
+          "sourceUnit": "Oe",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "setpoint",
+          "required": false
+        },
+        {
+          "match": {
+            "rawLabel": "target_temperature_k"
+          },
+          "channelSlot": "file",
+          "quantity": "temperature",
+          "sourceUnit": "K",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "setpoint",
+          "required": true
+        },
+        {
+          "match": {
+            "rawLabel": "temperature_k"
+          },
+          "channelSlot": "file",
+          "quantity": "temperature",
+          "sourceUnit": "K",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "rawLabel": "6221_current_rms_ma"
+          },
+          "channelSlot": "file",
+          "quantity": "current",
+          "sourceUnit": "mA",
+          "role": "excitation",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "amplitudeBasis": "rms",
+          "valueOrigin": "setpoint",
+          "required": true
+        },
+        {
+          "match": {
+            "rawLabel": "6221_frequency_hz"
+          },
+          "channelSlot": "file",
+          "quantity": "frequency",
+          "sourceUnit": "hertz",
+          "role": "frequency",
+          "harmonic": {
+            "kind": "unspecified"
+          },
+          "valueOrigin": "setpoint",
+          "required": false
+        },
+        {
+          "match": {
+            "instrumentTemplate": "sr830_{N}_x_v"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "unknown"
+          },
+          "harmonicFromColumn": "sr830_{N}_harmonic",
+          "component": "x",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": true
+        },
+        {
+          "match": {
+            "instrumentTemplate": "sr830_{N}_y_v"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "unknown"
+          },
+          "harmonicFromColumn": "sr830_{N}_harmonic",
+          "component": "y",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "instrumentTemplate": "sr830_{N}_r_v"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "V",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "unknown"
+          },
+          "harmonicFromColumn": "sr830_{N}_harmonic",
+          "component": "r",
+          "amplitudeBasis": "rms",
+          "valueOrigin": "measured",
+          "required": false
+        },
+        {
+          "match": {
+            "instrumentTemplate": "sr830_{N}_theta_deg"
+          },
+          "channelSlot": "file",
+          "quantity": "voltage",
+          "sourceUnit": "degree",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "unknown"
+          },
+          "harmonicFromColumn": "sr830_{N}_harmonic",
+          "component": "theta",
+          "valueOrigin": "measured",
+          "required": false
+        }
+      ],
+      "requiredSignals": [
+        {
+          "quantity": "field",
+          "role": "sweepAxis",
+          "scope": "file"
+        },
+        {
+          "quantity": "voltage",
+          "role": "transverse",
+          "harmonic": {
+            "kind": "order",
+            "order": 1
+          },
+          "component": "x",
+          "scope": "file"
+        }
+      ],
+      "sliceBy": [
+        "target_temperature_k",
+        "target_angle_deg",
+        "6221_current_rms_ma",
+        "6221_frequency_hz",
+        "harmonic_pass"
+      ],
+      "undeclaredColumnPolicy": "allowDeclaredAuxiliary",
+      "knownAuxiliaryRawLabels": [
+        "angle_index",
+        "temperature_index",
+        "target_angle_deg",
+        "elapsed_s",
+        "loop",
+        "point",
+        "points_per_loop",
+        "harmonic_pass",
+        "field_status",
+        "temperature_status",
+        "rate_oe_s",
+        "stable_s",
+        "warmup_s",
+        "first_point_windows",
+        "6221_compliance_v",
+        "6221_output_on",
+        "6221_measurement_condition",
+        "range_settle_s",
+        "acquisition_s",
+        "acquisition_elapsed_s",
+        "sample_count",
+        "overloaded_sample_count",
+        "measured_angle_deg",
+        "effective_settle_s",
+        "slowest_lockin_tc_s"
+      ],
+      "knownAuxiliaryTemplates": [
+        "sr830_{N}_harmonic",
+        "sr830_{N}_frequency_hz",
+        "sr830_{N}_lias",
+        "sr830_{N}_reference_valid",
+        "sr830_{N}_overload",
+        "sr830_{N}_sensitivity_index",
+        "sr830_{N}_time_constant_s"
+      ]
     }
   ]
 }

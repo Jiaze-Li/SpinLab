@@ -27,11 +27,14 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
         var excitationColumnTemplate: String?
     }
 
-    /// Exactly one way of finding the column: `rawLabel`, `bridgeTemplate`, `stableSourceKey`, or
-    /// `sourceColumnIndex` (optionally verified against the declared column name at that index).
+    /// Exactly one way of finding the column: `rawLabel`, `bridgeTemplate`, `instrumentTemplate`,
+    /// `stableSourceKey`, or `sourceColumnIndex` (optionally verified against the declared column name
+    /// at that index). `instrumentTemplate` (Task 11 P5a) holds `{N}` and is expanded once for every
+    /// instrument number that appears in the file's own column names.
     struct ColumnMatch: Codable, Equatable, Sendable {
         var rawLabel: String?
         var bridgeTemplate: String?
+        var instrumentTemplate: String? = nil
         var stableSourceKey: String?
         var sourceColumnIndex: Int?
         var declaredColumnName: String?
@@ -50,6 +53,10 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
         var required: Bool
         /// `keepAligned` (default): missing rows stay as NaN in place. `requireComplete`: refuse.
         var missingValuePolicy: String?
+        /// Task 11 P5a: the lock-in harmonic is read from this column of the same instrument
+        /// (`{N}` as in `match.instrumentTemplate`) in every Dataset: it must hold one positive
+        /// whole number. The profile's own `harmonic` is then the placeholder `unknown`.
+        var harmonicFromColumn: String? = nil
     }
 
     struct SignalRequirement: Codable, Equatable, Sendable {
@@ -95,6 +102,12 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
     /// lock-in current written in the file name). It travels with the Dataset in the profile
     /// snapshot; nothing converts it.
     var conditionAmplitudeBasis: [String: AmplitudeBasis]? = nil
+    /// Task 11 P5a: numeric columns whose value combination names a Dataset. The Source is cut into one
+    /// Dataset per combination, each a contiguous run of rows (see `MeasurementStandardizer.standardizeAll`).
+    /// Changing it changes the profile, so its `version` must be raised.
+    var sliceBy: [String]? = nil
+    /// Task 11 P5a: never chosen by automatic selection; only a manual or recorded choice names it.
+    var explicitOnly: Bool? = nil
 
     static let channelPlaceholder = "{N}"
     /// Auxiliary entry meaning "bridge columns of the binding template whose channel is not confirmed".
@@ -257,11 +270,31 @@ enum MeasurementMappingValidator {
            profile.channelBinding?.bridgeColumnTemplate == nil {
             return "\(MeasurementMappingProfile.unconfirmedBridgeResistance) needs channelBinding.bridgeColumnTemplate"
         }
+        if let slice = profile.sliceBy {
+            if slice.isEmpty || slice.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) { return "sliceBy names no column or an empty name" }
+            if Set(slice).count != slice.count { return "sliceBy repeats a column" }
+        }
         var candidates: [MeasurementColumnSemantics] = []
+        /// Mappings whose harmonic is read from the file: any harmonic of theirs satisfies a requirement.
+        var dynamicCandidates: [MeasurementColumnSemantics] = []
         for mapping in profile.columnMappings {
             let match = mapping.match
-            let ways = [match.rawLabel != nil, match.bridgeTemplate != nil, match.stableSourceKey != nil, match.sourceColumnIndex != nil]
-            if ways.filter({ $0 }).count != 1 { return "a column match needs exactly one of rawLabel, bridgeTemplate, stableSourceKey, sourceColumnIndex" }
+            let ways = [
+                match.rawLabel != nil, match.bridgeTemplate != nil, match.instrumentTemplate != nil,
+                match.stableSourceKey != nil, match.sourceColumnIndex != nil
+            ]
+            if ways.filter({ $0 }).count != 1 { return "a column match needs exactly one of rawLabel, bridgeTemplate, instrumentTemplate, stableSourceKey, sourceColumnIndex" }
+            if let template = match.instrumentTemplate {
+                if !template.contains(placeholder) { return "instrumentTemplate '\(template)' has no \(placeholder)" }
+                if profile.deviceScope != .singleDevice || mapping.channelSlot != measurementFileChannelID {
+                    return "instrument templates are only for singleDevice profiles on channelSlot 'file'"
+                }
+            }
+            if let column = mapping.harmonicFromColumn {
+                if match.instrumentTemplate == nil { return "harmonicFromColumn needs an instrumentTemplate" }
+                if !column.contains(placeholder) { return "harmonicFromColumn '\(column)' has no \(placeholder)" }
+                if mapping.harmonic != .unknown { return "a mapping with harmonicFromColumn writes the harmonic 'unknown'; the file decides" }
+            }
             if match.declaredColumnName != nil, match.sourceColumnIndex == nil { return "declaredColumnName needs sourceColumnIndex" }
             let isTemplate = mapping.channelSlot == "ch" + placeholder
             if let template = match.bridgeTemplate {
@@ -285,6 +318,10 @@ enum MeasurementMappingValidator {
             if let policy = mapping.missingValuePolicy, !["keepAligned", "requireComplete"].contains(policy) {
                 return "unknown missingValuePolicy '\(policy)'"
             }
+            if mapping.harmonicFromColumn != nil {
+                dynamicCandidates.append(semantics)
+                continue
+            }
             if mapping.required, let problem = unconfirmed(semantics) { return problem }
             candidates.append(semantics)
         }
@@ -296,7 +333,7 @@ enum MeasurementMappingValidator {
             let reference = MeasurementMappingProfile.SignalReference(
                 quantity: requirement.quantity, role: requirement.role, harmonic: requirement.harmonic, component: requirement.component
             )
-            if let problem = referenceProblem(reference, in: candidates) { return problem }
+            if let problem = referenceProblem(reference, in: candidates, dynamic: dynamicCandidates) { return problem }
         }
         for check in profile.consistencyChecks ?? [] {
             if check.kind != MeasurementMappingProfile.ratioCheckKind { return "unknown consistency check '\(check.kind)'" }
@@ -317,8 +354,12 @@ enum MeasurementMappingValidator {
     }
 
     private static func referenceProblem(
-        _ reference: MeasurementMappingProfile.SignalReference, in candidates: [MeasurementColumnSemantics]
+        _ reference: MeasurementMappingProfile.SignalReference, in candidates: [MeasurementColumnSemantics],
+        dynamic: [MeasurementColumnSemantics] = []
     ) -> String? {
+        if dynamic.contains(where: {
+            matches($0, quantity: reference.quantity, role: reference.role, harmonic: nil, component: reference.component)
+        }) { return nil }
         let matched = candidates.filter {
             matches($0, quantity: reference.quantity, role: reference.role, harmonic: reference.harmonic, component: reference.component)
         }

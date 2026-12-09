@@ -286,7 +286,7 @@ struct WP1SourceIngestTests {
             _ = try LibraryAssetDatabase.open(rootURL: root, createIfMissing: false)
         }
         let db = try #require(try LibraryAssetDatabase.open(rootURL: root, createIfMissing: false, upgrade: true))
-        #expect(try db.query("SELECT value FROM schema_meta WHERE key = 'schema_version';").first?.string("value") == "4")
+        #expect(try db.query("SELECT value FROM schema_meta WHERE key = 'schema_version';").first?.string("value") == "5")
         #expect(try db.query("SELECT asset_id FROM assets;").first?.string("asset_id") == "src_old")
         _ = try db.query("SELECT effective_channels_json FROM sample_asset_links;")
         for table in LibraryAssetDatabase.schema3Tables { _ = try db.query("SELECT * FROM \(table);") }
@@ -305,8 +305,8 @@ struct WP1SourceIngestTests {
         try check.execute("DROP TABLE standardization_outcome;")
         #expect(try LibraryAssetDatabase.open(rootURL: root, createIfMissing: false, upgrade: true) != nil)
 
-        try check.execute("UPDATE schema_meta SET value = '5' WHERE key = 'schema_version';")
-        #expect(throws: LibraryAssetError.databaseUnknownVersion("5")) {
+        try check.execute("UPDATE schema_meta SET value = '6' WHERE key = 'schema_version';")
+        #expect(throws: LibraryAssetError.databaseUnknownVersion("6")) {
             _ = try LibraryAssetDatabase.open(rootURL: root, createIfMissing: false, upgrade: true)
         }
     }

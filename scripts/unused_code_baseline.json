@@ -369,7 +369,6 @@
   "property (set but never read) snapshot @ s:10SpinLabApp19RegistryLoadContextV8snapshotAA06SampleD8SnapshotVvp": 1,
   "property (set but never read) sourceAvailability @ s:10SpinLabApp19ResolvedMeasurementV18sourceAvailabilityAA06SourceG0Ovp": 1,
   "property (set but never read) sourceColumnIndex @ s:10SpinLabApp22ResolvedSemanticColumnV06sourceF5IndexSivp": 1,
-  "property (set but never read) sourceFilePath @ s:13SpinLabDomain17LoadedMeasurementV14sourceFilePathSSvp": 1,
   "property (set but never read) sourceFiles @ s:10SpinLabApp15OverlaySnapshotV11sourceFilesSaySSGvp": 1,
   "property (set but never read) sourceHitCount @ s:10SpinLabApp29WorkbenchSelectedHitsSnapshotV14sourceHitCountSivp": 1,
   "property (set but never read) sourceID @ s:10SpinLabApp13SourceContentV8sourceIDSSvp": 1,

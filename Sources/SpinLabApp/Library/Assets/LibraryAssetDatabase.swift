@@ -157,7 +157,8 @@ struct SQLRow: Sendable {
 /// Thin wrapper over the system SQLite3 library. One connection per instance; callers never
 /// share an instance across threads.
 final class LibraryAssetDatabase {
-    static let schemaVersion = "4"
+    static let schemaVersion = "5"
+    static let schema4Version = "4"
     static let schema3Version = "3"
     static let schema2Version = "2"
     static let requiredTables = ["schema_meta", "assets", "sample_asset_links", "asset_dependencies", "asset_operations"]
@@ -165,6 +166,8 @@ final class LibraryAssetDatabase {
     static let schema3Tables = ["source_context", "standardization_outcome", "context_amendment", "coordinator_followup"]
     /// Columns added to `standardization_outcome` by schema 4 (Task 11 P2a).
     static let schema4OutcomeColumns = ["mapping_id", "mapping_hash", "context_digest", "device_scope"]
+    /// Column added to `asset_dependencies` by schema 5 (Task 11 P5a): which run of a Source's rows a Dataset is.
+    static let schema5DependencyColumns = ["slice_key"]
 
     let url: URL
     private var handle: OpaquePointer?
@@ -253,7 +256,7 @@ final class LibraryAssetDatabase {
         do {
             let database = try LibraryAssetDatabase(url: tempURL, create: true, useWAL: false)
             try database.transaction {
-                for statement in schemaStatements + schema3Statements + schema4Statements { try database.execute(statement) }
+                for statement in schemaStatements + schema3Statements + schema4Statements + schema5Statements { try database.execute(statement) }
                 try database.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?), ('layout_version', '2');",
                     [.text(schemaVersion)]
@@ -282,11 +285,12 @@ final class LibraryAssetDatabase {
         guard let version else {
             throw LibraryAssetError.databaseCorrupt("schema_version is missing")
         }
-        if version == Self.schema2Version || version == Self.schema3Version {
+        if version == Self.schema2Version || version == Self.schema3Version || version == Self.schema4Version {
             guard upgrade else { throw LibraryAssetError.databaseUpgradeRequired(version) }
             // Each step is its own transaction: a failure leaves the last complete version.
             if version == Self.schema2Version { try upgradeFromVersion2(lease: dbURL) }
-            try upgradeFromVersion3(lease: dbURL)
+            if version != Self.schema4Version { try upgradeFromVersion3(lease: dbURL) }
+            try upgradeFromVersion4(lease: dbURL)
             return
         }
         guard version == Self.schemaVersion else {
@@ -300,6 +304,11 @@ final class LibraryAssetDatabase {
         let missingColumns = Self.schema4OutcomeColumns.filter { !outcomeColumns.contains($0) }
         guard missingColumns.isEmpty else {
             throw LibraryAssetError.databaseCorrupt("missing columns: \(missingColumns.joined(separator: ", "))")
+        }
+        let dependencyColumns = Set(try query("PRAGMA table_info(asset_dependencies);").compactMap { $0.string("name") })
+        let missingDependencyColumns = Self.schema5DependencyColumns.filter { !dependencyColumns.contains($0) }
+        guard missingDependencyColumns.isEmpty else {
+            throw LibraryAssetError.databaseCorrupt("missing columns: \(missingDependencyColumns.joined(separator: ", "))")
         }
     }
 
@@ -319,9 +328,31 @@ final class LibraryAssetDatabase {
         try LibraryWriteLease.shared.ensureWritable(dbURL)
         try transaction {
             for statement in Self.schema4Statements { try execute(statement) }
+            try execute("UPDATE schema_meta SET value = ? WHERE key = 'schema_version';", [.text(Self.schema4Version)])
+        }
+    }
+
+    /// Additive 4→5 upgrade: the identity of the run of rows a Dataset is. Existing rows keep NULL,
+    /// which means "the whole file".
+    private func upgradeFromVersion4(lease dbURL: URL) throws {
+        try LibraryWriteLease.shared.ensureWritable(dbURL)
+        try transaction {
+            for statement in Self.schema5Statements { try execute(statement) }
             try execute("UPDATE schema_meta SET value = ? WHERE key = 'schema_version';", [.text(Self.schemaVersion)])
         }
     }
+
+    /// The run of its Source's rows a Dataset is (`nil` = the whole file).
+    func sliceKey(ofDataset datasetID: String) throws -> String? {
+        try query(
+            "SELECT slice_key FROM asset_dependencies WHERE consumer_asset_id = ? AND dependency_kind = 'dataset_source';",
+            [.text(datasetID)]
+        ).first?.string("slice_key")
+    }
+
+    static let schema5Statements: [String] = [
+        "ALTER TABLE asset_dependencies ADD COLUMN slice_key TEXT;"
+    ]
 
     static let schema4Statements: [String] = [
         "ALTER TABLE standardization_outcome ADD COLUMN mapping_id TEXT;",

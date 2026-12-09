@@ -590,7 +590,8 @@ extension LibraryAssetService {
                 }
                 profile = try MeasurementMappingSelector.select(
                     book: book, measurement: measurement, originalFileName: content.originalFileName,
-                    filenameRules: mappingConfiguration.filenameRules(), context: context, requestedProfileID: request.profileID
+                    filenameRules: mappingConfiguration.filenameRules(), context: context,
+                    requestedProfileID: try StandardizationDisposition.resolve(storedContext, requested: request.profileID)
                 )
             }
             guard profile.id == request.profileID, try profile.contentHash() == request.profileHash else {
@@ -600,7 +601,8 @@ extension LibraryAssetService {
                try isSharedAcrossSamples(db, sourceID: request.sourceID, sampleUID: request.sampleUID) {
                 throw StandardizationRejected(code: "channel_conflict", detail: "the same file belongs to several Samples, so it is not a single-device file")
             }
-            dataset = try MeasurementStandardizer.standardize(
+            dataset = try MeasurementStandardizer.standardizeRun(
+                sliceKey: try db.sliceKey(ofDataset: request.datasetID),
                 measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
             )
         } catch let rejected as StandardizationRejected {

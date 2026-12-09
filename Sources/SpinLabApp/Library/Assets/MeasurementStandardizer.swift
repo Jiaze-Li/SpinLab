@@ -63,7 +63,8 @@ enum MeasurementMappingSelector {
             }
             return profile
         }
-        let candidates = book.profiles.filter(applies)
+        // A profile that is only for explicit use is never picked by the automatic choice.
+        let candidates = book.profiles.filter { $0.explicitOnly != true && applies($0) }
         guard let first = candidates.first else {
             let detail = context.workflowID == nil ? "the workflow of this file is not confirmed" : "no profile applies to this file"
             throw StandardizationRejected(code: "mapping_missing", detail: detail)
@@ -135,9 +136,15 @@ enum MeasurementStandardizer {
         var assigned: [Int: Assigned] = [:]
 
         for mapping in profile.columnMappings {
-            let expansions: [(channel: String?, slot: String)]
-            if mapping.match.bridgeTemplate != nil {
-                expansions = channels.map { ($0, $0) }
+            let expansions: [(channel: String?, slot: String, instrument: Int?)]
+            if let template = mapping.match.instrumentTemplate {
+                // One expansion per instrument number the file's own column names show for this template.
+                expansions = instrumentNumbers(template: template, names: names).map { (nil, mapping.channelSlot, $0) }
+                if expansions.isEmpty, mapping.required {
+                    throw StandardizationRejected(code: "missing_required_signal", detail: "no column of the form '\(template)'")
+                }
+            } else if mapping.match.bridgeTemplate != nil {
+                expansions = channels.map { ($0, $0, nil) }
             } else if profile.deviceScope == .channelScoped, mapping.channelSlot != measurementFileChannelID,
                       !channels.contains(mapping.channelSlot) {
                 // A fixed channel the Sample has not confirmed is never consumable.
@@ -146,10 +153,13 @@ enum MeasurementStandardizer {
                 }
                 continue
             } else {
-                expansions = [(nil, mapping.channelSlot)]
+                expansions = [(nil, mapping.channelSlot, nil)]
             }
             for expansion in expansions {
-                let found = columns(matching: mapping.match, channelID: expansion.channel, measurement: measurement, names: names)
+                let found = columns(
+                    matching: mapping.match, channelID: expansion.channel, instrument: expansion.instrument,
+                    measurement: measurement, names: names
+                )
                 guard let index = found.first else {
                     if mapping.required {
                         throw StandardizationRejected(code: "missing_required_signal", detail: "no column for '\(mapping.quantity.rawValue)' on \(expansion.slot)")
@@ -169,8 +179,17 @@ enum MeasurementStandardizer {
                 guard MeasurementUnitCatalog.isCompatible(declared: declared, mapped: unit) else {
                     throw StandardizationRejected(code: "unit_mismatch", detail: "column \(index) declares a unit that is not '\(mapping.sourceUnit)'")
                 }
+                var semantics = MeasurementMappingValidator.semantics(of: mapping, channelSlot: expansion.slot)
+                if let harmonicTemplate = mapping.harmonicFromColumn, let instrument = expansion.instrument {
+                    semantics.harmonic = try harmonic(
+                        template: harmonicTemplate, instrument: instrument, measurement: measurement, names: names
+                    )
+                    if let violation = semantics.violation {
+                        throw StandardizationRejected(code: "mapping_invalid", detail: violation)
+                    }
+                }
                 assigned[index] = Assigned(
-                    column: index, semantics: MeasurementMappingValidator.semantics(of: mapping, channelSlot: expansion.slot),
+                    column: index, semantics: semantics,
                     sourceUnit: unit, required: mapping.required, requireComplete: mapping.missingValuePolicy == "requireComplete"
                 )
             }
@@ -291,14 +310,41 @@ enum MeasurementStandardizer {
         }
     }
 
+    /// The instrument numbers a `{N}` template finds in the file's column names, in ascending order.
+    private static func instrumentNumbers(template: String, names: [String?]) -> [Int] {
+        Array(Set(names.compactMap { $0.flatMap { templateNumber($0, template: template) } })).sorted()
+    }
+
+    /// The harmonic one instrument reports in this Dataset: its harmonic column must hold a single
+    /// positive whole number in every row, otherwise the column cannot say what the signals are.
+    private static func harmonic(
+        template: String, instrument: Int, measurement: LoadedMeasurement, names: [String?]
+    ) throws -> HarmonicSpec {
+        let name = template.replacingOccurrences(of: MeasurementMappingProfile.channelPlaceholder, with: String(instrument))
+        let matched = measurement.signals.indices.filter { names[$0] == name }
+        guard matched.count == 1 else {
+            throw StandardizationRejected(code: "harmonic_inconsistent", detail: "instrument \(instrument) has no single harmonic column '\(name)'")
+        }
+        let values = measurement.signals[matched[0]].values
+        guard let first = values.first, first.isFinite, first >= 1, first == first.rounded(), first < 1000,
+              values.allSatisfy({ $0 == first }) else {
+            throw StandardizationRejected(code: "harmonic_inconsistent", detail: "'\(name)' is not one positive whole number in every row")
+        }
+        return .order(Int(first))
+    }
+
     private static func columns(
-        matching match: MeasurementMappingProfile.ColumnMatch, channelID: String?,
+        matching match: MeasurementMappingProfile.ColumnMatch, channelID: String?, instrument: Int? = nil,
         measurement: LoadedMeasurement, names: [String?]
     ) -> [Int] {
         measurement.signals.indices.filter { index in
             let column = measurement.signals[index]
             if let label = match.rawLabel { return column.rawLabel == label }
             if let key = match.stableSourceKey { return column.stableSourceKey == key }
+            if let template = match.instrumentTemplate {
+                guard let instrument else { return false }
+                return names[index] == template.replacingOccurrences(of: MeasurementMappingProfile.channelPlaceholder, with: String(instrument))
+            }
             if let template = match.bridgeTemplate {
                 guard let channelID, let number = MeasurementColumnSemantics.bridgeNumber(channelID: channelID) else { return false }
                 return names[index] == template.replacingOccurrences(of: MeasurementMappingProfile.channelPlaceholder, with: String(number))

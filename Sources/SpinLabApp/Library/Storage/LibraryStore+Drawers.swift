@@ -88,7 +88,7 @@ extension LibraryStore {
                 sampleToWrite.deletedAt = existingDiskSample.deletedAt
             }
             // Result values are never changed by Registry sync; disk is the only authority.
-            sampleToWrite.results = existingDiskSample.results
+            (sampleToWrite.results, sampleToWrite.deviceGeometry) = (existingDiskSample.results, existingDiskSample.deviceGeometry)
         }
 
         try ensureRootDirectories(at: rootURL)
@@ -190,7 +190,7 @@ extension LibraryStore {
             // Result and formal Note values are never changed here (Registry Apply, Sample edit, system updates):
             // only `LibraryResultService` / `LibraryNoteService` write them, so an in-memory/incoming copy
             // can never erase or revert them.
-            sampleToWrite.results = previous.results
+            (sampleToWrite.results, sampleToWrite.deviceGeometry) = (previous.results, previous.deviceGeometry)
             sampleToWrite.notes = previous.notes
             sampleToWrite.appliedPhoneOps = Self.mergedAppliedPhoneOps(previous.appliedPhoneOps, sampleToWrite.appliedPhoneOps)
         }

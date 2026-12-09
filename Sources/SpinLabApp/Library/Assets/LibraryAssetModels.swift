@@ -20,6 +20,9 @@ struct StandardizedDatasetItem: Equatable, Sendable {
     let content: StandardizedDatasetContent
     /// Stable in-source signal locators (e.g. channel ids or condition slice) recorded on the dataset dependency.
     let signalLocators: [String]
+    /// Which run of the Source's rows this Dataset is (original cell text of the slicing columns);
+    /// `nil` = the whole file. Kept apart from `signalLocators` on the dependency row.
+    var sliceKey: String? = nil
 }
 
 /// Turns the stored bytes of one Source into standard Datasets. It never sees the Library, the

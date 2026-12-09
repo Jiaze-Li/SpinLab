@@ -11,6 +11,8 @@ struct SemanticColumnQuery: Equatable, Sendable {
     var role: SignalRole? = nil
     var harmonic: HarmonicSpec? = nil
     var component: SignalComponent? = nil
+    /// `nil` = any origin. A file may carry both the setpoint and the reading of one quantity.
+    var valueOrigin: SignalValueOrigin? = nil
     /// `nil` = every channel confirmed for the owning Sample; name it when there are several.
     var channelID: String? = nil
 }
@@ -58,7 +60,7 @@ extension ResolvedMeasurement {
         return try dataset.columns.compactMap { column in
             guard let semantics = column.semantics, MeasurementMappingValidator.matches(
                 semantics, quantity: query.quantity, role: query.role, harmonic: query.harmonic, component: query.component
-            ) else { return nil }
+            ), query.valueOrigin == nil || semantics.valueOrigin == query.valueOrigin else { return nil }
             let slot = semantics.channelSlot
             // Common axes serve every channel; a device signal needs its channel confirmed.
             let isCommonAxis = slot == measurementFileChannelID && !semantics.isSampleSignal

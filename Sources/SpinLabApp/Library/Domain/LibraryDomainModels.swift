@@ -241,6 +241,9 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     var notes: String? = nil
     /// Permanent compact identity receipts for phone operations applied to this Sample (never evicted).
     var appliedPhoneOps: [AppliedPhoneOperation]? = nil
+    /// Default dimensions and the device table of this Sample (Task 11 P5a). Written only by
+    /// `LibraryDeviceGeometryService`; Registry sync and Sample metadata edits keep it as it is on disk.
+    var deviceGeometry: SampleDeviceGeometry? = nil
 
     var isTrashed: Bool {
         deletedAt != nil
@@ -364,6 +367,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         case results
         case notes
         case appliedPhoneOps
+        case deviceGeometry
     }
 
     init(from decoder: Decoder) throws {
@@ -393,6 +397,8 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         notes = try container.decodeIfPresent(String.self, forKey: .notes)
         let decodedPhoneOps = try container.decodeIfPresent([AppliedPhoneOperation].self, forKey: .appliedPhoneOps)
         appliedPhoneOps = (decodedPhoneOps?.isEmpty == false) ? decodedPhoneOps : nil
+        let decodedGeometry = try container.decodeIfPresent(SampleDeviceGeometry.self, forKey: .deviceGeometry)
+        deviceGeometry = (decodedGeometry?.isEmpty == false) ? decodedGeometry : nil
     }
 }
 

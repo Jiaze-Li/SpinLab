@@ -513,13 +513,13 @@ struct P2a2CorrectionTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let isolation = IsolatedLaunch.Configuration(configDirectory: config, libraryRoot: base.appending(path: "library"))
         // Production maps RT and AHE; without synthetic files an isolated launch is no different.
-        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT", "AHE"])
-        #expect(MeasurementMappingConfiguration.resolve(isolation: isolation).enabledWorkflows == ["RT", "AHE"])
+        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT", "AHE", "3w"])
+        #expect(MeasurementMappingConfiguration.resolve(isolation: isolation).enabledWorkflows == ["RT", "AHE", "3w"])
         try Data("[\"RT\",\"XY\"]".utf8).write(to: directory.appending(path: MeasurementMappingConfiguration.syntheticEnablementFileName))
         try Data("{\"schemaVersion\":1,\"profiles\":[\(P.ppmsProfile())]}".utf8).write(to: directory.appending(path: MeasurementMappingBook.fileName))
         let enabled = MeasurementMappingConfiguration.resolve(isolation: isolation)
         #expect(enabled.enabledWorkflows == ["RT", "XY"] && enabled.loadBook().book?.profiles.map(\.id) == ["rt_ppms"])
-        #expect(MeasurementMappingConfiguration.resolve(isolation: nil).enabledWorkflows == ["RT", "AHE"])
-        #expect(IsolatedLaunch.active == nil && LibraryAssetService().mappingConfiguration.enabledWorkflows == ["RT", "AHE"])
+        #expect(MeasurementMappingConfiguration.resolve(isolation: nil).enabledWorkflows == ["RT", "AHE", "3w"])
+        #expect(IsolatedLaunch.active == nil && LibraryAssetService().mappingConfiguration.enabledWorkflows == ["RT", "AHE", "3w"])
     }
 }
