@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T02:55:10.283Z",
+  "updatedAt": "2026-12-09T02:55:15.518Z",
   "task": {
     "id": "arch/339-in-area-layer-check",
     "branch": "arch/339-in-area-layer-check",
@@ -19,7 +19,14 @@
         "message": "Open the pull request for checking layer direction inside each area"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 361,
+      "state": "open",
+      "title": "Layer direction is checked inside each area too (#339)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/361",
+      "merged": false,
+      "updatedAt": "2026-12-09T02:54:59Z"
+    },
     "completed": null,
     "outcome": null
   }
