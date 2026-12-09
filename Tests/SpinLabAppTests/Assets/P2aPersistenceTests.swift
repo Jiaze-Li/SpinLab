@@ -21,7 +21,7 @@ struct P2aPersistenceTests {
 
     private func mismatch(_ op: String) -> LibraryAssetError { .operationRequestMismatch(op) }
 
-    @Test("A schema 3 library upgrades to 4 in one step and keeps its Datasets and receipts")
+    @Test("A schema 3 library upgrades to 5 in one step and keeps its Datasets and receipts")
     func schema3To4() throws {
         let e = try P.makeEnv(profiles: mapped, enabled: []); defer { P.cleanup(e) }
         let source = try P.ingest(e)
@@ -31,11 +31,12 @@ struct P2aPersistenceTests {
             for column in ["mapping_id", "mapping_hash", "context_digest", "device_scope"] {
                 try db.execute("ALTER TABLE standardization_outcome DROP COLUMN \(column);")
             }
+            try db.execute("ALTER TABLE asset_dependencies DROP COLUMN slice_key;")
             try db.execute("UPDATE schema_meta SET value = '3' WHERE key = 'schema_version';")
         }
         #expect(throws: LibraryAssetError.self) { _ = try LibraryAssetDatabase.open(rootURL: e.root, createIfMissing: false) }
         _ = try e.service.recoverPendingOperations(rootURL: e.root)
-        #expect(try text(e, "SELECT value FROM schema_meta WHERE key = 'schema_version';") == "4")
+        #expect(try text(e, "SELECT value FROM schema_meta WHERE key = 'schema_version';") == "5")
         // The pre-upgrade operation record has no mapping fields and still replays.
         #expect(try P.standardize(e, source, op: "old-op") == first)
         #expect(!(try P.resolve(e, first.datasetIDs[0]).isSemanticallyMapped))

@@ -29,7 +29,10 @@ struct RTDefaultMappingTests {
         #expect(pins == [
             "rt_ppms_resistivity@2 RT 064166f1f8954ddc53978aed619b275175cea99cfc7aed8145478b18f91c290a",
             "rt_zurich_lvm@1 RT 3a59f4674cdc2e6e763cd848fc4f91411b34dd39a29ba6d57a58528f91d8dd46",
-            "ahe_ppms_resistivity@1 AHE 09497affff5840cea48389ba819174dad795ca9b5d129459760e59867df9d450"
+            "ahe_ppms_resistivity@1 AHE 09497affff5840cea48389ba819174dad795ca9b5d129459760e59867df9d450",
+            "threeomega_zurich_lvm@1 3w f637085b44a53492101b2dded0032cc8d320321f0e7f08ee5a64d0f88e09137b",
+            "threeomega_zurich_lvm_1omega_only@1 3w 61656014e845adef6abf4983f59f35d91bef72d338a8973fafcf8858d0f78db2",
+            "threeomega_csv_sr830@1 3w f8c29069ef8c4a3b7a77870b019538ba3ea012d2780556b245e74717da2ab8f2"
         ])
     }
 

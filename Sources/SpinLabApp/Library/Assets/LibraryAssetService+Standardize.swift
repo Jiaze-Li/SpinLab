@@ -47,6 +47,7 @@ extension LibraryAssetService {
         let context = try mappingContext(db, sourceID: sourceID, record: try sourceContext(db, sourceID: sourceID))
         guard mappingConfiguration.isEnabled(workflowID: context.workflowID),
               case let .loaded(book) = mappingConfiguration.loadBook() else { return [] }
+        let recorded = try sourceContext(db, sourceID: sourceID)
         let content = try readSource(db, sourceID: sourceID, rootURL: rootURL)
         let measurement = try adapter.load(sourceBytes: content.bytes, originalFileName: content.originalFileName)
         try MeasurementMappingSelector.preflight(measurement)
@@ -54,7 +55,7 @@ extension LibraryAssetService {
             book: book, measurement: measurement, originalFileName: content.originalFileName,
             filenameRules: mappingConfiguration.filenameRules(), context: context
         )
-        return try book.profiles.filter(applies).map {
+        return try book.profiles.filter { applies($0) && StandardizationDisposition.allows(profileID: $0.id, in: recorded) }.map {
             CorrectionProfileChoice(
                 id: $0.id, displayName: $0.displayName, workflowID: $0.applicability.requiredWorkflowID,
                 contentHash: try $0.contentHash()
@@ -279,7 +280,7 @@ extension LibraryAssetService {
             SELECT a.asset_id, a.current_revision FROM assets a
             JOIN asset_dependencies d ON d.consumer_asset_id = a.asset_id
             WHERE d.upstream_asset_id = ? AND d.dependency_kind = 'dataset_source' AND a.kind = 'dataset' AND a.status = 'ready'
-            ORDER BY a.created_at, a.asset_id;
+            ORDER BY a.created_at, d.rowid;
             """,
             [.text(sourceID)]
         )
@@ -351,13 +352,14 @@ extension LibraryAssetService {
 
         let measurement: LoadedMeasurement
         let profile: MeasurementMappingProfile
-        let dataset: StandardizedTableDataset
+        let datasets: [SlicedStandardizedDataset]
         do {
             if let snapshot = interrupted?.profileSnapshotJSON {
                 profile = try decodeJSON(MeasurementMappingProfile.self, snapshot)
                 measurement = try adapter.load(sourceBytes: content.bytes, originalFileName: content.originalFileName)
                 try MeasurementMappingSelector.preflight(measurement)
             } else {
+                let allowedProfileID = try StandardizationDisposition.resolve(record, requested: requestedProfileID)
                 let loaded = mappingConfiguration.loadBook()
                 if let book = loaded.book { binding.bookFingerprint = try Self.fingerprint(book) }
                 measurement = try adapter.load(sourceBytes: content.bytes, originalFileName: content.originalFileName)
@@ -368,7 +370,7 @@ extension LibraryAssetService {
                 }
                 profile = try MeasurementMappingSelector.select(
                     book: book, measurement: measurement, originalFileName: content.originalFileName,
-                    filenameRules: mappingConfiguration.filenameRules(), context: context, requestedProfileID: requestedProfileID
+                    filenameRules: mappingConfiguration.filenameRules(), context: context, requestedProfileID: allowedProfileID
                 )
             }
             binding.profileID = profile.id
@@ -393,14 +395,15 @@ extension LibraryAssetService {
             if profile.deviceScope == .singleDevice, try isSharedAcrossSamples(db, sourceID: sourceID, sampleUID: owner.sampleUID) {
                 throw StandardizationRejected(code: "channel_conflict", detail: "the same file belongs to several Samples, so it is not a single-device file")
             }
-            dataset = try MeasurementStandardizer.standardize(
+            datasets = try MeasurementStandardizer.standardizeAll(
                 measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
             )
         } catch let rejected as StandardizationRejected {
             return try refuse(rejected)
         }
         return try commitDatasets(
-            db, items: [StandardizedDatasetItem(content: try MeasurementTableCodec.encode(mapped: dataset), signalLocators: [])],
+            db,
+            items: try datasets.map { try $0.item() },
             sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID,
             requestHash: Self.mappedRequestHash(sourceID: sourceID, adapterID: adapter.adapterID, binding: binding),
             mapping: binding, rootURL: rootURL
@@ -441,7 +444,7 @@ extension LibraryAssetService {
             datasetItems.append((
                 entry: IngestDatasetEntry(
                     datasetID: datasetID, format: item.content.format, datasetRelPath: datasetRel,
-                    files: entries, signalLocatorJSON: try encodeJSON(item.signalLocators)
+                    files: entries, signalLocatorJSON: try encodeJSON(item.signalLocators), sliceKey: item.sliceKey
                 ),
                 files: item.content.files,
                 byteSize: entries.reduce(Int64(0)) { $0 + Int64($1.size) }
@@ -484,8 +487,8 @@ extension LibraryAssetService {
             )
             for item in datasetItems {
                 try db.execute(
-                    "INSERT INTO asset_dependencies(consumer_asset_id, upstream_asset_id, dependency_kind, signal_locator) VALUES (?, ?, 'dataset_source', ?);",
-                    [.text(item.entry.datasetID), .text(sourceID), .text(item.entry.signalLocatorJSON)]
+                    "INSERT INTO asset_dependencies(consumer_asset_id, upstream_asset_id, dependency_kind, signal_locator, slice_key) VALUES (?, ?, 'dataset_source', ?, ?);",
+                    [.text(item.entry.datasetID), .text(sourceID), .text(item.entry.signalLocatorJSON), .optionalText(item.entry.sliceKey)]
                 )
             }
             try upsertOutcome(
@@ -504,21 +507,7 @@ extension LibraryAssetService {
         requestHash: String, code: String, detail: String, mapping: MappingBinding? = nil
     ) throws -> StandardizationResult {
         // Existing Datasets are never contradicted: a later refusal does not overwrite a standardized outcome.
-        let existing = try db.query(
-            """
-            SELECT a.asset_id, a.current_revision FROM assets a
-            JOIN asset_dependencies d ON d.consumer_asset_id = a.asset_id
-            WHERE d.upstream_asset_id = ? AND d.dependency_kind = 'dataset_source' AND a.kind = 'dataset' AND a.status = 'ready'
-            ORDER BY a.created_at, a.asset_id;
-            """,
-            [.text(sourceID)]
-        )
-        if !existing.isEmpty {
-            return .standardized(
-                datasetIDs: existing.compactMap { $0.string("asset_id") },
-                datasetRevision: Int(existing.first?.int("current_revision") ?? 1)
-            )
-        }
+        if let existing = try readyDatasets(db, sourceID: sourceID) { return existing }
         let result = StandardizationResult.notStandardized(code: code, detail: detail)
         let payload = StandardizeOpPayload(
             sourceID: sourceID, adapterID: adapterID, requestHash: requestHash, datasets: [], result: result, mapping: mapping

@@ -82,6 +82,51 @@ struct SourceContextRecord: Codable, Equatable, Sendable {
     var recordedAt: String
 }
 
+/// Task 11 P5a: what was decided about a Source's standardization, kept in its own context at ingest so
+/// that every later standardization (again, after a Mapping Book update, after a correction) obeys it.
+enum StandardizationDisposition: Equatable, Sendable {
+    /// Only this profile may be used; automatic selection never picks another one.
+    case profile(String)
+    /// The file is kept as a Source and is never turned into a Dataset.
+    case declined
+
+    static let interpretationKey = "standardization.disposition"
+    /// Stored as `declined` or `profile:<id>`.
+    private static let declinedValue = "declined"
+    private static let profilePrefix = "profile:"
+
+    init?(interpretation: [String: String]) {
+        guard let value = interpretation[Self.interpretationKey] else { return nil }
+        if value == Self.declinedValue { self = .declined; return }
+        guard value.hasPrefix(Self.profilePrefix), value.count > Self.profilePrefix.count else {
+            // An unreadable record must not be mistaken for "no decision".
+            self = .declined
+            return
+        }
+        self = .profile(String(value.dropFirst(Self.profilePrefix.count)))
+    }
+
+    /// Whether this profile may be offered for the Source (a declined Source offers none).
+    static func allows(profileID: String, in record: SourceContextRecord?) -> Bool {
+        (try? resolve(record, requested: profileID)) != nil
+    }
+
+    /// The profile a standardization of this Source may ask for, or a refusal. `requested` is a manual
+    /// choice; with a recorded profile only that one is allowed.
+    static func resolve(_ record: SourceContextRecord?, requested: String?) throws -> String? {
+        guard let record, let disposition = Self(interpretation: record.interpretation) else { return requested }
+        switch disposition {
+        case .declined:
+            throw StandardizationRejected(code: "standardization_declined", detail: "this file was decided not to be standardized")
+        case let .profile(id):
+            guard requested == nil || requested == id else {
+                throw StandardizationRejected(code: "mapping_incompatible", detail: "this file is bound to profile '\(id)'")
+            }
+            return id
+        }
+    }
+}
+
 /// What a caller asks `ingestSource` to do. No adapter, no Dataset, no plotting intent.
 struct SourceIngestRequest: Sendable {
     var sourceFileURL: URL
@@ -235,6 +280,13 @@ enum StandardizationRefusalText {
         case "ambiguous_column": return "a column is ambiguous"
         case "column_conflict", "unit_mismatch": return "columns do not match the mapping"
         case "consistency_check_failed": return "the data contradicts the mapping"
+        case "mapping_required": return "this file type is only read through a measurement mapping"
+        case "standardization_declined": return "this file was decided not to be standardized"
+        case "not_a_field_sweep": return "the file does not contain field sweeps"
+        case "slice_not_contiguous": return "a measurement condition comes back later in the file"
+        case "slice_column_missing": return "a column that splits the file is missing"
+        case "slice_changed": return "the file would be split differently"
+        case "harmonic_inconsistent": return "a lock-in harmonic is missing or changes within one sweep"
         default: return code
         }
     }
@@ -250,6 +302,9 @@ enum StandardizationRefusalText {
             return "Check the file's confirmed workflow (Fill in missing info) or update measurement_mappings.json in the Rules Book, then choose Standardize again. Files of an unsupported kind stay stored only."
         case "mapping_conflict": return "Choose which mapping to use."
         case "mapping_changed": return "Choose Standardize again."
+        case "not_a_field_sweep", "slice_not_contiguous", "slice_column_missing", "harmonic_inconsistent", "mapping_required":
+            return "The file stays stored only. Split or repair the original measurement if it should be analysed."
+        case "standardization_declined": return "Recorded when the file was stored; it stays stored only."
         case "channel_unconfirmed", "missing_required_context":
             return "Use Fill in missing info, then choose Standardize again."
         case "channel_conflict", "missing_required_signal":

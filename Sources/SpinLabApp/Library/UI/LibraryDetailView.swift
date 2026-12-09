@@ -131,6 +131,9 @@ struct LibraryDetailView: View {
 
                             if appState.isV2LibraryLayout {
                                 Divider()
+                                SampleDeviceGeometrySection(sample: sample)
+                                    .id(sample.id)
+                                Divider()
                                 LibraryV2AssetsSection(sample: sample)
                                     .id(sample.id)
 

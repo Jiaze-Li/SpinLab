@@ -1,10 +1,10 @@
-# Measurement Mapping Book — Default (RT + AHE)
+# Measurement Mapping Book — Default (RT + AHE + 3ω)
 
-`measurement_mappings.default.json` is the reviewable default for the RT (PPMS Resistivity `.dat`, lock-in `.lvm`) and AHE (PPMS Resistivity `.dat`) workflows. The app never installs or ships it silently: the active Rules Book is the only authority.
+`measurement_mappings.default.json` is the reviewable default for the RT (PPMS Resistivity `.dat`, lock-in `.lvm`), AHE (PPMS Resistivity `.dat`) and 3ω (`3w`: Zurich `.lvm` with the 1st lock-in = 1ω and the 2nd = 3ω, or the SR830 `.csv`) workflows. The app never installs or ships it silently: the active Rules Book is the only authority.
 
 ## Install (needs the owner's authorization for a real Rules Book)
 
-1. Update the app first. A version without layout support rejects `schemaVersion` 2 as a corrupt book and maps nothing.
+1. Update the app first. A version without layout support rejects `schemaVersion` 2 as a corrupt book and maps nothing. The 3ω profiles use fields that earlier builds do not know (`sliceBy`, `instrumentTemplate`, `harmonicFromColumn`, `explicitOnly`): an older app treats a book that contains them as corrupt as a whole, so RT and AHE stop standardizing too. Install the book only after updating.
 2. Close SpinLab. If the Rules Book folder already holds `measurement_mappings.json`, copy it aside first (backup for rollback).
 3. Copy `measurement_mappings.default.json` into the Rules Book folder as `measurement_mappings.json`. If a book with other profiles (e.g. an existing RT-only book) already exists, merge or replace carefully: keep one file, `schemaVersion` 2, keep `layouts` (`ppms_resistivity_dat`), keep the existing RT profiles unchanged, add `ahe_ppms_resistivity`, and preserve any other custom profiles.
 4. Open SpinLab. The book is read at each standardization, so a later edit applies to the next one without a restart.
@@ -22,3 +22,9 @@ Enabled workflow table files imported into a standard (V2) Library are stored as
 ## Roll back
 
 Restore the copied-aside `measurement_mappings.json` (or remove `measurement_mappings.json`). Existing Datasets stay readable. An older app version cannot read a `schemaVersion` 2 book; give it the previous file.
+
+## 3ω notes
+
+- `threeomega_zurich_lvm_1omega_only` is `explicitOnly`: automatic selection never picks it; it applies only to a Source whose own context records it (`standardization.disposition` = `profile:threeomega_zurich_lvm_1omega_only`). A Source recorded as `declined` is never standardized, and no later attempt (Standardize again, a Book update, a correction) may use another profile.
+- `threeomega_csv_sr830` cuts one CSV into one Dataset per combination of `sliceBy` columns; a run must be contiguous, at least 5 rows and a real field sweep, otherwise the whole file stays a Source.
+- The LVM `Theta` columns are kept unmapped until their unit is confirmed on a real file.

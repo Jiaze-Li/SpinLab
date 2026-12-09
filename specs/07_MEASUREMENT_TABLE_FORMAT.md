@@ -8,7 +8,7 @@ Status: active. 表格类测量（PPMS DAT、锁相 LVM、CSV 等）标准化后
 
 - `format = "measurement_table_v1"`。这个名字和下面的文件名永久不变。
 - 两个文件：`columns.json`（结构与语义）和 `values.bin`（数值）。
-- 每个 Dataset 恰有一个 Source（K5）。一个 Source 可以按固定测试条件切成多个 Dataset（K7；表格的切分为目标，任务 11 P5 实现），每个 Dataset 是同一 Source 中连续的一段行，保持原始行序，切分依据的列必须是数值列并保留在 Dataset 中，使每段的条件能从它自己的数值读出；连续扫描轴（磁场、温度扫描）和同一次测量的多个通道不拆开。切分身份（这个 Dataset 是哪一段）记在资产库的 Dataset—Source 关系上，不写进本格式。
+- 每个 Dataset 恰有一个 Source（K5）。一个 Source 可以按固定测试条件切成多个 Dataset（K7；表格的切分已实现：Mapping Profile 的 `sliceBy`），每个 Dataset 是同一 Source 中连续的一段行，保持原始行序，切分依据的列必须是数值列并保留在 Dataset 中，使每段的条件能从它自己的数值读出；连续扫描轴（磁场、温度扫描）和同一次测量的多个通道不拆开。切分身份（这个 Dataset 是哪一段）记在资产库的 Dataset—Source 关系上，不写进本格式。
 - 测量上下文（Inbox 确认的工作流、条件、通道）不属于 Dataset 本体；codec 2 只保存一份**标准化当时生效的快照**用于追溯（见 §4）。
 
 ## 2. `values.bin`
@@ -26,7 +26,7 @@ Status: active. 表格类测量（PPMS DAT、锁相 LVM、CSV 等）标准化后
 | `codecVersion` | `1` | `2` | 见 §5 |
 | `loaderFormat` | ✓ | ✓ | 读文件的适配器族：`zurichLVM`、`ppmsDAT`、`rsmText`、`delimitedText` |
 | `rowCount` | ✓ | ✓ | 行数（≥ 0） |
-| `columns` | ✓ | ✓ | 每列一项，顺序即原文件列序；未映射的列也保留。（目标，任务 11 P5 的 CSV 读取器实现：）无法用数值表示的纯文字列（如状态文字）只保存在 Source 中，由诊断列出；真/假列存为 1/0，单位 `raw("boolean")` |
+| `columns` | ✓ | ✓ | 每列一项，顺序即原文件列序；未映射的列也保留。（已实现：`delimitedText` 读取器）无法用数值表示的纯文字列（如状态文字）只保存在 Source 中，由诊断列出；真/假列存为 1/0，单位 `raw("boolean")` |
 | `diagnostics` | ✓ | ✓ | 读取与标准化诊断：`code`、`message`，可选 `columnKey`、`rowIndex`（本 Dataset 内的行号，从 0 开始）；切分后的 Dataset 只带属于自己那段行的诊断与全文件诊断 |
 | `rawMetadata` | ✓（可空） | ✓（可空） | 原文件事实：`rawHeaderText`、`firstColumnHeaderName`、`declaredColumnNames`、`detectedDataColumnCount`、`hasTableauMarker`、`extra`（字符串字典） |
 | `mappingProvenance` | — | ✓ | 用了哪条映射，见 §4 |

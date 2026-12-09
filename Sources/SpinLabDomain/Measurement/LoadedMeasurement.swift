@@ -54,13 +54,19 @@ package struct LoadedMeasurement: Sendable {
     package let rowCount: Int
     package let diagnostics: [MeasurementDiagnostic]
     package let rawMetadata: MeasurementRawMetadata?
+    /// The original cell text of each column (keyed by `stableSourceKey`), kept only by loaders whose
+    /// cells are text (delimited files), so a split can name its segments by what the file says
+    /// instead of by a re-formatted float. Empty for every other loader.
+    package let cellTexts: [String: [String]]
 
     package init(sourceFilePath: String,
          format: MeasurementFileFormat,
          signals: [MeasurementColumn],
          rowCount: Int,
          diagnostics: [MeasurementDiagnostic] = [],
-         rawMetadata: MeasurementRawMetadata? = nil) {
+         rawMetadata: MeasurementRawMetadata? = nil,
+         cellTexts: [String: [String]] = [:]) {
+        self.cellTexts = cellTexts
         self.sourceFilePath = sourceFilePath
         self.format = format
         self.signals = signals

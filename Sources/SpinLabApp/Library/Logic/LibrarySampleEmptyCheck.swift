@@ -62,6 +62,9 @@ struct LibrarySampleEmptyCheck {
            diskSample.results?.isEmpty == false {
             reasons.append("Has Sample Result values")
         }
+        if let diskSample = libraryStore.decodeSample(from: sampleJSONURL), diskSample.deviceGeometry?.isEmpty == false {
+            reasons.append("Has device dimensions")
+        }
 
         let measurementSetsURL = sampleDir.appending(path: LibraryStore.measurementSetsFileName)
         if fileManager.fileExists(atPath: measurementSetsURL.path) {

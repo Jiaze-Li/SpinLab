@@ -248,6 +248,8 @@ final class LibraryAssetService: @unchecked Sendable {
         var datasetRelPath: String
         var files: [AssetFileEntry]
         var signalLocatorJSON: String
+        /// Identity of the run of the Source's rows (schema 5); `nil` = the whole file.
+        var sliceKey: String? = nil
     }
 
     struct IngestOpPayload: Codable {

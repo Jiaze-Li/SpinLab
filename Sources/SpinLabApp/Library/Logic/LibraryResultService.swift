@@ -349,6 +349,14 @@ struct LibraryResultService {
         return disk
     }
 
+    /// Writes the Sample's device dimension table (Task 11 P5a); see `LibraryDeviceGeometryService`.
+    @discardableResult
+    func setDeviceGeometry(
+        _ table: SampleDeviceGeometry?, expected: SampleDeviceGeometry?, sample: LibrarySample, rootURL: URL
+    ) throws -> LibrarySample {
+        try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
+    }
+
     func markPhoneOpCloudAcked(
         sample: LibrarySample,
         operationId: String,
