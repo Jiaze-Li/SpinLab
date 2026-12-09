@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T02:55:15.518Z",
+  "updatedAt": "2026-12-09T03:03:26.896Z",
   "task": {
     "id": "arch/339-in-area-layer-check",
     "branch": "arch/339-in-area-layer-check",
@@ -8,15 +8,26 @@
     "task": "Development branch: arch/339-in-area-layer-check",
     "started": "2026-12-09T10:54:54+08:00",
     "status": "In progress",
-    "current": "Open the pull request for checking layer direction inside each area",
+    "current": "Fail the Architecture check on skipped or reversed layers inside an area",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-09T11:02:17+08:00",
+        "text": "Open the pull request for checking layer direction inside each area"
+      }
+    ],
     "commits": [
       {
         "sha": "72648420c730325f01b6b4dba1bdea6b3646b73e",
         "branch": "arch/339-in-area-layer-check",
         "timestamp": "2026-12-09T10:54:54+08:00",
         "message": "Open the pull request for checking layer direction inside each area"
+      },
+      {
+        "sha": "de2204bfa7516d478e1f984ed33896a6f5e75bd8",
+        "branch": "arch/339-in-area-layer-check",
+        "timestamp": "2026-12-09T11:02:17+08:00",
+        "message": "Fail the Architecture check on skipped or reversed layers inside an area"
       }
     ],
     "pr": {
