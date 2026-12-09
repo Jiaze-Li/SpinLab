@@ -35,7 +35,7 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 | 4c | Planned #342 | Done when the overlap and minimum-size checks cover the other main screens and run in CI |
 | 5 | Checkup | The checkup looks for silent fallbacks, swallowed errors and guessed values |
 | 6a | Enforced | `scripts/check_unused_code.py` (types, functions and properties that no product code uses, including code only tests call, found by Periphery; Controls Contract Guard runs it; the baseline only shrinks) |
-| 6b | Enforced | `scripts/check_docs.py` (no task material in the repository; the grandfathered-docs list only shrinks) |
+| 6b | Enforced | `scripts/check_docs.py` (no task material in the repository; the grandfathered-docs list only shrinks; every only-shrinks baseline is registered with an open issue that clears it) |
 | 7a | Enforced | `scripts/check_architecture.py` (every Swift file sits in an owning area's folder) |
 | 7b | Enforced | `scripts/check_docs.py` (docs in allowed places, real links and code paths, and this table's statuses) |
 

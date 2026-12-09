@@ -66,15 +66,36 @@ def baseline_numbers(root: Path) -> dict[str, int]:
     index = (root / check_docs.RULES_INDEX).read_text(encoding="utf-8")
     rows = check_docs.table_rows(check_docs.section_lines(index, check_docs.RULES_HEADING) or [])
     status = [row[1] for row in rows if len(row) == 3]
-    return {
-        "反向依赖基线条目（scripts/architecture_baseline.json）": len(arch["reverse_dependencies"]),
-        "区内跳层/反向基线条目（scripts/architecture_layer_baseline.json）": len(layers["in_area_dependencies"]),
-        "UI 规则基线违规数（scripts/ui_rules_baseline.json）": sum(
+
+    def owner(key: str) -> str:
+        number = check_docs.BASELINE_OWNERS.get(key)
+        return f"，负责 #{number}" if number else ""
+
+    sizes_file = "scripts/file_size_baseline.json"
+    numbers = {
+        f"反向依赖基线条目（scripts/architecture_baseline.json{owner('scripts/architecture_baseline.json')}）":
+            len(arch["reverse_dependencies"]),
+        f"区内跳层/反向基线条目（scripts/architecture_layer_baseline.json"
+        f"{owner('scripts/architecture_layer_baseline.json')}）": len(layers["in_area_dependencies"]),
+        f"UI 规则基线违规数（scripts/ui_rules_baseline.json{owner('scripts/ui_rules_baseline.json')}）": sum(
             sum(counts.values()) for counts in ui.values()),
-        "豁免文档数（check_docs.py GRANDFATHERED）": len(check_docs.GRANDFATHERED),
-        "超过 800 行的 Swift 文件（scripts/file_size_baseline.json）": len(sizes["files"]),
-        "超过 800 行的类型，含 extension（scripts/file_size_baseline.json）": len(sizes["types"]),
-        "未用代码基线条目（scripts/unused_code_baseline.json）": sum(unused.values()),
+        f"豁免文档数（check_docs.py GRANDFATHERED{owner(check_docs.GRANDFATHERED_KEY)}）":
+            len(check_docs.GRANDFATHERED),
+        f"超过 800 行的 Swift 文件（{sizes_file}{owner(sizes_file)}）": len(sizes["files"]),
+        f"超过 800 行的类型，含 extension（{sizes_file}{owner(sizes_file)}）": len(sizes["types"]),
+        f"未用代码基线条目（scripts/unused_code_baseline.json{owner('scripts/unused_code_baseline.json')}）":
+            sum(unused.values()),
+    }
+    # Every other registered baseline (check_docs.BASELINE_OWNERS) is reported generically.
+    shown = {"scripts/architecture_baseline.json", "scripts/architecture_layer_baseline.json",
+             "scripts/ui_rules_baseline.json", check_docs.GRANDFATHERED_KEY, sizes_file,
+             "scripts/unused_code_baseline.json"}
+    files = check_docs.tracked(root)
+    sizes_by_key = check_docs.baseline_sizes(root, files, check_docs.GRANDFATHERED, check_docs.BASELINE_OWNERS)
+    for key, size in sizes_by_key.items():
+        if key not in shown and size is not None:
+            numbers[f"基线条目（{key}{owner(key)}）"] = size
+    return numbers | {
         "Swift 文件数": len(swift),
         "规矩行 Enforced": sum(s == "Enforced" for s in status),
         "规矩行 Planned": sum(s.startswith("Planned") for s in status),

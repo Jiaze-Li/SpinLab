@@ -11,6 +11,7 @@ on:
     paths:
       - scripts/architecture_checkup.py
       - scripts/tests/test_architecture_checkup.py
+      - scripts/check_docs.py
       - .github/workflows/architecture-checkup.yml
 
 concurrency:

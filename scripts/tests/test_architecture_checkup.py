@@ -1,5 +1,6 @@
 """Tests for scripts/architecture_checkup.py trigger and report logic."""
 import importlib.util
+import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +45,10 @@ class ReportTests(unittest.TestCase):
         self.assertGreater(numbers["Swift 文件数"], 0)
         rows = sum(v for k, v in numbers.items() if k.startswith("规矩行"))
         self.assertGreaterEqual(rows, 7)
+        labels = "\n".join(numbers)
+        owners = sys.modules["check_docs"].BASELINE_OWNERS  # imported by baseline_numbers
+        for number in filter(None, owners.values()):
+            self.assertIn(f"负责 #{number}", labels)
 
     def test_body_names_the_previous_checkup(self):
         body = checkup.issue_body({"Swift 文件数": 3}, LAST, 10)
