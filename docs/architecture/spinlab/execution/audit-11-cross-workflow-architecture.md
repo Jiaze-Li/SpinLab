@@ -166,7 +166,7 @@
 
 | 环节 | V1 | V2 | 证据 |
 |---|---|---|---|
-| 工作流判定 | 规则本 `workflow.json` / 文件名规则（`Rules/Logic/*`、`Inbox/Logic/Parse/FilenameRuleParser.swift`） | 同 | `config/workflow.json` |
+| 工作流判定 | 规则本 `workflow.json` / 文件名规则（`Rules/Logic/*`、`Rules/Logic/FilenameRuleParser.swift`） | 同 | `config/workflow.json` |
 | 目标 Sample | `RouteTarget(sampleId, channels)`，**同一文件可按通道分别归属多个 Sample** | **单 Sample 确认**（`v2SingleSampleDepositRows`） | `SpinLabDomain/Models.swift:90-93`；`Inbox/UI/InboxSelectionWorkbenchPanel.swift:162,357` |
 | 复制原文件 | 每个目标复制一份到 `<drawer>/measurements/<workflow>/`，并配一份侧车（成对写入，缺一报错） | 原字节入 `storage/<src>/payload.bin` | `InboxArchiveApplyService.swift:~125-185` / `LibraryAssetService.swift:~320-330` |
 | 适配器选择 | 无（V1 不标准化） | `standardizationAdapter(forWorkflowID:)` 仅 `"afm"` 返回 `AFMIBWStandardizationAdapter`，其余 `nil` → `LibraryLayoutError.v2UnsupportedOperation` | `InboxArchiveApplyService.swift:57-66,494-497` |

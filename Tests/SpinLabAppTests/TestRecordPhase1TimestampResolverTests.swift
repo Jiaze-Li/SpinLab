@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 // TestRecord architecture Phase 1: MeasurementTimestampResolver.
 // Covers regression cases C, D, E from the Phase 1 implementation spec.

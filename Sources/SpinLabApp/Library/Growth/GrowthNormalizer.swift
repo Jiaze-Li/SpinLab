@@ -283,24 +283,20 @@ enum GrowthNormalizer {
         return .pending(.ambiguousValue)
     }
 
-    private static let fullDatePattern = try! NSRegularExpression(pattern: #"^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$"#)
     private static let noYearPattern = try! NSRegularExpression(pattern: #"^(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$"#)
 
     private static func parseDate(raw: String) -> Parsed {
-        let range = NSRange(raw.startIndex..., in: raw)
-        if let match = fullDatePattern.firstMatch(in: raw, range: range) {
-            func part(_ i: Int) -> Int? { Range(match.range(at: i), in: raw).flatMap { Int(raw[$0]) } }
-            guard let year = part(1), let month = part(2), let day = part(3) else { return .pending(.unparseable) }
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: "UTC")!
-            let components = DateComponents(year: year, month: month, day: day)
-            guard let date = calendar.date(from: components),
-                  calendar.dateComponents([.year, .month, .day], from: date) == components else {
-                return .issue(.invalidOccurrenceDate, "'\(raw)' is not a real calendar date.")
-            }
-            let text = String(format: "%04d-%02d-%02d", year, month, day)
+        switch GrowthTagDictionary.parseFullDate(raw) {
+        case .canonical(let text):
             return .value(.text(text), GrowthProvenance(kind: text == raw ? .entered : .converted, raw: raw, rule: nil))
+        case .notACalendarDate:
+            return .issue(.invalidOccurrenceDate, "'\(raw)' is not a real calendar date.")
+        case .unparseable:
+            return .pending(.unparseable)
+        case .noMatch:
+            break
         }
+        let range = NSRange(raw.startIndex..., in: raw)
         if noYearPattern.firstMatch(in: raw, range: range) != nil { return .pending(.missingYear) }
         return .pending(.unparseable)
     }
@@ -404,27 +400,6 @@ enum GrowthNormalizer {
     }
 
     // MARK: - Stored-value validation
-
-    /// Whether an already-typed value (a Rules Book default) satisfies the same contract that
-    /// interactive and file input must satisfy: finite, in range, whole where required, a real
-    /// calendar date in canonical form.
-    static func isValidStoredValue(_ value: GrowthValue, for tag: GrowthTagDefinition) -> Bool {
-        guard let typed = value.coerced(to: tag.kind) else { return false }
-        switch typed {
-        case .double(let number):
-            return number.isFinite && tag.satisfiesMinimum(number)
-        case .integer(let number):
-            return tag.satisfiesMinimum(Double(number))
-        case .text(let text):
-            guard tag.kind == .date else { return true }
-            if case .value(.text(let canonical), _) = parseDate(raw: text), canonical == text { return true }
-            return false
-        case .boolean:
-            return true
-        case .unknown:
-            return false
-        }
-    }
 
     // MARK: - Helpers
 

@@ -1,6 +1,14 @@
 import Foundation
 import SpinLabCore
 
+/// What the registry facade needs from whoever owns the routing rules (the Inbox store): reload
+/// the routing rule metadata and report what was loaded.
+@MainActor
+protocol RoutingRuleMetadataRefreshing: AnyObject {
+    @discardableResult
+    func refreshRoutingRuleMetadata(forceReload: Bool) -> RuleLoader.LoadResult
+}
+
 @MainActor
 final class RegistryFacade {
     private let libraryArchiveScan: LibraryArchiveScanService
@@ -43,7 +51,7 @@ final class RegistryFacade {
         resolveRegistrySourceURL() != nil
     }
 
-    func refreshRoutingRuleMetadata(inboxStore: InboxFeatureStore, forceReload: Bool) {
+    func refreshRoutingRuleMetadata(inboxStore: any RoutingRuleMetadataRefreshing, forceReload: Bool) {
         let loadResult = registryCoordinator.refreshRoutingRuleMetadata(
             inboxStore: inboxStore,
             forceReload: forceReload

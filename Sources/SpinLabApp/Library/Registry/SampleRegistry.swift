@@ -1,13 +1,7 @@
 import CoreXLSX
 import Foundation
 import SpinLabCore
-
-struct SampleRegistryLookupResult {
-    let sampleID: String
-    let prefix: String
-    let sheetName: String
-    let metadata: [String: String]
-}
+import SpinLabDomain
 
 struct SampleRegistrySnapshotEntry: Codable, Hashable, Sendable {
     let sampleID: String

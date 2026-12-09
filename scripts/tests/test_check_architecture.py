@@ -159,6 +159,12 @@ class GuardTests(unittest.TestCase):
             self.write(path, text)
         self.baseline = [ENTRY]
         self.assert_fails("baseline is not empty")
+        self.baseline = []
+        for path in UPWARD:
+            (self.root / path).unlink()
+        self.write(f"{APP}/Stray.swift", "// empty\n")
+        self.rules["exceptions"] = [{"path": f"{APP}/Stray.swift", "reason": "r"}]
+        self.assert_fails("still list exceptions", today="2027-01-01")
 
     def test_ratchet_against_base(self):
         self.commit_base()
