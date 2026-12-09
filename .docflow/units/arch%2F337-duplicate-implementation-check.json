@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T02:21:31.589Z",
+  "updatedAt": "2026-12-09T02:41:01.346Z",
   "task": {
     "id": "arch/337-duplicate-implementation-check",
     "branch": "arch/337-duplicate-implementation-check",
@@ -8,15 +8,26 @@
     "task": "Development branch: arch/337-duplicate-implementation-check",
     "started": "2026-12-09T10:21:14+08:00",
     "status": "In progress",
-    "current": "Open the pull request for the shrink-only duplicate-implementation check",
+    "current": "Write the Workbench plot style edits once and fail CI on copied workflow-store members",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-09T10:31:55+08:00",
+        "text": "Open the pull request for the shrink-only duplicate-implementation check"
+      }
+    ],
     "commits": [
       {
         "sha": "7e42e72dc2edceb6965a1a97829ff6ec601a7064",
         "branch": "arch/337-duplicate-implementation-check",
         "timestamp": "2026-12-09T10:21:14+08:00",
         "message": "Open the pull request for the shrink-only duplicate-implementation check"
+      },
+      {
+        "sha": "b2ebb63dae502a81ecea036276b71256cd861028",
+        "branch": "arch/337-duplicate-implementation-check",
+        "timestamp": "2026-12-09T10:31:55+08:00",
+        "message": "Write the Workbench plot style edits once and fail CI on copied workflow-store members"
       }
     ],
     "pr": {
