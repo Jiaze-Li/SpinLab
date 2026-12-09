@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T16:03:48.930Z",
+  "updatedAt": "2026-12-09T16:14:51.822Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
     "status": "In progress",
-    "current": "3ω Workbench on standard Datasets: per-device α/β, shared Result panel, Plot reopen, real-data check",
+    "current": "Address review: refuse non-RT Datasets as RT, validate restored RT channel, keep dimensions in sync",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-09T23:57:21+08:00",
         "text": "Save and reopen 3ω field-sweep Plots on standard Datasets; add 3ω Result and dimension controls"
+      },
+      {
+        "at": "2026-12-10T00:11:49+08:00",
+        "text": "3ω Workbench on standard Datasets: per-device α/β, shared Result panel, Plot reopen, real-data check"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/322-p5b-3omega",
         "timestamp": "2026-12-09T23:57:21+08:00",
         "message": "3ω Workbench on standard Datasets: per-device α/β, shared Result panel, Plot reopen, real-data check"
+      },
+      {
+        "sha": "52013ca47f70cf330e48c0355d1697c49a866788",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-10T00:11:49+08:00",
+        "message": "Address review: refuse non-RT Datasets as RT, validate restored RT channel, keep dimensions in sync"
       }
     ],
     "pr": {
