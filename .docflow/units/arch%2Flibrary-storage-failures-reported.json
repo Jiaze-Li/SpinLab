@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:04:41.782Z",
+  "updatedAt": "2026-12-09T08:08:46.707Z",
   "task": {
     "id": "arch/library-storage-failures-reported",
     "branch": "arch/library-storage-failures-reported",
     "title": "arch/library-storage-failures-reported",
     "task": "Development branch: arch/library-storage-failures-reported",
     "started": "2026-12-09T15:56:17+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Check typed catches with optional, generic or composed casts too (area rule L1)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 376,
-      "state": "open",
+      "state": "closed",
       "title": "Library read and write failures must be reported (area rule L1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/376",
-      "merged": false,
-      "updatedAt": "2026-12-09T08:04:31Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T08:08:34Z",
+      "closedAt": "2026-12-09T08:08:34Z",
+      "updatedAt": "2026-12-09T08:08:34Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T08:08:34Z",
+    "outcome": "Merged"
   }
 }
