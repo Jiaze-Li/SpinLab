@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T16:21:47.880Z",
+  "updatedAt": "2026-12-09T16:32:32.189Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
     "status": "In progress",
-    "current": "Report a failed K10 Plot marking as a warning after the geometry table is saved",
+    "current": "Share formal Plot host defaults, return a geometry-save warning, bump to v6.25.0",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-10T00:18:48+08:00",
         "text": "Address review: refuse non-RT Datasets as RT, validate restored RT channel, keep dimensions in sync"
+      },
+      {
+        "at": "2026-12-10T00:28:20+08:00",
+        "text": "Report a failed K10 Plot marking as a warning after the geometry table is saved"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "feat/322-p5b-3omega",
         "timestamp": "2026-12-10T00:18:48+08:00",
         "message": "Report a failed K10 Plot marking as a warning after the geometry table is saved"
+      },
+      {
+        "sha": "cc562a6c6f6e3508f58f553764981f817bf2ac67",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-10T00:28:20+08:00",
+        "message": "Share formal Plot host defaults, return a geometry-save warning, bump to v6.25.0"
       }
     ],
     "pr": {
