@@ -90,11 +90,16 @@ def baseline_numbers(root: Path) -> dict[str, int]:
     shown = {"scripts/architecture_baseline.json", "scripts/architecture_layer_baseline.json",
              "scripts/ui_rules_baseline.json", check_docs.GRANDFATHERED_KEY, sizes_file,
              "scripts/unused_code_baseline.json"}
+    # A flat {key: count} baseline reports the summed counts (violations), others their entries.
     files = check_docs.tracked(root)
     sizes_by_key = check_docs.baseline_sizes(root, files, check_docs.GRANDFATHERED, check_docs.BASELINE_OWNERS)
     for key, size in sizes_by_key.items():
-        if key not in shown and size is not None:
-            numbers[f"基线条目（{key}{owner(key)}）"] = size
+        if key in shown or size is None:
+            continue
+        data = json.loads((root / key).read_text(encoding="utf-8"))
+        if isinstance(data, dict) and all(type(v) is int for v in data.values()):
+            size = sum(data.values())
+        numbers[f"基线条目（{key}{owner(key)}）"] = size
     return numbers | {
         "Swift 文件数": len(swift),
         "规矩行 Enforced": sum(s == "Enforced" for s in status),
