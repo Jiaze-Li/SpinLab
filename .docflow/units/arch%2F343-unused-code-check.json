@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T06:04:21.501Z",
+  "updatedAt": "2026-12-09T06:27:41.986Z",
   "task": {
     "id": "arch/343-unused-code-check",
     "branch": "arch/343-unused-code-check",
@@ -8,7 +8,7 @@
     "task": "Development branch: arch/343-unused-code-check",
     "started": "2026-12-09T11:32:08+08:00",
     "status": "In progress",
-    "current": "Record the unused-code baseline as CI's Xcode reports it",
+    "current": "Restore the Controls Contract deny list and fail closed when it is missing",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-09T14:01:25+08:00",
         "text": "Key private unused declarations by file name and delete the unused RegexField"
+      },
+      {
+        "at": "2026-12-09T14:21:33+08:00",
+        "text": "Record the unused-code baseline as CI's Xcode reports it"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "arch/343-unused-code-check",
         "timestamp": "2026-12-09T14:01:25+08:00",
         "message": "Record the unused-code baseline as CI's Xcode reports it"
+      },
+      {
+        "sha": "21ca35ecfabc3736a50729129bd8f81c4ce19a9b",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T14:21:33+08:00",
+        "message": "Restore the Controls Contract deny list and fail closed when it is missing"
       }
     ],
     "pr": {
