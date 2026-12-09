@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T17:54:32.191Z",
+  "updatedAt": "2026-12-09T00:31:43.986Z",
   "task": {
     "id": "arch/b8-library-workbench-deps",
     "branch": "arch/b8-library-workbench-deps",
     "title": "arch/b8-library-workbench-deps",
     "task": "Development branch: arch/b8-library-workbench-deps",
     "started": "2026-12-08T23:36:41+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Point the AFM dataset contract at the adapter's Library folder",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 356,
-      "state": "open",
+      "state": "closed",
       "title": "B8: remove Library-to-Workbench reverse dependencies (#324)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/356",
-      "merged": false,
-      "updatedAt": "2026-12-08T17:54:19Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T00:31:33Z",
+      "closedAt": "2026-12-09T00:31:33Z",
+      "updatedAt": "2026-12-09T00:31:33Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T00:31:33Z",
+    "outcome": "Merged"
   }
 }
