@@ -380,8 +380,29 @@ struct InboxSelectionWorkbenchPanel: View {
     private func loadV2DuplicateChecks() async {
         let key = v2DuplicateCheckKey
         let results = await appState.v2DuplicateSourceChecks(forFilePath: key.path, sampleUIDs: key.sampleUIDs)
-        // Drop a result whose selection changed while it was computed.
-        if !Task.isCancelled, key == v2DuplicateCheckKey { v2DuplicateChecks = (key.pendingID, results) }
+        // Keep a result only while it still describes the current selection; a cancelled run whose key
+        // is still current keeps its (correct) result rather than leaving the row on "Checking…".
+        guard key == v2DuplicateCheckKey else { return }
+        v2DuplicateChecks = (key.pendingID, results)
+        clearReuseChoicesNoLongerOffered(results)
+    }
+
+    /// A "Reuse" choice stays only while the check still offers that Source; otherwise Apply would reuse
+    /// a Source the user can no longer see. An `unknown` check keeps the choice and shows it.
+    private func clearReuseChoicesNoLongerOffered(_ results: [String: V2DuplicateSourceCheck]) {
+        for index in draft.v2Targets.indices where !draft.v2Targets[index].isIngested {
+            guard let reuseID = draft.v2Targets[index].reuseSourceID else { continue }
+            let stillOffered: Bool
+            switch results[draft.v2Targets[index].sampleUID] {
+            case .duplicate(let sources, _): stillOffered = sources.contains { $0.id == reuseID }
+            case .noDuplicate: stillOffered = false
+            case .unknown, nil: stillOffered = true
+            }
+            if !stillOffered {
+                draft.v2Targets[index].reuseSourceID = nil
+                draft.v2Targets[index].ingestOperationID = UUID().uuidString
+            }
+        }
     }
 
     /// Channels a PPMS `.dat` file can carry (bridge 1–3). Other containers declare none here.
@@ -525,6 +546,18 @@ struct InboxSelectionWorkbenchPanel: View {
                         .font(.callout)
                         .foregroundStyle(.orange)
                         .accessibilityIdentifier("inbox.duplicateCheckUnknown")
+                    if let reuseID = target.reuseSourceID {
+                        HStack(spacing: AppSpacing.sm) {
+                            Text("Reusing \(reuseID), chosen earlier.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Button("Store as a new Source instead") {
+                                guard let index = draft.v2Targets.firstIndex(where: { $0.sampleUID == target.sampleUID }) else { return }
+                                draft.v2Targets[index].reuseSourceID = nil
+                                draft.v2Targets[index].ingestOperationID = UUID().uuidString
+                            }
+                        }
+                    }
                 case nil:
                     Text("Checking whether this file is already stored for this Sample…")
                         .font(.callout)
