@@ -112,7 +112,7 @@ jobs:
 
       # Same pattern as the Architecture guards: pull requests run main's copy of the check against
       # main's baseline. Only the pull request that introduces the check runs its own copy without
-      # --base-baseline; once merged, every later pull request is held to main's.
+      # --base-baseline; once merged, every later pull request is held to main's (baseline and allowlist).
       - name: Unused code only shrinks
         if: steps.changes.outputs.needs_build == 'true'
         run: |
@@ -127,6 +127,9 @@ jobs:
             fi
             if git show origin/main:scripts/unused_code_baseline.json > "$RUNNER_TEMP/unused_code_base.json" 2>/dev/null; then
               args=(--base-baseline "$RUNNER_TEMP/unused_code_base.json")
+            fi
+            if git show origin/main:scripts/unused_code_allowlist.json > "$RUNNER_TEMP/unused_code_allow.json" 2>/dev/null; then
+              args+=(--base-allowlist "$RUNNER_TEMP/unused_code_allow.json")
             fi
           fi
           python3 -I "$guard" --root . ${args[@]+"${args[@]}"}

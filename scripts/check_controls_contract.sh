@@ -5,4 +5,4 @@
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="${1:-$ROOT_DIR/Sources/SpinLabApp}"
-exec python3 -I "$ROOT_DIR/scripts/controls_contract_ast.py" --root "$SRC"
+exec python3 -I "$ROOT_DIR/scripts/controls_contract_ast.py" --root "$SRC" --require-deny-list

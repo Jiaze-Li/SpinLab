@@ -50,6 +50,14 @@ else
   echo "[FAIL]   empty swiftc output must report tool error (rc=$rc)"; echo "$out"; fail=1
 fi
 
+# The real-tree scan must fail closed when its I4b deny list is missing (fixture trees have none).
+out="$(python3 -I "$ROOT_DIR/scripts/controls_contract_ast.py" --root "$FIX/ast/ok_new_workflow" --require-deny-list 2>&1)"; rc=$?
+if [[ $rc -eq 2 && "$out" == *"widthMeasuring not found"* ]]; then
+  echo "[ok]     tool error missing-deny-list"
+else
+  echo "[FAIL]   a missing deny list must report tool error (rc=$rc)"; echo "$out"; fail=1
+fi
+
 # I4a: typing of the Specific API, checked by the real Swift compiler on the self-contained
 # API files (Specific content + shared layout + style tokens).
 API="$ROOT_DIR/Sources/SpinLabApp"

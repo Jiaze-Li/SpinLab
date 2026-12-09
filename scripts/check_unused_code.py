@@ -19,6 +19,11 @@ built from strings) would be reported although it is used; there is none in Spin
 declaration that only unused code uses is reported together with that code, so delete them
 together.
 
+A declaration that is used only from outside Swift (a script reading the source text, for
+example) is listed in scripts/unused_code_allowlist.json with the reason. That list only shrinks:
+``--base-allowlist`` is the list on the target branch, no entry may be new there, and an entry
+that no longer matches a finding must be removed.
+
 Every current finding is recorded in scripts/unused_code_baseline.json (declaration -> count),
 which only shrinks: no new declaration may appear, a count may not grow, and a stale entry must
 be tightened with ``--update-baseline`` (which writes a missing baseline from scratch, for
@@ -36,7 +41,8 @@ Without ``--results`` the script builds the product targets with an index store
 (``PERIPHERY`` or ``periphery`` on ``PATH``); CI installs the pinned release.
 
 Usage: check_unused_code.py [--root DIR] [--results PERIPHERY_JSON] [--baseline FILE]
-                            [--base-baseline FILE] [--update-baseline]
+                            [--base-baseline FILE] [--allowlist FILE] [--base-allowlist FILE]
+                            [--update-baseline]
 Exit 0 = ok, 1 = violations, 2 = tool error.
 """
 from __future__ import annotations
@@ -53,6 +59,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = "scripts/unused_code_baseline.json"
+ALLOWLIST = "scripts/unused_code_allowlist.json"
 SCRATCH = ".build/unused-code"
 
 HOW_TO_FIX = ("Delete it (and whatever only it used). If it has a real use, call it from product "
@@ -158,6 +165,31 @@ def check_not_raised(baseline: dict[str, int], base: dict[str, int]) -> list[str
     return problems
 
 
+def load_allowlist(path: Path) -> dict[str, str]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not all(isinstance(v, str) and v.strip()
+                                             for v in data.values()):
+        raise ValueError(f"{path}: expected a JSON object of declaration -> reason (non-empty)")
+    return data
+
+
+def apply_allowlist(found: list[Finding], allowlist: dict[str, str],
+                    base: dict[str, str] | None) -> tuple[list[Finding], list[str]]:
+    """Drop allowlisted findings. Every entry must still match a finding, and against the target
+    branch the allowlist may not gain entries."""
+    problems = []
+    keys = {f.key for f in found}
+    for key in allowlist:
+        if key not in keys:
+            problems.append(f"allowlist: `{key}` is no longer reported (deleted, renamed or now "
+                            f"used); remove it from {ALLOWLIST}.")
+        if base is not None and key not in base:
+            problems.append(f"allowlist: new entry `{key}`; the allowlist only shrinks. Code used "
+                            f"only from outside Swift should be reached from Swift instead, or "
+                            f"deleted.")
+    return [f for f in found if f.key not in allowlist], problems
+
+
 def load(path: Path) -> dict[str, int]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not all(isinstance(v, int) for v in data.values()):
@@ -199,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--results", type=Path, help="Periphery JSON results instead of a scan")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--base-baseline", type=Path)
+    parser.add_argument("--allowlist", type=Path)
+    parser.add_argument("--base-allowlist", type=Path)
     parser.add_argument("--update-baseline", action="store_true")
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -206,19 +240,27 @@ def main(argv: list[str] | None = None) -> int:
     try:
         baseline = load(baseline_path) if baseline_path.exists() else {}
         base = load(args.base_baseline) if args.base_baseline else None
+        allowlist_path = args.allowlist or root / ALLOWLIST
+        allowlist = load_allowlist(allowlist_path) if allowlist_path.exists() else {}
+        base_allowlist = load_allowlist(args.base_allowlist) if args.base_allowlist else None
         if args.results:
             items = json.loads(args.results.read_text(encoding="utf-8"))
         else:
             items = scan(root)
         if not isinstance(items, list):
             raise ValueError("periphery results: expected a JSON list")
-        found = findings_from(items)
+        found, allowlist_problems = apply_allowlist(findings_from(items), allowlist,
+                                                    base_allowlist)
     except (OSError, ValueError, KeyError) as error:
         print(f"check_unused_code: {error}", file=sys.stderr)
         return 2
 
     current = counts(found)
     if args.update_baseline:
+        if allowlist_problems:
+            print("Fix the allowlist first:")
+            print("\n".join(f"  - {p}" for p in allowlist_problems))
+            return 1
         grown = [p for p in check(found, baseline) if "tighten the baseline" not in p]
         if grown and baseline_path.exists():
             print("Refusing to update the baseline; it may only shrink:")
@@ -229,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Wrote {baseline_path}: {sum(current.values())} recorded unused declarations.")
         return 0
 
-    problems = check(found, baseline)
+    problems = allowlist_problems + check(found, baseline)
     if base is not None:
         problems += check_not_raised(baseline, base)
     if problems:

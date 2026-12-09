@@ -89,19 +89,27 @@ def declaration_conformances(path, text):
     return found
 
 
-def deny_identifiers(root, facts):
+def deny_identifiers(root, facts, required=False):
+    """The width-measuring identifiers from WorkbenchLayoutPolicyIdentifiers.swift. Fixture trees
+    without that file get a built-in core list; with ``required`` (the real source tree) a missing
+    file or list is an error, so deleting or renaming it cannot silently weaken the scan."""
     for f in facts:
         if f.base == "WorkbenchLayoutPolicyIdentifiers.swift":
             raw = open(f.path).read()
             block = re.search(r"widthMeasuring[^=]*=\s*\[(.*?)\]", raw, re.S)
             if block:
                 return set(re.findall(r'"([^"]+)"', block.group(1)))
+    if required:
+        raise RuntimeError("WorkbenchLayoutPolicyIdentifiers.widthMeasuring not found under "
+                           f"{root}; it is the deny list of rule I4b")
     return {"GeometryReader", "ViewThatFits", "onGeometryChange", "containerRelativeFrame", "Layout", "AnyLayout"}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
+    ap.add_argument("--require-deny-list", action="store_true",
+                    help="fail if WorkbenchLayoutPolicyIdentifiers.widthMeasuring is missing")
     args = ap.parse_args()
 
     files = []
@@ -119,7 +127,11 @@ def main():
         print(f"controls-contract: tool error: {error}", file=sys.stderr)
         return 2
 
-    deny = deny_identifiers(args.root, facts)
+    try:
+        deny = deny_identifiers(args.root, facts, required=args.require_deny_list)
+    except RuntimeError as error:
+        print(f"controls-contract: tool error: {error}", file=sys.stderr)
+        return 2
     violations = []
 
     def is_workflow_side(f):

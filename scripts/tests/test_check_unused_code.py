@@ -36,13 +36,20 @@ NEW = item("newHelper()", location="Sources/App/B.swift:9:10")
 
 
 class GuardRun:
-    def __init__(self, results, baseline=None, base=None):
+    def __init__(self, results, baseline=None, base=None, allowlist=None, base_allowlist=None):
         self.dir = Path(tempfile.mkdtemp())
         self.results = self.dir / "results.json"
         self.results.write_text(json.dumps(results))
         self.baseline = self.dir / "baseline.json"
         if baseline is not None:
             self.baseline.write_text(json.dumps(baseline))
+        self.allowlist = self.base_allowlist = None
+        if allowlist is not None:
+            self.allowlist = self.dir / "allowlist.json"
+            self.allowlist.write_text(json.dumps(allowlist))
+        if base_allowlist is not None:
+            self.base_allowlist = self.dir / "base_allowlist.json"
+            self.base_allowlist.write_text(json.dumps(base_allowlist))
         self.base = None
         if base is not None:
             self.base = self.dir / "base.json"
@@ -53,6 +60,10 @@ class GuardRun:
                 "--baseline", str(self.baseline), *extra]
         if self.base:
             args += ["--base-baseline", str(self.base)]
+        if self.allowlist:
+            args += ["--allowlist", str(self.allowlist)]
+        if self.base_allowlist:
+            args += ["--base-allowlist", str(self.base_allowlist)]
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             code = guard.main(args)
@@ -146,11 +157,39 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+class AllowlistTests(unittest.TestCase):
+    REASON = "a script reads it as text"
+
+    def test_allowlisted_declaration_is_not_reported(self):
+        allow = {key(NEW): self.REASON}
+        code, out = GuardRun([NEW], {}, base={}, allowlist=allow, base_allowlist=allow).run()
+        self.assertEqual(code, 0, out)
+
+    def test_new_allowlist_entry_fails_against_target_branch(self):
+        code, out = GuardRun([NEW], {}, base={}, allowlist={key(NEW): self.REASON},
+                             base_allowlist={}).run()
+        self.assertEqual(code, 1)
+        self.assertIn("the allowlist only shrinks", out)
+
+    def test_stale_allowlist_entry_must_be_removed(self):
+        allow = {key(NEW): self.REASON}
+        code, out = GuardRun([], {}, base={}, allowlist=allow, base_allowlist=allow).run()
+        self.assertEqual(code, 1)
+        self.assertIn("remove it from scripts/unused_code_allowlist.json", out)
+
+    def test_allowlist_entry_needs_a_reason(self):
+        code, out = GuardRun([NEW], {}, allowlist={key(NEW): " "}).run()
+        self.assertEqual(code, 2)
+        self.assertIn("reason", out)
+
+
 class RepositoryBaselineTests(unittest.TestCase):
     def test_checked_in_baseline_is_well_formed(self):
         baseline = guard.load(SCRIPT.parent / "unused_code_baseline.json")
         self.assertTrue(all(value >= 1 for value in baseline.values()))
         self.assertTrue(all(" @ s:" in entry for entry in baseline))
+        allowlist = guard.load_allowlist(SCRIPT.parent / "unused_code_allowlist.json")
+        self.assertFalse(set(allowlist) & set(baseline))
 
 
 class FixtureScanTests(unittest.TestCase):
