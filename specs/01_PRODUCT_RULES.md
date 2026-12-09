@@ -18,6 +18,10 @@ Execution details: `docs/architecture/inbox/CONFIRM_AND_APPLY.md`
 - `Apply All` processes library-matched items only and skips review-required items.
 - Multi-target apply for one file must be atomic with rollback.
 
+## Value priority for file attribution
+
+- Sample, substrate, device angle and conditions read from a file's path follow **file name > nearest folder > farther folder**: the nearest level that states a value decides it, and a farther level never overrides or merges into it. A conflict between levels is reported as a warning, never resolved by mixing values. Example: `PN120_110_0deg_3w/PN120_001_0deg_3w/PPMS_<time>/PPMS_<time>.csv` belongs to `PN120_001`, device `0deg`. (Target: current parsing reads only the file name, parent and grandparent folders and merges parent and grandparent tags; task 11 P5 brings it to this rule.)
+
 ## Safety contract
 - No silent fallback when sample route is unresolved or conflicting.
 - Unresolved/conflicting items must enter review-required state.

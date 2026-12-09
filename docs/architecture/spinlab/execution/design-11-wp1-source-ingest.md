@@ -109,6 +109,8 @@ WP0/WP8 合并安排为后续迁移安全设计与实施，技术上 WP0 独立�
 
 ### 3.3 WP2 — 表格 Dataset
 
+> `measurement_table_v1` 的长期规范已移到 [specs/07_MEASUREMENT_TABLE_FORMAT.md](../../../../specs/07_MEASUREMENT_TABLE_FORMAT.md)，以它为准；本节保留设计推导。
+
 - **形态**：新 codec `measurement_table_v1`（单一 Dataset 格式，容器类型作为内容字段），文件 `columns.json` 与 `values.bin`。`columns.json`：`loaderFormat`（`ppmsDAT/zurichLVM/rsmText`）、`rowCount`、列数组（`stableSourceKey`、`sourceColumnIndex`、`rawLabel`、`unit`、`physicalQuantityID?`、`instrumentChannelLabel?`）、`diagnostics`（code/message/columnKey/rowIndex）、`codecVersion`。`values.bin`：列主序 IEEE754 Float64 小端，NaN 位型保持。哈希由 `AssetFileEntry` 逐文件记录（现有机制）。
 - **解码**得到 `LoadedMeasurement`（`sourceFilePath` 不持久，解码时置为 Dataset 标识）。`PhysicalQuantityUnitTag` 是枚举，需显式稳定字符串映射并对未知值失败（不静默当“无单位”）；映射表由 `V3fPPMSDATLoaderMigrationTests` 现有分类覆盖验证。
 - **适配器**只包装现有加载器，不重写解析。PPMS：补空/截断已有诊断 → 作为诊断随 Dataset 保存并在界面可见；RSM：加载器本就在异常行抛错 → 转 `StandardizationRejected(parse_error)`（Source 已先入库，保留）。**LVM**：为加载器增加诊断（`malformedRow.dropped` 丢行、`malformedRow.truncated` 截断、`field.nonNumeric` 非数字转 NaN，均含行号/列键），不改变其返回的数值；标准化时 **任何被丢弃的数据行都拒绝生成 Dataset，原始 Source 照常保留**（`not_standardized: rows_dropped` + 数量；P1 已由用户确认）；截断与非数字转 NaN 仅记入诊断、不拒绝（与 PPMS 补空/截断同级；代理技术决定，沿用既定诊断处理，用户可推翻）。空行与标记行前内容不算数据行。零容忍默认已由用户在 P1 确认；真实 LVM 文件的丢行分布仍未验证（不读取真实库，不擅自放宽）。

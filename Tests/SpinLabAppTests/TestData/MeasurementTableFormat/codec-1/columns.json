@@ -1,0 +1,134 @@
+{
+  "codecVersion" : 1,
+  "columns" : [
+    {
+      "physicalQuantityID" : "field",
+      "rawLabel" : "Field (Oe)",
+      "sourceColumnIndex" : 0,
+      "stableSourceKey" : "col0",
+      "unit" : {
+        "kind" : "magneticField",
+        "value" : "oersted"
+      }
+    },
+    {
+      "rawLabel" : "B (T)",
+      "sourceColumnIndex" : 1,
+      "stableSourceKey" : "col1",
+      "unit" : {
+        "kind" : "magneticField",
+        "value" : "tesla"
+      }
+    },
+    {
+      "rawLabel" : "B (mT)",
+      "sourceColumnIndex" : 2,
+      "stableSourceKey" : "col2",
+      "unit" : {
+        "kind" : "magneticField",
+        "value" : "millitesla"
+      }
+    },
+    {
+      "physicalQuantityID" : "temperature",
+      "rawLabel" : "Temperature (K)",
+      "sourceColumnIndex" : 3,
+      "stableSourceKey" : "col3",
+      "unit" : {
+        "kind" : "temperature",
+        "value" : "kelvin"
+      }
+    },
+    {
+      "rawLabel" : "T (C)",
+      "sourceColumnIndex" : 4,
+      "stableSourceKey" : "col4",
+      "unit" : {
+        "kind" : "temperature",
+        "value" : "celsius"
+      }
+    },
+    {
+      "instrumentChannelLabel" : "Bridge 1",
+      "physicalQuantityID" : "current",
+      "rawLabel" : "I (A)",
+      "sourceColumnIndex" : 5,
+      "stableSourceKey" : "col5",
+      "unit" : {
+        "kind" : "current",
+        "value" : "ampere"
+      }
+    },
+    {
+      "rawLabel" : "I (mA)",
+      "sourceColumnIndex" : 6,
+      "stableSourceKey" : "col6",
+      "unit" : {
+        "kind" : "current",
+        "value" : "milliampere"
+      }
+    },
+    {
+      "instrumentChannelLabel" : "Bridge 2",
+      "rawLabel" : "I (uA)",
+      "sourceColumnIndex" : 7,
+      "stableSourceKey" : "col7",
+      "unit" : {
+        "kind" : "current",
+        "value" : "microampere"
+      }
+    },
+    {
+      "rawLabel" : "Bridge 1 Resistance (Ohms)",
+      "sourceColumnIndex" : 8,
+      "stableSourceKey" : "col8",
+      "unit" : {
+        "kind" : "raw",
+        "value" : "Ohms"
+      }
+    },
+    {
+      "sourceColumnIndex" : 9,
+      "stableSourceKey" : "col9",
+      "unit" : {
+        "kind" : "undeclared"
+      }
+    }
+  ],
+  "diagnostics" : [
+    {
+      "code" : "malformedRow.tooFewFields",
+      "columnKey" : "col9",
+      "message" : "row 3 has 9 fields",
+      "rowIndex" : 3
+    },
+    {
+      "code" : "loader.note",
+      "message" : "header kept"
+    }
+  ],
+  "loaderFormat" : "ppmsDAT",
+  "rawMetadata" : {
+    "declaredColumnNames" : [
+      "Field (Oe)",
+      "B (T)",
+      "B (mT)",
+      "Temperature (K)",
+      "T (C)",
+      "I (A)",
+      "I (mA)",
+      "I (uA)",
+      "Bridge 1 Resistance (Ohms)",
+      ""
+    ],
+    "detectedDataColumnCount" : 10,
+    "extra" : {
+      "instrument" : "PPMS",
+      "ünïcode" : "μΩ·cm"
+    },
+    "firstColumnHeaderName" : "Field (Oe)",
+    "hasTableauMarker" : false,
+    "rawHeaderText" : "[Header]\nTITLE,frozen\n[Data]"
+  },
+  "rowCount" : 10
+}

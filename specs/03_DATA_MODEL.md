@@ -27,6 +27,7 @@ Status: active. 本仓库 Sample 中心数据模型的唯一权威（原 `execut
 - **Batch = 同批样品的组织单位。** 通常由初次共同生长建立，如 `PN122`、`SRO xxx`；保留 Batch ID 与 Sample 归属，后续生长不会自动新建 Batch。**生长本身是 Growth**（见 [Growth 数据契约](../docs/architecture/spinlab/execution/design-growth-data-contract.md) §3）：一次实际发生的生长操作，拥有稳定 ID、类型、发生日期、顺序、规范参数与参与的 Sample UID 集合，参数只保存一次；一个 Sample 的 Layer 由其实际参与的 Growth 按顺序推导。本条替换旧“Batch = 一次 PLD 生长”的说法。**现状（阶段 B，2026-11-30）**：Growth 的存储与提交边界、桌面 New Sample/Add Layer/Edit、分层 Detail、手机 New Sample/Add Layer/Edit（经待收队列）、Registry 预填及 Search/Compare/Workbench/Web 消费者已接入（V2 Library）；真实库迁移（阶段 C）尚未实现；未采用 Growth 记录的 Batch 在迁移前仍按下文旧 Batch 级生长条件读取（V1 不变）。
 - **Substrate 信息有三项：** 处理方式（`o` 原始未处理、`b` 烘烤过〈backed〉、`HF` 酸洗过）、衬底种类（如 `STO`）、取向（如 `001`、`110`）。没有写处理方式，等同于 `o`；写不写对用户没区别。
 - **Sample = 同一个 Batch 内、Substrate 信息相同的衬底，算一个样品。** 定位一个样品需要 `Batch + Substrate`，只靠 Batch 不够，因为一炉里有很多衬底。Sample 是物理层面的"不可区分类"，不是物质层面的一片：同炉里两片相同的衬底，现实中不同，但在现有实验条件下无法区分，记录里算一个 Sample。
+- **器件（Device）= 在一个 Sample 上光刻出来的结构**（Hall bar、crossbar 等）。器件属于 Sample，不是独立实体，没有自己的编号前缀；同一 Sample 上可以有多个器件，用电流方向相对衬底晶向的角度标识（如 `0deg`、`30deg`），必要时加编号。V1 中一个 Sample 下混有多个器件的测量文件是正常的，不拆 Sample，迁移也不拆。器件角度是器件属性；测量时样品台的转角（如 CSV 的 `target_angle_deg`）是测量条件，两者不混。
 - **Batch 不需要另外造不含意义的 UID**，以用户的 Batch ID 表示一次 PLD 生长的归属。Growth Parameters（生长温度、氧压、激光能量等已确认的共同生长条件）科研权威在 Batch；Sample 只通过 `batchId` 使用，不能独立修改同一生长事实。V1 的 `LibraryBatch.numericTags` 与 `LibrarySample.numericTags` 可能重复记载相同 Registry 值，这是兼容实现，**不等于两个权威**。Numeric Tag 只是旧字段容器，非所有 Numeric Tag 都是 Growth Parameter；字段归属参照 `LibraryFieldOwnershipRuleBook`，未知保持未知。任务 10 收敛新路径及读写权威；任务 11 迁移真实重复值，发现冲突须报告而非自动选边。
 
 **这是人的约定，不是机器要强制的规则。** 创建样品是人做的事，人知道哪些衬底算一个样品。程序不判断两条记录是不是"同一个样品"，不做查重、不拦截、不合并、不补全处理方式（见 K2、K3）。只有出现真正需要这个判断的功能时才加，且应只作提示。同理，补全处理方式、合并旧库里按旧规则拆开的重复样品，都要等有具体功能需要时再做；合并会改动真实数据，还需用户决定并先备份。通用原则：机器做的事必须有具体用处，没有就不做。
@@ -38,7 +39,7 @@ Status: active. 本仓库 Sample 中心数据模型的唯一权威（原 `execut
 **输入可以多样，科研语义必须统一；严格约束格式与物理含义，宽松处理实验条件与科研判断，只做有实际价值的结构化。** 标准化的目标是降低数据熵、提高科研效率和下游复用性，而不是穷尽记录、制造更多分类或建立统一的超级模块。
 
 - Growth：桌面、手机 HTML、Excel 等来源通过共同的字段定义、类型、单位、归属与写入契约形成正式生长记录。具体 Growth 模型见 [Growth 数据契约](../docs/architecture/spinlab/execution/design-growth-data-contract.md)。已实现：Tag Dictionary、V2 `batch.json.growths` 存储与统一提交边界（`LibraryStore+Growth`）、Desktop/HTML 表单、Rules Book Growth Type、Registry 预填（V2 中 Registry 只预填 New Sample，不直接创建样品、不写 Growth）、手机待收（确认/放弃）及 Search/Compare/Workbench/Web 消费者。目标：真实库的 Growth 迁移（随任务 11）。
-- Measurement：原始 Source 不改写；独立标准化入口只负责忠实解析、结构及有依据的单位表达，未知保留未知。Workbench 和自动化消费标准 Dataset；平滑、背景扣除、拟合等属于独立分析步骤（K7、K12）。
+- Measurement：原始 Source 不改写；独立标准化入口只负责忠实解析、结构及有依据的单位表达，未知保留未知。Workbench 和自动化消费标准 Dataset；平滑、背景扣除、拟合等属于独立分析步骤（K7、K12）。 表格 Dataset 的存储格式见 [07_MEASUREMENT_TABLE_FORMAT.md](07_MEASUREMENT_TABLE_FORMAT.md)。
 - Result：人工录入与 Workbench 输出遵守共同的指标含义、规范单位与确认写入契约。实验条件、拟合范围及分析配置可作参考或留在科研过程记录中，不强制成为 Result 身份、不自动生成新 Definition。一个 Sample 在一个 Definition 下仍只有一个人工确认的当前值（K8–K10）。物理量及模型不同必须区分，单位可在已知兼容时规范换算；代表性与可比性由人判断。后续标准指标的具体接入见 [brief-4 补充原则](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/spinlab/execution/brief-4-parameters.md#后续标准-result-接入原则2026-11-30)。
 - 同一科研事实只保留一份正式权威；Notebook、Workbench、Compare、Web、AI 等通过共同查询/投影消费，不各自定义或重复维护权威。来源适配、标准化、校验、正式写入及分析各自负责，共用真正可复用的底层能力，不要求不同业务使用相同存储形态。
 - 不确定的来源信息保留原文或明确未知，必要时请求人工确认；不编造数值、单位、物理量和归属。人工确认不能绕过身份、类型、单位兼容、数据安全与写入保护。
@@ -95,6 +96,8 @@ Library/
 - **权威只有一处**：一个 Sample 只有一个可写的正式 `sample.json`；Batch 下有哪些 Sample 由归属查询得出，不把 `batch.json.sampleKeys` 当成第二套独立权威。Growth Parameters 在 V2 的 `records/batches/<batchID>/batch.json` 持有唯一科研权威；同一生长数值不在 Sample 中独立维护。**已采用 Growth 契约的 Batch**（带 `growthSchemaVersion`）其权威是 `batch.json.growths`（顺序为生长先后的唯一依据），旧 Batch 级 `numericTags`/`numericDisplay` 对这类 Batch 关闭写入；`growths` 只能经共享提交边界修改，Batch 的其它写入保留该段及未知字段。尚未采用的 Batch 暂维持旧权威，直到阶段 C 迁移。任务 10 须盘点并改造 Registry 解析/同步、Sample 新建/编辑、展示/索引与 `numericTags` 读写点，保留 V1 兼容；任务 11 才准对真实旧库逐项校验冲突和迁移，不借目录切换擅自改数据。Result Definition Catalog/各 Sample Result Value 则各有唯一权威，任务 10/11 保留其身份、数值和未填写状态，不在 SQLite 复制当前值。
 - **资产不属于某个文件夹**：Source、Dataset、Plot 等通过稳定 Asset ID 定位；按 K5 由 SQLite 集中管理唯一 Source—Sample 归属、Dataset—Source 来源和 Plot—Dataset 依赖。Sample 下的数据和图由查询推导，不在 `sample.json`、`assets.json` 或另一份关系表复制权威。取消普通引用不删除素材；删除 Sample 必须保护其他有效依赖（见下）。
 - **路径不是身份**：移动、改名或更正 Batch 归属不改变 Sample/Asset ID。小型 Result 等没有独立文件时不必为其创建空的 `storage/` 子目录；此树表达目标边界，不规定所有对象都必须有物理文件。
+- **器件尺寸（目标，任务 11 P5 实现）**：Sample 记录里保存一组器件默认尺寸（`Lxx`、`Lxy` 单位 μm，`d` 单位 nm）和一张器件表，每个器件一行：角度（°，器件标识）必填，`Lxx`、`Lxy`、`d` 可选，填了就覆盖默认值。没填的值在计算时读取默认值（继承，不复制），改默认值后所有未单独修改的器件跟着变；显示时区分「默认」和「单独改过」。尺寸是分析输入，不存成 Result Definition；Workbench 读取并修改的是同一份数据，不另存副本。缺值时如实提示去补，不猜。
+- **测量上下文中的器件（目标，任务 11 P5 实现）**：每个 Source 入库时在测量上下文里记下所测的器件（与温度、电流同级的条件，现由文件名或文件夹名读出角度），不新增实体。分析按 Source 的器件找到 Sample 器件表中的对应行；按器件区分的科研结果（如 3ω 的 α/β）复用 K8 的 Result Definition 限定文字（如 `@30° device`）。
 - **测量上下文与 Source-only（已实现）**：同一文件含多个样品的通道时，**每个目标 Sample 各登记一个完整 Source，并记录该 Source 的有效通道**，不跨样品共享所有权或去重（K5 不变）。用户在 Inbox 确认的工作流、通道及物理角色、条件及其来源（规则/人工/回退）、测量时间，由随 Source 同一提交点落盘的唯一权威记录；它属于“这次入库确认了什么”，不写进 Dataset 本体，也不凭通道号猜含义（K12）。没有适配器或标准化失败的合法原始文件可以在明确状态下 **Source-only**：保存 Source、归属、上下文和完整性，不冒充 Dataset。详见 [`design-11`](../docs/architecture/spinlab/execution/design-11-v2-migration-readiness.md) §4。
 - **安全转换**：V1/V2 使用明确、可验证的布局版本和统一路径解析；不能靠“发现某文件夹存在”猜测写入位置，不能对同一 Sample 在两处并行写入。缺失、损坏、冲突或迁移中断一律 fail-closed，不把未知当空库。**当前新版读写 V1 旧库**的兼容必须保持；生产旧库的备份、迁移、验证、切换与恢复须另行设计并授权（任务 11）。迁移前提：全部 Sample 都有合法且唯一的 `sampleUID`；仅历史样品需要校验旧 Key 映射（`legacySampleKey`，手工/手机创建的样品本来没有旧 key，可为空）。迁移后历史样品的目录名由旧 key 变为 `smp_` 编号，对照与补发 `smp_` 编号时的备份须保留到迁移验收完成。
 
@@ -120,4 +123,4 @@ Library/
 
 - 删除批次：保持禁用（不做批次级一键清空）。删除样品已实现：先进废纸篓，可恢复，在废纸篓里可永久删除。
 - 旧数据迁移（旧样品文件夹、测量与出图记录不移动；未来须经任务 11 单独设计与授权）。旧样品补发 `smp_` 编号是唯一例外（已实现）：应用内先预演、确认后备份再原位补写，不改文件夹。
-- 手机同步（另一个已实现的例外：手机样品拾取，UID 由提交 id 确定性生成、重复拉取不重复建样品；其余手机同步仍等后续）、批次改编号、独立的 Device / Measurement 类型：等第一个真正需要它的功能出现时再定。
+- 手机同步（另一个已实现的例外：手机样品拾取，UID 由提交 id 确定性生成、重复拉取不重复建样品；其余手机同步仍等后续）、批次改编号、独立的 Measurement 类型：等第一个真正需要它的功能出现时再定。器件按上文「器件」定义处理，不建独立类型。
