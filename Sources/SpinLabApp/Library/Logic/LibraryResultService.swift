@@ -353,13 +353,17 @@ struct LibraryResultService {
     @discardableResult
     func setDeviceGeometry(
         _ table: SampleDeviceGeometry?, expected: SampleDeviceGeometry?, sample: LibrarySample, rootURL: URL
-    ) throws -> LibrarySample {
+    ) throws -> DeviceGeometryWrite {
         let written = try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
-        // K10: Plots made with the old dimensions are out of date now; a failure is reported, not swallowed.
-        try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
-            sampleUID: sample.sampleUID ?? sample.id, geometry: written.deviceGeometry, rootURL: rootURL
-        )
-        return written
+        // K10: the table is saved; if marking old Plots out of date fails, say so instead of reporting a failed save.
+        do {
+            try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
+                sampleUID: sample.sampleUID ?? sample.id, geometry: written.deviceGeometry, rootURL: rootURL
+            )
+            return DeviceGeometryWrite(sample: written, staleMarkingWarning: nil)
+        } catch {
+            return DeviceGeometryWrite(sample: written, staleMarkingWarning: "Dimensions saved, but Plots made with the old ones could not be marked out of date: \(error.localizedDescription)")
+        }
     }
 
     func markPhoneOpCloudAcked(
