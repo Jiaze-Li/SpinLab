@@ -3,7 +3,8 @@
 
 Checks the tree: file placement, workflow-named files, duplicate file names per target, unique
 top-level type names, reverse dependencies between areas (ratcheted by scripts/architecture_baseline.json),
-skipped or reversed layers inside an area (UI -> State -> Logic -> Storage, ratcheted by
+skipped or reversed layers inside an area (UI -> State -> Logic -> Storage; skipping a layer counts
+only for its classes, actors and protocols, since its structs and enums may be passed up; ratcheted by
 scripts/architecture_layer_baseline.json), the governance deadline, and that the check itself still
 sees what it is meant to see.
 With --base-ref it also refuses rule or baseline loosening compared with that ref. CI runs the
@@ -33,6 +34,10 @@ WATCHED = (RULES, BASELINE, LAYER_BASELINE, "scripts/check_architecture.py", ".g
            "Package.swift")
 VERB = r"(?:Ingest|Build|Analyze|Extract|Save|Load)?"
 IDENT = re.compile(r"(?<![\w$#])`?([A-Za-z_]\w*)`?")
+# A skipped layer counts only for these kinds: they carry behaviour (services, stores, entry points).
+# A struct or enum of a lower layer is data and may be passed up through the layers.
+BEHAVIOUR_KINDS = {"class", "actor", "protocol"}
+ALIAS = re.compile(r"\s*=\s*`?([A-Za-z_]\w*)`?")
 DECL = re.compile(r"(?<![\w.])(class|struct|enum|protocol|actor|typealias)\s+`?([A-Za-z_]\w*)`?")
 
 
@@ -101,8 +106,10 @@ def strip_code(text):
 
 
 def top_level_types(code):
-    """Return (shared, file_private, brace_balance) for declarations at brace depth 0."""
-    shared, private, depth, pos = [], [], 0, 0
+    """Return (shared, file_private, brace_balance, kinds) for declarations at brace depth 0.
+
+    kinds maps each name to class/struct/enum/protocol/actor, or to ('typealias', aliased name)."""
+    shared, private, depth, pos, kinds = [], [], 0, 0, {}
     for m in DECL.finditer(code):
         chunk = code[pos:m.start()]
         depth += chunk.count("{") - chunk.count("}")
@@ -111,8 +118,10 @@ def top_level_types(code):
             continue
         head = code[max(code.rfind(c, 0, m.start()) for c in "\n;}{") + 1:m.start()]
         (private if re.search(r"\b(private|fileprivate)\b", head) else shared).append(m.group(2))
+        alias = ALIAS.match(code, m.end()) if m.group(1) == "typealias" else None
+        kinds[m.group(2)] = ("typealias", alias.group(1) if alias else None) if m.group(1) == "typealias" else m.group(1)
     chunk = code[pos:]
-    return shared, private, depth + chunk.count("{") - chunk.count("}")
+    return shared, private, depth + chunk.count("{") - chunk.count("}"), kinds
 
 
 def referenced_names(code, modules):
@@ -275,11 +284,11 @@ def dependencies(rules, root, classified, errors):
     """Return ({(from_layer, to_layer, type): [files]} for every dependency that points upwards,
     {(area, from_sublayer, to_sublayer, type): [files]} for every skipped or reversed layer inside an area)."""
     modules = {"SpinLabApp", *rules["modules"]}
-    sources, declared = {}, {}
+    sources, declared, kinds = {}, {}, {}
     for path, layer in classified.items():
         with open(os.path.join(root, path), encoding="utf-8") as handle:
             code = strip_code(handle.read())
-        shared, private, balance = top_level_types(code)
+        shared, private, balance, file_kinds = top_level_types(code)
         if balance:
             errors.append(f"self-check: {path}: braces do not balance after stripping comments and strings "
                           "(#if branches that split a brace, or a construct the scanner cannot read).")
@@ -290,6 +299,7 @@ def dependencies(rules, root, classified, errors):
                               "top-level type names are unique repository-wide. Rename one or nest it.")
             else:
                 declared[name] = (path, layer)
+                kinds[name] = file_kinds[name]
     if not declared:
         errors.append("self-check: no top-level type declaration found.")
     found, inside = {}, {}
@@ -301,9 +311,19 @@ def dependencies(rules, root, classified, errors):
             if target["name"] != layer["name"]:
                 if target["rank"] >= layer["rank"]:
                     found.setdefault((layer["name"], target["name"], name), []).append(path)
-            elif sub and in_area_violation(rules, layer, sub, sources[declared[name][0]][3]):
+            elif sub and in_area_violation(rules, layer, sub, sources[declared[name][0]][3],
+                                           kind_of(kinds, name)):
                 inside.setdefault((layer["name"], sub, sources[declared[name][0]][3], name), []).append(path)
     return found, inside
+
+
+def kind_of(kinds, name, seen=()):
+    """The declaration kind of a type, following top-level typealiases to the aliased type."""
+    kind = kinds.get(name)
+    if isinstance(kind, tuple):
+        target = kind[1]
+        return kind_of(kinds, target, (*seen, name)) if target in kinds and target not in seen else "typealias"
+    return kind
 
 
 def area_order(rules, layer):
@@ -312,15 +332,20 @@ def area_order(rules, layer):
     return [name for name in rules.get("in_area_layers", []) if name in present]
 
 
-def in_area_violation(rules, layer, source, target):
-    """'reverse', 'skip' or None for a use of a `target`-layer type from a `source`-layer file."""
+def in_area_violation(rules, layer, source, target, kind):
+    """'reverse', 'skip' or None for a use of a `target`-layer type of `kind` from a `source`-layer file.
+
+    Any use of a higher layer is a reverse dependency. Skipping a lower layer counts only for a class,
+    actor or protocol: a struct or enum is data and may be passed up through the layers."""
     if not target or target == source or target == SHARED:
         return None
     if source == SHARED:
         return "reverse"  # a shared folder sits below every layer of its area
     order = area_order(rules, layer)
     i, j = order.index(source), order.index(target)
-    return "reverse" if j < i else "skip" if j > i + 1 else None
+    if j < i:
+        return "reverse"
+    return "skip" if j > i + 1 and kind in BEHAVIOUR_KINDS else None
 
 
 def load_baseline(data):
@@ -473,11 +498,12 @@ def in_area_message(rules, key, users):
     if source == SHARED:
         return (f"{head}{more}; a shared folder sits below every layer of {area}. Move {name} into a shared "
                 "folder, or move the using code into the layer it belongs to.")
-    if in_area_violation(rules, layer, source, target) == "skip":
-        order = area_order(rules, layer)
+    order = area_order(rules, layer)
+    if order.index(target) > order.index(source):
         middle = " / ".join(order[order.index(source) + 1:order.index(target)])
-        return (f"{head}, skipping {middle}{more}. Call it through a {middle} entry point instead, or move the "
-                f"using code to the layer just above {target}.")
+        return (f"{head}, skipping {middle}{more}. {name} is a class, actor or protocol, so it is not passed up "
+                f"as data: call it through a {middle} entry point instead, or move the using code to the layer "
+                f"just above {target}.")
     return (f"{head}, a higher layer{more}. Move {name} down to {source} or below, move the using code up to "
             f"{target} or above, or invert it with a protocol declared in {source}.")
 
