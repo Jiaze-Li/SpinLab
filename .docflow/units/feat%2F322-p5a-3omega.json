@@ -30,7 +30,14 @@
         "message": "Add the data side of 3ω to the standard Library (CSV slicing, profiles, devices)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 387,
+      "state": "open",
+      "title": "Add the data side of 3ω to the standard Library (P5a of #322)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/387",
+      "merged": false,
+      "updatedAt": "2026-12-09T13:04:48Z"
+    },
     "completed": null,
     "outcome": null
   }
