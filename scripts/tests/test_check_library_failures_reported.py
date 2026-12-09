@@ -55,6 +55,9 @@ class ScanTests(unittest.TestCase):
     def test_typed_catch_without_a_condition_is_checked(self):
         src = "do { try a() } catch let e as LibraryIndexSyncError {\n return nil\n}\n"
         self.assertEqual(kinds(src), ["catch"])
+        for cast in ("LibraryIndexSyncError?", "Wrapped<Failure>", "any LocalizedError & Sendable"):
+            src = f"do {{ try a() }} catch let e as {cast} {{\n return nil\n}}\n"
+            self.assertEqual(kinds(src), ["catch"], cast)
         src = "do { try a() } catch let e as LibraryIndexSyncError {\n lastIssue = e\n}\n"
         self.assertEqual(kinds(src), [])
 
