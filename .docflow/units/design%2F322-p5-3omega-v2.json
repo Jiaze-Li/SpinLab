@@ -50,7 +50,14 @@
         "message": "State that a file-name batch still wins over folders"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 381,
+      "state": "open",
+      "title": "design(task11-p5): 3ω on V2 and frozen standard table format",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/381",
+      "merged": false,
+      "updatedAt": "2026-12-09T11:14:35Z"
+    },
     "completed": null,
     "outcome": null
   }
