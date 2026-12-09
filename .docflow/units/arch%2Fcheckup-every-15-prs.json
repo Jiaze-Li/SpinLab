@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T07:49:23.519Z",
+  "updatedAt": "2026-12-09T07:54:00.548Z",
   "task": {
     "id": "arch/checkup-every-15-prs",
     "branch": "arch/checkup-every-15-prs",
     "title": "arch/checkup-every-15-prs",
     "task": "Development branch: arch/checkup-every-15-prs",
     "started": "2026-12-09T15:49:02+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Open an architecture checkup every 15 merged PRs instead of every 10",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 367,
-      "state": "open",
+      "state": "closed",
       "title": "Open an architecture checkup every 15 merged PRs instead of every 10",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/367",
-      "merged": false,
-      "updatedAt": "2026-12-09T07:49:07Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T07:53:50Z",
+      "closedAt": "2026-12-09T07:53:50Z",
+      "updatedAt": "2026-12-09T07:53:50Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T07:53:50Z",
+    "outcome": "Merged"
   }
 }
