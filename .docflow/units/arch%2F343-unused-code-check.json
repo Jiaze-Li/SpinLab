@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T03:32:18.755Z",
+  "task": {
+    "id": "arch/343-unused-code-check",
+    "branch": "arch/343-unused-code-check",
+    "title": "arch/343-unused-code-check",
+    "task": "Development branch: arch/343-unused-code-check",
+    "started": "2026-12-09T11:32:08+08:00",
+    "status": "In progress",
+    "current": "Open the pull request for the shrink-only unused-code check",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6f6b8b227b7989800b174157f89766c9769bc457",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T11:32:08+08:00",
+        "message": "Open the pull request for the shrink-only unused-code check"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
