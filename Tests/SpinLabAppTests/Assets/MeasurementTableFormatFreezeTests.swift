@@ -16,6 +16,9 @@ struct MeasurementTableFormatFreezeTests {
 
     // MARK: Record location
 
+    /// The records are read from the source tree (not the copied test bundle) on purpose: the
+    /// checked-in files are the authority, and record mode must write next to them. A missing
+    /// directory fails the suite (see `recordsArePresent`); nothing here is skipped.
     private static let recordRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("TestData/MeasurementTableFormat", isDirectory: true)
@@ -35,6 +38,15 @@ struct MeasurementTableFormatFreezeTests {
         """
 
     // MARK: Tests
+
+    @Test("the record directory is present in the checkout")
+    func recordsArePresent() throws {
+        var isDirectory: ObjCBool = false
+        try #require(
+            FileManager.default.fileExists(atPath: Self.recordRoot.path, isDirectory: &isDirectory) && isDirectory.boolValue,
+            "format records not found at \(Self.recordRoot.path): run the tests from a full checkout"
+        )
+    }
 
     @Test("the format name is fixed")
     func formatName() {
