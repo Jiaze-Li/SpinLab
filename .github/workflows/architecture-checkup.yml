@@ -1,6 +1,6 @@
 name: Architecture Checkup
 
-# Opens an "architecture-checkup" issue after every 10 PRs merged into main, and on its
+# Opens an "architecture-checkup" issue after every 15 PRs merged into main, and on its
 # first run on main (issue #330). The checkup itself is described in AGENTS.md.
 on:
   push:
