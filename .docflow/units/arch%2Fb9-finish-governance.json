@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T00:36:56.099Z",
+  "task": {
+    "id": "arch/b9-finish-governance",
+    "branch": "arch/b9-finish-governance",
+    "title": "arch/b9-finish-governance",
+    "task": "Development branch: arch/b9-finish-governance",
+    "started": "2026-12-09T08:36:44+08:00",
+    "status": "In progress",
+    "current": "Open the B9 pull request for clearing the last reverse dependencies",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8f092ed3f94ee7987d7eeb45c6818133499eb55e",
+        "branch": "arch/b9-finish-governance",
+        "timestamp": "2026-12-09T08:36:44+08:00",
+        "message": "Open the B9 pull request for clearing the last reverse dependencies"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
