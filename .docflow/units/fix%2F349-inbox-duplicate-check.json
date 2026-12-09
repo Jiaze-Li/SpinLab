@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:36:07.310Z",
+  "updatedAt": "2026-12-09T08:42:32.849Z",
   "task": {
     "id": "fix/349-inbox-duplicate-check",
     "branch": "fix/349-inbox-duplicate-check",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/349-inbox-duplicate-check",
     "started": "2026-12-09T16:29:27+08:00",
     "status": "In progress",
-    "current": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read",
+    "current": "Drop a hidden Reuse choice when the duplicate check no longer offers it",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-09T16:39:18+08:00",
+        "text": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read"
+      }
+    ],
     "commits": [
       {
         "sha": "1251c4b7bf8fcb10bc20e9b43e0c7cd5b4466e2b",
         "branch": "fix/349-inbox-duplicate-check",
         "timestamp": "2026-12-09T16:29:27+08:00",
         "message": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read"
+      },
+      {
+        "sha": "daa1eaee8dd1b6c4fe5f1af17c0809ac2d5b2bc4",
+        "branch": "fix/349-inbox-duplicate-check",
+        "timestamp": "2026-12-09T16:39:18+08:00",
+        "message": "Drop a hidden Reuse choice when the duplicate check no longer offers it"
       }
     ],
     "pr": {
