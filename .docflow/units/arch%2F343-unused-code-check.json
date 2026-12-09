@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T05:57:13.197Z",
+  "updatedAt": "2026-12-09T06:04:21.501Z",
   "task": {
     "id": "arch/343-unused-code-check",
     "branch": "arch/343-unused-code-check",
@@ -8,7 +8,7 @@
     "task": "Development branch: arch/343-unused-code-check",
     "started": "2026-12-09T11:32:08+08:00",
     "status": "In progress",
-    "current": "Key private unused declarations by file name and delete the unused RegexField",
+    "current": "Record the unused-code baseline as CI's Xcode reports it",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-09T13:52:08+08:00",
         "text": "Report the unused-code baseline in each architecture checkup"
+      },
+      {
+        "at": "2026-12-09T14:01:25+08:00",
+        "text": "Key private unused declarations by file name and delete the unused RegexField"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "arch/343-unused-code-check",
         "timestamp": "2026-12-09T13:52:08+08:00",
         "message": "Key private unused declarations by file name and delete the unused RegexField"
+      },
+      {
+        "sha": "98bda8fc49df9b5ebda4c68cff696d16f2a8c0a4",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T14:01:25+08:00",
+        "message": "Record the unused-code baseline as CI's Xcode reports it"
       }
     ],
     "pr": {
