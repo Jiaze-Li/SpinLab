@@ -6,6 +6,8 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
     typealias PackConfig = ThreeOmegaPackConfig
     typealias PackResult = ThreeOmegaPackResult
 
+    /// A run on standard (V2) data is not stored as an Analysis Pack: a Pack would hold paths and series, not Library identity.
+    var packSupported: Bool { !hasStandardSweeps }
 
 
     // MARK: - Analysis Pack (overlay support)

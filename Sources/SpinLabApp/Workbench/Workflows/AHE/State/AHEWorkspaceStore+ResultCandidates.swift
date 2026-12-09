@@ -88,9 +88,9 @@ extension AHEWorkspaceStore {
     }
 }
 
-extension AHEWorkspaceStore {
+extension AHEWorkspaceStore: SampleResultAssignmentHost {
     /// Records a human-readable confirmation; changes no analysis, Pack or plot state.
-    func noteResultAssigned(metric: AHEResultMetric, definitionLabel: String, value: Double) {
-        resultAssignmentMessage = "\(metric.displayName) written to \(definitionLabel): \(String(format: "%.10g", value))"
+    func noteResultAssigned(metricName: String, definitionLabel: String, value: Double) {
+        resultAssignmentMessage = "\(metricName) written to \(definitionLabel): \(String(format: "%.10g", value))"
     }
 }

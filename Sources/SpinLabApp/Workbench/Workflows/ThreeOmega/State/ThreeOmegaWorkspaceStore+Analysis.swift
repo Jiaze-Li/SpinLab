@@ -138,6 +138,11 @@ extension ThreeOmegaWorkspaceStore {
                 self._snapshotAndCacheManifestPayloads(from: selectedHits)
                 self.commitRunTrace()
                 self.refreshTransportDerivedPlots(reason: "analysis completed")
+                self.candidateEpoch &+= 1
+                if let wanted = self.scalingDeviceKey, !ThreeOmegaStandardScalingPlan.devices(of: result.fieldSweeps).contains(where: { $0 == wanted }) {
+                    self.scalingDeviceKey = nil
+                }
+                self.prepareStandardInputs()
                 self.isAnalyzing = false
                 self.refreshRelatedCharts()
                 self.refreshScalingTargetOptions()

@@ -34,11 +34,11 @@ struct AHEResultAssignmentSection: View {
                 }
                 .workbenchProbed("workbench.ahe.assign.section")
                 .sheet(item: $presented) { item in
-                    AHEResultAssignmentSheet(
+                    SampleResultAssignmentSheet(
                         store: store,
                         sampleKey: item.sampleKey,
                         sampleTitle: item.sampleKey,
-                        metric: item.metric,
+                        metricName: item.metric.displayName,
                         candidates: item.candidates,
                         onClose: { presented = nil })
                 }
@@ -54,7 +54,7 @@ struct AHEResultAssignmentSection: View {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
                     Text(metric.displayName).font(WorkbenchUIStyle.controlLabelFont)
                     if let computed = offer.candidates.first {
-                        Text("\(AHEResultAssignmentSheet.format(computed.value)) \(computed.unit)")
+                        Text("\(SampleResultAssignmentSheet.format(computed.value)) \(computed.unit)")
                             .font(WorkbenchUIStyle.controlValueFont.monospacedDigit())
                         Button("Write to Sample Result…") {
                             store.resultAssignmentMessage = nil

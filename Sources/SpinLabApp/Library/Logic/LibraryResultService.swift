@@ -354,7 +354,12 @@ struct LibraryResultService {
     func setDeviceGeometry(
         _ table: SampleDeviceGeometry?, expected: SampleDeviceGeometry?, sample: LibrarySample, rootURL: URL
     ) throws -> LibrarySample {
-        try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
+        let written = try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
+        // K10: Plots made with the old dimensions are out of date now; a failure is reported, not swallowed.
+        try LibraryAssetService(libraryStore: libraryStore).markGeometryDependentPlotsStale(
+            sampleUID: sample.sampleUID ?? sample.id, geometry: written.deviceGeometry, rootURL: rootURL
+        )
+        return written
     }
 
     func markPhoneOpCloudAcked(

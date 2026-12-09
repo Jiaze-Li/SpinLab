@@ -183,14 +183,23 @@ extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
     }
 
     /// One sample and device keeps one α/β, so both always come from the same fit range.
-    func scalingMetrics(for segment: ThreeOmegaScalingSegment) -> [PendingMetricEntry] {
-        let sampleKey = scalingTargetSampleKey
+    func scalingMetrics(for segment: ThreeOmegaScalingSegment, standard: ThreeOmegaStandardScalingPlan? = nil) -> [PendingMetricEntry] {
+        let sampleKey = standard?.sweeps.first?.sampleMetadata?["sampleKey"] ?? standard?.sweeps.first?.sampleID?.components(separatedBy: "#").first ?? scalingTargetSampleKey
         var conditions: [String: String] = [
             "range": Self.rangeText(segment),
             "v3method": v3Method == .highField ? "HFE" : "WA"
         ]
-        let device = scalingTargetDevice.trimmingCharacters(in: .whitespacesAndNewlines)
+        let device = (standard?.device ?? scalingTargetDevice).trimmingCharacters(in: .whitespacesAndNewlines)
         if !device.isEmpty { conditions["device"] = device }
+        if let standard {
+            // What the value was computed with, so a written α/β can be traced (K10: it is not updated later).
+            conditions["harmonic"] = "\(shownHarmonic)ω"
+            if let dims = standard.dimensions {
+                func text(_ v: EffectiveDeviceDimensions.Value?) -> String { v.map { "\($0.value) (\($0.origin == .sampleDefault ? "default" : "device"))" } ?? "-" }
+                conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
+            }
+            if let rt = scalingResult?.rtSourceFilePath { conditions["rt"] = "\(rt)\(scalingResult?.rtChannelID.map { " " + $0 } ?? "")" }
+        }
 
         return [
             PendingMetricEntry(sampleKey: sampleKey, metric: "alpha", value: segment.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor, canonicalUnit: "Ω·μm³·cm²·V⁻²·S⁻²", conditions: conditions),

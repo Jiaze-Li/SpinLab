@@ -16,6 +16,22 @@ extension ThreeOmegaWorkspaceStore {
 
 
     func selectRTHit(_ hit: WorkflowMeasurementSearchHit) {
+        // One RT curve is used. A file with several confirmed channels is never read "first channel wins".
+        if hit.inputRef != nil, hit.channels.count > 1 {
+            rtSearchResults = []
+            showRTPopover = false
+            pendingSaveQuestion = ThreeOmegaSaveQuestion(
+                title: "Which channel of this RT file?",
+                message: "The file has \(hit.channels.count) channels; Rxx(T) is read from one of them.",
+                choices: hit.channels.map { channel in
+                    ThreeOmegaSaveQuestion.Choice(title: channel) { [weak self] in
+                        var chosen = hit
+                        chosen.channels = [channel]
+                        self?.selectRTHit(chosen)
+                    }
+                })
+            return
+        }
         selectedRTHit = hit
         rtSearchResults = []
         showRTPopover = false
@@ -33,9 +49,8 @@ extension ThreeOmegaWorkspaceStore {
             guard let self else { return }
             let result = await Task.detached(priority: .userInitiated) {
                 guard hit.inputRef != nil else { return useCase.execute(hit: hit, workflowID: capturedWorkflowID) }
-                // One curve is used: the first channel of the chosen Dataset that could be read.
-                let curves = useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, resolve: resolver)
-                return curves.first { !$0.temperatureK.isEmpty } ?? curves[0]
+                // Exactly one channel reaches here (see `selectRTHit`); nothing else is substituted.
+                return useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, resolve: resolver)[0]
             }.value
             await MainActor.run {
                 self.cachedRTResult = result

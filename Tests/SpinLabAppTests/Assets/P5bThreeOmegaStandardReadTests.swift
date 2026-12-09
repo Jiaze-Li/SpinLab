@@ -290,3 +290,65 @@ struct P5bDeviceDimensionTests {
         #expect(geometry.effectiveDimensions(for: SampleDeviceKey(angleDeg: 0))?.missingNames == ["Lxx", "Lxy", "d"])
     }
 }
+
+@Suite("3ω α/β plan for standard sweeps")
+struct P5bScalingPlanTests {
+    static func sweep(device: String?, temperature: Double, harmonic: Int = 3, blocked: String? = nil, sample: String = "S1") -> ThreeOmegaFieldSweepResult {
+        var s = ThreeOmegaFitUseCase().process(signals: ThreeOmegaFitUseCase.Signals(
+            temperatureK: temperature, device: device ?? "", field: [1, 0, -1, 0, 1], v1: [1, 0, -1, 0, 1], vN: [1, 0, -1, 0, 1],
+            rHall: [1, 0, -1, 0, 1], iRms: 1e-3
+        ))
+        s.standardInput = ThreeOmegaStandardInput(
+            datasetID: "d\(Int(temperature))\(device ?? "x")", revision: 1, sourceID: "s", sampleUID: sample, harmonic: harmonic,
+            device: device, currentSource: .hallRatio, scalingBlockedReason: blocked
+        )
+        return s
+    }
+
+    static let rt = ThreeOmegaRTResult(device: "30deg", temperatureK: [5, 300], rxx: [10, 20])
+    static func table() -> [String: SampleDeviceGeometry?] {
+        var g = SampleDeviceGeometry()
+        g.defaults = .init(lxxUm: 100, lxyUm: 20, thicknessNm: 5)
+        g.devices = [.init(angleDeg: 30), .init(angleDeg: 60, lxxUm: 200), .init(angleDeg: 90, thicknessNm: nil)]
+        g.defaults.thicknessNm = 5
+        return ["S1": g]
+    }
+
+    @Test("A complete device, an RT and a checked current make α/β possible, with the dimensions and where they came from")
+    func ready() {
+        let plan = ThreeOmegaStandardScalingPlan.make(
+            sweeps: [Self.sweep(device: "30deg", temperature: 10), Self.sweep(device: "30deg", temperature: 20)],
+            requestedDevice: nil, harmonic: 3, geometryBySample: Self.table(), rt: Self.rt
+        )
+        #expect(plan.isReady && plan.sweeps.count == 2 && plan.geometry.isComplete && !plan.usesOtherDeviceRT)
+        #expect(plan.dimensions?.lxxUm?.origin == .sampleDefault)
+    }
+
+    @Test("Each missing piece is named and blocks α/β: geometry row, a dimension, RT, harmonic, blocked current, several Samples")
+    func blockers() {
+        let ok = [Self.sweep(device: "30deg", temperature: 10)]
+        func plan(_ sweeps: [ThreeOmegaFieldSweepResult], harmonic: Int = 3, table: [String: SampleDeviceGeometry?]? = nil, rt: ThreeOmegaRTResult? = Self.rt) -> ThreeOmegaStandardScalingPlan {
+            .make(sweeps: sweeps, requestedDevice: nil, harmonic: harmonic, geometryBySample: table ?? Self.table(), rt: rt)
+        }
+        #expect(plan(ok, rt: nil).blockers.contains { $0.contains("no RT") })
+        #expect(plan(ok, harmonic: 2).blockers.contains { $0.contains("3ω signal only") })
+        #expect(plan([Self.sweep(device: "45deg", temperature: 10)]).blockers.contains { $0.contains("no row") })
+        #expect(plan(ok, table: ["S1": nil]).blockers.contains { $0.contains("no row") })
+        #expect(plan([Self.sweep(device: nil, temperature: 10)]).blockers.contains { $0.contains("no device") })
+        #expect(plan([Self.sweep(device: "30deg", temperature: 10, blocked: "the current differs")]).blockers.contains { $0.contains("current differs") })
+        #expect(plan(ok + [Self.sweep(device: "30deg", temperature: 20, sample: "S2")]).blockers.contains { $0.contains("2 Samples") })
+        var noThickness = SampleDeviceGeometry()
+        noThickness.defaults = .init(lxxUm: 1, lxyUm: 1, thicknessNm: nil)
+        noThickness.devices = [.init(angleDeg: 30)]
+        #expect(plan(ok, table: ["S1": noThickness]).blockers.contains { $0.contains("d of device 30deg") })
+    }
+
+    @Test("Mixed devices: each is fitted on its own sweeps and dimensions; an RT of another device is flagged")
+    func mixedDevices() {
+        let sweeps = [Self.sweep(device: "30deg", temperature: 10), Self.sweep(device: "60deg", temperature: 10)]
+        #expect(ThreeOmegaStandardScalingPlan.devices(of: sweeps) == ["30deg", "60deg"])
+        let sixty = ThreeOmegaStandardScalingPlan.make(sweeps: sweeps, requestedDevice: "60deg", harmonic: 3, geometryBySample: Self.table(), rt: Self.rt)
+        #expect(sixty.device == "60deg" && sixty.sweeps.count == 1 && sixty.geometry.lxx == 200)
+        #expect(sixty.usesOtherDeviceRT)
+    }
+}

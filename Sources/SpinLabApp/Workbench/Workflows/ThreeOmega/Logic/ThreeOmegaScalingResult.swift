@@ -47,6 +47,11 @@ struct ThreeOmegaScalingResult: Codable, Hashable, Sendable {
     /// RT measurement that supplied Rxx(T) for this result. Nil when not recorded.
     var rtSourceFilePath: String? = nil
     var rtChannelID: String? = nil
+    /// Standard-Library run only: the device fitted, the dimensions used (with where each came from) and the
+    /// device the RT curve was recorded for. Kept so a written α/β can say what it was computed with.
+    var device: String? = nil
+    var dimensions: EffectiveDeviceDimensions? = nil
+    var rtDevice: String? = nil
 
     /// True when there is exactly one segment and it covers every computed point.
     /// Drives the compact (legacy) display format in the results panel.

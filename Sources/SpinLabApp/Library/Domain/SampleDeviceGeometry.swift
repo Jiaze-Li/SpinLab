@@ -143,3 +143,16 @@ extension SampleDeviceGeometry {
         )
     }
 }
+
+extension SampleDeviceGeometry {
+    /// What an analysis declares it used for one device: the effective dimensions with where each came
+    /// from. Equal text = the numbers an analysis made are still the ones the Sample gives.
+    static func declaration(_ geometry: SampleDeviceGeometry?, device: String) -> String {
+        guard let key = SampleDeviceKey(conditionText: device), let dims = geometry?.effectiveDimensions(for: key) else { return "none" }
+        func text(_ v: EffectiveDeviceDimensions.Value?) -> String { v.map { "\($0.value)/\($0.origin.rawValue)" } ?? "-" }
+        return "lxx=\(text(dims.lxxUm));lxy=\(text(dims.lxyUm));d=\(text(dims.thicknessNm))"
+    }
+
+    /// Key under which a Plot's manifest declares the geometry it used (`XYCurvesPlotCodec.ScienceParameters.declaredInputs`).
+    static func declarationKey(sampleUID: String, device: String) -> String { "geometry:\(sampleUID):\(device)" }
+}

@@ -6,6 +6,11 @@ extension ThreeOmegaWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Persist to Library
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
+        guard !hasStandardSweeps else {
+            // A standard Library stores a plot with its Dataset identities and a result only after the user confirms it.
+            saveMessage = "Save plots with Save Plot (field-sweep tabs); write α/β with “Write to Sample Result…” in the Scaling Law tab."
+            return
+        }
         guard let png = activeChartPNG else {
             saveMessage = "No chart to save. Run analysis first."
             return
