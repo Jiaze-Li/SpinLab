@@ -7,28 +7,29 @@ import Foundation
 // Sample's table is written, every Plot of that Sample whose declaration no longer holds is marked stale.
 // A stored Snapshot and a written α/β are not touched (K10).
 
-extension LibraryAssetService {
+struct LibraryGeometryStaleMarker {
+    let service: LibraryAssetService
 
     /// Marks stale each current Plot of the Sample that declared device dimensions which differ from `geometry`.
     /// Returns the Plot IDs it marked. A Library without an asset database has no Plots.
     @discardableResult
-    func markGeometryDependentPlotsStale(sampleUID: String, geometry: SampleDeviceGeometry?, rootURL: URL) throws -> [String] {
-        guard try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) != nil else { return [] }
+    func mark(sampleUID: String, geometry: SampleDeviceGeometry?, rootURL: URL) throws -> [String] {
+        guard try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) != nil else { return [] }
         let prefix = "geometry:\(sampleUID):"
         var outdated: [String] = []
-        for row in try listPlots(rootURL: rootURL)
+        for row in try service.listPlots(rootURL: rootURL)
         where row.sampleUIDs.contains(sampleUID) && row.record.format == XYCurvesPlotCodec.format && row.record.liveState == "current" {
-            let manifest = try XYCurvesPlotCodec.decodeManifest(try readPlotFile(plotID: row.record.id, name: XYCurvesPlotCodec.manifestName, rootURL: rootURL))
+            let manifest = try XYCurvesPlotCodec.decodeManifest(try service.readPlotFile(plotID: row.record.id, name: XYCurvesPlotCodec.manifestName, rootURL: rootURL))
             let declared = (manifest.science.declaredInputs ?? [:]).filter { $0.key.hasPrefix(prefix) }
             if declared.contains(where: { SampleDeviceGeometry.declaration(geometry, device: String($0.key.dropFirst(prefix.count))) != $0.value }) {
                 outdated.append(row.record.id)
             }
         }
         guard !outdated.isEmpty else { return [] }
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else { return [] }
-        let now = Self.timestamp()
+        LibraryAssetService.commitLock.lock()
+        defer { LibraryAssetService.commitLock.unlock() }
+        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) else { return [] }
+        let now = LibraryAssetService.timestamp()
         for id in outdated {
             try db.execute("UPDATE assets SET live_state = 'stale', updated_at = ? WHERE asset_id = ? AND live_state = 'current';", [.text(now), .text(id)])
         }

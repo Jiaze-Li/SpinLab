@@ -9,7 +9,6 @@ import SpinLabDomain
 struct SampleResultAssignmentSheet: View {
     @AppContext private var appState: any WorkbenchAppContext
     let store: any SampleResultAssignmentHost
-    let sampleKey: String
     let sampleTitle: String
     let metricName: String
     /// Qualifier a Definition for this value is expected to carry (e.g. `30° device`); a Definition that does

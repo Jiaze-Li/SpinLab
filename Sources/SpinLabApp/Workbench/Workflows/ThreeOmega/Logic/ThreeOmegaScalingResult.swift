@@ -53,6 +53,13 @@ struct ThreeOmegaScalingResult: Codable, Hashable, Sendable {
     var dimensions: EffectiveDeviceDimensions? = nil
     var rtDevice: String? = nil
 
+    mutating func recordStandard(_ plan: ThreeOmegaStandardScalingPlan?, rt: ThreeOmegaRTResult) {
+        guard let plan else { return }
+        device = plan.device
+        dimensions = plan.dimensions
+        rtDevice = rt.device
+    }
+
     /// True when there is exactly one segment and it covers every computed point.
     /// Drives the compact (legacy) display format in the results panel.
     func isSingleFullRange() -> Bool {

@@ -16,7 +16,7 @@ extension ThreeOmegaWorkspaceStore {
     var hasStandardSweeps: Bool { ingestionResult?.fieldSweeps.contains { $0.standardInput != nil } ?? false }
 
     /// The harmonic the shown results were computed with (not the control, which may have moved since).
-    var shownHarmonic: Int { ingestionResult?.fieldSweeps.first { $0.standardInput != nil }?.standardInput?.harmonic ?? analyzedHarmonic }
+    var shownHarmonic: Int { ingestionResult?.fieldSweeps.first { $0.standardInput != nil }?.standardInput?.harmonic ?? standardRun.harmonic }
 
     /// Devices among the standard sweeps (nil = a sweep names no readable device).
     var standardDevices: [String?] { ThreeOmegaStandardScalingPlan.devices(of: ingestionResult?.fieldSweeps ?? []) }
@@ -25,10 +25,69 @@ extension ThreeOmegaWorkspaceStore {
     var standardPlan: ThreeOmegaStandardScalingPlan? {
         guard let result = ingestionResult, hasStandardSweeps else { return nil }
         return ThreeOmegaStandardScalingPlan.make(
-            sweeps: result.fieldSweeps, requestedDevice: scalingDeviceKey, harmonic: shownHarmonic,
-            geometryBySample: standardGeometryBySample, geometryErrors: standardGeometryErrors,
+            sweeps: result.fieldSweeps, requestedDevice: standardRun.scalingDeviceKey, harmonic: shownHarmonic,
+            geometryBySample: standardRun.geometryBySample, geometryErrors: standardRun.geometryErrors,
             rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID
         )
+    }
+
+    // MARK: - Wiring into the run (analysis, RT choice, Scaling Law)
+
+    var standardIngestContext: (Int, IngestThreeOmegaSelectionsUseCase.StandardResolver) { (standardRun.harmonic, standardResolver) }
+
+    var standardResolver: IngestThreeOmegaSelectionsUseCase.StandardResolver {
+        standardRun.resolverFactory?(lastLibraryRootPath) ?? Self.libraryResolver(rootPath: lastLibraryRootPath)
+    }
+
+    nonisolated static func libraryResolver(rootPath: String) -> IngestThreeOmegaSelectionsUseCase.StandardResolver {
+        { ref in
+            guard case let .datasetV2(datasetID, _, sampleUID, _, _) = ref, !rootPath.isEmpty else { throw LibraryAssetError.v2Required }
+            return try LibraryAssetService(libraryStore: LibraryStore()).resolveMeasurementInput(
+                datasetID: datasetID, expectedSampleUID: sampleUID, rootURL: URL(fileURLWithPath: rootPath, isDirectory: true)
+            )
+        }
+    }
+
+    /// A run on standard (V2) data is not stored as an Analysis Pack: a Pack would hold paths and series, not Library identity.
+    var packSupported: Bool { !hasStandardSweeps }
+
+    func finishStandardAnalysis(_ result: ThreeOmegaIngestionResult) {
+        standardRun.candidateEpoch &+= 1
+        if let wanted = standardRun.scalingDeviceKey, !ThreeOmegaStandardScalingPlan.devices(of: result.fieldSweeps).contains(wanted) {
+            standardRun.scalingDeviceKey = nil
+        }
+        prepareStandardInputs()
+    }
+
+    /// One RT curve is used: a file with several confirmed channels asks which one (never "first channel wins").
+    func askRTChannelIfNeeded(_ hit: WorkflowMeasurementSearchHit) -> Bool {
+        guard hit.inputRef != nil, hit.channels.count > 1 else { return false }
+        rtSearchResults = []
+        showRTPopover = false
+        pendingSaveQuestion = ThreeOmegaSaveQuestion(
+            title: "Which channel of this RT file?",
+            message: "The file has \(hit.channels.count) channels; Rxx(T) is read from one of them.",
+            choices: hit.channels.map { channel in
+                ThreeOmegaSaveQuestion.Choice(title: channel) { [weak self] in
+                    var chosen = hit
+                    chosen.channels = [channel]
+                    self?.selectRTHit(chosen)
+                }
+            })
+        return true
+    }
+
+    /// For a standard run the Scaling Law needs the device's dimensions and RT; says what is missing and stops.
+    func standardScalingBlocked(_ plan: ThreeOmegaStandardScalingPlan, rt: ThreeOmegaRTResult?) -> Bool {
+        geometry = plan.geometry
+        guard !plan.isReady || rt == nil else { return false }
+        isRefreshingTransportDerivedPlots = false
+        transportDerivedStatus = .unavailable("Scaling Law unavailable: " + plan.blockers.joined(separator: "; ") + ".")
+        scalingResult = nil
+        standardRun.candidateEpoch &+= 1
+        _clearScalingTabOutput()
+        _clearTemperatureDependenceTabOutput()
+        return true
     }
 
     // MARK: - After a run: dimensions and RT
@@ -36,14 +95,14 @@ extension ThreeOmegaWorkspaceStore {
     /// Reads each Sample's device table and binds the RT curve by default, then recomputes α/β.
     func prepareStandardInputs() {
         guard hasStandardSweeps, let result = ingestionResult else {
-            standardGeometryBySample = [:]; standardGeometryErrors = [:]; standardNotice = nil
+            standardRun.geometryBySample = [:]; standardRun.geometryErrors = [:]; standardRun.notice = nil
             return
         }
         let root = lastLibraryRootPath
         let uids = Set(result.fieldSweeps.compactMap { $0.standardInput?.sampleUID })
         let revision = _analysisRevision
-        standardInputsTask?.cancel()
-        standardInputsTask = Task { [weak self] in
+        standardRun.inputsTask?.cancel()
+        standardRun.inputsTask = Task { [weak self] in
             let loaded = await Task.detached(priority: .userInitiated) { () -> ([String: SampleDeviceGeometry?], [String: String]) in
                 var tables: [String: SampleDeviceGeometry?] = [:]
                 var errors: [String: String] = [:]
@@ -58,8 +117,8 @@ extension ThreeOmegaWorkspaceStore {
                 return (tables, errors)
             }.value
             guard let self, !Task.isCancelled, self._analysisRevision == revision else { return }
-            self.standardGeometryBySample = loaded.0
-            self.standardGeometryErrors = loaded.1
+            standardRun.geometryBySample = loaded.0
+            standardRun.geometryErrors = loaded.1
             self.bindDefaultRTIfNeeded()
             self.refreshTransportDerivedPlots(reason: "standard inputs read")
         }
@@ -72,9 +131,9 @@ extension ThreeOmegaWorkspaceStore {
               let uid = plan.sweeps.first?.standardInput?.sampleUID else { return }
         let device = plan.device
         let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
-        if let restored = restoredRTBinding {
+        if let restored = standardRun.restoredRTBinding {
             // A stored Plot declared this RT curve: use it, with no reminder (the Plot keeps the choice).
-            restoredRTBinding = nil
+            standardRun.restoredRTBinding = nil
             if let catalog = try? LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: root),
                let entry = catalog.datasets.first(where: { $0.datasetID == restored.datasetID && $0.sampleUID == uid }),
                let registration = WorkbenchV2InputRegistry.registration(for: entry) {
@@ -83,10 +142,10 @@ extension ThreeOmegaWorkspaceStore {
                 selectRTHit(hit)
                 return
             }
-            standardNotice = "The RT curve this Plot used is no longer available; choose one under Auxiliary Input."
+            standardRun.notice = "The RT curve this Plot used is no longer available; choose one under Auxiliary Input."
         }
         guard !lastLibraryRootPath.isEmpty, let catalog = try? LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: root) else {
-            standardNotice = "RT: the Library's measurements could not be listed; choose an RT under Auxiliary Input."
+            standardRun.notice = "RT: the Library's measurements could not be listed; choose an RT under Auxiliary Input."
             return
         }
         let wanted = device.flatMap { SampleDeviceKey(conditionText: $0) }
@@ -100,23 +159,24 @@ extension ThreeOmegaWorkspaceStore {
         }
         let name = device ?? "unknown"
         guard same.count == 1, let entry = same.first, let registration = WorkbenchV2InputRegistry.registration(for: entry) else {
-            standardNotice = same.isEmpty
+            standardRun.notice = same.isEmpty
                 ? "No RT of this Sample is recorded for device \(name) (\(rtEntries.count) RT file(s) for other devices). Choose one under Auxiliary Input."
                 : "\(same.count) RT files of this Sample match device \(name). Choose one under Auxiliary Input."
             return
         }
-        standardNotice = nil
+        standardRun.notice = nil
         selectRTHit(SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: "RT"))
     }
 
     /// Chooses which device's sweeps α/β is fitted on (each device has its own dimensions and RT).
     func selectScalingDevice(_ device: String?) {
-        scalingDeviceKey = device
+        standardRun.scalingDeviceKey = device
         selectedRTHit = nil
         cachedRTResult = nil
         ingestionResult?.rtResult = nil
-        standardNotice = nil
-        bindDefaultRTIfNeeded()
+        standardRun.notice = nil
+        // Each device keeps its own RT choice; one never chosen falls back to the unique same-device RT.
+        if let device, let remembered = standardRun.rtHitByDevice[device] { selectRTHit(remembered) } else { bindDefaultRTIfNeeded() }
         refreshTransportDerivedPlots(reason: "scaling device changed")
     }
 
@@ -128,10 +188,10 @@ extension ThreeOmegaWorkspaceStore {
         guard let plan = standardPlan, let uid = plan.sweeps.first?.standardInput?.sampleUID,
               let dataset = plan.sweeps.first?.standardInput, let name = plan.device,
               let key = SampleDeviceKey(conditionText: name) else {
-            geometryEditMessage = "Dimensions can be set once the sweeps name a device of one Sample."
+            standardRun.geometryEditMessage = "Dimensions can be set once the sweeps name a device of one Sample."
             return
         }
-        if let value, !(value.isFinite && value > 0) { geometryEditMessage = "A dimension must be a positive number."; return }
+        if let value, !(value.isFinite && value > 0) { standardRun.geometryEditMessage = "A dimension must be a positive number."; return }
         guard !lastLibraryRootPath.isEmpty else { return }
         let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
         let service = LibraryResultService(libraryStore: LibraryStore())
@@ -154,13 +214,13 @@ extension ThreeOmegaWorkspaceStore {
                 table.devices.append(row)
             }
             try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: root)
-            geometryEditMessage = nil
-            standardGeometryBySample.updateValue(table.isEmpty ? nil : table, forKey: uid)
-            standardGeometryErrors[uid] = nil
-            candidateEpoch &+= 1
+            standardRun.geometryEditMessage = nil
+            standardRun.geometryBySample.updateValue(table.isEmpty ? nil : table, forKey: uid)
+            standardRun.geometryErrors[uid] = nil
+            standardRun.candidateEpoch &+= 1
             refreshTransportDerivedPlots(reason: "device dimensions edited")
         } catch {
-            geometryEditMessage = error.localizedDescription
+            standardRun.geometryEditMessage = error.localizedDescription
         }
     }
 
@@ -171,35 +231,47 @@ extension ThreeOmegaWorkspaceStore {
         guard let plan = standardPlan, plan.isReady, !isAnalyzing, !isRefreshingTransportDerivedPlots,
               scalingResult?.segments.contains(where: { $0.id == segment.id }) == true,
               let input = plan.sweeps.first?.standardInput else { return nil }
-        let entries = scalingMetrics(for: segment, standard: plan)
-        guard let entry = entries.first(where: { $0.metric == metric.entryName }), entry.value.isFinite else { return nil }
+        guard var entry = scalingMetrics(for: segment).first(where: { $0.metric == metric.entryName }), entry.value.isFinite else { return nil }
+        // What the value was computed with, so a written α/β can be traced (K10: it is not updated later).
+        entry.sampleKey = plan.sweeps.first?.sampleID?.components(separatedBy: "#").first ?? entry.sampleKey
+        entry.conditions["device"] = plan.device
+        entry.conditions["harmonic"] = "\(shownHarmonic)ω"
+        if let dims = plan.dimensions {
+            func text(_ v: EffectiveDeviceDimensions.Value?) -> String { v.map { "\($0.value) (\($0.origin == .sampleDefault ? "default" : "device"))" } ?? "-" }
+            entry.conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
+        }
+        if let rt = scalingResult?.rtSourceFilePath { entry.conditions["rt"] = "\(rt) \(scalingResult?.rtChannelID ?? "")" }
         return SampleResultCandidate(
             metricName: metric.displayName, value: entry.value, unit: entry.canonicalUnit,
             sourceSampleKey: entry.sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
             inputSummary: "\(plan.sweeps.count) sweep(s), device \(plan.device ?? "unknown"), \(shownHarmonic)ω",
-            conditions: entry.conditions, origin: .computed, runToken: scalingRunToken, overrideRevision: nil,
+            conditions: entry.conditions, origin: .computed, runToken: standardRun.scalingRunToken, overrideRevision: nil,
             sourceSampleUID: input.sampleUID, sourceDatasetID: input.datasetID, sourceDatasetRevision: input.revision
         )
     }
 
     func isCurrent(_ candidate: SampleResultCandidate) -> Bool {
-        guard candidate.runToken == scalingRunToken, let segment = scalingResult?.segments.first(where: { seg in
+        guard candidate.runToken == standardRun.scalingRunToken, let segment = scalingResult?.segments.first(where: { seg in
             Self.rangeText(seg) == candidate.conditions["range"]
-        }), let metric = ThreeOmegaResultMetric.allCases.first(where: { $0.displayName == candidate.metricName }) else { return false }
+        }), let metric = [ThreeOmegaResultMetric.alpha, .beta].first(where: { $0.displayName == candidate.metricName }) else { return false }
         return resultCandidate(segment: segment, metric: metric) == candidate
     }
 
     func noteResultAssigned(metricName: String, definitionLabel: String, value: Double) {
-        resultAssignmentMessage = "\(metricName) written to \(definitionLabel): \(String(format: "%.10g", value))"
+        standardRun.resultAssignmentMessage = "\(metricName) written to \(definitionLabel): \(String(format: "%.10g", value))"
     }
 }
 
 enum DeviceDimensionField: Sendable { case lxx, lxy, thickness }
 
-enum ThreeOmegaResultMetric: CaseIterable, Sendable {
+enum ThreeOmegaResultMetric: Hashable, Sendable {
     case alpha, beta
     var displayName: String { self == .alpha ? "α" : "β" }
     var entryName: String { self == .alpha ? "alpha" : "beta" }
 }
 
 extension ThreeOmegaWorkspaceStore: SampleResultAssignmentHost {}
+
+extension ThreeOmegaWorkspaceStore {
+    var candidateEpoch: Int { standardRun.candidateEpoch }
+}

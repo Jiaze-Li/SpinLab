@@ -89,6 +89,9 @@ struct P5bThreeOmegaStandardReadTests {
         return Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
     }
 
+    /// The file was read but the standardizer produced no Dataset (it refuses the layout).
+    struct NotStandardized: Error {}
+
     static func env() throws -> P2a.Env { try P5aLVMDispositionTests.env() }
 
     static func conditions(device: String? = "30deg", temperature: String? = "10", current: String? = "1") -> [String: ContextConditionValue] {
@@ -114,7 +117,8 @@ struct P5bThreeOmegaStandardReadTests {
         ).sourceID
         let adapter: any AssetStandardizationAdapter = bytes != nil ? ZurichLVMStandardizationAdapter() : DelimitedTextStandardizationAdapter()
         let result = try P2a.standardize(e, source, name: name, adapter: adapter)
-        return try P.resolve(e, try #require(result.datasetIDs.first))
+        guard let id = result.datasetIDs.first else { throw NotStandardized() }
+        return try P.resolve(e, id)
     }
 
     /// The V1 route: the real LVM parser and fitter on the same bytes.
@@ -131,6 +135,7 @@ struct P5bThreeOmegaStandardReadTests {
 
     static func close(_ a: Double?, _ b: Double?) -> Bool {
         guard let a, let b else { return a == nil && b == nil }
+        if a.isNaN && b.isNaN { return true }
         return abs(a - b) <= 1e-9 * max(abs(a), abs(b), 1e-300)
     }
 

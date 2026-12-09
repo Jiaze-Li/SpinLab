@@ -127,41 +127,11 @@ final class ThreeOmegaWorkspaceStore {
     // MARK: - RT analysis state (set by selectRTHit, cleared by clearRTSelection)
 
     var cachedRTResult: RTAnalysisResult?
-
-    // MARK: - Standard (V2) inputs (Task 11 P5b)
-
-    /// The harmonic n analysed besides 1ω (2 or higher). α/β scaling exists for 3 only.
-    var analyzedHarmonic: Int = 3
-    /// Test seam: how a standard Dataset is read. Default: the Library's single input seam.
-    @ObservationIgnored var standardResolverFactory: ((String) -> IngestThreeOmegaSelectionsUseCase.StandardResolver)?
-
-    // Task 11 P5b — what a run on standard Datasets reads besides the sweeps.
-    /// The device table of each Sample the run read from (nil = the Sample has none).
-    var standardGeometryBySample: [String: SampleDeviceGeometry?] = [:]
-    var standardGeometryErrors: [String: String] = [:]
-    /// Device whose sweeps α/β is fitted on; the first device when nil.
-    var scalingDeviceKey: String?
-    /// Why the RT curve was not bound by itself (shown beside the RT control).
-    var standardNotice: String?
-    var geometryEditMessage: String?
-    /// Counts changes that outdate an offered Sample Result value.
-    var candidateEpoch: Int = 0
-    var resultAssignmentMessage: String?
-    /// Identity of the current Scaling Law computation; a value offered for a Result is bound to it.
-    var scalingRunToken: UInt64 = 0
-    @ObservationIgnored var standardInputsTask: Task<Void, Never>?
-    /// The Plot the user explicitly opened from the Library; dropped when the data it was made from changes.
-    var openedFormalPlotTarget: FormalPlotReplaceTarget?
-    var isSavingFormalPlot: Bool = false
-    @ObservationIgnored var pendingFormalPlotSave: (fingerprint: String, operationID: String)?
-    /// RT choice restored from a stored Plot: the Dataset and channel it declared (used without asking again).
-    var restoredRTBinding: (datasetID: String, channelID: String)?
-
+    let standardRun = ThreeOmegaStandardRun()
     var isAnalyzingRT: Bool = false
     var rtAnalysisMessage: String?
 
     init(workflowID: String, relatedRTWorkflowID: String? = nil, env: WorkbenchEnvironment = .live) {
-        XYCurvesPlotCodec.storedRenderers[Self.formalWorkflowID] = { stored, defaults in try Self.renderStored(stored, styleDefaults: defaults) }
         self.workflowID = workflowID
         self.relatedRTWorkflowID = relatedRTWorkflowID
         self.env = env

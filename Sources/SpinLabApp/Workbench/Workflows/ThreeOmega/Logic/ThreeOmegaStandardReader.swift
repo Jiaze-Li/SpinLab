@@ -71,7 +71,6 @@ struct ThreeOmegaStandardReader {
     struct Reading: Sendable {
         let signals: ThreeOmegaFitUseCase.Signals
         let input: ThreeOmegaStandardInput
-        let fileName: String
         let warnings: [String]
     }
 
@@ -139,7 +138,7 @@ struct ThreeOmegaStandardReader {
                 sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
                 harmonic: n, device: key?.canonical, currentSource: source, scalingBlockedReason: blocked
             ),
-            fileName: resolved.identity.originalFileName, warnings: warnings
+            warnings: warnings
         )
     }
 

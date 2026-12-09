@@ -356,7 +356,7 @@ struct LibraryResultService {
     ) throws -> LibrarySample {
         let written = try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
         // K10: Plots made with the old dimensions are out of date now; a failure is reported, not swallowed.
-        try LibraryAssetService(libraryStore: libraryStore).markGeometryDependentPlotsStale(
+        try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
             sampleUID: sample.sampleUID ?? sample.id, geometry: written.deviceGeometry, rootURL: rootURL
         )
         return written

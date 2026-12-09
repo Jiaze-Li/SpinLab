@@ -634,7 +634,6 @@ extension ThreeOmegaWorkspaceStore {
         _refreshManifestPayloads()
     }
 
-
     // MARK: - Stack offset
 
     /// Re-renders Tab 1 and Tab 2 after stack offset multiplier changes.
@@ -694,7 +693,6 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-
     // MARK: - Interactive callbacks (delegated to TabRenderManager)
 
     /// Re-renders the active tab for style-only changes (grid, etc.)
@@ -703,9 +701,7 @@ extension ThreeOmegaWorkspaceStore {
         _rerenderActiveTab()
     }
 
-
     // MARK: - Private helpers
-
 
     /// Re-renders only the active tab using cached ingestion/scaling result.
     func _rerenderActiveTab() {
@@ -777,7 +773,6 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-
     // MARK: - Field sweep default ordering
 
     nonisolated static func defaultFieldSweepVisualSeriesOrder(
@@ -788,7 +783,6 @@ extension ThreeOmegaWorkspaceStore {
         guard !fieldSweeps.isEmpty else { return [] }
         return Array(fieldSweeps.map(\.stableSourceRef).reversed())
     }
-
 
     /// Re-renders all tabs from cached ingestion/scaling results (used after pack load).
     func _rerenderAllTabs() {
@@ -837,7 +831,6 @@ extension ThreeOmegaWorkspaceStore {
             refreshTransportDerivedPlots(reason: "rerender all tabs")
         }
     }
-
 
     /// Re-renders all tabs using the current per-tab TabRenderState overrides.
     /// Also refreshes numeric display tokens from the library index so that

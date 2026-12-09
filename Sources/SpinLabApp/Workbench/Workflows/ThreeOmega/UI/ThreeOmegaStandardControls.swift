@@ -24,11 +24,11 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
                         .workbenchProbed("workbench.3w.standard.blockers")
                 }
             }
-            if let notice = store.standardNotice {
+            if let notice = store.standardRun.notice {
                 Text(notice).font(WorkbenchUIStyle.controlHintFont).fixedSize(horizontal: false, vertical: true)
                     .workbenchProbed("workbench.3w.standard.notice")
             }
-            if let message = store.geometryEditMessage {
+            if let message = store.standardRun.geometryEditMessage {
                 Text(message).font(WorkbenchUIStyle.controlHintFont).foregroundStyle(WorkbenchUIStyle.warningColor)
             }
         }
@@ -41,7 +41,6 @@ struct ThreeOmegaStandardResultControl: WorkbenchLeafInput {
 
     private struct Presented: Identifiable {
         let id = UUID()
-        let segment: ThreeOmegaScalingSegment
         let metric: ThreeOmegaResultMetric
         let candidate: SampleResultCandidate
     }
@@ -51,14 +50,14 @@ struct ThreeOmegaStandardResultControl: WorkbenchLeafInput {
         return VStack(alignment: .leading, spacing: AppSpacing.xs) {
             if let segments = store.scalingResult?.segments, store.standardPlan != nil {
                 ForEach(segments, id: \.id) { segment in
-                    ForEach(ThreeOmegaResultMetric.allCases, id: \.self) { metric in
+                    ForEach([ThreeOmegaResultMetric.alpha, .beta], id: \.self) { metric in
                         if let candidate = store.resultCandidate(segment: segment, metric: metric) {
                             HStack {
                                 Text("\(metric.displayName) \(Int(segment.tLo.rounded()))–\(Int(segment.tHi.rounded())) K")
                                     .font(WorkbenchUIStyle.controlLabelFont)
                                 Button("Write to Sample Result…") {
-                                    store.resultAssignmentMessage = nil
-                                    presented = Presented(segment: segment, metric: metric, candidate: candidate)
+                                    store.standardRun.resultAssignmentMessage = nil
+                                    presented = Presented(metric: metric, candidate: candidate)
                                 }
                                 .buttonStyle(.bordered)
                                 .workbenchProbed("workbench.assign.open.\(metric.entryName).\(Int(segment.tLo.rounded()))")
@@ -67,13 +66,13 @@ struct ThreeOmegaStandardResultControl: WorkbenchLeafInput {
                     }
                 }
             }
-            if let message = store.resultAssignmentMessage {
+            if let message = store.standardRun.resultAssignmentMessage {
                 Text(message).font(WorkbenchUIStyle.controlHintFont).workbenchProbed("workbench.assign.status")
             }
         }
         .sheet(item: $presented) { item in
             SampleResultAssignmentSheet(
-                store: store, sampleKey: item.candidate.sourceSampleKey, sampleTitle: item.candidate.sourceSampleKey,
+                store: store, sampleTitle: item.candidate.sourceSampleKey,
                 metricName: item.metric.displayName,
                 qualifierHint: item.candidate.conditions["device"].map { "\($0)" },
                 candidates: [item.candidate], onClose: { presented = nil })

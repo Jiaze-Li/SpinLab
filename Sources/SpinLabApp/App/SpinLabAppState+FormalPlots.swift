@@ -78,8 +78,7 @@ extension SpinLabAppState {
                 let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
                 switch stored.manifest.workflowID {
                 case "ahe": return try openAHEPlot(stored: stored, target: target, rootURL: rootURL, service: service)
-                case ThreeOmegaWorkspaceStore.formalWorkflowID: return try openThreeOmegaPlot(stored: stored, target: target, rootURL: rootURL, service: service)
-                case RTPlotRenderer.formalWorkflowID: return try openRTPlot(stored: stored, target: target, rootURL: rootURL, service: service)
+                case RTPlotRenderer.formalWorkflowID, ThreeOmegaWorkspaceStore.formalWorkflowID: return try openStoredPlot(stored: stored, target: target, rootURL: rootURL, service: service)
                 default: return "This plot was made by a workflow this version cannot open."
                 }
             default: return "This plot format cannot be opened."
@@ -123,10 +122,10 @@ extension SpinLabAppState {
         return nil
     }
 
-    private func openRTPlot(
+    private func openStoredPlot(
         stored: XYCurvesPlotCodec.StoredPlot, target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
     ) throws -> String? {
-        let rt = workbench.rtWorkspace
+        let rt: any FormalPlotReopening = stored.manifest.workflowID == ThreeOmegaWorkspaceStore.formalWorkflowID ? workbench.threeOmegaWorkspace : workbench.rtWorkspace
         guard let hits = try curvePlotHits(manifest: stored.manifest, rootURL: rootURL, service: service) else {
             return Self.plotDataUnavailable
         }
@@ -134,32 +133,6 @@ extension SpinLabAppState {
         rt.prepareToOpenFormalPlot(manifest: stored.manifest, target: target, libraryRootPath: rootURL.path)
         showRestoredPlotSelection(hits: hits, workflowID: wf)
         rt.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
-        return nil
-    }
-
-    private func openThreeOmegaPlot(
-        stored: XYCurvesPlotCodec.StoredPlot, target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
-    ) throws -> String? {
-        let tw = workbench.threeOmegaWorkspace
-        // The RT curve is a dependency, not a sweep: it is restored by the store, not selected as a sweep.
-        let rtID = stored.manifest.science.declaredInputs?["rt"]?.split(separator: ":").first.map(String.init)
-        var sweepManifest = stored.manifest
-        sweepManifest = XYCurvesPlotCodec.Manifest(
-            schemaVersion: sweepManifest.schemaVersion, format: sweepManifest.format, title: sweepManifest.title,
-            resolvedTitle: sweepManifest.resolvedTitle, savedAt: sweepManifest.savedAt, appVersion: sweepManifest.appVersion,
-            workflowID: sweepManifest.workflowID, workflowLabel: sweepManifest.workflowLabel, xAxisLabel: sweepManifest.xAxisLabel,
-            yAxisLabel: sweepManifest.yAxisLabel, channelSummary: sweepManifest.channelSummary,
-            inputs: sweepManifest.inputs.filter { $0.datasetID != rtID }, sampleUIDs: sweepManifest.sampleUIDs, curves: sweepManifest.curves,
-            science: sweepManifest.science, display: sweepManifest.display, showPlotGrid: sweepManifest.showPlotGrid,
-            legendAnchor: sweepManifest.legendAnchor, chartStyleOverrides: sweepManifest.chartStyleOverrides,
-            globalPlotDefaults: sweepManifest.globalPlotDefaults, curvesSHA256: sweepManifest.curvesSHA256,
-            curvesByteLength: sweepManifest.curvesByteLength
-        )
-        guard let hits = try curvePlotHits(manifest: sweepManifest, rootURL: rootURL, service: service) else { return Self.plotDataUnavailable }
-        let wf = tw.workflowID
-        tw.prepareToOpenFormalPlot(manifest: stored.manifest, target: target, libraryRootPath: rootURL.path)
-        showRestoredPlotSelection(hits: hits, workflowID: wf)
-        tw.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
         return nil
     }
 
@@ -172,7 +145,7 @@ extension SpinLabAppState {
     private func curvePlotHits(
         manifest: XYCurvesPlotCodec.Manifest, rootURL: URL, service: LibraryAssetService
     ) throws -> [WorkflowMeasurementSearchHit]? {
-        let wanted = Set(manifest.inputs.map(\.datasetID))
+        let wanted = Set(manifest.inputs.map(\.datasetID)).subtracting(manifest.science.declaredInputs?["rt"].map { [String($0.split(separator: ":")[0])] } ?? [])  // 3ω: its RT curve is restored, not drawn
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         let entries = catalog.datasets.filter { wanted.contains($0.datasetID) }
         guard Set(entries.map(\.datasetID)) == wanted,

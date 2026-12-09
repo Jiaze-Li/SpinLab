@@ -1,0 +1,186 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
+
+/// Task 11 P5b §2 (4, 5): the Workbench store on standard Datasets — Plot save/reopen with the RT binding,
+/// K10 staleness when device dimensions change, and the α/β offered for a Sample Result. Synthetic data only.
+@Suite("3ω Workbench on standard Datasets")
+@MainActor
+struct P5bThreeOmegaStoreFlowTests {
+    typealias R = P5bThreeOmegaStandardReadTests
+
+    struct Fixture {
+        let e: P2a.Env
+        let lease: LibraryWriteLease
+        let lockDir: URL
+        let hits: [WorkflowMeasurementSearchHit]
+        let rtHit: WorkflowMeasurementSearchHit
+    }
+
+    private func makeFixture(temperatures: [String] = ["10", "150", "300"]) throws -> Fixture {
+        let e = try P2a.makeEnv(enabled: ["3w", "RT"])
+        try P2a.writeBook(e, RTFixtures.defaultBookText())
+        let lockDir = FileManager.default.temporaryDirectory.appending(path: "p5blease_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let lease = LibraryWriteLease(lockDirectory: lockDir)
+        #expect(lease.acquire(rootURL: e.root) == .writable)
+        e.service.writeLease = lease
+        var ids: [String] = []
+        for (index, t) in temperatures.enumerated() {
+            let resolved = try R.dataset(e, lvm: R.lvm(R.fieldsOe(steps: 24 + index)), conditions: R.conditions(temperature: t))
+            ids.append(resolved.identity.datasetID)
+        }
+        let rtSource = try P2a.ingest(e, name: "smp_RT.lvm", bytes: RTFixtures.lvm(), channels: nil)
+        let rtID = try #require(try P2a.standardize(e, rtSource, name: "smp_RT.lvm").datasetIDs.first)
+        let all = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: e.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        )
+        return Fixture(
+            e: e, lease: lease, lockDir: lockDir, hits: all.filter { ids.contains($0.id) }, rtHit: try #require(all.first { $0.id == rtID })
+        )
+    }
+
+    private func cleanup(_ f: Fixture) {
+        f.lease.release()
+        try? FileManager.default.removeItem(at: f.lockDir)
+        P2a.cleanup(f.e)
+    }
+
+    private func run(_ store: ThreeOmegaWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
+            workflowID: store.workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
+            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        ))
+        for _ in 0..<800 where store.isAnalyzing { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!store.isAnalyzing)
+    }
+
+    private func settle(_ store: ThreeOmegaWorkspaceStore) async throws {
+        for _ in 0..<800 where store.isAnalyzingRT || store.isRefreshingTransportDerivedPlots || store.standardRun.inputsTask != nil && store.scalingResult == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private func setGeometry(_ f: Fixture, lxx: Double) throws {
+        let service = LibraryResultService(libraryStore: f.e.s.store)
+        let uid = f.e.s.uidA
+        let sample = try service.resolveV2AssignmentTarget(sampleUID: uid, datasetID: f.hits[0].id, datasetRevision: 1, rootURL: f.e.root)
+        var table = SampleDeviceGeometry()
+        var row = SampleDeviceGeometry.Device(angleDeg: 30, number: nil)
+        row.lxxUm = lxx; row.lxyUm = 21; row.thicknessNm = 30
+        table.devices = [row]
+        _ = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: f.e.root)
+    }
+
+    @Test("A saved 3ω Plot declares harmonic, dimensions and RT; changing the dimensions makes it stale, an equal write does not")
+    func geometryMakesPlotStale() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        store.tabs.activeTab = .fieldSweep3omega
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        store.tabs.activeTab = .fieldSweep3omega
+        let capture = try #require(store.analysisCapture, "\(store.analysisMessage ?? "")")
+        #expect(capture.auxiliaryInputs.map(\.datasetID) == [f.rtHit.id])
+        store.saveFormalPlot(mode: .new, currentRootURL: f.e.root, service: f.e.service)
+        for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
+        let row = try #require(try f.e.service.listPlots(rootURL: f.e.root).first, "\(store.saveMessage ?? "")")
+        let stored = try XYCurvesPlotCodec.decode(files: try f.e.service.loadPlot(plotID: row.record.id, rootURL: f.e.root).files)
+        let declared = try #require(stored.manifest.science.declaredInputs)
+        #expect(declared["harmonic"] == "3" && declared["rt"]?.hasPrefix(f.rtHit.id) == true)
+        let key = SampleDeviceGeometry.declarationKey(sampleUID: f.e.s.uidA, device: "30deg")
+        #expect(declared[key] != nil)
+        #expect(try XYCurvesPlotCodec.render(stored: stored, styleDefaults: [:]).pdfData.isEmpty == false)
+
+        try setGeometry(f, lxx: 26)   // the same dimensions again
+        #expect(try f.e.service.listPlots(rootURL: f.e.root).first?.record.liveState == "current")
+        try setGeometry(f, lxx: 27)
+        #expect(try f.e.service.listPlots(rootURL: f.e.root).first?.record.liveState == "stale")
+        let curves = try XYCurvesPlotCodec.decode(files: try f.e.service.loadPlot(plotID: row.record.id, rootURL: f.e.root).files)
+        #expect(curves.series.map(\.y) == stored.series.map(\.y))   // a stored Plot's curves stay as saved
+    }
+
+    @Test("Reopening a Plot restores harmonic and the RT it declared, with no new choice")
+    func rtBindingPersists() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        store.tabs.activeTab = .fieldSweep3omega
+        store.saveFormalPlot(mode: .new, currentRootURL: f.e.root, service: f.e.service)
+        for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
+        let row = try #require(try f.e.service.listPlots(rootURL: f.e.root).first, "\(store.saveMessage ?? "")")
+        let stored = try XYCurvesPlotCodec.decode(files: try f.e.service.loadPlot(plotID: row.record.id, rootURL: f.e.root).files)
+
+        let reopened = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        reopened.prepareToOpenFormalPlot(manifest: stored.manifest, target: try #require(store.openedFormalPlot), libraryRootPath: f.e.root.path)
+        try await run(reopened, f.hits)
+        for _ in 0..<800 where reopened.cachedRTResult == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(reopened.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+        #expect(reopened.standardRun.notice == nil)
+        #expect(reopened.openedFormalPlot?.plotID == row.record.id)
+    }
+
+    @Test("α/β is offered with device, dimensions and RT in its conditions; a dimension change outdates the offer")
+    func resultOffer() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        let plan = try #require(store.standardPlan)
+        #expect(plan.isReady && plan.device == "30deg", "\(plan.blockers)")
+        let segment = try #require(store.scalingResult?.segments.first)
+        let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
+        #expect(alpha.conditions["device"] == "30deg" && alpha.conditions["harmonic"] == "3ω")
+        #expect(alpha.conditions["geometry"]?.contains("26.0") == true && alpha.conditions["rt"]?.contains(f.rtHit.id) == true)
+        #expect(alpha.sourceSampleUID == f.e.s.uidA && alpha.sourceDatasetID != nil)
+        #expect(store.isCurrent(alpha))
+
+        store.setDeviceDimension(.lxx, to: 30)
+        try await settle(store)
+        #expect(!store.isCurrent(alpha))
+        let moved = try #require(store.scalingResult?.segments.first)
+        let again = try #require(store.resultCandidate(segment: moved, metric: .alpha))
+        #expect(again.value != alpha.value)
+    }
+
+    @Test("Two devices are fitted each with its own dimensions and its own RT choice")
+    func devicesAreIndependent() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
+        let hits = f.hits + (try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        ).filter { $0.id == other.identity.datasetID })
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, hits)
+        try await settle(store)
+        #expect(Set(store.standardDevices.compactMap { $0 }) == ["30deg", "60deg"])
+        store.selectScalingDevice("30deg")
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        #expect(store.standardPlan?.isReady == true)
+        store.selectScalingDevice("60deg")
+        try await settle(store)
+        let plan = try #require(store.standardPlan)
+        #expect(plan.device == "60deg" && !plan.isReady)       // no row for this device, no RT chosen for it
+        #expect(plan.blockers.contains { $0.contains("60deg") })
+        store.selectScalingDevice("30deg")                      // its own RT choice is remembered
+        try await settle(store)
+        #expect(store.standardPlan?.isReady == true && store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+    }
+}

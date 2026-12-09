@@ -71,17 +71,13 @@ extension ThreeOmegaWorkspaceStore {
         let capturedFieldSweepSeriesOrder = fieldSweepSeriesOrder
         let capturedRTResult = cachedRTResult
         let capturedNumericDisplay: [String: [String: String]] = cachedSampleNumericDisplay
-        let capturedHarmonic = analyzedHarmonic
-        let resolver = standardResolverFactory?(lastLibraryRootPath) ?? Self.libraryResolver(rootPath: lastLibraryRootPath)
+        let (capturedHarmonic, resolver) = standardIngestContext
 
         analysisTask = Task { [weak self] in
             guard let self else { return }
             let result = await Task.detached(priority: .userInitiated) { [selectedHits] in
                 let ingestUseCase = IngestThreeOmegaSelectionsUseCase()
-                return ingestUseCase.execute(
-                    hits: selectedHits, rtAnalysisResult: capturedRTResult, numericDisplayBySample: capturedNumericDisplay,
-                    harmonic: capturedHarmonic, resolveStandard: resolver
-                )
+                return ingestUseCase.execute(hits: selectedHits, rtAnalysisResult: capturedRTResult, numericDisplayBySample: capturedNumericDisplay, harmonic: capturedHarmonic, resolveStandard: resolver)
             }.value
 
             guard !Task.isCancelled else { return }
@@ -138,11 +134,7 @@ extension ThreeOmegaWorkspaceStore {
                 self._snapshotAndCacheManifestPayloads(from: selectedHits)
                 self.commitRunTrace()
                 self.refreshTransportDerivedPlots(reason: "analysis completed")
-                self.candidateEpoch &+= 1
-                if let wanted = self.scalingDeviceKey, !ThreeOmegaStandardScalingPlan.devices(of: result.fieldSweeps).contains(where: { $0 == wanted }) {
-                    self.scalingDeviceKey = nil
-                }
-                self.prepareStandardInputs()
+                self.finishStandardAnalysis(result)
                 self.isAnalyzing = false
                 self.refreshRelatedCharts()
                 self.refreshScalingTargetOptions()
@@ -151,15 +143,6 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-
-    nonisolated static func libraryResolver(rootPath: String) -> IngestThreeOmegaSelectionsUseCase.StandardResolver {
-        { ref in
-            guard case let .datasetV2(datasetID, _, sampleUID, _, _) = ref, !rootPath.isEmpty else { throw LibraryAssetError.v2Required }
-            return try LibraryAssetService(libraryStore: LibraryStore()).resolveMeasurementInput(
-                datasetID: datasetID, expectedSampleUID: sampleUID, rootURL: URL(fileURLWithPath: rootPath, isDirectory: true)
-            )
-        }
-    }
 
     private func _clearPlots() {
         // Not tabs.clearOutputs(): that also wipes the source-identity tracker

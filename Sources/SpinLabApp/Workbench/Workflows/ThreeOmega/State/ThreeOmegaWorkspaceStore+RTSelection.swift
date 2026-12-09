@@ -9,30 +9,14 @@ extension ThreeOmegaWorkspaceStore {
         persistRTQuery()
     }
 
-
     func persistRTQuery() {
         UserDefaults.standard.set(rtQuery, forKey: Self.rtQueryDefaultsKey)
     }
 
-
     func selectRTHit(_ hit: WorkflowMeasurementSearchHit) {
-        // One RT curve is used. A file with several confirmed channels is never read "first channel wins".
-        if hit.inputRef != nil, hit.channels.count > 1 {
-            rtSearchResults = []
-            showRTPopover = false
-            pendingSaveQuestion = ThreeOmegaSaveQuestion(
-                title: "Which channel of this RT file?",
-                message: "The file has \(hit.channels.count) channels; Rxx(T) is read from one of them.",
-                choices: hit.channels.map { channel in
-                    ThreeOmegaSaveQuestion.Choice(title: channel) { [weak self] in
-                        var chosen = hit
-                        chosen.channels = [channel]
-                        self?.selectRTHit(chosen)
-                    }
-                })
-            return
-        }
+        if askRTChannelIfNeeded(hit) { return }
         selectedRTHit = hit
+        standardRun.rememberRT(hit, device: standardPlan?.device)
         rtSearchResults = []
         showRTPopover = false
         launchRTAnalysis(for: hit)
@@ -44,13 +28,11 @@ extension ThreeOmegaWorkspaceStore {
         cachedRTResult = nil
         let useCase = AnalyzeRTWorkflowUseCase()
         let capturedWorkflowID = workflowID
-        let resolver = standardResolverFactory?(lastLibraryRootPath) ?? Self.libraryResolver(rootPath: lastLibraryRootPath)
+        let resolver = standardResolver
         Task { [weak self] in
             guard let self else { return }
             let result = await Task.detached(priority: .userInitiated) {
-                guard hit.inputRef != nil else { return useCase.execute(hit: hit, workflowID: capturedWorkflowID) }
-                // Exactly one channel reaches here (see `selectRTHit`); nothing else is substituted.
-                return useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, resolve: resolver)[0]
+                hit.inputRef == nil ? useCase.execute(hit: hit, workflowID: capturedWorkflowID) : useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, resolve: resolver)[0]
             }.value
             await MainActor.run {
                 self.cachedRTResult = result
@@ -69,7 +51,6 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-
     func clearRTSelection() {
         selectedRTHit = nil
         cachedRTResult = nil
@@ -80,19 +61,16 @@ extension ThreeOmegaWorkspaceStore {
         _rerenderRTCurveTab()
     }
 
-
     /// Applies a pre-built hit from background restoration. Called by WorkbenchFeatureStore.
     func applyRestoredRTHit(_ hit: WorkflowMeasurementSearchHit) {
         selectRTHit(hit)
         pendingRTSidecarPath = nil
     }
 
-
     /// Clears pending restore (called when restore fails).
     func clearPendingRTRestore() {
         pendingRTSidecarPath = nil
     }
-
 
     /// Parses a sidecar file and rebuilds a lightweight hit. Runs off MainActor.
     nonisolated static func rebuildRTHit(

@@ -69,7 +69,7 @@ extension ThreeOmegaWorkspaceStore {
         var seen = Set<String>()
         for sweep in ingestionResult?.fieldSweeps ?? [] {
             guard let input = sweep.standardInput, let device = input.device, seen.insert(input.sampleUID + device).inserted else { continue }
-            let table = standardGeometryBySample[input.sampleUID] ?? nil
+            let table = standardRun.geometryBySample[input.sampleUID] ?? nil
             declared[SampleDeviceGeometry.declarationKey(sampleUID: input.sampleUID, device: device)] = SampleDeviceGeometry.declaration(table, device: device)
         }
         if let rt = cachedRTResult?.standardInput { declared["rt"] = "\(rt.datasetID):\(rt.channelID)" }
@@ -80,7 +80,7 @@ extension ThreeOmegaWorkspaceStore {
     func prepareToOpenFormalPlot(manifest: XYCurvesPlotCodec.Manifest, target: FormalPlotReplaceTarget, libraryRootPath: String) {
         lastLibraryRootPath = libraryRootPath
         minGapFraction = manifest.science.minGapFraction
-        if let n = manifest.science.declaredInputs?["harmonic"].flatMap(Int.init), n >= 2 { analyzedHarmonic = n }
+        if let n = manifest.science.declaredInputs?["harmonic"].flatMap(Int.init), n >= 2 { standardRun.harmonic = n }
         tabs.showPlotGrid = manifest.showPlotGrid
         tabs.legendAnchor = manifest.legendAnchor
         tabs.chartStyleOverrides = manifest.chartStyleOverrides
@@ -88,10 +88,10 @@ extension ThreeOmegaWorkspaceStore {
         tabs.activeTab = tab
         tabs.restoreStates([tab.stableKey: manifest.display]) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
         if let rt = manifest.science.declaredInputs?["rt"]?.split(separator: ":", maxSplits: 1).map(String.init), rt.count == 2 {
-            restoredRTBinding = (rt[0], rt[1])
+            standardRun.restoredRTBinding = (rt[0], rt[1])
         }
         selectedRTHit = nil; cachedRTResult = nil
-        openedFormalPlotTarget = target
+        standardRun.openedFormalPlotTarget = target
     }
 }
 
@@ -116,4 +116,10 @@ extension ThreeOmegaWorkspaceStore: XYCurvesFormalPlotHost {
             fieldUnit: nil, minGapFraction: minGapFraction, declaredInputs: declaredFormalInputs
         )
     }
+}
+
+extension ThreeOmegaWorkspaceStore {
+    var openedFormalPlotTarget: FormalPlotReplaceTarget? { get { standardRun.openedFormalPlotTarget } set { standardRun.openedFormalPlotTarget = newValue } }
+    var isSavingFormalPlot: Bool { get { standardRun.isSavingFormalPlot } set { standardRun.isSavingFormalPlot = newValue } }
+    var pendingFormalPlotSave: (fingerprint: String, operationID: String)? { get { standardRun.pendingFormalPlotSave } set { standardRun.pendingFormalPlotSave = newValue } }
 }

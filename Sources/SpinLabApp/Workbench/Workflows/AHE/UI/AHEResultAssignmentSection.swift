@@ -36,7 +36,6 @@ struct AHEResultAssignmentSection: View {
                 .sheet(item: $presented) { item in
                     SampleResultAssignmentSheet(
                         store: store,
-                        sampleKey: item.sampleKey,
                         sampleTitle: item.sampleKey,
                         metricName: item.metric.displayName,
                         candidates: item.candidates,
