@@ -109,6 +109,8 @@ P2a 分为两个独立实施交付：#260（首次标准化、语义存储/读�
 
 ### 2.3 Dataset 持久化契约（`measurement_table_v1` `codecVersion = 2`）
 
+> 长期规范已移到 [specs/07_MEASUREMENT_TABLE_FORMAT.md](../../../../specs/07_MEASUREMENT_TABLE_FORMAT.md)，以它为准；本节保留设计推导。
+
 - 保持 `MeasurementTableCodec.format == "measurement_table_v1"`（`reviseDataset` 与 `PlotFormatRegistry` 均绑定该格式名）。
 - **原始数据接口与标准科研数据接口严格隔离（防止单位混淆与 10000× 二次换算）**：
   - `LoadedMeasurement` / `MeasurementColumn`（`raw` 数值 + `sourceUnit`）是**纯原始未映射接口**，仅用于 Parser 输出及 `codecVersion = 1` 旧表格（如 P3 迁入前的 AHE V2）。

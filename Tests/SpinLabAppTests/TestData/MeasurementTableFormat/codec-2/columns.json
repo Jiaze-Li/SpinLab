@@ -1,0 +1,395 @@
+{
+  "codecVersion" : 2,
+  "columns" : [
+    {
+      "physicalQuantityID" : "field",
+      "rawLabel" : "Field",
+      "semantics" : {
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "unspecified"
+        },
+        "quantity" : "field",
+        "role" : "sweepAxis",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 0,
+      "sourceUnit" : {
+        "kind" : "magneticField",
+        "value" : "oersted"
+      },
+      "stableSourceKey" : "col0",
+      "unit" : {
+        "kind" : "magneticField",
+        "value" : "tesla"
+      }
+    },
+    {
+      "physicalQuantityID" : "temperature",
+      "rawLabel" : "target_temperature_k",
+      "semantics" : {
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "unspecified"
+        },
+        "quantity" : "temperature",
+        "valueOrigin" : "setpoint"
+      },
+      "sourceColumnIndex" : 1,
+      "sourceUnit" : {
+        "kind" : "temperature",
+        "value" : "kelvin"
+      },
+      "stableSourceKey" : "col1",
+      "unit" : {
+        "kind" : "temperature",
+        "value" : "kelvin"
+      }
+    },
+    {
+      "physicalQuantityID" : "deviceAngle",
+      "rawLabel" : "angle_column",
+      "semantics" : {
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "unspecified"
+        },
+        "quantity" : "deviceAngle",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 2,
+      "sourceUnit" : {
+        "kind" : "angle",
+        "value" : "degree"
+      },
+      "stableSourceKey" : "col2",
+      "unit" : {
+        "kind" : "angle",
+        "value" : "degree"
+      }
+    },
+    {
+      "physicalQuantityID" : "frequency",
+      "rawLabel" : "f_ref",
+      "semantics" : {
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "unspecified"
+        },
+        "quantity" : "frequency",
+        "role" : "frequency",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 3,
+      "sourceUnit" : {
+        "kind" : "frequency",
+        "value" : "hertz"
+      },
+      "stableSourceKey" : "col3",
+      "unit" : {
+        "kind" : "frequency",
+        "value" : "hertz"
+      }
+    },
+    {
+      "physicalQuantityID" : "current",
+      "rawLabel" : "6221_current_rms_ma",
+      "semantics" : {
+        "amplitudeBasis" : "rms",
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "order",
+          "order" : 1
+        },
+        "quantity" : "current",
+        "role" : "excitation",
+        "valueOrigin" : "setpoint"
+      },
+      "sourceColumnIndex" : 4,
+      "sourceUnit" : {
+        "kind" : "current",
+        "value" : "milliampere"
+      },
+      "stableSourceKey" : "col4",
+      "unit" : {
+        "kind" : "current",
+        "value" : "milliampere"
+      }
+    },
+    {
+      "instrumentChannelLabel" : "Bridge 1",
+      "physicalQuantityID" : "rxx",
+      "rawLabel" : "Bridge 1 Resistance (Ohms)",
+      "semantics" : {
+        "channelSlot" : "ch1",
+        "harmonic" : {
+          "kind" : "dc"
+        },
+        "quantity" : "rxx",
+        "role" : "longitudinal",
+        "valueOrigin" : "instrumentComputed"
+      },
+      "sourceColumnIndex" : 5,
+      "sourceUnit" : {
+        "kind" : "resistance",
+        "value" : "ohm"
+      },
+      "stableSourceKey" : "col5",
+      "unit" : {
+        "kind" : "resistance",
+        "value" : "ohm"
+      }
+    },
+    {
+      "physicalQuantityID" : "rxy",
+      "rawLabel" : "1st R_H",
+      "semantics" : {
+        "channelSlot" : "ch1",
+        "component" : "x",
+        "harmonic" : {
+          "kind" : "order",
+          "order" : 1
+        },
+        "quantity" : "rxy",
+        "role" : "transverse",
+        "valueOrigin" : "instrumentComputed"
+      },
+      "sourceColumnIndex" : 6,
+      "sourceUnit" : {
+        "kind" : "resistance",
+        "value" : "kiloohm"
+      },
+      "stableSourceKey" : "col6",
+      "unit" : {
+        "kind" : "resistance",
+        "value" : "ohm"
+      }
+    },
+    {
+      "physicalQuantityID" : "voltage",
+      "rawLabel" : "sr830_10_y_v",
+      "semantics" : {
+        "amplitudeBasis" : "peak",
+        "channelSlot" : "file",
+        "component" : "y",
+        "harmonic" : {
+          "kind" : "order",
+          "order" : 3
+        },
+        "quantity" : "voltage",
+        "role" : "transverse",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 7,
+      "sourceUnit" : {
+        "kind" : "voltage",
+        "value" : "millivolt"
+      },
+      "stableSourceKey" : "col7",
+      "unit" : {
+        "kind" : "voltage",
+        "value" : "volt"
+      }
+    },
+    {
+      "physicalQuantityID" : "voltage",
+      "rawLabel" : "sr830_9_r_v",
+      "semantics" : {
+        "amplitudeBasis" : "rms",
+        "channelSlot" : "file",
+        "component" : "r",
+        "harmonic" : {
+          "kind" : "order",
+          "order" : 2
+        },
+        "quantity" : "voltage",
+        "role" : "transverse",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 8,
+      "sourceUnit" : {
+        "kind" : "voltage",
+        "value" : "microvolt"
+      },
+      "stableSourceKey" : "col8",
+      "unit" : {
+        "kind" : "voltage",
+        "value" : "volt"
+      }
+    },
+    {
+      "physicalQuantityID" : "voltage",
+      "rawLabel" : "sr830_10_theta_deg",
+      "semantics" : {
+        "channelSlot" : "file",
+        "component" : "theta",
+        "harmonic" : {
+          "kind" : "order",
+          "order" : 3
+        },
+        "quantity" : "voltage",
+        "role" : "transverse",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 9,
+      "sourceUnit" : {
+        "kind" : "angle",
+        "value" : "radian"
+      },
+      "stableSourceKey" : "col9",
+      "unit" : {
+        "kind" : "angle",
+        "value" : "degree"
+      }
+    },
+    {
+      "physicalQuantityID" : "voltage",
+      "rawLabel" : "Ref V",
+      "semantics" : {
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "unknown"
+        },
+        "quantity" : "voltage",
+        "role" : "reference",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 10,
+      "sourceUnit" : {
+        "kind" : "voltage",
+        "value" : "nanovolt"
+      },
+      "stableSourceKey" : "col10",
+      "unit" : {
+        "kind" : "voltage",
+        "value" : "volt"
+      }
+    },
+    {
+      "physicalQuantityID" : "current",
+      "rawLabel" : "I dc",
+      "semantics" : {
+        "amplitudeBasis" : "dc",
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "dc"
+        },
+        "quantity" : "current",
+        "role" : "longitudinal",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 11,
+      "stableSourceKey" : "col11",
+      "unit" : {
+        "kind" : "current",
+        "value" : "milliampere"
+      }
+    },
+    {
+      "physicalQuantityID" : "temperature",
+      "rawLabel" : "temperature_k",
+      "semantics" : {
+        "channelSlot" : "file",
+        "harmonic" : {
+          "kind" : "unspecified"
+        },
+        "quantity" : "temperature",
+        "role" : "auxiliary",
+        "valueOrigin" : "measured"
+      },
+      "sourceColumnIndex" : 12,
+      "sourceUnit" : {
+        "kind" : "temperature",
+        "value" : "celsius"
+      },
+      "stableSourceKey" : "col12",
+      "unit" : {
+        "kind" : "temperature",
+        "value" : "kelvin"
+      }
+    },
+    {
+      "rawLabel" : "sr830_8_lias",
+      "sourceColumnIndex" : 13,
+      "sourceUnit" : {
+        "kind" : "raw",
+        "value" : "flag"
+      },
+      "stableSourceKey" : "col13",
+      "unit" : {
+        "kind" : "raw",
+        "value" : "flag"
+      }
+    },
+    {
+      "sourceColumnIndex" : 14,
+      "sourceUnit" : {
+        "kind" : "undeclared"
+      },
+      "stableSourceKey" : "col14",
+      "unit" : {
+        "kind" : "undeclared"
+      }
+    }
+  ],
+  "diagnostics" : [
+    {
+      "code" : "mapping.missingValuesKept",
+      "columnKey" : "col12",
+      "message" : "'temperature' on file: 1 row(s) without a value are kept in place."
+    }
+  ],
+  "effectiveContextSnapshot" : {
+    "conditions" : {
+      "current" : {
+        "origin" : "manual",
+        "value" : "0.1mA"
+      },
+      "device" : {
+        "origin" : "fallback",
+        "value" : "30deg"
+      },
+      "field" : {
+        "origin" : "unknown",
+        "value" : ""
+      },
+      "temperature" : {
+        "origin" : "rule",
+        "value" : "50K"
+      }
+    },
+    "deviceScope" : "channelScoped",
+    "effectiveChannels" : [
+      {
+        "id" : "ch1",
+        "role" : "Rxx"
+      },
+      {
+        "id" : "file"
+      }
+    ],
+    "workflowID" : "3w"
+  },
+  "loaderFormat" : "delimitedText",
+  "mappingProvenance" : {
+    "appliedAt" : "2026-12-09T00:00:00Z",
+    "contextDigest" : "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "profileContentHash" : "abababababababababababababababababababababababababababababababab",
+    "profileID" : "frozen_profile",
+    "profileSnapshotJSON" : "{\"id\":\"frozen_profile\",\"version\":3}",
+    "profileVersion" : 3
+  },
+  "rawMetadata" : {
+    "declaredColumnNames" : [
+      "Field",
+      "target_temperature_k"
+    ],
+    "detectedDataColumnCount" : 15,
+    "extra" : {
+
+    },
+    "firstColumnHeaderName" : "Field",
+    "hasTableauMarker" : true
+  },
+  "rowCount" : 10
+}

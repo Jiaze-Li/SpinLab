@@ -157,3 +157,26 @@ jobs:
             skip="$skip|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests"
           fi
           swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests" --skip "$skip"
+
+      # The standard table format measurement_table_v1 is frozen (specs/07_MEASUREMENT_TABLE_FORMAT.md):
+      # a fixed sample of every codec version must encode exactly as recorded in
+      # Tests/SpinLabAppTests/TestData/MeasurementTableFormat, and every record must still decode.
+      - name: Standard table format is frozen
+        if: steps.changes.outputs.needs_build == 'true'
+        run: swift test --filter MeasurementTableFormatFreezeTests
+
+      # The records themselves are never rewritten: compared with the parent commit (the base of a
+      # pull request merge commit; for a push, the commit before the push), recorded codec files may only be added and the vocabulary only grows.
+      - name: Table format records are never rewritten
+        run: |
+          base=HEAD^1
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            base="${{ github.event.pull_request.base.sha }}"
+          fi
+          before="${{ github.event.before }}"
+          if [[ "${{ github.event_name }}" == "push" && -n "$before" && "$before" != "0000000000000000000000000000000000000000" ]]; then
+            git fetch --no-tags --depth=1 origin "$before"
+            base="$before"
+          fi
+          python3 -I scripts/check_table_format_record.py --base "$base" --head HEAD
