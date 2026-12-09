@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T15:32:37.989Z",
+  "updatedAt": "2026-12-09T15:35:23.583Z",
   "task": {
     "id": "design/322-wp0-wp8-backup-migration",
     "branch": "design/322-wp0-wp8-backup-migration",
@@ -8,12 +8,16 @@
     "task": "Development branch: design/322-wp0-wp8-backup-migration",
     "started": "2026-12-09T23:29:37+08:00",
     "status": "In progress",
-    "current": "Name migration reports by migration ID and state the restore switch rules",
+    "current": "Reset the Workbench root cache when switching to a restored Library",
     "next": "",
     "history": [
       {
         "at": "2026-12-09T23:32:06+08:00",
         "text": "Design a consistent V2 backup and a fail-closed migration contract for WP0 and WP8"
+      },
+      {
+        "at": "2026-12-09T23:34:59+08:00",
+        "text": "Name migration reports by migration ID and state the restore switch rules"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "design/322-wp0-wp8-backup-migration",
         "timestamp": "2026-12-09T23:32:06+08:00",
         "message": "Name migration reports by migration ID and state the restore switch rules"
+      },
+      {
+        "sha": "ca62d95705ace433519746be95ccb634128b5841",
+        "branch": "design/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-09T23:34:59+08:00",
+        "message": "Reset the Workbench root cache when switching to a restored Library"
       }
     ],
     "pr": {
