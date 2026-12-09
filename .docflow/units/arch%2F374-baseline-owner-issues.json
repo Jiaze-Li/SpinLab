@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:04:05.980Z",
+  "updatedAt": "2026-12-09T08:12:33.770Z",
   "task": {
     "id": "arch/374-baseline-owner-issues",
     "branch": "arch/374-baseline-owner-issues",
@@ -8,15 +8,36 @@
     "task": "Development branch: arch/374-baseline-owner-issues",
     "started": "2026-12-09T16:03:25+08:00",
     "status": "In progress",
-    "current": "Require every only-shrinks baseline to name an open owner issue",
+    "current": "Register the Library failures baseline under owner issue #375",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-09T16:11:33+08:00",
+        "text": "Require every only-shrinks baseline to name an open owner issue"
+      },
+      {
+        "at": "2026-12-09T16:12:07+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into arch/374-baseline-owner-issues"
+      }
+    ],
     "commits": [
       {
         "sha": "f38ff060909f960807c250962ed56a55d813e4c5",
         "branch": "arch/374-baseline-owner-issues",
         "timestamp": "2026-12-09T16:03:25+08:00",
         "message": "Require every only-shrinks baseline to name an open owner issue"
+      },
+      {
+        "sha": "a2a40496c9a694cbb480bf5403fc6a8961771db3",
+        "branch": "arch/374-baseline-owner-issues",
+        "timestamp": "2026-12-09T16:11:33+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into arch/374-baseline-owner-issues"
+      },
+      {
+        "sha": "f184c497b7fc9b6fd7e03461aef0f5787249a074",
+        "branch": "arch/374-baseline-owner-issues",
+        "timestamp": "2026-12-09T16:12:07+08:00",
+        "message": "Register the Library failures baseline under owner issue #375"
       }
     ],
     "pr": {
