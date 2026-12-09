@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T13:05:01.178Z",
+  "task": {
+    "id": "feat/322-p5a-3omega",
+    "branch": "feat/322-p5a-3omega",
+    "title": "feat/322-p5a-3omega",
+    "task": "Development branch: feat/322-p5a-3omega",
+    "started": "2026-12-09T19:55:49+08:00",
+    "status": "In progress",
+    "current": "Add the data side of 3ω to the standard Library (CSV slicing, profiles, devices)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-09T21:00:43+08:00",
+        "text": "Read comma-separated measurement files into the standard table pipeline"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "8756af1082f72eaf1b11f655da10dc5a3341875c",
+        "branch": "feat/322-p5a-3omega",
+        "timestamp": "2026-12-09T19:55:49+08:00",
+        "message": "Read comma-separated measurement files into the standard table pipeline"
+      },
+      {
+        "sha": "5ba38466fb5d75de15d4110813d9af06c5491237",
+        "branch": "feat/322-p5a-3omega",
+        "timestamp": "2026-12-09T21:00:43+08:00",
+        "message": "Add the data side of 3ω to the standard Library (CSV slicing, profiles, devices)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
