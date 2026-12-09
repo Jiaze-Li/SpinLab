@@ -34,8 +34,10 @@ branch; no entry may be new or higher than there. Entries are keyed by the compi
 name (USR), so moving a file does not change them (a private declaration's key names its file
 instead of the machine-specific hash, so renaming that file does).
 
-Results can differ between Xcode versions. CI (Controls Contract Guard, latest stable Xcode) is
-authoritative; if a local run disagrees, go by the CI message.
+Results can differ between Xcode versions. CI (Controls Contract Guard, Xcode pinned in
+.github/workflows/controls-contract-guard.yml) is authoritative; if a local run with another Xcode
+disagrees, go by the CI message. Upgrading that Xcode is a pull request of its own that also
+brings this check's baseline in line with the new version.
 
 Without ``--results`` the script builds the product targets with an index store
 (``swift build --build-system native``; the default build system writes no index store) into

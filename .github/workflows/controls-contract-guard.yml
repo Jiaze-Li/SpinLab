@@ -54,11 +54,19 @@ jobs:
           echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
           echo "needs_build=$needs_build"
 
+      # Xcode is pinned, not latest-stable: the unused-code scan below (rule 6a) gives slightly
+      # different results on different Xcode versions, and its baseline
+      # (scripts/unused_code_baseline.json) records what this version reports. Upgrade Xcode only
+      # in a pull request of its own that changes this version and, in the same pull request,
+      # updates the unused-code list for it: delete the code the new version newly reports, and
+      # run `python3 scripts/check_unused_code.py --update-baseline` for what it no longer reports
+      # (the baseline only shrinks, so new findings cannot be recorded instead). If the runner
+      # image drops this version, this step fails: that is the signal to open the upgrade PR.
       - name: Select Xcode
         if: steps.changes.outputs.needs_build == 'true'
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '26.6'
 
       - name: Record toolchain version for the cache key
         if: steps.changes.outputs.needs_build == 'true'
