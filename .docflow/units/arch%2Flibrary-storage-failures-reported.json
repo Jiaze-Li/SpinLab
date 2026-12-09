@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T07:56:49.733Z",
+  "task": {
+    "id": "arch/library-storage-failures-reported",
+    "branch": "arch/library-storage-failures-reported",
+    "title": "arch/library-storage-failures-reported",
+    "task": "Development branch: arch/library-storage-failures-reported",
+    "started": "2026-12-09T15:56:17+08:00",
+    "status": "In progress",
+    "current": "Library read and write failures must be reported (area rule L1)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c02c080e0851139cbdf4f63bacb8b4b7e10696ca",
+        "branch": "arch/library-storage-failures-reported",
+        "timestamp": "2026-12-09T15:56:17+08:00",
+        "message": "Library read and write failures must be reported (area rule L1)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
