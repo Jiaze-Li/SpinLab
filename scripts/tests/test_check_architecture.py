@@ -268,8 +268,9 @@ class InAreaLayerTests(GuardTests):
 
     def test_skipped_layer_fails_and_names_the_entry_point(self):
         self.screen("struct Screen { let d: Disk }\n")
-        self.assert_fails("in Library, UI uses Disk from Storage, skipping State / Logic. Disk is a class, actor "
-                          "or protocol, so it is not passed up as data: call it through a State / Logic entry point")
+        self.assert_fails("in Library, UI uses Disk from Storage, skipping State / Logic. Disk does work (a "
+                          "class, actor or protocol, or a struct or enum named like a service), so it is not passed up "
+                          "as data: call it through a State / Logic entry point")
 
     def test_lower_structs_and_enums_may_be_passed_up_but_behaviour_may_not(self):
         self.screen("struct Screen { let r: Record; let f: Format }\n")
@@ -280,6 +281,20 @@ class InAreaLayerTests(GuardTests):
                 self.screen("struct Screen { let d: Disk }\n")
                 self.assert_fails("in Library, UI uses Disk from Storage, skipping State / Logic")
         self.write(f"{APP}/Library/Storage/Disk.swift", "typealias Disk = Record\nstruct Record {}\nenum Format {}\n")
+        self.assert_passes()
+
+    def test_structs_and_enums_named_like_a_service_do_work(self):
+        for decl, name in (("struct DiskStore {}\n", "DiskStore"), ("enum VaultParser {}\n", "VaultParser"),
+                           ("struct PathResolver {}\n", "PathResolver"), ("enum CSVExporter {}\n", "CSVExporter"),
+                           ("struct FileStore {}\ntypealias Files = FileStore\n", "Files"),
+                           ("struct Blob {}\ntypealias BlobReader = Blob\n", "BlobReader")):
+            with self.subTest(name=name):
+                self.write(f"{APP}/Library/Storage/Extra.swift", decl)
+                self.screen(f"struct Screen {{ let x: {name} }}\n")
+                self.assert_fails(f"in Library, UI uses {name} from Storage, skipping State / Logic. {name} does work")
+        # The suffix must end the name: a value type that only contains the word is still data.
+        self.write(f"{APP}/Library/Storage/Extra.swift", "struct StoreRecord {}\nenum ServiceKind {}\n")
+        self.screen("struct Screen { let a: StoreRecord; let b: ServiceKind }\n")
         self.assert_passes()
 
     def test_a_higher_struct_or_enum_is_still_a_reverse_use(self):

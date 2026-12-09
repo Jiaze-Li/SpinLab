@@ -27,7 +27,7 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 | 1c | Enforced | `scripts/check_sample_edit_entry.py` (sample metadata is written only through LibrarySampleEditService; the creation entry and the Registry path are the named exceptions; the baseline only shrinks) |
 | 2 | Checkup | The checkup looks for facts stored in more than one place |
 | 3a | Enforced | `scripts/check_architecture.py` (dependencies between areas point downwards; the reverse-dependency baseline only shrinks) |
-| 3b | Enforced | `scripts/check_architecture.py` (inside an area, UI → State → Logic → Storage with no reversed layer and no skipped layer for classes, actors and protocols; every folder declares its layer; the in-area baseline only shrinks) |
+| 3b | Enforced | `scripts/check_architecture.py` (inside an area, UI → State → Logic → Storage with no reversed layer and no skipped layer for types that do work (classes, actors, protocols, and structs or enums named …Service, …Store, …Loader and the like); every folder declares its layer; the in-area baseline only shrinks) |
 | 3c | Enforced | `scripts/check_file_size.py` (Swift files and types — main file plus Type+Xxx extension files — over 800 lines may only shrink; the baseline only shrinks) |
 | 3d | Planned #341 | Done when a new area or workflow must be its own SwiftPM module, checked by the Architecture check (starts once #324 closes) |
 | 4a | Enforced | `scripts/check_ui_rules.sh` (spacing tokens, text roles, sheet sizing; the baseline only shrinks) |

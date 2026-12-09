@@ -4,7 +4,8 @@
 Checks the tree: file placement, workflow-named files, duplicate file names per target, unique
 top-level type names, reverse dependencies between areas (ratcheted by scripts/architecture_baseline.json),
 skipped or reversed layers inside an area (UI -> State -> Logic -> Storage; skipping a layer counts
-only for its classes, actors and protocols, since its structs and enums may be passed up; ratcheted by
+only for types that do work, i.e. classes, actors, protocols and structs or enums named like a service
+(...Service, ...Store, ...Loader, see BEHAVIOUR_SUFFIXES); other structs and enums may be passed up; ratcheted by
 scripts/architecture_layer_baseline.json), the governance deadline, and that the check itself still
 sees what it is meant to see.
 With --base-ref it also refuses rule or baseline loosening compared with that ref. CI runs the
@@ -34,9 +35,12 @@ WATCHED = (RULES, BASELINE, LAYER_BASELINE, "scripts/check_architecture.py", ".g
            "Package.swift")
 VERB = r"(?:Ingest|Build|Analyze|Extract|Save|Load)?"
 IDENT = re.compile(r"(?<![\w$#])`?([A-Za-z_]\w*)`?")
-# A skipped layer counts only for these kinds: they carry behaviour (services, stores, entry points).
-# A struct or enum of a lower layer is data and may be passed up through the layers.
+# A skipped layer counts only for types that do work: classes, actors and protocols, and structs or
+# enums whose name says they are a service, store or entry point. Other structs and enums of a lower
+# layer are data and may be passed up through the layers.
 BEHAVIOUR_KINDS = {"class", "actor", "protocol"}
+BEHAVIOUR_SUFFIXES = ("Service", "Store", "Resolver", "Loader", "Parser", "Coordinator", "Manager", "Scanner",
+                      "Writer", "Reader", "Importer", "Exporter")
 ALIAS = re.compile(r"\s*=\s*`?([A-Za-z_]\w*)`?")
 DECL = re.compile(r"(?<![\w.])(class|struct|enum|protocol|actor|typealias)\s+`?([A-Za-z_]\w*)`?")
 
@@ -312,18 +316,20 @@ def dependencies(rules, root, classified, errors):
                 if target["rank"] >= layer["rank"]:
                     found.setdefault((layer["name"], target["name"], name), []).append(path)
             elif sub and in_area_violation(rules, layer, sub, sources[declared[name][0]][3],
-                                           kind_of(kinds, name)):
+                                           does_work(kinds, name)):
                 inside.setdefault((layer["name"], sub, sources[declared[name][0]][3], name), []).append(path)
     return found, inside
 
 
-def kind_of(kinds, name, seen=()):
-    """The declaration kind of a type, following top-level typealiases to the aliased type."""
-    kind = kinds.get(name)
-    if isinstance(kind, tuple):
-        target = kind[1]
-        return kind_of(kinds, target, (*seen, name)) if target in kinds and target not in seen else "typealias"
-    return kind
+def does_work(kinds, name):
+    """True for a class, actor or protocol, or a struct or enum named like a service (BEHAVIOUR_SUFFIXES).
+
+    A top-level typealias is followed to the aliased type; either name may carry the suffix."""
+    names, kind = [name], kinds.get(name)
+    while isinstance(kind, tuple) and kind[1] in kinds and kind[1] not in names:
+        names.append(kind[1])
+        kind = kinds[kind[1]]
+    return kind in BEHAVIOUR_KINDS or any(n.endswith(BEHAVIOUR_SUFFIXES) for n in names)
 
 
 def area_order(rules, layer):
@@ -332,11 +338,11 @@ def area_order(rules, layer):
     return [name for name in rules.get("in_area_layers", []) if name in present]
 
 
-def in_area_violation(rules, layer, source, target, kind):
-    """'reverse', 'skip' or None for a use of a `target`-layer type of `kind` from a `source`-layer file.
+def in_area_violation(rules, layer, source, target, works):
+    """'reverse', 'skip' or None for a use of a `target`-layer type from a `source`-layer file.
 
-    Any use of a higher layer is a reverse dependency. Skipping a lower layer counts only for a class,
-    actor or protocol: a struct or enum is data and may be passed up through the layers."""
+    Any use of a higher layer is a reverse dependency. Skipping a lower layer counts only for a type that
+    does work (`works`, see does_work); other structs and enums are data and may be passed up."""
     if not target or target == source or target == SHARED:
         return None
     if source == SHARED:
@@ -345,7 +351,7 @@ def in_area_violation(rules, layer, source, target, kind):
     i, j = order.index(source), order.index(target)
     if j < i:
         return "reverse"
-    return "skip" if j > i + 1 and kind in BEHAVIOUR_KINDS else None
+    return "skip" if j > i + 1 and works else None
 
 
 def load_baseline(data):
@@ -501,8 +507,8 @@ def in_area_message(rules, key, users):
     order = area_order(rules, layer)
     if order.index(target) > order.index(source):
         middle = " / ".join(order[order.index(source) + 1:order.index(target)])
-        return (f"{head}, skipping {middle}{more}. {name} is a class, actor or protocol, so it is not passed up "
-                f"as data: call it through a {middle} entry point instead, or move the using code to the layer "
+        return (f"{head}, skipping {middle}{more}. {name} does work (a class, actor or protocol, or a struct "
+                f"or enum named like a service), so it is not passed up as data: call it through a {middle} entry point instead, or move the using code to the layer "
                 f"just above {target}.")
     return (f"{head}, a higher layer{more}. Move {name} down to {source} or below, move the using code up to "
             f"{target} or above, or invert it with a protocol declared in {source}.")
