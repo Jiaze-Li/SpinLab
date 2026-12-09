@@ -97,6 +97,13 @@ class BaselineTests(unittest.TestCase):
         code, out = GuardRun([moved], baseline, base=baseline).run()
         self.assertEqual(code, 0, out)
 
+    def test_private_declaration_key_does_not_depend_on_the_machine(self):
+        here = item("flag", kind="var.instance", location="Sources/App/View.swift:5:17",
+                    usr="s:3App4ViewV4flag33_8C5D12F1E4D550B479C24E88BE4B54FCLLSbvp")
+        there = dict(here, ids=["s:3App4ViewV4flag33_0123456789ABCDEF0123456789ABCDEFLLSbvp"])
+        self.assertEqual(key(here), key(there))
+        self.assertIn("flag<View.swift>LLSbvp", key(here))
+
     def test_deleted_code_requires_tightening(self):
         baseline = {key(OLD): 1, key(SETTER_ONLY): 1}
         run = GuardRun([OLD], baseline, base=baseline)

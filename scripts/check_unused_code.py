@@ -24,7 +24,11 @@ which only shrinks: no new declaration may appear, a count may not grow, and a s
 be tightened with ``--update-baseline`` (which writes a missing baseline from scratch, for
 the first run only). ``--base-baseline`` is the baseline on the target
 branch; no entry may be new or higher than there. Entries are keyed by the compiler's symbol
-name (USR), so moving a file does not change them.
+name (USR), so moving a file does not change them (a private declaration's key names its file
+instead of the machine-specific hash, so renaming that file does).
+
+Results can differ between Xcode versions. CI (Controls Contract Guard, latest stable Xcode) is
+authoritative; if a local run disagrees, go by the CI message.
 
 Without ``--results`` the script builds the product targets with an index store
 (``swift build --build-system native``; the default build system writes no index store) into
@@ -40,6 +44,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -69,6 +74,10 @@ PERIPHERY_OPTIONS = [
 ]
 
 SKIPPED_KINDS = {"var.parameter", "module"}
+
+# A private declaration's symbol name carries a discriminator hashed from the file's absolute
+# path (``33_<32 hex digits>LL``), so it differs between machines. It is replaced by the file name.
+_PRIVATE_DISCRIMINATOR = re.compile(r"\d+_[0-9A-F]{32}(?=LL)")
 
 KIND_NAMES = {
     "class": "class", "struct": "struct", "enum": "enum", "protocol": "protocol",
@@ -106,6 +115,8 @@ def findings_from(items: list[dict]) -> list[Finding]:
         usr = (item.get("ids") or [""])[0]
         if not usr:
             raise ValueError(f"periphery result without a symbol id: {item}")
+        file_name = location.split(":", 1)[0].rsplit("/", 1)[-1]
+        usr = _PRIVATE_DISCRIMINATOR.sub(f"<{file_name}>", usr)
         description = describe(item)
         found.append(Finding(f"{description} @ {usr}", location, description))
     return sorted(found, key=lambda f: (f.location, f.key))

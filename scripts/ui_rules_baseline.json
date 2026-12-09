@@ -101,41 +101,36 @@
   "Library/UI/WorkflowGallery/WorkflowGalleryThumbnailCard.swift": {
     "numeric-spacing": 14
   },
-  "Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift": {
-    "cjk-ui-literal": 1
+  "Rules/UI/Components/MatchRulesEditor.swift": {
+    "small-text": 3
   },
-  "Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": {
-    "cjk-ui-literal": 1
+  "Rules/UI/Components/RuleExpandableRow.swift": {
+    "small-text": 1
+  },
+  "Rules/UI/Components/SaveErrorsBadge.swift": {
+    "numeric-spacing": 2,
+    "small-text": 1
+  },
+  "Rules/UI/RulesSectionShell.swift": {
+    "small-text": 1
+  },
+  "Rules/UI/Sections/FilenameTokenizationSection.swift": {
+    "small-text": 5
+  },
+  "Rules/UI/Sections/ImportFiltersSection.swift": {
+    "small-text": 1
+  },
+  "Rules/UI/Sections/LibraryRegistrySection.swift": {
+    "small-text": 4
+  },
+  "Rules/UI/Sections/SampleIdentificationSection.swift": {
+    "small-text": 1
   },
   "Workbench/Shell/Logic/HeatmapTitleResolution.swift": {
     "cjk-ui-literal": 1
   },
-  "Workbench/Workflows/IV/State/IVWorkspaceStore.swift": {
-    "cjk-ui-literal": 2
-  },
-  "Workbench/Workflows/RT/State/RTWorkspaceStore.swift": {
-    "cjk-ui-literal": 2
-  },
   "Workbench/Shell/UI/SelectedHitsTray.swift": {
     "numeric-spacing": 13
-  },
-  "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift": {
-    "numeric-spacing": 7
-  },
-  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift": {
-    "cjk-ui-literal": 1
-  },
-  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift": {
-    "cjk-ui-literal": 1
-  },
-  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": {
-    "cjk-ui-literal": 1
-  },
-  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift": {
-    "cjk-ui-literal": 1
-  },
-  "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift": {
-    "numeric-spacing": 6
   },
   "Workbench/Shell/UI/WorkbenchPlotActionStrip.swift": {
     "numeric-spacing": 1
@@ -163,35 +158,37 @@
   "Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift": {
     "small-text": 2
   },
-  "Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift": {
+  "Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": {
+    "cjk-ui-literal": 1
+  },
+  "Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift": {
+    "cjk-ui-literal": 1
+  },
+  "Workbench/Workflows/IV/State/IVWorkspaceStore.swift": {
     "cjk-ui-literal": 2
   },
-  "Rules/UI/Components/MatchRulesEditor.swift": {
-    "small-text": 3
+  "Workbench/Workflows/RT/State/RTWorkspaceStore.swift": {
+    "cjk-ui-literal": 2
   },
-  "Rules/UI/Components/RegexField.swift": {
-    "small-text": 1
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift": {
+    "cjk-ui-literal": 1
   },
-  "Rules/UI/Components/RuleExpandableRow.swift": {
-    "small-text": 1
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift": {
+    "cjk-ui-literal": 1
   },
-  "Rules/UI/Components/SaveErrorsBadge.swift": {
-    "numeric-spacing": 2,
-    "small-text": 1
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": {
+    "cjk-ui-literal": 1
   },
-  "Rules/UI/RulesSectionShell.swift": {
-    "small-text": 1
+  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift": {
+    "cjk-ui-literal": 1
   },
-  "Rules/UI/Sections/FilenameTokenizationSection.swift": {
-    "small-text": 5
+  "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift": {
+    "numeric-spacing": 7
   },
-  "Rules/UI/Sections/ImportFiltersSection.swift": {
-    "small-text": 1
+  "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift": {
+    "numeric-spacing": 6
   },
-  "Rules/UI/Sections/LibraryRegistrySection.swift": {
-    "small-text": 4
-  },
-  "Rules/UI/Sections/SampleIdentificationSection.swift": {
-    "small-text": 1
+  "Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift": {
+    "cjk-ui-literal": 2
   }
 }
