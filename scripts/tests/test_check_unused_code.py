@@ -158,7 +158,19 @@ class BaselineTests(unittest.TestCase):
 
 
 class AllowlistTests(unittest.TestCase):
-    REASON = "a script reads it as text"
+    REASON = {"read_by": "scripts/reader.py", "reason": "a script reads it as text"}
+
+    def setUp(self):
+        self._orig_init = GuardRun.__init__
+
+        def init(run, *args, **kwargs):
+            self._orig_init(run, *args, **kwargs)
+            (run.dir / "scripts").mkdir(exist_ok=True)
+            (run.dir / "scripts" / "reader.py").write_text("names = ['newHelper']\n")
+        GuardRun.__init__ = init
+
+    def tearDown(self):
+        GuardRun.__init__ = self._orig_init
 
     def test_allowlisted_declaration_is_not_reported(self):
         allow = {key(NEW): self.REASON}
@@ -178,9 +190,15 @@ class AllowlistTests(unittest.TestCase):
         self.assertIn("remove it from scripts/unused_code_allowlist.json", out)
 
     def test_allowlist_entry_needs_a_reason(self):
-        code, out = GuardRun([NEW], {}, allowlist={key(NEW): " "}).run()
+        code, out = GuardRun([NEW], {}, allowlist={key(NEW): dict(self.REASON, reason=" ")}).run()
         self.assertEqual(code, 2)
         self.assertIn("reason", out)
+
+    def test_entry_fails_when_its_script_no_longer_mentions_the_declaration(self):
+        allow = {key(NEW): dict(self.REASON, read_by="scripts/other.py")}
+        code, out = GuardRun([NEW], {}, base={}, allowlist=allow, base_allowlist=allow).run()
+        self.assertEqual(code, 1)
+        self.assertIn("does not mention `newHelper`", out)
 
 
 class RepositoryBaselineTests(unittest.TestCase):

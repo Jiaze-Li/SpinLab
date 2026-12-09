@@ -20,9 +20,11 @@ declaration that only unused code uses is reported together with that code, so d
 together.
 
 A declaration that is used only from outside Swift (a script reading the source text, for
-example) is listed in scripts/unused_code_allowlist.json with the reason. That list only shrinks:
-``--base-allowlist`` is the list on the target branch, no entry may be new there, and an entry
-that no longer matches a finding must be removed.
+example) is listed in scripts/unused_code_allowlist.json with the script that reads it
+(``read_by``) and the reason; the check fails when that script no longer mentions the
+declaration. The list only shrinks: ``--base-allowlist`` is the list on the target branch, no
+entry may be new there, and an entry that no longer matches a finding must be removed. New code
+that a script needs is reached from Swift instead, so the list does not grow.
 
 Every current finding is recorded in scripts/unused_code_baseline.json (declaration -> count),
 which only shrinks: no new declaration may appear, a count may not grow, and a stale entry must
@@ -165,28 +167,42 @@ def check_not_raised(baseline: dict[str, int], base: dict[str, int]) -> list[str
     return problems
 
 
-def load_allowlist(path: Path) -> dict[str, str]:
+def load_allowlist(path: Path) -> dict[str, dict[str, str]]:
     data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not all(isinstance(v, str) and v.strip()
-                                             for v in data.values()):
-        raise ValueError(f"{path}: expected a JSON object of declaration -> reason (non-empty)")
+    ok = isinstance(data, dict) and all(
+        isinstance(v, dict) and set(v) == {"read_by", "reason"}
+        and all(isinstance(v[f], str) and v[f].strip() for f in v) for v in data.values())
+    if not ok:
+        raise ValueError(f"{path}: expected a JSON object of declaration -> "
+                         f"{{\"read_by\": script path, \"reason\": text}} (both non-empty)")
     return data
 
 
-def apply_allowlist(found: list[Finding], allowlist: dict[str, str],
-                    base: dict[str, str] | None) -> tuple[list[Finding], list[str]]:
-    """Drop allowlisted findings. Every entry must still match a finding, and against the target
-    branch the allowlist may not gain entries."""
+def declared_name(key: str) -> str:
+    """``method foo(_:) @ s:...`` -> ``foo``."""
+    return key.split(" @ ", 1)[0].rsplit(" ", 1)[-1].split("(", 1)[0]
+
+
+def apply_allowlist(found: list[Finding], allowlist: dict[str, dict[str, str]],
+                    base: dict[str, dict[str, str]] | None,
+                    root: Path) -> tuple[list[Finding], list[str]]:
+    """Drop allowlisted findings. Every entry must still match a finding, the script it names
+    must still mention the declaration, and against the target branch the list may not grow."""
     problems = []
     keys = {f.key for f in found}
-    for key in allowlist:
+    for key, entry in allowlist.items():
         if key not in keys:
             problems.append(f"allowlist: `{key}` is no longer reported (deleted, renamed or now "
                             f"used); remove it from {ALLOWLIST}.")
+        script = root / entry["read_by"]
+        name = declared_name(key)
+        if not script.is_file() or name not in script.read_text(encoding="utf-8"):
+            problems.append(f"allowlist: `{key}` says {entry['read_by']} reads it, but that file "
+                            f"does not mention `{name}`; delete the declaration (and its entry) "
+                            f"or correct `read_by`.")
         if base is not None and key not in base:
-            problems.append(f"allowlist: new entry `{key}`; the allowlist only shrinks. Code used "
-                            f"only from outside Swift should be reached from Swift instead, or "
-                            f"deleted.")
+            problems.append(f"allowlist: new entry `{key}`; the allowlist only shrinks. Reach "
+                            f"the code from Swift instead, or delete it.")
     return [f for f in found if f.key not in allowlist], problems
 
 
@@ -250,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(items, list):
             raise ValueError("periphery results: expected a JSON list")
         found, allowlist_problems = apply_allowlist(findings_from(items), allowlist,
-                                                    base_allowlist)
+                                                    base_allowlist, root)
     except (OSError, ValueError, KeyError) as error:
         print(f"check_unused_code: {error}", file=sys.stderr)
         return 2
