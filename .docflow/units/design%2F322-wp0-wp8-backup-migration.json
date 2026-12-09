@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T15:30:02.932Z",
+  "task": {
+    "id": "design/322-wp0-wp8-backup-migration",
+    "branch": "design/322-wp0-wp8-backup-migration",
+    "title": "design/322-wp0-wp8-backup-migration",
+    "task": "Development branch: design/322-wp0-wp8-backup-migration",
+    "started": "2026-12-09T23:29:37+08:00",
+    "status": "In progress",
+    "current": "Design a consistent V2 backup and a fail-closed migration contract for WP0 and WP8",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b0d7ce97dac7891096e5bb93dba89158c4dd8d66",
+        "branch": "design/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-09T23:29:37+08:00",
+        "message": "Design a consistent V2 backup and a fail-closed migration contract for WP0 and WP8"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
