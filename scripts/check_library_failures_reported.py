@@ -8,11 +8,11 @@ it. Returning false / nil / an empty value, or only printing to stderr, makes a 
 
 This check scans every Swift file under Sources/SpinLabApp/Library/ and reports:
 
-  catch   a bare ``catch { ... }`` or ``catch let e { ... }`` whose body neither throws, nor logs
+  catch   a bare ``catch { ... }``, ``catch let e { ... }`` or ``catch let e as T { ... }`` whose body neither throws, nor logs
           through AppLogger / LibraryLogger, nor uses the caught error (fputs / print / NSLog of it
-          do not count). A catch with a pattern (``catch let e as NSError where ...``,
-          ``catch CocoaError.fileNoSuchFile``) is a deliberate decision about one kind of failure
-          and is not reported. Returning ``.failure(...)``, or recording the failure under a
+          do not count). A catch that picks out one kind of failure (a ``where`` clause, or a
+          case pattern such as ``catch CocoaError.fileNoSuchFile``) is a deliberate decision and
+          is not reported; a type cast alone does not pick one out. Returning ``.failure(...)``, or recording the failure under a
           name that says so (``restoreFailed = true``, ``return .unreadable(...)``,
           ``rollback()``; see _FAILURE_STATE), hands the failure on. A catch that
           handles it in a way the check cannot see (fails closed, collects it for a later report)
@@ -56,7 +56,7 @@ IO_CALLS = ("write(to", "createDirectory(", "moveItem(", "copyItem(", "replaceIt
 _IO = "|".join(re.escape(c) for c in IO_CALLS)
 _TRY_IO = re.compile(rf"try\?\s*(?:await\s+)?[^\n;]*?(?<![\w$])(?:{_IO})")
 _CATCH = re.compile(r"(?<![\w$])catch\b\s*(?P<head>[^{]*)\{")
-_BARE_HEAD = re.compile(r"\A(?:let|var)\s+(?P<name>[A-Za-z_]\w*)\s*\Z")
+_BARE_HEAD = re.compile(r"\A(?:let|var)\s+(?P<name>[A-Za-z_]\w*)(?:\s+as\s+[\w.]+)?\s*\Z")
 _REPORTS = re.compile(r"(?<![\w$])(?:throw|AppLogger|LibraryLogger)\b|\.failure\s*\(")
 # A catch body that records the failure under a telling name (`restoreFailed = true`,
 # `summary.markFailures += 1`, `return .unreadable(...)`, `rollback()`) hands it on.

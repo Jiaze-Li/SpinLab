@@ -52,6 +52,12 @@ class ScanTests(unittest.TestCase):
         src = "do { try a() } catch let problem {\n return nil\n}\n"
         self.assertEqual(kinds(src), ["catch"])
 
+    def test_typed_catch_without_a_condition_is_checked(self):
+        src = "do { try a() } catch let e as LibraryIndexSyncError {\n return nil\n}\n"
+        self.assertEqual(kinds(src), ["catch"])
+        src = "do { try a() } catch let e as LibraryIndexSyncError {\n lastIssue = e\n}\n"
+        self.assertEqual(kinds(src), [])
+
     def test_catch_with_a_pattern_is_a_deliberate_decision(self):
         src = ("do { try a() } catch let e as NSError where e.code == NSFileReadNoSuchFileError {\n"
                " return nil\n} catch CocoaError.fileNoSuchFile {\n return nil\n}\n")
