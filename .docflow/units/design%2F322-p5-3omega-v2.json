@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T11:30:50.373Z",
+  "updatedAt": "2026-12-09T11:35:33.380Z",
   "task": {
     "id": "design/322-p5-3omega-v2",
     "branch": "design/322-p5-3omega-v2",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/322-p5-3omega-v2",
     "started": "2026-12-09T19:01:44+08:00",
     "status": "In progress",
-    "current": "Let the nearest level decide the batch and allow devices known by number",
+    "current": "Fail the format freeze suite visibly when its records are missing",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-09T19:30:15+08:00",
         "text": "Make the table format record checks fail closed"
+      },
+      {
+        "at": "2026-12-09T19:35:11+08:00",
+        "text": "Let the nearest level decide the batch and allow devices known by number"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "design/322-p5-3omega-v2",
         "timestamp": "2026-12-09T19:30:15+08:00",
         "message": "Let the nearest level decide the batch and allow devices known by number"
+      },
+      {
+        "sha": "9f610b03741466687251a16006a93f34aec31650",
+        "branch": "design/322-p5-3omega-v2",
+        "timestamp": "2026-12-09T19:35:11+08:00",
+        "message": "Fail the format freeze suite visibly when its records are missing"
       }
     ],
     "pr": {
