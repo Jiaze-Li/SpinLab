@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T03:32:23.131Z",
+  "updatedAt": "2026-12-09T05:43:49.417Z",
   "task": {
     "id": "arch/343-unused-code-check",
     "branch": "arch/343-unused-code-check",
@@ -8,15 +8,36 @@
     "task": "Development branch: arch/343-unused-code-check",
     "started": "2026-12-09T11:32:08+08:00",
     "status": "In progress",
-    "current": "Open the pull request for the shrink-only unused-code check",
+    "current": "Report the unused-code baseline in each architecture checkup",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-09T13:36:31+08:00",
+        "text": "Open the pull request for the shrink-only unused-code check"
+      },
+      {
+        "at": "2026-12-09T13:40:35+08:00",
+        "text": "Fail CI on new unused code and delete 102 unused declarations"
+      }
+    ],
     "commits": [
       {
         "sha": "6f6b8b227b7989800b174157f89766c9769bc457",
         "branch": "arch/343-unused-code-check",
         "timestamp": "2026-12-09T11:32:08+08:00",
         "message": "Open the pull request for the shrink-only unused-code check"
+      },
+      {
+        "sha": "a07e39c7ec51b0175bf084db859188cc066a1dcb",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T13:36:31+08:00",
+        "message": "Fail CI on new unused code and delete 102 unused declarations"
+      },
+      {
+        "sha": "13a70cecc06f48943958d8fc5d779db5a76609a9",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T13:40:35+08:00",
+        "message": "Report the unused-code baseline in each architecture checkup"
       }
     ],
     "pr": {
