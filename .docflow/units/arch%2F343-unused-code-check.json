@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T06:39:45.719Z",
+  "updatedAt": "2026-12-09T07:00:18.426Z",
   "task": {
     "id": "arch/343-unused-code-check",
     "branch": "arch/343-unused-code-check",
@@ -8,7 +8,7 @@
     "task": "Development branch: arch/343-unused-code-check",
     "started": "2026-12-09T11:32:08+08:00",
     "status": "In progress",
-    "current": "Verify that each unused-code allowlist entry is still read by its script",
+    "current": "Pin Xcode 26.6 in the Controls Contract job so the unused-code baseline stays valid",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-09T14:36:32+08:00",
         "text": "Restore the Controls Contract deny list and fail closed when it is missing"
+      },
+      {
+        "at": "2026-12-09T14:57:09+08:00",
+        "text": "Verify that each unused-code allowlist entry is still read by its script"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "arch/343-unused-code-check",
         "timestamp": "2026-12-09T14:36:32+08:00",
         "message": "Verify that each unused-code allowlist entry is still read by its script"
+      },
+      {
+        "sha": "70cf3350d12b97524001bc8dc1e237d611cabb8c",
+        "branch": "arch/343-unused-code-check",
+        "timestamp": "2026-12-09T14:57:09+08:00",
+        "message": "Pin Xcode 26.6 in the Controls Contract job so the unused-code baseline stays valid"
       }
     ],
     "pr": {
