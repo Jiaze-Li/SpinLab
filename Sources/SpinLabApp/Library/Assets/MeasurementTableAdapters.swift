@@ -136,6 +136,7 @@ enum StandardizationAdapterRegistry {
         case "dat": return PPMSDATStandardizationAdapter()
         case "lvm": return ZurichLVMStandardizationAdapter()
         case "txt": return RSMTextStandardizationAdapter()
+        case "csv": return DelimitedTextStandardizationAdapter()
         default: return nil
         }
     }
