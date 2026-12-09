@@ -456,43 +456,6 @@ final class RulesManagementStore {
         dirtySections.insert(.libraryRegistry)
     }
 
-    func repairLibraryRegistryFromLegacyDefaults() -> Result<Void, Error> {
-        guard let p = paths else {
-            return .failure(AppError.state("No Rules Book configured"))
-        }
-        let url = p.libraryImportRulesURL
-        // A file that already holds Growth rules is never replaced by the (version 1) bundled defaults.
-        if let existing = try? Data(contentsOf: url),
-           let object = try? JSONSerialization.jsonObject(with: existing) as? [String: Any],
-           let version = object["version"] as? Int, version >= GrowthRules.minimumRulesFileVersion {
-            return .failure(AppError.state("This Rules Book file holds Growth Type configuration and cannot be reset to the version 1 defaults."))
-        }
-        if FileManager.default.fileExists(atPath: url.path) {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyyMMdd-HHmmss"
-            let ts = formatter.string(from: Date())
-            let backupURL = url.deletingLastPathComponent()
-                .appendingPathComponent("library_import_rules_backup_\(ts).json")
-            do {
-                let existing = try Data(contentsOf: url)
-                try existing.write(to: backupURL)
-            } catch {
-                return .failure(error)
-            }
-        }
-        guard let bundleURL = Bundle.spinLabConfig.url(forResource: "library_import_rules", withExtension: "json") else {
-            return .failure(AppError.io("Bundled library_import_rules.json not found"))
-        }
-        do {
-            let data = try Data(contentsOf: bundleURL)
-            try atomicWriter.write(data, to: url)
-            loadSection(.libraryRegistry)
-            return .success(())
-        } catch {
-            return .failure(error)
-        }
-    }
-
     func setBatchPrefixes(from specs: [FilenameRuleSet.MatchSpec]) {
         guard var draft = sampleIdentificationDraft else { return }
         draft.sampleId.batchPrefixes = specs.filter { $0.type == .startsWith }.map(\.value)
