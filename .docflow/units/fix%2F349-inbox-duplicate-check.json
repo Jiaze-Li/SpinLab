@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T08:35:51.800Z",
+  "task": {
+    "id": "fix/349-inbox-duplicate-check",
+    "branch": "fix/349-inbox-duplicate-check",
+    "title": "fix/349-inbox-duplicate-check",
+    "task": "Development branch: fix/349-inbox-duplicate-check",
+    "started": "2026-12-09T16:29:27+08:00",
+    "status": "In progress",
+    "current": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "1251c4b7bf8fcb10bc20e9b43e0c7cd5b4466e2b",
+        "branch": "fix/349-inbox-duplicate-check",
+        "timestamp": "2026-12-09T16:29:27+08:00",
+        "message": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
