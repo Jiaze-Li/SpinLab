@@ -23,7 +23,7 @@ HOOK_BLOCK=$(cat << 'HOOKEOF'
 _spinlab_map_rc=0
 _spinlab_arch_rc=0
 git diff --cached --quiet --find-renames --find-copies --diff-filter=ACDR -- ':(glob)Sources/**/*.swift' || _spinlab_map_rc=$?
-git diff --cached --quiet -- ':(glob)Sources/**/*.swift' scripts/architecture_rules.json scripts/architecture_baseline.json scripts/check_architecture.py || _spinlab_arch_rc=$?
+git diff --cached --quiet -- ':(glob)Sources/**/*.swift' scripts/architecture_rules.json scripts/architecture_baseline.json scripts/architecture_layer_baseline.json scripts/check_architecture.py || _spinlab_arch_rc=$?
 if [ "$_spinlab_map_rc" -gt 1 ] || [ "$_spinlab_arch_rc" -gt 1 ]; then
     echo "[pre-commit] Could not inspect staged changes for architecture checks." >&2
     exit 1

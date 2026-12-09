@@ -2,12 +2,14 @@
   "governance_deadline": "2026-12-31",
   "governance_complete": true,
   "source_root": "Sources",
+  "in_area_layers": ["UI", "State", "Logic", "Storage"],
   "layers": [
     {
       "name": "Shared/Core",
       "rank": 0,
       "roots": ["Sources/SpinLabApp/Shared/Core", "Sources/SpinLabCore"],
-      "subdirs": [""]
+      "subdirs": [""],
+      "unlayered_reason": "Foundation module below every area: no screens, state, workflows or storage of its own."
     },
     {
       "name": "Shared/Domain",
@@ -22,14 +24,17 @@
         "SampleWorkTracker",
         "Sidecar",
         "Workflow"
-      ]
+      ],
+      "unlayered_reason": "Domain vocabulary module (value types and pure rules) used by every area; its folders are topics, not layers."
     },
-    {"name": "Shared/UI", "rank": 1, "roots": ["Sources/SpinLabApp/Shared/UI"], "subdirs": [""]},
+    {"name": "Shared/UI", "rank": 1, "roots": ["Sources/SpinLabApp/Shared/UI"], "subdirs": [""],
+     "unlayered_reason": "Shared UI components and style tokens; the whole area is UI."},
     {
       "name": "Rules",
       "rank": 2,
       "roots": ["Sources/SpinLabApp/Rules"],
-      "subdirs": ["Logic", "Storage", "UI", "UI/Components", "UI/Sections"]
+      "subdirs": ["Logic", "Storage", "UI", "UI/Components", "UI/Sections"],
+      "sublayers": {"Logic": "Logic", "Storage": "Storage", "UI": "UI", "UI/Components": "UI", "UI/Sections": "UI"}
     },
     {
       "name": "Library",
@@ -49,7 +54,24 @@
         "Storage",
         "UI",
         "UI/WorkflowGallery"
-      ]
+      ],
+      "sublayers": {
+        "Assets": "Storage",
+        "Assets/AFM": "Storage",
+        "Assets/Plot": "Storage",
+        "Growth": "Logic",
+        "Logic": "Logic",
+        "Obsidian": "Storage",
+        "Phone": "Logic",
+        "Registry": "Logic",
+        "State": "State",
+        "Storage": "Storage",
+        "UI": "UI",
+        "UI/WorkflowGallery": "UI"
+      },
+      "shared_dirs": {
+        "Domain": "Library value types (sample, batch and gallery models) that every layer of the area reads and passes on; no layer's behaviour."
+      }
     },
     {
       "name": "Inbox",
@@ -64,7 +86,17 @@
         "Logic/Route",
         "State",
         "UI"
-      ]
+      ],
+      "sublayers": {
+        "Logic": "Logic",
+        "Logic/Evaluate": "Logic",
+        "Logic/Match": "Logic",
+        "Logic/Parse": "Logic",
+        "Logic/Presentation": "Logic",
+        "Logic/Route": "Logic",
+        "State": "State",
+        "UI": "UI"
+      }
     },
     {
       "name": "Workbench",
@@ -92,10 +124,37 @@
         "Shell/State",
         "Shell/UI"
       ],
-      "workflow_subdirs": ["Logic", "Logic/Automation", "Logic/Processing", "State", "UI"]
+      "workflow_subdirs": ["Logic", "Logic/Automation", "Logic/Processing", "State", "UI"],
+      "sublayers": {
+        "Modules/AngularFit": "Logic",
+        "Modules/IVAngleDependence": "Logic",
+        "Modules/PowerLawFit": "Logic",
+        "Shell/Logic": "Logic",
+        "Shell/State": "State",
+        "Shell/UI": "UI"
+      },
+      "workflow_sublayers": {"Logic": "Logic", "Logic/Automation": "Logic", "Logic/Processing": "Logic", "State": "State", "UI": "UI"},
+      "shared_dirs": {
+        "Plot": "The plot component (rendering, layout, plot controls and plot state) that the Shell and every workflow use from every layer: one block with its own inner mix, below the Workbench layers.",
+        "Plot/Canvas": "Part of the plot component; see Plot.",
+        "Plot/Contracts": "Part of the plot component; see Plot.",
+        "Plot/Controls/CartesianXY": "Part of the plot component; see Plot.",
+        "Plot/Controls/Common": "Part of the plot component; see Plot.",
+        "Plot/ControlsSurface": "Part of the plot component; see Plot.",
+        "Plot/Display": "Part of the plot component; see Plot.",
+        "Plot/DualAxis": "Part of the plot component; see Plot.",
+        "Plot/Export": "Part of the plot component; see Plot.",
+        "Plot/Heatmap": "Part of the plot component; see Plot.",
+        "Plot/Legend": "Part of the plot component; see Plot.",
+        "Plot/Pipeline": "Part of the plot component; see Plot.",
+        "Plot/Preservation": "Part of the plot component; see Plot.",
+        "Plot/SeriesOrder": "Part of the plot component; see Plot."
+      }
     },
-    {"name": "Publish", "rank": 6, "roots": ["Sources/SpinLabApp/Publish"], "subdirs": [""]},
-    {"name": "App", "rank": 7, "roots": ["Sources/SpinLabApp/App"], "subdirs": [""]}
+    {"name": "Publish", "rank": 6, "roots": ["Sources/SpinLabApp/Publish"], "subdirs": [""],
+     "unlayered_reason": "Small single-folder area; layer folders come when it grows."},
+    {"name": "App", "rank": 7, "roots": ["Sources/SpinLabApp/App"], "subdirs": [""],
+     "unlayered_reason": "Composition root: wires the areas together and implements their AppContext protocols."}
   ],
   "workflows": ["AFM", "AHE", "IV", "RSM", "RT", "ThreeOmega", "XYRotation"],
   "workflow_named_layers": ["Workbench"],
