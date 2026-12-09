@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T03:22:21.060Z",
+  "updatedAt": "2026-12-09T03:29:52.534Z",
   "task": {
     "id": "arch/339-in-area-layer-check",
     "branch": "arch/339-in-area-layer-check",
     "title": "arch/339-in-area-layer-check",
     "task": "Development branch: arch/339-in-area-layer-check",
     "started": "2026-12-09T10:54:54+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Treat structs and enums named like services as doing work when they skip a layer",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 361,
-      "state": "open",
+      "state": "closed",
       "title": "Layer direction is checked inside each area too (#339)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/361",
-      "merged": false,
-      "updatedAt": "2026-12-09T03:22:09Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T03:29:40Z",
+      "closedAt": "2026-12-09T03:29:40Z",
+      "updatedAt": "2026-12-09T03:29:40Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T03:29:40Z",
+    "outcome": "Merged"
   }
 }
