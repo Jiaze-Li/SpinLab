@@ -166,6 +166,13 @@ jobs:
         run: swift test --filter MeasurementTableFormatFreezeTests
 
       # The records themselves are never rewritten: compared with the parent commit (the base of a
-      # pull request merge commit), recorded codec files may only be added and the vocabulary only grows.
+      # pull request merge commit; for a push, the commit before the push), recorded codec files may only be added and the vocabulary only grows.
       - name: Table format records are never rewritten
-        run: python3 -I scripts/check_table_format_record.py --base HEAD^1 --head HEAD
+        run: |
+          base=HEAD^1
+          before="${{ github.event.before }}"
+          if [[ "${{ github.event_name }}" == "push" && -n "$before" && "$before" != "0000000000000000000000000000000000000000" ]]; then
+            git fetch --no-tags --depth=1 origin "$before"
+            base="$before"
+          fi
+          python3 -I scripts/check_table_format_record.py --base "$base" --head HEAD

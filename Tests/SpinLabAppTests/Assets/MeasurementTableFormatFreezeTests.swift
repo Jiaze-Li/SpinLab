@@ -95,7 +95,8 @@ struct MeasurementTableFormatFreezeTests {
     // MARK: Vocabulary (stored strings may be added, never renamed or removed)
 
     /// Every enumerated string the format stores, as the code knows it today. The exhaustive
-    /// switches below stop compiling when a case is added, so a new value cannot skip the record.
+    /// switches below stop compiling when a case is added; add the new case to the matching list in
+    /// the returned dictionary too (both places), so it reaches the record.
     static func currentVocabulary() -> [String: [String]] {
         func sw(_ v: MeasurementFileFormat) -> String { switch v { case .zurichLVM, .ppmsDAT, .rsmText, .delimitedText: return v.rawValue } }
         func sw(_ v: SignalRole) -> String {
