@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T07:13:58.819Z",
+  "updatedAt": "2026-12-09T07:41:56.669Z",
   "task": {
     "id": "fix/364-remove-legacy-registry-repair",
     "branch": "fix/364-remove-legacy-registry-repair",
     "title": "fix/364-remove-legacy-registry-repair",
     "task": "Development branch: fix/364-remove-legacy-registry-repair",
     "started": "2026-12-09T15:13:33+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove the unreachable \"Repair from legacy defaults\" registry dialog",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 365,
-      "state": "open",
+      "state": "closed",
       "title": "Remove the unreachable legacy-defaults registry repair (#364)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/365",
-      "merged": false,
-      "updatedAt": "2026-12-09T07:13:40Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T07:41:45Z",
+      "closedAt": "2026-12-09T07:41:45Z",
+      "updatedAt": "2026-12-09T07:41:45Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T07:41:45Z",
+    "outcome": "Merged"
   }
 }
