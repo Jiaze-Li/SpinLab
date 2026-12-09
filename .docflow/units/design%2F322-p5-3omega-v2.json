@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T11:14:47.315Z",
+  "updatedAt": "2026-12-09T11:20:25.320Z",
   "task": {
     "id": "design/322-p5-3omega-v2",
     "branch": "design/322-p5-3omega-v2",
@@ -8,7 +8,7 @@
     "task": "Development branch: design/322-p5-3omega-v2",
     "started": "2026-12-09T19:01:44+08:00",
     "status": "In progress",
-    "current": "State that a file-name batch still wins over folders",
+    "current": "Make the table format record checks fail closed",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-09T19:14:14+08:00",
         "text": "Keep batch disagreements across folder levels review-required"
+      },
+      {
+        "at": "2026-12-09T19:19:56+08:00",
+        "text": "State that a file-name batch still wins over folders"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "design/322-p5-3omega-v2",
         "timestamp": "2026-12-09T19:14:14+08:00",
         "message": "State that a file-name batch still wins over folders"
+      },
+      {
+        "sha": "da561976e699b89711c0cb5812e9c2395acfb472",
+        "branch": "design/322-p5-3omega-v2",
+        "timestamp": "2026-12-09T19:19:56+08:00",
+        "message": "Make the table format record checks fail closed"
       }
     ],
     "pr": {
