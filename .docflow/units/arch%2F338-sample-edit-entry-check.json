@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T01:59:01.276Z",
+  "updatedAt": "2026-12-09T02:08:49.656Z",
   "task": {
     "id": "arch/338-sample-edit-entry-check",
     "branch": "arch/338-sample-edit-entry-check",
     "title": "arch/338-sample-edit-entry-check",
     "task": "Development branch: arch/338-sample-edit-entry-check",
     "started": "2026-12-09T08:36:47+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Explain in the Architecture Guard which copy of the sample-edit check a pull request runs",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 358,
-      "state": "open",
+      "state": "closed",
       "title": "Sample metadata is written only through LibrarySampleEditService (#338)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/358",
-      "merged": false,
-      "updatedAt": "2026-12-09T01:58:46Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T02:08:39Z",
+      "closedAt": "2026-12-09T02:08:39Z",
+      "updatedAt": "2026-12-09T02:08:39Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T02:08:39Z",
+    "outcome": "Merged"
   }
 }
