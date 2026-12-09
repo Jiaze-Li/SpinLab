@@ -185,7 +185,7 @@ struct GrowthRules: Sendable {
         }
         for (id, value) in config.defaults {
             guard let tag = GrowthTagDictionary.tag(id), config.tagIDs.contains(id),
-                  GrowthNormalizer.isValidStoredValue(value, for: tag) else {
+                  tag.isValidStoredValue(value) else {
                 throw GrowthRulesError.defaultNotValid(typeID: config.id, tagID: id)
             }
         }

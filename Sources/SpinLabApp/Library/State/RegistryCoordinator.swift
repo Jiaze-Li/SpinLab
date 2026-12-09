@@ -22,7 +22,7 @@ struct RegistryCoordinator {
     }
 
     func refreshRoutingRuleMetadata(
-        inboxStore: InboxFeatureStore,
+        inboxStore: any RoutingRuleMetadataRefreshing,
         forceReload: Bool
     ) -> RuleLoader.LoadResult {
         inboxStore.refreshRoutingRuleMetadata(forceReload: forceReload)

@@ -272,6 +272,8 @@ def check_governance(root, rules, baseline, files, today, errors):
         return
     if baseline:
         errors.append("governance_complete is true but the reverse-dependency baseline is not empty.")
+    if rules["exceptions"]:
+        errors.append("governance_complete is true but the rules still list exceptions; move those files instead.")
     package = os.path.join(root, "Package.swift")
     text = strip_package_comments(open(package, encoding="utf-8").read()) if os.path.exists(package) else ""
     for module in rules["modules"]:
