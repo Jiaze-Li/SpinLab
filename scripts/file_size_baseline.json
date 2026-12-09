@@ -2,7 +2,7 @@
   "files": {
     "Sources/SpinLabApp/Library/Registry/RegistryGrowthImportPlanner.swift": 892,
     "Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift": 841,
-    "Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift": 966,
+    "Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift": 929,
     "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 1026,
     "Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": 1027
   },
@@ -19,6 +19,6 @@
     "SpinLabAppState": 3470,
     "TabRenderManager": 808,
     "ThreeOmegaWorkspaceStore": 3231,
-    "WorkbenchFeatureStore": 966
+    "WorkbenchFeatureStore": 929
   }
 }

@@ -118,7 +118,7 @@ four passes against the contract's invariants and the finding taxonomy in
 - `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift`,
   `FileRoutingRuleBook.swift`, `FileRoutingSemanticRules` (since removed),
   `FilenameRuleSet.swift`
-- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleSemanticDescriptor.swift`
+- `Sources/SpinLabApp/Rules/Logic/SampleSemanticDescriptor.swift`
 - `Sources/SpinLabApp/Inbox/Logic/Match/DrawerMatchEngine.swift`
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`
 - `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`

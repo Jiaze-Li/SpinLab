@@ -11,27 +11,6 @@ enum WorkbenchRoute: Equatable {
     case workflow(id: String)
 }
 
-struct ConditionDefinitionOption: Identifiable, Equatable {
-    let id: String
-    let label: String
-
-    var description: String { label }
-}
-
-
-struct ConditionChangeProposal: Identifiable {
-    struct FieldChange {
-        let label: String
-        let before: String?
-        let after: String?
-    }
-    let id = UUID()
-    let pendingID: UUID
-    let fileName: String
-    let changes: [FieldChange]
-}
-
-
 struct RulePatternCodec {
     static let canonicalPrefix = #"^-?\d+(?:\.\d+)?(?:"#
     static let canonicalSuffix = #")$"#
@@ -254,15 +233,7 @@ final class WorkbenchFeatureStore {
         let initialProjectCatalog = libraryRepository.projects
         let initialWorkflowDefinitions = workflowDefinitionStore.load()
         let initialRuleSet = RuleLoader.shared.loadCached().ruleSet
-        let initialConditionOptions: [ConditionDefinitionOption] = initialRuleSet.conditionDefinitions.compactMap { def in
-            let id = def.id.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !id.isEmpty else { return nil }
-            let label = def.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let resolvedLabel = (label?.isEmpty == false)
-                ? label!
-                : (ConditionFieldCatalog.labelMap(from: initialRuleSet)[id] ?? ConditionFieldCatalog.defaultLabel(for: id))
-            return ConditionDefinitionOption(id: id, label: resolvedLabel)
-        }
+        let initialConditionOptions = ConditionDefinitionOption.options(from: initialRuleSet)
 
         let wfIDs = WorkspaceWorkflowIDResolver(definitions: initialWorkflowDefinitions)
         self.aheWorkspace        = AHEWorkspaceStore(workflowID: wfIDs.aheID ?? WorkflowKey.ahe.rawValue)
@@ -868,15 +839,7 @@ final class WorkbenchFeatureStore {
 
     private func reloadWorkflowDefinitions(selectedID: String?) {
         let ruleSet = RuleLoader.shared.loadCached().ruleSet
-        conditionDefinitionOptions = ruleSet.conditionDefinitions.compactMap { def in
-            let id = def.id.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !id.isEmpty else { return nil }
-            let label = def.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let resolvedLabel = (label?.isEmpty == false)
-                ? label!
-                : (ConditionFieldCatalog.labelMap(from: ruleSet)[id] ?? ConditionFieldCatalog.defaultLabel(for: id))
-            return ConditionDefinitionOption(id: id, label: resolvedLabel)
-        }
+        conditionDefinitionOptions = ConditionDefinitionOption.options(from: ruleSet)
         workflowDefinitions = workflowDefinitionStore.load()
         missingWorkflowDefinitionIDs = Self.missingWorkflowDefinitionIDs(in: workflowDefinitions)
         if let selectedID,

@@ -154,8 +154,8 @@ assert_case "rule-critical file outside Rules/ triggers guard" 0 "MOCK_TEST_RAN.
 # 6d. Inbox routing logic (former Import/, moved to Inbox/Logic/ in B2) -> triggers
 git checkout -q -b feat/inbox-logic-change "$BASE_SHA"
 mkdir -p Sources/SpinLabApp/Inbox/Logic/Parse
-echo "// parser" > Sources/SpinLabApp/Inbox/Logic/Parse/FilenameRuleParser.swift
-git add Sources/SpinLabApp/Inbox/Logic/Parse/FilenameRuleParser.swift && git commit -q -m "update filename parser"
+echo "// normalizer" > Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift
+git add Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift && git commit -q -m "update sample key normalizer"
 assert_case "inbox routing logic change triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 

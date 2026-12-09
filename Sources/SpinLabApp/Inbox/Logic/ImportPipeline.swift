@@ -62,3 +62,15 @@ struct SpinLabImportPipeline {
         SpinLabImportPipeline(workflowExtension: bundle.workflowExtension, metadataExtension: bundle.metadataExtension)
     }
 }
+
+extension WorkflowBundle {
+    /// The Inbox import pipeline for this workflow bundle. Inbox builds it from the bundle the
+    /// Rules' `WorkflowRegistry` provides, so Rules never names the Inbox pipeline.
+    var importPipeline: SpinLabImportPipeline {
+        SpinLabImportPipeline(
+            workflowExtension: workflowExtension,
+            metadataExtension: metadataExtension,
+            ruleProvider: importRuleProvider
+        )
+    }
+}

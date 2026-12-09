@@ -6,6 +6,19 @@ struct InboxRecomputeHintsOutcome {
     var workspaceByPendingID: [String: InboxPendingWorkspaceState]
 }
 
+/// What re-running the condition rules would change for one pending import (dry run).
+struct ConditionChangeProposal: Identifiable {
+    struct FieldChange {
+        let label: String
+        let before: String?
+        let after: String?
+    }
+    let id = UUID()
+    let pendingID: UUID
+    let fileName: String
+    let changes: [FieldChange]
+}
+
 @MainActor
 struct InboxWorkflowService {
     func importFiles(

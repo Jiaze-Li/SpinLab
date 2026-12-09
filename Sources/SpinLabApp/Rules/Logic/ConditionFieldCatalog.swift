@@ -53,3 +53,25 @@ struct ConditionFieldCatalog {
         hints.conditionValues
     }
 }
+
+/// One condition the Rules Book defines, as offered in pickers: its ID and display label.
+struct ConditionDefinitionOption: Identifiable, Equatable {
+    let id: String
+    let label: String
+
+    var description: String { label }
+
+    /// The Rules Book's condition definitions in order, skipping blank IDs; a definition without a
+    /// display name uses the catalog label.
+    static func options(from ruleSet: FilenameRuleSet) -> [ConditionDefinitionOption] {
+        ruleSet.conditionDefinitions.compactMap { def in
+            let id = def.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty else { return nil }
+            let label = def.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedLabel = (label?.isEmpty == false)
+                ? label!
+                : (ConditionFieldCatalog.labelMap(from: ruleSet)[id] ?? ConditionFieldCatalog.defaultLabel(for: id))
+            return ConditionDefinitionOption(id: id, label: resolvedLabel)
+        }
+    }
+}

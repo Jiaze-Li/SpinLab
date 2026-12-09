@@ -57,6 +57,39 @@ struct GrowthTagDefinition: Hashable, Sendable {
         guard let minimum else { return true }
         return minimumIsExclusive ? number > minimum : number >= minimum
     }
+
+    /// Whether an already-typed value (a Rules Book default) satisfies the same contract that
+    /// interactive and file input must satisfy: finite, in range, whole where required, a real
+    /// calendar date in canonical form.
+    func isValidStoredValue(_ value: GrowthValue) -> Bool {
+        guard let typed = value.coerced(to: kind) else { return false }
+        switch typed {
+        case .double(let number):
+            return number.isFinite && satisfiesMinimum(number)
+        case .integer(let number):
+            return satisfiesMinimum(Double(number))
+        case .text(let text):
+            guard kind == .date else { return true }
+            if case .canonical(let canonical) = GrowthTagDictionary.parseFullDate(text), canonical == text { return true }
+            return false
+        case .boolean:
+            return true
+        case .unknown:
+            return false
+        }
+    }
+}
+
+/// Result of reading a full year-month-day date written with any accepted separator.
+enum GrowthFullDate: Equatable, Sendable {
+    /// A real calendar date, in its canonical `YYYY-MM-DD` form.
+    case canonical(String)
+    /// Shaped like a full date but not a real calendar date (e.g. 2024-02-30).
+    case notACalendarDate
+    /// Shaped like a full date but a part is not a number that fits.
+    case unparseable
+    /// Not shaped like a full date at all.
+    case noMatch
 }
 
 /// Where a header alias points: a single Tag, or one of the two historical composite columns whose
@@ -191,6 +224,25 @@ enum GrowthTagDictionary {
             alias("实验室", [], .tag("lab"))
         ]
     }()
+
+    private static let fullDatePattern = try! NSRegularExpression(pattern: #"^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$"#)
+
+    /// The one canonical form of a Growth date (`YYYY-MM-DD`, UTC Gregorian calendar), shared by
+    /// raw-input parsing and by validation of stored values.
+    static func parseFullDate(_ raw: String) -> GrowthFullDate {
+        let range = NSRange(raw.startIndex..., in: raw)
+        guard let match = fullDatePattern.firstMatch(in: raw, range: range) else { return .noMatch }
+        func part(_ i: Int) -> Int? { Range(match.range(at: i), in: raw).flatMap { Int(raw[$0]) } }
+        guard let year = part(1), let month = part(2), let day = part(3) else { return .unparseable }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let components = DateComponents(year: year, month: month, day: day)
+        guard let date = calendar.date(from: components),
+              calendar.dateComponents([.year, .month, .day], from: date) == components else {
+            return .notACalendarDate
+        }
+        return .canonical(String(format: "%04d-%02d-%02d", year, month, day))
+    }
 
     /// Header normalisation shared by every alias lookup: compatibility-fold, lowercase, drop spaces
     /// and separators, so `Oxygen  Pressure`, `oxygen_pressure` and `氧压：` resolve consistently.

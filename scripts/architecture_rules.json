@@ -1,6 +1,6 @@
 {
   "governance_deadline": "2026-12-31",
-  "governance_complete": false,
+  "governance_complete": true,
   "source_root": "Sources",
   "layers": [
     {

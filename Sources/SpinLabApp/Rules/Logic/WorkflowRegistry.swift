@@ -9,14 +9,6 @@ struct WorkflowBundle {
     /// Rules the import pipeline reads its file extensions from. The default follows the active
     /// Rule Book; a caller that must not depend on that process-wide state injects its own.
     var importRuleProvider: any SpinLabRuleProviding = SpinLabRuleProvider.shared
-
-    var importPipeline: SpinLabImportPipeline {
-        SpinLabImportPipeline(
-            workflowExtension: workflowExtension,
-            metadataExtension: metadataExtension,
-            ruleProvider: importRuleProvider
-        )
-    }
 }
 
 final class WorkflowRegistry {

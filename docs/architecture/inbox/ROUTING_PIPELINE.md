@@ -174,10 +174,10 @@ Persist both raw and normalized values in archive metadata.
 ## Code Map
 
 - `Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift` — entry point; orchestrates the 5-stage pipeline
-- `Sources/SpinLabApp/Inbox/Logic/Parse/FilenameRuleParser.swift` — tokenization and source-filtered semantic extraction
+- `Sources/SpinLabApp/Rules/Logic/FilenameRuleParser.swift` — tokenization and source-filtered semantic extraction (Rules owns the filename grammar)
 - `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift` — sample key normalization for drawer matching
-- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleSemanticDescriptor.swift` — semantic descriptor model for parsed fields
-- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleTokenization.swift` — token-set construction for coverage matching
+- `Sources/SpinLabApp/Rules/Logic/SampleSemanticDescriptor.swift` — semantic descriptor model for parsed fields
+- `Sources/SpinLabApp/Rules/Logic/SampleTokenization.swift` — token-set construction for coverage matching
 - `Sources/SpinLabApp/Inbox/Logic/Route/RoutePlanner.swift` — builds candidate RoutePlan and channel resolutions
 - `Sources/SpinLabApp/Inbox/Logic/Route/FileRoutingRuleBook.swift` — routing rule evaluation logic
 - `Sources/SpinLabApp/Inbox/Logic/Route/RoutingCapabilities.swift` — capability contract consumed by App layer
