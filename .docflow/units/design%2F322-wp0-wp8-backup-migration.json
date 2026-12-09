@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T15:30:02.932Z",
+  "updatedAt": "2026-12-09T15:30:08.766Z",
   "task": {
     "id": "design/322-wp0-wp8-backup-migration",
     "branch": "design/322-wp0-wp8-backup-migration",
@@ -19,7 +19,14 @@
         "message": "Design a consistent V2 backup and a fail-closed migration contract for WP0 and WP8"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 388,
+      "state": "open",
+      "title": "Design WP0/WP8: consistent V2 backup and fail-closed migration contract",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/388",
+      "merged": false,
+      "updatedAt": "2026-12-09T15:29:55Z"
+    },
     "completed": null,
     "outcome": null
   }
