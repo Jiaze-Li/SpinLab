@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:12:33.770Z",
+  "updatedAt": "2026-12-09T08:12:39.333Z",
   "task": {
     "id": "arch/374-baseline-owner-issues",
     "branch": "arch/374-baseline-owner-issues",
@@ -46,7 +46,7 @@
       "title": "Require every only-shrinks baseline to name an open owner issue",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/377",
       "merged": false,
-      "updatedAt": "2026-12-09T08:03:56Z"
+      "updatedAt": "2026-12-09T08:12:25Z"
     },
     "completed": null,
     "outcome": null
