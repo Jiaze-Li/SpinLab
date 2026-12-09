@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T07:13:48.651Z",
+  "task": {
+    "id": "fix/364-remove-legacy-registry-repair",
+    "branch": "fix/364-remove-legacy-registry-repair",
+    "title": "fix/364-remove-legacy-registry-repair",
+    "task": "Development branch: fix/364-remove-legacy-registry-repair",
+    "started": "2026-12-09T15:13:33+08:00",
+    "status": "In progress",
+    "current": "Remove the unreachable \"Repair from legacy defaults\" registry dialog",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "a861bb0b67dd08eed0af20b2cd706ea9b7b4a6c1",
+        "branch": "fix/364-remove-legacy-registry-repair",
+        "timestamp": "2026-12-09T15:13:33+08:00",
+        "message": "Remove the unreachable \"Repair from legacy defaults\" registry dialog"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
