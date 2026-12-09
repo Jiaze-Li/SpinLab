@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T02:21:27.008Z",
+  "updatedAt": "2026-12-09T02:21:31.589Z",
   "task": {
     "id": "arch/337-duplicate-implementation-check",
     "branch": "arch/337-duplicate-implementation-check",
@@ -19,7 +19,14 @@
         "message": "Open the pull request for the shrink-only duplicate-implementation check"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 359,
+      "state": "open",
+      "title": "Duplicate implementations across workflow stores may only shrink (#337)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/359",
+      "merged": false,
+      "updatedAt": "2026-12-09T02:21:19Z"
+    },
     "completed": null,
     "outcome": null
   }
