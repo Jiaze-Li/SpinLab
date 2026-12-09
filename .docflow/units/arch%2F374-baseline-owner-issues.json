@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T08:04:03.133Z",
+  "task": {
+    "id": "arch/374-baseline-owner-issues",
+    "branch": "arch/374-baseline-owner-issues",
+    "title": "arch/374-baseline-owner-issues",
+    "task": "Development branch: arch/374-baseline-owner-issues",
+    "started": "2026-12-09T16:03:25+08:00",
+    "status": "In progress",
+    "current": "Require every only-shrinks baseline to name an open owner issue",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f38ff060909f960807c250962ed56a55d813e4c5",
+        "branch": "arch/374-baseline-owner-issues",
+        "timestamp": "2026-12-09T16:03:25+08:00",
+        "message": "Require every only-shrinks baseline to name an open owner issue"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
