@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T07:56:49.733Z",
+  "updatedAt": "2026-12-09T07:56:53.737Z",
   "task": {
     "id": "arch/library-storage-failures-reported",
     "branch": "arch/library-storage-failures-reported",
@@ -19,7 +19,14 @@
         "message": "Library read and write failures must be reported (area rule L1)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 376,
+      "state": "open",
+      "title": "Library read and write failures must be reported (area rule L1)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/376",
+      "merged": false,
+      "updatedAt": "2026-12-09T07:56:43Z"
+    },
     "completed": null,
     "outcome": null
   }
