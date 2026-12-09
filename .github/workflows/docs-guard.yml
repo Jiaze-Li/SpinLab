@@ -18,7 +18,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # Also checks that every "Planned" architecture rule links an open issue (GitHub API).
+      # Also checks through the GitHub API that every "Planned" rule and every non-empty
+      # baseline (BASELINE_OWNERS) links an open issue.
       - name: Run docs guard
         run: python3 scripts/check_docs.py
         env:

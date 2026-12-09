@@ -26,7 +26,8 @@ def rules_index(first_row="| 1 | Enforced | `scripts/check_ui_rules.sh` |", rest
 
 class CheckDocsTests(unittest.TestCase):
     def run_guard(self, files: dict[str, str], exceptions: frozenset = frozenset(),
-                  issues: dict[int, str] | None = None) -> str:
+                  issues: dict[int, str] | None = None,
+                  owners: dict[str, int | None] | None = None) -> str:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             subprocess.run(["git", "init", "-q", "."], cwd=root, check=True)
@@ -50,13 +51,13 @@ class CheckDocsTests(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
             lookup = None if issues is None else (lambda n: issues.get(n, "missing"))
-            return "\n".join(check_docs.find_problems(root, set(exceptions), lookup))
+            return "\n".join(check_docs.find_problems(root, set(exceptions), lookup, owners or {}))
 
     def assertPasses(self, files):
         self.assertEqual(self.run_guard(files), "")
 
-    def assertFailsWith(self, files, message, exceptions=frozenset(), issues=None):
-        self.assertIn(message, self.run_guard(files, exceptions, issues))
+    def assertFailsWith(self, files, message, exceptions=frozenset(), issues=None, owners=None):
+        self.assertIn(message, self.run_guard(files, exceptions, issues, owners))
 
     def index(self, first_row, rest=CHECKUP_ROWS):
         return {"docs/architecture/INDEX.md": rules_index(first_row, rest)}
@@ -193,6 +194,44 @@ class CheckDocsTests(unittest.TestCase):
                 mock.patch.object(check_docs.time, "sleep"):
             with self.assertRaises(RuntimeError):
                 check_docs.github_issue_state(12, retry_delays=(1,))
+
+    def test_baseline_with_open_owner_passes(self):
+        files = {"scripts/x_baseline.json": '{"a": 2}', "scripts/empty_baseline.json": "{}"}
+        owners = {"scripts/x_baseline.json": 12, "scripts/empty_baseline.json": None}
+        self.assertEqual(self.run_guard(files, issues={12: "open"}, owners=owners), "")
+        self.assertEqual(self.run_guard(files, issues={12: "unchecked"}, owners=owners), "")
+
+    def test_unlisted_baseline_file_fails(self):
+        self.assertFailsWith({"scripts/new_rule_baseline.json": "{}"},
+                             "scripts/new_rule_baseline.json: baseline not listed in BASELINE_OWNERS")
+
+    def test_listed_baseline_that_is_gone_fails(self):
+        self.assertFailsWith({}, "listed in BASELINE_OWNERS but gone",
+                             owners={"scripts/gone_baseline.json": 12})
+
+    def test_non_empty_baseline_needs_an_open_owner(self):
+        files = {"scripts/x_baseline.json": '{"rows": [{"a": 1}, {"b": 2}]}'}
+        owned = {"scripts/x_baseline.json": 12}
+        self.assertFailsWith(files, "2 baseline entries but owner issue #12 is closed",
+                             issues={12: "closed"}, owners=owned)
+        self.assertFailsWith(files, "owner issue #12 is missing", issues={}, owners=owned)
+        self.assertFailsWith(files, "2 baseline entries but no owner issue",
+                             owners={"scripts/x_baseline.json": None})
+
+    def test_grandfathered_list_is_a_baseline(self):
+        listed = "docs/architecture/workbench/OLD_AUDIT.md"
+        owners = {check_docs.GRANDFATHERED_KEY: 12}
+        self.assertFailsWith({listed: "old\n"}, "GRANDFATHERED: 1 baseline entries but owner issue #12 is closed",
+                             frozenset({listed}), {12: "closed"}, owners)
+        self.assertEqual(self.run_guard({}, issues={12: "closed"}, owners=owners), "")
+
+    def test_every_real_baseline_is_listed(self):
+        root = SCRIPT.parents[1]
+        files = check_docs.tracked(root)
+        problems = check_docs.baseline_problems(root, files, check_docs.GRANDFATHERED,
+                                                check_docs.BASELINE_OWNERS, None)
+        self.assertEqual(problems, [])
+        self.assertTrue(any(check_docs.BASELINE_FILE.match(f) for f in files))
 
     def test_current_repository_passes(self):
         root = SCRIPT.parents[1]

@@ -17,6 +17,10 @@ Checks every tracked ``*.md`` file:
    status. "Enforced" checks must exist and be run by a CI workflow; "Planned"
    issues must exist and be open (checked through the GitHub API: required in CI,
    skipped with a notice when offline); the tables stay within one page.
+5. Baseline owners: every "only shrinks" baseline (each tracked
+   ``scripts/*baseline*.json`` and GRANDFATHERED above) is listed in BASELINE_OWNERS
+   with the issue that clears it. A non-empty baseline needs that issue to exist and
+   be open (same GitHub API lookup as Planned issues); an unlisted baseline file fails.
 
 The rules live in AGENTS.md ("Documentation", "Architecture rules"). Usage:
     python3 scripts/check_docs.py [--root DIR]
@@ -83,6 +87,23 @@ GRANDFATHERED = {
     "docs/architecture/spinlab/execution/evidence-11-p2b-rt.md",
     "docs/architecture/spinlab/execution/evidence-11-p3-ahe.md",
 }
+
+# Every "only shrinks" baseline and the issue that empties it (rule 6: leftovers get an
+# issue with an end condition). A new baseline file goes here with its open issue in the
+# same PR; None only for a baseline that is already empty. GRANDFATHERED is the list above.
+GRANDFATHERED_KEY = "scripts/check_docs.py GRANDFATHERED"
+BASELINE_OWNERS: dict[str, int | None] = {
+    "scripts/architecture_baseline.json": None,
+    "scripts/architecture_layer_baseline.json": 371,
+    "scripts/duplicate_implementations_baseline.json": 360,
+    "scripts/file_size_baseline.json": 353,
+    "scripts/library_failures_reported_baseline.json": 375,
+    "scripts/sample_edit_entry_baseline.json": None,
+    "scripts/ui_rules_baseline.json": 372,
+    "scripts/unused_code_baseline.json": 363,
+    GRANDFATHERED_KEY: 373,
+}
+BASELINE_FILE = re.compile(r"scripts/[^/]*baseline[^/]*\.json\Z")
 
 CODE_ROOTS = ("Sources/", "Tests/", "scripts/", "specs/", "docs/", "Resources/", ".github/")
 SOURCE_FILE = re.compile(r"[\w+./-]*[\w-]\.(swift|py|sh)")
@@ -298,6 +319,49 @@ def rule_problems(root: Path, files: list[str], issue_state: IssueLookup | None)
     return problems
 
 
+def entry_count(data) -> int:
+    """Recorded entries in a baseline: leaves of its lists and objects."""
+    if isinstance(data, dict):
+        return sum(entry_count(v) if isinstance(v, (dict, list)) else 1 for v in data.values())
+    if isinstance(data, list):
+        return sum(entry_count(v) if isinstance(v, (dict, list)) else 1 for v in data)
+    return 1
+
+
+def baseline_sizes(root: Path, files: list[str], exceptions: set[str],
+                   owners: dict[str, int | None]) -> dict[str, int | None]:
+    """Entry count of every registered or discovered baseline (None when the file is gone)."""
+    sizes: dict[str, int | None] = {}
+    for key in sorted(set(owners) | {f for f in files if BASELINE_FILE.match(f)}):
+        if key == GRANDFATHERED_KEY:
+            sizes[key] = len(exceptions)
+        elif (root / key).is_file():
+            sizes[key] = entry_count(json.loads((root / key).read_text(encoding="utf-8")))
+        else:
+            sizes[key] = None
+    return sizes
+
+
+def baseline_problems(root: Path, files: list[str], exceptions: set[str],
+                      owners: dict[str, int | None], issue_state: IssueLookup | None) -> list[str]:
+    problems = []
+    for key, size in baseline_sizes(root, files, exceptions, owners).items():
+        if key not in owners:
+            problems.append(f"{key}: baseline not listed in BASELINE_OWNERS (scripts/check_docs.py); "
+                            f"add it with the open issue that clears it")
+        elif size is None:
+            problems.append(f"{key}: listed in BASELINE_OWNERS but gone; remove the entry")
+        elif size and owners[key] is None:
+            problems.append(f"{key}: {size} baseline entries but no owner issue in BASELINE_OWNERS; "
+                            f"open an issue with an end condition and list it")
+        elif size and issue_state is not None:
+            state = issue_state(owners[key])
+            if state not in ("open", "unchecked"):
+                problems.append(f"{key}: {size} baseline entries but owner issue #{owners[key]} is "
+                                f"{state}; reopen it or list an open issue that clears the baseline")
+    return problems
+
+
 def github_issue_state(number: int, retry_delays: tuple[int, ...] = (5, 20)) -> str:
     """State of issue ``number`` through the GitHub API (``gh``).
 
@@ -321,7 +385,8 @@ def github_issue_state(number: int, retry_delays: tuple[int, ...] = (5, 20)) -> 
 
 
 def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED,
-                  issue_state: IssueLookup | None = None) -> list[str]:
+                  issue_state: IssueLookup | None = None,
+                  owners: dict[str, int | None] = BASELINE_OWNERS) -> list[str]:
     root = root.resolve()
     files = tracked(root)
     problems = []
@@ -334,11 +399,12 @@ def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED,
         if not (root / path).exists():
             problems.append(f"{path}: listed in GRANDFATHERED but gone; remove the entry")
     problems.extend(rule_problems(root, files, issue_state))
+    problems.extend(baseline_problems(root, files, exceptions, owners, issue_state))
     return problems
 
 
 def issue_lookup_for_run() -> IssueLookup:
-    """In CI the issue check is required; offline it is skipped with a notice."""
+    """In CI the issue checks are required; offline they are skipped with a notice."""
     in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
     offline = False
 
@@ -350,9 +416,10 @@ def issue_lookup_for_run() -> IssueLookup:
             return github_issue_state(number, retry_delays=(5, 20) if in_ci else ())
         except (OSError, RuntimeError) as error:
             if in_ci:
-                raise SystemExit(f"Docs guard: cannot reach the GitHub API to check Planned "
+                raise SystemExit(f"Docs guard: cannot reach the GitHub API to check "
                                  f"issue #{number}: {error}")
-            print("Docs guard: Planned issues NOT checked (GitHub API unreachable); CI checks them.")
+            print("Docs guard: Planned and baseline-owner issues NOT checked (GitHub API "
+                  "unreachable); CI checks them.")
             offline = True
             return "unchecked"
 
