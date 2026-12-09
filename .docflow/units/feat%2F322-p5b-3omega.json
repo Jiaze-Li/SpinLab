@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T16:55:15.246Z",
+  "updatedAt": "2026-12-09T17:05:03.798Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
     "status": "In progress",
-    "current": "Review fixes: clear dimension overrides, validate RT before remembering it, check current convention",
+    "current": "Review fixes: clear the RT channel question once answered, make the real-data check assert coverage",
     "next": "",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-10T00:52:13+08:00",
         "text": "Review fixes: shared CSV/LVM current check, clearer Trash message, α/β provenance lists all Datasets"
+      },
+      {
+        "at": "2026-12-10T01:02:11+08:00",
+        "text": "Review fixes: clear dimension overrides, validate RT before remembering it, check current convention"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "feat/322-p5b-3omega",
         "timestamp": "2026-12-10T00:52:13+08:00",
         "message": "Review fixes: clear dimension overrides, validate RT before remembering it, check current convention"
+      },
+      {
+        "sha": "7c7a0273c925d4f1713108a0e3bbc5a81e6fdb7c",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-10T01:02:11+08:00",
+        "message": "Review fixes: clear the RT channel question once answered, make the real-data check assert coverage"
       }
     ],
     "pr": {
