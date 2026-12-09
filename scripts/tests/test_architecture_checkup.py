@@ -17,9 +17,10 @@ class TriggerTests(unittest.TestCase):
     def test_first_run_opens_a_checkup(self):
         self.assertTrue(checkup.should_open(None, 0))
 
-    def test_opens_after_every_ten_merged_prs(self):
-        self.assertFalse(checkup.should_open(LAST, 9))
-        self.assertTrue(checkup.should_open(LAST, 10))
+    def test_opens_after_every_fifteen_merged_prs(self):
+        self.assertFalse(checkup.should_open(LAST, checkup.EVERY - 1))
+        self.assertTrue(checkup.should_open(LAST, checkup.EVERY))
+        self.assertEqual(checkup.EVERY, 15)
 
     def test_no_second_checkup_while_one_is_open(self):
         self.assertFalse(checkup.should_open(OPEN, 25))

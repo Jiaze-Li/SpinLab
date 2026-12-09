@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Architecture checkup trigger: open a checkup issue after every 10 merged PRs.
+"""Architecture checkup trigger: open a checkup issue after every 15 merged PRs.
 
 AGENTS.md ("Architecture rules") says the whole project gets a periodic
 architecture checkup. This script makes the trigger a machine step instead of
@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LABEL = "architecture-checkup"
-EVERY = 10
+EVERY = 15
 DEADLINE_DAYS = 7
 TITLE = "架构体检"
 
