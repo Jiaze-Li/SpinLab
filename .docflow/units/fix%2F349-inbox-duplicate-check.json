@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:35:51.800Z",
+  "updatedAt": "2026-12-09T08:36:07.310Z",
   "task": {
     "id": "fix/349-inbox-duplicate-check",
     "branch": "fix/349-inbox-duplicate-check",
@@ -19,7 +19,14 @@
         "message": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 378,
+      "state": "open",
+      "title": "Show \"cannot confirm\" in the Inbox when the duplicate check cannot read (#349)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/378",
+      "merged": false,
+      "updatedAt": "2026-12-09T08:35:45Z"
+    },
     "completed": null,
     "outcome": null
   }
