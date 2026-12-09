@@ -39,20 +39,15 @@ extension SpinLabAppState {
         }
     }
 
-    func findExistingV2Sources(forFilePath path: String, ownedBySampleUID sampleUID: String) -> [AssetRecord] {
-        guard let rootURL = v2LibraryRootURL else { return [] }
-        let fileURL = URL(fileURLWithPath: path)
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
-        let sha = AssetHashing.sha256Hex(data)
+    /// Duplicate-content check per target Sample, run off the main thread.
+    func v2DuplicateSourceChecks(forFilePath path: String, sampleUIDs: [String]) async -> [String: V2DuplicateSourceCheck] {
+        guard let rootURL = v2LibraryRootURL else {
+            return Dictionary(uniqueKeysWithValues: sampleUIDs.map { ($0, .unknown(reason: "the Library is not open as a V2 Library")) })
+        }
         let service = LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
-        return (try? service.findSources(sha256: sha, ownedBySampleUID: sampleUID, rootURL: rootURL)) ?? []
-    }
-
-    func hasStandardizedV2Dataset(sourceIDs: [String], sampleUID: String) -> Bool {
-        guard let rootURL = v2LibraryRootURL else { return false }
-        let service = LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
-        let summaries = (try? service.sourceStatusSummaries(forSampleUID: sampleUID, rootURL: rootURL)) ?? []
-        return summaries.contains { sourceIDs.contains($0.sourceID) && $0.datasetCount > 0 }
+        return await Task.detached(priority: .userInitiated) {
+            V2DuplicateSourceCheck.evaluate(fileURL: URL(fileURLWithPath: path), sampleUIDs: sampleUIDs, rootURL: rootURL, service: service)
+        }.value
     }
 
     func loadV2SourceGroups(for sample: LibrarySample) -> Result<[SampleSourceGroup], Error> {
