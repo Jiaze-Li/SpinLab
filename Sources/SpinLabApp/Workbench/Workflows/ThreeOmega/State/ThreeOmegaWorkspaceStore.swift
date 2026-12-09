@@ -281,21 +281,6 @@ final class ThreeOmegaWorkspaceStore {
     var titleTemplate: String = "#tab #method #device #sample #氧压 #能量"
     var minGapFraction: Double = 0.15            // Gap: net gap × max peak-to-peak; 0 = not stacked
 
-    var showPlotGrid: Bool {
-        get { tabs.showPlotGrid }
-        set { tabs.showPlotGrid = newValue }
-    }
-
-    var seriesRenderMode: SeriesRenderMode {
-        get { tabs.seriesRenderMode }
-        set { tabs.seriesRenderMode = newValue }
-    }
-
-    var chartStyleOverrides: [String: String] {
-        get { tabs.chartStyleOverrides }
-        set { tabs.chartStyleOverrides = newValue }
-    }
-
     /// Cached per-sample numericDisplay from library index, populated by WorkbenchFeatureStore after search.
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
     /// Title tokens resolved from selected hit (sample + numericDisplay). Tab/device added by renderer.

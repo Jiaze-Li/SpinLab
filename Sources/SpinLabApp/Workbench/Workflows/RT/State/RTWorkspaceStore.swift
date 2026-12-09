@@ -37,21 +37,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     var titleTemplate: String = "#tab #device #sample"
     var minGapFraction: Double = 0
 
-    var showPlotGrid: Bool {
-        get { tabs.showPlotGrid }
-        set { tabs.showPlotGrid = newValue }
-    }
-
-    var seriesRenderMode: SeriesRenderMode {
-        get { tabs.seriesRenderMode }
-        set { tabs.seriesRenderMode = newValue }
-    }
-
-    var chartStyleOverrides: [String: String] {
-        get { tabs.chartStyleOverrides }
-        set { tabs.chartStyleOverrides = newValue }
-    }
-
     // MARK: - Cached data
 
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
@@ -322,56 +307,8 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
 extension RTWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
-    func updateLegendPoint(_ point: CGPoint) {
-        tabs.updateLegendPoint(point)
-        rerenderForStyleChange()
-    }
-
-    func updatePlotTitle(_ title: String) {
-        tabs.updateTitleOverride(title)
-        rerenderForStyleChange()
-    }
-
-    func updateXAxisLabel(_ label: String) {
-        tabs.updateXLabelOverride(label)
-        rerenderForStyleChange()
-    }
-
-    func updateYAxisLabel(_ label: String) {
-        tabs.updateYLabelOverride(label)
-        rerenderForStyleChange()
-    }
-
-    func updateSeriesLabel(identityKey: String, newLabel: String) {
-        tabs.updateSeriesLabel(identityKey: identityKey, newLabel: newLabel)
-    }
-
-    func updateSeriesVisibility(identityKey: String, isVisible: Bool) {
-        tabs.updateSeriesVisibility(identityKey: identityKey, isVisible: isVisible)
-    }
-
     func togglePointLabelVisibility(sampleID: String, pointIndex: Int) {
         tabs.togglePointLabelVisibility(sampleID: sampleID, pointIndex: pointIndex)
-        rerenderForStyleChange()
-    }
-
-    func updateSeriesOrder(_ order: [String]) {
-        tabs.updateSeriesOrder(order.isEmpty ? nil : order)
-    }
-
-    func updateAxisBound(_ bound: AxisRangeBound, value: Double?) {
-        guard tabs.updateAxisBound(bound, value: value) else { return }
-        rerenderForStyleChange()
-    }
-
-    /// Atomically clears all four axis-range bounds for the active tab.
-    func resetAxisRanges() {
-        guard tabs.resetAxisRangeOverride() else { return }
-        rerenderForStyleChange()
-    }
-
-    func updateTickCount(axis: PlotTickAxis, count: Int) {
-        guard tabs.updateTickCount(axis: axis, count: count) else { return }
         rerenderForStyleChange()
     }
 }
