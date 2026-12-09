@@ -35,6 +35,7 @@ extension ThreeOmegaWorkspaceStore {
                 hit.inputRef == nil ? useCase.execute(hit: hit, workflowID: capturedWorkflowID) : useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, resolve: resolver)[0]
             }.value
             await MainActor.run {
+                guard self.acceptStandardRT(result, hit: hit) else { return }
                 self.cachedRTResult = result
                 self.ingestionResult?.rtResult = ThreeOmegaRTResult(
                     device: result.device,

@@ -51,6 +51,15 @@ extension ThreeOmegaWorkspaceStore {
     /// A run on standard (V2) data is not stored as an Analysis Pack: a Pack would hold paths and series, not Library identity.
     var packSupported: Bool { !hasStandardSweeps }
 
+    /// A chosen RT Dataset that gives no curve (not an RT, channel unreadable) is reported and not bound.
+    func acceptStandardRT(_ result: RTAnalysisResult, hit: WorkflowMeasurementSearchHit) -> Bool {
+        guard hit.inputRef != nil, result.temperatureK.isEmpty || result.rxx.isEmpty else { return true }
+        isAnalyzingRT = false
+        selectedRTHit = nil
+        rtAnalysisMessage = "This file gives no RT curve: " + (result.warnings.isEmpty ? "it is not confirmed as RT." : result.warnings.joined(separator: " | "))
+        return false
+    }
+
     func finishStandardAnalysis(_ result: ThreeOmegaIngestionResult) {
         standardRun.candidateEpoch &+= 1
         if let wanted = standardRun.scalingDeviceKey, !ThreeOmegaStandardScalingPlan.devices(of: result.fieldSweeps).contains(wanted) {
@@ -138,9 +147,11 @@ extension ThreeOmegaWorkspaceStore {
                let entry = catalog.datasets.first(where: { $0.datasetID == restored.datasetID && $0.sampleUID == uid }),
                let registration = WorkbenchV2InputRegistry.registration(for: entry) {
                 var hit = SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: "RT")
-                hit.channels = [restored.channelID]
-                selectRTHit(hit)
-                return
+                if hit.channels.contains(restored.channelID) {
+                    hit.channels = [restored.channelID]
+                    selectRTHit(hit)
+                    return
+                }
             }
             standardRun.notice = "The RT curve this Plot used is no longer available; choose one under Auxiliary Input."
         }
@@ -219,7 +230,11 @@ extension ThreeOmegaWorkspaceStore {
             standardRun.geometryErrors[uid] = nil
             standardRun.candidateEpoch &+= 1
             refreshTransportDerivedPlots(reason: "device dimensions edited")
+            geometry = standardPlan?.geometry ?? geometry
         } catch {
+            // The table may have been written even though a later step failed: show what is on disk, not a guess.
+            standardRun.geometryBySample.updateValue((try? LibraryDeviceGeometryService.read(sampleUID: uid, rootURL: root, libraryStore: LibraryStore())) ?? nil, forKey: uid)
+            geometry = standardPlan?.geometry ?? geometry
             standardRun.geometryEditMessage = error.localizedDescription
         }
     }

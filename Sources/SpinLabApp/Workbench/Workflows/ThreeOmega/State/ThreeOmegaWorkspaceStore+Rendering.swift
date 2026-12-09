@@ -41,7 +41,6 @@ struct ThreeOmegaTabRenderResult {
 
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     /// Returns true when the current MainActor state still permits committing a render result.
     /// Re-evaluate this immediately before every tabs.setOutput call so in-flight detached work
     /// cannot publish stale output after a newer render or analysis change.

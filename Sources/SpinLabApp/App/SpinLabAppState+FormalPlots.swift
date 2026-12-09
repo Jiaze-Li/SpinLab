@@ -145,7 +145,7 @@ extension SpinLabAppState {
     private func curvePlotHits(
         manifest: XYCurvesPlotCodec.Manifest, rootURL: URL, service: LibraryAssetService
     ) throws -> [WorkflowMeasurementSearchHit]? {
-        let wanted = Set(manifest.inputs.map(\.datasetID)).subtracting(manifest.science.declaredInputs?["rt"].map { [String($0.split(separator: ":")[0])] } ?? [])  // 3ω: its RT curve is restored, not drawn
+        let wanted = Set(manifest.inputs.map(\.datasetID)).subtracting(manifest.science.declaredInputs?["rt.dataset"].map { [$0] } ?? [])  // 3ω: its RT curve is restored, not drawn
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         let entries = catalog.datasets.filter { wanted.contains($0.datasetID) }
         guard Set(entries.map(\.datasetID)) == wanted,

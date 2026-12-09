@@ -92,7 +92,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let row = try #require(try f.e.service.listPlots(rootURL: f.e.root).first, "\(store.saveMessage ?? "")")
         let stored = try XYCurvesPlotCodec.decode(files: try f.e.service.loadPlot(plotID: row.record.id, rootURL: f.e.root).files)
         let declared = try #require(stored.manifest.science.declaredInputs)
-        #expect(declared["harmonic"] == "3" && declared["rt"]?.hasPrefix(f.rtHit.id) == true)
+        #expect(declared["harmonic"] == "3" && declared["rt.dataset"] == f.rtHit.id)
         let key = SampleDeviceGeometry.declarationKey(sampleUID: f.e.s.uidA, device: "30deg")
         #expect(declared[key] != nil)
         #expect(try XYCurvesPlotCodec.render(stored: stored, styleDefaults: [:]).pdfData.isEmpty == false)
@@ -182,5 +182,17 @@ struct P5bThreeOmegaStoreFlowTests {
         store.selectScalingDevice("30deg")                      // its own RT choice is remembered
         try await settle(store)
         #expect(store.standardPlan?.isReady == true && store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+    }
+
+    @Test("A Dataset that is not an RT cannot be bound as the RT; the reason is shown")
+    func nonRTRefused() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        store.selectRTHit(f.hits[0])
+        for _ in 0..<500 where store.isAnalyzingRT { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(store.cachedRTResult == nil && store.selectedRTHit == nil)
+        #expect(store.rtAnalysisMessage?.contains("no RT curve") == true)
     }
 }
