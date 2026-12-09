@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T02:21:27.008Z",
+  "task": {
+    "id": "arch/337-duplicate-implementation-check",
+    "branch": "arch/337-duplicate-implementation-check",
+    "title": "arch/337-duplicate-implementation-check",
+    "task": "Development branch: arch/337-duplicate-implementation-check",
+    "started": "2026-12-09T10:21:14+08:00",
+    "status": "In progress",
+    "current": "Open the pull request for the shrink-only duplicate-implementation check",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "7e42e72dc2edceb6965a1a97829ff6ec601a7064",
+        "branch": "arch/337-duplicate-implementation-check",
+        "timestamp": "2026-12-09T10:21:14+08:00",
+        "message": "Open the pull request for the shrink-only duplicate-implementation check"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
