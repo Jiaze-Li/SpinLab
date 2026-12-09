@@ -71,9 +71,20 @@ struct MeasurementTableFormatFreezeTests {
 
     @Test("every recorded codec version still decodes and re-encodes losslessly")
     func everyRecordDecodes() throws {
-        let directories = try FileManager.default.contentsOfDirectory(at: Self.recordRoot, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasPrefix("codec-") }
-        #expect(!directories.isEmpty)
+        let entries = try FileManager.default.contentsOfDirectory(at: Self.recordRoot, includingPropertiesForKeys: [.isDirectoryKey])
+            .filter { !$0.lastPathComponent.hasPrefix(".") }
+        // Only codec-<N>/ directories and vocabulary.json belong here; anything else is a mistake, not a record.
+        var directories: [URL] = []
+        for entry in entries {
+            let isDirectory = try entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+            let name = entry.lastPathComponent
+            if isDirectory, name.hasPrefix("codec-"), Int(name.dropFirst("codec-".count)) != nil {
+                directories.append(entry)
+            } else if !(name == Self.vocabularyFile.lastPathComponent && !isDirectory) {
+                Issue.record("unexpected entry '\(name)' in the format record directory")
+            }
+        }
+        #expect(Set(directories.map(\.lastPathComponent)).isSuperset(of: Self.writtenVersions.map { "codec-\($0)" }))
         for directory in directories {
             let files = try Self.readRecord(directory)
             let decoded = try VersionedMeasurementTableCodec().decode(files: files)

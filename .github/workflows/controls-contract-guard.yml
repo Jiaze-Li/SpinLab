@@ -170,6 +170,10 @@ jobs:
       - name: Table format records are never rewritten
         run: |
           base=HEAD^1
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            base="${{ github.event.pull_request.base.sha }}"
+          fi
           before="${{ github.event.before }}"
           if [[ "${{ github.event_name }}" == "push" && -n "$before" && "$before" != "0000000000000000000000000000000000000000" ]]; then
             git fetch --no-tags --depth=1 origin "$before"

@@ -32,17 +32,22 @@ def read(commit: str | None, path: str) -> bytes | None:
                 return handle.read()
         except FileNotFoundError:
             return None
-    try:
-        return git("show", f"{commit}:{path}")
-    except subprocess.CalledProcessError:
+    if path not in files_at(commit):
         return None
+    return git("show", f"{commit}:{path}")
+
+
+class UnreadableCommit(Exception):
+    pass
 
 
 def files_at(commit: str) -> list[str]:
+    # A base that cannot be read (e.g. missing from a shallow clone) must fail, never pass as "no records".
     try:
-        out = git("ls-tree", "-r", "--name-only", commit, "--", RECORD_DIR)
-    except subprocess.CalledProcessError:
-        return []
+        git("cat-file", "-e", f"{commit}^{{tree}}")
+    except subprocess.CalledProcessError as error:
+        raise UnreadableCommit(commit) from error
+    out = git("ls-tree", "-r", "--name-only", commit, "--", RECORD_DIR)
     return [line for line in out.decode().splitlines() if line]
 
 
@@ -74,7 +79,11 @@ def main() -> int:
     parser.add_argument("--base", required=True)
     parser.add_argument("--head")
     args = parser.parse_args()
-    found = problems(args.base, args.head)
+    try:
+        found = problems(args.base, args.head)
+    except UnreadableCommit as error:
+        print(f"Cannot read commit {error}: fetch it before running this check.")
+        return 2
     for problem in found:
         print(problem)
     if found:
