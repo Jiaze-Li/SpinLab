@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T11:35:33.380Z",
+  "updatedAt": "2026-12-09T11:35:37.863Z",
   "task": {
     "id": "design/322-p5-3omega-v2",
     "branch": "design/322-p5-3omega-v2",
@@ -86,7 +86,7 @@
       "title": "design(task11-p5): 3ω on V2 and frozen standard table format",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/381",
       "merged": false,
-      "updatedAt": "2026-12-09T11:30:38Z"
+      "updatedAt": "2026-12-09T11:35:25Z"
     },
     "completed": null,
     "outcome": null
