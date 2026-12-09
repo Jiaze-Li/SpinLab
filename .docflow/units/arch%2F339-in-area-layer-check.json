@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T03:11:26.559Z",
+  "updatedAt": "2026-12-09T03:22:17.550Z",
   "task": {
     "id": "arch/339-in-area-layer-check",
     "branch": "arch/339-in-area-layer-check",
@@ -8,7 +8,7 @@
     "task": "Development branch: arch/339-in-area-layer-check",
     "started": "2026-12-09T10:54:54+08:00",
     "status": "In progress",
-    "current": "Count skipped layers only for classes, actors and protocols; lower structs and enums pass up",
+    "current": "Treat structs and enums named like services as doing work when they skip a layer",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-09T11:10:50+08:00",
         "text": "Fail the Architecture check on skipped or reversed layers inside an area"
+      },
+      {
+        "at": "2026-12-09T11:21:48+08:00",
+        "text": "Count skipped layers only for classes, actors and protocols; lower structs and enums pass up"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "arch/339-in-area-layer-check",
         "timestamp": "2026-12-09T11:10:50+08:00",
         "message": "Count skipped layers only for classes, actors and protocols; lower structs and enums pass up"
+      },
+      {
+        "sha": "cd4d3fff63888463c1fb037642b0ea36aba7bf19",
+        "branch": "arch/339-in-area-layer-check",
+        "timestamp": "2026-12-09T11:21:48+08:00",
+        "message": "Treat structs and enums named like services as doing work when they skip a layer"
       }
     ],
     "pr": {
