@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T08:12:39.333Z",
+  "updatedAt": "2026-12-09T08:20:48.860Z",
   "task": {
     "id": "arch/374-baseline-owner-issues",
     "branch": "arch/374-baseline-owner-issues",
     "title": "arch/374-baseline-owner-issues",
     "task": "Development branch: arch/374-baseline-owner-issues",
     "started": "2026-12-09T16:03:25+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Register the Library failures baseline under owner issue #375",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 377,
-      "state": "open",
+      "state": "closed",
       "title": "Require every only-shrinks baseline to name an open owner issue",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/377",
-      "merged": false,
-      "updatedAt": "2026-12-09T08:12:25Z"
+      "merged": true,
+      "mergedAt": "2026-12-09T08:20:38Z",
+      "closedAt": "2026-12-09T08:20:38Z",
+      "updatedAt": "2026-12-09T08:20:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-09T08:20:38Z",
+    "outcome": "Merged"
   }
 }
