@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T00:37:05.114Z",
+  "updatedAt": "2026-12-09T01:22:52.251Z",
   "task": {
     "id": "arch/338-sample-edit-entry-check",
     "branch": "arch/338-sample-edit-entry-check",
@@ -8,15 +8,36 @@
     "task": "Development branch: arch/338-sample-edit-entry-check",
     "started": "2026-12-09T08:36:47+08:00",
     "status": "In progress",
-    "current": "Open the pull request for checking that sample metadata is written only through its edit service",
+    "current": "Fail CI when sample metadata is written outside LibrarySampleEditService",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-09T09:16:15+08:00",
+        "text": "Open the pull request for checking that sample metadata is written only through its edit service"
+      },
+      {
+        "at": "2026-12-09T09:21:42+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into arch/338-sample-edit-entry-check"
+      }
+    ],
     "commits": [
       {
         "sha": "c227de50263173fbcadc4a648f0181d2f321710b",
         "branch": "arch/338-sample-edit-entry-check",
         "timestamp": "2026-12-09T08:36:47+08:00",
         "message": "Open the pull request for checking that sample metadata is written only through its edit service"
+      },
+      {
+        "sha": "00d43ae4a44ceff397a3d7bafb1431330e767c4a",
+        "branch": "arch/338-sample-edit-entry-check",
+        "timestamp": "2026-12-09T09:16:15+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into arch/338-sample-edit-entry-check"
+      },
+      {
+        "sha": "73110c7e8d06f94e6385ce590101130cfd363475",
+        "branch": "arch/338-sample-edit-entry-check",
+        "timestamp": "2026-12-09T09:21:42+08:00",
+        "message": "Fail CI when sample metadata is written outside LibrarySampleEditService"
       }
     ],
     "pr": {
