@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-10T04:39:33.101Z",
+  "task": {
+    "id": "feat/395-rt-per-channel",
+    "branch": "feat/395-rt-per-channel",
+    "title": "feat/395-rt-per-channel",
+    "task": "Development branch: feat/395-rt-per-channel",
+    "started": "2026-12-10T12:36:30+08:00",
+    "status": "In progress",
+    "current": "Standardize each RT channel as its own Dataset with its own device",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6f6e17f269ccc740192f8620c4440a54301438e7",
+        "branch": "feat/395-rt-per-channel",
+        "timestamp": "2026-12-10T12:36:30+08:00",
+        "message": "Standardize each RT channel as its own Dataset with its own device"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
