@@ -49,9 +49,7 @@ extension AHEWorkspaceStore {
                 origin: .computed,
                 runToken: resultRunToken,
                 overrideRevision: nil,
-                sourceSampleUID: base.sourceSampleUID,
-                sourceDatasetID: base.sourceDatasetID,
-                sourceDatasetRevision: base.sourceDatasetRevision
+                sources: base.sources
             )]
             let override = metric == .hc ? pendingMetricOverride : pendingRAHEOverride
             let overrideRunToken = metric == .hc ? hcOverrideRunToken : raheOverrideRunToken
@@ -68,9 +66,7 @@ extension AHEWorkspaceStore {
                     origin: .manualOverride(reason: override.reason),
                     runToken: resultRunToken,
                     overrideRevision: resultOverrideRevision,
-                    sourceSampleUID: base.sourceSampleUID,
-                    sourceDatasetID: base.sourceDatasetID,
-                    sourceDatasetRevision: base.sourceDatasetRevision
+                    sources: base.sources
                 ))
             }
             return AHEResultOffer(candidates: candidates, unavailableReason: nil)

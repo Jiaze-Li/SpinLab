@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
+@testable import SpinLabDomain
 
 /// WP4: Sample Result assignment for a standard (V2) AHE input. The target Sample is resolved by Sample UID
 /// and the exact Dataset revision, and re-verified at write time. Extends `LibraryWriteLeaseTests` so these
@@ -35,10 +36,14 @@ extension LibraryWriteLeaseTests {
         try body(V2Fixture(env: env, datasetID: stored.datasetIDs[0], sourceID: stored.sourceID, service: service, definition: definition, session: session))
     }
 
+    private func src(_ f: V2Fixture, _ datasetID: String, revision: Int = 1) -> SampleResultSource {
+        SampleResultSource(sampleUID: f.s.uidA, datasetID: datasetID, revision: revision)
+    }
+
     private func v2Guard(_ f: V2Fixture, sample: LibrarySample, uid: String? = nil, revision: Int = 1) -> ResultWriteGuard {
         ResultWriteGuard(
             rootURL: f.s.root, leaseSessionID: f.session, definition: f.definition, targetBatchID: sample.batchId,
-            v2Binding: .init(sampleUID: uid ?? f.s.uidA, datasetID: f.datasetID, datasetRevision: revision)
+            v2Binding: .init(sampleUID: uid ?? f.s.uidA, sources: [src(f, f.datasetID, revision: revision)])
         )
     }
 
@@ -50,7 +55,7 @@ extension LibraryWriteLeaseTests {
     @Test("V2 target is resolved by Sample UID and the confirmed value lands on exactly that Sample")
     func v2AssignmentWritesOnlyTheTarget() throws {
         try withV2Fixture { f in
-            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID)], rootURL: f.s.root)
             #expect((target.sampleUID ?? target.id) == f.s.uidA)
             try f.service.setValue(
                 sample: target, definitionID: f.definition.definitionID, newValue: 0.3, expectedCurrent: nil,
@@ -72,24 +77,24 @@ extension LibraryWriteLeaseTests {
         try withV2Fixture { f in
             // The Dataset belongs to Sample A; Sample B is not its owner.
             #expect(throws: LibraryResultError.self) {
-                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidB, datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidB, sources: [src(f, f.datasetID)], rootURL: f.s.root)
             }
             #expect(throws: LibraryResultError.self) {
-                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: f.datasetID, datasetRevision: 2, rootURL: f.s.root)
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID, revision: 2)], rootURL: f.s.root)
             }
             #expect(throws: LibraryResultError.self) {
-                _ = try f.service.resolveV2AssignmentTarget(sampleUID: "does-not-exist", datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: "does-not-exist", sources: [src(f, f.datasetID)], rootURL: f.s.root)
             }
             #expect(throws: LibraryResultError.self) {
-                _ = try f.service.resolveV2AssignmentTarget(sampleUID: "", datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: "", sources: [src(f, f.datasetID)], rootURL: f.s.root)
             }
             #expect(throws: LibraryResultError.self) {
-                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: "nope", datasetRevision: 1, rootURL: f.s.root)
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, "nope")], rootURL: f.s.root)
             }
-            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID)], rootURL: f.s.root)
             _ = try f.s.store.moveSampleToTrash(sample: target, rootURL: f.s.root)
             #expect(throws: LibraryResultError.sampleInTrash) {
-                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID)], rootURL: f.s.root)
             }
             #expect(v2Value(f, f.s.sampleA) == nil && v2Value(f, f.s.sampleB) == nil)
         }
@@ -98,7 +103,7 @@ extension LibraryWriteLeaseTests {
     @Test("A Dataset correction between confirmation and write makes the write refuse; nothing is stored")
     func v2StaleAtWrite() throws {
         try withV2Fixture { f in
-            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID)], rootURL: f.s.root)
             let table = try f.env.service.loadDataset(datasetID: f.datasetID, codec: MeasurementTableCodec(), rootURL: f.s.root).dataset
             _ = try f.env.service.reviseDataset(
                 datasetID: f.datasetID, expectedRevision: 1, content: try MeasurementTableCodec.encode(table), operationID: "rev-1", rootURL: f.s.root
@@ -118,7 +123,7 @@ extension LibraryWriteLeaseTests {
     @Test("A guard bound to another Sample UID than the stored Sample is refused at write time")
     func v2GuardSampleMismatch() throws {
         try withV2Fixture { f in
-            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID)], rootURL: f.s.root)
             #expect(throws: LibraryResultError.self) {
                 try f.service.setValue(sample: target, definitionID: f.definition.definitionID, newValue: 0.3, expectedCurrent: nil,
                                        rootURL: f.s.root, writeGuard: v2Guard(f, sample: target, uid: f.s.uidB))
@@ -130,7 +135,7 @@ extension LibraryWriteLeaseTests {
     @Test("A V1 guard (no binding) is still refused on a standard Library and a V2 guard on a V1 Library")
     func layoutMismatchStillRefused() throws {
         try withV2Fixture { f in
-            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, datasetID: f.datasetID, datasetRevision: 1, rootURL: f.s.root)
+            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID)], rootURL: f.s.root)
             let v1Guard = ResultWriteGuard(rootURL: f.s.root, leaseSessionID: f.session, definition: f.definition, targetBatchID: target.batchId)
             #expect(throws: LibraryResultError.self) {
                 try f.service.setValue(sample: target, definitionID: f.definition.definitionID, newValue: 0.3, expectedCurrent: nil,

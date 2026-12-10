@@ -19,7 +19,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let rtHit: WorkflowMeasurementSearchHit
     }
 
-    private func makeFixture(temperatures: [String] = ["10", "150", "300"]) throws -> Fixture {
+    func makeFixture(temperatures: [String] = ["10", "150", "300"]) throws -> Fixture {
         let e = try P2a.makeEnv(enabled: ["3w", "RT"])
         try P2a.writeBook(e, RTFixtures.defaultBookText())
         let lockDir = FileManager.default.temporaryDirectory.appending(path: "p5blease_\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -41,13 +41,13 @@ struct P5bThreeOmegaStoreFlowTests {
         )
     }
 
-    private func cleanup(_ f: Fixture) {
+    func cleanup(_ f: Fixture) {
         f.lease.release()
         try? FileManager.default.removeItem(at: f.lockDir)
         P2a.cleanup(f.e)
     }
 
-    private func run(_ store: ThreeOmegaWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
+    func run(_ store: ThreeOmegaWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
             workflowID: store.workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
             sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
@@ -56,16 +56,17 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(!store.isAnalyzing)
     }
 
-    private func settle(_ store: ThreeOmegaWorkspaceStore) async throws {
+    func settle(_ store: ThreeOmegaWorkspaceStore) async throws {
         for _ in 0..<800 where store.isAnalyzingRT || store.isRefreshingTransportDerivedPlots || store.standardRun.inputsTask != nil && store.scalingResult == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
     }
 
-    private func setGeometry(_ f: Fixture, lxx: Double) throws {
+    func setGeometry(_ f: Fixture, lxx: Double) throws {
         let service = LibraryResultService(libraryStore: f.e.s.store)
         let uid = f.e.s.uidA
-        let sample = try service.resolveV2AssignmentTarget(sampleUID: uid, datasetID: f.hits[0].id, datasetRevision: 1, rootURL: f.e.root)
+        let source = SampleResultSource(sampleUID: uid, datasetID: f.hits[0].id, revision: 1)
+        let sample = try service.resolveV2AssignmentTarget(sampleUID: uid, sources: [source], rootURL: f.e.root)
         var table = SampleDeviceGeometry()
         var row = SampleDeviceGeometry.Device(angleDeg: 30, number: nil)
         row.lxxUm = lxx; row.lxyUm = 21; row.thicknessNm = 30
@@ -152,7 +153,8 @@ struct P5bThreeOmegaStoreFlowTests {
         let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
         #expect(alpha.conditions["device"] == "30deg" && alpha.conditions["harmonic"] == "3ω")
         #expect(alpha.conditions["geometry"]?.contains("26.0") == true && alpha.conditions["rt"]?.contains(f.rtHit.id) == true)
-        #expect(alpha.sourceSampleUID == f.e.s.uidA && alpha.sourceDatasetID != nil)
+        #expect(Set(alpha.sources.map(\.datasetID)) == Set(f.hits.map(\.id) + [f.rtHit.id]) && alpha.sources.count == f.hits.count + 1)
+        #expect(alpha.sources.allSatisfy { $0.sampleUID == f.e.s.uidA && $0.revision == 1 })
         #expect(store.isCurrent(alpha))
 
         store.setDeviceDimension(.lxx, to: 30)

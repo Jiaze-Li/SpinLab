@@ -1,5 +1,6 @@
 import Foundation
 import SpinLabCore
+import SpinLabDomain
 
 /// Library-level Result slot. Meaning is entirely user-defined; the software never interprets
 /// `qualifier` (e.g. "300 K", "30° device") as a verified measurement condition.
@@ -24,6 +25,9 @@ struct ResultDefinition: Codable, Hashable, Identifiable, Sendable {
 struct SampleResultValue: Codable, Hashable, Sendable {
     var value: Double
     var updatedAt: Date
+    /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values, V1 inputs and
+    /// values written before this field existed.
+    var sources: [SampleResultSource]? = nil
 }
 
 struct ResultDefinitionCatalog: Codable, Equatable, Sendable {
@@ -108,14 +112,14 @@ struct ResultWriteGuard: Equatable {
     var definition: ResultDefinition
     /// Batch of the target Sample, resolved from disk by the caller; must match the stored Sample.
     var targetBatchID: String
-    /// Standard (V2) input only: the Sample UID and the exact Dataset revision the value was computed from.
-    /// When set, the live Library must still be V2 and still hold that Dataset, owned by that Sample, unchanged.
+    /// Standard (V2) inputs only: the target Sample UID and every Dataset revision the value was computed from.
+    /// When set, the live Library must still be V2 and still hold each of them, owned by that Sample, unchanged;
+    /// they are stored with the value.
     var v2Binding: V2Binding? = nil
 
     struct V2Binding: Equatable {
         var sampleUID: String
-        var datasetID: String
-        var datasetRevision: Int
+        var sources: [SampleResultSource]
     }
 }
 
@@ -333,7 +337,7 @@ struct LibraryResultService {
 
         var results = disk.results ?? [:]
         if let newValue {
-            results[definitionID] = SampleResultValue(value: newValue, updatedAt: now)
+            results[definitionID] = SampleResultValue(value: newValue, updatedAt: now, sources: writeGuard?.v2Binding?.sources)
         } else {
             results.removeValue(forKey: definitionID)
         }
@@ -442,11 +446,9 @@ struct LibraryResultService {
     }
 
     /// Resolves the Sample behind a standard (V2) AHE input by its **Sample UID** (never by a name or batch),
-    /// from the Sample's own `sample.json`. The Sample must exist, not be in the Trash, and still own the very
-    /// Dataset revision the value was computed from; anything else is refused and nothing is guessed.
-    func resolveV2AssignmentTarget(
-        sampleUID: String, datasetID: String, datasetRevision: Int, rootURL: URL
-    ) throws -> LibrarySample {
+    /// from the Sample's own `sample.json`. The Sample must exist, not be in the Trash, and still own every one of the
+    /// Dataset revisions the value was computed from; anything else is refused and nothing is guessed.
+    func resolveV2AssignmentTarget(sampleUID: String, sources: [SampleResultSource], rootURL: URL) throws -> LibrarySample {
         switch libraryStore.resolveLayout(at: rootURL) {
         case .v2: break
         case .v1:
@@ -473,29 +475,8 @@ struct LibraryResultService {
             throw LibraryResultError.targetUnavailable("The Library Sample does not match the measurement source.")
         }
         guard sample.deletedAt == nil else { throw LibraryResultError.sampleInTrash }
-        try verifyV2Binding(.init(sampleUID: sampleUID, datasetID: datasetID, datasetRevision: datasetRevision), rootURL: rootURL)
+        try verifyV2Binding(.init(sampleUID: sampleUID, sources: sources), rootURL: rootURL)
         return sample
-    }
-
-    /// The Dataset must be listed for exactly this Sample at exactly this revision (the Library, not the UI, is asked).
-    private func verifyV2Binding(_ binding: ResultWriteGuard.V2Binding, rootURL: URL) throws {
-        let catalog: MeasurementCatalog
-        do {
-            catalog = try LibraryAssetService(libraryStore: libraryStore).listMeasurementCatalog(
-                query: MeasurementCatalogQuery(datasetID: binding.datasetID), rootURL: rootURL
-            )
-        } catch {
-            throw LibraryResultError.libraryChanged(error.localizedDescription)
-        }
-        guard let entry = catalog.datasets.first else {
-            throw LibraryResultError.targetUnavailable("The measurement behind this value is no longer available for an active Sample.")
-        }
-        guard entry.sampleUID == binding.sampleUID else {
-            throw LibraryResultError.targetUnavailable("The measurement now belongs to a different Sample; nothing was written.")
-        }
-        guard entry.revision == binding.datasetRevision else {
-            throw LibraryResultError.libraryChanged("the measurement data changed after this value was computed")
-        }
     }
 
     /// Value currently stored for a Definition on the target Sample, read from disk (not the index cache).

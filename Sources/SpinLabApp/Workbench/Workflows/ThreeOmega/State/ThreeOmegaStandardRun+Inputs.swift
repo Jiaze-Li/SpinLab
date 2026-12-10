@@ -215,7 +215,8 @@ extension ThreeOmegaWorkspaceStore {
         let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
         let service = LibraryResultService(libraryStore: LibraryStore())
         do {
-            let sample = try service.resolveV2AssignmentTarget(sampleUID: uid, datasetID: dataset.datasetID, datasetRevision: dataset.revision, rootURL: root)
+            let source = SampleResultSource(sampleUID: uid, datasetID: dataset.datasetID, revision: dataset.revision)
+            let sample = try service.resolveV2AssignmentTarget(sampleUID: uid, sources: [source], rootURL: root)
             var table = sample.deviceGeometry ?? SampleDeviceGeometry()
             let index = table.devices.firstIndex { $0.key == table.row(for: key)?.key }
             if index == nil, value != nil {
@@ -251,7 +252,12 @@ extension ThreeOmegaWorkspaceStore {
     func resultCandidate(segment: ThreeOmegaScalingSegment, metric: ThreeOmegaResultMetric) -> SampleResultCandidate? {
         guard let plan = standardPlan, plan.isReady, !isAnalyzing, !isRefreshingTransportDerivedPlots,
               scalingResult?.segments.contains(where: { $0.id == segment.id }) == true,
-              let input = plan.sweeps.first?.standardInput else { return nil }
+              let rtInput = cachedRTResult?.standardInput else { return nil }
+        // Every Dataset the value was fitted from: all sweeps of the device, then the RT curve.
+        let sweepSources = plan.sweeps.compactMap { sweep in
+            sweep.standardInput.map { SampleResultSource(sampleUID: $0.sampleUID, datasetID: $0.datasetID, revision: $0.revision) }
+        }
+        let sources = sweepSources + [SampleResultSource(sampleUID: rtInput.sampleUID, datasetID: rtInput.datasetID, revision: rtInput.revision)]
         guard var entry = scalingMetrics(for: segment).first(where: { $0.metric == metric.entryName }), entry.value.isFinite else { return nil }
         // What the value was computed with, so a written α/β can be traced (K10: it is not updated later).
         entry.sampleKey = plan.sweeps.first?.sampleID?.components(separatedBy: "#").first ?? entry.sampleKey
@@ -261,15 +267,13 @@ extension ThreeOmegaWorkspaceStore {
             func text(_ v: EffectiveDeviceDimensions.Value?) -> String { v.map { "\($0.value) (\($0.origin == .sampleDefault ? "default" : "device"))" } ?? "-" }
             entry.conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
         }
-        // Every Dataset the value was fitted from (the write itself is verified against the first one).
-        entry.conditions["datasets"] = plan.sweeps.compactMap { $0.standardInput.map { "\($0.datasetID)@\($0.revision)" } }.sorted().joined(separator: ", ")
         if let rt = scalingResult?.rtSourceFilePath { entry.conditions["rt"] = "\(rt) \(scalingResult?.rtChannelID ?? "")" }
         return SampleResultCandidate(
             metricName: metric.displayName, value: entry.value, unit: entry.canonicalUnit,
             sourceSampleKey: entry.sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
             inputSummary: "\(plan.sweeps.count) sweep(s), device \(plan.device ?? "unknown"), \(shownHarmonic)ω",
             conditions: entry.conditions, origin: .computed, runToken: standardRun.scalingRunToken, overrideRevision: nil,
-            sourceSampleUID: input.sampleUID, sourceDatasetID: input.datasetID, sourceDatasetRevision: input.revision
+            sources: sources
         )
     }
 

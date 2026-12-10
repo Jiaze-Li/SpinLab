@@ -192,7 +192,7 @@ struct WP4AHEClosedLoopTests {
             selections: selections, correctedSeries: corrected, metrics: metrics, resolvedInputs: run.resolvedInputs
         )
         guard case let .available(base)? = verdicts[hit.sampleKey] else { Issue.record("no candidate: \(verdicts)"); return }
-        #expect(base.sourceSampleUID == e.s.uidA && base.sourceDatasetID == stored.datasetIDs[0] && base.sourceDatasetRevision == 1)
+        #expect(base.sources == [SampleResultSource(sampleUID: e.s.uidA, datasetID: stored.datasetIDs[0], revision: 1)])
         let missing = BuildAHEResultCandidatesUseCase().execute(selections: selections, correctedSeries: corrected, metrics: metrics, resolvedInputs: [:])
         guard case .unavailable? = missing[hit.sampleKey] else { Issue.record("expected unavailable"); return }
     }

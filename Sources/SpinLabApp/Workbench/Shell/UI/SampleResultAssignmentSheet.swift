@@ -232,10 +232,9 @@ struct SampleResultAssignmentSheet: View {
         let first = candidates[0]
         do {
             let sample: LibrarySample
-            if let uid = first.sourceSampleUID, let datasetID = first.sourceDatasetID, let revision = first.sourceDatasetRevision {
-                // A standard input is bound by Sample UID and Dataset revision, never by a name.
-                sample = try resolved.service.resolveV2AssignmentTarget(
-                    sampleUID: uid, datasetID: datasetID, datasetRevision: revision, rootURL: resolved.rootURL)
+            if let uid = first.sources.first?.sampleUID {
+                // Standard inputs are bound by Sample UID and Dataset revision, never by a name.
+                sample = try resolved.service.resolveV2AssignmentTarget(sampleUID: uid, sources: first.sources, rootURL: resolved.rootURL)
             } else {
                 sample = try resolved.service.resolveV1AssignmentTarget(
                     batchID: first.sourceBatchID, sampleKey: first.sourceSampleKey, rootURL: resolved.rootURL)
@@ -273,11 +272,10 @@ struct SampleResultAssignmentSheet: View {
         }
     }
 
-    /// Set only for a standard input: re-verified against the live Library right before the write.
+    /// Set only for standard inputs: every source is re-verified against the live Library right before the write.
     private var v2Binding: ResultWriteGuard.V2Binding? {
-        guard let first = candidates.first, let uid = first.sourceSampleUID,
-              let datasetID = first.sourceDatasetID, let revision = first.sourceDatasetRevision else { return nil }
-        return ResultWriteGuard.V2Binding(sampleUID: uid, datasetID: datasetID, datasetRevision: revision)
+        guard let sources = (selectedCandidate ?? candidates.first)?.sources, let uid = sources.first?.sampleUID else { return nil }
+        return ResultWriteGuard.V2Binding(sampleUID: uid, sources: sources)
     }
 
     private func confirm() {
