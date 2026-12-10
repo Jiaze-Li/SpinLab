@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T15:03:56.306Z",
+  "updatedAt": "2026-12-10T15:19:25.680Z",
   "task": {
     "id": "feat/407-workflow-declared-inputs",
     "branch": "feat/407-workflow-declared-inputs",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/407-workflow-declared-inputs",
     "started": "2026-12-10T22:51:44+08:00",
     "status": "In progress",
-    "current": "Populate typedConditions in search hits and surface device table sync warnings",
+    "current": "Keep SpinLabAppState within file size baseline while reading outcome.addedDevices",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-10T23:01:59+08:00",
         "text": "Preserve IV plot legend metadata fallbacks for unmigrated hits"
+      },
+      {
+        "at": "2026-12-10T23:12:04+08:00",
+        "text": "Populate typedConditions in search hits and surface device table sync warnings"
+      },
+      {
+        "at": "2026-12-10T23:15:10+08:00",
+        "text": "Fix WorkflowDefinition Codable compatibility and unused-code findings"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "feat/407-workflow-declared-inputs",
         "timestamp": "2026-12-10T23:01:59+08:00",
         "message": "Populate typedConditions in search hits and surface device table sync warnings"
+      },
+      {
+        "sha": "6b57ebac6ad6cea88122c176f0ef839ab02b91a2",
+        "branch": "feat/407-workflow-declared-inputs",
+        "timestamp": "2026-12-10T23:12:04+08:00",
+        "message": "Fix WorkflowDefinition Codable compatibility and unused-code findings"
+      },
+      {
+        "sha": "d5abcc134ff2931e34d260ce382fe071eaaec7f8",
+        "branch": "feat/407-workflow-declared-inputs",
+        "timestamp": "2026-12-10T23:15:10+08:00",
+        "message": "Keep SpinLabAppState within file size baseline while reading outcome.addedDevices"
       }
     ],
     "pr": {
