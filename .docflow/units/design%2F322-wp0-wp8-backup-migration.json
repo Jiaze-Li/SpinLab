@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T15:35:23.583Z",
+  "updatedAt": "2026-12-10T02:11:33.399Z",
   "task": {
     "id": "design/322-wp0-wp8-backup-migration",
     "branch": "design/322-wp0-wp8-backup-migration",
     "title": "design/322-wp0-wp8-backup-migration",
     "task": "Development branch: design/322-wp0-wp8-backup-migration",
     "started": "2026-12-09T23:29:37+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Reset the Workbench root cache when switching to a restored Library",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 388,
-      "state": "open",
+      "state": "closed",
       "title": "Design WP0/WP8: consistent V2 backup and fail-closed migration contract",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/388",
-      "merged": false,
-      "updatedAt": "2026-12-09T15:35:11Z"
+      "merged": true,
+      "mergedAt": "2026-12-10T02:11:20Z",
+      "closedAt": "2026-12-10T02:11:20Z",
+      "updatedAt": "2026-12-10T02:11:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-10T02:11:20Z",
+    "outcome": "Merged"
   }
 }
