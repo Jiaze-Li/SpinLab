@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-10T13:22:35.842Z",
+  "task": {
+    "id": "feat/404-global-unit-book",
+    "branch": "feat/404-global-unit-book",
+    "title": "feat/404-global-unit-book",
+    "task": "Development branch: feat/404-global-unit-book",
+    "started": "2026-12-10T21:22:23+08:00",
+    "status": "In progress",
+    "current": "Start the global unit book (#404)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5b289f6a31b9515ad5a0697890b62b305ceed6cf",
+        "branch": "feat/404-global-unit-book",
+        "timestamp": "2026-12-10T21:22:23+08:00",
+        "message": "Start the global unit book (#404)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
