@@ -20,15 +20,20 @@ struct V629SidecarConditionConversionTests {
         workflow: String,
         conditions: [String: SourcedValue],
         overrides: [String: ManualValueOverride] = [:],
-        sourceFilePath: String = "/tmp/source/sample.lvm"
+        sourceFilePath: String? = nil
     ) throws -> URL {
         let url = root.appending(path: relativePath)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let sidecarName = url.lastPathComponent
+        let measurementName = sidecarName.hasSuffix(".spinlab.json")
+            ? String(sidecarName.dropLast(".spinlab.json".count))
+            : sidecarName
+        let resolvedSourcePath = sourceFilePath ?? "/tmp/source/\(measurementName)"
         let sidecar = SpinLabFileSidecar(
             workflow: workflow,
             workflowDisplayName: workflow,
             channels: ["file"],
-            sourceFilePath: sourceFilePath,
+            sourceFilePath: resolvedSourcePath,
             appliedAt: Date(timeIntervalSince1970: 1_700_000_000),
             ruleSnapshot: SidecarRuleSnapshot(
                 ruleSetVersion: 14,
@@ -120,8 +125,8 @@ struct V629SidecarConditionConversionTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: backupsDir.path).count == 1)
     }
 
-    @Test("stale override matching old rule snapshot is cleared; genuine manual override is preserved")
-    func handlesStaleVsGenuineOverrides() throws {
+    @Test("manual overrides are preserved while ruleSnapshot conditions update to workflow-declared values")
+    func preservesOverridesAndUpdatesRuleSnapshot() throws {
         let root = try makeTempLibrary()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -146,8 +151,34 @@ struct V629SidecarConditionConversionTests {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let after = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: url))
-        #expect(after.effectiveConditions["temperature"] == "90.004 K")
+        #expect(after.ruleSnapshot.fields.conditions["temperature"]?.value == "90.004 K")
+        #expect(after.userOverrides.conditions["temperature"]?.value == "90K")
         #expect(after.effectiveConditions["device"] == "custom-dev")
+    }
+
+    @Test("corrupt sidecar is skipped without blocking valid sidecars or completion marker")
+    func skipsCorruptSidecarWithoutAborting() throws {
+        let root = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let validRel = "batches/PN/PN101/samples/PN101||STO|111/measurements/3w/20260719_PN101_111_0deg_3w_T_50.004 K.lvm.spinlab.json"
+        let validURL = try writeSidecar(
+            at: root,
+            relativePath: validRel,
+            workflow: "3w",
+            conditions: ["temperature": SourcedValue(value: "50K", source: "rule:old")]
+        )
+        let corruptURL = root.appending(path: "batches/PN/PN101/samples/PN101||STO|111/measurements/3w/corrupt.lvm.spinlab.json")
+        try Data("{ invalid json".utf8).write(to: corruptURL)
+
+        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let after = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: validURL))
+        #expect(after.effectiveConditions["temperature"] == "50.004 K")
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: SidecarConditionConversion.completionRelativePath).path))
     }
 
     @Test("unknown sidecar JSON keys are preserved and partial-run done list prevents re-backup")

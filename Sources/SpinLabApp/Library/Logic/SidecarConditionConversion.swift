@@ -48,16 +48,25 @@ struct SidecarConditionConversion {
             ? try JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: doneURL))
             : []
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"
-        let backupFolder = "\(Self.backupsRelativePath)/condition-conversion-\(formatter.string(from: now))"
+        let existingBackupFolder = try? fileManager.contentsOfDirectory(atPath: resolver.absoluteURL(for: Self.backupsRelativePath).path)
+            .sorted()
+            .first(where: { $0.hasPrefix("condition-conversion-") })
+        let backupFolder: String
+        if let existingBackupFolder {
+            backupFolder = "\(Self.backupsRelativePath)/\(existingBackupFolder)"
+        } else {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"
+            backupFolder = "\(Self.backupsRelativePath)/condition-conversion-\(formatter.string(from: now))"
+        }
 
         let recognizer = WorkflowInputRecognizer()
         let decoder = Self.makeDecoder()
         var convertedCount = 0
         var unchangedCount = 0
-        var failures: [String] = []
+        var skippedCorruptPaths: [String] = []
+        var ioFailures: [String] = []
 
         for url in sidecars {
             let relPath = relativePath(of: url)
@@ -65,9 +74,26 @@ struct SidecarConditionConversion {
                 unchangedCount += 1
                 continue
             }
+            let originalData: Data
+            let sidecar: SpinLabFileSidecar
             do {
-                let originalData = try Data(contentsOf: url)
-                let sidecar = try decoder.decode(SpinLabFileSidecar.self, from: originalData)
+                originalData = try Data(contentsOf: url)
+            } catch {
+                ioFailures.append("\(relPath): \(error.localizedDescription)")
+                continue
+            }
+            do {
+                sidecar = try decoder.decode(SpinLabFileSidecar.self, from: originalData)
+            } catch {
+                AppLogger.shared.error(.library, "Sidecar condition conversion skipped undecodable sidecar", metadata: [
+                    "path": relPath,
+                    "reason": error.localizedDescription
+                ])
+                skippedCorruptPaths.append(relPath)
+                continue
+            }
+
+            do {
                 let outcome = evaluate(sidecar: sidecar, sidecarURL: url, recognizer: recognizer)
                 for ambiguity in outcome.ambiguities {
                     AppLogger.shared.warning(.library, "Sidecar condition conversion notice", metadata: [
@@ -77,33 +103,40 @@ struct SidecarConditionConversion {
                 }
                 guard outcome.didChange else {
                     unchangedCount += 1
+                    donePaths.insert(relPath)
                     continue
                 }
                 let updatedData = try rewriteSidecarJSON(
                     originalData: originalData,
-                    newSnapshotConditions: outcome.newSnapshotConditions,
-                    newOverrides: outcome.newOverrides
+                    newSnapshotConditions: outcome.newSnapshotConditions
                 )
                 let backupURL = try resolver.absoluteURL(for: "\(backupFolder)/\(relPath)")
-                try writer.write(originalData, to: backupURL)
+                if !fileManager.fileExists(atPath: backupURL.path) {
+                    try writer.write(originalData, to: backupURL)
+                }
                 try writer.write(updatedData, to: url)
                 donePaths.insert(relPath)
                 try writer.write(JSONEncoder().encode(donePaths.sorted()), to: doneURL)
                 convertedCount += 1
             } catch {
-                failures.append("\(relPath): \(error.localizedDescription)")
+                ioFailures.append("\(relPath): \(error.localizedDescription)")
             }
         }
 
-        guard failures.isEmpty else {
-            throw AppError.io(failures.joined(separator: "; "))
+        guard ioFailures.isEmpty else {
+            throw AppError.io(ioFailures.joined(separator: "; "))
         }
 
-        let completion: [String: String] = [
+        try? writer.write(JSONEncoder().encode(donePaths.sorted()), to: doneURL)
+
+        var completion: [String: Any] = [
             "convertedAt": ISO8601DateFormatter().string(from: now),
             "convertedSidecars": String(convertedCount),
             "unchangedSidecars": String(unchangedCount)
         ]
+        if !skippedCorruptPaths.isEmpty {
+            completion["skippedCorruptSidecars"] = skippedCorruptPaths
+        }
         let completionData = try JSONSerialization.data(withJSONObject: completion, options: [.prettyPrinted, .sortedKeys])
         try writer.write(completionData, to: completionURL)
     }
@@ -112,7 +145,6 @@ struct SidecarConditionConversion {
 
     private struct EvaluationOutcome {
         let newSnapshotConditions: [String: SourcedValue]
-        let newOverrides: [String: ManualValueOverride]
         let didChange: Bool
         let ambiguities: [String]
     }
@@ -125,8 +157,17 @@ struct SidecarConditionConversion {
         let workflowID = sidecar.resolvedWorkflow
         let declaredInputs = ruleSet.declaredInputs(forWorkflowID: workflowID)
 
-        let measurementFileName = sidecarURL.lastPathComponent.replacingOccurrences(of: ".spinlab.json", with: "")
-        let fileStem = URL(fileURLWithPath: measurementFileName).deletingPathExtension().lastPathComponent
+        let measurementFileURL: URL
+        if !sidecar.sourceFilePath.isEmpty {
+            measurementFileURL = URL(fileURLWithPath: sidecar.sourceFilePath)
+        } else {
+            let sidecarName = sidecarURL.lastPathComponent
+            let stripped = sidecarName.hasSuffix(".spinlab.json")
+                ? String(sidecarName.dropLast(".spinlab.json".count))
+                : sidecarName
+            measurementFileURL = URL(fileURLWithPath: stripped)
+        }
+        let fileStem = measurementFileURL.deletingPathExtension().lastPathComponent
         let folderLayers = folderTokens(fromSourceFilePath: sidecar.sourceFilePath)
 
         let recognition = recognizer.recognize(
@@ -146,38 +187,31 @@ struct SidecarConditionConversion {
         }
 
         let oldSnapshotConditions = sidecar.ruleSnapshot.fields.conditions
-        var newOverrides: [String: ManualValueOverride] = [:]
         var ambiguities: [String] = []
 
         for (key, override) in sidecar.userOverrides.conditions {
             let oldSnapValue = oldSnapshotConditions[key]?.value
             if override.value == oldSnapValue, let newSnap = newSnapshotConditions[key], newSnap.value != override.value {
-                ambiguities.append("Stale override '\(key)=\(override.value)' matched old rule snapshot; cleared in favor of '\(newSnap.value)'.")
+                ambiguities.append("Override '\(key)=\(override.value)' matches legacy rule snapshot while new workflow input is '\(newSnap.value)'; preserved.")
             } else if override.value == oldSnapValue, newSnapshotConditions[key] == nil {
-                newOverrides[key] = override
-                ambiguities.append("Override '\(key)=\(override.value)' matched old rule snapshot, but workflow '\(workflowID)' no longer declares '\(key)'; preserved.")
-            } else {
-                newOverrides[key] = override
+                ambiguities.append("Override '\(key)=\(override.value)' matched legacy rule snapshot, but workflow '\(workflowID)' no longer declares '\(key)'; preserved.")
             }
         }
 
         let didChange = newSnapshotConditions != oldSnapshotConditions
-            || newOverrides != sidecar.userOverrides.conditions
 
         return EvaluationOutcome(
             newSnapshotConditions: newSnapshotConditions,
-            newOverrides: newOverrides,
             didChange: didChange,
             ambiguities: ambiguities
         )
     }
 
-    /// Patches only `ruleSnapshot.fields.conditions` and `userOverrides.conditions` in the raw JSON
-    /// dictionary so any unmodeled sidecar fields are preserved verbatim.
+    /// Patches only `ruleSnapshot.fields.conditions` in the raw JSON dictionary so any unmodeled
+    /// sidecar fields and manual overrides are preserved verbatim.
     private func rewriteSidecarJSON(
         originalData: Data,
-        newSnapshotConditions: [String: SourcedValue],
-        newOverrides: [String: ManualValueOverride]
+        newSnapshotConditions: [String: SourcedValue]
     ) throws -> Data {
         guard var root = try JSONSerialization.jsonObject(with: originalData) as? [String: Any] else {
             throw AppError.io("Sidecar root is not a JSON object.")
@@ -185,17 +219,12 @@ struct SidecarConditionConversion {
 
         let encoder = Self.makeEncoder()
         let encodedConditions = try JSONSerialization.jsonObject(with: encoder.encode(newSnapshotConditions))
-        let encodedOverrides = try JSONSerialization.jsonObject(with: encoder.encode(newOverrides))
 
         var ruleSnapshot = (root["ruleSnapshot"] as? [String: Any]) ?? [:]
         var fields = (ruleSnapshot["fields"] as? [String: Any]) ?? [:]
         fields["conditions"] = encodedConditions
         ruleSnapshot["fields"] = fields
         root["ruleSnapshot"] = ruleSnapshot
-
-        var userOverrides = (root["userOverrides"] as? [String: Any]) ?? [:]
-        userOverrides["conditions"] = encodedOverrides
-        root["userOverrides"] = userOverrides
 
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
     }

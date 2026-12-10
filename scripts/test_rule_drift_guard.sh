@@ -99,7 +99,6 @@ is_guard_target() {
     Tests/SpinLabAppTests/V221RoutingExplanationTests.swift|\
     Tests/SpinLabAppTests/V515RulesBookStateTests.swift|\
     Tests/SpinLabAppTests/V515RulesBootstrapperMigrationTests.swift|\
-    Tests/SpinLabAppTests/V5115RulesBootstrapperCharacterizationTests.swift|\
     Tests/SpinLabAppTests/V515RulesPanelStoreTests.swift|\
     Tests/SpinLabAppTests/V515SharedSubstrateTests.swift|\
     Tests/SpinLabAppTests/V515FileRoutingSemanticRulesV4Tests.swift|\

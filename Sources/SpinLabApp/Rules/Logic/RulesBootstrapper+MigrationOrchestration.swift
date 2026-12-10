@@ -211,6 +211,8 @@ extension RulesBootstrapper {
                 try wfd.write(to: workflowURL, options: .atomic)
             }
             if hasLegacyMeasuringCondition {
+                // SidecarConditionConversion depends only on workflow.json (workflowDeclaredInputs)
+                // and existing sidecars, and measuring_condition.json is backed up above before removal.
                 try fm.removeItem(at: legacyMeasuringConditionURL)
             }
         } catch {
