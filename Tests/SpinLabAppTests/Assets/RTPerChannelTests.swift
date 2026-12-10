@@ -185,6 +185,11 @@ struct RTPerChannelTests {
         // The sibling can still be corrected after the first one changed the Source.
         #expect(try correct(second, conditions: ["device": "120deg"]).revision == 2)
         #expect(try recorded() == ["ch2=120deg", "ch3=90deg"])
+
+        // The recorded standardization matches the Source as it now is: asking again returns the same Datasets.
+        let again = try P.standardize(e, source)
+        #expect(Set(again.datasetIDs) == [first, second], "\(again)")
+        #expect(try P.resolve(e, first).identity.revision == 3 && P.resolve(e, second).identity.revision == 2)
     }
 
     @Test("Each channel's device comes from its own part of the file name, never from the channel number")
