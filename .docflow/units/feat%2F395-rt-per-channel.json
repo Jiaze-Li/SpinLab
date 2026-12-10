@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T04:39:33.101Z",
+  "updatedAt": "2026-12-10T04:45:23.960Z",
   "task": {
     "id": "feat/395-rt-per-channel",
     "branch": "feat/395-rt-per-channel",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/395-rt-per-channel",
     "started": "2026-12-10T12:36:30+08:00",
     "status": "In progress",
-    "current": "Standardize each RT channel as its own Dataset with its own device",
+    "current": "Pin per-channel correction scope and device filename matching in tests",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-10T12:42:44+08:00",
+        "text": "Standardize each RT channel as its own Dataset with its own device"
+      }
+    ],
     "commits": [
       {
         "sha": "6f6e17f269ccc740192f8620c4440a54301438e7",
         "branch": "feat/395-rt-per-channel",
         "timestamp": "2026-12-10T12:36:30+08:00",
         "message": "Standardize each RT channel as its own Dataset with its own device"
+      },
+      {
+        "sha": "ee9bf6f08cfd3a56b71c9da93795a7a1097c2125",
+        "branch": "feat/395-rt-per-channel",
+        "timestamp": "2026-12-10T12:42:44+08:00",
+        "message": "Pin per-channel correction scope and device filename matching in tests"
       }
     ],
     "pr": {
