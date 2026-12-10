@@ -41,8 +41,22 @@ struct WorkbenchMetricRecord: Codable, Hashable, Identifiable, Sendable {
     var generatedAt: Date
     var runID: String
     var overrideInfo: WorkbenchMetricOverrideInfo?
+    /// True on a 3ω α/β whose value is the physical value in `canonicalUnit`. Absent on one saved with
+    /// the old plot multiplier, until `AlphaBetaUnitConversion` has divided it out.
+    var valueIsPhysical: Bool?
 
     var id: String { recordID }
+
+    /// Factor by which a 3ω α/β in these units was too large when saved with the plot multiplier;
+    /// nil for every other record, including early α/β saved as unscaled SI values in "Ω·m³/V²".
+    var oldDisplayMultiplier: Double? {
+        guard workflowID == WorkflowKey.threeOmega.rawValue else { return nil }
+        switch (metric, canonicalUnit) {
+        case ("alpha", "Ω·μm³·cm²·V⁻²·S⁻²"): return 1e9
+        case ("beta", "Ω·μm³·V⁻²"): return 1e2
+        default: return nil
+        }
+    }
 
     init(
         recordID: String,
@@ -277,6 +291,8 @@ struct WorkbenchMeasurementDataStore: Codable, Hashable, Sendable {
             }.map(\.recordID))
             latestIndex = latestIndex.filter { !replaced.contains($0.value.recordID) }
         }
+        var record = record
+        if record.oldDisplayMultiplier != nil { record.valueIsPhysical = true }
         records.append(record)
         let identity = WorkbenchMetricIdentity.makeIdentityKey(
             sampleKey: record.sampleKey,

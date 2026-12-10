@@ -195,8 +195,8 @@ Point-label / tick-formatting strings (not axis labels, but hardcoded unit text 
 | 3 | `*1e-4` | Oe | T | `IngestAHESelectionsUseCase.swift:75` | Yes (`semanticXField = "H (T)"`) | No — same Oe→T conversion as #1/#2, third independent implementation |
 | 4 | `*1e-11` | (S/m)² | S²·cm⁻² ×10⁷ | `ThreeOmegaPlotRenderer.swift:734,766,770-771` | Yes, matches `scalingXAxisLabel` | **Yes — Scaling Law special case** |
 | 5 | `*1e20` | Ω·m³·V⁻² | Ω·μm³·V⁻² ×10² | `ThreeOmegaPlotRenderer.swift:735,756,767` | Yes, matches `scalingYAxisLabel` | **Yes — Scaling Law special case** |
-| 6 | `*1e31` | SI (fit slope α) | Ω·μm³·cm²·V⁻²·S⁻² | `ThreeOmegaPlotRenderer.swift:755`, `ThreeOmegaWorkspaceStore+Plotting.swift:271` | Yes (fit-line rendering, comment-documented) | **Yes — Scaling Law special case** |
-| 7 | `*1e20` (β) | SI (fit intercept β) | Ω·μm³·V⁻² | `ThreeOmegaWorkspaceStore+Plotting.swift:272` | Yes | **Yes — Scaling Law special case** |
+| 6 | `*1e31` | SI (fit slope α) | plot units of the fit line (not the stated α unit) | `ThreeOmegaPlotRenderer.swift` | Fit-line rendering only | **Yes — Scaling Law special case** |
+| 7 | `*1e22` (α), `*1e18` (β) | SI fit coefficients | Ω·μm³·cm²·V⁻²·S⁻², Ω·μm³·V⁻² | `ThreeOmegaResultMetric.value(of:)` (text, saved records, Sample Results) | Yes | No — the physical value in its unit |
 | 8 | `*1000.0` | A | mA (peak) | `IVIngestionContracts.swift:26`, applied `IVPlotRenderer.swift:159-162` | Yes (`"Current (mA, peak)"`) | No — but already policy-driven via enum, good pattern to reuse |
 | 9 | `*1000.0/√2` | A (peak) | mA (RMS) | `IVIngestionContracts.swift:27` | Yes (`"Current (mA, RMS)"`) | No |
 | 10 | `*1e-9` | nm | m | `ThreeOmegaScalingUseCase.swift:38` | N/A — upstream geometry input, not a display axis | Feeds Scaling Law special case indirectly |

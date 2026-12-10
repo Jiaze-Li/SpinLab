@@ -176,9 +176,9 @@ private struct ThreeOmegaScalingResultPanel: View {
         GroupBox("Scaling Law Fit Results") {
             VStack(alignment: .leading, spacing: 6) {
                 if result.isSingleFullRange(), let seg = result.segments.first {
-                    Text(String(format: "β (Q_xxz) = %.4e Ω·μm³·V⁻²", seg.beta * 1e20))
+                    Text(String(format: "β (Q_xxz) = %.4e Ω·μm³·V⁻²", ThreeOmegaResultMetric.beta.value(of: seg)))
                         .font(.system(.body, design: .monospaced))
-                    Text(String(format: "α (skew) = %.4e Ω·μm³·cm²·V⁻²·S⁻²", seg.alpha * 1e31))
+                    Text(String(format: "α (skew) = %.4e Ω·μm³·cm²·V⁻²·S⁻²", ThreeOmegaResultMetric.alpha.value(of: seg)))
                         .font(.system(.body, design: .monospaced))
                     Text(String(format: "R² = %.4f", seg.rSquared))
                         .font(.system(.body, design: .monospaced))
@@ -192,9 +192,9 @@ private struct ThreeOmegaScalingResultPanel: View {
                             Text("\(Int(seg.tLo.rounded())) K – \(Int(seg.tHi.rounded())) K  (n=\(seg.pointCount))")
                                 .font(.callout.bold())
                                 .foregroundStyle(.secondary)
-                            Text(String(format: "β (Q_xxz) = %.4e Ω·μm³·V⁻²", seg.beta * 1e20))
+                            Text(String(format: "β (Q_xxz) = %.4e Ω·μm³·V⁻²", ThreeOmegaResultMetric.beta.value(of: seg)))
                                 .font(.system(.callout, design: .monospaced))
-                            Text(String(format: "α (skew) = %.4e Ω·μm³·cm²·V⁻²·S⁻²", seg.alpha * 1e31))
+                            Text(String(format: "α (skew) = %.4e Ω·μm³·cm²·V⁻²·S⁻²", ThreeOmegaResultMetric.alpha.value(of: seg)))
                                 .font(.system(.callout, design: .monospaced))
                             Text(String(format: "R² = %.4f", seg.rSquared))
                                 .font(.system(.callout, design: .monospaced))

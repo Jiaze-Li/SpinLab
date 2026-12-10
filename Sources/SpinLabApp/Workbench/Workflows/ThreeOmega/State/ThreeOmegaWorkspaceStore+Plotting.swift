@@ -189,8 +189,8 @@ extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
         if !device.isEmpty { conditions["device"] = device }
 
         return [
-            PendingMetricEntry(sampleKey: sampleKey, metric: "alpha", value: segment.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor, canonicalUnit: "Ω·μm³·cm²·V⁻²·S⁻²", conditions: conditions),
-            PendingMetricEntry(sampleKey: sampleKey, metric: "beta", value: segment.beta * ThreeOmegaDisplayScale.scalingLawY.scaleFactor, canonicalUnit: "Ω·μm³·V⁻²", conditions: conditions),
+            PendingMetricEntry(sampleKey: sampleKey, metric: "alpha", value: ThreeOmegaResultMetric.alpha.value(of: segment), canonicalUnit: "Ω·μm³·cm²·V⁻²·S⁻²", conditions: conditions),
+            PendingMetricEntry(sampleKey: sampleKey, metric: "beta", value: ThreeOmegaResultMetric.beta.value(of: segment), canonicalUnit: "Ω·μm³·V⁻²", conditions: conditions),
             PendingMetricEntry(sampleKey: sampleKey, metric: "r_squared", value: segment.rSquared, canonicalUnit: "", conditions: conditions)
         ]
     }

@@ -117,7 +117,7 @@ struct V750ThreeOmegaMetricProjectionTests {
     // MARK: - Unit scaling factors
 
     @MainActor
-    @Test("alpha value is raw alpha × 1e31")
+    @Test("alpha value is raw alpha × 1e22")
     func alphaUnitScaling() {
         let rawAlpha = 2.5e-31
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
@@ -130,13 +130,13 @@ struct V750ThreeOmegaMetricProjectionTests {
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "alpha" })
-        let expected = rawAlpha * 1e31
-        #expect(abs((entry?.value ?? 0) - expected) < 1e-9,
+        let expected = rawAlpha * 1e22
+        #expect(abs((entry?.value ?? 0) - expected) < abs(expected) * 1e-12,
                 "Expected alpha value \(expected), got \(String(describing: entry?.value))")
     }
 
     @MainActor
-    @Test("beta value is raw beta × 1e20")
+    @Test("beta value is raw beta × 1e18")
     func betaUnitScaling() {
         let rawBeta = 3.7e-20
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
@@ -149,8 +149,8 @@ struct V750ThreeOmegaMetricProjectionTests {
         store.tabs.activeTab = .scaling
 
         let entry = store.buildActiveChartMetrics().first(where: { $0.metric == "beta" })
-        let expected = rawBeta * 1e20
-        #expect(abs((entry?.value ?? 0) - expected) < 1e-9,
+        let expected = rawBeta * 1e18
+        #expect(abs((entry?.value ?? 0) - expected) < abs(expected) * 1e-12,
                 "Expected beta value \(expected), got \(String(describing: entry?.value))")
     }
 

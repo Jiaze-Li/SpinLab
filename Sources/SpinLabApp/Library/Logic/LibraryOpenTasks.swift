@@ -1,0 +1,36 @@
+import Foundation
+import SpinLabCore
+
+/// What has to happen on disk each time a Library is opened writable.
+struct LibraryOpenTasks {
+    let libraryStore: LibraryStore
+
+    /// Failures are logged; returns a message when the user has to be told.
+    func run(rootURL: URL) -> String? {
+        switch LibraryLayoutRouter.resolve(rootURL: rootURL) {
+        case .v2:
+            do {
+                _ = try LibraryAssetService(libraryStore: libraryStore).recoverPendingOperations(rootURL: rootURL)
+            } catch {
+                log("Failed to recover pending V2 asset operations on open", rootURL: rootURL, error: error)
+            }
+        case .v1:
+            do {
+                try AlphaBetaUnitConversion(rootURL: rootURL).runIfNeeded()
+            } catch {
+                log("Failed to convert saved 3ω α/β to physical units", rootURL: rootURL, error: error)
+                return "Saved 3ω α/β could not all be converted to physical units: \(error.localizedDescription)"
+            }
+        case .uninitialized, .invalid:
+            break
+        }
+        return nil
+    }
+
+    private func log(_ message: String, rootURL: URL, error: Error) {
+        AppLogger.shared.error(.library, message, metadata: [
+            "rootPath": rootURL.path,
+            "error": error.localizedDescription
+        ])
+    }
+}
