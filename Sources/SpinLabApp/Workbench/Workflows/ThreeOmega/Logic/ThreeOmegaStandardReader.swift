@@ -189,7 +189,6 @@ struct ThreeOmegaStandardReader {
     private func current(
         _ resolved: ResolvedMeasurement, v1: [Double], hall: [Double]?, conditionRmsA: Double?
     ) throws -> (iRms: Double, source: ThreeOmegaStandardInput.CurrentSource, concern: String?) {
-        let conditionPresent = resolved.conditions["current"] != nil
         let query = SemanticColumnQuery(quantity: .current, role: .excitation)
         if let column = try resolved.matchingColumns(query).first {
             guard column.canonicalUnit == .current(.milliampere) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the excitation current") }
@@ -197,7 +196,7 @@ struct ThreeOmegaStandardReader {
             guard !finite.isEmpty else { throw ThreeOmegaStandardReadError.missingCurrent }
             let mA = finite.reduce(0, +) / Double(finite.count)
             let rms = column.semantics.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
-            return (rms, .fileColumn, Self.mismatch(fileRmsA: rms, conditionRmsA: conditionRmsA, conditionPresent: conditionPresent))
+            return (rms, .fileColumn, Self.mismatch(fileRmsA: rms, conditionRmsA: conditionRmsA))
         }
         if let hall {
             var sum = 0.0, used = 0
@@ -208,10 +207,7 @@ struct ThreeOmegaStandardReader {
             if used > 0 {
                 let fromFile = sum / Double(used)
                 guard fromFile.isFinite, fromFile > 0 else { throw ThreeOmegaStandardReadError.missingCurrent }
-                let concern = conditionRmsA == nil
-                    ? "the file's own current could not be checked against a confirmed current condition; α/β uses the file's current"
-                    : Self.mismatch(fileRmsA: fromFile, conditionRmsA: conditionRmsA)
-                return (fromFile, .hallRatio, concern)
+                return (fromFile, .hallRatio, Self.mismatch(fileRmsA: fromFile, conditionRmsA: conditionRmsA))
             }
         }
         if let conditionRmsA { return (conditionRmsA, .condition, nil) }
@@ -219,10 +215,9 @@ struct ThreeOmegaStandardReader {
     }
 
     /// The doubt when the file's current and the confirmed current condition disagree by more than 1%.
-    private static func mismatch(fileRmsA: Double, conditionRmsA: Double?, conditionPresent: Bool = false) -> String? {
-        guard let conditionRmsA else {
-            return conditionPresent ? "the confirmed current condition has no amplitude convention (peak or rms), so the file's current cannot be checked against it; α/β uses the file's current" : nil
-        }
+    /// With no comparable condition there is nothing to doubt: the current in the file is what was measured with.
+    private static func mismatch(fileRmsA: Double, conditionRmsA: Double?) -> String? {
+        guard let conditionRmsA else { return nil }
         let relative = abs(fileRmsA - conditionRmsA) / conditionRmsA
         guard relative > currentTolerance else { return nil }
         return String(

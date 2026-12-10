@@ -217,6 +217,20 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(reason.contains("differs") && reason.contains("%"))
     }
 
+    @Test("The file's own current is used without asking when no current condition was entered")
+    func fileCurrentNeedsNoCondition() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let standard = try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe()), conditions: Self.conditions())
+        var conditions = standard.conditions
+        conditions["current"] = nil
+        let without = ResolvedMeasurement(
+            table: standard.table, identity: standard.identity, workflowID: standard.workflowID, conditions: conditions,
+            effectiveChannels: standard.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: standard.sourceAvailability
+        )
+        let (_, reading) = try Self.v2Result(without)
+        #expect(reading.input.currentSource == .hallRatio && reading.input.concerns.isEmpty)
+    }
+
     @Test("A standard hit goes through the Workbench ingest use case and matches the V1 hit of the same file")
     func ingestUseCase() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
@@ -250,12 +264,12 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(wrongHarmonic.fieldSweeps.isEmpty && wrongHarmonic.warnings.joined().contains("no 5ω signal"))
     }
 
-    @Test("A CSV with a confirmed current condition of unknown convention cannot be cross-checked, which is flagged")
+    @Test("A current condition of unknown convention cannot be compared, so the file's current is used without asking")
     func csvConditionWithoutConvention() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
-        let bad = try Self.dataset(e, csv: Self.csv(Self.fieldsOe(steps: 25)), conditions: Self.conditions(temperature: nil, current: "2"))
-        let reason = try #require(try ThreeOmegaStandardReader().read(bad, harmonic: 3).input.concerns.first)
-        #expect(reason.contains("amplitude convention"))
+        let typed = try Self.dataset(e, csv: Self.csv(Self.fieldsOe(steps: 25)), conditions: Self.conditions(temperature: nil, current: "2"))
+        let input = try ThreeOmegaStandardReader().read(typed, harmonic: 3).input
+        #expect(input.currentSource == .fileColumn && input.concerns.isEmpty)
     }
 
     @Test("A sweep that starts and ends inside the band is one loop; one and a half loops are refused")
