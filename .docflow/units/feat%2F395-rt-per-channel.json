@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T04:52:29.156Z",
+  "updatedAt": "2026-12-10T05:11:01.893Z",
   "task": {
     "id": "feat/395-rt-per-channel",
     "branch": "feat/395-rt-per-channel",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/395-rt-per-channel",
     "started": "2026-12-10T12:36:30+08:00",
     "status": "In progress",
-    "current": "Keep the channel device edit rules on the Inbox target and test them",
+    "current": "Keep the file's device when only one RT channel has data",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-10T12:49:41+08:00",
         "text": "Pin per-channel correction scope and device filename matching in tests"
+      },
+      {
+        "at": "2026-12-10T13:08:12+08:00",
+        "text": "Keep the channel device edit rules on the Inbox target and test them"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/395-rt-per-channel",
         "timestamp": "2026-12-10T12:49:41+08:00",
         "message": "Keep the channel device edit rules on the Inbox target and test them"
+      },
+      {
+        "sha": "2db7862c84c68a274af22449734f59563984cd87",
+        "branch": "feat/395-rt-per-channel",
+        "timestamp": "2026-12-10T13:08:12+08:00",
+        "message": "Keep the file's device when only one RT channel has data"
       }
     ],
     "pr": {
