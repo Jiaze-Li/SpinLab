@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T16:40:21.563Z",
+  "updatedAt": "2026-12-10T16:51:12.877Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/407-step2-remove-condition",
     "started": "2026-12-11T00:36:30+08:00",
     "status": "In progress",
-    "current": "Remove Condition rules section, add one-time sidecar conversion, and drop IV legend fallback",
+    "current": "Harden sidecar condition conversion with JSON patching and incremental progress tracking",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T00:46:37+08:00",
+        "text": "Remove Condition rules section, add one-time sidecar conversion, and drop IV legend fallback"
+      }
+    ],
     "commits": [
       {
         "sha": "86e46330534f27618fcfc21c079f1d1048d16362",
         "branch": "feat/407-step2-remove-condition",
         "timestamp": "2026-12-11T00:36:30+08:00",
         "message": "Remove Condition rules section, add one-time sidecar conversion, and drop IV legend fallback"
+      },
+      {
+        "sha": "30d42e029630d2f57d7a624bd0895bdbfbfd38d1",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T00:46:37+08:00",
+        "message": "Harden sidecar condition conversion with JSON patching and incremental progress tracking"
       }
     ],
     "pr": {
