@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T09:03:25.423Z",
+  "updatedAt": "2026-12-10T09:03:28.083Z",
   "task": {
     "id": "fix/405-3omega-alpha-beta-units",
     "branch": "fix/405-3omega-alpha-beta-units",
@@ -66,7 +66,7 @@
       "title": "Save and show 3ω α/β as physical values; convert old V1 records once",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/408",
       "merged": false,
-      "updatedAt": "2026-12-10T08:55:00Z"
+      "updatedAt": "2026-12-10T09:03:15Z"
     },
     "completed": null,
     "outcome": null
