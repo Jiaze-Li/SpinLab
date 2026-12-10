@@ -29,20 +29,44 @@ struct ThreeOmegaFitUseCase {
     /// Number of closest-to-zero field points averaged on each branch for WA extraction.
     var zeroBranchAveragePoints: Int = 3
 
+    /// One field sweep in canonical units, whatever file it came from.
+    struct Signals: Sendable {
+        var temperatureK: Double
+        var device: String
+        /// Tesla.
+        var field: [Double]
+        /// Volt: 1ω in-phase voltage and the in-phase voltage of the analysed harmonic.
+        var v1: [Double]
+        var vN: [Double]
+        /// Ohm: the instrument-calculated Hall resistance, or V1ω / I_rms when the file has none.
+        var rHall: [Double]
+        var iRms: Double
+    }
+
     func process(file: ThreeOmegaLVMFile, deviceOverride: String? = nil) -> ThreeOmegaFieldSweepResult {
         // Raw LVM col0 is Oe (PPMS instrument output). Convert to Tesla once here — the
         // ingestion boundary — so no Oe value ever flows into ThreeOmegaFieldSweepResult.
         // Hc (hc1omega/hc3omega below) is a crossing field derived from this same H array,
         // so it inherits Tesla automatically; no separate conversion needed for it.
-        let H = file.col0.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
-        let iRms = file.iRms
+        process(signals: Signals(
+            temperatureK: file.temperatureK,
+            device: deviceOverride ?? file.device,
+            field: file.col0.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) },
+            v1: file.col1, vN: file.col5, rHall: file.col9, iRms: file.iRms
+        ))
+    }
+
+    /// The single analysis of a sweep: the V1 file path and the standard Dataset path both end here.
+    func process(signals: Signals) -> ThreeOmegaFieldSweepResult {
+        let H = signals.field
+        let iRms = signals.iRms
 
         // ── Step 1: Raw channels ─────────────────────────────────────────────
         // Keep voltage quantities in volts for scaling-law extraction and convert
         // display/1ω channels to resistance only where that is the physical output.
-        let v1raw = file.col1                 // V
-        let v3raw = file.col5                 // V
-        let rHallRaw = file.col9              // Ω, instrument-calculated Hall resistance
+        let v1raw = signals.v1                // V
+        let v3raw = signals.vN                // V
+        let rHallRaw = signals.rHall          // Ω, instrument-calculated Hall resistance
         let r1raw = v1raw.map { $0 / iRms }   // Ω
         let r3raw = v3raw.map { $0 / iRms }   // Ω
 
@@ -72,8 +96,8 @@ struct ThreeOmegaFitUseCase {
         let hc3 = _fitHc(H: H, R: r3Corrected)
 
         return ThreeOmegaFieldSweepResult(
-            temperatureK: file.temperatureK,
-            device: deviceOverride ?? file.device,
+            temperatureK: signals.temperatureK,
+            device: signals.device,
             hField: H,
             r1omega: r1Corrected,
             r3omega: r3Corrected,

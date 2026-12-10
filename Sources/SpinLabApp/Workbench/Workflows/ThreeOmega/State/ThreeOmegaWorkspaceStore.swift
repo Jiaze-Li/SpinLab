@@ -127,6 +127,7 @@ final class ThreeOmegaWorkspaceStore {
     // MARK: - RT analysis state (set by selectRTHit, cleared by clearRTSelection)
 
     var cachedRTResult: RTAnalysisResult?
+    let standardRun = ThreeOmegaStandardRun()
     var isAnalyzingRT: Bool = false
     var rtAnalysisMessage: String?
 

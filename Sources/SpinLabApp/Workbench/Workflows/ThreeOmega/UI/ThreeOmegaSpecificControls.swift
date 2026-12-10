@@ -115,6 +115,7 @@ extension ThreeOmegaWorkspaceStore {
         let showsGeometry = tab == .scaling || tab == .temperatureDependence
         let rtSelection = rtSelectionInput(appState: appState)
         let ranges = fitRanges
+        let store_hasStandard = hasStandardSweeps
 
         return WorkbenchSpecificContent {
             if showsGeometry {
@@ -122,15 +123,15 @@ extension ThreeOmegaWorkspaceStore {
                     WorkbenchSpecificRow("geometry") {
                         WorkbenchSpecificInput.control("lxx", ThreeOmegaGeometryNumberInput(
                             label: "Lxx", unit: "μm", placeholder: "26", labelWidth: 36, fieldWidth: 44...60,
-                            value: Binding(get: { self.geometry.lxx }, set: { self.geometry.lxx = $0 }),
+                            value: Binding(get: { self.geometry.lxx }, set: { if store_hasStandard { self.setDeviceDimension(.lxx, to: $0) } else { self.geometry.lxx = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("lxy", ThreeOmegaGeometryNumberInput(
                             label: "Lxy", unit: "μm", placeholder: "21", labelWidth: 36, fieldWidth: 44...60,
-                            value: Binding(get: { self.geometry.lxy }, set: { self.geometry.lxy = $0 }),
+                            value: Binding(get: { self.geometry.lxy }, set: { if store_hasStandard { self.setDeviceDimension(.lxy, to: $0) } else { self.geometry.lxy = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("d", ThreeOmegaGeometryNumberInput(
                             label: "d", unit: "nm", placeholder: "30", labelWidth: 24, fieldWidth: 40...52,
-                            value: Binding(get: { self.geometry.dNm }, set: { self.geometry.dNm = $0 }),
+                            value: Binding(get: { self.geometry.dNm }, set: { if store_hasStandard { self.setDeviceDimension(.thickness, to: $0) } else { self.geometry.dNm = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("v3Method", ThreeOmegaV3MethodInput(
                             method: Binding(get: { self.v3Method }, set: { self.v3Method = $0 }),
@@ -163,7 +164,25 @@ extension ThreeOmegaWorkspaceStore {
                     }
                 }
             }
-            if tab == .scaling {
+            if store_hasStandard {
+                WorkbenchSpecificGroup("standardRun", title: "Standard Datasets") {
+                    WorkbenchSpecificRow("harmonic", label: "Harmonic n") {
+                        WorkbenchSpecificInput.menu(
+                            "picker",
+                            selection: Binding(get: { self.standardRun.harmonic }, set: { self.standardRun.harmonic = $0 }),
+                            options: [2, 3, 4, 5].map { (title: "\($0)ω", value: $0) })
+                    }
+                    WorkbenchSpecificRow("status") {
+                        WorkbenchSpecificInput.control("status", fills: true, ThreeOmegaStandardStatusControl(store: self))
+                    }
+                    if tab == .scaling {
+                        WorkbenchSpecificRow("write") {
+                            WorkbenchSpecificInput.control("write", fills: true, ThreeOmegaStandardResultControl(store: self))
+                        }
+                    }
+                }
+            }
+            if tab == .scaling && !store_hasStandard {
                 WorkbenchSpecificGroup("resultTarget", title: "Save α/β To") {
                     WorkbenchSpecificRow("sample", label: "Save α/β to") {
                         WorkbenchSpecificInput.menu(
@@ -218,7 +237,7 @@ extension ThreeOmegaWorkspaceStore {
         let hits = rtSearchResults.map { hit in
             ThreeOmegaRTHitRow(
                 id: hit.id,
-                fileName: hit.measurementFilePath.components(separatedBy: "/").last ?? hit.id,
+                fileName: hit.fileName,
                 conditionSummary: hit.conditionSummary)
         }
         return ThreeOmegaRTSelectionInput(
@@ -226,7 +245,7 @@ extension ThreeOmegaWorkspaceStore {
             showPopover: Binding(get: { self.showRTPopover }, set: { self.showRTPopover = $0 }),
             isSearching: isRTSearching,
             canSearch: !rtQuery.trimmingCharacters(in: .whitespaces).isEmpty && !isRTSearching && libraryRoot != nil,
-            selectedFileName: selectedRTHit.map { $0.measurementFilePath.components(separatedBy: "/").last ?? $0.id },
+            selectedFileName: selectedRTHit?.fileName,
             searchMessage: rtSearchMessage,
             hits: hits,
             onSearch: search,

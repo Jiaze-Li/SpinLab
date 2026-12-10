@@ -107,6 +107,12 @@ package struct WorkflowMeasurementSearchHit: Identifiable, Codable, Hashable, Se
     /// migration in a later phase.
     package var id: String { inputRef?.stableID ?? sidecarPath }
 
+    /// The file's name; a standard Dataset has no path, its name comes from the stored Source.
+    package var fileName: String {
+        if case let .datasetV2(_, _, _, originalFileName, _)? = inputRef { return originalFileName }
+        return measurementFilePath.components(separatedBy: "/").last ?? id
+    }
+
     package var conditionSummary: String {
         guard !conditions.isEmpty else {
             return "-"

@@ -38,6 +38,7 @@ extension ThreeOmegaWorkspaceStore {
         if !_targetInputFiles.isEmpty, inputFiles != _targetInputFiles { clearScalingTarget() }
         _targetInputFiles = inputFiles
 
+        dropRTOfStandardRun()
         analysisTask?.cancel()
         scalingTask?.cancel()
         scalingTask = nil
@@ -71,15 +72,16 @@ extension ThreeOmegaWorkspaceStore {
         let capturedFieldSweepSeriesOrder = fieldSweepSeriesOrder
         let capturedRTResult = cachedRTResult
         let capturedNumericDisplay: [String: [String: String]] = cachedSampleNumericDisplay
+        let (capturedHarmonic, resolver) = standardIngestContext
 
         analysisTask = Task { [weak self] in
             guard let self else { return }
             let result = await Task.detached(priority: .userInitiated) { [selectedHits] in
                 let ingestUseCase = IngestThreeOmegaSelectionsUseCase()
-                return ingestUseCase.execute(hits: selectedHits, rtAnalysisResult: capturedRTResult, numericDisplayBySample: capturedNumericDisplay)
+                return ingestUseCase.execute(hits: selectedHits, rtAnalysisResult: capturedRTResult, numericDisplayBySample: capturedNumericDisplay, harmonic: capturedHarmonic, resolveStandard: resolver)
             }.value
 
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !self.refuseSeveralDevices(result) else { return }
             let alignedSeriesOrder = ThreeOmegaWorkspaceStore.alignSeriesOrder(old: capturedFieldSweepSeriesOrder, fieldSweeps: result.fieldSweeps)
             let snap1 = capturedTabSnaps[.fieldSweep1omega]!.with(seriesOrder: alignedSeriesOrder)
             let snap3 = capturedTabSnaps[.fieldSweep3omega]!.with(seriesOrder: alignedSeriesOrder)
@@ -133,6 +135,7 @@ extension ThreeOmegaWorkspaceStore {
                 self._snapshotAndCacheManifestPayloads(from: selectedHits)
                 self.commitRunTrace()
                 self.refreshTransportDerivedPlots(reason: "analysis completed")
+                self.finishStandardAnalysis(result)
                 self.isAnalyzing = false
                 self.refreshRelatedCharts()
                 self.refreshScalingTargetOptions()
@@ -140,7 +143,6 @@ extension ThreeOmegaWorkspaceStore {
             }
         }
     }
-
 
     private func _clearPlots() {
         // Not tabs.clearOutputs(): that also wipes the source-identity tracker

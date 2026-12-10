@@ -1,5 +1,6 @@
 import SwiftUI
 import SpinLabCore
+import SpinLabDomain
 
 /// Detail-pane section: one row per Library Result Definition. Empty slots are shown for every Sample;
 /// only a value the user explicitly confirms is written (to this Sample's `sample.json`).
@@ -11,6 +12,14 @@ struct SampleResultsSection: View {
     @State private var drafts: [String: String] = [:]
     @State private var errorMessage: String?
     @State private var pendingOverwrite: PendingChange?
+    @State private var shownSources: ShownSources?
+
+    /// The opened source list of one value; hidden as soon as the stored sources differ.
+    private struct ShownSources {
+        var definitionID: String
+        var sources: [SampleResultSource]
+        var lines: [String]
+    }
 
     private struct PendingChange: Identifiable {
         let id = UUID()
@@ -54,6 +63,7 @@ struct SampleResultsSection: View {
             drafts = [:]
             errorMessage = nil
             pendingOverwrite = nil
+            shownSources = nil
             reload()
         }
         .onChange(of: appState.library.resultCatalogRevision) { _, _ in reload() }
@@ -78,7 +88,9 @@ struct SampleResultsSection: View {
     }
 
     private func row(for definition: ResultDefinition) -> some View {
-        let current = sample.results?[definition.definitionID]?.value
+        let record = sample.results?[definition.definitionID]
+        let current = record?.value
+        let sources = record?.sources ?? []
         let draft = Binding(
             get: { drafts[definition.definitionID] ?? "" },
             set: { drafts[definition.definitionID] = $0 }
@@ -90,9 +102,31 @@ struct SampleResultsSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .workbenchProbed("library.sampleResults.\(definition.definitionID).label")
                 Spacer(minLength: AppSpacing.sm)
-                Text(current.map { Self.format($0) } ?? "—")
-                    .font(.callout.monospacedDigit())
-                    .workbenchProbed("library.sampleResults.\(definition.definitionID).value")
+                if let current, !sources.isEmpty {
+                    Button(Self.format(current)) { toggleSources(definition, sources) }
+                        .buttonStyle(.borderless)
+                        .font(.callout.monospacedDigit())
+                        .help("Show the files this value was computed from")
+                        .accessibilityHint("Shows the files this value was computed from")
+                        .workbenchProbed("library.sampleResults.\(definition.definitionID).value")
+                } else {
+                    Text(current.map { Self.format($0) } ?? "—")
+                        .font(.callout.monospacedDigit())
+                        .workbenchProbed("library.sampleResults.\(definition.definitionID).value")
+                }
+            }
+            if let shown = shownSources, shown.definitionID == definition.definitionID, shown.sources == sources {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("Computed from:")
+                    ForEach(Array(shown.lines.enumerated()), id: \.offset) { _, line in
+                        Text(line).fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(record?.confirmations ?? [], id: \.self) { note in
+                        Text(note).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .font(.callout)
+                .workbenchProbed("library.sampleResults.\(definition.definitionID).sources")
             }
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
                 TextField("New value", text: draft)
@@ -114,6 +148,17 @@ struct SampleResultsSection: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    private func toggleSources(_ definition: ResultDefinition, _ sources: [SampleResultSource]) {
+        if shownSources?.definitionID == definition.definitionID, shownSources?.sources == sources {
+            shownSources = nil
+            return
+        }
+        guard let context = appState.libraryResultContext() else { return }
+        shownSources = ShownSources(
+            definitionID: definition.definitionID, sources: sources,
+            lines: context.service.sourceDescriptions(sources, rootURL: context.rootURL))
     }
 
     private func requestSave(_ definition: ResultDefinition, current: Double?) {

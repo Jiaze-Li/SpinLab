@@ -51,12 +51,6 @@ extension AHEWorkspaceStore {
 extension AHEWorkspaceStore: XYCurvesFormalPlotHost {
     var isFigureOutOfDate: Bool { isDisplayRendering }
     var isRunningAnalysis: Bool { isPlotRendering }
-    var figureTabState: TabRenderState { tabs.activeState }
-    var figurePNG: Data? { tabs.activeImageData }
-    var figurePayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
-    var figureShowsGrid: Bool { tabs.showPlotGrid }
-    var figureLegendAnchor: String { tabs.legendAnchor }
-    var figureStyleOverrides: [String: String] { tabs.chartStyleOverrides }
     var formalPlotWorkflowID: String { "ahe" }
     var formalPlotWorkflowLabel: String { "AHE" }
     var formalPlotSampleNames: [String] { lastRenderedSampleKeys }

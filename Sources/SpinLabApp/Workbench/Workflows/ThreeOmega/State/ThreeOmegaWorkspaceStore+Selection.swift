@@ -9,6 +9,7 @@ extension ThreeOmegaWorkspaceStore {
         analysisTask?.cancel()
         scalingTask?.cancel()
         scalingTask = nil
+        endStandardRun()
         ingestionResult          = nil
         scalingResult            = nil
         transportDerivedStatus    = .idle
@@ -35,7 +36,6 @@ extension ThreeOmegaWorkspaceStore {
         pendingSaveQuestion      = nil
         _targetInputFiles        = []
     }
-
 
     func clearResults() {
         cachedSearchResults        = []

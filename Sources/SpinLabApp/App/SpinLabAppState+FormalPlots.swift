@@ -78,7 +78,7 @@ extension SpinLabAppState {
                 let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
                 switch stored.manifest.workflowID {
                 case "ahe": return try openAHEPlot(stored: stored, target: target, rootURL: rootURL, service: service)
-                case RTPlotRenderer.formalWorkflowID: return try openRTPlot(stored: stored, target: target, rootURL: rootURL, service: service)
+                case RTPlotRenderer.formalWorkflowID, ThreeOmegaWorkspaceStore.formalWorkflowID: return try openStoredPlot(stored: stored, target: target, rootURL: rootURL, service: service)
                 default: return "This plot was made by a workflow this version cannot open."
                 }
             default: return "This plot format cannot be opened."
@@ -122,10 +122,10 @@ extension SpinLabAppState {
         return nil
     }
 
-    private func openRTPlot(
+    private func openStoredPlot(
         stored: XYCurvesPlotCodec.StoredPlot, target: FormalPlotReplaceTarget, rootURL: URL, service: LibraryAssetService
     ) throws -> String? {
-        let rt = workbench.rtWorkspace
+        let rt: any FormalPlotReopening = stored.manifest.workflowID == ThreeOmegaWorkspaceStore.formalWorkflowID ? workbench.threeOmegaWorkspace : workbench.rtWorkspace
         guard let hits = try curvePlotHits(manifest: stored.manifest, rootURL: rootURL, service: service) else {
             return Self.plotDataUnavailable
         }
@@ -145,7 +145,7 @@ extension SpinLabAppState {
     private func curvePlotHits(
         manifest: XYCurvesPlotCodec.Manifest, rootURL: URL, service: LibraryAssetService
     ) throws -> [WorkflowMeasurementSearchHit]? {
-        let wanted = Set(manifest.inputs.map(\.datasetID))
+        let wanted = Set(manifest.inputs.map(\.datasetID)).subtracting(manifest.science.declaredInputs?["rt.dataset"].map { [$0] } ?? [])  // 3ω: its RT curve is restored, not drawn
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         let entries = catalog.datasets.filter { wanted.contains($0.datasetID) }
         guard Set(entries.map(\.datasetID)) == wanted,

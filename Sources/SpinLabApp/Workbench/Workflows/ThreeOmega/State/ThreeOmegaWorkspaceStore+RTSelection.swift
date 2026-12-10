@@ -9,13 +9,12 @@ extension ThreeOmegaWorkspaceStore {
         persistRTQuery()
     }
 
-
     func persistRTQuery() {
         UserDefaults.standard.set(rtQuery, forKey: Self.rtQueryDefaultsKey)
     }
 
-
     func selectRTHit(_ hit: WorkflowMeasurementSearchHit) {
+        if askRTChannelIfNeeded(hit) { return }
         selectedRTHit = hit
         rtSearchResults = []
         showRTPopover = false
@@ -28,12 +27,14 @@ extension ThreeOmegaWorkspaceStore {
         cachedRTResult = nil
         let useCase = AnalyzeRTWorkflowUseCase()
         let capturedWorkflowID = workflowID
+        let resolver = standardResolver
         Task { [weak self] in
             guard let self else { return }
             let result = await Task.detached(priority: .userInitiated) {
-                useCase.execute(hit: hit, workflowID: capturedWorkflowID)
+                hit.inputRef == nil ? useCase.execute(hit: hit, workflowID: capturedWorkflowID) : useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, resolve: resolver)[0]
             }.value
             await MainActor.run {
+                guard self.acceptStandardRT(result, hit: hit) else { return }
                 self.cachedRTResult = result
                 self.ingestionResult?.rtResult = ThreeOmegaRTResult(
                     device: result.device,
@@ -50,7 +51,6 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-
     func clearRTSelection() {
         selectedRTHit = nil
         cachedRTResult = nil
@@ -61,19 +61,16 @@ extension ThreeOmegaWorkspaceStore {
         _rerenderRTCurveTab()
     }
 
-
     /// Applies a pre-built hit from background restoration. Called by WorkbenchFeatureStore.
     func applyRestoredRTHit(_ hit: WorkflowMeasurementSearchHit) {
         selectRTHit(hit)
         pendingRTSidecarPath = nil
     }
 
-
     /// Clears pending restore (called when restore fails).
     func clearPendingRTRestore() {
         pendingRTSidecarPath = nil
     }
-
 
     /// Parses a sidecar file and rebuilds a lightweight hit. Runs off MainActor.
     nonisolated static func rebuildRTHit(

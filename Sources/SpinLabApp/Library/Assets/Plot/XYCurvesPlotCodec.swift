@@ -41,6 +41,9 @@ struct XYCurvesPlotCodec {
         /// Only for a figure whose x axis is a magnetic field (AHE).
         let fieldUnit: MagneticFieldUnit?
         let minGapFraction: Double
+        /// Inputs the figure used that are not Datasets (3ω: harmonic, device dimensions, the RT curve), as
+        /// `key → value`. A change of one makes the Plot out of date; nil/absent for AHE and RT.
+        var declaredInputs: [String: String]? = nil
     }
 
     struct Manifest: Codable, Equatable {

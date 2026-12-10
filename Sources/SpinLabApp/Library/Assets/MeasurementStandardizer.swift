@@ -4,7 +4,8 @@ import SpinLabDomain
 // MARK: - Task 11 P2a — deterministic Selector and one-pass Standardizer (design-11-p2 §3.2)
 //
 // Pure functions: no Library, no file access. Every refusal is a typed `StandardizationRejected`;
-// no partial Dataset, no value filling, no substitute channel, no scientific derivation.
+// no partial Dataset, no value filling, no substitute channel. The only computed columns are the fixed,
+// choice-free ones a profile declares (`derivedColumns`); anything that needs a choice is analysis.
 
 /// The confirmed facts a mapping may use. `fallback` and `unknown` values never get in.
 struct MeasurementMappingContext: Equatable, Sendable {
@@ -200,6 +201,13 @@ enum MeasurementStandardizer {
         // Every required signal exists, and every column it rests on has data.
         var requiredColumns: [String: Set<Int>] = [:]
         for requirement in profile.requiredSignals {
+            // A derived column is made below, or the whole file is refused there.
+            if (profile.derivedColumns ?? []).contains(where: {
+                MeasurementMappingValidator.matches(
+                    $0.semantics, quantity: requirement.quantity, role: requirement.role,
+                    harmonic: requirement.harmonic, component: requirement.component
+                )
+            }) { continue }
             let slots = requirement.scope == "file" ? [measurementFileChannelID] : channels
             for slot in slots {
                 let found = assigned.values.filter {
@@ -247,7 +255,7 @@ enum MeasurementStandardizer {
             }
         }
 
-        let columns: [SemanticDatasetColumn] = try measurement.signals.enumerated().map { index, column in
+        var columns: [SemanticDatasetColumn] = try measurement.signals.enumerated().map { index, column in
             guard let item = assigned[index] else {
                 return SemanticDatasetColumn(
                     stableSourceKey: column.stableSourceKey, sourceColumnIndex: column.sourceColumnIndex, rawLabel: column.rawLabel,
@@ -265,6 +273,9 @@ enum MeasurementStandardizer {
                 valueUnit: canonical, sourceUnit: item.sourceUnit, semantics: item.semantics
             )
         }
+        for (index, derived) in (profile.derivedColumns ?? []).enumerated() {
+            columns.append(try excitationCurrent(derived, columns: columns, number: index))
+        }
         try checkConsistency(profile: profile, channels: channels, columns: columns)
 
         let digest = try context.digest()
@@ -279,6 +290,61 @@ enum MeasurementStandardizer {
                 workflowID: context.workflowID, conditions: context.conditions,
                 effectiveChannels: context.effectiveChannels, deviceScope: profile.deviceScope
             )
+        )
+    }
+
+    /// Printed-value rounding allowed between a row's voltage and current × resistance. Lock-in files
+    /// write 10 decimals, so a few-nanovolt signal keeps only two or three digits.
+    static let derivedVoltageRounding = 2e-10
+    static let derivedRelativeTolerance = 1e-4
+    /// Rows averaged for the current (as the version 1 reader does).
+    static let derivedAveragingRows = 20
+
+    /// I = V / R as one constant column. The instrument drove one current, so every row must give it
+    /// within rounding; a row that does not means the file is not what the profile says, and the file
+    /// is refused rather than averaged over.
+    private static func excitationCurrent(
+        _ derived: MeasurementMappingProfile.DerivedColumn, columns: [SemanticDatasetColumn], number: Int
+    ) throws -> SemanticDatasetColumn {
+        func values(_ reference: MeasurementMappingProfile.SignalReference) throws -> [Double] {
+            let matched = columns.filter { column in
+                column.semantics.map {
+                    MeasurementMappingValidator.matches(
+                        $0, quantity: reference.quantity, role: reference.role, harmonic: reference.harmonic, component: reference.component
+                    )
+                } ?? false
+            }
+            guard matched.count == 1 else {
+                throw StandardizationRejected(code: "missing_required_signal", detail: "the excitation current needs one '\(reference.quantity.rawValue)' column")
+            }
+            return matched[0].values
+        }
+        let voltage = try values(derived.voltage)
+        let resistance = try values(derived.resistance)
+        let rows = voltage.indices.filter { voltage[$0].isFinite && resistance[$0].isFinite && resistance[$0] != 0 }
+        guard !rows.isEmpty else {
+            throw StandardizationRejected(code: "missing_required_signal", detail: "the excitation current cannot be computed: no row has a voltage and a non-zero resistance")
+        }
+        let ratios = rows.map { voltage[$0] / resistance[$0] }
+        let typical = ratios.sorted()[ratios.count / 2]
+        let off = rows.filter {
+            abs(voltage[$0] - typical * resistance[$0]) > derivedVoltageRounding + derivedRelativeTolerance * abs(voltage[$0])
+        }
+        guard typical > 0, off.isEmpty else {
+            let example = off.first.map {
+                String(format: " (data row %d gives %.4g mA, the file otherwise %.4g mA)", $0 + 1, voltage[$0] / resistance[$0] * 1e3, typical * 1e3)
+            } ?? ""
+            throw StandardizationRejected(
+                code: "current_inconsistent",
+                detail: "voltage / resistance does not give one excitation current: \(off.count) of \(rows.count) rows disagree\(example)"
+            )
+        }
+        let averaged = ratios.prefix(derivedAveragingRows)
+        let milliampere = CurrentUnitConverter.convert(averaged.reduce(0, +) / Double(averaged.count), from: .ampere, to: .milliampere)
+        return SemanticDatasetColumn(
+            stableSourceKey: "derived\(number)", sourceColumnIndex: columns.count, rawLabel: "Excitation current (V / R)",
+            instrumentChannelLabel: nil, values: Array(repeating: milliampere, count: voltage.count),
+            valueUnit: .current(.milliampere), sourceUnit: .current(.milliampere), semantics: derived.semantics
         )
     }
 

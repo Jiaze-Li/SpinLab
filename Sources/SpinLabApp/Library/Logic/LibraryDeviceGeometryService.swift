@@ -57,4 +57,14 @@ struct LibraryDeviceGeometryService {
         libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
         return disk
     }
+
+    /// The Sample's table as saved on disk (`nil` = it has none). Unreadable or missing files are reported, never read as "none".
+    static func read(sampleUID: String, rootURL: URL, libraryStore: LibraryStore) throws -> SampleDeviceGeometry? {
+        let url = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID).appending(path: "sample.json")
+        do {
+            return try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: try Data(contentsOf: url)).deviceGeometry
+        } catch {
+            throw LibraryDeviceGeometryError.sampleUnreadable(error.localizedDescription)
+        }
+    }
 }

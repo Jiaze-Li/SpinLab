@@ -44,13 +44,11 @@ extension ThreeOmegaWorkspaceStore {
         return String(parts[3])
     }
 
-
     func resetSeriesOrder() {
         setFieldSweepSeriesOrder(nil)
         _rerenderActiveTab()
         _refreshManifestPayloads()
     }
-
 
     /// Builds a minimal WorkbenchPlotSeries array from sweeps (for toIndexedOverrides translation).
     nonisolated static func _sweepsToFakeSeries(_ sweeps: [ThreeOmegaFieldSweepResult]) -> [WorkbenchPlotSeries] {
@@ -64,7 +62,6 @@ extension ThreeOmegaWorkspaceStore {
             )
         }
     }
-
 
     /// Aligns old seriesOrder against current sweep keys.
     /// Returns nil when alignment matches the default order (no user customization needed).
@@ -83,7 +80,6 @@ extension ThreeOmegaWorkspaceStore {
         }
         return result == defaultIDs ? nil : result
     }
-
 
     /// Aligns old seriesOrder against the current sweep identities.
     /// sourceRef keys are preferred; legacy sampleID tokens expand to the matching curves.

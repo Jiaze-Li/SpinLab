@@ -104,7 +104,8 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore+ResultCandidates.swift` — builds per-Sample Hc / R_AHE assignment offers from the latest run and judges whether a candidate is still current
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore+FormalPlot.swift` — gives the AHE workspace its formal Plot save, replace and Open-target behaviour on standard Datasets
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEResultAssignmentSection.swift` — AHE results area listing each Sample's Hc / R_AHE with an explicit "Write to Sample Result…" action
-- `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEResultAssignmentSheet.swift` — confirmation panel: pick Definition and value, see unit conversion and old→new, then write through the Result service
+- `Sources/SpinLabApp/Workbench/Shell/UI/SampleResultAssignmentSheet.swift` — confirmation panel: pick Definition and value, see unit conversion and old→new, then write through the Result service
+- `Sources/SpinLabApp/Workbench/Shell/State/SampleResultAssignmentHost.swift` — what a Workbench store gives the Sample Result panel
 - `Sources/SpinLabApp/Workbench/Shell/State/OverlaySnapshot.swift` — stores decoupled overlay pack data for RAHE rendering
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchActiveTabPersistence.swift` — stable tab IDs and the single tab-change entry for remembering each workflow's active tab
 - `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` — owns IV analysis, pack, and render state for the IV workflow assembly
@@ -236,6 +237,13 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaDisplayScaleSpec.swift` — defines 3ω display scales and plot labels
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift` — holds one temperature's processed field-sweep data
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift` — processes 3ω field sweeps and fits Hc
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardReader.swift` — reads one 3ω field sweep from a standard Dataset by meaning
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardScalingPlan.swift` — says what α/β needs and what is missing for sweeps read from standard Datasets
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardRun.swift` — holds what a 3ω run on standard Datasets keeps besides its sweeps
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardRun+Inputs.swift` — reads device dimensions and RT for a standard run and offers α/β for a Sample Result
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardRun+FormalPlot.swift` — saves, reopens and redraws the 3ω field-sweep figures as formal Plots
+- `Sources/SpinLabApp/Workbench/Shell/State/FormalPlotReopening.swift` — what a store offers so the Library can reopen a stored Plot into it
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaStandardControls.swift` — shows what α/β still needs and offers α/β to the Sample Result panel
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift` — defines the 3ω transport geometry
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaIngestionDomain.swift` — defines 3ω file kinds, V3 method, and ingestion results
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLVMParser.swift` — interprets 3ω LVM data

@@ -48,5 +48,6 @@ Start with `V220LibraryDiffEngineTests.swift`.
 - `Sources/SpinLabApp/Library/State/LibraryMutationService.swift` — cross-layer coordinator for metadata edit and registry sync operations
 - `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — validates and persists sample edit batch atomically
 - `Sources/SpinLabApp/Library/Logic/LibraryResultService.swift` — single write authority for the Result Definition Catalog (`_spinlab/result_definitions.json`) and Sample `results` in `sample.json`; `LibraryStore.updateSample`/`createDrawer` always carry disk `results` forward, so Registry Apply and metadata edits never change them
-- `Sources/SpinLabApp/Library/UI/SampleResultsSection.swift` — Sample detail Results rows (empty slots, confirm/overwrite/clear)
+- `Sources/SpinLabApp/Library/Logic/LibraryResultService+Sources.swift` — checks every source Dataset of a Workbench-written value before the write, and names the source files
+- `Sources/SpinLabApp/Library/UI/SampleResultsSection.swift` — Sample detail Results rows (empty slots, confirm/overwrite/clear; clicking a computed value lists its source files)
 - `Sources/SpinLabApp/Library/UI/ResultDefinitionManagerView.swift` — Library Result Manager (create/edit/delete Definitions), shown in the Library Overview (`LibraryManagementDetailView`)
