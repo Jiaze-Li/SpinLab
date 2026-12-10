@@ -156,6 +156,12 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(Set(alpha.sources.map(\.datasetID)) == Set(f.hits.map(\.id) + [f.rtHit.id]) && alpha.sources.count == f.hits.count + 1)
         #expect(alpha.sources.allSatisfy { $0.sampleUID == f.e.s.uidA && $0.revision == 1 })
         #expect(store.isCurrent(alpha))
+        // The write panel accepts a Result Definition in the same unit, for α and β.
+        let beta = try #require(store.resultCandidate(segment: segment, metric: .beta))
+        for offered in [alpha, beta] {
+            #expect(ResultUnitConversion.convert(offered.value, from: offered.unit, to: offered.unit) == .identical(value: offered.value))
+        }
+        #expect(ResultUnitConversion.convert(alpha.value, from: alpha.unit, to: beta.unit).writableValue == nil)
 
         store.setDeviceDimension(.lxx, to: 30)
         try await settle(store)

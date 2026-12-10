@@ -2,7 +2,8 @@ import Foundation
 
 /// Minimal unit reconciliation between a computed metric's canonical unit (T / Ω) and the unit of the
 /// Result Definition the user picked (Task 12, design §3.1). Only SI prefixes of the same physical
-/// quantity (plus the existing Oe↔T magnetic-field convention) are converted; anything else is refused.
+/// quantity (plus the existing Oe↔T magnetic-field convention) are converted. A unit identical to the computed
+/// one (3ω α/β) needs no conversion and is accepted; anything else is refused.
 /// This is not a unit system: no CGS beyond Oe, no other quantities, no free-text matching.
 package enum ResultUnitConversion {
     package enum Outcome: Equatable {
@@ -36,6 +37,7 @@ package enum ResultUnitConversion {
         guard !target.isEmpty else {
             return .rejected(reason: "This Result Definition has no unit, so the value cannot be matched. Enter it by hand in the Library if you still want it.")
         }
+        if normalized(target) == normalized(canonicalUnit) { return .identical(value: value) }
         guard let source = parse(canonicalUnit) else {
             return .rejected(reason: "The computed unit \(canonicalUnit) is not supported for assignment.")
         }
