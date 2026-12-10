@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T07:40:42.918Z",
+  "updatedAt": "2026-12-10T07:55:27.623Z",
   "task": {
     "id": "feat/395-rt-per-channel",
     "branch": "feat/395-rt-per-channel",
     "title": "feat/395-rt-per-channel",
     "task": "Development branch: feat/395-rt-per-channel",
     "started": "2026-12-10T12:36:30+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Pin that a per-channel correction records the Source's context as stored",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 402,
-      "state": "open",
+      "state": "closed",
       "title": "Standardize each RT channel as its own Dataset with its own device",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/402",
-      "merged": false,
-      "updatedAt": "2026-12-10T07:40:30Z"
+      "merged": true,
+      "mergedAt": "2026-12-10T07:55:14Z",
+      "closedAt": "2026-12-10T07:55:14Z",
+      "updatedAt": "2026-12-10T07:55:14Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-10T07:55:14Z",
+    "outcome": "Merged"
   }
 }
