@@ -108,12 +108,19 @@ struct IngestIVSelectionsUseCase {
 
         if let tempK = hit.temperatureK {
             meta["temperature"] = TypedConditionValue.quantity(tempK, unit: "K").displayText
+        } else if let rawTemp = hit.conditions["temperature"], !rawTemp.isEmpty {
+            meta["temperature"] = rawTemp
         }
         if let device = hit.deviceName {
             meta["device"] = device
+        } else if let legacyAngle = (hit.conditions["angle"] ?? hit.conditions["phi"])?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !legacyAngle.isEmpty {
+            meta["device"] = legacyAngle
         }
         if let fieldT = hit.fieldT {
             meta["field"] = TypedConditionValue.quantity(fieldT, unit: "T").displayText
+        } else if let rawField = hit.conditions["field"], !rawField.isEmpty {
+            meta["field"] = rawField
         }
         return meta
     }

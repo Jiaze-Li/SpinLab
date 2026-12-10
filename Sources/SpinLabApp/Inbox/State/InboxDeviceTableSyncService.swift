@@ -21,27 +21,12 @@ struct InboxDeviceTableSyncService {
         }
         guard !uniqueKeys.isEmpty else { return [] }
 
-        let sampleJSONURL = libraryStore.v2SampleDirectoryURL(libraryRootURL, sampleUID: sampleUID)
-            .appending(path: "sample.json")
-        guard let sample = libraryStore.decodeSample(from: sampleJSONURL) else {
-            return []
-        }
-        let currentTable = sample.deviceGeometry
-        var updatedTable = currentTable ?? SampleDeviceGeometry()
-        var added: [String] = []
-        for key in uniqueKeys where updatedTable.row(for: key) == nil {
-            updatedTable.devices.append(SampleDeviceGeometry.Device(angleDeg: key.angleDeg, number: key.number))
-            added.append(key.canonical)
-        }
-        guard !added.isEmpty else { return [] }
         do {
-            try LibraryDeviceGeometryService(libraryStore: libraryStore).set(
-                updatedTable,
-                expected: currentTable,
-                sample: sample,
+            return try LibraryDeviceGeometryService(libraryStore: libraryStore).addMissingDevicesIfNeeded(
+                uniqueKeys,
+                sampleUID: sampleUID,
                 rootURL: libraryRootURL
             )
-            return added
         } catch {
             AppLogger.shared.warning(.import, "Auto-add device to Sample \(sampleUID) failed: \(error.localizedDescription)")
             return []

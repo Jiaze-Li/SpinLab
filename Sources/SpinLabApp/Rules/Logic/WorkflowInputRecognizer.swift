@@ -190,15 +190,15 @@ struct WorkflowInputRecognizer {
         targetUnitText: String,
         declaredMatchers: [String]
     ) -> TypedConditionValue? {
+        if let sourceUnit = UnitBook.parseAfterNumber(sourceUnitText),
+           let targetUnit = UnitBook.parseAfterNumber(targetUnitText),
+           let converted = UnitBook.convert(value, from: sourceUnit, to: targetUnit) {
+            return .quantity(converted, unit: targetUnitText)
+        }
         if declaredMatchers.contains(where: { $0.caseInsensitiveCompare(sourceUnitText) == .orderedSame }) {
             return .quantity(value, unit: targetUnitText)
         }
-        guard let sourceUnit = UnitBook.parseAfterNumber(sourceUnitText),
-              let targetUnit = UnitBook.parseAfterNumber(targetUnitText),
-              let converted = UnitBook.convert(value, from: sourceUnit, to: targetUnit) else {
-            return nil
-        }
-        return .quantity(converted, unit: targetUnitText)
+        return nil
     }
 
     private func compactSpacedUnitTokens(_ tokens: [String]) -> [String] {

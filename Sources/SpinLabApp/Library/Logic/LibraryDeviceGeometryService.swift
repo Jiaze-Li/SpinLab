@@ -58,6 +58,41 @@ struct LibraryDeviceGeometryService {
         return disk
     }
 
+    /// Atomically reads `sample.json`, appends any missing `keys` with empty dimensions (so Sample
+    /// defaults apply), and writes back under `writeSerialisation`. Returns the canonical names added.
+    func addMissingDevicesIfNeeded(
+        _ keys: [SampleDeviceKey],
+        sampleUID: String,
+        rootURL: URL
+    ) throws -> [String] {
+        guard !keys.isEmpty else { return [] }
+        Self.writeSerialisation.lock()
+        defer { Self.writeSerialisation.unlock() }
+        let sampleURL = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID)
+        let sampleJSONURL = sampleURL.appending(path: "sample.json")
+        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
+        var disk: LibrarySample
+        do {
+            disk = try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: try Data(contentsOf: sampleJSONURL))
+        } catch {
+            throw LibraryDeviceGeometryError.sampleUnreadable(error.localizedDescription)
+        }
+        guard disk.deletedAt == nil else { throw LibraryDeviceGeometryError.sampleInTrash }
+        var table = disk.deviceGeometry ?? SampleDeviceGeometry()
+        var added: [String] = []
+        for key in keys where table.row(for: key) == nil {
+            table.devices.append(SampleDeviceGeometry.Device(angleDeg: key.angleDeg, number: key.number))
+            added.append(key.canonical)
+        }
+        guard !added.isEmpty else { return [] }
+        if let problem = table.problem { throw LibraryDeviceGeometryError.invalid(problem) }
+        disk.deviceGeometry = table
+        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
+        libraryStore.invalidateNodeCache(at: sampleURL)
+        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
+        return added
+    }
+
     /// The Sample's table as saved on disk (`nil` = it has none). Unreadable or missing files are reported, never read as "none".
     static func read(sampleUID: String, rootURL: URL, libraryStore: LibraryStore) throws -> SampleDeviceGeometry? {
         let url = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID).appending(path: "sample.json")
