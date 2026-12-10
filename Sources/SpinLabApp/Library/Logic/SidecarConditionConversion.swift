@@ -79,6 +79,10 @@ struct SidecarConditionConversion {
             do {
                 originalData = try Data(contentsOf: url)
             } catch {
+                AppLogger.shared.error(.library, "Sidecar condition conversion failed to read sidecar", metadata: [
+                    "path": relPath,
+                    "reason": error.localizedDescription
+                ])
                 ioFailures.append("\(relPath): \(error.localizedDescription)")
                 continue
             }
@@ -119,12 +123,12 @@ struct SidecarConditionConversion {
                 try writer.write(JSONEncoder().encode(donePaths.sorted()), to: doneURL)
                 convertedCount += 1
             } catch {
+                AppLogger.shared.error(.library, "Sidecar condition conversion failed to update sidecar", metadata: [
+                    "path": relPath,
+                    "reason": error.localizedDescription
+                ])
                 ioFailures.append("\(relPath): \(error.localizedDescription)")
             }
-        }
-
-        guard ioFailures.isEmpty else {
-            throw AppError.io(ioFailures.joined(separator: "; "))
         }
 
         try? writer.write(JSONEncoder().encode(donePaths.sorted()), to: doneURL)
@@ -136,6 +140,9 @@ struct SidecarConditionConversion {
         ]
         if !skippedCorruptPaths.isEmpty {
             completion["skippedCorruptSidecars"] = skippedCorruptPaths
+        }
+        if !ioFailures.isEmpty {
+            completion["failedSidecars"] = ioFailures
         }
         let completionData = try JSONSerialization.data(withJSONObject: completion, options: [.prettyPrinted, .sortedKeys])
         try writer.write(completionData, to: completionURL)
@@ -190,11 +197,8 @@ struct SidecarConditionConversion {
         var ambiguities: [String] = []
 
         for (key, override) in sidecar.userOverrides.conditions {
-            let oldSnapValue = oldSnapshotConditions[key]?.value
-            if override.value == oldSnapValue, let newSnap = newSnapshotConditions[key], newSnap.value != override.value {
-                ambiguities.append("Override '\(key)=\(override.value)' matches legacy rule snapshot while new workflow input is '\(newSnap.value)'; preserved.")
-            } else if override.value == oldSnapValue, newSnapshotConditions[key] == nil {
-                ambiguities.append("Override '\(key)=\(override.value)' matched legacy rule snapshot, but workflow '\(workflowID)' no longer declares '\(key)'; preserved.")
+            if let newSnap = newSnapshotConditions[key], newSnap.value != override.value {
+                ambiguities.append("Manual override '\(key)=\(override.value)' differs from new workflow input '\(newSnap.value)'; preserved.")
             }
         }
 
