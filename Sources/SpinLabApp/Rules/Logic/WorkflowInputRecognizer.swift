@@ -16,7 +16,6 @@ struct WorkflowInputRecognizer {
 
     struct Result: Equatable {
         var typedValues: [String: TypedConditionValue] = [:]
-        var labelledValues: [LabelledValue] = []
     }
 
     func recognize(
@@ -72,7 +71,7 @@ struct WorkflowInputRecognizer {
             }
         }
 
-        return Result(typedValues: typedValues, labelledValues: labelled)
+        return Result(typedValues: typedValues)
     }
 
     // MARK: - Instrument-labelled values

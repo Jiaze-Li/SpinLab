@@ -576,7 +576,6 @@ private extension InboxArchiveApplyService {
 
         var results: [V2TargetApplyResult] = []
         var triggers: [AutoPlotTrigger] = []
-        var allAddedDevices: [String] = []
         for target in v2Targets {
             let uid = target.sampleUID.trimmingCharacters(in: .whitespacesAndNewlines)
             var result = V2TargetApplyResult(sampleUID: uid, ingest: .failed(""), standardize: .notReached)
@@ -610,9 +609,6 @@ private extension InboxArchiveApplyService {
                         libraryRootURL: libraryRootURL
                     )
                     result.addedDevices = deviceSync.added
-                    for d in deviceSync.added where !allAddedDevices.contains(d) {
-                        allAddedDevices.append(d)
-                    }
                     if let warning = deviceSync.warning {
                         result.noticeTitle = "Check Sample Device Table"
                         result.notice = warning
@@ -713,12 +709,16 @@ private extension InboxArchiveApplyService {
             }
             results.append(result)
         }
+        var orderedAddedDevices: [String] = []
+        for d in results.flatMap(\.addedDevices) where !orderedAddedDevices.contains(d) {
+            orderedAddedDevices.append(d)
+        }
         return InboxArchiveApplyResult(
             copiedTargetCount: results.filter { $0.sourceID != nil }.count,
             skippedExistingTargetCount: 0,
             autoPlotTriggers: triggers,
             v2TargetResults: results,
-            addedDevices: allAddedDevices
+            addedDevices: orderedAddedDevices
         )
     }
 

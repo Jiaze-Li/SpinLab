@@ -206,4 +206,76 @@ struct V628WorkflowDeclaredInputsTests {
         let diskAfter3 = store.decodeSample(from: sampleDir.appending(path: "sample.json"))
         #expect(diskAfter3?.deviceGeometry?.devices.count == 1)
     }
+
+    @Test("ApplyCoordinator propagates addedDevices into InboxApplyOutcome and import summary includes new device")
+    func applyCoordinatorSummaryIncludesNewDevice() async throws {
+        let s = try AssetTestSupport.makeScenario()
+        let root = s.root
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = s.store
+        let sampleUID = s.uidA
+        let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: sampleUID)
+        let sample = try #require(store.decodeSample(from: sampleDir.appending(path: "sample.json")))
+
+        let sourceDir = root.appending(path: "_input")
+        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
+        let file = sourceDir.appending(path: "PN80_45deg_MR_10K.dat")
+        try Data("dummy data".utf8).write(to: file)
+
+        let pending = SpinLabDomain.PendingImport(
+            fileName: file.lastPathComponent,
+            sourceFilePath: file.path,
+            parsedHints: SpinLabDomain.ParsedFilenameHints(
+                workflowID: "MR",
+                conditionValues: ["device": "45deg"],
+                typedConditions: ["device": .text("45deg")]
+            )
+        )
+        let draft = PendingImportConfirmationDraft(
+            batchName: "PN80",
+            sampleName: "PN80",
+            measurementName: "MR",
+            workflowID: "MR",
+            conditionValues: ["device": "45deg"],
+            selectedExistingProjectName: PendingImportConfirmationDraft.noProjectOption,
+            newProjectName: "",
+            v2Targets: [V2IngestTarget(sampleUID: sampleUID, ingestOperationID: "op-coord-1")]
+        )
+        let snapshot = SpinLabDomain.PendingRoutingSnapshot(
+            mode: .fileLevel,
+            verdict: .libraryMatched,
+            scopes: [],
+            unresolvedScopes: [],
+            conflicts: [],
+            routePlan: SpinLabDomain.RoutePlan(
+                planningStatus: .libraryMatched,
+                targets: [],
+                channelResolutions: [],
+                unresolvedChannels: [],
+                conflicts: []
+            )
+        )
+        let context = ApplyCoordinator.ApplyContext(
+            pendingImports: [pending],
+            routingSnapshots: [pending.id: snapshot],
+            libraryIndex: LibraryIndex(createdAt: Date(), updatedAt: Date(), registryInternalPath: nil, registrySourcePath: nil, batches: [], samples: [sample]),
+            libraryRootURL: root
+        )
+        let coordinator = ApplyCoordinator()
+        let outcome = await coordinator.apply(
+            scope: .selected(pending.id),
+            context: context,
+            libraryStore: store,
+            applyService: InboxArchiveApplyService(makeAssetService: { _ in s.service }),
+            draftFor: { _ in draft }
+        )
+        #expect(outcome.addedDevices == ["45deg"])
+        let summary = InboxApplySummaryFormatter.summary(
+            appliedCount: outcome.appliedIDs.count,
+            skippedCount: outcome.skippedIDs.count,
+            addedDevices: outcome.addedDevices
+        )
+        #expect(summary.contains("new device 45deg"))
+    }
 }
