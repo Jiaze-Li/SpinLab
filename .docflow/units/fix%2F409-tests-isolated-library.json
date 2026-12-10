@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-10T11:42:08.270Z",
+  "task": {
+    "id": "fix/409-tests-isolated-library",
+    "branch": "fix/409-tests-isolated-library",
+    "title": "fix/409-tests-isolated-library",
+    "task": "Development branch: fix/409-tests-isolated-library",
+    "started": "2026-12-10T19:38:59+08:00",
+    "status": "In progress",
+    "current": "Keep every test away from the real Library settings and Library (#409)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "4b1393db43568b63f608e4b1183c067fc0c2461d",
+        "branch": "fix/409-tests-isolated-library",
+        "timestamp": "2026-12-10T19:38:59+08:00",
+        "message": "Keep every test away from the real Library settings and Library (#409)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
