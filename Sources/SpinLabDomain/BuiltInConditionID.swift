@@ -7,4 +7,5 @@ package enum BuiltInConditionID {
     package static let current = "current"
     package static let field = "field"
     package static let device = "device"
+    package static let phiOffset = "phiOffset"
 }

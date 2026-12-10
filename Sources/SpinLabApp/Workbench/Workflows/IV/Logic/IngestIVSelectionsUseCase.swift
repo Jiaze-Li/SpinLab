@@ -27,12 +27,10 @@ struct IngestIVSelectionsUseCase {
         for hit in uniqueHits {
             let url = URL(fileURLWithPath: hit.measurementFilePath)
 
-            let temperatureK: Double? = hit.conditions["temperature"]
-                .flatMap { _parseTemperatureValue($0) }
-            let fieldT: Double? = hit.conditions["field"]
-                .flatMap { Double($0) }
+            let temperatureK: Double? = hit.temperatureK
+            let fieldT: Double? = hit.fieldT
 
-            if let d = hit.conditions["device"], !d.isEmpty {
+            if let d = hit.deviceName {
                 devices.insert(d)
             }
 
@@ -101,13 +99,6 @@ struct IngestIVSelectionsUseCase {
 
     // MARK: - Private helpers
 
-    private func _parseTemperatureValue(_ raw: String) -> Double? {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "K", with: "", options: .caseInsensitive)
-            .trimmingCharacters(in: .whitespaces)
-        return Double(trimmed)
-    }
-
     private func _buildSampleMetadata(from hit: WorkflowMeasurementSearchHit,
                                       numericDisplay: [String: String]) -> [String: String] {
         var meta = WorkbenchSeriesMetadataBuilder.build(
@@ -115,86 +106,16 @@ struct IngestIVSelectionsUseCase {
             numericDisplay: numericDisplay
         )
 
-        if let temperature = hit.conditions["temperature"], !temperature.isEmpty {
-            meta["temperature"] = temperature
+        if let tempK = hit.temperatureK {
+            meta["temperature"] = TypedConditionValue.quantity(tempK, unit: "K").displayText
         }
-        if let device = _parseDevice(from: hit) {
+        if let device = hit.deviceName {
             meta["device"] = device
         }
-        if let field = _parseField(from: hit) {
-            meta["field"] = field
+        if let fieldT = hit.fieldT {
+            meta["field"] = TypedConditionValue.quantity(fieldT, unit: "T").displayText
         }
         return meta
-    }
-
-    private func _parseDevice(from hit: WorkflowMeasurementSearchHit) -> String? {
-        if let device = hit.conditions["device"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !device.isEmpty {
-            return device
-        }
-        if let angle = hit.conditions["angle"] ?? hit.conditions["phi"],
-           let normalized = _normalizeAngleToken(angle) {
-            return normalized
-        }
-        return _extractToken(
-            from: hit.measurementFilePath,
-            pattern: #"([0-9]+(?:\.[0-9]+)?)\s*deg"#
-        ) { "\($0)deg" }
-    }
-
-    private func _parseField(from hit: WorkflowMeasurementSearchHit) -> String? {
-        if let field = hit.conditions["field"], let normalized = _normalizeFieldToken(field) {
-            return normalized
-        }
-        return _extractToken(
-            from: hit.measurementFilePath,
-            pattern: #"([0-9]+(?:\.[0-9]+)?)\s*T"#
-        ) { "\($0)T" }
-    }
-
-    private func _extractToken(
-        from path: String?,
-        pattern: String,
-        normalizer: (String) -> String
-    ) -> String? {
-        guard let path, !path.isEmpty,
-              let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return nil
-        }
-        let range = NSRange(path.startIndex..., in: path)
-        guard let match = regex.firstMatch(in: path, options: [], range: range),
-              let tokenRange = Range(match.range(at: 1), in: path) else {
-            return nil
-        }
-        return normalizer(String(path[tokenRange]))
-    }
-
-    private func _normalizeAngleToken(_ raw: String) -> String? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let lower = trimmed.lowercased()
-        if lower.hasSuffix("deg") {
-            let numberPart = trimmed.dropLast(3).trimmingCharacters(in: .whitespaces)
-            return numberPart.isEmpty ? nil : "\(numberPart)deg"
-        }
-        if Double(trimmed) != nil {
-            return "\(trimmed)deg"
-        }
-        return trimmed
-    }
-
-    private func _normalizeFieldToken(_ raw: String) -> String? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let lower = trimmed.lowercased()
-        if lower.hasSuffix("t") {
-            let numberPart = trimmed.dropLast().trimmingCharacters(in: .whitespaces)
-            return numberPart.isEmpty ? nil : "\(numberPart)T"
-        }
-        if Double(trimmed) != nil {
-            return "\(trimmed)T"
-        }
-        return trimmed
     }
 
     private func _median(_ values: [Double]) -> Double {

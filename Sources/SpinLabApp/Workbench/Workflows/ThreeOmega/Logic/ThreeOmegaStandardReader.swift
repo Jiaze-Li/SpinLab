@@ -107,7 +107,7 @@ struct ThreeOmegaStandardReader {
         warnings.append(contentsOf: concerns)
 
         let temperature = try Self.temperature(resolved)
-        let deviceText = resolved.conditions["device"] ?? resolved.conditions["Device"]
+        let deviceText = TypedConditionAccessor.deviceName(conditions: resolved.conditions)
         let key = deviceText.flatMap { SampleDeviceKey(conditionText: $0) }
 
         let signals = ThreeOmegaFitUseCase.Signals(
@@ -147,9 +147,8 @@ struct ThreeOmegaStandardReader {
                 if !finite.isEmpty { return finite.reduce(0, +) / Double(finite.count) }
             }
         }
-        if let text = resolved.conditions["temperature"] {
-            let digits = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "K", with: "").trimmingCharacters(in: .whitespaces)
-            if let value = Double(digits), value.isFinite { return value }
+        if let value = TypedConditionAccessor.temperatureK(conditions: resolved.conditions), value.isFinite {
+            return value
         }
         throw ThreeOmegaStandardReadError.missingTemperature
     }

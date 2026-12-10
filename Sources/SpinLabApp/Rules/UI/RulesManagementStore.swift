@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 import Observation
 import SpinLabCore
+import SpinLabDomain
 
 // MARK: - Save outcome
 
@@ -181,14 +182,34 @@ struct SampleIdentificationFileDraft: Codable {
 // workflow.json
 struct WorkflowFileDraft: Codable {
     var version: Int
+    var sharedInputs: [WorkflowDeclaredInput]?
     var workflows: [WorkflowEntry]
     var measurementTagRules: [RulesPanelMapRule]
+
+    static let defaultSharedInputs: [WorkflowDeclaredInput] = [
+        WorkflowDeclaredInput(
+            id: BuiltInConditionID.device,
+            displayName: "Device",
+            source: .filenameToken,
+            valueKind: .text,
+            matchers: ["deg"]
+        ),
+        WorkflowDeclaredInput(
+            id: BuiltInConditionID.device,
+            displayName: "Device",
+            source: .filenameWord,
+            valueKind: .text,
+            matchers: ["wafer"]
+        )
+    ]
 
     struct WorkflowEntry: Codable, Identifiable {
         var id: String
         var displayName: String
         var matchRules: [WorkflowMatchSpec]
         var conditionFieldIDs: [String]
+        var usesSharedInputs: [String]?
+        var inputs: [WorkflowDeclaredInput]?
     }
 
     struct WorkflowMatchSpec: Codable, Hashable {

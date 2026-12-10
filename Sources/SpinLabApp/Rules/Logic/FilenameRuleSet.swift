@@ -138,6 +138,7 @@ struct FilenameRuleSet: Decodable {
     var registry: RegistryRules?
     var importRules: ImportRules?
     var substrateConfig: SubstrateConfig?
+    var workflowDeclaredInputs: [String: [WorkflowDeclaredInput]] = [:]
 
     var compiled: CompiledRules = CompiledRules()
     var loadWarnings: [String] = []
@@ -169,7 +170,8 @@ struct FilenameRuleSet: Decodable {
         conditionDefinitions: [ConditionDefinition] = [],
         registry: RegistryRules?,
         importRules: ImportRules?,
-        substrateConfig: SubstrateConfig?
+        substrateConfig: SubstrateConfig?,
+        workflowDeclaredInputs: [String: [WorkflowDeclaredInput]] = [:]
     ) {
         self.version = version
         self.tokenization = tokenization
@@ -183,6 +185,7 @@ struct FilenameRuleSet: Decodable {
         self.registry = registry
         self.importRules = importRules
         self.substrateConfig = substrateConfig
+        self.workflowDeclaredInputs = workflowDeclaredInputs
         compiled = CompiledRules()
         loadWarnings = []
     }
@@ -324,6 +327,19 @@ struct FilenameRuleSet: Decodable {
             }
         }
         return result
+    }
+
+    func declaredInputs(forWorkflowID workflowID: String?) -> [WorkflowDeclaredInput] {
+        guard let workflowID = workflowID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !workflowID.isEmpty else {
+            return []
+        }
+        if let exact = workflowDeclaredInputs[workflowID] {
+            return exact
+        }
+        return workflowDeclaredInputs.first {
+            $0.key.caseInsensitiveCompare(workflowID) == .orderedSame
+        }?.value ?? []
     }
 
     func deviceName(from tokens: [String]) -> String? {

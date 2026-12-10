@@ -70,13 +70,11 @@ struct IngestThreeOmegaSelectionsUseCase {
             }
             let url = URL(fileURLWithPath: hit.measurementFilePath)
 
-            // Device (angle) from sidecar conditions — confirmed by user at import.
-            let hitDevice = hit.conditions["device"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            // Device from typed condition — confirmed by user at import.
+            let hitDevice = hit.deviceName ?? ""
 
             do {
-                let tempOverride = parseFile == nil
-                    ? _parseConditionTemperatureK(hit.conditions["temperature"])
-                    : nil
+                let tempOverride = parseFile == nil ? hit.temperatureK : nil
                 let kindOverride: ThreeOmegaFileKind? = parseFile == nil
                     ? _parseKind(hit.workflowCanonicalID)
                     : nil
@@ -225,15 +223,6 @@ struct IngestThreeOmegaSelectionsUseCase {
         case "3w":        return .fieldSweep
         default:          return nil
         }
-    }
-
-    private func _parseConditionTemperatureK(_ raw: String?) -> Double? {
-        guard let raw else { return nil }
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let digits = trimmed.hasSuffix("K") || trimmed.hasSuffix("k")
-            ? String(trimmed.dropLast())
-            : trimmed
-        return Double(digits.trimmingCharacters(in: .whitespaces))
     }
 }
 

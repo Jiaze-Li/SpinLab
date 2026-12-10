@@ -1,9 +1,11 @@
 import Foundation
+import SpinLabDomain
 
 struct WorkflowDefinition: Codable, Identifiable, Hashable, Sendable {
     var id: String
     var displayName: String
     var conditionFields: [WorkflowConditionField]
+    var declaredInputs: [WorkflowDeclaredInput] = []
 }
 
 struct WorkflowConditionField: Codable, Hashable, Sendable {

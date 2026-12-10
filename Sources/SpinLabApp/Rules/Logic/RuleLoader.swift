@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import SpinLabCore
+import SpinLabDomain
 
 struct RuleLoader {
     static let shared = RuleLoader()
@@ -302,7 +303,8 @@ struct RuleLoader {
             conditionDefinitions: conditionFile.conditionDefinitions,
             registry: nil,
             importRules: importFiltersFile.importRules,
-            substrateConfig: sampleIdentFile.substrateConfig
+            substrateConfig: sampleIdentFile.substrateConfig,
+            workflowDeclaredInputs: workflowFile.declaredInputsByWorkflowID
         )
 
         // library_import_rules.json: registry only (optional)
@@ -547,6 +549,7 @@ private struct SampleIdentificationFile: Decodable {
 
 private struct WorkflowFile: Decodable {
     let version: Int
+    let sharedInputs: [WorkflowDeclaredInput]?
     let workflows: [WorkflowEntry]
     let measurementTagRules: [FilenameRuleSet.MapRule]
 
@@ -556,9 +559,22 @@ private struct WorkflowFile: Decodable {
         }
     }
 
+    var declaredInputsByWorkflowID: [String: [WorkflowDeclaredInput]] {
+        let shared = sharedInputs ?? WorkflowFileDraft.defaultSharedInputs
+        var map: [String: [WorkflowDeclaredInput]] = [:]
+        for wf in workflows {
+            let usesShared = wf.usesSharedInputs ?? ["device"]
+            let sharedForWF = shared.filter { usesShared.contains($0.id) }
+            map[wf.id] = sharedForWF + (wf.inputs ?? [])
+        }
+        return map
+    }
+
     struct WorkflowEntry: Decodable {
         let id: String
         let matchRules: [FilenameRuleSet.MatchSpec]
+        let usesSharedInputs: [String]?
+        let inputs: [WorkflowDeclaredInput]?
     }
 }
 
