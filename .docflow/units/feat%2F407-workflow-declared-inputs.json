@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-10T14:52:40.701Z",
+  "task": {
+    "id": "feat/407-workflow-declared-inputs",
+    "branch": "feat/407-workflow-declared-inputs",
+    "title": "feat/407-workflow-declared-inputs",
+    "task": "Development branch: feat/407-workflow-declared-inputs",
+    "started": "2026-12-10T22:51:44+08:00",
+    "status": "In progress",
+    "current": "Implement workflow-declared input recognition and typed condition delivery (#407 step 1)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9dca63709a9aa428bec66fb02addcd6364260d16",
+        "branch": "feat/407-workflow-declared-inputs",
+        "timestamp": "2026-12-10T22:51:44+08:00",
+        "message": "Implement workflow-declared input recognition and typed condition delivery (#407 step 1)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
