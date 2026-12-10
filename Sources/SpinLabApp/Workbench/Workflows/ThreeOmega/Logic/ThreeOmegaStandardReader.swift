@@ -6,7 +6,7 @@ import SpinLabDomain
 // Everything is read by meaning (`SemanticColumnQuery`), never by column position or file name, so a
 // CSV Dataset and an LVM Dataset of the same measurement give the same numbers. A Dataset that cannot
 // be read safely throws a reason; it never gives a number that looks right and is not. A scientific doubt
-// about data that can be read (current, loops) is not a refusal: it is reported and the user decides (K9).
+// about data that can be read (loops) is not a refusal: it is reported and the user decides (K9).
 
 /// What a 3ω result was computed from: the Dataset it read and the doubts the user confirms before α/β is derived.
 struct ThreeOmegaStandardInput: Codable, Hashable, Sendable {
@@ -18,19 +18,8 @@ struct ThreeOmegaStandardInput: Codable, Hashable, Sendable {
     let harmonic: Int
     /// Normalised device name (`30deg`, `device2`); nil when the Dataset names no readable device.
     let device: String?
-    /// Where I_rms came from.
-    let currentSource: CurrentSource
     /// Scientific doubts about this sweep that the user must confirm before α/β is derived from it.
     let concerns: [String]
-
-    enum CurrentSource: String, Codable, Hashable, Sendable {
-        /// The file's own excitation-current column (CSV).
-        case fileColumn
-        /// mean(V1ω_X / R_H) over the first rows of the file (LVM).
-        case hallRatio
-        /// The confirmed `current` condition, because the file has neither of the above.
-        case condition
-    }
 }
 
 enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
@@ -52,7 +41,7 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
         case .harmonicNeedsHigherOrder: return "the analysed harmonic must be 2 or higher (1ω always takes part)"
         case let .sameHarmonicTwice(n): return "two lock-ins record \(n)ω; none is picked"
         case .missingTemperature: return "the data has no temperature and the file carries none"
-        case .missingCurrent: return "the excitation current is unknown: the file has no current column, no Hall resistance to derive it from, and no confirmed current condition"
+        case .missingCurrent: return "the data has no excitation current; standardize the file again with the current mapping rules"
         case let .unexpectedUnit(what): return "\(what) is not in the expected canonical unit"
         case .noUsableRows: return "no row has a finite field and voltage"
         }
@@ -60,11 +49,6 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
 }
 
 struct ThreeOmegaStandardReader {
-
-    /// Relative difference between the file's own current and the confirmed condition that needs confirmation.
-    static let currentTolerance = 0.01
-    /// Rows of an LVM file averaged for I_rms (same as the V1 parser).
-    static let iRmsAveragingRows = 20
 
     struct Reading: Sendable {
         let signals: ThreeOmegaFitUseCase.Signals
@@ -116,13 +100,10 @@ struct ThreeOmegaStandardReader {
         var concerns: [String] = []
         if loops > 2 { concerns.append("the field is swept through \(loops) half-loops; all points are fitted as one loop") }
 
-        let conditionCurrentA = Self.conditionCurrentRmsAmpere(resolved)
-        let (iRms, source, currentConcern) = try current(resolved, v1: rows.map { v1.values[$0] }, hall: hall.map { column in rows.map { column.values[$0] } },
-                                                  conditionRmsA: conditionCurrentA)
+        let iRms = try Self.excitationRmsAmpere(resolved)
         let v1Rows = rows.map { v1.values[$0] }
         let rHall = hall.map { column in rows.map { column.values[$0] } } ?? v1Rows.map { $0 / iRms }
 
-        if let currentConcern { concerns.append(currentConcern) }
         warnings.append(contentsOf: concerns)
 
         let temperature = try Self.temperature(resolved)
@@ -138,7 +119,7 @@ struct ThreeOmegaStandardReader {
             input: ThreeOmegaStandardInput(
                 datasetID: resolved.identity.datasetID, revision: resolved.identity.revision,
                 sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
-                harmonic: n, device: key?.canonical, currentSource: source, concerns: concerns
+                harmonic: n, device: key?.canonical, concerns: concerns
             ),
             warnings: warnings
         )
@@ -175,55 +156,16 @@ struct ThreeOmegaStandardReader {
 
     // MARK: Current
 
-    /// The confirmed `current` condition (milliampere) as an rms value in ampere, using its saved amplitude convention.
-    static func conditionCurrentRmsAmpere(_ resolved: ResolvedMeasurement) -> Double? {
-        guard let text = resolved.conditions["current"], let mA = Double(text.trimmingCharacters(in: .whitespaces)),
-              mA.isFinite, mA > 0 else { return nil }
-        switch resolved.conditionAmplitudeBasis("current") {
-        case .peak?: return mA * 1e-3 / 2.0.squareRoot()
-        case .rms?, .dc?: return mA * 1e-3
-        case nil: return nil
+    /// I_rms from the Dataset's excitation-current column, which every 3ω source format provides.
+    private static func excitationRmsAmpere(_ resolved: ResolvedMeasurement) throws -> Double {
+        guard let column = try resolved.matchingColumns(SemanticColumnQuery(quantity: .current, role: .excitation)).first else {
+            throw ThreeOmegaStandardReadError.missingCurrent
         }
-    }
-
-    private func current(
-        _ resolved: ResolvedMeasurement, v1: [Double], hall: [Double]?, conditionRmsA: Double?
-    ) throws -> (iRms: Double, source: ThreeOmegaStandardInput.CurrentSource, concern: String?) {
-        let query = SemanticColumnQuery(quantity: .current, role: .excitation)
-        if let column = try resolved.matchingColumns(query).first {
-            guard column.canonicalUnit == .current(.milliampere) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the excitation current") }
-            let finite = column.values.filter { $0.isFinite && $0 > 0 }
-            guard !finite.isEmpty else { throw ThreeOmegaStandardReadError.missingCurrent }
-            let mA = finite.reduce(0, +) / Double(finite.count)
-            let rms = column.semantics.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
-            return (rms, .fileColumn, Self.mismatch(fileRmsA: rms, conditionRmsA: conditionRmsA))
-        }
-        if let hall {
-            var sum = 0.0, used = 0
-            for i in 0..<v1.count where used < Self.iRmsAveragingRows && hall[i] != 0 {
-                sum += v1[i] / hall[i]
-                used += 1
-            }
-            if used > 0 {
-                let fromFile = sum / Double(used)
-                guard fromFile.isFinite, fromFile > 0 else { throw ThreeOmegaStandardReadError.missingCurrent }
-                return (fromFile, .hallRatio, Self.mismatch(fileRmsA: fromFile, conditionRmsA: conditionRmsA))
-            }
-        }
-        if let conditionRmsA { return (conditionRmsA, .condition, nil) }
-        throw ThreeOmegaStandardReadError.missingCurrent
-    }
-
-    /// The doubt when the file's current and the confirmed current condition disagree by more than 1%.
-    /// With no comparable condition there is nothing to doubt: the current in the file is what was measured with.
-    private static func mismatch(fileRmsA: Double, conditionRmsA: Double?) -> String? {
-        guard let conditionRmsA else { return nil }
-        let relative = abs(fileRmsA - conditionRmsA) / conditionRmsA
-        guard relative > currentTolerance else { return nil }
-        return String(
-            format: "the current in the file (%.4g mA rms) differs from the confirmed current condition (%.4g mA rms) by %.1f%%; α/β uses the file's current",
-            fileRmsA * 1e3, conditionRmsA * 1e3, relative * 100
-        )
+        guard column.canonicalUnit == .current(.milliampere) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the excitation current") }
+        let finite = column.values.filter { $0.isFinite && $0 > 0 }
+        guard !finite.isEmpty else { throw ThreeOmegaStandardReadError.missingCurrent }
+        let mA = finite.reduce(0, +) / Double(finite.count)
+        return column.semantics.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
     }
 
     // MARK: Loops

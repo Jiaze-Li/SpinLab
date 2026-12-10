@@ -10,7 +10,7 @@
 
 | 类别 | 内容 | 说明 |
 |---|---|---|
-| **已确认产品与架构原则（不重选）** | Source 原字节不改、唯一 Sample 归属；Parser 只提取文件自身事实；Measurement Dictionary（规范）与 Mapping Book（实验映射）分离；必要信号缺失即转换失败；科研计算（V/I、拟合、扣背景）不属于标准化；规则变化不静默重解释历史；消费者只读标准化语义 Dataset，不读来源格式；Q1/Q4/Q6d 已决事项 | 来自 `brief-11-p2-measurement-semantics.md` 与 `design-11 §4.4.1` |
+| **已确认产品与架构原则（不重选）** | Source 原字节不改、唯一 Sample 归属；Parser 只提取文件自身事实；Measurement Dictionary（规范）与 Mapping Book（实验映射）分离；必要信号缺失即转换失败；标准化可做没有可选参数的确定性换算来补齐必需列（如 3ω LVM 的激励电流 = V1ω_X / R_H，2026-12-10 Jack 决定），凡需要选择的（拟合、扣背景、选区间、选模型）属于分析；规则变化不静默重解释历史；消费者只读标准化语义 Dataset，不读来源格式；Q1/Q4/Q6d 已决事项 | 来自 `brief-11-p2-measurement-semantics.md` 与 `design-11 §4.4.1` |
 | **建议的技术细节（L1/L2 可在实施时微调）** | `PhysicalQuantityID` 兼容与 `MeasurementColumnSemantics` 正交字段设计；`measurement_table_v1` `codecVersion = 2` 结构；`measurement_mappings.json` 完整有效 Profile（输入最小布局复用见 §0.3）；`requestHash` 绑定 `mappingHash` 与 `contextDigest`；`file` 虚拟通道的读取时派生；P2a/P2b 逻辑拆分 | 本文 D1–D4 给出具体可实施契约 |
 | **科研/产品事项（2026-12-05 更新）** | RT 的 Q2a/Q2b/Q6a/Q7/Q8 已确认部分与证据核验任务见 §0.2；其他 Workflow：`Q3`（3ω）、`Q5`（IV）、`Q6b`（AHE）、`Q6c`（XY）、`Q9`、`Q10`、`Q11`（XY-LVM 顺序修复时机）、`Q12`（更正 UI 范围） | 已有明确用户约定不重复询问；客观可核实的事实由 Worker 核实，必要证据不足则不启用相应 Profile |
 

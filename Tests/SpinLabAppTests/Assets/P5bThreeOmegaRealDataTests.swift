@@ -47,10 +47,7 @@ struct P5bThreeOmegaRealDataTests {
             let name = url.lastPathComponent
             guard let t = Self.temperature(of: name), let current = Self.peakCurrentMilliamp(of: name) else { noMeta += 1; continue }
             guard let bytes = try? Data(contentsOf: url) else { unreadable += 1; continue }
-            let v1: ThreeOmegaFieldSweepResult? = {
-                guard let file = try? ThreeOmegaLVMParser().parse(fileURL: url, temperatureOverride: t, kindOverride: .fieldSweep) else { return nil }
-                return ThreeOmegaFitUseCase().process(file: file, deviceOverride: "30deg")
-            }()
+            let file = try? ThreeOmegaLVMParser().parse(fileURL: url, temperatureOverride: t, kindOverride: .fieldSweep)
             let conditions = P5bThreeOmegaStandardReadTests.conditions(temperature: String(t), current: String(current))
             guard let resolved = try? P5bThreeOmegaStandardReadTests.dataset(e, lvm: bytes, conditions: conditions) else {
                 unreadable += 1
@@ -59,14 +56,19 @@ struct P5bThreeOmegaRealDataTests {
             }
             do {
                 let (v2, reading) = try P5bThreeOmegaStandardReadTests.v2Result(resolved)
-                guard let v1 else { v1Only += 1; continue }
-                if P5bThreeOmegaStandardReadTests.same(v1, v2) { equal += 1 } else {
+                guard var file else { v1Only += 1; continue }
+                // The standard file stores the current in mA, so it comes back with a last-digit rounding.
+                // Hc breaks ties between samples lying exactly on the loop's mid-level on that digit, so both
+                // routes are compared at one current, after checking that their currents are the same.
+                let sameCurrent = abs(file.iRms - v2.iRms) <= 1e-12 * file.iRms
+                if sameCurrent { file.iRms = v2.iRms }
+                let v1 = ThreeOmegaFitUseCase().process(file: file, deviceOverride: "30deg")
+                if sameCurrent, P5bThreeOmegaStandardReadTests.same(v1, v2) { equal += 1 } else {
                     differ.append(name)
                     print("[P5b real 3ω] \(name): rahe \(String(describing: v1.rahe1omega)) / \(String(describing: v2.rahe1omega)); hc1 \(String(describing: v1.hc1omega)) / \(String(describing: v2.hc1omega)); hc3 \(String(describing: v1.hc3omega)) / \(String(describing: v2.hc3omega)); v3 \(String(describing: v1.v3omegaFit)) / \(String(describing: v2.v3omegaFit)); irms \(String(describing: v1.iRms)) / \(String(describing: v2.iRms)); n \(v1.hField.count) / \(v2.hField.count); T \(v1.temperatureK) / \(v2.temperatureK)")
                 }
                 _ = reading
             } catch {
-                if v1 == nil { v1Only += 0 }
                 v2Refused["\(error)", default: 0] += 1
             }
         }

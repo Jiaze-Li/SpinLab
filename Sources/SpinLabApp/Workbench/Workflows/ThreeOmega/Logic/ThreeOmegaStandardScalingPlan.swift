@@ -4,7 +4,7 @@ import Foundation
 //
 // α/β needs the device's own dimensions (from the Sample's device table), an RT curve and the 3ω harmonic.
 // Whatever is missing is named; no number is produced from a guess. A scientific doubt (RT of another
-// device, current, loops) never refuses: it is listed, and α/β follows once the user confirms it (K9).
+// device, loops) never refuses: it is listed, and α/β follows once the user confirms it (K9).
 
 struct ThreeOmegaStandardScalingPlan: Equatable {
     /// The one device of the run; nil when the sweeps name no readable device.

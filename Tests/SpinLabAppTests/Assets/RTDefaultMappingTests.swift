@@ -30,9 +30,9 @@ struct RTDefaultMappingTests {
             "rt_ppms_resistivity@2 RT 064166f1f8954ddc53978aed619b275175cea99cfc7aed8145478b18f91c290a",
             "rt_zurich_lvm@1 RT 3a59f4674cdc2e6e763cd848fc4f91411b34dd39a29ba6d57a58528f91d8dd46",
             "ahe_ppms_resistivity@1 AHE 09497affff5840cea48389ba819174dad795ca9b5d129459760e59867df9d450",
-            "threeomega_zurich_lvm@1 3w f637085b44a53492101b2dded0032cc8d320321f0e7f08ee5a64d0f88e09137b",
-            "threeomega_zurich_lvm_1omega_only@1 3w 61656014e845adef6abf4983f59f35d91bef72d338a8973fafcf8858d0f78db2",
-            "threeomega_csv_sr830@1 3w f8c29069ef8c4a3b7a77870b019538ba3ea012d2780556b245e74717da2ab8f2"
+            "threeomega_zurich_lvm@2 3w 48904bc41be02a341e3ffc7fe81a5a8451d097b0c49958e7be34e7b6234bbb7c",
+            "threeomega_zurich_lvm_1omega_only@2 3w e5e7ccdd6b7ff5c8a3b3f63d561214ac45f58d70175a0a860b6c348032e908f7",
+            "threeomega_csv_sr830@2 3w c8a3f03f2abbd0c056d16a39c65c35251613f1e8d512d4d1a74d14efd042e457"
         ])
     }
 
@@ -50,7 +50,6 @@ struct RTDefaultMappingTests {
         // Canonical current is mA; the file records uA.
         #expect(excitation.semantics.amplitudeBasis == .dc && abs(excitation.values[2] - 0.095) < 1e-12)
         #expect(try resolved.matchingColumns(.init(quantity: .rxx)).count == 1)
-        #expect(resolved.conditionAmplitudeBasis("current") == nil)
     }
 
     @Test("PPMS: two confirmed bridges are two channels; an empty confirmed bridge, no channel or an unknown column refuse")
@@ -92,7 +91,6 @@ struct RTDefaultMappingTests {
         #expect(resistance.values == [120.5, 45.25, 80] && resistance.semantics.harmonic == .order(1))
         let voltage = try resolved.requireUniqueColumn(.init(quantity: .voltage, harmonic: .order(1), component: .x))
         #expect(voltage.semantics.amplitudeBasis == .rms && voltage.values == [0.01, 0.01, 0.01])
-        #expect(resolved.conditionAmplitudeBasis("current") == .peak)
         #expect(resolved.conditions["current"] == "1mA")
         #expect(try e.service.readSource(sourceID: source, rootURL: e.root).bytes == bytes)
     }

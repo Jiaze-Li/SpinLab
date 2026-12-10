@@ -80,7 +80,7 @@
     },
     {
       "id": "threeomega_zurich_lvm",
-      "version": 1,
+      "version": 2,
       "displayName": "3ω · LVM field sweep (1st lock-in 1ω, 2nd lock-in 3ω)",
       "deviceScope": "singleDevice",
       "applicability": {
@@ -253,6 +253,11 @@
       ],
       "requiredSignals": [
         {
+          "quantity": "current",
+          "role": "excitation",
+          "scope": "file"
+        },
+        {
           "quantity": "field",
           "role": "sweepAxis",
           "scope": "file"
@@ -278,8 +283,27 @@
           "scope": "file"
         }
       ],
-      "requiredContext": [
-        "current"
+      "derivedColumns": [
+        {
+          "kind": "currentFromVoltageOverResistance",
+          "voltage": {
+            "quantity": "voltage",
+            "role": "transverse",
+            "harmonic": {
+              "kind": "order",
+              "order": 1
+            },
+            "component": "x"
+          },
+          "resistance": {
+            "quantity": "rxy",
+            "role": "transverse",
+            "harmonic": {
+              "kind": "order",
+              "order": 1
+            }
+          }
+        }
       ],
       "conditionAmplitudeBasis": {
         "current": "peak"
@@ -292,7 +316,7 @@
     },
     {
       "id": "threeomega_zurich_lvm_1omega_only",
-      "version": 1,
+      "version": 2,
       "displayName": "3ω · LVM field sweep, 1ω only (explicit choice)",
       "deviceScope": "singleDevice",
       "applicability": {
@@ -411,6 +435,11 @@
       ],
       "requiredSignals": [
         {
+          "quantity": "current",
+          "role": "excitation",
+          "scope": "file"
+        },
+        {
           "quantity": "field",
           "role": "sweepAxis",
           "scope": "file"
@@ -426,8 +455,27 @@
           "scope": "file"
         }
       ],
-      "requiredContext": [
-        "current"
+      "derivedColumns": [
+        {
+          "kind": "currentFromVoltageOverResistance",
+          "voltage": {
+            "quantity": "voltage",
+            "role": "transverse",
+            "harmonic": {
+              "kind": "order",
+              "order": 1
+            },
+            "component": "x"
+          },
+          "resistance": {
+            "quantity": "rxy",
+            "role": "transverse",
+            "harmonic": {
+              "kind": "order",
+              "order": 1
+            }
+          }
+        }
       ],
       "conditionAmplitudeBasis": {
         "current": "peak"
@@ -444,7 +492,7 @@
     },
     {
       "id": "threeomega_csv_sr830",
-      "version": 1,
+      "version": 2,
       "displayName": "3ω · CSV, SR830 lock-ins (harmonic read from the file)",
       "deviceScope": "singleDevice",
       "applicability": {
@@ -612,6 +660,11 @@
         }
       ],
       "requiredSignals": [
+        {
+          "quantity": "current",
+          "role": "excitation",
+          "scope": "file"
+        },
         {
           "quantity": "field",
           "role": "sweepAxis",

@@ -45,6 +45,8 @@ Status: active. 表格类测量（PPMS DAT、锁相 LVM、CSV 等）标准化后
 | `instrumentChannelLabel` | ✓（可空） | ✓（可空） | 仪器上的通道名（如 `Bridge 1`） |
 | `semantics` | — | ✓（可空） | 列的科研含义；`null` = 忠实保留但未映射，分析不得读取 |
 
+派生列（Mapping Profile 的 `derivedColumns`，如 3ω LVM 的激励电流）不在原文件中：`stableSourceKey` 为 `derivedN`，`sourceColumnIndex` 排在原文件各列之后。
+
 单位 `unit` / `sourceUnit` 写作 `{"kind", "value"}`：
 
 | `kind` | `value` 取值 | 规范单位 |

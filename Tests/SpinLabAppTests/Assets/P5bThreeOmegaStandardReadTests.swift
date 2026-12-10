@@ -42,13 +42,13 @@ struct P5bThreeOmegaStandardReadTests {
 
     // MARK: Files
 
-    static func lvm(_ fields: [Double], currentScale: Double = 1) -> Data {
+    static func lvm(_ fields: [Double], currentScale: Double = 1, badRow: Int? = nil) -> Data {
         let s = signals(fields)
         let header = P5aLVMDispositionTests.headerLine
         var lines = [header, " ", " "]
         for i in fields.indices {
             var cells = Array(repeating: "0.002", count: 11)
-            cells[0] = g(fields[i]); cells[1] = g(s.v1[i]); cells[5] = g(s.v3[i]); cells[9] = g(s.r1[i] * currentScale)
+            cells[0] = g(fields[i]); cells[1] = g(s.v1[i]); cells[5] = g(s.v3[i]); cells[9] = g(s.r1[i] * currentScale * (i == badRow ? 10 : 1))
             cells[10] = "317.2"
             lines.append(cells.joined(separator: "\t"))
         }
@@ -157,7 +157,7 @@ struct P5bThreeOmegaStandardReadTests {
         let v1 = try Self.v1Result(bytes)
         #expect(Self.same(v1, v2))
         #expect(v1.rahe1omega != nil && v1.hc1omega != nil && v1.hc3omega != nil && v1.v3omegaFit != nil)
-        #expect(reading.input.currentSource == .hallRatio && reading.input.concerns.isEmpty)
+        #expect(reading.input.concerns.isEmpty)
         #expect(reading.input.device == "30deg" && v2.device == "30deg")
     }
 
@@ -166,9 +166,8 @@ struct P5bThreeOmegaStandardReadTests {
         let e = try Self.env(); defer { P.cleanup(e) }
         let fields = Self.fieldsOe()
         let (fromLVM, _) = try Self.v2Result(try Self.dataset(e, lvm: Self.lvm(fields), conditions: Self.conditions()))
-        let (fromCSV, reading) = try Self.v2Result(try Self.dataset(e, csv: Self.csv(fields), conditions: Self.conditions(temperature: nil, current: nil)))
+        let (fromCSV, _) = try Self.v2Result(try Self.dataset(e, csv: Self.csv(fields), conditions: Self.conditions(temperature: nil, current: nil)))
         #expect(Self.same(fromLVM, fromCSV))
-        #expect(reading.input.currentSource == .fileColumn)
     }
 
     // MARK: Acceptance 3
@@ -206,29 +205,26 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(ThreeOmegaStandardReader.halfLoops(field: chatter) == 2)
     }
 
-    @Test("A file current that disagrees with the confirmed current is flagged for confirmation; plots stay possible")
-    func currentMismatch() throws {
+    @Test("The LVM Dataset carries the excitation current computed from the file; no typed current is needed or read")
+    func lvmCurrentColumn() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
-        // The file's R_H implies 1.0 mA peak; the Source says 2 mA peak (a mistyped file name).
-        let resolved = try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe()), conditions: Self.conditions(current: "2"))
+        let disagreeing = try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe()), conditions: Self.conditions(current: "2"))
+        #expect(Self.close(try Self.v2Result(disagreeing).0.iRms, Self.iRms))
+        let other = try Self.env(); defer { P.cleanup(other) }
+        let resolved = try Self.dataset(other, lvm: Self.lvm(Self.fieldsOe()), conditions: Self.conditions(current: nil))
+        let column = try resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .current, role: .excitation))
+        #expect(column.semantics.amplitudeBasis == .rms && column.canonicalUnit == .current(.milliampere))
+        #expect(column.values.count == Self.fieldsOe().count && column.values.allSatisfy { Self.close($0, Self.iRms * 1e3) })
         let (result, reading) = try Self.v2Result(resolved)
-        #expect(result.rahe1omega != nil)
-        let reason = try #require(reading.input.concerns.first)
-        #expect(reason.contains("differs") && reason.contains("%"))
+        #expect(Self.close(result.iRms, Self.iRms) && reading.input.concerns.isEmpty)
     }
 
-    @Test("The file's own current is used without asking when no current condition was entered")
-    func fileCurrentNeedsNoCondition() throws {
+    @Test("An LVM whose rows do not give one current is not standardized")
+    func inconsistentCurrent() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
-        let standard = try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe()), conditions: Self.conditions())
-        var conditions = standard.conditions
-        conditions["current"] = nil
-        let without = ResolvedMeasurement(
-            table: standard.table, identity: standard.identity, workflowID: standard.workflowID, conditions: conditions,
-            effectiveChannels: standard.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: standard.sourceAvailability
-        )
-        let (_, reading) = try Self.v2Result(without)
-        #expect(reading.input.currentSource == .hallRatio && reading.input.concerns.isEmpty)
+        #expect(throws: NotStandardized.self) {
+            try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe(), badRow: 7), conditions: Self.conditions())
+        }
     }
 
     @Test("A standard hit goes through the Workbench ingest use case and matches the V1 hit of the same file")
@@ -262,14 +258,6 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(none.fieldSweeps.isEmpty && none.warnings.contains { $0.hasPrefix("Skipped [") })
         let wrongHarmonic = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(ref, path: "")], harmonic: 5, resolveStandard: { _ in resolved })
         #expect(wrongHarmonic.fieldSweeps.isEmpty && wrongHarmonic.warnings.joined().contains("no 5ω signal"))
-    }
-
-    @Test("A current condition of unknown convention cannot be compared, so the file's current is used without asking")
-    func csvConditionWithoutConvention() throws {
-        let e = try Self.env(); defer { P.cleanup(e) }
-        let typed = try Self.dataset(e, csv: Self.csv(Self.fieldsOe(steps: 25)), conditions: Self.conditions(temperature: nil, current: "2"))
-        let input = try ThreeOmegaStandardReader().read(typed, harmonic: 3).input
-        #expect(input.currentSource == .fileColumn && input.concerns.isEmpty)
     }
 
     @Test("A sweep that starts and ends inside the band is one loop; one and a half loops are refused")
@@ -334,7 +322,7 @@ struct P5bScalingPlanTests {
         ))
         s.standardInput = ThreeOmegaStandardInput(
             datasetID: "d\(Int(temperature))\(device ?? "x")", revision: 1, sourceID: "s", sampleUID: sample, harmonic: harmonic,
-            device: device, currentSource: .hallRatio, concerns: concern.map { [$0] } ?? []
+            device: device, concerns: concern.map { [$0] } ?? []
         )
         return s
     }
