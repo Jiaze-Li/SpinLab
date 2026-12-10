@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T05:11:12.733Z",
+  "updatedAt": "2026-12-10T07:34:22.145Z",
   "task": {
     "id": "feat/395-rt-per-channel",
     "branch": "feat/395-rt-per-channel",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/395-rt-per-channel",
     "started": "2026-12-10T12:36:30+08:00",
     "status": "In progress",
-    "current": "Keep the file's device when only one RT channel has data",
+    "current": "Select a 3ω RT by Dataset only now that RT is one Dataset per channel",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-10T13:08:12+08:00",
         "text": "Keep the channel device edit rules on the Inbox target and test them"
+      },
+      {
+        "at": "2026-12-10T15:31:30+08:00",
+        "text": "Keep the file's device when only one RT channel has data"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/395-rt-per-channel",
         "timestamp": "2026-12-10T13:08:12+08:00",
         "message": "Keep the file's device when only one RT channel has data"
+      },
+      {
+        "sha": "d786c9041bd4a4d53372611d26d8ea7daea9c31d",
+        "branch": "feat/395-rt-per-channel",
+        "timestamp": "2026-12-10T15:31:30+08:00",
+        "message": "Select a 3ω RT by Dataset only now that RT is one Dataset per channel"
       }
     ],
     "pr": {
