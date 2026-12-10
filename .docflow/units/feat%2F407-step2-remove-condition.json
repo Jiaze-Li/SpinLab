@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T16:40:06.344Z",
+  "updatedAt": "2026-12-10T16:40:21.563Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
@@ -19,7 +19,14 @@
         "message": "Remove Condition rules section, add one-time sidecar conversion, and drop IV legend fallback"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 414,
+      "state": "open",
+      "title": "Remove Condition rules, add one-time sidecar conversion, and drop IV legend fallback (#407 step 2)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/414",
+      "merged": false,
+      "updatedAt": "2026-12-10T16:40:08Z"
+    },
     "completed": null,
     "outcome": null
   }
