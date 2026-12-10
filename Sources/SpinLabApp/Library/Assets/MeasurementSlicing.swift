@@ -12,9 +12,13 @@ import SpinLabDomain
 struct SlicedStandardizedDataset: Sendable {
     let sliceKey: String?
     let dataset: StandardizedTableDataset
+    /// Set for the Dataset of one channel of a file with several.
+    var channelID: String? = nil
 
     func item() throws -> StandardizedDatasetItem {
-        StandardizedDatasetItem(content: try MeasurementTableCodec.encode(mapped: dataset), signalLocators: [], sliceKey: sliceKey)
+        StandardizedDatasetItem(
+            content: try MeasurementTableCodec.encode(mapped: dataset), signalLocators: channelID.map { [$0] } ?? [], sliceKey: sliceKey
+        )
     }
 }
 
@@ -26,6 +30,11 @@ extension MeasurementStandardizer {
         measurement: LoadedMeasurement, profile: MeasurementMappingProfile, context: MeasurementMappingContext,
         appliedAt: String
     ) throws -> [SlicedStandardizedDataset] {
+        if profile.datasetPerChannel == true, let channels = context.effectiveChannels, channels.count > 1 {
+            return try standardizeChannels(
+                measurement: measurement, profile: profile, context: context, channels: channels, appliedAt: appliedAt
+            )
+        }
         guard let sliceBy = profile.sliceBy else {
             return [SlicedStandardizedDataset(
                 sliceKey: nil,

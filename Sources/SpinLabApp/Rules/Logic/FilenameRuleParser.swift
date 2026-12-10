@@ -350,7 +350,8 @@ struct FilenameRuleParser {
                     channel: normalizedChannel,
                     sampleID: sampleID,
                     tags: tags,
-                    testInfoTags: testInfoTags
+                    testInfoTags: testInfoTags,
+                    device: ruleSet.conditionEvaluation(from: collected).values[ConditionFieldCatalog.deviceID]
                 )
             )
         }

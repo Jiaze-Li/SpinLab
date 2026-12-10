@@ -105,7 +105,7 @@ extension ThreeOmegaWorkspaceStore {
     /// Clearing the run also forgets the RT a reopened Plot asked for.
     func endStandardRun() {
         dropRTOfStandardRun()
-        standardRun.restoredRTBinding = nil
+        standardRun.restoredRTDatasetID = nil
     }
 
     /// An RT belongs to the analysis it was chosen in: when a standard run is replaced or cleared, its RT goes
@@ -119,22 +119,14 @@ extension ThreeOmegaWorkspaceStore {
         standardRun.notice = nil
     }
 
-    /// One RT curve is used: a file with several confirmed channels asks which one (never "first channel wins").
-    func askRTChannelIfNeeded(_ hit: WorkflowMeasurementSearchHit) -> Bool {
+    /// A standard RT Dataset is one channel (specs/03 K7). One that still holds several (standardized before
+    /// that rule) is not an RT curve: it is not bound, and no channel is picked for it. True after saying so.
+    func refuseSeveralChannelRT(_ hit: WorkflowMeasurementSearchHit) -> Bool {
         guard hit.inputRef != nil, hit.channels.count > 1 else { return false }
         rtSearchResults = []
         showRTPopover = false
-        pendingSaveQuestion = ThreeOmegaSaveQuestion(
-            title: "Which channel of this RT file?",
-            message: "The file has \(hit.channels.count) channels; Rxx(T) is read from one of them.",
-            choices: hit.channels.map { channel in
-                ThreeOmegaSaveQuestion.Choice(title: channel) { [weak self] in
-                    self?.pendingSaveQuestion = nil
-                    var chosen = hit
-                    chosen.channels = [channel]
-                    self?.selectRTHit(chosen)
-                }
-            })
+        clearRTSelection()
+        rtAnalysisMessage = "This RT Dataset holds \(hit.channels.count) channels, made before RT was split into one Dataset per channel, so it cannot be used as the RT curve."
         return true
     }
 
@@ -169,18 +161,14 @@ extension ThreeOmegaWorkspaceStore {
               let uid = plan.sweeps.first?.standardInput?.sampleUID else { return }
         let device = plan.device
         let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
-        if let restored = standardRun.restoredRTBinding {
+        if let restored = standardRun.restoredRTDatasetID {
             // A stored Plot declared this RT curve: use it, with no reminder (the Plot keeps the choice).
-            standardRun.restoredRTBinding = nil
+            standardRun.restoredRTDatasetID = nil
             if let catalog = try? LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: root),
-               let entry = catalog.datasets.first(where: { $0.datasetID == restored.datasetID && $0.sampleUID == uid }),
+               let entry = catalog.datasets.first(where: { $0.datasetID == restored && $0.sampleUID == uid }),
                let registration = WorkbenchV2InputRegistry.registration(for: entry) {
-                var hit = SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: "RT")
-                if hit.channels.contains(restored.channelID) {
-                    hit.channels = [restored.channelID]
-                    selectRTHit(hit)
-                    return
-                }
+                selectRTHit(SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: "RT"))
+                return
             }
             // Never swapped for another file: a Replace would then record an RT the Plot was not made with.
             standardRun.notice = "The RT curve this Plot used is no longer available; choose one under Auxiliary Input."

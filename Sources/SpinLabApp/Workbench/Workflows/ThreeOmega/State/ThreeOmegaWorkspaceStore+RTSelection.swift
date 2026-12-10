@@ -14,7 +14,7 @@ extension ThreeOmegaWorkspaceStore {
     }
 
     func selectRTHit(_ hit: WorkflowMeasurementSearchHit) {
-        if askRTChannelIfNeeded(hit) { return }
+        if refuseSeveralChannelRT(hit) { return }
         selectedRTHit = hit
         rtSearchResults = []
         showRTPopover = false

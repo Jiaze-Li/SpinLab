@@ -1,145 +1,7 @@
 import Foundation
+import SpinLabDomain
 
-// MARK: - Task 11 P2a-2 — formal scientific correction of a table Dataset (design-11-p2 §5.2)
-//
-// The Source bytes are standardized again under an explicitly confirmed context and profile. The
-// Source context, channels, audit row, Dataset revision, standardization outcome, dependent Live
-// states and the operation receipt are committed in one SQLite transaction, on top of the ordinary
-// revision staging/publish/recovery steps. Any refusal leaves everything as it was.
-
-/// Exactly what the user confirmed. It is stored with the operation and binds its ID.
-struct DatasetCorrectionRequest: Codable, Equatable, Sendable {
-    var sourceID: String
-    var datasetID: String
-    /// The owning Sample the user was looking at. A correction never changes ownership.
-    var sampleUID: String
-    var expectedRevision: Int
-    /// Digest of the confirmed context the correction started from.
-    var expectedContextDigest: String
-    /// `nil` = keep.
-    var workflowID: String? = nil
-    /// Conditions to set; keys not listed keep their stored value.
-    var conditions: [String: String] = [:]
-    /// The complete new channel list; `nil` = keep.
-    var effectiveChannels: [EffectiveChannel]? = nil
-    var profileID: String
-    var profileHash: String
-    /// The user confirmed that the Sample's signals now come from other channels or source columns.
-    var confirmsSignalSourceChange: Bool = false
-}
-
-struct CorrectionSignalColumn: Codable, Equatable, Sendable {
-    let sourceColumnIndex: Int
-    let name: String
-    let quantity: String
-}
-
-/// One independent signal group: a channel and the source columns that carry its Sample signals.
-struct CorrectionSignalGroup: Codable, Equatable, Sendable {
-    let channel: String
-    let columns: [CorrectionSignalColumn]
-}
-
-/// Everything a Mapping Profile says about one column, so a change of meaning is visible even when
-/// the profile ID and the source columns stay the same.
-struct CorrectionColumnMeaning: Codable, Equatable, Sendable {
-    let sourceColumnIndex: Int
-    let name: String
-    let channel: String
-    let quantity: String
-    /// Unit the values are read as from the original file.
-    let sourceUnit: String
-    let role: String?
-    let harmonic: String
-    let component: String?
-    let amplitudeBasis: String?
-    let valueOrigin: String
-
-    var meaning: String {
-        [
-            "\(quantity) on \(channel)", "file unit \(sourceUnit)", role.map { "role \($0)" }, harmonic,
-            component.map { "component \($0)" }, amplitudeBasis.map { "amplitude \($0)" }, valueOrigin
-        ].compactMap { $0 }.joined(separator: ", ")
-    }
-
-    var label: String { "Column \(sourceColumnIndex + 1) “\(name)”" }
-}
-
-struct CorrectionFacts: Codable, Equatable, Sendable {
-    var workflowID: String?
-    var conditions: [String: ContextConditionValue]
-    var effectiveChannels: [EffectiveChannel]?
-    /// `nil` = the Dataset is not mapped (codec version 1).
-    var profileID: String?
-    var profileHash: String?
-    var profileSnapshotJSON: String?
-    var signalGroups: [CorrectionSignalGroup]
-    var profileVersion: Int? = nil
-    /// Every mapped column, including axes and excitation that are not Sample signals.
-    var columns: [CorrectionColumnMeaning] = []
-
-    var mappingIdentity: String {
-        guard let profileID else { return "not mapped (faithful copy of the file)" }
-        let version = profileVersion.map { ", version \($0)" } ?? ""
-        let content = profileHash.map { ", content \($0.prefix(12))" } ?? ""
-        return profileID + version + content
-    }
-}
-
-struct DatasetCorrectionPreview: Equatable, Sendable {
-    let before: CorrectionFacts
-    let after: CorrectionFacts
-    let changedFields: [String]
-    /// The signals would come from other channels or columns; the request must confirm that.
-    let requiresSignalSourceConfirmation: Bool
-
-    /// One line per column whose mapped meaning differs.
-    var columnChanges: [String] {
-        let old = Dictionary(before.columns.map { ($0.sourceColumnIndex, $0) }, uniquingKeysWith: { first, _ in first })
-        let new = Dictionary(after.columns.map { ($0.sourceColumnIndex, $0) }, uniquingKeysWith: { first, _ in first })
-        return Set(old.keys).union(new.keys).sorted().compactMap { index in
-            let was = old[index]?.meaning, now = new[index]?.meaning
-            guard was != now, let label = (new[index] ?? old[index])?.label else { return nil }
-            return "\(label): \(was ?? "not mapped") → \(now ?? "not mapped")"
-        }
-    }
-}
-
-struct DatasetCorrectionReceipt: Codable, Equatable, Sendable {
-    let sourceID: String
-    let datasetID: String
-    let previousRevision: Int
-    /// The revision this operation committed.
-    let revision: Int
-    let staleLiveAssetIDs: [String]
-    let changedFields: [String]
-    /// Revision of the Dataset when the receipt was read; `nil` = it no longer exists. Not stored.
-    var currentRevision: Int? = nil
-
-    var isSuperseded: Bool { currentRevision.map { $0 > revision } ?? false }
-}
-
-struct CorrectionProfileChoice: Equatable, Sendable, Identifiable {
-    let id: String
-    let displayName: String
-    let workflowID: String
-    let contentHash: String
-}
-
-/// What a correction starts from, for the user to see before changing anything.
-struct DatasetCorrectionState: Equatable, Sendable {
-    let sourceID: String
-    let datasetID: String
-    let sampleUID: String
-    let originalFileName: String
-    let revision: Int
-    let contextDigest: String
-    let current: CorrectionFacts
-    /// Profiles of the readable Mapping Book whose workflow is enabled.
-    let profiles: [CorrectionProfileChoice]
-    /// Why no correction can be offered right now; `nil` = it can be tried.
-    let unavailableReason: String?
-}
+// Scientific correction of a table Dataset; the vocabulary is in `DatasetCorrectionModels.swift`.
 
 extension LibraryAssetService {
     static let correctionOperationType = "correct_dataset"
@@ -178,6 +40,10 @@ extension LibraryAssetService {
         let storedContext: SourceContextRecord?
         let profile: MeasurementMappingProfile
         let contextDigest: String
+        /// The Source's channel list to store; `nil` = unchanged.
+        let channelsToStore: [EffectiveChannel]?
+        /// The channel a per-channel Dataset now belongs to.
+        let datasetChannel: String?
     }
 
     private static func refused(_ code: String, _ detail: String) -> LibraryAssetError {
@@ -186,23 +52,27 @@ extension LibraryAssetService {
 
     // MARK: Reads
 
-    /// The current confirmed facts of the table Dataset made from `sourceID`.
-    func datasetCorrectionState(sourceID: String, rootURL: URL) throws -> DatasetCorrectionState {
+    /// The current confirmed facts of the table Dataset made from `sourceID`. `datasetID` names one of
+    /// several per-channel Datasets.
+    func datasetCorrectionState(sourceID: String, datasetID: String? = nil, rootURL: URL) throws -> DatasetCorrectionState {
         try requireV2(rootURL)
         Self.commitLock.lock()
         defer { Self.commitLock.unlock() }
         guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
             throw LibraryAssetError.assetNotFound(sourceID)
         }
-        let datasetID = try correctableDatasetID(db, sourceID: sourceID)
+        let datasetID = try correctableDatasetID(db, sourceID: sourceID, datasetID: datasetID)
         guard let record = try assetRecord(db, id: datasetID), let owner = try sourceOwnership(db, sourceID: sourceID),
               let source = try assetRecord(db, id: sourceID) else { throw LibraryAssetError.assetNotFound(sourceID) }
         let stored = try sourceContext(db, sourceID: sourceID)
         let channels = try storedChannels(db, sourceID: sourceID)
         let context = MeasurementMappingContext(record: stored, effectiveChannels: channels)
+        let channelID = try db.channel(ofDataset: datasetID)
+        let own = context.effectiveChannels?.first { $0.id == channelID }
+        let seen = own.map { ChannelDataset.view(context, channel: $0) } ?? context
         var unavailable: String?
         var facts = CorrectionFacts(
-            workflowID: context.workflowID, conditions: context.conditions, effectiveChannels: context.effectiveChannels,
+            workflowID: seen.workflowID, conditions: seen.conditions, effectiveChannels: seen.effectiveChannels,
             profileID: nil, profileHash: nil, profileSnapshotJSON: nil, signalGroups: []
         )
         if record.format != MeasurementTableCodec.format {
@@ -239,7 +109,8 @@ extension LibraryAssetService {
         return DatasetCorrectionState(
             sourceID: sourceID, datasetID: datasetID, sampleUID: owner.sampleUID,
             originalFileName: source.originalFilename ?? "", revision: record.currentRevision,
-            contextDigest: try context.digest(), current: facts, profiles: profiles, unavailableReason: unavailable
+            contextDigest: try context.digest(), current: facts, profiles: profiles, unavailableReason: unavailable,
+            channelID: channelID
         )
     }
 
@@ -338,12 +209,13 @@ extension LibraryAssetService {
                     .text(try encodeJSON(prepared.context.conditions)), .text(request.sourceID)
                 ]
             )
-            if request.effectiveChannels != nil {
+            if let channels = prepared.channelsToStore {
                 try db.execute(
                     "UPDATE sample_asset_links SET effective_channels_json = ? WHERE asset_id = ?;",
-                    [.optionalText(try after.effectiveChannels.map { try encodeJSON($0) }), .text(request.sourceID)]
+                    [.text(try encodeJSON(channels)), .text(request.sourceID)]
                 )
             }
+            if let channel = prepared.datasetChannel { try db.setChannel(channel, ofDataset: request.datasetID) }
             try upsertOutcome(
                 db, sourceID: request.sourceID, adapterID: adapter.adapterID, state: "standardized", code: nil, detail: nil,
                 mapping: MappingBinding(
@@ -449,22 +321,18 @@ extension LibraryAssetService {
         return result
     }
 
-    /// The one table Dataset of a Source. Several Datasets cannot be corrected as one signal set.
-    private func correctableDatasetID(_ db: LibraryAssetDatabase, sourceID: String) throws -> String {
-        let ids = try db.query(
-            """
-            SELECT a.asset_id AS id FROM assets a JOIN asset_dependencies d ON d.consumer_asset_id = a.asset_id
-            WHERE d.upstream_asset_id = ? AND d.dependency_kind = 'dataset_source' AND a.kind = 'dataset' AND a.status = 'ready';
-            """,
-            [.text(sourceID)]
-        ).compactMap { $0.string("id") }
+    /// The one table Dataset of a Source, or the named per-channel one. Other Datasets that share a
+    /// Source cannot be corrected one at a time.
+    private func correctableDatasetID(_ db: LibraryAssetDatabase, sourceID: String, datasetID: String? = nil) throws -> String {
+        let ids = try db.readyDatasetIDs(ofSource: sourceID)
         guard let id = ids.first else { throw Self.refused("no_dataset", "this file has no standardized dataset to correct") }
+        if let datasetID, ids.contains(datasetID), try db.channel(ofDataset: datasetID) != nil { return datasetID }
         guard ids.count == 1 else { throw Self.refused("several_datasets", "this file has several datasets; merging or splitting them is not supported") }
         return id
     }
 
     private func requireUnchangedTarget(_ db: LibraryAssetDatabase, request: DatasetCorrectionRequest) throws {
-        guard try correctableDatasetID(db, sourceID: request.sourceID) == request.datasetID else {
+        guard try correctableDatasetID(db, sourceID: request.sourceID, datasetID: request.datasetID) == request.datasetID else {
             throw Self.refused("target_changed", "the dataset of this file is no longer '\(request.datasetID)'")
         }
         guard let owner = try sourceOwnership(db, sourceID: request.sourceID), !owner.isHistorical, owner.sampleUID == request.sampleUID else {
@@ -559,13 +427,40 @@ extension LibraryAssetService {
             candidate.workflowOrigin = .manual
             changed.append("workflow")
         }
-        for (key, value) in request.conditions.sorted(by: { $0.key < $1.key }) where currentContext.conditions[key]?.value != value {
-            candidate.conditions[key] = ContextConditionValue(value: value, origin: .manual)
-            changed.append("condition:\(key)")
+        // `view` is what this Dataset sees now, `context` what it will see, `sourceAfter` what the Source records.
+        var view = currentContext
+        let context: MeasurementMappingContext
+        let sourceAfter: MeasurementMappingContext
+        var channelsToStore: [EffectiveChannel]?
+        var datasetChannel: String?
+        if let channelID = try db.channel(ofDataset: request.datasetID) {
+            let siblings = try db.readyDatasetIDs(ofSource: request.sourceID)
+                .filter { $0 != request.datasetID }.compactMap { try db.channel(ofDataset: $0) }
+            let correction: ChannelDataset.Correction
+            do {
+                correction = try ChannelDataset.correction(
+                    of: channelID, request: request, current: currentContext, siblingChannelIDs: Set(siblings)
+                )
+            } catch let rejected as StandardizationRejected {
+                throw Self.refused(rejected.code, rejected.detail)
+            }
+            view = ChannelDataset.view(currentContext, channel: correction.before)
+            context = ChannelDataset.view(currentContext, channel: correction.after)
+            sourceAfter = MeasurementMappingContext(record: candidate, effectiveChannels: correction.sourceChannels)
+            changed += correction.changed
+            channelsToStore = correction.sourceChannels
+            datasetChannel = correction.after.id
+        } else {
+            for (key, value) in request.conditions.sorted(by: { $0.key < $1.key }) where currentContext.conditions[key]?.value != value {
+                candidate.conditions[key] = ContextConditionValue(value: value, origin: .manual)
+                changed.append("condition:\(key)")
+            }
+            let channels = request.effectiveChannels ?? storedChannelList
+            if request.effectiveChannels != nil, Set(channels ?? []) != Set(storedChannelList ?? []) { changed.append("effectiveChannels") }
+            context = MeasurementMappingContext(record: candidate, effectiveChannels: channels)
+            sourceAfter = context
+            if request.effectiveChannels != nil { channelsToStore = context.effectiveChannels }
         }
-        let channels = request.effectiveChannels ?? storedChannelList
-        if request.effectiveChannels != nil, Set(channels ?? []) != Set(storedChannelList ?? []) { changed.append("effectiveChannels") }
-        let context = MeasurementMappingContext(record: candidate, effectiveChannels: channels)
         guard mappingConfiguration.isEnabled(workflowID: context.workflowID) else {
             throw Self.refused(
                 "mapping_not_enabled",
@@ -601,17 +496,26 @@ extension LibraryAssetService {
                try isSharedAcrossSamples(db, sourceID: request.sourceID, sampleUID: request.sampleUID) {
                 throw StandardizationRejected(code: "channel_conflict", detail: "the same file belongs to several Samples, so it is not a single-device file")
             }
-            dataset = try MeasurementStandardizer.standardizeRun(
-                sliceKey: try db.sliceKey(ofDataset: request.datasetID),
-                measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
-            )
+            if datasetChannel != nil, let channel = context.effectiveChannels?.first {
+                guard profile.datasetPerChannel == true else {
+                    throw StandardizationRejected(code: "mapping_incompatible", detail: "this dataset is one channel of its file; profile '\(profile.id)' does not split by channel")
+                }
+                dataset = try MeasurementStandardizer.standardizeChannel(
+                    channel, measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
+                ).dataset
+            } else {
+                dataset = try MeasurementStandardizer.standardizeRun(
+                    sliceKey: try db.sliceKey(ofDataset: request.datasetID),
+                    measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
+                )
+            }
         } catch let rejected as StandardizationRejected {
             throw Self.refused(rejected.code, rejected.detail)
         }
 
         var before = CorrectionFacts(
-            workflowID: currentContext.workflowID, conditions: currentContext.conditions,
-            effectiveChannels: currentContext.effectiveChannels, profileID: nil, profileHash: nil,
+            workflowID: view.workflowID, conditions: view.conditions,
+            effectiveChannels: view.effectiveChannels, profileID: nil, profileHash: nil,
             profileSnapshotJSON: nil, signalGroups: []
         )
         let after = CorrectionFacts(
@@ -629,7 +533,7 @@ extension LibraryAssetService {
             before.signalGroups = Self.signalGroups(of: previous)
             before.profileVersion = previous.mappingProvenance.profileVersion
             before.columns = Self.columnMeanings(of: previous)
-            if before.profileHash == after.profileHash, try currentContext.digest() == digest {
+            if before.profileHash == after.profileHash, try view.digest() == digest {
                 throw Self.refused("nothing_to_correct", "the information and the mapping are the same as now")
             }
             guard previous.effectiveContext.deviceScope == profile.deviceScope else {
@@ -647,7 +551,7 @@ extension LibraryAssetService {
             sourcesChanged = sources(before.signalGroups) != sources(after.signalGroups)
         } else {
             // A faithful (unmapped) Dataset asserts no signal meaning; only already confirmed channels bind it.
-            if let confirmed = currentContext.effectiveChannels {
+            if let confirmed = view.effectiveChannels {
                 guard confirmed.count == after.signalGroups.count else {
                     throw Self.refused(
                         "signal_group_count",
@@ -670,7 +574,8 @@ extension LibraryAssetService {
                 before: before, after: after, changedFields: changed, requiresSignalSourceConfirmation: sourcesChanged
             ),
             content: try MeasurementTableCodec.encode(mapped: dataset), record: record, context: candidate,
-            storedContext: storedContext, profile: profile, contextDigest: digest
+            storedContext: storedContext, profile: profile, contextDigest: try sourceAfter.digest(),
+            channelsToStore: channelsToStore, datasetChannel: datasetChannel
         )
     }
 
@@ -694,10 +599,10 @@ extension LibraryAssetService {
                 throw Self.refused("ownership_unclear", "the same file is stored for another Sample whose channels are not confirmed")
             }
             var theirColumns: Set<Int> = []
-            if let id = try? correctableDatasetID(db, sourceID: other), let record = try assetRecord(db, id: id),
-               record.format == MeasurementTableCodec.format,
-               case let .standardized(dataset) = try decodedTable(record, rootURL: rootURL) {
-                theirColumns = Set(Self.signalGroups(of: dataset).flatMap { $0.columns.map(\.sourceColumnIndex) })
+            for id in try db.readyDatasetIDs(ofSource: other) {
+                guard let record = try assetRecord(db, id: id), record.format == MeasurementTableCodec.format,
+                      case let .standardized(dataset) = try decodedTable(record, rootURL: rootURL) else { continue }
+                theirColumns.formUnion(Self.signalGroups(of: dataset).flatMap { $0.columns.map(\.sourceColumnIndex) })
             }
             guard channels.isDisjoint(with: theirs.map(\.id)), columns.isDisjoint(with: theirColumns) else {
                 throw Self.refused("signals_of_another_sample", "these signals belong to another Sample that stores the same file")

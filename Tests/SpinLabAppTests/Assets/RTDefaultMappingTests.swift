@@ -27,7 +27,7 @@ struct RTDefaultMappingTests {
         let book = try #require(MeasurementMappingBookLoader.decode(Data(try F.defaultBookText().utf8)).book)
         let pins = try book.profiles.map { "\($0.id)@\($0.version) \($0.applicability.requiredWorkflowID) \(try $0.contentHash())" }
         #expect(pins == [
-            "rt_ppms_resistivity@2 RT 064166f1f8954ddc53978aed619b275175cea99cfc7aed8145478b18f91c290a",
+            "rt_ppms_resistivity@3 RT 3ea938ddf299d93b6115b4524f0b0dadd0c67b9532180d80a08d2d37acf94c7c",
             "rt_zurich_lvm@1 RT 3a59f4674cdc2e6e763cd848fc4f91411b34dd39a29ba6d57a58528f91d8dd46",
             "ahe_ppms_resistivity@1 AHE 09497affff5840cea48389ba819174dad795ca9b5d129459760e59867df9d450",
             "threeomega_zurich_lvm@2 3w 48904bc41be02a341e3ffc7fe81a5a8451d097b0c49958e7be34e7b6234bbb7c",
@@ -52,12 +52,8 @@ struct RTDefaultMappingTests {
         #expect(try resolved.matchingColumns(.init(quantity: .rxx)).count == 1)
     }
 
-    @Test("PPMS: two confirmed bridges are two channels; an empty confirmed bridge, no channel or an unknown column refuse")
+    @Test("PPMS: an empty confirmed bridge, no channel or an unknown column refuse")
     func ppmsChannels() throws {
-        let e = try F.makeEnv(); defer { P.cleanup(e) }
-        let source = try P.ingest(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1", "ch3"])
-        let resolved = try P.resolve(e, try #require(try P.standardize(e, source, name: "two_RT.dat").datasetIDs.first))
-        #expect(try P.longitudinalResistance(resolved) == ["ch1": [1, 2, 3], "ch3": [7, 8, 9]])
 
         let onlyOne = F.ppms(resistance: [1: ["1", "2", "3"]])
         #expect(try refusal(onlyOne, name: "a_RT.dat", channels: ["ch2"]) == "missing_required_signal")

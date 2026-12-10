@@ -261,7 +261,8 @@ extension LibraryAssetService {
         for channel in channels {
             let id = channel.id.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !id.isEmpty else { throw LibraryAssetError.invalidPayload("an effective channel has no id") }
-            if seen.insert(id).inserted { result.append(EffectiveChannel(id: id, role: channel.role)) }
+            let device = channel.device?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmptyValue
+            if seen.insert(id).inserted { result.append(EffectiveChannel(id: id, role: channel.role, device: device)) }
         }
         // An empty list says nothing: channels stay unconfirmed.
         return result.isEmpty ? nil : result.sorted { $0.id < $1.id }
@@ -389,7 +390,14 @@ extension LibraryAssetService {
         var newChannels: [EffectiveChannel]?
         if let channels {
             if let known = try storedChannels(db, sourceID: sourceID) {
-                if Set(known) != Set(channels) { throw LibraryAssetError.contextConflict("effective channels are already confirmed") }
+                guard let filled = EffectiveChannel.filling(known, with: channels) else {
+                    throw LibraryAssetError.contextConflict("effective channels are already confirmed")
+                }
+                if filled != known {
+                    newChannels = filled
+                    changed.append("channelDevices")
+                    before["channelDevices"] = "unknown"
+                }
             } else {
                 newChannels = channels
                 changed.append("effectiveChannels")

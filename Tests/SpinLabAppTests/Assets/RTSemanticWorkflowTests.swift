@@ -38,6 +38,34 @@ struct RTSemanticWorkflowTests {
         return try #require(try P.standardize(e.base, source, name: name).datasetIDs.first)
     }
 
+    /// A PPMS file whose ch1 and ch3 measured two devices: one Dataset each, in that order.
+    private func twoChannelDatasets(_ e: Env) throws -> [String] {
+        let source = try RTPerChannelTests().ingest(
+            e.base, [EffectiveChannel(id: "ch1", device: "30deg"), EffectiveChannel(id: "ch3", device: "60deg")]
+        )
+        let ids = try P.standardize(e.base, source, name: "two_RT.dat").datasetIDs
+        #expect(ids.count == 2)
+        return ids
+    }
+
+    private func correct(
+        _ e: Env, _ datasetID: String, conditions: [String: String] = [:], channel: String? = nil, operationID: String
+    ) throws {
+        let sourceID = try #require(try e.base.service.listMeasurementCatalog(rootURL: e.base.root).datasets.first { $0.datasetID == datasetID }).sourceID
+        let state = try e.base.service.datasetCorrectionState(sourceID: sourceID, datasetID: datasetID, rootURL: e.base.root)
+        let profile = try #require(state.profiles.first { $0.id == "rt_ppms_resistivity" })
+        _ = try e.base.service.correctSourceAndReviseDataset(
+            DatasetCorrectionRequest(
+                sourceID: sourceID, datasetID: datasetID, sampleUID: state.sampleUID, expectedRevision: state.revision,
+                expectedContextDigest: state.contextDigest, conditions: conditions,
+                effectiveChannels: channel.map { [EffectiveChannel(id: $0)] },
+                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
+            ),
+            adapter: try #require(P.adapter(for: "two_RT.dat") as? any MeasurementTableLoadingAdapter),
+            operationID: operationID, rootURL: e.base.root
+        )
+    }
+
     private func hit(_ e: Env, _ datasetID: String) throws -> WorkflowMeasurementSearchHit {
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
             rootURL: e.base.root, libraryAccess: e.base.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
@@ -89,10 +117,11 @@ struct RTSemanticWorkflowTests {
     @Test("Each confirmed bridge is its own curve; no channel, a foreign channel, an unmapped file or a path read nothing")
     func channelsAndRefusals() throws {
         let e = try makeEnv(); defer { cleanup(e) }
-        let two = try dataset(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1", "ch3"])
-        var selected = try hit(e, two)
-        let results = analyze(e, selected)
+        let two = try twoChannelDatasets(e)
+        var selected = try hit(e, two[0])
+        let results = try two.flatMap { analyze(e, try hit(e, $0)) }
         #expect(results.map(\.channelID) == ["ch1", "ch3"] && results[1].rxx == [8, 9, 7])
+        #expect(results.map(\.device) == ["30deg", "60deg"])
         let payload = try #require(RTPlotRenderer().makePayload(results: results))
         #expect(Set(payload.series.compactMap { $0.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] }).count == 2)
 
@@ -101,7 +130,7 @@ struct RTSemanticWorkflowTests {
         selected.channels = []
         #expect(analyze(e, selected).allSatisfy { $0.rxx.isEmpty && !$0.warnings.isEmpty })
         // The path entry never reads a standard hit.
-        #expect(AnalyzeRTWorkflowUseCase().execute(hit: try hit(e, two), workflowID: "rt").rxx.isEmpty)
+        #expect(AnalyzeRTWorkflowUseCase().execute(hit: try hit(e, two[0]), workflowID: "rt").rxx.isEmpty)
     }
 
     @Test("A Dataset without a mapping snapshot is refused with the next step, never read by column position")
@@ -117,11 +146,11 @@ struct RTSemanticWorkflowTests {
     @Test("Analyze, save a formal Plot, reopen it from the Library and export from the stored curves")
     func formalPlot() async throws {
         let e = try makeEnv(); defer { cleanup(e) }
-        let dat = try dataset(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1", "ch3"])
+        let two = try twoChannelDatasets(e)
         let lvm = try dataset(e, name: "smp_RT.lvm", bytes: F.lvm(), channels: nil)
         let store = RTWorkspaceStore(workflowID: "rt")
         store.lastLibraryRootPath = e.base.root.path
-        try await run(store, [try hit(e, dat), try hit(e, lvm)])
+        try await run(store, try two.map { try hit(e, $0) } + [try hit(e, lvm)])
         let capture = try #require(store.analysisCapture)
         #expect(capture.inputs.count == 3 && capture.bindings.count == 3 && !store.packSupported)
         #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true) == nil)
@@ -141,7 +170,7 @@ struct RTSemanticWorkflowTests {
         let reopened = RTWorkspaceStore(workflowID: "rt")
         let target = try #require(store.openedFormalPlot)
         reopened.prepareToOpenFormalPlot(manifest: stored.manifest, target: target, libraryRootPath: e.base.root.path)
-        try await run(reopened, [try hit(e, dat), try hit(e, lvm)])
+        try await run(reopened, try two.map { try hit(e, $0) } + [try hit(e, lvm)])
         #expect(reopened.openedFormalPlot?.plotID == row.record.id)
         let again = try #require(reopened.tabs.activeManifestPayload)
         #expect(again.series.map(\.y) == stored.series.map(\.y))
@@ -151,18 +180,7 @@ struct RTSemanticWorkflowTests {
         #expect(reopened.openedFormalPlot == nil)
 
         // Correcting the data later marks the Live Plot stale and leaves its curves alone.
-        let source = try e.base.service.listMeasurementCatalog(rootURL: e.base.root).datasets.first { $0.datasetID == dat }
-        let state = try e.base.service.datasetCorrectionState(sourceID: try #require(source).sourceID, rootURL: e.base.root)
-        let profile = try #require(state.profiles.first { $0.id == "rt_ppms_resistivity" })
-        _ = try e.base.service.correctSourceAndReviseDataset(
-            DatasetCorrectionRequest(
-                sourceID: try #require(source).sourceID, datasetID: dat, sampleUID: state.sampleUID, expectedRevision: state.revision,
-                expectedContextDigest: state.contextDigest, effectiveChannels: [EffectiveChannel(id: "ch1"), EffectiveChannel(id: "ch2")],
-                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
-            ),
-            adapter: try #require(P.adapter(for: "two_RT.dat") as? any MeasurementTableLoadingAdapter),
-            operationID: "rt-fix", rootURL: e.base.root
-        )
+        try correct(e, two[1], channel: "ch2", operationID: "rt-fix")
         #expect(try e.base.service.listPlots(rootURL: e.base.root)[0].record.liveState == "stale")
         let kept = try XYCurvesPlotCodec.decode(files: try e.base.service.loadPlot(plotID: row.record.id, rootURL: e.base.root).files)
         #expect(kept.series.map(\.y) == stored.series.map(\.y))
@@ -171,30 +189,17 @@ struct RTSemanticWorkflowTests {
     @Test("A search hit older than a correction: values, conditions, legend and title all come from the current revision")
     func correctedAfterSearch() async throws {
         let e = try makeEnv(); defer { cleanup(e) }
-        let id = try dataset(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1", "ch3"])
+        let id = try dataset(e, name: "two_RT.dat", bytes: F.ppms(), channels: ["ch1"])
         let old = try hit(e, id)
-        let sourceID = try #require(try e.base.service.listMeasurementCatalog(rootURL: e.base.root).datasets.first { $0.datasetID == id }).sourceID
-        let state = try e.base.service.datasetCorrectionState(sourceID: sourceID, rootURL: e.base.root)
-        let profile = try #require(state.profiles.first { $0.id == "rt_ppms_resistivity" })
-        _ = try e.base.service.correctSourceAndReviseDataset(
-            DatasetCorrectionRequest(
-                sourceID: sourceID, datasetID: id, sampleUID: state.sampleUID, expectedRevision: state.revision,
-                expectedContextDigest: state.contextDigest, conditions: ["temperature": "77K", "device": "devB"],
-                effectiveChannels: [EffectiveChannel(id: "ch1"), EffectiveChannel(id: "ch2")],
-                profileID: profile.id, profileHash: profile.contentHash, confirmsSignalSourceChange: true
-            ),
-            adapter: try #require(P.adapter(for: "two_RT.dat") as? any MeasurementTableLoadingAdapter),
-            operationID: "rt-late-fix", rootURL: e.base.root
-        )
+        let revision = try P.resolve(e.base, id).identity.revision
+        try correct(e, id, conditions: ["temperature": "77K", "device": "devB"], operationID: "rt-late-fix")
 
         let results = analyze(e, old)
-        #expect(results.map(\.channelID) == ["ch1", "ch3"])
-        #expect(results[0].standardInput?.revision == state.revision + 1)
+        #expect(results.map(\.channelID) == ["ch1"])
+        #expect(results[0].standardInput?.revision == revision + 1)
         #expect(results[0].conditions["temperature"] == "77K" && results[0].device == "devB")
         #expect(results[0].sampleMetadata?["temperature"] == "77K" && results[0].sampleMetadata?["device"] == "devB")
         #expect(results[0].warnings.contains { $0.contains("Search again") })
-        // A channel that is no longer confirmed is refused, not replaced by the new one.
-        #expect(results[1].rxx.isEmpty && results[1].conditions.isEmpty && !results[1].warnings.isEmpty)
         // An up-to-date hit carries no such notice.
         #expect(analyze(e, try hit(e, id)).allSatisfy { $0.warnings.isEmpty })
 
@@ -202,6 +207,11 @@ struct RTSemanticWorkflowTests {
         store.lastLibraryRootPath = e.base.root.path
         try await run(store, [old])
         #expect(store.titleDataTokens["测试温度"] == "77K")
+
+        // A channel that is no longer confirmed is refused, not replaced by the new one.
+        try correct(e, id, channel: "ch2", operationID: "rt-channel-fix")
+        let moved = analyze(e, old)
+        #expect(moved.allSatisfy { $0.rxx.isEmpty && $0.conditions.isEmpty && !$0.warnings.isEmpty })
     }
 
     @Test("A failed redraw ends the busy state, says why and blocks saving only until a redraw succeeds")

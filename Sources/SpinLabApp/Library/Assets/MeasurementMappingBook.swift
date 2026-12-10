@@ -125,6 +125,9 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
     var sliceBy: [String]? = nil
     /// Task 11 P5a: never chosen by automatic selection; only a manual or recorded choice names it.
     var explicitOnly: Bool? = nil
+    /// specs/03 K7: the channels of the file are independent signals, so each becomes its own Dataset
+    /// (see `MeasurementStandardizer.standardizeChannels`). Changing it needs a higher `version`.
+    var datasetPerChannel: Bool? = nil
     var derivedColumns: [DerivedColumn]? = nil
 
     static let channelPlaceholder = "{N}"
@@ -288,6 +291,9 @@ enum MeasurementMappingValidator {
         if profile.knownAuxiliaryTemplates?.contains(MeasurementMappingProfile.unconfirmedBridgeResistance) == true,
            profile.channelBinding?.bridgeColumnTemplate == nil {
             return "\(MeasurementMappingProfile.unconfirmedBridgeResistance) needs channelBinding.bridgeColumnTemplate"
+        }
+        if profile.datasetPerChannel == true, profile.deviceScope != .channelScoped || profile.sliceBy != nil {
+            return "datasetPerChannel is only for channelScoped profiles without sliceBy"
         }
         if let slice = profile.sliceBy {
             if slice.isEmpty || slice.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) { return "sliceBy names no column or an empty name" }
