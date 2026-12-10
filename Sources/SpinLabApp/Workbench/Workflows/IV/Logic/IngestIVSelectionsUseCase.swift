@@ -106,23 +106,40 @@ struct IngestIVSelectionsUseCase {
             numericDisplay: numericDisplay
         )
 
-        if let tempK = hit.temperatureK {
-            meta["temperature"] = TypedConditionValue.quantity(tempK, unit: "K").displayText
-        } else if let rawTemp = hit.conditions["temperature"], !rawTemp.isEmpty {
+        if let rawTemp = hit.conditions["temperature"], !rawTemp.isEmpty {
             meta["temperature"] = rawTemp
+        } else if let tempK = hit.temperatureK {
+            meta["temperature"] = TypedConditionValue.quantity(tempK, unit: "K").displayText
         }
         if let device = hit.deviceName {
             meta["device"] = device
         } else if let legacyAngle = (hit.conditions["angle"] ?? hit.conditions["phi"])?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !legacyAngle.isEmpty {
             meta["device"] = legacyAngle
+        } else if let pathDevice = _extractPathToken(from: hit.measurementFilePath, pattern: #"([0-9]+(?:\.[0-9]+)?)\s*deg"#) {
+            meta["device"] = "\(pathDevice)deg"
         }
-        if let fieldT = hit.fieldT {
-            meta["field"] = TypedConditionValue.quantity(fieldT, unit: "T").displayText
-        } else if let rawField = hit.conditions["field"], !rawField.isEmpty {
+        if let rawField = hit.conditions["field"], !rawField.isEmpty {
             meta["field"] = rawField
+        } else if let fieldT = hit.fieldT {
+            meta["field"] = TypedConditionValue.quantity(fieldT, unit: "T").displayText
+        } else if let pathField = _extractPathToken(from: hit.measurementFilePath, pattern: #"([0-9]+(?:\.[0-9]+)?)\s*T"#) {
+            meta["field"] = "\(pathField)T"
         }
         return meta
+    }
+
+    private func _extractPathToken(from path: String, pattern: String) -> String? {
+        guard !path.isEmpty,
+              let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+        let range = NSRange(path.startIndex..., in: path)
+        guard let match = regex.firstMatch(in: path, options: [], range: range),
+              let tokenRange = Range(match.range(at: 1), in: path) else {
+            return nil
+        }
+        return String(path[tokenRange])
     }
 
     private func _median(_ values: [Double]) -> Double {
