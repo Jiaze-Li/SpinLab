@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T04:45:23.960Z",
+  "updatedAt": "2026-12-10T04:52:24.045Z",
   "task": {
     "id": "feat/395-rt-per-channel",
     "branch": "feat/395-rt-per-channel",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/395-rt-per-channel",
     "started": "2026-12-10T12:36:30+08:00",
     "status": "In progress",
-    "current": "Pin per-channel correction scope and device filename matching in tests",
+    "current": "Keep the channel device edit rules on the Inbox target and test them",
     "next": "",
     "history": [
       {
         "at": "2026-12-10T12:42:44+08:00",
         "text": "Standardize each RT channel as its own Dataset with its own device"
+      },
+      {
+        "at": "2026-12-10T12:49:41+08:00",
+        "text": "Pin per-channel correction scope and device filename matching in tests"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/395-rt-per-channel",
         "timestamp": "2026-12-10T12:42:44+08:00",
         "message": "Pin per-channel correction scope and device filename matching in tests"
+      },
+      {
+        "sha": "316ce80ffc2a840ee926de7dce2dee488863b797",
+        "branch": "feat/395-rt-per-channel",
+        "timestamp": "2026-12-10T12:49:41+08:00",
+        "message": "Keep the channel device edit rules on the Inbox target and test them"
       }
     ],
     "pr": {
