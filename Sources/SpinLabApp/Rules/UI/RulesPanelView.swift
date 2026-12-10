@@ -158,6 +158,8 @@ struct RulesPanelView: View {
             WorkflowSection()
         case .measuringCondition:
             MeasuringConditionSection()
+        case .units:
+            UnitsSection()
         case .libraryRegistry:
             LibraryRegistrySection()
         }

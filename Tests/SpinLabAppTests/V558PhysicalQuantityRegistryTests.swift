@@ -76,10 +76,10 @@ struct V558PhysicalQuantityRegistryTests {
 
     @Test("Temperature conversion uses the physically correct 273.15 offset")
     func temperatureUsesExactOffset() {
-        #expect(TemperatureUnitConverter.convert(0, from: .celsius, to: .kelvin) == 273.15)
-        #expect(TemperatureUnitConverter.convert(273.15, from: .kelvin, to: .celsius) == 0)
+        #expect(UnitBook.convert(0, fromSymbol: TemperatureUnit.celsius.symbol, toSymbol: TemperatureUnit.kelvin.symbol) == 273.15)
+        #expect(UnitBook.convert(273.15, fromSymbol: TemperatureUnit.kelvin.symbol, toSymbol: TemperatureUnit.celsius.symbol) == 0)
         // Explicitly not the legacy +273 approximation.
-        #expect(TemperatureUnitConverter.convert(0, from: .celsius, to: .kelvin) != 273.0)
+        #expect(UnitBook.convert(0, fromSymbol: TemperatureUnit.celsius.symbol, toSymbol: TemperatureUnit.kelvin.symbol) != 273.0)
     }
 
     // MARK: - CurrentUnit

@@ -294,9 +294,13 @@ enum ThreeOmegaResultMetric: Hashable, Sendable {
     var displayName: String { self == .alpha ? "α" : "β" }
     var entryName: String { self == .alpha ? "alpha" : "beta" }
 
-    /// The fit's SI value in the metric's unit: α Ω·m⁵·V⁻²·S⁻² → Ω·μm³·cm²·V⁻²·S⁻², β Ω·m³·V⁻² → Ω·μm³·V⁻².
+    /// The unit the metric is shown and saved in.
+    var unit: String { self == .alpha ? "Ω·μm³·cm²·V⁻²·S⁻²" : "Ω·μm³·V⁻²" }
+
+    /// The fit's SI value in the metric's unit.
     func value(of segment: ThreeOmegaScalingSegment) -> Double {
-        self == .alpha ? segment.alpha * 1e22 : segment.beta * 1e18
+        UnitBook.convert(self == .alpha ? segment.alpha : segment.beta,
+                         fromSymbol: self == .alpha ? "Ω·m⁵·V⁻²·S⁻²" : "Ω·m³·V⁻²", toSymbol: unit)
     }
 }
 

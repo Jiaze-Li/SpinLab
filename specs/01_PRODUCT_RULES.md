@@ -24,6 +24,16 @@ Execution details: `docs/architecture/inbox/CONFIRM_AND_APPLY.md`
 
 - Sample, substrate, device angle and conditions read from a file's path follow **file name > nearest folder > farther folder**: the nearest level that states a value decides it, and a farther level never overrides or merges into it. Batch and substrate are taken together from the nearest level that names a sample, never assembled from two levels. This includes the batch (sample ID): a folder often names a whole measurement session holding several samples, so levels differing is normal. The nearest level wins and the difference is shown as a warning that names the other level's value (e.g. "outer folder says PN119"); it does not make the item review-required, and Apply All processes it. Example: `PN120_110_0deg_3w/PN120_001_0deg_3w/PPMS_<time>/PPMS_<time>.csv` belongs to `PN120_001`, device `0deg`. (Target: current parsing reads only the file name, parent and grandparent folders and merges parent and grandparent tags; task 11 P5 brings it to this rule.)
 
+## Units
+
+One unit book for the whole app (implemented: `Sources/SpinLabDomain/PhysicalQuantity/UnitBook.swift`; shown read-only as Rules → Units). It is part of the app, not of a Library.
+
+- It lists base units, SI prefixes and explicit conventions (1 Oe = 10⁻⁴ T; K = °C + 273.15; `C` means °C). Compound units are never listed; they are parsed when used.
+- A multiplier is part of the number, never of the unit. Stored values are true values in their stated unit.
+- Units of the same dimension convert; units of different dimensions do not.
+- A unit the book cannot read is not refused: SpinLab warns, the user confirms, and the number is written unchanged.
+- Prefix case matters (m is not M, k is not K), with one filename convention: a number followed by a bare `k` is kelvin.
+
 ## Safety contract
 - No silent fallback when sample route is unresolved or conflicting. A *conflict* means two different batches at the same level (the file name, or one folder); different values at different levels are not a conflict: they are decided by the value priority above and shown as a warning.
 - Unresolved/conflicting items must enter review-required state.

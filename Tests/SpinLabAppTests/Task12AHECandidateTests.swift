@@ -24,18 +24,25 @@ struct Task12AHECandidateTests {
         #expect(ResultUnitConversion.convert(0, from: "T", to: "mT").writableValue == 0)              // zero is a value
     }
 
-    @Test("mΩ and MΩ are different units; capital-prefixed tesla and everything unknown is refused")
+    @Test("mΩ and MΩ are different units; another quantity is refused")
     func unitCaseAndRefusal() {
         #expect(ResultUnitConversion.convert(1, from: "Ω", to: "mΩ").writableValue == 1000)
         #expect(ResultUnitConversion.convert(1, from: "Ω", to: "MΩ").writableValue == 1e-6)
-        for unit in ["", "   ", "G", "gauss", "MT", "kT", "K", "V", "Ω·cm", "%"] {
-            let outcome = ResultUnitConversion.convert(0.05, from: "T", to: unit)
-            #expect(outcome.writableValue == nil, "\(unit) must be refused")
+        for unit in ["Ω", "K", "V", "Ω·cm"] {
+            #expect(ResultUnitConversion.convert(0.05, from: "T", to: unit).writableValue == nil, "\(unit) must be refused")
         }
-        // Incompatible quantity.
-        #expect(ResultUnitConversion.convert(0.05, from: "T", to: "Ω").writableValue == nil)
         #expect(ResultUnitConversion.convert(3, from: "Ω", to: "T").writableValue == nil)
         #expect(ResultUnitConversion.convert(3, from: "Ω", to: "Oe").writableValue == nil)
+    }
+
+    @Test("a unit the book cannot read warns and needs confirmation; the number is not changed")
+    func unreadableUnitNeedsConfirmation() {
+        for unit in ["", "   ", "G", "gauss", "%"] {
+            let outcome = ResultUnitConversion.convert(0.05, from: "T", to: unit)
+            #expect(outcome.needsConfirmation, "\(unit)")
+            #expect(outcome.writableValue == 0.05, "\(unit)")
+        }
+        #expect(!ResultUnitConversion.convert(0.05, from: "T", to: "mT").needsConfirmation)
     }
 
     @Test("Oe follows the existing 1 Oe = 1e-4 T convention; non-finite and overflow are refused")

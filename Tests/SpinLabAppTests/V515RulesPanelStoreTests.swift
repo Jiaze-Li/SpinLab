@@ -209,7 +209,7 @@ struct V515RulesPanelStoreTests {
             if case .ioError = outcome { break }
         }
 
-        let expected = RulesPanelSection.allCases.map(\.rawValue)
+        let expected = RulesPanelSection.editable.map(\.rawValue)
         #expect(hookOrder == expected)
     }
 

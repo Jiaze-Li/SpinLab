@@ -176,9 +176,9 @@ private struct ThreeOmegaScalingResultPanel: View {
         GroupBox("Scaling Law Fit Results") {
             VStack(alignment: .leading, spacing: 6) {
                 if result.isSingleFullRange(), let seg = result.segments.first {
-                    Text(String(format: "β (Q_xxz) = %.4e Ω·μm³·V⁻²", ThreeOmegaResultMetric.beta.value(of: seg)))
+                    Text(String(format: "β (Q_xxz) = %.4e %@", ThreeOmegaResultMetric.beta.value(of: seg), ThreeOmegaResultMetric.beta.unit))
                         .font(.system(.body, design: .monospaced))
-                    Text(String(format: "α (skew) = %.4e Ω·μm³·cm²·V⁻²·S⁻²", ThreeOmegaResultMetric.alpha.value(of: seg)))
+                    Text(String(format: "α (skew) = %.4e %@", ThreeOmegaResultMetric.alpha.value(of: seg), ThreeOmegaResultMetric.alpha.unit))
                         .font(.system(.body, design: .monospaced))
                     Text(String(format: "R² = %.4f", seg.rSquared))
                         .font(.system(.body, design: .monospaced))
@@ -192,9 +192,9 @@ private struct ThreeOmegaScalingResultPanel: View {
                             Text("\(Int(seg.tLo.rounded())) K – \(Int(seg.tHi.rounded())) K  (n=\(seg.pointCount))")
                                 .font(.callout.bold())
                                 .foregroundStyle(.secondary)
-                            Text(String(format: "β (Q_xxz) = %.4e Ω·μm³·V⁻²", ThreeOmegaResultMetric.beta.value(of: seg)))
+                            Text(String(format: "β (Q_xxz) = %.4e %@", ThreeOmegaResultMetric.beta.value(of: seg), ThreeOmegaResultMetric.beta.unit))
                                 .font(.system(.callout, design: .monospaced))
-                            Text(String(format: "α (skew) = %.4e Ω·μm³·cm²·V⁻²·S⁻²", ThreeOmegaResultMetric.alpha.value(of: seg)))
+                            Text(String(format: "α (skew) = %.4e %@", ThreeOmegaResultMetric.alpha.value(of: seg), ThreeOmegaResultMetric.alpha.unit))
                                 .font(.system(.callout, design: .monospaced))
                             Text(String(format: "R² = %.4f", seg.rSquared))
                                 .font(.system(.callout, design: .monospaced))
