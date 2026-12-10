@@ -8,18 +8,42 @@ final class LibrarySettingsStore {
     /// Set only for an isolated test launch: the Library Root is forced to the
     /// isolated one and nothing from the settings file can redirect elsewhere.
     private let isolation: IsolatedLaunch.Configuration?
+    private var ephemeralDirectoryURL: URL?
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
     convenience init() {
+        if let isolation = IsolatedLaunch.active {
+            self.init(
+                settingsURL: isolation.configDirectory.appending(path: "library_settings.json"),
+                isolation: isolation
+            )
+            return
+        }
+        if AppInternalPaths.isRunningTests() {
+            let tempDir = FileManager.default.temporaryDirectory
+                .appending(path: "spinlab-test-settings-\(UUID().uuidString)", directoryHint: .isDirectory)
+            self.init(
+                settingsURL: tempDir.appending(path: "library_settings.json"),
+                isolation: nil
+            )
+            self.ephemeralDirectoryURL = tempDir
+            return
+        }
         let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(filePath: NSTemporaryDirectory(), directoryHint: .isDirectory)
         let spinLabURL = AppInternalPaths.userDataDirectory(in: appSupportURL)
         let url = spinLabURL.appending(path: "library_settings.json")
-        self.init(settingsURL: url, isolation: IsolatedLaunch.active)
+        self.init(settingsURL: url, isolation: nil)
     }
 
     init(settingsURL: URL, isolation: IsolatedLaunch.Configuration? = nil) {
+        if AppInternalPaths.isRunningTests() {
+            precondition(
+                !IsolatedLaunch.isInsideProductionProtectedPath(settingsURL),
+                "Test process must not use production LibrarySettingsStore path: \(settingsURL.path)"
+            )
+        }
         self.settingsURL = settingsURL
         self.isolation = isolation
 
@@ -34,6 +58,12 @@ final class LibrarySettingsStore {
             at: settingsURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
+    }
+
+    deinit {
+        if let ephemeralDirectoryURL {
+            try? fileManager.removeItem(at: ephemeralDirectoryURL)
+        }
     }
 
     func load() -> LibrarySettings {
