@@ -239,6 +239,21 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(fresh.conditions["geometry"]?.contains("40.0") == true && fresh.value != alpha.value)
     }
 
+    @Test("The RT search box offers standard RT files under their names, and no field sweeps")
+    func rtSearchOffersStandardRT() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        let workbench = WorkbenchFeatureStore(libraryRepository: LibraryRepository(persistence: LocalPersistenceStub(archivedRecords: [], projects: [])))
+        let runtime = workbench.secondaryInputRuntime
+        let slot = WorkbenchSecondaryInputSearchRuntime.rtSlotID
+        // The Sample's name matches its field sweeps too.
+        runtime.setQuery(f.e.s.sampleA.batchId, forSlot: slot)
+        runtime.runSearch(forSlot: slot, libraryRootPath: f.e.root.path)
+        for _ in 0..<500 where runtime.isSearching(forSlot: slot) { try await Task.sleep(for: .milliseconds(10)) }
+        let found = runtime.results(forSlot: slot)
+        #expect(found.map(\.id) == [f.rtHit.id], "\(runtime.message(forSlot: slot) ?? "")")
+        #expect(found.first?.fileName == "smp_RT.lvm")
+    }
+
     @Test("A reopened Plot's missing RT is not replaced by another one")
     func missingRTIsNotSubstituted() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }

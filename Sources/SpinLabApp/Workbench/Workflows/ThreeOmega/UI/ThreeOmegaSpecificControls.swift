@@ -237,7 +237,7 @@ extension ThreeOmegaWorkspaceStore {
         let hits = rtSearchResults.map { hit in
             ThreeOmegaRTHitRow(
                 id: hit.id,
-                fileName: hit.measurementFilePath.components(separatedBy: "/").last ?? hit.id,
+                fileName: hit.fileName,
                 conditionSummary: hit.conditionSummary)
         }
         return ThreeOmegaRTSelectionInput(
@@ -245,7 +245,7 @@ extension ThreeOmegaWorkspaceStore {
             showPopover: Binding(get: { self.showRTPopover }, set: { self.showRTPopover = $0 }),
             isSearching: isRTSearching,
             canSearch: !rtQuery.trimmingCharacters(in: .whitespaces).isEmpty && !isRTSearching && libraryRoot != nil,
-            selectedFileName: selectedRTHit.map { $0.measurementFilePath.components(separatedBy: "/").last ?? $0.id },
+            selectedFileName: selectedRTHit?.fileName,
             searchMessage: rtSearchMessage,
             hits: hits,
             onSearch: search,
