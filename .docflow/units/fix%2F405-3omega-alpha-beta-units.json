@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-10T08:15:42.246Z",
+  "task": {
+    "id": "fix/405-3omega-alpha-beta-units",
+    "branch": "fix/405-3omega-alpha-beta-units",
+    "title": "fix/405-3omega-alpha-beta-units",
+    "task": "Development branch: fix/405-3omega-alpha-beta-units",
+    "started": "2026-12-10T16:11:23+08:00",
+    "status": "In progress",
+    "current": "Save and show 3ω α/β as physical values, converting old V1 records once after a backup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "a022e6dfc4a8c22e793c1674954df6e7faba5926",
+        "branch": "fix/405-3omega-alpha-beta-units",
+        "timestamp": "2026-12-10T16:11:23+08:00",
+        "message": "Save and show 3ω α/β as physical values, converting old V1 records once after a backup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
