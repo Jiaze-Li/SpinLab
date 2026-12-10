@@ -60,7 +60,6 @@ package struct AppInternalPaths {
         return env["XCTestConfigurationFilePath"] != nil
             || env["XCTestBundlePath"] != nil
             || env["XCTestSessionIdentifier"] != nil
-            || NSClassFromString("XCTestCase") != nil
             || Bundle.main.bundleURL.pathExtension.caseInsensitiveCompare("xctest") == .orderedSame
             || Bundle.main.bundlePath.localizedCaseInsensitiveContains(".xctest/")
             // `swift test` with Swift Testing runs inside swiftpm-testing-helper, whose main
@@ -68,10 +67,9 @@ package struct AppInternalPaths {
             || process.arguments.contains("--test-bundle-path")
             || process.arguments.contains("-XCTest")
             || process.processName == "swiftpm-testing-helper"
+            // `swift test` runs XCTest cases in the `xctest` host, whose main bundle is the tool
+            // and which may set no XCTest environment variable (#409).
             || process.processName == "xctest"
-            || Bundle.allBundles.contains {
-                $0.bundleURL.pathExtension.caseInsensitiveCompare("xctest") == .orderedSame
-            }
     }
 
     /// The per-user SpinLab data folder (`pending_imports.json`, `interaction_snapshot.json`,
