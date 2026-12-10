@@ -19,7 +19,14 @@
         "message": "Standardize each RT channel as its own Dataset with its own device"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 402,
+      "state": "open",
+      "title": "Standardize each RT channel as its own Dataset with its own device",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/402",
+      "merged": false,
+      "updatedAt": "2026-12-10T04:39:22Z"
+    },
     "completed": null,
     "outcome": null
   }
