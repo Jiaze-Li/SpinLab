@@ -274,15 +274,13 @@ struct P5bThreeOmegaStoreFlowTests {
         try await settle(control)
         #expect(control.selectedRTHit?.id == only, "\(control.standardRun.notice ?? "")")   // the unique one is taken by itself
 
-        for declared in [(datasetID: "ds_gone", channelID: "file"), (datasetID: only, channelID: "ch9")] {
-            let reopened = ThreeOmegaWorkspaceStore(workflowID: "3w")
-            reopened.lastLibraryRootPath = f.e.root.path
-            reopened.standardRun.restoredRTBinding = declared
-            try await run(reopened, f.hits)
-            try await settle(reopened)
-            #expect(reopened.selectedRTHit == nil && reopened.cachedRTResult == nil && reopened.scalingResult == nil)
-            #expect(reopened.standardRun.notice?.contains("no longer available") == true, "\(reopened.standardRun.notice ?? "")")
-        }
+        let reopened = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        reopened.lastLibraryRootPath = f.e.root.path
+        reopened.standardRun.restoredRTDatasetID = "ds_gone"
+        try await run(reopened, f.hits)
+        try await settle(reopened)
+        #expect(reopened.selectedRTHit == nil && reopened.cachedRTResult == nil && reopened.scalingResult == nil)
+        #expect(reopened.standardRun.notice?.contains("no longer available") == true, "\(reopened.standardRun.notice ?? "")")
     }
 
     @Test("A selection with two devices is not analysed, and no earlier result or RT stays")
@@ -327,27 +325,35 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(store.standardRun.notice?.contains("No RT") == true)
     }
 
-    @Test("A multi-channel RT file without a device asks for the channel, and the chosen one gives α/β")
-    func multiChannelRT() async throws {
+    @Test("A two-channel RT file gives one Dataset per device; the sweeps' device is taken by itself")
+    func perChannelRTBindsByDevice() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
-        let source = try P2a.ingest(f.e, name: "wafer_RT.dat", bytes: RTFixtures.ppms(), channels: ["ch1", "ch2"])
-        let id = try #require(try P2a.standardize(f.e, source, name: "wafer_RT.dat").datasetIDs.first)
-        let wafer = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
-        ).first { $0.id == id })
+        let rt = RTPerChannelTests()
+        let source = try rt.ingest(f.e, [rt.channel("ch1", "60deg"), rt.channel("ch2", "30deg")], name: "two_RT.dat")
+        let made = try rt.datasets(f.e, try P2a.standardize(f.e, source, name: "two_RT.dat"))
         try setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
         store.lastLibraryRootPath = f.e.root.path
         try await run(store, f.hits)
         try await settle(store)
-        store.selectRTHit(wafer)
-        let question = try #require(store.pendingSaveQuestion)
-        #expect(question.choices.map(\.title) == ["ch1", "ch2"] && store.cachedRTResult == nil)
-        question.choices[1].action()
-        try await settle(store)
-        #expect(store.pendingSaveQuestion == nil && store.cachedRTResult?.standardInput?.channelID == "ch2")
+        #expect(store.pendingSaveQuestion == nil)
+        #expect(store.cachedRTResult?.standardInput?.datasetID == made["ch2"]?.identity.datasetID, "\(store.standardRun.notice ?? "")")
+        #expect(store.cachedRTResult?.standardInput?.channelID == "ch2")
         #expect(store.standardPlan?.isReady == true, "\(store.standardPlan?.blockers ?? [])")
         #expect(store.scalingResult?.segments.isEmpty == false)
+    }
+
+    @Test("An RT Dataset still holding several channels is not bound, and no channel is picked")
+    func severalChannelRTRefused() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        var old = f.rtHit
+        old.channels = ["ch1", "ch2"]
+        store.selectRTHit(old)
+        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil && store.pendingSaveQuestion == nil)
+        #expect(store.rtAnalysisMessage?.contains("holds 2 channels") == true, "\(store.rtAnalysisMessage ?? "")")
     }
 
     @Test("A Dataset that is not an RT cannot be bound as the RT; the reason is shown")

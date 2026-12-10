@@ -25,8 +25,8 @@ final class ThreeOmegaStandardRun {
     var openedFormalPlotTarget: FormalPlotReplaceTarget?
     var isSavingFormalPlot = false
     @ObservationIgnored var pendingFormalPlotSave: (fingerprint: String, operationID: String)?
-    /// RT choice restored from a stored Plot: the Dataset and channel it declared (used without asking again).
-    var restoredRTBinding: (datasetID: String, channelID: String)?
+    /// RT choice restored from a stored Plot: the Dataset it declared (used without asking again).
+    var restoredRTDatasetID: String?
 
     init() {
         // Stored formal Plots of this workflow are drawn here, so shared Plot code does not name the workflow.

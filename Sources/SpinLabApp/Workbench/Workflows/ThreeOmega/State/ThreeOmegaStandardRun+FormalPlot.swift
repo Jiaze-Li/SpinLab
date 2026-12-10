@@ -73,7 +73,7 @@ extension ThreeOmegaWorkspaceStore {
             let table = tables[input.sampleUID] ?? nil
             declared[SampleDeviceGeometry.declarationKey(sampleUID: input.sampleUID, device: device)] = SampleDeviceGeometry.declaration(table, device: device)
         }
-        if let rt = cachedRTResult?.standardInput { declared["rt.dataset"] = rt.datasetID; declared["rt.channel"] = rt.channelID }
+        if let rt = cachedRTResult?.standardInput { declared["rt.dataset"] = rt.datasetID }
         return declared
     }
 
@@ -88,9 +88,7 @@ extension ThreeOmegaWorkspaceStore {
         let tab: ThreeOmegaWorkbenchTab = manifest.science.methodID.hasSuffix("1omega_v1") ? .fieldSweep1omega : .fieldSweep3omega
         tabs.activeTab = tab
         tabs.restoreStates([tab.stableKey: manifest.display]) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
-        if let id = manifest.science.declaredInputs?["rt.dataset"], let channel = manifest.science.declaredInputs?["rt.channel"] {
-            standardRun.restoredRTBinding = (id, channel)
-        }
+        if let id = manifest.science.declaredInputs?["rt.dataset"] { standardRun.restoredRTDatasetID = id }
         selectedRTHit = nil; cachedRTResult = nil
         standardRun.openedFormalPlotTarget = target
     }

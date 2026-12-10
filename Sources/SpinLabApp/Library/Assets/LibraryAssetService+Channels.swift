@@ -4,13 +4,18 @@ import SpinLabDomain
 // MARK: - Task 11 P2a — one derivation of the channels a table Dataset offers (design-11-p2 §4.1)
 
 extension LibraryAssetService {
-    /// PPMS-style Datasets offer exactly the channels confirmed on the Source–Sample link. A confirmed
+    /// PPMS-style Datasets offer exactly the channels confirmed on the Source–Sample link (a per-channel
+    /// Dataset, whose dependency names its channel, offers only that one). A confirmed
     /// single-device Dataset offers the virtual `file` channel, derived at read time and never stored,
     /// as long as its Source has one unambiguous active owner and no conflicting channels.
     static func resolvedChannelsForDataset(
-        storedChannels: [EffectiveChannel]?, deviceScope: String?, hasExclusiveActiveOwner: Bool
+        storedChannels: [EffectiveChannel]?, datasetChannelIDs: [String], deviceScope: String?, hasExclusiveActiveOwner: Bool
     ) -> [EffectiveChannel]? {
         let storedChannels = storedChannels?.isEmpty == true ? nil : storedChannels
+        if deviceScope == MeasurementDeviceScope.channelScoped.rawValue, !datasetChannelIDs.isEmpty {
+            let own = storedChannels?.filter { datasetChannelIDs.contains($0.id) }
+            return own?.isEmpty == false ? own : nil
+        }
         guard deviceScope == MeasurementDeviceScope.singleDevice.rawValue else { return storedChannels }
         let file = [EffectiveChannel(id: measurementFileChannelID)]
         guard hasExclusiveActiveOwner, (storedChannels ?? []).isEmpty || storedChannels?.map(\.id) == [measurementFileChannelID] else {
@@ -39,7 +44,7 @@ extension LibraryAssetService {
     }
 
     /// The channels a table Dataset offers for its owning Sample, from SQLite facts only.
-    func datasetChannels(_ db: LibraryAssetDatabase, sourceID: String) throws -> [EffectiveChannel]? {
+    func datasetChannels(_ db: LibraryAssetDatabase, sourceID: String, datasetChannelIDs: [String]) throws -> [EffectiveChannel]? {
         let scope = try db.query("SELECT device_scope FROM standardization_outcome WHERE source_id = ?;", [.text(sourceID)])
             .first?.string("device_scope")
         let owner = try sourceOwnership(db, sourceID: sourceID)
@@ -48,7 +53,8 @@ extension LibraryAssetService {
             exclusive = try !isSharedAcrossSamples(db, sourceID: sourceID, sampleUID: owner.sampleUID)
         }
         return Self.resolvedChannelsForDataset(
-            storedChannels: try storedChannels(db, sourceID: sourceID), deviceScope: scope, hasExclusiveActiveOwner: exclusive
+            storedChannels: try storedChannels(db, sourceID: sourceID), datasetChannelIDs: datasetChannelIDs,
+            deviceScope: scope, hasExclusiveActiveOwner: exclusive
         )
     }
 }

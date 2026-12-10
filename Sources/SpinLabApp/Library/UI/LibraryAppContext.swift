@@ -88,7 +88,7 @@ protocol LibraryAppContext: AnyObject {
     func loadV2SourceStatuses(for sample: LibrarySample) -> [String: SourceStatusSummary]
     func loadV2MappingChoices(sourceID: String, fileName: String) -> [CorrectionProfileChoice]
     func loadV2AFMDataset(datasetID: String) -> Result<LoadedDataset<CanonicalAFMDataset>, Error>
-    func loadV2CorrectionState(sourceID: String) -> Result<DatasetCorrectionState, Error>
+    func loadV2CorrectionState(sourceID: String, datasetID: String) -> Result<DatasetCorrectionState, Error>
     func loadV2SourceContext(sourceID: String) -> (context: SourceContextRecord?, channels: [EffectiveChannel]?, scienceLocked: Bool)
     func amendV2SourceContext(sourceID: String, changes: SourceContextAmendment) -> Result<SourceAmendmentReceipt, Error>
     func previewV2Correction(_ request: DatasetCorrectionRequest, fileName: String) -> Result<DatasetCorrectionPreview, Error>

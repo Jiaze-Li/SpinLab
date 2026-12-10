@@ -218,7 +218,8 @@ extension LibraryAssetService {
                 workflowOrigin: ContextOrigin(rawValue: row.string("workflow_origin") ?? "") ?? .unknown,
                 effectiveChannels: try row.string("channels").map { try decodeJSON([EffectiveChannel].self, $0) },
                 hasContextRow: row.string("c_id") != nil, copyIssue: copyIssue,
-                measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown
+                measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
+                notice: row.string("o_state") == "standardized" ? row.string("o_detail") : nil
             )
         }
     }

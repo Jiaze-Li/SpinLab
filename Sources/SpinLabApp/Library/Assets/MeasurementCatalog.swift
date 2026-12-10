@@ -187,6 +187,17 @@ extension LibraryAssetService {
             var conditions = (try? decodeJSON([String: ContextConditionValue].self, row.string("conditions_json") ?? "{}")) ?? [:]
             // A mapped Dataset was made from stated facts only; a guess must not come back as one of its conditions.
             if row.string("mapping_hash") != nil { conditions = conditions.filter { $0.value.origin.isScientificFact } }
+            let datasetChannelIDs = Self.decodeChannelIDList(row.string("locator"))
+            let effectiveChannels = Self.resolvedChannelsForDataset(
+                storedChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
+                datasetChannelIDs: datasetChannelIDs,
+                deviceScope: row.string("device_scope"), hasExclusiveActiveOwner: row.int("shared") == 0
+            )
+            // A per-channel Dataset has the device of its own channel.
+            if row.string("device_scope") == MeasurementDeviceScope.channelScoped.rawValue, !datasetChannelIDs.isEmpty,
+               let channel = effectiveChannels?.first {
+                conditions = ChannelDataset.conditions(conditions, channel: channel)
+            }
             let entry = MeasurementCatalogEntry(
                 datasetID: datasetID, datasetFormat: row.string("dataset_format") ?? "",
                 revision: Int(row.int("revision") ?? 1), sourceID: sourceID, sampleUID: uid,
@@ -194,11 +205,8 @@ extension LibraryAssetService {
                 workflowID: row.string("workflow_id"),
                 workflowOrigin: ContextOrigin(rawValue: row.string("workflow_origin") ?? "") ?? .unknown,
                 conditions: conditions,
-                effectiveChannels: Self.resolvedChannelsForDataset(
-                    storedChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
-                    deviceScope: row.string("device_scope"), hasExclusiveActiveOwner: row.int("shared") == 0
-                ),
-                datasetChannelIDs: Self.decodeChannelIDList(row.string("locator")),
+                effectiveChannels: effectiveChannels,
+                datasetChannelIDs: datasetChannelIDs,
                 measuredAt: row.string("measured_at"),
                 measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
                 sampleDisplayName: owner.displayName, batchID: owner.batchId, substrate: owner.substrateDisplay,

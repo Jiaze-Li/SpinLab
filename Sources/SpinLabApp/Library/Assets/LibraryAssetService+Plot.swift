@@ -552,13 +552,14 @@ extension LibraryAssetService {
             ).first, let sourceID = link.string("upstream_asset_id") else {
                 throw LibraryAssetError.ownershipViolation("dataset '\(input.datasetID)' has no source relation")
             }
+            let recorded = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
             let channels: [String]
             if record.format == MeasurementTableCodec.format {
                 // Table Datasets keep every column; the usable channels are the ones confirmed for the owning
                 // Sample on the Source link (unconfirmed = none). A channel of another Sample is never valid.
-                channels = try datasetChannels(db, sourceID: sourceID)?.map(\.id) ?? []
+                channels = try datasetChannels(db, sourceID: sourceID, datasetChannelIDs: recorded)?.map(\.id) ?? []
             } else {
-                channels = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
+                channels = recorded
             }
             guard channels.contains(input.channelID) else {
                 throw LibraryAssetError.invalidPayload("dataset '\(input.datasetID)' has no channel '\(input.channelID)'")

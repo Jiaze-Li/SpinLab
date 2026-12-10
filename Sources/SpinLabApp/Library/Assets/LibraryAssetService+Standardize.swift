@@ -353,6 +353,7 @@ extension LibraryAssetService {
         let measurement: LoadedMeasurement
         let profile: MeasurementMappingProfile
         let datasets: [SlicedStandardizedDataset]
+        let notices: [String]
         do {
             if let snapshot = interrupted?.profileSnapshotJSON {
                 profile = try decodeJSON(MeasurementMappingProfile.self, snapshot)
@@ -398,6 +399,7 @@ extension LibraryAssetService {
             datasets = try MeasurementStandardizer.standardizeAll(
                 measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
             )
+            notices = MeasurementStandardizer.channelNotices(measurement: measurement, profile: profile, context: context)
         } catch let rejected as StandardizationRejected {
             return try refuse(rejected)
         }
@@ -406,7 +408,7 @@ extension LibraryAssetService {
             items: try datasets.map { try $0.item() },
             sourceID: sourceID, adapterID: adapter.adapterID, operationID: operationID,
             requestHash: Self.mappedRequestHash(sourceID: sourceID, adapterID: adapter.adapterID, binding: binding),
-            mapping: binding, rootURL: rootURL
+            mapping: binding, notice: notices.isEmpty ? nil : notices.joined(separator: "; "), rootURL: rootURL
         )
     }
 
@@ -432,7 +434,7 @@ extension LibraryAssetService {
 
     private func commitDatasets(
         _ db: LibraryAssetDatabase, items: [StandardizedDatasetItem], sourceID: String, adapterID: String,
-        operationID: String, requestHash: String, mapping: MappingBinding?, rootURL: URL
+        operationID: String, requestHash: String, mapping: MappingBinding?, notice: String? = nil, rootURL: URL
     ) throws -> StandardizationResult {
         for item in items { try validateFileNames(item.content.files) }
 
@@ -492,7 +494,7 @@ extension LibraryAssetService {
                 )
             }
             try upsertOutcome(
-                db, sourceID: sourceID, adapterID: adapterID, state: "standardized", code: nil, detail: nil,
+                db, sourceID: sourceID, adapterID: adapterID, state: "standardized", code: nil, detail: notice,
                 mapping: mapping, now: now
             )
             try discardSupersededFollowups(db, sourceID: sourceID, currentOperationID: operationID)

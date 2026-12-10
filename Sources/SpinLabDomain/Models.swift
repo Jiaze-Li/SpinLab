@@ -234,17 +234,21 @@ extension SpinLabDomain {
         package var sampleID: String?
         package var tags: [String] = []
         package var testInfoTags: [String] = []
+        /// The device this channel's own part of the file name states.
+        package var device: String?
 
         package init(
             channel: String,
             sampleID: String? = nil,
             tags: [String] = [],
-            testInfoTags: [String] = []
+            testInfoTags: [String] = [],
+            device: String? = nil
         ) {
             self.channel = channel
             self.sampleID = sampleID
             self.tags = tags
             self.testInfoTags = testInfoTags
+            self.device = device
         }
     }
 

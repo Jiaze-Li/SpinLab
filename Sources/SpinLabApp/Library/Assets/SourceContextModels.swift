@@ -29,10 +29,29 @@ struct ContextConditionValue: Codable, Equatable, Sendable {
 struct EffectiveChannel: Codable, Equatable, Hashable, Sendable {
     var id: String
     var role: String?
+    /// The device this channel measured, when it differs per channel (specs/03 K7); `nil` = not stated here.
+    var device: String?
 
-    init(id: String, role: String? = nil) {
+    init(id: String, role: String? = nil, device: String? = nil) {
         self.id = id
         self.role = role
+        self.device = device
+    }
+
+    /// `known` with the devices it still lacks taken from `proposed`; `nil` when `proposed` changes anything
+    /// already confirmed (the channels themselves, or a stated device).
+    static func filling(_ known: [EffectiveChannel], with proposed: [EffectiveChannel]) -> [EffectiveChannel]? {
+        guard Set(known.map(\.id)) == Set(proposed.map(\.id)) else { return nil }
+        var result = known
+        for index in result.indices {
+            guard let new = proposed.first(where: { $0.id == result[index].id }), new.role == result[index].role else { return nil }
+            if let device = result[index].device {
+                guard new.device == nil || new.device == device else { return nil }
+            } else {
+                result[index].device = new.device
+            }
+        }
+        return result
     }
 }
 
@@ -255,6 +274,8 @@ struct SourceStatusSummary: Equatable, Sendable {
     var copyIssue: String? = nil
     /// `fallback` = the time is only a guess from the file's modification time and may be corrected.
     var measuredAtOrigin: ContextOrigin = .unknown
+    /// Something to check in a file that was standardized (for example a channel without data).
+    var notice: String? = nil
 }
 
 /// Plain-language reason and next step for a stored file that produced no Dataset.
@@ -274,6 +295,7 @@ enum StandardizationRefusalText {
         case "mapping_changed": return "the mapping rules changed"
         case "channel_unconfirmed": return "the Sample's channel is not confirmed"
         case "channel_conflict": return "channel assignment conflicts"
+        case "channel_device_unknown": return "the device of a channel is not known"
         case "missing_required_signal": return "a required signal has no data"
         case "missing_required_context": return "required information is missing"
         case "undeclared_columns": return "the file has columns the mapping does not know"
@@ -301,6 +323,7 @@ enum StandardizationRefusalText {
         case "mapping_missing", "mapping_incompatible":
             return "Check the file's confirmed workflow (Fill in missing info) or update measurement_mappings.json in the Rules Book, then choose Standardize again. Files of an unsupported kind stay stored only."
         case "mapping_conflict": return "Choose which mapping to use."
+        case "channel_device_unknown": return "Use Fill in missing info to say which device each channel measured, then choose Standardize again."
         case "mapping_changed": return "Choose Standardize again."
         case "not_a_field_sweep", "slice_not_contiguous", "slice_column_missing", "harmonic_inconsistent", "mapping_required":
             return "The file stays stored only. Split or repair the original measurement if it should be analysed."

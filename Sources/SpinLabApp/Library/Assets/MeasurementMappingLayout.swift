@@ -89,6 +89,7 @@ struct MeasurementLayoutProfile: Codable, Equatable, Sendable {
     var knownAuxiliaryRawLabels: [String]?
     var knownAuxiliaryTemplates: [String]?
     var conditionAmplitudeBasis: [String: AmplitudeBasis]?
+    var datasetPerChannel: Bool?
 }
 
 /// One entry of the Mapping Book as written: complete, or against a layout.
@@ -210,7 +211,7 @@ enum MeasurementLayoutExpander {
             consistencyChecks: profile.consistencyChecks, undeclaredColumnPolicy: profile.undeclaredColumnPolicy,
             knownAuxiliaryRawLabels: try joined(layout.knownAuxiliaryRawLabels, profile.knownAuxiliaryRawLabels, "knownAuxiliaryRawLabels"),
             knownAuxiliaryTemplates: try joined(layout.knownAuxiliaryTemplates, profile.knownAuxiliaryTemplates, "knownAuxiliaryTemplates"),
-            conditionAmplitudeBasis: profile.conditionAmplitudeBasis
+            conditionAmplitudeBasis: profile.conditionAmplitudeBasis, datasetPerChannel: profile.datasetPerChannel
         )
     }
 }

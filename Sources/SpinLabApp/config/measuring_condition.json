@@ -17,6 +17,13 @@
             "value" : "wafer"
           },
           "value" : "wafer"
+        },
+        {
+          "match" : {
+            "type" : "starts-with",
+            "value" : "device"
+          },
+          "value" : "$MATCH"
         }
       ],
       "standardization" : {

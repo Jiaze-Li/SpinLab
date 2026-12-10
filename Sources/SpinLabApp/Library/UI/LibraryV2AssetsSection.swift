@@ -15,7 +15,7 @@ struct LibraryV2AssetsSection: View {
     @State private var showsAutoPlotPreset = false
     @State private var sourceStatuses: [String: SourceStatusSummary] = [:]
     @State private var amendingSource: AssetRecord?
-    @State private var correctingSource: AssetRecord?
+    @State private var correctingDataset: DatasetCorrectionTarget?
     @State private var correctionStates: [String: DatasetCorrectionState] = [:]
     /// Applicable mappings of files refused because more than one applies.
     @State private var mappingChoices: [String: [CorrectionProfileChoice]] = [:]
@@ -71,8 +71,8 @@ struct LibraryV2AssetsSection: View {
         .sheet(item: $amendingSource) { source in
             SourceContextAmendSheet(source: source) { reloadToken += 1 }
         }
-        .sheet(item: $correctingSource) { source in
-            DatasetCorrectionSheet(source: source) { reloadToken += 1 }
+        .sheet(item: $correctingDataset) { target in
+            DatasetCorrectionSheet(source: target.source, datasetID: target.datasetID) { reloadToken += 1 }
         }
         .sheet(isPresented: $showsAutoPlotPreset) {
             AFMAutoPlotPresetSheet(isPresented: $showsAutoPlotPreset)
@@ -329,7 +329,8 @@ struct LibraryV2AssetsSection: View {
             let next = StandardizationRefusalText.nextStep(code).map { "\nNext: \($0)" } ?? ""
             return "Original file stored · not standardized, no dataset was made (\(StandardizationRefusalText.reason(code))): \(detail)\(next)"
         case .standardized:
-            return status.datasetCount == 0 ? "Original file stored · standardized dataset missing" : "Original file stored · standardized"
+            if status.datasetCount == 0 { return "Original file stored · standardized dataset missing" }
+            return "Original file stored · standardized" + (status.notice.map { "\nCheck: \($0)" } ?? "")
         }
     }
 
@@ -342,6 +343,8 @@ struct LibraryV2AssetsSection: View {
     /// Whether something can still be filled in: with a dataset only the measurement time can.
     private func needsContext(_ status: SourceStatusSummary, source: AssetRecord) -> Bool {
         status.measuredAtOrigin == .fallback
+            || (status.datasetCount == 0 && (status.effectiveChannels?.count ?? 0) > 1
+                && status.effectiveChannels?.contains { $0.device == nil } == true)
             || (needsScienceContext(status, source: source) && (status.datasetCount == 0 || status.measuredAtOrigin == .unknown))
     }
 
@@ -383,14 +386,14 @@ struct LibraryV2AssetsSection: View {
                 Text("Format: \(dataset.format)")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                if dataset.format == MeasurementTableCodec.format { correctionRow(for: source) }
+                if dataset.format == MeasurementTableCodec.format { correctionRow(for: source, datasetID: dataset.id) }
             }
         }
     }
 
-    private func correctionRow(for source: AssetRecord) -> some View {
+    private func correctionRow(for source: AssetRecord, datasetID: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-            if let state = correctionStates[source.id] {
+            if let state = correctionStates[datasetID] {
                 Text(mappingText(state.current))
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -398,7 +401,7 @@ struct LibraryV2AssetsSection: View {
             }
             Spacer()
             if appState.library.canMutateLibraryDetailSelection {
-                Button("Correct scientific info…") { correctingSource = source }
+                Button("Correct scientific info…") { correctingDataset = DatasetCorrectionTarget(source: source, datasetID: datasetID) }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("library.correctDataset")
             }
@@ -408,7 +411,8 @@ struct LibraryV2AssetsSection: View {
     private func mappingText(_ facts: CorrectionFacts) -> String {
         let mapping = facts.profileID.map { "Mapping: \($0)" } ?? "Mapping: not mapped"
         let channels = facts.effectiveChannels.map { " · channels \($0.map(\.id).joined(separator: ", "))" } ?? ""
-        return mapping + " · workflow \(facts.workflowID ?? "not confirmed")" + channels
+        let device = facts.conditions[ConditionFieldCatalog.deviceID].map { " · device \($0.value)" } ?? ""
+        return mapping + " · workflow \(facts.workflowID ?? "not confirmed")" + channels + device
     }
 
     @ViewBuilder
@@ -634,12 +638,21 @@ struct LibraryV2AssetsSection: View {
             }
             loadedAFMByDatasetID = datasets
             var states: [String: DatasetCorrectionState] = [:]
-            for group in groups where group.datasets.contains(where: { $0.format == MeasurementTableCodec.format }) {
-                if case let .success(state) = appState.loadV2CorrectionState(sourceID: group.source.id) {
-                    states[group.source.id] = state
+            for group in groups {
+                for dataset in group.datasets where dataset.format == MeasurementTableCodec.format {
+                    if case let .success(state) = appState.loadV2CorrectionState(sourceID: group.source.id, datasetID: dataset.id) {
+                        states[dataset.id] = state
+                    }
                 }
             }
             correctionStates = states
         }
     }
+}
+
+/// Which Dataset of which Source the correction sheet was opened for.
+private struct DatasetCorrectionTarget: Identifiable {
+    let source: AssetRecord
+    let datasetID: String
+    var id: String { datasetID }
 }
