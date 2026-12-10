@@ -106,7 +106,7 @@ struct FilenameRuleParser {
             )
         }
         let declaredInputs = ruleSet.declaredInputs(forWorkflowID: measurement)
-        let deviceInputs = declaredInputs.filter { $0.id == BuiltInConditionID.device }
+        let deviceInputs = ruleSet.workflowDeclaredInputs.values.joined().filter { $0.id == BuiltInConditionID.device }
         let channelHints = channelHints(from: fileTokens, deviceInputs: deviceInputs)
         let fileSampleResolution = resolveFileSampleKey(
             fileSampleIDs: fileSampleIDs,
