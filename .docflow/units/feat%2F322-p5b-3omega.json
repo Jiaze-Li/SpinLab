@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T07:10:41.562Z",
+  "updatedAt": "2026-12-10T07:24:44.543Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
     "title": "feat/322-p5b-3omega",
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Write 3ω α/β to a Sample Result as physical values in their unit, without the plot multiplier",
     "next": "",
     "history": [
@@ -202,13 +202,15 @@
     ],
     "pr": {
       "number": 390,
-      "state": "open",
+      "state": "closed",
       "title": "3ω Workbench reads standard Datasets: one device per analysis, Plot reopen, Result write (P5b)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/390",
-      "merged": false,
-      "updatedAt": "2026-12-10T07:10:24Z"
+      "merged": true,
+      "mergedAt": "2026-12-10T07:24:34Z",
+      "closedAt": "2026-12-10T07:24:34Z",
+      "updatedAt": "2026-12-10T07:24:34Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-10T07:24:34Z",
+    "outcome": "Merged"
   }
 }
