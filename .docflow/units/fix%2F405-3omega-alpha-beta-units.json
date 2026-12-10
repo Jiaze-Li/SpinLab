@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T09:03:28.083Z",
+  "updatedAt": "2026-12-10T10:54:46.625Z",
   "task": {
     "id": "fix/405-3omega-alpha-beta-units",
     "branch": "fix/405-3omega-alpha-beta-units",
     "title": "fix/405-3omega-alpha-beta-units",
     "task": "Development branch: fix/405-3omega-alpha-beta-units",
     "started": "2026-12-10T16:11:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Import the logger module in the on-open Library tasks",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 408,
-      "state": "open",
+      "state": "closed",
       "title": "Save and show 3ω α/β as physical values; convert old V1 records once",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/408",
-      "merged": false,
-      "updatedAt": "2026-12-10T09:03:15Z"
+      "merged": true,
+      "mergedAt": "2026-12-10T10:54:37Z",
+      "closedAt": "2026-12-10T10:54:37Z",
+      "updatedAt": "2026-12-10T10:54:37Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-10T10:54:37Z",
+    "outcome": "Merged"
   }
 }
