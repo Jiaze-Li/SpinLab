@@ -2,8 +2,8 @@ import Foundation
 
 /// Reconciles a computed metric's unit with the unit of the Result Definition the user picked
 /// (Task 12), using the `UnitBook`. Units of the same dimension convert; different dimensions are
-/// refused; a unit the book cannot read is the user's call: the number is written unchanged only
-/// after they confirm.
+/// refused; a Definition unit the book cannot read is the user's call: the number is written
+/// unchanged only after they confirm.
 package enum ResultUnitConversion {
     package enum Outcome: Equatable {
         /// Same unit: the value is written as is.
@@ -38,9 +38,12 @@ package enum ResultUnitConversion {
         guard !target.isEmpty else {
             return .unverified(value: value, warning: "This Result Definition has no unit. The number will be written unchanged; it is in \(source).")
         }
-        guard let from = UnitBook.parse(source), let to = UnitBook.parse(target) else {
-            let unreadable = UnitBook.parse(target) == nil ? target : source
-            return .unverified(value: value, warning: "SpinLab cannot read the unit \(unreadable), so it cannot convert. The number, which is in \(source), will be written unchanged as \(target).")
+        // The computed unit is the app's own; if the book cannot read it, that is a defect, not the user's call.
+        guard let from = UnitBook.parse(source) else {
+            return .rejected(reason: "The computed unit \(source) is not supported for assignment.")
+        }
+        guard let to = UnitBook.parse(target) else {
+            return .unverified(value: value, warning: "SpinLab cannot read the unit \(target), so it cannot convert. The number, which is in \(source), will be written unchanged as \(target).")
         }
         guard let result = UnitBook.convert(value, from: from, to: to) else {
             return .rejected(reason: "The Definition unit \(target) measures a different quantity than \(source).")

@@ -75,8 +75,11 @@ struct V627UnitBookTests {
         let stored = MagneticFieldUnit.allCases.map(\.symbol) + TemperatureUnit.allCases.map(\.symbol)
             + CurrentUnit.allCases.map(\.symbol) + ResistanceUnit.allCases.map(\.symbol)
             + VoltageUnit.allCases.map(\.symbol) + AngleUnit.allCases.map(\.symbol) + FrequencyUnit.allCases.map(\.symbol)
-        let workbench = [ThreeOmegaResultMetric.alpha.unit, ThreeOmegaResultMetric.beta.unit]
-            + AHEResultMetric.allCases.map(\.canonicalUnit)
+        let metrics = [ThreeOmegaResultMetric.alpha, .beta]
+        for metric in metrics {
+            #expect(UnitBook.parse(metric.fitUnit)?.dimension == UnitBook.parse(metric.unit)?.dimension, "\(metric.fitUnit)")
+        }
+        let workbench = metrics.map(\.unit) + AHEResultMetric.allCases.map(\.canonicalUnit)
         for symbol in stored + workbench {
             #expect(UnitBook.parse(symbol) != nil, "\(symbol)")
         }
@@ -85,19 +88,55 @@ struct V627UnitBookTests {
         }
     }
 
-    @Test("Mapping Book and file spellings resolve to the stored unit")
+    @Test("every spelling accepted before the unit book still means the same stored unit")
     func fileSpellings() {
-        let spellings: [(String, PhysicalQuantityUnitTag)] = [
-            ("Ohm", .resistance(.ohm)), ("Ohms", .resistance(.ohm)), ("Ω", .resistance(.ohm)),
-            ("kOhm", .resistance(.kiloohm)), ("mOhms", .resistance(.milliohm)), ("µA", .current(.microampere)),
-            ("deg", .angle(.degree)), ("rad", .angle(.radian)), ("Hz", .frequency(.hertz)),
-            ("kHz", .frequency(.kilohertz)), ("C", .temperature(.celsius))
+        let spellings: [(PhysicalQuantityUnitTag, [String])] = [
+            (.resistance(.ohm), ["ohm", "ohms", "Ohm", "Ohms", "Ω"]),
+            (.resistance(.kiloohm), ["kohm", "kOhm", "kOhms"]),
+            (.resistance(.milliohm), ["mohm", "mOhm", "mOhms"]),
+            (.voltage(.volt), ["V"]), (.voltage(.millivolt), ["mV"]),
+            (.voltage(.microvolt), ["uV"]), (.voltage(.nanovolt), ["nV"]),
+            (.current(.ampere), ["A"]), (.current(.milliampere), ["mA"]), (.current(.microampere), ["uA", "µA"]),
+            (.angle(.degree), ["degree", "deg"]), (.angle(.radian), ["radian", "rad"]),
+            (.frequency(.hertz), ["hertz", "Hz"]), (.frequency(.kilohertz), ["kilohertz", "kHz"]),
+            (.temperature(.kelvin), ["K"]), (.temperature(.celsius), ["C"]),
+            (.magneticField(.tesla), ["T"]), (.magneticField(.millitesla), ["mT"]), (.magneticField(.oersted), ["Oe"])
         ]
-        for (text, tag) in spellings {
-            #expect(PhysicalQuantityUnitTag.typedUnit(text) == tag, "\(text)")
+        for (tag, texts) in spellings {
+            for text in texts {
+                #expect(PhysicalQuantityUnitTag.typedUnit(text) == tag, "\(text)")
+                #expect(MeasurementUnitCatalog.isCompatible(declared: .raw(text), mapped: tag), "\(text)")
+            }
         }
+        #expect(!MeasurementUnitCatalog.isCompatible(declared: .raw("mOhm"), mapped: .resistance(.ohm)))
         #expect(PhysicalQuantityUnitTag.typedUnit("MOhm") == nil)
         #expect(PhysicalQuantityUnitTag.typedUnit("boolean") == nil)
+    }
+
+    @Test("stored units keep the symbol a Mapping Book has always shown")
+    func storedSymbols() {
+        let symbols = MagneticFieldUnit.allCases.map(\.symbol) + TemperatureUnit.allCases.map(\.symbol)
+            + CurrentUnit.allCases.map(\.symbol) + ResistanceUnit.allCases.map(\.symbol)
+            + VoltageUnit.allCases.map(\.symbol) + AngleUnit.allCases.map(\.symbol) + FrequencyUnit.allCases.map(\.symbol)
+        #expect(Set(symbols) == ["Oe", "T", "mT", "K", "C", "A", "mA", "uA", "ohm", "kohm", "mohm",
+                                 "V", "mV", "uV", "nV", "degree", "radian", "hertz", "kilohertz"])
+    }
+
+    @Test("a computed unit the book cannot read is refused, not offered for confirmation")
+    func unreadableComputedUnit() {
+        #expect(ResultUnitConversion.convert(1, from: "gauss", to: "T").writableValue == nil)
+    }
+
+    @Test("a hand-written transform still applies where the book cannot relate the two units")
+    func transformForUnrelatedUnits() {
+        // Gram and tesla measure different things: the user's own `g` (gauss) rule keeps working.
+        var warnings: [String] = []
+        let value = ConditionValueStandardization.apply(
+            matched: "5000g", ruleUnit: "g", transform: "*0.0001",
+            standardization: .init(standardUnit: "T", precision: nil),
+            ruleID: "field", ruleIndex: 0, warnings: &warnings)
+        #expect(value == "0.5T")
+        #expect(warnings.isEmpty)
     }
 
     @Test("a condition rule converts through the book, whatever its old hand-written transform says")
