@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T13:57:20.761Z",
+  "updatedAt": "2026-12-10T14:07:17.718Z",
   "task": {
     "id": "feat/404-global-unit-book",
     "branch": "feat/404-global-unit-book",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/404-global-unit-book",
     "started": "2026-12-10T21:22:23+08:00",
     "status": "In progress",
-    "current": "Refuse a computed unit the book cannot read and pin earlier unit spellings",
+    "current": "Compare declared and mapped units directly and never crash on a unit symbol",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-10T21:54:02+08:00",
         "text": "Show prefix powers as superscripts in Rules → Units"
+      },
+      {
+        "at": "2026-12-10T22:03:42+08:00",
+        "text": "Refuse a computed unit the book cannot read and pin earlier unit spellings"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/404-global-unit-book",
         "timestamp": "2026-12-10T21:54:02+08:00",
         "message": "Refuse a computed unit the book cannot read and pin earlier unit spellings"
+      },
+      {
+        "sha": "06acf5c338ab6846c9889965ac5f2dc765f39b00",
+        "branch": "feat/404-global-unit-book",
+        "timestamp": "2026-12-10T22:03:42+08:00",
+        "message": "Compare declared and mapped units directly and never crash on a unit symbol"
       }
     ],
     "pr": {
