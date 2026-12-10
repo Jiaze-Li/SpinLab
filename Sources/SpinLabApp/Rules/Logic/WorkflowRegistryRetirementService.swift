@@ -69,13 +69,11 @@ struct WorkflowRegistryRetirementService {
 
         var skippedRegistryOnlyIDs: [String] = []
         for entry in registryEntries {
-            let entryConditionFieldIDs = entry.conditionFields.map(\.definitionID)
             if let idx = draft.workflows.firstIndex(where: {
                 $0.id.caseInsensitiveCompare(entry.id) == .orderedSame
             }) {
-                // Same ID: update displayName + conditionFieldIDs, preserve matchRules
+                // Same ID: update displayName, preserve matchRules
                 draft.workflows[idx].displayName = entry.displayName
-                draft.workflows[idx].conditionFieldIDs = entryConditionFieldIDs
             } else {
                 // Registry-only ID with no routing rules in workflow.json: skip.
                 // Appending with empty matchRules would create an entry that fails

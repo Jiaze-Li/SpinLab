@@ -279,7 +279,6 @@ struct RuleLoader {
             (paths.filenameTokenizationURL, "filename_tokenization.json"),
             (paths.sampleIdentificationURL, "sample_identification.json"),
             (paths.workflowURL, "workflow.json"),
-            (paths.measuringConditionURL, "measuring_condition.json"),
         ]
         for (url, name) in requiredFiles where !FileManager.default.fileExists(atPath: url.path) {
             throw NSError(domain: "RuleLoader", code: 2, userInfo: [NSLocalizedDescriptionKey: "\(label) \(name) missing at \(url.path)"])
@@ -289,7 +288,6 @@ struct RuleLoader {
         let tokenizationFile = try loadAndDecode(FilenameTokenizationFile.self, from: paths.filenameTokenizationURL, label: label)
         let sampleIdentFile = try loadAndDecode(SampleIdentificationFile.self, from: paths.sampleIdentificationURL, label: label)
         let workflowFile = try loadAndDecode(WorkflowFile.self, from: paths.workflowURL, label: label)
-        let conditionFile = try loadAndDecode(MeasuringConditionFile.self, from: paths.measuringConditionURL, label: label)
 
         var ruleSet = FilenameRuleSet(
             version: sampleIdentFile.version,
@@ -299,8 +297,6 @@ struct RuleLoader {
             measurementNameRules: workflowFile.measurementNameRules,
             measurementTagRules: workflowFile.measurementTagRules,
             channel: tokenizationFile.channel,
-            conditions: conditionFile.conditions ?? FilenameRuleSet.ConditionRules(),
-            conditionDefinitions: conditionFile.conditionDefinitions,
             registry: nil,
             importRules: importFiltersFile.importRules,
             substrateConfig: sampleIdentFile.substrateConfig,
@@ -336,19 +332,7 @@ struct RuleLoader {
         ruleSet: inout FilenameRuleSet,
         sourceLabel: String
     ) -> [String] {
-        var warnings: [String] = []
-        warnings.append(contentsOf: Self.normalizeConditionDefinitionBindings(ruleSet: &ruleSet, sourceLabel: sourceLabel))
-        return warnings
-    }
-
-    static func normalizeConditionDefinitionBindings(
-        ruleSet: inout FilenameRuleSet,
-        sourceLabel: String
-    ) -> [String] {
-        RuleCanonicalizer.normalizeConditionDefinitionBindings(
-            ruleSet: &ruleSet,
-            sourceLabel: sourceLabel
-        )
+        return []
     }
 
     // MARK: - Hash
@@ -576,12 +560,6 @@ private struct WorkflowFile: Decodable {
         let usesSharedInputs: [String]?
         let inputs: [WorkflowDeclaredInput]?
     }
-}
-
-private struct MeasuringConditionFile: Decodable {
-    let version: Int
-    let conditions: FilenameRuleSet.ConditionRules?
-    let conditionDefinitions: [FilenameRuleSet.ConditionDefinition]
 }
 
 struct LibraryImportRulesFile: Decodable {

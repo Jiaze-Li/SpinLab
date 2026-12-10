@@ -35,8 +35,6 @@ struct Task5BIntegrationTests {
             ],
             measurementTagRules: [],
             channel: FilenameRuleSet.fallback().channel,
-            conditions: FilenameRuleSet.fallback().conditions,
-            conditionDefinitions: [],
             registry: nil,
             importRules: FilenameRuleSet.fallback().importRules,
             substrateConfig: nil

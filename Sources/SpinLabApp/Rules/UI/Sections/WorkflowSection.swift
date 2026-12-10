@@ -155,7 +155,6 @@ struct WorkflowSection: View {
                 id: trimmed,
                 displayName: "",
                 matchRules: [],
-                conditionFieldIDs: [],
                 usesSharedInputs: ["device"],
                 inputs: []
             )
@@ -217,7 +216,6 @@ struct WorkflowSection: View {
 
                 workflowMatchRulesEditor(d: d, idx: idx)
                 declaredInputsSummary(d: d, idx: idx)
-                conditionFieldIDsEditor(d: d, idx: idx)
             }
         }
     }
@@ -309,53 +307,6 @@ struct WorkflowSection: View {
             return "instrument label \(matchers)_…\(srcUnit)\(dstUnit)"
         case .fileContent:
             return "file content"
-        }
-    }
-
-    @ViewBuilder
-    private func conditionFieldIDsEditor(d: WorkflowFileDraft, idx: Int) -> some View {
-        let entry = d.workflows[idx]
-
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            Text("Condition Field IDs")
-                .font(AppFontScale.groupHeader)
-
-            if store.availableConditionFieldIDs.isEmpty {
-                Text("No available condition field IDs")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else {
-                LazyVGrid(
-                    columns: [
-                        GridItem(.adaptive(minimum: 200), spacing: AppSpacing.sm, alignment: .leading)
-                    ],
-                    alignment: .leading,
-                    spacing: AppSpacing.xxs
-                ) {
-                    ForEach(store.availableConditionFieldIDs, id: \.self) { conditionID in
-                        Toggle(
-                            conditionID,
-                            isOn: Binding(
-                                get: { entry.conditionFieldIDs.contains(conditionID) },
-                                set: { isOn in
-                                    var updated = d
-                                    var ids = updated.workflows[idx].conditionFieldIDs
-                                    if isOn {
-                                        if !ids.contains(conditionID) {
-                                            ids.append(conditionID)
-                                        }
-                                    } else {
-                                        ids.removeAll { $0 == conditionID }
-                                    }
-                                    updated.workflows[idx].conditionFieldIDs = ids
-                                    apply(updated)
-                                }
-                            )
-                        )
-                        .toggleStyle(.checkbox)
-                    }
-                }
-            }
         }
     }
 

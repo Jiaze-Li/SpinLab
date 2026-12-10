@@ -17,9 +17,10 @@ struct LibraryOpenTasks {
         case .v1:
             do {
                 try AlphaBetaUnitConversion(rootURL: rootURL).runIfNeeded()
+                try SidecarConditionConversion(rootURL: rootURL).runIfNeeded()
             } catch {
-                log("Failed to convert saved 3ω α/β to physical units", rootURL: rootURL, error: error)
-                return "Saved 3ω α/β could not all be converted to physical units: \(error.localizedDescription)"
+                log("Failed to run V1 one-time Library conversions", rootURL: rootURL, error: error)
+                return "Library one-time conversion could not all complete: \(error.localizedDescription)"
             }
         case .uninitialized, .invalid:
             break

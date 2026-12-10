@@ -102,7 +102,7 @@
     "numeric-spacing": 14
   },
   "Rules/UI/Components/MatchRulesEditor.swift": {
-    "small-text": 3
+    "small-text": 2
   },
   "Rules/UI/Components/RuleExpandableRow.swift": {
     "small-text": 1

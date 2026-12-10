@@ -15,12 +15,6 @@ package enum RuleRef {
         "rule:sampleId.patterns#\(index)"
     }
 
-    // MARK: - condition namespace
-
-    package static func conditionRule(id: String, ruleIndex: Int) -> String {
-        "rule:condition.\(id).rules#\(ruleIndex)"
-    }
-
     // MARK: - substrate namespace
 
     package static func substrateMaterial(index: Int) -> String {

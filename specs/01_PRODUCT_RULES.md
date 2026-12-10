@@ -34,6 +34,13 @@ One unit book for the whole app (implemented: `Sources/SpinLabDomain/PhysicalQua
 - A unit the book cannot read is not refused: SpinLab warns, the user confirms, and the number is written unchanged.
 - Prefix case matters (m is not M, k is not K), with one filename convention: a number followed by a bare `k` is kelvin.
 
+## Rules Book & Measurement Conditions
+
+The Rules Book consists of four required sections (`Import Filters`, `Filename Tokenization`, `Sample`, `Workflow`), the read-only `Units` section, and the optional `Registry Import` section (`measuring_condition.json` and the separate Condition rule engine are removed).
+
+- Each workflow in `Workflow` declares the inputs it consumes and their single source (`fileContent`, `instrumentLabel`, `filenameToken`, or `filenameWord`), plus shared `device` (`N deg` or `wafer`).
+- Quantities recorded in the file content are read from the file; filenames fill only declared gaps using `Workflow` declarations and `UnitBook`, storing exact unrounded values.
+
 ## Safety contract
 - No silent fallback when sample route is unresolved or conflicting. A *conflict* means two different batches at the same level (the file name, or one folder); different values at different levels are not a conflict: they are decided by the value priority above and shown as a warning.
 - Unresolved/conflicting items must enter review-required state.

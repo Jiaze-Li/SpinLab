@@ -19,11 +19,17 @@ final class WorkflowDefinitionStore {
                 let usesShared = entry.usesSharedInputs ?? ["device"]
                 let sharedForWorkflow = sharedInputs.filter { usesShared.contains($0.id) }
                 let perWorkflow = entry.inputs ?? []
+                let declaredInputs = sharedForWorkflow + perWorkflow
+                var seenIDs: Set<String> = []
+                let conditionFields = declaredInputs.compactMap { input -> WorkflowConditionField? in
+                    guard seenIDs.insert(input.id).inserted else { return nil }
+                    return WorkflowConditionField(definitionID: input.id)
+                }
                 return WorkflowDefinition(
                     id: entry.id,
                     displayName: entry.displayName,
-                    conditionFields: entry.conditionFieldIDs.map { WorkflowConditionField(definitionID: $0) },
-                    declaredInputs: sharedForWorkflow + perWorkflow
+                    conditionFields: conditionFields,
+                    declaredInputs: declaredInputs
                 )
             }
         } catch {

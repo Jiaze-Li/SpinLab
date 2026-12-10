@@ -17,7 +17,6 @@ fi
 FILES=(
   filename_tokenization.json
   import_filters.json
-  measuring_condition.json
   sample_identification.json
   workflow.json
 )

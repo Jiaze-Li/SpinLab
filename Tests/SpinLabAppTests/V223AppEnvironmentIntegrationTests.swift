@@ -180,7 +180,7 @@ struct V223AppEnvironmentIntegrationTests {
 
         let workflowDefURL = root.appendingPathComponent("workflow_def.json")
         try """
-        {"version":3,"workflows":[{"id":"ahe","displayName":"AHE","matchRules":[{"type":"equals","value":"AHE"}],"conditionFieldIDs":[]}],"measurementTagRules":[]}
+        {"version":3,"workflows":[{"id":"ahe","displayName":"AHE","matchRules":[{"type":"equals","value":"AHE"}]}],"measurementTagRules":[]}
         """.data(using: .utf8)!.write(to: workflowDefURL)
 
         let persistence = LocalPersistenceStub(

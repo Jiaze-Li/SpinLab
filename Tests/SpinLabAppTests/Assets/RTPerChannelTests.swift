@@ -209,8 +209,8 @@ struct RTPerChannelTests {
         target.setChannelDevice("90deg", for: "ch1")
         #expect(target.channelDevice("ch1", hints: hints) == "")
         func device(_ name: String) -> String? { parser.parse(from: URL(fileURLWithPath: "/tmp/SL134/" + name)).conditionValues["device"] }
-        #expect(device("Rxx_device2_3mA.lvm") == "device2")
-        // Only a number followed by deg, or "device" followed by a number: a word containing either is not a device.
-        #expect(device("Rxx_degassed_devices_oxidedeg_3mA.lvm") == nil)
+        #expect(device("RT_30deg_3mA.lvm") == "30deg")
+        // Only a number followed by deg, or "wafer": a word containing deg is not a device.
+        #expect(device("RT_degassed_devices_oxidedeg_3mA.lvm") == nil)
     }
 }

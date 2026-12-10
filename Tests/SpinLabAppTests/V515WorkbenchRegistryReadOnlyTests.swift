@@ -16,13 +16,14 @@ struct V515WorkbenchRegistryReadOnlyTests {
         return dir.appendingPathComponent("workflow.json")
     }
 
-    private func writeWorkflowJSON(to url: URL, entries: [(id: String, displayName: String, conditionFieldIDs: [String])]) throws {
+    private func writeWorkflowJSON(to url: URL, entries: [(id: String, displayName: String, inputs: [[String: Any]])]) throws {
         let workflows = entries.map { entry -> [String: Any] in
             [
                 "id": entry.id,
                 "displayName": entry.displayName,
                 "matchRules": [] as [[String: Any]],
-                "conditionFieldIDs": entry.conditionFieldIDs
+                "usesSharedInputs": [] as [String],
+                "inputs": entry.inputs
             ]
         }
         let json: [String: Any] = ["version": 1, "workflows": workflows, "measurementTagRules": []]
@@ -44,8 +45,13 @@ struct V515WorkbenchRegistryReadOnlyTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         try writeWorkflowJSON(to: url, entries: [
-            (id: "XY", displayName: "XY Rotation", conditionFieldIDs: ["temperature", "field"]),
-            (id: "RT", displayName: "RT", conditionFieldIDs: ["current"])
+            (id: "XY", displayName: "XY Rotation", inputs: [
+                ["id": "temperature", "displayName": "Temperature", "source": "instrumentLabel", "valueKind": "quantity", "matchers": ["T"]],
+                ["id": "field", "displayName": "Field", "source": "instrumentLabel", "valueKind": "quantity", "matchers": ["H"]]
+            ]),
+            (id: "RT", displayName: "RT", inputs: [
+                ["id": "current", "displayName": "Current", "source": "fileContent", "valueKind": "quantity", "matchers": []]
+            ])
         ])
 
         let store = makeStore(workflowFileURL: url)
@@ -63,7 +69,7 @@ struct V515WorkbenchRegistryReadOnlyTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         try writeWorkflowJSON(to: url, entries: [
-            (id: "XY", displayName: "XY Rotation", conditionFieldIDs: [])
+            (id: "XY", displayName: "XY Rotation", inputs: [])
         ])
 
         let store = makeStore(workflowFileURL: url)
@@ -97,7 +103,6 @@ struct V515WorkbenchRegistryReadOnlyTests {
             {
               "id": "MR",
               "displayName": "MR",
-              "conditionFieldIDs": ["temperature"],
               "matchRules": [{"type": "equals", "matchValues": ["MR"]}]
             }
           ],

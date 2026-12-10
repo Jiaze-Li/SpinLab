@@ -20,30 +20,9 @@ struct V515RulesBootstrapperMigrationTests {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    private func seedV1MeasuringCondition(at url: URL, kind: String = "unit_suffix") throws {
-        let json = """
-        {"version":1,"batch":{"preferSampleId":true,"fallbackPatterns":[]},"conditions":{"extraConditions":{"temperature":"^-?\\\\d+(?:\\\\.\\\\d+)?(?:K)$"},"tokenMapRules":{},"displayLabels":{}},"conditionDefinitions":[{"id":"temperature","label":"Temperature","kind":"\(kind)","binding":"conditions.extraConditions.temperature"}]}
-        """
-        try json.data(using: .utf8)!.write(to: url)
-    }
-
     private func seedV1SampleIdentification(at url: URL) throws {
         let json = """
         {"version":1,"sampleId":{"patterns":["^[A-Z]{2}\\\\d+$"]},"substrate":{"substrateTagRules":[],"shared":{"tokenSeparators":"_","materialTokens":["STO"],"materialAliases":{},"materialDisplayNames":{"STO":"STO"},"treatmentKeywords":{"HF":["hf"]},"originStandaloneTokens":[],"originContainsTokens":[],"orientationTokens":["001"],"orientationAliases":{},"orientationPattern":"\\\\d{3}"}}}
-        """
-        try json.data(using: .utf8)!.write(to: url)
-    }
-
-    private func seedV2MeasuringCondition(at url: URL) throws {
-        let json = """
-        {"version":2,"batch":{"preferSampleId":true,"fallbackPatterns":[]},"conditionDefinitions":[{"id":"temperature","label":"Temperature","kind":"unit_suffix","unitPattern":"^\\\\d+K$"}]}
-        """
-        try json.data(using: .utf8)!.write(to: url)
-    }
-
-    private func seedV7MeasuringCondition(at url: URL) throws {
-        let json = """
-        {"version":7,"conditionDefinitions":[{"id":"temperature","displayName":"Temperature","standardization":{"standardUnit":null,"precision":null},"matches":[{"match":{"type":"unit-suffix","value":"K"},"value":"$MATCH","transform":null}]}]}
         """
         try json.data(using: .utf8)!.write(to: url)
     }
@@ -78,28 +57,15 @@ struct V515RulesBootstrapperMigrationTests {
 
     // MARK: - Tests
 
-    @Test("v1 → v4→v5 migration writes v5 sample + v4 measuring + state v6 + backup")
+    @Test("v1 → v5 migration writes v5 sample + state v7 + backup")
     func v1ToFullMigrationProducesExpectedArtifacts() throws {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV1MeasuringCondition(at: paths.measuringConditionURL)
         try seedV1SampleIdentification(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL, separators: "_")
 
         RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
-
-        let measuringData = try Data(contentsOf: paths.measuringConditionURL)
-        let measuringObj = try JSONSerialization.jsonObject(with: measuringData) as? [String: Any]
-        #expect(measuringObj?["version"] as? Int == 7, "measuring_condition must be v7 after full migration chain")
-        #expect(measuringObj?["conditions"] == nil, "v6 measuring_condition must not have legacy 'conditions' key")
-        let defs = measuringObj?["conditionDefinitions"] as? [[String: Any]]
-        let firstDef = defs?.first
-        #expect(firstDef?["unitPattern"] == nil, "unitPattern must not exist in v6 measuring_condition")
-        let defMatches = firstDef?["matches"] as? [[String: Any]]
-        #expect(defMatches?.contains(where: { ($0["match"] as? [String: String])?["type"] == "unit-suffix" && $0["value"] as? String == "$MATCH" }) == true, "v6 unit_suffix must use MapRule with $MATCH sentinel")
-        #expect(firstDef?["displayName"] as? String == "Temperature", "label must be renamed to displayName")
-        #expect(firstDef?["label"] == nil, "label key must not exist")
 
         let sampleData = try Data(contentsOf: paths.sampleIdentificationURL)
         let sampleObj = try JSONSerialization.jsonObject(with: sampleData) as? [String: Any]
@@ -128,35 +94,30 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV1MeasuringCondition(at: paths.measuringConditionURL)
         try seedV1SampleIdentification(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL, separators: "_")
 
         RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
 
-        let measuringHash1 = try Data(contentsOf: paths.measuringConditionURL)
         let sampleHash1 = try Data(contentsOf: paths.sampleIdentificationURL)
         let contents1 = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         let backupCount1 = contents1.filter { $0.hasPrefix(".backup-") }.count
 
         RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
 
-        let measuringHash2 = try Data(contentsOf: paths.measuringConditionURL)
         let sampleHash2 = try Data(contentsOf: paths.sampleIdentificationURL)
         let contents2 = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         let backupCount2 = contents2.filter { $0.hasPrefix(".backup-") }.count
 
-        #expect(measuringHash1 == measuringHash2, "measuring_condition.json must not change on second migration call")
         #expect(sampleHash1 == sampleHash2, "sample_identification.json must not change on second migration call")
         #expect(backupCount1 == backupCount2, "no new backup directory should be created on second migration call")
     }
 
-    @Test("v2 measuring + v3 sample: both migrated to v4/v5, state v6 written, backup created")
+    @Test("v3 sample: migrated to v5, state v7 written, backup created")
     func v2MeasuringV3SampleMigratedToTarget() throws {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringCondition(at: paths.measuringConditionURL)
         try seedV3SampleIdentification(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL)
 
@@ -168,14 +129,6 @@ struct V515RulesBootstrapperMigrationTests {
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
         #expect(stateObj?["rules_schema_version"] as? Int == 7, "state must be v7 after migration")
 
-        let measuringData = try Data(contentsOf: paths.measuringConditionURL)
-        let measuringObj = try JSONSerialization.jsonObject(with: measuringData) as? [String: Any]
-        #expect(measuringObj?["version"] as? Int == 7, "measuring must be migrated to v7 after full chain")
-        let defs = measuringObj?["conditionDefinitions"] as? [[String: Any]]
-        #expect(defs?.first?["displayName"] != nil, "v6 measuring must use displayName")
-        #expect(defs?.first?["label"] == nil, "v6 measuring must not use label")
-        #expect(defs?.first?["unitPattern"] == nil, "v6 measuring must not use unitPattern")
-
         let contents = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         let backupDirs = contents.filter { $0.hasPrefix(".backup-") }
         #expect(!backupDirs.isEmpty, "backup must be created because files changed")
@@ -186,7 +139,6 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringCondition(at: paths.measuringConditionURL)
         try seedV2SampleIdentification(at: paths.sampleIdentificationURL, separators: "_")
         try seedFilenameTokenization(at: paths.filenameTokenizationURL, separators: "_")
 
@@ -217,7 +169,6 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringCondition(at: paths.measuringConditionURL)
         try seedV3SampleIdentificationFull(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL)
 
@@ -270,14 +221,11 @@ struct V515RulesBootstrapperMigrationTests {
         #expect(warnings.contains(where: { $0.contains("orientations.pattern") }), "dropped pattern field must be warned")
     }
 
-    @Test("state gate >= 7: migration is skipped when state=7 and measuring file is already v7")
+    @Test("state gate >= 7: migration is skipped when state=7 and no legacy measuring_condition.json")
     func stateGateV7SkipsMigration() throws {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        // Both state and measuring file must be v7 for the gate to skip — the gate
-        // checks file version to prevent false-positive skips after partial migrations.
-        try seedV7MeasuringCondition(at: paths.measuringConditionURL)
         try seedV3SampleIdentificationFull(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL)
 
@@ -299,7 +247,6 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringCondition(at: paths.measuringConditionURL)
         let json = """
         {"version":3,"sampleId":{"patterns":["^PN\\\\d+$","^INVALID_PATTERN_WITH_NO_GROUP$"]},"substrate":{"substrateTagRules":[],"materials":[],"treatments":[],"orientations":{"pattern":"","rows":[]}}}
         """
@@ -330,7 +277,6 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringCondition(at: paths.measuringConditionURL)
         try seedV2SampleIdentification(at: paths.sampleIdentificationURL, separators: "_")
         try seedFilenameTokenization(at: paths.filenameTokenizationURL, separators: "_- ()")
 
@@ -350,7 +296,6 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringCondition(at: paths.measuringConditionURL)
         try seedV2SampleIdentification(at: paths.sampleIdentificationURL, separators: "_- ()")
         try seedFilenameTokenization(at: paths.filenameTokenizationURL, separators: "_- ()")
 
@@ -365,34 +310,11 @@ struct V515RulesBootstrapperMigrationTests {
         }), "no mismatch warning when separators agree")
     }
 
-    @Test("dirty data: kind/binding mismatch produces warning in migration_state")
-    func dirtyDataKindBindingMismatchGeneratesWarning() throws {
-        let (dir, paths, internalPaths) = try acquireIsolation()
-        defer { releaseIsolation(dir: dir) }
-
-        let dirtyJSON = """
-        {"version":1,"batch":{"preferSampleId":true,"fallbackPatterns":[]},"conditions":{"extraConditions":{},"tokenMapRules":{"temperature":[]},"displayLabels":{}},"conditionDefinitions":[{"id":"temperature","label":"Temperature","kind":"unit_suffix","binding":"conditions.tokenMapRules.temperature"}]}
-        """
-        try dirtyJSON.data(using: .utf8)!.write(to: paths.measuringConditionURL)
-        try seedV1SampleIdentification(at: paths.sampleIdentificationURL)
-        try seedFilenameTokenization(at: paths.filenameTokenizationURL, separators: "_")
-
-        RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
-
-        let stateURL = dir.appendingPathComponent(".migration_state.json")
-        let stateData = try Data(contentsOf: stateURL)
-        let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        let warnings = stateObj?["warnings"] as? [String] ?? []
-        #expect(warnings.contains(where: { $0.contains("temperature") && $0.contains("mismatch") }),
-                "migration_state.warnings must record the kind/binding mismatch for 'temperature'")
-    }
-
     @Test("backup files are valid JSON after migration")
     func backupFilesAreValidJSON() throws {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV1MeasuringCondition(at: paths.measuringConditionURL)
         try seedV1SampleIdentification(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL, separators: "_")
 
@@ -403,69 +325,20 @@ struct V515RulesBootstrapperMigrationTests {
                                          "backup directory must exist")
         let backupDir = dir.appendingPathComponent(backupDirName, isDirectory: true)
 
-        for filename in ["measuring_condition.json", "sample_identification.json"] {
-            let fileURL = backupDir.appendingPathComponent(filename)
-            #expect(FileManager.default.fileExists(atPath: fileURL.path), "\(filename) must exist in backup")
-            let data = try Data(contentsOf: fileURL)
-            let obj = try JSONSerialization.jsonObject(with: data)
-            #expect(obj is [String: Any], "\(filename) backup must be valid JSON object")
-        }
+        let fileURL = backupDir.appendingPathComponent("sample_identification.json")
+        #expect(FileManager.default.fileExists(atPath: fileURL.path), "sample_identification.json must exist in backup")
+        let data = try Data(contentsOf: fileURL)
+        let obj = try JSONSerialization.jsonObject(with: data)
+        #expect(obj is [String: Any], "sample_identification.json backup must be valid JSON object")
     }
 
     // MARK: - s11 new tests
 
-    private func seedV2MeasuringConditionWithTokenMap(at url: URL) throws {
-        let json = """
-        {"version":2,"conditionDefinitions":[{"id":"device","label":"Device","kind":"token_map","tokenMap":[{"match":{"scope":"tokens","type":"equals","matchValues":["wafer"]},"value":"wafer"}]},{"id":"temperature","label":"Temperature","kind":"unit_suffix","unitPattern":"^-?\\\\d+(?:\\\\.\\\\d+)?(?:K)$"}]}
-        """
-        try json.data(using: .utf8)!.write(to: url)
-    }
-
     private func seedV1Workflow(at url: URL) throws {
         let json = """
-        {"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","matchValues":["MR"]}],"conditionFieldIDs":["temperature"]}],"measurementTagRules":[{"match":{"scope":"tokens","type":"equals","matchValues":["AMR"]},"value":"AMR"}]}
+        {"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","matchValues":["MR"]}]}],"measurementTagRules":[{"match":{"scope":"tokens","type":"equals","matchValues":["AMR"]},"value":"AMR"}]}
         """
         try json.data(using: .utf8)!.write(to: url)
-    }
-
-    @Test("measuring_condition v2→v4: label→displayName, tokenMap→matches, unitPattern→matches, version bumped")
-    func measuringConditionV2ToV4RoundTrip() throws {
-        let (dir, paths, internalPaths) = try acquireIsolation()
-        defer { releaseIsolation(dir: dir) }
-
-        try seedV2MeasuringConditionWithTokenMap(at: paths.measuringConditionURL)
-        try seedV3SampleIdentificationFull(at: paths.sampleIdentificationURL)
-        try seedFilenameTokenization(at: paths.filenameTokenizationURL)
-
-        RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
-
-        let data = try Data(contentsOf: paths.measuringConditionURL)
-        let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        #expect(obj?["version"] as? Int == 7, "measuring_condition must be v7 after full migration chain")
-
-        let defs = obj?["conditionDefinitions"] as? [[String: Any]]
-
-        let deviceDef = defs?.first(where: { $0["id"] as? String == "device" })
-        #expect(deviceDef?["displayName"] as? String == "Device", "label must become displayName")
-        #expect(deviceDef?["label"] == nil, "label key must not exist")
-        #expect(deviceDef?["tokenMap"] == nil, "tokenMap must not exist in v6")
-        let deviceMatches = deviceDef?["matches"] as? [[String: Any]]
-        let deviceMatch = deviceMatches?.first
-        #expect(deviceMatch?["match"] as? [String: String] == ["type": "equals", "value": "wafer"], "match spec must be new format")
-        #expect(deviceMatch?["value"] as? String == "wafer", "output value must be preserved")
-
-        let tempDef = defs?.first(where: { $0["id"] as? String == "temperature" })
-        #expect(tempDef?["displayName"] as? String == "Temperature", "temperature label→displayName")
-        #expect(tempDef?["unitPattern"] == nil, "unitPattern must not exist in v6")
-        let tempMatches = tempDef?["matches"] as? [[String: Any]]
-        #expect(tempMatches?.contains(where: {
-            ($0["match"] as? [String: String]) == ["type": "unit-suffix", "value": "K"] &&
-            $0["value"] as? String == "$MATCH"
-        }) == true, "temperature must have unit-suffix K match in MapRule format")
-
-        let stateData = try Data(contentsOf: dir.appendingPathComponent(".migration_state.json"))
-        let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7)
     }
 
     @Test("workflow v1→v3: scope stripped, matchValues→value, version bumped")
@@ -473,7 +346,6 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringConditionWithTokenMap(at: paths.measuringConditionURL)
         try seedV3SampleIdentificationFull(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL)
         try seedV1Workflow(at: paths.workflowURL)
@@ -510,7 +382,6 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV2MeasuringConditionWithTokenMap(at: paths.measuringConditionURL)
         try seedV3SampleIdentificationFull(at: paths.sampleIdentificationURL)
         try seedFilenameTokenization(at: paths.filenameTokenizationURL)
         // no workflow.json seeded
@@ -525,13 +396,6 @@ struct V515RulesBootstrapperMigrationTests {
 
     // MARK: - s12 migration tests
 
-    private func seedV4MeasuringCondition(at url: URL) throws {
-        let json = """
-        {"version":4,"conditionDefinitions":[{"id":"temperature","kind":"unit_suffix","displayName":"Temperature","matches":[{"type":"unit-suffix","value":"K"}]}]}
-        """
-        try json.data(using: .utf8)!.write(to: url)
-    }
-
     private func seedV5SampleIdentification(at url: URL) throws {
         let json = """
         {"version":5,"sampleId":{"matches":[]},"substrate":{"materials":[],"treatments":[],"orientations":[]}}
@@ -544,10 +408,9 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV4MeasuringCondition(at: paths.measuringConditionURL)
         try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
         let workflowJSON = """
-        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"type":"equalsAny","matchValues":["MR","MR2","MR3"]}],"conditionFieldIDs":[]}],"measurementTagRules":[]}
+        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"type":"equalsAny","matchValues":["MR","MR2","MR3"]}]}],"measurementTagRules":[]}
         """
         try workflowJSON.data(using: .utf8)!.write(to: paths.workflowURL)
 
@@ -573,10 +436,9 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV4MeasuringCondition(at: paths.measuringConditionURL)
         try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
         let workflowJSON = """
-        {"version":2,"workflows":[{"id":"Hall","displayName":"Hall","matchRules":[{"type":"containsAny","matchValues":["Hall","AMR"]}],"conditionFieldIDs":[]}],"measurementTagRules":[]}
+        {"version":2,"workflows":[{"id":"Hall","displayName":"Hall","matchRules":[{"type":"containsAny","matchValues":["Hall","AMR"]}]}],"measurementTagRules":[]}
         """
         try workflowJSON.data(using: .utf8)!.write(to: paths.workflowURL)
 
@@ -595,10 +457,9 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV4MeasuringCondition(at: paths.measuringConditionURL)
         try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
         let workflowJSON = """
-        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"type":"equalsOrContainsAny","matchValues":["A","B"]}],"conditionFieldIDs":[]}],"measurementTagRules":[]}
+        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"type":"equalsOrContainsAny","matchValues":["A","B"]}]}],"measurementTagRules":[]}
         """
         try workflowJSON.data(using: .utf8)!.write(to: paths.workflowURL)
 
@@ -619,10 +480,9 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV4MeasuringCondition(at: paths.measuringConditionURL)
         try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
         let workflowJSON = """
-        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"type":"regex","matchValues":["^MR\\\\d+$"]}],"conditionFieldIDs":[]}],"measurementTagRules":[]}
+        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"type":"regex","matchValues":["^MR\\\\d+$"]}]}],"measurementTagRules":[]}
         """
         try workflowJSON.data(using: .utf8)!.write(to: paths.workflowURL)
 
@@ -645,10 +505,9 @@ struct V515RulesBootstrapperMigrationTests {
         let (dir, paths, internalPaths) = try acquireIsolation()
         defer { releaseIsolation(dir: dir) }
 
-        try seedV4MeasuringCondition(at: paths.measuringConditionURL)
         try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
         let workflowJSON = """
-        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"joined","type":"equals","matchValues":["MR"]}],"conditionFieldIDs":[]}],"measurementTagRules":[]}
+        {"version":2,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"joined","type":"equals","matchValues":["MR"]}]}],"measurementTagRules":[]}
         """
         try workflowJSON.data(using: .utf8)!.write(to: paths.workflowURL)
 
@@ -666,97 +525,5 @@ struct V515RulesBootstrapperMigrationTests {
         let warnings = stateObj?["warnings"] as? [String] ?? []
         #expect(warnings.contains(where: { $0.contains("joined") }),
                 "state warnings must record scope=joined removal")
-    }
-
-    @Test("measuring_condition v3→v4: multi-unit unitPattern reverse-parses to unit-suffix matches")
-    func unitPatternMultipleUnitsReverseParseToMatches() throws {
-        let (dir, paths, internalPaths) = try acquireIsolation()
-        defer { releaseIsolation(dir: dir) }
-
-        let measuringJSON = """
-        {"version":3,"conditionDefinitions":[{"id":"current","kind":"unit_suffix","displayName":"Current","unitPattern":"^-?\\\\d+(?:\\\\.\\\\d+)?(?:mA|A|uA)$"}]}
-        """
-        try measuringJSON.data(using: .utf8)!.write(to: paths.measuringConditionURL)
-        try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
-
-        RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
-
-        let data = try Data(contentsOf: paths.measuringConditionURL)
-        let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        #expect(obj?["version"] as? Int == 7)
-
-        let defs = obj?["conditionDefinitions"] as? [[String: Any]]
-        let currentDef = defs?.first(where: { $0["id"] as? String == "current" })
-        #expect(currentDef?["unitPattern"] == nil, "unitPattern must be absent after v6 migration")
-        let matches = currentDef?["matches"] as? [[String: Any]]
-        #expect(matches?.count == 3, "three units must produce three unit-suffix matches")
-        #expect(matches?[0]["match"] as? [String: String] == ["type": "unit-suffix", "value": "mA"])
-        #expect(matches?[0]["value"] as? String == "$MATCH")
-        #expect(matches?[1]["match"] as? [String: String] == ["type": "unit-suffix", "value": "A"])
-        #expect(matches?[1]["value"] as? String == "$MATCH")
-        #expect(matches?[2]["match"] as? [String: String] == ["type": "unit-suffix", "value": "uA"])
-        #expect(matches?[2]["value"] as? String == "$MATCH")
-
-        let stateData = try Data(contentsOf: dir.appendingPathComponent(".migration_state.json"))
-        let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7)
-    }
-
-    @Test("measuring_condition v3→v4: non-canonical unitPattern produces empty matches and warning")
-    func unitPatternNonCanonicalProducesEmptyMatchesWithWarning() throws {
-        let (dir, paths, internalPaths) = try acquireIsolation()
-        defer { releaseIsolation(dir: dir) }
-
-        let measuringJSON = """
-        {"version":3,"conditionDefinitions":[{"id":"temperature","kind":"unit_suffix","displayName":"Temperature","unitPattern":"^[0-9]+K$"}]}
-        """
-        try measuringJSON.data(using: .utf8)!.write(to: paths.measuringConditionURL)
-        try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
-
-        RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
-
-        let data = try Data(contentsOf: paths.measuringConditionURL)
-        let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        #expect(obj?["version"] as? Int == 7)
-
-        let defs = obj?["conditionDefinitions"] as? [[String: Any]]
-        let tempDef = defs?.first(where: { $0["id"] as? String == "temperature" })
-        #expect(tempDef != nil, "condition must be preserved even with non-canonical pattern")
-        let matches = tempDef?["matches"] as? [[String: Any]]
-        #expect(matches?.isEmpty == true, "non-canonical unitPattern must produce empty matches")
-
-        let stateData = try Data(contentsOf: dir.appendingPathComponent(".migration_state.json"))
-        let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        let warnings = stateObj?["warnings"] as? [String] ?? []
-        #expect(warnings.contains(where: { $0.contains("temperature") && $0.contains("unitPattern") }),
-                "warning must reference the condition id and unitPattern field")
-    }
-
-    @Test("measuring_condition v3→v4: tokenMap equalsAny expansion replicates output value to all rows")
-    func tokenMapEqualsAnyExpansionPreservesOutputValue() throws {
-        let (dir, paths, internalPaths) = try acquireIsolation()
-        defer { releaseIsolation(dir: dir) }
-
-        let measuringJSON = """
-        {"version":3,"conditionDefinitions":[{"id":"device","kind":"token_map","displayName":"Device","tokenMap":[{"match":{"type":"equalsAny","matchValues":["wafer","chip"]},"value":"semiconductor"}]}]}
-        """
-        try measuringJSON.data(using: .utf8)!.write(to: paths.measuringConditionURL)
-        try seedV5SampleIdentification(at: paths.sampleIdentificationURL)
-
-        RulesBootstrapper.migrateRulesBookIfNeeded(paths: paths, internalPaths: internalPaths)
-
-        let data = try Data(contentsOf: paths.measuringConditionURL)
-        let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        #expect(obj?["version"] as? Int == 7)
-
-        let defs = obj?["conditionDefinitions"] as? [[String: Any]]
-        let deviceDef = defs?.first(where: { $0["id"] as? String == "device" })
-        #expect(deviceDef?["tokenMap"] == nil, "tokenMap must be absent after v6 migration")
-        let matches = deviceDef?["matches"] as? [[String: Any]]
-        #expect(matches?.count == 2, "equalsAny with 2 values must expand to 2 MapRules")
-        #expect(matches?[0]["match"] as? [String: String] == ["type": "equals", "value": "wafer"])
-        #expect(matches?[0]["value"] as? String == "semiconductor", "output value must be replicated")
-        #expect(matches?[1]["match"] as? [String: String] == ["type": "equals", "value": "chip"])
-        #expect(matches?[1]["value"] as? String == "semiconductor", "output value must be replicated")
     }
 }

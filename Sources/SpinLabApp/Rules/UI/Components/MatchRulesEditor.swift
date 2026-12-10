@@ -4,17 +4,11 @@ enum MatchRuleOutputBehavior {
     case none
     case editable(title: String)
     case editableWithLockedOps(title: String, lockedOps: Set<FilenameRuleSet.Operation>, lockedValue: String)
-    case conditionTransform(
-        title: String,
-        standardUnit: Binding<String?>,
-        precision: Binding<String>,
-        onInvalidStandardUnit: () -> Void
-    )
 }
 
 // Unified rule editor — two init overloads:
 // • specs: Binding<[MatchSpec]>   – no output column; for Batch ID / Substrate
-// • rules: Binding<[RulesPanelMapRule]>     – with output column; for Workflow tag rules / Condition
+// • rules: Binding<[RulesPanelMapRule]>     – with output column; for Workflow tag rules
 struct MatchRulesEditor: View {
     private enum Content {
         case specs(Binding<[FilenameRuleSet.MatchSpec]>)
@@ -23,7 +17,6 @@ struct MatchRulesEditor: View {
     private let content: Content
     let allowedOps: [FilenameRuleSet.Operation]
     let defaultOp: FilenameRuleSet.Operation
-    let unitOptions: [String]
 
     init(
         specs: Binding<[FilenameRuleSet.MatchSpec]>,
@@ -33,20 +26,17 @@ struct MatchRulesEditor: View {
         self.content = .specs(specs)
         self.allowedOps = allowedOps
         self.defaultOp = defaultOp
-        self.unitOptions = []
     }
 
     init(
         rules: Binding<[RulesPanelMapRule]>,
         allowedOps: [FilenameRuleSet.Operation],
         defaultOp: FilenameRuleSet.Operation,
-        outputBehavior: MatchRuleOutputBehavior,
-        unitOptions: [String] = []
+        outputBehavior: MatchRuleOutputBehavior
     ) {
         self.content = .rules(rules, outputBehavior)
         self.allowedOps = allowedOps
         self.defaultOp = defaultOp
-        self.unitOptions = unitOptions
     }
 
     var body: some View {
@@ -58,8 +48,7 @@ struct MatchRulesEditor: View {
                 rules: rulesBinding,
                 allowedOps: allowedOps,
                 defaultOp: defaultOp,
-                outputBehavior: outputBehavior,
-                unitOptions: unitOptions
+                outputBehavior: outputBehavior
             )
         }
     }
@@ -105,7 +94,6 @@ private struct MapRulesEditorBody: View {
     let allowedOps: [FilenameRuleSet.Operation]
     let defaultOp: FilenameRuleSet.Operation
     let outputBehavior: MatchRuleOutputBehavior
-    let unitOptions: [String]
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
@@ -113,17 +101,9 @@ private struct MapRulesEditorBody: View {
                 Text("Matches")
                     .font(AppFontScale.groupHeader)
                 Spacer()
-                if case .conditionTransform(_, let standardUnitBinding, let precisionBinding, let onInvalid) = outputBehavior {
-                    conditionTransformHeader(
-                        standardUnit: standardUnitBinding,
-                        precision: precisionBinding,
-                        onInvalidStandardUnit: onInvalid
-                    )
-                } else {
-                    Text("Case-insensitive")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                }
+                Text("Case-insensitive")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
             }
             ForEach(rules.indices, id: \.self) { idx in
                 let op = FilenameRuleSet.Operation(rawValue: rules[idx].match.type)
@@ -162,44 +142,6 @@ private struct MapRulesEditorBody: View {
     }
 
     @ViewBuilder
-    private func conditionTransformHeader(
-        standardUnit: Binding<String?>,
-        precision: Binding<String>,
-        onInvalidStandardUnit: @escaping () -> Void
-    ) -> some View {
-        HStack(spacing: AppSpacing.sm) {
-            Picker("Standard unit", selection: Binding(
-                get: { standardUnit.wrappedValue ?? "" },
-                set: { v in
-                    let newVal = v.isEmpty ? nil : v
-                    if let newVal, !unitOptions.contains(where: { $0.lowercased() == newVal.lowercased() }) {
-                        onInvalidStandardUnit()
-                    } else {
-                        standardUnit.wrappedValue = newVal
-                    }
-                }
-            )) {
-                Text("None").tag("")
-                ForEach(unitOptions, id: \.self) { opt in
-                    Text(opt).tag(opt)
-                }
-            }
-            .labelsHidden()
-            .fixedSize()
-            .disabled(unitOptions.isEmpty)
-
-            TextField("Precision", text: precision)
-                .textFieldStyle(.roundedBorder)
-                .font(.body.monospaced())
-                .frame(width: 72)
-
-            Text("Case-insensitive")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-        }
-    }
-
-    @ViewBuilder
     private func outputTrailing(idx: Int, isLocked: Bool) -> some View {
         switch outputBehavior {
         case .none:
@@ -214,61 +156,6 @@ private struct MapRulesEditorBody: View {
             .frame(maxWidth: .infinity)
             .disabled(isLocked)
             .foregroundStyle(isLocked ? .secondary : .primary)
-        case .conditionTransform(let title, let standardUnitBinding, _, _):
-            conditionTransformTrailing(idx: idx, title: title, standardUnit: standardUnitBinding.wrappedValue)
-        }
-    }
-
-    @ViewBuilder
-    private func conditionTransformTrailing(idx: Int, title: String, standardUnit: String?) -> some View {
-        let op = FilenameRuleSet.Operation(rawValue: rules[idx].match.type)
-        let isUnitOp = op == .unitSuffix || op == .regex
-
-        if !isUnitOp {
-            // equals/contains: editable Mapped-to value
-            TextField(title, text: Binding(
-                get: { rules[idx].value },
-                set: { rules[idx].value = $0 }
-            ))
-            .textFieldStyle(.roundedBorder)
-            .font(.body.monospaced())
-            .frame(maxWidth: .infinity)
-        } else if let su = standardUnit,
-                  rules[idx].match.value.trimmingCharacters(in: .whitespacesAndNewlines)
-                      .lowercased() == su.lowercased() {
-            // unit-suffix/regex row matching standardUnit: identity, grey
-            TextField("", text: .constant("*1"))
-                .textFieldStyle(.roundedBorder)
-                .font(.body.monospaced())
-                .frame(maxWidth: .infinity)
-                .disabled(true)
-                .foregroundStyle(.secondary)
-        } else if let su = standardUnit, op == .regex,
-                  ConditionValueStandardization.convertUnit(1, from: rules[idx].match.value, to: su) != nil {
-            // The Unit Book converts this unit; there is nothing to write by hand.
-            TextField("", text: .constant("from Units"))
-                .textFieldStyle(.roundedBorder)
-                .font(.body.monospaced())
-                .frame(maxWidth: .infinity)
-                .disabled(true)
-                .foregroundStyle(.secondary)
-        } else if standardUnit != nil && op == .regex {
-            // regex row with non-standard unit: editable Transform
-            TextField("Transform", text: Binding(
-                get: { rules[idx].transform ?? "" },
-                set: { rules[idx].transform = $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
-            ))
-            .textFieldStyle(.roundedBorder)
-            .font(.body.monospaced())
-            .frame(maxWidth: .infinity)
-        } else {
-            // No standardUnit selected: grey $MATCH (locked)
-            TextField("", text: .constant("$MATCH"))
-                .textFieldStyle(.roundedBorder)
-                .font(.body.monospaced())
-                .frame(maxWidth: .infinity)
-                .disabled(true)
-                .foregroundStyle(.secondary)
         }
     }
 

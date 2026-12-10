@@ -27,42 +27,41 @@ struct V515WorkflowRegistryRetirementTests {
         try? FileManager.default.removeItem(at: ctx.baseDir)
     }
 
-    private func makeWorkflowJSON(entries: [(id: String, displayName: String, matchValues: [String], conditionFieldIDs: [String])]) throws -> Data {
+    private func makeWorkflowJSON(entries: [(id: String, displayName: String, matchValues: [String])]) throws -> Data {
         let workflows = entries.map { entry -> [String: Any] in
             [
                 "id": entry.id,
                 "displayName": entry.displayName,
-                "matchRules": entry.matchValues.map { ["scope": "tokens", "type": "equals", "value": $0] },
-                "conditionFieldIDs": entry.conditionFieldIDs
+                "matchRules": entry.matchValues.map { ["scope": "tokens", "type": "equals", "value": $0] }
             ]
         }
         let json: [String: Any] = ["version": 1, "workflows": workflows, "measurementTagRules": []]
         return try JSONSerialization.data(withJSONObject: json, options: .prettyPrinted)
     }
 
-    private func makeOuterRegistry(entries: [(id: String, displayName: String, conditionFieldIDs: [String])]) throws -> Data {
+    private func makeOuterRegistry(entries: [(id: String, displayName: String)]) throws -> Data {
         let records = entries.map { entry -> [String: Any] in
             [
                 "id": entry.id,
                 "displayName": entry.displayName,
-                "conditionFields": entry.conditionFieldIDs.map { ["definitionID": $0] }
+                "conditionFields": [] as [[String: Any]]
             ]
         }
         return try JSONSerialization.data(withJSONObject: records, options: .prettyPrinted)
     }
 
-    @Test("same ID: displayName and conditionFieldIDs updated, matchRules preserved")
+    @Test("same ID: displayName updated, matchRules preserved")
     func sameidUpdateDisplayNameAndConditions() throws {
         let ctx = try acquireIsolation()
         defer { releaseIsolation(ctx) }
 
         let workflowData = try makeWorkflowJSON(entries: [
-            (id: "XY", displayName: "XY Old", matchValues: ["xy"], conditionFieldIDs: ["temperature"])
+            (id: "XY", displayName: "XY Old", matchValues: ["xy"])
         ])
         try workflowData.write(to: ctx.paths.workflowURL)
 
         let registryData = try makeOuterRegistry(entries: [
-            (id: "XY", displayName: "XY New", conditionFieldIDs: ["temperature", "field"])
+            (id: "XY", displayName: "XY New")
         ])
         try registryData.write(to: ctx.outerRegistryURL)
 
@@ -72,7 +71,6 @@ struct V515WorkflowRegistryRetirementTests {
         let xy = try #require(merged.workflows.first { $0.id == "XY" })
 
         #expect(xy.displayName == "XY New")
-        #expect(xy.conditionFieldIDs == ["temperature", "field"])
         // matchRules preserved from workflow.json
         #expect(xy.matchRules.count == 1)
         #expect(xy.matchRules.first?.value == "xy")
@@ -87,12 +85,12 @@ struct V515WorkflowRegistryRetirementTests {
         defer { releaseIsolation(ctx) }
 
         let workflowData = try makeWorkflowJSON(entries: [
-            (id: "XY", displayName: "XY", matchValues: ["xy"], conditionFieldIDs: ["temperature"])
+            (id: "XY", displayName: "XY", matchValues: ["xy"])
         ])
         try workflowData.write(to: ctx.paths.workflowURL)
 
         let registryData = try makeOuterRegistry(entries: [
-            (id: "NewWorkflow", displayName: "New", conditionFieldIDs: ["current"])
+            (id: "NewWorkflow", displayName: "New")
         ])
         try registryData.write(to: ctx.outerRegistryURL)
 
@@ -114,7 +112,7 @@ struct V515WorkflowRegistryRetirementTests {
         defer { releaseIsolation(ctx) }
 
         let workflowData = try makeWorkflowJSON(entries: [
-            (id: "XY", displayName: "XY", matchValues: ["xy"], conditionFieldIDs: [])
+            (id: "XY", displayName: "XY", matchValues: ["xy"])
         ])
         try workflowData.write(to: ctx.paths.workflowURL)
         let originalWorkflowData = try Data(contentsOf: ctx.paths.workflowURL)
@@ -138,7 +136,7 @@ struct V515WorkflowRegistryRetirementTests {
         defer { releaseIsolation(ctx) }
 
         let workflowData = try makeWorkflowJSON(entries: [
-            (id: "XY", displayName: "XY", matchValues: ["xy"], conditionFieldIDs: [])
+            (id: "XY", displayName: "XY", matchValues: ["xy"])
         ])
         try workflowData.write(to: ctx.paths.workflowURL)
         let originalData = try Data(contentsOf: ctx.paths.workflowURL)

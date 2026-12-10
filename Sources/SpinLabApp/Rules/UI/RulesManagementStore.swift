@@ -21,17 +21,6 @@ enum RulesPanelSaveOutcome {
 
 // MARK: - Shared types
 
-struct RulesPanelConditionStandardization: Codable, Hashable {
-    var standardUnit: String?
-    var precision: String?
-
-    var parsedPrecision: Decimal? {
-        guard let s = precision?.trimmingCharacters(in: .whitespaces), !s.isEmpty,
-              let d = Decimal(string: s), d > 0 else { return nil }
-        return d
-    }
-}
-
 struct RulesPanelMapRule: Codable, Hashable {
     var match: MatchSpec
     var value: String
@@ -207,7 +196,6 @@ struct WorkflowFileDraft: Codable {
         var id: String
         var displayName: String
         var matchRules: [WorkflowMatchSpec]
-        var conditionFieldIDs: [String]
         var usesSharedInputs: [String]?
         var inputs: [WorkflowDeclaredInput]?
     }
@@ -314,48 +302,6 @@ enum LibraryRegistryLoadState: Equatable {
     case corrupt
 }
 
-// measuring_condition.json
-struct MeasuringConditionFileDraft: Codable {
-    var version: Int
-    var conditionDefinitions: [ConditionDefinition]
-
-    struct ConditionDefinition: Identifiable, Codable {
-        var id: String
-        var displayName: String?
-        var standardization: RulesPanelConditionStandardization
-        var matches: [RulesPanelMapRule]
-
-        private enum CodingKeys: String, CodingKey {
-            case id, displayName, label, standardization, matches
-        }
-
-        init(id: String, displayName: String?, standardization: RulesPanelConditionStandardization = RulesPanelConditionStandardization(), matches: [RulesPanelMapRule]) {
-            self.id = id
-            self.displayName = displayName
-            self.standardization = standardization
-            self.matches = matches
-        }
-
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            id = try c.decode(String.self, forKey: .id)
-            displayName = try c.decodeIfPresent(String.self, forKey: .displayName)
-                ?? c.decodeIfPresent(String.self, forKey: .label)
-            standardization = try c.decodeIfPresent(RulesPanelConditionStandardization.self, forKey: .standardization)
-                ?? RulesPanelConditionStandardization()
-            matches = try c.decodeIfPresent([RulesPanelMapRule].self, forKey: .matches) ?? []
-        }
-
-        func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(id, forKey: .id)
-            try c.encodeIfPresent(displayName, forKey: .displayName)
-            try c.encode(standardization, forKey: .standardization)
-            try c.encode(matches, forKey: .matches)
-        }
-    }
-}
-
 // MARK: - Store
 
 @MainActor @Observable
@@ -368,11 +314,9 @@ final class RulesManagementStore {
     private(set) var filenameTokenizationDraft: FilenameTokenizationFileDraft?
     private(set) var sampleIdentificationDraft: SampleIdentificationFileDraft?
     private(set) var workflowDraft: WorkflowFileDraft?
-    private(set) var measuringConditionDraft: MeasuringConditionFileDraft?
     private(set) var libraryRegistryDraft: LibraryRegistryFileDraft?
     private(set) var libraryRegistryLoadState: LibraryRegistryLoadState = .notConfigured
 
-    private(set) var availableConditionFieldIDs: [String] = []
     private(set) var rulesBookState: RulesBookState = .notConfigured
 
     @ObservationIgnored var persistenceHook: RulesPersistenceHook?
@@ -466,12 +410,6 @@ final class RulesManagementStore {
         dirtySections.insert(.workflow)
     }
 
-    func updateMeasuringCondition(_ draft: MeasuringConditionFileDraft) {
-        measuringConditionDraft = draft
-        availableConditionFieldIDs = draft.conditionDefinitions.map(\.id)
-        dirtySections.insert(.measuringCondition)
-    }
-
     func updateLibraryRegistry(_ draft: LibraryRegistryFileDraft) {
         libraryRegistryDraft = draft
         dirtySections.insert(.libraryRegistry)
@@ -521,9 +459,6 @@ final class RulesManagementStore {
         case .workflow:
             workflowDraft = loadWithStrategy(
                 WorkflowStrategy(runtimeURL: p.workflowURL), section: section)
-        case .measuringCondition:
-            measuringConditionDraft = loadWithStrategy(
-                MeasuringConditionStrategy(runtimeURL: p.measuringConditionURL), section: section)
         case .units:
             break
         case .libraryRegistry:
@@ -553,7 +488,6 @@ final class RulesManagementStore {
     private func applyPostLoadEffect(_ effect: PostLoadEffect) {
         switch effect {
         case .none: break
-        case .updateConditionFieldIDs(let ids): availableConditionFieldIDs = ids
         }
     }
 
@@ -599,10 +533,6 @@ final class RulesManagementStore {
             return saveWithStrategy(
                 WorkflowStrategy(runtimeURL: p.workflowURL),
                 draft: workflowDraft, section: section)
-        case .measuringCondition:
-            return saveWithStrategy(
-                MeasuringConditionStrategy(runtimeURL: p.measuringConditionURL),
-                draft: measuringConditionDraft, section: section)
         case .units:
             return .ioError(AppError.state("The unit book cannot be edited"))
         case .libraryRegistry:
@@ -670,12 +600,7 @@ final class RulesManagementStore {
 
     private func makeStoreContext() -> StoreContext {
         StoreContext(
-            dirtyMeasuringCondition: dirtySections.contains(.measuringCondition) ? measuringConditionDraft : nil,
             dirtyWorkflow: dirtySections.contains(.workflow) ? workflowDraft : nil,
-            loadMeasuringConditionFromDisk: { [weak self] in
-                guard let self, let p = self.paths else { return nil }
-                return self.loadFromDiskOnly(url: p.measuringConditionURL)
-            },
             loadWorkflowFromDisk: { [weak self] in
                 guard let self, let p = self.paths else { return nil }
                 return self.loadFromDiskOnly(url: p.workflowURL)
@@ -726,5 +651,4 @@ extension ImportFiltersFileDraft: _VersionedSchema {}
 extension FilenameTokenizationFileDraft: _VersionedSchema {}
 extension SampleIdentificationFileDraft: _VersionedSchema {}
 extension WorkflowFileDraft: _VersionedSchema {}
-extension MeasuringConditionFileDraft: _VersionedSchema {}
 extension LibraryRegistryFileDraft: _VersionedSchema {}

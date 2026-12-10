@@ -51,23 +51,6 @@ struct V5112RulesPersistenceFailSoftTests {
 
     // MARK: - Tests
 
-    @Test("corrupt measuring_condition.json returns nil draft and logs decode error")
-    func corruptMeasuringConditionReturnsNilAndLogs() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-
-        try Data("{ bad json garbage".utf8).write(to: ctx.paths.measuringConditionURL)
-
-        let startCount = logLineCount()
-        let store = RulesManagementStore(rulesBookPaths: ctx.paths)
-        store.present()
-        let newLines = newLogLines(since: startCount)
-
-        #expect(store.measuringConditionDraft == nil)
-        let hasError = newLines.contains { $0.contains("rules decode failed") || $0.contains("rules read failed") }
-        #expect(hasError, "Expected AppLogger to record a decode error; new log lines: \(newLines)")
-    }
-
     @Test("corrupt import_filters.json returns nil draft and logs decode error")
     func corruptImportFiltersReturnsNilAndLogs() throws {
         let ctx = try acquireIsolation()
@@ -98,7 +81,6 @@ struct V5112RulesPersistenceFailSoftTests {
         let newLines = newLogLines(since: startCount)
 
         #expect(store.importFiltersDraft == nil)
-        #expect(store.measuringConditionDraft == nil)
         let hasError = newLines.contains { $0.contains("rules decode failed") || $0.contains("rules read failed") }
         #expect(!hasError, "File-not-found path must produce no error log; new log lines: \(newLines)")
     }

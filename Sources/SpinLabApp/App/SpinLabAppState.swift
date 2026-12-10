@@ -121,9 +121,6 @@ final class SpinLabAppState {
         recomputedParsedHints: { [weak self] pending in
             self?.recomputedParsedHints(for: pending) ?? pending.parsedHints
         },
-        conditionDefinitions: { [weak self] in
-            self?.workbenchFeatureStore.conditionDefinitionOptions ?? []
-        },
         pendingDisplayDraft: { [weak self] pending in
             self?.pendingDisplayDraft(for: pending) ?? PendingImportConfirmationDraft(
                 batchName: "",

@@ -208,7 +208,6 @@ if preset in ("library", "rt") or os.path.exists(rules_cfg):
         "filename_tokenization.json",
         "sample_identification.json",
         "workflow.json",
-        "measuring_condition.json",
         "library_import_rules.json",
     ):
         rp = os.path.join(book_path, req)

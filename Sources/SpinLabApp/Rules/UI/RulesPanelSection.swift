@@ -5,7 +5,6 @@ enum RulesPanelSection: String, CaseIterable, Identifiable {
     case filenameTokenization
     case sampleIdentification
     case workflow
-    case measuringCondition
     case units
     case libraryRegistry
 
@@ -20,7 +19,6 @@ enum RulesPanelSection: String, CaseIterable, Identifiable {
         case .filenameTokenization: return "Filename Tokenization"
         case .sampleIdentification: return "Sample"
         case .workflow:             return "Workflow"
-        case .measuringCondition:   return "Condition"
         case .units:                return "Units"
         case .libraryRegistry:      return "Registry Import"
         }

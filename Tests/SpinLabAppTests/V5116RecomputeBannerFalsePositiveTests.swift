@@ -21,7 +21,7 @@ struct V5116RecomputeBannerFalsePositiveTests {
         let rootURL = makeTempDir()
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
-        let fileName = "RT_80K_1mA_PN40_AHE.dat"
+        let fileName = "RT_0deg_PN40_AHE.dat"
         let sourceURL = rootURL.appending(path: fileName)
         FileManager.default.createFile(atPath: sourceURL.path, contents: Data())
 
@@ -78,7 +78,7 @@ struct V5116RecomputeBannerFalsePositiveTests {
         let rootURL = makeTempDir()
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
-        let fileName = "RT_80K_1mA_PN40_AHE.dat"
+        let fileName = "RT_0deg_PN40_AHE.dat"
         let sourceURL = rootURL.appending(path: fileName)
         FileManager.default.createFile(atPath: sourceURL.path, contents: Data())
 
@@ -136,7 +136,7 @@ struct V5116RecomputeBannerFalsePositiveTests {
         let rootURL = makeTempDir()
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
-        let fileName = "RT_80K_1mA_PN40_AHE.dat"
+        let fileName = "RT_0deg_PN40_AHE.dat"
         let sourceURL = rootURL.appending(path: fileName)
         FileManager.default.createFile(atPath: sourceURL.path, contents: Data())
 

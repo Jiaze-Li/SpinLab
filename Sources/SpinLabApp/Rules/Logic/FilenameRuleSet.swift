@@ -5,36 +5,15 @@ struct FilenameRuleSet: Decodable {
     // MARK: - Schema typealiases (physical location: Shared/Domain/Routing/FilenameRuleSetSchema.swift)
     typealias Operation = FilenameRuleSetSchema.Operation
     typealias MatchSpec = FilenameRuleSetSchema.MatchSpec
-    typealias ConditionStandardization = FilenameRuleSetSchema.ConditionStandardization
     typealias MapRule = FilenameRuleSetSchema.MapRule
-    typealias ConditionDefinition = FilenameRuleSetSchema.ConditionDefinition
     typealias Tokenization = FilenameRuleSetSchema.Tokenization
     typealias Source = FilenameRuleSetSchema.Source
     typealias SampleIdRules = FilenameRuleSetSchema.SampleIdRules
     typealias ChannelRules = FilenameRuleSetSchema.ChannelRules
-    typealias ConditionRules = FilenameRuleSetSchema.ConditionRules
     typealias RegistryRules = FilenameRuleSetSchema.RegistryRules
     typealias ImportRules = FilenameRuleSetSchema.ImportRules
     typealias SubstrateEntry = FilenameRuleSetSchema.SubstrateEntry
     typealias SubstrateConfig = FilenameRuleSetSchema.SubstrateConfig
-
-    // MARK: - Runtime-only result types (not Codable, evaluator output)
-
-    struct ExtraConditionEvaluation {
-        var values: [String: String]
-        var warnings: [String]
-    }
-
-    struct SourcedConditionValue {
-        var value: String
-        var ruleRef: String
-    }
-
-    struct ExtraConditionEvaluationWithSources {
-        var sourcedValues: [String: SourcedConditionValue]
-        var warnings: [String]
-        var values: [String: String] { sourcedValues.mapValues(\.value) }
-    }
 
     // MARK: - Compiled substrate entry
 
@@ -100,7 +79,6 @@ struct FilenameRuleSet: Decodable {
     struct CompiledMapRule {
         var match: CompiledMatchSpec
         var value: String
-        var transform: String?
     }
 
     struct MeasurementNameMatch {
@@ -109,17 +87,11 @@ struct FilenameRuleSet: Decodable {
         var ignoredLowerMatches: [String]
     }
 
-    struct CompiledConditionDefinition {
-        var standardization: ConditionStandardization?
-        var rules: [CompiledMapRule]
-    }
-
     struct CompiledRules {
         var sampleIdSpecs: [CompiledMatchSpec] = []
         var measurementNameRules: [CompiledMapRule] = []
         var measurementTagRules: [CompiledMapRule] = []
         var channelAliases: [String: String] = [:]
-        var conditionRules: [String: CompiledConditionDefinition] = [:]
         var substrateMaterialEntries: [CompiledSubstrateEntry] = []
         var substrateTreatmentEntries: [CompiledSubstrateEntry] = []
         var substrateOrientationEntries: [CompiledSubstrateEntry] = []
@@ -133,8 +105,6 @@ struct FilenameRuleSet: Decodable {
     var measurementNameRules: [MapRule]
     var measurementTagRules: [MapRule]
     var channel: ChannelRules
-    var conditions: ConditionRules
-    var conditionDefinitions: [ConditionDefinition]
     var registry: RegistryRules?
     var importRules: ImportRules?
     var substrateConfig: SubstrateConfig?
@@ -151,8 +121,6 @@ struct FilenameRuleSet: Decodable {
         case measurementNameRules
         case measurementTagRules
         case channel
-        case conditions
-        case conditionDefinitions
         case registry
         case importRules
         case substrateConfig
@@ -166,8 +134,6 @@ struct FilenameRuleSet: Decodable {
         measurementNameRules: [MapRule],
         measurementTagRules: [MapRule],
         channel: ChannelRules,
-        conditions: ConditionRules,
-        conditionDefinitions: [ConditionDefinition] = [],
         registry: RegistryRules?,
         importRules: ImportRules?,
         substrateConfig: SubstrateConfig?,
@@ -180,8 +146,6 @@ struct FilenameRuleSet: Decodable {
         self.measurementNameRules = measurementNameRules
         self.measurementTagRules = measurementTagRules
         self.channel = channel
-        self.conditions = conditions
-        self.conditionDefinitions = conditionDefinitions
         self.registry = registry
         self.importRules = importRules
         self.substrateConfig = substrateConfig
@@ -199,8 +163,6 @@ struct FilenameRuleSet: Decodable {
         measurementNameRules = try container.decodeIfPresent([MapRule].self, forKey: .measurementNameRules) ?? []
         measurementTagRules = try container.decodeIfPresent([MapRule].self, forKey: .measurementTagRules) ?? []
         channel = try container.decode(ChannelRules.self, forKey: .channel)
-        conditions = try container.decodeIfPresent(ConditionRules.self, forKey: .conditions) ?? ConditionRules()
-        conditionDefinitions = try container.decodeIfPresent([ConditionDefinition].self, forKey: .conditionDefinitions) ?? []
         registry = try container.decodeIfPresent(RegistryRules.self, forKey: .registry)
         importRules = try container.decodeIfPresent(ImportRules.self, forKey: .importRules)
         substrateConfig = try container.decodeIfPresent(SubstrateConfig.self, forKey: .substrateConfig)
@@ -221,7 +183,6 @@ struct FilenameRuleSet: Decodable {
         }
         compiled.measurementNameRules = compileMapRules(measurementNameRules, warnings: &warnings, label: "measurementNameRules")
         compiled.measurementTagRules = compileMapRules(measurementTagRules, warnings: &warnings, label: "measurementTagRules")
-        compileConditionDefinitions(warnings: &warnings)
         compileSubstrateConfigNeedles()
 
         compiled.channelAliases = channel.aliases.reduce(into: [:]) { partial, entry in
@@ -342,76 +303,6 @@ struct FilenameRuleSet: Decodable {
         }?.value ?? []
     }
 
-    func deviceName(from tokens: [String]) -> String? {
-        conditionValue(for: ConditionFieldCatalog.deviceID, from: tokens)
-    }
-
-    func temperature(from tokens: [String]) -> String? {
-        conditionValue(for: ConditionFieldCatalog.temperatureID, from: tokens)
-    }
-
-    func current(from tokens: [String]) -> String? {
-        conditionValue(for: ConditionFieldCatalog.currentID, from: tokens)
-    }
-
-    func field(from tokens: [String]) -> String? {
-        conditionValue(for: ConditionFieldCatalog.fieldID, from: tokens)
-    }
-
-    func extraConditionValues(from tokens: [String]) -> [String: String] {
-        extraConditionEvaluation(from: tokens).values
-    }
-
-    func conditionEvaluation(from tokens: [String]) -> ExtraConditionEvaluation {
-        let sourced = conditionEvaluationWithSources(from: tokens)
-        return ExtraConditionEvaluation(values: sourced.values, warnings: sourced.warnings)
-    }
-
-    func conditionEvaluationWithSources(from tokens: [String]) -> ExtraConditionEvaluationWithSources {
-        let allRuleIDs = compiled.conditionRules.keys.sorted()
-        var sourcedValues: [String: SourcedConditionValue] = [:]
-        var warnings: [String] = []
-
-        for ruleID in allRuleIDs {
-            guard let condDef = compiled.conditionRules[ruleID] else { continue }
-            for (ruleIndex, rule) in condDef.rules.enumerated() {
-                guard let matched = tokens.first(where: { tokenMatches(text: $0, compiled: rule.match) }) else { continue }
-                let value: String
-                let op = rule.match.spec.type
-                if rule.value != "$MATCH" {
-                    value = rule.value
-                } else if op == .regex {
-                    value = ConditionValueStandardization.apply(
-                        matched: matched,
-                        ruleUnit: rule.match.spec.value,
-                        transform: rule.transform,
-                        standardization: condDef.standardization,
-                        ruleID: ruleID,
-                        ruleIndex: ruleIndex,
-                        warnings: &warnings
-                    )
-                } else {
-                    value = matched
-                }
-                let ref = RuleRef.conditionRule(id: ruleID, ruleIndex: ruleIndex)
-                sourcedValues[ruleID] = SourcedConditionValue(value: value, ruleRef: ref)
-                break
-            }
-        }
-
-        return ExtraConditionEvaluationWithSources(sourcedValues: sourcedValues, warnings: warnings)
-    }
-
-    func extraConditionEvaluation(from tokens: [String]) -> ExtraConditionEvaluation {
-        let evaluated = conditionEvaluation(from: tokens)
-        var filtered = evaluated.values
-        filtered.removeValue(forKey: ConditionFieldCatalog.deviceID)
-        for id in ConditionFieldCatalog.builtInConditionIDs {
-            filtered.removeValue(forKey: id)
-        }
-        return ExtraConditionEvaluation(values: filtered, warnings: evaluated.warnings)
-    }
-
     func normalizeChannel(_ token: String) -> String? {
         compiled.channelAliases[token.lowercased()]
     }
@@ -486,20 +377,7 @@ struct FilenameRuleSet: Decodable {
         rules.map { rule in
             CompiledMapRule(
                 match: compileMatchSpec(rule.match, warnings: &warnings, label: label),
-                value: rule.value,
-                transform: rule.transform
-            )
-        }
-    }
-
-    private mutating func compileConditionDefinitions(warnings: inout [String]) {
-        compiled.conditionRules = [:]
-        for definition in conditionDefinitions {
-            let id = definition.id.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !id.isEmpty else { continue }
-            compiled.conditionRules[id] = CompiledConditionDefinition(
-                standardization: definition.standardization,
-                rules: compileMapRules(definition.matches, warnings: &warnings, label: id)
+                value: rule.value
             )
         }
     }
@@ -677,10 +555,6 @@ struct FilenameRuleSet: Decodable {
         }
     }
 
-    private func conditionValue(for ruleID: String, from tokens: [String]) -> String? {
-        conditionEvaluationWithSources(from: tokens).sourcedValues[ruleID]?.value
-    }
-
     static func fallback() -> FilenameRuleSet {
         FilenameRuleSet(
             version: 1,
@@ -694,39 +568,6 @@ struct FilenameRuleSet: Decodable {
             measurementNameRules: [],
             measurementTagRules: [],
             channel: ChannelRules(aliases: [:]),
-            conditions: ConditionRules(
-                extraConditions: [
-                    ConditionFieldCatalog.temperatureID: "",
-                    ConditionFieldCatalog.currentID: "",
-                    ConditionFieldCatalog.fieldID: ""
-                ],
-                tokenMapRules: [
-                    ConditionFieldCatalog.deviceID: []
-                ],
-                displayLabels: ConditionFieldCatalog.builtInConditionLabels
-            ),
-            conditionDefinitions: [
-                ConditionDefinition(
-                    id: ConditionFieldCatalog.temperatureID,
-                    displayName: ConditionFieldCatalog.builtInConditionLabels[ConditionFieldCatalog.temperatureID],
-                    matches: []
-                ),
-                ConditionDefinition(
-                    id: ConditionFieldCatalog.currentID,
-                    displayName: ConditionFieldCatalog.builtInConditionLabels[ConditionFieldCatalog.currentID],
-                    matches: []
-                ),
-                ConditionDefinition(
-                    id: ConditionFieldCatalog.fieldID,
-                    displayName: ConditionFieldCatalog.builtInConditionLabels[ConditionFieldCatalog.fieldID],
-                    matches: []
-                ),
-                ConditionDefinition(
-                    id: ConditionFieldCatalog.deviceID,
-                    displayName: ConditionFieldCatalog.builtInConditionLabels[ConditionFieldCatalog.deviceID],
-                    matches: []
-                )
-            ],
             registry: nil,
             importRules: ImportRules(
                 supportedFileExtensions: ["csv", "txt", "dat", "lvm", "ibw"],
@@ -752,8 +593,6 @@ struct FilenameRuleSet: Decodable {
             measurementNameRules: [],
             measurementTagRules: [],
             channel: ChannelRules(aliases: [:]),
-            conditions: ConditionRules(),
-            conditionDefinitions: [],
             registry: nil,
             importRules: ImportRules(supportedFileExtensions: [], ignoredFileExtensions: []),
             substrateConfig: nil

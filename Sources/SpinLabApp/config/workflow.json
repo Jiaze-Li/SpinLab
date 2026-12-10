@@ -1,253 +1,224 @@
 {
-  "measurementTagRules" : [
+  "measurementTagRules": [
     {
-      "match" : {
-        "type" : "equals",
-        "value" : "AMR"
+      "match": {
+        "type": "equals",
+        "value": "AMR"
       },
-      "value" : "AMR"
+      "value": "AMR"
     },
     {
-      "match" : {
-        "type" : "equals",
-        "value" : "PHE"
+      "match": {
+        "type": "equals",
+        "value": "PHE"
       },
-      "value" : "PHE"
+      "value": "PHE"
     },
     {
-      "match" : {
-        "type" : "equals",
-        "value" : "RXX"
+      "match": {
+        "type": "equals",
+        "value": "RXX"
       },
-      "value" : "Rxx"
+      "value": "Rxx"
     },
     {
-      "match" : {
-        "type" : "equals",
-        "value" : "RXY"
+      "match": {
+        "type": "equals",
+        "value": "RXY"
       },
-      "value" : "Rxy"
+      "value": "Rxy"
     }
   ],
-  "sharedInputs" : [
+  "sharedInputs": [
     {
-      "displayName" : "Device",
-      "id" : "device",
-      "matchers" : [
+      "displayName": "Device",
+      "id": "device",
+      "matchers": [
         "deg"
       ],
-      "source" : "filenameToken",
-      "valueKind" : "text"
+      "source": "filenameToken",
+      "valueKind": "text"
     },
     {
-      "displayName" : "Device",
-      "id" : "device",
-      "matchers" : [
+      "displayName": "Device",
+      "id": "device",
+      "matchers": [
         "wafer"
       ],
-      "source" : "filenameWord",
-      "valueKind" : "text"
+      "source": "filenameWord",
+      "valueKind": "text"
     }
   ],
-  "version" : 4,
-  "workflows" : [
+  "version": 4,
+  "workflows": [
     {
-      "conditionFieldIDs" : [
-        "device",
-        "temperature"
-      ],
-      "displayName" : "MR",
-      "id" : "MR",
-      "inputs" : [],
-      "matchRules" : [
+      "displayName": "MR",
+      "id": "MR",
+      "inputs": [],
+      "matchRules": [
         {
-          "type" : "equals",
-          "value" : "MR"
+          "type": "equals",
+          "value": "MR"
         }
       ],
-      "usesSharedInputs" : [
+      "usesSharedInputs": [
         "device"
       ]
     },
     {
-      "conditionFieldIDs" : [
-        "device",
-        "temperature"
-      ],
-      "displayName" : "AHE",
-      "id" : "ahe",
-      "inputs" : [],
-      "matchRules" : [
+      "displayName": "AHE",
+      "id": "ahe",
+      "inputs": [],
+      "matchRules": [
         {
-          "type" : "equals",
-          "value" : "AHE"
+          "type": "equals",
+          "value": "AHE"
         }
       ],
-      "usesSharedInputs" : [
+      "usesSharedInputs": [
         "device"
       ]
     },
     {
-      "conditionFieldIDs" : [
-        "device",
-        "temperature"
-      ],
-      "displayName" : "3w",
-      "id" : "3w",
-      "inputs" : [
+      "displayName": "3w",
+      "id": "3w",
+      "inputs": [
         {
-          "displayName" : "Temperature (LVM)",
-          "id" : "temperature",
-          "matchers" : [
+          "displayName": "Temperature (LVM)",
+          "id": "temperature",
+          "matchers": [
             "T"
           ],
-          "source" : "instrumentLabel",
-          "sourceUnit" : "K",
-          "unit" : "K",
-          "valueKind" : "quantity"
+          "source": "instrumentLabel",
+          "sourceUnit": "K",
+          "unit": "K",
+          "valueKind": "quantity"
         }
       ],
-      "matchRules" : [
+      "matchRules": [
         {
-          "type" : "equals",
-          "value" : "3w"
+          "type": "equals",
+          "value": "3w"
         }
       ],
-      "usesSharedInputs" : [
+      "usesSharedInputs": [
         "device"
       ]
     },
     {
-      "conditionFieldIDs" : [
-        "device"
-      ],
-      "displayName" : "RT",
-      "id" : "RT",
-      "inputs" : [
+      "displayName": "RT",
+      "id": "RT",
+      "inputs": [
         {
-          "displayName" : "Temperature (LVM)",
-          "id" : "temperature",
-          "matchers" : [
+          "displayName": "Temperature (LVM)",
+          "id": "temperature",
+          "matchers": [
             "T"
           ],
-          "source" : "instrumentLabel",
-          "sourceUnit" : "K",
-          "unit" : "K",
-          "valueKind" : "quantity"
+          "source": "instrumentLabel",
+          "sourceUnit": "K",
+          "unit": "K",
+          "valueKind": "quantity"
         }
       ],
-      "matchRules" : [
+      "matchRules": [
         {
-          "type" : "equals",
-          "value" : "rt"
+          "type": "equals",
+          "value": "rt"
         }
       ],
-      "usesSharedInputs" : [
+      "usesSharedInputs": [
         "device"
       ]
     },
     {
-      "conditionFieldIDs" : [
-        "device",
-        "temperature",
-        "field",
-        "shift"
-      ],
-      "displayName" : "XY Rotation",
-      "id" : "XY",
-      "inputs" : [
+      "displayName": "XY Rotation",
+      "id": "XY",
+      "inputs": [
         {
-          "displayName" : "φ offset",
-          "id" : "phiOffset",
-          "matchers" : [
+          "displayName": "\u03c6 offset",
+          "id": "phiOffset",
+          "matchers": [
             "shift"
           ],
-          "source" : "filenameToken",
-          "unit" : "deg",
-          "valueKind" : "quantity"
+          "source": "filenameToken",
+          "unit": "deg",
+          "valueKind": "quantity"
         },
         {
-          "displayName" : "Temperature (LVM)",
-          "id" : "temperature",
-          "matchers" : [
+          "displayName": "Temperature (LVM)",
+          "id": "temperature",
+          "matchers": [
             "T"
           ],
-          "source" : "instrumentLabel",
-          "sourceUnit" : "K",
-          "unit" : "K",
-          "valueKind" : "quantity"
+          "source": "instrumentLabel",
+          "sourceUnit": "K",
+          "unit": "K",
+          "valueKind": "quantity"
         }
       ],
-      "matchRules" : [
+      "matchRules": [
         {
-          "type" : "equals",
-          "value" : "xy"
+          "type": "equals",
+          "value": "xy"
         }
       ],
-      "usesSharedInputs" : [
+      "usesSharedInputs": [
         "device"
       ]
     },
     {
-      "conditionFieldIDs" : [
-        "device",
-        "temperature",
-        "field"
-      ],
-      "displayName" : "IV",
-      "id" : "IV",
-      "inputs" : [
+      "displayName": "IV",
+      "id": "IV",
+      "inputs": [
         {
-          "displayName" : "Field (LVM)",
-          "id" : "field",
-          "matchers" : [
+          "displayName": "Field (LVM)",
+          "id": "field",
+          "matchers": [
             "H"
           ],
-          "source" : "instrumentLabel",
-          "sourceUnit" : "Oe",
-          "unit" : "T",
-          "valueKind" : "quantity"
+          "source": "instrumentLabel",
+          "sourceUnit": "Oe",
+          "unit": "T",
+          "valueKind": "quantity"
         },
         {
-          "displayName" : "Temperature (LVM)",
-          "id" : "temperature",
-          "matchers" : [
+          "displayName": "Temperature (LVM)",
+          "id": "temperature",
+          "matchers": [
             "T"
           ],
-          "source" : "instrumentLabel",
-          "sourceUnit" : "K",
-          "unit" : "K",
-          "valueKind" : "quantity"
+          "source": "instrumentLabel",
+          "sourceUnit": "K",
+          "unit": "K",
+          "valueKind": "quantity"
         }
       ],
-      "matchRules" : [
+      "matchRules": [
         {
-          "type" : "equals",
-          "value" : "IV"
+          "type": "equals",
+          "value": "IV"
         }
       ],
-      "usesSharedInputs" : [
+      "usesSharedInputs": [
         "device"
       ]
     },
     {
-      "conditionFieldIDs" : [
-        "device"
-      ],
-      "displayName" : "AFM",
-      "id" : "afm",
-      "inputs" : [],
-      "matchRules" : [
+      "displayName": "AFM",
+      "id": "afm",
+      "inputs": [],
+      "matchRules": [
         {
-          "type" : "equals",
-          "value" : "afm"
+          "type": "equals",
+          "value": "afm"
         },
         {
-          "type" : "fileExtension",
-          "value" : "ibw"
+          "type": "fileExtension",
+          "value": "ibw"
         }
       ],
-      "usesSharedInputs" : []
+      "usesSharedInputs": []
     }
   ]
 }

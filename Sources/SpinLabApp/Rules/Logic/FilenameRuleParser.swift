@@ -48,7 +48,6 @@ struct FilenameRuleParser {
         let fileScopeTokens = fileTokensBeforeFirstChannel(fileTokens)
         let parentTokens = tokenize(parentName)
         let grandparentTokens = tokenize(grandparentName)
-        let conditionFileTokens = conditionTokens(from: fileTokens)
         let fileMeasurementMatch = ruleSet.measurementNameMatch(from: fileScopeTokens)
 
         // Scoped context: pre-channel file tokens + folder tokens.
@@ -59,12 +58,6 @@ struct FilenameRuleParser {
             parentTokens: parentTokens,
             grandparentTokens: grandparentTokens
         )
-        let folderContextTokens = tokensForSources(
-            fileTokens: [],
-            parentTokens: parentTokens,
-            grandparentTokens: grandparentTokens
-        )
-        let conditionFolderTokens = conditionTokens(from: folderContextTokens)
 
         // Full context: all file tokens + folder tokens.
         // Conditions (temperature, field, current, …) are experiment-global values
@@ -112,23 +105,9 @@ struct FilenameRuleParser {
                     .map { uniquePreservingOrder(ruleSet.substrateTags(from: substrateTokens(from: $0.tokens))) }.first { !$0.isEmpty } ?? []
             )
         }
-        let fileConditionEvaluation = ruleSet.conditionEvaluation(from: conditionFileTokens)
-        // Each condition takes the value of the nearest layer that states it.
-        var conditionEvaluation = fileConditionEvaluation
-        var conditionLayerNames: [String: String] = [:]
-        for layer in folderLayers {
-            let evaluation = ruleSet.conditionEvaluation(from: conditionTokens(from: layer.tokens))
-            for (key, value) in evaluation.values {
-                if conditionEvaluation.values[key] == nil {
-                    conditionEvaluation.values[key] = value
-                    conditionLayerNames[key] = layer.name
-                } else if conditionEvaluation.values[key] != value {
-                    conditionEvaluation.warnings.append("Folder '\(layer.name)' states \(key) \(value); the nearer value \(conditionEvaluation.values[key] ?? "") is used.")
-                }
-            }
-            conditionEvaluation.warnings = uniquePreservingOrder(conditionEvaluation.warnings + evaluation.warnings)
-        }
-        let channelHints = channelHints(from: fileTokens)
+        let declaredInputs = ruleSet.declaredInputs(forWorkflowID: measurement)
+        let deviceInputs = declaredInputs.filter { $0.id == BuiltInConditionID.device }
+        let channelHints = channelHints(from: fileTokens, deviceInputs: deviceInputs)
         let fileSampleResolution = resolveFileSampleKey(
             fileSampleIDs: fileSampleIDs,
             folderSampleIDs: folderSampleIDs,
@@ -141,18 +120,10 @@ struct FilenameRuleParser {
         let fileSampleKey = fileSampleResolution.key
         let warnings = uniquePreservingOrder(
             ruleSet.loadWarnings
-            + conditionEvaluation.warnings
             + fileSampleResolution.warnings
             + routingWarnings
             + layerWarnings
         )
-        var conditionValues = conditionEvaluation.values
-        if conditionValues["harmonic"] == nil,
-           measurement == "IV",
-           let harmonic = harmonicValue(from: fileTokens) {
-            conditionValues["harmonic"] = harmonic
-        }
-        let declaredInputs = ruleSet.declaredInputs(forWorkflowID: measurement)
         let recognition = WorkflowInputRecognizer().recognize(
             fileStem: fileStem,
             folderTokensByLayer: folderLayers.map(\.tokens),
@@ -160,6 +131,12 @@ struct FilenameRuleParser {
             separators: ruleSet.tokenization.separators
         )
         let typedConditions = recognition.typedValues
+        var conditionValues = typedConditions.mapValues(\.displayText)
+        if conditionValues["harmonic"] == nil,
+           measurement == "IV",
+           let harmonic = harmonicValue(from: fileTokens) {
+            conditionValues["harmonic"] = harmonic
+        }
         var hintSources: [String: String] = [:]
 
         let fileSampleIDsWithSources = ruleSet.sampleIDsWithSources(from: fileScopeTokens)
@@ -170,17 +147,9 @@ struct FilenameRuleParser {
             hintSources["sampleID#\(idx)"] = item.ruleRef
         }
 
-        let fileConditionWithSources = ruleSet.conditionEvaluationWithSources(from: conditionFileTokens)
-        for (id, sourced) in fileConditionWithSources.sourcedValues {
-            hintSources["condition.\(id)"] = sourced.ruleRef
-        }
-        // Folder-derived conditions: fill keys absent from file scope, nearest folder first.
-        for layer in folderLayers {
-            let evaluation = ruleSet.conditionEvaluationWithSources(from: conditionTokens(from: layer.tokens))
-            for (id, sourced) in evaluation.sourcedValues where hintSources["condition.\(id)"] == nil {
-                hintSources["condition.\(id)"] = sourced.ruleRef
-                hintSources["layer.condition.\(id)"] = layer.name
-            }
+        let workflowSourceScope = (measurement?.isEmpty == false) ? measurement! : "shared"
+        for id in typedConditions.keys {
+            hintSources["condition.\(id)"] = "workflow:\(workflowSourceScope).\(id)"
         }
 
         let fileSubstrateWithSources = ruleSet.substrateTagsWithSources(from: substrateTokens(from: fileScopeTokens))
@@ -294,42 +263,20 @@ struct FilenameRuleParser {
         return collected
     }
 
-    private func conditionTokens(from tokens: [String]) -> [String] {
-        var result = tokens
-        guard tokens.count > 1 else {
-            return result
-        }
-
-        for index in tokens.indices.dropLast() {
-            let value = tokens[index]
-            let unit = tokens[tokens.index(after: index)]
-            guard isNumericToken(value), isUnitToken(unit) else {
-                continue
-            }
-            result.append(value + unit)
-        }
-        return result
-    }
-
     private func substrateTokens(from tokens: [String]) -> [String] {
         tokens.filter { token in
             !isDecimalNumericToken(token)
         }
     }
 
-    private func isNumericToken(_ token: String) -> Bool {
-        token.range(of: #"^-?\d+(?:\.\d+)?$"#, options: .regularExpression) != nil
-    }
-
     private func isDecimalNumericToken(_ token: String) -> Bool {
         token.range(of: #"^-?\d+\.\d+$"#, options: .regularExpression) != nil
     }
 
-    private func isUnitToken(_ token: String) -> Bool {
-        token.range(of: #"^[A-Za-z]+$"#, options: .regularExpression) != nil
-    }
-
-    private func channelHints(from fileTokens: [String]) -> [SpinLabDomain.ParsedChannelHint] {
+    private func channelHints(
+        from fileTokens: [String],
+        deviceInputs: [WorkflowDeclaredInput]
+    ) -> [SpinLabDomain.ParsedChannelHint] {
         var hints: [SpinLabDomain.ParsedChannelHint] = []
         var index = 0
 
@@ -354,13 +301,19 @@ struct FilenameRuleParser {
             )
             let rawTestInfo = collected.filter { !isSampleSignalToken($0) }
             let testInfoTags = uniquePreservingOrder(ruleSet.measurementTags(from: collected) + rawTestInfo)
+            let device = WorkflowInputRecognizer().recognize(
+                fileStem: collected.joined(separator: "_"),
+                folderTokensByLayer: [],
+                declaredInputs: deviceInputs,
+                separators: "_"
+            ).typedValues[BuiltInConditionID.device]?.textValue
             hints.append(
                 SpinLabDomain.ParsedChannelHint(
                     channel: normalizedChannel,
                     sampleID: sampleID,
                     tags: tags,
                     testInfoTags: testInfoTags,
-                    device: ruleSet.conditionEvaluation(from: collected).values[ConditionFieldCatalog.deviceID]
+                    device: device
                 )
             )
         }

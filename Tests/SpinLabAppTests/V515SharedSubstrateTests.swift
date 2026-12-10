@@ -44,11 +44,6 @@ struct V515SharedSubstrateTests {
         {"version":1,"workflows":[],"measurementTagRules":[]}
         """.data(using: .utf8)!.write(to: paths.workflowURL)
 
-        let defs = conditionIDs.map { "{\"id\":\"\($0)\",\"label\":\"\($0)\",\"kind\":\"unit_suffix\",\"unitPattern\":\"^\\\\d+$\"}" }.joined(separator: ",")
-        try """
-        {"version":2,"conditionDefinitions":[\(defs)]}
-        """.data(using: .utf8)!.write(to: paths.measuringConditionURL)
-
         let store = RulesManagementStore(rulesBookPaths: paths)
         store.present()
         return store

@@ -17,7 +17,8 @@ struct ConditionFieldCatalog {
         temperatureID: "Temperature",
         currentID: "Current",
         fieldID: "Field",
-        deviceID: "Device"
+        deviceID: "Device",
+        BuiltInConditionID.phiOffset: "φ offset"
     ]
 
     static func defaultLabel(for ruleID: String) -> String {
@@ -40,11 +41,15 @@ struct ConditionFieldCatalog {
 
     static func labelMap(from ruleSet: FilenameRuleSet) -> [String: String] {
         var labels = builtInConditionLabels
-        for definition in ruleSet.conditionDefinitions {
-            let normalizedKey = definition.id.trimmingCharacters(in: .whitespacesAndNewlines)
-            let normalizedValue = definition.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            guard !normalizedKey.isEmpty, !normalizedValue.isEmpty else { continue }
-            labels[normalizedKey] = normalizedValue
+        for inputs in ruleSet.workflowDeclaredInputs.values {
+            for input in inputs {
+                let key = input.id.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !key.isEmpty, labels[key] == nil else { continue }
+                let name = input.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if !name.isEmpty {
+                    labels[key] = name
+                }
+            }
         }
         return labels
     }
@@ -61,17 +66,14 @@ struct ConditionDefinitionOption: Identifiable, Equatable {
 
     var description: String { label }
 
-    /// The Rules Book's condition definitions in order, skipping blank IDs; a definition without a
-    /// display name uses the catalog label.
+    /// The declared condition options derived from workflow inputs and built-in condition labels.
     static func options(from ruleSet: FilenameRuleSet) -> [ConditionDefinitionOption] {
-        ruleSet.conditionDefinitions.compactMap { def in
-            let id = def.id.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !id.isEmpty else { return nil }
-            let label = def.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let resolvedLabel = (label?.isEmpty == false)
-                ? label!
-                : (ConditionFieldCatalog.labelMap(from: ruleSet)[id] ?? ConditionFieldCatalog.defaultLabel(for: id))
-            return ConditionDefinitionOption(id: id, label: resolvedLabel)
+        let labels = ConditionFieldCatalog.labelMap(from: ruleSet)
+        return labels.keys.sorted().map { id in
+            ConditionDefinitionOption(
+                id: id,
+                label: labels[id] ?? ConditionFieldCatalog.defaultLabel(for: id)
+            )
         }
     }
 }

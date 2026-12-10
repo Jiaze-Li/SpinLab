@@ -190,6 +190,6 @@ Persist both raw and normalized values in archive metadata.
 - `Sources/SpinLabApp/Rules/Logic/RuleLoader.swift` — runtime rule loading and cache
 - `Sources/SpinLabDomain/Routing/FilenameRuleSetSchema.swift` — Tier 1 pure Codable/Hashable/Sendable schema contracts for filename rule sets; consumed by Inbox routing and Rules authoring <!-- legitimate_cross_cutting -->
 - `Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift` — compiled rule set and evaluator; aliases Tier 1 schema types via typealiases
-- `Sources/SpinLabApp/Rules/Logic/ConditionFieldCatalog.swift` — condition field definitions consumed by pipeline
-- `Sources/SpinLabApp/Rules/Logic/ConditionTransformExpressionEvaluator.swift` — evaluates numeric condition transform expressions
+- `Sources/SpinLabApp/Rules/Logic/ConditionFieldCatalog.swift` — condition field labels consumed by pipeline
+- `Sources/SpinLabApp/Rules/Logic/WorkflowInputRecognizer.swift` — workflow-declared input and UnitBook recognition
 - `Sources/SpinLabApp/Inbox/Logic/InboxImportFilterService.swift` — file scan, deduplication, and import filtering for inbox ingestion pipeline

@@ -126,32 +126,4 @@ struct V627UnitBookTests {
     func unreadableComputedUnit() {
         #expect(ResultUnitConversion.convert(1, from: "gauss", to: "T").writableValue == nil)
     }
-
-    @Test("a hand-written transform still applies where the book cannot relate the two units")
-    func transformForUnrelatedUnits() {
-        // Gram and tesla measure different things: the user's own `g` (gauss) rule keeps working.
-        var warnings: [String] = []
-        let value = ConditionValueStandardization.apply(
-            matched: "5000g", ruleUnit: "g", transform: "*0.0001",
-            standardization: .init(standardUnit: "T", precision: nil),
-            ruleID: "field", ruleIndex: 0, warnings: &warnings)
-        #expect(value == "0.5T")
-        #expect(warnings.isEmpty)
-    }
-
-    @Test("a condition rule converts through the book, whatever its old hand-written transform says")
-    func conditionRules() throws {
-        let json = """
-        {"version": 7, "tokenization": {"separators": "_", "caseFold": "lower"}, "sources": ["file"],
-         "sampleId": {"matches": []}, "measurementNameRules": [], "measurementTagRules": [], "channel": {"aliases": {}},
-         "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}},
-         "conditionDefinitions": [{"id": "temperature", "standardization": {"standardUnit": "K", "precision": null},
-           "matches": [{"match": {"type": "regex", "value": "K"}, "value": "$MATCH"},
-                       {"match": {"type": "regex", "value": "C"}, "value": "$MATCH", "transform": "+273"}]}]}
-        """
-        var rules = try JSONDecoder().decode(FilenameRuleSet.self, from: Data(json.utf8))
-        _ = rules.compile()
-        #expect(rules.conditionEvaluation(from: ["25C"]).values["temperature"] == "298.15K")
-        #expect(rules.conditionEvaluation(from: ["300k"]).values["temperature"] == "300K")
-    }
 }
