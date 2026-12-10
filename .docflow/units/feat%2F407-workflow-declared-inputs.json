@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T15:19:29.103Z",
+  "updatedAt": "2026-12-10T15:54:15.963Z",
   "task": {
     "id": "feat/407-workflow-declared-inputs",
     "branch": "feat/407-workflow-declared-inputs",
     "title": "feat/407-workflow-declared-inputs",
     "task": "Development branch: feat/407-workflow-declared-inputs",
     "started": "2026-12-10T22:51:44+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep SpinLabAppState within file size baseline while reading outcome.addedDevices",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 413,
-      "state": "open",
+      "state": "closed",
       "title": "Implement workflow-declared inputs and typed condition delivery (#407 step 1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/413",
-      "merged": false,
-      "updatedAt": "2026-12-10T15:19:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-10T15:54:05Z",
+      "closedAt": "2026-12-10T15:54:05Z",
+      "updatedAt": "2026-12-10T15:54:05Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-10T15:54:05Z",
+    "outcome": "Merged"
   }
 }
