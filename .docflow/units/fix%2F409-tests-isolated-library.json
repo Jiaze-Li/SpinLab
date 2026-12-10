@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T11:55:56.473Z",
+  "updatedAt": "2026-12-10T11:55:57.758Z",
   "task": {
     "id": "fix/409-tests-isolated-library",
     "branch": "fix/409-tests-isolated-library",
@@ -46,7 +46,7 @@
       "title": "Keep every test away from the real Library settings and Library (#409)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/410",
       "merged": false,
-      "updatedAt": "2026-12-10T11:48:35Z"
+      "updatedAt": "2026-12-10T11:55:46Z"
     },
     "completed": null,
     "outcome": null
