@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T07:34:23.921Z",
+  "updatedAt": "2026-12-10T07:40:40.144Z",
   "task": {
     "id": "feat/395-rt-per-channel",
     "branch": "feat/395-rt-per-channel",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/395-rt-per-channel",
     "started": "2026-12-10T12:36:30+08:00",
     "status": "In progress",
-    "current": "Select a 3ω RT by Dataset only now that RT is one Dataset per channel",
+    "current": "Pin that a per-channel correction records the Source's context as stored",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-10T15:31:30+08:00",
         "text": "Keep the file's device when only one RT channel has data"
+      },
+      {
+        "at": "2026-12-10T15:37:56+08:00",
+        "text": "Select a 3ω RT by Dataset only now that RT is one Dataset per channel"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "feat/395-rt-per-channel",
         "timestamp": "2026-12-10T15:31:30+08:00",
         "message": "Select a 3ω RT by Dataset only now that RT is one Dataset per channel"
+      },
+      {
+        "sha": "81bc75f647db6da981067a1219a2582d9f0bb711",
+        "branch": "feat/395-rt-per-channel",
+        "timestamp": "2026-12-10T15:37:56+08:00",
+        "message": "Pin that a per-channel correction records the Source's context as stored"
       }
     ],
     "pr": {
