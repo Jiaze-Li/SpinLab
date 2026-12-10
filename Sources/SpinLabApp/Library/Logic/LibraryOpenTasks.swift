@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// What has to happen on disk each time a Library is opened writable.
 struct LibraryOpenTasks {
