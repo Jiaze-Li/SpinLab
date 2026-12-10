@@ -22,23 +22,22 @@ enum ChannelDataset {
         return String(sliceKey.dropFirst(slicePrefix.count))
     }
 
-    /// The device of one channel of a Source that has several: its own, or "the whole piece" when the file
+    /// The device of one channel when several have data: its own, or "the whole piece" when the file
     /// says so. A specific device named once for the whole file cannot belong to several channels.
     static func device(of channel: EffectiveChannel, fileDevice: String?) -> String? {
         if let own = channel.device { return own }
         return fileDevice?.lowercased() == wholePieceDevice ? wholePieceDevice : nil
     }
 
-    /// The conditions of that channel's Dataset: the Source's, with the device replaced by the channel's own.
+    /// The conditions of that channel's Dataset: the Source's, with the device replaced by the channel's own
+    /// when it has one. Without one, the file's device stands: such a Dataset exists only when the file says
+    /// "the whole piece" or no other channel has data.
     static func conditions(
         _ source: [String: ContextConditionValue], channel: EffectiveChannel
     ) -> [String: ContextConditionValue] {
         var result = source
-        let key = BuiltInConditionID.device
         if let own = channel.device {
-            result[key] = ContextConditionValue(value: own, origin: .manual)
-        } else if device(of: channel, fileDevice: source[key]?.value) == nil {
-            result[key] = nil
+            result[BuiltInConditionID.device] = ContextConditionValue(value: own, origin: .manual)
         }
         return result
     }

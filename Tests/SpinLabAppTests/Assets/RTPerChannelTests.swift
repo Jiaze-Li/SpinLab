@@ -105,6 +105,17 @@ struct RTPerChannelTests {
         #expect(refusal(try P.standardize(e, none)) == "missing_required_signal")
     }
 
+    @Test("When only one of several confirmed channels has data, the file's device is that channel's")
+    func onlyOneChannelWithData() throws {
+        let e = try F.makeEnv(); defer { P.cleanup(e) }
+        let source = try ingest(e, [channel("ch1"), channel("ch2")], bytes: F.ppms(resistance: [1: Self.r1]), device: "device2")
+        let made = try datasets(e, try P.standardize(e, source))
+        #expect(made.keys.sorted() == ["ch1"] && made["ch1"]?.conditions["device"] == "device2")
+        #expect(try e.service.listMeasurementCatalog(rootURL: e.root).datasets.map { $0.conditionValues["device"] } == ["device2"])
+        let id = try #require(made["ch1"]?.identity.datasetID)
+        #expect(try e.service.datasetCorrectionState(sourceID: source, datasetID: id, rootURL: e.root).current.conditions["device"]?.value == "device2")
+    }
+
     @Test("A single channel with an unknown device and data in some rows still gives a Dataset, with a notice")
     func singleChannelPartialData() throws {
         let e = try F.makeEnv(); defer { P.cleanup(e) }
