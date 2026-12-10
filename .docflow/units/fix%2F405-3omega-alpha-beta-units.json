@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T08:15:42.246Z",
+  "updatedAt": "2026-12-10T08:55:10.208Z",
   "task": {
     "id": "fix/405-3omega-alpha-beta-units",
     "branch": "fix/405-3omega-alpha-beta-units",
@@ -8,15 +8,36 @@
     "task": "Development branch: fix/405-3omega-alpha-beta-units",
     "started": "2026-12-10T16:11:23+08:00",
     "status": "In progress",
-    "current": "Save and show 3ω α/β as physical values, converting old V1 records once after a backup",
+    "current": "List converted α/β record IDs so a retry cannot divide a record whose mark was lost",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-10T16:50:08+08:00",
+        "text": "Save and show 3ω α/β as physical values, converting old V1 records once after a backup"
+      },
+      {
+        "at": "2026-12-10T16:51:40+08:00",
+        "text": "Merge main into the 3ω α/β unit conversion and release it as v6.26.1"
+      }
+    ],
     "commits": [
       {
         "sha": "a022e6dfc4a8c22e793c1674954df6e7faba5926",
         "branch": "fix/405-3omega-alpha-beta-units",
         "timestamp": "2026-12-10T16:11:23+08:00",
         "message": "Save and show 3ω α/β as physical values, converting old V1 records once after a backup"
+      },
+      {
+        "sha": "f93b84c39dc605e41d21160ffbc188f92751b064",
+        "branch": "fix/405-3omega-alpha-beta-units",
+        "timestamp": "2026-12-10T16:50:08+08:00",
+        "message": "Merge main into the 3ω α/β unit conversion and release it as v6.26.1"
+      },
+      {
+        "sha": "48d28c8e4e9c9a80d00d0248b5ae062562963634",
+        "branch": "fix/405-3omega-alpha-beta-units",
+        "timestamp": "2026-12-10T16:51:40+08:00",
+        "message": "List converted α/β record IDs so a retry cannot divide a record whose mark was lost"
       }
     ],
     "pr": null,
