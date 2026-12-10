@@ -110,6 +110,8 @@ struct AlphaBetaUnitConversionTests {
         try PersistMeasurementDataUseCase(writer: AtomicFileWriter(), pathResolver: LibraryPathResolver(libraryRootURL: root))
             .execute(sampleKey: "PN1|a|STO|111", record: record("new", "alpha", 9.4e-9, alphaUnit))
 
+        #expect(try load(root).records.map(\.valueIsPhysical) == [true])
+
         try AlphaBetaUnitConversion(rootURL: root).runIfNeeded()
 
         #expect(try load(root).records.map(\.value) == [9.4e-9])
@@ -132,6 +134,26 @@ struct AlphaBetaUnitConversionTests {
         _ = try writeOldStore([record("c", "beta", 50, betaUnit)], root: root, sampleKey: "PN2")
         try AlphaBetaUnitConversion(rootURL: root).runIfNeeded()
         #expect(try load(root).records.map(\.value) == [9.4 / 1e9])
+        #expect(try LibraryMeasurementDataStore(layout: LibraryArtifactLayout(libraryRootURL: root))
+            .loadStrict(sampleKey: "PN2")?.records.map(\.value) == [0.5])
+    }
+
+    @Test("after a partly failed run, a converted file whose marks were lost is not divided again")
+    func lostMarksBeforeRetry() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = try writeOldStore([record("a", "alpha", 9.4, alphaUnit)], root: root)
+        let broken = try LibraryArtifactLayout(libraryRootURL: root).measurementDataURL(sampleKey: "PN2")
+        try AtomicFileWriter().write(Data("not json".utf8), to: broken)
+        #expect(throws: (any Error).self) { try AlphaBetaUnitConversion(rootURL: root).runIfNeeded() }
+        // An older app rewriting the converted file drops the field it does not know.
+        let url = try writeOldStore([record("a", "alpha", 9.4 / 1e9, alphaUnit)], root: root)
+        let before = try Data(contentsOf: url)
+
+        _ = try writeOldStore([record("c", "beta", 50, betaUnit)], root: root, sampleKey: "PN2")
+        try AlphaBetaUnitConversion(rootURL: root).runIfNeeded()
+
+        #expect(try Data(contentsOf: url) == before)
         #expect(try LibraryMeasurementDataStore(layout: LibraryArtifactLayout(libraryRootURL: root))
             .loadStrict(sampleKey: "PN2")?.records.map(\.value) == [0.5])
     }

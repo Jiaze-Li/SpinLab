@@ -34,7 +34,7 @@ Workbench writes chart artifacts via `SaveActiveChartToLibraryUseCase` (owned by
 
 ## Saved 3ω α/β Units
 
-A saved 3ω α/β is the physical value in its `canonicalUnit`, marked `valueIsPhysical`. Older V1 records that carry the plot multiplier are converted once when the Library is opened writable (`AlphaBetaUnitConversion`): the original `measurement_data.json` is first copied under `_spinlab/backups/`, and `_spinlab/migrations/alpha_beta_physical_units.json` records that the pass is complete.
+A saved 3ω α/β is the physical value in its `canonicalUnit`, marked `valueIsPhysical`. Older V1 records that carry the plot multiplier are converted once when the Library is opened writable (`AlphaBetaUnitConversion`): the original `measurement_data.json` is first copied under `_spinlab/backups/`, each converted record ID is listed in `_spinlab/migrations/alpha_beta_converted_record_ids.json` after its file is written, and `_spinlab/migrations/alpha_beta_physical_units.json` records that the pass is complete.
 
 ## Invariants
 
