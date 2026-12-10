@@ -11,9 +11,6 @@ final class ThreeOmegaStandardRun {
     var harmonic = 3
     /// Test seam: how a standard Dataset is read. Default: the Library's single input seam.
     @ObservationIgnored var resolverFactory: ((String) -> IngestThreeOmegaSelectionsUseCase.StandardResolver)?
-    /// The device table of each Sample the run read from (nil = the Sample has none).
-    var geometryBySample: [String: SampleDeviceGeometry?] = [:]
-    var geometryErrors: [String: String] = [:]
     /// The doubts the user confirmed for the current analysis and RT; emptied when either changes.
     var confirmedConcerns: [String] = []
     /// Why the RT curve was not bound by itself (shown beside the RT control).
@@ -24,7 +21,6 @@ final class ThreeOmegaStandardRun {
     var resultAssignmentMessage: String?
     /// Identity of the current Scaling Law computation; a value offered for a Result is bound to it.
     var scalingRunToken: UInt64 = 0
-    @ObservationIgnored var inputsTask: Task<Void, Never>?
     /// The Plot the user explicitly opened from the Library; dropped when the data it was made from changes.
     var openedFormalPlotTarget: FormalPlotReplaceTarget?
     var isSavingFormalPlot = false

@@ -7,7 +7,8 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
     let store: ThreeOmegaWorkspaceStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+        _ = store.candidateEpoch   // the plan reads the device table from disk, which is not observed
+        return VStack(alignment: .leading, spacing: AppSpacing.xs) {
             if let plan = store.standardPlan {
                 Text("Device \(plan.device ?? "unknown"), \(store.shownHarmonic)ω")
                     .font(WorkbenchUIStyle.controlLabelFont)
@@ -17,6 +18,13 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
                         .foregroundStyle(WorkbenchUIStyle.warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                         .workbenchProbed("workbench.3w.standard.blockers")
+                }
+                if plan.isReady, let used = store.scalingResult?.dimensions, used != plan.dimensions {
+                    Text("The device dimensions changed since α/β was calculated. Run Analyze again.")
+                        .font(WorkbenchUIStyle.controlHintFont)
+                        .foregroundStyle(WorkbenchUIStyle.warningColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .workbenchProbed("workbench.3w.standard.dimensionsChanged")
                 }
                 if !plan.unconfirmed.isEmpty {
                     Text("Please check: " + plan.unconfirmed.joined(separator: "; ") + ".")

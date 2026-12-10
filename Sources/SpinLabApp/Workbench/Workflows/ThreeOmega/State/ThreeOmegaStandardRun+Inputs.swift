@@ -21,12 +21,29 @@ extension ThreeOmegaWorkspaceStore {
     /// What α/β can be derived from now; nil when the run read no standard Dataset.
     var standardPlan: ThreeOmegaStandardScalingPlan? {
         guard let result = ingestionResult, hasStandardSweeps else { return nil }
+        let tables = deviceTables
         return ThreeOmegaStandardScalingPlan.make(
             sweeps: result.fieldSweeps, harmonic: shownHarmonic,
-            geometryBySample: standardRun.geometryBySample, geometryErrors: standardRun.geometryErrors,
+            geometryBySample: tables.bySample, geometryErrors: tables.errors,
             rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID,
             confirmed: standardRun.confirmedConcerns
         )
+    }
+
+    /// The device table of each Sample the run read from (nil = the Sample has none). Read from disk every time,
+    /// never kept: a dimension changed in the Library is what the next calculation, write or save sees.
+    var deviceTables: (bySample: [String: SampleDeviceGeometry?], errors: [String: String]) {
+        var tables: [String: SampleDeviceGeometry?] = [:]
+        var errors: [String: String] = [:]
+        let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
+        for uid in Set(ingestionResult?.fieldSweeps.compactMap { $0.standardInput?.sampleUID } ?? []) {
+            do {
+                tables.updateValue(try LibraryDeviceGeometryService.read(sampleUID: uid, rootURL: root, libraryStore: LibraryStore()), forKey: uid)
+            } catch {
+                errors[uid] = error.localizedDescription
+            }
+        }
+        return (tables, errors)
     }
 
     // MARK: - Wiring into the run (analysis, RT choice, Scaling Law)
@@ -138,36 +155,11 @@ extension ThreeOmegaWorkspaceStore {
 
     // MARK: - After a run: dimensions and RT
 
-    /// Reads the Sample's device table and binds the RT curve, then recomputes α/β.
+    /// Binds the RT curve for a finished run, then computes α/β.
     func prepareStandardInputs() {
-        guard hasStandardSweeps, let result = ingestionResult else {
-            standardRun.geometryBySample = [:]; standardRun.geometryErrors = [:]; standardRun.notice = nil
-            return
-        }
-        let root = lastLibraryRootPath
-        let uids = Set(result.fieldSweeps.compactMap { $0.standardInput?.sampleUID })
-        let revision = _analysisRevision
-        standardRun.inputsTask?.cancel()
-        standardRun.inputsTask = Task { [weak self] in
-            let loaded = await Task.detached(priority: .userInitiated) { () -> ([String: SampleDeviceGeometry?], [String: String]) in
-                var tables: [String: SampleDeviceGeometry?] = [:]
-                var errors: [String: String] = [:]
-                for uid in uids {
-                    do {
-                        let table = try LibraryDeviceGeometryService.read(sampleUID: uid, rootURL: URL(fileURLWithPath: root, isDirectory: true), libraryStore: LibraryStore())
-                        tables.updateValue(table, forKey: uid)
-                    } catch {
-                        errors[uid] = error.localizedDescription
-                    }
-                }
-                return (tables, errors)
-            }.value
-            guard let self, !Task.isCancelled, self._analysisRevision == revision else { return }
-            standardRun.geometryBySample = loaded.0
-            standardRun.geometryErrors = loaded.1
-            self.bindDefaultRTIfNeeded()
-            self.refreshTransportDerivedPlots(reason: "standard inputs read")
-        }
+        guard hasStandardSweeps else { standardRun.notice = nil; return }
+        bindDefaultRTIfNeeded()
+        refreshTransportDerivedPlots(reason: "standard inputs ready")
     }
 
     /// Which RT a run uses, in this order: the one the reopened Plot recorded; else the one the user chose;
@@ -190,7 +182,9 @@ extension ThreeOmegaWorkspaceStore {
                     return
                 }
             }
+            // Never swapped for another file: a Replace would then record an RT the Plot was not made with.
             standardRun.notice = "The RT curve this Plot used is no longer available; choose one under Auxiliary Input."
+            return
         }
         guard !lastLibraryRootPath.isEmpty, let catalog = try? LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: root) else {
             standardRun.notice = "RT: the Library's measurements could not be listed; choose an RT under Auxiliary Input."
@@ -198,7 +192,7 @@ extension ThreeOmegaWorkspaceStore {
         }
         let wanted = device.flatMap { SampleDeviceKey(conditionText: $0) }
         let rtEntries = catalog.datasets.filter {
-            $0.sampleUID == uid && $0.workflowOrigin.isConfirmed && $0.workflowID?.lowercased() == WorkflowKey.rt.rawValue
+            $0.sampleUID == uid && $0.workflowOrigin.isConfirmed && $0.workflowID?.lowercased() == WorkflowKey.rt.rawValue.lowercased()
                 && WorkbenchV2InputRegistry.registration(for: $0) != nil
         }
         let same = rtEntries.filter { entry in
@@ -219,7 +213,8 @@ extension ThreeOmegaWorkspaceStore {
     // MARK: - Dimensions typed in the Workbench go to the Sample's table (the same data the Library shows)
 
     /// Writes one dimension of the plan's device into the Sample's table: the device row's own value (an override of
-    /// the default). `nil` removes the override so the Sample default applies again.
+    /// the default). `nil` removes the override so the Sample default applies again; the row stays, because it is
+    /// what registers the device on the Sample.
     func setDeviceDimension(_ field: DeviceDimensionField, to value: Double?) {
         guard let plan = standardPlan, let uid = plan.sweeps.first?.standardInput?.sampleUID,
               let dataset = plan.sweeps.first?.standardInput, let name = plan.device,
@@ -245,19 +240,13 @@ extension ThreeOmegaWorkspaceStore {
                 case .lxy: table.devices[at].lxyUm = value
                 case .thickness: table.devices[at].thicknessNm = value
                 }
-                // A row that no longer overrides anything is removed, so clearing a field restores the Sample default.
-                let row = table.devices[at]
-                if row.lxxUm == nil, row.lxyUm == nil, row.thicknessNm == nil { table.devices.remove(at: at) }
             }
             standardRun.geometryEditMessage = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: root)
-            standardRun.geometryBySample.updateValue(table.isEmpty ? nil : table, forKey: uid)
-            standardRun.geometryErrors[uid] = nil
             standardRun.candidateEpoch &+= 1
             refreshTransportDerivedPlots(reason: "device dimensions edited")
             geometry = standardPlan?.geometry ?? geometry
         } catch {
             // The table may have been written even though a later step failed: show what is on disk, not a guess.
-            standardRun.geometryBySample.updateValue((try? LibraryDeviceGeometryService.read(sampleUID: uid, rootURL: root, libraryStore: LibraryStore())) ?? nil, forKey: uid)
             geometry = standardPlan?.geometry ?? geometry
             standardRun.geometryEditMessage = error.localizedDescription
         }
@@ -269,6 +258,7 @@ extension ThreeOmegaWorkspaceStore {
     func resultCandidate(segment: ThreeOmegaScalingSegment, metric: ThreeOmegaResultMetric) -> SampleResultCandidate? {
         guard let plan = standardPlan, plan.isReady, !isAnalyzing, !isRefreshingTransportDerivedPlots,
               scalingResult?.segments.contains(where: { $0.id == segment.id }) == true,
+              scalingResult?.dimensions == plan.dimensions,   // fitted with other dimensions than the Sample now gives
               let rtInput = cachedRTResult?.standardInput else { return nil }
         // Every Dataset the value was fitted from: all sweeps of the device, then the RT curve.
         let sweepSources = plan.sweeps.compactMap { sweep in

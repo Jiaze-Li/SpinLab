@@ -57,7 +57,7 @@ struct P5bThreeOmegaStoreFlowTests {
     }
 
     func settle(_ store: ThreeOmegaWorkspaceStore) async throws {
-        for _ in 0..<800 where store.isAnalyzingRT || store.isRefreshingTransportDerivedPlots || store.standardRun.inputsTask != nil && store.scalingResult == nil {
+        for _ in 0..<800 where store.isAnalyzingRT || store.isRefreshingTransportDerivedPlots {
             try await Task.sleep(for: .milliseconds(10))
         }
     }
@@ -164,10 +164,99 @@ struct P5bThreeOmegaStoreFlowTests {
         let again = try #require(store.resultCandidate(segment: moved, metric: .alpha))
         #expect(again.value != alpha.value)
 
-        // Clearing the device's own dimension removes the override: the Sample default applies again, no empty row stays.
+        // Clearing the device's own dimension removes that override only.
         store.setDeviceDimension(.lxx, to: nil)
         let table = try #require(try LibraryDeviceGeometryService.read(sampleUID: f.e.s.uidA, rootURL: f.e.root, libraryStore: f.e.s.store))
-        #expect(table.devices.allSatisfy { $0.lxxUm == nil })
+        #expect(table.devices.count == 1 && table.devices[0].lxxUm == nil && table.devices[0].lxyUm == 21)
+    }
+
+    @Test("Clearing a typed dimension keeps the device's row, and the Sample defaults apply again")
+    func clearingKeepsDeviceRow() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        // The device is registered without any value of its own.
+        let service = LibraryResultService(libraryStore: f.e.s.store)
+        let source = SampleResultSource(sampleUID: f.e.s.uidA, datasetID: f.hits[0].id, revision: 1)
+        let sample = try service.resolveV2AssignmentTarget(sampleUID: f.e.s.uidA, sources: [source], rootURL: f.e.root)
+        var table = SampleDeviceGeometry()
+        table.defaults = .init(lxxUm: 26, lxyUm: 21, thicknessNm: 30)
+        table.devices = [.init(angleDeg: 30)]
+        _ = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: f.e.root)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+
+        store.setDeviceDimension(.lxx, to: 40)
+        try await settle(store)
+        store.setDeviceDimension(.lxx, to: nil)
+        try await settle(store)
+        let saved = try #require(try LibraryDeviceGeometryService.read(sampleUID: f.e.s.uidA, rootURL: f.e.root, libraryStore: f.e.s.store))
+        #expect(saved == table)
+        let plan = try #require(store.standardPlan)
+        #expect(plan.isReady && plan.dimensions?.lxxUm == .init(value: 26, origin: .sampleDefault), "\(plan.blockers)")
+    }
+
+    @Test("Dimensions edited in the Library: the earlier offer is outdated, and a saved Plot declares the new ones")
+    func dimensionsChangedInLibrary() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        let segment = try #require(store.scalingResult?.segments.first)
+        let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
+        #expect(store.isCurrent(alpha))
+
+        try setGeometry(f, lxx: 40)   // as the Library page does; the open Workbench is not told
+
+        // The write panel asks this at the moment of writing; no new value mixes the old fit with the new dimensions.
+        #expect(!store.isCurrent(alpha))
+        #expect(store.resultCandidate(segment: segment, metric: .alpha) == nil)
+        store.tabs.activeTab = .fieldSweep3omega
+        store.saveFormalPlot(mode: .new, currentRootURL: f.e.root, service: f.e.service)
+        for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
+        let row = try #require(try f.e.service.listPlots(rootURL: f.e.root).first, "\(store.saveMessage ?? "")")
+        let declared = try #require(try XYCurvesPlotCodec.decode(files: try f.e.service.loadPlot(plotID: row.record.id, rootURL: f.e.root).files)
+            .manifest.science.declaredInputs)
+        #expect(declared[SampleDeviceGeometry.declarationKey(sampleUID: f.e.s.uidA, device: "30deg")]?.contains("lxx=40.0") == true, "\(declared)")
+
+        try await run(store, f.hits)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        let fresh = try #require(store.scalingResult?.segments.first.flatMap { store.resultCandidate(segment: $0, metric: .alpha) })
+        #expect(fresh.conditions["geometry"]?.contains("40.0") == true && fresh.value != alpha.value)
+    }
+
+    @Test("A reopened Plot's missing RT is not replaced by another one")
+    func missingRTIsNotSubstituted() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        // The one RT of the sweeps' device: a run with nothing else to go on would take it.
+        let source = try P2a.ingest(f.e, name: "dev_RT.lvm", bytes: RTFixtures.lvm(temperature: ["300", "5", "150"]), channels: nil)
+        _ = try f.e.service.amendSourceContext(
+            sourceID: source, operationID: "dev", changes: SourceContextAmendment(conditions: ["device": "30deg"]), rootURL: f.e.root)
+        let only = try #require(try P2a.standardize(f.e, source, name: "dev_RT.lvm").datasetIDs.first)
+        let control = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        control.lastLibraryRootPath = f.e.root.path
+        try await run(control, f.hits)
+        try await settle(control)
+        #expect(control.selectedRTHit?.id == only, "\(control.standardRun.notice ?? "")")   // the unique one is taken by itself
+
+        for declared in [(datasetID: "ds_gone", channelID: "file"), (datasetID: only, channelID: "ch9")] {
+            let reopened = ThreeOmegaWorkspaceStore(workflowID: "3w")
+            reopened.lastLibraryRootPath = f.e.root.path
+            reopened.standardRun.restoredRTBinding = declared
+            try await run(reopened, f.hits)
+            try await settle(reopened)
+            #expect(reopened.selectedRTHit == nil && reopened.cachedRTResult == nil && reopened.scalingResult == nil)
+            #expect(reopened.standardRun.notice?.contains("no longer available") == true, "\(reopened.standardRun.notice ?? "")")
+        }
     }
 
     @Test("A selection with two devices is not analysed, and no earlier result or RT stays")

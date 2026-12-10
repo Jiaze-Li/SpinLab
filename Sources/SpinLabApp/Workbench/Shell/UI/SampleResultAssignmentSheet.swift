@@ -280,7 +280,11 @@ struct SampleResultAssignmentSheet: View {
 
     private func confirm() {
         guard canConfirm, let context,
-              let definition = selectedDefinition, let value = conversion?.writableValue else { return }
+              let definition = selectedDefinition, let value = conversion?.writableValue else {
+            // Something the store cannot announce (a file on disk) may have outdated the value: say so.
+            if isStale { errorMessage = "Nothing was written: the value is out of date." }
+            return
+        }
         errorMessage = nil
         // One attempt per confirmation: a second click can never write again (and `expectedCurrent` would also refuse it).
         didWrite = true

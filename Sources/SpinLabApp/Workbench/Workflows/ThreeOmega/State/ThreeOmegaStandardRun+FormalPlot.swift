@@ -67,9 +67,10 @@ extension ThreeOmegaWorkspaceStore {
     var declaredFormalInputs: [String: String] {
         var declared = ["harmonic": "\(shownHarmonic)"]
         var seen = Set<String>()
+        let tables = deviceTables.bySample
         for sweep in ingestionResult?.fieldSweeps ?? [] {
             guard let input = sweep.standardInput, let device = input.device, seen.insert(input.sampleUID + device).inserted else { continue }
-            let table = standardRun.geometryBySample[input.sampleUID] ?? nil
+            let table = tables[input.sampleUID] ?? nil
             declared[SampleDeviceGeometry.declarationKey(sampleUID: input.sampleUID, device: device)] = SampleDeviceGeometry.declaration(table, device: device)
         }
         if let rt = cachedRTResult?.standardInput { declared["rt.dataset"] = rt.datasetID; declared["rt.channel"] = rt.channelID }
