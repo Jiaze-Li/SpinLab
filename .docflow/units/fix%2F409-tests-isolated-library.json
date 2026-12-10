@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T11:42:11.899Z",
+  "updatedAt": "2026-12-10T11:48:43.936Z",
   "task": {
     "id": "fix/409-tests-isolated-library",
     "branch": "fix/409-tests-isolated-library",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/409-tests-isolated-library",
     "started": "2026-12-10T19:38:59+08:00",
     "status": "In progress",
-    "current": "Keep every test away from the real Library settings and Library (#409)",
+    "current": "Detect the XCTest host by process name only, so no app can pass for a test",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-10T19:45:24+08:00",
+        "text": "Keep every test away from the real Library settings and Library (#409)"
+      }
+    ],
     "commits": [
       {
         "sha": "4b1393db43568b63f608e4b1183c067fc0c2461d",
         "branch": "fix/409-tests-isolated-library",
         "timestamp": "2026-12-10T19:38:59+08:00",
         "message": "Keep every test away from the real Library settings and Library (#409)"
+      },
+      {
+        "sha": "78c884a0463f5eb947cb1fe8b54b89d3114d0d82",
+        "branch": "fix/409-tests-isolated-library",
+        "timestamp": "2026-12-10T19:45:24+08:00",
+        "message": "Detect the XCTest host by process name only, so no app can pass for a test"
       }
     ],
     "pr": {
