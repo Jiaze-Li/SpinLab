@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T14:07:20.916Z",
+  "updatedAt": "2026-12-10T14:34:49.469Z",
   "task": {
     "id": "feat/404-global-unit-book",
     "branch": "feat/404-global-unit-book",
     "title": "feat/404-global-unit-book",
     "task": "Development branch: feat/404-global-unit-book",
     "started": "2026-12-10T21:22:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Compare declared and mapped units directly and never crash on a unit symbol",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 411,
-      "state": "open",
+      "state": "closed",
       "title": "Global unit book: base units and prefixes, one source for every unit list",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/411",
-      "merged": false,
-      "updatedAt": "2026-12-10T14:07:07Z"
+      "merged": true,
+      "mergedAt": "2026-12-10T14:34:37Z",
+      "closedAt": "2026-12-10T14:34:37Z",
+      "updatedAt": "2026-12-10T14:34:37Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-10T14:34:37Z",
+    "outcome": "Merged"
   }
 }
