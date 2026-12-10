@@ -61,8 +61,14 @@ final class LibrarySettingsStore {
     }
 
     deinit {
-        if let ephemeralDirectoryURL {
-            try? fileManager.removeItem(at: ephemeralDirectoryURL)
+        guard let ephemeralDirectoryURL else { return }
+        do {
+            try fileManager.removeItem(at: ephemeralDirectoryURL)
+        } catch {
+            logger.warning(.library, "Failed to remove a test settings folder", metadata: [
+                "path": ephemeralDirectoryURL.path,
+                "error": error.localizedDescription
+            ])
         }
     }
 
