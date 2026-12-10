@@ -38,6 +38,7 @@ extension ThreeOmegaWorkspaceStore {
         if !_targetInputFiles.isEmpty, inputFiles != _targetInputFiles { clearScalingTarget() }
         _targetInputFiles = inputFiles
 
+        dropRTOfStandardRun()
         analysisTask?.cancel()
         scalingTask?.cancel()
         scalingTask = nil
@@ -80,7 +81,7 @@ extension ThreeOmegaWorkspaceStore {
                 return ingestUseCase.execute(hits: selectedHits, rtAnalysisResult: capturedRTResult, numericDisplayBySample: capturedNumericDisplay, harmonic: capturedHarmonic, resolveStandard: resolver)
             }.value
 
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !self.refuseSeveralDevices(result) else { return }
             let alignedSeriesOrder = ThreeOmegaWorkspaceStore.alignSeriesOrder(old: capturedFieldSweepSeriesOrder, fieldSweeps: result.fieldSweeps)
             let snap1 = capturedTabSnaps[.fieldSweep1omega]!.with(seriesOrder: alignedSeriesOrder)
             let snap3 = capturedTabSnaps[.fieldSweep3omega]!.with(seriesOrder: alignedSeriesOrder)
@@ -142,7 +143,6 @@ extension ThreeOmegaWorkspaceStore {
             }
         }
     }
-
 
     private func _clearPlots() {
         // Not tabs.clearOutputs(): that also wipes the source-identity tracker

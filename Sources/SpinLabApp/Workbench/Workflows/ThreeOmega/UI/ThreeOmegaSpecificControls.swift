@@ -172,14 +172,6 @@ extension ThreeOmegaWorkspaceStore {
                             selection: Binding(get: { self.standardRun.harmonic }, set: { self.standardRun.harmonic = $0 }),
                             options: [2, 3, 4, 5].map { (title: "\($0)ω", value: $0) })
                     }
-                    if self.standardDevices.count > 1 {
-                        WorkbenchSpecificRow("scalingDevice", label: "α/β device") {
-                            WorkbenchSpecificInput.menu(
-                                "picker",
-                                selection: Binding(get: { self.standardPlan?.device ?? "" }, set: { self.selectScalingDevice($0) }),
-                                options: self.standardDevices.compactMap { $0 }.map { (title: $0, value: $0) })
-                        }
-                    }
                     WorkbenchSpecificRow("status") {
                         WorkbenchSpecificInput.control("status", fills: true, ThreeOmegaStandardStatusControl(store: self))
                     }

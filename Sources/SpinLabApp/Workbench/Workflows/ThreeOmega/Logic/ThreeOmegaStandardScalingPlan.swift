@@ -6,45 +6,42 @@ import Foundation
 // was checked, and the 3ω harmonic. Whatever is missing is named; no number is produced from a guess.
 
 struct ThreeOmegaStandardScalingPlan: Equatable {
-    /// The device whose sweeps are fitted; nil when the sweeps name no readable device.
+    /// The one device of the run; nil when the sweeps name no readable device.
     let device: String?
-    /// Sweeps of that device only (each device has its own geometry and RT).
+    /// The run's standard sweeps, all of that device.
     let sweeps: [ThreeOmegaFieldSweepResult]
     /// Effective dimensions of that device, with where each came from.
     let dimensions: EffectiveDeviceDimensions?
     let geometry: ThreeOmegaGeometry
     /// Why α/β cannot be derived (empty = it can).
     let blockers: [String]
-    /// The RT curve belongs to another device of the Sample than the sweeps (chosen by the user).
-    let usesOtherDeviceRT: Bool
 
     var isReady: Bool { blockers.isEmpty }
 
-    /// Devices present among the standard sweeps, in a stable order (unreadable device names last).
-    static func devices(of sweeps: [ThreeOmegaFieldSweepResult]) -> [String?] {
-        var seen: [String?] = []
+    /// One analysis covers one device of one Sample: why these sweeps are not analysed, or nil when they may be.
+    /// A sweep that names no readable device cannot be shown to be the same device as one that does.
+    static func oneDeviceRefusal(_ sweeps: [ThreeOmegaFieldSweepResult]) -> String? {
+        var names: [String: String] = [:]
         for sweep in sweeps {
-            let device = sweep.standardInput?.device
-            if !seen.contains(where: { $0 == device }) { seen.append(device) }
+            guard let input = sweep.standardInput else { continue }
+            let sample = sweep.sampleID?.components(separatedBy: "#").first ?? ""
+            names[input.sampleUID + "\u{1F}" + (input.device ?? "")] = "\(sample) \(input.device ?? "unknown device")"
         }
-        return seen.sorted { ($0 ?? "\u{10FFFF}") < ($1 ?? "\u{10FFFF}") }
+        guard names.count > 1 else { return nil }
+        return "Not analyzed: the selection covers \(names.count) devices (\(names.values.sorted().joined(separator: ", "))). Select the files of one device only."
     }
 
     /// - Parameters:
-    ///   - requestedDevice: the device the user chose; the first device otherwise.
+    ///   - sweeps: sweeps of one device (see `oneDeviceRefusal`).
     ///   - geometryBySample: the device table of each Sample (nil = the Sample has none).
     static func make(
-        sweeps: [ThreeOmegaFieldSweepResult], requestedDevice: String?, harmonic: Int,
+        sweeps: [ThreeOmegaFieldSweepResult], harmonic: Int,
         geometryBySample: [String: SampleDeviceGeometry?], geometryErrors: [String: String] = [:],
         rt: ThreeOmegaRTResult?, rtSampleUID: String? = nil
     ) -> ThreeOmegaStandardScalingPlan {
-        let standard = sweeps.filter { $0.standardInput != nil }
-        let available = devices(of: standard)
-        let device: String? = {
-            if let requestedDevice, available.contains(where: { $0 == requestedDevice }) { return requestedDevice }
-            return available.first ?? nil
-        }()
-        let chosen = standard.filter { $0.standardInput?.device == device }
+        let chosen = sweeps.filter { $0.standardInput != nil }
+        let device = chosen.first?.standardInput?.device
+        let sampleUID = chosen.first?.standardInput?.sampleUID
         var blockers: [String] = []
 
         if harmonic != 3 {
@@ -55,11 +52,8 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
                 blockers.append("T=\(Int(sweep.temperatureK.rounded())) K: \(reason)")
             }
         }
-        let samples = Set(chosen.compactMap { $0.standardInput?.sampleUID })
         var dimensions: EffectiveDeviceDimensions?
-        if samples.count > 1 {
-            blockers.append("the sweeps belong to \(samples.count) Samples; choose the sweeps of one Sample")
-        } else if let uid = samples.first {
+        if let uid = sampleUID {
             if let error = geometryErrors[uid] {
                 blockers.append("the Sample's device table could not be read: \(error)")
             } else if let key = device.flatMap({ SampleDeviceKey(conditionText: $0) }) {
@@ -77,16 +71,17 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
             }
         }
 
-        var otherDevice = false
         if let rt {
             if rt.temperatureK.isEmpty || rt.rxx.isEmpty || rt.temperatureK.count != rt.rxx.count {
                 blockers.append("the chosen RT curve has no usable data")
             }
-            if let rtSampleUID, let uid = samples.first, rtSampleUID != uid {
+            if let rtSampleUID, let uid = sampleUID, rtSampleUID != uid {
                 blockers.append("the chosen RT curve belongs to another Sample; choose an RT of this Sample")
             }
             let rtKey = SampleDeviceKey(conditionText: rt.device)
-            otherDevice = rtKey != nil && device.flatMap { SampleDeviceKey(conditionText: $0) } != rtKey
+            if let rtKey, let key = device.flatMap({ SampleDeviceKey(conditionText: $0) }), key != rtKey {
+                blockers.append("the chosen RT curve was recorded for device \(rtKey.canonical); choose an RT of device \(key.canonical)")
+            }
         } else {
             blockers.append("no RT curve is chosen")
         }
@@ -99,7 +94,7 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
         }
         return ThreeOmegaStandardScalingPlan(
             device: device, sweeps: chosen, dimensions: dimensions, geometry: geometry,
-            blockers: blockers, usesOtherDeviceRT: otherDevice
+            blockers: blockers
         )
     }
 }

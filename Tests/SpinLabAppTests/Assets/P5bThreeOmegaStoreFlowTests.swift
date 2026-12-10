@@ -170,31 +170,69 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(table.devices.allSatisfy { $0.lxxUm == nil })
     }
 
-    @Test("Two devices are fitted each with its own dimensions and its own RT choice")
-    func devicesAreIndependent() async throws {
-        let f = try makeFixture(); defer { cleanup(f) }
+    @Test("A selection with two devices is not analysed, and no earlier result or RT stays")
+    func severalDevicesRefused() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
-        let hits = f.hits + (try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+        let mixed = f.hits + (try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
             rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
         ).filter { $0.id == other.identity.datasetID })
         try setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
         store.lastLibraryRootPath = f.e.root.path
-        try await run(store, hits)
+        try await run(store, f.hits)
         try await settle(store)
-        #expect(Set(store.standardDevices.compactMap { $0 }) == ["30deg", "60deg"])
-        store.selectScalingDevice("30deg")
         store.selectRTHit(f.rtHit)
         try await settle(store)
         #expect(store.standardPlan?.isReady == true)
-        store.selectScalingDevice("60deg")
+
+        try await run(store, mixed)
+        #expect(store.ingestionResult == nil && store.scalingResult == nil && store.standardPlan == nil)
+        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
+        #expect(store.analysisMessage?.contains("one device only") == true, "\(store.analysisMessage ?? "")")
+    }
+
+    @Test("An RT chosen in one analysis is not carried into the next")
+    func rtNotCarriedOver() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        // Chosen before the first run: used by that run.
+        store.selectRTHit(f.rtHit)
+        for _ in 0..<500 where store.isAnalyzingRT { try await Task.sleep(for: .milliseconds(10)) }
+        try await run(store, f.hits)
         try await settle(store)
-        let plan = try #require(store.standardPlan)
-        #expect(plan.device == "60deg" && !plan.isReady)       // no row for this device, no RT chosen for it
-        #expect(plan.blockers.contains { $0.contains("60deg") })
-        store.selectScalingDevice("30deg")                      // its own RT choice is remembered
+        #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+
+        // The fixture's RT names no device, so the next run has no unique same-device RT and nothing is bound.
+        try await run(store, f.hits)
+        for _ in 0..<500 where store.standardRun.notice == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
+        #expect(store.standardRun.notice?.contains("No RT") == true)
+    }
+
+    @Test("A multi-channel RT file without a device asks for the channel, and the chosen one gives α/β")
+    func multiChannelRT() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        let source = try P2a.ingest(f.e, name: "wafer_RT.dat", bytes: RTFixtures.ppms(), channels: ["ch1", "ch2"])
+        let id = try #require(try P2a.standardize(f.e, source, name: "wafer_RT.dat").datasetIDs.first)
+        let wafer = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        ).first { $0.id == id })
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
         try await settle(store)
-        #expect(store.standardPlan?.isReady == true && store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+        store.selectRTHit(wafer)
+        let question = try #require(store.pendingSaveQuestion)
+        #expect(question.choices.map(\.title) == ["ch1", "ch2"] && store.cachedRTResult == nil)
+        question.choices[1].action()
+        try await settle(store)
+        #expect(store.pendingSaveQuestion == nil && store.cachedRTResult?.standardInput?.channelID == "ch2")
+        #expect(store.standardPlan?.isReady == true, "\(store.standardPlan?.blockers ?? [])")
+        #expect(store.scalingResult?.segments.isEmpty == false)
     }
 
     @Test("A Dataset that is not an RT cannot be bound as the RT; the reason is shown")

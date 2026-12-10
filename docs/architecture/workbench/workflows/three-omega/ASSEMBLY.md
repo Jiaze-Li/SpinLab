@@ -85,6 +85,14 @@ The 3ω Input Adapter converts raw Zurich Instruments `.lvm` files (both field-s
 | Metrics | Scaling result carries alpha, beta, R², point count, and participating x values. RAHE/Hc are stored in field-sweep results. | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift`; `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` |
 | Warnings/failure | Parse failures, HFE/WA divergence, multiple RT files, mixed device angles, missing RT, incomplete geometry, missing Rxx/I_rms, invalid rho/E/non-finite scaling, too few scaling points, fit-range overlap, and degenerate segment fits all produce warnings. | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift`; `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingUseCase.swift`; `Tests/SpinLabAppTests/V413ThreeOmegaFitUseCaseTests.swift`; `Tests/SpinLabAppTests/V41216ThreeOmegaScalingUseCaseTests.swift` |
 
+## Standard (V2) Datasets: one analysis, one device
+
+- One analysis covers the field sweeps of exactly one device of one Sample. A selection with several devices (or Samples) is not analysed; the user is told to select the files of one device only.
+- The RT curve is decided in this order: the one a reopened Plot recorded; else the one the user chose; else the Sample's RT Dataset of the same device when there is exactly one. No RT choice is carried from one analysis to the next.
+- An RT recorded for a different device than the sweeps does not give α/β.
+
+V1 file selections are not covered by these rules.
+
 ## Optional Contributions
 
 | Contribution | Assembly-owned semantics | Trace |

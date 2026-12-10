@@ -11,11 +11,6 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
             if let plan = store.standardPlan {
                 Text("Device \(plan.device ?? "unknown"), \(store.shownHarmonic)ω")
                     .font(WorkbenchUIStyle.controlLabelFont)
-                if plan.usesOtherDeviceRT {
-                    Text("The RT curve was recorded for another device of this Sample; it is used as chosen.")
-                        .font(WorkbenchUIStyle.controlHintFont)
-                        .foregroundStyle(WorkbenchUIStyle.warningColor)
-                }
                 if !plan.blockers.isEmpty {
                     Text("α/β needs: " + plan.blockers.joined(separator: "; ") + ".")
                         .font(WorkbenchUIStyle.controlHintFont)

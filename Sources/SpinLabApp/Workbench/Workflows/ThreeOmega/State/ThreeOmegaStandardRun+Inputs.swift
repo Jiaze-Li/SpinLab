@@ -18,14 +18,11 @@ extension ThreeOmegaWorkspaceStore {
     /// The harmonic the shown results were computed with (not the control, which may have moved since).
     var shownHarmonic: Int { ingestionResult?.fieldSweeps.first { $0.standardInput != nil }?.standardInput?.harmonic ?? standardRun.harmonic }
 
-    /// Devices among the standard sweeps (nil = a sweep names no readable device).
-    var standardDevices: [String?] { ThreeOmegaStandardScalingPlan.devices(of: ingestionResult?.fieldSweeps ?? []) }
-
     /// What α/β can be derived from now; nil when the run read no standard Dataset.
     var standardPlan: ThreeOmegaStandardScalingPlan? {
         guard let result = ingestionResult, hasStandardSweeps else { return nil }
         return ThreeOmegaStandardScalingPlan.make(
-            sweeps: result.fieldSweeps, requestedDevice: standardRun.scalingDeviceKey, harmonic: shownHarmonic,
+            sweeps: result.fieldSweeps, harmonic: shownHarmonic,
             geometryBySample: standardRun.geometryBySample, geometryErrors: standardRun.geometryErrors,
             rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID
         )
@@ -54,10 +51,8 @@ extension ThreeOmegaWorkspaceStore {
     /// A chosen RT Dataset that gives no curve (not an RT, channel unreadable) is reported and not bound.
     func acceptStandardRT(_ result: RTAnalysisResult, hit: WorkflowMeasurementSearchHit) -> Bool {
         guard hit.inputRef != nil else { return true }
-        guard result.temperatureK.isEmpty || result.rxx.isEmpty else {
-            standardRun.rememberRT(hit, device: standardPlan?.device)   // only a curve that was read is remembered
-            return true
-        }
+        guard selectedRTHit == hit else { return false }   // read for a run or choice that has since been replaced
+        guard result.temperatureK.isEmpty || result.rxx.isEmpty else { return true }
         isAnalyzingRT = false
         selectedRTHit = nil
         cachedRTResult = nil            // an earlier RT must not stay bound while the control shows none
@@ -69,10 +64,32 @@ extension ThreeOmegaWorkspaceStore {
 
     func finishStandardAnalysis(_ result: ThreeOmegaIngestionResult) {
         standardRun.candidateEpoch &+= 1
-        if let wanted = standardRun.scalingDeviceKey, !ThreeOmegaStandardScalingPlan.devices(of: result.fieldSweeps).contains(wanted) {
-            standardRun.scalingDeviceKey = nil
-        }
         prepareStandardInputs()
+    }
+
+    /// Nothing of a selection that covers several devices is analysed; returns true after saying so.
+    func refuseSeveralDevices(_ result: ThreeOmegaIngestionResult) -> Bool {
+        guard let refusal = ThreeOmegaStandardScalingPlan.oneDeviceRefusal(result.fieldSweeps) else { return false }
+        clearPlot()
+        analysisMessage = refusal
+        return true
+    }
+
+    /// Clearing the run also forgets the RT a reopened Plot asked for.
+    func endStandardRun() {
+        dropRTOfStandardRun()
+        standardRun.restoredRTBinding = nil
+    }
+
+    /// An RT belongs to the analysis it was chosen in: when a standard run is replaced or cleared, its RT goes
+    /// with it. One chosen before the first run is kept for that run.
+    func dropRTOfStandardRun() {
+        guard hasStandardSweeps else { return }
+        selectedRTHit = nil
+        cachedRTResult = nil
+        isAnalyzingRT = false
+        rtAnalysisMessage = nil
+        standardRun.notice = nil
     }
 
     /// One RT curve is used: a file with several confirmed channels asks which one (never "first channel wins").
@@ -109,7 +126,7 @@ extension ThreeOmegaWorkspaceStore {
 
     // MARK: - After a run: dimensions and RT
 
-    /// Reads each Sample's device table and binds the RT curve by default, then recomputes α/β.
+    /// Reads the Sample's device table and binds the RT curve, then recomputes α/β.
     func prepareStandardInputs() {
         guard hasStandardSweeps, let result = ingestionResult else {
             standardRun.geometryBySample = [:]; standardRun.geometryErrors = [:]; standardRun.notice = nil
@@ -141,8 +158,8 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-    /// Default RT: the Sample's own RT Dataset of the same device when there is exactly one. Zero or several
-    /// are never guessed: the user picks (any RT of this Sample, including another device's).
+    /// Which RT a run uses, in this order: the one the reopened Plot recorded; else the one the user chose;
+    /// else the Sample's RT Dataset of the same device when there is exactly one. Nothing else is guessed.
     private func bindDefaultRTIfNeeded() {
         guard selectedRTHit == nil, cachedRTResult == nil, !isAnalyzingRT, let plan = standardPlan,
               let uid = plan.sweeps.first?.standardInput?.sampleUID else { return }
@@ -179,24 +196,12 @@ extension ThreeOmegaWorkspaceStore {
         let name = device ?? "unknown"
         guard same.count == 1, let entry = same.first, let registration = WorkbenchV2InputRegistry.registration(for: entry) else {
             standardRun.notice = same.isEmpty
-                ? "No RT of this Sample is recorded for device \(name) (\(rtEntries.count) RT file(s) for other devices). Choose one under Auxiliary Input."
+                ? "No RT of this Sample is recorded for device \(name). Choose one under Auxiliary Input."
                 : "\(same.count) RT files of this Sample match device \(name). Choose one under Auxiliary Input."
             return
         }
         standardRun.notice = nil
         selectRTHit(SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: "RT"))
-    }
-
-    /// Chooses which device's sweeps α/β is fitted on (each device has its own dimensions and RT).
-    func selectScalingDevice(_ device: String?) {
-        standardRun.scalingDeviceKey = device
-        selectedRTHit = nil
-        cachedRTResult = nil
-        ingestionResult?.rtResult = nil
-        standardRun.notice = nil
-        // Each device keeps its own RT choice; one never chosen falls back to the unique same-device RT.
-        if let device, let remembered = standardRun.rtHitByDevice[device] { selectRTHit(remembered) } else { bindDefaultRTIfNeeded() }
-        refreshTransportDerivedPlots(reason: "scaling device changed")
     }
 
     // MARK: - Dimensions typed in the Workbench go to the Sample's table (the same data the Library shows)

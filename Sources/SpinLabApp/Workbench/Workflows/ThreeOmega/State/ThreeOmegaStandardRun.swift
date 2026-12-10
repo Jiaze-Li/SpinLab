@@ -14,10 +14,6 @@ final class ThreeOmegaStandardRun {
     /// The device table of each Sample the run read from (nil = the Sample has none).
     var geometryBySample: [String: SampleDeviceGeometry?] = [:]
     var geometryErrors: [String: String] = [:]
-    /// Device whose sweeps α/β is shown and fitted on; the first device when nil.
-    var scalingDeviceKey: String?
-    /// The RT curve chosen for each device (key: device name), kept while the user looks at another device.
-    var rtHitByDevice: [String: WorkflowMeasurementSearchHit] = [:]
     /// Why the RT curve was not bound by itself (shown beside the RT control).
     var notice: String?
     var geometryEditMessage: String?
@@ -39,10 +35,6 @@ final class ThreeOmegaStandardRun {
         XYCurvesPlotCodec.storedRenderers[ThreeOmegaWorkspaceStore.formalWorkflowID] = { stored, defaults in
             try ThreeOmegaWorkspaceStore.renderStored(stored, styleDefaults: defaults)
         }
-    }
-
-    func rememberRT(_ hit: WorkflowMeasurementSearchHit, device: String?) {
-        if let device { rtHitByDevice[device] = hit }
     }
 
     func scalingComputed() {
