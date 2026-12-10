@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T13:22:47.447Z",
+  "updatedAt": "2026-12-10T13:48:26.706Z",
   "task": {
     "id": "feat/404-global-unit-book",
     "branch": "feat/404-global-unit-book",
@@ -8,15 +8,36 @@
     "task": "Development branch: feat/404-global-unit-book",
     "started": "2026-12-10T21:22:23+08:00",
     "status": "In progress",
-    "current": "Start the global unit book (#404)",
+    "current": "Show prefix powers as superscripts in Rules → Units",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-10T21:42:15+08:00",
+        "text": "Start the global unit book (#404)"
+      },
+      {
+        "at": "2026-12-10T21:44:03+08:00",
+        "text": "Read every unit from one unit book and show it in Rules → Units (#404)"
+      }
+    ],
     "commits": [
       {
         "sha": "5b289f6a31b9515ad5a0697890b62b305ceed6cf",
         "branch": "feat/404-global-unit-book",
         "timestamp": "2026-12-10T21:22:23+08:00",
         "message": "Start the global unit book (#404)"
+      },
+      {
+        "sha": "42de31cd0ec0cda018437749e783600dffcdce0f",
+        "branch": "feat/404-global-unit-book",
+        "timestamp": "2026-12-10T21:42:15+08:00",
+        "message": "Read every unit from one unit book and show it in Rules → Units (#404)"
+      },
+      {
+        "sha": "83643630963eb53a35a58b26f0ae184ba027589b",
+        "branch": "feat/404-global-unit-book",
+        "timestamp": "2026-12-10T21:44:03+08:00",
+        "message": "Show prefix powers as superscripts in Rules → Units"
       }
     ],
     "pr": {
