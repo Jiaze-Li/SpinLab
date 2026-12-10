@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T11:48:57.987Z",
+  "updatedAt": "2026-12-10T11:55:56.473Z",
   "task": {
     "id": "fix/409-tests-isolated-library",
     "branch": "fix/409-tests-isolated-library",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/409-tests-isolated-library",
     "started": "2026-12-10T19:38:59+08:00",
     "status": "In progress",
-    "current": "Detect the XCTest host by process name only, so no app can pass for a test",
+    "current": "Log a test settings folder that cannot be removed instead of dropping the error",
     "next": "",
     "history": [
       {
         "at": "2026-12-10T19:45:24+08:00",
         "text": "Keep every test away from the real Library settings and Library (#409)"
+      },
+      {
+        "at": "2026-12-10T19:51:52+08:00",
+        "text": "Detect the XCTest host by process name only, so no app can pass for a test"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/409-tests-isolated-library",
         "timestamp": "2026-12-10T19:45:24+08:00",
         "message": "Detect the XCTest host by process name only, so no app can pass for a test"
+      },
+      {
+        "sha": "c19918669c09c20584f482442865a4e1d6db1851",
+        "branch": "fix/409-tests-isolated-library",
+        "timestamp": "2026-12-10T19:51:52+08:00",
+        "message": "Log a test settings folder that cannot be removed instead of dropping the error"
       }
     ],
     "pr": {
