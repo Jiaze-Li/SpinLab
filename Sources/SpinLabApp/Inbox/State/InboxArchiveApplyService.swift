@@ -35,6 +35,8 @@ struct V2TargetApplyResult: Equatable {
     /// Said when this task was answered with a receipt a later correction has replaced.
     var notice: String? = nil
     var noticeTitle = "Dataset Already Corrected"
+    /// Devices newly added to the Sample's device table during this apply (#407).
+    var addedDevices: [String] = []
 
     /// Ingest stored and standardization reached a final answer.
     var isFinished: Bool {
@@ -70,6 +72,8 @@ struct InboxArchiveApplyResult: Equatable {
     var autoPlotTriggers: [AutoPlotTrigger] = []
     /// Per-target stages of a V2 apply (empty for V1).
     var v2TargetResults: [V2TargetApplyResult] = []
+    /// Devices newly added to Sample device tables during this apply (#407).
+    var addedDevices: [String] = []
 
     /// V2: some target is not finished. The entry stays in the queue; finished stages are not redone.
     var isIncompleteV2: Bool { !v2TargetResults.isEmpty && !v2TargetResults.allSatisfy(\.isFinished) }
@@ -575,6 +579,7 @@ private extension InboxArchiveApplyService {
         for target in v2Targets {
             let uid = target.sampleUID.trimmingCharacters(in: .whitespacesAndNewlines)
             var result = V2TargetApplyResult(sampleUID: uid, ingest: .failed(""), standardize: .notReached)
+            let channelsForTarget = effectiveChannels(of: target, pending: pending, workflow: workflow)
 
             // ① Ingest. A target that is already stored is never re-sent: later edits to workflow or
             // conditions cannot change a committed Source, so they must not turn into a request mismatch.
@@ -588,16 +593,41 @@ private extension InboxArchiveApplyService {
                         SourceIngestRequest(
                             sourceFileURL: sourceURL, targetSampleUID: uid, operationID: target.ingestOperationID,
                             context: context,
-                            effectiveChannels: effectiveChannels(of: target, pending: pending, workflow: workflow),
+                            effectiveChannels: channelsForTarget,
                             reuseSourceID: target.reuseSourceID
                         ),
                         rootURL: libraryRootURL
                     )
                     sourceID = receipt.sourceID
                     result.ingest = .applied(sourceID: receipt.sourceID)
+                    let deviceCandidates = [context.conditions[BuiltInConditionID.device]?.value].compactMap { $0 }
+                        + (channelsForTarget ?? []).compactMap(\.device)
+                    let deviceSync = InboxDeviceTableSyncService().autoAddNewDevicesIfNeeded(
+                        deviceNames: deviceCandidates,
+                        sampleUID: uid,
+                        libraryStore: libraryStore,
+                        libraryRootURL: libraryRootURL
+                    )
+                    result.addedDevices = deviceSync.added
+                    if let warning = deviceSync.warning {
+                        result.noticeTitle = "Check Sample Device Table"
+                        result.notice = warning
+                    }
+                    var ingestMeta: [String: String] = [
+                        "stage": "ingest",
+                        "sourceID": receipt.sourceID,
+                        "reusedSource": "\(receipt.reusedSource)",
+                        "sampleUID": uid
+                    ]
+                    if !deviceSync.added.isEmpty {
+                        ingestMeta["addedDevices"] = deviceSync.added.joined(separator: ", ")
+                    }
+                    if let warning = deviceSync.warning {
+                        ingestMeta["deviceSyncWarning"] = warning
+                    }
                     writeAuditEvent(
                         pending: pending, sourceURL: sourceURL, targetDrawers: [uid], result: "applied",
-                        metadata: ["stage": "ingest", "sourceID": receipt.sourceID, "reusedSource": "\(receipt.reusedSource)", "sampleUID": uid],
+                        metadata: ingestMeta,
                         libraryRootURL: libraryRootURL
                     )
                 } catch {
@@ -679,11 +709,16 @@ private extension InboxArchiveApplyService {
             }
             results.append(result)
         }
+        var orderedAddedDevices: [String] = []
+        for d in results.flatMap(\.addedDevices) where !orderedAddedDevices.contains(d) {
+            orderedAddedDevices.append(d)
+        }
         return InboxArchiveApplyResult(
             copiedTargetCount: results.filter { $0.sourceID != nil }.count,
             skippedExistingTargetCount: 0,
             autoPlotTriggers: triggers,
-            v2TargetResults: results
+            v2TargetResults: results,
+            addedDevices: orderedAddedDevices
         )
     }
 
@@ -710,7 +745,15 @@ private extension InboxArchiveApplyService {
         for (key, raw) in (draft?.conditionValues ?? [:]).sorted(by: { $0.key < $1.key }) {
             let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !value.isEmpty else { continue }
-            conditions[key] = ContextConditionValue(value: value, origin: hints.conditionValues[key] == value ? .rule : .manual)
+            let isRule = hints.conditionValues[key] == value
+            if isRule, let typed = hints.typedConditions[key] {
+                conditions[key] = ContextConditionValue(value: typed.displayText, origin: .rule)
+            } else {
+                conditions[key] = ContextConditionValue(value: value, origin: isRule ? .rule : .manual)
+            }
+        }
+        for (key, typed) in hints.typedConditions.sorted(by: { $0.key < $1.key }) where conditions[key] == nil {
+            conditions[key] = ContextConditionValue(value: typed.displayText, origin: .rule)
         }
         let timestamp = MeasurementTimestampResolver().resolve(fileURL: sourceURL)
         let measuredOrigin: ContextOrigin

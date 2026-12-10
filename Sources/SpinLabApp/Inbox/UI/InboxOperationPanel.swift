@@ -83,6 +83,12 @@ struct InboxOperationPanel: View {
                                 MetadataValueRow(label: "File Path", value: selected.sourceFilePath, monospaced: true)
                             }
 
+                            if let summary = appState.inbox.lastApplySummary, !summary.isEmpty {
+                                Text(summary)
+                                    .font(AppFontScale.minimumReadable)
+                                    .foregroundStyle(.secondary)
+                            }
+
                             if projection.filteredPendingImports.isEmpty {
                                 Text("No pending files for this filter.")
                                     .font(.callout)

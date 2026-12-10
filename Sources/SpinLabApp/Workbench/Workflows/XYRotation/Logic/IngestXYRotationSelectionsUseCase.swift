@@ -27,16 +27,10 @@ struct IngestXYRotationSelectionsUseCase {
             let url = URL(fileURLWithPath: hit.measurementFilePath)
             let ext = url.pathExtension.lowercased()
 
-            // Temperature override from sidecar condition
-            let tempOverride: Double? = hit.conditions["temperature"]
-                .flatMap { _parseTemperatureValue($0) }
-
-            // φ offset from sidecar condition "shift" (value may contain suffix like "90shift")
-            let shiftOverride: Double = hit.conditions["shift"]
-                .flatMap { _parseLeadingNumber($0) } ?? 0
-
-            // Device from sidecar condition
-            if let d = hit.conditions["device"], !d.isEmpty {
+            // Typed condition values delivered directly from WorkflowMeasurementSearchHit (#407).
+            let tempOverride: Double? = hit.temperatureK
+            let shiftOverride: Double = hit.phiOffsetDeg ?? 0
+            if let d = hit.deviceName {
                 devices.insert(d)
             }
 
@@ -97,27 +91,5 @@ struct IngestXYRotationSelectionsUseCase {
             device: device,
             warnings: warnings
         )
-    }
-
-    // MARK: - Private helpers
-
-    /// Parse a temperature string like "80", "170.5K", "293 K" into a Double.
-    private func _parseTemperatureValue(_ raw: String) -> Double? {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "K", with: "")
-            .replacingOccurrences(of: "k", with: "")
-            .trimmingCharacters(in: .whitespaces)
-        return Double(trimmed)
-    }
-
-    /// Extracts the leading number from a string like "90shift" → 90.0, "-45.5shift" → -45.5.
-    private func _parseLeadingNumber(_ raw: String) -> Double? {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return nil }
-        let pattern = #"^(-?\d+(?:\.\d+)?)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
-              let range = Range(match.range(at: 1), in: trimmed) else { return nil }
-        return Double(trimmed[range])
     }
 }

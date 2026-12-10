@@ -301,6 +301,8 @@ extension SpinLabDomain {
         /// All condition values keyed by definition ID (e.g. "temperature", "current", "field", "device").
         /// Custom conditions are stored here alongside built-in ones.
         package var conditionValues: [String: String] = [:]
+        /// Typed workflow-declared input values resolved via UnitBook / instrument labels (#407).
+        package var typedConditions: [String: TypedConditionValue] = [:]
         package var rotationHint: String?
         package var warnings: [String] = []
         /// key → ruleRef string; consumed only by the sidecar write path (s3 §2.5). Not serialized.
@@ -325,6 +327,7 @@ extension SpinLabDomain {
             substrateTags: [String] = [],
             growthTemperature: String? = nil,
             conditionValues: [String: String] = [:],
+            typedConditions: [String: TypedConditionValue] = [:],
             rotationHint: String? = nil,
             warnings: [String] = [],
             hintSources: [String: String] = [:]
@@ -341,6 +344,7 @@ extension SpinLabDomain {
             self.substrateTags = substrateTags
             self.growthTemperature = growthTemperature
             self.conditionValues = conditionValues
+            self.typedConditions = typedConditions
             self.rotationHint = rotationHint
             self.warnings = warnings
             self.hintSources = hintSources
@@ -360,6 +364,7 @@ extension SpinLabDomain {
             case substrateTags
             case growthTemperature
             case conditionValues
+            case typedConditions
             // Legacy decode keys
             case defaultSampleKey
             case deviceName
@@ -388,6 +393,7 @@ extension SpinLabDomain {
             growthTemperature = try container.decodeIfPresent(String.self, forKey: .growthTemperature)
             rotationHint = try container.decodeIfPresent(String.self, forKey: .rotationHint)
             warnings = try container.decodeIfPresent([String].self, forKey: .warnings) ?? []
+            typedConditions = try container.decodeIfPresent([String: TypedConditionValue].self, forKey: .typedConditions) ?? [:]
             // Decode conditionValues: new format first; fall back to migrating legacy named fields.
             if let cv = try container.decodeIfPresent([String: String].self, forKey: .conditionValues) {
                 conditionValues = cv
@@ -427,6 +433,9 @@ extension SpinLabDomain {
             try container.encode(substrateTags, forKey: .substrateTags)
             try container.encodeIfPresent(growthTemperature, forKey: .growthTemperature)
             try container.encode(conditionValues, forKey: .conditionValues)
+            if !typedConditions.isEmpty {
+                try container.encode(typedConditions, forKey: .typedConditions)
+            }
             try container.encodeIfPresent(rotationHint, forKey: .rotationHint)
             try container.encode(warnings, forKey: .warnings)
         }

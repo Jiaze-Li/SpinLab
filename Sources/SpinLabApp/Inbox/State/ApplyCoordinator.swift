@@ -3,15 +3,15 @@ import SpinLabDomain
 
 enum InboxApplyOutcome: Equatable {
     case nothingToApply
-    case success(appliedIDs: [UUID], skippedIDs: [UUID])
-    case partialSuccess(appliedIDs: [UUID], skippedIDs: [UUID], failedIDs: [UUID])
+    case success(appliedIDs: [UUID], skippedIDs: [UUID], addedDevices: [String] = [])
+    case partialSuccess(appliedIDs: [UUID], skippedIDs: [UUID], failedIDs: [UUID], addedDevices: [String] = [])
     case failure(message: String)
 
     var appliedIDs: [UUID] {
         switch self {
         case .nothingToApply, .failure:
             return []
-        case let .success(appliedIDs, _), let .partialSuccess(appliedIDs, _, _):
+        case let .success(appliedIDs, _, _), let .partialSuccess(appliedIDs, _, _, _):
             return appliedIDs
         }
     }
@@ -20,8 +20,17 @@ enum InboxApplyOutcome: Equatable {
         switch self {
         case .nothingToApply, .failure:
             return []
-        case let .success(_, skippedIDs), let .partialSuccess(_, skippedIDs, _):
+        case let .success(_, skippedIDs, _), let .partialSuccess(_, skippedIDs, _, _):
             return skippedIDs
+        }
+    }
+
+    var addedDevices: [String] {
+        switch self {
+        case .nothingToApply, .failure:
+            return []
+        case let .success(_, _, addedDevices), let .partialSuccess(_, _, _, addedDevices):
+            return addedDevices
         }
     }
 
@@ -91,6 +100,7 @@ struct ApplyCoordinator {
         var appliedIDs: [UUID] = []
         var skippedIDs: [UUID] = []
         var failedIDs: [UUID] = []
+        var addedDevices: [String] = []
         var lastErrorMessage: String?
         appliedIDs.reserveCapacity(matched.count)
         skippedIDs.reserveCapacity(matched.count)
@@ -111,6 +121,9 @@ struct ApplyCoordinator {
                 )
                 if !applyResult.autoPlotTriggers.isEmpty { onAutoPlotTriggers?(applyResult.autoPlotTriggers) }
                 if !applyResult.v2TargetResults.isEmpty { onV2TargetResults?(pending.id, applyResult.v2TargetResults) }
+                for device in applyResult.addedDevices where !addedDevices.contains(device) {
+                    addedDevices.append(device)
+                }
                 if applyResult.isIncompleteV2 {
                     // Not dequeued: only the unfinished stages of the unfinished targets will run again.
                     failedIDs.append(pending.id)
@@ -139,10 +152,10 @@ struct ApplyCoordinator {
         }
 
         if (!appliedIDs.isEmpty || !skippedIDs.isEmpty) && failedIDs.isEmpty {
-            return .success(appliedIDs: appliedIDs, skippedIDs: skippedIDs)
+            return .success(appliedIDs: appliedIDs, skippedIDs: skippedIDs, addedDevices: addedDevices)
         }
         if (!appliedIDs.isEmpty || !skippedIDs.isEmpty) && !failedIDs.isEmpty {
-            return .partialSuccess(appliedIDs: appliedIDs, skippedIDs: skippedIDs, failedIDs: failedIDs)
+            return .partialSuccess(appliedIDs: appliedIDs, skippedIDs: skippedIDs, failedIDs: failedIDs, addedDevices: addedDevices)
         }
         return .failure(message: lastErrorMessage ?? "No matched pending imports could be applied.")
     }

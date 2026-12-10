@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 struct WorkflowSection: View {
     @AppContext private var appState: any RulesAppContext
@@ -44,9 +45,29 @@ struct WorkflowSection: View {
         _ d: WorkflowFileDraft,
         saveErrors: Binding<[RulesPanelFieldError]>
     ) -> some View {
+        sharedInputsGroup(d)
         workflowsGroup(d, saveErrors: saveErrors.wrappedValue)
         measurementTagRulesGroup(d, saveErrors: saveErrors.wrappedValue)
             .errorHighlight(saveErrors.wrappedValue.hasGroup("measurementTagRules"))
+    }
+
+    @ViewBuilder
+    private func sharedInputsGroup(_ d: WorkflowFileDraft) -> some View {
+        let shared = d.sharedInputs ?? WorkflowFileDraft.defaultSharedInputs
+        GroupBox("Shared Inputs (All Workflows)") {
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                ForEach(Array(shared.enumerated()), id: \.offset) { _, input in
+                    HStack(spacing: AppSpacing.sm) {
+                        Text(input.displayName ?? input.id)
+                            .font(AppFontScale.groupHeader)
+                        Text(declaredInputSourceDescription(input))
+                            .font(AppFontScale.minimumReadable)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     @ViewBuilder
@@ -134,7 +155,9 @@ struct WorkflowSection: View {
                 id: trimmed,
                 displayName: "",
                 matchRules: [],
-                conditionFieldIDs: []
+                conditionFieldIDs: [],
+                usesSharedInputs: ["device"],
+                inputs: []
             )
         )
         apply(updated)
@@ -193,6 +216,7 @@ struct WorkflowSection: View {
                 }
 
                 workflowMatchRulesEditor(d: d, idx: idx)
+                declaredInputsSummary(d: d, idx: idx)
                 conditionFieldIDsEditor(d: d, idx: idx)
             }
         }
@@ -228,6 +252,64 @@ struct WorkflowSection: View {
                 apply(updated)
             }
         )
+    }
+
+    @ViewBuilder
+    private func declaredInputsSummary(d: WorkflowFileDraft, idx: Int) -> some View {
+        let entry = d.workflows[idx]
+        let usesDevice = (entry.usesSharedInputs ?? ["device"]).contains("device")
+        let perWorkflow = entry.inputs ?? []
+
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text("Declared Inputs")
+                .font(AppFontScale.groupHeader)
+
+            Toggle(
+                "Uses shared device (N deg / wafer)",
+                isOn: Binding(
+                    get: { usesDevice },
+                    set: { isOn in
+                        var updated = d
+                        var shared = updated.workflows[idx].usesSharedInputs ?? ["device"]
+                        if isOn {
+                            if !shared.contains("device") { shared.append("device") }
+                        } else {
+                            shared.removeAll { $0 == "device" }
+                        }
+                        updated.workflows[idx].usesSharedInputs = shared
+                        apply(updated)
+                    }
+                )
+            )
+            .toggleStyle(.checkbox)
+
+            ForEach(Array(perWorkflow.enumerated()), id: \.offset) { _, input in
+                HStack(spacing: AppSpacing.sm) {
+                    Text(input.displayName ?? input.id)
+                        .font(AppFontScale.minimumReadable)
+                    Text(declaredInputSourceDescription(input))
+                        .font(AppFontScale.minimumReadable)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func declaredInputSourceDescription(_ input: WorkflowDeclaredInput) -> String {
+        let matchers = input.matchers.joined(separator: ", ")
+        switch input.source {
+        case .filenameToken:
+            let unitText = input.unit.map { " (\($0))" } ?? ""
+            return "filename N+\(matchers)\(unitText)"
+        case .filenameWord:
+            return "filename word '\(matchers)'"
+        case .instrumentLabel:
+            let srcUnit = input.sourceUnit.map { " \($0)" } ?? ""
+            let dstUnit = input.unit.map { " → \($0)" } ?? ""
+            return "instrument label \(matchers)_…\(srcUnit)\(dstUnit)"
+        case .fileContent:
+            return "file content"
+        }
     }
 
     @ViewBuilder

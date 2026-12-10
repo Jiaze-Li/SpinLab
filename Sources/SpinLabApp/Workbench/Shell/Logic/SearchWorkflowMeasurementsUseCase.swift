@@ -125,12 +125,14 @@ struct SearchWorkflowMeasurementsUseCase {
         entry: MeasurementCatalogEntry, registration: WorkbenchV2InputRegistration, displayName: String
     ) -> WorkflowMeasurementSearchHit {
         let channels = registration.channels(of: entry)
+        let confirmedConditions = entry.conditionValues.filter { entry.conditions[$0.key]?.origin.isConfirmed == true }
         return WorkflowMeasurementSearchHit(
             sidecarPath: "", measurementFilePath: "", sourceFilePath: "",
             workflowID: registration.workflowID, workflowDisplayName: displayName,
             workflowCanonicalID: registration.workflowID,
             batchID: entry.batchID, sampleKey: entry.sampleDisplayName, sampleSubstrate: entry.substrate,
-            conditions: entry.conditionValues.filter { entry.conditions[$0.key]?.origin.isConfirmed == true },
+            conditions: confirmedConditions,
+            typedConditions: TypedConditionAccessor.typedConditions(from: confirmedConditions),
             channels: channels, appliedAt: entry.measuredAtDate ?? .distantPast,
             inputRef: .datasetV2(
                 datasetID: entry.datasetID, sourceID: entry.sourceID, sampleUID: entry.sampleUID,
@@ -235,6 +237,7 @@ struct SearchWorkflowMeasurementsUseCase {
             sampleKey: sampleKey,
             sampleSubstrate: sampleSubstrate(from: sampleKey),
             conditions: sidecar.effectiveConditions,
+            typedConditions: TypedConditionAccessor.typedConditions(from: sidecar.effectiveConditions),
             channels: sidecar.channels,
             appliedAt: sidecar.appliedAt,
             measurementTimestamp: sidecar.measurementTimestamp

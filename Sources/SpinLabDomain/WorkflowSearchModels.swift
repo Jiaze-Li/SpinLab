@@ -90,6 +90,8 @@ package struct WorkflowMeasurementSearchHit: Identifiable, Codable, Hashable, Se
     package var sampleKey: String
     package var sampleSubstrate: String
     package var conditions: [String: String]
+    /// Typed condition values delivered directly to workflows (#407).
+    package var typedConditions: [String: TypedConditionValue] = [:]
     package var channels: [String]
     package var appliedAt: Date
     /// Projected verbatim from sidecar.measurementTimestamp (Phase 1 TestRecord fact) —
@@ -113,6 +115,22 @@ package struct WorkflowMeasurementSearchHit: Identifiable, Codable, Hashable, Se
         return measurementFilePath.components(separatedBy: "/").last ?? id
     }
 
+    package var temperatureK: Double? {
+        TypedConditionAccessor.temperatureK(typed: typedConditions, conditions: conditions)
+    }
+
+    package var fieldT: Double? {
+        TypedConditionAccessor.fieldT(typed: typedConditions, conditions: conditions)
+    }
+
+    package var phiOffsetDeg: Double? {
+        TypedConditionAccessor.phiOffsetDeg(typed: typedConditions, conditions: conditions)
+    }
+
+    package var deviceName: String? {
+        TypedConditionAccessor.deviceName(typed: typedConditions, conditions: conditions)
+    }
+
     package var conditionSummary: String {
         guard !conditions.isEmpty else {
             return "-"
@@ -134,6 +152,7 @@ package struct WorkflowMeasurementSearchHit: Identifiable, Codable, Hashable, Se
         sampleKey: String,
         sampleSubstrate: String,
         conditions: [String: String],
+        typedConditions: [String: TypedConditionValue] = [:],
         channels: [String],
         appliedAt: Date,
         measurementTimestamp: SidecarMeasurementTimestamp? = nil,
@@ -149,6 +168,7 @@ package struct WorkflowMeasurementSearchHit: Identifiable, Codable, Hashable, Se
         self.sampleKey = sampleKey
         self.sampleSubstrate = sampleSubstrate
         self.conditions = conditions
+        self.typedConditions = typedConditions
         self.channels = channels
         self.appliedAt = appliedAt
         self.measurementTimestamp = measurementTimestamp

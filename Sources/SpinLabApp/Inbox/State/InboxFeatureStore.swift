@@ -22,6 +22,7 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
     private(set) var routingRuleHashPrefix: String = "unknown"
     private(set) var routingSnapshotRevision: Int = 0
     var importProgressState: ImportProgressState = .init()
+    var lastApplySummary: String? = nil
 
     @ObservationIgnored
     let inboxRoutingState: InboxRoutingState

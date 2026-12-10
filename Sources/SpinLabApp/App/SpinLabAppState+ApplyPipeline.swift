@@ -114,24 +114,18 @@ extension SpinLabAppState {
         switch outcome {
         case .nothingToApply:
             appLogger.info(.import, "Apply skipped: no matched pending imports")
-        case let .success(appliedIDs, skippedIDs):
-            appLogger.info(.import, "Apply completed", metadata: [
-                "appliedCount": "\(appliedIDs.count)",
-                "skippedCount": "\(skippedIDs.count)"
-            ])
+        case let .success(appliedIDs, skippedIDs, _):
+            inboxFeatureStore.lastApplySummary = InboxApplySummaryFormatter.summary(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, addedDevices: outcome.addedDevices)
+            if !outcome.addedDevices.isEmpty { libraryFeatureStore.libraryDrawerMessage = outcome.addedDevices.map { "new device \($0)" }.joined(separator: ", ") }
+            appLogger.info(.import, "Apply completed", metadata: ["appliedCount": "\(appliedIDs.count)", "skippedCount": "\(skippedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
             if !appliedIDs.isEmpty { libraryFeatureStore.syncLibraryFromFiles() }
-        case let .partialSuccess(appliedIDs, skippedIDs, failedIDs):
-            appLogger.warning(.import, "Apply partially completed", metadata: [
-                "appliedCount": "\(appliedIDs.count)",
-                "skippedCount": "\(skippedIDs.count)",
-                "failedCount": "\(failedIDs.count)"
-            ])
+        case let .partialSuccess(appliedIDs, skippedIDs, failedIDs, _):
+            inboxFeatureStore.lastApplySummary = InboxApplySummaryFormatter.summary(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)
+            appLogger.warning(.import, "Apply partially completed", metadata: ["appliedCount": "\(appliedIDs.count)", "skippedCount": "\(skippedIDs.count)", "failedCount": "\(failedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
             if !appliedIDs.isEmpty { libraryFeatureStore.syncLibraryFromFiles() }
-            present(
-                error: .state("Applied \(appliedIDs.count), skipped \(skippedIDs.count) existing, failed \(failedIDs.count)."),
-                title: "Apply Partially Completed"
-            )
+            present(error: .state(InboxApplySummaryFormatter.partialErrorDetail(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)), title: "Apply Partially Completed")
         case let .failure(message):
+            inboxFeatureStore.lastApplySummary = "Apply failed: \(message)"
             appLogger.error(.import, "Apply failed", metadata: ["reason": message])
             present(error: .io(message), title: "Apply Failed")
         }

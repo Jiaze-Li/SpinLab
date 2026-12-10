@@ -152,6 +152,14 @@ struct FilenameRuleParser {
            let harmonic = harmonicValue(from: fileTokens) {
             conditionValues["harmonic"] = harmonic
         }
+        let declaredInputs = ruleSet.declaredInputs(forWorkflowID: measurement)
+        let recognition = WorkflowInputRecognizer().recognize(
+            fileStem: fileStem,
+            folderTokensByLayer: folderLayers.map(\.tokens),
+            declaredInputs: declaredInputs,
+            separators: ruleSet.tokenization.separators
+        )
+        let typedConditions = recognition.typedValues
         var hintSources: [String: String] = [:]
 
         let fileSampleIDsWithSources = ruleSet.sampleIDsWithSources(from: fileScopeTokens)
@@ -245,6 +253,7 @@ struct FilenameRuleParser {
             measurementTags: measurementTags,
             substrateTags: substrateTags,
             conditionValues: conditionValues,
+            typedConditions: typedConditions,
             rotationHint: Self.hardcodedRotationHint(from: fullContextTokens),
             warnings: warnings,
             hintSources: hintSources

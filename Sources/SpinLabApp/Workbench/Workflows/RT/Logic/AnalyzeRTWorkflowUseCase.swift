@@ -176,7 +176,7 @@ struct AnalyzeRTWorkflowUseCase {
             workflowID: workflowID, sourceFilePath: resolved.identity.datasetID, sidecarPath: hit.id,
             sampleKey: hit.sampleKey, format: (name as NSString).pathExtension.lowercased() == "dat" ? .ppmsDat : .lvm,
             channelID: channel, bridgeIndex: MeasurementColumnSemantics.bridgeNumber(channelID: channel),
-            device: hit.conditions["device"] ?? hit.conditions["Device"] ?? "", conditions: hit.conditions,
+            device: hit.deviceName ?? "", conditions: hit.conditions,
             sampleMetadata: WorkbenchSeriesMetadataBuilder.build(from: hit, numericDisplay: numericDisplay),
             temperatureK: pairs.map(\.0), rxx: pairs.map(\.1),
             warnings: pairs.isEmpty ? ["\(name) (\(channel)): no row has both temperature and resistance"]
@@ -218,7 +218,7 @@ struct AnalyzeRTWorkflowUseCase {
     // MARK: - PPMS .dat path
 
     private func _executePPMSDat(hit: WorkflowMeasurementSearchHit, url: URL, workflowID: String, numericDisplay: [String: String]) -> RTAnalysisResult {
-        let device = hit.conditions["device"] ?? hit.conditions["Device"] ?? ""
+        let device = hit.deviceName ?? ""
         let name = url.lastPathComponent
         let metadata = WorkbenchSeriesMetadataBuilder.build(from: hit, numericDisplay: numericDisplay)
 
@@ -295,12 +295,12 @@ struct AnalyzeRTWorkflowUseCase {
     // MARK: - LVM path (3ω RT sweep)
 
     private func _executeLVM(hit: WorkflowMeasurementSearchHit, url: URL, workflowID: String, numericDisplay: [String: String]) -> RTAnalysisResult {
-        let device = hit.conditions["device"] ?? hit.conditions["Device"] ?? ""
+        let device = hit.deviceName ?? ""
         let metadata = WorkbenchSeriesMetadataBuilder.build(from: hit, numericDisplay: numericDisplay)
         var warnings: [String] = []
 
         do {
-            let tempOverride = _parseConditionTemperatureK(hit.conditions["temperature"])
+            let tempOverride = hit.temperatureK
             let parsed = try lvmParser.parseWithDiagnostics(
                 fileURL: url,
                 temperatureOverride: tempOverride,
@@ -356,14 +356,5 @@ struct AnalyzeRTWorkflowUseCase {
                 warnings: warnings
             )
         }
-    }
-
-    private func _parseConditionTemperatureK(_ raw: String?) -> Double? {
-        guard let raw else { return nil }
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let digits = trimmed.hasSuffix("K") || trimmed.hasSuffix("k")
-            ? String(trimmed.dropLast())
-            : trimmed
-        return Double(digits.trimmingCharacters(in: .whitespaces))
     }
 }

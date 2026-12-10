@@ -14,11 +14,16 @@ final class WorkflowDefinitionStore {
         do {
             let data = try Data(contentsOf: url)
             let draft = try decoder.decode(WorkflowFileDraft.self, from: data)
+            let sharedInputs = draft.sharedInputs ?? WorkflowFileDraft.defaultSharedInputs
             return draft.workflows.map { entry in
-                WorkflowDefinition(
+                let usesShared = entry.usesSharedInputs ?? ["device"]
+                let sharedForWorkflow = sharedInputs.filter { usesShared.contains($0.id) }
+                let perWorkflow = entry.inputs ?? []
+                return WorkflowDefinition(
                     id: entry.id,
                     displayName: entry.displayName,
-                    conditionFields: entry.conditionFieldIDs.map { WorkflowConditionField(definitionID: $0) }
+                    conditionFields: entry.conditionFieldIDs.map { WorkflowConditionField(definitionID: $0) },
+                    declaredInputs: sharedForWorkflow + perWorkflow
                 )
             }
         } catch {
