@@ -32,6 +32,10 @@ Recompute is a Workbench operation — Library only displays the stale state and
 
 Workbench writes chart artifacts via `SaveActiveChartToLibraryUseCase` (owned by Workbench). Library surfaces the results via the preview pipeline. Cross-boundary details: `docs/architecture/INDEX.md` Workbench → "Save chart/metrics to Library" row; risk `SP-007`.
 
+## Saved 3ω α/β Units
+
+A saved 3ω α/β is the physical value in its `canonicalUnit`, marked `valueIsPhysical`. Older V1 records that carry the plot multiplier are converted once when the Library is opened writable (`AlphaBetaUnitConversion`): the original `measurement_data.json` is first copied under `_spinlab/backups/`, and `_spinlab/migrations/alpha_beta_physical_units.json` records that the pass is complete.
+
 ## Invariants
 
 - Library reads persisted artifacts only; it does not re-run analysis.
@@ -51,6 +55,7 @@ Start with `V41217MeasurementPlotIndexTests.swift`.
 - `Sources/SpinLabApp/Library/UI/LibraryViewComputationService.swift` — UI-layer bridge for preview loading; surfaces results to view
 - `Sources/SpinLabApp/Publish/WebLibraryPublishService.swift` — shells out to the separate web-library publish script, streams publish output, and returns the exit code for UI summarization
 - `Sources/SpinLabApp/Library/Storage/LibraryPathResolver.swift` — root-relative path construction for artifact and sidecar locations (shared: Library + Workbench, SP-008)
+- `Sources/SpinLabApp/Library/Logic/AlphaBetaUnitConversion.swift` — one-time conversion of saved 3ω α/β to physical units, with backup
 - `Sources/SpinLabApp/Library/Logic/LoadMeasurementPlotIndexUseCase.swift` — reads _spinlab/ plot index to discover available charts
 - `Sources/SpinLabApp/Library/Storage/WorkbenchResultRecords.swift` — stored formats of Workbench results per sample: run manifests, results index, measurement-plot index and measurement data store (Workbench writes them, Library reads them)
 - `Sources/SpinLabApp/Library/Storage/WorkbenchArtifactIdentity.swift` — chart and metric identity keys used in those stored formats

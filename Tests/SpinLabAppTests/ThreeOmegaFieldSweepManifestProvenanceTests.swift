@@ -539,8 +539,8 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let second = try #require(store.scalingResult?.segments.last)
         let new = try records(library, "SK-CHOSEN").suffix(3)
         #expect(new.allSatisfy { $0.conditions["range"] == "50K–100K" })
-        #expect(new.first { $0.metric == "alpha" }?.value == second.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor)
-        #expect(new.first { $0.metric == "beta" }?.value == second.beta * ThreeOmegaDisplayScale.scalingLawY.scaleFactor)
+        #expect(new.first { $0.metric == "alpha" }?.value == ThreeOmegaResultMetric.alpha.value(of: second))
+        #expect(new.first { $0.metric == "beta" }?.value == ThreeOmegaResultMetric.beta.value(of: second))
     }
 
     @Test("a new 3ω α/β replaces the current one for the same sample and device only")

@@ -326,6 +326,17 @@ final class LibraryFeatureStore {
             }
             onWritableV2LibraryOpened?(rootURL)
         }
+        if libraryWriteState == .writable, let rootURL, case .v1 = LibraryLayoutRouter.resolve(rootURL: rootURL) {
+            do {
+                try AlphaBetaUnitConversion(rootURL: rootURL).runIfNeeded()
+            } catch {
+                AppLogger.shared.error(.library, "Failed to convert saved 3ω α/β to physical units", metadata: [
+                    "rootPath": rootURL.path,
+                    "error": error.localizedDescription
+                ])
+                libraryDrawerError = "Saved 3ω α/β could not all be converted to physical units: \(error.localizedDescription)"
+            }
+        }
     }
 
     func configureFacade(
