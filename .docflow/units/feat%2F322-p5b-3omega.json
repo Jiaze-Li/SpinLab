@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T04:16:39.137Z",
+  "updatedAt": "2026-12-10T04:16:44.598Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -143,10 +143,10 @@
     "pr": {
       "number": 390,
       "state": "open",
-      "title": "3ω Workbench reads standard Datasets: per-device α/β, Plot reopen, Result write (P5b)",
+      "title": "3ω Workbench reads standard Datasets: one device per analysis, Plot reopen, Result write (P5b)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/390",
       "merged": false,
-      "updatedAt": "2026-12-10T03:25:06Z"
+      "updatedAt": "2026-12-10T04:16:31Z"
     },
     "completed": null,
     "outcome": null
