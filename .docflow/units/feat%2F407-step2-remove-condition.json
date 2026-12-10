@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T17:07:00.251Z",
+  "updatedAt": "2026-12-10T17:18:28.829Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/407-step2-remove-condition",
     "started": "2026-12-11T00:36:30+08:00",
     "status": "In progress",
-    "current": "Keep RulesBootstrapper within file size baseline",
+    "current": "Run sidecar condition conversion on V2 libraries and finalize completion non-fatally",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-11T01:02:39+08:00",
         "text": "Harden sidecar condition conversion and clean rule drift guard"
+      },
+      {
+        "at": "2026-12-11T01:14:42+08:00",
+        "text": "Keep RulesBootstrapper within file size baseline"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/407-step2-remove-condition",
         "timestamp": "2026-12-11T01:02:39+08:00",
         "message": "Keep RulesBootstrapper within file size baseline"
+      },
+      {
+        "sha": "eabc5c13b156d03264478d6fb440acb714ca3b73",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T01:14:42+08:00",
+        "message": "Run sidecar condition conversion on V2 libraries and finalize completion non-fatally"
       }
     ],
     "pr": {
