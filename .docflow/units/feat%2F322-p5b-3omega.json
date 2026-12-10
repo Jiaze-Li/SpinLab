@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T04:16:44.598Z",
+  "updatedAt": "2026-12-10T04:37:20.019Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
     "status": "In progress",
-    "current": "Ask the user to confirm scientific doubts in 3ω instead of refusing, and record the confirmation",
+    "current": "Use the current recorded in a 3ω file without asking when there is nothing to compare it with",
     "next": "",
     "history": [
       {
@@ -58,6 +58,10 @@
       {
         "at": "2026-12-10T11:39:45+08:00",
         "text": "Limit a 3ω analysis on standard data to one device and drop the per-device switching"
+      },
+      {
+        "at": "2026-12-10T12:33:17+08:00",
+        "text": "Ask the user to confirm scientific doubts in 3ω instead of refusing, and record the confirmation"
       }
     ],
     "commits": [
@@ -138,6 +142,12 @@
         "branch": "feat/322-p5b-3omega",
         "timestamp": "2026-12-10T11:39:45+08:00",
         "message": "Ask the user to confirm scientific doubts in 3ω instead of refusing, and record the confirmation"
+      },
+      {
+        "sha": "237d28ed875f1be1da666fb841d40a23a4501965",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-10T12:33:17+08:00",
+        "message": "Use the current recorded in a 3ω file without asking when there is nothing to compare it with"
       }
     ],
     "pr": {
