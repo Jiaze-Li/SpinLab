@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T15:03:52.210Z",
+  "updatedAt": "2026-12-10T15:03:56.306Z",
   "task": {
     "id": "feat/407-workflow-declared-inputs",
     "branch": "feat/407-workflow-declared-inputs",
@@ -56,7 +56,7 @@
       "title": "Implement workflow-declared inputs and typed condition delivery (#407 step 1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/413",
       "merged": false,
-      "updatedAt": "2026-12-10T14:58:56Z"
+      "updatedAt": "2026-12-10T15:03:43Z"
     },
     "completed": null,
     "outcome": null
