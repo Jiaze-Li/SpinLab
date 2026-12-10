@@ -108,6 +108,24 @@ package enum TypedConditionAccessor {
         return (raw?.isEmpty == false) ? raw : nil
     }
 
+    /// Converts a condition string map (from a sidecar or V2 dataset) into typed values (#407).
+    package static func typedConditions(from conditions: [String: String]) -> [String: TypedConditionValue] {
+        var result: [String: TypedConditionValue] = [:]
+        if let tempK = temperatureK(conditions: conditions) {
+            result[BuiltInConditionID.temperature] = .quantity(tempK, unit: "K")
+        }
+        if let fieldT = fieldT(conditions: conditions) {
+            result[BuiltInConditionID.field] = .quantity(fieldT, unit: "T")
+        }
+        if let phiDeg = phiOffsetDeg(conditions: conditions) {
+            result[BuiltInConditionID.phiOffset] = .quantity(phiDeg, unit: "deg")
+        }
+        if let device = deviceName(conditions: conditions) {
+            result[BuiltInConditionID.device] = .text(device)
+        }
+        return result
+    }
+
     /// Splits a numeric+unit string (e.g. `"300K"`, `"50.004 K"`, `"25000 Oe"`, `"0.5T"`) and converts
     /// to `targetUnit` via `UnitBook`. Plain numbers without a unit are assumed to already be in `targetUnit`.
     package static func parseQuantity(_ raw: String, targetUnit: String) -> Double? {

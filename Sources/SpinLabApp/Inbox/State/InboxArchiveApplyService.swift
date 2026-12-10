@@ -603,15 +603,19 @@ private extension InboxArchiveApplyService {
                     result.ingest = .applied(sourceID: receipt.sourceID)
                     let deviceCandidates = [context.conditions[BuiltInConditionID.device]?.value].compactMap { $0 }
                         + (channelsForTarget ?? []).compactMap(\.device)
-                    let added = InboxDeviceTableSyncService().autoAddNewDevicesIfNeeded(
+                    let deviceSync = InboxDeviceTableSyncService().autoAddNewDevicesIfNeeded(
                         deviceNames: deviceCandidates,
                         sampleUID: uid,
                         libraryStore: libraryStore,
                         libraryRootURL: libraryRootURL
                     )
-                    result.addedDevices = added
-                    for d in added where !allAddedDevices.contains(d) {
+                    result.addedDevices = deviceSync.added
+                    for d in deviceSync.added where !allAddedDevices.contains(d) {
                         allAddedDevices.append(d)
+                    }
+                    if let warning = deviceSync.warning {
+                        result.noticeTitle = "Check Sample Device Table"
+                        result.notice = warning
                     }
                     var ingestMeta: [String: String] = [
                         "stage": "ingest",
@@ -619,8 +623,11 @@ private extension InboxArchiveApplyService {
                         "reusedSource": "\(receipt.reusedSource)",
                         "sampleUID": uid
                     ]
-                    if !added.isEmpty {
-                        ingestMeta["addedDevices"] = added.joined(separator: ", ")
+                    if !deviceSync.added.isEmpty {
+                        ingestMeta["addedDevices"] = deviceSync.added.joined(separator: ", ")
+                    }
+                    if let warning = deviceSync.warning {
+                        ingestMeta["deviceSyncWarning"] = warning
                     }
                     writeAuditEvent(
                         pending: pending, sourceURL: sourceURL, targetDrawers: [uid], result: "applied",

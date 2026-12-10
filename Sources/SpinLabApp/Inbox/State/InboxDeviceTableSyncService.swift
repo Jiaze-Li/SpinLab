@@ -8,7 +8,7 @@ struct InboxDeviceTableSyncService {
         sampleUID: String,
         libraryStore: LibraryStore,
         libraryRootURL: URL
-    ) -> [String] {
+    ) -> (added: [String], warning: String?) {
         var uniqueKeys: [SampleDeviceKey] = []
         for raw in deviceNames {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -19,17 +19,19 @@ struct InboxDeviceTableSyncService {
             }
             uniqueKeys.append(key)
         }
-        guard !uniqueKeys.isEmpty else { return [] }
+        guard !uniqueKeys.isEmpty else { return ([], nil) }
 
         do {
-            return try LibraryDeviceGeometryService(libraryStore: libraryStore).addMissingDevicesIfNeeded(
+            let added = try LibraryDeviceGeometryService(libraryStore: libraryStore).addMissingDevicesIfNeeded(
                 uniqueKeys,
                 sampleUID: sampleUID,
                 rootURL: libraryRootURL
             )
+            return (added, nil)
         } catch {
-            AppLogger.shared.warning(.import, "Auto-add device to Sample \(sampleUID) failed: \(error.localizedDescription)")
-            return []
+            let msg = "Could not add device (\(uniqueKeys.map(\.canonical).joined(separator: ", "))) to Sample \(sampleUID) device table: \(error.localizedDescription)"
+            AppLogger.shared.warning(.import, msg)
+            return ([], msg)
         }
     }
 }
