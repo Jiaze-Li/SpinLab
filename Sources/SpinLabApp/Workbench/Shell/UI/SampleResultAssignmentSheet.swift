@@ -274,8 +274,8 @@ struct SampleResultAssignmentSheet: View {
 
     /// Set only for standard inputs: every source is re-verified against the live Library right before the write.
     private var v2Binding: ResultWriteGuard.V2Binding? {
-        guard let sources = (selectedCandidate ?? candidates.first)?.sources, let uid = sources.first?.sampleUID else { return nil }
-        return ResultWriteGuard.V2Binding(sampleUID: uid, sources: sources)
+        guard let candidate = selectedCandidate ?? candidates.first, let uid = candidate.sources.first?.sampleUID else { return nil }
+        return ResultWriteGuard.V2Binding(sampleUID: uid, sources: candidate.sources, confirmations: candidate.confirmations)
     }
 
     private func confirm() {

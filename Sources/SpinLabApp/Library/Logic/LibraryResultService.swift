@@ -28,6 +28,8 @@ struct SampleResultValue: Codable, Hashable, Sendable {
     /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values, V1 inputs and
     /// values written before this field existed.
     var sources: [SampleResultSource]? = nil
+    /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
+    var confirmations: [String]? = nil
 }
 
 struct ResultDefinitionCatalog: Codable, Equatable, Sendable {
@@ -120,6 +122,7 @@ struct ResultWriteGuard: Equatable {
     struct V2Binding: Equatable {
         var sampleUID: String
         var sources: [SampleResultSource]
+        var confirmations: [String] = []
     }
 }
 
@@ -337,7 +340,10 @@ struct LibraryResultService {
 
         var results = disk.results ?? [:]
         if let newValue {
-            results[definitionID] = SampleResultValue(value: newValue, updatedAt: now, sources: writeGuard?.v2Binding?.sources)
+            let binding = writeGuard?.v2Binding
+            results[definitionID] = SampleResultValue(
+                value: newValue, updatedAt: now, sources: binding?.sources,
+                confirmations: binding.flatMap { $0.confirmations.isEmpty ? nil : $0.confirmations })
         } else {
             results.removeValue(forKey: definitionID)
         }

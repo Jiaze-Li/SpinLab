@@ -83,6 +83,70 @@ extension LibraryWriteLeaseTests {
         #expect(try stored()?.value == 2 && stored()?.sources == nil)
     }
 
+    @Test("α from another device's RT: asked, confirmed, recorded with the value; a new RT or analysis asks again")
+    @MainActor
+    func confirmedDoubtIsRecorded() async throws {
+        let flow = P5bThreeOmegaStoreFlowTests()
+        let f = try flow.makeFixture(temperatures: ["10", "150"])
+        defer {
+            LibraryWriteLease.shared.release(); LibraryWriteLease.shared.lockDirectory = nil
+            flow.cleanup(f)
+        }
+        // An RT of the same Sample, recorded for another device.
+        let source = try P2a.ingest(f.e, name: "other_RT.lvm", bytes: RTFixtures.lvm(temperature: ["300", "5", "150"]), channels: nil)
+        _ = try f.e.service.amendSourceContext(
+            sourceID: source, operationID: "dev", changes: SourceContextAmendment(conditions: ["device": "60deg"]), rootURL: f.e.root)
+        let rtID = try #require(try P2a.standardize(f.e, source, name: "other_RT.lvm").datasetIDs.first)
+        let otherRT = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        ).first { $0.id == rtID })
+        try flow.setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await flow.run(store, f.hits)
+        try await flow.settle(store)
+        store.selectRTHit(otherRT)
+        try await flow.settle(store)
+
+        let asked = try #require(store.standardPlan)
+        #expect(asked.blockers.isEmpty && !asked.isReady, "\(asked.blockers)")
+        #expect(asked.unconfirmed.contains("RT is from device 60deg, the sweeps are device 30deg"))
+        #expect(store.scalingResult == nil)
+
+        store.confirmStandardConcerns(asked.concerns)
+        try await flow.settle(store)
+        let segment = try #require(store.scalingResult?.segments.first)
+        let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
+        #expect(alpha.conditions["confirmed"]?.contains("RT is from device 60deg") == true)
+
+        f.lease.release()
+        LibraryWriteLease.shared.lockDirectory = f.lockDir
+        #expect(LibraryWriteLease.shared.acquire(rootURL: f.e.root) == .writable)
+        let service = LibraryResultService(libraryStore: f.e.s.store)
+        let definition = try service.createDefinition(name: "alpha", unit: alpha.unit, qualifier: "30deg", rootURL: f.e.root)
+        let target = try service.resolveV2AssignmentTarget(sampleUID: f.e.s.uidA, sources: alpha.sources, rootURL: f.e.root)
+        let written = try service.setValue(
+            sample: target, definitionID: definition.definitionID, newValue: alpha.value, expectedCurrent: nil, rootURL: f.e.root,
+            writeGuard: ResultWriteGuard(
+                rootURL: f.e.root, leaseSessionID: try #require(LibraryWriteLease.shared.sessionID), definition: definition,
+                targetBatchID: target.batchId,
+                v2Binding: .init(sampleUID: f.e.s.uidA, sources: alpha.sources, confirmations: alpha.confirmations)))
+        let stored = try #require(written.results?[definition.definitionID])
+        #expect(stored.confirmations == alpha.confirmations && stored.sources == alpha.sources)
+
+        // Choosing the RT again asks again; so does analysing again.
+        store.selectRTHit(otherRT)
+        try await flow.settle(store)
+        #expect(store.standardPlan?.isReady == false && !store.isCurrent(alpha))
+        store.confirmStandardConcerns(store.standardPlan?.concerns ?? [])
+        try await flow.settle(store)
+        #expect(store.standardPlan?.isReady == true)
+        try await flow.run(store, f.hits)
+        store.selectRTHit(otherRT)
+        try await flow.settle(store)
+        #expect(store.standardRun.confirmedConcerns.isEmpty && store.standardPlan?.isReady == false)
+    }
+
     @Test("A stored Result without a sources field still reads")
     func resultWithoutSourcesDecodes() throws {
         let json = #"{"value": 0.25, "updatedAt": "2026-11-01T08:00:00Z"}"#

@@ -14,6 +14,8 @@ final class ThreeOmegaStandardRun {
     /// The device table of each Sample the run read from (nil = the Sample has none).
     var geometryBySample: [String: SampleDeviceGeometry?] = [:]
     var geometryErrors: [String: String] = [:]
+    /// The doubts the user confirmed for the current analysis and RT; emptied when either changes.
+    var confirmedConcerns: [String] = []
     /// Why the RT curve was not bound by itself (shown beside the RT control).
     var notice: String?
     var geometryEditMessage: String?

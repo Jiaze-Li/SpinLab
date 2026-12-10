@@ -18,6 +18,21 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
                         .fixedSize(horizontal: false, vertical: true)
                         .workbenchProbed("workbench.3w.standard.blockers")
                 }
+                if !plan.unconfirmed.isEmpty {
+                    Text("Please check: " + plan.unconfirmed.joined(separator: "; ") + ".")
+                        .font(WorkbenchUIStyle.controlHintFont)
+                        .foregroundStyle(WorkbenchUIStyle.warningColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .workbenchProbed("workbench.3w.standard.concerns")
+                    Button("Calculate α/β Anyway") { store.confirmStandardConcerns(plan.concerns) }
+                        .buttonStyle(.bordered)
+                        .workbenchProbed("workbench.3w.standard.confirm")
+                } else if !plan.concerns.isEmpty {
+                    Text("Confirmed by you: " + plan.concerns.joined(separator: "; ") + ".")
+                        .font(WorkbenchUIStyle.controlHintFont)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .workbenchProbed("workbench.3w.standard.confirmed")
+                }
             }
             if let notice = store.standardRun.notice {
                 Text(notice).font(WorkbenchUIStyle.controlHintFont).fixedSize(horizontal: false, vertical: true)

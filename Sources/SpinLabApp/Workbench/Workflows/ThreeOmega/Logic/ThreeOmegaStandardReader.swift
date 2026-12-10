@@ -5,9 +5,10 @@ import SpinLabDomain
 //
 // Everything is read by meaning (`SemanticColumnQuery`), never by column position or file name, so a
 // CSV Dataset and an LVM Dataset of the same measurement give the same numbers. A Dataset that cannot
-// be read safely throws a reason; it never gives a number that looks right and is not.
+// be read safely throws a reason; it never gives a number that looks right and is not. A scientific doubt
+// about data that can be read (current, loops) is not a refusal: it is reported and the user decides (K9).
 
-/// What a 3ω result was computed from: the Dataset it read and the facts that decide whether α/β may be derived.
+/// What a 3ω result was computed from: the Dataset it read and the doubts the user confirms before α/β is derived.
 struct ThreeOmegaStandardInput: Codable, Hashable, Sendable {
     let datasetID: String
     let revision: Int
@@ -19,8 +20,8 @@ struct ThreeOmegaStandardInput: Codable, Hashable, Sendable {
     let device: String?
     /// Where I_rms came from.
     let currentSource: CurrentSource
-    /// Why α/β must not be derived from this sweep; nil when it may.
-    let scalingBlockedReason: String?
+    /// Scientific doubts about this sweep that the user must confirm before α/β is derived from it.
+    let concerns: [String]
 
     enum CurrentSource: String, Codable, Hashable, Sendable {
         /// The file's own excitation-current column (CSV).
@@ -37,7 +38,6 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
     case harmonicNotAvailable(requested: Int, available: [Int])
     case harmonicNeedsHigherOrder
     case sameHarmonicTwice(Int)
-    case multipleLoops(Int)
     case missingTemperature
     case missingCurrent
     case unexpectedUnit(String)
@@ -51,8 +51,6 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
             return "the data has no \(requested)ω signal (it has: \(have))"
         case .harmonicNeedsHigherOrder: return "the analysed harmonic must be 2 or higher (1ω always takes part)"
         case let .sameHarmonicTwice(n): return "two lock-ins record \(n)ω; none is picked"
-        case let .multipleLoops(n):
-            return "the field is swept through \(n) half-loops; only a single loop can be analysed so far (issue #380)"
         case .missingTemperature: return "the data has no temperature and the file carries none"
         case .missingCurrent: return "the excitation current is unknown: the file has no current column, no Hall resistance to derive it from, and no confirmed current condition"
         case let .unexpectedUnit(what): return "\(what) is not in the expected canonical unit"
@@ -63,7 +61,7 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
 
 struct ThreeOmegaStandardReader {
 
-    /// Relative difference between the file's own current and the confirmed condition that blocks α/β.
+    /// Relative difference between the file's own current and the confirmed condition that needs confirmation.
     static let currentTolerance = 0.01
     /// Rows of an LVM file averaged for I_rms (same as the V1 parser).
     static let iRmsAveragingRows = 20
@@ -115,13 +113,17 @@ struct ThreeOmegaStandardReader {
         if rows.count < count { warnings.append("\(count - rows.count) row(s) without a value were left out") }
         let h = rows.map { field.values[$0] }
         let loops = Self.halfLoops(field: h)
-        guard loops <= 2 else { throw ThreeOmegaStandardReadError.multipleLoops(loops) }
+        var concerns: [String] = []
+        if loops > 2 { concerns.append("the field is swept through \(loops) half-loops; all points are fitted as one loop") }
 
         let conditionCurrentA = Self.conditionCurrentRmsAmpere(resolved)
-        let (iRms, source, blocked) = try current(resolved, v1: rows.map { v1.values[$0] }, hall: hall.map { column in rows.map { column.values[$0] } },
+        let (iRms, source, currentConcern) = try current(resolved, v1: rows.map { v1.values[$0] }, hall: hall.map { column in rows.map { column.values[$0] } },
                                                   conditionRmsA: conditionCurrentA)
         let v1Rows = rows.map { v1.values[$0] }
         let rHall = hall.map { column in rows.map { column.values[$0] } } ?? v1Rows.map { $0 / iRms }
+
+        if let currentConcern { concerns.append(currentConcern) }
+        warnings.append(contentsOf: concerns)
 
         let temperature = try Self.temperature(resolved)
         let deviceText = resolved.conditions["device"] ?? resolved.conditions["Device"]
@@ -136,7 +138,7 @@ struct ThreeOmegaStandardReader {
             input: ThreeOmegaStandardInput(
                 datasetID: resolved.identity.datasetID, revision: resolved.identity.revision,
                 sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
-                harmonic: n, device: key?.canonical, currentSource: source, scalingBlockedReason: blocked
+                harmonic: n, device: key?.canonical, currentSource: source, concerns: concerns
             ),
             warnings: warnings
         )
@@ -186,7 +188,7 @@ struct ThreeOmegaStandardReader {
 
     private func current(
         _ resolved: ResolvedMeasurement, v1: [Double], hall: [Double]?, conditionRmsA: Double?
-    ) throws -> (iRms: Double, source: ThreeOmegaStandardInput.CurrentSource, blocked: String?) {
+    ) throws -> (iRms: Double, source: ThreeOmegaStandardInput.CurrentSource, concern: String?) {
         let conditionPresent = resolved.conditions["current"] != nil
         let query = SemanticColumnQuery(quantity: .current, role: .excitation)
         if let column = try resolved.matchingColumns(query).first {
@@ -206,30 +208,30 @@ struct ThreeOmegaStandardReader {
             if used > 0 {
                 let fromFile = sum / Double(used)
                 guard fromFile.isFinite, fromFile > 0 else { throw ThreeOmegaStandardReadError.missingCurrent }
-                let blocked = conditionRmsA == nil
-                    ? "the file's own current could not be checked against a confirmed current condition; set the current in the Library to derive α/β"
+                let concern = conditionRmsA == nil
+                    ? "the file's own current could not be checked against a confirmed current condition; α/β uses the file's current"
                     : Self.mismatch(fileRmsA: fromFile, conditionRmsA: conditionRmsA)
-                return (fromFile, .hallRatio, blocked)
+                return (fromFile, .hallRatio, concern)
             }
         }
         if let conditionRmsA { return (conditionRmsA, .condition, nil) }
         throw ThreeOmegaStandardReadError.missingCurrent
     }
 
-    /// Why α/β is not derived when the file's current and the confirmed current condition disagree by more than 1%.
+    /// The doubt when the file's current and the confirmed current condition disagree by more than 1%.
     private static func mismatch(fileRmsA: Double, conditionRmsA: Double?, conditionPresent: Bool = false) -> String? {
         guard let conditionRmsA else {
-            return conditionPresent ? "the confirmed current condition has no amplitude convention (peak or rms), so the file's current cannot be checked against it; correct the current in the Library" : nil
+            return conditionPresent ? "the confirmed current condition has no amplitude convention (peak or rms), so the file's current cannot be checked against it; α/β uses the file's current" : nil
         }
         let relative = abs(fileRmsA - conditionRmsA) / conditionRmsA
         guard relative > currentTolerance else { return nil }
         return String(
-            format: "the current in the file (%.4g mA rms) differs from the confirmed current condition (%.4g mA rms) by %.1f%%; α/β would be off by that factor, so it is not derived. Correct the current in the Library",
+            format: "the current in the file (%.4g mA rms) differs from the confirmed current condition (%.4g mA rms) by %.1f%%; α/β uses the file's current",
             fileRmsA * 1e3, conditionRmsA * 1e3, relative * 100
         )
     }
 
-    // MARK: One loop
+    // MARK: Loops
 
     /// Number of swings of the field between its two outer bands (|H| ≥ half of the largest). A single
     /// +→−→+ (or −→+→−) loop has two; chatter near zero or inside a band does not count.

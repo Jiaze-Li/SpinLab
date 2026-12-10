@@ -2,8 +2,9 @@ import Foundation
 
 // MARK: - Task 11 P5b — what α/β may be derived from, for sweeps read from standard Datasets
 //
-// α/β needs the device's own dimensions (from the Sample's device table), an RT curve, a current that
-// was checked, and the 3ω harmonic. Whatever is missing is named; no number is produced from a guess.
+// α/β needs the device's own dimensions (from the Sample's device table), an RT curve and the 3ω harmonic.
+// Whatever is missing is named; no number is produced from a guess. A scientific doubt (RT of another
+// device, current, loops) never refuses: it is listed, and α/β follows once the user confirms it (K9).
 
 struct ThreeOmegaStandardScalingPlan: Equatable {
     /// The one device of the run; nil when the sweeps name no readable device.
@@ -13,10 +14,14 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
     /// Effective dimensions of that device, with where each came from.
     let dimensions: EffectiveDeviceDimensions?
     let geometry: ThreeOmegaGeometry
-    /// Why α/β cannot be derived (empty = it can).
+    /// What is missing, so α/β cannot be computed at all.
     let blockers: [String]
+    /// Scientific doubts about the inputs; each needs the user's confirmation.
+    let concerns: [String]
+    /// The doubts the user has not confirmed yet.
+    let unconfirmed: [String]
 
-    var isReady: Bool { blockers.isEmpty }
+    var isReady: Bool { blockers.isEmpty && unconfirmed.isEmpty }
 
     /// One analysis covers one device of one Sample: why these sweeps are not analysed, or nil when they may be.
     /// A sweep that names no readable device cannot be shown to be the same device as one that does.
@@ -37,7 +42,7 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
     static func make(
         sweeps: [ThreeOmegaFieldSweepResult], harmonic: Int,
         geometryBySample: [String: SampleDeviceGeometry?], geometryErrors: [String: String] = [:],
-        rt: ThreeOmegaRTResult?, rtSampleUID: String? = nil
+        rt: ThreeOmegaRTResult?, rtSampleUID: String? = nil, confirmed: [String] = []
     ) -> ThreeOmegaStandardScalingPlan {
         let chosen = sweeps.filter { $0.standardInput != nil }
         let device = chosen.first?.standardInput?.device
@@ -47,10 +52,8 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
         if harmonic != 3 {
             blockers.append("α/β scaling is defined for the 3ω signal only; \(harmonic)ω is analysed without it")
         }
-        for sweep in chosen {
-            if let reason = sweep.standardInput?.scalingBlockedReason {
-                blockers.append("T=\(Int(sweep.temperatureK.rounded())) K: \(reason)")
-            }
+        var concerns = chosen.flatMap { sweep in
+            (sweep.standardInput?.concerns ?? []).map { "T=\(Int(sweep.temperatureK.rounded())) K: \($0)" }
         }
         var dimensions: EffectiveDeviceDimensions?
         if let uid = sampleUID {
@@ -80,7 +83,7 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
             }
             let rtKey = SampleDeviceKey(conditionText: rt.device)
             if let rtKey, let key = device.flatMap({ SampleDeviceKey(conditionText: $0) }), key != rtKey {
-                blockers.append("the chosen RT curve was recorded for device \(rtKey.canonical); choose an RT of device \(key.canonical)")
+                concerns.append("RT is from device \(rtKey.canonical), the sweeps are device \(key.canonical)")
             }
         } else {
             blockers.append("no RT curve is chosen")
@@ -94,7 +97,7 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
         }
         return ThreeOmegaStandardScalingPlan(
             device: device, sweeps: chosen, dimensions: dimensions, geometry: geometry,
-            blockers: blockers
+            blockers: blockers, concerns: concerns, unconfirmed: concerns.filter { !confirmed.contains($0) }
         )
     }
 }

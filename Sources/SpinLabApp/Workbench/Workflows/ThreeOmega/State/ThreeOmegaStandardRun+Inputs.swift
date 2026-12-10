@@ -24,7 +24,8 @@ extension ThreeOmegaWorkspaceStore {
         return ThreeOmegaStandardScalingPlan.make(
             sweeps: result.fieldSweeps, harmonic: shownHarmonic,
             geometryBySample: standardRun.geometryBySample, geometryErrors: standardRun.geometryErrors,
-            rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID
+            rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID,
+            confirmed: standardRun.confirmedConcerns
         )
     }
 
@@ -52,6 +53,7 @@ extension ThreeOmegaWorkspaceStore {
     func acceptStandardRT(_ result: RTAnalysisResult, hit: WorkflowMeasurementSearchHit) -> Bool {
         guard hit.inputRef != nil else { return true }
         guard selectedRTHit == hit else { return false }   // read for a run or choice that has since been replaced
+        standardRun.confirmedConcerns = []                 // a newly chosen RT is confirmed anew
         guard result.temperatureK.isEmpty || result.rxx.isEmpty else { return true }
         isAnalyzingRT = false
         selectedRTHit = nil
@@ -64,7 +66,15 @@ extension ThreeOmegaWorkspaceStore {
 
     func finishStandardAnalysis(_ result: ThreeOmegaIngestionResult) {
         standardRun.candidateEpoch &+= 1
+        standardRun.confirmedConcerns = []                 // a new analysis is confirmed anew
         prepareStandardInputs()
+    }
+
+    /// The user saw these doubts and wants α/β anyway (K9: the person decides).
+    func confirmStandardConcerns(_ shown: [String]) {
+        standardRun.confirmedConcerns = shown
+        standardRun.candidateEpoch &+= 1
+        refreshTransportDerivedPlots(reason: "inputs confirmed by the user")
     }
 
     /// Nothing of a selection that covers several devices is analysed; returns true after saying so.
@@ -116,7 +126,9 @@ extension ThreeOmegaWorkspaceStore {
         geometry = plan.geometry
         guard !plan.isReady || rt == nil else { return false }
         isRefreshingTransportDerivedPlots = false
-        transportDerivedStatus = .unavailable("Scaling Law unavailable: " + plan.blockers.joined(separator: "; ") + ".")
+        transportDerivedStatus = .unavailable(plan.blockers.isEmpty
+            ? "Scaling Law waits for your confirmation: " + plan.unconfirmed.joined(separator: "; ") + "."
+            : "Scaling Law unavailable: " + plan.blockers.joined(separator: "; ") + ".")
         scalingResult = nil
         standardRun.candidateEpoch &+= 1
         _clearScalingTabOutput()
@@ -273,12 +285,14 @@ extension ThreeOmegaWorkspaceStore {
             entry.conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
         }
         if let rt = scalingResult?.rtSourceFilePath { entry.conditions["rt"] = "\(rt) \(scalingResult?.rtChannelID ?? "")" }
+        let confirmations = plan.concerns.map { "\($0) (confirmed by the user)" }
+        if !confirmations.isEmpty { entry.conditions["confirmed"] = confirmations.joined(separator: "; ") }
         return SampleResultCandidate(
             metricName: metric.displayName, value: entry.value, unit: entry.canonicalUnit,
             sourceSampleKey: entry.sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
             inputSummary: "\(plan.sweeps.count) sweep(s), device \(plan.device ?? "unknown"), \(shownHarmonic)ω",
             conditions: entry.conditions, origin: .computed, runToken: standardRun.scalingRunToken, overrideRevision: nil,
-            sources: sources
+            sources: sources, confirmations: confirmations
         )
     }
 

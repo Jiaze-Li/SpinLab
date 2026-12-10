@@ -44,6 +44,8 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     /// Every standard (V2) Dataset the value was computed from; empty for V1 inputs, which have no Dataset identity.
     /// The target Sample is resolved from their Sample UID, never from names; any changed revision makes it stale.
     package var sources: [SampleResultSource] = []
+    /// Scientific doubts about the inputs that the user confirmed before the value was computed; stored with it.
+    package var confirmations: [String] = []
 
     package var id: String {
         let originKey: String
@@ -65,7 +67,8 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         origin: Origin,
         runToken: UInt64,
         overrideRevision: UInt64?,
-        sources: [SampleResultSource] = []
+        sources: [SampleResultSource] = [],
+        confirmations: [String] = []
     ) {
         self.metricName = metricName
         self.value = value
@@ -78,6 +81,7 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         self.runToken = runToken
         self.overrideRevision = overrideRevision
         self.sources = sources
+        self.confirmations = confirmations
     }
 }
 

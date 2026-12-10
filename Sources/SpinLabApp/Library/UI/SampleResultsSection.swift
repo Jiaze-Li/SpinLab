@@ -121,6 +121,9 @@ struct SampleResultsSection: View {
                     ForEach(Array(shown.lines.enumerated()), id: \.offset) { _, line in
                         Text(line).fixedSize(horizontal: false, vertical: true)
                     }
+                    ForEach(record?.confirmations ?? [], id: \.self) { note in
+                        Text(note).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .font(.callout)
                 .workbenchProbed("library.sampleResults.\(definition.definitionID).sources")

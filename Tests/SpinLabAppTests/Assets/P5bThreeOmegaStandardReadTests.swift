@@ -157,7 +157,7 @@ struct P5bThreeOmegaStandardReadTests {
         let v1 = try Self.v1Result(bytes)
         #expect(Self.same(v1, v2))
         #expect(v1.rahe1omega != nil && v1.hc1omega != nil && v1.hc3omega != nil && v1.v3omegaFit != nil)
-        #expect(reading.input.currentSource == .hallRatio && reading.input.scalingBlockedReason == nil)
+        #expect(reading.input.currentSource == .hallRatio && reading.input.concerns.isEmpty)
         #expect(reading.input.device == "30deg" && v2.device == "30deg")
     }
 
@@ -195,25 +195,25 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(throws: ThreeOmegaStandardReadError.sameHarmonicTwice(3)) { try ThreeOmegaStandardReader().read(resolved, harmonic: 3) }
     }
 
-    @Test("More than one loop is refused; a single loop with chatter near zero is not")
+    @Test("More than one loop is read and flagged for confirmation; a single loop with chatter near zero is not")
     func loops() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         let two = try Self.dataset(e, csv: Self.csv(Self.fieldsOe(legs: 2)), conditions: Self.conditions(temperature: nil, current: nil))
-        #expect(throws: ThreeOmegaStandardReadError.multipleLoops(4)) { try ThreeOmegaStandardReader().read(two, harmonic: 3) }
+        #expect(try ThreeOmegaStandardReader().read(two, harmonic: 3).input.concerns.contains { $0.contains("4 half-loops") })
         #expect(ThreeOmegaStandardReader.halfLoops(field: Self.fieldsOe()) == 2)
         var chatter = Self.fieldsOe()
         chatter[11] = 120; chatter[12] = -80; chatter[13] = 60   // wiggles around zero on the way down
         #expect(ThreeOmegaStandardReader.halfLoops(field: chatter) == 2)
     }
 
-    @Test("A file current that disagrees with the confirmed current blocks α/β, and says why; plots stay possible")
+    @Test("A file current that disagrees with the confirmed current is flagged for confirmation; plots stay possible")
     func currentMismatch() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         // The file's R_H implies 1.0 mA peak; the Source says 2 mA peak (a mistyped file name).
         let resolved = try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe()), conditions: Self.conditions(current: "2"))
         let (result, reading) = try Self.v2Result(resolved)
         #expect(result.rahe1omega != nil)
-        let reason = try #require(reading.input.scalingBlockedReason)
+        let reason = try #require(reading.input.concerns.first)
         #expect(reason.contains("differs") && reason.contains("%"))
     }
 
@@ -250,11 +250,11 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(wrongHarmonic.fieldSweeps.isEmpty && wrongHarmonic.warnings.joined().contains("no 5ω signal"))
     }
 
-    @Test("A CSV with a confirmed current condition of unknown convention cannot be cross-checked, so α/β is blocked")
+    @Test("A CSV with a confirmed current condition of unknown convention cannot be cross-checked, which is flagged")
     func csvConditionWithoutConvention() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         let bad = try Self.dataset(e, csv: Self.csv(Self.fieldsOe(steps: 25)), conditions: Self.conditions(temperature: nil, current: "2"))
-        let reason = try #require(try ThreeOmegaStandardReader().read(bad, harmonic: 3).input.scalingBlockedReason)
+        let reason = try #require(try ThreeOmegaStandardReader().read(bad, harmonic: 3).input.concerns.first)
         #expect(reason.contains("amplitude convention"))
     }
 
@@ -313,14 +313,14 @@ struct P5bDeviceDimensionTests {
 
 @Suite("3ω α/β plan for standard sweeps")
 struct P5bScalingPlanTests {
-    static func sweep(device: String?, temperature: Double, harmonic: Int = 3, blocked: String? = nil, sample: String = "S1") -> ThreeOmegaFieldSweepResult {
+    static func sweep(device: String?, temperature: Double, harmonic: Int = 3, concern: String? = nil, sample: String = "S1") -> ThreeOmegaFieldSweepResult {
         var s = ThreeOmegaFitUseCase().process(signals: ThreeOmegaFitUseCase.Signals(
             temperatureK: temperature, device: device ?? "", field: [1, 0, -1, 0, 1], v1: [1, 0, -1, 0, 1], vN: [1, 0, -1, 0, 1],
             rHall: [1, 0, -1, 0, 1], iRms: 1e-3
         ))
         s.standardInput = ThreeOmegaStandardInput(
             datasetID: "d\(Int(temperature))\(device ?? "x")", revision: 1, sourceID: "s", sampleUID: sample, harmonic: harmonic,
-            device: device, currentSource: .hallRatio, scalingBlockedReason: blocked
+            device: device, currentSource: .hallRatio, concerns: concern.map { [$0] } ?? []
         )
         return s
     }
@@ -334,7 +334,7 @@ struct P5bScalingPlanTests {
         return ["S1": g]
     }
 
-    @Test("A complete device, an RT and a checked current make α/β possible, with the dimensions and where they came from")
+    @Test("A complete device and an RT make α/β possible, with the dimensions and where they came from")
     func ready() {
         let plan = ThreeOmegaStandardScalingPlan.make(
             sweeps: [Self.sweep(device: "30deg", temperature: 10), Self.sweep(device: "30deg", temperature: 20)],
@@ -344,7 +344,7 @@ struct P5bScalingPlanTests {
         #expect(plan.dimensions?.lxxUm?.origin == .sampleDefault)
     }
 
-    @Test("Each missing piece is named and blocks α/β: geometry row, a dimension, RT, harmonic, blocked current")
+    @Test("Each missing piece is named and blocks α/β: geometry row, a dimension, RT, harmonic")
     func blockers() {
         let ok = [Self.sweep(device: "30deg", temperature: 10)]
         func plan(_ sweeps: [ThreeOmegaFieldSweepResult], harmonic: Int = 3, table: [String: SampleDeviceGeometry?]? = nil, rt: ThreeOmegaRTResult? = Self.rt) -> ThreeOmegaStandardScalingPlan {
@@ -355,7 +355,6 @@ struct P5bScalingPlanTests {
         #expect(plan([Self.sweep(device: "45deg", temperature: 10)]).blockers.contains { $0.contains("no row") })
         #expect(plan(ok, table: ["S1": nil]).blockers.contains { $0.contains("no row") })
         #expect(plan([Self.sweep(device: nil, temperature: 10)]).blockers.contains { $0.contains("no device") })
-        #expect(plan([Self.sweep(device: "30deg", temperature: 10, blocked: "the current differs")]).blockers.contains { $0.contains("current differs") })
         var noThickness = SampleDeviceGeometry()
         noThickness.defaults = .init(lxxUm: 1, lxyUm: 1, thicknessNm: nil)
         noThickness.devices = [.init(angleDeg: 30)]
@@ -375,11 +374,21 @@ struct P5bScalingPlanTests {
         }
     }
 
-    @Test("An RT recorded for another device does not give α/β")
-    func otherDeviceRT() {
-        let plan = ThreeOmegaStandardScalingPlan.make(
-            sweeps: [Self.sweep(device: "60deg", temperature: 10)], harmonic: 3, geometryBySample: Self.table(), rt: Self.rt)
-        #expect(plan.blockers.contains { $0.contains("recorded for device 30deg") })
+    @Test("Doubts do not block: another device's RT and a doubtful sweep wait for confirmation, then α/β is possible")
+    func doubtsNeedConfirmation() {
+        func plan(_ confirmed: [String], rtSample: String = "S1") -> ThreeOmegaStandardScalingPlan {
+            .make(
+                sweeps: [Self.sweep(device: "60deg", temperature: 10, concern: "the current differs")], harmonic: 3,
+                geometryBySample: Self.table(), rt: Self.rt, rtSampleUID: rtSample, confirmed: confirmed)
+        }
+        let asked = plan([])
+        #expect(asked.blockers.isEmpty && !asked.isReady && asked.unconfirmed == asked.concerns)
+        #expect(asked.concerns == ["T=10 K: the current differs", "RT is from device 30deg, the sweeps are device 60deg"])
+        let confirmed = plan(asked.concerns)
+        #expect(confirmed.isReady && confirmed.concerns == asked.concerns)
+        #expect(!plan(Array(asked.concerns.dropLast())).isReady)   // a doubt that was not shown is not confirmed
+        // Ownership is data safety, not a doubt: another Sample's RT cannot be confirmed away.
+        #expect(plan(asked.concerns, rtSample: "S2").blockers.contains { $0.contains("another Sample") })
     }
 }
 
