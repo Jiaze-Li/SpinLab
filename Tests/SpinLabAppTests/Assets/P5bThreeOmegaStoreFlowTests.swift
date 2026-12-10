@@ -158,6 +158,11 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(store.isCurrent(alpha))
         // The write panel accepts a Result Definition in the same unit, for α and β.
         let beta = try #require(store.resultCandidate(segment: segment, metric: .beta))
+        // Number × unit is the fitted physical quantity: no display multiplier hides in the number.
+        let micrometre = 1e-6, centimetre = 1e-2
+        #expect(alpha.unit == "Ω·μm³·cm²·V⁻²·S⁻²" && beta.unit == "Ω·μm³·V⁻²")
+        #expect(abs(alpha.value * pow(micrometre, 3) * pow(centimetre, 2) / segment.alpha - 1) < 1e-12)
+        #expect(abs(beta.value * pow(micrometre, 3) / segment.beta - 1) < 1e-12)
         for offered in [alpha, beta] {
             #expect(ResultUnitConversion.convert(offered.value, from: offered.unit, to: offered.unit) == .identical(value: offered.value))
         }

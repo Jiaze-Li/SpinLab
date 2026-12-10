@@ -265,7 +265,10 @@ extension ThreeOmegaWorkspaceStore {
             sweep.standardInput.map { SampleResultSource(sampleUID: $0.sampleUID, datasetID: $0.datasetID, revision: $0.revision) }
         }
         let sources = sweepSources + [SampleResultSource(sampleUID: rtInput.sampleUID, datasetID: rtInput.datasetID, revision: rtInput.revision)]
-        guard var entry = scalingMetrics(for: segment).first(where: { $0.metric == metric.entryName }), entry.value.isFinite else { return nil }
+        guard var entry = scalingMetrics(for: segment).first(where: { $0.metric == metric.entryName }) else { return nil }
+        // A Sample Result holds the physical value in its unit; the metric entry carries the plot's display multiplier.
+        entry.value = metric.value(of: segment)
+        guard entry.value.isFinite else { return nil }
         // What the value was computed with, so a written α/β can be traced (K10: it is not updated later).
         entry.sampleKey = plan.sweeps.first?.sampleID?.components(separatedBy: "#").first ?? entry.sampleKey
         entry.conditions["device"] = plan.device
@@ -304,6 +307,11 @@ enum ThreeOmegaResultMetric: Hashable, Sendable {
     case alpha, beta
     var displayName: String { self == .alpha ? "α" : "β" }
     var entryName: String { self == .alpha ? "alpha" : "beta" }
+
+    /// The fit's SI value in the metric's unit: α Ω·m⁵·V⁻²·S⁻² → Ω·μm³·cm²·V⁻²·S⁻², β Ω·m³·V⁻² → Ω·μm³·V⁻².
+    func value(of segment: ThreeOmegaScalingSegment) -> Double {
+        self == .alpha ? segment.alpha * 1e22 : segment.beta * 1e18
+    }
 }
 
 extension ThreeOmegaWorkspaceStore: SampleResultAssignmentHost {}

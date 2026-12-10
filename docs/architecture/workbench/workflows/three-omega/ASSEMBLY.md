@@ -94,6 +94,7 @@ The 3ω Input Adapter converts raw Zurich Instruments `.lvm` files (both field-s
 - The device table is never cached: the plan, the calculation, an offered value and a saved Plot each read it from the Sample when they need it. After an edit in the Library, a value fitted with the old dimensions can no longer be written; analyse again.
 - Clearing a dimension in the Workbench removes that override only; the device's row stays.
 - A reopened Plot whose RT can no longer be found gets no RT: none is substituted, the user chooses.
+- α/β written to a Sample Result are the physical values in the unit shown (α_SI × 10²², β_SI × 10¹⁸). The plot, its labels, the fit-result text and the V1 saved metrics still carry the plot's display multiplier.
 - A confirmation holds for the current analysis and RT only. Choosing another RT or analysing again asks again.
 - A value computed after a confirmation carries it: in the conditions shown by the write panel and stored with the Sample Result.
 - Refused, because there is nothing correct to compute or the data cannot be trusted: a harmonic the data does not have; α/β for a harmonic other than 3 (the scaling formula is defined for 3ω); two signals recording the same harmonic; missing dimensions, RT, temperature or current; an RT of another Sample (ownership); unexpected units; unreadable files; a file or Sample that changed before a write.
