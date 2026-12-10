@@ -40,7 +40,14 @@
         "message": "List converted α/β record IDs so a retry cannot divide a record whose mark was lost"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 408,
+      "state": "open",
+      "title": "Save and show 3ω α/β as physical values; convert old V1 records once",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/408",
+      "merged": false,
+      "updatedAt": "2026-12-10T08:55:00Z"
+    },
     "completed": null,
     "outcome": null
   }
