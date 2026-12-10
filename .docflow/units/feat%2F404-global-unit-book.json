@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T13:22:35.842Z",
+  "updatedAt": "2026-12-10T13:22:47.447Z",
   "task": {
     "id": "feat/404-global-unit-book",
     "branch": "feat/404-global-unit-book",
@@ -19,7 +19,14 @@
         "message": "Start the global unit book (#404)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 411,
+      "state": "open",
+      "title": "Global unit book: base units and prefixes, one source for every unit list",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/411",
+      "merged": false,
+      "updatedAt": "2026-12-10T13:22:27Z"
+    },
     "completed": null,
     "outcome": null
   }
