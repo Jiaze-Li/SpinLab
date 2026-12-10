@@ -172,8 +172,11 @@ struct P5bThreeOmegaStoreFlowTests {
         try await settle(store)
         #expect(!store.isCurrent(alpha))
         let moved = try #require(store.scalingResult?.segments.first)
+        // The fit's slope does not depend on Lxx; its intercept goes as Lxx².
         let again = try #require(store.resultCandidate(segment: moved, metric: .alpha))
-        #expect(again.value != alpha.value)
+        #expect(abs(again.value / alpha.value - 1) < 1e-9)
+        let movedBeta = try #require(store.resultCandidate(segment: moved, metric: .beta))
+        #expect(abs(movedBeta.value / beta.value - pow(30.0 / 26.0, 2)) < 1e-5)
 
         // Clearing the device's own dimension removes that override only.
         store.setDeviceDimension(.lxx, to: nil)

@@ -330,7 +330,7 @@ enum MeasurementMappingValidator {
             }
             let semantics = semantics(of: mapping, channelSlot: isTemplate ? "ch1" : mapping.channelSlot)
             if let violation = semantics.violation { return violation }
-            guard let unit = MeasurementUnitCatalog.symbols[mapping.sourceUnit] else { return "unknown unit '\(mapping.sourceUnit)'" }
+            guard let unit = PhysicalQuantityUnitTag.typedUnit(mapping.sourceUnit) else { return "unknown unit '\(mapping.sourceUnit)'" }
             if MeasurementUnitCatalog.family(of: unit) != semantics.unitFamily {
                 return "unit '\(mapping.sourceUnit)' does not measure '\(mapping.quantity.rawValue)'"
             }

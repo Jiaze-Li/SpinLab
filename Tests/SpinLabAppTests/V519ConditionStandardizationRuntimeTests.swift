@@ -159,12 +159,13 @@ struct V519ConditionStandardizationRuntimeTests {
           "id": "current",
           "standardization": {"standardUnit": "mA", "precision": null},
           "matches": [
-            {"match": {"type": "regex", "value": "A"}, "value": "$MATCH", "transform": "**invalid"}
+            {"match": {"type": "regex", "value": "div"}, "value": "$MATCH", "transform": "**invalid"}
           ]
         }]
         """)
-        let evaluation = ruleSet.conditionEvaluation(from: ["2.31A"])
-        #expect(evaluation.values["current"] == "2.31A", "invalid transform → raw token")
+        // `div` is not a unit the book knows, so the hand-written transform applies.
+        let evaluation = ruleSet.conditionEvaluation(from: ["2.31div"])
+        #expect(evaluation.values["current"] == "2.31div", "invalid transform → raw token")
         #expect(!evaluation.warnings.isEmpty, "invalid transform must produce a warning")
     }
 

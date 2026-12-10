@@ -61,6 +61,8 @@ Status: active. 表格类测量（PPMS DAT、锁相 LVM、CSV 等）标准化后
 | `raw` | 文件里原样的单位文字 | — |
 | `undeclared` | 无 `value` | — |
 
+单位的含义与换算由全局单位表给出（[01_PRODUCT_RULES.md](01_PRODUCT_RULES.md) 的 Units）；本表只规定格式里可以存哪些取值。
+
 codec 1 只出现 `magneticField`、`temperature`、`current`、`raw`、`undeclared`。
 
 ### 3.1 `semantics`（codec 2）

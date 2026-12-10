@@ -35,6 +35,8 @@ struct SampleResultAssignmentSheet: View {
     @State private var currentOnDisk: Double?
     @State private var errorMessage: String?
     @State private var didWrite = false
+    /// The user's agreement to write a number whose unit SpinLab cannot compare; asked again for every new pick.
+    @State private var confirmedUnchanged = false
 
     private var selectedCandidate: SampleResultCandidate? {
         candidates.first { $0.id == selectedCandidateID }
@@ -59,8 +61,8 @@ struct SampleResultAssignmentSheet: View {
         guard !didWrite, !isStale, loadError == nil,
               !LibraryWriteLease.shared.isReadOnly,
               selectedCandidate != nil, selectedDefinition != nil,
-              conversion?.writableValue != nil else { return false }
-        return true
+              let conversion, conversion.writableValue != nil else { return false }
+        return !conversion.needsConfirmation || confirmedUnchanged
     }
 
     var body: some View {
@@ -108,7 +110,11 @@ struct SampleResultAssignmentSheet: View {
             }
         }
         .task { prepare() }
-        .onChange(of: selectedDefinitionID) { _, _ in refreshCurrentValue() }
+        .onChange(of: selectedDefinitionID) { _, _ in
+            confirmedUnchanged = false
+            refreshCurrentValue()
+        }
+        .onChange(of: selectedCandidateID) { _, _ in confirmedUnchanged = false }
     }
 
     // MARK: - Blocks
@@ -184,6 +190,16 @@ struct SampleResultAssignmentSheet: View {
                     case let .converted(value, note):
                         labeledRow("Will write",
                                    "\(Self.format(candidate.value)) \(candidate.unit) → \(Self.format(value)) \(definition.unit) (\(note))")
+                    case let .unverified(value, warning):
+                        labeledRow("Will write", "\(Self.format(value)) \(definition.unit)")
+                        Text(warning)
+                            .font(WorkbenchUIStyle.controlValueFont)
+                            .foregroundStyle(WorkbenchUIStyle.warningColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .workbenchProbed("workbench.assign.unverifiedUnit")
+                        Toggle("Write the number unchanged", isOn: $confirmedUnchanged)
+                            .font(WorkbenchUIStyle.controlValueFont)
+                            .workbenchProbed("workbench.assign.confirmUnchanged")
                     case let .rejected(reason):
                         Text(reason)
                             .font(WorkbenchUIStyle.controlValueFont)

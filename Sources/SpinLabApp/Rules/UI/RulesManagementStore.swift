@@ -390,7 +390,7 @@ final class RulesManagementStore {
         paths = newPaths
         updateRulesBookState()
         if newPaths != nil {
-            for section in RulesPanelSection.allCases {
+            for section in RulesPanelSection.editable {
                 loadSection(section)
             }
         }
@@ -412,7 +412,7 @@ final class RulesManagementStore {
     func present() {
         updateRulesBookState()
         guard paths != nil else { return }
-        for section in RulesPanelSection.allCases {
+        for section in RulesPanelSection.editable {
             loadSection(section)
         }
     }
@@ -503,6 +503,8 @@ final class RulesManagementStore {
         case .measuringCondition:
             measuringConditionDraft = loadWithStrategy(
                 MeasuringConditionStrategy(runtimeURL: p.measuringConditionURL), section: section)
+        case .units:
+            break
         case .libraryRegistry:
             let lrURL = p.libraryImportRulesURL
             if !FileManager.default.fileExists(atPath: lrURL.path) {
@@ -580,6 +582,8 @@ final class RulesManagementStore {
             return saveWithStrategy(
                 MeasuringConditionStrategy(runtimeURL: p.measuringConditionURL),
                 draft: measuringConditionDraft, section: section)
+        case .units:
+            return .ioError(AppError.state("The unit book cannot be edited"))
         case .libraryRegistry:
             return saveWithStrategy(
                 LibraryRegistryStrategy(runtimeURL: p.libraryImportRulesURL),

@@ -14,21 +14,19 @@ package enum CurrentUnit: String, Codable, Hashable, Sendable, CaseIterable {
     case microampere
 }
 
+extension CurrentUnit {
+    /// How a Mapping Profile names the unit; the `UnitBook` gives its meaning.
+    package var symbol: String {
+        switch self {
+        case .ampere: return "A"
+        case .milliampere: return "mA"
+        case .microampere: return "uA"
+        }
+    }
+}
+
 package enum CurrentUnitConverter {
-    /// Converts a current value between units. Milliampere is canonical; all conversions route
-    /// through it.
     package static func convert(_ value: Double, from: CurrentUnit, to: CurrentUnit) -> Double {
-        guard from != to else { return value }
-        let mA: Double
-        switch from {
-        case .ampere: mA = value * 1000.0
-        case .milliampere: mA = value
-        case .microampere: mA = value * 0.001
-        }
-        switch to {
-        case .ampere: return mA / 1000.0
-        case .milliampere: return mA
-        case .microampere: return mA / 0.001
-        }
+        UnitBook.convert(value, fromSymbol: from.symbol, toSymbol: to.symbol)
     }
 }

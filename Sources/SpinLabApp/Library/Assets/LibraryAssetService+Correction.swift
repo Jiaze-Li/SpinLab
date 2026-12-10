@@ -372,7 +372,7 @@ extension LibraryAssetService {
             case .unknown: harmonic = "harmonic not confirmed"
             case .unspecified: harmonic = "no harmonic"
             }
-            let unit = MeasurementUnitCatalog.symbols.first { $0.value == column.sourceUnit }?.key
+            let unit = column.sourceUnit?.symbol
             return CorrectionColumnMeaning(
                 sourceColumnIndex: column.sourceColumnIndex, name: columnName(column, in: dataset),
                 channel: semantics.channelSlot, quantity: semantics.quantity.rawValue, sourceUnit: unit ?? "not declared",

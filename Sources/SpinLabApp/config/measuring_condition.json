@@ -47,7 +47,6 @@
             "type" : "regex",
             "value" : "C"
           },
-          "transform" : "+273",
           "value" : "$MATCH"
         }
       ],
@@ -72,7 +71,6 @@
             "type" : "regex",
             "value" : "A"
           },
-          "transform" : "*1000",
           "value" : "$MATCH"
         },
         {
@@ -80,7 +78,6 @@
             "type" : "regex",
             "value" : "uA"
           },
-          "transform" : "*0.001",
           "value" : "$MATCH"
         }
       ],
@@ -98,7 +95,6 @@
             "type" : "regex",
             "value" : "T"
           },
-          "transform" : "*1",
           "value" : "$MATCH"
         },
         {
@@ -106,7 +102,6 @@
             "type" : "regex",
             "value" : "Oe"
           },
-          "transform" : "*0.0001",
           "value" : "$MATCH"
         },
         {
@@ -114,7 +109,6 @@
             "type" : "regex",
             "value" : "mT"
           },
-          "transform" : "*0.001",
           "value" : "$MATCH"
         }
       ],

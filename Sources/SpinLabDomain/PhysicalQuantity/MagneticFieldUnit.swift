@@ -14,22 +14,20 @@ package enum MagneticFieldUnit: String, Codable, Hashable, Sendable, CaseIterabl
     case millitesla
 }
 
+extension MagneticFieldUnit {
+    /// How a Mapping Profile names the unit; the `UnitBook` gives its meaning.
+    package var symbol: String {
+        switch self {
+        case .oersted: return "Oe"
+        case .tesla: return "T"
+        case .millitesla: return "mT"
+        }
+    }
+}
+
 package enum WorkbenchMagneticFieldUnitConverter {
-    /// Converts a magnetic-field value between units. Oe is the canonical raw-storage unit
-    /// (PPMS instrument output); all conversions route through it.
     package static func convert(_ value: Double, from: MagneticFieldUnit, to: MagneticFieldUnit) -> Double {
-        guard from != to else { return value }
-        let oe: Double
-        switch from {
-        case .oersted: oe = value
-        case .tesla: oe = value / 1e-4
-        case .millitesla: oe = value / 0.1
-        }
-        switch to {
-        case .oersted: return oe
-        case .tesla: return oe * 1e-4
-        case .millitesla: return oe * 0.1
-        }
+        UnitBook.convert(value, fromSymbol: from.symbol, toSymbol: to.symbol)
     }
 }
 

@@ -173,7 +173,7 @@ enum MeasurementStandardizer {
                 guard assigned[index] == nil else {
                     throw StandardizationRejected(code: "column_conflict", detail: "column \(index) is claimed by two mappings")
                 }
-                guard let unit = MeasurementUnitCatalog.symbols[mapping.sourceUnit] else {
+                guard let unit = PhysicalQuantityUnitTag.typedUnit(mapping.sourceUnit) else {
                     throw StandardizationRejected(code: "mapping_invalid", detail: "unknown unit '\(mapping.sourceUnit)'")
                 }
                 let declared = measurement.signals[index].sourceUnit

@@ -243,6 +243,15 @@ private struct MapRulesEditorBody: View {
                 .frame(maxWidth: .infinity)
                 .disabled(true)
                 .foregroundStyle(.secondary)
+        } else if let su = standardUnit, op == .regex,
+                  ConditionValueStandardization.convertUnit(1, from: rules[idx].match.value, to: su) != nil {
+            // The Unit Book converts this unit; there is nothing to write by hand.
+            TextField("", text: .constant("from Units"))
+                .textFieldStyle(.roundedBorder)
+                .font(.body.monospaced())
+                .frame(maxWidth: .infinity)
+                .disabled(true)
+                .foregroundStyle(.secondary)
         } else if standardUnit != nil && op == .regex {
             // regex row with non-standard unit: editable Transform
             TextField("Transform", text: Binding(
