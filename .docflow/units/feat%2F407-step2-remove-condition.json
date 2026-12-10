@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-10T16:40:06.344Z",
+  "task": {
+    "id": "feat/407-step2-remove-condition",
+    "branch": "feat/407-step2-remove-condition",
+    "title": "feat/407-step2-remove-condition",
+    "task": "Development branch: feat/407-step2-remove-condition",
+    "started": "2026-12-11T00:36:30+08:00",
+    "status": "In progress",
+    "current": "Remove Condition rules section, add one-time sidecar conversion, and drop IV legend fallback",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "86e46330534f27618fcfc21c079f1d1048d16362",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T00:36:30+08:00",
+        "message": "Remove Condition rules section, add one-time sidecar conversion, and drop IV legend fallback"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
