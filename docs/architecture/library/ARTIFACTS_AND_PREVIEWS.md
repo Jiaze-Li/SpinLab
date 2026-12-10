@@ -55,6 +55,7 @@ Start with `V41217MeasurementPlotIndexTests.swift`.
 - `Sources/SpinLabApp/Library/UI/LibraryViewComputationService.swift` — UI-layer bridge for preview loading; surfaces results to view
 - `Sources/SpinLabApp/Publish/WebLibraryPublishService.swift` — shells out to the separate web-library publish script, streams publish output, and returns the exit code for UI summarization
 - `Sources/SpinLabApp/Library/Storage/LibraryPathResolver.swift` — root-relative path construction for artifact and sidecar locations (shared: Library + Workbench, SP-008)
+- `Sources/SpinLabApp/Library/Logic/LibraryOpenTasks.swift` — on-disk work done when a Library is opened writable (V2 asset recovery, V1 α/β unit conversion)
 - `Sources/SpinLabApp/Library/Logic/AlphaBetaUnitConversion.swift` — one-time conversion of saved 3ω α/β to physical units, with backup
 - `Sources/SpinLabApp/Library/Logic/LoadMeasurementPlotIndexUseCase.swift` — reads _spinlab/ plot index to discover available charts
 - `Sources/SpinLabApp/Library/Storage/WorkbenchResultRecords.swift` — stored formats of Workbench results per sample: run manifests, results index, measurement-plot index and measurement data store (Workbench writes them, Library reads them)
