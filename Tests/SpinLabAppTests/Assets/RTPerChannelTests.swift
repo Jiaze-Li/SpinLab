@@ -148,7 +148,17 @@ struct RTPerChannelTests {
 
         let device = try correct(first, conditions: ["device": "90deg"])
         #expect(device.revision == 2 && device.changedFields.contains("condition:device"))
-        #expect(try P.resolve(e, first).conditions["device"] == "90deg")
+        let redevised = try P.resolve(e, first)
+        #expect(redevised.conditions["device"] == "90deg")
+        // Only the device changed: same channel, same values.
+        #expect(redevised.effectiveChannels?.map(\.id) == ["ch1"])
+        #expect(try P.longitudinalResistance(redevised) == ["ch1": [1, 2, 3]])
+        // The Source still records every channel, and none of the file-wide conditions changed.
+        func recorded() throws -> [String] {
+            try #require(try e.service.effectiveChannels(sourceID: source, rootURL: e.root)).map { "\($0.id)=\($0.device ?? "-")" }
+        }
+        #expect(try recorded() == ["ch1=90deg", "ch2=60deg"])
+        #expect(try e.service.sourceContext(sourceID: source, rootURL: e.root)?.conditions["device"] == nil)
         #expect(try P.resolve(e, second).identity.revision == 1)
         #expect(try P.resolve(e, second).conditions["device"] == "60deg")
 
@@ -159,8 +169,11 @@ struct RTPerChannelTests {
         let catalog = try e.service.listMeasurementCatalog(rootURL: e.root).datasets
         #expect(Set(catalog.compactMap { $0.effectiveChannelIDs?.joined() }) == ["ch2", "ch3"])
 
+        #expect(try recorded() == ["ch2=60deg", "ch3=90deg"])
+
         // The sibling can still be corrected after the first one changed the Source.
         #expect(try correct(second, conditions: ["device": "120deg"]).revision == 2)
+        #expect(try recorded() == ["ch2=120deg", "ch3=90deg"])
     }
 
     @Test("Each channel's device comes from its own part of the file name, never from the channel number")
@@ -172,6 +185,9 @@ struct RTPerChannelTests {
         #expect(target.channelDevice("ch1", hints: hints) == "30deg" && target.channelDevice("ch3", hints: hints) == "")
         target.channelDevices = ["ch3": "wafer"]
         #expect(target.channelDevice("ch3", hints: hints) == "wafer")
-        #expect(parser.parse(from: URL(fileURLWithPath: "/tmp/SL134/Rxx_device2_3mA.lvm")).conditionValues["device"] == "device2")
+        func device(_ name: String) -> String? { parser.parse(from: URL(fileURLWithPath: "/tmp/SL134/" + name)).conditionValues["device"] }
+        #expect(device("Rxx_device2_3mA.lvm") == "device2")
+        // Only a number followed by deg, or "device" followed by a number: a word containing either is not a device.
+        #expect(device("Rxx_degassed_devices_oxidedeg_3mA.lvm") == nil)
     }
 }
