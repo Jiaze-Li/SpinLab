@@ -183,8 +183,15 @@ struct RTPerChannelTests {
         #expect(hints.map(\.device) == ["30deg", "60deg", nil])
         var target = V2IngestTarget(sampleUID: "smp_x", effectiveChannelIDs: ["ch1", "ch3"])
         #expect(target.channelDevice("ch1", hints: hints) == "30deg" && target.channelDevice("ch3", hints: hints) == "")
-        target.channelDevices = ["ch3": "wafer"]
+        target.setChannelDevice("wafer", for: "ch3")
         #expect(target.channelDevice("ch3", hints: hints) == "wafer")
+        // An emptied field stays empty instead of returning to what the file name said.
+        target.setChannelDevice("", for: "ch1")
+        #expect(target.channelDevice("ch1", hints: hints) == "")
+        // Once the file is stored for this Sample, the draft no longer changes.
+        target.ingestedSourceID = "ast_x"
+        target.setChannelDevice("90deg", for: "ch1")
+        #expect(target.channelDevice("ch1", hints: hints) == "")
         func device(_ name: String) -> String? { parser.parse(from: URL(fileURLWithPath: "/tmp/SL134/" + name)).conditionValues["device"] }
         #expect(device("Rxx_device2_3mA.lvm") == "device2")
         // Only a number followed by deg, or "device" followed by a number: a word containing either is not a device.

@@ -29,6 +29,13 @@ struct V2IngestTarget: Codable, Equatable, Identifiable {
         channelDevices?[channel] ?? hints.first { $0.channel == channel }?.device ?? ""
     }
 
+    /// A stored target is locked. An emptied field stays empty; it does not return to the file name's value.
+    mutating func setChannelDevice(_ value: String, for channel: String) {
+        guard !isIngested else { return }
+        channelDevices = (channelDevices ?? [:]).merging([channel: value]) { $1 }
+        reuseSourceID = nil
+    }
+
     init(
         sampleUID: String, ingestOperationID: String = UUID().uuidString,
         effectiveChannelIDs: [String]? = nil, reuseSourceID: String? = nil,

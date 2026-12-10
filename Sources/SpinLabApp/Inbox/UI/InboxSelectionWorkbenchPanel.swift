@@ -526,10 +526,8 @@ struct InboxSelectionWorkbenchPanel: View {
                         Binding(
                             get: { target.channelDevice(channel, hints: pending.parsedHints.channelHints) },
                             set: { value in
-                                guard let index = draft.v2Targets.firstIndex(where: { $0.sampleUID == target.sampleUID }),
-                                      !draft.v2Targets[index].isIngested else { return }
-                                draft.v2Targets[index].channelDevices = (draft.v2Targets[index].channelDevices ?? [:]).merging([channel: value]) { $1 }
-                                draft.v2Targets[index].reuseSourceID = nil
+                                guard let index = draft.v2Targets.firstIndex(where: { $0.sampleUID == target.sampleUID }) else { return }
+                                draft.v2Targets[index].setChannelDevice(value, for: channel)
                             }
                         )
                     }
