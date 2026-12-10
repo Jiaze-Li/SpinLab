@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T07:34:22.145Z",
+  "updatedAt": "2026-12-10T07:34:23.921Z",
   "task": {
     "id": "feat/395-rt-per-channel",
     "branch": "feat/395-rt-per-channel",
@@ -66,7 +66,7 @@
       "title": "Standardize each RT channel as its own Dataset with its own device",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/402",
       "merged": false,
-      "updatedAt": "2026-12-10T05:10:53Z"
+      "updatedAt": "2026-12-10T07:34:13Z"
     },
     "completed": null,
     "outcome": null
