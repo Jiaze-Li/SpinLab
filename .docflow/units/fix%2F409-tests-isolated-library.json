@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T11:55:57.758Z",
+  "updatedAt": "2026-12-10T12:21:00.043Z",
   "task": {
     "id": "fix/409-tests-isolated-library",
     "branch": "fix/409-tests-isolated-library",
     "title": "fix/409-tests-isolated-library",
     "task": "Development branch: fix/409-tests-isolated-library",
     "started": "2026-12-10T19:38:59+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Log a test settings folder that cannot be removed instead of dropping the error",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 410,
-      "state": "open",
+      "state": "closed",
       "title": "Keep every test away from the real Library settings and Library (#409)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/410",
-      "merged": false,
-      "updatedAt": "2026-12-10T11:55:46Z"
+      "merged": true,
+      "mergedAt": "2026-12-10T12:20:47Z",
+      "closedAt": "2026-12-10T12:20:47Z",
+      "updatedAt": "2026-12-10T12:20:47Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-10T12:20:47Z",
+    "outcome": "Merged"
   }
 }
