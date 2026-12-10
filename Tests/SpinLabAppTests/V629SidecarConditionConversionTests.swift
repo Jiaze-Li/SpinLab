@@ -149,4 +149,36 @@ struct V629SidecarConditionConversionTests {
         #expect(after.effectiveConditions["temperature"] == "90.004 K")
         #expect(after.effectiveConditions["device"] == "custom-dev")
     }
+
+    @Test("unknown sidecar JSON keys are preserved and partial-run done list prevents re-backup")
+    func preservesUnknownFieldsAndSkipsAlreadyConvertedOnRetry() throws {
+        let root = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let rel = "batches/PN/PN101/samples/PN101||STO|111/measurements/3w/20260719_PN101_111_0deg_3w_T_50.004 K.lvm.spinlab.json"
+        let url = try writeSidecar(
+            at: root,
+            relativePath: rel,
+            workflow: "3w",
+            conditions: ["temperature": SourcedValue(value: "50K", source: "rule:old")],
+            sourceFilePath: "/tmp/source/20260719_PN101_111_0deg_3w_T_50.004 K.lvm"
+        )
+        // Inject an unmodeled top-level field
+        var raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        raw["customLegacyField"] = "keep-me"
+        try JSONSerialization.data(withJSONObject: raw, options: [.prettyPrinted, .sortedKeys]).write(to: url)
+
+        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
+
+        let afterRaw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        #expect(afterRaw?["customLegacyField"] as? String == "keep-me")
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: SidecarConditionConversion.convertedPathsRelativePath).path))
+
+        // Simulate missing completion marker and re-run: must NOT create a second backup for already-done file
+        try FileManager.default.removeItem(at: root.appending(path: SidecarConditionConversion.completionRelativePath))
+        try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet, now: Date(timeIntervalSince1970: 1_765_500_000)).runIfNeeded()
+        let backupsDir = root.appending(path: SidecarConditionConversion.backupsRelativePath)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backupsDir.path).count == 1)
+    }
 }
