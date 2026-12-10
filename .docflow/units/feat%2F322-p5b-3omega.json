@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T03:25:16.953Z",
+  "updatedAt": "2026-12-10T04:16:39.137Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
     "status": "In progress",
-    "current": "Limit a 3ω analysis on standard data to one device and drop the per-device switching",
+    "current": "Ask the user to confirm scientific doubts in 3ω instead of refusing, and record the confirmation",
     "next": "",
     "history": [
       {
@@ -54,6 +54,10 @@
       {
         "at": "2026-12-10T11:21:53+08:00",
         "text": "Store every source Dataset with a Workbench-written Sample Result and refuse any changed one"
+      },
+      {
+        "at": "2026-12-10T11:39:45+08:00",
+        "text": "Limit a 3ω analysis on standard data to one device and drop the per-device switching"
       }
     ],
     "commits": [
@@ -128,6 +132,12 @@
         "branch": "feat/322-p5b-3omega",
         "timestamp": "2026-12-10T11:21:53+08:00",
         "message": "Limit a 3ω analysis on standard data to one device and drop the per-device switching"
+      },
+      {
+        "sha": "d5de2445cebc29f86b49f9b445d85db7f695323b",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-10T11:39:45+08:00",
+        "message": "Ask the user to confirm scientific doubts in 3ω instead of refusing, and record the confirmation"
       }
     ],
     "pr": {
