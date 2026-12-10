@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T14:59:10.848Z",
+  "updatedAt": "2026-12-10T15:03:52.210Z",
   "task": {
     "id": "feat/407-workflow-declared-inputs",
     "branch": "feat/407-workflow-declared-inputs",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/407-workflow-declared-inputs",
     "started": "2026-12-10T22:51:44+08:00",
     "status": "In progress",
-    "current": "Preserve IV plot legend metadata fallbacks for unmigrated hits",
+    "current": "Populate typedConditions in search hits and surface device table sync warnings",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-10T22:57:59+08:00",
         "text": "Make device table auto-add atomic and preserve IV metadata fallbacks"
+      },
+      {
+        "at": "2026-12-10T23:01:59+08:00",
+        "text": "Preserve IV plot legend metadata fallbacks for unmigrated hits"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/407-workflow-declared-inputs",
         "timestamp": "2026-12-10T22:57:59+08:00",
         "message": "Preserve IV plot legend metadata fallbacks for unmigrated hits"
+      },
+      {
+        "sha": "615e256a7f9c1b3a8210cd75eb9c342b561f18e8",
+        "branch": "feat/407-workflow-declared-inputs",
+        "timestamp": "2026-12-10T23:01:59+08:00",
+        "message": "Populate typedConditions in search hits and surface device table sync warnings"
       }
     ],
     "pr": {
