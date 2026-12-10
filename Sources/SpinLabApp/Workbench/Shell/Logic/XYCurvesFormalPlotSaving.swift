@@ -8,6 +8,8 @@ struct XYCurvesAnalysisCapture: Equatable, Sendable {
     let inputs: [PlotInputRef]
     let sampleUIDsByDataset: [String: String]
     let bindings: [XYCurvesPlotCodec.CurveBinding]
+    /// Datasets the figure depends on without drawing a curve from them (3ω: the RT curve). Also listed in `inputs`.
+    var auxiliaryInputs: [PlotInputRef] = []
 }
 
 /// A Workbench store whose formal Plot is stored as `xy_curves_plot_v1` (AHE, RT). Saving, replacing and
@@ -35,6 +37,16 @@ protocol XYCurvesFormalPlotHost: FormalPlotSaving {
     var formalPlotWorkflowLabel: String { get }
     var formalPlotScience: XYCurvesPlotCodec.ScienceParameters { get }
     var formalPlotSampleNames: [String] { get }
+}
+
+/// A store that draws through its `tabs` shows exactly what the active tab shows.
+extension XYCurvesFormalPlotHost where Self: WorkbenchTabRenderedPlotStore {
+    var figureTabState: TabRenderState { tabs.activeState }
+    var figurePNG: Data? { tabs.activeImageData }
+    var figurePayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
+    var figureShowsGrid: Bool { tabs.showPlotGrid }
+    var figureLegendAnchor: String { tabs.legendAnchor }
+    var figureStyleOverrides: [String: String] { tabs.chartStyleOverrides }
 }
 
 extension XYCurvesFormalPlotHost {
@@ -108,6 +120,9 @@ extension XYCurvesFormalPlotHost {
             let key = PlotInputKey(datasetID: binding.datasetID, channelID: binding.channelID)
             guard seen.insert(key).inserted, let revision = revisionByKey[key] else { continue }
             inputs.append(PlotInputRef(datasetID: binding.datasetID, channelID: binding.channelID, revision: revision))
+        }
+        for extra in capture.auxiliaryInputs where seen.insert(PlotInputKey(datasetID: extra.datasetID, channelID: extra.channelID)).inserted {
+            inputs.append(extra)
         }
         guard !inputs.isEmpty else { saveMessage = "Nothing to save yet. Run Analyze first."; return }
 

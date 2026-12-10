@@ -121,7 +121,7 @@ struct SampleDeviceGeometrySection: View {
                     lxxUm: try self.number(row.lxx), lxyUm: try self.number(row.lxy), thicknessNm: try self.number(row.thickness)
                 ))
             }
-            try context.service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: context.rootURL)
+            errorMessage = try context.service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: context.rootURL)
             appState.refreshLibraryAfterResultChange()
         } catch {
             errorMessage = error.localizedDescription

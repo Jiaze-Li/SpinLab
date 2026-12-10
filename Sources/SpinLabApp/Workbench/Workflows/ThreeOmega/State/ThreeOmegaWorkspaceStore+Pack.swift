@@ -6,8 +6,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
     typealias PackConfig = ThreeOmegaPackConfig
     typealias PackResult = ThreeOmegaPackResult
 
-
-
     // MARK: - Analysis Pack (overlay support)
 
     /// Adds an overlay from a vault pack onto the current RAHE plots.
@@ -32,13 +30,11 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         overlayRuntime?.addEntry(id: id, label: pack.label)
     }
 
-
     /// Removes an overlay.
     func removeOverlay(id: AnalysisPack.ID) {
         overlaySnapshots.removeValue(forKey: id)
         overlayRuntime?.removeEntry(id: id)
     }
-
 
     func _buildPackConfig() -> ThreeOmegaPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
@@ -80,7 +76,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         return config
     }
 
-
     func _buildPackResult() -> ThreeOmegaPackResult {
         // Save-time invariant guard: the in-memory ingestionResult is already canonical Tesla
         // (see ThreeOmegaIngestionDomain.swift normalizedForPackSave()) — this is a defensive
@@ -91,7 +86,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         )
     }
 
-
     func _autoPackLabel() -> String {
         analysisPackLabel(
             sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
@@ -100,13 +94,11 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         )
     }
 
-
         func buildPackConfig() -> ThreeOmegaPackConfig { _buildPackConfig() }
 
     func buildPackResult() -> ThreeOmegaPackResult { _buildPackResult() }
 
     func autoPackLabel() -> String { _autoPackLabel() }
-
 
     func cancelInflightWork() {
         analysisTask?.cancel(); analysisTask = nil
@@ -115,7 +107,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         isRefreshingTransportDerivedPlots = false
         transportDerivedStatus = .idle
     }
-
 
     func restoreFromPack(config: ThreeOmegaPackConfig, result: ThreeOmegaPackResult,
                          pack: AnalysisPack,

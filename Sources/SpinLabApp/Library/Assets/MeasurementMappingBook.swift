@@ -84,6 +84,23 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
         var relativeTolerance: Double
     }
 
+    /// A column the file implies but does not record, computed during standardization so every source
+    /// format of a workflow carries the same required columns. Only fixed conversions without any
+    /// choice belong here; the one kind is excitation current = in-phase voltage / resistance.
+    struct DerivedColumn: Codable, Equatable, Sendable {
+        var kind: String
+        var voltage: SignalReference
+        var resistance: SignalReference
+
+        /// The excitation current this gives: same harmonic and (rms) amplitude as the voltage.
+        var semantics: MeasurementColumnSemantics {
+            MeasurementColumnSemantics(
+                quantity: .current, role: .excitation, harmonic: voltage.harmonic ?? .unknown, component: nil,
+                amplitudeBasis: .rms, valueOrigin: .instrumentComputed, channelSlot: measurementFileChannelID
+            )
+        }
+    }
+
     var id: String
     var version: Int
     var displayName: String
@@ -111,11 +128,13 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
     /// specs/03 K7: the channels of the file are independent signals, so each becomes its own Dataset
     /// (see `MeasurementStandardizer.standardizeChannels`). Changing it needs a higher `version`.
     var datasetPerChannel: Bool? = nil
+    var derivedColumns: [DerivedColumn]? = nil
 
     static let channelPlaceholder = "{N}"
     /// Auxiliary entry meaning "bridge columns of the binding template whose channel is not confirmed".
     static let unconfirmedBridgeResistance = "UnconfirmedBridgeResistance"
     static let ratioCheckKind = "resistanceMatchesVoltageOverCurrent"
+    static let currentFromRatioKind = "currentFromVoltageOverResistance"
 
     /// Canonical encoding: the persisted snapshot and the content hash are made from it.
     func canonicalJSON() throws -> String {
@@ -333,6 +352,20 @@ enum MeasurementMappingValidator {
         }
         for key in (profile.conditionAmplitudeBasis ?? [:]).keys where !["current", "voltage"].contains(key) {
             return "conditionAmplitudeBasis only describes 'current' or 'voltage', not '\(key)'"
+        }
+        for derived in profile.derivedColumns ?? [] {
+            if derived.kind != MeasurementMappingProfile.currentFromRatioKind { return "unknown derived column '\(derived.kind)'" }
+            if profile.deviceScope != .singleDevice { return "derived columns are only for singleDevice profiles" }
+            for (reference, family) in [(derived.voltage, PhysicalQuantityUnitFamily.voltage), (derived.resistance, .resistance)] {
+                if PhysicalQuantityRegistry.entry(for: reference.quantity).unitFamily != family { return "derived column uses the wrong quantity" }
+                if let problem = referenceProblem(reference, in: candidates) { return problem }
+            }
+            let voltage = candidates.filter {
+                matches($0, quantity: derived.voltage.quantity, role: derived.voltage.role, harmonic: derived.voltage.harmonic, component: derived.voltage.component)
+            }
+            if Set(voltage.map(\.amplitudeBasis)) != [.rms] { return "a current is only derived from an rms voltage" }
+            if let violation = derived.semantics.violation { return violation }
+            candidates.append(derived.semantics)
         }
         for requirement in profile.requiredSignals {
             if !["file", "perConfirmedChannel"].contains(requirement.scope) { return "unknown signal scope '\(requirement.scope)'" }

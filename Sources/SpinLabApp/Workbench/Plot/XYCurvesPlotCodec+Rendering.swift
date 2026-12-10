@@ -3,6 +3,10 @@ import SpinLabDomain
 
 /// Workbench side of `XYCurvesPlotCodec`: encoding plot series, decoding them back and redrawing.
 extension XYCurvesPlotCodec {
+    typealias StoredRenderer = @MainActor (StoredPlot, [String: String]) throws -> WorkbenchRenderPipeline.Output
+    /// Workflows that draw their stored Plots register here (by workflow id), so shared code does not name a workflow.
+    @MainActor static var storedRenderers: [String: StoredRenderer] = [:]
+
     struct StoredPlot {
         let manifest: Manifest
         let series: [WorkbenchPlotSeries]
@@ -99,6 +103,9 @@ extension XYCurvesPlotCodec {
         let m = stored.manifest
         if m.workflowID == RTPlotRenderer.formalWorkflowID {
             return try RTPlotRenderer.renderStored(stored, styleDefaults: styleDefaults)
+        }
+        if let render = Self.storedRenderers[m.workflowID] {
+            return try render(stored, styleDefaults)
         }
         guard let fieldUnit = m.science.fieldUnit else { throw CodecError.unsupportedManifest("no field unit") }
         let plan = SeriesVisualPlanner.plan(

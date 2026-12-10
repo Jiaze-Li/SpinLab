@@ -73,21 +73,27 @@ struct P5aLVMDispositionTests {
         })
     }
 
-    @Test("The normal profile gives 1ω and 3ω; the field is converted from Oe; the current is kept as a peak condition")
+    @Test("The normal profile gives 1ω and 3ω; the field is converted from Oe; the current is computed from the file")
     func normalProfile() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         let result = try Self.standardize(e, try Self.ingest(e, Self.lvm()))
         #expect(try harmonics(e, result) == [1, 3])
         let resolved = try P.resolve(e, try #require(result.datasetIDs.first))
-        #expect(resolved.conditionAmplitudeBasis("current") == .peak)
         let field = try resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis))
         #expect(abs(field.values[0] - (-1.0)) < 1e-12)   // -10000 Oe = -1 T
     }
 
-    @Test("Without the confirmed current the file stays a Source; a first column that is not Field, or 21 columns, match nothing")
+    @Test("No typed current is needed: it comes from the file")
+    func noTypedCurrent() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let result = try Self.standardize(e, try Self.ingest(e, Self.lvm(), withCurrent: false))
+        let resolved = try P.resolve(e, try #require(result.datasetIDs.first))
+        _ = try resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .current, role: .excitation))
+    }
+
+    @Test("A first column that is not Field, or 21 columns, match nothing and stay a Source")
     func contextAndLayout() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
-        #expect(code(try Self.standardize(e, try Self.ingest(e, Self.lvm(), withCurrent: false))) == "missing_required_context")
         #expect(code(try Self.standardize(e, try Self.ingest(e, Self.lvm(firstColumn: "I"), name: "iv.lvm"))) == "mapping_missing")
         #expect(code(try Self.standardize(e, try Self.ingest(e, Self.lvm(width: 21), name: "wide.lvm"))) != nil)
         #expect(try P.count(e, "SELECT 1 AS x FROM assets WHERE kind = 'dataset';") == 0)

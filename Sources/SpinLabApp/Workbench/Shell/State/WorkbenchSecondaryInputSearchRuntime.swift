@@ -154,12 +154,12 @@ final class WorkbenchSecondaryInputSearchRuntime {
                     allowedBatchPrefixes: [],
                     lastRefreshAt: nil
                 )
-                // The 3ω secondary input still reads files by path; standard Datasets are not offered to it.
+                // Of the standard Datasets only RT ones can serve as this input; files found by path are all offered.
                 let result = try await dataActor.searchWorkflowMeasurements(
                     settings: settings,
                     query: WorkflowSearchQuery(rawText: query),
                     workflowDefinitions: workflowDefinitions
-                ).filter { $0.inputRef == nil }
+                ).filter { $0.inputRef == nil || $0.workflowID.lowercased() == WorkflowKey.rt.rawValue.lowercased() }
                 guard searchGenerations[id] == generation else { return }
                 setResults(result, forSlot: id)
                 setMessage(

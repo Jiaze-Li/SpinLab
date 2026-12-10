@@ -16,6 +16,9 @@ struct IngestThreeOmegaSelectionsUseCase {
     var parser = ThreeOmegaLVMParser()
     var fitter = ThreeOmegaFitUseCase()
 
+    /// Reads one standard Dataset (the Library-side seam). Throws when it cannot be used.
+    typealias StandardResolver = @Sendable (WorkbenchInputRef) throws -> ResolvedMeasurement
+
     /// Returns ingestion result for one device's worth of selected hits.
     ///
     /// - Parameter rtAnalysisResult: Pre-analyzed RT curve from AnalyzeRTWorkflowUseCase.
@@ -25,6 +28,8 @@ struct IngestThreeOmegaSelectionsUseCase {
         hits: [WorkflowMeasurementSearchHit],
         rtAnalysisResult: RTAnalysisResult? = nil,
         numericDisplayBySample: [String: [String: String]] = [:],
+        harmonic: Int = 3,
+        resolveStandard: StandardResolver? = nil,
         parseFile: ((URL) throws -> ThreeOmegaLVMFile)? = nil
     ) -> ThreeOmegaIngestionResult {
         guard !hits.isEmpty else {
@@ -47,7 +52,22 @@ struct IngestThreeOmegaSelectionsUseCase {
         var seen = Set<String>()
 
         for hit in hits {
-            guard seen.insert(hit.measurementFilePath).inserted else { continue }
+            guard seen.insert(hit.inputRef?.stableID ?? hit.measurementFilePath).inserted else { continue }
+            if let ref = hit.inputRef {
+                // A standard Dataset is read by meaning only; its numbers never come from a path.
+                switch readStandard(hit: hit, ref: ref, harmonic: harmonic, numericDisplay: numericDisplayBySample[hit.sampleKey] ?? [:],
+                                    resolve: resolveStandard) {
+                case let .success((sweep, notes)):
+                    fieldSweeps.append(sweep)
+                    iRmsValues[sweep.temperatureK] = sweep.iRms
+                    if let name = sweep.standardInput?.device { deviceValues.append(name) }
+                    if device.isEmpty { device = sweep.device }
+                    warnings.append(contentsOf: notes)
+                case let .failure(reason):
+                    warnings.append(reason.description)
+                }
+                continue
+            }
             let url = URL(fileURLWithPath: hit.measurementFilePath)
 
             // Device (angle) from sidecar conditions — confirmed by user at import.
@@ -151,6 +171,52 @@ struct IngestThreeOmegaSelectionsUseCase {
         )
     }
 
+    // MARK: - Standard (V2) Dataset
+
+    private func readStandard(
+        hit: WorkflowMeasurementSearchHit, ref: WorkbenchInputRef, harmonic: Int, numericDisplay: [String: String],
+        resolve: StandardResolver?
+    ) -> Result<(ThreeOmegaFieldSweepResult, [String]), StandardReadFailure> {
+        var name = hit.sampleKey
+        if case let .datasetV2(_, _, _, originalFileName, _) = ref { name = originalFileName }
+        do {
+            guard let resolve else { throw LibraryAssetError.v2Required }
+            let resolved = try resolve(ref)
+            name = resolved.identity.originalFileName
+            if resolved.isSampleTrashed { throw LibraryAssetError.ownershipViolation("its Sample is in the Trash; restore the Sample to analyse this file") }
+            let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: harmonic)
+            var result = fitter.process(signals: reading.signals)
+            result.standardInput = reading.input
+            result.sampleID = "\(hit.sampleKey)#\(result.temperatureK)"
+            result.sourceFilePath = ref.stableID
+            result.sourceHitID = hit.id
+            // Legend metadata comes from the same read as the numbers, not from the (older) search hit.
+            var current = hit
+            current.conditions = resolved.conditions
+            result.sampleMetadata = WorkbenchSeriesMetadataBuilder.build(from: current, numericDisplay: numericDisplay)
+            var notes = reading.warnings.map { "\(name): \($0)" }
+            if resolved.conditions != hit.conditions {
+                notes.append("\(name): conditions changed after the search; the stored data was used. Search again to refresh the list")
+            }
+            return .success((result, notes))
+        } catch let error as SemanticColumnLookupError {
+            return .failure(StandardReadFailure(file: name, reason: Self.describe(error)))
+        } catch {
+            return .failure(StandardReadFailure(file: name, reason: error.localizedDescription))
+        }
+    }
+
+    private static func describe(_ error: SemanticColumnLookupError) -> String {
+        switch error {
+        case .unmappedDataset: return "this file has no mapped scientific meaning yet; use Correct Data in the Library to map it"
+        case let .missingColumn(query): return "the data has no '\(query.quantity.rawValue)' column for this analysis"
+        case let .ambiguousColumn(query, count): return "\(count) columns could be '\(query.quantity.rawValue)'; none is picked"
+        case let .channelNotConfirmed(channel): return "channel \(channel) is not confirmed for this Sample"
+        case let .missingAmplitudeBasis(quantity): return "the amplitude convention of '\(quantity.rawValue)' is not confirmed"
+        case let .unconfirmedHarmonic(quantity): return "the harmonic of '\(quantity.rawValue)' is not confirmed"
+        }
+    }
+
     // MARK: - Private
 
     private func _parseKind(_ canonicalID: String) -> ThreeOmegaFileKind? {
@@ -169,4 +235,11 @@ struct IngestThreeOmegaSelectionsUseCase {
             : trimmed
         return Double(digits.trimmingCharacters(in: .whitespaces))
     }
+}
+
+/// A standard Dataset that produced no sweep; the text is the warning shown to the user.
+struct StandardReadFailure: Error, CustomStringConvertible {
+    let file: String
+    let reason: String
+    var description: String { "Skipped [\(file)]: \(reason)" }
 }

@@ -1,5 +1,19 @@
 import Foundation
 
+/// One standard Dataset, at one revision, that a value was computed from. Stored in `sample.json` with the
+/// value (K8), so the key names are part of the file format.
+package struct SampleResultSource: Codable, Hashable, Sendable {
+    package let sampleUID: String
+    package let datasetID: String
+    package let revision: Int
+
+    package init(sampleUID: String, datasetID: String, revision: Int) {
+        self.sampleUID = sampleUID
+        self.datasetID = datasetID
+        self.revision = revision
+    }
+}
+
 /// One computed (or manually corrected) Workbench value the user may explicitly assign to a Sample Result
 /// (Task 12, design §3). In-memory and one-shot: never persisted, never written to a Pack. `runToken` /
 /// `overrideRevision` only decide whether it is still current.
@@ -27,11 +41,11 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     package let runToken: UInt64
     /// Only for `.manualOverride`: the override revision it was built from.
     package let overrideRevision: UInt64?
-    /// Standard (V2) inputs only: the Sample UID, Dataset and Dataset revision the value was computed from.
-    /// The target Sample is resolved from the UID, never from names; a changed revision makes it stale.
-    package var sourceSampleUID: String? = nil
-    package var sourceDatasetID: String? = nil
-    package var sourceDatasetRevision: Int? = nil
+    /// Every standard (V2) Dataset the value was computed from; empty for V1 inputs, which have no Dataset identity.
+    /// The target Sample is resolved from their Sample UID, never from names; any changed revision makes it stale.
+    package var sources: [SampleResultSource] = []
+    /// Scientific doubts about the inputs that the user confirmed before the value was computed; stored with it.
+    package var confirmations: [String] = []
 
     package var id: String {
         let originKey: String
@@ -53,9 +67,8 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         origin: Origin,
         runToken: UInt64,
         overrideRevision: UInt64?,
-        sourceSampleUID: String? = nil,
-        sourceDatasetID: String? = nil,
-        sourceDatasetRevision: Int? = nil
+        sources: [SampleResultSource] = [],
+        confirmations: [String] = []
     ) {
         self.metricName = metricName
         self.value = value
@@ -67,9 +80,8 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         self.origin = origin
         self.runToken = runToken
         self.overrideRevision = overrideRevision
-        self.sourceSampleUID = sourceSampleUID
-        self.sourceDatasetID = sourceDatasetID
-        self.sourceDatasetRevision = sourceDatasetRevision
+        self.sources = sources
+        self.confirmations = confirmations
     }
 }
 
@@ -87,9 +99,7 @@ package struct AHECandidateBase: Equatable, Sendable {
     package let conditions: [String: String]
     package let hc: Double
     package let rAHE: Double
-    package var sourceSampleUID: String? = nil
-    package var sourceDatasetID: String? = nil
-    package var sourceDatasetRevision: Int? = nil
+    package var sources: [SampleResultSource] = []
 
     package init(
         sourceSampleKey: String,
@@ -98,9 +108,7 @@ package struct AHECandidateBase: Equatable, Sendable {
         conditions: [String: String],
         hc: Double,
         rAHE: Double,
-        sourceSampleUID: String? = nil,
-        sourceDatasetID: String? = nil,
-        sourceDatasetRevision: Int? = nil
+        sources: [SampleResultSource] = []
     ) {
         self.sourceSampleKey = sourceSampleKey
         self.sourceBatchID = sourceBatchID
@@ -108,8 +116,6 @@ package struct AHECandidateBase: Equatable, Sendable {
         self.conditions = conditions
         self.hc = hc
         self.rAHE = rAHE
-        self.sourceSampleUID = sourceSampleUID
-        self.sourceDatasetID = sourceDatasetID
-        self.sourceDatasetRevision = sourceDatasetRevision
+        self.sources = sources
     }
 }

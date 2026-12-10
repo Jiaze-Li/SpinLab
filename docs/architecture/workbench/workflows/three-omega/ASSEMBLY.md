@@ -85,6 +85,22 @@ The 3ω Input Adapter converts raw Zurich Instruments `.lvm` files (both field-s
 | Metrics | Scaling result carries alpha, beta, R², point count, and participating x values. RAHE/Hc are stored in field-sweep results. | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift`; `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` |
 | Warnings/failure | Parse failures, HFE/WA divergence, multiple RT files, mixed device angles, missing RT, incomplete geometry, missing Rxx/I_rms, invalid rho/E/non-finite scaling, too few scaling points, fit-range overlap, and degenerate segment fits all produce warnings. | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift`; `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingUseCase.swift`; `Tests/SpinLabAppTests/V413ThreeOmegaFitUseCaseTests.swift`; `Tests/SpinLabAppTests/V41216ThreeOmegaScalingUseCaseTests.swift` |
 
+## Standard (V2) Datasets: one analysis, one device
+
+- One analysis covers the field sweeps of exactly one device of one Sample. A selection with several devices (or Samples) is not analysed; the user is told to select the files of one device only.
+- The RT curve is decided in this order: the one a reopened Plot recorded; else the one the user chose; else the Sample's RT Dataset of the same device when there is exactly one. No RT choice is carried from one analysis to the next.
+- A scientific doubt never refuses (K9, `specs/03_DATA_MODEL.md`): it is shown, and α/β is computed once the user confirms it. Doubts: the RT is from another device than the sweeps; a field sweep has more than one loop (all points are fitted as one loop).
+- The excitation current is the Dataset's excitation-current column; every 3ω source format provides it (CSV records it, LVM standardization computes 1ω voltage / Hall resistance). The analysis never reads a typed condition or the file name for it.
+- The device table is never cached: the plan, the calculation, an offered value and a saved Plot each read it from the Sample when they need it. After an edit in the Library, a value fitted with the old dimensions can no longer be written; analyse again.
+- Clearing a dimension in the Workbench removes that override only; the device's row stays.
+- A reopened Plot whose RT can no longer be found gets no RT: none is substituted, the user chooses.
+- α/β written to a Sample Result are the physical values in the unit shown (α_SI × 10²², β_SI × 10¹⁸). The plot, its labels, the fit-result text and the V1 saved metrics still carry the plot's display multiplier.
+- A confirmation holds for the current analysis and RT only. Choosing another RT or analysing again asks again.
+- A value computed after a confirmation carries it: in the conditions shown by the write panel and stored with the Sample Result.
+- Refused, because there is nothing correct to compute or the data cannot be trusted: a harmonic the data does not have; α/β for a harmonic other than 3 (the scaling formula is defined for 3ω); two signals recording the same harmonic; missing dimensions, RT, temperature or current; an RT of another Sample (ownership); unexpected units; unreadable files; a file or Sample that changed before a write.
+
+V1 file selections are not covered by these rules.
+
 ## Optional Contributions
 
 | Contribution | Assembly-owned semantics | Trace |

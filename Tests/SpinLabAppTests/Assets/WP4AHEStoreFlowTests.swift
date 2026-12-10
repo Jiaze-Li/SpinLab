@@ -115,7 +115,7 @@ struct WP4AHEStoreFlowTests {
         await analyze(store, [hitA])
         let offer = store.resultOffer(sampleKey: hitA.sampleKey, metric: .hc)
         let candidate = try #require(offer.candidates.first)
-        #expect(candidate.sourceSampleUID == e.s.uidA && candidate.sourceDatasetID == a.datasetIDs[0] && candidate.sourceDatasetRevision == 1)
+        #expect(candidate.sources == [SampleResultSource(sampleUID: e.s.uidA, datasetID: a.datasetIDs[0], revision: 1)])
         #expect(candidate.conditions == ["temperature": "10K"] && candidate.inputSummary.hasSuffix("ch1"))
 
         await save(store, e, .new)

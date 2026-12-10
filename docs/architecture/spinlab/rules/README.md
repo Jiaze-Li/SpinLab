@@ -27,4 +27,5 @@ Restore the copied-aside `measurement_mappings.json` (or remove `measurement_map
 
 - `threeomega_zurich_lvm_1omega_only` is `explicitOnly`: automatic selection never picks it; it applies only to a Source whose own context records it (`standardization.disposition` = `profile:threeomega_zurich_lvm_1omega_only`). A Source recorded as `declined` is never standardized, and no later attempt (Standardize again, a Book update, a correction) may use another profile.
 - `threeomega_csv_sr830` cuts one CSV into one Dataset per combination of `sliceBy` columns; a run must be contiguous, at least 5 rows and a real field sweep, otherwise the whole file stays a Source.
+- Every 3ω Dataset carries the excitation current. The CSV records it; for LVM the profile computes it as 1ω voltage / Hall resistance (`derivedColumns`) and refuses a file whose rows do not give one current within rounding. No typed `current` condition is needed.
 - The LVM `Theta` columns are kept unmapped until their unit is confirmed on a real file.

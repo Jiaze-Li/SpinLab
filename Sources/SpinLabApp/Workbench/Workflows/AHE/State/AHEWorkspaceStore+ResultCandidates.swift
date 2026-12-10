@@ -49,9 +49,7 @@ extension AHEWorkspaceStore {
                 origin: .computed,
                 runToken: resultRunToken,
                 overrideRevision: nil,
-                sourceSampleUID: base.sourceSampleUID,
-                sourceDatasetID: base.sourceDatasetID,
-                sourceDatasetRevision: base.sourceDatasetRevision
+                sources: base.sources
             )]
             let override = metric == .hc ? pendingMetricOverride : pendingRAHEOverride
             let overrideRunToken = metric == .hc ? hcOverrideRunToken : raheOverrideRunToken
@@ -68,9 +66,7 @@ extension AHEWorkspaceStore {
                     origin: .manualOverride(reason: override.reason),
                     runToken: resultRunToken,
                     overrideRevision: resultOverrideRevision,
-                    sourceSampleUID: base.sourceSampleUID,
-                    sourceDatasetID: base.sourceDatasetID,
-                    sourceDatasetRevision: base.sourceDatasetRevision
+                    sources: base.sources
                 ))
             }
             return AHEResultOffer(candidates: candidates, unavailableReason: nil)
@@ -88,9 +84,9 @@ extension AHEWorkspaceStore {
     }
 }
 
-extension AHEWorkspaceStore {
+extension AHEWorkspaceStore: SampleResultAssignmentHost {
     /// Records a human-readable confirmation; changes no analysis, Pack or plot state.
-    func noteResultAssigned(metric: AHEResultMetric, definitionLabel: String, value: Double) {
-        resultAssignmentMessage = "\(metric.displayName) written to \(definitionLabel): \(String(format: "%.10g", value))"
+    func noteResultAssigned(metricName: String, definitionLabel: String, value: Double) {
+        resultAssignmentMessage = "\(metricName) written to \(definitionLabel): \(String(format: "%.10g", value))"
     }
 }

@@ -52,9 +52,7 @@ struct BuildAHEResultCandidatesUseCase {
                 conditions: conditions,
                 hc: metric.hc,
                 rAHE: metric.rAHE,
-                sourceSampleUID: v2Input?.sampleUID,
-                sourceDatasetID: v2Input?.datasetID,
-                sourceDatasetRevision: v2Input?.revision
+                sources: v2Input.map { [SampleResultSource(sampleUID: $0.sampleUID, datasetID: $0.datasetID, revision: $0.revision)] } ?? []
             ))
         }
         return verdicts

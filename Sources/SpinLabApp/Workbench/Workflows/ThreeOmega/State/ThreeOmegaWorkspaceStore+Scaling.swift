@@ -29,7 +29,9 @@ extension ThreeOmegaWorkspaceStore {
         }
 
         let currentRT = result.rtResult
-        let missingRequirements = _missingTransportRequirements(rtResult: currentRT)
+        let plan = standardPlan
+        if let plan, standardScalingBlocked(plan, rt: currentRT) { return }
+        let missingRequirements = plan == nil ? _missingTransportRequirements(rtResult: currentRT) : []
         guard missingRequirements.isEmpty, let rt = currentRT else {
             isRefreshingTransportDerivedPlots = false
             transportDerivedStatus = .missing(missingRequirements)
@@ -40,7 +42,8 @@ extension ThreeOmegaWorkspaceStore {
         }
 
         let capturedResult = result
-        let capturedGeometry = geometry
+        let capturedGeometry = plan?.geometry ?? geometry
+        let capturedSweeps = plan?.sweeps ?? result.fieldSweeps
         let capturedRanges = fitRanges
         let capturedV3Method = v3Method
         let capturedAnalysisRevision = _analysisRevision
@@ -54,7 +57,7 @@ extension ThreeOmegaWorkspaceStore {
             let scalingRes = await Task.detached(priority: .userInitiated) {
                 let scalingUseCase = ThreeOmegaScalingUseCase()
                 var computed = scalingUseCase.executeWithIRms(
-                    fieldSweeps: capturedResult.fieldSweeps,
+                    fieldSweeps: capturedSweeps,
                     rtResult: rt,
                     geometry: capturedGeometry,
                     fitRanges: capturedRanges,
@@ -62,6 +65,7 @@ extension ThreeOmegaWorkspaceStore {
                 )
                 computed.rtSourceFilePath = rt.sourceFilePath
                 computed.rtChannelID = rt.channelID
+                computed.recordStandard(plan, rt: rt)
                 return computed
             }.value
 
@@ -91,6 +95,7 @@ extension ThreeOmegaWorkspaceStore {
             guard !Task.isCancelled else { return }
 
             self.scalingResult = scalingRes
+            self.standardRun.scalingComputed()
             self._refreshManifestPayloads()
 
             if scalingRes.points.count >= 2 {
@@ -135,14 +140,14 @@ extension ThreeOmegaWorkspaceStore {
         )
     }
 
-    private func _clearScalingTabOutput() {
+    func _clearScalingTabOutput() {
         tabs.setOutput(
             TabRenderOutput(imageData: nil, layout: nil, manifestPayload: nil, displayPayload: nil),
             for: .scaling
         )
     }
 
-    private func _clearTemperatureDependenceTabOutput() {
+    func _clearTemperatureDependenceTabOutput() {
         // Invalidate any in-flight Temperature Dependence render so it cannot repopulate a cleared tab.
         _temperatureDependenceRevision &+= 1
         tabs.setOutput(
