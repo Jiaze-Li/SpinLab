@@ -343,6 +343,31 @@ final class LibraryAssetDatabase {
     }
 
     /// The run of its Source's rows a Dataset is (`nil` = the whole file).
+    /// The ready Datasets standardized from a Source.
+    func readyDatasetIDs(ofSource sourceID: String) throws -> [String] {
+        try query(
+            """
+            SELECT a.asset_id AS id FROM assets a JOIN asset_dependencies d ON d.consumer_asset_id = a.asset_id
+            WHERE d.upstream_asset_id = ? AND d.dependency_kind = 'dataset_source' AND a.kind = 'dataset' AND a.status = 'ready';
+            """,
+            [.text(sourceID)]
+        ).compactMap { $0.string("id") }
+    }
+
+    /// The channel of a per-channel Dataset; `nil` for any other Dataset.
+    func channel(ofDataset datasetID: String) throws -> String? {
+        ChannelDataset.channelID(sliceKey: try sliceKey(ofDataset: datasetID))
+    }
+
+    /// Moves a per-channel Dataset to the channel a correction confirmed.
+    func setChannel(_ channelID: String, ofDataset datasetID: String) throws {
+        let locator = String(decoding: try JSONEncoder().encode([channelID]), as: UTF8.self)
+        try execute(
+            "UPDATE asset_dependencies SET signal_locator = ?, slice_key = ? WHERE consumer_asset_id = ? AND dependency_kind = 'dataset_source';",
+            [.text(locator), .text(ChannelDataset.sliceKey(channelID)), .text(datasetID)]
+        )
+    }
+
     func sliceKey(ofDataset datasetID: String) throws -> String? {
         try query(
             "SELECT slice_key FROM asset_dependencies WHERE consumer_asset_id = ? AND dependency_kind = 'dataset_source';",

@@ -588,7 +588,7 @@ private extension InboxArchiveApplyService {
                         SourceIngestRequest(
                             sourceFileURL: sourceURL, targetSampleUID: uid, operationID: target.ingestOperationID,
                             context: context,
-                            effectiveChannels: target.effectiveChannelIDs.map { $0.map { EffectiveChannel(id: $0) } },
+                            effectiveChannels: effectiveChannels(of: target, pending: pending, workflow: workflow),
                             reuseSourceID: target.reuseSourceID
                         ),
                         rootURL: libraryRootURL
@@ -626,7 +626,13 @@ private extension InboxArchiveApplyService {
                     confirmedWorkflowID: confirmedWorkflow, autoPlotIntent: intent
                 )
                 switch outcome.result {
-                case .standardized: result.standardize = .standardized
+                case .standardized:
+                    result.standardize = .standardized
+                    let summaries = try? assetService.sourceStatusSummaries(forSampleUID: uid, rootURL: libraryRootURL)
+                    if let notice = summaries?.first(where: { $0.sourceID == sourceID })?.notice {
+                        result.noticeTitle = "Check This File"
+                        result.notice = "\(sourceURL.lastPathComponent): \(notice)."
+                    }
                 case let .notStandardized(code, detail):
                     result.standardize = .notStandardized(code: code)
                     // A refused mapping must not look like a finished import.
@@ -679,6 +685,19 @@ private extension InboxArchiveApplyService {
             autoPlotTriggers: triggers,
             v2TargetResults: results
         )
+    }
+
+    /// The target's confirmed channels. An RT file with several channels of one Sample also records each
+    /// channel's device (specs/03 K7); a single channel keeps using the file's Device condition.
+    func effectiveChannels(
+        of target: V2IngestTarget, pending: SpinLabDomain.PendingImport, workflow: String?
+    ) -> [EffectiveChannel]? {
+        guard let ids = target.effectiveChannelIDs else { return nil }
+        let perChannel = ids.count > 1 && workflow?.lowercased() == WorkflowKey.rt.rawValue
+        return ids.map { id in
+            let device = perChannel ? target.channelDevice(id, hints: pending.parsedHints.channelHints) : ""
+            return EffectiveChannel(id: id, device: device.isEmpty ? nil : device)
+        }
     }
 
     /// Context captured for ingest: values equal to what the file name rules proposed are `rule`,

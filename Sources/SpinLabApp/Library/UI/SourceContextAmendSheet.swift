@@ -10,6 +10,7 @@ struct SourceContextAmendSheet: View {
 
     @State private var workflowID = ""
     @State private var channels: Set<String> = []
+    @State private var devices: [String: String] = [:]
     @State private var known: SourceContextRecord?
     @State private var knownChannels: [EffectiveChannel]?
     /// A file with a standardized dataset changes workflow or channels only through the correction.
@@ -30,7 +31,26 @@ struct SourceContextAmendSheet: View {
     static let lockedNotice = "Not filled in here: this file already has a standardized dataset. For table measurements use \"Correct scientific info\" under Details."
     private var canSave: Bool {
         (!scienceLocked && !workflowIsKnown && !workflowID.isEmpty) || (!scienceLocked && knownChannels == nil && !channels.isEmpty)
-            || (!measuredAtIsConfirmed && setMeasuredAt)
+            || (!measuredAtIsConfirmed && setMeasuredAt) || (!scienceLocked && !typedDevices.isEmpty && knownChannels != nil)
+    }
+    /// Confirmed channels of a file with several of them that still have no device.
+    private var channelsWithoutDevice: [String] {
+        let list = knownChannels?.map(\.id) ?? channels.sorted()
+        guard list.count > 1, !scienceLocked else { return [] }
+        return list.filter { id in knownChannels?.first { $0.id == id }?.device == nil }
+    }
+    private var typedDevices: [String: String] {
+        devices.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.value.isEmpty && channelsWithoutDevice.contains($0.key) }
+    }
+    /// The channels to record: newly chosen ones, or the confirmed ones with the devices just typed.
+    private var amendedChannels: [EffectiveChannel]? {
+        guard !scienceLocked else { return nil }
+        if let knownChannels {
+            guard !typedDevices.isEmpty else { return nil }
+            return knownChannels.map { EffectiveChannel(id: $0.id, role: $0.role, device: $0.device ?? typedDevices[$0.id]) }
+        }
+        return channels.isEmpty ? nil : channels.sorted().map { EffectiveChannel(id: $0, device: typedDevices[$0]) }
     }
 
     var body: some View {
@@ -88,6 +108,20 @@ struct SourceContextAmendSheet: View {
                         }
                     }
                 }
+                if !channelsWithoutDevice.isEmpty {
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        Text("Device of each channel").font(AppFontScale.groupHeader)
+                        ForEach(channelsWithoutDevice, id: \.self) { channel in
+                            HStack(spacing: AppSpacing.sm) {
+                                Text(channel).font(.callout)
+                                TextField("e.g. 30deg or wafer", text: Binding(
+                                    get: { devices[channel] ?? "" }, set: { devices[channel] = $0 }
+                                ))
+                                .accessibilityIdentifier("sourceContext.device.\(channel)")
+                            }
+                        }
+                    }
+                }
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text("Measurement time").font(AppFontScale.groupHeader)
                     if measuredAtIsConfirmed, let value = known?.measuredAt {
@@ -135,7 +169,7 @@ struct SourceContextAmendSheet: View {
     private func save() {
         let changes = SourceContextAmendment(
             workflowID: workflowIsKnown || scienceLocked ? nil : (workflowID.isEmpty ? nil : workflowID),
-            effectiveChannels: !scienceLocked && knownChannels == nil && !channels.isEmpty ? channels.sorted().map { EffectiveChannel(id: $0) } : nil,
+            effectiveChannels: amendedChannels,
             measuredAt: !measuredAtIsConfirmed && setMeasuredAt ? ISO8601DateFormatter().string(from: measuredAtDate) : nil
         )
         switch appState.amendV2SourceContext(sourceID: source.id, changes: changes) {

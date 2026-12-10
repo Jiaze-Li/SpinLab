@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// One target Sample of a V2 deposit (WP1 §3.2). Each target has its own stable operation ID, its own
 /// effective channels and its own progress; nothing is shared across Samples.
@@ -8,6 +9,8 @@ struct V2IngestTarget: Codable, Equatable, Identifiable {
     var ingestOperationID: String
     /// `nil` = channels not confirmed (not "all channels").
     var effectiveChannelIDs: [String]?
+    /// The device the user typed for a channel, when one Sample owns several channels of the file.
+    var channelDevices: [String: String]? = nil
     var reuseSourceID: String?
     /// Set once the original file is stored for this target; from then on the target is read-only.
     var ingestedSourceID: String?
@@ -20,6 +23,11 @@ struct V2IngestTarget: Codable, Equatable, Identifiable {
 
     var id: String { sampleUID }
     var isIngested: Bool { ingestedSourceID != nil }
+
+    /// What the user typed for the channel, else what the channel's own part of the file name says.
+    func channelDevice(_ channel: String, hints: [SpinLabDomain.ParsedChannelHint]) -> String {
+        channelDevices?[channel] ?? hints.first { $0.channel == channel }?.device ?? ""
+    }
 
     init(
         sampleUID: String, ingestOperationID: String = UUID().uuidString,

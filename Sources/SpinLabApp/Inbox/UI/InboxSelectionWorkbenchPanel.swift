@@ -518,6 +518,23 @@ struct InboxSelectionWorkbenchPanel: View {
                     }
                 }
             }
+            if draft.workflowID.lowercased() == WorkflowKey.rt.rawValue, let ids = target.effectiveChannelIDs, ids.count > 1 {
+                InboxChannelDeviceFields(
+                    channels: ids, disabled: target.isIngested,
+                    wholePiece: draft.conditionValues[ConditionFieldCatalog.deviceID]?.lowercased() == ChannelDataset.wholePieceDevice,
+                    device: { channel in
+                        Binding(
+                            get: { target.channelDevice(channel, hints: pending.parsedHints.channelHints) },
+                            set: { value in
+                                guard let index = draft.v2Targets.firstIndex(where: { $0.sampleUID == target.sampleUID }),
+                                      !draft.v2Targets[index].isIngested else { return }
+                                draft.v2Targets[index].channelDevices = (draft.v2Targets[index].channelDevices ?? [:]).merging([channel: value]) { $1 }
+                                draft.v2Targets[index].reuseSourceID = nil
+                            }
+                        )
+                    }
+                )
+            }
             if !target.isIngested {
                 // Results of a previously selected file never stand in for this one while it is checked.
                 switch v2DuplicateChecks.pendingID == pending.id ? v2DuplicateChecks.results[target.sampleUID] : nil {

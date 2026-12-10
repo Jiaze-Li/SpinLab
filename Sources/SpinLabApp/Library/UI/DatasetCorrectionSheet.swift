@@ -5,12 +5,16 @@ import SwiftUI
 struct DatasetCorrectionSheet: View {
     @AppContext private var appState: any LibraryAppContext
     let source: AssetRecord
+    let datasetID: String
     let onFinished: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     @State private var state: DatasetCorrectionState?
     @State private var workflowID = ""
     @State private var channels: Set<String> = []
+    /// For the Dataset of one channel: its channel and device, the only things it can change.
+    @State private var channel = ""
+    @State private var device = ""
     @State private var conditionValues: [String: String] = [:]
     @State private var newConditionName = ""
     @State private var newConditionValue = ""
@@ -84,6 +88,8 @@ struct DatasetCorrectionSheet: View {
         .onAppear { load() }
         .onChange(of: workflowID) { _, _ in invalidateReview() }
         .onChange(of: channels) { _, _ in invalidateReview() }
+        .onChange(of: channel) { _, _ in invalidateReview() }
+        .onChange(of: device) { _, _ in invalidateReview() }
         .onChange(of: conditionValues) { _, _ in invalidateReview() }
         .onChange(of: newConditionName) { _, _ in invalidateReview() }
         .onChange(of: newConditionValue) { _, _ in invalidateReview() }
@@ -119,6 +125,40 @@ struct DatasetCorrectionSheet: View {
     private func formSection(_ state: DatasetCorrectionState) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             Text("Correct to").font(AppFontScale.groupHeader)
+            if state.channelID != nil {
+                channelFields
+            } else {
+                wholeFileFields(state)
+            }
+            Picker("Mapping profile", selection: $profileID) {
+                Text("Choose…").tag("")
+                ForEach(state.profiles) { profile in
+                    Text("\(profile.displayName) (\(profile.id), \(profile.workflowID))").tag(profile.id)
+                }
+            }
+            .accessibilityIdentifier("correction.profile")
+        }
+    }
+
+    private var channelFields: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            Text("This dataset is one channel of its file, so only its channel and device can be corrected.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Picker("Channel", selection: $channel) {
+                ForEach(channelCandidates, id: \.self) { Text($0).tag($0) }
+            }
+            .accessibilityIdentifier("correction.datasetChannel")
+            HStack(spacing: AppSpacing.sm) {
+                Text("Device").font(.callout)
+                TextField("Device", text: $device)
+                    .accessibilityIdentifier("correction.datasetDevice")
+            }
+        }
+    }
+
+    private func wholeFileFields(_ state: DatasetCorrectionState) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
             Picker("Workflow", selection: $workflowID) {
                 Text("Keep as it is").tag("")
                 ForEach(appState.workflowDefinitions) { definition in
@@ -154,13 +194,6 @@ struct DatasetCorrectionSheet: View {
                 TextField("Value", text: $newConditionValue)
                     .accessibilityIdentifier("correction.newConditionValue")
             }
-            Picker("Mapping profile", selection: $profileID) {
-                Text("Choose…").tag("")
-                ForEach(state.profiles) { profile in
-                    Text("\(profile.displayName) (\(profile.id), \(profile.workflowID))").tag(profile.id)
-                }
-            }
-            .accessibilityIdentifier("correction.profile")
         }
     }
 
@@ -193,11 +226,13 @@ struct DatasetCorrectionSheet: View {
     }
 
     private func load() {
-        switch appState.loadV2CorrectionState(sourceID: source.id) {
+        switch appState.loadV2CorrectionState(sourceID: source.id, datasetID: datasetID) {
         case let .success(loaded):
             state = loaded
             channels = Set(loaded.current.effectiveChannels?.map(\.id) ?? []).intersection(channelCandidates)
             conditionValues = loaded.current.conditions.mapValues(\.value)
+            channel = loaded.channelID ?? ""
+            device = loaded.current.conditions[ConditionFieldCatalog.deviceID]?.value ?? ""
             profileID = loaded.profiles.contains { $0.id == loaded.current.profileID } ? loaded.current.profileID ?? "" : ""
         case let .failure(error):
             errorMessage = error.localizedDescription
@@ -212,6 +247,17 @@ struct DatasetCorrectionSheet: View {
 
     private func request() -> DatasetCorrectionRequest? {
         guard let state, let profile = state.profiles.first(where: { $0.id == profileID }) else { return nil }
+        if let current = state.channelID {
+            let typed = device.trimmingCharacters(in: .whitespacesAndNewlines)
+            let changed = !typed.isEmpty && typed != state.current.conditions[ConditionFieldCatalog.deviceID]?.value
+            return DatasetCorrectionRequest(
+                sourceID: state.sourceID, datasetID: state.datasetID, sampleUID: state.sampleUID,
+                expectedRevision: state.revision, expectedContextDigest: state.contextDigest,
+                conditions: changed ? [ConditionFieldCatalog.deviceID: typed] : [:],
+                effectiveChannels: channel == current ? nil : [EffectiveChannel(id: channel)],
+                profileID: profile.id, profileHash: profile.contentHash
+            )
+        }
         var conditions = conditionValues.filter { state.current.conditions[$0.key]?.value != $0.value }
         let name = newConditionName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !name.isEmpty || !newConditionValue.isEmpty { conditions[name] = newConditionValue }

@@ -20,9 +20,10 @@
   "profiles": [
     {
       "id": "rt_ppms_resistivity",
-      "version": 2,
+      "version": 3,
       "displayName": "RT · PPMS Resistivity (bridge N = Rxx)",
       "deviceScope": "channelScoped",
+      "datasetPerChannel": true,
       "layout": {"id": "ppms_resistivity_dat", "version": 1},
       "applicability": {"requiredWorkflowID": "RT", "excludedFilenameTokens": ["2w", "3w", "2ω", "3ω", "Rxy"]},
       "channelBinding": {"mode": "templatePerConfirmedChannel"},

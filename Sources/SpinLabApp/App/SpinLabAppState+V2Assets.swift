@@ -123,8 +123,8 @@ extension SpinLabAppState {
     }
 
     /// Task 11 P2a-2: the current facts a scientific correction starts from.
-    func loadV2CorrectionState(sourceID: String) -> Result<DatasetCorrectionState, Error> {
-        withV2AssetService { try $0.datasetCorrectionState(sourceID: sourceID, rootURL: $1) }
+    func loadV2CorrectionState(sourceID: String, datasetID: String) -> Result<DatasetCorrectionState, Error> {
+        withV2AssetService { try $0.datasetCorrectionState(sourceID: sourceID, datasetID: datasetID, rootURL: $1) }
     }
 
     func previewV2Correction(_ request: DatasetCorrectionRequest, fileName: String) -> Result<DatasetCorrectionPreview, Error> {
