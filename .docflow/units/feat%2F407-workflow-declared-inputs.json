@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T14:52:40.701Z",
+  "updatedAt": "2026-12-10T14:52:54.680Z",
   "task": {
     "id": "feat/407-workflow-declared-inputs",
     "branch": "feat/407-workflow-declared-inputs",
@@ -19,7 +19,14 @@
         "message": "Implement workflow-declared input recognition and typed condition delivery (#407 step 1)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 413,
+      "state": "open",
+      "title": "Implement workflow-declared inputs and typed condition delivery (#407 step 1)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/413",
+      "merged": false,
+      "updatedAt": "2026-12-10T14:52:41Z"
+    },
     "completed": null,
     "outcome": null
   }
