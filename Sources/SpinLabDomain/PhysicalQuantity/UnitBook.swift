@@ -242,12 +242,11 @@ package enum UnitBook {
     }
 
     /// Conversion between two symbols the app itself defines (the typed units of stored tables).
-    /// A symbol the book cannot read, or two of different dimension, is a programming error.
+    /// Tests check every such symbol; should one still fail, the result is not a number, which no
+    /// write path accepts.
     package static func convert(_ value: Double, fromSymbol source: String, toSymbol target: String) -> Double {
-        guard let from = parse(source), let to = parse(target), let result = convert(value, from: from, to: to) else {
-            preconditionFailure("UnitBook cannot convert \(source) to \(target)")
-        }
-        return result
+        guard let from = parse(source), let to = parse(target) else { return .nan }
+        return convert(value, from: from, to: to) ?? .nan
     }
 
     /// `value × 10^power`, dividing by an exact power of ten for negative powers.

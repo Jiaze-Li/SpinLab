@@ -4,11 +4,14 @@ import SpinLabDomain
 // MARK: - Task 11 P2a — canonical units of mapped columns; unit texts are read by the `UnitBook`
 
 enum MeasurementUnitCatalog {
-    /// `true` when what the file itself declares does not contradict the mapped unit.
+    /// `true` when what the file itself declares does not contradict the mapped unit: it is the same
+    /// unit in any spelling (`Ohms`, `Ω`, `ohm`). Another prefix (`mOhm` for `ohm`) is a contradiction.
     static func isCompatible(declared: PhysicalQuantityUnitTag, mapped: PhysicalQuantityUnitTag) -> Bool {
         switch declared {
         case .undeclared: return true
-        case let .raw(text): return PhysicalQuantityUnitTag.typedUnit(text) == mapped
+        case let .raw(text):
+            guard let unit = UnitBook.parse(text) else { return false }
+            return unit == mapped.symbol.flatMap(UnitBook.parse)
         default: return declared == mapped
         }
     }
