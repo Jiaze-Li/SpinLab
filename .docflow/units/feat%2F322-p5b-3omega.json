@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T02:36:51.628Z",
+  "updatedAt": "2026-12-10T03:25:16.953Z",
   "task": {
     "id": "feat/322-p5b-3omega",
     "branch": "feat/322-p5b-3omega",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/322-p5b-3omega",
     "started": "2026-12-09T21:46:02+08:00",
     "status": "In progress",
-    "current": "Store every source Dataset with a Workbench-written Sample Result and refuse any changed one",
+    "current": "Limit a 3ω analysis on standard data to one device and drop the per-device switching",
     "next": "",
     "history": [
       {
@@ -50,6 +50,10 @@
       {
         "at": "2026-12-10T10:33:49+08:00",
         "text": "Review fixes: clear the RT channel question once answered, make the real-data check assert coverage"
+      },
+      {
+        "at": "2026-12-10T11:21:53+08:00",
+        "text": "Store every source Dataset with a Workbench-written Sample Result and refuse any changed one"
       }
     ],
     "commits": [
@@ -118,6 +122,12 @@
         "branch": "feat/322-p5b-3omega",
         "timestamp": "2026-12-10T10:33:49+08:00",
         "message": "Store every source Dataset with a Workbench-written Sample Result and refuse any changed one"
+      },
+      {
+        "sha": "cf716762568d1a0217340e89989a98a713ca8372",
+        "branch": "feat/322-p5b-3omega",
+        "timestamp": "2026-12-10T11:21:53+08:00",
+        "message": "Limit a 3ω analysis on standard data to one device and drop the per-device switching"
       }
     ],
     "pr": {
