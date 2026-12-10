@@ -436,4 +436,29 @@ struct P0IsolatedLaunchTests {
         // A sibling that merely shares a name prefix is not inside.
         #expect(!iso.authorizes(sandbox.appending(path: "lib-evil")))
     }
+
+    @Test("Default settings, internal paths and stores in test process never point at production locations", .isolatedWriteLease)
+    @MainActor
+    func testProcessDefaultsStayIsolated() {
+        #expect(AppInternalPaths.isRunningTests())
+
+        let internalPaths = AppInternalPaths()
+        #expect(internalPaths.appSupportDirectoryURL.lastPathComponent == TestStorageLifecycle.ownFolderName)
+        #expect(!IsolatedLaunch.isInsideProductionProtectedPath(internalPaths.appSupportDirectoryURL))
+
+        let firstSettings = LibrarySettingsStore()
+        let secondSettings = LibrarySettingsStore()
+        #expect(firstSettings.settingsURL != secondSettings.settingsURL)
+        #expect(!IsolatedLaunch.isInsideProductionProtectedPath(firstSettings.settingsURL))
+        #expect(IsolatedLaunch.isInside(
+            IsolatedLaunch.canonical(firstSettings.settingsURL),
+            of: IsolatedLaunch.canonical(fm.temporaryDirectory)
+        ))
+        #expect(firstSettings.load().rootPath == nil)
+
+        let featureStore = LibraryFeatureStore()
+        #expect(featureStore.librarySettings.rootPath == nil)
+        #expect(featureStore.libraryWriteState == .none)
+        #expect(!IsolatedLaunch.isInsideProductionProtectedPath(featureStore.librarySettingsStore.settingsURL))
+    }
 }

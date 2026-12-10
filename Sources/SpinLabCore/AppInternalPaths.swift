@@ -35,7 +35,10 @@ package struct AppInternalPaths {
         let bundleID = Bundle.main.bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
         let isMainApp = bundleID?.caseInsensitiveCompare("com.spinlab.app") == .orderedSame
         let appFolder: String
-        if !AppInternalPaths.isRunningTests() && isMainApp {
+        if AppInternalPaths.isRunningTests() {
+            TestStorageLifecycle.start(in: base)
+            appFolder = TestStorageLifecycle.ownFolderName
+        } else if isMainApp {
             appFolder = "SpinLab"
         } else if let bundleID, !bundleID.isEmpty {
             appFolder = bundleID
@@ -52,13 +55,21 @@ package struct AppInternalPaths {
 
     /// True while this process runs the test suite (XCTest or Swift Testing).
     package static func isRunningTests() -> Bool {
-        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        let process = ProcessInfo.processInfo
+        let env = process.environment
+        return env["XCTestConfigurationFilePath"] != nil
+            || env["XCTestBundlePath"] != nil
+            || env["XCTestSessionIdentifier"] != nil
             || Bundle.main.bundleURL.pathExtension.caseInsensitiveCompare("xctest") == .orderedSame
             || Bundle.main.bundlePath.localizedCaseInsensitiveContains(".xctest/")
             // `swift test` with Swift Testing runs inside swiftpm-testing-helper, whose main
             // bundle is not the .xctest bundle and which sets no XCTest environment variable.
-            || ProcessInfo.processInfo.arguments.contains("--test-bundle-path")
-            || ProcessInfo.processInfo.processName == "swiftpm-testing-helper"
+            || process.arguments.contains("--test-bundle-path")
+            || process.arguments.contains("-XCTest")
+            || process.processName == "swiftpm-testing-helper"
+            // `swift test` runs XCTest cases in the `xctest` host, whose main bundle is the tool
+            // and which may set no XCTest environment variable (#409).
+            || process.processName == "xctest"
     }
 
     /// The per-user SpinLab data folder (`pending_imports.json`, `interaction_snapshot.json`,

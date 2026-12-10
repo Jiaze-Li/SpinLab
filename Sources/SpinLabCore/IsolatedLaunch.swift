@@ -432,4 +432,13 @@ package enum IsolatedLaunch {
         }
         return result
     }
+
+    /// True when `url` equals or lies inside any fixed production Application Support location.
+    package static func isInsideProductionProtectedPath(_ url: URL, fileManager fm: FileManager = .default) -> Bool {
+        let target = canonical(url)
+        return productionProtectedPaths(fileManager: fm).contains { protected in
+            let p = canonical(protected)
+            return target.path == p.path || isInside(target, of: p)
+        }
+    }
 }
