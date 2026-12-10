@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T16:51:16.580Z",
+  "updatedAt": "2026-12-10T17:06:56.964Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
@@ -8,12 +8,20 @@
     "task": "Development branch: feat/407-step2-remove-condition",
     "started": "2026-12-11T00:36:30+08:00",
     "status": "In progress",
-    "current": "Harden sidecar condition conversion with JSON patching and incremental progress tracking",
+    "current": "Keep RulesBootstrapper within file size baseline",
     "next": "",
     "history": [
       {
         "at": "2026-12-11T00:46:37+08:00",
         "text": "Remove Condition rules section, add one-time sidecar conversion, and drop IV legend fallback"
+      },
+      {
+        "at": "2026-12-11T00:59:34+08:00",
+        "text": "Harden sidecar condition conversion with JSON patching and incremental progress tracking"
+      },
+      {
+        "at": "2026-12-11T01:02:39+08:00",
+        "text": "Harden sidecar condition conversion and clean rule drift guard"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "feat/407-step2-remove-condition",
         "timestamp": "2026-12-11T00:46:37+08:00",
         "message": "Harden sidecar condition conversion with JSON patching and incremental progress tracking"
+      },
+      {
+        "sha": "4da4e0e75db206e61c5a10ce827ed8c6c914e82f",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T00:59:34+08:00",
+        "message": "Harden sidecar condition conversion and clean rule drift guard"
+      },
+      {
+        "sha": "dc014350048c5266e3ea40321ebb546d9dd94aad",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T01:02:39+08:00",
+        "message": "Keep RulesBootstrapper within file size baseline"
       }
     ],
     "pr": {
