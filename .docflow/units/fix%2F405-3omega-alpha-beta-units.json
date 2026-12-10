@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T08:55:10.208Z",
+  "updatedAt": "2026-12-10T09:03:25.423Z",
   "task": {
     "id": "fix/405-3omega-alpha-beta-units",
     "branch": "fix/405-3omega-alpha-beta-units",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/405-3omega-alpha-beta-units",
     "started": "2026-12-10T16:11:23+08:00",
     "status": "In progress",
-    "current": "List converted α/β record IDs so a retry cannot divide a record whose mark was lost",
+    "current": "Import the logger module in the on-open Library tasks",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-10T16:51:40+08:00",
         "text": "Merge main into the 3ω α/β unit conversion and release it as v6.26.1"
+      },
+      {
+        "at": "2026-12-10T16:57:30+08:00",
+        "text": "List converted α/β record IDs so a retry cannot divide a record whose mark was lost"
+      },
+      {
+        "at": "2026-12-10T16:58:33+08:00",
+        "text": "Move on-open Library work out of LibraryFeatureStore so the large type shrinks"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "fix/405-3omega-alpha-beta-units",
         "timestamp": "2026-12-10T16:51:40+08:00",
         "message": "List converted α/β record IDs so a retry cannot divide a record whose mark was lost"
+      },
+      {
+        "sha": "5569956f1d947940c8ec863a756bf90d32429c6a",
+        "branch": "fix/405-3omega-alpha-beta-units",
+        "timestamp": "2026-12-10T16:57:30+08:00",
+        "message": "Move on-open Library work out of LibraryFeatureStore so the large type shrinks"
+      },
+      {
+        "sha": "7d302ffe081f6c263d04ca471b7b7babad119a6d",
+        "branch": "fix/405-3omega-alpha-beta-units",
+        "timestamp": "2026-12-10T16:58:33+08:00",
+        "message": "Import the logger module in the on-open Library tasks"
       }
     ],
     "pr": {
