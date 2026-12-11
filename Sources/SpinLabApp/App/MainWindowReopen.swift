@@ -10,12 +10,14 @@ enum MainWindowReopenPolicy {
     /// Identifier of the main `WindowGroup` scene (also used by `openWindow`).
     static let mainWindowID = "spin-main"
 
-    /// Reopen unless a visible window already belongs to the main scene. Rules and
-    /// Recompute Preview windows alone do not count as "the main window is showing".
-    /// - Parameter visibleWindowIdentifiers: `NSWindow.identifier` raw values of the
-    ///   windows that are currently visible (nil identifiers as empty strings).
-    static func shouldOpenMainWindow(visibleWindowIdentifiers: [String]) -> Bool {
-        !visibleWindowIdentifiers.contains { $0.contains(mainWindowID) }
+    /// Open a new main window only when no main-scene window exists at all. A main
+    /// window that is minimized or hidden still exists, so AppKit's default reopen
+    /// restores it and we must not create a second one. Rules and Recompute Preview
+    /// windows do not count as "the main window exists".
+    /// - Parameter existingWindowIdentifiers: `NSWindow.identifier` raw values of every
+    ///   window the app still owns, visible or not (nil identifiers as empty strings).
+    static func shouldOpenMainWindow(existingWindowIdentifiers: [String]) -> Bool {
+        !existingWindowIdentifiers.contains { $0.contains(mainWindowID) }
     }
 }
 
@@ -31,8 +33,8 @@ final class MainWindowReopener {
 
     /// Returns true when it opened the main window.
     @discardableResult
-    func reopenIfNeeded(visibleWindowIdentifiers: [String]) -> Bool {
-        guard MainWindowReopenPolicy.shouldOpenMainWindow(visibleWindowIdentifiers: visibleWindowIdentifiers),
+    func reopenIfNeeded(existingWindowIdentifiers: [String]) -> Bool {
+        guard MainWindowReopenPolicy.shouldOpenMainWindow(existingWindowIdentifiers: existingWindowIdentifiers),
               let open else { return false }
         open()
         return true
@@ -41,8 +43,10 @@ final class MainWindowReopener {
 
 final class SpinLabAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        let identifiers = sender.windows.filter(\.isVisible).map { $0.identifier?.rawValue ?? "" }
-        // Handled here: returning false stops AppKit from also applying its default.
-        return !MainWindowReopener.shared.reopenIfNeeded(visibleWindowIdentifiers: identifiers)
+        // All windows, not only visible ones: a minimized main window must be restored by
+        // AppKit's default (return true), not duplicated.
+        let identifiers = sender.windows.map { $0.identifier?.rawValue ?? "" }
+        // When we open the window ourselves, return false so AppKit does not also act.
+        return !MainWindowReopener.shared.reopenIfNeeded(existingWindowIdentifiers: identifiers)
     }
 }
