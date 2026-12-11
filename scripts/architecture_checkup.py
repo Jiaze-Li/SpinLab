@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Architecture checkup trigger: open a checkup issue after every 15 merged PRs.
+"""Architecture checkup trigger: open a checkup issue after every 15 merged PRs,
+and remind on open issues carrying ``<!-- review-after-merges: N -->``.
 
 AGENTS.md ("Architecture rules") says the whole project gets a periodic
 architecture checkup. This script makes the trigger a machine step instead of
@@ -9,9 +10,14 @@ it opens a new issue labelled ``architecture-checkup`` carrying the current
 baseline numbers, so each checkup can compare against the previous one. While
 the newest checkup issue is still open, no new one is opened.
 
+It also scans open issues for ``<!-- review-after-merges: N -->``: once at least
+``N`` PRs have merged into main since the issue was opened, it posts one
+reminder comment mentioning ``@Jiaze-Li`` and adds the ``review-due`` label.
+
 ``--check-overdue`` (run by the Docs Guard workflow on every PR) fails when a
-checkup issue has been open for more than ``DEADLINE_DAYS`` days, so a checkup
-cannot be forgotten: the checkup needs no PR, and closing its issue unblocks.
+checkup issue has been open—or a ``review-due`` issue has been marked due—for
+more than ``DEADLINE_DAYS`` days, so neither can be forgotten: closing the
+issue unblocks.
 
 Run by .github/workflows/architecture-checkup.yml after every merge into main.
 Usage: python3 scripts/architecture_checkup.py [--dry-run | --check-overdue]   (needs `gh`)
@@ -19,6 +25,7 @@ Usage: python3 scripts/architecture_checkup.py [--dry-run | --check-overdue]   (
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -26,6 +33,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LABEL = "architecture-checkup"
+REVIEW_DUE_LABEL = "review-due"
+REVIEW_DUE_MARKER = "<!-- review-due -->"
+REVIEW_DUE_TS_RE = re.compile(r"<!--\s*review-due:\s*([^\s>]+)\s*-->")
+REVIEW_MENTION = "@Jiaze-Li"
+REVIEW_MARKER_RE = re.compile(r"<!--\s*review-after-merges:\s*(\d+)\s*-->")
 EVERY = 15
 DEADLINE_DAYS = 7
 TITLE = "架构体检"
@@ -38,17 +50,97 @@ def should_open(last_checkup: dict | None, merged_since: int) -> bool:
     return last_checkup["state"] != "OPEN" and merged_since >= EVERY
 
 
-def overdue(open_checkups: list[dict], now: datetime) -> list[str]:
-    """Problems for checkup issues open longer than DEADLINE_DAYS."""
+def _parse_iso(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+
+def parse_review_after_merges(body: str | None) -> int | None:
+    if not body:
+        return None
+    match = REVIEW_MARKER_RE.search(body)
+    if not match:
+        return None
+    count = int(match.group(1))
+    return count if count > 0 else None
+
+
+def _issue_labels(issue: dict) -> set[str]:
+    return {lbl["name"] if isinstance(lbl, dict) else lbl for lbl in (issue.get("labels") or [])}
+
+
+def evaluate_review_issues(issues: list[dict], merged_prs: list[dict]) -> list[dict]:
+    """Evaluate open unreminded issues carrying <!-- review-after-merges: N -->."""
+    results = []
+    for issue in issues:
+        if issue.get("state", "OPEN").upper() != "OPEN":
+            continue
+        target = parse_review_after_merges(issue.get("body"))
+        if target is None:
+            continue
+        if marked_due_at(issue) is not None:
+            continue
+        created_at = _parse_iso(issue.get("createdAt") or issue["created_at"])
+        prs_after = sorted(
+            pr["number"]
+            for pr in merged_prs
+            if (pr.get("mergedAt") or pr.get("merged_at"))
+            and _parse_iso(pr.get("mergedAt") or pr["merged_at"]) > created_at
+        )
+        results.append({
+            "number": issue["number"],
+            "target": target,
+            "merged_prs": prs_after,
+            "due": len(prs_after) >= target,
+            "has_label": REVIEW_DUE_LABEL in _issue_labels(issue),
+        })
+    return results
+
+
+def review_due_comment(pr_numbers: list[int], marked_at: datetime | None = None) -> str:
+    ts = (marked_at or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    pr_list = ", ".join(f"#{n}" for n in pr_numbers)
+    return (
+        f"<!-- review-due: {ts} -->\n"
+        f"{REVIEW_MENTION} {len(pr_numbers)} PRs merged since this issue was opened: "
+        f"{pr_list}; time to do this review"
+    )
+
+
+def marked_due_at(issue: dict) -> str | None:
+    for comment in issue.get("comments") or []:
+        body = comment.get("body") or ""
+        match = REVIEW_DUE_TS_RE.search(body)
+        if match:
+            ts = match.group(1)
+            try:
+                _parse_iso(ts)
+            except ValueError:
+                continue
+            return ts
+        if REVIEW_DUE_MARKER in body:
+            return comment.get("createdAt") or comment.get("created_at")
+    return None
+
+
+def overdue(open_issues: list[dict], now: datetime, *, kind: str = "checkup") -> list[str]:
+    """Problems for checkup or review-due issues open longer than DEADLINE_DAYS."""
     problems = []
-    for issue in open_checkups:
-        created = datetime.fromisoformat(issue["createdAt"].replace("Z", "+00:00"))
-        days = (now - created).total_seconds() / 86400
+    for issue in open_issues:
+        since = marked_due_at(issue) if kind == "review-due" else issue["createdAt"]
+        if since is None:
+            continue
+        days = (now - _parse_iso(since)).total_seconds() / 86400
         if days > DEADLINE_DAYS:
-            problems.append(
-                f"Architecture checkup #{issue['number']} has been open {int(days)} days "
-                f"(limit {DEADLINE_DAYS}). Do the checkup first (AGENTS.md, 'Architecture rules'): "
-                f"post the report on the issue and close it; every PR fails until then.")
+            if kind == "review-due":
+                problems.append(
+                    f"Review-due issue #{issue['number']} has been due {int(days)} days "
+                    f"(limit {DEADLINE_DAYS}). Do the review first: "
+                    f"post the conclusion on the issue and close it; every PR fails until then.")
+            else:
+                problems.append(
+                    f"Architecture checkup #{issue['number']} has been open {int(days)} days "
+                    f"(limit {DEADLINE_DAYS}). Do the checkup first (AGENTS.md, 'Architecture rules'): "
+                    f"post the report on the issue and close it; every PR fails until then.")
     return problems
 
 
@@ -136,21 +228,119 @@ def gh(*args: str) -> str:
     return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
 
 
+def gh_api_paginated(endpoint: str) -> list[dict]:
+    pages = json.loads(gh("api", "--paginate", "--slurp", endpoint))
+    return [item for page in pages for item in page]
+
+
+def fetch_merged_prs_since(since_iso: str) -> list[dict]:
+    since_dt = _parse_iso(since_iso)
+    merged: list[dict] = []
+    page = 1
+    while True:
+        items = json.loads(gh(
+            "api",
+            f"repos/{{owner}}/{{repo}}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page={page}",
+        ))
+        if not items:
+            break
+        for pr in items:
+            merged_at = pr.get("merged_at")
+            if merged_at:
+                merged.append({"number": pr["number"], "mergedAt": merged_at})
+        # Sorted by updated_at desc and updated_at >= merged_at, so updated_at < since_dt implies all later pages merged < since_dt.
+        if len(items) < 100 or _parse_iso(items[-1]["updated_at"]) < since_dt:
+            break
+        page += 1
+    return merged
+
+
 def check_overdue() -> int:
-    found = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open",
-                          "--limit", "100", "--json", "number,createdAt"))
-    problems = overdue(found, datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    checkups = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open",
+                             "--limit", "100", "--json", "number,createdAt"))
+    reviews = json.loads(gh("issue", "list", "--label", REVIEW_DUE_LABEL, "--state", "open",
+                            "--limit", "100", "--json", "number,createdAt"))
+    for issue in reviews:
+        issue["comments"] = gh_api_paginated(
+            f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
+        )
+    problems = overdue(checkups, now) + overdue(reviews, now, kind="review-due")
     for problem in problems:
         print(problem)
     if not problems:
-        print(f"Architecture checkup: none overdue ({len(found)} open).")
+        print(
+            f"Architecture checkup: none overdue ({len(checkups)} checkup open, "
+            f"{len(reviews)} review-due open)."
+        )
     return 1 if problems else 0
+
+
+def _ensure_review_due_label(created: bool) -> bool:
+    if not created:
+        gh("label", "create", REVIEW_DUE_LABEL, "--force", "--color", "D93F0B",
+           "--description", "Scheduled post-merge review is due")
+    return True
+
+
+def process_review_reminders(dry: bool) -> None:
+    open_items = gh_api_paginated("repos/{owner}/{repo}/issues?state=open&per_page=100")
+    open_issues = [item for item in open_items if "pull_request" not in item]
+    candidates = [
+        issue for issue in open_issues
+        if parse_review_after_merges(issue.get("body")) is not None
+    ]
+    if not candidates:
+        return
+    label_created = False
+    unreminded = []
+    for issue in candidates:
+        if not isinstance(issue.get("comments"), list):
+            if issue.get("comments") == 0:
+                issue["comments"] = []
+            else:
+                issue["comments"] = gh_api_paginated(
+                    f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
+                )
+        if marked_due_at(issue) is not None:
+            if REVIEW_DUE_LABEL not in _issue_labels(issue):
+                num = issue["number"]
+                if dry:
+                    print(f"review-after-merges #{num}: reminder exists, missing {REVIEW_DUE_LABEL} label (dry-run)")
+                else:
+                    label_created = _ensure_review_due_label(label_created)
+                    gh("issue", "edit", str(num), "--add-label", REVIEW_DUE_LABEL)
+                    print(f"review-after-merges #{num}: added missing {REVIEW_DUE_LABEL} label")
+            continue
+        unreminded.append(issue)
+    if not unreminded:
+        return
+    earliest = min(issue.get("createdAt") or issue["created_at"] for issue in unreminded)
+    merged_prs = fetch_merged_prs_since(earliest)
+    for item in evaluate_review_issues(unreminded, merged_prs):
+        num = item["number"]
+        prs = item["merged_prs"]
+        target = item["target"]
+        if not item["due"]:
+            print(f"review-after-merges #{num}: not yet due ({len(prs)} of {target})")
+            continue
+        comment = review_due_comment(prs)
+        if dry:
+            print(f"review-after-merges #{num}: due ({len(prs)} of {target}; dry-run)")
+            print(comment)
+            continue
+        gh("issue", "comment", str(num), "--body", comment)
+        if not item["has_label"]:
+            label_created = _ensure_review_due_label(label_created)
+            gh("issue", "edit", str(num), "--add-label", REVIEW_DUE_LABEL)
+        print(f"review-after-merges #{num}: marked {REVIEW_DUE_LABEL} ({len(prs)} of {target})")
 
 
 def main() -> int:
     if "--check-overdue" in sys.argv:
         return check_overdue()
     dry = "--dry-run" in sys.argv
+    process_review_reminders(dry)
     found = json.loads(gh("issue", "list", "--label", LABEL, "--state", "all",
                           "--limit", "1", "--json", "number,createdAt,state"))
     previous = found[0] if found else None
