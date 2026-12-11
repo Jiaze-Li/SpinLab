@@ -368,18 +368,21 @@ struct SidecarConditionConversion {
     }
 
     private func enumerateSidecarURLs() throws -> [URL] {
-        let batchesURL = rootURL.appending(path: "batches", directoryHint: .isDirectory)
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: batchesURL.path) else { return [] }
+        guard fileManager.fileExists(atPath: rootURL.path) else { return [] }
         guard let enumerator = fileManager.enumerator(
-            at: batchesURL,
-            includingPropertiesForKeys: [.isRegularFileKey],
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
             options: [.skipsHiddenFiles]
         ) else {
             return []
         }
         var urls: [URL] = []
         for case let url as URL in enumerator {
+            if url.lastPathComponent == "_spinlab" {
+                enumerator.skipDescendants()
+                continue
+            }
             guard url.lastPathComponent.hasSuffix(".spinlab.json") else { continue }
             urls.append(url)
         }

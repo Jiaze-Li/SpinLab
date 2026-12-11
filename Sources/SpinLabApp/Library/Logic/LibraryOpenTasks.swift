@@ -15,7 +15,10 @@ struct LibraryOpenTasks {
                 log("Failed to recover pending V2 asset operations on open", rootURL: rootURL, error: error)
             }
             do {
-                try SidecarConditionConversion(rootURL: rootURL).runIfNeeded()
+                try SidecarConditionConversion(
+                    rootURL: rootURL,
+                    rulesConfigDirectoryURL: RuleLoader.currentBookPaths?.configDirectoryURL
+                ).runIfNeeded()
             } catch {
                 log("Failed to run one-time V2 Library condition conversion", rootURL: rootURL, error: error)
                 return "Library one-time conversion could not all complete: \(error.localizedDescription)"
@@ -23,7 +26,10 @@ struct LibraryOpenTasks {
         case .v1:
             do {
                 try AlphaBetaUnitConversion(rootURL: rootURL).runIfNeeded()
-                try SidecarConditionConversion(rootURL: rootURL).runIfNeeded()
+                try SidecarConditionConversion(
+                    rootURL: rootURL,
+                    rulesConfigDirectoryURL: RuleLoader.currentBookPaths?.configDirectoryURL
+                ).runIfNeeded()
             } catch {
                 log("Failed to run V1 one-time Library conversions", rootURL: rootURL, error: error)
                 return "Library one-time conversion could not all complete: \(error.localizedDescription)"

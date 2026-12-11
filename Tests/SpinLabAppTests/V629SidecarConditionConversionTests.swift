@@ -299,4 +299,31 @@ struct V629SidecarConditionConversionTests {
         let folder = try #require(backupFolders.first(where: { $0.hasPrefix("condition-conversion-") }))
         #expect(try Data(contentsOf: backupsDir.appending(path: "\(folder)/measuring_condition.json")) == legacyBytes)
     }
+
+    @Test("V2 library under records/ is converted while _spinlab/backups/ is skipped during enumeration")
+    func convertsV2RecordsLayout() throws {
+        let root = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let v2Rel = "records/batches/PN/PN101/samples/PN101||STO|111/measurements/3w/20260719_PN101_111_0deg_3w_T_50.004 K.lvm.spinlab.json"
+        let v2URL = try writeSidecar(
+            at: root,
+            relativePath: v2Rel,
+            workflow: "3w",
+            conditions: ["temperature": SourcedValue(value: "50K", source: "rule:old")]
+        )
+        // Seed a decoy file under _spinlab/backups/ that must never be touched
+        let decoyURL = root.appending(path: "_spinlab/backups/older/decoy.spinlab.json")
+        try FileManager.default.createDirectory(at: decoyURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("not-scanned".utf8).write(to: decoyURL)
+
+        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let after = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: v2URL))
+        #expect(after.effectiveConditions["temperature"] == "50.004 K")
+        #expect(try Data(contentsOf: decoyURL) == Data("not-scanned".utf8))
+    }
 }
