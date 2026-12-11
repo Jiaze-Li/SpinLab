@@ -98,9 +98,12 @@ extension SidecarConditionConversion {
 
         let sidecars = try enumerateSidecarURLs()
         let doneURL = try resolver.absoluteURL(for: Self.convertedPathsRelativePath)
-        let donePaths: Set<String> = fileManager.fileExists(atPath: doneURL.path)
-            ? (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: doneURL))) ?? []
-            : []
+        let donePaths: Set<String>
+        if fileManager.fileExists(atPath: doneURL.path) {
+            donePaths = try JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: doneURL))
+        } else {
+            donePaths = []
+        }
 
         let recognizer = WorkflowInputRecognizer()
         let decoder = Self.makeDecoder()
@@ -129,8 +132,25 @@ extension SidecarConditionConversion {
                 unchangedCount += 1
                 continue
             }
-            guard let originalData = try? Data(contentsOf: url),
-                  let sidecar = try? decoder.decode(SpinLabFileSidecar.self, from: originalData) else {
+            let originalData: Data
+            let sidecar: SpinLabFileSidecar
+            do {
+                originalData = try Data(contentsOf: url)
+            } catch {
+                AppLogger.shared.error(.library, "Sidecar condition preview failed to read sidecar", metadata: [
+                    "path": relPath,
+                    "reason": error.localizedDescription
+                ])
+                corruptCount += 1
+                continue
+            }
+            do {
+                sidecar = try decoder.decode(SpinLabFileSidecar.self, from: originalData)
+            } catch {
+                AppLogger.shared.error(.library, "Sidecar condition preview skipped undecodable sidecar", metadata: [
+                    "path": relPath,
+                    "reason": error.localizedDescription
+                ])
                 corruptCount += 1
                 continue
             }
