@@ -81,7 +81,12 @@ struct MigrationPostSwitchTests {
             // Publish: the static Web Library export the Publish step runs reads the copy (built-in Growth rules, no Rules Book).
             _ = try GrowthProjection.write(rootURL: root, store: store, rules: .builtin)
             let exportDirectory = f.base.appending(path: "web-export")
-            let (status, output) = try Self.runExport(libraryRoot: root, outputDirectory: exportDirectory)
+            let rulesBook = f.base.appending(path: "rules-book", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: rulesBook, withIntermediateDirectories: true)
+            let rulesPaths = RulesConfigPaths(configDirectoryURL: rulesBook)
+            RulesBookSeeding.seedMissingRuleFilesIfNeeded(paths: rulesPaths)
+            try Data(#"{"registry":{"labOptions":["Lab A"],"growthMaterialOptions":["SRO"]}}"#.utf8).write(to: rulesPaths.libraryImportRulesURL)
+            let (status, output) = try Self.runExport(libraryRoot: root, outputDirectory: exportDirectory, rulesBook: rulesBook)
             #expect(status == 0, "\(output)")
             let exported = FileManager.default.enumerator(at: exportDirectory, includingPropertiesForKeys: nil)?.allObjects.compactMap { $0 as? URL } ?? []
             #expect(exported.contains { $0.pathExtension == "json" && ((try? String(contentsOf: $0, encoding: .utf8))?.contains("PN501") ?? false) },
@@ -171,11 +176,10 @@ struct MigrationPostSwitchTests {
     // MARK: Helpers
 
     /// Runs the repository's `scripts/export_static_library.py`, the export behind Publish.
-    /// Always given the bundled default rules as its Rules Book: the script's default would read the user's configured one.
-    static func runExport(libraryRoot: URL, outputDirectory: URL) throws -> (Int32, String) {
+    /// Always given a temporary seeded Rules Book: the script's default would read the user's configured one.
+    static func runExport(libraryRoot: URL, outputDirectory: URL, rulesBook: URL) throws -> (Int32, String) {
         let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let rulesBook = repository.appending(path: "Sources/SpinLabApp/config")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = [
