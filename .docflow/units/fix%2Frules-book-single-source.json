@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T05:19:09.333Z",
+  "updatedAt": "2026-12-11T05:19:13.115Z",
   "task": {
     "id": "fix/rules-book-single-source",
     "branch": "fix/rules-book-single-source",
@@ -36,7 +36,7 @@
       "title": "Enforce single user Rules Book, workflow v3→v4 migration, CI guards & conversion safety gate",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/416",
       "merged": false,
-      "updatedAt": "2026-12-11T05:09:14Z"
+      "updatedAt": "2026-12-11T05:19:00Z"
     },
     "completed": null,
     "outcome": null
