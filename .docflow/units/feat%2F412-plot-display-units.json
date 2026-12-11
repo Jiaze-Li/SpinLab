@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:00:14.953Z",
+  "updatedAt": "2026-12-11T07:14:54.651Z",
   "task": {
     "id": "feat/412-plot-display-units",
     "branch": "feat/412-plot-display-units",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/412-plot-display-units",
     "started": "2026-12-11T14:28:42+08:00",
     "status": "In progress",
-    "current": "Update V563WorkflowStateBoundaryTests expected 3ω display unit labels",
+    "current": "Move 3ω display-unit settings into their own type so Architecture file-size guard passes",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-11T14:53:11+08:00",
         "text": "Update remaining scaling axis label references in tests to WorkbenchPlotDisplayVocabulary"
+      },
+      {
+        "at": "2026-12-11T15:11:42+08:00",
+        "text": "Update V563WorkflowStateBoundaryTests expected 3ω display unit labels"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/412-plot-display-units",
         "timestamp": "2026-12-11T14:53:11+08:00",
         "message": "Update V563WorkflowStateBoundaryTests expected 3ω display unit labels"
+      },
+      {
+        "sha": "48460911b11afb117190b1ed261a651510bc86f0",
+        "branch": "feat/412-plot-display-units",
+        "timestamp": "2026-12-11T15:11:42+08:00",
+        "message": "Move 3ω display-unit settings into their own type so Architecture file-size guard passes"
       }
     ],
     "pr": {
