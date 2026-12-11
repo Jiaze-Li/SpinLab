@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T08:53:15.255Z",
+  "updatedAt": "2026-12-11T09:00:54.911Z",
   "task": {
     "id": "test/421-3omega-gui-fixture",
     "branch": "test/421-3omega-gui-fixture",
@@ -8,7 +8,7 @@
     "task": "Development branch: test/421-3omega-gui-fixture",
     "started": "2026-12-11T16:39:01+08:00",
     "status": "In progress",
-    "current": "Mark every GUI fixture preset as condition-converted so the #407 sheet does not block flows (#421)",
+    "current": "Write the fixture's #407 completion marker after all sidecars exist (#421)",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-11T16:51:12+08:00",
         "text": "Add 3w GUI validation fixture preset and plot display-unit acceptance flow (#421)"
+      },
+      {
+        "at": "2026-12-11T17:00:30+08:00",
+        "text": "Mark every GUI fixture preset as condition-converted so the #407 sheet does not block flows (#421)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "test/421-3omega-gui-fixture",
         "timestamp": "2026-12-11T16:51:12+08:00",
         "message": "Mark every GUI fixture preset as condition-converted so the #407 sheet does not block flows (#421)"
+      },
+      {
+        "sha": "60043bdc035727752584b2ddd084b42e83090965",
+        "branch": "test/421-3omega-gui-fixture",
+        "timestamp": "2026-12-11T17:00:30+08:00",
+        "message": "Write the fixture's #407 completion marker after all sidecars exist (#421)"
       }
     ],
     "pr": {
