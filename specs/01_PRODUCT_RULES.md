@@ -40,6 +40,8 @@ The Rules Book consists of four required sections (`Import Filters`, `Filename T
 
 - Each workflow in `Workflow` declares the inputs it consumes and their single source (`fileContent`, `instrumentLabel`, `filenameToken`, or `filenameWord`), plus shared `device` (`N deg` or `wafer`).
 - Quantities recorded in the file content are read from the file; filenames fill only declared gaps using `Workflow` declarations and `UnitBook`, storing exact unrounded values.
+- Legacy `measuring_condition.json` is deleted only after one-time Library sidecar condition conversion (`SidecarConditionConversion`) completes without errors; if conversion is skipped (`workflowDeclaredInputs` empty) or incomplete, `measuring_condition.json` is preserved.
+- During one-time sidecar conversion, a manual override (`userOverrides.conditions[key]`) whose value equals the legacy `ruleSnapshot` value is cleared when the workflow declares that quantity and produces a new value; overrides for quantities not declared/produced by the workflow, or differing manual overrides, are preserved.
 
 ## Safety contract
 - No silent fallback when sample route is unresolved or conflicting. A *conflict* means two different batches at the same level (the file name, or one folder); different values at different levels are not a conflict: they are decided by the value priority above and shown as a warning.

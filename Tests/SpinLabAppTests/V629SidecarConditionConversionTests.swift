@@ -125,15 +125,17 @@ struct V629SidecarConditionConversionTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: backupsDir.path).count == 1)
     }
 
-    @Test("manual overrides are preserved while ruleSnapshot conditions update to workflow-declared values")
-    func preservesOverridesAndUpdatesRuleSnapshot() throws {
+    @Test("stale overrides matching old snapshot are cleared when workflow declares new value; differing or undeclared overrides are preserved")
+    func clearsStaleOverridesAndPreservesDifferingOrUndeclared() throws {
         let root = try makeTempLibrary()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let rel = "batches/PN/PN104/samples/PN104||STO|110/measurements/3w/20260813_PN104_110_90deg_3w_T_90.004 K.lvm.spinlab.json"
-        let url = try writeSidecar(
+        // PN104 3w: temperature override == old snapshot ("90K") and 3w declares temperature ("90.004 K") -> cleared;
+        // device override ("custom-dev") != old snapshot ("60deg") -> preserved.
+        let pn104Rel = "batches/PN/PN104/samples/PN104||STO|110/measurements/3w/20260813_PN104_110_90deg_3w_T_90.004 K.lvm.spinlab.json"
+        let pn104URL = try writeSidecar(
             at: root,
-            relativePath: rel,
+            relativePath: pn104Rel,
             workflow: "3w",
             conditions: [
                 "temperature": SourcedValue(value: "90K", source: "rule:condition.temperature#0"),
@@ -145,15 +147,55 @@ struct V629SidecarConditionConversionTests {
             ]
         )
 
+        // SL122 empty workflow: device="wafer" and field="3T" match old snapshot, but workflow="" declares neither -> preserved.
+        let sl122Rel = "batches/SL/SL122/samples/SL122||STO|111/measurements/SL122_111_wafer_3T.lvm.spinlab.json"
+        let sl122URL = try writeSidecar(
+            at: root,
+            relativePath: sl122Rel,
+            workflow: "",
+            conditions: [
+                "device": SourcedValue(value: "wafer", source: "rule:condition.device#1"),
+                "field": SourcedValue(value: "3T", source: "rule:condition.field#0")
+            ],
+            overrides: [
+                "device": ManualValueOverride(value: "wafer", reason: "manual", at: Date(timeIntervalSince1970: 1_700_000_000)),
+                "field": ManualValueOverride(value: "3T", reason: "manual", at: Date(timeIntervalSince1970: 1_700_000_000))
+            ]
+        )
+
+        // SL135 3w with short-token temperature "100K" (no T_ value recognized by 3w) -> override preserved.
+        let sl135Rel = "batches/SL/SL135/samples/SL135||STO|111/measurements/3w/SL135_111_0deg_3w_100K.lvm.spinlab.json"
+        let sl135URL = try writeSidecar(
+            at: root,
+            relativePath: sl135Rel,
+            workflow: "3w",
+            conditions: [
+                "temperature": SourcedValue(value: "100K", source: "rule:condition.temperature#0")
+            ],
+            overrides: [
+                "temperature": ManualValueOverride(value: "100K", reason: "manual", at: Date(timeIntervalSince1970: 1_700_000_000))
+            ]
+        )
+
         let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
         try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let after = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: url))
-        #expect(after.ruleSnapshot.fields.conditions["temperature"]?.value == "90.004 K")
-        #expect(after.userOverrides.conditions["temperature"]?.value == "90K")
-        #expect(after.effectiveConditions["device"] == "custom-dev")
+
+        let pn104After = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: pn104URL))
+        #expect(pn104After.ruleSnapshot.fields.conditions["temperature"]?.value == "90.004 K")
+        #expect(pn104After.userOverrides.conditions["temperature"] == nil)
+        #expect(pn104After.effectiveConditions["temperature"] == "90.004 K")
+        #expect(pn104After.userOverrides.conditions["device"]?.value == "custom-dev")
+        #expect(pn104After.effectiveConditions["device"] == "custom-dev")
+
+        let sl122After = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: sl122URL))
+        #expect(sl122After.userOverrides.conditions["device"]?.value == "wafer")
+        #expect(sl122After.userOverrides.conditions["field"]?.value == "3T")
+
+        let sl135After = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: sl135URL))
+        #expect(sl135After.userOverrides.conditions["temperature"]?.value == "100K")
     }
 
     @Test("corrupt sidecar is skipped without blocking valid sidecars or completion marker")
@@ -211,5 +253,50 @@ struct V629SidecarConditionConversionTests {
         try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet, now: Date(timeIntervalSince1970: 1_765_500_000)).runIfNeeded()
         let backupsDir = root.appending(path: SidecarConditionConversion.backupsRelativePath)
         #expect(try FileManager.default.contentsOfDirectory(atPath: backupsDir.path).count == 1)
+    }
+
+    @Test("measuring_condition.json is preserved when skipped or incomplete, and backed up + removed only on complete conversion")
+    func measuringConditionLifecycleDependsOnConversionCompletion() throws {
+        let root = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let configDir = root.appending(path: "config", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: configDir, withIntermediateDirectories: true)
+        let legacyURL = configDir.appending(path: "measuring_condition.json")
+        let legacyBytes = Data("{\"version\":7}".utf8)
+        try legacyBytes.write(to: legacyURL)
+
+        let validRel = "batches/PN/PN101/samples/PN101||STO|111/measurements/3w/20260719_PN101_111_0deg_3w_T_50.004 K.lvm.spinlab.json"
+        _ = try writeSidecar(
+            at: root,
+            relativePath: validRel,
+            workflow: "3w",
+            conditions: ["temperature": SourcedValue(value: "50K", source: "rule:old")]
+        )
+
+        // 1. Empty workflowDeclaredInputs -> skipped, measuring_condition.json preserved
+        var emptyRuleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        emptyRuleSet.workflowDeclaredInputs = [:]
+        try SidecarConditionConversion(rootURL: root, ruleSet: emptyRuleSet, rulesConfigDirectoryURL: configDir).runIfNeeded()
+        #expect(FileManager.default.fileExists(atPath: legacyURL.path))
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: SidecarConditionConversion.completionRelativePath).path))
+
+        // 2. Corrupt sidecar -> incomplete conversion, measuring_condition.json preserved
+        let corruptURL = root.appending(path: "batches/PN/PN101/samples/PN101||STO|111/measurements/3w/corrupt.lvm.spinlab.json")
+        try Data("{ invalid".utf8).write(to: corruptURL)
+        let fullRuleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        try SidecarConditionConversion(rootURL: root, ruleSet: fullRuleSet, rulesConfigDirectoryURL: configDir).runIfNeeded()
+        #expect(FileManager.default.fileExists(atPath: legacyURL.path))
+
+        // 3. Remove corrupt sidecar and completion marker, re-run -> complete conversion backs up & removes measuring_condition.json
+        try FileManager.default.removeItem(at: corruptURL)
+        try FileManager.default.removeItem(at: root.appending(path: SidecarConditionConversion.completionRelativePath))
+        try SidecarConditionConversion(rootURL: root, ruleSet: fullRuleSet, rulesConfigDirectoryURL: configDir).runIfNeeded()
+        #expect(!FileManager.default.fileExists(atPath: legacyURL.path))
+
+        let backupsDir = root.appending(path: SidecarConditionConversion.backupsRelativePath)
+        let backupFolders = try FileManager.default.contentsOfDirectory(atPath: backupsDir.path)
+        let folder = try #require(backupFolders.first(where: { $0.hasPrefix("condition-conversion-") }))
+        #expect(try Data(contentsOf: backupsDir.appending(path: "\(folder)/measuring_condition.json")) == legacyBytes)
     }
 }

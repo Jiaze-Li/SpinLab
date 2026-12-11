@@ -26,8 +26,7 @@ extension RulesBootstrapper {
                 let stateObj = try JSONSerialization.jsonObject(with: stateData)
                 if let state = stateObj as? [String: Any],
                    let version = state["rules_schema_version"] as? Int,
-                   version >= 7,
-                   !fm.fileExists(atPath: legacyMeasuringConditionURL.path) {
+                   version >= 7 {
                     AppLogger.shared.info(.import, "RulesBootstrapper migration skipped: already migrated", metadata: [
                         "rules_schema_version": String(version)
                     ])
@@ -89,7 +88,7 @@ extension RulesBootstrapper {
         let sampleVersion = (sourceSampleJSON["version"] as? Int) ?? 0
         let workflowVersion = (sourceWorkflowJSON?["version"] as? Int) ?? (sourceWorkflowJSON != nil ? 0 : Int.max)
         let hasLegacyMeasuringCondition = fm.fileExists(atPath: legacyMeasuringConditionURL.path)
-        if !hasLegacyMeasuringCondition, sampleVersion >= 5, workflowVersion >= 3 {
+        if sampleVersion >= 5, workflowVersion >= 3 {
             var sourceHash: [String: String] = [
                 "sample_identification.json": sha256Hex(sourceSampleData)
             ]
@@ -210,9 +209,8 @@ extension RulesBootstrapper {
             if let wfd = migratedWorkflowData {
                 try wfd.write(to: workflowURL, options: .atomic)
             }
-            if hasLegacyMeasuringCondition {
-                try fm.removeItem(at: legacyMeasuringConditionURL)
-            }
+            // Legacy measuring_condition.json is intentionally preserved here; SidecarConditionConversion
+            // removes it only after all Library sidecars have been converted without errors.
         } catch {
             AppLogger.shared.error(.import, "RulesBootstrapper migration failed: atomic replace failed", metadata: [
                 "reason": error.localizedDescription

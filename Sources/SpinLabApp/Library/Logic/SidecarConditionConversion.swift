@@ -15,42 +15,55 @@ struct SidecarConditionConversion {
 
     let rootURL: URL
     var ruleSet: FilenameRuleSet
+    var rulesConfigDirectoryURL: URL?
     var writer: AtomicFileWritingCapability = AtomicFileWriter()
     var now = Date()
 
     init(
         rootURL: URL,
         ruleSet: FilenameRuleSet = RuleLoader.shared.load().ruleSet,
+        rulesConfigDirectoryURL: URL? = RuleLoader.currentBookPaths?.configDirectoryURL,
         writer: AtomicFileWritingCapability = AtomicFileWriter(),
         now: Date = Date()
     ) {
         self.rootURL = rootURL
         self.ruleSet = ruleSet
+        self.rulesConfigDirectoryURL = rulesConfigDirectoryURL
         self.writer = writer
         self.now = now
     }
 
     /// Converts all V1 sidecars once; backs up each modified file under `_spinlab/backups/` first.
     func runIfNeeded() throws {
-        guard !ruleSet.workflowDeclaredInputs.isEmpty else { return }
+        guard !ruleSet.workflowDeclaredInputs.isEmpty else {
+            AppLogger.shared.warning(.library, "Sidecar condition conversion skipped: workflowDeclaredInputs is empty; preserving measuring_condition.json", metadata: [
+                "rootPath": rootURL.path
+            ])
+            return
+        }
 
         let fileManager = FileManager.default
         let resolver = LibraryPathResolver(libraryRootURL: rootURL)
         let completionURL = try resolver.absoluteURL(for: Self.completionRelativePath)
         guard !fileManager.fileExists(atPath: completionURL.path) else { return }
 
-        let sidecars = try enumerateSidecarURLs()
-        guard !sidecars.isEmpty else { return }
-
-        let doneURL = try resolver.absoluteURL(for: Self.convertedPathsRelativePath)
-        try fileManager.createDirectory(at: doneURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        var donePaths: Set<String> = fileManager.fileExists(atPath: doneURL.path)
-            ? try JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: doneURL))
-            : []
-
-        let existingBackupFolder = try? fileManager.contentsOfDirectory(atPath: resolver.absoluteURL(for: Self.backupsRelativePath).path)
-            .sorted()
-            .first(where: { $0.hasPrefix("condition-conversion-") })
+        let backupsRootURL = try resolver.absoluteURL(for: Self.backupsRelativePath)
+        let existingBackupFolder: String?
+        if fileManager.fileExists(atPath: backupsRootURL.path) {
+            do {
+                existingBackupFolder = try fileManager.contentsOfDirectory(atPath: backupsRootURL.path)
+                    .sorted()
+                    .first(where: { $0.hasPrefix("condition-conversion-") })
+            } catch {
+                AppLogger.shared.error(.library, "Sidecar condition conversion failed to inspect backups directory", metadata: [
+                    "path": Self.backupsRelativePath,
+                    "reason": error.localizedDescription
+                ])
+                throw error
+            }
+        } else {
+            existingBackupFolder = nil
+        }
         let backupFolder: String
         if let existingBackupFolder {
             backupFolder = "\(Self.backupsRelativePath)/\(existingBackupFolder)"
@@ -60,6 +73,35 @@ struct SidecarConditionConversion {
             formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"
             backupFolder = "\(Self.backupsRelativePath)/condition-conversion-\(formatter.string(from: now))"
         }
+
+        let sidecars = try enumerateSidecarURLs()
+        if sidecars.isEmpty {
+            var ioFailures: [String] = []
+            removeLegacyMeasuringConditionIfComplete(
+                fileManager: fileManager,
+                resolver: resolver,
+                backupFolder: backupFolder,
+                ioFailures: &ioFailures
+            )
+            var completion: [String: Any] = [
+                "convertedAt": ISO8601DateFormatter().string(from: now),
+                "convertedSidecars": "0",
+                "unchangedSidecars": "0"
+            ]
+            if !ioFailures.isEmpty {
+                completion["failedSidecars"] = ioFailures
+                completion["preservedLegacyMeasuringCondition"] = "cleanup_failed"
+            }
+            let completionData = try JSONSerialization.data(withJSONObject: completion, options: [.prettyPrinted, .sortedKeys])
+            try writer.write(completionData, to: completionURL)
+            return
+        }
+
+        let doneURL = try resolver.absoluteURL(for: Self.convertedPathsRelativePath)
+        try fileManager.createDirectory(at: doneURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var donePaths: Set<String> = fileManager.fileExists(atPath: doneURL.path)
+            ? try JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: doneURL))
+            : []
 
         let recognizer = WorkflowInputRecognizer()
         let decoder = Self.makeDecoder()
@@ -112,7 +154,8 @@ struct SidecarConditionConversion {
                 }
                 let updatedData = try rewriteSidecarJSON(
                     originalData: originalData,
-                    newSnapshotConditions: outcome.newSnapshotConditions
+                    newSnapshotConditions: outcome.newSnapshotConditions,
+                    clearedOverrideKeys: outcome.clearedOverrideKeys
                 )
                 let backupURL = try resolver.absoluteURL(for: "\(backupFolder)/\(relPath)")
                 if !fileManager.fileExists(atPath: backupURL.path) {
@@ -131,7 +174,35 @@ struct SidecarConditionConversion {
             }
         }
 
-        try? writer.write(JSONEncoder().encode(donePaths.sorted()), to: doneURL)
+        do {
+            try writer.write(JSONEncoder().encode(donePaths.sorted()), to: doneURL)
+        } catch {
+            AppLogger.shared.error(.library, "Sidecar condition conversion failed to persist progress", metadata: [
+                "path": Self.convertedPathsRelativePath,
+                "reason": error.localizedDescription
+            ])
+            ioFailures.append("\(Self.convertedPathsRelativePath): \(error.localizedDescription)")
+        }
+
+        let conversionComplete = ioFailures.isEmpty && skippedCorruptPaths.isEmpty
+        var preservedReason: String?
+        if conversionComplete {
+            removeLegacyMeasuringConditionIfComplete(
+                fileManager: fileManager,
+                resolver: resolver,
+                backupFolder: backupFolder,
+                ioFailures: &ioFailures
+            )
+            if !ioFailures.isEmpty {
+                preservedReason = "cleanup_failed"
+            }
+        } else {
+            preservedReason = "conversion_incomplete"
+            AppLogger.shared.warning(.library, "Preserving measuring_condition.json because sidecar condition conversion was incomplete", metadata: [
+                "skippedCorruptCount": String(skippedCorruptPaths.count),
+                "ioFailureCount": String(ioFailures.count)
+            ])
+        }
 
         var completion: [String: Any] = [
             "convertedAt": ISO8601DateFormatter().string(from: now),
@@ -144,14 +215,47 @@ struct SidecarConditionConversion {
         if !ioFailures.isEmpty {
             completion["failedSidecars"] = ioFailures
         }
+        if let preservedReason {
+            completion["preservedLegacyMeasuringCondition"] = preservedReason
+        }
         let completionData = try JSONSerialization.data(withJSONObject: completion, options: [.prettyPrinted, .sortedKeys])
         try writer.write(completionData, to: completionURL)
+    }
+
+    private func removeLegacyMeasuringConditionIfComplete(
+        fileManager: FileManager,
+        resolver: LibraryPathResolver,
+        backupFolder: String,
+        ioFailures: inout [String]
+    ) {
+        guard let configDir = rulesConfigDirectoryURL else { return }
+        let legacyURL = configDir.appendingPathComponent("measuring_condition.json")
+        guard fileManager.fileExists(atPath: legacyURL.path) else { return }
+
+        do {
+            let legacyData = try Data(contentsOf: legacyURL)
+            let backupURL = try resolver.absoluteURL(for: "\(backupFolder)/measuring_condition.json")
+            if !fileManager.fileExists(atPath: backupURL.path) {
+                try writer.write(legacyData, to: backupURL)
+            }
+            try fileManager.removeItem(at: legacyURL)
+            AppLogger.shared.info(.library, "Removed legacy measuring_condition.json after sidecar condition conversion completed", metadata: [
+                "path": legacyURL.path
+            ])
+        } catch {
+            AppLogger.shared.error(.library, "Failed to back up or remove legacy measuring_condition.json", metadata: [
+                "path": legacyURL.path,
+                "reason": error.localizedDescription
+            ])
+            ioFailures.append("measuring_condition.json: \(error.localizedDescription)")
+        }
     }
 
     // MARK: - Evaluation & JSON Patch
 
     private struct EvaluationOutcome {
         let newSnapshotConditions: [String: SourcedValue]
+        let clearedOverrideKeys: Set<String>
         let didChange: Bool
         let ambiguities: [String]
     }
@@ -194,28 +298,36 @@ struct SidecarConditionConversion {
         }
 
         let oldSnapshotConditions = sidecar.ruleSnapshot.fields.conditions
+        var clearedOverrideKeys: Set<String> = []
         var ambiguities: [String] = []
 
         for (key, override) in sidecar.userOverrides.conditions {
-            if let newSnap = newSnapshotConditions[key], newSnap.value != override.value {
-                ambiguities.append("Manual override '\(key)=\(override.value)' differs from new workflow input '\(newSnap.value)'; preserved.")
+            if let newSnap = newSnapshotConditions[key] {
+                if oldSnapshotConditions[key]?.value == override.value {
+                    clearedOverrideKeys.insert(key)
+                } else if newSnap.value != override.value {
+                    ambiguities.append("Manual override '\(key)=\(override.value)' differs from new workflow input '\(newSnap.value)'; preserved.")
+                }
             }
         }
 
-        let didChange = newSnapshotConditions != oldSnapshotConditions
+        let didChange = newSnapshotConditions != oldSnapshotConditions || !clearedOverrideKeys.isEmpty
 
         return EvaluationOutcome(
             newSnapshotConditions: newSnapshotConditions,
+            clearedOverrideKeys: clearedOverrideKeys,
             didChange: didChange,
             ambiguities: ambiguities
         )
     }
 
-    /// Patches only `ruleSnapshot.fields.conditions` in the raw JSON dictionary so any unmodeled
-    /// sidecar fields and manual overrides are preserved verbatim.
+    /// Patches `ruleSnapshot.fields.conditions` (and removes any cleared stale entries from
+    /// `userOverrides.conditions`) in the raw JSON dictionary so unmodeled sidecar fields and
+    /// remaining manual overrides are preserved verbatim.
     private func rewriteSidecarJSON(
         originalData: Data,
-        newSnapshotConditions: [String: SourcedValue]
+        newSnapshotConditions: [String: SourcedValue],
+        clearedOverrideKeys: Set<String>
     ) throws -> Data {
         guard var root = try JSONSerialization.jsonObject(with: originalData) as? [String: Any] else {
             throw AppError.io("Sidecar root is not a JSON object.")
@@ -229,6 +341,16 @@ struct SidecarConditionConversion {
         fields["conditions"] = encodedConditions
         ruleSnapshot["fields"] = fields
         root["ruleSnapshot"] = ruleSnapshot
+
+        if !clearedOverrideKeys.isEmpty,
+           var userOverrides = root["userOverrides"] as? [String: Any],
+           var overrideConditions = userOverrides["conditions"] as? [String: Any] {
+            for key in clearedOverrideKeys {
+                overrideConditions.removeValue(forKey: key)
+            }
+            userOverrides["conditions"] = overrideConditions
+            root["userOverrides"] = userOverrides
+        }
 
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
     }
