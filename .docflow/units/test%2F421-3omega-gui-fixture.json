@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T08:53:14.209Z",
+  "updatedAt": "2026-12-11T08:53:15.255Z",
   "task": {
     "id": "test/421-3omega-gui-fixture",
     "branch": "test/421-3omega-gui-fixture",
@@ -46,7 +46,7 @@
       "title": "Add 3ω GUI validation fixture and accept plot display units (#421)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/429",
       "merged": false,
-      "updatedAt": "2026-12-11T08:39:28Z"
+      "updatedAt": "2026-12-11T08:53:00Z"
     },
     "completed": null,
     "outcome": null
