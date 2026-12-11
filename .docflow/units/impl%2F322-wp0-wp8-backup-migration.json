@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T10:34:29.844Z",
+  "updatedAt": "2026-12-11T10:34:35.632Z",
   "task": {
     "id": "impl/322-wp0-wp8-backup-migration",
     "branch": "impl/322-wp0-wp8-backup-migration",
@@ -116,7 +116,7 @@
       "title": "Implement WP0+WP8: consistent V2 backup and migration tool (#322)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/428",
       "merged": false,
-      "updatedAt": "2026-12-11T10:25:15Z"
+      "updatedAt": "2026-12-11T10:34:21Z"
     },
     "completed": null,
     "outcome": null
