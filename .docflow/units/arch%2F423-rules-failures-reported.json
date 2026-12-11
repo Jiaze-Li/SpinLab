@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:46:14.343Z",
+  "updatedAt": "2026-12-11T07:50:05.754Z",
   "task": {
     "id": "arch/423-rules-failures-reported",
     "branch": "arch/423-rules-failures-reported",
@@ -8,15 +8,26 @@
     "task": "Development branch: arch/423-rules-failures-reported",
     "started": "2026-12-11T15:45:57+08:00",
     "status": "In progress",
-    "current": "Start Rules area rule R1: Rules read failures are reported (#423)",
+    "current": "Enforce Rules area rule R1 (Rules read failures are reported)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T15:49:19+08:00",
+        "text": "Start Rules area rule R1: Rules read failures are reported (#423)"
+      }
+    ],
     "commits": [
       {
         "sha": "689967bb39b716fb22f33e0f3535831b40f6efdd",
         "branch": "arch/423-rules-failures-reported",
         "timestamp": "2026-12-11T15:45:57+08:00",
         "message": "Start Rules area rule R1: Rules read failures are reported (#423)"
+      },
+      {
+        "sha": "032f33fa2893ad2d1204d8d75eb4f6625c3c4013",
+        "branch": "arch/423-rules-failures-reported",
+        "timestamp": "2026-12-11T15:49:19+08:00",
+        "message": "Enforce Rules area rule R1 (Rules read failures are reported)"
       }
     ],
     "pr": {
