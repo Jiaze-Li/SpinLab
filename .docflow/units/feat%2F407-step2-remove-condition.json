@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T03:16:21.545Z",
+  "updatedAt": "2026-12-11T03:35:10.815Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
     "title": "feat/407-step2-remove-condition",
     "task": "Development branch: feat/407-step2-remove-condition",
     "started": "2026-12-11T00:36:30+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep RulesBootstrapper within file size baseline with inline nonce",
     "next": "",
     "history": [
@@ -122,13 +122,15 @@
     ],
     "pr": {
       "number": 414,
-      "state": "open",
+      "state": "closed",
       "title": "Remove Condition rules, add one-time sidecar conversion, and drop IV legend fallback (#407 step 2)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/414",
-      "merged": false,
-      "updatedAt": "2026-12-11T03:16:09Z"
+      "merged": true,
+      "mergedAt": "2026-12-11T03:34:58Z",
+      "closedAt": "2026-12-11T03:34:58Z",
+      "updatedAt": "2026-12-11T03:34:58Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-11T03:34:58Z",
+    "outcome": "Merged"
   }
 }
