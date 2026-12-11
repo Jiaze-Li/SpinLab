@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:23:45.081Z",
+  "updatedAt": "2026-12-11T07:30:43.038Z",
   "task": {
     "id": "feat/412-plot-display-units",
     "branch": "feat/412-plot-display-units",
     "title": "feat/412-plot-display-units",
     "task": "Development branch: feat/412-plot-display-units",
     "started": "2026-12-11T14:28:42+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Restore last accepted axis unit after a refused unit; pin label/value agreement",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 420,
-      "state": "open",
+      "state": "closed",
       "title": "Plot axes take display units from the unit book (no × 10ⁿ factors)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/420",
-      "merged": false,
-      "updatedAt": "2026-12-11T07:23:34Z"
+      "merged": true,
+      "mergedAt": "2026-12-11T07:30:31Z",
+      "closedAt": "2026-12-11T07:30:31Z",
+      "updatedAt": "2026-12-11T07:30:31Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-11T07:30:31Z",
+    "outcome": "Merged"
   }
 }
