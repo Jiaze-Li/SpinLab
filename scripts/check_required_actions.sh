@@ -3,9 +3,6 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
-pointer_file="/Users/jack/Library/Application Support/SpinLab/config/.repo_pointer.json"
-expected_repo_root="/Users/jack/Downloads/scripts/Codex SpinLab/SpinLab"
-expected_repository_config_dir="/Users/jack/Downloads/scripts/Codex SpinLab/SpinLab/Sources/SpinLabApp/config"
 
 cd "$repo_root"
 app_path="${SPINLAB_APP_BUNDLE_PATH:-/Applications/SpinLab.app}"
@@ -58,13 +55,6 @@ fi
 
 if [[ "$recommends_publish" == true && "$requires_publish" == false ]]; then
   echo "Recommended: ./scripts/publish_web_library.sh"
-fi
-
-if [[ -f "$pointer_file" ]]; then
-  if ! grep -Fq "\"repo_root\": \"$expected_repo_root\"" "$pointer_file" || \
-     ! grep -Fq "\"repository_config_dir\": \"$expected_repository_config_dir\"" "$pointer_file"; then
-    echo "Restart SpinLab.app"
-  fi
 fi
 
 if [[ ! -d "$app_path" && "$requires_build" == false ]]; then
