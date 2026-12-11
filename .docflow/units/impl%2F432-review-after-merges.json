@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T13:05:09.953Z",
+  "updatedAt": "2026-12-11T13:40:48.898Z",
   "task": {
     "id": "impl/432-review-after-merges",
     "branch": "impl/432-review-after-merges",
@@ -8,12 +8,16 @@
     "task": "Development branch: impl/432-review-after-merges",
     "started": "2026-12-11T20:37:39+08:00",
     "status": "In progress",
-    "current": "Remind on review-after-merges issues and fail Docs Guard when overdue (#432)",
+    "current": "Fix review-due pagination, overdue fallback, and label-first idempotency",
     "next": "",
     "history": [
       {
         "at": "2026-12-11T21:04:25+08:00",
         "text": "Start: remind on marked issues after N merged PRs (#432)"
+      },
+      {
+        "at": "2026-12-11T21:40:11+08:00",
+        "text": "Remind on review-after-merges issues and fail Docs Guard when overdue (#432)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "impl/432-review-after-merges",
         "timestamp": "2026-12-11T21:04:25+08:00",
         "message": "Remind on review-after-merges issues and fail Docs Guard when overdue (#432)"
+      },
+      {
+        "sha": "7bcc23ddb5037142d69e7c9cdff29cc01fbb89ba",
+        "branch": "impl/432-review-after-merges",
+        "timestamp": "2026-12-11T21:40:11+08:00",
+        "message": "Fix review-due pagination, overdue fallback, and label-first idempotency"
       }
     ],
     "pr": {
