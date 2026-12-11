@@ -16,6 +16,7 @@ struct SpinLabApp: App {
         if launchArguments.contains("--migrate-d1-notes") {
             exit(LibraryNoteMigrationRunner.run(arguments: launchArguments))
         }
+        if let migrationExit = LibraryMigrationRunner.runIfRequested(arguments: launchArguments) { exit(migrationExit) }
         if case let .failure(refusal) = IsolatedLaunch.bootstrap(
             arguments: launchArguments,
             environment: ProcessInfo.processInfo.environment

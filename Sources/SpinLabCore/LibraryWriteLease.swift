@@ -107,6 +107,17 @@ package final class LibraryWriteLease: @unchecked Sendable {
         return currentState
     }
 
+    /// Keeps the Library this lease was just acquired for, but read-only for a reason that is not another
+    /// process (a Library marked as an unfinished copy or as migrated away). Gives up the OS lock too, so the
+    /// marker, not the lock, decides; there is no way back to writable except acquiring again.
+    @discardableResult
+    package func restrictToReadOnly(reason: String) -> State {
+        lock.lock(); defer { lock.unlock() }
+        releaseLocked()
+        currentState = .readOnly(reason: reason)
+        return currentState
+    }
+
     package func release() {
         lock.lock(); defer { lock.unlock() }
         releaseLocked()
