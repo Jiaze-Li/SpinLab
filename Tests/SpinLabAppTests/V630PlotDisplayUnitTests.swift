@@ -93,19 +93,19 @@ struct V630PlotDisplayUnitTests {
     func invalidUnitsRefusedAndPreviousKept() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         #expect(store.updateDisplayUnit("S^2/cm^2", for: .scalingLawX) == nil)
-        #expect(store.displayUnit(for: .scalingLawX) == "S^2/cm^2")
+        #expect(store.displayUnitSettings.unit(for: .scalingLawX) == "S^2/cm^2")
 
         // Wrong dimension: Tesla is magnetic flux density, not σxx²
         let dimError = store.updateDisplayUnit("T", for: .scalingLawX)
         #expect(dimError != nil)
         #expect(dimError?.contains("Dimension mismatch") == true)
-        #expect(store.displayUnit(for: .scalingLawX) == "S^2/cm^2")
+        #expect(store.displayUnitSettings.unit(for: .scalingLawX) == "S^2/cm^2")
 
         // Unreadable unit text
         let parseError = store.updateDisplayUnit("not-a-unit", for: .scalingLawX)
         #expect(parseError != nil)
         #expect(parseError?.contains("cannot read") == true)
-        #expect(store.displayUnit(for: .scalingLawX) == "S^2/cm^2")
+        #expect(store.displayUnitSettings.unit(for: .scalingLawX) == "S^2/cm^2")
     }
 
     @MainActor
@@ -116,14 +116,14 @@ struct V630PlotDisplayUnitTests {
         #expect(store.updateDisplayUnit("S/cm", for: .sigmaXX) == nil)
 
         // 1. Store snapshot round-trip
-        let persisted = store.persistedDisplayUnits()
+        let persisted = store.displayUnitSettings.persisted() ?? [:]
         #expect(persisted["scalingLawX"] == "S^2/cm^2")
         #expect(persisted["sigmaXX"] == "S/cm")
 
         let reloaded = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        reloaded.restoreDisplayUnits(persisted)
-        #expect(reloaded.displayUnit(for: .scalingLawX) == "S^2/cm^2")
-        #expect(reloaded.displayUnit(for: .sigmaXX) == "S/cm")
+        reloaded.displayUnitSettings.restore(persisted)
+        #expect(reloaded.displayUnitSettings.unit(for: .scalingLawX) == "S^2/cm^2")
+        #expect(reloaded.displayUnitSettings.unit(for: .sigmaXX) == "S/cm")
 
         // 2. Pack config JSON round-trip
         let packConfig = ThreeOmegaPackConfig(

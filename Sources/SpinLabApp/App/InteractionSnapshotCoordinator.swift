@@ -73,6 +73,7 @@ final class InteractionSnapshotCoordinator {
             inboxStore.restoreInteraction(
                 selectedPendingImportID: snapshot.selectedPendingImportID
             )
+            workbenchStore.threeOmegaWorkspace.displayUnitSettings.restore(snapshot.threeOmegaDisplayUnits)
             workbenchStore.restoreInteraction(
                 selectedArchivedRecordID: snapshot.selectedArchivedRecordID,
                 workbenchResultDraft: snapshot.workbenchResultDraft,
@@ -82,7 +83,6 @@ final class InteractionSnapshotCoordinator {
                 threeOmegaV3Method: snapshot.threeOmegaV3Method,
                 threeOmegaTitleTemplate: snapshot.threeOmegaTitleTemplate,
                 threeOmegaMinGapFraction: snapshot.threeOmegaMinGapFraction,
-                threeOmegaDisplayUnits: snapshot.threeOmegaDisplayUnits,
                 threeOmegaRTSidecarPath: snapshot.threeOmegaRTSidecarPath,
                 threeOmegaFitRanges: snapshot.threeOmegaFitRanges,
                 threeOmegaPlotLegendPoints: snapshot.threeOmegaPlotLegendPoints,

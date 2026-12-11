@@ -19,7 +19,7 @@ extension ThreeOmegaWorkspaceStore {
         let capturedMinGap = minGapFraction
         let capturedTemplate = titleTemplate
         let capturedTokens = _titleTokens
-        let capturedDisplayUnits = displayUnits
+        let capturedDisplayUnits = displayUnitSettings.units
 
         _temperatureDependenceRevision &+= 1
         let revision = _temperatureDependenceRevision

@@ -137,7 +137,7 @@ extension ThreeOmegaWorkspaceStore {
             minGapFraction: minGapFraction,
             titleTemplate: titleTemplate,
             titleTokens: _titleTokens,
-            displayUnits: displayUnits
+            displayUnits: displayUnitSettings.units
         )
     }
 

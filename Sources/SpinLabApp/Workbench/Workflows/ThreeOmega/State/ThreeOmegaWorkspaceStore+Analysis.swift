@@ -64,7 +64,7 @@ extension ThreeOmegaWorkspaceStore {
             minGapFraction: minGapFraction,
             titleTemplate: titleTemplate,
             titleTokens: _titleTokens,
-            displayUnits: displayUnits
+            displayUnits: displayUnitSettings.units
         )
         let capturedTabSnaps: [ThreeOmegaWorkbenchTab: WorkbenchTabDisplayStateSnapshot] =
             Dictionary(uniqueKeysWithValues: ThreeOmegaWorkbenchTab.allCases.map { ($0, tabs.displayStateSnapshot(for: $0)) })

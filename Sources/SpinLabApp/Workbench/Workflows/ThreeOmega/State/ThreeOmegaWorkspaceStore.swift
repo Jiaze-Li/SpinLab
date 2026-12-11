@@ -274,7 +274,7 @@ final class ThreeOmegaWorkspaceStore {
 
     var titleTemplate: String = "#tab #method #device #sample #氧压 #能量"
     var minGapFraction: Double = 0.15            // Gap: net gap × max peak-to-peak; 0 = not stacked
-    var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
+    var displayUnitSettings = ThreeOmegaDisplayUnitSettings()
 
     /// Cached per-sample numericDisplay from library index, populated by WorkbenchFeatureStore after search.
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
@@ -303,68 +303,6 @@ final class ThreeOmegaWorkspaceStore {
             .compactMap(Self.owningSampleKey))
         let contributing = cachedSampleKeys.filter(owners.contains)
         return contributing.isEmpty ? cachedSampleKeys : contributing
-    }
-
-    // MARK: - Display units
-
-    private static let displayUnitQuantityByKey: [String: WorkbenchPhysicalQuantity] = [
-        "sigmaXX": .sigmaXX,
-        "scalingLawX": .scalingLawX,
-        "scalingLawY": .scalingLawY,
-        "temperatureDependenceERatio": .temperatureDependenceERatio,
-    ]
-    private static let displayUnitKeyByQuantity: [WorkbenchPhysicalQuantity: String] = Dictionary(
-        uniqueKeysWithValues: displayUnitQuantityByKey.map { ($1, $0) }
-    )
-
-    func displayUnit(for quantity: WorkbenchPhysicalQuantity) -> String {
-        displayUnits[quantity] ?? WorkbenchPlotDisplayVocabulary.defaultDisplayUnit(for: quantity) ?? ""
-    }
-
-    func persistedDisplayUnits() -> [String: String] {
-        Dictionary(uniqueKeysWithValues: displayUnits.compactMap { quantity, unit in
-            Self.displayUnitKeyByQuantity[quantity].map { ($0, unit) }
-        })
-    }
-
-    func restoreDisplayUnits(_ raw: [String: String]) {
-        var restored: [WorkbenchPhysicalQuantity: String] = [:]
-        for (key, unit) in raw {
-            guard let quantity = Self.displayUnitQuantityByKey[key],
-                  let spec = WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity),
-                  case .success(let valid) = spec.validate(unit),
-                  valid != spec.defaultDisplayUnit else { continue }
-            restored[quantity] = valid
-        }
-        displayUnits = restored
-    }
-
-    /// Validates `candidate` via `UnitBook` for `quantity`.
-    /// Returns `nil` when accepted (re-rendering the affected tab), or a user-facing reason when refused.
-    func updateDisplayUnit(_ candidate: String, for quantity: WorkbenchPhysicalQuantity) -> String? {
-        guard let spec = WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity) else { return nil }
-        switch spec.validate(candidate) {
-        case .failure(let error):
-            return error.message
-        case .success(let valid):
-            let current = displayUnit(for: quantity)
-            guard valid != current else { return nil }
-            if valid == spec.defaultDisplayUnit {
-                displayUnits.removeValue(forKey: quantity)
-            } else {
-                displayUnits[quantity] = valid
-            }
-            switch quantity {
-            case .scalingLawX, .scalingLawY:
-                _rerender(tab: .scaling)
-            case .sigmaXX, .temperatureDependenceERatio:
-                rerenderTemperatureDependenceForDualAxisControlChange()
-            default:
-                break
-            }
-            _refreshManifestPayloads()
-            return nil
-        }
     }
 
     // cachedManifestPayloads now managed by tabs (TabRenderManager)

@@ -39,8 +39,7 @@ import SpinLabDomain
         snapshot.threeOmegaV3Method = threeOmegaWorkspace.v3Method.rawValue
         snapshot.threeOmegaTitleTemplate = threeOmegaWorkspace.titleTemplate
         snapshot.threeOmegaMinGapFraction = threeOmegaWorkspace.minGapFraction
-        let persistedDisplayUnits = threeOmegaWorkspace.persistedDisplayUnits()
-        snapshot.threeOmegaDisplayUnits = persistedDisplayUnits.isEmpty ? nil : persistedDisplayUnits
+        snapshot.threeOmegaDisplayUnits = threeOmegaWorkspace.displayUnitSettings.persisted()
         snapshot.threeOmegaRTSidecarPath = threeOmegaWorkspace.selectedRTHit?.sidecarPath
             ?? threeOmegaWorkspace.pendingRTSidecarPath
         snapshot.threeOmegaFitRanges = threeOmegaWorkspace.fitRanges
