@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:51:47.559Z",
+  "updatedAt": "2026-12-11T08:03:36.240Z",
   "task": {
     "id": "fix/426-dock-reopen-window",
     "branch": "fix/426-dock-reopen-window",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/426-dock-reopen-window",
     "started": "2026-12-11T15:51:22+08:00",
     "status": "In progress",
-    "current": "Start fix: Dock icon reopens SpinLab main window (#426)",
+    "current": "Reopen the main window when the Dock icon is clicked after it was closed (#426)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T16:01:54+08:00",
+        "text": "Start fix: Dock icon reopens SpinLab main window (#426)"
+      }
+    ],
     "commits": [
       {
         "sha": "8c4697dee7471431142c3e12742e47316e95bc51",
         "branch": "fix/426-dock-reopen-window",
         "timestamp": "2026-12-11T15:51:22+08:00",
         "message": "Start fix: Dock icon reopens SpinLab main window (#426)"
+      },
+      {
+        "sha": "4e95bfb82cbf940a386177ff6453c556861bfaaf",
+        "branch": "fix/426-dock-reopen-window",
+        "timestamp": "2026-12-11T16:01:54+08:00",
+        "message": "Reopen the main window when the Dock icon is clicked after it was closed (#426)"
       }
     ],
     "pr": {
