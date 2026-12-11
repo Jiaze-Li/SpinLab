@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T05:40:44.007Z",
+  "updatedAt": "2026-12-11T05:46:49.064Z",
   "task": {
     "id": "fix/rules-book-single-source",
     "branch": "fix/rules-book-single-source",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/rules-book-single-source",
     "started": "2026-12-11T13:00:03+08:00",
     "status": "In progress",
-    "current": "Document and test blocked conversion plan surfacing in ConditionConversionGateState",
+    "current": "Report sidecar preview read/decode failures instead of using try?",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-11T13:35:54+08:00",
         "text": "Include XY parent folder in xyTemperaturePriorityFallback test path"
+      },
+      {
+        "at": "2026-12-11T13:42:24+08:00",
+        "text": "Document and test blocked conversion plan surfacing in ConditionConversionGateState"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "fix/rules-book-single-source",
         "timestamp": "2026-12-11T13:35:54+08:00",
         "message": "Document and test blocked conversion plan surfacing in ConditionConversionGateState"
+      },
+      {
+        "sha": "47c13cc7f212c10c6a9c992cf6258e3affad676e",
+        "branch": "fix/rules-book-single-source",
+        "timestamp": "2026-12-11T13:42:24+08:00",
+        "message": "Report sidecar preview read/decode failures instead of using try?"
       }
     ],
     "pr": {
