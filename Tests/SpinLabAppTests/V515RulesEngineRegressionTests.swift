@@ -246,7 +246,7 @@ struct V515RulesEngineRegressionTests {
     // MARK: - Helpers
 
     private func loadBundledRuleSet() throws -> FilenameRuleSet {
-        let result = RuleLoader.shared.loadFromBundleOnly()
+        let result = loadSeededRulesForTest()
         guard result.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V515RegressionTests", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.warnings.joined(separator: "; "))"

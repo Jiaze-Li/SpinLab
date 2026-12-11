@@ -166,6 +166,17 @@
           "sourceUnit": "K",
           "unit": "K",
           "valueKind": "quantity"
+        },
+        {
+          "displayName": "Temperature (short token)",
+          "id": "temperature",
+          "matchers": [
+            "K",
+            "C"
+          ],
+          "source": "filenameToken",
+          "unit": "K",
+          "valueKind": "quantity"
         }
       ],
       "matchRules": [

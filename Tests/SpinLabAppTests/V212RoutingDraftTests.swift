@@ -18,8 +18,11 @@ struct V212RoutingDraftTests {
         // SpinLabAppState.init reconfigures the global RuleLoader from its own
         // (unconfigured-in-tests) RulesBookSettings, so the bundled Rules Book
         // must be applied after construction to take effect.
-        let savedPaths = configureBundledRules()
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        let (savedPaths, seededDir) = configureBundledRules()
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seededDir)
+        }
         appState.refreshPendingDrawerMatches()
 
         let before = appState.pendingRoutePlan(for: pending)
@@ -79,8 +82,11 @@ struct V212RoutingDraftTests {
             persistence: persistence,
             libraryArchiveScan: LibraryArchiveScanService(rootURL: FileManager.default.temporaryDirectory.appendingPathComponent("spinlab-routing-draft-\(UUID().uuidString)", isDirectory: true))
         )
-        let savedPaths = configureBundledRules()
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        let (savedPaths, seededDir) = configureBundledRules()
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seededDir)
+        }
 
         var draft = appState.routingDraft(for: pending)
         draft.fileSampleKey = "PN40"
@@ -115,8 +121,11 @@ struct V212RoutingDraftTests {
             persistence: persistence,
             libraryArchiveScan: LibraryArchiveScanService(rootURL: FileManager.default.temporaryDirectory.appendingPathComponent("spinlab-routing-draft-\(UUID().uuidString)", isDirectory: true))
         )
-        let savedPaths = configureBundledRules()
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        let (savedPaths, seededDir) = configureBundledRules()
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seededDir)
+        }
         appState.refreshPendingDrawerMatches()
 
         let plan = appState.pendingRoutePlan(for: pending)
@@ -150,8 +159,11 @@ struct V212RoutingDraftTests {
             persistence: persistence,
             libraryArchiveScan: LibraryArchiveScanService(rootURL: FileManager.default.temporaryDirectory.appendingPathComponent("spinlab-routing-draft-\(UUID().uuidString)", isDirectory: true))
         )
-        let savedPaths = configureBundledRules()
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        let (savedPaths, seededDir) = configureBundledRules()
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seededDir)
+        }
 
         let baseline = appState.routingDraftBaseline(for: pending)
         #expect(baseline.fileSampleKey == "PN41")
@@ -217,13 +229,12 @@ struct V212RoutingDraftTests {
     /// constructing SpinLabAppState. Returns the previously-configured book paths so callers
     /// can restore them in a `defer`.
     @discardableResult
-    private func configureBundledRules() -> RulesConfigPaths? {
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
+    private func configureBundledRules() -> (RulesConfigPaths?, URL) {
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v212")
         let savedPaths = RuleLoader.currentBookPaths
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
         _ = RuleLoader.shared.reloadCached()
-        return savedPaths
+        return (savedPaths, seeded.directoryURL)
     }
 }
 

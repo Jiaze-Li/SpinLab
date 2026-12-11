@@ -17,8 +17,48 @@ import Foundation
 func withBundledRules<T>(
     _ body: (_ provider: InlineRuleProvider) throws -> T
 ) rethrows -> T {
-    let provider = InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly())
+    let provider = InlineRuleProvider(loadResult: loadSeededRulesForTest())
     return try body(provider)
+}
+
+func seedBundledRulesForTest(at paths: RulesConfigPaths) {
+    RulesBookSeeding.seedMissingRuleFilesIfNeeded(paths: paths)
+    RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: paths)
+}
+
+func makeSeededRulesTempDirectory(prefix: String = "SL-seeded-rules") -> (directoryURL: URL, paths: RulesConfigPaths) {
+    let directoryURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("\(prefix)-\(UUID().uuidString)", isDirectory: true)
+    let paths = RulesConfigPaths(configDirectoryURL: directoryURL)
+    seedBundledRulesForTest(at: paths)
+    return (directoryURL, paths)
+}
+
+@discardableResult
+func withSeededRulesBook<T>(
+    prefix: String = "SL-seeded-rules",
+    _ body: (_ paths: RulesConfigPaths, _ provider: InlineRuleProvider) throws -> T
+) throws -> T {
+    let savedPaths = RuleLoader.currentBookPaths
+    let savedInternalPaths = RuleLoader.currentInternalPaths
+    return try withTempRulesDirectory(prefix: prefix) { directoryURL, paths in
+        seedBundledRulesForTest(at: paths)
+        let internalPaths = AppInternalPaths(appSupportDirectoryURL: directoryURL)
+        RuleLoader.configure(bookPaths: paths, internalPaths: internalPaths)
+        let loadResult = RuleLoader.shared.reloadCached()
+        let provider = InlineRuleProvider(loadResult: loadResult)
+        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: savedInternalPaths) }
+        return try body(paths, provider)
+    }
+}
+
+func loadSeededRulesForTest(prefix: String = "SL-seeded-rules") -> RuleLoader.LoadResult {
+    try! withTempRulesDirectory(prefix: prefix) { directoryURL, paths in
+        RulesBookSeeding.seedMissingRuleFilesIfNeeded(paths: paths)
+        RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: paths)
+        let internalPaths = AppInternalPaths(appSupportDirectoryURL: directoryURL)
+        return RuleLoader().load(from: paths, internalPaths: internalPaths)
+    }
 }
 
 @discardableResult

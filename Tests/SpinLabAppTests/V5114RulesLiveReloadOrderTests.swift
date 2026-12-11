@@ -10,7 +10,7 @@ private final class MockRuleLoader: @unchecked Sendable, RuleProviding {
 
     @discardableResult func reloadCached() -> RuleLoader.LoadResult {
         calls.append(.reloadCached)
-        return RuleLoader().loadFromBundleOnly()
+        return loadSeededRulesForTest()
     }
 
     @discardableResult func bumpRuleSetVersion() -> Result<Int, Error> {

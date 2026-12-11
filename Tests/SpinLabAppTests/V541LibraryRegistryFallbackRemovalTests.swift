@@ -210,11 +210,10 @@ struct V541LibraryRegistryFallbackRemovalTests {
 
     @Test("Bundle library_import_rules.json has no dead substrateMaterialTokens field")
     func bundleRegistryHasNoDeadFields() throws {
-        let url = try #require(
-            Bundle.spinLabConfig.url(forResource: "library_import_rules", withExtension: "json"),
-            "bundled library_import_rules.json is required"
-        )
-        let data = try Data(contentsOf: url)
+        let data = try withTempRulesDirectory(prefix: "SL-v541-reg") { _, paths in
+            seedBundledRulesForTest(at: paths)
+            return try Data(contentsOf: paths.libraryImportRulesURL)
+        }
         let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let registry = try #require(json["registry"] as? [String: Any])
         #expect(!registry.isEmpty)

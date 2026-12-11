@@ -143,7 +143,7 @@ struct V574RegistryGrowthEnrichReviewPresentationTests {
         let previewRows = RegistryGrowthImportPresentation.finalRegistryPreviewRows(for: item)
         let previewFinal = try #require(previewRows.first { $0.header == "能量" }?.value)
 
-        let service = RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly()))
+        let service = RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: loadSeededRulesForTest()))
         _ = try service.apply(plan: plan, selectedBatchIds: ["LNO1"], registryURL: url)
 
         let workDir = try XLSXWorkbookKit.prepareWorkingDirectory(for: url)

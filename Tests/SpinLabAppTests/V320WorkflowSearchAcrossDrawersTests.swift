@@ -255,7 +255,7 @@ struct V320WorkflowSearchAcrossDrawersTests {
             conditions: ["temperature": "80K"]
         )
 
-        let bundleRuleProvider = InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly())
+        let bundleRuleProvider = InlineRuleProvider(loadResult: loadSeededRulesForTest())
         let normalizer = SampleKeyNormalizer(rules: FileRoutingRuleBook(ruleProvider: bundleRuleProvider))
         let useCase = SearchWorkflowMeasurementsUseCase(sampleKeyNormalizer: normalizer)
         let hits = try useCase.execute(

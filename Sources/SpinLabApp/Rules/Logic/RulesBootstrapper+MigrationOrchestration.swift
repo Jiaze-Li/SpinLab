@@ -26,7 +26,7 @@ extension RulesBootstrapper {
                 let stateObj = try JSONSerialization.jsonObject(with: stateData)
                 if let state = stateObj as? [String: Any],
                    let version = state["rules_schema_version"] as? Int,
-                   version >= 7 {
+                   version >= 8 {
                     AppLogger.shared.info(.import, "RulesBootstrapper migration skipped: already migrated", metadata: [
                         "rules_schema_version": String(version)
                     ])
@@ -88,19 +88,11 @@ extension RulesBootstrapper {
         let sampleVersion = (sourceSampleJSON["version"] as? Int) ?? 0
         let workflowVersion = (sourceWorkflowJSON?["version"] as? Int) ?? (sourceWorkflowJSON != nil ? 0 : Int.max)
         let hasLegacyMeasuringCondition = fm.fileExists(atPath: legacyMeasuringConditionURL.path)
-        if sampleVersion >= 5, workflowVersion >= 3 {
-            var sourceHash: [String: String] = [
-                "sample_identification.json": sha256Hex(sourceSampleData)
-            ]
-            if let wfd = sourceWorkflowData {
-                sourceHash["workflow.json"] = sha256Hex(wfd)
-            }
-            writeMigrationState(
-                to: stateURL,
-                sourceSHA: sourceHash,
-                targetSHA: sourceHash,
-                warnings: []
-            )
+        if sampleVersion >= 5, workflowVersion >= 4 {
+            var sourceHash: [String: String] = ["sample_identification.json": sha256Hex(sourceSampleData)]
+            if let wfd = sourceWorkflowData { sourceHash["workflow.json"] = sha256Hex(wfd) }
+            try? fm.removeItem(at: failedURL)
+            writeMigrationState(to: stateURL, sourceSHA: sourceHash, targetSHA: sourceHash, warnings: [])
             return
         }
 
@@ -128,14 +120,13 @@ extension RulesBootstrapper {
             )
             if let wfJSON = sourceWorkflowJSON {
                 let v2WorkflowJSON = try migrateWorkflowV1ToV2IfNeeded(json: wfJSON, warnings: &warnings)
-                migratedWorkflowJSON = try migrateWorkflowV2ToV3IfNeeded(json: v2WorkflowJSON, warnings: &warnings)
+                let v3WorkflowJSON = try migrateWorkflowV2ToV3IfNeeded(json: v2WorkflowJSON, warnings: &warnings)
+                migratedWorkflowJSON = try WorkflowRulesMigration.migrateV3ToV4IfNeeded(json: v3WorkflowJSON, warnings: &warnings).migrated
             } else {
                 migratedWorkflowJSON = nil
             }
         } catch {
-            AppLogger.shared.error(.import, "RulesBootstrapper migration skipped: transform failed", metadata: [
-                "reason": error.localizedDescription
-            ])
+            writeMigrationFailed(to: failedURL, reason: "transform failed: \(error.localizedDescription)", warnings: warnings)
             return
         }
 
@@ -184,7 +175,7 @@ extension RulesBootstrapper {
         }
 
         let shouldWriteBackup = hasLegacyMeasuringCondition || sampleVersion < 5
-            || (sourceWorkflowData != nil && workflowVersion < 3)
+            || (sourceWorkflowData != nil && workflowVersion < 4)
         if shouldWriteBackup {
             do {
                 try fm.createDirectory(at: backupDir, withIntermediateDirectories: true)
@@ -229,12 +220,8 @@ extension RulesBootstrapper {
             sourceSHA["workflow.json"] = sha256Hex(wfSrc)
             targetSHA["workflow.json"] = sha256Hex(wfTgt)
         }
-        writeMigrationState(
-            to: stateURL,
-            sourceSHA: sourceSHA,
-            targetSHA: targetSHA,
-            warnings: warnings
-        )
+        try? fm.removeItem(at: failedURL)
+        writeMigrationState(to: stateURL, sourceSHA: sourceSHA, targetSHA: targetSHA, warnings: warnings)
 
         do {
             if fm.fileExists(atPath: tmpDir.path) {

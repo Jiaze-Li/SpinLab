@@ -158,6 +158,7 @@ final class LibraryFeatureStore {
     var growthRevision: Int = 0
     var libraryDrawerMessage: String?
     var libraryDrawerError: String?
+    let conditionConversionGate = ConditionConversionGateState()
     var libraryRefreshReview: LibraryRefreshReview?
     var libraryBatchSyncStatusByID: [String: LibrarySyncBatchStatus] = [:]
     var librarySampleSyncChangesByID: [String: [LibraryFieldChange]] = [:]
@@ -306,8 +307,7 @@ final class LibraryFeatureStore {
         self.librarySampleEditService = librarySampleEditService
         self.librarySidecarService = librarySidecarService ?? LibrarySidecarService(libraryStore: libraryStore)
         self.libraryRegistrySyncService = libraryRegistrySyncService ?? LibraryRegistrySyncService(libraryStore: libraryStore)
-        self.librarySettings = librarySettingsStore.load()
-        refreshLibraryWriteLease()
+        self.librarySettings = librarySettingsStore.load(); refreshLibraryWriteLease()
     }
 
     /// Takes (or re-evaluates) the process write lease for the configured Library, releasing any
@@ -315,8 +315,8 @@ final class LibraryFeatureStore {
     func refreshLibraryWriteLease() {
         let rootURL = librarySettings.rootPath.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
         libraryWriteState = LibraryWriteLease.shared.acquire(rootURL: rootURL)
-        guard libraryWriteState == .writable, let rootURL else { return }
-        if let failure = LibraryOpenTasks(libraryStore: libraryStore).run(rootURL: rootURL) { libraryDrawerError = failure }
+        guard libraryWriteState == .writable, let rootURL else { conditionConversionGate.pendingPlan = nil; return }
+        conditionConversionGate.apply(openOutcome: LibraryOpenTasks(libraryStore: libraryStore).run(rootURL: rootURL), onError: { libraryDrawerError = $0 })
         if case .v2 = LibraryLayoutRouter.resolve(rootURL: rootURL) { onWritableV2LibraryOpened?(rootURL) }
     }
 
