@@ -163,17 +163,33 @@ struct V629SidecarConditionConversionTests {
             ]
         )
 
-        // SL135 3w with short-token temperature "100K" (no T_ value recognized by 3w) -> override preserved.
-        let sl135Rel = "batches/SL/SL135/samples/SL135||STO|111/measurements/3w/SL135_111_0deg_3w_100K.lvm.spinlab.json"
+        // SL135 3w with short-token temperature "100K" (no T_ label): 3w falls back to short token "100 K";
+        // override == old snapshot ("100K") -> cleared and adopts "100 K".
+        let sl135Rel = "batches/SL/SL135/samples/SL135||MGO|110/measurements/3w/SL135_3w_device10_2mA_100K_20251117071431.lvm.spinlab.json"
         let sl135URL = try writeSidecar(
             at: root,
             relativePath: sl135Rel,
             workflow: "3w",
             conditions: [
+                "current": SourcedValue(value: "2mA", source: "rule:condition.current#0"),
                 "temperature": SourcedValue(value: "100K", source: "rule:condition.temperature#0")
             ],
             overrides: [
                 "temperature": ManualValueOverride(value: "100K", reason: "manual", at: Date(timeIntervalSince1970: 1_700_000_000))
+            ]
+        )
+
+        // SL135 3w with differing manual override ("105 K" != old snapshot "100K") -> preserved.
+        let sl135DifferingRel = "batches/SL/SL135/samples/SL135||MGO|110/measurements/3w/SL135_3w_device10_2mA_100K_20251117071432.lvm.spinlab.json"
+        let sl135DifferingURL = try writeSidecar(
+            at: root,
+            relativePath: sl135DifferingRel,
+            workflow: "3w",
+            conditions: [
+                "temperature": SourcedValue(value: "100K", source: "rule:condition.temperature#0")
+            ],
+            overrides: [
+                "temperature": ManualValueOverride(value: "105 K", reason: "manual", at: Date(timeIntervalSince1970: 1_700_000_000))
             ]
         )
 
@@ -195,7 +211,15 @@ struct V629SidecarConditionConversionTests {
         #expect(sl122After.userOverrides.conditions["field"]?.value == "3T")
 
         let sl135After = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: sl135URL))
-        #expect(sl135After.userOverrides.conditions["temperature"]?.value == "100K")
+        #expect(sl135After.ruleSnapshot.fields.conditions["temperature"]?.value == "100 K")
+        #expect(sl135After.ruleSnapshot.fields.conditions["current"] == nil)
+        #expect(sl135After.userOverrides.conditions["temperature"] == nil)
+        #expect(sl135After.effectiveConditions["temperature"] == "100 K")
+
+        let sl135DifferingAfter = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: sl135DifferingURL))
+        #expect(sl135DifferingAfter.ruleSnapshot.fields.conditions["temperature"]?.value == "100 K")
+        #expect(sl135DifferingAfter.userOverrides.conditions["temperature"]?.value == "105 K")
+        #expect(sl135DifferingAfter.effectiveConditions["temperature"] == "105 K")
     }
 
     @Test("corrupt sidecar is skipped without blocking valid sidecars or completion marker")
