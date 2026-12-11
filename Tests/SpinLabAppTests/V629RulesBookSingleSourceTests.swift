@@ -207,4 +207,60 @@ struct V629RulesBookSingleSourceTests {
             #expect(summary.byDesignRetiredQuantities.contains { $0.workflowID == "XY" && $0.quantity == "field" && $0.fileCount == 1 })
         }
     }
+
+    @Test("workflow.json v3->v4 migration rejects missing or non-integer version")
+    func workflowMigrationRejectsMalformedVersion() throws {
+        var warnings: [String] = []
+        #expect(throws: Error.self) {
+            _ = try WorkflowRulesMigration.migrateV3ToV4IfNeeded(json: ["workflows": []], warnings: &warnings)
+        }
+        #expect(throws: Error.self) {
+            _ = try WorkflowRulesMigration.migrateV3ToV4IfNeeded(json: ["version": "3", "workflows": []], warnings: &warnings)
+        }
+        #expect(throws: Error.self) {
+            _ = try WorkflowRulesMigration.migrateV3ToV4IfNeeded(json: ["version": true, "workflows": []], warnings: &warnings)
+        }
+    }
+
+    @Test("confirmConditionConversion refuses stale plan when Rules Book directory changed after preview")
+    func confirmRefusesStalePlanWhenRulesBookChanged() throws {
+        let savedPaths = RuleLoader.currentBookPaths
+        let savedInternal = RuleLoader.currentInternalPaths
+        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: savedInternal) }
+
+        let seeded1 = makeSeededRulesTempDirectory(prefix: "SL-gate-1")
+        let seeded2 = makeSeededRulesTempDirectory(prefix: "SL-gate-2")
+        defer {
+            try? FileManager.default.removeItem(at: seeded1.directoryURL)
+            try? FileManager.default.removeItem(at: seeded2.directoryURL)
+        }
+
+        RuleLoader.configure(bookPaths: seeded1.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded1.directoryURL))
+        let ruleSet1 = RuleLoader.shared.reloadCached().ruleSet
+        let summary = SidecarConditionConversionSummary(
+            totalSidecars: 1,
+            willChangeCount: 1,
+            unchangedCount: 0,
+            corruptCount: 0,
+            staleOverridesClearedCount: 0,
+            staleOverrideSidecarCount: 0,
+            preservedOverrideNoticeCount: 0,
+            renamedQuantities: [],
+            valueChangedQuantities: [],
+            byDesignRetiredQuantities: [],
+            unexpectedLossQuantities: [],
+            unexpectedLossExamples: [],
+            blockingReason: nil
+        )
+        let plan = PendingConditionConversionPlan(
+            rootURL: seeded1.directoryURL,
+            ruleSet: ruleSet1,
+            rulesConfigDirectoryURL: seeded1.directoryURL,
+            summary: summary
+        )
+
+        RuleLoader.configure(bookPaths: seeded2.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded2.directoryURL))
+        let err = LibraryOpenTasks.confirmConditionConversion(plan: plan)
+        #expect(err != nil)
+    }
 }

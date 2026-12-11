@@ -16,7 +16,12 @@ enum WorkflowRulesMigration {
         warnings: inout [String]
     ) throws -> Result {
         let targetVersion = RulesBookMigrationVersions.targetVersions["workflow.json"] ?? 4
-        let version = (json["version"] as? Int) ?? 0
+        guard let versionNumber = json["version"] as? NSNumber,
+              CFGetTypeID(versionNumber) != CFBooleanGetTypeID(),
+              versionNumber.doubleValue == Double(versionNumber.intValue) else {
+            throw AppError.validation("workflow.json is missing a valid integer 'version' field.")
+        }
+        let version = versionNumber.intValue
         guard version < targetVersion else {
             return Result(migrated: json)
         }

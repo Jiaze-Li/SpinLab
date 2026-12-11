@@ -37,7 +37,16 @@ struct SidecarConditionConversionSummary: Equatable {
 struct PendingConditionConversionPlan: Identifiable, Equatable {
     let id = UUID()
     let rootURL: URL
+    let ruleSet: FilenameRuleSet
+    let rulesConfigDirectoryURL: URL?
     let summary: SidecarConditionConversionSummary
+
+    static func == (lhs: PendingConditionConversionPlan, rhs: PendingConditionConversionPlan) -> Bool {
+        lhs.id == rhs.id
+            && lhs.rootURL == rhs.rootURL
+            && lhs.rulesConfigDirectoryURL == rhs.rulesConfigDirectoryURL
+            && lhs.summary == rhs.summary
+    }
 }
 
 extension SidecarConditionConversion {

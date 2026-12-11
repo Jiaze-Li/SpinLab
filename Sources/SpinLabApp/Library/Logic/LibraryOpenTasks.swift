@@ -39,9 +39,12 @@ struct LibraryOpenTasks {
 
     private func prepareConditionConversion(rootURL: URL) -> LibraryOpenOutcome {
         do {
+            let ruleSet = RuleLoader.shared.load().ruleSet
+            let configDirURL = RuleLoader.currentBookPaths?.configDirectoryURL
             let conversion = SidecarConditionConversion(
                 rootURL: rootURL,
-                rulesConfigDirectoryURL: RuleLoader.currentBookPaths?.configDirectoryURL
+                ruleSet: ruleSet,
+                rulesConfigDirectoryURL: configDirURL
             )
             guard let summary = try conversion.previewSummary() else {
                 return LibraryOpenOutcome(errorMessage: nil, pendingConditionConversion: nil)
@@ -52,7 +55,12 @@ struct LibraryOpenTasks {
             if summary.needsUserConfirmation {
                 return LibraryOpenOutcome(
                     errorMessage: nil,
-                    pendingConditionConversion: PendingConditionConversionPlan(rootURL: rootURL, summary: summary)
+                    pendingConditionConversion: PendingConditionConversionPlan(
+                        rootURL: rootURL,
+                        ruleSet: ruleSet,
+                        rulesConfigDirectoryURL: configDirURL,
+                        summary: summary
+                    )
                 )
             }
             try conversion.runIfNeeded()
@@ -70,11 +78,20 @@ struct LibraryOpenTasks {
         guard !plan.summary.hasUnexpectedLoss else {
             return "Condition conversion blocked: unexpected condition losses detected."
         }
+        let currentConfigDir = RuleLoader.currentBookPaths?.configDirectoryURL
+        guard currentConfigDir == plan.rulesConfigDirectoryURL else {
+            return "Rules Book changed while conversion review was open; reopen Library to review updated summary."
+        }
         do {
-            try SidecarConditionConversion(
+            let conversion = SidecarConditionConversion(
                 rootURL: plan.rootURL,
-                rulesConfigDirectoryURL: RuleLoader.currentBookPaths?.configDirectoryURL
-            ).runIfNeeded()
+                ruleSet: plan.ruleSet,
+                rulesConfigDirectoryURL: plan.rulesConfigDirectoryURL
+            )
+            if let latest = try conversion.previewSummary(), latest.hasUnexpectedLoss {
+                return "Condition conversion blocked: unexpected condition losses detected on re-check."
+            }
+            try conversion.runIfNeeded()
             return nil
         } catch {
             return "Condition conversion failed: \(error.localizedDescription)"
