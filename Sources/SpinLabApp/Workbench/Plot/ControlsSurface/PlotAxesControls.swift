@@ -235,8 +235,7 @@ private struct PlotAxisUnitField: View {
     let idPrefix: String
     let onError: (String?) -> Void
 
-    @State private var editText: String = ""
-    @State private var isDirty: Bool = false
+    @State private var edit = PlotAxisUnitEditState(currentUnit: "")
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -250,11 +249,8 @@ private struct PlotAxisUnitField: View {
                 label: "",
                 placeholder: unit.currentUnit,
                 text: Binding(
-                    get: { editText },
-                    set: { newValue in
-                        editText = newValue
-                        isDirty = true
-                    }
+                    get: { edit.text },
+                    set: { edit.edit($0) }
                 ),
                 fieldMinWidth: WorkbenchInputWidth.compact,
                 fieldIdealWidth: WorkbenchInputWidth.standard,
@@ -272,26 +268,15 @@ private struct PlotAxisUnitField: View {
         .accessibilityIdentifier(id)
         .workbenchProbed(id)
         .task(id: unit.currentUnit) {
-            guard !focused else { return }
-            editText = unit.currentUnit
-            isDirty = false
+            edit.sync(currentUnit: unit.currentUnit, isEditing: focused)
         }
         .task(id: sourceResetToken) {
-            editText = unit.currentUnit
-            isDirty = false
+            edit.sync(currentUnit: unit.currentUnit, isEditing: false)
             focused = false
         }
     }
 
     private func commitIfDirty() {
-        guard isDirty else { return }
-        isDirty = false
-        if let reason = unit.onCommit(editText) {
-            onError(reason)
-            editText = unit.currentUnit
-        } else {
-            onError(nil)
-            editText = unit.currentUnit
-        }
+        onError(edit.commit(unit.onCommit))
     }
 }

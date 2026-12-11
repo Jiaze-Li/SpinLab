@@ -88,6 +88,50 @@ struct V630PlotDisplayUnitTests {
         }
     }
 
+    @Test("A non-default accepted unit drives both the label and the converted values")
+    func acceptedNonDefaultUnitLabelAndValuesAgree() throws {
+        let spec = try #require(WorkbenchPlotDisplayVocabulary.unitSpec(for: .sigmaXX))
+        // Same dimension, different scale: accepted as typed.
+        guard case .success(let accepted) = spec.validate("S/cm") else {
+            Issue.record("S/cm should be accepted for sigma_xx")
+            return
+        }
+        #expect(accepted == "S/cm")
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .sigmaXX, context: .plotAxis, displayUnit: accepted).contains("(S/cm)"))
+        // 1e5 S/m stored = 1e3 S/cm shown; the default kS/cm would show 1.
+        #expect(abs(spec.convertFromStored(1e5, to: accepted) - 1e3) < 1e-9)
+        #expect(abs(spec.convertFromStored(1e5, to: spec.defaultDisplayUnit) - 1.0) < 1e-12)
+        // Same value expressed through UnitBook directly.
+        #expect(spec.convertFromStored(1e5, to: accepted) == UnitBook.convert(1e5, fromSymbol: "S/m", toSymbol: "S/cm"))
+    }
+
+    @Test("A refused axis unit puts the last accepted unit back in the field")
+    func refusedUnitRestoresLastAccepted() {
+        var state = PlotAxisUnitEditState(currentUnit: "kS/cm")
+        state.edit("T")
+        let reason = state.commit { _ in "Dimension mismatch" }
+        #expect(reason == "Dimension mismatch")
+        #expect(state.text == "kS/cm")
+        #expect(!state.isDirty)
+
+        // Accepted: field waits for the model's new unit, even while focused.
+        state.edit("S/cm")
+        #expect(state.commit { _ in nil } == nil)
+        state.sync(currentUnit: "S/cm", isEditing: true)
+        #expect(state.text == "S/cm")
+        #expect(state.lastAccepted == "S/cm")
+
+        // A later refusal restores the newly accepted unit, not the first one.
+        state.edit("bogus")
+        _ = state.commit { _ in "cannot read" }
+        #expect(state.text == "S/cm")
+
+        // Model updates are kept out of a field the user is typing in.
+        state.edit("x")
+        state.sync(currentUnit: "kS/cm", isEditing: true)
+        #expect(state.text == "x")
+    }
+
     @MainActor
     @Test("Wrong-dimension and unreadable units are refused and previous unit is kept")
     func invalidUnitsRefusedAndPreviousKept() {
