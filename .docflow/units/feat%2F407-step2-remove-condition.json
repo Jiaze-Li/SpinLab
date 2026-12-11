@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T17:28:38.493Z",
+  "updatedAt": "2026-12-11T02:27:55.643Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/407-step2-remove-condition",
     "started": "2026-12-11T00:36:30+08:00",
     "status": "In progress",
-    "current": "Collect device channel hints across all workflow declared inputs",
+    "current": "Fix L1 try? reporting, defer measuring_condition.json removal, and clear stale overrides",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-11T01:24:48+08:00",
         "text": "Run sidecar condition conversion on V2 libraries and finalize completion non-fatally"
+      },
+      {
+        "at": "2026-12-11T10:24:18+08:00",
+        "text": "Collect device channel hints across all workflow declared inputs"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "feat/407-step2-remove-condition",
         "timestamp": "2026-12-11T01:24:48+08:00",
         "message": "Collect device channel hints across all workflow declared inputs"
+      },
+      {
+        "sha": "0db67e1c4e12a2773f48affad1585371828d2cbb",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T10:24:18+08:00",
+        "message": "Fix L1 try? reporting, defer measuring_condition.json removal, and clear stale overrides"
       }
     ],
     "pr": {
