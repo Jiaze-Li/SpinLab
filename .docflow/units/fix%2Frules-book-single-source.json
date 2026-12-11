@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T05:46:49.920Z",
+  "updatedAt": "2026-12-11T05:59:42.274Z",
   "task": {
     "id": "fix/rules-book-single-source",
     "branch": "fix/rules-book-single-source",
     "title": "fix/rules-book-single-source",
     "task": "Development branch: fix/rules-book-single-source",
     "started": "2026-12-11T13:00:03+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Report sidecar preview read/decode failures instead of using try?",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 416,
-      "state": "open",
+      "state": "closed",
       "title": "Enforce single user Rules Book, workflow v3→v4 migration, CI guards & conversion safety gate",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/416",
-      "merged": false,
-      "updatedAt": "2026-12-11T05:46:38Z"
+      "merged": true,
+      "mergedAt": "2026-12-11T05:59:32Z",
+      "closedAt": "2026-12-11T05:59:32Z",
+      "updatedAt": "2026-12-11T05:59:32Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-11T05:59:32Z",
+    "outcome": "Merged"
   }
 }
