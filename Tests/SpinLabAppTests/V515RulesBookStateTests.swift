@@ -14,7 +14,16 @@ struct V515RulesBookStateTests {
                 "id": entry.id,
                 "displayName": entry.displayName,
                 "matchRules": [] as [[String: Any]],
-                "conditionFieldIDs": entry.conditionFieldIDs
+                "usesSharedInputs": [] as [String],
+                "inputs": entry.conditionFieldIDs.map { id in
+                    [
+                        "id": id,
+                        "displayName": id,
+                        "source": "filenameToken",
+                        "valueKind": "text",
+                        "matchers": [] as [String]
+                    ] as [String: Any]
+                }
             ]
         }
         let json: [String: Any] = ["version": 1, "workflows": workflows, "measurementTagRules": []]
@@ -54,28 +63,27 @@ struct V515RulesBookStateTests {
 
     // MARK: - incompleteBook
 
-    @Test("empty dir → state is incompleteBook with all 5 filenames")
+    @Test("empty dir → state is incompleteBook with all 4 filenames")
     func emptyDirIsIncompleteBook() throws {
         try withTempRulesDirectory(prefix: "SL-state-empty") { _, paths in
             let store = RulesManagementStore(rulesBookPaths: paths)
             guard case .incompleteBook(let missing) = store.rulesBookState else {
                 Issue.record("Expected .incompleteBook for empty dir"); return
             }
-            #expect(missing.count == 5)
+            #expect(missing.count == 4)
             #expect(missing.contains("import_filters.json"))
             #expect(missing.contains("filename_tokenization.json"))
             #expect(missing.contains("sample_identification.json"))
             #expect(missing.contains("workflow.json"))
-            #expect(missing.contains("measuring_condition.json"))
         }
     }
 
-    @Test("4-of-5 files present → incompleteBook lists only missing file")
+    @Test("3-of-4 files present → incompleteBook lists only missing file")
     func fourOfFiveFilesIsIncompleteBook() throws {
         try withTempRulesDirectory(prefix: "SL-state-partial") { _, paths in
-            // Write 4 of 5 files — omit workflow.json
+            // Write 3 of 4 files — omit workflow.json
             for url in [paths.importFiltersURL, paths.filenameTokenizationURL,
-                        paths.sampleIdentificationURL, paths.measuringConditionURL] {
+                        paths.sampleIdentificationURL] {
                 try Data("{}".utf8).write(to: url)
             }
 

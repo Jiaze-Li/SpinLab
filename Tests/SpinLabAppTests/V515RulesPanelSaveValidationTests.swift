@@ -41,12 +41,8 @@ struct V515RulesPanelSaveValidationTests {
         """.data(using: .utf8)!.write(to: paths.sampleIdentificationURL)
 
         try """
-        {"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","value":"MR"}],"conditionFieldIDs":["temperature"]}],"measurementTagRules":[]}
+        {"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","value":"MR"}]}],"measurementTagRules":[]}
         """.data(using: .utf8)!.write(to: paths.workflowURL)
-
-        try """
-        {"version":2,"conditionDefinitions":[{"id":"temperature","label":"Temperature","kind":"unit_suffix","unitPattern":"^\\\\d+K$"}]}
-        """.data(using: .utf8)!.write(to: paths.measuringConditionURL)
 
         let store = RulesManagementStore(rulesBookPaths: paths)
         store.present()
@@ -241,8 +237,7 @@ struct V515RulesPanelSaveValidationTests {
 
         var draft = try #require(store.workflowDraft)
         draft.workflows.append(.init(id: "MR", displayName: "MR2",
-                                     matchRules: [.init(type: "equals", value: "MR2")],
-                                     conditionFieldIDs: []))
+                                     matchRules: [.init(type: "equals", value: "MR2")]))
         store.updateWorkflow(draft)
         store.selectSection(.workflow)
 
@@ -250,79 +245,6 @@ struct V515RulesPanelSaveValidationTests {
             Issue.record("Expected validationFailed"); return
         }
         #expect(errors.contains(where: { $0.message.contains("Duplicate") }))
-    }
-
-    @Test("workflow: conditionFieldID not in measuringCondition hard-fails")
-    func workflowDanglingConditionFieldID() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let (store, _) = try makeStore(ctx)
-
-        var draft = try #require(store.workflowDraft)
-        draft.workflows[0].conditionFieldIDs = ["temperature", "nonexistent_condition"]
-        store.updateWorkflow(draft)
-        store.selectSection(.workflow)
-
-        guard case .validationFailed(let errors) = store.saveCurrent() else {
-            Issue.record("Expected validationFailed"); return
-        }
-        #expect(errors.contains(where: { $0.message.contains("nonexistent_condition") }))
-    }
-
-    // MARK: - Measuring Condition
-
-    @Test("measuringCondition: duplicate conditionDefinition ID fails")
-    func measuringConditionDuplicateID() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let (store, _) = try makeStore(ctx)
-
-        var draft = try #require(store.measuringConditionDraft)
-        draft.conditionDefinitions.append(.init(id: "temperature", displayName: nil,
-                                                matches: [RulesPanelMapRule(match: .init(type: "unit-suffix", value: "K"), value: "$MATCH")]))
-        store.updateMeasuringCondition(draft)
-        store.selectSection(.measuringCondition)
-
-        guard case .validationFailed(let errors) = store.saveCurrent() else {
-            Issue.record("Expected validationFailed"); return
-        }
-        #expect(errors.contains(where: { $0.message.contains("Duplicate") }))
-    }
-
-    @Test("measuringCondition: condition with regex op fails validation")
-    func measuringConditionRegexRuleFails() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let (store, _) = try makeStore(ctx)
-
-        var draft = try #require(store.measuringConditionDraft)
-        draft.conditionDefinitions.append(.init(id: "field", displayName: nil,
-                                                matches: [RulesPanelMapRule(match: .init(type: "regex", value: "[invalid"), value: "x")]))
-        store.updateMeasuringCondition(draft)
-        store.selectSection(.measuringCondition)
-
-        guard case .validationFailed(let errors) = store.saveCurrent() else {
-            Issue.record("Expected validationFailed"); return
-        }
-        #expect(errors.contains(where: { $0.field.contains("field") }))
-    }
-
-    @Test("measuringCondition: valid condition saves successfully")
-    func measuringConditionValidSave() throws {
-        let ctx = try acquireIsolation()
-        defer { releaseIsolation(ctx) }
-        let (store, _) = try makeStore(ctx)
-
-        var draft = try #require(store.measuringConditionDraft)
-        draft.conditionDefinitions.append(.init(id: "field", displayName: "Field",
-                                                matches: [RulesPanelMapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
-        store.updateMeasuringCondition(draft)
-        store.selectSection(.measuringCondition)
-
-        guard case .saved = store.saveCurrent() else {
-            Issue.record("Expected .saved"); return
-        }
-        #expect(!store.dirtySections.contains(.measuringCondition))
     }
 
     // MARK: - Workflow regex validation (s11)

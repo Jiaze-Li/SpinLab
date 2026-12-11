@@ -23,7 +23,9 @@ struct V628WorkflowDeclaredInputsTests {
         #expect(byID["MR"]?.declaredInputs.contains(where: { $0.id == "device" }) == true)
         #expect(byID["ahe"]?.declaredInputs.contains(where: { $0.id == "device" }) == true)
         #expect(byID["3w"]?.declaredInputs.contains(where: { $0.id == "device" }) == true)
-        #expect(byID["3w"]?.declaredInputs.contains(where: { $0.id == "temperature" && $0.source == .instrumentLabel }) == true)
+        let threeOmegaTempSources = byID["3w"]?.declaredInputs.filter { $0.id == "temperature" }.map(\.source)
+        #expect(threeOmegaTempSources == [.instrumentLabel, .filenameToken])
+        #expect(byID["3w"]?.conditionFields.filter { $0.definitionID == "temperature" }.count == 1)
         #expect(byID["RT"]?.declaredInputs.contains(where: { $0.id == "temperature" && $0.source == .instrumentLabel }) == true)
         #expect(byID["XY"]?.declaredInputs.contains(where: { $0.id == "phiOffset" && $0.source == .filenameToken && $0.unit == "deg" }) == true)
         #expect(byID["IV"]?.declaredInputs.contains(where: { $0.id == "field" && $0.source == .instrumentLabel && $0.unit == "T" }) == true)
@@ -44,6 +46,33 @@ struct V628WorkflowDeclaredInputsTests {
         #expect(hints.typedConditions["temperature"] == .quantity(50.004, unit: "K"))
         #expect(hints.typedConditions["current"] == nil)
         #expect(hints.typedConditions["field"] == nil)
+    }
+
+    @Test("3w temperature prefers T_ instrument label and falls back to UnitBook short token when absent")
+    func threeOmegaTemperaturePriorityAndShortTokenFallback() throws {
+        let ruleSet = try loadBundledRuleSet()
+        let parser = FilenameRuleParser(ruleSet: ruleSet)
+
+        // PN104-style with T_ label (plus an extra 100K short token): T_ label wins and short token is not read.
+        let pn104WithExtraShortToken = URL(fileURLWithPath: "/tmp/20260813123456_PN104_110_90deg_3w_100K_Position_0.000000 degree_Iac_0.001000 A_T_90.004 K_Vg_0.000000 V_Ig_0.000000 A.lvm")
+        let pn104Hints = parser.parse(from: pn104WithExtraShortToken)
+        #expect(pn104Hints.typedConditions["device"] == .text("90deg"))
+        #expect(pn104Hints.typedConditions["temperature"] == .quantity(90.004, unit: "K"))
+
+        // SL135-style legacy LVM without T_ label: falls back to short token 100K via UnitBook.
+        let sl135URL = URL(fileURLWithPath: "/tmp/SL135_3w_device10_2mA_100K_20251117071431.lvm")
+        let sl135Hints = parser.parse(from: sl135URL)
+        #expect(sl135Hints.typedConditions["temperature"] == .quantity(100.0, unit: "K"))
+        #expect(sl135Hints.typedConditions["current"] == nil)
+        #expect(sl135Hints.typedConditions["device"] == nil)
+
+        // Short token in Celsius converts to Kelvin via UnitBook.
+        let celsiusURL = URL(fileURLWithPath: "/tmp/SL135_3w_device10_2mA_25C_20251117071431.lvm")
+        let celsiusHints = parser.parse(from: celsiusURL)
+        #expect(celsiusHints.typedConditions["temperature"].map {
+            if case .quantity(let v, let u) = $0 { return u == "K" && abs(v - 298.15) < 1e-9 }
+            return false
+        } == true)
     }
 
     @Test("IV LVM H_... Oe converts to Tesla via UnitBook and XY 90shift resolves to 90 deg")

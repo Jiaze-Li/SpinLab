@@ -112,10 +112,8 @@ struct RulesSaveSectionCallbackTests {
             .data(using: .utf8)!.write(to: paths.filenameTokenizationURL)
         try #"{"version":4,"sampleId":{"batchPrefixes":["PN"]},"substrate":{"materials":[],"treatments":[],"orientations":[]}}"#
             .data(using: .utf8)!.write(to: paths.sampleIdentificationURL)
-        try #"{"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","value":"MR"}],"conditionFieldIDs":["temperature"]}],"measurementTagRules":[]}"#
+        try #"{"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","value":"MR"}]}],"measurementTagRules":[]}"#
             .data(using: .utf8)!.write(to: paths.workflowURL)
-        try #"{"version":2,"conditionDefinitions":[{"id":"temperature","label":"Temperature","kind":"unit_suffix","unitPattern":"^\\d+K$"}]}"#
-            .data(using: .utf8)!.write(to: paths.measuringConditionURL)
     }
 
     @Test("A successful save reports its section once; a refused save reports nothing")

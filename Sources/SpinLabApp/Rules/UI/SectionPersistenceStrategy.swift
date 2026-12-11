@@ -4,20 +4,13 @@ import Foundation
 
 enum PostLoadEffect {
     case none
-    case updateConditionFieldIDs([String])
 }
 
 // MARK: - Cross-section context passed into validate / postLoad / postPersist
 
 struct StoreContext {
-    let dirtyMeasuringCondition: MeasuringConditionFileDraft?
     let dirtyWorkflow: WorkflowFileDraft?
-    let loadMeasuringConditionFromDisk: () -> MeasuringConditionFileDraft?
     let loadWorkflowFromDisk: () -> WorkflowFileDraft?
-
-    func resolvedMeasuringCondition() -> MeasuringConditionFileDraft? {
-        dirtyMeasuringCondition ?? loadMeasuringConditionFromDisk()
-    }
 
     func resolvedWorkflow() -> WorkflowFileDraft? {
         dirtyWorkflow ?? loadWorkflowFromDisk()
@@ -165,18 +158,6 @@ struct WorkflowStrategy: SectionPersistenceStrategy {
                 validateRegexField(spec.value, field: "workflows[\(w.id)].matchRules", errors: &errors)
             }
         }
-        let knownConditionIDs: Set<String>
-        if let mc = context.resolvedMeasuringCondition() {
-            knownConditionIDs = Set(mc.conditionDefinitions.map(\.id))
-        } else {
-            knownConditionIDs = []
-        }
-        for w in draft.workflows {
-            for fieldID in w.conditionFieldIDs where !knownConditionIDs.contains(fieldID) {
-                errors.append(.init(field: "workflows[\(w.id)].conditionFieldIDs",
-                                    message: "Condition '\(fieldID)' not found in measuring_condition.json"))
-            }
-        }
         for rule in draft.measurementTagRules where rule.match.type == "regex" {
             validateRegexField(rule.match.value, field: "measurementTagRules", errors: &errors)
         }
@@ -234,29 +215,5 @@ struct LibraryRegistryStrategy: SectionPersistenceStrategy {
             }
         }
         return errors
-    }
-}
-
-// MARK: - Measuring Condition
-
-struct MeasuringConditionStrategy: SectionPersistenceStrategy {
-    let runtimeURL: URL
-
-    func validate(_ draft: MeasuringConditionFileDraft, context: StoreContext) -> [RulesPanelFieldError] {
-        var errors: [RulesPanelFieldError] = []
-        var seenIDs: Set<String> = []
-        for def in draft.conditionDefinitions {
-            if !seenIDs.insert(def.id).inserted {
-                errors.append(.init(field: "conditionDefinitions", message: "Duplicate condition ID '\(def.id)'"))
-            }
-            for rule in def.matches where rule.match.type == "regex" {
-                validateRegexField(rule.match.value, field: "conditionDefinitions[\(def.id)].matches", errors: &errors)
-            }
-        }
-        return errors
-    }
-
-    func postLoad(_ draft: MeasuringConditionFileDraft, context: StoreContext) -> PostLoadEffect {
-        .updateConditionFieldIDs(draft.conditionDefinitions.map(\.id))
     }
 }

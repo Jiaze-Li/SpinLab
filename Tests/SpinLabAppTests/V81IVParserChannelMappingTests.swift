@@ -173,7 +173,8 @@ struct V81IVParserChannelMappingTests {
         let hit = makeIVHit(
             fileURL: url,
             sampleKey: sampleKey,
-            temperature: "293K"
+            temperature: "293K",
+            device: "0deg"
         )
 
         let result = IngestIVSelectionsUseCase().execute(
@@ -201,12 +202,14 @@ struct V81IVParserChannelMappingTests {
         let sweepA = try makeIVSweep(
             name: "iv_0deg_0T_1w_a.lvm",
             sampleKey: "B25|o|STO|111",
-            temperature: "293K"
+            temperature: "293K",
+            device: "0deg"
         )
         let sweepB = try makeIVSweep(
             name: "iv_0deg_2.5T_1w_b.lvm",
             sampleKey: "B25|o|STO|111",
-            temperature: "293K"
+            temperature: "293K",
+            device: "0deg"
         )
 
         var renderer = IVPlotRenderer()
@@ -401,7 +404,9 @@ struct V81IVParserChannelMappingTests {
             leftName: "iv_0deg_0T_1w_a.lvm",
             rightName: "iv_0deg_2.5T_1w_b.lvm",
             leftTemperature: "293K",
-            rightTemperature: "293K"
+            rightTemperature: "293K",
+            leftField: "0T",
+            rightField: "2.5T"
         )
 
         #expect(rendered.manifestPayload.legendDimension == nil)
@@ -789,9 +794,15 @@ struct V81IVParserChannelMappingTests {
     private func makeIVHit(
         fileURL: URL,
         sampleKey: String,
-        temperature: String
+        temperature: String,
+        device: String? = nil,
+        field: String = "0T"
     ) -> WorkflowMeasurementSearchHit {
-        WorkflowMeasurementSearchHit(
+        var conditions: [String: String] = ["temperature": temperature, "field": field]
+        if let device {
+            conditions["device"] = device
+        }
+        return WorkflowMeasurementSearchHit(
             sidecarPath: fileURL.deletingPathExtension().lastPathComponent + ".sidecar",
             measurementFilePath: fileURL.path,
             sourceFilePath: fileURL.path,
@@ -801,7 +812,7 @@ struct V81IVParserChannelMappingTests {
             batchID: "B25",
             sampleKey: sampleKey,
             sampleSubstrate: "STO 111",
-            conditions: ["temperature": temperature],
+            conditions: conditions,
             channels: [],
             appliedAt: Date()
         )
@@ -810,12 +821,14 @@ struct V81IVParserChannelMappingTests {
     private func makeIVSweep(
         name: String,
         sampleKey: String,
-        temperature: String
+        temperature: String,
+        device: String? = nil,
+        field: String = "0T"
     ) throws -> IVSweep {
         let url = try makeIVTempFile(name: name, contents: minimalIVContents())
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let hit = makeIVHit(fileURL: url, sampleKey: sampleKey, temperature: temperature)
+        let hit = makeIVHit(fileURL: url, sampleKey: sampleKey, temperature: temperature, device: device, field: field)
         let result = IngestIVSelectionsUseCase().execute(
             hits: [hit],
             numericDisplayBySample: [sampleKey: ["厚度": "30"]]
@@ -831,10 +844,12 @@ struct V81IVParserChannelMappingTests {
         leftName: String,
         rightName: String,
         leftTemperature: String,
-        rightTemperature: String
+        rightTemperature: String,
+        leftField: String = "0T",
+        rightField: String = "0T"
     ) throws -> WorkbenchRenderPipeline.Output {
-        let left = try makeIVSweep(name: leftName, sampleKey: "B25|o|STO|111", temperature: leftTemperature)
-        let right = try makeIVSweep(name: rightName, sampleKey: "B25|o|STO|111", temperature: rightTemperature)
+        let left = try makeIVSweep(name: leftName, sampleKey: "B25|o|STO|111", temperature: leftTemperature, field: leftField)
+        let right = try makeIVSweep(name: rightName, sampleKey: "B25|o|STO|111", temperature: rightTemperature, field: rightField)
         var renderer = IVPlotRenderer()
         guard let payload = renderer.makeFirstHarmonicPayload(sweeps: [left, right], device: "0deg") else {
             Issue.record("Expected IV renderer payload")

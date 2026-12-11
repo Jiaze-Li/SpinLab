@@ -10,7 +10,7 @@ struct RulesConfigPaths {
         self.configDirectoryURL = configDirectoryURL
     }
 
-    // MARK: - New 5-book schema (v3)
+    // MARK: - 4-book schema
 
     var importFiltersURL: URL {
         configDirectoryURL.appendingPathComponent("import_filters.json")
@@ -28,10 +28,6 @@ struct RulesConfigPaths {
         configDirectoryURL.appendingPathComponent("workflow.json")
     }
 
-    var measuringConditionURL: URL {
-        configDirectoryURL.appendingPathComponent("measuring_condition.json")
-    }
-
     var libraryImportRulesURL: URL {
         configDirectoryURL.appendingPathComponent("library_import_rules.json")
     }
@@ -41,8 +37,7 @@ struct RulesConfigPaths {
             importFiltersURL,
             filenameTokenizationURL,
             sampleIdentificationURL,
-            workflowURL,
-            measuringConditionURL
+            workflowURL
         ]
     }
 }

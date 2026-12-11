@@ -18,8 +18,7 @@ struct V515RulesEngineRegressionTests {
                         "type": "equals",
                         "value": entry.id
                     ]
-                ],
-                "conditionFieldIDs": entry.conditionFieldIDs
+                ]
             ]
         }
         let json: [String: Any] = ["version": 1, "workflows": workflows, "measurementTagRules": []]
@@ -169,71 +168,23 @@ struct V515RulesEngineRegressionTests {
         #expect(hints.sampleIDs.isEmpty)
     }
 
-    // MARK: - Unit suffix conditions
+    // MARK: - Workflow-declared inputs
 
-    @Test("temperature: K suffix extracted")
-    func conditionTemperatureK() throws {
+    @Test("XY: shift suffix extracted as phiOffset in deg")
+    func conditionXYPhiOffset() throws {
         let ruleSet = try loadBundledRuleSet()
         let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_300K.dat"))
-        #expect(hints.conditionValues["temperature"] == "300K")
+        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_XY_90shift.dat"))
+        #expect(hints.conditionValues["phiOffset"] == "90 deg")
     }
 
-    @Test("temperature: lowercase k suffix extracted")
-    func conditionTemperatureLowercaseK() throws {
+    @Test("3w: instrument-labelled temperature extracted without rounding")
+    func condition3wTemperatureExact() throws {
         let ruleSet = try loadBundledRuleSet()
         let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_300k.dat"))
-        #expect(hints.conditionValues["temperature"] == "300K")
-    }
-
-    @Test("current: mA suffix extracted")
-    func conditionCurrentmA() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_RT_1mA.dat"))
-        #expect(hints.conditionValues["current"] == "1mA")
-    }
-
-    @Test("field: T suffix extracted")
-    func conditionFieldT() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_300K_1T.dat"))
-        #expect(hints.conditionValues["field"] == "1T")
-    }
-
-    @Test("field: mT suffix extracted")
-    func conditionFieldmT() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_300K_500mT.dat"))
-        #expect(hints.conditionValues["field"] == "0.5T")
-    }
-
-    @Test("shift: shift suffix extracted")
-    func conditionShift() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_90shift.dat"))
-        #expect(hints.conditionValues["shift"] == "90shift")
-    }
-
-    @Test("leading dash in filename is treated as separator: -10K becomes 10K")
-    func conditionTemperatureLeadingDashStripped() throws {
-        // '-' is a filename separator, so "-10K" tokenizes to "10K" (sign lost).
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_-10K.dat"))
-        #expect(hints.conditionValues["temperature"] == "10K")
-    }
-
-    @Test("half-step normalization rounds 4.5K to 5K")
-    func conditionTemperatureHalfStepNormalization() throws {
-        let ruleSet = try loadBundledRuleSet()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_MR_4.5K.dat"))
-        #expect(hints.conditionValues["temperature"] == "5K")
+        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_3w_0deg_T_50.004 K.lvm"))
+        #expect(hints.conditionValues["temperature"] == "50.004 K")
+        #expect(hints.deviceName == "0deg")
     }
 
     // MARK: - Substrate matches
@@ -270,29 +221,6 @@ struct V515RulesEngineRegressionTests {
     // A private reference evaluator that applies the 4 ops directly without
     // the CompiledMatchSpec / NSRegularExpression machinery. Used to cross-check
     // that the compiled engine produces identical results.
-
-    @Test("unit-suffix condition matches (baseline expected values)")
-    func unitSuffixConditionBaseline() throws {
-        var ruleSet = try loadBundledRuleSet()
-        _ = ruleSet.compile()
-
-        let cases: [(token: String, conditionID: String, expected: String?)] = [
-            ("300K",   "temperature", "300K"),
-            ("1T",     "field",       "1T"),
-            ("1mA",    "current",     "1mA"),
-            ("90shift","shift",       "90shift"),
-            ("foobar", "temperature", nil),
-            ("K",      "temperature", nil),
-        ]
-
-        for c in cases {
-            let engineResult = ruleSet.conditionEvaluation(from: [c.token]).values[c.conditionID]
-            #expect(
-                engineResult == c.expected,
-                "engine: token '\(c.token)' conditionID '\(c.conditionID)': expected \(String(describing: c.expected))"
-            )
-        }
-    }
 
     @Test("starts-with sample ID matches (baseline expected values)")
     func sampleIDStartsWithBaseline() throws {

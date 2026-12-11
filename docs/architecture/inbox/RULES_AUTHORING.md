@@ -1,12 +1,12 @@
 # Inbox Rules Authoring Layer
 
-Rules Panel is the user-facing configuration surface for Inbox routing. It owns five required JSON config files that collectively govern how filenames are parsed, samples identified, channels mapped to workflows, and measurement conditions extracted. A sixth optional file governs Library registry parsing.
+Rules Panel is the user-facing configuration surface for Inbox routing. It owns four required JSON config files that collectively govern how filenames are parsed, samples identified, and channels mapped to workflows (with workflow-declared inputs and `UnitBook` replacing the legacy `measuring_condition.json` rule engine). A fifth optional file governs Library registry parsing.
 
 ---
 
-## 5+1 Section Structure
+## 4+1 Section Structure
 
-Required sections: Import Filters / Filename Tokenization / Sample Identification / Workflow / Measuring Condition.
+Required sections: Import Filters / Filename Tokenization / Sample / Workflow (plus the read-only Units section).
 
 Optional section: **Registry Import** — backed by `library_import_rules.json`. Absent when the file is not present; editing produces the file. Does not affect `.ready` / `.incompleteBook` panel state.
 
@@ -22,20 +22,6 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 - **R1 invariant**: rules changes are live in `RuleLoader.shared` *before* `onRulesSaved` fires — no restart required.
 - Every section has Save + Discard buttons at both top and bottom of the scroll area.
 - Closing the window with unsaved edits triggers a three-option alert: Discard Changes / Cancel / Save All.
-
----
-
-## Cross-Section Validation
-
-- Workflow `conditionFieldIDs` are validated against dirty `measuringConditionDraft` (if dirty), else disk.
-- This means Save All works correctly even when the Workflow section saves before the Measuring Condition section.
-
----
-
-## availableConditionFieldIDs
-
-- Derived from `measuringConditionDraft.conditionDefinitions`; refreshed on load and every `updateMeasuringCondition` call.
-- `WorkflowSection` reads this to populate the `conditionFieldIDs` multi-select UI.
 
 ---
 
@@ -57,27 +43,14 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 
 - Sample ID: `displayName` uniqueness on substrate entries not enforced at save; user responsibility.
 - Workflow Match: cross-rule token conflicts detected at save time.
-- Filename Parse: `conditionDefinition` IDs must be unique.
-- Workflow `conditionFieldIDs`: cross-validated against dirty `measuringCondition` draft (not just disk).
 
 ---
 
 ## Match Op Per-Context Restriction
 
 - `starts-with`: only available in Batch ID Prefixes (SampleIdentification section).
-- `unit-suffix`: only available in Measuring Condition.
 - `equals` / `contains`: available in all contexts.
-- All four ops are case-insensitive at runtime.
-
----
-
-## Measuring Condition — Unified Rule List (v5.1.8+)
-
-- Each condition has a single flat rule list (`matches: [MapRule]`); no `kind` field or partition.
-- All ops (`unit-suffix`, `equals`, `contains`) coexist in one list; evaluation order = list order, first match wins.
-- `unit-suffix` rows lock the output to `$MATCH` (sentinel); switching to another op clears the output to `""`.
-- JSON schema is version 6; migrator converts legacy `unit_suffix` (MatchSpec) and `token_map` ([MapRule]) from v5 and earlier.
-- Regression tests: `V518ConditionUnifiedRulesMigrationTests` (7) + `V518ConditionUnifiedRulesRoundTripTests` (5) + `V515ConditionKindSwitchTests` (5).
+- All ops are case-insensitive at runtime.
 
 ---
 
@@ -94,7 +67,7 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 
 - `.notConfigured`: panel shows "Select Rules Book Folder" button; editing is blocked.
 - `.incompleteBook([String])`: configured but missing required files; panel lists them; editing blocked.
-- `.ready`: all 5 required files present; full editor shown. Registry Import section shows "not configured" state independently when `library_import_rules.json` is absent.
+- `.ready`: all 4 required files present; full editor shown. Registry Import section shows "not configured" state independently when `library_import_rules.json` is absent.
 
 ---
 
@@ -104,14 +77,14 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 
 - `RulesBootstrapper.migrateRulesBookIfNeeded(paths:internalPaths:)` runs on first launch with a configured Rules Book.
 - Migration state (`.migration_state.json`, `.migration_failed.json`) stored in `AppInternalPaths` (Application Support), not in the book directory itself.
-- Seed step (`seedMissingRuntimeFilesFromBundleIfNeeded`) deleted for the 5 required files; the user is expected to seed from the existing `Sources/SpinLabApp/config/` manually or via the first-run flow.
+- Seed step (`seedMissingRuntimeFilesFromBundleIfNeeded`) deleted for the 4 required files; the user is expected to seed from the existing `Sources/SpinLabApp/config/` manually or via the first-run flow.
 - `RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths:)` seeds `library_import_rules.json` from the bundle on each startup: copies if absent, merges missing fields if partial, skips if corrupt (no fallback).
 
 ### Workflow Registry Retirement
 
 - `WorkflowRegistryRetirementService.runIfNeeded()` runs once on first launch after upgrade.
 - Detects outer `workflow_registry.json` (legacy location, one level above `config/`); if absent → no-op.
-- Merge logic: same ID → update `displayName` + `conditionFieldIDs`, preserve `matchRules`; registry-only ID → append with empty `matchRules`.
+- Merge logic: same ID → update `displayName`, preserve `matchRules`; registry-only ID → skipped.
 - Failure safe: decode errors back up registry and leave `workflow.json` unchanged.
 - After merge the outer registry is retired (deleted).
 
@@ -144,8 +117,7 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 - `Sources/SpinLabApp/Rules/UI/RulesPanelSection.swift` — section enum; allCases canonical iteration order
 - `Sources/SpinLabApp/Rules/UI/RulesSectionShell.swift` — per-section shell with save/discard buttons
 - `Sources/SpinLabApp/Rules/UI/SectionPersistenceStrategy.swift` — section read/write strategy abstraction
-- `Sources/SpinLabApp/Rules/UI/Sections/WorkflowSection.swift` — Workflow section UI; conditionFieldIDs multi-select
-- `Sources/SpinLabApp/Rules/UI/Sections/MeasuringConditionSection.swift` — Measuring Condition section UI; unified rule list editor
+- `Sources/SpinLabApp/Rules/UI/Sections/WorkflowSection.swift` — Workflow section UI; declared inputs summary
 - `Sources/SpinLabApp/Rules/UI/Sections/SampleIdentificationSection.swift` — Sample Identification section UI; v4 substrate schema editor
 - `Sources/SpinLabApp/Rules/UI/Sections/ImportFiltersSection.swift` — Import Filters section UI
 - `Sources/SpinLabApp/Rules/UI/Sections/FilenameTokenizationSection.swift` — Filename Tokenization section UI
@@ -156,22 +128,19 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationOrchestration.swift` — coordinates full schema migration: reads runtime JSONs, applies all migration steps, atomic-writes results
 - `Sources/SpinLabCore/AppInternalPaths.swift` — resolves Application Support paths for internal state files (migration state, rules book pointer, rule set version)
 - `Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift` — persists the user-configured Rules Book URL; exposes `rulesBookPaths` and `rulesBookState`
-- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MeasuringConditionMigration.swift` — migrates measuring_condition.json from v1 through v7
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+SampleIdentificationMigration.swift` — migrates sample_identification.json from v1 through v5
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+WorkflowMigration.swift` — migrates workflow.json from v1 through v3
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationFiles.swift` — writes migration state, failure, and SHA files to disk
-- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationHelpers.swift` — shared legacy match-spec expansion used by measuring_condition and workflow migrations
+- `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationHelpers.swift` — shared legacy match-spec expansion used by workflow migrations
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapperVerificationModels.swift` — decodable verification structs for post-migration decode-verify step
 - `Sources/SpinLabApp/Rules/Logic/WorkflowRegistryRetirementService.swift` — one-time legacy registry retirement
 - `Sources/SpinLabApp/Rules/Logic/RulesConfigPaths.swift` — config file path resolution; test environment detection
 - `Sources/SpinLabApp/Rules/Logic/SpinLabRuleProvider.swift` — rule loading abstraction backing RuleLoader
-- `Sources/SpinLabApp/Rules/Logic/RuleCanonicalizer.swift` — rule normalization and compilation
 - `Sources/SpinLabApp/Rules/Logic/RulesPersistenceHook.swift` — post-save persistence hook wiring
 - `Sources/SpinLabDomain/Sidecar/RuleRef.swift` — rule reference model
 - `Sources/SpinLabApp/Rules/Logic/RuleProviding.swift` — capability protocol abstracting RuleLoader cache-reload and version-bump operations across regions <!-- legitimate_cross_cutting -->
 - `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — capability protocol abstracting AuditLogger import and rule-write event logging <!-- legitimate_cross_cutting -->
 - `Sources/SpinLabDomain/Capabilities/AppLogging.swift` — general-purpose injectable logging capability abstracting AppLogger info/warning/error <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Rules/UI/MeasuringConditionRuleProjection.swift` — pure stateless projections for measuring condition rules: normalize rules with standardUnit handling and derive unit picker options
 - `Sources/SpinLabApp/Rules/UI/Components/MatchRulesEditor.swift` — interactive rule match condition editor component
 - `Sources/SpinLabApp/Rules/UI/Components/RuleExpandableRow.swift` — expandable row shell shared by all five rule sections (collapse/expand, header click area, dead-zone fix)
 - `Sources/SpinLabApp/Rules/UI/Components/RulesPanelErrorMatching.swift` — visualizes rule error matching state in the rules panel

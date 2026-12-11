@@ -1,6 +1,7 @@
 import Foundation
 
-/// Declares one input a workflow consumes and its single authoritative source (#407).
+/// Declares one source entry for an input a workflow consumes (#407).
+/// Multiple entries for the same `id` are ordered by priority; the first matching entry wins.
 package struct WorkflowDeclaredInput: Codable, Hashable, Sendable, Identifiable {
     package enum SourceKind: String, Codable, Hashable, Sendable {
         /// Number + suffix token in filename (e.g. `N deg`, `N shift`).

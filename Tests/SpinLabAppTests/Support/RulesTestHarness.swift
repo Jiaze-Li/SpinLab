@@ -93,8 +93,4 @@ func writeMinimalRulesBook(
     try """
     {"version":1,"workflows":[],"measurementTagRules":[]}
     """.data(using: .utf8)!.write(to: paths.workflowURL)
-
-    try """
-    {"version":2,"conditionDefinitions":[]}
-    """.data(using: .utf8)!.write(to: paths.measuringConditionURL)
 }

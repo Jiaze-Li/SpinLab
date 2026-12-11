@@ -37,7 +37,6 @@ struct V515RulesPanelStoreTests {
         try seedFilenameTokenization(at: paths.filenameTokenizationURL)
         try seedSampleIdentification(at: paths.sampleIdentificationURL)
         try seedWorkflow(at: paths.workflowURL)
-        try seedMeasuringCondition(at: paths.measuringConditionURL)
         try seedLibraryRegistry(at: paths.libraryImportRulesURL)
         return paths
     }
@@ -68,13 +67,7 @@ struct V515RulesPanelStoreTests {
 
     private func seedWorkflow(at url: URL) throws {
         try """
-        {"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","value":"MR"}],"conditionFieldIDs":["temperature"]}],"measurementTagRules":[]}
-        """.data(using: .utf8)!.write(to: url)
-    }
-
-    private func seedMeasuringCondition(at url: URL) throws {
-        try """
-        {"version":2,"conditionDefinitions":[{"id":"temperature","label":"Temperature","kind":"unit_suffix","unitPattern":"^-?\\\\d+(?:\\\\.\\\\d+)?(?:K)$"}]}
+        {"version":1,"workflows":[{"id":"MR","displayName":"MR","matchRules":[{"scope":"tokens","type":"equals","value":"MR"}]}],"measurementTagRules":[]}
         """.data(using: .utf8)!.write(to: url)
     }
 
@@ -88,8 +81,7 @@ struct V515RulesPanelStoreTests {
                         "type": "equals",
                         "value": id
                     ]
-                ],
-                "conditionFieldIDs": []
+                ]
             ]
         }
         let json: [String: Any] = ["version": 1, "workflows": workflows, "measurementTagRules": []]
@@ -99,7 +91,7 @@ struct V515RulesPanelStoreTests {
 
     // MARK: - Tests: load
 
-    @Test("present() loads all 5 section drafts")
+    @Test("present() loads all 4 section drafts")
     func presentLoadsAllDrafts() throws {
         let iso = try acquireIsolation()
         defer { releaseIsolation(iso) }
@@ -112,29 +104,6 @@ struct V515RulesPanelStoreTests {
         #expect(store.filenameTokenizationDraft != nil)
         #expect(store.sampleIdentificationDraft != nil)
         #expect(store.workflowDraft != nil)
-        #expect(store.measuringConditionDraft != nil)
-        #expect(!store.availableConditionFieldIDs.isEmpty)
-    }
-
-    @Test("availableConditionFieldIDs refreshes when measuringCondition is updated")
-    func availableConditionFieldIDsRefreshes() throws {
-        let iso = try acquireIsolation()
-        defer { releaseIsolation(iso) }
-        _ = try seedAll(in: iso)
-
-        let store = RulesManagementStore(rulesBookPaths: iso.paths)
-        store.present()
-
-        let initial = store.availableConditionFieldIDs
-        #expect(initial.contains("temperature"))
-
-        var draft = try #require(store.measuringConditionDraft)
-        draft.conditionDefinitions.append(.init(id: "field", displayName: "Field",
-                                                matches: [RulesPanelMapRule(match: .init(type: "unit-suffix", value: "T"), value: "$MATCH")]))
-        store.updateMeasuringCondition(draft)
-
-        #expect(store.availableConditionFieldIDs.contains("field"))
-        #expect(store.dirtySections.contains(.measuringCondition))
     }
 
     @Test("update marks section dirty, discard clears it")
@@ -192,12 +161,10 @@ struct V515RulesPanelStoreTests {
         })
         store.present()
 
-        // Dirty all 6 sections
+        // Dirty all editable sections
         if let d = store.importFiltersDraft { store.updateImportFilters(d) }
         if let d = store.filenameTokenizationDraft { store.updateFilenameTokenization(d) }
         if let d = store.sampleIdentificationDraft { store.updateSampleIdentification(d) }
-        if let d = store.measuringConditionDraft { store.updateMeasuringCondition(d) }
-        // Workflow depends on measuringCondition, must be after
         if let d = store.workflowDraft { store.updateWorkflow(d) }
         if let d = store.libraryRegistryDraft { store.updateLibraryRegistry(d) }
 

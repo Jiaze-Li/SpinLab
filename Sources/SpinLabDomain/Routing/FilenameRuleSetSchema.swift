@@ -30,21 +30,6 @@ package enum FilenameRuleSetSchema {
         }
     }
 
-    // MARK: - ConditionStandardization
-
-    package struct ConditionStandardization: Codable, Hashable, Sendable {
-        package var standardUnit: String?
-        package var precision: String?
-
-        package var parsedPrecision: Decimal? {
-            guard let p = precision,
-                  let v = Decimal(string: p.trimmingCharacters(in: .whitespacesAndNewlines),
-                                  locale: Locale(identifier: "en_US_POSIX")),
-                  v > 0 else { return nil }
-            return v
-        }
-    }
-
     // MARK: - MapRule
 
     package struct MapRule: Codable, Hashable, Sendable {
@@ -72,43 +57,6 @@ package enum FilenameRuleSetSchema {
             try c.encode(match, forKey: .match)
             try c.encode(value, forKey: .value)
             try c.encodeIfPresent(transform, forKey: .transform)
-        }
-    }
-
-    // MARK: - ConditionDefinition
-
-    package struct ConditionDefinition: Codable, Hashable, Sendable {
-        package var id: String
-        package var displayName: String?
-        package var standardization: ConditionStandardization?
-        package var matches: [MapRule]
-
-        private enum CodingKeys: String, CodingKey {
-            case id, displayName, label, standardization, matches
-        }
-
-        package init(id: String, displayName: String?, standardization: ConditionStandardization? = nil, matches: [MapRule]) {
-            self.id = id
-            self.displayName = displayName
-            self.standardization = standardization
-            self.matches = matches
-        }
-
-        package init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            id = try c.decode(String.self, forKey: .id)
-            displayName = try c.decodeIfPresent(String.self, forKey: .displayName)
-                ?? c.decodeIfPresent(String.self, forKey: .label)
-            standardization = try c.decodeIfPresent(ConditionStandardization.self, forKey: .standardization)
-            matches = try c.decodeIfPresent([MapRule].self, forKey: .matches) ?? []
-        }
-
-        package func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(id, forKey: .id)
-            try c.encodeIfPresent(displayName, forKey: .displayName)
-            try c.encodeIfPresent(standardization, forKey: .standardization)
-            try c.encode(matches, forKey: .matches)
         }
     }
 
@@ -166,42 +114,6 @@ package enum FilenameRuleSetSchema {
             aliases: [String: String]
         ) {
             self.aliases = aliases
-        }
-    }
-
-    // MARK: - ConditionRules
-
-    package struct ConditionRules: Codable, Hashable, Sendable {
-        package var extraConditions: [String: String]
-        package var tokenMapRules: [String: [MapRule]]
-        package var displayLabels: [String: String]
-
-        package init(
-            extraConditions: [String: String] = [:],
-            tokenMapRules: [String: [MapRule]] = [:],
-            displayLabels: [String: String] = [:]
-        ) {
-            self.extraConditions = extraConditions
-            self.tokenMapRules = tokenMapRules
-            self.displayLabels = displayLabels
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case extraConditions, tokenMapRules, displayLabels
-        }
-
-        package init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            extraConditions = try c.decodeIfPresent([String: String].self, forKey: .extraConditions) ?? [:]
-            tokenMapRules = try c.decodeIfPresent([String: [MapRule]].self, forKey: .tokenMapRules) ?? [:]
-            displayLabels = try c.decodeIfPresent([String: String].self, forKey: .displayLabels) ?? [:]
-        }
-
-        package func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(extraConditions, forKey: .extraConditions)
-            try c.encode(tokenMapRules, forKey: .tokenMapRules)
-            try c.encode(displayLabels, forKey: .displayLabels)
         }
     }
 

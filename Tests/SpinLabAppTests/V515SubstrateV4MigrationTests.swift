@@ -40,9 +40,6 @@ struct V515SubstrateV4MigrationTests {
         try """
         {"version":1,"workflows":[],"measurementTagRules":[]}
         """.data(using: .utf8)!.write(to: paths.workflowURL)
-        try """
-        {"version":2,"conditionDefinitions":[]}
-        """.data(using: .utf8)!.write(to: paths.measuringConditionURL)
         RuleLoader.configure(bookPaths: paths, internalPaths: AppInternalPaths())
         return RuleLoader.shared.reloadCached()
     }

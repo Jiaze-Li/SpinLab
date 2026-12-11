@@ -156,8 +156,6 @@ struct RulesPanelView: View {
             SampleIdentificationSection()
         case .workflow:
             WorkflowSection()
-        case .measuringCondition:
-            MeasuringConditionSection()
         case .units:
             UnitsSection()
         case .libraryRegistry:

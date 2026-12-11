@@ -91,7 +91,6 @@ struct V210ImportAndParseTests {
         #expect(parsed.fileSampleKey == "PN40")
         #expect(parsed.folderDerivedSampleKeys == ["PN40"])
         #expect(parsed.temperature == nil)
-        #expect(parsed.current == "1mA")
     }
 
     @Test("workflow uses file token when file and parent provide conflicting workflow categories")
@@ -103,18 +102,6 @@ struct V210ImportAndParseTests {
         let parsed = parser.parse(from: fileURL)
 
         #expect(parsed.workflowID == "RT")
-    }
-
-    @Test("condition value prefers file token over parent folder token in same category")
-    func parserPrefersFileConditionOverParentCondition() throws {
-        let ruleSet = try loadBundledRuleSetForTests()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/RT_300K_folder/RT_80K_1mA_ch1_PN40_AMR.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.temperature == "80K")
-        #expect(parsed.current == "1mA")
     }
 
     @Test("parser keeps channel substrate tags out of file-level substrate tags")
@@ -269,7 +256,6 @@ struct V210ImportAndParseTests {
 
         let parsed = parser.parse(from: fileURL)
 
-        #expect(parsed.temperature == "80K")
         #expect(parsed.channelHints.count == 3)
     }
 
@@ -284,9 +270,8 @@ struct V210ImportAndParseTests {
         let parsed = parser.parse(from: fileURL)
 
         #expect(parsed.fileSampleKey == "PN36")
-        #expect(parsed.temperature == "80K")
-        #expect(parsed.field == "8T")
-        #expect(parsed.current == "1mA")
+        #expect(parsed.deviceName == "wafer")
+        #expect(parsed.typedConditions["phiOffset"] == .quantity(90, unit: "deg"))
         #expect(parsed.channelHints.first(where: { $0.channel == "ch2" })?.sampleID == nil)
         #expect(parsed.channelHints.first(where: { $0.channel == "ch3" })?.sampleID == nil)
     }
@@ -303,39 +288,16 @@ struct V210ImportAndParseTests {
         #expect(parsed.measurementName == "unknown_pattern_file")
     }
 
-    @Test("parser recognizes expanded current and field units")
-    func parserRecognizesExpandedCurrentAndFieldUnits() throws {
-        let ruleSet = try loadBundledRuleSetForTests()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_0.5A_250mT_ch1_AMR.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.current == "500mA")
-        #expect(parsed.field == "0.5T")
-    }
-
-    @Test("parser recognizes celsius temperature tokens")
-    func parserRecognizesCelsiusTemperatureTokens() throws {
-        let ruleSet = try loadBundledRuleSetForTests()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_25C_1mA_ch1_AMR.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.temperature == "298K")
-    }
-
-    @Test("parser strips whitespace before tokenization so spaced unit suffix tokens are recognized")
-    func parserRecognizesSpacedUnitSuffixTokensAfterWhitespaceNormalization() throws {
+    @Test("parser extracts exact instrument-labelled temperature without rounding")
+    func parserRecognizesExactInstrumentLabelledTemperature() throws {
         let ruleSet = try loadBundledRuleSetForTests()
         let parser = FilenameRuleParser(ruleSet: ruleSet)
         let fileURL = URL(fileURLWithPath: "/tmp/PN69/RT_run/20260328000728_3w_0deg_O_Position_0.000000 degree_Iac_0.001000 A_T_160.002 K_Vg_0.000000 V_Ig_0.000000 A.lvm")
 
         let parsed = parser.parse(from: fileURL)
 
-        #expect(parsed.temperature == "160K")
-        #expect(parsed.current == "1mA")
+        #expect(parsed.temperature == "160.002 K")
+        #expect(parsed.deviceName == "0deg")
     }
 
     @Test("parser keeps parent folder whitespace as sample delimiter")
@@ -353,11 +315,11 @@ struct V210ImportAndParseTests {
         #expect(parsed.sampleIDs.contains("PN76"))
         #expect(!parsed.sampleIDs.contains("PN76111"))
         #expect(parsed.substrateTags == ["111"])
-        #expect(parsed.temperature == "30K")
-        #expect(parsed.current == "1mA")
+        #expect(parsed.temperature == "30 K")
+        #expect(parsed.deviceName == "30deg")
     }
 
-    @Test("parser keeps whitespace-delimited sample tokens while compacting spaced condition units")
+    @Test("parser keeps whitespace-delimited sample tokens")
     func parserKeepsWhitespaceDelimitedSampleTokensWhileCompactingSpacedConditionUnits() throws {
         let ruleSet = try loadBundledRuleSetForTests()
         let parser = FilenameRuleParser(ruleSet: ruleSet)
@@ -367,8 +329,6 @@ struct V210ImportAndParseTests {
 
         #expect(parsed.sampleName == "PN76 111")
         #expect(parsed.fileSampleKey == "PN76")
-        #expect(parsed.current == "1mA")
-        #expect(parsed.temperature == "80K")
     }
 
     @Test("parser respects configured folder sources when evaluating folder conditions")
@@ -383,108 +343,6 @@ struct V210ImportAndParseTests {
 
         #expect(parsed.fileSampleKey == "PN76")
         #expect(parsed.temperature == nil)
-    }
-
-    @Test("parser rounds field values to nearest half-step and removes trailing .0")
-    func parserRoundsFieldToHalfStep() throws {
-        let ruleSet = try loadBundledRuleSetForTests()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-
-        let parsed61 = parser.parse(from: URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_6.1T_1mA.dat"))
-        #expect(parsed61.field == "6T")
-
-        let parsed65 = parser.parse(from: URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_6.5T_1mA.dat"))
-        #expect(parsed65.field == "6.5T")
-    }
-
-    @Test("parser trims current floating noise with fixed precision rounding")
-    func parserTrimsCurrentFloatingNoise() throws {
-        let ruleSet = try loadBundledRuleSetForTests()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_0.0001001A_1T.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.current == "0.1mA")
-    }
-
-    @Test("parser resolves device from unit-suffix definition when handbook defines device as unit-suffix")
-    func parserResolvesDeviceFromUnitSuffixDefinition() throws {
-        var ruleSet = try loadBundledRuleSetForTests()
-        ruleSet.conditionDefinitions.append(
-            .init(
-                id: "device",
-                displayName: "Device",
-                matches: [FilenameRuleSet.MapRule(match: .init(type: .unitSuffix, value: "deg"), value: "$MATCH")]
-            )
-        )
-        ruleSet.loadWarnings = ruleSet.compile()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/PN69/RT_run/run_0deg_1mA.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.deviceName == "0deg")
-    }
-
-    @Test("parser recognizes dynamic extra conditions when definition exists")
-    func parserRecognizesDynamicExtraConditions() throws {
-        var ruleSet = try loadBundledRuleSetForTests()
-        ruleSet.conditionDefinitions.append(
-            .init(
-                id: "abc",
-                displayName: "ABC",
-                matches: [FilenameRuleSet.MapRule(match: .init(type: .unitSuffix, value: "abc"), value: "$MATCH")]
-            )
-        )
-        ruleSet.loadWarnings = ruleSet.compile()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_12abc_1mA.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.conditionValues["abc"] == "12abc")
-    }
-
-    @Test("parser recognizes dynamic token-map conditions without schema changes")
-    func parserRecognizesDynamicTokenMapConditions() throws {
-        var ruleSet = try loadBundledRuleSetForTests()
-        ruleSet.conditionDefinitions.append(
-            .init(
-                id: "wafer_type",
-                displayName: "Wafer Type",
-                matches: [FilenameRuleSet.MapRule(match: .init(type: .equals, value: "wafer"), value: "wafer")]
-            )
-        )
-        ruleSet.loadWarnings = ruleSet.compile()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_wafer_1mA.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.conditionValues["wafer_type"] == "wafer")
-    }
-
-    @Test("exact-match rule wins when same token matches both equals and unit-suffix")
-    func tokenMapWinsWhenDualMatched() throws {
-        var ruleSet = try loadBundledRuleSetForTests()
-        ruleSet.conditionDefinitions.append(
-            .init(
-                id: "mode",
-                displayName: "Mode",
-                matches: [
-                    FilenameRuleSet.MapRule(match: .init(type: .equals, value: "1k"), value: "mode-token"),
-                    FilenameRuleSet.MapRule(match: .init(type: .unitSuffix, value: "k"), value: "$MATCH")
-                ]
-            )
-        )
-        ruleSet.loadWarnings = ruleSet.compile()
-        let parser = FilenameRuleParser(ruleSet: ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/PN40/RT_run/RT_1k_1mA.dat")
-
-        let parsed = parser.parse(from: fileURL)
-
-        #expect(parsed.conditionValues["mode"] == "mode-token")
     }
 
     private func loadBundledRuleSetForTests() throws -> FilenameRuleSet {
@@ -511,9 +369,7 @@ struct V210ImportAndParseTests {
           "measurementTagRules": [
             {"match": {"type": "equals", "value": "AMR"}, "value": "AMR"}
           ],
-          "channel": {"aliases": {}},
-          "conditionDefinitions": [],
-          "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}}
+          "channel": {"aliases": {}}
         }
         """
         let data = try #require(json.data(using: .utf8))
@@ -522,57 +378,5 @@ struct V210ImportAndParseTests {
 
         let tags = ruleSet.measurementTags(from: ["AMR", "other"])
         #expect(tags == ["AMR"])
-    }
-
-    @Test("ConditionDefinition with displayName field decodes and labelMap is correct")
-    func conditionDefinitionDisplayNameDecodeAndLabelMap() throws {
-        let json = """
-        {
-          "version": 3,
-          "tokenization": {"separators": "_", "caseFold": "preserve"},
-          "sources": ["file"],
-          "sampleId": {"batchPrefixes": []},
-          "measurementNameRules": [],
-          "measurementTagRules": [],
-          "channel": {"aliases": {}},
-          "conditionDefinitions": [
-            {"id": "temperature", "displayName": "Temperature v3", "kind": "unit_suffix", "unitPattern": "^\\\\d+K$"}
-          ],
-          "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}}
-        }
-        """
-        let data = try #require(json.data(using: .utf8))
-        let ruleSet = try JSONDecoder().decode(FilenameRuleSet.self, from: data)
-
-        let def = ruleSet.conditionDefinitions.first
-        #expect(def?.displayName == "Temperature v3")
-        let labels = ConditionFieldCatalog.labelMap(from: ruleSet)
-        #expect(labels["temperature"] == "Temperature v3", "labelMap must reflect displayName from v3 file")
-    }
-
-    @Test("ConditionDefinition with legacy label field: labelMap still correct")
-    func conditionDefinitionLegacyLabelDecodeAndLabelMap() throws {
-        let json = """
-        {
-          "version": 2,
-          "tokenization": {"separators": "_", "caseFold": "preserve"},
-          "sources": ["file"],
-          "sampleId": {"batchPrefixes": []},
-          "measurementNameRules": [],
-          "measurementTagRules": [],
-          "channel": {"aliases": {}},
-          "conditionDefinitions": [
-            {"id": "temperature", "label": "Temp (legacy)", "kind": "unit_suffix", "unitPattern": "^\\\\d+K$"}
-          ],
-          "conditions": {"extraConditions": {}, "tokenMapRules": {}, "displayLabels": {}}
-        }
-        """
-        let data = try #require(json.data(using: .utf8))
-        let ruleSet = try JSONDecoder().decode(FilenameRuleSet.self, from: data)
-
-        let def = ruleSet.conditionDefinitions.first
-        #expect(def?.displayName == "Temp (legacy)", "legacy label must decode into displayName")
-        let labels = ConditionFieldCatalog.labelMap(from: ruleSet)
-        #expect(labels["temperature"] == "Temp (legacy)", "labelMap must work after legacy label decode")
     }
 }

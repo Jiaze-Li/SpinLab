@@ -1,17 +1,11 @@
 import Foundation
 
-struct MigrationMeasuringConditionFile: Decodable {
-    let version: Int
-    let conditionDefinitions: [FilenameRuleSet.ConditionDefinition]
-}
-
 struct MigrationWorkflowFile: Decodable {
     let version: Int
     struct WorkflowEntry: Decodable {
         let id: String
         let displayName: String
         let matchRules: [MatchSpec]
-        let conditionFieldIDs: [String]
         struct MatchSpec: Decodable {
             let type: String
             let value: String

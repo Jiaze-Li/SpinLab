@@ -10,7 +10,6 @@ DEFAULT_SUITES=(
   "V221RoutingExplanationTests"
   "V515RulesBookStateTests"
   "V515RulesBootstrapperMigrationTests"
-  "V5115RulesBootstrapperCharacterizationTests"
   "V515RulesPanelStoreTests"
   "V515SharedSubstrateTests"
   "V515FileRoutingSemanticRulesV4Tests"
@@ -53,7 +52,6 @@ runtime_rule_hash_report() {
     "filename_tokenization.json"
     "sample_identification.json"
     "workflow.json"
-    "measuring_condition.json"
     "library_import_rules.json"
   )
 
@@ -101,7 +99,6 @@ is_guard_target() {
     Tests/SpinLabAppTests/V221RoutingExplanationTests.swift|\
     Tests/SpinLabAppTests/V515RulesBookStateTests.swift|\
     Tests/SpinLabAppTests/V515RulesBootstrapperMigrationTests.swift|\
-    Tests/SpinLabAppTests/V5115RulesBootstrapperCharacterizationTests.swift|\
     Tests/SpinLabAppTests/V515RulesPanelStoreTests.swift|\
     Tests/SpinLabAppTests/V515SharedSubstrateTests.swift|\
     Tests/SpinLabAppTests/V515FileRoutingSemanticRulesV4Tests.swift|\

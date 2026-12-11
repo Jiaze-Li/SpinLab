@@ -53,9 +53,6 @@ struct RuleBookSSOTRepairTests {
             try """
             {"version":1,"workflows":[],"measurementTagRules":[]}
             """.data(using: .utf8)!.write(to: paths.workflowURL)
-            try """
-            {"version":2,"conditionDefinitions":[]}
-            """.data(using: .utf8)!.write(to: paths.measuringConditionURL)
 
             let savedPaths = RuleLoader.currentBookPaths
             RuleLoader.configure(bookPaths: paths, internalPaths: AppInternalPaths())
@@ -149,9 +146,6 @@ struct RuleBookSSOTRepairTests {
         try """
         {"version":1,"workflows":[],"measurementTagRules":[]}
         """.data(using: .utf8)!.write(to: paths.workflowURL)
-        try """
-        {"version":2,"conditionDefinitions":[]}
-        """.data(using: .utf8)!.write(to: paths.measuringConditionURL)
     }
 
     // MARK: - AC9/AC10: no silent production fallback; legitimate dev/test fallback stays isolated
@@ -183,9 +177,6 @@ struct RuleBookSSOTRepairTests {
             try """
             {"version":1,"workflows":[],"measurementTagRules":[]}
             """.data(using: .utf8)!.write(to: paths.workflowURL)
-            try """
-            {"version":2,"conditionDefinitions":[]}
-            """.data(using: .utf8)!.write(to: paths.measuringConditionURL)
 
             let savedPaths = RuleLoader.currentBookPaths
             RuleLoader.configure(bookPaths: paths, internalPaths: AppInternalPaths())

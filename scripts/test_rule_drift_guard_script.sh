@@ -53,7 +53,7 @@ git init -q -b main .
 git config user.email test@example.com
 git config user.name test
 
-for f in import_filters.json filename_tokenization.json sample_identification.json workflow.json measuring_condition.json library_import_rules.json; do
+for f in import_filters.json filename_tokenization.json sample_identification.json workflow.json library_import_rules.json; do
   echo "{\"file\":\"$f\"}" > "Sources/SpinLabApp/config/$f"
 done
 echo "// bootstrap" > Sources/SpinLabApp/Rules/Logic/RulesBootstrapper.swift
@@ -183,8 +183,8 @@ assert_case "rule file rename out of config triggers guard" 0 "MOCK_TEST_RAN.*\[
 
 # 9. Main push (multi-commit, where origin/main == HEAD) -> triggers using previous push SHA
 git checkout -q main
-echo '{"v":2}' > Sources/SpinLabApp/config/measuring_condition.json
-git add Sources/SpinLabApp/config/measuring_condition.json && git commit -q -m "push commit 1: rule"
+echo '{"v":2}' > Sources/SpinLabApp/config/sample_identification.json
+git add Sources/SpinLabApp/config/sample_identification.json && git commit -q -m "push commit 1: rule"
 echo "more docs" >> docs/note.md
 git add docs/note.md && git commit -q -m "push commit 2: docs"
 git update-ref refs/remotes/origin/main HEAD
@@ -213,9 +213,9 @@ assert_case "test command failure fails explicitly" 1 "MOCK_TEST_FAILED" "PASS" 
 
 # 15. Runtime hash report against isolated fixtures (canonical names, match/diff/missing, no raw dir path leak)
 cp "$REPO/Sources/SpinLabApp/config/workflow.json" "$RUNTIME_DIR/workflow.json"
-echo '{"override":true}' > "$RUNTIME_DIR/measuring_condition.json"
-# leave other 4 files missing to verify missing warnings
-assert_case "runtime hash report uses canonical filenames and hides path" 0 "workflow\.json.*\(match\).*measuring_condition\.json.*\(diff\).*Runtime override missing: library_import_rules\.json" "private-user-rules-dir" \
+echo '{"override":true}' > "$RUNTIME_DIR/sample_identification.json"
+# leave other 3 files missing to verify missing warnings
+assert_case "runtime hash report uses canonical filenames and hides path" 0 "sample_identification\.json.*\(diff\).*workflow\.json.*\(match\).*Runtime override missing: library_import_rules\.json" "private-user-rules-dir" \
   env RULE_GUARD_RUNTIME_RULES_DIR="$RUNTIME_DIR" RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="push" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 
 exit "$fail"

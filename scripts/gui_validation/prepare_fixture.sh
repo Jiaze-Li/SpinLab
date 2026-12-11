@@ -65,7 +65,6 @@ REQUIRED_RULES=(
   filename_tokenization.json
   import_filters.json
   library_import_rules.json
-  measuring_condition.json
   sample_identification.json
   workflow.json
 )

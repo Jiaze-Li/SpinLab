@@ -19,7 +19,6 @@ final class InboxFacade {
     private let readInboxWorkspace: () -> [String: InboxPendingWorkspaceState]
     private let writeInboxWorkspace: ([String: InboxPendingWorkspaceState]) -> Void
     private let recomputedParsedHints: (SpinLabDomain.PendingImport) -> SpinLabDomain.ParsedFilenameHints
-    private let conditionDefinitions: () -> [ConditionDefinitionOption]
     private let pendingDisplayDraft: (SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft
     private let bumpAppStateRevision: () -> Void
     private let applySelected: () -> Void
@@ -41,7 +40,6 @@ final class InboxFacade {
         readInboxWorkspace: @escaping () -> [String: InboxPendingWorkspaceState],
         writeInboxWorkspace: @escaping ([String: InboxPendingWorkspaceState]) -> Void,
         recomputedParsedHints: @escaping (SpinLabDomain.PendingImport) -> SpinLabDomain.ParsedFilenameHints,
-        conditionDefinitions: @escaping () -> [ConditionDefinitionOption],
         pendingDisplayDraft: @escaping (SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft,
         bumpAppStateRevision: @escaping () -> Void,
         applySelected: @escaping () -> Void,
@@ -62,7 +60,6 @@ final class InboxFacade {
         self.readInboxWorkspace = readInboxWorkspace
         self.writeInboxWorkspace = writeInboxWorkspace
         self.recomputedParsedHints = recomputedParsedHints
-        self.conditionDefinitions = conditionDefinitions
         self.pendingDisplayDraft = pendingDisplayDraft
         self.bumpAppStateRevision = bumpAppStateRevision
         self.applySelected = applySelected

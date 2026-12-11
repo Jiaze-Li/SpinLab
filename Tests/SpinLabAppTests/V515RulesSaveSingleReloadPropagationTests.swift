@@ -16,8 +16,7 @@ struct V515RulesSaveSingleReloadPropagationTests {
             [
                 "id": id,
                 "displayName": id,
-                "matchRules": [["type": "equals", "value": id]],
-                "conditionFieldIDs": [] as [String]
+                "matchRules": [["type": "equals", "value": id]]
             ]
         }
         let json: [String: Any] = ["version": 1, "workflows": workflows, "measurementTagRules": []]
@@ -60,8 +59,7 @@ struct V515RulesSaveSingleReloadPropagationTests {
                     WorkflowFileDraft.WorkflowEntry(
                         id: "AddedBySave",
                         displayName: "Added By Save",
-                        matchRules: [WorkflowFileDraft.WorkflowMatchSpec(type: "equals", value: "AddedBySave")],
-                        conditionFieldIDs: []
+                        matchRules: [WorkflowFileDraft.WorkflowMatchSpec(type: "equals", value: "AddedBySave")]
                     )
                 )
                 state.rulesPanel.updateWorkflow(draft)
