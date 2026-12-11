@@ -128,7 +128,8 @@ struct V2BackupTests {
         let small = lib.service()
         small.availableCapacity = { _ in 10 }
         #expect(throws: V2BackupError.self) { _ = try small.createBackup(rootURL: lib.root, backupDirectory: lib.backupDirectory) }
-        #expect(S.partials(in: lib.backupDirectory).isEmpty && small.listBackups(in: lib.backupDirectory).isEmpty)
+        // F-eb02d: a refusal for space creates nothing at the destination, not even its folder.
+        #expect(!FileManager.default.fileExists(atPath: lib.backupDirectory.path))
 
         #expect(throws: V2BackupError.self) {
             _ = try lib.service().createBackup(rootURL: lib.root, backupDirectory: lib.root.appending(path: "backups"))
@@ -160,5 +161,29 @@ struct V2BackupTests {
         #expect(LibraryStore().syncBackup(from: root, to: backup))
         #expect(FileManager.default.fileExists(atPath: backup.appending(path: "batches/PN/PN7/batch.json").path))
         #expect(!((try FileManager.default.contentsOfDirectory(atPath: backup.path)).contains { $0.hasPrefix("spinlab-backup-") }))
+    }
+
+    @MainActor
+    @Test("The app's backup entry hands its own write lease to the detached V2 task, and a read-only instance is refused")
+    func entryUsesTheCallersLease() async throws {
+        let lib = try S.makeRichLibrary(withPending: false)
+        defer { lib.cleanup() }
+        let settings = LibrarySettings(
+            rootPath: lib.root.path, rootBookmarkData: nil, registryInternalPath: nil, registrySourcePath: nil,
+            backupPath: lib.backupDirectory.path, backupLastSyncedAt: nil, allowedBatchPrefixes: ["PN"], lastRefreshAt: nil
+        )
+        let other = LibraryWriteLease(lockDirectory: lib.leaseDirectory)
+        #expect(other.acquire(rootURL: lib.root) != .writable)
+        let refused = await LibraryWriteLease.$testScoped.withValue(other) {
+            await LibraryBackupEntry.backup(settings: settings, store: LibraryStore())
+        }
+        #expect(throws: LibraryBackupEntry.Refusal.self) { try refused.get() }
+        #expect(!FileManager.default.fileExists(atPath: lib.backupDirectory.path))
+
+        let done = await LibraryWriteLease.$testScoped.withValue(lib.lease) {
+            await LibraryBackupEntry.backup(settings: settings, store: LibraryStore())
+        }
+        try done.get()
+        #expect(lib.service().listBackups(in: lib.backupDirectory).count == 1)
     }
 }

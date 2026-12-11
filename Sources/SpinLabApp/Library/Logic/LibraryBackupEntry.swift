@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// The entry the Library State layer uses for backups: validates the two locations once, and takes a
 /// Storage v2 snapshot off the main thread (WP0) so a caller cannot block the interface with it.
@@ -33,14 +34,21 @@ enum LibraryBackupEntry {
         case let .failure(refusal): return .failure(refusal)
         case let .success(found): locations = found
         }
+        // Read the app's write lease here, on the caller's context, and hand it to the detached task:
+        // a detached task does not inherit task-local lease bindings, and the same read-only refusal
+        // as `syncBackup` must apply to the snapshot path.
+        let lease = LibraryWriteLease.shared
         guard store.resolveLayout(at: locations.rootURL).isV2 else {
             return store.syncBackup(from: locations.rootURL, to: locations.backupURL)
                 ? .success(()) : .failure(.message("Backup sync failed."))
         }
+        guard lease.allowsWrite(to: locations.rootURL) else {
+            return .failure(.message("Backup failed: \(V2BackupError.notWritableInstance.localizedDescription)"))
+        }
         let externalItems = V2BackupExternalItem.items(from: settings)
         let outcome: Result<URL, Error> = await Task.detached(priority: .utility) {
             do {
-                return .success(try LibraryV2BackupService().createBackup(
+                return .success(try LibraryV2BackupService(lease: lease).createBackup(
                     rootURL: locations.rootURL, backupDirectory: locations.backupURL, externalItems: externalItems
                 ))
             } catch {

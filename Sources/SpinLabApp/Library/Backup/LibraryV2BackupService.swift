@@ -32,9 +32,9 @@ final class LibraryV2BackupService: @unchecked Sendable {
     }
 
     /// Bool-returning entry for `LibraryStore.syncBackup`; the failure reason is logged, never dropped.
-    static func backUp(rootURL: URL, to backupURL: URL, logger: AppLogger) -> Bool {
+    static func backUp(rootURL: URL, to backupURL: URL, lease: LibraryWriteLease, logger: AppLogger) -> Bool {
         do {
-            _ = try LibraryV2BackupService().createBackup(rootURL: rootURL, backupDirectory: backupURL)
+            _ = try LibraryV2BackupService(lease: lease).createBackup(rootURL: rootURL, backupDirectory: backupURL)
             return true
         } catch {
             logger.error(.library, "Storage v2 backup failed", metadata: ["reason": error.localizedDescription])
@@ -55,9 +55,10 @@ final class LibraryV2BackupService: @unchecked Sendable {
         guard backupPath != rootPath, !backupPath.hasPrefix(rootPath + "/"), !rootPath.hasPrefix(backupPath + "/") else {
             throw V2BackupError.incomplete("the backup folder overlaps the Library")
         }
+        // The space check comes first: a refused backup must not create the destination folder.
+        try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
         try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         removeStalePartials(in: backupDirectory)
-        try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
 
         LibraryAssetService.commitLock.lock()
         defer { LibraryAssetService.commitLock.unlock() }
@@ -114,7 +115,10 @@ final class LibraryV2BackupService: @unchecked Sendable {
     private func requireSpace(rootURL: URL, backupDirectory: URL) throws {
         let listing = try V2BackupTree.list(root: rootURL, fileManager: fileManager, includeDatabaseFiles: true)
         let needed = Int64(Double(listing.files.values.reduce(0) { $0 + $1.size }) * 1.1)
-        if let available = availableCapacity(backupDirectory), available < needed {
+        // The folder may not exist yet: ask the volume through its nearest existing ancestor.
+        var probe = backupDirectory
+        while !fileManager.fileExists(atPath: probe.path), probe.path != "/" { probe = probe.deletingLastPathComponent() }
+        if let available = availableCapacity(probe), available < needed {
             throw V2BackupError.insufficientSpace(needed: needed, available: available)
         }
     }

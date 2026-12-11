@@ -8,7 +8,7 @@ extension LibraryStore {
         let layout = resolveLayout(at: rootURL)
         if layout.isInvalid { return false }
         // Storage v2: one consistent snapshot folder (WP0), never the file-by-file merge below.
-        if layout.isV2 { return LibraryV2BackupService.backUp(rootURL: rootURL, to: backupURL, logger: logger) }
+        if layout.isV2 { return LibraryV2BackupService.backUp(rootURL: rootURL, to: backupURL, lease: .shared, logger: logger) }
         do {
             var isRootDirectory: ObjCBool = false
             guard fileManager.fileExists(atPath: rootURL.path, isDirectory: &isRootDirectory), isRootDirectory.boolValue else {

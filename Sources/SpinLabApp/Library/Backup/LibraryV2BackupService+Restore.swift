@@ -49,17 +49,24 @@ extension LibraryV2BackupService {
         try data.write(to: targetURL.appending(path: Self.restoredMarkerPath), options: .atomic)
     }
 
-    /// Removes what a failed restore copied. A leftover that cannot be removed is reported by the
-    /// caller's original error and is visible as a non-empty folder, which the next restore refuses.
+    /// Removes what a failed restore copied. The restored marker goes first, and every removal is tried
+    /// on its own, so one stubborn folder cannot leave a marker behind that makes the rest look like a
+    /// finished restore. A leftover that cannot be removed keeps the folder non-empty, which the next
+    /// restore refuses; the caller rethrows the original error.
     private func discardPartialRestore(targetURL: URL, removeTarget: Bool) {
+        var doomed = [targetURL.appending(path: Self.restoredMarkerPath)]
+        doomed += V2BackupTree.rootFolders.map { targetURL.appending(path: $0) }
+        for url in doomed where fileManager.fileExists(atPath: url.path) {
+            removeQuietly(url)
+        }
+        if removeTarget { removeQuietly(targetURL) }
+    }
+
+    private func removeQuietly(_ url: URL) {
         do {
-            for folder in V2BackupTree.rootFolders {
-                let url = targetURL.appending(path: folder)
-                if fileManager.fileExists(atPath: url.path) { try fileManager.removeItem(at: url) }
-            }
-            if removeTarget { try fileManager.removeItem(at: targetURL) }
+            try fileManager.removeItem(at: url)
         } catch {
-            return // failure-handled: the original restore error is rethrown; a leftover keeps the folder non-empty so it is never reused
+            return // failure-handled: the caller rethrows the original restore error; the leftover keeps the folder non-empty
         }
     }
 }
