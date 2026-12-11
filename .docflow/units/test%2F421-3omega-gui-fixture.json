@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-11T08:39:16.922Z",
+  "task": {
+    "id": "test/421-3omega-gui-fixture",
+    "branch": "test/421-3omega-gui-fixture",
+    "title": "test/421-3omega-gui-fixture",
+    "task": "Development branch: test/421-3omega-gui-fixture",
+    "started": "2026-12-11T16:39:01+08:00",
+    "status": "In progress",
+    "current": "Start #421: 3ω GUI validation fixture and plot-unit acceptance",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f741b25aad48f33b97a2c174448f5a3a7c0d9d9f",
+        "branch": "test/421-3omega-gui-fixture",
+        "timestamp": "2026-12-11T16:39:01+08:00",
+        "message": "Start #421: 3ω GUI validation fixture and plot-unit acceptance"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
