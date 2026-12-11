@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T08:39:45.201Z",
+  "updatedAt": "2026-12-11T09:24:23.657Z",
   "task": {
     "id": "impl/322-wp0-wp8-backup-migration",
     "branch": "impl/322-wp0-wp8-backup-migration",
@@ -8,15 +8,36 @@
     "task": "Development branch: impl/322-wp0-wp8-backup-migration",
     "started": "2026-12-11T16:39:01+08:00",
     "status": "In progress",
-    "current": "Start WP0+WP8: consistent V2 backup and migration tool (#322)",
+    "current": "Add V1 to V2 migration tool: freeze, sentinel copy, reconcile, tombstone, rollback (WP8)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T17:04:12+08:00",
+        "text": "Start WP0+WP8: consistent V2 backup and migration tool (#322)"
+      },
+      {
+        "at": "2026-12-11T17:23:47+08:00",
+        "text": "Back up a Storage v2 Library as a verified snapshot folder, restore into an empty folder (WP0)"
+      }
+    ],
     "commits": [
       {
         "sha": "25a57b2e0aaf21e68cc1b3aaacc1131951949135",
         "branch": "impl/322-wp0-wp8-backup-migration",
         "timestamp": "2026-12-11T16:39:01+08:00",
         "message": "Start WP0+WP8: consistent V2 backup and migration tool (#322)"
+      },
+      {
+        "sha": "6ad54ddf82b117b66b67c8b15c9fba18b711af26",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T17:04:12+08:00",
+        "message": "Back up a Storage v2 Library as a verified snapshot folder, restore into an empty folder (WP0)"
+      },
+      {
+        "sha": "6828afc0bc5e4d77d01b55393349f3433238922c",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T17:23:47+08:00",
+        "message": "Add V1 to V2 migration tool: freeze, sentinel copy, reconcile, tombstone, rollback (WP8)"
       }
     ],
     "pr": {
