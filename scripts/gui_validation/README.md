@@ -11,6 +11,10 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 - **RT preset** (`library` preset + synthetic PPMS `.dat` measurement & `.spinlab.json` sidecar):
   `./scripts/gui_validation/prepare_fixture.sh --preset rt <fixture-dir>`
 
+- **3w preset** (`library` preset + synthetic PPMS RT curve and eight multi-temperature (10-300 K) Zurich LVM 3ω field sweeps with sidecars, device `0deg`; the Library is already condition-converted so the #407 review sheet stays closed):
+  `./scripts/gui_validation/prepare_fixture.sh --preset 3w <fixture-dir>`
+  It uses the file layout, not standard Datasets, so the device dimensions are typed in the flow instead of read from a Sample device table.
+
 Target directories must be empty or non-existent, non-symlink, and outside the repo and real Application Support paths.
 
 ## Task-Level Workspace Lifecycle (`workspace.sh`)
@@ -32,6 +36,9 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 ./scripts/gui_validation/finish.sh "$RUN_DIR/run.json" "$RUN_DIR/prod_before.txt"
 ```
 
+- **3ω plot display units** (`3w` preset; screenshots for each claim are written to `SPINLAB_GUI_SHOTS_DIR`, which must exist):
+  `mkdir -p "$RUN_DIR/shots"; SPINLAB_GUI_SHOTS_DIR="$RUN_DIR/shots" ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/three_omega_units_flow.js`
+  The flow asserts the default units on the Scaling Law and Temperature Dependence axes, a same-dimension unit change, and a refused wrong-dimension unit, reading every value back from the app.
 - **Reset fixture between runs** (refuses if active lock points to the workspace):
   `./scripts/gui_validation/workspace.sh reset-fixture pr290 --preset rt`
 - **Clean up task workspace** (only deletes directories carrying `.spinlab-gui-work-root` with no active lock):

@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Pre-flight checks before launching or driving SpinLabGUITest.app.
 # Usage:
-#   preflight.sh [--preset <empty|library|rt>] [<SpinLabGUITest.app> <fixture-dir>]
+#   preflight.sh [--preset <empty|library|rt|3w>] [<SpinLabGUITest.app> <fixture-dir>]
 set -euo pipefail
 
 HERE="${0:A:h}"
@@ -12,7 +12,7 @@ PRESET=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --preset)
-      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt>] [<app> <fixture-dir>]" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt|3w>] [<app> <fixture-dir>]" >&2; exit 2; }
       PRESET="$2"
       shift 2
       ;;
@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -ne 0 && $# -ne 2 ]]; then
-  echo "usage: $0 [--preset <empty|library|rt>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
+  echo "usage: $0 [--preset <empty|library|rt|3w>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
   exit 2
 fi
 
@@ -192,7 +192,7 @@ for root, dirs, files in os.walk(fx, followlinks=False):
             sys.exit(1)
 
 rules_cfg = os.path.join(fx, "config", "rules_book.json")
-if preset in ("library", "rt") or os.path.exists(rules_cfg):
+if preset in ("library", "rt", "3w") or os.path.exists(rules_cfg):
     if not os.path.isfile(rules_cfg):
         sys.stderr.write(f"FAIL: missing rules_book.json for preset '{preset}' at {rules_cfg}\n")
         sys.exit(1)
@@ -217,7 +217,7 @@ if preset in ("library", "rt") or os.path.exists(rules_cfg):
         with open(rp, "r", encoding="utf-8") as rf:
             json.load(rf)
 
-if preset == "rt":
+if preset in ("rt", "3w"):
     lib_root = os.path.realpath(os.path.join(fx, "library"))
     sidecars = []
     for root, _, files in os.walk(lib_root, followlinks=False):
@@ -225,7 +225,7 @@ if preset == "rt":
             if fn.endswith(".spinlab.json"):
                 sidecars.append(os.path.join(root, fn))
     if not sidecars:
-        sys.stderr.write("FAIL: rt preset missing .spinlab.json sidecar\n")
+        sys.stderr.write("FAIL: rt/3w preset missing .spinlab.json sidecar\n")
         sys.exit(1)
     for sc in sidecars:
         with open(sc, "r", encoding="utf-8") as sf:
@@ -271,7 +271,7 @@ if issues:
     sys.exit(1)
 
 sample_count = report.get("sampleCount", 0)
-if preset in ("library", "rt") and sample_count < 1:
+if preset in ("library", "rt", "3w") and sample_count < 1:
     sys.stderr.write(f"FAIL: selftest sampleCount={sample_count} for preset '{preset}' (expected >= 1)\n")
     sys.exit(1)
 PY
