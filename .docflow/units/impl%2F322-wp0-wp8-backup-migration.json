@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T09:49:43.542Z",
+  "updatedAt": "2026-12-11T10:07:46.987Z",
   "task": {
     "id": "impl/322-wp0-wp8-backup-migration",
     "branch": "impl/322-wp0-wp8-backup-migration",
@@ -8,7 +8,7 @@
     "task": "Development branch: impl/322-wp0-wp8-backup-migration",
     "started": "2026-12-11T16:39:01+08:00",
     "status": "In progress",
-    "current": "Keep LibraryFeatureStore within its size baseline after the backup location check (#322)",
+    "current": "Give the V2 backup task the app's write lease and stop it creating a folder on refusal (#322)",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-11T17:46:15+08:00",
         "text": "Report a bad backup location at once, before the backup task starts (#322)"
+      },
+      {
+        "at": "2026-12-11T18:04:28+08:00",
+        "text": "Keep LibraryFeatureStore within its size baseline after the backup location check (#322)"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "impl/322-wp0-wp8-backup-migration",
         "timestamp": "2026-12-11T17:46:15+08:00",
         "message": "Keep LibraryFeatureStore within its size baseline after the backup location check (#322)"
+      },
+      {
+        "sha": "7b7425793a902e062ba51098f501d0b228c72130",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T18:04:28+08:00",
+        "message": "Give the V2 backup task the app's write lease and stop it creating a folder on refusal (#322)"
       }
     ],
     "pr": {
