@@ -115,8 +115,8 @@ struct V557ThreeOmegaRunTraceAxisLabelTests {
         let trace = try #require(store.buildRunTrace())
 
         #expect(trace.axisMapping == payload.axisMapping)
-        #expect(trace.axisMapping.xField == ThreeOmegaPlotRenderer.scalingXAxisLabel)
-        #expect(trace.axisMapping.yField == ThreeOmegaPlotRenderer.scalingYAxisLabel)
+        #expect(trace.axisMapping.xField == WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawX))
+        #expect(trace.axisMapping.yField == WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawY))
         #expect(trace.axisMapping.xField != legacyFallbackXField)
         #expect(trace.axisMapping.yField != legacyFallbackYField)
     }
