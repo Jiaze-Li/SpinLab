@@ -3,7 +3,9 @@ import SpinLabCore
 
 @main
 struct SpinLabApp: App {
+    @NSApplicationDelegateAdaptor(SpinLabAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openWindow) private var openWindow
     @State private var appState: SpinLabAppState
 
     init() {
@@ -40,11 +42,15 @@ struct SpinLabApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MainWindowReopenPolicy.mainWindowID) {
             RootSplitView()
                 .environment(appState)
                 .environment(\.appContext, appState)
                 .frame(minWidth: WorkspaceLayoutDefaults.standard.minimumTotalWindowWidth, minHeight: 520)
+                .onAppear {
+                    let open = openWindow
+                    MainWindowReopener.shared.install { open(id: MainWindowReopenPolicy.mainWindowID) }
+                }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase != .active {
                         appState.flushInteractionSnapshotNow(source: "scenePhaseInactive")
