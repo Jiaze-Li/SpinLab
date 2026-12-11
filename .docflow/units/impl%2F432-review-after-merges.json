@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T13:47:37.805Z",
+  "updatedAt": "2026-12-11T13:52:02.508Z",
   "task": {
     "id": "impl/432-review-after-merges",
     "branch": "impl/432-review-after-merges",
@@ -8,7 +8,7 @@
     "task": "Development branch: impl/432-review-after-merges",
     "started": "2026-12-11T20:37:39+08:00",
     "status": "In progress",
-    "current": "Simplify review-due timestamp source and add early-stop test",
+    "current": "Use reminder marker comment as single source of truth for review-due state",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-11T21:46:59+08:00",
         "text": "Fix review-due pagination, overdue fallback, and label-first idempotency"
+      },
+      {
+        "at": "2026-12-11T21:51:29+08:00",
+        "text": "Simplify review-due timestamp source and add early-stop test"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "impl/432-review-after-merges",
         "timestamp": "2026-12-11T21:46:59+08:00",
         "message": "Simplify review-due timestamp source and add early-stop test"
+      },
+      {
+        "sha": "ad04016ac2cd51778269a0dd957a713fa793b089",
+        "branch": "impl/432-review-after-merges",
+        "timestamp": "2026-12-11T21:51:29+08:00",
+        "message": "Use reminder marker comment as single source of truth for review-due state"
       }
     ],
     "pr": {
