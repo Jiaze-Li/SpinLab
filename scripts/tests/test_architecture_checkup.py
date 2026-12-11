@@ -1,6 +1,7 @@
 """Tests for scripts/architecture_checkup.py trigger and report logic."""
 import importlib.util
 import json
+import subprocess
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -63,6 +64,53 @@ class OverdueTests(unittest.TestCase):
         problems = checkup.overdue([issue], now, kind="review-due")
         self.assertEqual(len(problems), 1)
         self.assertIn("#432", problems[0])
+
+    def test_review_due_without_marker_comment_does_not_fallback_to_created_at(self):
+        issue = {
+            "number": 432,
+            "createdAt": "2026-01-01T00:00:00Z",
+            "comments": [],
+        }
+        now = datetime(2027, 1, 17, 0, 0, tzinfo=timezone.utc)
+        self.assertIsNone(checkup.marked_due_at(issue))
+        self.assertEqual(checkup.overdue([issue], now, kind="review-due"), [])
+
+    def test_review_due_uses_labeled_event_when_comment_missing(self):
+        issue = {
+            "number": 432,
+            "createdAt": "2026-01-01T00:00:00Z",
+            "comments": [],
+            "events": [
+                {"event": "labeled", "label": {"name": "other"}, "created_at": "2026-02-01T00:00:00Z"},
+                {"event": "labeled", "label": {"name": checkup.REVIEW_DUE_LABEL}, "created_at": "2027-01-10T00:00:00Z"},
+            ],
+        }
+        self.assertEqual(checkup.marked_due_at(issue), "2027-01-10T00:00:00Z")
+        self.assertEqual(checkup.overdue([issue], datetime(2027, 1, 17, 0, 0, tzinfo=timezone.utc), kind="review-due"), [])
+        self.assertEqual(len(checkup.overdue([issue], datetime(2027, 1, 17, 0, 1, tzinfo=timezone.utc), kind="review-due")), 1)
+
+    def test_check_overdue_paginates_comments_when_marker_missing(self):
+        list_reviews = [{"number": 432, "createdAt": "2026-01-01T00:00:00Z", "comments": []}]
+        paginated_comments = [[
+            {"body": f"{checkup.REVIEW_DUE_MARKER}\n@Jiaze-Li ...", "created_at": "2027-01-10T00:00:00Z"},
+        ]]
+
+        def fake_gh(*args):
+            if args[:3] == ("issue", "list", "--label") and checkup.LABEL in args:
+                return json.dumps([])
+            if args[:3] == ("issue", "list", "--label") and checkup.REVIEW_DUE_LABEL in args:
+                return json.dumps(list_reviews)
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues/432/comments" in args[3]:
+                return json.dumps(paginated_comments)
+            raise AssertionError(f"Unexpected gh call: {args}")
+
+        now = datetime(2027, 1, 17, 0, 1, tzinfo=timezone.utc)
+        with mock.patch.object(checkup, "gh", side_effect=fake_gh), \
+             mock.patch.object(checkup, "datetime") as mock_dt:
+            mock_dt.now.return_value = now
+            mock_dt.fromisoformat.side_effect = datetime.fromisoformat
+            rc = checkup.check_overdue()
+        self.assertEqual(rc, 1)
 
 
 class ReviewAfterMergesTests(unittest.TestCase):
@@ -139,42 +187,98 @@ class ReviewAfterMergesTests(unittest.TestCase):
         issues = [
             {
                 "number": 432,
-                "state": "OPEN",
-                "createdAt": "2027-01-05T00:00:00Z",
+                "state": "open",
+                "created_at": "2027-01-05T00:00:00Z",
                 "body": "<!-- review-after-merges: 2 -->",
                 "labels": [],
             },
             {
                 "number": 435,
-                "state": "OPEN",
-                "createdAt": "2027-01-05T00:00:00Z",
+                "state": "open",
+                "created_at": "2027-01-05T00:00:00Z",
                 "body": "<!-- review-after-merges: 1 -->",
                 "labels": [{"name": checkup.REVIEW_DUE_LABEL}],
             },
         ]
         prs = [
-            {"number": 433, "mergedAt": "2027-01-06T00:00:00Z"},
-            {"number": 434, "mergedAt": "2027-01-07T00:00:00Z"},
+            {"number": 433, "merged_at": "2027-01-06T00:00:00Z", "updated_at": "2027-01-06T00:00:00Z"},
+            {"number": 434, "merged_at": "2027-01-07T00:00:00Z", "updated_at": "2027-01-07T00:00:00Z"},
         ]
         calls = []
 
         def fake_gh(*args):
             calls.append(args)
-            if args[:2] == ("issue", "list"):
-                return json.dumps(issues)
-            if args[:2] == ("pr", "list"):
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues?state=open" in args[3]:
+                return json.dumps([issues])
+            if args[0] == "api" and "pulls?" in args[1]:
                 return json.dumps(prs)
             return ""
 
         with mock.patch.object(checkup, "gh", side_effect=fake_gh):
             checkup.process_review_reminders(dry=False)
 
-        comment_calls = [c for c in calls if c[:2] == ("issue", "comment")]
-        edit_calls = [c for c in calls if c[:2] == ("issue", "edit")]
-        self.assertEqual(len(comment_calls), 1)
-        self.assertEqual(comment_calls[0][2], "432")
-        self.assertEqual(len(edit_calls), 1)
-        self.assertEqual(edit_calls[0], ("issue", "edit", "432", "--add-label", checkup.REVIEW_DUE_LABEL))
+        write_calls = [c for c in calls if c[:2] in (("issue", "edit"), ("issue", "comment"))]
+        self.assertEqual(len(write_calls), 2)
+        self.assertEqual(write_calls[0], ("issue", "edit", "432", "--add-label", checkup.REVIEW_DUE_LABEL))
+        self.assertEqual(write_calls[1][:3], ("issue", "comment", "432"))
+
+    def test_fetch_merged_prs_since_paginates_and_stops_at_since(self):
+        page1 = [
+            {"number": 300 - i, "merged_at": "2027-01-10T00:00:00Z", "updated_at": "2027-01-10T00:00:00Z"}
+            for i in range(100)
+        ]
+        page2 = [
+            {"number": 200 - i, "merged_at": "2027-01-08T00:00:00Z", "updated_at": "2027-01-08T00:00:00Z"}
+            for i in range(99)
+        ] + [
+            {"number": 101, "merged_at": None, "updated_at": "2027-01-01T00:00:00Z"},
+        ]
+        pages_requested = []
+
+        def fake_gh(*args):
+            pages_requested.append(args[1])
+            if args[1].endswith("&page=1"):
+                return json.dumps(page1)
+            if args[1].endswith("&page=2"):
+                return json.dumps(page2)
+            raise AssertionError("Should stop after page 2 when updated_at < since")
+
+        with mock.patch.object(checkup, "gh", side_effect=fake_gh):
+            merged = checkup.fetch_merged_prs_since("2027-01-05T00:00:00Z")
+
+        self.assertEqual(len(pages_requested), 2)
+        self.assertEqual(len(merged), 199)
+
+    def test_process_review_reminders_label_first_prevents_duplicate_on_comment_failure(self):
+        issue = {
+            "number": 432,
+            "state": "open",
+            "created_at": "2027-01-05T00:00:00Z",
+            "body": "<!-- review-after-merges: 1 -->",
+            "labels": [],
+        }
+        prs = [{"number": 433, "merged_at": "2027-01-06T00:00:00Z", "updated_at": "2027-01-06T00:00:00Z"}]
+        comment_attempts = []
+
+        def fake_gh(*args):
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues?state=open" in args[3]:
+                return json.dumps([[issue]])
+            if args[0] == "api" and "pulls?" in args[1]:
+                return json.dumps(prs)
+            if args[:2] == ("issue", "edit") and "--add-label" in args:
+                issue["labels"].append({"name": checkup.REVIEW_DUE_LABEL})
+                return ""
+            if args[:2] == ("issue", "comment"):
+                comment_attempts.append(args)
+                raise subprocess.CalledProcessError(1, ["gh", *args])
+            return ""
+
+        with mock.patch.object(checkup, "gh", side_effect=fake_gh):
+            with self.assertRaises(subprocess.CalledProcessError):
+                checkup.process_review_reminders(dry=False)
+            checkup.process_review_reminders(dry=False)
+
+        self.assertEqual(len(comment_attempts), 1)
 
 
 class ReportTests(unittest.TestCase):

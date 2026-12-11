@@ -71,18 +71,19 @@ def evaluate_review_issues(issues: list[dict], merged_prs: list[dict]) -> list[d
     """Evaluate open unlabelled issues carrying <!-- review-after-merges: N -->."""
     results = []
     for issue in issues:
-        if issue.get("state", "OPEN") != "OPEN":
+        if issue.get("state", "OPEN").upper() != "OPEN":
             continue
         target = parse_review_after_merges(issue.get("body"))
         if target is None:
             continue
         if REVIEW_DUE_LABEL in _issue_labels(issue):
             continue
-        created_at = _parse_iso(issue["createdAt"])
+        created_at = _parse_iso(issue.get("createdAt") or issue["created_at"])
         prs_after = sorted(
             pr["number"]
             for pr in merged_prs
-            if pr.get("mergedAt") and _parse_iso(pr["mergedAt"]) > created_at
+            if (pr.get("mergedAt") or pr.get("merged_at"))
+            and _parse_iso(pr.get("mergedAt") or pr["merged_at"]) > created_at
         )
         results.append({
             "number": issue["number"],
@@ -102,11 +103,14 @@ def review_due_comment(pr_numbers: list[int]) -> str:
     )
 
 
-def marked_due_at(issue: dict) -> str:
+def marked_due_at(issue: dict) -> str | None:
     for comment in issue.get("comments") or []:
         if REVIEW_DUE_MARKER in (comment.get("body") or ""):
-            return comment["createdAt"]
-    return issue["createdAt"]
+            return comment.get("createdAt") or comment.get("created_at")
+    for event in reversed(issue.get("events") or []):
+        if event.get("event") == "labeled" and (event.get("label") or {}).get("name") == REVIEW_DUE_LABEL:
+            return event.get("created_at") or event.get("createdAt")
+    return None
 
 
 def overdue(open_issues: list[dict], now: datetime, *, kind: str = "checkup") -> list[str]:
@@ -114,6 +118,8 @@ def overdue(open_issues: list[dict], now: datetime, *, kind: str = "checkup") ->
     problems = []
     for issue in open_issues:
         since = marked_due_at(issue) if kind == "review-due" else issue["createdAt"]
+        if since is None:
+            continue
         days = (now - _parse_iso(since)).total_seconds() / 86400
         if days > DEADLINE_DAYS:
             if kind == "review-due":
@@ -213,12 +219,47 @@ def gh(*args: str) -> str:
     return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
 
 
+def gh_api_paginated(endpoint: str) -> list[dict]:
+    pages = json.loads(gh("api", "--paginate", "--slurp", endpoint))
+    return [item for page in pages for item in page]
+
+
+def fetch_merged_prs_since(since_iso: str) -> list[dict]:
+    since_dt = _parse_iso(since_iso)
+    merged: list[dict] = []
+    page = 1
+    while True:
+        items = json.loads(gh(
+            "api",
+            f"repos/{{owner}}/{{repo}}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page={page}",
+        ))
+        if not items:
+            break
+        for pr in items:
+            merged_at = pr.get("merged_at")
+            if merged_at:
+                merged.append({"number": pr["number"], "mergedAt": merged_at})
+        if len(items) < 100 or _parse_iso(items[-1]["updated_at"]) < since_dt:
+            break
+        page += 1
+    return merged
+
+
 def check_overdue() -> int:
     now = datetime.now(timezone.utc)
     checkups = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open",
                              "--limit", "100", "--json", "number,createdAt"))
     reviews = json.loads(gh("issue", "list", "--label", REVIEW_DUE_LABEL, "--state", "open",
                             "--limit", "100", "--json", "number,createdAt,comments"))
+    for issue in reviews:
+        if marked_due_at(issue) is None:
+            issue["comments"] = gh_api_paginated(
+                f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
+            )
+        if marked_due_at(issue) is None:
+            issue["events"] = gh_api_paginated(
+                f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/events?per_page=100"
+            )
     problems = overdue(checkups, now) + overdue(reviews, now, kind="review-due")
     for problem in problems:
         print(problem)
@@ -231,8 +272,8 @@ def check_overdue() -> int:
 
 
 def process_review_reminders(dry: bool) -> None:
-    open_issues = json.loads(gh("issue", "list", "--state", "open", "--limit", "200",
-                                "--json", "number,body,createdAt,labels,state"))
+    open_items = gh_api_paginated("repos/{owner}/{repo}/issues?state=open&per_page=100")
+    open_issues = [item for item in open_items if "pull_request" not in item]
     candidates = [
         issue for issue in open_issues
         if parse_review_after_merges(issue.get("body")) is not None
@@ -240,9 +281,8 @@ def process_review_reminders(dry: bool) -> None:
     ]
     if not candidates:
         return
-    earliest = min(issue["createdAt"] for issue in candidates)
-    merged_prs = json.loads(gh("pr", "list", "--state", "merged", "--base", "main", "--limit", "200",
-                               "--search", f"merged:>={earliest}", "--json", "number,mergedAt"))
+    earliest = min(issue.get("createdAt") or issue["created_at"] for issue in candidates)
+    merged_prs = fetch_merged_prs_since(earliest)
     evaluations = evaluate_review_issues(candidates, merged_prs)
     label_created = False
     for item in evaluations:
@@ -261,8 +301,8 @@ def process_review_reminders(dry: bool) -> None:
             gh("label", "create", REVIEW_DUE_LABEL, "--force", "--color", "D93F0B",
                "--description", "Scheduled post-merge review is due")
             label_created = True
-        gh("issue", "comment", str(num), "--body", comment)
         gh("issue", "edit", str(num), "--add-label", REVIEW_DUE_LABEL)
+        gh("issue", "comment", str(num), "--body", comment)
         print(f"review-after-merges #{num}: marked {REVIEW_DUE_LABEL} ({len(prs)} of {target})")
 
 
