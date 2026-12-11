@@ -275,7 +275,7 @@ struct V629RulesBookSingleSourceTests {
         let withLabel = parser.parse(from: URL(fileURLWithPath: "/tmp/XY_90shift_80K_T_50.004 K.lvm"))
         #expect(withLabel.typedConditions["temperature"] == .quantity(50.004, unit: "K"))
 
-        let legacyLVM = parser.parse(from: URL(fileURLWithPath: "/tmp/wafer_Rxx_Rxy_8T_1mA_170K_20260123144931.lvm"))
+        let legacyLVM = parser.parse(from: URL(fileURLWithPath: "/tmp/XY/wafer_Rxx_Rxy_8T_1mA_170K_20260123144931.lvm"))
         #expect(legacyLVM.typedConditions["temperature"] == .quantity(170, unit: "K"))
     }
 }
