@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:32:52.819Z",
+  "updatedAt": "2026-12-11T07:33:05.694Z",
   "task": {
     "id": "arch/417-checkup-2026-12-11",
     "branch": "arch/417-checkup-2026-12-11",
@@ -19,7 +19,14 @@
         "message": "Start architecture checkup 2026-12-11 (#417)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 422,
+      "state": "open",
+      "title": "Architecture checkup 2026-12-11 (#417)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/422",
+      "merged": false,
+      "updatedAt": "2026-12-11T07:32:54Z"
+    },
     "completed": null,
     "outcome": null
   }
