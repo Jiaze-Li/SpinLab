@@ -137,13 +137,6 @@ sample_obj = {
 with open(os.path.join(sample_dir, "sample.json"), "w", encoding="utf-8") as f:
     json.dump(sample_obj, f, indent=2)
 
-# Library already converted by the one-time Condition Conversion (#407): the completion marker keeps its
-# review sheet from covering the main window, so flows can reach the sidebar.
-mig_dir = os.path.join(safe_d, "library", "_spinlab", "migrations")
-os.makedirs(mig_dir, exist_ok=True)
-with open(os.path.join(mig_dir, "workflow_declared_conditions.json"), "w", encoding="utf-8") as f:
-    json.dump({"convertedAt": now_iso, "convertedSidecars": "0", "unchangedSidecars": "0"}, f, indent=2)
-
 if preset == "rt":
     rt_dir = os.path.join(sample_dir, "measurements", "RT")
     os.makedirs(rt_dir, exist_ok=True)
@@ -267,6 +260,14 @@ if preset == "3w":
         with open(path, "w", encoding="utf-8") as f:
             f.write("synthetic 3w fixture header\n\nTableau:\n" + out)
         sidecar(path, "3w", "3w", {"device": device, "temperature": f"{t}K"}, {"temperature": f"{t} K"})
+# Library already converted by the one-time Condition Conversion (#407): the completion marker keeps its
+# review sheet from covering the main window, so flows can reach the sidebar.
+# Written LAST, after every sidecar exists and already carries ruleSnapshot.fields.conditions in the converted
+# form, so the marker never precedes (or hides) sidecars that conversion would otherwise have to rewrite.
+mig_dir = os.path.join(safe_d, "library", "_spinlab", "migrations")
+os.makedirs(mig_dir, exist_ok=True)
+with open(os.path.join(mig_dir, "workflow_declared_conditions.json"), "w", encoding="utf-8") as f:
+    json.dump({"convertedAt": now_iso, "convertedSidecars": "0", "unchangedSidecars": "0"}, f, indent=2)
 PY
 
 echo "$SAFE_D"
