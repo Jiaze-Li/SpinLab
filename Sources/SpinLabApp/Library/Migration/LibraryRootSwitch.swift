@@ -46,14 +46,25 @@ enum LibraryRootSwitch {
     private static func previousSettingsURL(_ reportDirectory: URL) -> URL { reportDirectory.appending(path: "settings_before_switch.json") }
 
     /// Remembers the whole current settings in the report folder, then points the Library root at `newRoot`.
-    static func apply(newRoot: URL, reportDirectory: URL, store: LibrarySettingsStore = LibrarySettingsStore()) throws {
+    /// A rerun after the switch already happened keeps the first record, so rollback still finds the settings
+    /// from before the switch rather than the switched ones.
+    static func apply(
+        newRoot: URL, reportDirectory: URL, store: LibrarySettingsStore = LibrarySettingsStore(),
+        faultHook: ((MigrationFaultPoint) throws -> Void)? = nil
+    ) throws {
         let current = store.load()
         let switched = try switchRoot(settings: current, to: newRoot)
         try FileManager.default.createDirectory(at: reportDirectory, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(current).write(to: previousSettingsURL(reportDirectory), options: .atomic)
+        let record = previousSettingsURL(reportDirectory)
+        let alreadySwitched = current.rootPath.map { URL(fileURLWithPath: $0).standardizedFileURL.path } == newRoot.standardizedFileURL.path
+        if !(alreadySwitched && FileManager.default.fileExists(atPath: record.path)) {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(current).write(to: record, options: .atomic)
+        }
+        try faultHook?(.beforeSettingsSwitch)
         store.save(switched)
+        try faultHook?(.afterSettingsSwitch)
     }
 
     /// Puts the settings back exactly as `apply` found them. False when there is nothing to restore.

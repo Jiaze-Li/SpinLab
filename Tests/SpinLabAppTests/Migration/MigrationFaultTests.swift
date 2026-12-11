@@ -106,6 +106,63 @@ struct MigrationFaultTests {
         #expect(throws: MigrationError.self) { try rerun.freeze() }
     }
 
+    @Test("a crash right after the sentinel is removed: the copy is complete, a new build leaves it alone, and the tombstone step finishes the run")
+    func crashAfterSentinelRemoval() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let before = try M.snapshot(f.source)
+        let first = try crashing(f, at: .afterSentinelRemoval)
+        #expect(throws: Crash.self) { try first.build() }
+        first.abandon()
+        #expect(try M.snapshot(f.source) == before)
+        // Removing the sentinel is the completion signal: the copy is a finished Library, not a half-built one.
+        #expect(LibraryMigrationGuard.blockReason(rootURL: f.target) == nil)
+        #expect(LibraryLayoutRouter.resolve(rootURL: f.target).isV2)
+        let copy = try M.snapshot(f.target)
+
+        let rebuild = f.session()
+        try rebuild.freeze(); _ = try rebuild.preflight()
+        #expect(throws: MigrationError.self) { try rebuild.build() }
+        rebuild.abandon()
+        #expect(try M.snapshot(f.target) == copy)
+
+        let finish = f.session(); defer { finish.abandon() }
+        try finish.freeze()
+        try finish.completeInterruptedHandover()
+        var after = try M.snapshot(f.source)
+        #expect(after.removeValue(forKey: "_spinlab/migrated_to.json") != nil)
+        #expect(after == before)
+    }
+
+    @Test(
+        "a crash before or after the settings switch: the source is unchanged, a rerun of the switch converges, and rollback still restores the original settings",
+        arguments: [MigrationFaultPoint.beforeSettingsSwitch, .afterSettingsSwitch]
+    )
+    func crashAroundSettingsSwitch(point: MigrationFaultPoint) throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let before = try M.snapshot(f.source)
+        let session = f.session(); defer { session.abandon() }
+        try session.freeze(); _ = try session.preflight(); try session.build()
+        let store = LibrarySettingsStore(settingsURL: f.base.appending(path: "settings/library_settings.json"), isolation: nil)
+        var original = LibrarySettings.default
+        original.rootPath = f.source.path
+        original.backupPath = f.base.appending(path: "backup-folder").path
+        original.allowedBatchPrefixes = ["PN"]
+        store.save(original)
+
+        #expect(throws: Crash.self) {
+            try LibraryRootSwitch.apply(newRoot: f.target, reportDirectory: f.report, store: store, faultHook: { if $0 == point { throw Crash() } })
+        }
+        #expect(store.load().rootPath == (point == .beforeSettingsSwitch ? f.source.path : f.target.path))
+        #expect(try M.snapshot(f.source) == before)
+        #expect(LibraryMigrationGuard.blockReason(rootURL: f.target) == nil, "the copy was already complete")
+
+        try LibraryRootSwitch.apply(newRoot: f.target, reportDirectory: f.report, store: store)
+        #expect(store.load().rootPath == f.target.path)
+        #expect(store.load().rootBookmarkData != nil)
+        #expect(try LibraryRootSwitch.restore(reportDirectory: f.report, store: store))
+        #expect(store.load() == original, "the rerun must not have recorded the switched settings as the ones to go back to")
+    }
+
     @Test("a target that holds something else is never written into; accepting a finding lets the build through")
     func foreignTargetAndAcceptance() throws {
         let f = try M.makeFixture { f in

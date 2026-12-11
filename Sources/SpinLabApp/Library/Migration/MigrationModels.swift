@@ -122,6 +122,8 @@ enum MigrationFaultPoint: Equatable, Sendable {
     case afterReconcile
     case beforeSentinelRemoval
     case afterSentinelRemoval
+    case beforeSettingsSwitch
+    case afterSettingsSwitch
     case beforeTombstone
     case afterTombstone
     case rollbackBeforeTargetTombstone

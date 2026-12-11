@@ -93,7 +93,21 @@ struct MigrationFlowTests {
         defer { f.cleanup() }
         let first = f.session()
         try first.freeze(); _ = try first.preflight(); try first.build(); try M.writeTombstone(f, after: first)
+        let copy = try M.snapshot(f.target)
+        let reports = try FileManager.default.contentsOfDirectory(atPath: f.report.path).sorted()
         let second = f.session()
         #expect(throws: MigrationError.self) { try second.freeze() }
+        // The refused second run left the first result alone: the copy and the report folder are unchanged.
+        #expect(try M.snapshot(f.target) == copy)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.report.path).sorted() == reports)
+        // Pointing a second run at the finished copy from an untombstoned twin of the source is refused too.
+        let twin = try M.makeFixture(); defer { twin.cleanup() }
+        var options = MigrationSession.Options(sourceRoot: twin.source, targetRoot: f.target, reportDirectory: twin.report, dispositionPolicy: .notApplicable)
+        options.acceptedFindingIDs = []
+        let intoCopy = MigrationSession(options: options, frozenLease: LibraryWriteLease(lockDirectory: twin.leases), targetLease: LibraryWriteLease(lockDirectory: twin.base.appending(path: "target-leases")))
+        defer { intoCopy.abandon() }
+        try intoCopy.freeze(); _ = try intoCopy.preflight()
+        #expect(throws: MigrationError.self) { try intoCopy.build() }
+        #expect(try M.snapshot(f.target) == copy)
     }
 }

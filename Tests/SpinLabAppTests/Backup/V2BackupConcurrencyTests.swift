@@ -28,8 +28,11 @@ struct V2BackupConcurrencyTests {
         for snapshot in snapshots { _ = try lib.service().verifyBackup(at: snapshot) }
     }
 
-    @Test("A writer that bypasses the commit lock and keeps writing for every retry: the backup fails and no snapshot appears")
-    func persistentUnlockedWriterFails() throws {
+    @Test(
+        "A writer that bypasses the commit lock and keeps writing for every retry: the backup fails and no snapshot appears",
+        arguments: ["records/batches", "_spinlab"]
+    )
+    func persistentUnlockedWriterFails(folder: String) throws {
         let lib = try S.makeRichLibrary(withPending: false)
         defer { lib.cleanup() }
         let service = lib.service()
@@ -37,7 +40,7 @@ struct V2BackupConcurrencyTests {
         service.faultHook = { point in
             guard point == .afterFileCopy else { return }
             writes += 1
-            try Data("w\(writes)".utf8).write(to: lib.root.appending(path: "records/batches/stray-\(writes).txt"))
+            try Data("w\(writes)".utf8).write(to: lib.root.appending(path: "\(folder)/stray-\(writes).json"))
         }
         #expect(throws: V2BackupError.unstableLibrary) {
             _ = try service.createBackup(rootURL: lib.root, backupDirectory: lib.backupDirectory)

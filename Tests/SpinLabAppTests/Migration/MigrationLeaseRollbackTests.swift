@@ -74,7 +74,16 @@ struct MigrationLeaseRollbackTests {
         settings.rootPath = f.source.path
         settings.backupPath = f.base.appending(path: "backup-folder").path
         settings.allowedBatchPrefixes = ["PN"]
+        settings.registryInternalPath = f.base.appending(path: "registry/internal.xlsx").path
+        settings.registrySourcePath = f.base.appending(path: "registry/source.xlsx").path
+        settings.obsidianExperimentVaultPath = f.base.appending(path: "vault").path
+        settings.webLibraryRepoPath = f.base.appending(path: "web-repo").path
         let switched = try LibraryRootSwitch.switchRoot(settings: settings, to: f.target)
+        // Everything except the root and its bookmark is carried over unchanged (Registry, Obsidian, Web Library, backup).
+        var expectedOthers = switched
+        expectedOthers.rootPath = settings.rootPath
+        expectedOthers.rootBookmarkData = settings.rootBookmarkData
+        #expect(expectedOthers == settings)
         #expect(switched.rootPath == f.target.path)
         let bookmark = try #require(switched.rootBookmarkData)
         var stale = false
@@ -175,5 +184,24 @@ struct MigrationLeaseRollbackTests {
         #expect(try LibraryRootSwitch.restore(reportDirectory: f.report, store: store))
         #expect(store.load().rootPath == f.source.path)
         #expect(try !LibraryRootSwitch.restore(reportDirectory: f.base.appending(path: "empty"), store: store))
+    }
+
+    @Test("switching the root leaves the Rules Book where it is and still loadable")
+    func rulesBookStaysValid() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        try FileManager.default.createDirectory(at: f.target, withIntermediateDirectories: true)
+        try withTempRulesBook { paths, _ in
+            let pathsBefore = RuleLoader.currentBookPaths
+            let bookBefore = try M.snapshot(paths.configDirectoryURL)
+            let rulesBefore = RuleLoader.shared.reloadCached().ruleSetFingerprint
+            let store = LibrarySettingsStore(settingsURL: f.base.appending(path: "settings/library_settings.json"), isolation: nil)
+            var original = LibrarySettings.default
+            original.rootPath = f.source.path
+            store.save(original)
+            try LibraryRootSwitch.apply(newRoot: f.target, reportDirectory: f.report, store: store)
+            #expect(RuleLoader.currentBookPaths?.configDirectoryURL == pathsBefore?.configDirectoryURL)
+            #expect(try M.snapshot(paths.configDirectoryURL) == bookBefore)
+            #expect(RuleLoader.shared.reloadCached().ruleSetFingerprint == rulesBefore)
+        }
     }
 }

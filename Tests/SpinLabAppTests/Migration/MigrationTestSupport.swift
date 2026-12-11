@@ -132,7 +132,7 @@ enum MigrationTestSupport {
         try FileManager.default.createDirectory(at: trashedFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("1 2\n".utf8).write(to: trashedFile)
         try writeSidecar(sidecar(workflow: "ahe", original: "/lab/other.dat", sampleKey: "PN501-B"), for: trashedFile)
-        try write(["libraryId": "lib-test-1", "createdAt": "2026-01-01T00:00:00Z"], to: root.appending(path: "_spinlab/library_identity.json"))
+        try write(["schemaVersion": 1, "libraryId": "lib-test-1", "createdAt": "2026-01-01T00:00:00Z"], to: root.appending(path: "_spinlab/library_identity.json"))
         try customize(fixture)
         return fixture
     }
