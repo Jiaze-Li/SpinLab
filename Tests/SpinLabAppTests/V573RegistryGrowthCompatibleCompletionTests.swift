@@ -312,7 +312,7 @@ struct V573RegistryGrowthCompatibleCompletionTests {
             return
         }
 
-        let service = RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly()))
+        let service = RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: loadSeededRulesForTest()))
         let result = try service.apply(plan: plan, selectedBatchIds: ["LNO1"], registryURL: url)
 
         #expect(result.enrichedBatchIds == ["LNO1"])
@@ -427,7 +427,7 @@ struct V573RegistryGrowthCompatibleCompletionTests {
         #expect(dateEdit.originalRegistryValue == "8月2日")
         #expect(dateEdit.finalValue == "2026.8.2")
 
-        let service = RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly()))
+        let service = RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: loadSeededRulesForTest()))
         let result = try service.apply(plan: plan, selectedBatchIds: ["LNO1"], registryURL: url)
         #expect(result.enrichedBatchIds == ["LNO1"])
 

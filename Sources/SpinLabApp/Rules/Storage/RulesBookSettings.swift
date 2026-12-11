@@ -43,6 +43,7 @@ final class RulesBookSettings {
     func prepareAndConfigureRuleLoader() {
         WorkflowRegistryRetirementService(paths: rulesBookPaths).runIfNeeded()
         if let bookPaths = rulesBookPaths {
+            RulesBookSeeding.seedMissingRuleFilesIfNeeded(paths: bookPaths)
             RulesBootstrapper.migrateRulesBookIfNeeded(paths: bookPaths, internalPaths: internalPaths)
             RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: bookPaths)
         }

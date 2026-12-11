@@ -51,7 +51,7 @@ struct TestRecordPhase1RecomputeTests {
     }
 
     private func loadResult() -> RuleLoader.LoadResult {
-        RuleLoader().loadFromBundleOnly()
+        loadSeededRulesForTest()
     }
 
     private func loadSidecar(at url: URL) throws -> SpinLabFileSidecar {

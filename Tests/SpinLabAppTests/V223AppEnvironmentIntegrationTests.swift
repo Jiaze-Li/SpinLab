@@ -200,7 +200,7 @@ struct V223AppEnvironmentIntegrationTests {
             dataActor: MockDataActor(),
             workflowDefinitionStore: WorkflowDefinitionStore(fileURL: workflowDefURL)
         )
-        let bundleRuleProvider = InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly())
+        let bundleRuleProvider = InlineRuleProvider(loadResult: loadSeededRulesForTest())
         let workflowBundle = WorkflowBundle(
             workflowExtension: AMRPHEWorkflowExtension(),
             metadataExtension: AMRPHEMetadataExtension(ruleProvider: bundleRuleProvider),
@@ -299,14 +299,14 @@ struct V223AppEnvironmentIntegrationTests {
     /// The default workflow bundle with its import rules pinned to the bundled fixture rules.
     private func makeIsolatedBundle() -> WorkflowBundle {
         var bundle = WorkflowRegistry.shared.defaultBundle()
-        bundle.importRuleProvider = InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly())
+        bundle.importRuleProvider = InlineRuleProvider(loadResult: loadSeededRulesForTest())
         return bundle
     }
 
     // Load rules from bundle (unaffected by V515's runtime config dir manipulation).
     private func makeBundleRuleRuntime() -> DefaultRuleRuntimeCapability {
         DefaultRuleRuntimeCapability(
-            ruleProvider: InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly())
+            ruleProvider: InlineRuleProvider(loadResult: loadSeededRulesForTest())
         )
     }
 
@@ -319,12 +319,11 @@ struct V223AppEnvironmentIntegrationTests {
     /// `RuleLoader.configure()` in the test, which `SpinLabAppState.init` would immediately
     /// overwrite with its own (unconfigured) `RulesBookSettings()`.
     private func makeBundleRulesBookSettings() -> RulesBookSettings {
-        let configDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v223-rules")
         let supportDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinlab-v223-appsupport-\(UUID().uuidString)", isDirectory: true)
         let settings = RulesBookSettings(internalPaths: AppInternalPaths(appSupportDirectoryURL: supportDir))
-        settings.configure(url: configDir)
+        settings.configure(url: seeded.directoryURL)
         return settings
     }
 

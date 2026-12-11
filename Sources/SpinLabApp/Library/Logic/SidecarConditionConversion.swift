@@ -16,6 +16,7 @@ struct SidecarConditionConversion {
     let rootURL: URL
     var ruleSet: FilenameRuleSet
     var rulesConfigDirectoryURL: URL?
+    var internalPaths: AppInternalPaths = RuleLoader.currentInternalPaths
     var writer: AtomicFileWritingCapability = AtomicFileWriter()
     var now = Date()
 
@@ -23,21 +24,24 @@ struct SidecarConditionConversion {
         rootURL: URL,
         ruleSet: FilenameRuleSet = RuleLoader.shared.load().ruleSet,
         rulesConfigDirectoryURL: URL? = RuleLoader.currentBookPaths?.configDirectoryURL,
+        internalPaths: AppInternalPaths = RuleLoader.currentInternalPaths,
         writer: AtomicFileWritingCapability = AtomicFileWriter(),
         now: Date = Date()
     ) {
         self.rootURL = rootURL
         self.ruleSet = ruleSet
         self.rulesConfigDirectoryURL = rulesConfigDirectoryURL
+        self.internalPaths = internalPaths
         self.writer = writer
         self.now = now
     }
 
     /// Converts all V1 sidecars once; backs up each modified file under `_spinlab/backups/` first.
     func runIfNeeded() throws {
-        guard !ruleSet.workflowDeclaredInputs.isEmpty else {
-            AppLogger.shared.warning(.library, "Sidecar condition conversion skipped: workflowDeclaredInputs is empty; preserving measuring_condition.json", metadata: [
-                "rootPath": rootURL.path
+        if let blocker = validateMigrationPreconditions() {
+            AppLogger.shared.warning(.library, "Sidecar condition conversion skipped; preserving measuring_condition.json", metadata: [
+                "rootPath": rootURL.path,
+                "reason": blocker
             ])
             return
         }
@@ -253,14 +257,14 @@ struct SidecarConditionConversion {
 
     // MARK: - Evaluation & JSON Patch
 
-    private struct EvaluationOutcome {
+    struct EvaluationOutcome {
         let newSnapshotConditions: [String: SourcedValue]
         let clearedOverrideKeys: Set<String>
         let didChange: Bool
         let ambiguities: [String]
     }
 
-    private func evaluate(
+    func evaluate(
         sidecar: SpinLabFileSidecar,
         sidecarURL: URL,
         recognizer: WorkflowInputRecognizer
@@ -367,7 +371,7 @@ struct SidecarConditionConversion {
         return layers
     }
 
-    private func enumerateSidecarURLs() throws -> [URL] {
+    func enumerateSidecarURLs() throws -> [URL] {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: rootURL.path) else { return [] }
         guard let enumerator = fileManager.enumerator(
@@ -389,7 +393,7 @@ struct SidecarConditionConversion {
         return urls.sorted { $0.path < $1.path }
     }
 
-    private func relativePath(of url: URL) -> String {
+    func relativePath(of url: URL) -> String {
         let rootPath = rootURL.standardizedFileURL.path
         let filePath = url.standardizedFileURL.path
         if filePath.hasPrefix(rootPath + "/") {
@@ -398,7 +402,7 @@ struct SidecarConditionConversion {
         return url.lastPathComponent
     }
 
-    private static func makeDecoder() -> JSONDecoder {
+    static func makeDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder

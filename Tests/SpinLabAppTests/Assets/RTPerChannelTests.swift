@@ -194,7 +194,7 @@ struct RTPerChannelTests {
 
     @Test("Each channel's device comes from its own part of the file name, never from the channel number")
     func deviceFromFileName() throws {
-        let parser = FilenameRuleParser(ruleSet: RuleLoader.shared.loadFromBundleOnly().ruleSet)
+        let parser = FilenameRuleParser(ruleSet: loadSeededRulesForTest().ruleSet)
         let hints = parser.parse(from: URL(fileURLWithPath: "/tmp/PN40/RT_ch1_30deg_ch2_60deg_ch3.dat")).channelHints
         #expect(hints.map(\.device) == ["30deg", "60deg", nil])
         var target = V2IngestTarget(sampleUID: "smp_x", effectiveChannelIDs: ["ch1", "ch3"])

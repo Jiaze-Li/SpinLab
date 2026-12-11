@@ -9,11 +9,13 @@ import Testing
 struct V221RoutingExplanationTests {
     @Test("planner resolves channel-only substrate signal without unresolved warnings")
     func plannerResolvesChannelOnlySubstrateSignal() {
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v221-routing")
         let savedPaths = RuleLoader.currentBookPaths
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
 
         let parsed = SpinLabDomain.ParsedFilenameHints(
             channelHints: [

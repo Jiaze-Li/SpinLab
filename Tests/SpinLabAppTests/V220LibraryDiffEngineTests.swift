@@ -13,8 +13,11 @@ struct V220LibraryDiffEngineTests {
         // no instance-level injection point (unlike LibraryRegistryParser's instance API),
         // so the bundled Rules Book's numericKeyAliases table must be applied by
         // reconfiguring the global RuleLoader for the duration of this test, then restored.
-        let savedPaths = configureBundledRulesGlobally()
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        let (savedPaths, seededDir) = configureBundledRulesGlobally()
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seededDir)
+        }
 
         #expect(LibraryRegistryParser.normalizeNumericKey("氧压") == "氧压")
         #expect(LibraryRegistryParser.normalizeNumericKey("pressure") == "氧压")
@@ -74,8 +77,11 @@ struct V220LibraryDiffEngineTests {
         // LibraryDiffEngine.fieldChanges(...) determines isNumeric via the static
         // LibraryRegistryParser.normalizeNumericKey(_:), which reads global RuleLoader
         // state — needs the bundled Rules Book's numericKeyAliases ("生长温度" -> [...]) active.
-        let savedPaths = configureBundledRulesGlobally()
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        let (savedPaths, seededDir) = configureBundledRulesGlobally()
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seededDir)
+        }
 
         let engine = LibraryDiffEngine()
         let sampleID = "PN17|o|STO|111"
@@ -191,20 +197,19 @@ struct V220LibraryDiffEngineTests {
         )
     }
 
-    /// Points the global RuleLoader at the bundled dev-fixture Rules Book
-    /// (Sources/SpinLabApp/config) for tests that exercise APIs with no instance-level
+    /// Points the global RuleLoader at a seeded temporary Rules Book
+    /// for tests that exercise APIs with no instance-level
     /// rule-provider injection point (e.g. LibraryRegistryParser.normalizeNumericKey(_:),
     /// a static function reading SpinLabRuleProvider.shared directly). Returns the
-    /// previously-configured book paths so callers can restore them in a `defer` — this
+    /// previously-configured book paths and temp directory so callers can restore/clean in a `defer` — this
     /// mutates process-wide static state and MUST be paired with a restore so other tests
     /// in the same `swift test` process are not affected.
     @discardableResult
-    private func configureBundledRulesGlobally() -> RulesConfigPaths? {
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
+    private func configureBundledRulesGlobally() -> (RulesConfigPaths?, URL) {
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v220")
         let savedPaths = RuleLoader.currentBookPaths
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
         _ = RuleLoader.shared.reloadCached()
-        return savedPaths
+        return (savedPaths, seeded.directoryURL)
     }
 }

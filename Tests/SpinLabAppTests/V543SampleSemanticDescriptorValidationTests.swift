@@ -14,13 +14,10 @@ import Testing
 // concurrently races that shared state (one test's cleanup can clobber another's setup).
 @Suite("V5.4.3 SampleSemanticDescriptor material/orientation validation", .serialized, .rulesGlobalState)
 struct V543SampleSemanticDescriptorValidationTests {
-    private func withBundledSingleton<T>(_ body: () throws -> T) rethrows -> T {
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        let savedPaths = RuleLoader.currentBookPaths
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
-        return try body()
+    private func withBundledSingleton<T>(_ body: () throws -> T) throws -> T {
+        try withSeededRulesBook(prefix: "SL-v543") { _, _ in
+            try body()
+        }
     }
 
     @Test("plain init rejects a material string that matches no configured rule")

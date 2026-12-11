@@ -7,7 +7,7 @@ import Testing
 @Suite("Nearest-layer filename parsing")
 struct P5aNearestLayerParserTests {
     private func parse(_ path: String) throws -> SpinLabDomain.ParsedFilenameHints {
-        let result = RuleLoader.shared.loadFromBundleOnly()
+        let result = loadSeededRulesForTest()
         try #require(result.metadata.sourceLabel != "Fallback")
         return FilenameRuleParser(ruleSet: result.ruleSet).parse(from: URL(fileURLWithPath: path))
     }

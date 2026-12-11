@@ -190,13 +190,10 @@ struct RuleBookSSOTRepairTests {
         }
     }
 
-    @Test("AC10: dev/test-only bundle loading keeps its own legitimate fallback path unaffected")
-    func devBundleLoadingStillWorks() {
-        let result = RuleLoader().loadFromBundleOnly()
-        // Either the repo's checked-in dev fixture loads (sourceLabel "Bundle"), or — only if
-        // that fixture is genuinely missing from this checkout — its own documented dev-only
-        // fallback kicks in. Either is legitimate for this explicitly non-production entry point.
-        #expect(result.metadata.sourceLabel == "Bundle" || result.metadata.sourceLabel == "Fallback")
+    @Test("AC10: test rules loading seeds a user Rules Book and loads through RuleLoader")
+    func seededRulesLoadingUsesRulesBookPath() {
+        let result = loadSeededRulesForTest()
+        #expect(result.metadata.sourceLabel == "RulesBook")
     }
 
 }

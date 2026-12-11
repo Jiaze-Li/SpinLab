@@ -90,7 +90,7 @@ struct V629SidecarConditionConversionTests {
         )
 
         let ivOriginalBytes = try Data(contentsOf: ivURL)
-        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        let ruleSet = loadSeededRulesForTest().ruleSet
         let conversion = SidecarConditionConversion(rootURL: root, ruleSet: ruleSet, now: Date(timeIntervalSince1970: 1_765_400_000))
         try conversion.runIfNeeded()
 
@@ -193,7 +193,7 @@ struct V629SidecarConditionConversionTests {
             ]
         )
 
-        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        let ruleSet = loadSeededRulesForTest().ruleSet
         try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
 
         let decoder = JSONDecoder()
@@ -237,7 +237,7 @@ struct V629SidecarConditionConversionTests {
         let corruptURL = root.appending(path: "batches/PN/PN101/samples/PN101||STO|111/measurements/3w/corrupt.lvm.spinlab.json")
         try Data("{ invalid json".utf8).write(to: corruptURL)
 
-        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        let ruleSet = loadSeededRulesForTest().ruleSet
         try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
 
         let decoder = JSONDecoder()
@@ -265,7 +265,7 @@ struct V629SidecarConditionConversionTests {
         raw["customLegacyField"] = "keep-me"
         try JSONSerialization.data(withJSONObject: raw, options: [.prettyPrinted, .sortedKeys]).write(to: url)
 
-        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        let ruleSet = loadSeededRulesForTest().ruleSet
         try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
 
         let afterRaw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
@@ -286,6 +286,7 @@ struct V629SidecarConditionConversionTests {
 
         let configDir = root.appending(path: "config", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: configDir, withIntermediateDirectories: true)
+        seedBundledRulesForTest(at: RulesConfigPaths(configDirectoryURL: configDir))
         let legacyURL = configDir.appending(path: "measuring_condition.json")
         let legacyBytes = Data("{\"version\":7}".utf8)
         try legacyBytes.write(to: legacyURL)
@@ -299,7 +300,7 @@ struct V629SidecarConditionConversionTests {
         )
 
         // 1. Empty workflowDeclaredInputs -> skipped, measuring_condition.json preserved
-        var emptyRuleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        var emptyRuleSet = loadSeededRulesForTest().ruleSet
         emptyRuleSet.workflowDeclaredInputs = [:]
         try SidecarConditionConversion(rootURL: root, ruleSet: emptyRuleSet, rulesConfigDirectoryURL: configDir).runIfNeeded()
         #expect(FileManager.default.fileExists(atPath: legacyURL.path))
@@ -308,7 +309,7 @@ struct V629SidecarConditionConversionTests {
         // 2. Corrupt sidecar -> incomplete conversion, measuring_condition.json preserved
         let corruptURL = root.appending(path: "batches/PN/PN101/samples/PN101||STO|111/measurements/3w/corrupt.lvm.spinlab.json")
         try Data("{ invalid".utf8).write(to: corruptURL)
-        let fullRuleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        let fullRuleSet = loadSeededRulesForTest().ruleSet
         try SidecarConditionConversion(rootURL: root, ruleSet: fullRuleSet, rulesConfigDirectoryURL: configDir).runIfNeeded()
         #expect(FileManager.default.fileExists(atPath: legacyURL.path))
 
@@ -341,7 +342,7 @@ struct V629SidecarConditionConversionTests {
         try FileManager.default.createDirectory(at: decoyURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not-scanned".utf8).write(to: decoyURL)
 
-        let ruleSet = RuleLoader.shared.loadFromBundleOnly().ruleSet
+        let ruleSet = loadSeededRulesForTest().ruleSet
         try SidecarConditionConversion(rootURL: root, ruleSet: ruleSet).runIfNeeded()
 
         let decoder = JSONDecoder()

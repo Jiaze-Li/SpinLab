@@ -4,8 +4,8 @@ import Testing
 @testable import SpinLabDomain
 
 private struct BundledRuleProvider: SpinLabRuleProviding {
-    func loadResult() -> RuleLoader.LoadResult { RuleLoader().loadFromBundleOnly() }
-    func reloadResult() -> RuleLoader.LoadResult { RuleLoader().loadFromBundleOnly() }
+    func loadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
+    func reloadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
     func ruleSet() -> FilenameRuleSet { loadResult().ruleSet }
     func registryRules() -> FilenameRuleSet.RegistryRules? { ruleSet().registry }
     func importRules() -> FilenameRuleSet.ImportRules { ruleSet().importRules ?? FilenameRuleSet.fallback().importRules! }

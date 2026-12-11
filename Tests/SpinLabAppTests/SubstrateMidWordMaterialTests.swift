@@ -7,13 +7,14 @@ import Testing
 struct SubstrateMidWordMaterialTests {
 
     private func compiled() throws -> FilenameRuleSet.CompiledRules {
-        var rules = FilenameRuleSet.fallback()
-        let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appending(path: "Sources/SpinLabApp/config/sample_identification.json")
-        let file = try JSONDecoder().decode(SubstrateFile.self, from: Data(contentsOf: url))
-        rules.substrateConfig = file.substrate
-        _ = rules.compile()
-        return rules.compiled
+        try withTempRulesDirectory(prefix: "SL-substrate-midword") { _, paths in
+            seedBundledRulesForTest(at: paths)
+            var rules = FilenameRuleSet.fallback()
+            let file = try JSONDecoder().decode(SubstrateFile.self, from: Data(contentsOf: paths.sampleIdentificationURL))
+            rules.substrateConfig = file.substrate
+            _ = rules.compile()
+            return rules.compiled
+        }
     }
 
     private struct SubstrateFile: Decodable { var substrate: FilenameRuleSet.SubstrateConfig }

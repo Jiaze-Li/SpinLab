@@ -59,7 +59,7 @@ private func makeService(
 }
 
 private func bundleLoadResult() -> RuleLoader.LoadResult {
-    RuleLoader().loadFromBundleOnly()
+    loadSeededRulesForTest()
 }
 
 // MARK: - Tests

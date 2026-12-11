@@ -94,7 +94,7 @@ struct V545RegistryGrowthMutationServiceTests {
     }
 
     private func makeMutationService() -> RegistryGrowthMutationService {
-        RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: RuleLoader().loadFromBundleOnly()))
+        RegistryGrowthMutationService(ruleProvider: InlineRuleProvider(loadResult: loadSeededRulesForTest()))
     }
 
     private func parseIndex(_ url: URL) throws -> LibraryIndex {

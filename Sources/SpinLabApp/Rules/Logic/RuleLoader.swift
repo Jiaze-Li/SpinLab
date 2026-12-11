@@ -66,34 +66,8 @@ struct RuleLoader {
         withCacheLock { configuredInternalPaths }
     }
 
-    /// Loads from Sources/SpinLabApp/config/ relative to the process working directory.
-    /// For use in tests and dev tooling only — not called in production.
-    func loadFromBundleOnly() -> LoadResult {
-        var warnings: [String] = []
-        let internalPaths = Self.withCacheLock { Self.configuredInternalPaths }
-        let ruleSetVersion = readRuleSetVersion(from: internalPaths.ruleSetStateURL)
-        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let configDir = cwd.appendingPathComponent("Sources/SpinLabApp/config")
-        let paths = RulesConfigPaths(configDirectoryURL: configDir)
-        if var result = tryLoadFromDirectory(paths, label: "Bundle", warnings: &warnings) {
-            result.ruleSetVersion = ruleSetVersion
-            return result
-        }
-        warnings.append("Dev fixture rules not available at \(configDir.path); using built-in fallback.")
-        var fallback = FilenameRuleSet.fallback()
-        fallback.loadWarnings = warnings
-        return LoadResult(
-            ruleSet: fallback,
-            warnings: warnings,
-            metadata: RuleMetadata(
-                schemaVersion: fallback.version,
-                sourceLabel: "Fallback",
-                sourcePath: "builtin:fallback",
-                contentHash: hashHex(for: Data("fallback".utf8)),
-                loadedAt: Date()
-            ),
-            ruleSetVersion: ruleSetVersion
-        )
+    func load(from bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths = RuleLoader.currentInternalPaths) -> LoadResult {
+        load(bookPaths: bookPaths, internalPaths: internalPaths)
     }
 
     struct RuleMetadata {
@@ -135,7 +109,7 @@ struct RuleLoader {
 
     func load() -> LoadResult {
         let snapshot = Self.snapshot()
-        return load(bookPaths: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
+        return load(from: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
     }
 
     private func load(bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths) -> LoadResult {

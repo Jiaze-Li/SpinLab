@@ -82,7 +82,7 @@ struct V515RulesBootstrapperMigrationTests {
         #expect(FileManager.default.fileExists(atPath: stateURL.path), ".migration_state.json must exist")
         let stateData = try Data(contentsOf: stateURL)
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7)
+        #expect(stateObj?["rules_schema_version"] as? Int == 8)
 
         let contents = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         let backupDirs = contents.filter { $0.hasPrefix(".backup-") }
@@ -127,7 +127,7 @@ struct V515RulesBootstrapperMigrationTests {
         #expect(FileManager.default.fileExists(atPath: stateURL.path), "state file must be written")
         let stateData = try Data(contentsOf: stateURL)
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7, "state must be v7 after migration")
+        #expect(stateObj?["rules_schema_version"] as? Int == 8, "state must be v8 after migration")
 
         let contents = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         let backupDirs = contents.filter { $0.hasPrefix(".backup-") }
@@ -161,7 +161,7 @@ struct V515RulesBootstrapperMigrationTests {
 
         let stateData = try Data(contentsOf: stateURL)
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7, "state must be bumped to v7")
+        #expect(stateObj?["rules_schema_version"] as? Int == 8, "state must be bumped to v8")
     }
 
     @Test("v3 full schema → v5: materials/treatments/orientations converted, substrateTagRules discarded, batchPrefixes→matches")
@@ -214,7 +214,7 @@ struct V515RulesBootstrapperMigrationTests {
         let stateURL = dir.appendingPathComponent(".migration_state.json")
         let stateData = try Data(contentsOf: stateURL)
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7)
+        #expect(stateObj?["rules_schema_version"] as? Int == 8)
 
         let warnings = stateObj?["warnings"] as? [String] ?? []
         #expect(warnings.contains(where: { $0.contains("substrateTagRule") }), "substrateTagRules discard must be recorded in warnings")
@@ -231,7 +231,7 @@ struct V515RulesBootstrapperMigrationTests {
 
         let stateURL = dir.appendingPathComponent(".migration_state.json")
         let state7 = """
-        {"rules_schema_version":7,"migrated_at":"2026-01-01T00:00:00+00:00","source_sha256":{},"target_sha256":{},"warnings":[]}
+        {"rules_schema_version":8,"migrated_at":"2026-01-01T00:00:00+00:00","source_sha256":{},"target_sha256":{},"warnings":[]}
         """
         try state7.data(using: .utf8)!.write(to: stateURL)
 
@@ -354,7 +354,7 @@ struct V515RulesBootstrapperMigrationTests {
 
         let data = try Data(contentsOf: paths.workflowURL)
         let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        #expect(obj?["version"] as? Int == 3, "workflow must be v3 after migration")
+        #expect(obj?["version"] as? Int == 4, "workflow must be v4 after migration")
 
         let workflows = obj?["workflows"] as? [[String: Any]]
         let mrWorkflow = workflows?.first(where: { $0["id"] as? String == "MR" })
@@ -374,7 +374,7 @@ struct V515RulesBootstrapperMigrationTests {
 
         let stateData = try Data(contentsOf: dir.appendingPathComponent(".migration_state.json"))
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7)
+        #expect(stateObj?["rules_schema_version"] as? Int == 8)
     }
 
     @Test("workflow absent during migration: state still reaches v6")
@@ -390,7 +390,7 @@ struct V515RulesBootstrapperMigrationTests {
 
         let stateData = try Data(contentsOf: dir.appendingPathComponent(".migration_state.json"))
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7, "state must reach v7 even without workflow.json")
+        #expect(stateObj?["rules_schema_version"] as? Int == 8, "state must reach v8 even without workflow.json")
         #expect(!FileManager.default.fileExists(atPath: paths.workflowURL.path), "workflow.json must not be created")
     }
 
@@ -418,7 +418,7 @@ struct V515RulesBootstrapperMigrationTests {
 
         let data = try Data(contentsOf: paths.workflowURL)
         let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        #expect(obj?["version"] as? Int == 3)
+        #expect(obj?["version"] as? Int == 4)
 
         let matchRules = ((obj?["workflows"] as? [[String: Any]])?.first)?["matchRules"] as? [[String: Any]]
         #expect(matchRules?.count == 3, "equalsAny with 3 values must produce 3 rules")
@@ -428,7 +428,7 @@ struct V515RulesBootstrapperMigrationTests {
 
         let stateData = try Data(contentsOf: dir.appendingPathComponent(".migration_state.json"))
         let stateObj = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
-        #expect(stateObj?["rules_schema_version"] as? Int == 7)
+        #expect(stateObj?["rules_schema_version"] as? Int == 8)
     }
 
     @Test("workflow v2→v3: containsAny expands to individual contains rules")

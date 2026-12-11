@@ -7,7 +7,7 @@ import Testing
 struct V628WorkflowDeclaredInputsTests {
 
     private func loadBundledRuleSet() throws -> FilenameRuleSet {
-        let result = RuleLoader.shared.loadFromBundleOnly()
+        let result = loadSeededRulesForTest()
         var ruleSet = result.ruleSet
         _ = ruleSet.compile()
         return ruleSet
@@ -15,9 +15,10 @@ struct V628WorkflowDeclaredInputsTests {
 
     @Test("Bundled workflow.json declares shared device and per-workflow inputs, while afm omits device")
     func bundledWorkflowDeclarations() throws {
-        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let workflowURL = cwd.appendingPathComponent("Sources/SpinLabApp/config/workflow.json")
-        let defs = WorkflowDefinitionStore(fileURL: workflowURL).load()
+        let defs = try withTempRulesDirectory(prefix: "SL-v628-wf") { _, paths in
+            seedBundledRulesForTest(at: paths)
+            return WorkflowDefinitionStore(fileURL: paths.workflowURL).load()
+        }
         let byID = Dictionary(uniqueKeysWithValues: defs.map { ($0.id, $0) })
 
         #expect(byID["MR"]?.declaredInputs.contains(where: { $0.id == "device" }) == true)

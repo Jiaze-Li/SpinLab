@@ -7,7 +7,7 @@ import Testing
 struct V761FileSampleKeySemanticTests {
 
     private func makeParser() throws -> FilenameRuleParser {
-        let result = RuleLoader.shared.loadFromBundleOnly()
+        let result = loadSeededRulesForTest()
         guard result.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V761Tests", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.warnings.joined(separator: "; "))"
@@ -31,7 +31,7 @@ struct V761FileSampleKeySemanticTests {
 
     @Test("buildRuleSnapshot uses fileSampleKey for sidecar rule snapshot after single-channel promotion")
     func buildRuleSnapshotUsesFileSampleKeyAfterPromotion() throws {
-        let loadResult = RuleLoader.shared.loadFromBundleOnly()
+        let loadResult = loadSeededRulesForTest()
         guard loadResult.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V761Tests", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: "Bundle rules unavailable: \(loadResult.warnings.joined(separator: "; "))"

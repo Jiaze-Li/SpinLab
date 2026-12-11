@@ -21,6 +21,11 @@ jobs:
         with:
           xcode-version: latest-stable
 
+      - name: Run Rules Book Guards
+        run: |
+          python3 scripts/check_rules_book_guards.py
+          python3 -m unittest scripts/tests/test_rules_book_guards.py
+
       - name: Run Guard Script
         run: ./scripts/test_rule_drift_guard.sh
         env:

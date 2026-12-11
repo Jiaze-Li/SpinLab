@@ -8,11 +8,13 @@ import Testing
 struct V221DrawerMatchEngineTests {
     @Test("shared semantic descriptor canonicalizes fields consistently")
     func sharedSemanticDescriptorCanonicalizesConsistently() {
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v221-drawer")
         let savedPaths = RuleLoader.currentBookPaths
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
 
         let descriptor = SampleSemanticDescriptor(
             batch: "pn32",
@@ -126,11 +128,13 @@ struct V221DrawerMatchEngineTests {
 
     @Test("explicit Library batchId outranks a misleading inferred batch on a legacy sample id")
     func explicitBatchIDOutranksMisleadingInferredBatch() {
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v221-drawer")
         let savedPaths = RuleLoader.currentBookPaths
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
 
         let engine = DrawerMatchEngine()
         // "legacy-pn50-hf-sto111" semantically parses to an inferred batch of
@@ -183,11 +187,13 @@ struct V221DrawerMatchEngineTests {
 
     @Test("batch number matching an orientation value no longer causes a false ambiguous match")
     func batchNumberCollidingWithOrientationResolvesUniquely() {
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v221-drawer")
         let savedPaths = RuleLoader.currentBookPaths
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
 
         let engine = DrawerMatchEngine()
         let index = engine.makeIndex(from: [

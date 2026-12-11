@@ -13,10 +13,12 @@ struct V213InboxClosedLoopTests {
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
         // SpinLabAppState.init resets RuleLoader — configure bundled rules after init
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths()) }
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v213")
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
         appState.refreshPendingDrawerMatches()
 
         let before = appState.pendingRoutePlan(for: pending)
@@ -66,10 +68,12 @@ struct V213InboxClosedLoopTests {
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
         // SpinLabAppState.init resets RuleLoader — configure bundled rules after init
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths()) }
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v213")
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
         installExistingDrawers(
             sampleDisplayNames: ["PN40 - STO(001)"],
             into: appState
@@ -102,10 +106,12 @@ struct V213InboxClosedLoopTests {
         let persistence = MockPersistenceForV213(pendingImports: [pendingA, pendingB])
         let appState = makeAppState(persistence: persistence)
         // SpinLabAppState.init resets RuleLoader — configure bundled rules after init
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths()) }
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v213")
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
         appState.refreshPendingDrawerMatches()
 
         var draftA = appState.routingDraft(for: pendingA)
@@ -155,10 +161,12 @@ struct V213InboxClosedLoopTests {
         let persistence = MockPersistenceForV213(pendingImports: [stale])
         let appState = makeAppState(persistence: persistence)
         // SpinLabAppState.init resets RuleLoader — configure bundled rules after init
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths()) }
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v213")
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
 
         appState.recomputeAllPendingParsedHints()
         guard let updated = appState.inbox.pendingImports.first(where: { $0.id == stale.id }) else {
@@ -256,10 +264,12 @@ struct V213InboxClosedLoopTests {
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
         // SpinLabAppState.init resets RuleLoader — configure bundled rules after init
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths()) }
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v213")
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
         installExistingDrawers(
             sampleDisplayNames: ["PN14 - STO(001)"],
             into: appState
@@ -339,10 +349,12 @@ struct V213InboxClosedLoopTests {
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
         // SpinLabAppState.init resets RuleLoader — configure bundled rules after init
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths()) }
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v213")
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
 
         installExistingDrawers(
             sampleDisplayNames: ["PN32 - b STO(111)"],
@@ -384,10 +396,12 @@ struct V213InboxClosedLoopTests {
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
         // SpinLabAppState.init resets RuleLoader — configure bundled rules after init
-        let bundledDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Sources/SpinLabApp/config")
-        RuleLoader.configure(bookPaths: RulesConfigPaths(configDirectoryURL: bundledDir), internalPaths: AppInternalPaths())
-        defer { RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths()) }
+        let seeded = makeSeededRulesTempDirectory(prefix: "SL-v213")
+        RuleLoader.configure(bookPaths: seeded.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded.directoryURL))
+        defer {
+            RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
+            try? FileManager.default.removeItem(at: seeded.directoryURL)
+        }
 
         installExistingDrawers(
             sampleDisplayNames: [

@@ -12,7 +12,7 @@ private final class MockRuleLoader: @unchecked Sendable, RuleProviding {
 
     @discardableResult func reloadCached() -> RuleLoader.LoadResult {
         calls.append(.reloadCached)
-        return RuleLoader().loadFromBundleOnly()
+        return loadSeededRulesForTest()
     }
 
     @discardableResult func bumpRuleSetVersion() -> Result<Int, Error> {
@@ -32,8 +32,8 @@ private final class FakeAuditLogger: @unchecked Sendable, AuditLogging {
 }
 
 private struct FakeRuleProvider: SpinLabRuleProviding {
-    func loadResult() -> RuleLoader.LoadResult { RuleLoader().loadFromBundleOnly() }
-    func reloadResult() -> RuleLoader.LoadResult { RuleLoader().loadFromBundleOnly() }
+    func loadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
+    func reloadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
     func ruleSet() -> FilenameRuleSet { loadResult().ruleSet }
     func registryRules() -> FilenameRuleSet.RegistryRules? { ruleSet().registry }
     func importRules() -> FilenameRuleSet.ImportRules { ruleSet().importRules ?? FilenameRuleSet.fallback().importRules! }

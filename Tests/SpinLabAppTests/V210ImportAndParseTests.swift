@@ -346,7 +346,7 @@ struct V210ImportAndParseTests {
     }
 
     private func loadBundledRuleSetForTests() throws -> FilenameRuleSet {
-        let result = RuleLoader.shared.loadFromBundleOnly()
+        let result = loadSeededRulesForTest()
         guard result.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V210Tests", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.warnings.joined(separator: "; "))"
