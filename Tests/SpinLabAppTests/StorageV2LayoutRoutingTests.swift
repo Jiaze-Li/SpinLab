@@ -342,7 +342,7 @@ struct StorageV2LayoutRoutingTests {
             _ = try LegacySampleBackfillService().run(libraryStore: store, rootURL: root, dryRun: false)
         }
 
-        // 6. Backup on V2 is refused (no point-in-time consistent copy of SQLite + files yet) and writes nothing
+        // 6. Backup of a V2 Library by an instance that holds no write lease is refused and writes nothing
         let backupRoot = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: backupRoot) }
         #expect(store.syncBackup(from: root, to: backupRoot) == false)

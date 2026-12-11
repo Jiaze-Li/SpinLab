@@ -7,11 +7,8 @@ extension LibraryStore {
         guard LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return false }
         let layout = resolveLayout(at: rootURL)
         if layout.isInvalid { return false }
-        // Storage v2 keeps relations in SQLite (WAL) next to files under storage/ and records/.
-        // This file-by-file merge cannot produce a point-in-time consistent copy of both, so a v2
-        // Library is refused outright (no partial copy, no false success) until a consistent
-        // backup exists.
-        if layout.isV2 { return false }
+        // Storage v2: one consistent snapshot folder (WP0), never the file-by-file merge below.
+        if layout.isV2 { return LibraryV2BackupService.backUp(rootURL: rootURL, to: backupURL, lease: .shared, logger: logger) }
         do {
             var isRootDirectory: ObjCBool = false
             guard fileManager.fileExists(atPath: rootURL.path, isDirectory: &isRootDirectory), isRootDirectory.boolValue else {
