@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T13:40:48.898Z",
+  "updatedAt": "2026-12-11T13:40:52.058Z",
   "task": {
     "id": "impl/432-review-after-merges",
     "branch": "impl/432-review-after-merges",
@@ -46,7 +46,7 @@
       "title": "Remind on marked issues after N merged PRs (#432)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/433",
       "merged": false,
-      "updatedAt": "2026-12-11T13:04:58Z"
+      "updatedAt": "2026-12-11T13:40:40Z"
     },
     "completed": null,
     "outcome": null
