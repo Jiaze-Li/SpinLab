@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-11T06:06:54.447Z",
+  "task": {
+    "id": "chore/remove-legacy-runtime-config",
+    "branch": "chore/remove-legacy-runtime-config",
+    "title": "chore/remove-legacy-runtime-config",
+    "task": "Development branch: chore/remove-legacy-runtime-config",
+    "started": "2026-12-11T14:06:14+08:00",
+    "status": "In progress",
+    "current": "Remove legacy runtime config sync script and pointer check",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "4d284a883c2edd3f8631fab92c20697de3584681",
+        "branch": "chore/remove-legacy-runtime-config",
+        "timestamp": "2026-12-11T14:06:14+08:00",
+        "message": "Remove legacy runtime config sync script and pointer check"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
