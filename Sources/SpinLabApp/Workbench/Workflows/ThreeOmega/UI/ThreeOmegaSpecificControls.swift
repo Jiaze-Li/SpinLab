@@ -20,6 +20,10 @@ extension ThreeOmegaWorkspaceStore {
     ) -> WorkbenchControlsDescriptor {
         let specific = controlsSpecificContent(appState: appState)
         guard tabs.activeTab == .temperatureDependence else {
+            let axisUnits: [PlotAxisUnitModel] = tabs.activeTab == .scaling ? [
+                axisUnitModel(role: .x, quantity: .scalingLawX, appState: appState),
+                axisUnitModel(role: .y, quantity: .scalingLawY, appState: appState),
+            ] : []
             return standardControlsDescriptor(
                 appState: appState,
                 globalPlotDefaults: globalPlotDefaults,
@@ -28,11 +32,53 @@ extension ThreeOmegaWorkspaceStore {
                 currentSeriesOrder: activeSeriesOrder,
                 // #method exists only on the Scaling tab; #device is empty for angle sweeps.
                 rendererTitleTokens: tabs.activeTab == .scaling ? ["tab", "device", "method"] : ["tab", "device"],
+                axisUnits: axisUnits,
                 specific: specific
             )
         }
         return temperatureDependenceControlsDescriptor(
             appState: appState, globalPlotDefaults: globalPlotDefaults, specific: specific)
+    }
+
+    /// Validates `candidate` via `UnitBook` for `quantity`. Returns `nil` when accepted
+    /// (re-rendering the affected tab), or a user-facing reason when refused.
+    func updateDisplayUnit(_ candidate: String, for quantity: WorkbenchPhysicalQuantity) -> String? {
+        switch displayUnitSettings.update(candidate, for: quantity) {
+        case .failure(let error):
+            return error.message
+        case .success(false):
+            return nil
+        case .success(true):
+            switch quantity {
+            case .scalingLawX, .scalingLawY:
+                _rerender(tab: .scaling)
+            case .sigmaXX, .temperatureDependenceERatio:
+                rerenderTemperatureDependenceForDualAxisControlChange()
+            default:
+                break
+            }
+            _refreshManifestPayloads()
+            return nil
+        }
+    }
+
+    @MainActor
+    private func axisUnitModel(
+        role: PlotAxisRole,
+        quantity: WorkbenchPhysicalQuantity,
+        appState: any WorkbenchAppContext
+    ) -> PlotAxisUnitModel {
+        PlotAxisUnitModel(
+            role: role,
+            currentUnit: displayUnitSettings.unit(for: quantity),
+            onCommit: { candidate in
+                if let error = self.updateDisplayUnit(candidate, for: quantity) {
+                    return error
+                }
+                appState.scheduleInteractionSnapshotFlush(source: "threeOmegaDisplayUnitChange")
+                return nil
+            }
+        )
     }
 
     @MainActor
@@ -87,6 +133,10 @@ extension ThreeOmegaWorkspaceStore {
             renderedXLabel: payload?.xLabel ?? "",
             renderedLeftYLabel: payload?.leftYLabel ?? "",
             renderedRightYLabel: payload?.rightYLabel ?? "",
+            axisUnits: [
+                axisUnitModel(role: .leftY, quantity: .temperatureDependenceERatio, appState: appState),
+                axisUnitModel(role: .rightY, quantity: .sigmaXX, appState: appState),
+            ],
             onDisplayStateChange: onDisplayStateChange,
             // Axis ranges, labels and per-series style are per-tab display state, not snapshot
             // fields: re-render only, no flush.

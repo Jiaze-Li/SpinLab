@@ -29,6 +29,19 @@ package struct UnitDimension: Hashable, Sendable {
     }
 }
 
+extension PhysicalUnit {
+    /// Quotient unit `self / other`, when neither has a shifted zero.
+    package func divided(by other: PhysicalUnit) -> PhysicalUnit? {
+        guard offset == 0, other.offset == 0 else { return nil }
+        return PhysicalUnit(
+            dimension: dimension.adding(other.dimension, times: -1),
+            tenExponent: tenExponent - other.tenExponent,
+            factor: factor / other.factor,
+            offset: 0
+        )
+    }
+}
+
 /// The one unit book of the app (#404). It lists base units, SI prefixes and a few explicit
 /// conventions; a compound unit is never listed, it is parsed into (scale, dimension) at use.
 /// Two units convert when their dimensions are equal. A number's multiplier is part of the number,
@@ -247,6 +260,21 @@ package enum UnitBook {
     package static func convert(_ value: Double, fromSymbol source: String, toSymbol target: String) -> Double {
         guard let from = parse(source), let to = parse(target) else { return .nan }
         return convert(value, from: from, to: to) ?? .nan
+    }
+
+    /// Converts a slope `dy / dx` from `(fromY / fromX)` to `(toY / toX)`.
+    package static func convertSlope(
+        _ value: Double,
+        fromX sourceX: String,
+        fromY sourceY: String,
+        toX targetX: String,
+        toY targetY: String
+    ) -> Double? {
+        guard let fx = parse(sourceX), let fy = parse(sourceY),
+              let tx = parse(targetX), let ty = parse(targetY),
+              let sourceSlope = fy.divided(by: fx),
+              let targetSlope = ty.divided(by: tx) else { return nil }
+        return convert(value, from: sourceSlope, to: targetSlope)
     }
 
     /// `value × 10^power`, dividing by an exact power of ten for negative powers.

@@ -274,6 +274,7 @@ final class ThreeOmegaWorkspaceStore {
 
     var titleTemplate: String = "#tab #method #device #sample #氧压 #能量"
     var minGapFraction: Double = 0.15            // Gap: net gap × max peak-to-peak; 0 = not stacked
+    var displayUnitSettings = ThreeOmegaDisplayUnitSettings()
 
     /// Cached per-sample numericDisplay from library index, populated by WorkbenchFeatureStore after search.
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]

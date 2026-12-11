@@ -59,13 +59,15 @@ final class V400WorkbenchPlotRendererTests: XCTestCase {
 
     func testMathAxisLabelsRenderThroughMathMarkup() throws {
         let renderer = WorkbenchChartRenderer()
+        let xLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawX)
+        let yLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawY)
         let payload = WorkbenchPlotPayload(
             workflowID: "test",
             workflowDisplayName: "Test",
             title: "Math Labels",
             axisMapping: WorkbenchAxisMapping(
-                xField: ThreeOmegaPlotRenderer.scalingXAxisLabel,
-                yField: ThreeOmegaPlotRenderer.scalingYAxisLabel
+                xField: xLabel,
+                yField: yLabel
             ),
             series: [
                 WorkbenchPlotSeries(label: "series", x: [0.0, 1.0], y: [1.0, 2.0])
@@ -76,24 +78,24 @@ final class V400WorkbenchPlotRendererTests: XCTestCase {
         XCTAssertFalse(data.isEmpty)
         XCTAssertEqual(
             PlotTextMeasurer.measuredWidth(
-                ThreeOmegaPlotRenderer.scalingXAxisLabel,
+                xLabel,
                 fontSize: WorkbenchChartStyle().axisTitleFontSize,
                 fontName: WorkbenchChartStyle().fontName
             ),
             PlotTextMeasurer.measuredWidth(
-                MathMarkupRenderer.extractMathMarkup(ThreeOmegaPlotRenderer.scalingXAxisLabel),
+                MathMarkupRenderer.extractMathMarkup(xLabel),
                 fontSize: WorkbenchChartStyle().axisTitleFontSize,
                 fontName: WorkbenchChartStyle().fontName
             )
         )
         XCTAssertEqual(
             PlotTextMeasurer.measuredWidth(
-                ThreeOmegaPlotRenderer.scalingYAxisLabel,
+                yLabel,
                 fontSize: WorkbenchChartStyle().axisTitleFontSize,
                 fontName: WorkbenchChartStyle().fontName
             ),
             PlotTextMeasurer.measuredWidth(
-                MathMarkupRenderer.extractMathMarkup(ThreeOmegaPlotRenderer.scalingYAxisLabel),
+                MathMarkupRenderer.extractMathMarkup(yLabel),
                 fontSize: WorkbenchChartStyle().axisTitleFontSize,
                 fontName: WorkbenchChartStyle().fontName
             )

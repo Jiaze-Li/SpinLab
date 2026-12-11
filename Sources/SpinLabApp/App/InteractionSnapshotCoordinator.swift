@@ -73,6 +73,7 @@ final class InteractionSnapshotCoordinator {
             inboxStore.restoreInteraction(
                 selectedPendingImportID: snapshot.selectedPendingImportID
             )
+            workbenchStore.threeOmegaWorkspace.displayUnitSettings.restore(snapshot.threeOmegaDisplayUnits)
             workbenchStore.restoreInteraction(
                 selectedArchivedRecordID: snapshot.selectedArchivedRecordID,
                 workbenchResultDraft: snapshot.workbenchResultDraft,

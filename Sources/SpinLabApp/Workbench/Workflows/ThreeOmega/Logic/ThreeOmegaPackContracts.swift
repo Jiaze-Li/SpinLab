@@ -30,6 +30,8 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
     var chartStyleOverrides: [String: String] = [:]
     // --- Temperature Dependence DualAxis display state (v5.5.5+) ---
     var temperatureDependenceDisplayState: DualAxisDisplayStateSnapshot?
+    // --- Plot display units (v6.30.0+, nil in older packs) ---
+    var displayUnits: [String: String]? = nil
 
     // --- Search state (v5.3.4+) ---
     var cachedSearchResults: [WorkflowMeasurementSearchHit]
@@ -50,6 +52,7 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
          tabStates: [String: TabRenderState] = [:],
          chartStyleOverrides: [String: String] = [:],
          temperatureDependenceDisplayState: DualAxisDisplayStateSnapshot? = nil,
+         displayUnits: [String: String]? = nil,
          cachedSearchResults: [WorkflowMeasurementSearchHit] = [], selectedSearchResultIDs: [String] = [],
          selectedRTHit: WorkflowMeasurementSearchHit? = nil, rtQuery: String = "", searchQueryText: String = "") {
         self.device = device; self.geometry = geometry; self.fitRanges = fitRanges
@@ -61,6 +64,7 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
         self.seriesRenderMode = seriesRenderMode
         self.tabStates = tabStates; self.chartStyleOverrides = chartStyleOverrides
         self.temperatureDependenceDisplayState = temperatureDependenceDisplayState
+        self.displayUnits = displayUnits
         self.cachedSearchResults = cachedSearchResults
         self.selectedSearchResultIDs = selectedSearchResultIDs; self.selectedRTHit = selectedRTHit
         self.rtQuery = rtQuery; self.searchQueryText = searchQueryText
@@ -86,6 +90,7 @@ struct ThreeOmegaPackConfig: Codable, Hashable, Sendable {
         tabStates               = try c.decodeIfPresent([String: TabRenderState].self, forKey: .tabStates) ?? [:]
         chartStyleOverrides     = try c.decodeIfPresent([String: String].self, forKey: .chartStyleOverrides) ?? [:]
         temperatureDependenceDisplayState = try c.decodeIfPresent(DualAxisDisplayStateSnapshot.self, forKey: .temperatureDependenceDisplayState)
+        displayUnits            = try c.decodeIfPresent([String: String].self, forKey: .displayUnits)
         cachedSearchResults     = try c.decodeIfPresent([WorkflowMeasurementSearchHit].self, forKey: .cachedSearchResults) ?? []
         selectedSearchResultIDs = try c.decodeIfPresent([String].self, forKey: .selectedSearchResultIDs) ?? []
         selectedRTHit           = try c.decodeIfPresent(WorkflowMeasurementSearchHit.self, forKey: .selectedRTHit)

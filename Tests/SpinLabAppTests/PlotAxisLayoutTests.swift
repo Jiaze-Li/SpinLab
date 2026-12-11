@@ -413,7 +413,7 @@ struct PlotAxisLayoutTests {
             baseLeftPadding: 80
         )
         let longLabel = PlotAxisSpacingCalculator.yAxisLane(
-            axisTitleText: "E(3ω)_AHE / (E³_x · σ_xx) × 10² (V⁻² · S⁻¹ · m⁻¹)",
+            axisTitleText: "E(3ω)_AHE / (E³_x · σ_xx) (mΩ·μm³/V²)",
             tickLabels: ["-1.0", "0.0", "1.0"],
             axisTitleFontSize: 25,
             axisTitleFontName: style.fontName,
@@ -440,7 +440,7 @@ struct PlotAxisLayoutTests {
     }
 
     @Test("Rotated Y-axis title: plotRect stays usable and hit rects do not overlap on 800px canvas", arguments: [
-        "E(3ω)_AHE / (E³_x · σ_xx) × 10² (V⁻² · S⁻¹ · m⁻¹)",
+        "E(3ω)_AHE / (E³_x · σ_xx) (mΩ·μm³/V²)",
         "R(3ω) (Ω)",
     ])
     func rotatedYTitleKeepsPlotRectAndHitRectsSeparate(yField: String) {

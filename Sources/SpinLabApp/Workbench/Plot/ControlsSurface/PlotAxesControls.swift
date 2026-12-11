@@ -23,6 +23,16 @@ enum PlotAxisRole: String {
         case .rightY: return "Right Y axis label"
         }
     }
+
+    /// Accessibility name of the axis' unit field; the visible caption is the shared "Unit".
+    var unitFieldAccessibilityName: String {
+        switch self {
+        case .x: return "X axis unit"
+        case .y: return "Y axis unit"
+        case .leftY: return "Left Y axis unit"
+        case .rightY: return "Right Y axis unit"
+        }
+    }
 }
 
 struct PlotAxisLabelModel {
@@ -30,6 +40,13 @@ struct PlotAxisLabelModel {
     var rendered: String
     var override: String
     var onCommit: (String) -> Void
+}
+
+struct PlotAxisUnitModel {
+    var role: PlotAxisRole
+    var currentUnit: String
+    /// Validates and commits the entered unit. Returns nil when accepted, or a reason when refused.
+    var onCommit: (String) -> String?
 }
 
 struct PlotAxisRangeModel {
@@ -57,6 +74,7 @@ struct PlotAxisTickModel {
 struct PlotAxesModel {
     var sourceResetToken: String
     var labels: [PlotAxisLabelModel] = []
+    var units: [PlotAxisUnitModel] = []
     var ranges: [PlotAxisRangeModel] = []
     var hasRangeOverride: Bool = false
     var onResetRanges: () -> Void = {}
@@ -64,10 +82,10 @@ struct PlotAxesModel {
     /// Called after a label is committed (display-only re-render).
     var onLabelCommitted: () -> Void = {}
 
-    var isEmpty: Bool { labels.isEmpty && ranges.isEmpty && ticks.isEmpty }
+    var isEmpty: Bool { labels.isEmpty && units.isEmpty && ranges.isEmpty && ticks.isEmpty }
 }
 
-/// Shared Axes: axis labels, ranges (+Reset) and tick counts for the declared roles (CS-38a).
+/// Shared Axes: axis labels, units, ranges (+Reset) and tick counts for the declared roles (CS-38a).
 /// Emits flow-level groups so the owning mode component can arrange them with its own
 /// modules.
 struct PlotAxesControls: View {
@@ -76,9 +94,10 @@ struct PlotAxesControls: View {
     struct Parts: OptionSet {
         let rawValue: Int
         static let labels = Parts(rawValue: 1)
-        static let ranges = Parts(rawValue: 2)
-        static let ticks = Parts(rawValue: 4)
-        static let all: Parts = [.labels, .ranges, .ticks]
+        static let units = Parts(rawValue: 2)
+        static let ranges = Parts(rawValue: 4)
+        static let ticks = Parts(rawValue: 8)
+        static let all: Parts = [.labels, .units, .ranges, .ticks]
     }
 
     let model: PlotAxesModel
@@ -88,6 +107,14 @@ struct PlotAxesControls: View {
     var body: some View {
         if parts.contains(.labels), !model.labels.isEmpty {
             labelsGroup.workbenchFlowFill(maxGrowth: WorkbenchInputWidth.labelFieldMaxGrowth * CGFloat(model.labels.count))
+        }
+        if parts.contains(.units), !model.units.isEmpty {
+            PlotAxisUnitsGroup(
+                units: model.units,
+                sourceResetToken: model.sourceResetToken,
+                idPrefix: idPrefix
+            )
+            .workbenchFlowFill(maxGrowth: WorkbenchInputWidth.labelFieldMaxGrowth * CGFloat(model.units.count))
         }
         if parts.contains(.ranges), !model.ranges.isEmpty { rangesGroup }
         if parts.contains(.ticks), !model.ticks.isEmpty { ticksGroup }
@@ -159,5 +186,97 @@ struct PlotAxesControls: View {
                 })
             }
         }
+    }
+}
+
+private struct PlotAxisUnitsGroup: View {
+    let units: [PlotAxisUnitModel]
+    let sourceResetToken: String
+    let idPrefix: String
+
+    @State private var errorMessage: String? = nil
+
+    var body: some View {
+        WorkbenchControlGroup(id: "\(idPrefix).axisUnits") {
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                WorkbenchControlRow(id: "\(idPrefix).axisUnits.row", label: "Unit") {
+                    WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing) {
+                        ForEach(units, id: \.role) { unit in
+                            PlotAxisUnitField(
+                                unit: unit,
+                                sourceResetToken: sourceResetToken,
+                                idPrefix: idPrefix,
+                                onError: { errorMessage = $0 }
+                            )
+                            .workbenchFlowFill()
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                }
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(WorkbenchUIStyle.controlHintFont)
+                        .foregroundStyle(WorkbenchUIStyle.errorColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("\(idPrefix).axisUnits.error")
+                        .workbenchProbed("\(idPrefix).axisUnits.error")
+                }
+            }
+        }
+        .task(id: sourceResetToken) {
+            errorMessage = nil
+        }
+    }
+}
+
+private struct PlotAxisUnitField: View {
+    let unit: PlotAxisUnitModel
+    let sourceResetToken: String
+    let idPrefix: String
+    let onError: (String?) -> Void
+
+    @State private var edit = PlotAxisUnitEditState(currentUnit: "")
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let id = "\(idPrefix).axisUnits.\(unit.role.rawValue)"
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+            Text(unit.role.title)
+                .workbenchTextRole(.label, id: id + "#marker")
+                .fixedSize()
+                .accessibilityHidden(true)
+            SharedPlotTextFieldRow(
+                label: "",
+                placeholder: unit.currentUnit,
+                text: Binding(
+                    get: { edit.text },
+                    set: { edit.edit($0) }
+                ),
+                fieldMinWidth: WorkbenchInputWidth.compact,
+                fieldIdealWidth: WorkbenchInputWidth.standard,
+                fieldMaxWidth: .infinity
+            )
+            .focused($focused)
+            .onSubmit { commitIfDirty() }
+            .onChange(of: focused) { _, isFocused in
+                if !isFocused { commitIfDirty() }
+            }
+            .workbenchAccessibilityName(unit.role.unitFieldAccessibilityName, id: id + "#content")
+            .workbenchProbed(id + "#content")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier(id)
+        .workbenchProbed(id)
+        .task(id: unit.currentUnit) {
+            edit.sync(currentUnit: unit.currentUnit, isEditing: focused)
+        }
+        .task(id: sourceResetToken) {
+            edit.sync(currentUnit: unit.currentUnit, isEditing: false)
+            focused = false
+        }
+    }
+
+    private func commitIfDirty() {
+        onError(edit.commit(unit.onCommit))
     }
 }

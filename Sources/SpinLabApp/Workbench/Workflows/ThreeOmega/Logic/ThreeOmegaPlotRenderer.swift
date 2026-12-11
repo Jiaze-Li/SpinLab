@@ -23,19 +23,7 @@ struct ThreeOmegaPlotRenderer {
     static let rAHE3AxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .rahe3omega)
     static let hcAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, unit: .millitesla)
     static let rxxAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxx)
-    static let sigmaXXAxisLabel = ThreeOmegaDisplayScale.temperatureDependenceRightY.plotLabel()
-    static let eAHEOverE3AxisLabel = ThreeOmegaDisplayScale.temperatureDependenceLeftY.plotLabel()
     static let rAHEAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .raheCombined)
-
-    static let scalingXAxisLabel = ThreeOmegaDisplayScale.scalingLawX.plotLabel()
-    static let scalingYAxisLabel = ThreeOmegaDisplayScale.scalingLawY.plotLabel()
-
-    // Temperature Dependence display transform — approved special-case convention
-    // (docs/architecture/workbench/PLOT_DISPLAY_SPEC.md §4), permanently excluded from the
-    // generic Display Standard the same way Scaling Law is. Scale factors and labels are
-    // defined once in ThreeOmegaDisplayScaleSpec (see ThreeOmegaDisplayScaleSpec.swift).
-    static let temperatureDependenceLeftYDisplayScale = ThreeOmegaDisplayScale.temperatureDependenceLeftY.scaleFactor
-    static let temperatureDependenceRightYDisplayScale = ThreeOmegaDisplayScale.temperatureDependenceRightY.scaleFactor
 
     static let rAHE1LegendLabel = #"math:R_{AHE}^{1ω}"#
     static let rAHE3LegendLabel = #"math:R_{AHE}^{3ω}"#
@@ -53,6 +41,11 @@ struct ThreeOmegaPlotRenderer {
     var minGapFraction: Double = 0.15
     var titleTemplate: String = "#tab #method #device #sample"
     var titleTokens: [String: String] = [:]  // sample, numericDisplay keys
+    var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
+
+    private func _resolvedUnit(for quantity: WorkbenchPhysicalQuantity) -> String {
+        displayUnits[quantity] ?? WorkbenchPlotDisplayVocabulary.defaultDisplayUnit(for: quantity) ?? ""
+    }
 
     // Display-only overrides applied after payload construction (mirrors AHEWorkspaceStore pattern)
     var titleOverride: String = ""
@@ -571,16 +564,20 @@ struct ThreeOmegaPlotRenderer {
         }
 
         let x = seriesPoints.map(\.temperatureK)
-        let leftY = seriesPoints.map { $0.leftY * Self.temperatureDependenceLeftYDisplayScale }
-        let rightY = seriesPoints.map { $0.sigmaXX * Self.temperatureDependenceRightYDisplayScale }
+        let leftUnit = _resolvedUnit(for: .temperatureDependenceERatio)
+        let rightUnit = _resolvedUnit(for: .sigmaXX)
+        let leftSpec = WorkbenchPlotDisplayVocabulary.unitSpec(for: .temperatureDependenceERatio)!
+        let rightSpec = WorkbenchPlotDisplayVocabulary.unitSpec(for: .sigmaXX)!
+        let leftY = seriesPoints.map { leftSpec.convertFromStored($0.leftY, to: leftUnit) }
+        let rightY = seriesPoints.map { rightSpec.convertFromStored($0.sigmaXX, to: rightUnit) }
 
         return DualAxisPlotPayload(
             workflowID: workflowID,
             workflowDisplayName: "3w",
             title: "Temperature Dependence",
             xLabel: Self.temperatureAxisLabel,
-            leftYLabel: Self.eAHEOverE3AxisLabel,
-            rightYLabel: Self.sigmaXXAxisLabel,
+            leftYLabel: WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperatureDependenceERatio, displayUnit: leftUnit),
+            rightYLabel: WorkbenchPlotDisplayVocabulary.plotLabel(for: .sigmaXX, displayUnit: rightUnit),
             leftSeries: [
                 DualAxisPlotSeries(
                     label: Self.eAHEOverE3LegendLabel,
@@ -605,10 +602,12 @@ struct ThreeOmegaPlotRenderer {
     ) -> WorkbenchPlotPayload? {
         guard !result.points.isEmpty else { return nil }
 
-        let xScale = ThreeOmegaDisplayScale.scalingLawX.scaleFactor
-        let yScale = ThreeOmegaDisplayScale.scalingLawY.scaleFactor
-        let xs = result.points.map { $0.sigma2xx * xScale }   // (S/m)² → 10⁷ S²/cm²
-        let ys = result.points.map { $0.scalingY  * yScale }  // Ω·m³/V² → Ω·μm³·V⁻² × 10²
+        let xUnit = _resolvedUnit(for: .scalingLawX)
+        let yUnit = _resolvedUnit(for: .scalingLawY)
+        let xSpec = WorkbenchPlotDisplayVocabulary.unitSpec(for: .scalingLawX)!
+        let ySpec = WorkbenchPlotDisplayVocabulary.unitSpec(for: .scalingLawY)!
+        let xs = result.points.map { xSpec.convertFromStored($0.sigma2xx, to: xUnit) }
+        let ys = result.points.map { ySpec.convertFromStored($0.scalingY, to: yUnit) }
         let tempLabels = result.points.map { "\(Int($0.temperatureK.rounded())) K" }
         var series: [WorkbenchPlotSeries] = [
             WorkbenchPlotSeries(
@@ -627,9 +626,14 @@ struct ThreeOmegaPlotRenderer {
 
         let isSingleFull = result.isSingleFullRange()
         for segment in result.segments {
-            // Fit in display units: alpha_d = alpha_SI × 1e31, beta_d = beta_SI × 1e20
-            let alphaD = segment.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor
-            let betaD  = segment.beta  * yScale
+            let alphaD = UnitBook.convertSlope(
+                segment.alpha,
+                fromX: xSpec.storedUnit,
+                fromY: ySpec.storedUnit,
+                toX: xUnit,
+                toY: yUnit
+            ) ?? segment.alpha
+            let betaD = ySpec.convertFromStored(segment.beta, to: yUnit)
 
             // Compute fit line range using perpendicular projection of each data point
             // onto the line y = alphaD * x + betaD.
@@ -639,12 +643,12 @@ struct ThreeOmegaPlotRenderer {
                 segment.participatingXValues.contains(pt.sigma2xx) ? i : nil
             }
             let footXs: [Double] = segPointIndices.map { i in
-                let xi = result.points[i].sigma2xx * xScale
-                let yi = result.points[i].scalingY * yScale
+                let xi = xs[i]
+                let yi = ys[i]
                 return (xi + alphaD * (yi - betaD)) / denom
             }
-            let x0 = footXs.min() ?? (segment.participatingXValues.min() ?? 0) * xScale
-            let x1 = footXs.max() ?? (segment.participatingXValues.max() ?? 0) * xScale
+            let x0 = footXs.min() ?? xSpec.convertFromStored(segment.participatingXValues.min() ?? 0, to: xUnit)
+            let x1 = footXs.max() ?? xSpec.convertFromStored(segment.participatingXValues.max() ?? 0, to: xUnit)
             let fitY = [x0, x1].map { alphaD * $0 + betaD }
             // Single full-range segment keeps the legacy label; partial/multi use temperature range
             let label = isSingleFull
@@ -678,8 +682,8 @@ struct ThreeOmegaPlotRenderer {
             // Formula: Y = E^(3ω)_AHE / (E_xx³ × σ_xx) = α·σ²_xx + β
             // β → Q_xxz Berry curvature quadrupole; E_xx³ = E_xx to the power 3
             axisMapping: WorkbenchAxisMapping(
-                xField: Self.scalingXAxisLabel,
-                yField: Self.scalingYAxisLabel
+                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawX, displayUnit: xUnit),
+                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawY, displayUnit: yUnit)
             ),
             series: series,
             styleParams: ["defaultPointTagsVisible": "true"]

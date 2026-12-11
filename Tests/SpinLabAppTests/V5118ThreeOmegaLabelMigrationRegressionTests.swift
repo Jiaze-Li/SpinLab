@@ -23,10 +23,6 @@ struct V5118ThreeOmegaLabelMigrationRegressionTests {
         #expect(ThreeOmegaPlotRenderer.rAHE3AxisLabel == V.label(for: .rahe3omega, context: .plotAxis))
         #expect(ThreeOmegaPlotRenderer.hcAxisLabel == "μ₀Hc (mT)")
         #expect(ThreeOmegaPlotRenderer.rxxAxisLabel == V.label(for: .rxx, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.sigmaXXAxisLabel == V.label(for: .sigmaXX, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.eAHEOverE3AxisLabel == V.label(for: .temperatureDependenceERatio, context: .plotAxis))
         #expect(ThreeOmegaPlotRenderer.rAHEAxisLabel == V.label(for: .raheCombined, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.scalingXAxisLabel == V.label(for: .scalingLawX, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.scalingYAxisLabel == V.label(for: .scalingLawY, context: .plotAxis))
     }
 }

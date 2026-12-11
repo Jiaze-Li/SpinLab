@@ -1,36 +1,5 @@
 import Foundation
 
-// MARK: - ThreeOmegaRendererGlobalSettings
-
-/// Sendable capture of rendering settings shared across all 3ω tabs.
-/// Paired with per-tab WorkbenchTabDisplayStateSnapshot and captured on MainActor
-/// before entering any detached task.
-struct ThreeOmegaRendererGlobalSettings: Sendable {
-    let workflowID: String
-    let showGrid: Bool
-    let seriesRenderMode: SeriesRenderMode
-    let chartStyleOverrides: [String: String]
-    let globalPlotDefaults: [String: String]
-    let legendAnchor: String
-    let minGapFraction: Double
-    let titleTemplate: String
-    let titleTokens: [String: String]
-
-    func with(titleTokens: [String: String]) -> ThreeOmegaRendererGlobalSettings {
-        ThreeOmegaRendererGlobalSettings(
-            workflowID: workflowID,
-            showGrid: showGrid,
-            seriesRenderMode: seriesRenderMode,
-            chartStyleOverrides: chartStyleOverrides,
-            globalPlotDefaults: globalPlotDefaults,
-            legendAnchor: legendAnchor,
-            minGapFraction: minGapFraction,
-            titleTemplate: titleTemplate,
-            titleTokens: titleTokens
-        )
-    }
-}
-
 struct ThreeOmegaTabRenderResult {
     let imageData: Data?
     let pdfData: Data?
@@ -122,6 +91,7 @@ extension ThreeOmegaWorkspaceStore {
         renderer.minGapFraction = globalSettings.minGapFraction
         renderer.titleTemplate = globalSettings.titleTemplate
         renderer.titleTokens = globalSettings.titleTokens
+        renderer.displayUnits = globalSettings.displayUnits
 
         var resolvedFieldSweepVisualOrder: [String]? = nil
         var effectiveTabSnapshot = tabSnapshot
@@ -597,7 +567,8 @@ extension ThreeOmegaWorkspaceStore {
             legendAnchor: tabs.legendAnchor,
             minGapFraction: minGapFraction,
             titleTemplate: titleTemplate,
-            titleTokens: _titleTokens
+            titleTokens: _titleTokens,
+            displayUnits: displayUnitSettings.units
         )
         let analysisRevision = _analysisRevision
         Task { [weak self] in
@@ -729,6 +700,7 @@ extension ThreeOmegaWorkspaceStore {
         let capturedScaling = scalingResult
         let capturedTemplate = titleTemplate
         let capturedTokens  = _titleTokens
+        let capturedDisplayUnits = displayUnitSettings.units
         let capturedGlobalPlotDefaults = globalPlotDefaults
         let capturedWorkflowID = workflowID
         let tabSnapshot = tabs.displayStateSnapshot(for: tab)
@@ -756,7 +728,8 @@ extension ThreeOmegaWorkspaceStore {
                     legendAnchor: capturedAnchor,
                     minGapFraction: capturedMinGap,
                     titleTemplate: capturedTemplate,
-                    titleTokens: capturedTokens
+                    titleTokens: capturedTokens,
+                    displayUnits: capturedDisplayUnits
                 ),
                 tabSnapshot: tabSnapshot,
                 revision: revision,
@@ -794,6 +767,7 @@ extension ThreeOmegaWorkspaceStore {
         let capturedMinGap     = minGapFraction
         let capturedTemplate   = titleTemplate
         let capturedTokens     = _titleTokens
+        let capturedDisplayUnits = displayUnitSettings.units
         let capturedScaling = scalingResult
         let capturedGlobalPlotDefaults = globalPlotDefaults
         let capturedWorkflowID = workflowID
@@ -810,7 +784,8 @@ extension ThreeOmegaWorkspaceStore {
                 legendAnchor: capturedAnchor,
                 minGapFraction: capturedMinGap,
                 titleTemplate: capturedTemplate,
-                titleTokens: capturedTokens
+                titleTokens: capturedTokens,
+                displayUnits: capturedDisplayUnits
             )
             let plots = await self.renderAllThreeOmegaTabs(
                 ingestion: ingestion,
@@ -850,7 +825,8 @@ extension ThreeOmegaWorkspaceStore {
             legendAnchor: tabs.legendAnchor,
             minGapFraction: minGapFraction,
             titleTemplate: titleTemplate,
-            titleTokens: _titleTokens
+            titleTokens: _titleTokens,
+            displayUnits: displayUnitSettings.units
         )
         let tabSnaps: [ThreeOmegaWorkbenchTab: WorkbenchTabDisplayStateSnapshot] =
             Dictionary(uniqueKeysWithValues: ThreeOmegaWorkbenchTab.allCases.map { tab in

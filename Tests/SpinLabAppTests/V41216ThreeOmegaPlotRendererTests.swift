@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SpinLabDomain
 @testable import SpinLabApp
 
 // MARK: - v4.1.2.16 — ThreeOmegaPlotRenderer scaling segment rendering tests
@@ -58,8 +59,10 @@ struct V41216PlotRendererScalingTests {
         #expect(payload.series.count == 2)
         let fit = try #require(payload.series.last)
         #expect(fit.x.count == 2 && fit.y.count == 2)
-        let alphaD = seg.alpha * ThreeOmegaDisplayScale.scalingLawFitSlope.scaleFactor
-        let betaD = seg.beta * ThreeOmegaDisplayScale.scalingLawY.scaleFactor
+        let alphaD = try #require(UnitBook.convertSlope(
+            seg.alpha, fromX: "S²/m²", fromY: "Ω·m³/V²", toX: "kS²/cm²", toY: "mΩ·μm³/V²"
+        ))
+        let betaD = UnitBook.convert(seg.beta, fromSymbol: "Ω·m³/V²", toSymbol: "mΩ·μm³/V²")
         for (x, y) in zip(fit.x, fit.y) {
             #expect(abs(y - (alphaD * x + betaD)) <= 1e-9 * max(1, abs(y)))
         }

@@ -58,6 +58,7 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
     var threeOmegaV3Method: String?
     var threeOmegaTitleTemplate: String?
     var threeOmegaMinGapFraction: Double?
+    var threeOmegaDisplayUnits: [String: String]?
     var threeOmegaRTSidecarPath: String?
     var threeOmegaFitRanges: [ThreeOmegaFitRange]?
     /// Decode-only: pre-`workbenchPlotLegendPoints` 3ω legend positions. Never written now.

@@ -11,6 +11,7 @@ struct DualAxisControlsModel {
     var renderedXLabel: String
     var renderedLeftYLabel: String
     var renderedRightYLabel: String
+    var axisUnits: [PlotAxisUnitModel] = []
     /// Persisted change (title template, tick counts, typography).
     var onDisplayStateChange: () -> Void
     /// Session-only change (ranges, labels, series style, axis colors).
@@ -56,6 +57,7 @@ struct DualAxisPlotControls: View {
                 labelModel(.leftY, rendered: model.renderedLeftYLabel, current: state.leftYLabelOverride, key: \.leftYLabelOverride),
                 labelModel(.rightY, rendered: model.renderedRightYLabel, current: state.rightYLabelOverride, key: \.rightYLabelOverride),
             ],
+            units: model.axisUnits,
             ranges: [
                 rangeModel(.x, "dualAxisXMin", "dualAxisXMax", .xMin, .xMax,
                            layout?.axisXMin, layout?.axisXMax, override?.xMin, override?.xMax),

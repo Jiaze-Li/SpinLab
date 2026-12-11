@@ -19,6 +19,7 @@ extension ThreeOmegaWorkspaceStore {
         let capturedMinGap = minGapFraction
         let capturedTemplate = titleTemplate
         let capturedTokens = _titleTokens
+        let capturedDisplayUnits = displayUnitSettings.units
 
         _temperatureDependenceRevision &+= 1
         let revision = _temperatureDependenceRevision
@@ -34,6 +35,7 @@ extension ThreeOmegaWorkspaceStore {
             renderer.minGapFraction = capturedMinGap
             renderer.titleTemplate = capturedTemplate
             renderer.titleTokens = capturedTokens
+            renderer.displayUnits = capturedDisplayUnits
 
             let (imageData, pdfData, layout, payload, warnings) = renderer.renderTemperatureDependence(
                 result: scalingResult,
