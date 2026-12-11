@@ -137,6 +137,13 @@ sample_obj = {
 with open(os.path.join(sample_dir, "sample.json"), "w", encoding="utf-8") as f:
     json.dump(sample_obj, f, indent=2)
 
+# Library already converted by the one-time Condition Conversion (#407): the completion marker keeps its
+# review sheet from covering the main window, so flows can reach the sidebar.
+mig_dir = os.path.join(safe_d, "library", "_spinlab", "migrations")
+os.makedirs(mig_dir, exist_ok=True)
+with open(os.path.join(mig_dir, "workflow_declared_conditions.json"), "w", encoding="utf-8") as f:
+    json.dump({"convertedAt": now_iso, "convertedSidecars": "0", "unchangedSidecars": "0"}, f, indent=2)
+
 if preset == "rt":
     rt_dir = os.path.join(sample_dir, "measurements", "RT")
     os.makedirs(rt_dir, exist_ok=True)
@@ -185,19 +192,13 @@ if preset == "rt":
 if preset == "3w":
     import math
 
-    # Library already converted by the one-time Condition Conversion (#407): the completion marker keeps
-    # its review sheet from covering the main window, and the sidecars below are written in converted form.
-    mig_dir = os.path.join(safe_d, "library", "_spinlab", "migrations")
-    os.makedirs(mig_dir, exist_ok=True)
-    with open(os.path.join(mig_dir, "workflow_declared_conditions.json"), "w", encoding="utf-8") as f:
-        json.dump({"convertedAt": now_iso, "convertedSidecars": "0", "unchangedSidecars": "0"}, f, indent=2)
-
     device = "0deg"
     i_rms = 1.0e-3  # A; the loader derives it as mean(V1w / R_H)
 
     def rxx_of(t):  # metallic Rxx(T), ohm
         return 120.0 + 0.15 * t
 
+    # Sidecars are written in the form the Condition Conversion (#407) produces.
     def sidecar(path, workflow, display, conditions, snap, channels=None):
         obj = {
             "version": 1,
@@ -239,8 +240,7 @@ if preset == "3w":
             "Comment,Temperature (K),Bridge 1 Resistance (Ohms),Bridge 2 Resistance (Ohms),Bridge 3 Resistance (Ohms)\n"
             + rows
         )
-    # The rules book retires RT temperature as a filename condition; the sidecar carries the device only,
-    # so the Condition Conversion Review sheet (#407) has nothing to convert.
+    # The rules book retires RT temperature as a filename condition; the sidecar carries the device only.
     sidecar(rt_path, "RT", "RT", {"device": device}, {}, channels=["ch1"])
 
     # Multi-temperature 3w field sweeps (Zurich LVM container: 2 header lines, "Tableau:", 11 tab columns).
