@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:23:41.840Z",
+  "updatedAt": "2026-12-11T07:23:45.081Z",
   "task": {
     "id": "feat/412-plot-display-units",
     "branch": "feat/412-plot-display-units",
@@ -76,7 +76,7 @@
       "title": "Plot axes take display units from the unit book (no × 10ⁿ factors)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/420",
       "merged": false,
-      "updatedAt": "2026-12-11T07:14:46Z"
+      "updatedAt": "2026-12-11T07:23:34Z"
     },
     "completed": null,
     "outcome": null
