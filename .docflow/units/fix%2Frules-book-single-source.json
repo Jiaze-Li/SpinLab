@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-11T05:09:03.935Z",
+  "task": {
+    "id": "fix/rules-book-single-source",
+    "branch": "fix/rules-book-single-source",
+    "title": "fix/rules-book-single-source",
+    "task": "Development branch: fix/rules-book-single-source",
+    "started": "2026-12-11T13:00:03+08:00",
+    "status": "In progress",
+    "current": "Enforce single user Rules Book, add workflow v3->v4 migration and conversion safety gate",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "fd92ece9c1a4f4f00c6d315329d30a22362f1797",
+        "branch": "fix/rules-book-single-source",
+        "timestamp": "2026-12-11T13:00:03+08:00",
+        "message": "Enforce single user Rules Book, add workflow v3->v4 migration and conversion safety gate"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
