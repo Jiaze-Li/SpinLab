@@ -63,6 +63,11 @@ import SpinLabCore
 
     func syncLibraryBackup(formatSyncDate: @escaping (Date) -> String) {
         libraryBackupError = nil
+        // The two locations are checked at once, so a wrong setting is reported without waiting for a task.
+        if case let .failure(refusal) = LibraryBackupEntry.locations(settings: librarySettings) {
+            libraryBackupError = refusal.text
+            return
+        }
         libraryBackupMessage = "Backup in progress."
         let settings = librarySettings
         Task { [weak self, libraryStore] in
