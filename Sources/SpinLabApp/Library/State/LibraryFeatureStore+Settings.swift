@@ -61,39 +61,23 @@ import SpinLabCore
         libraryRootVerificationMessage = "Library Root verified."
     }
 
-    func syncLibraryBackup(formatSyncDate: (Date) -> String) {
+    func syncLibraryBackup(formatSyncDate: @escaping (Date) -> String) {
         libraryBackupError = nil
-
-        guard let rootPath = librarySettings.rootPath else {
-            libraryBackupError = "No Library Root selected."
-            return
-        }
-        guard let backupPath = librarySettings.backupPath else {
-            libraryBackupError = "No Backup Path selected."
-            return
-        }
-
-        let rootURL = URL(fileURLWithPath: rootPath)
-        let backupURL = URL(fileURLWithPath: backupPath)
-        let rootStandardPath = rootURL.standardizedFileURL.path
-        let backupStandardPath = backupURL.standardizedFileURL.path
-
-        if backupStandardPath == rootStandardPath {
-            libraryBackupError = "Backup Path must be different from Library Root."
-            return
-        }
-        if backupStandardPath.hasPrefix(rootStandardPath + "/") || rootStandardPath.hasPrefix(backupStandardPath + "/") {
-            libraryBackupError = "Backup Path cannot overlap with Library Root."
-            return
-        }
-
-        if libraryStore.syncBackup(from: rootURL, to: backupURL) {
-            let syncedAt = Date()
-            librarySettings.backupLastSyncedAt = syncedAt
-            librarySettingsStore.save(librarySettings)
-            libraryBackupMessage = "Backup sync successful at \(formatSyncDate(syncedAt))."
-        } else {
-            libraryBackupError = "Backup sync failed."
+        libraryBackupMessage = "Backup in progress. Library changes wait until it finishes."
+        let settings = librarySettings
+        Task { [weak self, libraryStore] in
+            let outcome = await LibraryBackupEntry.backup(settings: settings, store: libraryStore)
+            guard let self else { return }
+            switch outcome {
+            case .success:
+                let syncedAt = Date()
+                librarySettings.backupLastSyncedAt = syncedAt
+                librarySettingsStore.save(librarySettings)
+                libraryBackupMessage = "Backup sync successful at \(formatSyncDate(syncedAt))."
+            case let .failure(refusal):
+                libraryBackupMessage = nil
+                libraryBackupError = refusal.text
+            }
         }
     }
 
