@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T02:28:03.863Z",
+  "updatedAt": "2026-12-11T02:38:00.911Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/407-step2-remove-condition",
     "started": "2026-12-11T00:36:30+08:00",
     "status": "In progress",
-    "current": "Fix L1 try? reporting, defer measuring_condition.json removal, and clear stale overrides",
+    "current": "Enumerate V2 records/ sidecars in SidecarConditionConversion and pass rulesConfigDirectoryURL",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-11T10:24:18+08:00",
         "text": "Collect device channel hints across all workflow declared inputs"
+      },
+      {
+        "at": "2026-12-11T10:33:53+08:00",
+        "text": "Fix L1 try? reporting, defer measuring_condition.json removal, and clear stale overrides"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "feat/407-step2-remove-condition",
         "timestamp": "2026-12-11T10:24:18+08:00",
         "message": "Fix L1 try? reporting, defer measuring_condition.json removal, and clear stale overrides"
+      },
+      {
+        "sha": "8bedb26482e5da1d5342792902a44f1e82441d6d",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T10:33:53+08:00",
+        "message": "Enumerate V2 records/ sidecars in SidecarConditionConversion and pass rulesConfigDirectoryURL"
       }
     ],
     "pr": {
