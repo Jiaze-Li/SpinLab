@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:51:33.752Z",
+  "updatedAt": "2026-12-11T07:51:47.559Z",
   "task": {
     "id": "fix/426-dock-reopen-window",
     "branch": "fix/426-dock-reopen-window",
@@ -19,7 +19,14 @@
         "message": "Start fix: Dock icon reopens SpinLab main window (#426)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 427,
+      "state": "open",
+      "title": "Clicking the Dock icon reopens SpinLab's main window",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/427",
+      "merged": false,
+      "updatedAt": "2026-12-11T07:51:37Z"
+    },
     "completed": null,
     "outcome": null
   }
