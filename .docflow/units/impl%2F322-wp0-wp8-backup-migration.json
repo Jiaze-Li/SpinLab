@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-11T08:39:15.378Z",
+  "task": {
+    "id": "impl/322-wp0-wp8-backup-migration",
+    "branch": "impl/322-wp0-wp8-backup-migration",
+    "title": "impl/322-wp0-wp8-backup-migration",
+    "task": "Development branch: impl/322-wp0-wp8-backup-migration",
+    "started": "2026-12-11T16:39:01+08:00",
+    "status": "In progress",
+    "current": "Start WP0+WP8: consistent V2 backup and migration tool (#322)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "25a57b2e0aaf21e68cc1b3aaacc1131951949135",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T16:39:01+08:00",
+        "message": "Start WP0+WP8: consistent V2 backup and migration tool (#322)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
