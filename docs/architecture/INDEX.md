@@ -57,7 +57,7 @@ For a change request, pick the region below by responsibility, then read its dis
 | Library | Archived measurement browsing/editing, library persistence, registry sync, sidecar viewing | [`architecture/library/INDEX.md`](library/INDEX.md) |
 | Workbench | Measurement search, workflow analysis, shell blocks, plot shell, chart/metric persistence | [`architecture/workbench/INDEX.md`](workbench/INDEX.md) |
 | Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets, task status, script output, script launcher (Library data stays with Library) | this file; `docs/web_library.md` |
-| Rules | Runtime rule config, rule loading/migration, RulesPanel UI | this file; see below |
+| Rules | Runtime rule config, rule loading/migration, RulesPanel UI | [`architecture/rules/INDEX.md`](rules/INDEX.md) |
 | Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | this file; see below |
 
 ## Inbox
@@ -79,6 +79,8 @@ Dispatch entry: [`architecture/workbench/INDEX.md`](workbench/INDEX.md)
 Key risks: `SP-002` (condition projection from Rules), `SP-009` (search reads Library sidecars), `SP-007` (Workbench writes Library `_spinlab`); shell candidates `G-006`, `G-007`, `G-008`, `G-015`.
 
 ## Rules
+
+Dispatch entry: [`architecture/rules/INDEX.md`](rules/INDEX.md)
 
 **Boundary Rules**
 
