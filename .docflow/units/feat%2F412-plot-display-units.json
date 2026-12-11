@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T06:29:09.628Z",
+  "updatedAt": "2026-12-11T07:00:12.086Z",
   "task": {
     "id": "feat/412-plot-display-units",
     "branch": "feat/412-plot-display-units",
@@ -8,15 +8,46 @@
     "task": "Development branch: feat/412-plot-display-units",
     "started": "2026-12-11T14:28:42+08:00",
     "status": "In progress",
-    "current": "Plan plot axes that take display units from the unit book (#412)",
+    "current": "Update V563WorkflowStateBoundaryTests expected 3ω display unit labels",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T14:49:05+08:00",
+        "text": "Plan plot axes that take display units from the unit book (#412)"
+      },
+      {
+        "at": "2026-12-11T14:49:52+08:00",
+        "text": "Replace hard-coded 3ω plot scale factors with UnitBook display units and settings (v6.30.0)"
+      },
+      {
+        "at": "2026-12-11T14:53:11+08:00",
+        "text": "Update remaining scaling axis label references in tests to WorkbenchPlotDisplayVocabulary"
+      }
+    ],
     "commits": [
       {
         "sha": "43dd45e498035780c4a506be1449be32710b7f60",
         "branch": "feat/412-plot-display-units",
         "timestamp": "2026-12-11T14:28:42+08:00",
         "message": "Plan plot axes that take display units from the unit book (#412)"
+      },
+      {
+        "sha": "b937616a25e7ccb35f816b20f94d71c501b110d3",
+        "branch": "feat/412-plot-display-units",
+        "timestamp": "2026-12-11T14:49:05+08:00",
+        "message": "Replace hard-coded 3ω plot scale factors with UnitBook display units and settings (v6.30.0)"
+      },
+      {
+        "sha": "e7e375404e757e749e8c5dfcd2d4941e5c07dfca",
+        "branch": "feat/412-plot-display-units",
+        "timestamp": "2026-12-11T14:49:52+08:00",
+        "message": "Update remaining scaling axis label references in tests to WorkbenchPlotDisplayVocabulary"
+      },
+      {
+        "sha": "a32fde753a0d599c004e0a15325bcd5fc2ecbb19",
+        "branch": "feat/412-plot-display-units",
+        "timestamp": "2026-12-11T14:53:11+08:00",
+        "message": "Update V563WorkflowStateBoundaryTests expected 3ω display unit labels"
       }
     ],
     "pr": {
