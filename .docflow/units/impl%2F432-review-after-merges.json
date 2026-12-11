@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-11T12:37:50.118Z",
+  "task": {
+    "id": "impl/432-review-after-merges",
+    "branch": "impl/432-review-after-merges",
+    "title": "impl/432-review-after-merges",
+    "task": "Development branch: impl/432-review-after-merges",
+    "started": "2026-12-11T20:37:39+08:00",
+    "status": "In progress",
+    "current": "Start: remind on marked issues after N merged PRs (#432)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6e01e74e90099fb7a58e8fda5e418cccc9087973",
+        "branch": "impl/432-review-after-merges",
+        "timestamp": "2026-12-11T20:37:39+08:00",
+        "message": "Start: remind on marked issues after N merged PRs (#432)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
