@@ -156,16 +156,29 @@ class ReviewAfterMergesTests(unittest.TestCase):
         self.assertIn("@Jiaze-Li", comment)
         self.assertIn("2 PRs merged since this issue was opened: #433, #434", comment)
 
-    def test_already_labelled_issue_gets_no_second_comment(self):
-        issues = [{
+    def test_reminded_issue_skipped_and_label_alone_not_skipped(self):
+        reminded = [{
             "number": 432,
             "state": "OPEN",
             "createdAt": "2027-01-05T00:00:00Z",
             "body": "<!-- review-after-merges: 1 -->",
             "labels": [{"name": checkup.REVIEW_DUE_LABEL}],
+            "comments": [{"body": "<!-- review-due: 2027-01-06T00:00:00Z -->\n@Jiaze-Li ..."}],
+        }]
+        label_only = [{
+            "number": 436,
+            "state": "OPEN",
+            "createdAt": "2027-01-05T00:00:00Z",
+            "body": "<!-- review-after-merges: 1 -->",
+            "labels": [{"name": checkup.REVIEW_DUE_LABEL}],
+            "comments": [],
         }]
         prs = [{"number": 433, "mergedAt": "2027-01-06T00:00:00Z"}]
-        self.assertEqual(checkup.evaluate_review_issues(issues, prs), [])
+        self.assertEqual(checkup.evaluate_review_issues(reminded, prs), [])
+        res = checkup.evaluate_review_issues(label_only, prs)
+        self.assertEqual(len(res), 1)
+        self.assertTrue(res[0]["due"])
+        self.assertTrue(res[0]["has_label"])
 
     def test_closed_issues_ignored(self):
         issues = [{
@@ -178,7 +191,7 @@ class ReviewAfterMergesTests(unittest.TestCase):
         prs = [{"number": 433, "mergedAt": "2027-01-06T00:00:00Z"}]
         self.assertEqual(checkup.evaluate_review_issues(issues, prs), [])
 
-    def test_process_review_reminders_posts_comment_and_label_once(self):
+    def test_process_review_reminders_posts_comment_first_then_label_once(self):
         issues = [
             {
                 "number": 432,
@@ -186,6 +199,7 @@ class ReviewAfterMergesTests(unittest.TestCase):
                 "created_at": "2027-01-05T00:00:00Z",
                 "body": "<!-- review-after-merges: 2 -->",
                 "labels": [],
+                "comments": 0,
             },
             {
                 "number": 435,
@@ -193,8 +207,12 @@ class ReviewAfterMergesTests(unittest.TestCase):
                 "created_at": "2027-01-05T00:00:00Z",
                 "body": "<!-- review-after-merges: 1 -->",
                 "labels": [{"name": checkup.REVIEW_DUE_LABEL}],
+                "comments": 1,
             },
         ]
+        comments_by_issue = {
+            435: [{"body": "<!-- review-due: 2027-01-07T00:00:00Z -->\n@Jiaze-Li ..."}],
+        }
         prs = [
             {"number": 433, "merged_at": "2027-01-06T00:00:00Z", "updated_at": "2027-01-06T00:00:00Z"},
             {"number": 434, "merged_at": "2027-01-07T00:00:00Z", "updated_at": "2027-01-07T00:00:00Z"},
@@ -205,6 +223,8 @@ class ReviewAfterMergesTests(unittest.TestCase):
             calls.append(args)
             if args[:3] == ("api", "--paginate", "--slurp") and "issues?state=open" in args[3]:
                 return json.dumps([issues])
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues/435/comments" in args[3]:
+                return json.dumps([comments_by_issue[435]])
             if args[0] == "api" and "pulls?" in args[1]:
                 return json.dumps(prs)
             return ""
@@ -214,8 +234,8 @@ class ReviewAfterMergesTests(unittest.TestCase):
 
         write_calls = [c for c in calls if c[:2] in (("issue", "edit"), ("issue", "comment"))]
         self.assertEqual(len(write_calls), 2)
-        self.assertEqual(write_calls[0], ("issue", "edit", "432", "--add-label", checkup.REVIEW_DUE_LABEL))
-        self.assertEqual(write_calls[1][:3], ("issue", "comment", "432"))
+        self.assertEqual(write_calls[0][:3], ("issue", "comment", "432"))
+        self.assertEqual(write_calls[1], ("issue", "edit", "432", "--add-label", checkup.REVIEW_DUE_LABEL))
 
     def test_fetch_merged_prs_since_paginates_and_stops_at_since(self):
         page1 = [
@@ -279,36 +299,129 @@ class ReviewAfterMergesTests(unittest.TestCase):
         self.assertEqual(res[0]["merged_prs"], [433])
         self.assertTrue(res[0]["due"])
 
-    def test_process_review_reminders_label_first_prevents_duplicate_on_comment_failure(self):
-        issue = {
-            "number": 432,
-            "state": "open",
-            "created_at": "2027-01-05T00:00:00Z",
-            "body": "<!-- review-after-merges: 1 -->",
-            "labels": [],
-        }
+    def test_comment_write_failure_retries_on_next_run(self):
+        def make_issue():
+            return {
+                "number": 432,
+                "state": "open",
+                "created_at": "2027-01-05T00:00:00Z",
+                "body": "<!-- review-after-merges: 1 -->",
+                "labels": [],
+                "comments": 0,
+            }
+
         prs = [{"number": 433, "merged_at": "2027-01-06T00:00:00Z", "updated_at": "2027-01-06T00:00:00Z"}]
-        comment_attempts = []
+        stored_comments = []
+        stored_labels = []
+        comment_attempts = 0
 
         def fake_gh(*args):
+            nonlocal comment_attempts
             if args[:3] == ("api", "--paginate", "--slurp") and "issues?state=open" in args[3]:
+                issue = make_issue()
+                issue["labels"] = [{"name": lbl} for lbl in stored_labels]
+                issue["comments"] = len(stored_comments)
                 return json.dumps([[issue]])
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues/432/comments" in args[3]:
+                return json.dumps([stored_comments])
             if args[0] == "api" and "pulls?" in args[1]:
                 return json.dumps(prs)
-            if args[:2] == ("issue", "edit") and "--add-label" in args:
-                issue["labels"].append({"name": checkup.REVIEW_DUE_LABEL})
-                return ""
             if args[:2] == ("issue", "comment"):
-                comment_attempts.append(args)
-                raise subprocess.CalledProcessError(1, ["gh", *args])
+                comment_attempts += 1
+                if comment_attempts == 1:
+                    raise subprocess.CalledProcessError(1, ["gh", *args])
+                stored_comments.append({"body": args[args.index("--body") + 1]})
+                return ""
+            if args[:2] == ("issue", "edit") and "--add-label" in args:
+                stored_labels.append(checkup.REVIEW_DUE_LABEL)
+                return ""
             return ""
 
         with mock.patch.object(checkup, "gh", side_effect=fake_gh):
             with self.assertRaises(subprocess.CalledProcessError):
                 checkup.process_review_reminders(dry=False)
+            self.assertEqual(stored_labels, [])
             checkup.process_review_reminders(dry=False)
 
-        self.assertEqual(len(comment_attempts), 1)
+        self.assertEqual(comment_attempts, 2)
+        self.assertEqual(len(stored_comments), 1)
+        self.assertEqual(stored_labels, [checkup.REVIEW_DUE_LABEL])
+
+    def test_label_write_failure_adds_label_on_next_run_without_double_comment(self):
+        prs = [{"number": 433, "merged_at": "2027-01-06T00:00:00Z", "updated_at": "2027-01-06T00:00:00Z"}]
+        stored_comments = []
+        stored_labels = []
+        edit_attempts = 0
+
+        def fake_gh(*args):
+            nonlocal edit_attempts
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues?state=open" in args[3]:
+                return json.dumps([[{
+                    "number": 432,
+                    "state": "open",
+                    "created_at": "2027-01-05T00:00:00Z",
+                    "body": "<!-- review-after-merges: 1 -->",
+                    "labels": [{"name": lbl} for lbl in stored_labels],
+                    "comments": len(stored_comments),
+                }]])
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues/432/comments" in args[3]:
+                return json.dumps([stored_comments])
+            if args[0] == "api" and "pulls?" in args[1]:
+                return json.dumps(prs)
+            if args[:2] == ("issue", "comment"):
+                stored_comments.append({"body": args[args.index("--body") + 1]})
+                return ""
+            if args[:2] == ("issue", "edit") and "--add-label" in args:
+                edit_attempts += 1
+                if edit_attempts == 1:
+                    raise subprocess.CalledProcessError(1, ["gh", *args])
+                stored_labels.append(checkup.REVIEW_DUE_LABEL)
+                return ""
+            return ""
+
+        with mock.patch.object(checkup, "gh", side_effect=fake_gh):
+            with self.assertRaises(subprocess.CalledProcessError):
+                checkup.process_review_reminders(dry=False)
+            self.assertEqual(len(stored_comments), 1)
+            self.assertEqual(stored_labels, [])
+            checkup.process_review_reminders(dry=False)
+            # Third run is a complete no-op.
+            checkup.process_review_reminders(dry=False)
+
+        self.assertEqual(len(stored_comments), 1)
+        self.assertEqual(edit_attempts, 2)
+        self.assertEqual(stored_labels, [checkup.REVIEW_DUE_LABEL])
+
+    def test_labelled_without_comment_not_skipped_and_no_double_comment(self):
+        prs = [{"number": 433, "merged_at": "2027-01-06T00:00:00Z", "updated_at": "2027-01-06T00:00:00Z"}]
+        stored_comments = []
+
+        def fake_gh(*args):
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues?state=open" in args[3]:
+                return json.dumps([[{
+                    "number": 432,
+                    "state": "open",
+                    "created_at": "2027-01-05T00:00:00Z",
+                    "body": "<!-- review-after-merges: 1 -->",
+                    "labels": [{"name": checkup.REVIEW_DUE_LABEL}],
+                    "comments": len(stored_comments),
+                }]])
+            if args[:3] == ("api", "--paginate", "--slurp") and "issues/432/comments" in args[3]:
+                return json.dumps([stored_comments])
+            if args[0] == "api" and "pulls?" in args[1]:
+                return json.dumps(prs)
+            if args[:2] == ("issue", "comment"):
+                stored_comments.append({"body": args[args.index("--body") + 1]})
+                return ""
+            if args[:2] == ("issue", "edit"):
+                raise AssertionError("Should not re-add label already present")
+            return ""
+
+        with mock.patch.object(checkup, "gh", side_effect=fake_gh):
+            checkup.process_review_reminders(dry=False)
+            checkup.process_review_reminders(dry=False)
+
+        self.assertEqual(len(stored_comments), 1)
 
 
 class ReportTests(unittest.TestCase):

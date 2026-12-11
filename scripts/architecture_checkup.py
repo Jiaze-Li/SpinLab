@@ -69,7 +69,7 @@ def _issue_labels(issue: dict) -> set[str]:
 
 
 def evaluate_review_issues(issues: list[dict], merged_prs: list[dict]) -> list[dict]:
-    """Evaluate open unlabelled issues carrying <!-- review-after-merges: N -->."""
+    """Evaluate open unreminded issues carrying <!-- review-after-merges: N -->."""
     results = []
     for issue in issues:
         if issue.get("state", "OPEN").upper() != "OPEN":
@@ -77,7 +77,7 @@ def evaluate_review_issues(issues: list[dict], merged_prs: list[dict]) -> list[d
         target = parse_review_after_merges(issue.get("body"))
         if target is None:
             continue
-        if REVIEW_DUE_LABEL in _issue_labels(issue):
+        if marked_due_at(issue) is not None:
             continue
         created_at = _parse_iso(issue.get("createdAt") or issue["created_at"])
         prs_after = sorted(
@@ -91,6 +91,7 @@ def evaluate_review_issues(issues: list[dict], merged_prs: list[dict]) -> list[d
             "target": target,
             "merged_prs": prs_after,
             "due": len(prs_after) >= target,
+            "has_label": REVIEW_DUE_LABEL in _issue_labels(issue),
         })
     return results
 
@@ -275,21 +276,48 @@ def check_overdue() -> int:
     return 1 if problems else 0
 
 
+def _ensure_review_due_label(created: bool) -> bool:
+    if not created:
+        gh("label", "create", REVIEW_DUE_LABEL, "--force", "--color", "D93F0B",
+           "--description", "Scheduled post-merge review is due")
+    return True
+
+
 def process_review_reminders(dry: bool) -> None:
     open_items = gh_api_paginated("repos/{owner}/{repo}/issues?state=open&per_page=100")
     open_issues = [item for item in open_items if "pull_request" not in item]
     candidates = [
         issue for issue in open_issues
         if parse_review_after_merges(issue.get("body")) is not None
-        and REVIEW_DUE_LABEL not in _issue_labels(issue)
     ]
     if not candidates:
         return
-    earliest = min(issue.get("createdAt") or issue["created_at"] for issue in candidates)
-    merged_prs = fetch_merged_prs_since(earliest)
-    evaluations = evaluate_review_issues(candidates, merged_prs)
     label_created = False
-    for item in evaluations:
+    unreminded = []
+    for issue in candidates:
+        if not isinstance(issue.get("comments"), list):
+            if issue.get("comments") == 0:
+                issue["comments"] = []
+            else:
+                issue["comments"] = gh_api_paginated(
+                    f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
+                )
+        if marked_due_at(issue) is not None:
+            if REVIEW_DUE_LABEL not in _issue_labels(issue):
+                num = issue["number"]
+                if dry:
+                    print(f"review-after-merges #{num}: reminder exists, missing {REVIEW_DUE_LABEL} label (dry-run)")
+                else:
+                    label_created = _ensure_review_due_label(label_created)
+                    gh("issue", "edit", str(num), "--add-label", REVIEW_DUE_LABEL)
+                    print(f"review-after-merges #{num}: added missing {REVIEW_DUE_LABEL} label")
+            continue
+        unreminded.append(issue)
+    if not unreminded:
+        return
+    earliest = min(issue.get("createdAt") or issue["created_at"] for issue in unreminded)
+    merged_prs = fetch_merged_prs_since(earliest)
+    for item in evaluate_review_issues(unreminded, merged_prs):
         num = item["number"]
         prs = item["merged_prs"]
         target = item["target"]
@@ -301,12 +329,10 @@ def process_review_reminders(dry: bool) -> None:
             print(f"review-after-merges #{num}: due ({len(prs)} of {target}; dry-run)")
             print(comment)
             continue
-        if not label_created:
-            gh("label", "create", REVIEW_DUE_LABEL, "--force", "--color", "D93F0B",
-               "--description", "Scheduled post-merge review is due")
-            label_created = True
-        gh("issue", "edit", str(num), "--add-label", REVIEW_DUE_LABEL)
         gh("issue", "comment", str(num), "--body", comment)
+        if not item["has_label"]:
+            label_created = _ensure_review_due_label(label_created)
+            gh("issue", "edit", str(num), "--add-label", REVIEW_DUE_LABEL)
         print(f"review-after-merges #{num}: marked {REVIEW_DUE_LABEL} ({len(prs)} of {target})")
 
 
