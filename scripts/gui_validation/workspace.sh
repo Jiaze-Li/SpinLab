@@ -6,8 +6,8 @@
 # so concurrent or sequential runs never mutate the shared template fixture.
 #
 # Usage:
-#   workspace.sh init <task-id> [--preset <empty|library|rt>]
-#   workspace.sh reset-fixture <task-id> --preset <empty|library|rt>
+#   workspace.sh init <task-id> [--preset <empty|library|rt|3w>]
+#   workspace.sh reset-fixture <task-id> --preset <empty|library|rt|3w>
 #   workspace.sh new-run <task-id>
 #   workspace.sh clean <task-id>
 set -euo pipefail
@@ -66,7 +66,7 @@ case "$CMD" in
     if [[ $# -eq 2 && "$1" == "--preset" ]]; then
       PRESET="$2"
     elif [[ $# -ne 0 ]]; then
-      echo "usage: $0 init <task-id> [--preset <empty|library|rt>]" >&2
+      echo "usage: $0 init <task-id> [--preset <empty|library|rt|3w>]" >&2
       exit 2
     fi
     SAFE_DIR=$(gui_val_assert_safe_dir "$WORK_DIR" "$REPO_ROOT")
@@ -84,7 +84,7 @@ case "$CMD" in
 
   reset-fixture)
     [[ $# -eq 2 && "$1" == "--preset" ]] || {
-      echo "usage: $0 reset-fixture <task-id> --preset <empty|library|rt>" >&2
+      echo "usage: $0 reset-fixture <task-id> --preset <empty|library|rt|3w>" >&2
       exit 2
     }
     PRESET="$2"
