@@ -105,8 +105,9 @@ extension RulesBootstrapper {
         }
 
         let timestamp = migrationTimestamp()
-        let tmpDir = paths.configDirectoryURL.appendingPathComponent(".migration-tmp-\(timestamp)", isDirectory: true)
-        let backupDir = paths.configDirectoryURL.appendingPathComponent(".backup-\(timestamp)", isDirectory: true)
+        let runNonce = UUID().uuidString.prefix(8)
+        let tmpDir = paths.configDirectoryURL.appendingPathComponent(".migration-tmp-\(timestamp)-\(runNonce)", isDirectory: true)
+        let backupDir = paths.configDirectoryURL.appendingPathComponent(".backup-\(timestamp)-\(runNonce)", isDirectory: true)
 
         var warnings: [String] = []
         let migratedSampleJSON: [String: Any]
