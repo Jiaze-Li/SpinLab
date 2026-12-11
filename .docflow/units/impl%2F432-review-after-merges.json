@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T13:40:52.058Z",
+  "updatedAt": "2026-12-11T13:47:35.802Z",
   "task": {
     "id": "impl/432-review-after-merges",
     "branch": "impl/432-review-after-merges",
@@ -8,7 +8,7 @@
     "task": "Development branch: impl/432-review-after-merges",
     "started": "2026-12-11T20:37:39+08:00",
     "status": "In progress",
-    "current": "Fix review-due pagination, overdue fallback, and label-first idempotency",
+    "current": "Simplify review-due timestamp source and add early-stop test",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-11T21:40:11+08:00",
         "text": "Remind on review-after-merges issues and fail Docs Guard when overdue (#432)"
+      },
+      {
+        "at": "2026-12-11T21:46:59+08:00",
+        "text": "Fix review-due pagination, overdue fallback, and label-first idempotency"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "impl/432-review-after-merges",
         "timestamp": "2026-12-11T21:40:11+08:00",
         "message": "Fix review-due pagination, overdue fallback, and label-first idempotency"
+      },
+      {
+        "sha": "ed9d2ac904e7e822569390b48d7e4b1c99f21837",
+        "branch": "impl/432-review-after-merges",
+        "timestamp": "2026-12-11T21:46:59+08:00",
+        "message": "Simplify review-due timestamp source and add early-stop test"
       }
     ],
     "pr": {
