@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T05:09:28.188Z",
+  "updatedAt": "2026-12-11T05:19:09.333Z",
   "task": {
     "id": "fix/rules-book-single-source",
     "branch": "fix/rules-book-single-source",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/rules-book-single-source",
     "started": "2026-12-11T13:00:03+08:00",
     "status": "In progress",
-    "current": "Enforce single user Rules Book, add workflow v3->v4 migration and conversion safety gate",
+    "current": "Pin conversion confirmation plan to previewed ruleSet and enforce integer workflow version",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T13:14:48+08:00",
+        "text": "Enforce single user Rules Book, add workflow v3->v4 migration and conversion safety gate"
+      }
+    ],
     "commits": [
       {
         "sha": "fd92ece9c1a4f4f00c6d315329d30a22362f1797",
         "branch": "fix/rules-book-single-source",
         "timestamp": "2026-12-11T13:00:03+08:00",
         "message": "Enforce single user Rules Book, add workflow v3->v4 migration and conversion safety gate"
+      },
+      {
+        "sha": "8b3a88a7a798521da352c129c71807a841fe0f42",
+        "branch": "fix/rules-book-single-source",
+        "timestamp": "2026-12-11T13:14:48+08:00",
+        "message": "Pin conversion confirmation plan to previewed ruleSet and enforce integer workflow version"
       }
     ],
     "pr": {
