@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:46:10.493Z",
+  "updatedAt": "2026-12-11T07:46:14.343Z",
   "task": {
     "id": "arch/423-rules-failures-reported",
     "branch": "arch/423-rules-failures-reported",
@@ -19,7 +19,14 @@
         "message": "Start Rules area rule R1: Rules read failures are reported (#423)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 425,
+      "state": "open",
+      "title": "Rules area rule R1: Rules read failures are reported",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/425",
+      "merged": false,
+      "updatedAt": "2026-12-11T07:46:01Z"
+    },
     "completed": null,
     "outcome": null
   }
