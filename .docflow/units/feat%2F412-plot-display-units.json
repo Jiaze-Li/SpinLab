@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-11T06:28:52.790Z",
+  "task": {
+    "id": "feat/412-plot-display-units",
+    "branch": "feat/412-plot-display-units",
+    "title": "feat/412-plot-display-units",
+    "task": "Development branch: feat/412-plot-display-units",
+    "started": "2026-12-11T14:28:42+08:00",
+    "status": "In progress",
+    "current": "Plan plot axes that take display units from the unit book (#412)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "43dd45e498035780c4a506be1449be32710b7f60",
+        "branch": "feat/412-plot-display-units",
+        "timestamp": "2026-12-11T14:28:42+08:00",
+        "message": "Plan plot axes that take display units from the unit book (#412)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
