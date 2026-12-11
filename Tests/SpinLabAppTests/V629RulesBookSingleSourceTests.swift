@@ -278,4 +278,32 @@ struct V629RulesBookSingleSourceTests {
         let legacyLVM = parser.parse(from: URL(fileURLWithPath: "/tmp/XY/wafer_Rxx_Rxy_8T_1mA_170K_20260123144931.lvm"))
         #expect(legacyLVM.typedConditions["temperature"] == .quantity(170, unit: "K"))
     }
+
+    @Test("LibraryOpenTasks surfaces pendingConditionConversion with blockingReason when workflow.json is v3")
+    func libraryOpenTasksSurfacesBlockedPlan() throws {
+        let savedPaths = RuleLoader.currentBookPaths
+        let savedInternal = RuleLoader.currentInternalPaths
+        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: savedInternal) }
+
+        try withTempRulesDirectory(prefix: "SL-open-blocked") { dir, paths in
+            seedBundledRulesForTest(at: paths)
+            let v3Workflow = """
+            {"version":3,"workflows":[{"id":"3w","displayName":"3w","conditionFieldIDs":["device"],"matchRules":[]}],"measurementTagRules":[]}
+            """
+            try Data(v3Workflow.utf8).write(to: paths.workflowURL)
+            let internalPaths = AppInternalPaths(appSupportDirectoryURL: dir)
+            RuleLoader.configure(bookPaths: paths, internalPaths: internalPaths)
+            _ = RuleLoader.shared.reloadCached()
+
+            let libRoot = FileManager.default.temporaryDirectory.appendingPathComponent("SL-lib-open-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: libRoot.appendingPathComponent("batches"), withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: libRoot) }
+
+            let outcome = LibraryOpenTasks(libraryStore: LibraryStore()).run(rootURL: libRoot)
+            #expect(outcome.errorMessage != nil)
+            #expect(outcome.pendingConditionConversion != nil)
+            #expect(outcome.pendingConditionConversion?.summary.blockingReason != nil)
+            #expect(outcome.pendingConditionConversion?.summary.needsUserConfirmation == true)
+        }
+    }
 }
