@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T12:37:56.219Z",
+  "updatedAt": "2026-12-11T13:05:07.412Z",
   "task": {
     "id": "impl/432-review-after-merges",
     "branch": "impl/432-review-after-merges",
@@ -8,15 +8,26 @@
     "task": "Development branch: impl/432-review-after-merges",
     "started": "2026-12-11T20:37:39+08:00",
     "status": "In progress",
-    "current": "Start: remind on marked issues after N merged PRs (#432)",
+    "current": "Remind on review-after-merges issues and fail Docs Guard when overdue (#432)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T21:04:25+08:00",
+        "text": "Start: remind on marked issues after N merged PRs (#432)"
+      }
+    ],
     "commits": [
       {
         "sha": "6e01e74e90099fb7a58e8fda5e418cccc9087973",
         "branch": "impl/432-review-after-merges",
         "timestamp": "2026-12-11T20:37:39+08:00",
         "message": "Start: remind on marked issues after N merged PRs (#432)"
+      },
+      {
+        "sha": "881b30be042ca8d058d4f91862bdf3dd5d57113e",
+        "branch": "impl/432-review-after-merges",
+        "timestamp": "2026-12-11T21:04:25+08:00",
+        "message": "Remind on review-after-merges issues and fail Docs Guard when overdue (#432)"
       }
     ],
     "pr": {
