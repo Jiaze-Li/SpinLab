@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T09:24:24.730Z",
+  "updatedAt": "2026-12-11T09:49:40.923Z",
   "task": {
     "id": "impl/322-wp0-wp8-backup-migration",
     "branch": "impl/322-wp0-wp8-backup-migration",
@@ -8,7 +8,7 @@
     "task": "Development branch: impl/322-wp0-wp8-backup-migration",
     "started": "2026-12-11T16:39:01+08:00",
     "status": "In progress",
-    "current": "Add V1 to V2 migration tool: freeze, sentinel copy, reconcile, tombstone, rollback (WP8)",
+    "current": "Keep LibraryFeatureStore within its size baseline after the backup location check (#322)",
     "next": "",
     "history": [
       {
@@ -18,6 +18,22 @@
       {
         "at": "2026-12-11T17:23:47+08:00",
         "text": "Back up a Storage v2 Library as a verified snapshot folder, restore into an empty folder (WP0)"
+      },
+      {
+        "at": "2026-12-11T17:36:46+08:00",
+        "text": "Add V1 to V2 migration tool: freeze, sentinel copy, reconcile, tombstone, rollback (WP8)"
+      },
+      {
+        "at": "2026-12-11T17:36:59+08:00",
+        "text": "Hold the source lock until the tombstone and fix the round 1 migration findings (#322)"
+      },
+      {
+        "at": "2026-12-11T17:40:03+08:00",
+        "text": "Describe the same-run tombstone and the Rules Book use in the archive storage doc (#322)"
+      },
+      {
+        "at": "2026-12-11T17:46:15+08:00",
+        "text": "Report a bad backup location at once, before the backup task starts (#322)"
       }
     ],
     "commits": [
@@ -38,6 +54,30 @@
         "branch": "impl/322-wp0-wp8-backup-migration",
         "timestamp": "2026-12-11T17:23:47+08:00",
         "message": "Add V1 to V2 migration tool: freeze, sentinel copy, reconcile, tombstone, rollback (WP8)"
+      },
+      {
+        "sha": "b481113e24460593dfa94de60a900903e74bca54",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T17:36:46+08:00",
+        "message": "Hold the source lock until the tombstone and fix the round 1 migration findings (#322)"
+      },
+      {
+        "sha": "49720dfdf4132cb64ce0ae167b2353d86619eb8b",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T17:36:59+08:00",
+        "message": "Describe the same-run tombstone and the Rules Book use in the archive storage doc (#322)"
+      },
+      {
+        "sha": "ee5d8a2983a74a112762b70e59b2d5e6d4b99a16",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T17:40:03+08:00",
+        "message": "Report a bad backup location at once, before the backup task starts (#322)"
+      },
+      {
+        "sha": "438867e0ceb6b7c5c80c60ed044ba2eefef0e324",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T17:46:15+08:00",
+        "message": "Keep LibraryFeatureStore within its size baseline after the backup location check (#322)"
       }
     ],
     "pr": {
