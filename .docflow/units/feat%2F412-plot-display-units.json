@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T07:15:02.474Z",
+  "updatedAt": "2026-12-11T07:23:41.840Z",
   "task": {
     "id": "feat/412-plot-display-units",
     "branch": "feat/412-plot-display-units",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/412-plot-display-units",
     "started": "2026-12-11T14:28:42+08:00",
     "status": "In progress",
-    "current": "Move 3ω display-unit settings into their own type so Architecture file-size guard passes",
+    "current": "Restore last accepted axis unit after a refused unit; pin label/value agreement",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-11T15:11:42+08:00",
         "text": "Update V563WorkflowStateBoundaryTests expected 3ω display unit labels"
+      },
+      {
+        "at": "2026-12-11T15:20:03+08:00",
+        "text": "Move 3ω display-unit settings into their own type so Architecture file-size guard passes"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "feat/412-plot-display-units",
         "timestamp": "2026-12-11T15:11:42+08:00",
         "message": "Move 3ω display-unit settings into their own type so Architecture file-size guard passes"
+      },
+      {
+        "sha": "deb9de24ac7105f9656d57ceada71d5737c5c16c",
+        "branch": "feat/412-plot-display-units",
+        "timestamp": "2026-12-11T15:20:03+08:00",
+        "message": "Restore last accepted axis unit after a refused unit; pin label/value agreement"
       }
     ],
     "pr": {
