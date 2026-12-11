@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T08:11:50.120Z",
+  "updatedAt": "2026-12-11T08:23:26.658Z",
   "task": {
     "id": "fix/426-dock-reopen-window",
     "branch": "fix/426-dock-reopen-window",
     "title": "fix/426-dock-reopen-window",
     "task": "Development branch: fix/426-dock-reopen-window",
     "started": "2026-12-11T15:51:22+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Restore a minimized main window on Dock click instead of opening a second one (#426)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 427,
-      "state": "open",
+      "state": "closed",
       "title": "Clicking the Dock icon reopens SpinLab's main window",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/427",
-      "merged": false,
-      "updatedAt": "2026-12-11T08:11:39Z"
+      "merged": true,
+      "mergedAt": "2026-12-11T08:23:16Z",
+      "closedAt": "2026-12-11T08:23:16Z",
+      "updatedAt": "2026-12-11T08:23:16Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-11T08:23:16Z",
+    "outcome": "Merged"
   }
 }
