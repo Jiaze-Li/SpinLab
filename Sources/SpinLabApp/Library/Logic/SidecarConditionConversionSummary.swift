@@ -30,7 +30,7 @@ struct SidecarConditionConversionSummary: Equatable {
     }
 
     var needsUserConfirmation: Bool {
-        blockingReason == nil && (willChangeCount > 0 || hasUnexpectedLoss)
+        blockingReason != nil || willChangeCount > 0 || hasUnexpectedLoss
     }
 }
 

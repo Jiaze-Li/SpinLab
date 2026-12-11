@@ -37,7 +37,18 @@ struct SidecarConditionConversionSheet: View {
                     }
                 }
 
-                if summary.hasUnexpectedLoss {
+                if let blocker = summary.blockingReason {
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                            Text("Conversion Blocked (Migration Incomplete)")
+                                .font(AppFontScale.groupHeader)
+                                .foregroundStyle(.red)
+                            Text(blocker)
+                                .font(.callout)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                } else if summary.hasUnexpectedLoss {
                     GroupBox {
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             Text("Unexpected Losses (Conversion Blocked)")
@@ -111,7 +122,7 @@ struct SidecarConditionConversionSheet: View {
                 onConfirm()
             }
             .buttonStyle(.borderedProminent)
-            .disabled(summary.hasUnexpectedLoss || isRunning)
+            .disabled(summary.blockingReason != nil || summary.hasUnexpectedLoss || isRunning)
         }
     }
 

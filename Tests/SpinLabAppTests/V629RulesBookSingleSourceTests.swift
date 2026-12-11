@@ -263,4 +263,19 @@ struct V629RulesBookSingleSourceTests {
         let err = LibraryOpenTasks.confirmConditionConversion(plan: plan)
         #expect(err != nil)
     }
+
+    @Test("XY workflow resolves T_ instrumentLabel temperature first and falls back to K/C filenameToken")
+    func xyTemperaturePriorityFallback() throws {
+        let ruleSet = loadSeededRulesForTest().ruleSet
+        let xyInputs = ruleSet.declaredInputs(forWorkflowID: "XY")
+        let tempSources = xyInputs.filter { $0.id == "temperature" }.map(\.source)
+        #expect(tempSources == [.instrumentLabel, .filenameToken])
+
+        let parser = FilenameRuleParser(ruleSet: ruleSet)
+        let withLabel = parser.parse(from: URL(fileURLWithPath: "/tmp/XY_90shift_80K_T_50.004 K.lvm"))
+        #expect(withLabel.typedConditions["temperature"] == .quantity(50.004, unit: "K"))
+
+        let legacyLVM = parser.parse(from: URL(fileURLWithPath: "/tmp/wafer_Rxx_Rxy_8T_1mA_170K_20260123144931.lvm"))
+        #expect(legacyLVM.typedConditions["temperature"] == .quantity(170, unit: "K"))
+    }
 }

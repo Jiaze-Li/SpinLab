@@ -49,12 +49,9 @@ struct LibraryOpenTasks {
             guard let summary = try conversion.previewSummary() else {
                 return LibraryOpenOutcome(errorMessage: nil, pendingConditionConversion: nil)
             }
-            if let blocker = summary.blockingReason {
-                return LibraryOpenOutcome(errorMessage: blocker, pendingConditionConversion: nil)
-            }
             if summary.needsUserConfirmation {
                 return LibraryOpenOutcome(
-                    errorMessage: nil,
+                    errorMessage: summary.blockingReason,
                     pendingConditionConversion: PendingConditionConversionPlan(
                         rootURL: rootURL,
                         ruleSet: ruleSet,
@@ -75,6 +72,9 @@ struct LibraryOpenTasks {
     }
 
     static func confirmConditionConversion(plan: PendingConditionConversionPlan) -> String? {
+        if let blocker = plan.summary.blockingReason {
+            return blocker
+        }
         guard !plan.summary.hasUnexpectedLoss else {
             return "Condition conversion blocked: unexpected condition losses detected."
         }
