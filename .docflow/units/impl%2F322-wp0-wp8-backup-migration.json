@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T10:25:29.652Z",
+  "updatedAt": "2026-12-11T10:34:29.844Z",
   "task": {
     "id": "impl/322-wp0-wp8-backup-migration",
     "branch": "impl/322-wp0-wp8-backup-migration",
@@ -8,7 +8,7 @@
     "task": "Development branch: impl/322-wp0-wp8-backup-migration",
     "started": "2026-12-11T16:39:01+08:00",
     "status": "In progress",
-    "current": "Test every design-11 §6.6.3 item; a root-switch rerun keeps the pre-switch settings (#322)",
+    "current": "Give the post-migration Publish export a seeded temporary Rules Book, not the bundled config (#322)",
     "next": "",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-11T18:22:04+08:00",
         "text": "Give the V2 backup task the app's write lease and stop it creating a folder on refusal (#322)"
+      },
+      {
+        "at": "2026-12-11T18:30:38+08:00",
+        "text": "Test every design-11 §6.6.3 item; a root-switch rerun keeps the pre-switch settings (#322)"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "impl/322-wp0-wp8-backup-migration",
         "timestamp": "2026-12-11T18:22:04+08:00",
         "message": "Test every design-11 §6.6.3 item; a root-switch rerun keeps the pre-switch settings (#322)"
+      },
+      {
+        "sha": "55417dcd89a3decfb9a5a3d6a7cf068d5b57767e",
+        "branch": "impl/322-wp0-wp8-backup-migration",
+        "timestamp": "2026-12-11T18:30:38+08:00",
+        "message": "Give the post-migration Publish export a seeded temporary Rules Book, not the bundled config (#322)"
       }
     ],
     "pr": {
