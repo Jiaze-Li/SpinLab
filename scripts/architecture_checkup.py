@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LABEL = "architecture-checkup"
 REVIEW_DUE_LABEL = "review-due"
 REVIEW_DUE_MARKER = "<!-- review-due -->"
+REVIEW_DUE_TS_RE = re.compile(r"<!--\s*review-due:\s*([^\s>]+)\s*-->")
 REVIEW_MENTION = "@Jiaze-Li"
 REVIEW_MARKER_RE = re.compile(r"<!--\s*review-after-merges:\s*(\d+)\s*-->")
 EVERY = 15
@@ -94,10 +95,11 @@ def evaluate_review_issues(issues: list[dict], merged_prs: list[dict]) -> list[d
     return results
 
 
-def review_due_comment(pr_numbers: list[int]) -> str:
+def review_due_comment(pr_numbers: list[int], marked_at: datetime | None = None) -> str:
+    ts = (marked_at or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     pr_list = ", ".join(f"#{n}" for n in pr_numbers)
     return (
-        f"{REVIEW_DUE_MARKER}\n"
+        f"<!-- review-due: {ts} -->\n"
         f"{REVIEW_MENTION} {len(pr_numbers)} PRs merged since this issue was opened: "
         f"{pr_list}; time to do this review"
     )
@@ -105,11 +107,17 @@ def review_due_comment(pr_numbers: list[int]) -> str:
 
 def marked_due_at(issue: dict) -> str | None:
     for comment in issue.get("comments") or []:
-        if REVIEW_DUE_MARKER in (comment.get("body") or ""):
+        body = comment.get("body") or ""
+        match = REVIEW_DUE_TS_RE.search(body)
+        if match:
+            ts = match.group(1)
+            try:
+                _parse_iso(ts)
+            except ValueError:
+                continue
+            return ts
+        if REVIEW_DUE_MARKER in body:
             return comment.get("createdAt") or comment.get("created_at")
-    for event in reversed(issue.get("events") or []):
-        if event.get("event") == "labeled" and (event.get("label") or {}).get("name") == REVIEW_DUE_LABEL:
-            return event.get("created_at") or event.get("createdAt")
     return None
 
 
@@ -239,6 +247,7 @@ def fetch_merged_prs_since(since_iso: str) -> list[dict]:
             merged_at = pr.get("merged_at")
             if merged_at:
                 merged.append({"number": pr["number"], "mergedAt": merged_at})
+        # Sorted by updated_at desc and updated_at >= merged_at, so updated_at < since_dt implies all later pages merged < since_dt.
         if len(items) < 100 or _parse_iso(items[-1]["updated_at"]) < since_dt:
             break
         page += 1
@@ -250,16 +259,11 @@ def check_overdue() -> int:
     checkups = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open",
                              "--limit", "100", "--json", "number,createdAt"))
     reviews = json.loads(gh("issue", "list", "--label", REVIEW_DUE_LABEL, "--state", "open",
-                            "--limit", "100", "--json", "number,createdAt,comments"))
+                            "--limit", "100", "--json", "number,createdAt"))
     for issue in reviews:
-        if marked_due_at(issue) is None:
-            issue["comments"] = gh_api_paginated(
-                f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
-            )
-        if marked_due_at(issue) is None:
-            issue["events"] = gh_api_paginated(
-                f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/events?per_page=100"
-            )
+        issue["comments"] = gh_api_paginated(
+            f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
+        )
     problems = overdue(checkups, now) + overdue(reviews, now, kind="review-due")
     for problem in problems:
         print(problem)

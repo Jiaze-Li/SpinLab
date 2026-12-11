@@ -46,10 +46,11 @@ class OverdueTests(unittest.TestCase):
             "number": 432,
             "createdAt": "2027-01-01T00:00:00Z",
             "comments": [
-                {"body": f"{checkup.REVIEW_DUE_MARKER}\n@Jiaze-Li ...", "createdAt": "2027-01-10T00:00:00Z"},
+                {"body": "<!-- review-due: 2027-01-10T00:00:00Z -->\n@Jiaze-Li ...", "createdAt": "2027-01-11T00:00:00Z"},
             ],
         }
         now = datetime(2027, 1, 17, 0, 0, tzinfo=timezone.utc)
+        self.assertEqual(checkup.marked_due_at(issue), "2027-01-10T00:00:00Z")
         self.assertEqual(checkup.overdue([issue], now, kind="review-due"), [])
 
     def test_overdue_review_due_issue_fails(self):
@@ -57,7 +58,7 @@ class OverdueTests(unittest.TestCase):
             "number": 432,
             "createdAt": "2027-01-01T00:00:00Z",
             "comments": [
-                {"body": f"{checkup.REVIEW_DUE_MARKER}\n@Jiaze-Li ...", "createdAt": "2027-01-10T00:00:00Z"},
+                {"body": "<!-- review-due: 2027-01-10T00:00:00Z -->\n@Jiaze-Li ...", "createdAt": "2027-01-11T00:00:00Z"},
             ],
         }
         now = datetime(2027, 1, 17, 0, 1, tzinfo=timezone.utc)
@@ -69,30 +70,17 @@ class OverdueTests(unittest.TestCase):
         issue = {
             "number": 432,
             "createdAt": "2026-01-01T00:00:00Z",
-            "comments": [],
+            "comments": [{"body": "<!-- review-due: not-a-timestamp -->"}],
         }
         now = datetime(2027, 1, 17, 0, 0, tzinfo=timezone.utc)
         self.assertIsNone(checkup.marked_due_at(issue))
         self.assertEqual(checkup.overdue([issue], now, kind="review-due"), [])
 
-    def test_review_due_uses_labeled_event_when_comment_missing(self):
-        issue = {
-            "number": 432,
-            "createdAt": "2026-01-01T00:00:00Z",
-            "comments": [],
-            "events": [
-                {"event": "labeled", "label": {"name": "other"}, "created_at": "2026-02-01T00:00:00Z"},
-                {"event": "labeled", "label": {"name": checkup.REVIEW_DUE_LABEL}, "created_at": "2027-01-10T00:00:00Z"},
-            ],
-        }
-        self.assertEqual(checkup.marked_due_at(issue), "2027-01-10T00:00:00Z")
-        self.assertEqual(checkup.overdue([issue], datetime(2027, 1, 17, 0, 0, tzinfo=timezone.utc), kind="review-due"), [])
-        self.assertEqual(len(checkup.overdue([issue], datetime(2027, 1, 17, 0, 1, tzinfo=timezone.utc), kind="review-due")), 1)
-
-    def test_check_overdue_paginates_comments_when_marker_missing(self):
-        list_reviews = [{"number": 432, "createdAt": "2026-01-01T00:00:00Z", "comments": []}]
+    def test_check_overdue_reads_paginated_comments_only(self):
+        list_reviews = [{"number": 432, "createdAt": "2026-01-01T00:00:00Z"}]
         paginated_comments = [[
-            {"body": f"{checkup.REVIEW_DUE_MARKER}\n@Jiaze-Li ...", "created_at": "2027-01-10T00:00:00Z"},
+            {"body": "unrelated", "created_at": "2026-06-01T00:00:00Z"},
+            {"body": "<!-- review-due: 2027-01-10T00:00:00Z -->\n@Jiaze-Li ...", "created_at": "2027-01-10T00:00:00Z"},
         ]]
 
         def fake_gh(*args):
@@ -111,6 +99,11 @@ class OverdueTests(unittest.TestCase):
             mock_dt.fromisoformat.side_effect = datetime.fromisoformat
             rc = checkup.check_overdue()
         self.assertEqual(rc, 1)
+
+    def test_docs_guard_workflow_has_issues_read_for_check_overdue(self):
+        wf = (SCRIPT.parents[1] / ".github/workflows/docs-guard.yml").read_text(encoding="utf-8")
+        self.assertIn("architecture_checkup.py --check-overdue", wf)
+        self.assertIn("issues: read", wf)
 
 
 class ReviewAfterMergesTests(unittest.TestCase):
@@ -156,8 +149,10 @@ class ReviewAfterMergesTests(unittest.TestCase):
         res = checkup.evaluate_review_issues(issues, prs)
         self.assertEqual(len(res), 1)
         self.assertTrue(res[0]["due"])
-        comment = checkup.review_due_comment(res[0]["merged_prs"])
-        self.assertIn(checkup.REVIEW_DUE_MARKER, comment)
+        marked_at = datetime(2027, 1, 8, 12, 0, tzinfo=timezone.utc)
+        comment = checkup.review_due_comment(res[0]["merged_prs"], marked_at=marked_at)
+        self.assertIn("<!-- review-due: 2027-01-08T12:00:00Z -->", comment)
+        self.assertEqual(checkup.marked_due_at({"comments": [{"body": comment}]}), "2027-01-08T12:00:00Z")
         self.assertIn("@Jiaze-Li", comment)
         self.assertIn("2 PRs merged since this issue was opened: #433, #434", comment)
 
@@ -248,6 +243,41 @@ class ReviewAfterMergesTests(unittest.TestCase):
 
         self.assertEqual(len(pages_requested), 2)
         self.assertEqual(len(merged), 199)
+
+    def test_fetch_merged_prs_since_does_not_miss_merged_pr_behind_commented_old_pr(self):
+        since = "2027-01-05T00:00:00Z"
+        # Old PR merged before `since`, commented after `since` -> updated_at >= since, sorts onto page 1.
+        page1 = [
+            {"number": 10 + i, "merged_at": "2026-12-01T00:00:00Z", "updated_at": "2027-01-09T00:00:00Z"}
+            for i in range(100)
+        ]
+        # PR #433 merged after `since` (updated_at >= merged_at >= since) is pushed to page 2,
+        # followed by an old PR with updated_at < since which triggers the early stop.
+        page2 = [
+            {"number": 433, "merged_at": "2027-01-06T00:00:00Z", "updated_at": "2027-01-06T00:00:00Z"},
+            {"number": 5, "merged_at": "2026-11-01T00:00:00Z", "updated_at": "2026-11-01T00:00:00Z"},
+        ]
+
+        def fake_gh(*args):
+            if args[1].endswith("&page=1"):
+                return json.dumps(page1)
+            if args[1].endswith("&page=2"):
+                return json.dumps(page2)
+            raise AssertionError("Should stop after page 2")
+
+        with mock.patch.object(checkup, "gh", side_effect=fake_gh):
+            merged = checkup.fetch_merged_prs_since(since)
+
+        issues = [{
+            "number": 432,
+            "state": "open",
+            "created_at": since,
+            "body": "<!-- review-after-merges: 1 -->",
+            "labels": [],
+        }]
+        res = checkup.evaluate_review_issues(issues, merged)
+        self.assertEqual(res[0]["merged_prs"], [433])
+        self.assertTrue(res[0]["due"])
 
     def test_process_review_reminders_label_first_prevents_duplicate_on_comment_failure(self):
         issue = {
