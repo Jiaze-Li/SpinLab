@@ -23,13 +23,57 @@ struct MigrationFlowTests {
         #expect(result.sources.filter { $0.sourceOnlyReason != nil }.count == 2)
         #expect(!FileManager.default.fileExists(atPath: MigrationMarkers.sentinelURL(f.target).path))
         #expect(LibraryLayoutRouter.resolve(rootURL: f.target).isV2)
-        let tombstoned = try M.writeTombstone(f, after: session)
+        // The source lock is still held by this run after the hand-over: nobody else can open the source for writing.
+        let other = LibraryWriteLease(lockDirectory: f.leases)
+        if case .readOnly = other.acquire(rootURL: f.source) {} else { Issue.record("the source lock was given up before the tombstone") }
+        other.release()
+        try session.completeHandover()
+        #expect(session.phase == .tombstoned)
+        let tombstoned = session
         var after = try M.snapshot(f.source)
         #expect(after.removeValue(forKey: "_spinlab/migrated_to.json") != nil)
         #expect(after == before)
         // the report holds the old-to-new mapping outside both libraries
         let report = MigrationReport.reportURL(directory: f.report, migrationID: tombstoned.migrationID)
         #expect(FileManager.default.fileExists(atPath: report.path))
+    }
+
+    @Test("the tombstone is written by the same run that built the copy, with no second freeze")
+    func sameRunTombstone() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let session = f.session(); defer { session.abandon() }
+        #expect(throws: MigrationError.self) { try session.completeHandover() }
+        try session.freeze(); _ = try session.preflight()
+        #expect(throws: MigrationError.self) { try session.completeHandover() }
+        try session.build()
+        #expect(!FileManager.default.fileExists(atPath: MigrationMarkers.tombstoneURL(f.source).path))
+        try session.completeHandover()
+        #expect(FileManager.default.fileExists(atPath: MigrationMarkers.tombstoneURL(f.source).path))
+    }
+
+    @Test("the reconciler finds a stored Source whose bytes differ from the V1 file")
+    func reconcilerSeesTamperedBytes() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let session = f.session(); defer { session.abandon() }
+        try session.freeze(); _ = try session.preflight()
+        let result = try session.build()
+        let scan = V1LibraryScanner().scan(rootURL: f.source)
+        let service = LibraryAssetService(libraryStore: LibraryStore())
+        let reconciler = { try MigrationReconciler(scan: scan, build: result, targetRoot: f.target, service: service).differences() }
+        #expect(try reconciler().isEmpty)
+        let victim = try #require(result.sources.first)
+        try Data("tampered".utf8).write(to: f.target.appending(path: "storage/\(victim.sourceID)/payload.bin"))
+        #expect(try reconciler().contains { $0.contains("stored bytes") })
+    }
+
+    @Test("the rebuilt index lists the Trash sample as trashed and the reconciler checks it")
+    func trashInIndex() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let session = f.session(); defer { session.abandon() }
+        try session.freeze(); _ = try session.preflight(); try session.build()
+        let index = try #require(LibraryStore().loadIndex(from: f.target))
+        #expect(index.samples.first { $0.sampleUID == f.uidB }?.isTrashed == true)
+        #expect(index.samples.first { $0.sampleUID == f.uidA }?.isTrashed == false)
     }
 
     @Test("the device comes from the sidecar or the original path, never the Library folder name")

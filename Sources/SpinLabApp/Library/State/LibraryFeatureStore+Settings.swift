@@ -63,7 +63,7 @@ import SpinLabCore
 
     func syncLibraryBackup(formatSyncDate: @escaping (Date) -> String) {
         libraryBackupError = nil
-        libraryBackupMessage = "Backup in progress. Library changes wait until it finishes."
+        libraryBackupMessage = "Backup in progress."
         let settings = librarySettings
         Task { [weak self, libraryStore] in
             let outcome = await LibraryBackupEntry.backup(settings: settings, store: libraryStore)

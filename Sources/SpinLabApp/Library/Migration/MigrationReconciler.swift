@@ -98,6 +98,8 @@ struct MigrationReconciler {
         return found
     }
 
+    /// `storage/<id>/payload.bin` of a Source is the original file byte for byte (the standardized output is a
+    /// separate Dataset asset), so it must hash to the V1 file's content hash.
     private func verify(source: V1SourceFile, mapping: MigratedSourceMapping, oldPath: String) throws -> [String] {
         let payload = targetRoot.appending(path: "storage/\(mapping.sourceID)/payload.bin")
         var found: [String] = []
@@ -153,6 +155,10 @@ struct MigrationReconciler {
         var found: [String] = []
         if Set(index.samples.compactMap(\.sampleUID)) != Set(scan.samples.compactMap(\.uid)) { found.append("the rebuilt index lists different samples") }
         if Set(index.batches.map(\.id)) != Set(scan.batches.compactMap { $0.batch?.id }) { found.append("the rebuilt index lists different batches") }
+        // The index is rebuilt from the records after the Trash bytes are restored, so it must agree on what is in the Trash.
+        let trashedInIndex = Set(index.samples.filter(\.isTrashed).compactMap(\.sampleUID))
+        let trashedInSource = Set(scan.samples.filter { $0.sample?.isTrashed == true }.compactMap(\.uid))
+        if trashedInIndex != trashedInSource { found.append("the rebuilt index disagrees with the source on which samples are in the Trash") }
         return found
     }
 }

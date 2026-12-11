@@ -78,9 +78,22 @@ struct MigrationPreflightTests {
     func p6() throws {
         let f = try M.makeFixture { f in
             try edit(sampleURL(f, "PN501-A")) { $0["results"] = ["ghost": ["value": 1.5, "updatedAt": "2026-01-01T00:00:00Z"]] }
+            try M.write(["definitions": [["definitionID": "known"]]], to: f.source.appending(path: "_spinlab/result_definitions.json"))
         }
         defer { f.cleanup() }
         #expect(findings(f).contains { $0.check == "P6" && $0.severity == .warning })
+    }
+
+    @Test("P6 without a Result Definitions file gives one note, not a warning per value")
+    func p6NoCatalog() throws {
+        let f = try M.makeFixture { f in
+            try edit(sampleURL(f, "PN501-A")) { $0["results"] = ["a": ["value": 1.5, "updatedAt": "2026-01-01T00:00:00Z"], "b": ["value": 2.5, "updatedAt": "2026-01-01T00:00:00Z"]] }
+        }
+        defer { f.cleanup() }
+        let p6 = findings(f).filter { $0.check == "P6" }
+        #expect(p6.count == 1)
+        #expect(p6.first?.severity == .info)
+        #expect(p6.first?.detail.contains("2 Result value") == true)
     }
 
     @Test("P7 unreadable sidecar blocks; orphan sidecar warns")

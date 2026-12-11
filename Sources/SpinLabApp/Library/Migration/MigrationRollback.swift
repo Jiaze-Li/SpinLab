@@ -11,23 +11,32 @@ enum MigrationRollback {
         /// What changed in the copy since it was handed over (added / changed / removed files).
         var writesAfterSwitch: [String]
         var alreadyRolledBack: Bool
+        /// The report folder of the migration (it holds the settings from before the switch), when known.
+        var reportDirectory: URL?
     }
 
     static func run(
         sourceRoot: URL, targetRoot: URL, frozenLease: LibraryWriteLease = LibraryWriteLease(),
-        fileManager: FileManager = .default, faultHook: ((MigrationFaultPoint) throws -> Void)? = nil
+        targetLease: LibraryWriteLease = LibraryWriteLease(), fileManager: FileManager = .default, faultHook: ((MigrationFaultPoint) throws -> Void)? = nil
     ) throws -> Outcome {
         guard frozenLease.acquire(rootURL: sourceRoot) == .writable else {
             frozenLease.release()
             throw MigrationError.sourceInUse
         }
         defer { frozenLease.release() }
+        // The copy may be open and writable in a running SpinLab: tombstoning it underneath would leave that
+        // app writing into a Library that is about to be read-only. Taking its lease proves nobody has it open.
+        guard targetLease.acquire(rootURL: targetRoot) == .writable else {
+            targetLease.release()
+            throw MigrationError.copyInUse
+        }
+        defer { targetLease.release() }
         let sourceTombstoneURL = MigrationMarkers.tombstoneURL(sourceRoot)
         let targetTombstoneURL = MigrationMarkers.tombstoneURL(targetRoot)
         guard let sourceTombstone = try MigrationMarkers.read(MigrationTombstone.self, at: sourceTombstoneURL, fileManager: fileManager) else {
             // A rerun after the last step finished has nothing left to do.
             if let target = try MigrationMarkers.read(MigrationTombstone.self, at: targetTombstoneURL, fileManager: fileManager), target.direction == .rolledBack {
-                return Outcome(writesAfterSwitch: [], alreadyRolledBack: true)
+                return Outcome(writesAfterSwitch: [], alreadyRolledBack: true, reportDirectory: target.reportDirectory.map { URL(fileURLWithPath: $0, isDirectory: true) })
             }
             throw MigrationError.rollbackRefused("the source Library carries no migration tombstone")
         }
@@ -51,7 +60,7 @@ enum MigrationRollback {
         try faultHook?(.rollbackAfterTargetTombstone)
         try fileManager.removeItem(at: sourceTombstoneURL)
         try faultHook?(.rollbackAfterSourceTombstoneRemoved)
-        return Outcome(writesAfterSwitch: writes, alreadyRolledBack: false)
+        return Outcome(writesAfterSwitch: writes, alreadyRolledBack: false, reportDirectory: reportDirectory)
     }
 
     /// Written to the report folder before anything is changed, so the list survives an interrupted rollback.

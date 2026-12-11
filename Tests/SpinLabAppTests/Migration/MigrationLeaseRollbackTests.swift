@@ -96,7 +96,7 @@ struct MigrationLeaseRollbackTests {
         let f = try M.makeFixture(); defer { f.cleanup() }
         let before = try M.snapshot(f.source)
         _ = try migrated(f)
-        let outcome = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases))
+        let outcome = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases), targetLease: f.copyLease())
         #expect(outcome.writesAfterSwitch == [])
         #expect(try M.snapshot(f.source) == before)
         #expect(LibraryMigrationGuard.blockReason(rootURL: f.source) == nil)
@@ -109,7 +109,7 @@ struct MigrationLeaseRollbackTests {
         let session = try migrated(f)
         let newFile = f.target.appending(path: "records/samples/\(f.uidA)/added-after-switch.txt")
         try Data("new".utf8).write(to: newFile)
-        let outcome = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases))
+        let outcome = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases), targetLease: f.copyLease())
         #expect(outcome.writesAfterSwitch.contains("added: records/samples/\(f.uidA)/added-after-switch.txt"))
         #expect(FileManager.default.fileExists(atPath: newFile.path))
         let record = MigrationReport.postSwitchWritesURL(directory: f.report, migrationID: session.migrationID)
@@ -123,23 +123,40 @@ struct MigrationLeaseRollbackTests {
             _ = try migrated(f)
             #expect(throws: Crash.self) {
                 _ = try MigrationRollback.run(
-                    sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases),
+                    sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases), targetLease: f.copyLease(),
                     faultHook: { if $0 == point { throw Crash() } }
                 )
             }
             let both = LibraryMigrationGuard.blockReason(rootURL: f.source) == nil && LibraryMigrationGuard.blockReason(rootURL: f.target) == nil
             #expect(!both)
-            _ = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases))
+            _ = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases), targetLease: f.copyLease())
             #expect(LibraryMigrationGuard.blockReason(rootURL: f.source) == nil)
             #expect(LibraryMigrationGuard.blockReason(rootURL: f.target) != nil)
         }
+    }
+
+    @Test("rollback refuses while the copy is open in a running SpinLab, and nothing is changed")
+    func rollbackRefusedWhileCopyOpen() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        _ = try migrated(f)
+        let app = f.copyLease()
+        #expect(LibraryMigrationGuard.acquire(app, rootURL: f.target) == .writable)
+        defer { app.release() }
+        #expect(throws: MigrationError.copyInUse) {
+            _ = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases), targetLease: f.copyLease())
+        }
+        #expect(!FileManager.default.fileExists(atPath: MigrationMarkers.tombstoneURL(f.target).path))
+        #expect(FileManager.default.fileExists(atPath: MigrationMarkers.tombstoneURL(f.source).path))
+        app.release()
+        _ = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases), targetLease: f.copyLease())
+        #expect(LibraryMigrationGuard.blockReason(rootURL: f.source) == nil)
     }
 
     @Test("rollback of a source that was never migrated is refused")
     func rollbackRefused() throws {
         let f = try M.makeFixture(); defer { f.cleanup() }
         #expect(throws: MigrationError.self) {
-            _ = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases))
+            _ = try MigrationRollback.run(sourceRoot: f.source, targetRoot: f.target, frozenLease: LibraryWriteLease(lockDirectory: f.leases), targetLease: f.copyLease())
         }
     }
 

@@ -196,9 +196,14 @@ struct MigrationPreflight {
                 ))
             }
         }
+        let catalogPresent = scan.libraryFiles.contains { $0.relativePath == "_spinlab/result_definitions.json" }
+        var valueCount = 0
         for batch in scan.batches {
             for sample in batch.samples {
-                for key in (sample.sample?.results ?? [:]).keys.sorted() where !definitionIDs.contains(key) {
+                for key in (sample.sample?.results ?? [:]).keys.sorted() {
+                    valueCount += 1
+                    // Without a catalog file there is nothing to compare with: one note below, not one warning per value.
+                    guard catalogPresent, !definitionIDs.contains(key) else { continue }
                     findings.append(PreflightFinding(
                         id: "P6:orphan:\(batch.directoryName)/\(sample.directoryName):\(key)", check: "P6", severity: .warning,
                         subject: "\(batch.directoryName)/\(sample.directoryName)",
@@ -206,6 +211,12 @@ struct MigrationPreflight {
                     ))
                 }
             }
+        }
+        if !catalogPresent, valueCount > 0 {
+            findings.append(PreflightFinding(
+                id: "P6:no-catalog", check: "P6", severity: .info, subject: "result_definitions.json",
+                detail: "The Library has no Result Definitions file, so its \(valueCount) Result value(s) could not be compared with definitions. They are kept as they are."
+            ))
         }
         return findings
     }

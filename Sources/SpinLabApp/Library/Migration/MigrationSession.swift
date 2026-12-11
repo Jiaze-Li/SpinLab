@@ -5,7 +5,8 @@ import SpinLabCore
 ///
 /// The run is a sequence of steps that the same process drives and that all happen under the
 /// source's freeze lock, which this object holds until the tombstone is written:
-/// `freeze` → `preflight` → `build` (builds, reconciles, hands the copy over) → (a later run) `completeInterruptedHandover`, which writes the tombstone.
+/// `freeze` → `preflight` → `build` (builds, reconciles, hands the copy over) → `completeHandover`, which writes the tombstone
+/// in the same run once the user has switched. Only a crashed run is finished by a later one (`completeInterruptedHandover`).
 /// The source is only ever read; its single write is the tombstone. No SpinLab window, background
 /// task or `SpinLabAppState` exists in this process.
 final class MigrationSession {
@@ -179,9 +180,20 @@ final class MigrationSession {
 
     // MARK: 3. Tombstone
 
-    /// After the copy is complete and the user has switched to it: takes the source lock again and writes the
-    /// tombstone, the one write into the source, but only for a finished copy made from this very source.
-    /// This is also the rerun path after a crash between the hand-over and the tombstone.
+    /// The normal path (design-11 §6.6.2-6): the same run, still holding the source lock it took at the freeze,
+    /// writes the tombstone once the user has switched to the copy. The lock is never released in between, so
+    /// the source cannot have changed; the digest is checked again only as a safety net.
+    func completeHandover() throws {
+        try require(.handedOff, "writing the tombstone")
+        guard let baseline else { throw MigrationError.wrongPhase("there is no preflight") }
+        let changed = try V1TreeDigest.compute(rootURL: options.sourceRoot, fileManager: fileManager).differences(from: baseline)
+        guard changed.isEmpty else { throw MigrationError.sourceChanged(changed) }
+        try writeTombstone()
+    }
+
+    /// The recovery path after a crash between the hand-over and the tombstone: a fresh run takes the source
+    /// lock again and writes the tombstone, the one write into the source, but only for a finished copy made
+    /// from this very source (checked by digest, because the lock was released when the first run died).
     func completeInterruptedHandover() throws {
         try require(.frozen, "completing a hand-over")
         guard let baseline,

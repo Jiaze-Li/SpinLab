@@ -17,6 +17,9 @@ enum MigrationTestSupport {
         let ibwSha: String
         let datSha: String
 
+        /// A lease of its own for whoever holds the copy (the app, or rollback checking that nobody does).
+        func copyLease() -> LibraryWriteLease { LibraryWriteLease(lockDirectory: base.appending(path: "copy-leases")) }
+
         func cleanup() {
             let fm = FileManager.default
             _ = try? Process.run(URL(fileURLWithPath: "/bin/chmod"), arguments: ["-R", "u+w", base.path]).waitUntilExit()

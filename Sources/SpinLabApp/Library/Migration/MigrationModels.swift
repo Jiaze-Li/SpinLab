@@ -68,6 +68,7 @@ enum MigrationError: LocalizedError, Equatable {
     case sourceNotV1(String)
     case sourceAlreadyMigrated(String)
     case sourceInUse
+    case copyInUse
     case targetNotEmpty(String)
     case targetBelongsToOtherMigration(String)
     case targetInsideSource
@@ -89,14 +90,15 @@ enum MigrationError: LocalizedError, Equatable {
         case let .sourceNotV1(reason): return "The source is not a V1 Library: \(reason)"
         case let .sourceAlreadyMigrated(target): return "The source Library was already migrated (to \(target)). Nothing was changed."
         case .sourceInUse: return "Another SpinLab holds this Library open. Close it and try again; nothing was changed."
-        case let .targetNotEmpty(path): return "The target folder '\(path)' is not empty and is not an unfinished copy of this migration. Nothing was written."
+        case .copyInUse: return "The migrated copy is open in a SpinLab. Close that SpinLab and try again; nothing was changed."
+        case let .targetNotEmpty(path): return "The target folder '\(path)' is not empty and is not an unfinished copy of this migration. Nothing was written. If it is a finished copy whose tombstone is missing, run --write-migration-tombstone instead."
         case let .targetBelongsToOtherMigration(id): return "The target holds an unfinished copy from another migration (\(id)). Nothing was written."
         case let .reportMissing(path): return "This unfinished copy was started with the report folder '\(path)', which cannot be found. Point the tool at that report folder to continue; nothing was changed."
         case .targetInsideSource: return "The target and the source Library must be separate folders."
         case .reportDirectoryInsideLibrary: return "The report folder must be outside both Libraries."
         case let .markerUnreadable(name, reason): return "'\(name)' cannot be read: \(reason). Stopped (fail-closed)."
         case let .dispositionList(reason): return "The 3ω disposition list was refused: \(reason). Nothing was migrated."
-        case let .preflightBlocked(ids): return "The preflight found \(ids.count) unresolved conflict(s); nothing was built."
+        case let .preflightBlocked(ids): return "The preflight found \(ids.count) unresolved conflict(s); nothing was built. Decide each (--accept <id>) or fix the source: \(ids.prefix(10).joined(separator: ", "))"
         case let .sourceChanged(paths): return "The source Library changed during the migration (\(paths.prefix(3).joined(separator: ", "))); stopped."
         case let .reconcileFailed(differences): return "The copy does not match the source: \(differences.prefix(3).joined(separator: "; "))."
         case let .ingestFailed(reason): return "A Source could not be stored: \(reason)"
