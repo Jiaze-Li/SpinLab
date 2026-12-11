@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T03:04:28.650Z",
+  "updatedAt": "2026-12-11T03:16:19.003Z",
   "task": {
     "id": "feat/407-step2-remove-condition",
     "branch": "feat/407-step2-remove-condition",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/407-step2-remove-condition",
     "started": "2026-12-11T00:36:30+08:00",
     "status": "In progress",
-    "current": "Add prioritized short-token temperature fallback for 3w workflow",
+    "current": "Keep RulesBootstrapper within file size baseline with inline nonce",
     "next": "",
     "history": [
       {
@@ -42,6 +42,14 @@
       {
         "at": "2026-12-11T11:01:01+08:00",
         "text": "Enumerate V2 records/ sidecars in SidecarConditionConversion and pass rulesConfigDirectoryURL"
+      },
+      {
+        "at": "2026-12-11T11:09:35+08:00",
+        "text": "Add prioritized short-token temperature fallback for 3w workflow"
+      },
+      {
+        "at": "2026-12-11T11:12:36+08:00",
+        "text": "Add unique run nonce to RulesBootstrapper migration backup and temp directories"
       }
     ],
     "commits": [
@@ -98,6 +106,18 @@
         "branch": "feat/407-step2-remove-condition",
         "timestamp": "2026-12-11T11:01:01+08:00",
         "message": "Add prioritized short-token temperature fallback for 3w workflow"
+      },
+      {
+        "sha": "8554cf67a44869ab7e268664fea80b3588fe2811",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T11:09:35+08:00",
+        "message": "Add unique run nonce to RulesBootstrapper migration backup and temp directories"
+      },
+      {
+        "sha": "d41ab74d402190cefa0fb80dcc7e64a9848e9f18",
+        "branch": "feat/407-step2-remove-condition",
+        "timestamp": "2026-12-11T11:12:36+08:00",
+        "message": "Keep RulesBootstrapper within file size baseline with inline nonce"
       }
     ],
     "pr": {
