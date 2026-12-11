@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T06:06:57.409Z",
+  "updatedAt": "2026-12-11T06:19:50.778Z",
   "task": {
     "id": "chore/remove-legacy-runtime-config",
     "branch": "chore/remove-legacy-runtime-config",
     "title": "chore/remove-legacy-runtime-config",
     "task": "Development branch: chore/remove-legacy-runtime-config",
     "started": "2026-12-11T14:06:14+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove legacy runtime config sync script and pointer check",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 419,
-      "state": "open",
+      "state": "closed",
       "title": "Remove legacy second rule-storage scripts (PR #416 follow-up)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/419",
-      "merged": false,
-      "updatedAt": "2026-12-11T06:06:47Z"
+      "merged": true,
+      "mergedAt": "2026-12-11T06:19:40Z",
+      "closedAt": "2026-12-11T06:19:40Z",
+      "updatedAt": "2026-12-11T06:19:40Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-11T06:19:40Z",
+    "outcome": "Merged"
   }
 }
