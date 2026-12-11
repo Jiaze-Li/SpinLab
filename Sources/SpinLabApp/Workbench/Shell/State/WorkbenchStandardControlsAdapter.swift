@@ -18,6 +18,7 @@ extension WorkbenchStandardPlotWorkspaceStore {
         /// Tokens the workflow's renderer always supplies (`tab`, `device`, `method`, …); the data
         /// tokens come from the store.
         rendererTitleTokens: [String],
+        axisUnits: [PlotAxisUnitModel] = [],
         specific: WorkbenchSpecificContent = .empty
     ) -> WorkbenchControlsDescriptor {
         // Persisted style change: re-render and flush the interaction snapshot.
@@ -76,6 +77,7 @@ extension WorkbenchStandardPlotWorkspaceStore {
             sourceResetToken: sourceToken,
             onXLabelOverride: { self.updateXAxisLabel($0) },
             onYLabelOverride: { self.updateYAxisLabel($0) },
+            axisUnits: axisUnits,
             activeLayout: layout,
             axisRangeOverride: state.axisRangeOverride,
             onAxisBoundUpdate: { self.updateAxisBound($0, value: $1) },

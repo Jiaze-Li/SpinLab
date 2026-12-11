@@ -65,6 +65,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             },
             chartStyleOverrides: splitOverrides.local,
             temperatureDependenceDisplayState: temperatureDependenceDisplayState.snapshot(),
+            displayUnits: persistedDisplayUnits().isEmpty ? nil : persistedDisplayUnits(),
             cachedSearchResults: searchContext.cachedSearchResults,
             selectedSearchResultIDs: searchContext.selectedSearchResultIDs,
             selectedRTHit: selectedRTHit,
@@ -142,6 +143,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         tabs.seriesRenderMode = config.seriesRenderMode
         temperatureDependenceDisplayState = config.temperatureDependenceDisplayState
             .map(DualAxisDisplayState.init) ?? DualAxisDisplayState()
+        restoreDisplayUnits(config.displayUnits ?? [:])
 
         // Restore per-tab states
         tabs.restoreStates(config.tabStates) { key in

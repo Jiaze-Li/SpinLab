@@ -82,6 +82,7 @@ final class InteractionSnapshotCoordinator {
                 threeOmegaV3Method: snapshot.threeOmegaV3Method,
                 threeOmegaTitleTemplate: snapshot.threeOmegaTitleTemplate,
                 threeOmegaMinGapFraction: snapshot.threeOmegaMinGapFraction,
+                threeOmegaDisplayUnits: snapshot.threeOmegaDisplayUnits,
                 threeOmegaRTSidecarPath: snapshot.threeOmegaRTSidecarPath,
                 threeOmegaFitRanges: snapshot.threeOmegaFitRanges,
                 threeOmegaPlotLegendPoints: snapshot.threeOmegaPlotLegendPoints,

@@ -58,8 +58,8 @@ struct V556DualAxisMathMarkupRenderingTests {
     func renderPNGSucceedsWithMathLabels() throws {
         let payload = makePayload(
             xLabel: "Temperature (K)",
-            leftYLabel: #"math:E_{AHE}^{3ω} / E_{xx}^{3} × 10^{2} (μm^{2} V^{-2})"#,
-            rightYLabel: #"math:σ_{xx} × 10^{3} (S cm^{-1})"#,
+            leftYLabel: #"math:E_{AHE}^{3ω} / E_{xx}^{3} (μm²/V²)"#,
+            rightYLabel: #"math:σ_{xx} (kS/cm)"#,
             leftSeries: [makeLineSeries(label: #"math:E_{AHE}^{3ω} / E_{xx}^{3}"#)],
             rightSeries: [makeLineSeries(label: #"math:σ_{xx}"#)]
         )

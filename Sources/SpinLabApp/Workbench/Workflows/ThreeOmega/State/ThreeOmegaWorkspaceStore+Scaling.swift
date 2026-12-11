@@ -136,7 +136,8 @@ extension ThreeOmegaWorkspaceStore {
             legendAnchor: tabs.legendAnchor,
             minGapFraction: minGapFraction,
             titleTemplate: titleTemplate,
-            titleTokens: _titleTokens
+            titleTokens: _titleTokens,
+            displayUnits: displayUnits
         )
     }
 

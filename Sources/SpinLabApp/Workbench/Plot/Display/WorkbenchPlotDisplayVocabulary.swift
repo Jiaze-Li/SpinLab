@@ -38,11 +38,78 @@ enum WorkbenchCurrentBasis: Hashable, Sendable {
     case rms
 }
 
+enum PlotAxisUnitValidationError: Error, Equatable, Sendable {
+    case unreadable(String)
+    case dimensionMismatch(input: String, expectedUnit: String)
+
+    var message: String {
+        switch self {
+        case .unreadable(let input):
+            return "UnitBook cannot read \"\(input)\"."
+        case .dimensionMismatch(let input, let expectedUnit):
+            return "Dimension mismatch: \"\(input)\" cannot convert to \(expectedUnit)."
+        }
+    }
+}
+
+struct PlotAxisUnitSpec: Hashable, Sendable {
+    let storedUnit: String
+    let defaultDisplayUnit: String
+
+    func validate(_ candidate: String) -> Result<String, PlotAxisUnitValidationError> {
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return .success(defaultDisplayUnit)
+        }
+        guard let parsed = UnitBook.parse(trimmed) else {
+            return .failure(.unreadable(trimmed))
+        }
+        guard let stored = UnitBook.parse(storedUnit),
+              parsed.dimension == stored.dimension,
+              parsed.offset == stored.offset else {
+            return .failure(.dimensionMismatch(input: trimmed, expectedUnit: defaultDisplayUnit))
+        }
+        return .success(trimmed)
+    }
+
+    func convertFromStored(_ value: Double, to displayUnit: String) -> Double {
+        UnitBook.convert(value, fromSymbol: storedUnit, toSymbol: displayUnit)
+    }
+}
+
 enum WorkbenchPlotDisplayVocabulary {
+    static let axisUnitSpecs: [WorkbenchPhysicalQuantity: PlotAxisUnitSpec] = [
+        .sigmaXX: PlotAxisUnitSpec(
+            storedUnit: "S/m",
+            defaultDisplayUnit: "kS/cm"
+        ),
+        .scalingLawX: PlotAxisUnitSpec(
+            storedUnit: "S²/m²",
+            defaultDisplayUnit: "kS²/cm²"
+        ),
+        .scalingLawY: PlotAxisUnitSpec(
+            storedUnit: "Ω·m³/V²",
+            defaultDisplayUnit: "mΩ·μm³/V²"
+        ),
+        .temperatureDependenceERatio: PlotAxisUnitSpec(
+            storedUnit: "m²/V²",
+            defaultDisplayUnit: "μm²/V²"
+        ),
+    ]
+
+    static func unitSpec(for quantity: WorkbenchPhysicalQuantity) -> PlotAxisUnitSpec? {
+        axisUnitSpecs[quantity]
+    }
+
+    static func defaultDisplayUnit(for quantity: WorkbenchPhysicalQuantity) -> String? {
+        axisUnitSpecs[quantity]?.defaultDisplayUnit
+    }
+
     static func label(
         for quantity: WorkbenchPhysicalQuantity,
         context: WorkbenchDisplayContext,
-        currentBasis: WorkbenchCurrentBasis? = nil
+        currentBasis: WorkbenchCurrentBasis? = nil,
+        displayUnit: String? = nil
     ) -> String {
         switch quantity {
         case .externalMagneticField:
@@ -123,22 +190,17 @@ enum WorkbenchPlotDisplayVocabulary {
                 return "R_H (Ω)"
             }
         case .sigmaXX:
-            // Temperature Dependence right-axis special-case convention (approved
-            // 2026-07-03, implemented v5.5.6) — see PLOT_DISPLAY_SPEC.md §4. This quantity is
-            // only ever consumed by the Temperature Dependence tab, distinct from Scaling Law's
-            // σxx² (scalingLawX) below.
-            return #"math:σ_{xx} × 10^{3} (S cm^{-1})"#
+            let unit = resolvedDisplayUnit(for: .sigmaXX, override: displayUnit)
+            return #"math:σ_{xx} (\#(formatUnitForMathMarkup(unit)))"#
         case .scalingLawX:
-            return #"math:σ_{xx}^{2} × 10^{7} (S^{2} cm^{-2})"#
+            let unit = resolvedDisplayUnit(for: .scalingLawX, override: displayUnit)
+            return #"math:σ_{xx}^{2} (\#(formatUnitForMathMarkup(unit)))"#
         case .scalingLawY:
-            // Future target label for the 3ω scaling-law plot remains distinct from
-            // the temperature-dependence ratio label below.
-            return #"math:E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm^{3}·V^{-2})"#
+            let unit = resolvedDisplayUnit(for: .scalingLawY, override: displayUnit)
+            return #"math:E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) (\#(formatUnitForMathMarkup(unit)))"#
         case .temperatureDependenceERatio:
-            // Temperature Dependence left-axis special-case convention (approved
-            // 2026-07-03, implemented v5.5.6) — see PLOT_DISPLAY_SPEC.md §4. Distinct from the
-            // visually similar Scaling Law y-quantity (scalingLawY) above.
-            return #"math:E_{AHE}^{3ω} / E_{xx}^{3} × 10^{2} (μm^{2} V^{-2})"#
+            let unit = resolvedDisplayUnit(for: .temperatureDependenceERatio, override: displayUnit)
+            return #"math:E_{AHE}^{3ω} / E_{xx}^{3} (\#(formatUnitForMathMarkup(unit)))"#
         case .current:
             switch currentBasis ?? .peak {
             case .peak:
@@ -164,9 +226,26 @@ enum WorkbenchPlotDisplayVocabulary {
     /// back with the `"math:"` prefix the chart renderer needs to draw subscripts.
     static func plotLabel(
         for quantity: WorkbenchPhysicalQuantity,
-        currentBasis: WorkbenchCurrentBasis? = nil
+        currentBasis: WorkbenchCurrentBasis? = nil,
+        displayUnit: String? = nil
     ) -> String {
-        label(for: quantity, context: .plotAxis, currentBasis: currentBasis)
+        label(for: quantity, context: .plotAxis, currentBasis: currentBasis, displayUnit: displayUnit)
+    }
+
+    private static func resolvedDisplayUnit(for quantity: WorkbenchPhysicalQuantity, override: String?) -> String {
+        let trimmed = override?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmed.isEmpty { return trimmed }
+        return defaultDisplayUnit(for: quantity) ?? ""
+    }
+
+    /// Converts `^n` / `^-n` exponents into `^{n}` / `^{-n}` so `MathMarkupRenderer`
+    /// renders multi-character exponents (such as `^-2`) as a single superscript group.
+    private static func formatUnitForMathMarkup(_ unit: String) -> String {
+        unit.replacingOccurrences(
+            of: #"\^(-?\d+)"#,
+            with: #"^{$1}"#,
+            options: .regularExpression
+        )
     }
 
     /// Label for manifest/run-trace/log/UI text — anything that is not drawn on a chart.

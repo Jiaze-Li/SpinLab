@@ -32,6 +32,7 @@ struct CartesianXYControlsModel {
     var sourceResetToken: String
     var onXLabelOverride: (String) -> Void
     var onYLabelOverride: (String) -> Void
+    var axisUnits: [PlotAxisUnitModel] = []
     var activeLayout: WorkbenchPlotLayout?
     var axisRangeOverride: AxisRangeOverride?
     var onAxisBoundUpdate: (AxisRangeBound, Double?) -> Void
@@ -63,6 +64,11 @@ struct CartesianXYPlotControls: View {
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 curveGroup
                 PlotAxesControls(model: axesModel, idPrefix: id, parts: .labels)
+            }
+            if !axesModel.units.isEmpty {
+                WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
+                    PlotAxesControls(model: axesModel, idPrefix: id, parts: .units)
+                }
             }
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 PlotAxesControls(model: axesModel, idPrefix: id, parts: [.ranges, .ticks])
@@ -140,6 +146,7 @@ struct CartesianXYPlotControls: View {
                 PlotAxisLabelModel(role: .x, rendered: model.renderedXLabel, override: model.xLabelOverride, onCommit: model.onXLabelOverride),
                 PlotAxisLabelModel(role: .y, rendered: model.renderedYLabel, override: model.yLabelOverride, onCommit: model.onYLabelOverride),
             ],
+            units: model.axisUnits,
             ranges: [
                 PlotAxisRangeModel(
                     role: .x, minDebugName: "xMin", maxDebugName: "xMax",

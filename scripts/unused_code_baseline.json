@@ -273,7 +273,6 @@
   "property (set but never read) missingManifestCount @ s:10SpinLabApp26WorkflowGalleryQueryResultV20missingManifestCountSivp": 1,
   "property (set but never read) modificationDate @ s:10SpinLabApp12LibraryStoreC18FileListCacheEntryV16modificationDate10Foundation0K0VSgvp": 1,
   "property (set but never read) newSource @ s:13SpinLabDomain17RecomputeDiffItemV9newSourceSSSgvp": 1,
-  "property (set but never read) note @ s:10SpinLabApp26ThreeOmegaDisplayScaleSpecV4noteSSvp": 1,
   "property (set but never read) noteCount @ s:10SpinLabApp18ObsidianVaultIndexV9noteCountSivp": 1,
   "property (set but never read) notePath @ s:10SpinLabApp28RegistryGrowthPlanDiagnosticV8notePathSSSgvp": 1,
   "property (set but never read) obsidianNotePaths @ s:10SpinLabApp12BatchDossierV17obsidianNotePathsSaySSGvp": 1,

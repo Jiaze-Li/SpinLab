@@ -254,6 +254,7 @@ final class WorkbenchFeatureStore {
         threeOmegaV3Method: String? = nil,
         threeOmegaTitleTemplate: String? = nil,
         threeOmegaMinGapFraction: Double? = nil,
+        threeOmegaDisplayUnits: [String: String]? = nil,
         threeOmegaRTSidecarPath: String? = nil,
         threeOmegaFitRanges: [ThreeOmegaFitRange]? = nil,
         threeOmegaPlotLegendPoints: [String: [Double]]? = nil,
@@ -306,6 +307,7 @@ final class WorkbenchFeatureStore {
         }
         if let t = threeOmegaTitleTemplate { threeOmegaWorkspace.titleTemplate = t }
         if let v = threeOmegaMinGapFraction { threeOmegaWorkspace.minGapFraction = v }
+        if let units = threeOmegaDisplayUnits { threeOmegaWorkspace.restoreDisplayUnits(units) }
         if let p = threeOmegaRTSidecarPath { threeOmegaWorkspace.pendingRTSidecarPath = p }
         if let ranges = threeOmegaFitRanges, !ranges.isEmpty { threeOmegaWorkspace.fitRanges = ranges }
         if let t = aheTitleTemplate { aheWorkspace.titleTemplate = t }

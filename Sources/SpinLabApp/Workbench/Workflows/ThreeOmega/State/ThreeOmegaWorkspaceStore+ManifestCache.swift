@@ -252,8 +252,8 @@ extension ThreeOmegaWorkspaceStore {
             }
             return makePayload(
                 title: resolveTitle("Scaling Law") + " (\(methodTag))",
-                xField: ThreeOmegaPlotRenderer.scalingXAxisLabel,
-                yField: ThreeOmegaPlotRenderer.scalingYAxisLabel,
+                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawX, displayUnit: displayUnit(for: .scalingLawX)),
+                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .scalingLawY, displayUnit: displayUnit(for: .scalingLawY)),
                 files: files,
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaScaling,
                 extraParams: params

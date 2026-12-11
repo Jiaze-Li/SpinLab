@@ -24,22 +24,22 @@ struct V556TemperatureDependenceDisplayConventionTests {
     func rightYLabelMatchesTarget() {
         let renderer = ThreeOmegaPlotRenderer()
         let payload = renderer.makeTemperatureDependencePayload(result: makeResult())
-        #expect(payload?.rightYLabel == #"math:σ_{xx} × 10^{3} (S cm^{-1})"#)
+        #expect(payload?.rightYLabel == #"math:σ_{xx} (kS/cm)"#)
     }
 
-    @Test("left y numeric transform is SI × 1e14")
+    @Test("left y numeric transform converts m²/V² to μm²/V² (× 1e12)")
     func leftYTransformIsCorrect() throws {
         let renderer = ThreeOmegaPlotRenderer()
         let payload = try #require(renderer.makeTemperatureDependencePayload(result: makeResult()))
         let leftY = try #require(payload.leftSeries.first?.y)
-        // point 1: scalingY=3, sigmaXX=sqrt(4)=2 → SI leftY=3*2=6 → displayed 6e14
-        // point 2: scalingY=1, sigmaXX=sqrt(9)=3 → SI leftY=1*3=3 → displayed 3e14
+        // point 1: scalingY=3, sigmaXX=sqrt(4)=2 → SI leftY=3*2=6 → displayed 6e12
+        // point 2: scalingY=1, sigmaXX=sqrt(9)=3 → SI leftY=1*3=3 → displayed 3e12
         #expect(leftY.count == 2)
-        #expect(abs(leftY[0] - 6e14) < 1e2)
-        #expect(abs(leftY[1] - 3e14) < 1e2)
+        #expect(abs(leftY[0] - 6e12) < 1)
+        #expect(abs(leftY[1] - 3e12) < 1)
     }
 
-    @Test("right y numeric transform is SI × 1e-5")
+    @Test("right y numeric transform converts S/m to kS/cm (× 1e-5)")
     func rightYTransformIsCorrect() throws {
         let renderer = ThreeOmegaPlotRenderer()
         let payload = try #require(renderer.makeTemperatureDependencePayload(result: makeResult()))
@@ -50,17 +50,17 @@ struct V556TemperatureDependenceDisplayConventionTests {
         #expect(abs(rightY[1] - 3e-5) < 1e-12)
     }
 
-    // MARK: - Scaling Law must be provably unaffected
+    // MARK: - Scaling Law uses UnitBook default display units
 
-    @Test("Scaling Law numeric conversion is unchanged (×1e-11 / ×1e20)")
+    @Test("Scaling Law numeric conversion uses UnitBook defaults (kS²/cm² and mΩ·μm³/V²)")
     func scalingLawValuesUnchanged() throws {
         let renderer = ThreeOmegaPlotRenderer()
         let payload = try #require(renderer.makeScalingPayload(result: makeResult()))
         let series = try #require(payload.series.first { $0.label == "Experiment Data" })
-        // point 1: sigma2xx=4 → x=4e-11; scalingY=3 → y=3e20
-        // point 2: sigma2xx=9 → x=9e-11; scalingY=1 → y=1e20
-        #expect(series.x == [4e-11, 9e-11])
-        #expect(series.y == [3e20, 1e20])
+        // point 1: sigma2xx=4 → x=4e-10; scalingY=3 → y=3e21
+        // point 2: sigma2xx=9 → x=9e-10; scalingY=1 → y=1e21
+        #expect(series.x == [4e-10, 9e-10])
+        #expect(series.y == [3e21, 1e21])
     }
 
     // MARK: - Magnetic field (H/Hc) must be provably unaffected
@@ -71,7 +71,7 @@ struct V556TemperatureDependenceDisplayConventionTests {
     func defaultLabelsApplyWithoutOverride() {
         var renderer = ThreeOmegaPlotRenderer()
         let (_, _, payload, _) = renderer.renderTemperatureDependence(result: makeResult())
-        #expect(payload?.leftYLabel == #"math:E_{AHE}^{3ω} / E_{xx}^{3} × 10^{2} (μm^{2} V^{-2})"#)
+        #expect(payload?.leftYLabel == #"math:E_{AHE}^{3ω} / E_{xx}^{3} (μm²/V²)"#)
     }
 
     @Test("renderTemperatureDependence honors an explicit yLabelOverride over the new default")
