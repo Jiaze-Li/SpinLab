@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T08:39:38.092Z",
+  "updatedAt": "2026-12-11T08:53:14.209Z",
   "task": {
     "id": "test/421-3omega-gui-fixture",
     "branch": "test/421-3omega-gui-fixture",
@@ -8,15 +8,36 @@
     "task": "Development branch: test/421-3omega-gui-fixture",
     "started": "2026-12-11T16:39:01+08:00",
     "status": "In progress",
-    "current": "Start #421: 3ω GUI validation fixture and plot-unit acceptance",
+    "current": "Mark every GUI fixture preset as condition-converted so the #407 sheet does not block flows (#421)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-11T16:49:23+08:00",
+        "text": "Start #421: 3ω GUI validation fixture and plot-unit acceptance"
+      },
+      {
+        "at": "2026-12-11T16:51:12+08:00",
+        "text": "Add 3w GUI validation fixture preset and plot display-unit acceptance flow (#421)"
+      }
+    ],
     "commits": [
       {
         "sha": "f741b25aad48f33b97a2c174448f5a3a7c0d9d9f",
         "branch": "test/421-3omega-gui-fixture",
         "timestamp": "2026-12-11T16:39:01+08:00",
         "message": "Start #421: 3ω GUI validation fixture and plot-unit acceptance"
+      },
+      {
+        "sha": "c085230cbe28d58be9404ac5ff8fb58bfa913a7e",
+        "branch": "test/421-3omega-gui-fixture",
+        "timestamp": "2026-12-11T16:49:23+08:00",
+        "message": "Add 3w GUI validation fixture preset and plot display-unit acceptance flow (#421)"
+      },
+      {
+        "sha": "380c4a0064fa09a31131953e282a9d85b2c47a90",
+        "branch": "test/421-3omega-gui-fixture",
+        "timestamp": "2026-12-11T16:51:12+08:00",
+        "message": "Mark every GUI fixture preset as condition-converted so the #407 sheet does not block flows (#421)"
       }
     ],
     "pr": {
