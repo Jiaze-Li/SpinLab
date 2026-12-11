@@ -15,6 +15,7 @@ sys.modules[_spec.name] = guard
 _spec.loader.exec_module(guard)
 
 FILE = "Sources/SpinLabApp/Library/Storage/SomeWriter.swift"
+RULES_FILE = "Sources/SpinLabApp/Rules/Logic/SomeRuleLoader.swift"
 OUTSIDE = "Sources/SpinLabApp/Workbench/Shell/Logic/Other.swift"
 
 
@@ -153,10 +154,47 @@ class GuardTests(unittest.TestCase):
         self.assertIn("new entry", out)
 
     def test_repository_tree_passes(self):
-        out = io.StringIO()
-        with redirect_stdout(out):
-            code = guard.main([])
-        self.assertEqual(code, 0, out.getvalue())
+        for area in ("library", "rules"):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = guard.main(["--area", area])
+            self.assertEqual(code, 0, out.getvalue())
+
+    def test_rules_area_catches_silent_try_and_empty_catch(self):
+        self.write(RULES_FILE, self.silent())
+        code, out = self.run_guard("--area", "rules")
+        self.assertEqual(code, 1)
+        self.assertIn(f"{RULES_FILE}:1", out)
+        self.assertIn("area rule R1", out)
+        self.assertIn("docs/architecture/rules/INDEX.md", out)
+
+        self.write(RULES_FILE, wrap("  return false"))
+        code, out = self.run_guard("--area", "rules")
+        self.assertEqual(code, 1)
+        self.assertIn("catch", out)
+
+        self.write(RULES_FILE, wrap('  AppLogger.shared.error("read failed")'))
+        self.assertEqual(self.run_guard("--area", "rules")[0], 0)
+
+        # LibraryLogger is not a Rules logger and does not satisfy R1 on its own.
+        self.write(RULES_FILE, wrap("  LibraryLogger.log(x)"))
+        self.assertEqual(self.run_guard("--area", "rules")[0], 1)
+
+    def test_rules_area_ignores_files_outside_rules(self):
+        self.write(FILE, self.silent())
+        self.write(OUTSIDE, self.silent())
+        self.assertEqual(self.run_guard("--area", "rules")[0], 0)
+
+    def test_rules_area_baseline_shrink_only(self):
+        self.write(RULES_FILE, self.silent(2))
+        self.baseline.write_text(json.dumps({RULES_FILE: 2}), encoding="utf-8")
+        self.assertEqual(self.run_guard("--area", "rules")[0], 0)
+        self.write(RULES_FILE, self.silent(1))
+        code, out = self.run_guard("--area", "rules")
+        self.assertEqual(code, 1)
+        self.assertIn("--area rules --update-baseline", out)
+        self.assertEqual(self.run_guard("--area", "rules", "--update-baseline")[0], 0)
+        self.assertEqual(json.loads(self.baseline.read_text()), {RULES_FILE: 1})
 
 
 if __name__ == "__main__":
