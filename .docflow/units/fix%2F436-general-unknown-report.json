@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T03:05:20.739Z",
+  "updatedAt": "2026-12-12T03:05:34.488Z",
   "task": {
     "id": "fix/436-general-unknown-report",
     "branch": "fix/436-general-unknown-report",
@@ -36,7 +36,7 @@
       "title": "Migration report lists General-folder Sources without a workflow",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/441",
       "merged": false,
-      "updatedAt": "2026-12-12T02:54:56Z"
+      "updatedAt": "2026-12-12T03:05:10Z"
     },
     "completed": null,
     "outcome": null
