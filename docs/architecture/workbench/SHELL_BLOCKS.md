@@ -231,6 +231,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMView.swift` — defines which reciprocal-space axes map to the heatmap plane
 - `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/AnalyzeRTWorkflowUseCase.swift` — analyzes selected RT inputs from raw files or standard Datasets
 - `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPackContracts.swift` — defines the RT pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPlotComputation.swift` — reads the selected RT curves and builds the RT plot data from explicit settings
 - `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPlotRenderer.swift` — builds and renders RT plot payloads
 - `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPPMSDatParser.swift` — interprets PPMS data for RT bridges
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift` — ingests selected 3ω field-sweep and RT files
