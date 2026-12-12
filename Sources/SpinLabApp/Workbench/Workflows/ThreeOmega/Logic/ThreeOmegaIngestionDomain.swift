@@ -100,7 +100,7 @@ struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
     /// Explicit storage-unit marker for this result's magnetic-field values
     /// (`ThreeOmegaFieldSweepResult.hField`/`.hc1omega`/`.hc3omega`).
     ///
-    /// Added v5.5.6+ (docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md) to make 3ω's
+    /// Added v5.5.6+ (MAGNETIC_FIELD_STORAGE_AUDIT (docs/HISTORY.md)) to make 3ω's
     /// storage unit an explicit data field instead of an implicit assumption. Packs saved before
     /// this field existed have no marker at all and MUST be treated as `"Oe"` on decode — that is
     /// the only unit 3ω ever wrote to disk (and held internally) before the canonical-Tesla

@@ -318,6 +318,8 @@ final class RulesManagementStore {
     private(set) var libraryRegistryLoadState: LibraryRegistryLoadState = .notConfigured
 
     private(set) var rulesBookState: RulesBookState = .notConfigured
+    /// Shown with "No Rules Book Selected" when a saved choice existed but could not be used.
+    private(set) var rulesBookLoadProblem: String?
 
     @ObservationIgnored var persistenceHook: RulesPersistenceHook?
     @ObservationIgnored private var openTimeHashes: [RulesPanelSection: String] = [:]
@@ -342,17 +344,20 @@ final class RulesManagementStore {
         onRulesSaved: @escaping () -> Void = {},
         onSectionSaved: @escaping (RulesPanelSection) -> Void = { _ in },
         rulesBookPaths: RulesConfigPaths? = nil,
+        rulesBookLoadProblem: String? = nil,
         ruleLoader: (any RuleProviding)? = nil
     ) {
         self.onRulesSaved = onRulesSaved
         self.onSectionSaved = onSectionSaved
         self.paths = rulesBookPaths
+        self.rulesBookLoadProblem = rulesBookLoadProblem
         self.ruleLoader = ruleLoader ?? RuleLoader.shared
         updateRulesBookState()
     }
 
     func updateRulesBookPaths(_ newPaths: RulesConfigPaths?) {
         paths = newPaths
+        if newPaths != nil { rulesBookLoadProblem = nil }
         updateRulesBookState()
         if newPaths != nil {
             for section in RulesPanelSection.editable {
