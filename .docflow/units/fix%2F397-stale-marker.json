@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T09:32:58.812Z",
+  "task": {
+    "id": "fix/397-stale-marker",
+    "branch": "fix/397-stale-marker",
+    "title": "fix/397-stale-marker",
+    "task": "Development branch: fix/397-stale-marker",
+    "started": "2026-12-12T09:32:49Z",
+    "status": "In progress",
+    "current": "One unreadable Plot no longer stops the others going stale (#397)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "0c88afb3535d3781718399bfc836cda296ffb11d",
+        "branch": "fix/397-stale-marker",
+        "timestamp": "2026-12-12T09:32:49Z",
+        "message": "One unreadable Plot no longer stops the others going stale (#397)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
