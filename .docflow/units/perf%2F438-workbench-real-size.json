@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T05:05:32.591Z",
+  "updatedAt": "2026-12-12T05:09:45.313Z",
   "task": {
     "id": "perf/438-workbench-real-size",
     "branch": "perf/438-workbench-real-size",
     "title": "perf/438-workbench-real-size",
     "task": "Development branch: perf/438-workbench-real-size",
     "started": "2026-12-12T10:54:45+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Log a failed numeric display lookup through AppLogger",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 442,
-      "state": "open",
+      "state": "closed",
       "title": "Make Workbench RT analyze and AFM search fast on a real-size Library",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/442",
-      "merged": false,
-      "updatedAt": "2026-12-12T05:05:21Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T05:09:34Z",
+      "closedAt": "2026-12-12T05:09:34Z",
+      "updatedAt": "2026-12-12T05:09:35Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T05:09:34Z",
+    "outcome": "Merged"
   }
 }
