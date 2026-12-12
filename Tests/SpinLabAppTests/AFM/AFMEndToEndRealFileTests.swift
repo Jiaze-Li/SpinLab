@@ -28,7 +28,9 @@ struct AFMEndToEndRealFileTests {
         return nil
     }
 
-    private func waitUntil(timeoutMS: UInt64 = 30000, predicate: @escaping @Sendable () async -> Bool) async {
+    /// Generous limits: these tests read a real multi-megabyte `.ibw` while the full suite runs in
+    /// parallel, and a busy Mac can take longer than 30 s to render or 10 s to save (seen on PR #448).
+    private func waitUntil(timeoutMS: UInt64 = 90000, predicate: @escaping @Sendable () async -> Bool) async {
         let intervalNS: UInt64 = 20_000_000
         let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
         while DispatchTime.now().uptimeNanoseconds < deadline {
@@ -178,7 +180,7 @@ struct AFMEndToEndRealFileTests {
         }
 
         store.persistToLibrary()
-        await waitUntil(timeoutMS: 10000) { await MainActor.run { store.persistenceOutcome != nil } }
+        await waitUntil(timeoutMS: 60000) { await MainActor.run { store.persistenceOutcome != nil } }
 
         guard case .success = store.persistenceOutcome else {
             Issue.record("Expected .success; got \(String(describing: store.persistenceOutcome))")
