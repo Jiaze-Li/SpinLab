@@ -19,7 +19,14 @@
         "message": "check_required_actions on main compares with the installed app (#431)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 444,
+      "state": "open",
+      "title": "check_required_actions on main compares with the installed app (#431)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/444",
+      "merged": false,
+      "updatedAt": "2026-12-12T09:13:18Z"
+    },
     "completed": null,
     "outcome": null
   }
