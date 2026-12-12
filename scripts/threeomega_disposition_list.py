@@ -67,7 +67,8 @@ def data_rows(lines: list[str]) -> list[list[float]]:
             continue
         r1, r2 = _number(fields[COL_1ST_R]), _number(fields[COL_2ND_R])
         if r1 is not None and r2 is not None:
-            rows.append([r1, r2])
+            x1, x2 = _number(fields[1]), _number(fields[5])
+            rows.append([r1, r2, x1 if x1 is not None else math.nan, x2 if x2 is not None else math.nan, len(fields)])
     return rows
 
 
@@ -96,7 +97,7 @@ def candidate_files(root: Path):
                     yield path
 
 
-def classify(root: Path) -> dict:
+def field_files(root: Path) -> list[dict]:
     files = []
     for path in candidate_files(root):
         raw = path.read_bytes()
@@ -108,9 +109,15 @@ def classify(root: Path) -> dict:
             continue
         files.append({
             "sha256": hashlib.sha256(raw).hexdigest(),
-            "amplitude": statistics.median(abs(r1) for r1, _ in rows),
-            "agree": all(abs(r1) > 0 and abs(r1 - r2) / abs(r1) < AGREE_TOLERANCE for r1, r2 in rows),
+            "amplitude": statistics.median(abs(r[0]) for r in rows),
+            "agree": all(abs(r[0]) > 0 and abs(r[0] - r[1]) / abs(r[0]) < AGREE_TOLERANCE for r in rows),
+            "rows": rows,
         })
+    return files
+
+
+def classify(root: Path) -> dict:
+    files = field_files(root)
     amplitudes = sorted(f["amplitude"] for f in files)
     noise_count, gap = 0, 0.0
     low_end = max(2, int(len(amplitudes) * LOW_END_FRACTION))
@@ -139,6 +146,65 @@ def classify(root: Path) -> dict:
     }
 
 
+def _rel(a: float, b: float) -> float:
+    return abs(a - b) / abs(a) if a != 0 else math.inf
+
+
+def diagnose(root: Path) -> list[str]:
+    """Aggregate numbers only (no names, paths or per-file values), to find the audit's rule when the
+    default rule does not give 6 / 107. Writes nothing."""
+    files = field_files(root)
+    out = [f"files {len(files)}; 21-column (L1x) {sum(1 for f in files if max(r[4] for r in f['rows']) >= 21)}"]
+    l1x = [max(r[4] for r in f["rows"]) >= 21 for f in files]
+    zero = sum(1 for f in files if all(r[0] == 0 for r in f["rows"]))
+    out.append(f"all-zero 1st R files {zero}")
+    stats = {
+        "median|R1|": lambda rows: statistics.median(abs(r[0]) for r in rows),
+        "mean|R1|": lambda rows: statistics.fmean(abs(r[0]) for r in rows),
+        "max|R1|": lambda rows: max(abs(r[0]) for r in rows),
+        "min|R1|": lambda rows: min(abs(r[0]) for r in rows),
+        "median|X1|": lambda rows: statistics.median(abs(r[2]) for r in rows if not math.isnan(r[2])) if any(not math.isnan(r[2]) for r in rows) else 0.0,
+        "max-min R1": lambda rows: max(r[0] for r in rows) - min(r[0] for r in rows),
+    }
+    lowest107 = {}
+    for name, fn in stats.items():
+        values = [fn(f["rows"]) for f in files]
+        order = sorted(range(len(files)), key=lambda i: values[i])
+        v = [values[i] for i in order]
+        def ratio(i):
+            return math.inf if v[i - 1] <= 0 < v[i] else (v[i] / v[i - 1] if v[i - 1] > 0 else 1.0)
+        best = sorted(((ratio(i), i) for i in range(1, max(2, len(v) // 2))), reverse=True)[:3]
+        lowest107[name] = set(order[:107])
+        out.append(f"{name}: gap at rank 107 x{ratio(107):.3g}; widest gaps (ratio@count) "
+                   + ", ".join(f"x{r:.3g}@{i}" for r, i in best)
+                   + f"; L1x among lowest 107: {sum(1 for i in order[:107] if l1x[i])}")
+        bins: dict[int, int] = {}
+        for x in v:
+            key = -99 if x <= 0 else math.floor(math.log10(x) * 2)
+            bins[key] = bins.get(key, 0) + 1
+        out.append("  half-decade counts: " + ", ".join(
+            ("<=0" if k == -99 else f"1e{k / 2:g}") + f":{c}" for k, c in sorted(bins.items())))
+    bins = {}
+    for f in files:
+        a = statistics.median(abs(r[0]) for r in f["rows"])
+        b = statistics.median(abs(r[1]) for r in f["rows"])
+        key = "n/a" if a <= 0 else ("<=0" if b <= 0 else f"1e{math.floor(math.log10(b / a) * 2) / 2:g}")
+        bins[key] = bins.get(key, 0) + 1
+    out.append("median|R2|/median|R1| half-decade counts: " + ", ".join(f"{k}:{c}" for k, c in sorted(bins.items())))
+    agree_rules = {
+        "R all rows": lambda rows: all(_rel(r[0], r[1]) < AGREE_TOLERANCE for r in rows),
+        "R median": lambda rows: statistics.median(_rel(r[0], r[1]) for r in rows) < AGREE_TOLERANCE,
+        "R 95th pct": lambda rows: sorted(_rel(r[0], r[1]) for r in rows)[int(0.95 * (len(rows) - 1))] < AGREE_TOLERANCE,
+        "R of medians": lambda rows: _rel(statistics.median(abs(r[0]) for r in rows), statistics.median(abs(r[1]) for r in rows)) < AGREE_TOLERANCE,
+        "X all rows": lambda rows: all(not math.isnan(r[2]) and _rel(r[2], r[3]) < AGREE_TOLERANCE for r in rows),
+    }
+    noise = lowest107["median|R1|"]
+    for name, fn in agree_rules.items():
+        hits = [i for i, f in enumerate(files) if fn(f["rows"])]
+        out.append(f"agree {name}: {len(hits)}; outside lowest-107 median|R1| {sum(1 for i in hits if i not in noise)}; L1x {sum(1 for i in hits if l1x[i])}")
+    return out
+
+
 def digest(entries: dict[str, str]) -> str:
     """Same as ThreeOmegaDispositionList.digest: sorted `sha256=disposition` lines joined by newlines."""
     text = "\n".join(sorted(f"{sha}={disposition}" for sha, disposition in entries.items()))
@@ -149,6 +215,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--library-root", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--diagnose", action="store_true", help="print aggregate numbers to find the rule; write nothing")
     args = parser.parse_args(argv)
     root = args.library_root.resolve()
     out = args.out.expanduser().resolve()
@@ -160,6 +227,10 @@ def main(argv: list[str]) -> int:
     if not (root / "batches").is_dir():
         print("--library-root has no batches/ folder: not a V1 Library", file=sys.stderr)
         return 2
+    if args.diagnose:
+        for line in diagnose(root):
+            print("diag " + line)
+        return 1
 
     result = classify(root)
     entries = result["entries"]

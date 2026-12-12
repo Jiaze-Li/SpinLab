@@ -65,6 +65,19 @@ class DispositionListTests(unittest.TestCase):
     def snapshot(self) -> dict[str, str]:
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in self.lib.root.rglob("*") if p.is_file()}
 
+    def test_diagnose_prints_aggregates_and_writes_nothing(self):
+        populate(self.lib)
+        before = self.snapshot()
+        out = self.base / "private/list.json"
+        lines = tool.diagnose(self.lib.root)
+        self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(out), "--diagnose"]), 1)
+        self.assertFalse(out.exists())
+        self.assertEqual(before, self.snapshot())
+        self.assertTrue(lines[0].startswith("files 400;"))
+        self.assertIn("median|R1|: gap at rank 107", "\n".join(lines))
+        self.assertTrue(any(line.startswith("agree R all rows: 6;") for line in lines))
+        self.assertFalse(any("run" in line or "PN" in line or str(self.base) in line for line in lines), "no names or paths")
+
     def test_expected_counts_write_a_list_the_tool_accepts(self):
         populate(self.lib)
         before = self.snapshot()
