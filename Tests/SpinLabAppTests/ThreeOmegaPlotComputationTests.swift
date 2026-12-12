@@ -108,8 +108,14 @@ struct ThreeOmegaPlotComputationTests {
         rt.sourceFilePath = "/data/PN120/rt.dat"
         rt.channelID = "2"
         let geometry = ThreeOmegaGeometry(lxx: 20, lxy: 10, dNm: 5)
-        let viaComputation = ThreeOmegaPlotComputation.scaling(sweeps: data.fieldSweeps, rt: rt, geometry: geometry, method: .window)
-        var direct = ThreeOmegaScalingUseCase().executeWithIRms(fieldSweeps: data.fieldSweeps, rtResult: rt, geometry: geometry, v3Method: .window)
+        // One fit range for both calls: each new range gets its own id, which the result carries.
+        let ranges = [ThreeOmegaFitRange()]
+        let viaComputation = ThreeOmegaPlotComputation.scaling(
+            sweeps: data.fieldSweeps, rt: rt, geometry: geometry, fitRanges: ranges, method: .window
+        )
+        var direct = ThreeOmegaScalingUseCase().executeWithIRms(
+            fieldSweeps: data.fieldSweeps, rtResult: rt, geometry: geometry, fitRanges: ranges, v3Method: .window
+        )
         direct.rtSourceFilePath = "/data/PN120/rt.dat"
         direct.rtChannelID = "2"
         #expect(viaComputation == direct)
