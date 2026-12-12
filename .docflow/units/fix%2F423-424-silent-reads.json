@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:39:58.252Z",
+  "updatedAt": "2026-12-12T09:41:35.866Z",
   "task": {
     "id": "fix/423-424-silent-reads",
     "branch": "fix/423-424-silent-reads",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/423-424-silent-reads",
     "started": "2026-12-12T09:39:35Z",
     "status": "In progress",
-    "current": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)",
+    "current": "Tighten the Rules failure-reporting baseline after #423",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T09:41:25Z",
+        "text": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)"
+      }
+    ],
     "commits": [
       {
         "sha": "423b92dfbbc5127b7e73139e6490669aff278cbe",
         "branch": "fix/423-424-silent-reads",
         "timestamp": "2026-12-12T09:39:35Z",
         "message": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)"
+      },
+      {
+        "sha": "01964ff0ced54e9a887a988c520c13ea38f451d3",
+        "branch": "fix/423-424-silent-reads",
+        "timestamp": "2026-12-12T09:41:25Z",
+        "message": "Tighten the Rules failure-reporting baseline after #423"
       }
     ],
     "pr": {
