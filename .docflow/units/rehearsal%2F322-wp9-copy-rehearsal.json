@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T01:47:32.856Z",
+  "updatedAt": "2026-12-12T02:30:27.534Z",
   "task": {
     "id": "rehearsal/322-wp9-copy-rehearsal",
     "branch": "rehearsal/322-wp9-copy-rehearsal",
@@ -8,15 +8,46 @@
     "task": "Development branch: rehearsal/322-wp9-copy-rehearsal",
     "started": "2026-12-12T09:46:44+08:00",
     "status": "In progress",
-    "current": "Start WP9 rehearsal of the V2 migration on a copy of the real Library (#322)",
+    "current": "Refuse an isolated root switch that would leave the isolated configuration unable to start",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T09:55:34+08:00",
+        "text": "Start WP9 rehearsal of the V2 migration on a copy of the real Library (#322)"
+      },
+      {
+        "at": "2026-12-12T10:03:22+08:00",
+        "text": "Run the migration tool inside an isolated test launch so a rehearsal never reads real settings"
+      },
+      {
+        "at": "2026-12-12T10:24:09+08:00",
+        "text": "List the places outside the Library (preflight P12) in command-line migration reports"
+      }
+    ],
     "commits": [
       {
         "sha": "f80886bb715b6a379cc6fc63373ed4bfa16ea48f",
         "branch": "rehearsal/322-wp9-copy-rehearsal",
         "timestamp": "2026-12-12T09:46:44+08:00",
         "message": "Start WP9 rehearsal of the V2 migration on a copy of the real Library (#322)"
+      },
+      {
+        "sha": "c2302ef2df3e13a32061433472fee95ba48e0a67",
+        "branch": "rehearsal/322-wp9-copy-rehearsal",
+        "timestamp": "2026-12-12T09:55:34+08:00",
+        "message": "Run the migration tool inside an isolated test launch so a rehearsal never reads real settings"
+      },
+      {
+        "sha": "61ffbd839da4bacccc97de6ae50ad27c1b65c8ad",
+        "branch": "rehearsal/322-wp9-copy-rehearsal",
+        "timestamp": "2026-12-12T10:03:22+08:00",
+        "message": "List the places outside the Library (preflight P12) in command-line migration reports"
+      },
+      {
+        "sha": "a845cd50cc36c5acec5774829b466c3e1b4de526",
+        "branch": "rehearsal/322-wp9-copy-rehearsal",
+        "timestamp": "2026-12-12T10:24:09+08:00",
+        "message": "Refuse an isolated root switch that would leave the isolated configuration unable to start"
       }
     ],
     "pr": {
