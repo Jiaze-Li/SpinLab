@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:16:49.810Z",
+  "updatedAt": "2026-12-12T11:58:53.022Z",
   "task": {
     "id": "refactor/455-ahe-computation",
     "branch": "refactor/455-ahe-computation",
@@ -8,15 +8,26 @@
     "task": "Development branch: refactor/455-ahe-computation",
     "started": "2026-12-12T11:16:39Z",
     "status": "In progress",
-    "current": "AHE: one standalone computation that the Workbench calls (#455)",
+    "current": "Version v7.0.6",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T11:58:42Z",
+        "text": "AHE: one standalone computation that the Workbench calls (#455)"
+      }
+    ],
     "commits": [
       {
         "sha": "7d3b6e064c69caa437199c60be9baf8905a5415e",
         "branch": "refactor/455-ahe-computation",
         "timestamp": "2026-12-12T11:16:39Z",
         "message": "AHE: one standalone computation that the Workbench calls (#455)"
+      },
+      {
+        "sha": "61012c732cbb59ac80711786b1e10c8666309004",
+        "branch": "refactor/455-ahe-computation",
+        "timestamp": "2026-12-12T11:58:42Z",
+        "message": "Version v7.0.6"
       }
     ],
     "pr": null,
