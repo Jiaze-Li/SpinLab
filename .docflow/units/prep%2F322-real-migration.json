@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:01:44.578Z",
+  "updatedAt": "2026-12-12T09:04:34.377Z",
   "task": {
     "id": "prep/322-real-migration",
     "branch": "prep/322-real-migration",
@@ -8,7 +8,7 @@
     "task": "Development branch: prep/322-real-migration",
     "started": "2026-12-12T08:14:19Z",
     "status": "In progress",
-    "current": "Migration: stop at preflight when a 3ω list entry is not a file of the Library",
+    "current": "3ω list script: require the audit's 820 readable Field files",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-12T09:01:29Z",
         "text": "3ω list: noise floor is mean |1st R| below 50 µV, with a 5x gap check"
+      },
+      {
+        "at": "2026-12-12T09:04:23Z",
+        "text": "Migration: stop at preflight when a 3ω list entry is not a file of the Library"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "prep/322-real-migration",
         "timestamp": "2026-12-12T09:01:29Z",
         "message": "Migration: stop at preflight when a 3ω list entry is not a file of the Library"
+      },
+      {
+        "sha": "1397dc5a47a637753a9b5918476952e40b498418",
+        "branch": "prep/322-real-migration",
+        "timestamp": "2026-12-12T09:04:23Z",
+        "message": "3ω list script: require the audit's 820 readable Field files"
       }
     ],
     "pr": {
