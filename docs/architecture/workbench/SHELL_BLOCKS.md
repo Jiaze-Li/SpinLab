@@ -249,6 +249,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLVMParser.swift` — interprets 3ω LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift` — defines the 3ω pack config and result snapshots
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaDisplayUnitSettings.swift` — holds, validates against the UnitBook, persists and restores the user's 3ω plot axis display units
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotComputation.swift` — turns 3ω data and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift` — builds 3ω plot payloads
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+DualAxis.swift` — renders the 3ω temperature-dependence dual-axis plot
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` — defines 3ω scaling points, fit ranges, and segments
