@@ -98,7 +98,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchWarningPanel.swift` — renders the shared warning log disclosure and empty-state panel
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceStatusBlock.swift` — composes the shared lower-right trace and warning block
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchPlotActionStrip.swift` — shared Clear Plot action strip mounted inside the shared result header
-- `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` — owns AHE selection, plot, warning, pack, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` — owns AHE selection, display, warning, pack, and result state and calls AHEPlotComputation for what a run computes
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift` — mounts the AHE workflow shell and workflow-specific panels
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift` — AHE's Controls adapter and Specific content (Metric Overrides: Hc and R_AHE pre-persist overrides)
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore+ResultCandidates.swift` — builds per-Sample Hc / R_AHE assignment offers from the latest run and judges whether a candidate is still current
@@ -108,7 +108,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/State/SampleResultAssignmentHost.swift` — what a Workbench store gives the Sample Result panel
 - `Sources/SpinLabApp/Workbench/Shell/State/OverlaySnapshot.swift` — stores decoupled overlay pack data for RAHE rendering
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchActiveTabPersistence.swift` — stable tab IDs and the single tab-change entry for remembering each workflow's active tab
-- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` — owns IV analysis, pack, and render state for the IV workflow assembly
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` — owns IV search, pack, and display state and calls IVPlotComputation for plot data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` — mounts the IV workflow shell and workflow-specific control content
 - `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVSpecificPlotControls.swift` — IV's Controls adapter and Specific content (Input, Channel Assignment, Fitting, Angular Analysis)
 - `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVPowerLawFitAdapter.swift` — IV-owned adapter wiring the generic PowerLawFit module and WorkbenchPlotSeriesOverlay contract into IV: channel selection, Peak/RMS + A→mA/V→mV conversion, IV harmonic labels, and overlay projection
@@ -211,6 +211,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEBackgroundCorrectionUseCase.swift` — removes the ordinary-Hall linear background from AHE series
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEIngestionContracts.swift` — defines AHE channel, selection, and ingestion result contracts
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` — defines the AHE pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPlotComputation.swift` — runs one AHE analysis (ingestion, background correction, metrics, result verdicts, title, plot data) from explicit inputs, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEPlotPayloadUseCase.swift` — builds AHE plot payloads
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEResultCandidatesUseCase.swift` — decides which Samples have an Hc / R_AHE trustworthy enough to offer for assignment
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift` — extracts AHE Hc and R_AHE from sweep series
@@ -219,6 +220,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` — defines IV signal, sweep, and ingestion result contracts
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` — interprets IV LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` — defines the IV pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotComputation.swift` — turns IV sweeps and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` — renders IV plots including angle-dependence views
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMDataParser.swift` — interprets loaded RSM text data into the canonical dataset
@@ -251,6 +253,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLVMParser.swift` — interprets 3ω LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift` — defines the 3ω pack config and result snapshots
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaDisplayUnitSettings.swift` — holds, validates against the UnitBook, persists and restores the user's 3ω plot axis display units
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotComputation.swift` — turns 3ω data and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift` — builds 3ω plot payloads
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+DualAxis.swift` — renders the 3ω temperature-dependence dual-axis plot
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` — defines 3ω scaling points, fit ranges, and segments

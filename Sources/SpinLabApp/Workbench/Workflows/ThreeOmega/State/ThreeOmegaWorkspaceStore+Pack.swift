@@ -173,12 +173,8 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
                restored.iRmsValues[sweep.temperatureK].map { $0 != sweep.iRms } ?? false
            }) {
             scalingResult = restored.rtResult.map { rt in
-                var computed = ThreeOmegaScalingUseCase().executeWithIRms(
-                    fieldSweeps: restored.fieldSweeps, rtResult: rt, geometry: geometry,
-                    fitRanges: fitRanges, v3Method: v3Method)
-                computed.rtSourceFilePath = rt.sourceFilePath
-                computed.rtChannelID = rt.channelID
-                return computed
+                ThreeOmegaPlotComputation.scaling(
+                    sweeps: restored.fieldSweeps, rt: rt, geometry: geometry, fitRanges: fitRanges, method: v3Method)
             }
         }
         transportDerivedStatus = scalingResult == nil ? .idle : .ready

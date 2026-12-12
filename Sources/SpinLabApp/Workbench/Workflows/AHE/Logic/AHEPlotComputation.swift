@@ -1,0 +1,128 @@
+import Foundation
+import SpinLabDomain
+
+/// Page-independent AHE analysis: selected channels + explicit inputs -> metrics, result verdicts and plot.
+///
+/// The one entry for "what an AHE run computes". The Workbench calls it for Analyze, restyle and pack
+/// restore; a later headless caller calls the same functions, so the numbers are the same whoever
+/// asks (#455). It reads no page state: library values, sample labels, the standard-input resolver,
+/// title, series order, hidden curves and gap come in as parameters. Display state (axis overrides,
+/// styling, legend) stays with the caller.
+enum AHEPlotComputation {
+
+    typealias StandardInputResolver = IngestAHESelectionsUseCase.StandardInputResolver
+
+    /// Everything one Analyze computes before the plot is drawn.
+    struct Analysis: Sendable {
+        let ingestion: AHEIngestionResult
+        let resolvedInputs: [String: AHEResolvedInput]
+        /// Sample keys that kept at least one series, in series order.
+        let sampleKeys: [String]
+        let conditionsBySampleKey: [String: [String: String]]
+        let sampleLabelsBySampleKey: [String: String]
+        /// Hc and R_AHE per sample, from the background-corrected series.
+        let metrics: [String: AHEExtractedMetric]
+        /// Whether each sample's metrics may become Sample Result candidates.
+        let candidateVerdicts: [String: AHECandidateAvailability]
+    }
+
+    // MARK: - Science
+
+    /// Reads the selected channels, removes the ordinary-Hall background, extracts Hc and R_AHE per
+    /// sample and decides which samples may give Sample Result candidates.
+    static func analyze(
+        selections: [AHEPlotSelectionItem],
+        numericDisplayBySample: [String: [String: String]] = [:],
+        sampleLabelsBySampleKey: [String: String] = [:],
+        resolveStandardInput: StandardInputResolver? = nil
+    ) throws -> Analysis {
+        let (ingestion, resolvedInputs) = try IngestAHESelectionsUseCase().executeResolvingInputs(
+            selections: selections,
+            numericDisplayBySample: numericDisplayBySample,
+            resolveStandardInput: resolveStandardInput
+        )
+        var seenSamples = Set<String>()
+        let sampleKeys = ingestion.series.compactMap { series -> String? in
+            guard let key = series.sampleID, seenSamples.insert(key).inserted else { return nil }
+            return key
+        }
+        var selectionByIdentity: [String: AHEPlotSelectionItem] = [:]
+        for selection in selections {
+            selectionByIdentity[BuildAHEResultCandidatesUseCase.seriesIdentityKey(for: selection)] = selection
+        }
+        var conditions: [String: [String: String]] = [:]
+        for series in ingestion.series {
+            guard let sampleKey = series.sampleID, conditions[sampleKey] == nil,
+                  let identity = series.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey],
+                  let selection = selectionByIdentity[identity] else { continue }
+            conditions[sampleKey] = resolvedInputs[selection.inputKey]?.conditions ?? selection.conditions
+        }
+        var labels: [String: String] = [:]
+        for key in sampleKeys { labels[key] = sampleLabelsBySampleKey[key] ?? "" }
+        // Metrics must come from the ordinary-Hall-background-corrected series, never the raw or
+        // stacked/display-offset one — see AHEBackgroundCorrectionUseCase and BuildAHEPlotPayloadUseCase.
+        let correctedSeries = AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
+        let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: correctedSeries).get()
+        let verdicts = BuildAHEResultCandidatesUseCase().execute(
+            selections: selections,
+            correctedSeries: correctedSeries,
+            metrics: metrics,
+            resolvedInputs: resolvedInputs
+        )
+        return Analysis(
+            ingestion: ingestion,
+            resolvedInputs: resolvedInputs,
+            sampleKeys: sampleKeys,
+            conditionsBySampleKey: conditions,
+            sampleLabelsBySampleKey: labels,
+            metrics: metrics,
+            candidateVerdicts: verdicts
+        )
+    }
+
+    // MARK: - Title
+
+    /// Title tokens of the first sample (by key): its label, numeric template values and test temperature.
+    static func titleTokens(
+        sampleKeys: [String],
+        sampleLabelsByKey: [String: String],
+        numericDisplayByKey: [String: [String: String]],
+        conditionsByKey: [String: [String: String]]
+    ) -> [String: String] {
+        guard let sampleKey = sampleKeys.sorted().first else { return [:] }
+        var tokens: [String: String] = ["sample": sampleLabelsByKey[sampleKey] ?? ""]
+        for (key, value) in numericDisplayByKey[sampleKey] ?? [:] { tokens[key] = value }
+        if let testTemp = conditionsByKey[sampleKey]?["temperature"], !testTemp.isEmpty {
+            tokens["测试温度"] = testTemp
+        }
+        return tokens
+    }
+
+    /// The plot title: the override when set, otherwise the template filled with the tokens and tab "AHE".
+    static func title(template: String, titleOverride: String, tokens: [String: String]) -> String {
+        if !titleOverride.isEmpty { return titleOverride }
+        var tokens = tokens
+        tokens["tab"] = "AHE"
+        return WorkbenchTitleResolver.resolve(template: template, tokens: tokens)
+    }
+
+    // MARK: - Plot data
+
+    /// The manifest and the stacked, visible-only display payload.
+    static func payloads(
+        ingestion: AHEIngestionResult,
+        title: String,
+        seriesOrder: [String]? = nil,
+        hiddenSeriesKeys: [String] = [],
+        minGapFraction: Double = 0
+    ) -> AHEPlotPayloads {
+        BuildAHEPlotPayloadUseCase().executePayloads(
+            ingestion: ingestion,
+            title: title,
+            styleParams: [:],
+            seriesOrder: seriesOrder,
+            hiddenSeriesKeys: hiddenSeriesKeys,
+            minGapFraction: minGapFraction
+        )
+    }
+}
