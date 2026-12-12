@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T02:01:07.225Z",
+  "updatedAt": "2026-12-12T02:01:10.376Z",
   "task": {
     "id": "fix/430-3omega-display-units",
     "branch": "fix/430-3omega-display-units",
@@ -36,7 +36,7 @@
       "title": "Fix 3ω display units: refusal message, tick suffix, fit results panel (#430)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/435",
       "merged": false,
-      "updatedAt": "2026-12-12T01:47:18Z"
+      "updatedAt": "2026-12-12T02:00:59Z"
     },
     "completed": null,
     "outcome": null
