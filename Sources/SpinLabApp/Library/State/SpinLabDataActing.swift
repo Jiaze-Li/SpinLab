@@ -25,7 +25,7 @@ extension SpinLabDataActing {
                 let display = try await lookupSampleNumericDisplay(libraryRootPath: libraryRootPath, sampleKey: key)
                 if !display.isEmpty { result[key] = display }
             } catch {
-                print("[SpinLab][Workbench] numericDisplay lookup failed for \(key): \(error)")
+                AppLogger.shared.error(.library, "numericDisplay lookup failed", metadata: ["sampleKey": key, "reason": error.localizedDescription])
             }
         }
         return result
