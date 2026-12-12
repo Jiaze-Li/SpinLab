@@ -1,18 +1,63 @@
 #!/usr/bin/env bash
-# Version Guard. Rules live in AGENTS.md, section "Versioning" (single source).
-# Usage: check_version_bump.sh <base-ref>   (e.g. origin/main)
-# Environment (set by CI from the pull request):
+# Version rules from AGENTS.md, section "Versioning" (single source).
+# A PR never edits the version file; it names the kind of bump, and main is bumped after the merge.
+# Usage:
+#   check_version_bump.sh <base-ref>        Version Guard for a PR (e.g. origin/main)
+#   check_version_bump.sh --next <vX.Y.Z>   print the version main moves to for this PR
+#                                           (prints nothing for a no-release PR)
+# Environment (from the pull request):
 #   PR_LABELS  newline- or comma-separated label names
 #   PR_BODY    pull request description
 set -euo pipefail
-BASE_REF="${1:?usage: check_version_bump.sh <base-ref>}"
 FILE="Sources/SpinLabCore/AppVersion.swift"
 RULES="AGENTS.md section 'Versioning'"
 LABELS="${PR_LABELS:-}"
 BODY="${PR_BODY:-}"
 
 extract() { sed -n 's/^[[:space:]]*\(package[[:space:]]\{1,\}\)\{0,1\}static let library = "v\([0-9]*\.[0-9]*\.[0-9]*\)".*/\2/p' | head -n 1; }
+has_label() { printf '%s\n' "$LABELS" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -Fxq "$1"; }
 
+# Prints patch, minor or major from the "Version: <kind> - <why>" line, or "none" for a no-release PR.
+bump_kind() {
+  local vline kind reason
+  vline="$(printf '%s\n' "$BODY" | grep -E '^[[:space:]]*Version:' | head -n 1 || true)"
+  if has_label "no-release"; then
+    if [[ -n "$vline" ]]; then
+      echo "A no-release PR must not have a 'Version:' line; remove one of the two. See ${RULES}." >&2
+      return 1
+    fi
+    echo none
+    return 0
+  fi
+  kind="$(printf '%s' "$vline" | sed -nE 's/^[[:space:]]*Version:[[:space:]]*(patch|minor|major)([^[:alnum:]].*)?$/\1/p')"
+  reason="$(printf '%s' "$vline" | sed -nE 's/^[[:space:]]*Version:[[:space:]]*(patch|minor|major)[[:space:]]*[-—:,.]*[[:space:]]*(.*)$/\2/p')"
+  if [[ -z "$kind" || -z "${reason//[[:space:]]/}" ]]; then
+    echo "PR description must contain a line 'Version: patch - <why>' (or minor / major), or the PR needs the 'no-release' label. See ${RULES}." >&2
+    return 1
+  fi
+  if [[ "$kind" == "major" ]] && ! has_label "major-approved"; then
+    echo "A major bump needs the 'major-approved' label. Only add it after Jack explicitly approved this major version. See ${RULES}." >&2
+    return 1
+  fi
+  echo "$kind"
+}
+
+if [[ "${1:-}" == "--next" ]]; then
+  CUR="${2:?usage: check_version_bump.sh --next <vX.Y.Z>}"
+  CUR="${CUR#v}"
+  [[ "$CUR" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $2" >&2; exit 2; }
+  KIND="$(bump_kind)"
+  IFS=. read -r MAJ MIN PAT <<<"$CUR"
+  case "$KIND" in
+    none)  exit 0 ;;
+    patch) echo "v${MAJ}.${MIN}.$((PAT + 1))" ;;
+    minor) echo "v${MAJ}.$((MIN + 1)).0" ;;
+    major) echo "v$((MAJ + 1)).0.0" ;;
+  esac
+  exit 0
+fi
+
+BASE_REF="${1:?usage: check_version_bump.sh <base-ref> | --next <vX.Y.Z>}"
 NEW="$(extract < "$FILE")"
 # The base may keep the version file elsewhere (it moved once); find it by name there.
 BASE_FILE="$(git ls-tree -r --name-only "$BASE_REF" -- Sources | grep '/AppVersion\.swift$' || true)"
@@ -20,55 +65,17 @@ BASE_FILE="$(git ls-tree -r --name-only "$BASE_REF" -- Sources | grep '/AppVersi
 OLD="$(git show "${BASE_REF}:${BASE_FILE}" | extract)"
 [[ -n "$NEW" && -n "$OLD" ]] || { echo "Could not read version (new='$NEW' old='$OLD')"; exit 2; }
 
-has_label() { printf '%s\n' "$LABELS" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -Fxq "$1"; }
-
-IFS=. read -r NMAJ NMIN NPAT <<<"$NEW"
-IFS=. read -r OMAJ OMIN OPAT <<<"$OLD"
-
-higher() { [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$1" && "$1" != "$2" ]]; }
-
-# 1. A first-digit change always needs the major-approved label, even for no-release PRs.
-if [[ "$NMAJ" != "$OMAJ" ]]; then
-  if ! has_label "major-approved"; then
-    echo "Major version change v${OLD} -> v${NEW} needs the 'major-approved' label."
-    echo "Only add it after Jack explicitly approved this major version. See ${RULES}."
-    exit 1
-  fi
-fi
-
-# 2. Never go backwards, and lower digits reset when a higher digit moves (all PRs, including no-release).
-if [[ "$NEW" != "$OLD" ]] && ! higher "$NEW" "$OLD"; then
-  echo "Version went backwards: v${OLD} -> v${NEW}. See ${RULES}."
-  exit 1
-fi
-if [[ "$NMAJ" != "$OMAJ" && ( "$NMIN" != "0" || "$NPAT" != "0" ) ]]; then
-  echo "A major bump must reset minor and patch: expected v${NMAJ}.0.0, got v${NEW}. See ${RULES}."
-  exit 1
-fi
-if [[ "$NMAJ" == "$OMAJ" && "$NMIN" != "$OMIN" && "$NPAT" != "0" ]]; then
-  echo "A minor bump must reset patch: expected v${NMAJ}.${NMIN}.0, got v${NEW}. See ${RULES}."
+# 1. The version file is not edited in a PR: main is bumped after the merge, so open PRs never conflict on it.
+if [[ "$NEW" != "$OLD" ]]; then
+  echo "This PR changes the version (v${OLD} -> v${NEW}). Keep AppVersion.swift as on main; the version is bumped on main after the merge."
+  echo "Name the kind of bump in the description instead ('Version: patch - <why>'). See ${RULES}."
   exit 1
 fi
 
-# no-release PRs (docs/CI only) skip the bump-required and reason checks.
-if has_label "no-release"; then
-  echo "OK: no-release PR (v${OLD} -> v${NEW})"
-  exit 0
+# 2. The description names the kind of bump, or the PR is no-release.
+KIND="$(bump_kind)" || exit 1
+if [[ "$KIND" == "none" ]]; then
+  echo "OK: no-release PR, main stays at v${OLD}"
+else
+  echo "OK: ${KIND} bump; main moves from v${OLD} to $(bash "$0" --next "v${OLD}") after the merge"
 fi
-
-# 3. The version must go up.
-if ! higher "$NEW" "$OLD"; then
-  echo "Version not bumped: still v${NEW} (main is v${OLD})."
-  echo "Bump the version per ${RULES}, or add the 'no-release' label for docs/CI-only changes."
-  exit 1
-fi
-
-# 4. The PR description must state the new version and why.
-VLINE="$(printf '%s\n' "$BODY" | grep -E '^[[:space:]]*Version:[[:space:]]*' | head -n 1 || true)"
-REASON="$(printf '%s' "$VLINE" | sed -E 's/^[[:space:]]*Version:[[:space:]]*v?[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*[-—:,.]*[[:space:]]*//')"
-if [[ -z "$VLINE" || ! "$VLINE" =~ ^[[:space:]]*Version:[[:space:]]*v?${NEW//./\.}([^0-9.]|$) || -z "$REASON" || "$REASON" == "$VLINE" ]]; then
-  echo "PR description must contain a line: 'Version: v${NEW} - <why this digit moved>'. See ${RULES}."
-  exit 1
-fi
-
-echo "OK: version bumped v${OLD} -> v${NEW} (${REASON})"
