@@ -110,7 +110,7 @@ struct MigrationRunnerTests {
         #expect(store.load().allowedBatchPrefixes == ["PN"])
     }
 
-    @Test("the migration standardizes with the configured Rules Book's mapping, not with defaults")
+    @Test("the migration standardizes with the given Rules Book's mapping, not with defaults")
     func usesConfiguredMapping() throws {
         func standardizedCount(withMapping: Bool) throws -> Int {
             try withTempRulesBook { paths, _ in
@@ -127,9 +127,15 @@ struct MigrationRunnerTests {
                     try M.writeSidecar(sidecar, for: file)
                 }
                 defer { f.cleanup() }
-                _ = try LibraryMigrationRunner.execute(
-                    mode: "--migrate-v1-library", arguments: migrateArguments(f), environment: environment(f)
+                // Bound to this Rules Book, not read through the process-global loader that parallel suites reconfigure (#440).
+                let bookDirectory = paths.configDirectoryURL
+                var env = environment(f)
+                env.mappingConfiguration = MeasurementMappingConfiguration(
+                    enabledWorkflows: MeasurementMappingConfiguration.production.enabledWorkflows,
+                    loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: bookDirectory) },
+                    filenameRules: { FilenameRuleSet.empty() }
                 )
+                _ = try LibraryMigrationRunner.execute(mode: "--migrate-v1-library", arguments: migrateArguments(f), environment: env)
                 let reports = try FileManager.default.contentsOfDirectory(at: f.report, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" && $0.lastPathComponent.hasPrefix("migration_report-") }
                 let decoder = JSONDecoder()
                 let report = try decoder.decode(MigrationReport.self, from: Data(contentsOf: try #require(reports.first)))
