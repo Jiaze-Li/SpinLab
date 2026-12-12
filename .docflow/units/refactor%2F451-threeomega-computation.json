@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:34:40.928Z",
+  "updatedAt": "2026-12-12T10:38:35.731Z",
   "task": {
     "id": "refactor/451-threeomega-computation",
     "branch": "refactor/451-threeomega-computation",
@@ -8,7 +8,7 @@
     "task": "Development branch: refactor/451-threeomega-computation",
     "started": "2026-12-12T10:33:09Z",
     "status": "In progress",
-    "current": "Tighten file-size baseline after the 3ω store shrank",
+    "current": "3ω computation: drop the whole-run entry nothing calls yet",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-12T10:34:20Z",
         "text": "3ω: scaling law through the same computation entry (#451)"
+      },
+      {
+        "at": "2026-12-12T10:38:24Z",
+        "text": "Tighten file-size baseline after the 3ω store shrank"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "refactor/451-threeomega-computation",
         "timestamp": "2026-12-12T10:34:20Z",
         "message": "Tighten file-size baseline after the 3ω store shrank"
+      },
+      {
+        "sha": "b22ab0abe3946b0e89d7d9d19431f41fa3e5c72b",
+        "branch": "refactor/451-threeomega-computation",
+        "timestamp": "2026-12-12T10:38:24Z",
+        "message": "3ω computation: drop the whole-run entry nothing calls yet"
       }
     ],
     "pr": {
