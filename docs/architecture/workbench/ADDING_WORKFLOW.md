@@ -1,6 +1,6 @@
 # Adding a New Workflow — Checklist
 
-> Start here before writing any code. Read [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) for the contract model, then [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md) for the full implementation checklist.
+> Start here before writing any code. Read [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) for the contract model, then [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md) for the full implementation checklist. Every workflow also meets the per-type contract in [specs/02_STRUCTURE.md](../../../specs/02_STRUCTURE.md) §3: one computation entry in its `Logic/` folder that the page calls.
 
 ---
 

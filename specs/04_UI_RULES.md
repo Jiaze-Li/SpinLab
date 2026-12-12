@@ -1,7 +1,6 @@
 # UI Visual & Interaction Rules
 
 Status: active
-Last updated: v6.3.1
 
 Scope: global visual and interaction standards for the whole app (typography, text colour, control roles/sizing/alignment, spacing scale, button styles, disclosure, information rules, shell, hover, accessibility). Surface-specific specs inherit these rules and must not redefine them; the Workbench controls surface (organisation, layout, responsive behaviour) is owned by `specs/06_WORKBENCH_CONTROLS_UI.md`.
 
@@ -22,25 +21,25 @@ Concrete values for any rule live only in the token files named below (and the S
 - `scripts/check_ui_rules.sh` (CI: UI Rules Guard) rejects new numeric spacing literals, `.caption`/`.caption2`/`.footnote`/`.subheadline` fonts, new hardcoded CJK UI literals (`cjk-ui-literal`), and new non-standard disclosure headers (`disclosure-group`: direct `DisclosureGroup(...)` calls or manual `chevron.down`/`chevron.right` toggles instead of `CollapsibleSectionHeader`) in the UI directories listed in `UI_SCOPE` of `scripts/ui_rules_check.py` (plus `Sources/SpinLabApp/Library/Logic/LibraryResultService.swift`). Existing occurrences are recorded in a per-file baseline (`scripts/ui_rules_baseline.json`) that may only shrink.
 - Not yet machine-checked: semantic text contrast and sheet/narrow-pane geometry; these rely on layout tests, real-window checks, and review.
 
-## Font Readability (v5.5.0+)
+## Font Readability
 
 - `[HARD][must]` All text intended for primary user reading (status messages, list items, labels, panel content) must use `.callout` or larger.
 - `.caption` is acceptable only for supplementary metadata (timestamps, tolerances, icon badges).
 - `.caption2` is reserved for non-essential decorative hints only.
 - Do not use `.footnote` for content the user needs to read.
 
-## Readable Text Color (v5.5.2+, refined v6.3.1)
+## Readable Text Color
 
 - `[HARD][must]` Primary body copy, core scientific values, and primary interactive labels use `.primary` (or omit `foregroundStyle`, which defaults to primary). Never hide critical information behind low-contrast custom gray foregrounds.
 - Field name labels in key-value rows (such as `MetadataValueRow`), supplementary helper/status notes, timestamps, and count badges may use the system `.secondary` foreground when they remain clearly legible against the standard macOS background.
 - Semantic states — error, warning, success, selected — may use the existing semantic colors (red / orange / green / accent).
 
-## Font Family Consistency (v5.5.2+, refined v6.3.1)
+## Font Family Consistency
 
 - `[HARD][must]` Normal interface copy, labels, and scientific parameter names use the app/system font family consistently.
 - Machine identifiers (such as `smp_…` Sample UIDs), file-system paths, version strings, hashes/rule fingerprints, and aligned tabular numeric read-outs may use `.monospaced()` where character-level distinction aids reading.
 
-## Control Visual Contract (v5.7.5+, scope refined v6.3.1)
+## Control Visual Contract
 
 VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations), and VC-7 (operability before density: wrap or stack instead of clipping) apply across the app. The strict token-entry and role rules (**VC-1**, **VC-2**, **VC-3**, and **VC-8…VC-11** requiring `WorkbenchUIStyle`, `WorkbenchControlMetrics`, and `WorkbenchInputWidth`) govern the **Workbench Controls Surface** (see `06_WORKBENCH_CONTROLS_UI.md`) and any surface that explicitly adopts the Workbench control primitives; ordinary Library/Inbox forms may use native SwiftUI controls and standard tokens directly.
 
@@ -69,7 +68,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 | VC-10 | nested `WorkbenchControlFlow` inside the group | `ControlsRepeatedRowAndCompactMenuTests` |
 | VC-11 | `HeatmapZRangeAccessibility`, Manual Z range row | `ControlsRepeatedRowAndCompactMenuTests` |
 
-## Font Scale (v5.5.0+)
+## Font Scale
 
 - `[HARD][must]` Structural heading fonts must use `AppFontScale` constants (defined in `Shared/UI/AppFontScale.swift`), never inline font literals.
 - Three-level hierarchy:
@@ -79,7 +78,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 - Adding a new heading level requires updating `AppFontScale` first, then using the new constant.
 - Body/content fonts (.callout, .body, .caption) remain contextual and are not part of the heading scale.
 
-## Spacing Scale (v5.5.0+)
+## Spacing Scale
 
 - `[HARD][must]` All new layout spacing must use `AppSpacing` constants (defined in `Shared/UI/AppSpacing.swift`), never bare numeric literals.
 - Seven-level scale:
@@ -92,7 +91,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
   - `xxl` = 24 — outer margins, dialog padding
 - Legacy values outside the scale (3, 10, 14, 20) should be migrated to the nearest scale value when surrounding code is next modified.
 
-## Button Style Convention (v5.5.0+)
+## Button Style Convention
 
 - `[HARD][must]` Button styles follow a four-tier convention:
   - `.borderedProminent` — primary / commit actions (Analyze, Save, Apply, Confirm)
@@ -104,7 +103,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
   - Exception: the final confirmation button of a dialog for an irreversible action may use `.borderedProminent` with a red tint, because the cancel path is explicit and the dangerous choice must read as dangerous.
   - Every destructive button keeps `role: .destructive`. An irreversible confirmation button is not bound to `.defaultAction` (Return must not trigger it); Cancel is bound to `.cancelAction`.
 
-## Disclosure Sections (v5.5.0+)
+## Disclosure Sections
 
 - `[HARD][must]` All collapsible section headers must use `CollapsibleSectionHeader` component (defined in `Shared/UI/CollapsibleSectionHeader.swift`).
 - Full-width hit area on header row, not just chevron (enforced by component's `.contentShape(Rectangle())`).
@@ -112,12 +111,12 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 - Do not create new manual chevron+HStack implementations.
 - Scope: this covers section-level disclosures. Tree-node and list-row expansion (outline trees, browser rows) is not a section header and keeps its native or row-specific control. Expanded content is indented with `CollapsibleSectionHeader.contentIndent`; extra header content (counts, warning icons) goes in the header's trailing slot.
 
-## Human-Readable Information (v5.5.8+)
+## Human-Readable Information
 
 - `[HARD][must]` Normal workflow UI must not directly display parser raw keys, enum raw values, serialization syntax, canonical machine identifiers, internal storage keys, or debug-only field names. Internal canonical/raw values may continue to exist in the data model, audit records, and debug logs, but must not be rendered in normal workflow UI.
 - Allowed: user-defined identifiers (e.g. Batch ID), human-readable sample identity, human-readable source note paths, Registry field names (column headers), human-readable values.
 
-## Information Non-Redundancy (v5.5.8+)
+## Information Non-Redundancy
 
 - `[HARD][must]` Within one inspector or confirmation surface, a fact already clearly shown in one section must not be repeated verbatim in another; every secondary/detail section must answer a new question rather than restating an answered one.
 - `[HARD][must]` Sibling readable content within one inspection surface must share a consistent leading alignment/leading edge. Do not introduce unmotivated left-to-indented or centered-to-left jumps between sibling sections; indentation is only allowed when it expresses real parent/child hierarchy. Centered text is reserved for empty, loading, or standalone-status states — never normal metadata/detail content.
@@ -147,7 +146,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 - Never use raw HSplitView with hardcoded frames — use `AppWorkspaceShell`.
 - Workbench controls (Common / Plot / Workflow Specific) are governed by `specs/06_WORKBENCH_CONTROLS_UI.md`, which inherits this document; controls layout rules are not defined here.
 
-## Hover Popover (v4.1.19+)
+## Hover Popover
 
 - Must use `.hoverPopover()` modifier, never custom hover/dismiss implementations.
 - Parameters standardized: showDelay 1s, dismissDelay 500ms.

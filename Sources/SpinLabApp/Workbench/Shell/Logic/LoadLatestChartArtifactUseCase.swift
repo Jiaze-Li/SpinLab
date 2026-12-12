@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 struct LoadedChartArtifact: Sendable {
     var imageData: Data
@@ -32,7 +33,7 @@ struct LoadLatestChartArtifactUseCase {
             imageURL = try pathResolver.absoluteURL(for: latest.chartImagePath)
             manifestURL = try pathResolver.absoluteURL(for: latest.manifestPath)
         } catch {
-            fputs("[SpinLab] [LoadLatestChartArtifact] path resolve failed: \(error)\n", stderr)
+            AppLogger.shared.error(.library, "Latest chart: path could not be resolved", metadata: ["reason": "\(error)"])
             return nil
         }
 
@@ -44,7 +45,7 @@ struct LoadLatestChartArtifactUseCase {
         } catch let nsErr as NSError where nsErr.domain == NSCocoaErrorDomain && nsErr.code == NSFileReadNoSuchFileError {
             return nil
         } catch {
-            fputs("[SpinLab] [LoadLatestChartArtifact] artifact read failed at \(imageURL.path): \(error)\n", stderr)
+            AppLogger.shared.error(.library, "Latest chart: files could not be read", metadata: ["path": imageURL.path, "reason": "\(error)"])
             return nil
         }
 
@@ -56,7 +57,7 @@ struct LoadLatestChartArtifactUseCase {
                 manifestPath: latest.manifestPath
             )
         } catch {
-            fputs("[SpinLab] [LoadLatestChartArtifact] manifest decode failed: \(error)\n", stderr)
+            AppLogger.shared.error(.library, "Latest chart: manifest could not be decoded", metadata: ["path": manifestURL.path, "reason": "\(error)"])
             return nil
         }
     }
