@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T14:33:59.755Z",
+  "task": {
+    "id": "exp/dev-efficiency-build",
+    "branch": "exp/dev-efficiency-build",
+    "title": "exp/dev-efficiency-build",
+    "task": "Development branch: exp/dev-efficiency-build",
+    "started": "2026-12-12T14:33:46Z",
+    "status": "In progress",
+    "current": "EXP: build timing measurement (not for merge)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "2d6aa78c9f2a49aa82f8ac0c1fe22793b2bc3f2c",
+        "branch": "exp/dev-efficiency-build",
+        "timestamp": "2026-12-12T14:33:46Z",
+        "message": "EXP: build timing measurement (not for merge)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
