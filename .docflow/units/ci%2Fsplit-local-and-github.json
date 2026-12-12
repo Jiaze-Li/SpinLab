@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:22:43.366Z",
+  "updatedAt": "2026-12-12T14:26:47.894Z",
   "task": {
     "id": "ci/split-local-and-github",
     "branch": "ci/split-local-and-github",
     "title": "ci/split-local-and-github",
     "task": "Development branch: ci/split-local-and-github",
     "started": "2026-12-12T14:06:29Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (#460, #461) into #462; keep v7.0.11",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 462,
-      "state": "open",
+      "state": "closed",
       "title": "Split checks between the local full run and GitHub; time the local build and tests",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/462",
-      "merged": false,
-      "updatedAt": "2026-12-12T14:22:30Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T14:26:38Z",
+      "closedAt": "2026-12-12T14:26:38Z",
+      "updatedAt": "2026-12-12T14:26:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T14:26:38Z",
+    "outcome": "Merged"
   }
 }
