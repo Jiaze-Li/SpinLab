@@ -55,6 +55,22 @@ enum ThreeOmegaPlotComputation {
         )
     }
 
+    /// Scaling law from the sweeps and the RT curve. The RT source is recorded with the result.
+    static func scaling(
+        sweeps: [ThreeOmegaFieldSweepResult],
+        rt: ThreeOmegaRTResult,
+        geometry: ThreeOmegaGeometry,
+        fitRanges: [ThreeOmegaFitRange] = [ThreeOmegaFitRange()],
+        method: ThreeOmegaV3Method = .highField
+    ) -> ThreeOmegaScalingResult {
+        var result = ThreeOmegaScalingUseCase().executeWithIRms(
+            fieldSweeps: sweeps, rtResult: rt, geometry: geometry, fitRanges: fitRanges, v3Method: method
+        )
+        result.rtSourceFilePath = rt.sourceFilePath
+        result.rtChannelID = rt.channelID
+        return result
+    }
+
     // MARK: - Plot data
 
     /// Default top-to-bottom order of the stacked field-sweep curves: highest row first.

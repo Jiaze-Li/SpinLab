@@ -113,6 +113,20 @@ struct ThreeOmegaPlotComputationTests {
             == ThreeOmegaPlotComputation.manifestPayload(.fieldSweep1omega, ingestion: data, seriesOrder: order, methods: methods))
     }
 
+    @Test("scaling matches the use case and records the RT source")
+    func scalingParity() throws {
+        let data = ingestion()
+        var rt = try #require(data.rtResult)
+        rt.sourceFilePath = "/data/PN120/rt.dat"
+        rt.channelID = "2"
+        let geometry = ThreeOmegaGeometry(lxx: 20, lxy: 10, dNm: 5)
+        let viaComputation = ThreeOmegaPlotComputation.scaling(sweeps: data.fieldSweeps, rt: rt, geometry: geometry, method: .window)
+        var direct = ThreeOmegaScalingUseCase().executeWithIRms(fieldSweeps: data.fieldSweeps, rtResult: rt, geometry: geometry, v3Method: .window)
+        direct.rtSourceFilePath = "/data/PN120/rt.dat"
+        direct.rtChannelID = "2"
+        #expect(viaComputation == direct)
+    }
+
     @Test("ingest with nothing selected matches the use case")
     func ingestParity() {
         #expect(ThreeOmegaPlotComputation.ingest(hits: []) == IngestThreeOmegaSelectionsUseCase().execute(hits: []))
