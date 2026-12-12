@@ -387,22 +387,9 @@ final class WorkbenchMainSearchRuntime {
         guard let libraryRootPath, let dataActor else {
             return [:]
         }
-        let uniqueSampleKeys = Set(results.map { $0.sampleKey })
-        var displayCache: [String: [String: String]] = [:]
-        for sampleKey in uniqueSampleKeys {
-            do {
-                let numericDisplay = try await dataActor.lookupSampleNumericDisplay(
-                    libraryRootPath: libraryRootPath,
-                    sampleKey: sampleKey
-                )
-                if !numericDisplay.isEmpty {
-                    displayCache[sampleKey] = numericDisplay
-                }
-            } catch {
-                print("[SpinLab][Workbench] numericDisplay lookup failed for \(sampleKey): \(error)")
-            }
-        }
-        return displayCache
+        return await dataActor.lookupSampleNumericDisplays(
+            libraryRootPath: libraryRootPath, sampleKeys: Set(results.map { $0.sampleKey }).sorted()
+        )
     }
 
     // MARK: - Numeric display refresh after Pack restore

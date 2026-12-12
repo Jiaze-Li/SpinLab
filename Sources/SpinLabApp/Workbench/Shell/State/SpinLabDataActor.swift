@@ -43,18 +43,33 @@ actor SpinLabDataActor: SpinLabDataActing {
     }
 
     func lookupSampleNumericDisplay(libraryRootPath: String, sampleKey: String) throws -> [String: String] {
-        let rootURL = URL(fileURLWithPath: libraryRootPath, isDirectory: true)
-        let store = LibraryStore()
-        guard let index = store.loadIndex(from: rootURL),
-              let sample = index.sample(matchingDiskKey: sampleKey) else {
-            return [:]
+        let index = LibraryStore().loadIndex(from: URL(fileURLWithPath: libraryRootPath, isDirectory: true))
+        return Self.numericDisplay(sample: index?.sample(matchingDiskKey: sampleKey), in: index)
+    }
+
+    func lookupSampleNumericDisplays(libraryRootPath: String, sampleKeys: [String]) -> [String: [String: String]] {
+        guard let index = LibraryStore().loadIndex(from: URL(fileURLWithPath: libraryRootPath, isDirectory: true)) else { return [:] }
+        let matched = index.samples(matchingDiskKeys: sampleKeys)
+        var batchByID: [String: LibraryBatch] = [:]
+        for batch in index.batches where batchByID[batch.id] == nil { batchByID[batch.id] = batch }
+        var result: [String: [String: String]] = [:]
+        for key in sampleKeys {
+            let display = Self.numericDisplay(sample: matched[key], batch: matched[key].flatMap { batchByID[$0.batchId] })
+            if !display.isEmpty { result[key] = display }
         }
-        let batch = index.batches.first { $0.id == sample.batchId }
+        return result
+    }
+
+    private static func numericDisplay(sample: LibrarySample?, in index: LibraryIndex?) -> [String: String] {
+        guard let sample else { return [:] }
+        return numericDisplay(sample: sample, batch: index?.batches.first { $0.id == sample.batchId })
+    }
+
+    private static func numericDisplay(sample: LibrarySample?, batch: LibraryBatch?) -> [String: String] {
+        guard let sample else { return [:] }
         var merged = sample.numericDisplay
         if let batch {
-            for (key, value) in batch.numericDisplay {
-                merged[key] = value
-            }
+            for (key, value) in batch.numericDisplay { merged[key] = value }
         }
         return merged
     }

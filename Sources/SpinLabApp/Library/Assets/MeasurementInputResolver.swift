@@ -59,7 +59,7 @@ extension LibraryAssetService {
         if let expectedRevision, context.revision != expectedRevision {
             throw LibraryAssetError.staleRevision(datasetID: datasetID, expected: expectedRevision, current: context.revision)
         }
-        let catalog = try listMeasurementCatalog(query: MeasurementCatalogQuery(datasetID: datasetID), rootURL: rootURL)
+        let catalog = try listMeasurementCatalog(query: MeasurementCatalogQuery(datasetID: datasetID), includeSourceOnly: false, rootURL: rootURL)
         guard let entry = catalog.datasets.first, entry.revision == context.revision, entry.sourceID == context.sourceID else {
             throw LibraryAssetError.ownershipViolation("dataset '\(datasetID)' is no longer listed for an active Sample")
         }
