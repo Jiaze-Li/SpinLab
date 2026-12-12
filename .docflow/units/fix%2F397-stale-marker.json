@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:41:26.343Z",
+  "updatedAt": "2026-12-12T12:18:00.830Z",
   "task": {
     "id": "fix/397-stale-marker",
     "branch": "fix/397-stale-marker",
     "title": "fix/397-stale-marker",
     "task": "Development branch: fix/397-stale-marker",
     "started": "2026-12-12T09:32:49Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Drop the unread list of marked Plots from the stale marker",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 447,
-      "state": "open",
+      "state": "closed",
       "title": "Two review fixes: stale Plots after a dimension change, and an empty 3ω run (#397, #391)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/447",
-      "merged": false,
-      "updatedAt": "2026-12-12T09:41:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T12:17:45Z",
+      "closedAt": "2026-12-12T12:17:45Z",
+      "updatedAt": "2026-12-12T12:17:45Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T12:17:45Z",
+    "outcome": "Merged"
   }
 }
