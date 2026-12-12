@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:22:37.669Z",
+  "updatedAt": "2026-12-12T14:22:43.366Z",
   "task": {
     "id": "ci/split-local-and-github",
     "branch": "ci/split-local-and-github",
@@ -46,7 +46,7 @@
       "title": "Split checks between the local full run and GitHub; time the local build and tests",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/462",
       "merged": false,
-      "updatedAt": "2026-12-12T14:06:40Z"
+      "updatedAt": "2026-12-12T14:22:30Z"
     },
     "completed": null,
     "outcome": null
