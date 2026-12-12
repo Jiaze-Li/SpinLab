@@ -93,4 +93,4 @@ codec 1 只出现 `magneticField`、`temperature`、`current`、`raw`、`undecla
 
 ## 6. 机器检查
 
-`Tests/SpinLabAppTests/Assets/MeasurementTableFormatFreezeTests.swift` 对每个在写的 codec 版本，用固定样例编码，与仓库内记录 `Tests/SpinLabAppTests/TestData/MeasurementTableFormat/codec-<N>/` 逐字段比对（JSON 按数据比较，`values.bin` 按字节比较），并确认每份记录仍能读取、读后再编码不变。`vocabulary.json` 记录格式中出现的全部枚举字符串（loaderFormat、物理量、单位、角色、分量、口径、来源、倍频种类、器件范围、条件来源）：代码里的取值必须都已记录，已记录的取值必须仍能读取。已有版本的记录永不改写，词表只增不减；升版本时只新增一份记录。CI：Controls Contract Guard 的「Standard table format is frozen」（运行上述测试）和「Table format records are never rewritten」（`scripts/check_table_format_record.py`，与父提交比较）。
+`Tests/SpinLabAppTests/Assets/MeasurementTableFormatFreezeTests.swift` 对每个在写的 codec 版本，用固定样例编码，与仓库内记录 `Tests/SpinLabAppTests/TestData/MeasurementTableFormat/codec-<N>/` 逐字段比对（JSON 按数据比较，`values.bin` 按字节比较），并确认每份记录仍能读取、读后再编码不变。`vocabulary.json` 记录格式中出现的全部枚举字符串（loaderFormat、物理量、单位、角色、分量、口径、来源、倍频种类、器件范围、条件来源）：代码里的取值必须都已记录，已记录的取值必须仍能读取。已有版本的记录永不改写，词表只增不减；升版本时只新增一份记录。在哪里跑：上述测试在本地全量（`./scripts/run_full_tests.sh`）里跑；GitHub 的 Controls Contract Guard 跑「Table format records are never rewritten」（`scripts/check_table_format_record.py`，与父提交比较）。
