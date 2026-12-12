@@ -56,7 +56,8 @@ struct RSMPackResult: Codable {}
 
 /// Workspace store for the RSM (Reciprocal Space Map) workflow.
 ///
-/// Wires RSMDataParser → RSMHeatmapPayloadBuilder → HeatmapRenderPipeline → WorkbenchPlotCanvas.
+/// Loads the selected scan and hands it to `RSMPlotComputation`, which interprets it and draws the
+/// heatmap; this store keeps only the page's display state and the result for WorkbenchPlotCanvas.
 /// Single-file workflow: the first selected hit is used.
 /// layout passed to WorkbenchPlotCanvas is always nil — heatmap V1 has no hit-testing.
 @MainActor
@@ -261,7 +262,7 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         let xLabel = displayState.xLabelOverride.isEmpty ? view.xLabel : displayState.xLabelOverride
         let yLabel = displayState.yLabelOverride.isEmpty ? view.yLabel : displayState.yLabelOverride
         let zLabel = displayState.zLabelOverride.isEmpty
-            ? Self.publicationZLabel(for: parsedDataset?.detectorColumnName ?? "")
+            ? RSMPlotComputation.publicationZLabel(for: parsedDataset?.detectorColumnName ?? "")
             : displayState.zLabelOverride
         let projection = RSMSaveProjection(
             workflowID: workflowID,
@@ -289,26 +290,17 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     private func _rerenderHeatmap(dataset: CanonicalRSMDataset) {
         let view = activeView
-        let displayState = heatmapRenderState(heatmapDisplayState, hit: analyzedHit, numeric: titleNumericDisplay)
-        let styleDefaults = globalPlotDefaults
-        let capturedWorkflowID = workflowID
+        let display = computationDisplay(
+            heatmapRenderState(heatmapDisplayState, hit: analyzedHit, numeric: titleNumericDisplay)
+        )
         _renderRevision &+= 1
         let revision = _renderRevision
 
         Task.detached(priority: .userInitiated) {
             let result: Result<(Data, Data), Error>
             do {
-                let payload = try Self.buildHeatmapPayload(
-                    from: dataset,
-                    workflowID: capturedWorkflowID,
-                    view: view,
-                    displayState: displayState,
-                    title: dataset.title
-                )
-                let output = try Self.renderHeatmap(
-                    payload: payload,
-                    displayState: displayState,
-                    globalPlotDefaults: styleDefaults
+                let output = try RSMPlotComputation.render(
+                    dataset: dataset, view: view, title: dataset.title, display: display
                 )
                 result = .success((output.imageData, output.pdfData))
             } catch {
@@ -358,9 +350,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         let title = hit.sampleBatchAndSubstrate
         let view = activeView
         let capturedNumeric = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-        let displayState = heatmapRenderState(heatmapDisplayState, hit: hit, numeric: capturedNumeric)
-        let styleDefaults = globalPlotDefaults
-        let capturedWorkflowID = workflowID
+        let display = computationDisplay(heatmapRenderState(heatmapDisplayState, hit: hit, numeric: capturedNumeric))
 
         analysisTask?.cancel()
         isAnalyzing = true
@@ -377,22 +367,12 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
                 () -> Result<(CanonicalRSMDataset, Data, Data, RSMView), Error> in
                 do {
                     let measurement = try RSMTextLoader().load(fileURL: URL(fileURLWithPath: filePath))
-                    let dataset = RSMDataParser.interpret(measurement, title: title, sourceRef: filePath)
-                    // Auto-correct view if the data's fixed axis conflicts with the chosen view.
-                    let effectiveView = dataset.isViewCompatible(view) ? view : dataset.recommendedView
-                    let payload = try Self.buildHeatmapPayload(
-                        from: dataset,
-                        workflowID: capturedWorkflowID,
-                        view: effectiveView,
-                        displayState: displayState,
-                        title: title
+                    // A view that the scan's fixed axis does not allow is replaced by the recommended one.
+                    let candidate = try RSMPlotComputation.run(
+                        measurement: measurement, title: title, sourceRef: filePath,
+                        requestedView: view, adaptView: true, display: display
                     )
-                    let output = try Self.renderHeatmap(
-                        payload: payload,
-                        displayState: displayState,
-                        globalPlotDefaults: styleDefaults
-                    )
-                    return .success((dataset, output.imageData, output.pdfData, effectiveView))
+                    return .success((candidate.dataset, candidate.imageData, candidate.pdfData, candidate.view))
                 } catch {
                     return .failure(error)
                 }
@@ -539,10 +519,10 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         }
 
         let packState = config.packState
-        let displayState = heatmapRenderState(config.displayState, hit: analyzedHit, numeric: titleNumericDisplay)
-        let styleDefaults = globalPlotDefaults
+        let display = computationDisplay(
+            heatmapRenderState(config.displayState, hit: analyzedHit, numeric: titleNumericDisplay)
+        )
         let title = analyzedHit?.sampleBatchAndSubstrate ?? pack.label
-        let capturedWorkflowID = workflowID
 
         analysisTask?.cancel()
         isAnalyzing = true
@@ -557,20 +537,11 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
                 () -> Result<(CanonicalRSMDataset, Data, Data), Error> in
                 do {
                     let measurement = try RSMTextLoader().load(fileURL: URL(fileURLWithPath: sourceIdentity))
-                    let dataset = RSMDataParser.interpret(measurement, title: title, sourceRef: sourceIdentity)
-                    let payload = try Self.buildHeatmapPayload(
-                        from: dataset,
-                        workflowID: capturedWorkflowID,
-                        view: packState.activeView,
-                        displayState: displayState,
-                        title: title
+                    let candidate = try RSMPlotComputation.run(
+                        measurement: measurement, title: title, sourceRef: sourceIdentity,
+                        requestedView: packState.activeView, adaptView: false, display: display
                     )
-                    let output = try Self.renderHeatmap(
-                        payload: payload,
-                        displayState: displayState,
-                        globalPlotDefaults: styleDefaults
-                    )
-                    return .success((dataset, output.imageData, output.pdfData))
+                    return .success((candidate.dataset, candidate.imageData, candidate.pdfData))
                 } catch {
                     return .failure(error)
                 }
@@ -601,63 +572,10 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         }
     }
 
-    /// Maps a raw detector column name to a publication-standard default label.
-    /// "Detector" (case-insensitive) and empty strings map to "Intensity (counts)";
-    /// all other names are preserved as-is.
-    nonisolated static func publicationZLabel(for detectorColumnName: String) -> String {
-        let lower = detectorColumnName.lowercased()
-        if lower == "detector" || lower.isEmpty {
-            return WorkbenchPlotDisplayVocabulary.plotLabel(for: .diffractionIntensity)
-        }
-        return detectorColumnName
-    }
-
-    nonisolated private static func buildHeatmapPayload(
-        from dataset: CanonicalRSMDataset,
-        workflowID: String,
-        view: RSMView,
-        displayState: HeatmapTabRenderState,
-        title: String
-    ) throws -> HeatmapPlotPayload {
-        let baseZLabel = displayState.zLabelOverride.isEmpty
-            ? Self.publicationZLabel(for: dataset.detectorColumnName)
-            : displayState.zLabelOverride
-        var payload = try RSMHeatmapPayloadBuilder.build(
-            from: dataset,
-            options: .init(
-                workflowID: workflowID,
-                view: view,
-                title: displayState.titleOverride.isEmpty ? title : displayState.titleOverride,
-                zLabel: baseZLabel
-            )
+    /// The computation's display input: the page's display state (title already resolved) and styling.
+    private func computationDisplay(_ displayState: HeatmapTabRenderState) -> RSMPlotComputation.DisplayInput {
+        RSMPlotComputation.DisplayInput(
+            displayState: displayState, globalPlotDefaults: globalPlotDefaults, workflowID: workflowID
         )
-
-        if !displayState.xLabelOverride.isEmpty { payload.xLabel = displayState.xLabelOverride }
-        if !displayState.yLabelOverride.isEmpty { payload.yLabel = displayState.yLabelOverride }
-        // Precedence: displayState override > payload.colormapKey (RSM builder default) >
-        // workflow default > viridis fallback (applied later in HeatmapRenderer).
-        // A nil displayState.colormapKey means "no explicit override" — must not clobber
-        // the RSM builder's rsmTurbo default with viridis.
-        if let colormapOverride = displayState.colormapKey { payload.colormapKey = colormapOverride }
-
-        return payload
-    }
-
-    nonisolated private static func renderHeatmap(
-        payload: HeatmapPlotPayload,
-        displayState: HeatmapTabRenderState,
-        globalPlotDefaults: [String: String]
-    ) throws -> HeatmapRenderPipeline.Output {
-        return try HeatmapRenderPipeline.render(.init(
-            payload: payload,
-            colorScaleMode: displayState.colorScaleMode,
-            zDomainState: displayState.zDomainState,
-            chartStyle: WorkbenchChartStyle.from(styleParams: globalPlotDefaults),
-            showColorbar: displayState.showColorbar,
-            showTitle: displayState.showTitle,
-            xTickCount: displayState.xTickCount,
-            yTickCount: displayState.yTickCount,
-            interpolationMode: displayState.interpolationMode
-        ))
     }
 }

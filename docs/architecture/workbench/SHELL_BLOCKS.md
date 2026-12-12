@@ -155,7 +155,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/NotImplementedWorkflowView.swift` — placeholder view rendered when a Rule Book workflow is recognized but has no workspace implementation yet
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` — owns XY Rotation search, analysis, and render state
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift` — mounts the XY Rotation workflow shell through the shared Controls Surface
-- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — owns RSM search, file parsing, heatmap payload build, and render state; passes nil layout to canvas
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — owns RSM search, file loading, view and display state; calls RSMPlotComputation and passes nil layout to canvas
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationSpecificControls.swift` — XY Rotation's Controls adapter and Specific content (Data Correction, Plot Annotation, per-file φ calibration)
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMWorkspaceView.swift` — mounts the RSM workflow shell through the shared Controls Surface
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMSpecificControls.swift` — RSM's Controls adapter and Specific content (View Selection with HL/KL/HK, RSM axis controls)
@@ -223,6 +223,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMDataParser.swift` — interprets loaded RSM text data into the canonical dataset
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMHeatmapPayloadBuilder.swift` — converts an RSM dataset into a heatmap payload
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMPlotComputation.swift` — computes the RSM heatmap from a loaded scan and explicit view and display settings
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — carries the metadata needed to save an RSM heatmap
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMViewClassifier.swift` — classifies which reciprocal-space views a dataset supports
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMViewSelector.swift` — presents the RSM view selector in the heatmap controls

@@ -92,20 +92,20 @@ struct V78CRSMPlotControlsPathTests {
     // INV-RSM-PL-4: Default Z label for "Detector" column normalizes to publication standard
     @Test("publicationZLabel maps Detector to Intensity (counts)")
     func rsmPublicationZLabelNormalizesDetector() {
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "Detector") == "Intensity (counts)",
+        #expect(RSMPlotComputation.publicationZLabel(for: "Detector") == "Intensity (counts)",
                 "Generic 'Detector' column must normalize to 'Intensity (counts)' for publication use")
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "detector") == "Intensity (counts)",
+        #expect(RSMPlotComputation.publicationZLabel(for: "detector") == "Intensity (counts)",
                 "Case-insensitive match: 'detector' must also normalize")
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "") == "Intensity (counts)",
+        #expect(RSMPlotComputation.publicationZLabel(for: "") == "Intensity (counts)",
                 "Empty column name must also produce publication default")
     }
 
     // INV-RSM-PL-5: Custom column names are preserved
     @Test("publicationZLabel preserves custom non-standard column names")
     func rsmPublicationZLabelPreservesCustomNames() {
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "Intensity") == "Intensity",
+        #expect(RSMPlotComputation.publicationZLabel(for: "Intensity") == "Intensity",
                 "Non-generic column name 'Intensity' must pass through unchanged")
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "κ (W/m·K)") == "κ (W/m·K)",
+        #expect(RSMPlotComputation.publicationZLabel(for: "κ (W/m·K)") == "κ (W/m·K)",
                 "Custom column name must be preserved as-is")
     }
 
