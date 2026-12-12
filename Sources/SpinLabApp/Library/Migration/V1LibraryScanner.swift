@@ -37,6 +37,8 @@ struct V1Batch {
     let object: [String: Any]?
     let batch: LibraryBatch?
     var samples: [V1Sample]
+    /// Files of the batch folder that are neither `batch.json` nor under `samples/` (for example the batch edit log).
+    var unregistered: [String] = []
 }
 
 struct V1LibraryFile {
@@ -110,6 +112,12 @@ struct V1LibraryScanner {
             }
         }
         batch.samples.sort { $0.directoryName < $1.directoryName }
+        for entry in children(of: url, scan: &scan) where entry.lastPathComponent != "batch.json" && entry.lastPathComponent != "samples" {
+            batch.unregistered += isDirectory(entry)
+                ? relativeFiles(under: entry, prefix: entry.lastPathComponent, scan: &scan)
+                : [entry.lastPathComponent]
+        }
+        batch.unregistered.sort()
         scan.batches.append(batch)
     }
 
@@ -231,6 +239,16 @@ struct V1LibraryScanner {
             if isDirectory(entry) { files += allFiles(under: entry, scan: &scan) } else { files.append(entry) }
         }
         return files
+    }
+
+    /// File paths below `url`, relative to the folder that holds it (`prefix` is the name of `url` itself).
+    private func relativeFiles(under url: URL, prefix: String, scan: inout V1LibraryScan) -> [String] {
+        var names: [String] = []
+        for entry in children(of: url, scan: &scan) {
+            let name = prefix + "/" + entry.lastPathComponent
+            if isDirectory(entry) { names += relativeFiles(under: entry, prefix: name, scan: &scan) } else { names.append(name) }
+        }
+        return names
     }
 
     private func isDirectory(_ url: URL) -> Bool {

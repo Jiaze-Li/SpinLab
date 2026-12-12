@@ -110,6 +110,12 @@ final class MigrationSession {
         case let .required(url, digest): dispositionList = try ThreeOmegaDispositionList.load(from: url, expectedDigest: digest, fileManager: fileManager)
         }
         let scanned = V1LibraryScanner(fileManager: fileManager).scan(rootURL: options.sourceRoot)
+        if let list = dispositionList {
+            let unmatched = list.unmatchedEntryCount(in: scanned)
+            guard unmatched == 0 else {
+                throw MigrationError.dispositionList("\(unmatched) of its \(list.dispositionBySHA256.count) files are not measurement files of this Library")
+            }
+        }
         scan = scanned
         findings = MigrationPreflight(scan: scanned, externalItems: options.externalItems, fileManager: fileManager).run()
         phase = .preflighted

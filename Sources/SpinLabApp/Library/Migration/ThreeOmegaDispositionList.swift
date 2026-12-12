@@ -68,6 +68,14 @@ struct ThreeOmegaDispositionList: Equatable {
         }
         return ThreeOmegaDispositionList(dispositionBySHA256: table, digest: computed)
     }
+
+    /// Listed files whose content is not a measurement file of `scan`. The list is made outside the app,
+    /// so the migration checks it against the files it is about to migrate: every entry must be one of
+    /// them, or a disposition would silently go unapplied.
+    func unmatchedEntryCount(in scan: V1LibraryScan) -> Int {
+        let present = Set(scan.samples.flatMap { $0.sources.map(\.sha256) })
+        return dispositionBySHA256.keys.filter { !present.contains($0) }.count
+    }
 }
 
 /// Whether this run needs the list. A Library without 3ω data says so explicitly; that choice is recorded.

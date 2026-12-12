@@ -131,6 +131,30 @@ struct MigrationPreflightTests {
         #expect(p10.items.contains { $0.hasSuffix("plots/chart.png") })
     }
 
+    @Test("P10 lists batch-folder files (edit logs and the like) and the report counts them by name, in both batch layouts")
+    func p10BatchFiles() throws {
+        let f = try M.makeFixture { f in
+            let nested = f.source.appending(path: "batches/PN/PN501", directoryHint: .isDirectory)
+            try M.write(["entries": [[String: Any]]()], to: nested.appending(path: "edit_log.json"))
+            try Data("note".utf8).write(to: nested.appending(path: "notes/n.md").creatingParent())
+            let flat = f.source.appending(path: "batches/PN777", directoryHint: .isDirectory)
+            try M.write(M.batchObject(id: "PN777", keys: []), to: flat.appending(path: "batch.json"))
+            try M.write(["entries": [[String: Any]]()], to: flat.appending(path: "edit_log.json"))
+        }
+        defer { f.cleanup() }
+        let all = findings(f)
+        let p10 = try #require(all.first { $0.check == "P10" })
+        #expect(p10.items.contains("batch/PN501/edit_log.json"))
+        #expect(p10.items.contains("batch/PN501/notes/n.md"))
+        #expect(p10.items.contains("batch/PN777/edit_log.json"))
+        #expect(!p10.items.contains { $0.hasSuffix("batch.json") })
+        #expect(!p10.items.contains { $0.hasPrefix("batch/") && $0.contains("/samples/") })
+        let counts = MigrationReport.notMigratedCounts(from: all)
+        #expect(counts["batch: edit_log.json"] == 2)
+        #expect(counts["batch: notes"] == 1)
+        #expect(counts["plots"] == 1)
+    }
+
     @Test("P11 sidecar routing to a different sample than its folder blocks")
     func p11() throws {
         let f = try M.makeFixture { f in

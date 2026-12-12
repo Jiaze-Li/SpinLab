@@ -281,8 +281,10 @@ struct MigrationPreflight {
     private func unregisteredAndExternal() -> [PreflightFinding] {
         var external: [String] = []
         var unregistered: [String] = []
+        var batchFiles: [String] = []
         let rootPath = scan.rootURL.resolvingSymlinksInPath().standardizedFileURL.path
         for batch in scan.batches {
+            batchFiles += batch.unregistered.map { "batch/\(batch.directoryName)/\($0)" }
             for sample in batch.samples {
                 for source in sample.sources {
                     if let path = source.sidecar?.sourceFilePath, !path.hasPrefix(rootPath + "/") {
@@ -300,11 +302,11 @@ struct MigrationPreflight {
                 items: external.sorted()
             ))
         }
-        if !unregistered.isEmpty || !scan.archivedEntries.isEmpty {
+        if !unregistered.isEmpty || !batchFiles.isEmpty || !scan.archivedEntries.isEmpty {
             findings.append(PreflightFinding(
                 id: "P10:unregistered", check: "P10", severity: .info, subject: "files",
-                detail: "\(unregistered.count) sample file(s) and \(scan.archivedEntries.count) library entr(ies) are not Sources (charts, notes, indexes, logs). They are not migrated and stay in the untouched source Library; none is deleted.",
-                items: unregistered.sorted() + scan.archivedEntries.map { "library/" + $0 }
+                detail: "\(unregistered.count) sample file(s), \(batchFiles.count) batch file(s) and \(scan.archivedEntries.count) library entr(ies) are not Sources (charts, notes, indexes, logs). They are not migrated and stay in the untouched source Library; none is deleted.",
+                items: unregistered.sorted() + batchFiles.sorted() + scan.archivedEntries.map { "library/" + $0 }
             ))
         }
         return findings

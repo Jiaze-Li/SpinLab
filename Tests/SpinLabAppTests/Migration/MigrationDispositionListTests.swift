@@ -54,6 +54,42 @@ struct MigrationDispositionListTests {
         #expect(!FileManager.default.fileExists(atPath: f.target.path))
     }
 
+    @Test("a list whose files are not all in the Library stops the preflight; one that matches passes it")
+    func entriesMustBeLibraryFiles() throws {
+        var contents: [Data] = []
+        let f = try MigrationTestSupport.makeFixture { fixture in
+            let dir = fixture.source.appending(path: "batches/PN/PN501/samples/PN501-A/measurements/3w", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            for i in 0 ..< 113 {
+                let data = Data("Field 1st X\nTableau:\n\(i) 1\n".utf8)
+                contents.append(data)
+                try data.write(to: dir.appending(path: "f\(i).lvm"))
+            }
+        }
+        defer { f.cleanup() }
+        let matching = contents.enumerated().map { i, data in
+            ThreeOmegaDispositionList.Entry(sha256: AssetHashing.sha256Hex(data), disposition: i < 6 ? .oneOmegaOnly : .declined)
+        }
+        let good = f.session(policy: .required(url: try write(matching, in: f.base), expectedDigest: ThreeOmegaDispositionList.digest(of: matching)))
+        defer { good.abandon() }
+        try good.freeze()
+        _ = try good.preflight()
+        good.abandon()
+
+        var foreign = matching
+        foreign[10].sha256 = String(repeating: "a", count: 64)
+        let other = f.base.appending(path: "other", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        let bad = f.session(
+            policy: .required(url: try write(foreign, in: other), expectedDigest: ThreeOmegaDispositionList.digest(of: foreign)),
+            report: other.appending(path: "report", directoryHint: .isDirectory)
+        )
+        defer { bad.abandon() }
+        try bad.freeze()
+        #expect(throws: MigrationError.self) { _ = try bad.preflight() }
+        #expect(!FileManager.default.fileExists(atPath: f.target.path))
+    }
+
     @Test("a listed file gets its disposition recorded as the Source's interpretation")
     func dispositionApplied() throws {
         let f = try MigrationTestSupport.makeFixture(); defer { f.cleanup() }
