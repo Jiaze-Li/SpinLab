@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T02:55:05.205Z",
+  "task": {
+    "id": "fix/436-general-unknown-report",
+    "branch": "fix/436-general-unknown-report",
+    "title": "fix/436-general-unknown-report",
+    "task": "Development branch: fix/436-general-unknown-report",
+    "started": "2026-12-12T10:54:45+08:00",
+    "status": "In progress",
+    "current": "Plan the migration report for General Sources without a workflow",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "39361c76db293994cb45374e1c89d1e499c65bc7",
+        "branch": "fix/436-general-unknown-report",
+        "timestamp": "2026-12-12T10:54:45+08:00",
+        "message": "Plan the migration report for General Sources without a workflow"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
