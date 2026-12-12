@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T02:55:03.863Z",
+  "task": {
+    "id": "perf/438-workbench-real-size",
+    "branch": "perf/438-workbench-real-size",
+    "title": "perf/438-workbench-real-size",
+    "task": "Development branch: perf/438-workbench-real-size",
+    "started": "2026-12-12T10:54:45+08:00",
+    "status": "In progress",
+    "current": "Plan the Workbench speed-up for a real-size Library",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "67c86acc8a8d8983e4ddbd44e14eb3ec520d1de4",
+        "branch": "perf/438-workbench-real-size",
+        "timestamp": "2026-12-12T10:54:45+08:00",
+        "message": "Plan the Workbench speed-up for a real-size Library"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
