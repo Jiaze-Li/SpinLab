@@ -153,6 +153,11 @@ enum LibraryMigrationRunner {
             try session.completeInterruptedHandover()
             return "Tombstone written."
         case "--switch-library-root":
+            // An isolated launch only accepts its own Library Root as the stored root; any other root would make
+            // every later isolated launch with this configuration refuse to start.
+            if let isolation = environment.isolation, !isolation.authorizesLibraryRoot(try url("--target")) {
+                throw AppError.validation("Isolated test mode: --switch-library-root --target must be the isolated Library Root")
+            }
             try LibraryRootSwitch.apply(newRoot: try url("--target"), reportDirectory: try url("--report-dir"), store: environment.settingsStore)
             return "Library root switched; the previous settings are kept in the report folder."
         case "--rollback-migration":

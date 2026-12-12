@@ -156,6 +156,13 @@ struct MigrationRunnerTests {
         let rollback = ["--rollback-migration", "--source", f.source.path, "--target", f.target.path, "--report-dir", outside.path]
         #expect(throws: AppError.self) { _ = try LibraryMigrationRunner.execute(mode: "--rollback-migration", arguments: rollback, environment: env) }
 
+        let store = LibrarySettingsStore(settingsURL: f.base.appending(path: "settings/library_settings.json"), isolation: nil)
+        var switchEnv = env
+        switchEnv.settingsStore = store
+        let switchToCopy = ["--switch-library-root", "--target", f.target.path, "--report-dir", f.report.path]
+        #expect(throws: AppError.self) { _ = try LibraryMigrationRunner.execute(mode: "--switch-library-root", arguments: switchToCopy, environment: switchEnv) }
+        #expect(!FileManager.default.fileExists(atPath: store.settingsURL.path))
+
         let output = try LibraryMigrationRunner.execute(mode: "--migrate-v1-library", arguments: migrateArguments(f), environment: env)
         #expect(output.contains("No tombstone written"))
         #expect(FileManager.default.fileExists(atPath: f.target.appending(path: "_spinlab").path))
