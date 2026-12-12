@@ -57,7 +57,8 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
         XCTAssertTrue(refresh.contains("guard let result = ingestionResult else"))
         XCTAssertTrue(refresh.contains("transportDerivedStatus = .missing"))
         XCTAssertTrue(refresh.contains("let capturedV3Method = v3Method"))
-        XCTAssertTrue(refresh.contains("v3Method: capturedV3Method"))
+        XCTAssertTrue(refresh.contains("ThreeOmegaPlotComputation.scaling("))
+        XCTAssertTrue(refresh.contains("method: capturedV3Method"))
         XCTAssertTrue(refresh.contains("self.rerenderTemperatureDependenceForDualAxisControlChange()"))
         XCTAssertTrue(tdHelper.contains("let displaySnapshot = temperatureDependenceDisplayState.snapshot()"))
         XCTAssertTrue(tdHelper.contains("let (imageData, pdfData, layout, payload, warnings) = renderer.renderTemperatureDependence("))
@@ -157,9 +158,9 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
             upTo: "case .rahe1omegaVsT",
             from: renderTab
         )
-        XCTAssertTrue(r1CaseBody.contains("renderer.makeR1omegaDisplayPayload("))
+        XCTAssertTrue(r1CaseBody.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep1omega,"))
         XCTAssertTrue(r1CaseBody.contains("tabs.buildPipelineInput("))
-        XCTAssertTrue(r3CaseBody.contains("renderer.makeR3omegaDisplayPayload("))
+        XCTAssertTrue(r3CaseBody.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep3omega,"))
         XCTAssertTrue(r3CaseBody.contains("tabs.buildPipelineInput("))
     }
 
