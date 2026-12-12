@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:02:11.599Z",
+  "updatedAt": "2026-12-12T14:02:12.398Z",
   "task": {
     "id": "refactor/455-rsm-computation",
     "branch": "refactor/455-rsm-computation",
@@ -46,7 +46,7 @@
       "title": "RSM: one computation entry for the plots (#455)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/461",
       "merged": false,
-      "updatedAt": "2026-12-12T12:00:38Z"
+      "updatedAt": "2026-12-12T14:01:55Z"
     },
     "completed": null,
     "outcome": null
