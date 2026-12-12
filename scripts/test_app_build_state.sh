@@ -112,6 +112,14 @@ guard "same branch after updating from main" allow
 git checkout -q main
 guard "main after a squash merge replaces the merged branch's app" allow
 build || bad "install main" "$(cat "$TMP/build.log")"
+git fetch -q origin
+needs "main whose installed app is its own build" no
+echo 'let m = 1' > Sources/SpinLabApp/M.swift; save m; git push -q origin main; git fetch -q origin
+needs "main right after merging an app change, older app installed" yes
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"Required: ./scripts/build_desktop_app.sh debug"* ]] \
+  && ok "closeout on main requires the build of a merged app change" || bad "closeout on main requires the build of a merged app change" "$out"
+git reset -q --hard HEAD~1; git push -q -f origin main 2>/dev/null; git fetch -q origin
 git checkout -q feature-a
 guard "squash-merged branch cannot replace the main build" refuse "lacks the latest main"
 SPINLAB_FORCE_INSTALL=1 guard "explicit override" allow "without checks"

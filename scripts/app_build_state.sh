@@ -75,9 +75,17 @@ branch_touches_inputs() {
   [[ -n "$changed" ]]
 }
 
+# Is HEAD exactly main? There the branch diff is always empty, so only the installed app can say
+# whether a merged change still has to be built (#431).
+on_main() {
+  local ref
+  ref="$(main_ref)" || return 1
+  [[ "$(git rev-parse HEAD)" == "$(git rev-parse "$ref")" ]]
+}
+
 needs_build() {
   local app="$1" recorded
-  if ! branch_touches_inputs; then
+  if ! on_main && ! branch_touches_inputs; then
     echo "no: this branch changes nothing that goes into the app"
     return
   fi
