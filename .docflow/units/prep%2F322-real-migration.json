@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T08:54:03.497Z",
+  "updatedAt": "2026-12-12T08:54:06.292Z",
   "task": {
     "id": "prep/322-real-migration",
     "branch": "prep/322-real-migration",
@@ -56,7 +56,7 @@
       "title": "Prepare the real V2 migration: batch files in the report, 3ω list script, v7.0.0",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/443",
       "merged": false,
-      "updatedAt": "2026-12-12T08:51:35Z"
+      "updatedAt": "2026-12-12T08:53:56Z"
     },
     "completed": null,
     "outcome": null
