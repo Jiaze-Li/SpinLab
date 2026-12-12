@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T15:58:17.866Z",
+  "updatedAt": "2026-12-12T16:19:54.339Z",
   "task": {
     "id": "rehearsal/v2-real-copy",
     "branch": "rehearsal/v2-real-copy",
@@ -8,15 +8,26 @@
     "task": "Development branch: rehearsal/v2-real-copy",
     "started": "2026-12-12T15:58:06Z",
     "status": "In progress",
-    "current": "Rehearsal tooling: one-command V2 migration rehearsal on a real-Library copy (#322)",
+    "current": "Rehearsal: check every hit's Sample key reaches its Sample, group 3ω warnings by kind, make the rollback write land in records/",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T16:19:40Z",
+        "text": "Rehearsal tooling: one-command V2 migration rehearsal on a real-Library copy (#322)"
+      }
+    ],
     "commits": [
       {
         "sha": "95bffa54d2e221dd4dd4529d245873ddb352c249",
         "branch": "rehearsal/v2-real-copy",
         "timestamp": "2026-12-12T15:58:06Z",
         "message": "Rehearsal tooling: one-command V2 migration rehearsal on a real-Library copy (#322)"
+      },
+      {
+        "sha": "0fa4435e7e67b3fa55aa9ab642c1da84cca463d9",
+        "branch": "rehearsal/v2-real-copy",
+        "timestamp": "2026-12-12T16:19:40Z",
+        "message": "Rehearsal: check every hit's Sample key reaches its Sample, group 3ω warnings by kind, make the rollback write land in records/"
       }
     ],
     "pr": null,
