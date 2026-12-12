@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:15:46.008Z",
+  "updatedAt": "2026-12-12T09:31:08.500Z",
   "task": {
     "id": "fix/431-main-needs-build",
     "branch": "fix/431-main-needs-build",
     "title": "fix/431-main-needs-build",
     "task": "Development branch: fix/431-main-needs-build",
     "started": "2026-12-12T09:13:03Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "check_required_actions on main compares with the installed app (#431)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 444,
-      "state": "open",
+      "state": "closed",
       "title": "check_required_actions on main compares with the installed app (#431)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/444",
-      "merged": false,
-      "updatedAt": "2026-12-12T09:15:36Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T09:30:59Z",
+      "closedAt": "2026-12-12T09:30:59Z",
+      "updatedAt": "2026-12-12T09:30:59Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T09:30:59Z",
+    "outcome": "Merged"
   }
 }
