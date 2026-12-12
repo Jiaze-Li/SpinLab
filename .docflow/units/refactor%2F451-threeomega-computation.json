@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:28:07.922Z",
+  "updatedAt": "2026-12-12T14:47:25.274Z",
   "task": {
     "id": "refactor/451-threeomega-computation",
     "branch": "refactor/451-threeomega-computation",
     "title": "refactor/451-threeomega-computation",
     "task": "Development branch: refactor/451-threeomega-computation",
     "started": "2026-12-12T10:33:09Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (#460, #461, #462); version v7.0.12",
     "next": "",
     "history": [
@@ -102,13 +102,15 @@
     ],
     "pr": {
       "number": 454,
-      "state": "open",
+      "state": "closed",
       "title": "3ω: one standalone computation that the Workbench calls (#451)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/454",
-      "merged": false,
-      "updatedAt": "2026-12-12T14:27:50Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T14:47:08Z",
+      "closedAt": "2026-12-12T14:47:08Z",
+      "updatedAt": "2026-12-12T14:47:08Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T14:47:08Z",
+    "outcome": "Merged"
   }
 }
