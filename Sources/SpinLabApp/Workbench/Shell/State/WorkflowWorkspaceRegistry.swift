@@ -10,7 +10,7 @@ import SwiftUI
 /// Split into `leftContent`/`rightContent` (rather than one `workspace(for:)` returning
 /// a full two-column view) so `WorkbenchPrimaryView`/`WorkbenchDetailView` can feed the
 /// single, stable app-wide `AppWorkspaceShell` across workflow switches and only swap the
-/// pane *content* — see `docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md`
+/// pane *content* — see WORKBENCH_LAYOUT_OWNERSHIP_AUDIT (docs/HISTORY.md)
 /// for why a fresh split-owning shell per workflow corrupted the persisted split width.
 ///
 /// ## Adding a new workflow

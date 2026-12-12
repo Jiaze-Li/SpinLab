@@ -46,6 +46,85 @@ This note records the source-of-truth rule for the static Web Library UI.
 - If the HTML/CSS/JS templates later move again, that directory becomes the Web Library UI source of truth
 - Until that refactor happens, `Resources/WebLibraryTemplate/` remains authoritative
 
+## Exporting by hand
+
+The app's Publish area is the normal way. From the command line, with both paths given explicitly:
+
+```bash
+python3 scripts/export_static_library.py --library-root <library_root> --output-dir <web_repo>/public
+python3 scripts/validate_web_library.py --output-dir <web_repo>/public
+```
+
+- `scripts/publish_web_library.sh` runs export and validation itself before it commits or pushes the web repo. Do not commit or push a web export until the validator passes.
+- The exporter may replace files inside `--output-dir`, but must not delete or modify anything outside it.
+- Cloudflare Pages deploys from the web repo's `public/`. Cloudflare Access uses One-time PIN login; keep the browser session for 30 days to stay signed in.
+- `./scripts/check_required_actions.sh` says whether a change needs a desktop rebuild, a web publish, or nothing.
+
+## Design principles
+
+These principles govern the SpinLab Web Library UI (`Resources/WebLibraryTemplate/`).
+Any future change to this UI should be checked against this list before merging.
+
+### 1. Product identity
+
+SpinLab Web Library is a scientific sample library, not a dashboard or figure gallery.
+
+### 2. Three-panel responsibility
+
+- **Left**: Which sample?
+- **Center**: What charts belong to it?
+- **Right**: What is it? (metadata + note)
+
+### 3. One fact, one place
+
+Do not repeat the same information across panels.
+
+### 4. Reduce visual noise, not information
+
+Preserve useful scientific information; simplify presentation instead.
+
+### 5. Typography
+
+- One font family across the entire published site.
+- No monospace font.
+- Minimum readable font size: 12px (CSS pixels).
+- Use tabular numerals when useful.
+
+### 6. Color
+
+- Primary readable information uses high-contrast text.
+- Gray is reserved for genuinely secondary, contextual, timestamp, hint, or note-like information.
+- Do not use gray simply to create hierarchy.
+
+### 7. Search
+
+- Only one search box, located in the Samples panel.
+- It remains the existing global sample/metadata/numeric-tag search.
+
+### 8. Header
+
+- Keep only global library identity and useful global counts.
+- Do not duplicate search, sample metadata, schema, or routine OK-state information there.
+- Warnings/errors should appear only when actionable.
+
+### 9. Metadata
+
+- Right panel is the canonical home for sample metadata, numeric tags, and notes.
+- Present metadata as clean label/value rows rather than many small cards.
+- Do not repeat metadata already visible elsewhere unless required for identification.
+
+### 10. Charts
+
+- Center panel is permanently the chart workspace.
+- No Charts/Notes tabs.
+- Notes belong in Metadata.
+- Keep chart controls quiet and subordinate to the chart itself.
+
+### 11. Consistency
+
+Use one spacing scale, one border language, one radius system, one button language,
+and one label/value component system.
+
 ## Sample Notes & Phone Write-Back
 
 - See [`phone_writeback_contract.md`](phone_writeback_contract.md) for the complete field contract, ownership boundaries, and consistency check across the phone New Sample form (`/api/samples`), `NewSampleFields.swift`, `new_sample_form_schema.json`, and Sample Notes (`/api/note`).

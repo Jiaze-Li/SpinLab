@@ -13,7 +13,7 @@ grouped, owned, laid out and enforced. Other documents (`04_UI_RULES.md`,
 `05_PLOT_RULES.md`, `PLOT_SYSTEM.md`,
 `ADDING_WORKFLOW.md`, `WORKFLOW_EXTENSION.md`, `AGENTS.md`, `CLAUDE.md`) **link here and
 must not restate the rules**. Debt status for any
-exception lives only on the shared task board, never here.
+exception lives only in GitHub issues, never here.
 
 Rule IDs (`CS-n`) are stable so checks and tests can cite them.
 
@@ -524,66 +524,45 @@ Visual-layout rules → implementation → check (token values stay in code, see
 Source-text checks strip comments and string literals first; they are secondary to
 the type-level and real-layout checks above.
 
-## 10. Migration status
+## 10. Removed assemblers stay removed
 
-All seven workflows mount through the Surface. The temporary legacy allow-list and the
-legacy mount path no longer exist, and the Controls Contract check runs over the whole
-source tree with no exceptions. A deleted assembler (`WorkbenchStandardPlotControls`,
+All seven workflows mount through the Surface, and the Controls Contract check runs over
+the whole source tree with no exceptions. A deleted assembler (`WorkbenchStandardPlotControls`,
 `WorkbenchPlotControlsPanel`, `DualAxisPlotControlsPanel`, `HeatmapPlotControlsPanel`) that
-reappears is rejected by the checker.
+reappears is rejected by the checker. A test that asserts on source text and contradicts this
+spec is rewritten to the symbol or real-layout checks of §9; comment-matching checks are not used.
 
-## 11. Ownership map of controls (E1) and the legacy structures removed
+## 11. Ownership map of controls (E1)
 
 Every control below has exactly one owner.
 
-| Control | Rendered by before migration | Owner |
-|---|---|---|
-| Show Title checkbox | Draw row of `WorkbenchPlotControlsPanel` (Cartesian); `CompactTypographyRow` (DualAxis); top row of `HeatmapPlotControlsPanel` | Common |
-| Plot title override | `SharedPlotTextControls` (Cartesian); label row (DualAxis); `LabelOverrideField` (Heatmap) | Common |
-| Title font size | `CompactTypographyRow`, `SharedPlotFontSizeControls`, `titleOnlyControls` | Shared Typography (all modes) |
-| Transparent background | `CompactTypographyRow`; Heatmap top row | Common |
-| Title Template | `WorkbenchTitleTemplateSection` | Common (all modes, one resolver) |
-| Gap (stacking) | per-workflow `…SpacingInlineControls` (AHE, IV, RT, XY, 3ω) | Plot-Specific (`cartesianXY` only). The 3ω Temperature Dependence tab showed it, but the DualAxis renderer does not consume stack/gap (inert control), so it is intentionally not part of `dualAxis`; the 3ω store keeps the values for its Cartesian tabs |
-| Draw / Line / Scatter, Grid | `CompactPlotStyleRow` + `gridToggle` | Shared Curve Appearance (cartesianXY; dualAxis series styles) |
-| X/Y labels, ranges, ticks, reset | `SharedPlotTextControls`, `CompactAxisRangeRow`, `CompactAxisTickCountRow` | Shared Axes (cartesianXY) |
-| X/L-Y/R-Y labels, ranges, ticks | `DualAxisPlotControlsPanel` | Shared Axes (dualAxis) |
-| Axis colour policy | `DualAxisPlotControlsPanel` | Plot-Specific (dualAxis) |
-| Left/right series style | `DualAxisPlotControlsPanel` | Shared Curve Appearance (dualAxis) |
-| Axis/Ticks/Legend/Point font sizes | `CompactTypographyRow` | Shared Typography |
-| Series appearance | `WorkbenchSeriesAppearanceControls` | Shared Curve Appearance (cartesianXY) |
-| Series order, visibility, rename | `WorkbenchSeriesOrderPanel` | Plot-Specific (cartesianXY) |
-| Color scale, interpolation, colorbar, Z range | `HeatmapPlotControlsPanel`, `HeatmapZRangeControl` | Plot-Specific (heatmap) |
-| AHE Hc / R_AHE overrides | `AHEOverridesControls` | AHE Specific · Metric Overrides |
-| IV current basis, channel, fit mode, zero-at-origin, angular toggle/fit mode/fold | `IVSpecificPlotControls` | IV Specific · Input / Channel / Fitting / Angular |
-| XY Center, Detrend, x=180 | inline `HStack` in `XYRotationWorkspaceView` | XY Specific · Data Correction / Plot Annotation |
-| XY φ offset per file | `XYRotationPhiOffsetPanel` (left extra) | XY Specific · Per-file Calibration |
-| 3ω geometry, fit ranges | `ThreeOmegaGeometryPanel`, `ThreeOmegaTransportGeometryFields` | 3ω Specific · Transport Geometry / Fit Range |
-| 3ω RAHE method | inline `Picker` | 3ω Specific · RAHE Method |
-| 3ω RT selection field | `ThreeOmegaRTSearchField` (search extra) | 3ω Specific · Auxiliary Input |
-| RSM view selector | `RSMViewSelector` (plugin section) | RSM Specific · View Selection |
-| RSM X/Y labels, X/Y ticks | inside `HeatmapPlotControlsPanel` (`showsAxisControls`) | Shared Axes (heatmap with spatial axes) |
-| RSM axis/tick font sizes | inside `HeatmapPlotControlsPanel` | Shared Typography |
-| RSM Z (colorbar) label | inside `HeatmapPlotControlsPanel` | RSM Specific · Z Label |
-| AFM channel, surface level, line flatten, zero reference, scale bar | `AFMPlotControls` | AFM Specific · Data Channel / Processing / Plot Decoration |
-| Tab pickers (3ω, IV, XY), search, Load, Analyze | action bar / search section | Workspace Navigation (unchanged) |
-
-**Legacy structures the migration removed or folded into shared primitives**
-
-- Three independent assemblers: `WorkbenchPlotControlsPanel` + `WorkbenchStandardPlotControls`
-  (Cartesian), `DualAxisPlotControlsPanel`, `HeatmapPlotControlsPanel`. Replaced by
-  the mode components behind `WorkbenchControlsSurface`.
-- Divergent responsive strategies: `WeightedRowLayout` (`SharedPlotTextControls`,
-  DualAxis labels), `ViewThatFits` (`AHESpecificPlotControls`,
-  `HeatmapZRangeControl`), fixed two-column `LazyVGrid`
-  (`WorkbenchPluginControlsGrid`, used by `AFMPlotControls`), fixed `HStack` rows.
-  Replaced by `WorkbenchControlFlow`/`Row`/`Group`.
-- Views reading concrete stores directly (`AHEOverridesControls`,
-  `IVSpecificPlotControls`, inline 3ω panels, per-workflow `…SpacingInlineControls`).
-  Moved behind adapters: the workflow view reads the store and passes values/closures.
-- Reused: the store-driven state adaptation for AHE/IV/RT/XY (now the
-  `CartesianXYControlsModel` builder in `WorkbenchStandardControlsAdapter`), the typed
-  `WorkbenchWorkflowKind` + `WorkflowWorkspaceRegistry` dispatch, and the shared
-  field primitives (`LabelOverrideField`, `PlotAxisBoundField`, `SharedPlot*`).
-- Tests that assert on source text (`V78*`, `V710*`, `V557*` structural tests)
-  must be rewritten to the symbol/real-layout checks in §9 where they contradict
-  this spec; comment-matching checks are removed.
+| Control | Owner |
+|---|---|
+| Show Title checkbox | Common |
+| Plot title override | Common |
+| Title font size | Shared Typography (all modes) |
+| Transparent background | Common |
+| Title Template | Common (all modes, one resolver) |
+| Gap (stacking) | Plot-Specific (`cartesianXY` only). The 3ω Temperature Dependence tab showed it, but the DualAxis renderer does not consume stack/gap (inert control), so it is intentionally not part of `dualAxis`; the 3ω store keeps the values for its Cartesian tabs |
+| Draw / Line / Scatter, Grid | Shared Curve Appearance (cartesianXY; dualAxis series styles) |
+| X/Y labels, ranges, ticks, reset | Shared Axes (cartesianXY) |
+| X/L-Y/R-Y labels, ranges, ticks | Shared Axes (dualAxis) |
+| Axis colour policy | Plot-Specific (dualAxis) |
+| Left/right series style | Shared Curve Appearance (dualAxis) |
+| Axis/Ticks/Legend/Point font sizes | Shared Typography |
+| Series appearance | Shared Curve Appearance (cartesianXY) |
+| Series order, visibility, rename | Plot-Specific (cartesianXY) |
+| Color scale, interpolation, colorbar, Z range | Plot-Specific (heatmap) |
+| AHE Hc / R_AHE overrides | AHE Specific · Metric Overrides |
+| IV current basis, channel, fit mode, zero-at-origin, angular toggle/fit mode/fold | IV Specific · Input / Channel / Fitting / Angular |
+| XY Center, Detrend, x=180 | XY Specific · Data Correction / Plot Annotation |
+| XY φ offset per file | XY Specific · Per-file Calibration |
+| 3ω geometry, fit ranges | 3ω Specific · Transport Geometry / Fit Range |
+| 3ω RAHE method | 3ω Specific · RAHE Method |
+| 3ω RT selection field | 3ω Specific · Auxiliary Input |
+| RSM view selector | RSM Specific · View Selection |
+| RSM X/Y labels, X/Y ticks | Shared Axes (heatmap with spatial axes) |
+| RSM axis/tick font sizes | Shared Typography |
+| RSM Z (colorbar) label | RSM Specific · Z Label |
+| AFM channel, surface level, line flatten, zero reference, scale bar | AFM Specific · Data Channel / Processing / Plot Decoration |
+| Tab pickers (3ω, IV, XY), search, Load, Analyze | Workspace Navigation |

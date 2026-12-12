@@ -6,7 +6,7 @@ import Testing
 /// v5.5.6 — AHE label/data-key boundary regression.
 ///
 /// Locks down the AHE key/label boundaries identified in
-/// docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md: persisted metric keys ("Hc"/"R_AHE"),
+/// AHE_LABEL_KEY_AUDIT (docs/HISTORY.md): persisted metric keys ("Hc"/"R_AHE"),
 /// AHEAxisDetector's raw-column lookups, and the legacy generic display constants. The actual
 /// visible-axis-label migration (BuildAHEPlotPayloadUseCase -> magnetic-field magnitude policy)
 /// is covered separately in V558AHEMagneticFieldDisplayMigrationTests.
@@ -91,7 +91,7 @@ struct V556AHELabelKeyBoundaryRegressionTests {
 
         // These are persisted per-sample metric-identity keys (WorkbenchMetricIdentity), not
         // display labels. Migrating them to WorkbenchPlotDisplayVocabulary output would change
-        // identity for every already-saved library metric entry. See AHE_LABEL_KEY_AUDIT.md §4.
+        // identity for every already-saved library metric entry. See AHE_LABEL_KEY_AUDIT (docs/HISTORY.md) §4.
         for entry in entries where entry.metric == "Hc" {
             #expect(entry.canonicalUnit == "T")
         }

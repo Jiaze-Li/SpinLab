@@ -4,7 +4,7 @@ import Testing
 
 /// Behavioral regression guards for `WorkspaceLayoutState` — the app-wide
 /// three-pane (Navigation | Primary | Detail) divider-width state contract.
-/// See `docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md`.
+/// See WORKBENCH_LAYOUT_OWNERSHIP_AUDIT (docs/HISTORY.md).
 @Suite("WorkspaceLayoutState divider contract")
 struct WorkspaceLayoutStateContractTests {
 
