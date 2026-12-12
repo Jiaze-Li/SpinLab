@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T16:20:46.067Z",
+  "updatedAt": "2026-12-12T16:45:36.243Z",
   "task": {
     "id": "fix/v2-hit-sample-key",
     "branch": "fix/v2-hit-sample-key",
     "title": "fix/v2-hit-sample-key",
     "task": "Development branch: fix/v2-hit-sample-key",
     "started": "2026-12-12T16:18:16Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Move AnalysisDatasetSummary to its own file so LibraryAssetService does not grow",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 465,
-      "state": "open",
+      "state": "closed",
       "title": "Give V2 Workbench hits the owner Sample's key, so numeric display and legends match V1",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/465",
-      "merged": false,
-      "updatedAt": "2026-12-12T16:20:33Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T16:45:18Z",
+      "closedAt": "2026-12-12T16:45:18Z",
+      "updatedAt": "2026-12-12T16:45:18Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T16:45:18Z",
+    "outcome": "Merged"
   }
 }
