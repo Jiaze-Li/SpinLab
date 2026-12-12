@@ -475,10 +475,10 @@ Adding a workflow (see `ADDING_WORKFLOW.md`):
 
 ## 9. Automated invariants (verified by tests + CI)
 
-Where they run: the pull request `Controls Contract` check does **not** run the real-layout
-suites `ControlsSurfaceLayoutTests` and `ControlsSurfaceWorkflowTests`. Invariants verified by
-them are checked before merge by the local full `swift test`, and in CI by the runs on `main`,
-the daily run and manual runs of the workflow. A failure there is found after merge.
+Where they run: every test named below runs in the local full run
+(`./scripts/run_full_tests.sh`) before merge, and not on GitHub. The GitHub `Controls Contract`
+check runs the AST guard (`scripts/check_controls_contract.sh`) and its self-test, not the Swift
+tests ("Where checks run" in `docs/architecture/TESTING_STRATEGY.md`).
 
 | ID | Invariant | Verified by |
 |---|---|---|

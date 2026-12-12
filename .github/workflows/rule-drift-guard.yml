@@ -9,25 +9,15 @@ on:
 jobs:
   guard:
     name: Run Rule Drift Guard
-    runs-on: macos-latest
+    # Only the Python Rules Book guards run here. The rule test suites that
+    # scripts/test_rule_drift_guard.sh selects are part of the local full run
+    # (`./scripts/run_full_tests.sh`), so they are not repeated on GitHub.
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Select Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
 
       - name: Run Rules Book Guards
         run: |
           python3 scripts/check_rules_book_guards.py
           python3 -m unittest scripts/tests/test_rules_book_guards.py
-
-      - name: Run Guard Script
-        run: ./scripts/test_rule_drift_guard.sh
-        env:
-          RULE_GUARD_EVENT: ${{ github.event_name }}
-          RULE_GUARD_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
