@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:36:55.496Z",
+  "updatedAt": "2026-12-12T10:37:01.175Z",
   "task": {
     "id": "docs/overview-and-cleanup",
     "branch": "docs/overview-and-cleanup",
@@ -46,7 +46,7 @@
       "title": "Docs: one overview page as the entry, plus cleanup",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/449",
       "merged": false,
-      "updatedAt": "2026-12-12T10:36:08Z"
+      "updatedAt": "2026-12-12T10:36:44Z"
     },
     "completed": null,
     "outcome": null
