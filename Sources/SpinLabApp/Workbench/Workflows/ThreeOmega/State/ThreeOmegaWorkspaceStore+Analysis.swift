@@ -125,9 +125,7 @@ extension ThreeOmegaWorkspaceStore {
                     self.appendWarning(source: "Legend", message: w)
                 }
 
-                let sweepCount = result.fieldSweeps.count
-                let rtNote     = result.rtResult != nil ? ", RT curve loaded" : ""
-                self.analysisMessage = "Analyzed \(sweepCount) field-sweep file(s)\(rtNote)."
+                self.analysisMessage = IngestThreeOmegaSelectionsUseCase.runMessage(result)
 
                 for w in result.warnings {
                     self.appendWarning(source: "Ingestion", message: w)
