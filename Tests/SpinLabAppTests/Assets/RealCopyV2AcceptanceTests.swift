@@ -50,7 +50,14 @@ struct RealCopyV2AcceptanceTests {
         let display = await clock {
             await SpinLabDataActor().lookupSampleNumericDisplays(libraryRootPath: root.path, sampleKeys: Set(afm.map(\.sampleKey)).sorted()).count
         }
-        line("AFM search + numeric display: \(afm.count) hits, \(display.value) Samples, \(secs(search.seconds + display.seconds)) (target 5 s)")
+        line("AFM search + numeric display: \(afm.count) hits, \(display.value) of \(Set(afm.map(\.sampleKey)).count) Samples have one, \(secs(search.seconds + display.seconds)) (target 5 s)")
+        // Every hit's Sample key must reach its Sample, as a V1 sidecar hit does (titles, legends, numeric display).
+        if let index = LibraryStore().loadIndex(from: root) {
+            let keys = Set(hits.map(\.sampleKey))
+            let found = index.samples(matchingDiskKeys: keys.sorted())
+            let withDisplay = await SpinLabDataActor().lookupSampleNumericDisplays(libraryRootPath: root.path, sampleKeys: keys.sorted()).count
+            line("hit Sample keys: \(found.count) of \(keys.count) find their Sample, \(withDisplay) have a numeric display")
+        }
 
         // RT: every standard file, analyzed exactly as the Workbench does.
         let rtHits = (byWorkflow[WorkflowKey.rt.rawValue.lowercased()] ?? []).sorted { $0.id < $1.id }
@@ -106,6 +113,7 @@ struct RealCopyV2AcceptanceTests {
         let threeHits = (byWorkflow["3w"] ?? []).sorted { $0.id < $1.id }
         let threeResolver = ThreeOmegaWorkspaceStore.libraryResolver(rootPath: root.path)
         var threeOK = 0, threeWarnings = 0, oneOmegaOnly = 0
+        var warningKinds: [String: Int] = [:]
         let three = await clock {
             for hit in threeHits {
                 var harmonic = 3
@@ -114,8 +122,11 @@ struct RealCopyV2AcceptanceTests {
                     let available = ThreeOmegaStandardReader.availableHarmonics(resolved)
                     if !available.contains(3), let first = available.first { harmonic = first; oneOmegaOnly += 1 }
                 }
+                // A 1ω-only file has no higher harmonic, so it never gives a 3ω sweep (by design).
+                if harmonic < 2 { continue }
                 let result = ThreeOmegaPlotComputation.ingest(hits: [hit], harmonic: harmonic, resolveStandard: threeResolver)
                 threeWarnings += result.warnings.count
+                for warning in result.warnings { warningKinds[Self.warningKind(warning), default: 0] += 1 }
                 if result.fieldSweeps.isEmpty {
                     detail.append("3w no sweep: \(hit.sampleKey) | \(hit.measurementFilePath) | h\(harmonic) | " + result.warnings.joined(separator: "; "))
                 } else {
@@ -123,7 +134,8 @@ struct RealCopyV2AcceptanceTests {
                 }
             }
         }
-        line("3ω ingest each: \(threeOK)/\(threeHits.count) files gave a field sweep (\(oneOmegaOnly) read at 1ω, \(threeWarnings) warnings), \(secs(three.seconds))")
+        line("3ω ingest each: \(threeOK)/\(threeHits.count - oneOmegaOnly) files with a 3ω channel gave a field sweep (\(oneOmegaOnly) 1ω-only files skipped by design, \(threeWarnings) warnings), \(secs(three.seconds))")
+        for (kind, n) in warningKinds.sorted(by: { $0.value > $1.value }).prefix(8) { line("  3ω warning x\(n): \(kind)") }
         let devices = Dictionary(grouping: threeHits) { "\($0.sampleKey)|\($0.conditions[BuiltInConditionID.device] ?? "")" }
         if let group = devices.values.max(by: { $0.count < $1.count }) {
             let run = await clock { ThreeOmegaPlotComputation.ingest(hits: group, resolveStandard: threeResolver) }
@@ -135,6 +147,15 @@ struct RealCopyV2AcceptanceTests {
         }
         line("details: \(detail.count - 1) line(s) in the local detail file")
         #expect(!hits.isEmpty, "the search found nothing on the copy")
+    }
+
+    /// A warning with every name, number and bracketed or quoted part taken out, so only its kind is printed.
+    static func warningKind(_ warning: String) -> String {
+        var text = warning
+        for pattern in [#"\[[^\]]*\]"#, #"\([^)]*\)"#, #""[^"]*""#, #"'[^']*'"#, #"\S*[/\\]\S*"#, #"\S+\.[A-Za-z]{2,4}\b"#, #"[-+]?\d+(\.\d+)?"#] {
+            text = text.replacingOccurrences(of: pattern, with: "…", options: .regularExpression)
+        }
+        return String(text.prefix(90))
     }
 
     /// The Workbench's AHE selection rule for standard inputs: only the channels confirmed for the owning Sample.

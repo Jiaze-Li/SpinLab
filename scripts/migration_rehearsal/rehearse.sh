@@ -140,10 +140,12 @@ python3 -I "$HERE/reconcile.py" --v1 "$CFG/v1" --v2 "$CFG/v2" --report "$REPORT"
   --detail-out "$OUT/reconcile_detail.txt" 2>&1 | tee -a "$S"
 RC=$?
 ditto "$CFG/v2" "$RUN/bench/v2" || fail "copy of the V2 result"
-print -r -- "rehearsal write" > "$CFG/v2/_rehearsal_write.txt"
+# A write where the app writes (records/), so the rollback must list exactly this one.
+print -r -- "rehearsal write" > "$CFG/v2/records/_rehearsal_write.txt"
 RB1=$("$BIN" $ISO --rollback-migration --source "$CFG/v1" --target "$CFG/v2" --report-dir "$CFG/report" 2>&1)
 RB2=$("$BIN" $ISO --rollback-migration --source "$CFG/v1" --target "$CFG/v2" --report-dir "$CFG/report" 2>&1)
 SRC_BACK=$(tree_hash "$CFG/v1"); ORIG=$(tree_hash "$REAL_LIB")
+RBN=$(print -r -- "$RB1" | grep -oE 'Rolled back\. [0-9]+ write' | grep -oE '[0-9]+')
 say "Rollback: $(print -r -- "$RB1" | grep -oE 'Rolled back\. [0-9]+ write\(s\)' ) / rerun: $(print -r -- "$RB2" | grep -oE 'Already rolled back' ) / source copy $( [[ "$SRC_BACK" == "$ORIG" ]] && echo 'identical to the original again' || echo 'DIFFERS from the original')"
 
 # 7. Daily-use run on the benchmark copy.
@@ -154,4 +156,4 @@ DS=$?
 grep '^\[RealCopyV2\]' "$OUT/daily.txt" | sed 's/^\[RealCopyV2\] /  /' | tee -a "$S"
 [[ $DS -eq 0 ]] || { grep -E 'error:|✘' "$OUT/daily.txt" | sed "s#$HOME#~#g" | cut -c1-200 | head -15 | tee -a "$S"; say "daily-use run: exit $DS"; }
 
-if [[ $RC -eq 0 && $DS -eq 0 && "$SRC_BACK" == "$ORIG" ]]; then say "RESULT: PASS"; finish 0; else say "RESULT: CHECK (see lines above)"; finish 1; fi
+if [[ $RC -eq 0 && $DS -eq 0 && "$SRC_BACK" == "$ORIG" && "$RBN" == "1" ]]; then say "RESULT: PASS"; finish 0; else say "RESULT: CHECK (see lines above)"; finish 1; fi
