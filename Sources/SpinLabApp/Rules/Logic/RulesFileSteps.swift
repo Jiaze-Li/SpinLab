@@ -27,14 +27,13 @@ enum RulesFileSteps {
         }
     }
 
-    /// A JSON file bundled with the app, decoded, or nil when it is missing from the bundle or unreadable.
-    /// Unreadable is logged: the caller goes on without it.
-    static func decodeBundled<T: Decodable>(_ type: T.Type, resource: String) -> T? {
-        guard let url = Bundle.spinLabConfig.url(forResource: resource, withExtension: "json") else { return nil }
+    /// A JSON file decoded, or nil when it cannot be read or decoded. That failure is logged:
+    /// the caller goes on without it.
+    static func decodeJSON<T: Decodable>(_ type: T.Type, at url: URL) -> T? {
         do {
             return try JSONDecoder().decode(type, from: Data(contentsOf: url))
         } catch {
-            AppLogger.shared.error(.import, "RulesBootstrapper: bundled \(resource).json unreadable",
+            AppLogger.shared.error(.import, "Rules: \(url.lastPathComponent) unreadable",
                                    metadata: ["reason": error.localizedDescription])
             return nil
         }
