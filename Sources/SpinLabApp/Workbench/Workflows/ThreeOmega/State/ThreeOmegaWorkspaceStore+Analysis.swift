@@ -78,8 +78,10 @@ extension ThreeOmegaWorkspaceStore {
         analysisTask = Task { [weak self] in
             guard let self else { return }
             let result = await Task.detached(priority: .userInitiated) { [selectedHits] in
-                let ingestUseCase = IngestThreeOmegaSelectionsUseCase()
-                return ingestUseCase.execute(hits: selectedHits, rtAnalysisResult: capturedRTResult, numericDisplayBySample: capturedNumericDisplay, harmonic: capturedHarmonic, resolveStandard: resolver)
+                ThreeOmegaPlotComputation.ingest(
+                    hits: selectedHits, rtAnalysisResult: capturedRTResult, numericDisplayBySample: capturedNumericDisplay,
+                    harmonic: capturedHarmonic, resolveStandard: resolver
+                )
             }.value
 
             guard !Task.isCancelled, !self.refuseSeveralDevices(result) else { return }
