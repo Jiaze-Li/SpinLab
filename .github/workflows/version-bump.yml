@@ -28,6 +28,10 @@ jobs:
           ref: main
           fetch-depth: 0
           ssh-key: ${{ secrets.VERSION_BUMP_KEY }}
+      - name: Test the version scripts before they change main
+        run: |
+          bash scripts/test_check_version_bump.sh
+          bash scripts/test_bump_version_after_merge.sh
       - name: Bump the version for the merged PR and tag main
         env:
           PUSHED_SHA: ${{ github.sha }}
