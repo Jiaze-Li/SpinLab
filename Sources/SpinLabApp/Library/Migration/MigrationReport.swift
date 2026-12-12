@@ -58,6 +58,14 @@ struct MigrationReport: Codable, Equatable {
             "3ω disposition list: \(dispositionList)"
         ]
         if !differences.isEmpty { lines += ["", "DIFFERENCES between source and copy:"] + differences.map { "  - \($0)" } }
+        let generalUnknown = sources.filter { $0.workflowUnknownReason != nil }
+        if !generalUnknown.isEmpty {
+            lines += ["", "General-folder Sources without a recorded workflow (kept as Source-only / workflow unknown):"]
+            for source in generalUnknown {
+                let datasetNote = source.datasetIDs.isEmpty ? "no Dataset" : "\(source.datasetIDs.count) Dataset(s) from file-type adapter"
+                lines.append("  - \(source.oldPath) (\(source.fileName)): kept as Source-only / workflow unknown (\(datasetNote)) — \(source.workflowUnknownReason ?? "")")
+            }
+        }
         if !notMigrated.isEmpty { lines += ["", "Not migrated (kept in the untouched source Library):"] + notMigrated.sorted { $0.key < $1.key }.map { "  \($0.key): \($0.value)" } }
         for finding in findings where finding.severity != .info {
             lines.append("[\(finding.severity.rawValue)] \(finding.id): \(finding.detail)")

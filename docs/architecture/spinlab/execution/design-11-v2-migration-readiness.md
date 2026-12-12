@@ -136,7 +136,7 @@
 | Source 原始文件，含文件名、mtime（A） | **保全**。每个 V1 副本按其归属样品入库为一个 Source（沿用旧库已有的每样品副本；不合并去重，K5）；Source 字节 sha256 在迁移时计算并写入报告 | 每个 V1 Source 恰有一个 V2 Source；sha256 与源字节一致；文件名与 mtime 作为上下文记录；**不声称证明过去从未被修改**（旧库无哈希基线，仅证明“迁移时刻起”一致） |
 | Source→Sample 归属与有效通道（A） | **保全**用户路由：以旧侧车记录的 sampleKey/通道为权威，**绝不用文件名推断覆盖**；约 9% 本来不可由文件名推出 | 归属映射表逐项对账；冲突只报告，不自选 |
 | 测量上下文：确认的 workflow、通道、条件、测量时间（A/B 混合） | **规则可再生的字段用当前规则书重算并与旧值比对**，差异报告、默认保留旧值；**人工覆盖/改派原样转写并标记“人工”**；“真实改派/覆盖”的判据：与当前规则对该文件的输出不同（Audit A：195 条 workflow override 中 4 条属此类；63 条条件覆盖约 94% 与当前规则输出相同，其余约 6% 为规则缺值时补的；与规则一致者仍按“人工”保留标记但不构成额外决定）；不因规则重跑覆盖人工决定；**重算用只读重解析（内存中，不写任何 sidecar），迁移流程不调用 Recompute**（Audit A：Recompute 用库内副本路径会丢失文件夹上下文，造成约 84 个 sampleID 误差） | 人工项逐项一致；再生字段差异清单为零或已决 |
-| `General` 中约 40 个 IBW（B，规则版本演进） | 在 AFM 适配器确认可有效标准化且不覆盖人工分类时，按当前规则归 AFM，**样品归属不变**；否则保留为 Source-only | 逐文件报告“重新分类/保留”原因 |
+| `General` 中约 40 个 IBW（及其他无 workflow 记录的 `General` 文件） | 不重新分类，保留为 Source-only / workflow unknown（**样品归属不变**；若按文件类型适配器已有 Dataset 则按现状保留） | 迁移报告逐文件列出（路径、workflow unknown、原因：no workflow recorded in V1; not reclassified by policy） |
 | 其他 workflow 的 Source（PPMS DAT、Zurich LVM、RSM 文本） | 经 WP2 适配器生成标准 Dataset；适配器缺失或标准化失败 → **Source-only**（保存 Source 与上下文，不伪装可分析） | 每个 Source 要么有 Dataset，要么有明确的 Source-only 原因 |
 | MR（真实库有约 147 个 DAT Source，无图/无 Pack）及其他无适配器的合法原始文件（A） | **Source-only**（保全完整原始文件与既有归属，只保留 MR 数据分类；不迁 MR 专属 Workbench/占位/解析器/兼容逻辑，不建 MR 专用入库路径；任何情况不删原始文件）。MR 在 V1 切换前继续按现状使用，不提前拆 | 同上；MR 的 Source 数、归属、哈希前后一致 |
 | Batch、Sample 记录、样品 UID、软删状态、原生创建字段（A） | **转写**（JSON 层最小结构变换，P5；不经模型往返，未知字段保留） | UID 集合相等；除结构字段外字节一致；废纸篓集合相等 |
@@ -273,7 +273,7 @@ Audit 后根据证据和用户确认拆分公共架构、首个跨格式消费�
 | D-B2 无适配器数据 | Source-only，明确状态，不冒充 Dataset |
 | D-B3 非 AFM 自动出图 | 暂缓（与 5.1 一致） |
 | 测量上下文 | 先确立唯一权威，再建表格 Dataset；LVM 位置列依赖用户确认的 workflow，未知保留未知 |
-| Audit A：General 中约 40 个 IBW | 在确认有效 AFM 且不覆盖人工分类时，按当前规则归 AFM，样品归属不变；否则 Source-only |
+| Audit A：General 中约 40 个 IBW | 不重新分类，保留为 Source-only / workflow unknown，逐文件在迁移报告中列出（2026-12-12 范围收口，见 #436 / #439） |
 | Audit A：Plot/Pack | 默认仅随静态备份，不建兼容、不自动重算 |
 | 条件等规则可再生字段 | 以只读重解析与旧值比对，差异报告；人工决定不被规则覆盖 |
 

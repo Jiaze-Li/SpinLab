@@ -151,7 +151,9 @@ final class V2LibraryBuilder {
             mappings.append(MigratedSourceMapping(
                 oldPath: oldPath, sampleUID: uid, sourceID: outcome.sourceID, sha256: source.sha256, size: source.size,
                 fileName: source.url.lastPathComponent, datasetIDs: outcome.datasetIDs, sourceOnlyReason: nil,
-                disposition: disposition?.rawValue
+                disposition: disposition?.rawValue,
+                workflowUnknownReason: Self.isGeneralFolderWithoutWorkflow(relativePath: source.relativePath, workflowID: context.workflowID)
+                    ? Self.generalUnknownWorkflowReason : nil
             ))
             try fault(.afterSource(counter))
             counter += 1
@@ -223,6 +225,14 @@ final class V2LibraryBuilder {
             if !rest.isEmpty, rest.allSatisfy(\.isNumber) { return "device\(rest)" }
         }
         return nil
+    }
+
+    static let generalUnknownWorkflowReason = "no workflow recorded in V1; not reclassified by policy"
+
+    static func isGeneralFolderWithoutWorkflow(relativePath: String, workflowID: String?) -> Bool {
+        guard workflowID == nil else { return false }
+        let parts = relativePath.split(separator: "/")
+        return parts.count >= 2 && parts[0].lowercased() == "measurements" && parts[1].lowercased() == "general"
     }
 
     private static func channels(of source: V1SourceFile) -> [EffectiveChannel]? {

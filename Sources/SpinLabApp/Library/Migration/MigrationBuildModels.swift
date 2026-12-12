@@ -22,6 +22,8 @@ struct MigratedSourceMapping: Codable, Equatable {
     /// Why no Dataset exists (`code: detail`); nil when the file was standardized.
     var sourceOnlyReason: String?
     var disposition: String?
+    /// Set for General-folder Sources with no recorded V1 workflow (kept Source-only / workflow unknown).
+    var workflowUnknownReason: String? = nil
 }
 
 struct MigrationBuildResult: Codable, Equatable {
