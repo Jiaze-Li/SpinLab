@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T09:39:55.882Z",
+  "task": {
+    "id": "fix/423-424-silent-reads",
+    "branch": "fix/423-424-silent-reads",
+    "title": "fix/423-424-silent-reads",
+    "task": "Development branch: fix/423-424-silent-reads",
+    "started": "2026-12-12T09:39:35Z",
+    "status": "In progress",
+    "current": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "423b92dfbbc5127b7e73139e6490669aff278cbe",
+        "branch": "fix/423-424-silent-reads",
+        "timestamp": "2026-12-12T09:39:35Z",
+        "message": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
