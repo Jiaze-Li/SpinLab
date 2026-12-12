@@ -15,6 +15,7 @@ struct MigrationRunnerTests {
         env.confirmHandover = confirm
         env.configureRules = rules
         env.leaseDirectory = f.base.appending(path: "cli-leases")
+        env.externalItems = { _ in [] }
         if let store { env.settingsStore = store }
         return env
     }
@@ -158,5 +159,39 @@ struct MigrationRunnerTests {
         let output = try LibraryMigrationRunner.execute(mode: "--migrate-v1-library", arguments: migrateArguments(f), environment: env)
         #expect(output.contains("No tombstone written"))
         #expect(FileManager.default.fileExists(atPath: f.target.appending(path: "_spinlab").path))
+    }
+
+    @Test("the command-line run lists the outside places (P12) in its report: present ones as info, missing ones as warnings")
+    func reportsExternalPlaces() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        var env = environment(f)
+        let present = f.base.appending(path: "registry.xlsx")
+        try Data("x".utf8).write(to: present)
+        env.externalItems = { _ in [.init(name: "Registry (internal copy)", path: present.path), .init(name: "Rules Book", path: "")] }
+        _ = try LibraryMigrationRunner.execute(mode: "--migrate-v1-library", arguments: migrateArguments(f), environment: env)
+        let reports = try FileManager.default.contentsOfDirectory(at: f.report, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" && $0.lastPathComponent.hasPrefix("migration_report-") }
+        let report = try JSONDecoder().decode(MigrationReport.self, from: Data(contentsOf: try #require(reports.first)))
+        let p12 = report.findings.filter { $0.check == "P12" }
+        #expect(p12.first { $0.subject == "Registry (internal copy)" }?.severity == .info)
+        #expect(p12.first { $0.subject == "Rules Book" }?.severity == .warning)
+    }
+
+    @MainActor
+    @Test("the outside places come from the settings the app uses, and unconfigured ones are still listed")
+    func externalPlacesFromSettings() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let store = LibrarySettingsStore(settingsURL: f.base.appending(path: "settings/library_settings.json"), isolation: nil)
+        var settings = LibrarySettings.default
+        settings.registryInternalPath = f.base.appending(path: "registry.xlsx").path
+        settings.backupPath = f.base.appending(path: "backups").path
+        store.save(settings)
+        let items = LibraryMigrationRunner.externalItemsLikeTheApp(settingsStore: store)
+        let byName = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.path) })
+        #expect(byName["Registry (internal copy)"] == settings.registryInternalPath)
+        #expect(byName["Backup folder"] == settings.backupPath)
+        #expect(byName["Pending import queue"] == f.base.appending(path: "settings/pending_imports.json").path)
+        #expect(byName["Library settings"] == store.settingsURL.path)
+        #expect(byName.keys.contains("Rules Book"))
     }
 }

@@ -45,6 +45,8 @@ enum LibraryMigrationRunner {
         var leaseDirectory: URL?
         /// Set in an isolated test launch: every folder the tool is given must be inside the isolated folders.
         var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
+        /// P12: the places outside the Library that must stay valid after the switch (only looked at, never written).
+        var externalItems: (LibrarySettingsStore) -> [MigrationPreflight.ExternalItem] = LibraryMigrationRunner.externalItemsLikeTheApp
 
         func lease(_ name: String) -> LibraryWriteLease {
             LibraryWriteLease(lockDirectory: leaseDirectory?.appending(path: name, directoryHint: .isDirectory))
@@ -63,6 +65,21 @@ enum LibraryMigrationRunner {
             _ = RuleLoader.shared.reloadCached()
             return "Rules Book in use: \(paths.configDirectoryURL.path)"
         }
+    }
+
+    /// The outside places of design-11 §3.1 P12, read from the settings the app uses: Registry, Obsidian,
+    /// Web Library, backup folder, Rules Book, the pending import queue and the settings file itself.
+    /// A place that is not configured is still listed (empty path), so the preflight reports it as missing.
+    static func externalItemsLikeTheApp(settingsStore: LibrarySettingsStore) -> [MigrationPreflight.ExternalItem] {
+        let settings = settingsStore.load()
+        var items = V2BackupExternalItem.items(from: settings).map { MigrationPreflight.ExternalItem(name: $0.name, path: $0.path) }
+        items.append(.init(name: "Backup folder", path: settings.backupPath ?? ""))
+        let rulesBook = MainActor.assumeIsolated { RulesBookSettings().rulesBookURL?.path }
+        items.append(.init(name: "Rules Book", path: rulesBook ?? ""))
+        let dataDirectory = settingsStore.settingsURL.deletingLastPathComponent()
+        items.append(.init(name: "Pending import queue", path: dataDirectory.appending(path: "pending_imports.json").path))
+        items.append(.init(name: "Library settings", path: settingsStore.settingsURL.path))
+        return items
     }
 
     static func execute(mode: String, arguments: [String], environment: Environment = Environment()) throws -> String {
@@ -99,7 +116,7 @@ enum LibraryMigrationRunner {
             let session = MigrationSession(
                 options: .init(
                     sourceRoot: try url("--source"), targetRoot: try url("--target"), reportDirectory: try url("--report-dir"),
-                    acceptedFindingIDs: accepted, dispositionPolicy: policy
+                    acceptedFindingIDs: accepted, dispositionPolicy: policy, externalItems: environment.externalItems(environment.settingsStore)
                 ),
                 frozenLease: environment.lease("source"), targetLease: environment.leaseDirectory == nil ? .shared : environment.lease("copy")
             )
