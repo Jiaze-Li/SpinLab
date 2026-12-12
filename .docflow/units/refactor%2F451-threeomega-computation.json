@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T13:07:12.454Z",
+  "updatedAt": "2026-12-12T14:28:08.441Z",
   "task": {
     "id": "refactor/451-threeomega-computation",
     "branch": "refactor/451-threeomega-computation",
@@ -8,7 +8,7 @@
     "task": "Development branch: refactor/451-threeomega-computation",
     "started": "2026-12-12T10:33:09Z",
     "status": "In progress",
-    "current": "Merge main (#447, #448, #453) into #454; keep v7.0.5",
+    "current": "Merge main (#460, #461, #462); version v7.0.12",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-12T13:06:48Z",
         "text": "3ω scaling parity test: compare without the per-fit segment id"
+      },
+      {
+        "at": "2026-12-12T14:27:13Z",
+        "text": "Merge main (#447, #448, #453) into #454; keep v7.0.5"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "refactor/451-threeomega-computation",
         "timestamp": "2026-12-12T13:06:48Z",
         "message": "Merge main (#447, #448, #453) into #454; keep v7.0.5"
+      },
+      {
+        "sha": "898ab7420f202d99f1425f519bf3a58f188b5cc0",
+        "branch": "refactor/451-threeomega-computation",
+        "timestamp": "2026-12-12T14:27:13Z",
+        "message": "Merge main (#460, #461, #462); version v7.0.12"
       }
     ],
     "pr": {
