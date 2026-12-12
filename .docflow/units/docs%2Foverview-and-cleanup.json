@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:20:10.858Z",
+  "updatedAt": "2026-12-12T10:20:32.462Z",
   "task": {
     "id": "docs/overview-and-cleanup",
     "branch": "docs/overview-and-cleanup",
@@ -19,7 +19,14 @@
         "message": "Docs: one overview entry, merge Web Library notes, link orphaned Workbench docs"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 449,
+      "state": "open",
+      "title": "Docs: one overview page as the entry, plus cleanup",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/449",
+      "merged": false,
+      "updatedAt": "2026-12-12T10:20:14Z"
+    },
     "completed": null,
     "outcome": null
   }
