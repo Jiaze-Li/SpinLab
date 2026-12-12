@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:14:37.847Z",
+  "updatedAt": "2026-12-12T11:26:42.470Z",
   "task": {
     "id": "refactor/455-iv-computation",
     "branch": "refactor/455-iv-computation",
@@ -8,15 +8,26 @@
     "task": "Development branch: refactor/455-iv-computation",
     "started": "2026-12-12T11:14:25Z",
     "status": "In progress",
-    "current": "IV: one standalone computation that the Workbench calls (#455)",
+    "current": "IV computation test: call the mutating renderer outside #require",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T11:26:28Z",
+        "text": "IV: one standalone computation that the Workbench calls (#455)"
+      }
+    ],
     "commits": [
       {
         "sha": "8e45e80586751d49b54a1fc8e55bb2a77f0a39fd",
         "branch": "refactor/455-iv-computation",
         "timestamp": "2026-12-12T11:14:25Z",
         "message": "IV: one standalone computation that the Workbench calls (#455)"
+      },
+      {
+        "sha": "5c07e65f879b1658f57ca767707f9e65b1ec776f",
+        "branch": "refactor/455-iv-computation",
+        "timestamp": "2026-12-12T11:26:28Z",
+        "message": "IV computation test: call the mutating renderer outside #require"
       }
     ],
     "pr": null,
