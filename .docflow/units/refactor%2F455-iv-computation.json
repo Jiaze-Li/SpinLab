@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:28:12.057Z",
+  "updatedAt": "2026-12-12T14:56:42.158Z",
   "task": {
     "id": "refactor/455-iv-computation",
     "branch": "refactor/455-iv-computation",
@@ -8,7 +8,7 @@
     "task": "Development branch: refactor/455-iv-computation",
     "started": "2026-12-12T11:14:25Z",
     "status": "In progress",
-    "current": "Merge main (#460, #461, #462); version v7.0.14",
+    "current": "Merge main (#454, #457); keep version v7.0.14",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-12T14:27:27Z",
         "text": "Merge main (#447, #448, #453); keep the version"
+      },
+      {
+        "at": "2026-12-12T14:56:32Z",
+        "text": "Merge main (#460, #461, #462); version v7.0.14"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "refactor/455-iv-computation",
         "timestamp": "2026-12-12T14:27:27Z",
         "message": "Merge main (#460, #461, #462); version v7.0.14"
+      },
+      {
+        "sha": "be749ca421d1ab27f7c3cf203788154553ceb2a0",
+        "branch": "refactor/455-iv-computation",
+        "timestamp": "2026-12-12T14:56:32Z",
+        "message": "Merge main (#454, #457); keep version v7.0.14"
       }
     ],
     "pr": {
