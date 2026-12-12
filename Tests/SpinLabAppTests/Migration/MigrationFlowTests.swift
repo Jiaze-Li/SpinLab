@@ -110,4 +110,57 @@ struct MigrationFlowTests {
         #expect(throws: MigrationError.self) { try intoCopy.build() }
         #expect(try M.snapshot(f.target) == copy)
     }
+
+    @Test("General-folder Sources without a workflow are listed per file in the report; Sources with a workflow are unaffected")
+    func generalSourcesWithoutWorkflowReported() throws {
+        let f = try M.makeFixture { fixture in
+            let a = fixture.source.appending(path: "batches/PN/PN501/samples/PN501-A")
+            let generalDir = a.appending(path: "measurements/General", directoryHint: .isDirectory)
+            let unknownIBW = generalDir.appending(path: "unknown_scan.ibw")
+            try AssetTestSupport.fixtureIBW(seed: 2).write(to: try unknownIBW.creatingParent())
+            try M.writeSidecar(M.sidecar(workflow: "", original: "/lab/unknown_scan.ibw", sampleKey: "PN501-A"), for: unknownIBW)
+
+            let unknownDAT = generalDir.appending(path: "unknown_table.dat")
+            try Data("a b\n1 2\n".utf8).write(to: unknownDAT)
+            try M.writeSidecar(M.sidecar(workflow: "", original: "/lab/unknown_table.dat", sampleKey: "PN501-A"), for: unknownDAT)
+
+            let knownGeneral = generalDir.appending(path: "known_general.dat")
+            try Data("a b\n3 4\n".utf8).write(to: knownGeneral)
+            try M.writeSidecar(M.sidecar(workflow: "ahe", original: "/lab/known_general.dat", sampleKey: "PN501-A"), for: knownGeneral)
+        }
+        defer { f.cleanup() }
+        let session = f.session()
+        defer { session.abandon() }
+        try session.freeze()
+        let outcome = try session.preflight()
+        #expect(outcome.unresolved.isEmpty)
+        let result = try session.build()
+
+        let byName = Dictionary(uniqueKeysWithValues: result.sources.map { ($0.fileName, $0) })
+        let ibw = try #require(byName["unknown_scan.ibw"])
+        #expect(ibw.workflowUnknownReason == V2LibraryBuilder.generalUnknownWorkflowReason)
+        #expect(!ibw.datasetIDs.isEmpty)
+        let dat = try #require(byName["unknown_table.dat"])
+        #expect(dat.workflowUnknownReason == V2LibraryBuilder.generalUnknownWorkflowReason)
+        #expect(dat.datasetIDs.isEmpty)
+
+        #expect(byName["known_general.dat"]?.workflowUnknownReason == nil)
+        #expect(byName["scan.ibw"]?.workflowUnknownReason == nil)
+        #expect(byName["run.dat"]?.workflowUnknownReason == nil)
+
+        let report = try JSONDecoder().decode(
+            MigrationReport.self,
+            from: Data(contentsOf: MigrationReport.reportURL(directory: f.report, migrationID: session.migrationID))
+        )
+        #expect(report.sources.filter { $0.workflowUnknownReason != nil }.count == 2)
+        let summary = try String(
+            contentsOf: MigrationReport.summaryURL(directory: f.report, migrationID: session.migrationID),
+            encoding: .utf8
+        )
+        #expect(summary.contains("unknown_scan.ibw"))
+        #expect(summary.contains("unknown_table.dat"))
+        #expect(summary.contains("kept as Source-only / workflow unknown"))
+        #expect(summary.contains(V2LibraryBuilder.generalUnknownWorkflowReason))
+        #expect(!summary.contains("known_general.dat"))
+    }
 }
