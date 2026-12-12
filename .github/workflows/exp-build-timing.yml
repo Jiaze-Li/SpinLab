@@ -1,0 +1,91 @@
+name: EXP build timing (not for merge)
+on:
+  push:
+    branches: ['exp/dev-efficiency-*']
+jobs:
+  build:
+    name: build ${{ matrix.mode }} r${{ matrix.rep }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [batch, wmo]
+        rep: [1, 2]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: '26.6' }
+      - name: Resolve packages (not timed)
+        run: swift package resolve
+      - name: Apply mode
+        if: matrix.mode == 'wmo'
+        run: |
+          python3 - <<'PY'
+          p='Package.swift'; s=open(p).read()
+          s=s.replace('''            resources: [
+                .copy("TestData")
+            ]
+        )''','''            resources: [
+                .copy("TestData")
+            ],
+            swiftSettings: [.unsafeFlags(["-wmo"])]
+        )''')
+          open(p,'w').write(s)
+          PY
+          git diff --stat
+      - name: Timed builds
+        run: |
+          set -euo pipefail
+          APP=Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotComputation.swift
+          TST=Tests/SpinLabAppTests/AHEStackGapTests.swift
+          t() { local name=$1; shift; local s=$SECONDS; swift build --build-tests > "log_$name.txt" 2>&1 || { tail -50 "log_$name.txt"; exit 1; }; local d=$((SECONDS-s)); local n=$(grep -c 'Compiling SpinLabAppTests' "log_$name.txt" || true); local a=$(grep -c 'Compiling SpinLabApp ' "log_$name.txt" || true); echo "RESULT mode=${{ matrix.mode }} rep=${{ matrix.rep }} step=$name sec=$d appjobs=$a testjobs=$n" | tee -a results.txt; }
+          sysctl -n hw.ncpu machdep.cpu.brand_string
+          t clean
+          t noop
+          printf '\nprivate func __expPrivateProbe() -> Int { 2 }\n' >> $APP; t app_private_add
+          sed -i '' 's/__expPrivateProbe() -> Int { 2 }/__expPrivateProbe() -> Int { 3 }/' $APP; t app_body_only
+          printf '\nfunc __expInternalProbe() -> Int { 1 }\n' >> $APP; t app_internal_add
+          printf '\nprivate func __expTestProbe() -> Int { 1 }\n' >> $TST; t test_only
+          sed -i '' 's/"v7\.0\.[0-9]*"/"v7.0.999"/' Sources/SpinLabCore/AppVersion.swift; t version_bump
+          cat results.txt >> $GITHUB_STEP_SUMMARY
+  typecheck:
+    name: slow type-check hotspots
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: '26.6' }
+      - run: swift package resolve
+      - name: Build with type-check timing warnings
+        run: |
+          swift build --build-tests -Xswiftc -Xfrontend -Xswiftc -warn-long-function-bodies=150 -Xswiftc -Xfrontend -Xswiftc -warn-long-expression-type-checking=150 > tc.log 2>&1 || true
+          grep -E 'took [0-9]+ms to type-check' tc.log | sed -E 's/^.*(Sources|Tests)\//\1\//' | sort -u | awk '{for(i=1;i<=NF;i++) if($i=="took") print $(i+1), $0}' | sort -rn | head -80
+          echo "count: $(grep -cE 'took [0-9]+ms to type-check' tc.log)"
+          grep -E 'took [0-9]+ms to type-check' tc.log | sed -E 's/^.*(Sources|Tests)\//\1\//' | sort -u | awk '{for(i=1;i<=NF;i++) if($i=="took") {gsub("ms","",$(i+1)); s+=$(i+1)}} END {print "total ms over threshold:", s}'
+  fulltest:
+    name: full tests on runner
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: '26.6' }
+      - run: swift package resolve
+      - name: Build
+        run: s=$SECONDS; swift build --build-tests > b.log 2>&1; echo "build sec $((SECONDS-s))"
+      - name: Test
+        run: |
+          s=$SECONDS
+          swift test --skip-build --skip ControlsContractGuardTests > t.log 2>&1 || echo "tests exit $?"
+          echo "test sec $((SECONDS-s))"
+          grep -E 'Test run with|Executed [0-9]+ tests' t.log | tail -3
+          echo "--- slowest suites"
+          grep -E 'Suite ".*" (passed|failed) after [0-9.]+ seconds' t.log | sed -E 's/.*Suite "(.*)" (passed|failed) after ([0-9.]+) seconds.*/\3 \1/' | sort -rn | head -30
+          echo "--- slowest tests"
+          grep -E 'Test ".*" (passed|failed) after [0-9.]+ seconds' t.log | sed -E 's/.*Test "(.*)" (passed|failed) after ([0-9.]+) seconds.*/\3 \1/' | sort -rn | head -40
+          echo "--- XCTest slowest"
+          grep -E "Test Case '.*' (passed|failed) \([0-9.]+ seconds\)" t.log | sed -E "s/.*Test Case '(.*)' (passed|failed) \(([0-9.]+) seconds\).*/\3 \1/" | sort -rn | head -20
+          echo "--- failures"
+          grep -E '✘|error:' t.log | head -40
