@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T16:09:02.809Z",
+  "task": {
+    "id": "perf/parallel-test-processes",
+    "branch": "perf/parallel-test-processes",
+    "title": "perf/parallel-test-processes",
+    "task": "Development branch: perf/parallel-test-processes",
+    "started": "2026-12-12T16:08:51Z",
+    "status": "In progress",
+    "current": "Run the local full test suite in several test processes at once",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e05e5cd4760dd35a07e2dce48b98ff92d0cd39ec",
+        "branch": "perf/parallel-test-processes",
+        "timestamp": "2026-12-12T16:08:51Z",
+        "message": "Run the local full test suite in several test processes at once"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
