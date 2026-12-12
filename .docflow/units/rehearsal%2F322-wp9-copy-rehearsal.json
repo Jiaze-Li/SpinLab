@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T02:30:30.939Z",
+  "updatedAt": "2026-12-12T02:40:02.579Z",
   "task": {
     "id": "rehearsal/322-wp9-copy-rehearsal",
     "branch": "rehearsal/322-wp9-copy-rehearsal",
@@ -8,7 +8,7 @@
     "task": "Development branch: rehearsal/322-wp9-copy-rehearsal",
     "started": "2026-12-12T09:46:44+08:00",
     "status": "In progress",
-    "current": "Refuse an isolated root switch that would leave the isolated configuration unable to start",
+    "current": "Bump version to v6.31.2 for the migration tool fixes",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-12T10:24:09+08:00",
         "text": "List the places outside the Library (preflight P12) in command-line migration reports"
+      },
+      {
+        "at": "2026-12-12T10:34:12+08:00",
+        "text": "Refuse an isolated root switch that would leave the isolated configuration unable to start"
+      },
+      {
+        "at": "2026-12-12T10:34:18+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into rehearsal/322-wp9-copy-rehearsal"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "rehearsal/322-wp9-copy-rehearsal",
         "timestamp": "2026-12-12T10:24:09+08:00",
         "message": "Refuse an isolated root switch that would leave the isolated configuration unable to start"
+      },
+      {
+        "sha": "77b6405806c3c4295e950ce021e484da9c46fb45",
+        "branch": "rehearsal/322-wp9-copy-rehearsal",
+        "timestamp": "2026-12-12T10:34:12+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into rehearsal/322-wp9-copy-rehearsal"
+      },
+      {
+        "sha": "edfc9a8957db8438503c1908ee710f5085410d79",
+        "branch": "rehearsal/322-wp9-copy-rehearsal",
+        "timestamp": "2026-12-12T10:34:18+08:00",
+        "message": "Bump version to v6.31.2 for the migration tool fixes"
       }
     ],
     "pr": {
