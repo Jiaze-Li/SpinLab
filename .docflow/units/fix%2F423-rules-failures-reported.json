@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T15:09:16.530Z",
+  "updatedAt": "2026-12-12T15:09:25.224Z",
   "task": {
     "id": "fix/423-rules-failures-reported",
     "branch": "fix/423-rules-failures-reported",
@@ -19,7 +19,14 @@
         "message": "Rules: report the last 15 silent failures (closes #423)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 463,
+      "state": "open",
+      "title": "Rules: report the last 15 silent failures (#423)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/463",
+      "merged": false,
+      "updatedAt": "2026-12-12T15:09:16Z"
+    },
     "completed": null,
     "outcome": null
   }
