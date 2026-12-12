@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T15:09:16.530Z",
+  "task": {
+    "id": "fix/423-rules-failures-reported",
+    "branch": "fix/423-rules-failures-reported",
+    "title": "fix/423-rules-failures-reported",
+    "task": "Development branch: fix/423-rules-failures-reported",
+    "started": "2026-12-12T15:09:04Z",
+    "status": "In progress",
+    "current": "Rules: report the last 15 silent failures (closes #423)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3403e5347285b0b444f5c4224f6b0eaece0c6153",
+        "branch": "fix/423-rules-failures-reported",
+        "timestamp": "2026-12-12T15:09:04Z",
+        "message": "Rules: report the last 15 silent failures (closes #423)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
