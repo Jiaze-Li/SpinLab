@@ -161,13 +161,6 @@
   "Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift": {
     "cjk-ui-literal": 1
   },
-<<<<<<< HEAD
-  "Workbench/Workflows/RT/State/RTWorkspaceStore.swift": {
-=======
-  "Workbench/Workflows/IV/State/IVWorkspaceStore.swift": {
->>>>>>> origin/refactor/455-rt-computation
-    "cjk-ui-literal": 2
-  },
   "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift": {
     "cjk-ui-literal": 1
   },
