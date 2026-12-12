@@ -258,6 +258,22 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(none.fieldSweeps.isEmpty && none.warnings.contains { $0.hasPrefix("Skipped [") })
         let wrongHarmonic = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(ref, path: "")], harmonic: 5, resolveStandard: { _ in resolved })
         #expect(wrongHarmonic.fieldSweeps.isEmpty && wrongHarmonic.warnings.joined().contains("no 5ω signal"))
+        #expect(wrongHarmonic.warnings.first?.hasPrefix(IngestThreeOmegaSelectionsUseCase.nothingAnalysedPrefix) == true)
+
+        // Every file's Sample is in the Trash: the run says first that nothing was analysed, and why (#391).
+        let trashedSample = ResolvedMeasurement(
+            table: resolved.table, identity: resolved.identity, workflowID: resolved.workflowID, conditions: resolved.conditions,
+            effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: true, sourceAvailability: resolved.sourceAvailability
+        )
+        let trashed = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(ref, path: "")], harmonic: 3, resolveStandard: { _ in trashedSample })
+        #expect(trashed.fieldSweeps.isEmpty)
+        let summary = try #require(trashed.warnings.first)
+        #expect(summary.hasPrefix(IngestThreeOmegaSelectionsUseCase.nothingAnalysedPrefix) && summary.contains("in the Trash"))
+        #expect(trashed.warnings.contains { $0.hasPrefix("Skipped [") })
+        #expect(IngestThreeOmegaSelectionsUseCase.runMessage(trashed) == summary)
+        #expect(IngestThreeOmegaSelectionsUseCase.runMessage(v2).hasPrefix("Analyzed 1 field-sweep file(s)"))
+        // A run that analysed something carries no such summary.
+        #expect(!v2.warnings.contains { $0.hasPrefix(IngestThreeOmegaSelectionsUseCase.nothingAnalysedPrefix) })
     }
 
     @Test("A sweep that starts and ends inside the band is one loop; one and a half loops are refused")
