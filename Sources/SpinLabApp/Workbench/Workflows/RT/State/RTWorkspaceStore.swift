@@ -5,7 +5,8 @@ import SpinLabDomain
 
 /// Isolated state and actions for the RT workflow workspace.
 ///
-/// Owned by `WorkbenchFeatureStore`. Views bind directly to this store.
+/// Owned by `WorkbenchFeatureStore`. Views bind directly to this store. What is read and which
+/// numbers go on the plot come from `RTPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
 final class RTWorkspaceStore: WorkbenchSaveCoordinating {
@@ -200,12 +201,8 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Private render helpers
 
-    private func _rendererSnapshot() -> RTPlotRenderer {
-        var r = RTPlotRenderer()
-        r.workflowID = workflowID
-        r.titleTemplate = titleTemplate
-        r.titleTokens = _titleTokens
-        return r
+    private func _plotInput() -> RTPlotComputation.PlotInput {
+        RTPlotComputation.PlotInput(workflowID: workflowID, titleTemplate: titleTemplate, titleTokens: _titleTokens)
     }
 
     private func _rerenderActiveTab() {
@@ -213,8 +210,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         print("[PERF][count] render workspace=RT tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard !rtResults.isEmpty else { return }
         let tab = tabs.activeTab
-        let renderer = _rendererSnapshot()
-        guard let payloads = renderer.makePayloads(results: rtResults) else { return }
+        guard let payloads = RTPlotComputation.payloads(results: rtResults, plot: _plotInput()) else { return }
         let input = tabs.buildPipelineInput(payload: payloads.displayPayload, globalPlotDefaults: globalPlotDefaults, for: tab)
         let displayPayload = payloads.displayPayload
         let manifestPayload = payloads.manifestPayload
@@ -246,13 +242,13 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     func _rerenderAllTabs(policy: DisplayOverridePolicy = .preserveDisplayOverrides) {
         guard !rtResults.isEmpty else { return }
-        let renderer = _rendererSnapshot()
+        let plot = _plotInput()
 
         _renderRevision &+= 1
         let revision = _renderRevision
 
         for tab in RTWorkbenchTab.allCases {
-            guard let payloads = renderer.makePayloads(results: rtResults) else { continue }
+            guard let payloads = RTPlotComputation.payloads(results: rtResults, plot: plot) else { continue }
             let input = tabs.buildPipelineInput(payload: payloads.displayPayload, globalPlotDefaults: globalPlotDefaults, policy: policy, for: tab)
             let displayPayload = payloads.displayPayload
             let manifestPayload = payloads.manifestPayload
@@ -382,11 +378,9 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
         // Build title tokens from restored search results
         if let hit = config.cachedSearchResults.first {
-            var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            _titleTokens = tokens
+            _titleTokens = RTPlotComputation.titleTokens(
+                hit: hit, numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:], conditions: hit.conditions
+            )
         } else {
             _titleTokens = [:]
         }
@@ -485,14 +479,10 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
             // The resolver is called from this one detached task only.
             nonisolated(unsafe) let read = resolver
             let results: [RTAnalysisResult] = await Task.detached(priority: .userInitiated) { [selectedHits, capturedNumericDisplay, capturedWorkflowID] in
-                let useCase = AnalyzeRTWorkflowUseCase()
-                return selectedHits.flatMap { hit -> [RTAnalysisResult] in
-                    let numeric = capturedNumericDisplay[hit.sampleKey] ?? [:]
-                    guard hit.inputRef != nil else {
-                        return [useCase.execute(hit: hit, workflowID: capturedWorkflowID, numericDisplay: numeric)]
-                    }
-                    return useCase.executeStandard(hit: hit, workflowID: capturedWorkflowID, numericDisplay: numeric, resolve: read)
-                }
+                RTPlotComputation.analyze(
+                    hits: selectedHits, workflowID: capturedWorkflowID,
+                    numericDisplayBySample: capturedNumericDisplay, resolveStandard: read
+                )
             }.value
 
             guard !Task.isCancelled else { return }
@@ -504,7 +494,7 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
                 }
             }
 
-            let nonEmpty = results.filter { !$0.temperatureK.isEmpty && !$0.rxx.isEmpty }
+            let nonEmpty = RTPlotComputation.plottable(results)
             let emptyCount = results.count - nonEmpty.count
 
             self.rtResults = results
@@ -533,21 +523,17 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
 
             // A standard file's test temperature comes from what was just read, not from the search hit.
             if let hit = selectedHits.first {
-                let conditions = hit.inputRef == nil ? hit.conditions
-                    : results.first { $0.sidecarPath == hit.id }?.conditions ?? [:]
-                var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-                for (k, v) in capturedNumericDisplay[hit.sampleKey] ?? [:] { tokens[k] = v }
-                if let testTemp = conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-                self._titleTokens = tokens
+                self._titleTokens = RTPlotComputation.titleTokens(
+                    hit: hit, numericDisplay: capturedNumericDisplay[hit.sampleKey] ?? [:],
+                    conditions: RTPlotComputation.conditions(for: hit, in: results)
+                )
             }
 
             // Build and render
-            var renderer = RTPlotRenderer()
-            renderer.workflowID = capturedWorkflowID
-            renderer.titleTemplate = capturedTemplate
-            renderer.titleTokens = self._titleTokens
-
-            guard let payloads = renderer.makePayloads(results: results) else {
+            let plot = RTPlotComputation.PlotInput(
+                workflowID: capturedWorkflowID, titleTemplate: capturedTemplate, titleTokens: self._titleTokens
+            )
+            guard let payloads = RTPlotComputation.payloads(results: results, plot: plot) else {
                 self.isAnalyzing = false
                 return
             }
