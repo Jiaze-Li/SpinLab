@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T02:55:03.863Z",
+  "updatedAt": "2026-12-12T02:55:14.027Z",
   "task": {
     "id": "perf/438-workbench-real-size",
     "branch": "perf/438-workbench-real-size",
@@ -19,7 +19,14 @@
         "message": "Plan the Workbench speed-up for a real-size Library"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 442,
+      "state": "open",
+      "title": "Make Workbench RT analyze and AFM search fast on a real-size Library",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/442",
+      "merged": false,
+      "updatedAt": "2026-12-12T02:54:59Z"
+    },
     "completed": null,
     "outcome": null
   }
