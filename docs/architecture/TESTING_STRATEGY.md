@@ -21,6 +21,20 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
   - Use for cross-module flows, persistence-heavy scenarios, and tests with
     broader runtime orchestration.
 
+## Where checks run
+
+Each check runs in exactly one place: the whole `swift test` suite runs on a Mac with
+`./scripts/run_full_tests.sh`, and GitHub runs the script checks. On a pull request nothing runs in both.
+
+| Where | What runs |
+|---|---|
+| Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It prints the build time and the test time. |
+| GitHub, macOS (`Controls Contract`) | Controls Contract AST guard and its self-test, the unused-code guard (Periphery) and its self-test, and the check that table-format records are never rewritten. No Swift tests on pull requests; after a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
+| GitHub, Linux | Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. |
+
+To test several pull requests at once, merge their branches into one temporary branch and do one
+full run on it: one build and one test run instead of one per pull request.
+
 ## Failure Classification Before Editing
 
 Classify the failure before changing code:

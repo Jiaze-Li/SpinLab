@@ -22,15 +22,15 @@ struct V559RSMVocabularyLabelMigrationTests {
     func rsmDefaultIntensityLabelMatchesVocabulary() {
         let expected = WorkbenchPlotDisplayVocabulary.label(for: .diffractionIntensity, context: .plotAxis)
 
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "Detector") == expected)
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "detector") == expected)
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "") == expected)
+        #expect(RSMPlotComputation.publicationZLabel(for: "Detector") == expected)
+        #expect(RSMPlotComputation.publicationZLabel(for: "detector") == expected)
+        #expect(RSMPlotComputation.publicationZLabel(for: "") == expected)
     }
 
     @Test("Non-standard raw column names still pass through unchanged (not forced into vocabulary)")
     func rsmCustomColumnNamesStillPassThrough() {
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "Intensity") == "Intensity")
-        #expect(RSMWorkspaceStore.publicationZLabel(for: "κ (W/m·K)") == "κ (W/m·K)")
+        #expect(RSMPlotComputation.publicationZLabel(for: "Intensity") == "Intensity")
+        #expect(RSMPlotComputation.publicationZLabel(for: "κ (W/m·K)") == "κ (W/m·K)")
     }
 
 }
