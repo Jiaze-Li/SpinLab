@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T01:46:58.959Z",
+  "task": {
+    "id": "rehearsal/322-wp9-copy-rehearsal",
+    "branch": "rehearsal/322-wp9-copy-rehearsal",
+    "title": "rehearsal/322-wp9-copy-rehearsal",
+    "task": "Development branch: rehearsal/322-wp9-copy-rehearsal",
+    "started": "2026-12-12T09:46:44+08:00",
+    "status": "In progress",
+    "current": "Start WP9 rehearsal of the V2 migration on a copy of the real Library (#322)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f80886bb715b6a379cc6fc63373ed4bfa16ea48f",
+        "branch": "rehearsal/322-wp9-copy-rehearsal",
+        "timestamp": "2026-12-12T09:46:44+08:00",
+        "message": "Start WP9 rehearsal of the V2 migration on a copy of the real Library (#322)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
