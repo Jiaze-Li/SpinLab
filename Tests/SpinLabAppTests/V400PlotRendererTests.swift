@@ -15,6 +15,15 @@ final class V400WorkbenchPlotRendererTests: XCTestCase {
         XCTAssertEqual(renderer.formatTick(-1.0e-5, step: 1.0e-6), "-1e-5")
     }
 
+    func testFormatTick_noKSuffixOnLargeValues() {
+        let renderer = WorkbenchChartRenderer()
+
+        XCTAssertEqual(renderer.formatTick(2000, step: 1000), "2000")
+        XCTAssertEqual(renderer.formatTick(90000, step: 10000), "9e4")
+        XCTAssertEqual(renderer.formatTick(160_000_000, step: 20_000_000), "1.6e8")
+        XCTAssertFalse(renderer.formatTick(1000, step: 500).hasSuffix("k"))
+    }
+
     func testDenseSmallRangeXAxisReducesTickCount() {
         let renderer = WorkbenchChartRenderer()
         var style = WorkbenchChartStyle()

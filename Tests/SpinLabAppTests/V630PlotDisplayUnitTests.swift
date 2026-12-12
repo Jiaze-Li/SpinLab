@@ -139,10 +139,9 @@ struct V630PlotDisplayUnitTests {
         #expect(store.updateDisplayUnit("S^2/cm^2", for: .scalingLawX) == nil)
         #expect(store.displayUnitSettings.unit(for: .scalingLawX) == "S^2/cm^2")
 
-        // Wrong dimension: Tesla is magnetic flux density, not σxx²
+        // Wrong dimension: Tesla is magnetic flux density, not σxx²; message must name the active unit
         let dimError = store.updateDisplayUnit("T", for: .scalingLawX)
-        #expect(dimError != nil)
-        #expect(dimError?.contains("Dimension mismatch") == true)
+        #expect(dimError == #"Dimension mismatch: "T" cannot convert to S^2/cm^2."#)
         #expect(store.displayUnitSettings.unit(for: .scalingLawX) == "S^2/cm^2")
 
         // Unreadable unit text
@@ -189,5 +188,41 @@ struct V630PlotDisplayUnitTests {
         let data = try JSONEncoder().encode(packConfig)
         let decoded = try JSONDecoder().decode(ThreeOmegaPackConfig.self, from: data)
         #expect(decoded.displayUnits == persisted)
+    }
+
+    @Test("Scaling Law Fit Results display values follow active axis units without altering stored SI")
+    func scalingFitDisplayValuesFollowAxisUnits() {
+        let seg = ThreeOmegaScalingSegment(
+            id: UUID(),
+            tLo: 100,
+            tHi: 300,
+            alpha: 2e-31, // 2.0 in (mΩ·μm³/V²) / (kS²/cm²)
+            beta: 5e-21,  // 5.0 in mΩ·μm³/V²
+            rSquared: 0.999,
+            pointCount: 4,
+            participatingXValues: [1e10, 2e10, 3e10, 4e10]
+        )
+
+        var settings = ThreeOmegaDisplayUnitSettings()
+        let defaultDisplay = settings.scalingFitDisplayValues(for: seg)
+        #expect(abs(defaultDisplay.alphaValue - 2.0) < 1e-12)
+        #expect(defaultDisplay.alphaUnit == "(mΩ·μm³/V²) / (kS²/cm²)")
+        #expect(abs(defaultDisplay.betaValue - 5.0) < 1e-12)
+        #expect(defaultDisplay.betaUnit == "mΩ·μm³/V²")
+
+        // Change X to S²/cm² (1 kS²/cm² = 1e6 S²/cm², so slope divides by 1e6) and Y to Ω·μm³/V² (1 mΩ = 1e-3 Ω)
+        #expect(try! settings.update("S²/cm²", for: .scalingLawX).get())
+        #expect(try! settings.update("Ω·μm³/V²", for: .scalingLawY).get())
+        let updatedDisplay = settings.scalingFitDisplayValues(for: seg)
+        #expect(abs(updatedDisplay.alphaValue - 2e-9) < 1e-21)
+        #expect(updatedDisplay.alphaUnit == "(Ω·μm³/V²) / (S²/cm²)")
+        #expect(abs(updatedDisplay.betaValue - 5e-3) < 1e-15)
+        #expect(updatedDisplay.betaUnit == "Ω·μm³/V²")
+
+        // Stored/canonical values remain unchanged
+        #expect(seg.alpha == 2e-31)
+        #expect(seg.beta == 5e-21)
+        #expect(ThreeOmegaResultMetric.alpha.unit == "Ω·μm³·cm²·V⁻²·S⁻²")
+        #expect(ThreeOmegaResultMetric.beta.unit == "Ω·μm³·V⁻²")
     }
 }

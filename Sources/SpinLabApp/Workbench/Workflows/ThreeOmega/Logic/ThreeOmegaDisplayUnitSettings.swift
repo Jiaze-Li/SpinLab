@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// The user's chosen plot display units for the 3ω axes whose units come from the UnitBook.
 /// Only non-default choices are stored; a quantity not in `units` shows its default unit.
@@ -43,10 +44,35 @@ struct ThreeOmegaDisplayUnitSettings: Sendable, Equatable {
     /// refusal reason; a refused candidate leaves the previous unit in place.
     mutating func update(_ candidate: String, for quantity: WorkbenchPhysicalQuantity) -> Result<Bool, PlotAxisUnitValidationError> {
         guard let spec = WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity) else { return .success(false) }
-        return spec.validate(candidate).map { valid in
+        return spec.validate(candidate, expectedUnit: unit(for: quantity)).map { valid in
             guard valid != unit(for: quantity) else { return false }
             units[quantity] = valid == spec.defaultDisplayUnit ? nil : valid
             return true
         }
+    }
+
+    /// Converts a Scaling Law fit segment's α and β from their stored SI units into the active
+    /// plot display units (`scalingLawY / scalingLawX` for α, `scalingLawY` for β).
+    func scalingFitDisplayValues(
+        for segment: ThreeOmegaScalingSegment
+    ) -> (alphaValue: Double, alphaUnit: String, betaValue: Double, betaUnit: String) {
+        let xUnit = unit(for: .scalingLawX)
+        let yUnit = unit(for: .scalingLawY)
+        let xSpec = WorkbenchPlotDisplayVocabulary.unitSpec(for: .scalingLawX)!
+        let ySpec = WorkbenchPlotDisplayVocabulary.unitSpec(for: .scalingLawY)!
+        let alphaValue = UnitBook.convertSlope(
+            segment.alpha,
+            fromX: xSpec.storedUnit,
+            fromY: ySpec.storedUnit,
+            toX: xUnit,
+            toY: yUnit
+        ) ?? segment.alpha
+        let betaValue = ySpec.convertFromStored(segment.beta, to: yUnit)
+        return (
+            alphaValue: alphaValue,
+            alphaUnit: "(\(yUnit)) / (\(xUnit))",
+            betaValue: betaValue,
+            betaUnit: yUnit
+        )
     }
 }

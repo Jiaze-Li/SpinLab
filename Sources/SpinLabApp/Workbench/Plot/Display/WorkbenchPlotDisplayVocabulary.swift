@@ -59,7 +59,7 @@ struct PlotAxisUnitSpec: Hashable, Sendable {
     /// Accepts any unit with the stored unit's dimension: values are always converted from
     /// `storedUnit` into the accepted unit (`convertFromStored`), so label and values agree.
     /// An empty candidate is the deliberate "reset to default" gesture, not an unreadable unit.
-    func validate(_ candidate: String) -> Result<String, PlotAxisUnitValidationError> {
+    func validate(_ candidate: String, expectedUnit: String? = nil) -> Result<String, PlotAxisUnitValidationError> {
         let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return .success(defaultDisplayUnit)
@@ -70,7 +70,7 @@ struct PlotAxisUnitSpec: Hashable, Sendable {
         guard let stored = UnitBook.parse(storedUnit),
               parsed.dimension == stored.dimension,
               parsed.offset == stored.offset else {
-            return .failure(.dimensionMismatch(input: trimmed, expectedUnit: defaultDisplayUnit))
+            return .failure(.dimensionMismatch(input: trimmed, expectedUnit: expectedUnit ?? defaultDisplayUnit))
         }
         return .success(trimmed)
     }
