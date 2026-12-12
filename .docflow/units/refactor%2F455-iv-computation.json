@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:58:57.333Z",
+  "updatedAt": "2026-12-12T12:01:13.477Z",
   "task": {
     "id": "refactor/455-iv-computation",
     "branch": "refactor/455-iv-computation",
@@ -40,7 +40,14 @@
         "message": "Version v7.0.7"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 458,
+      "state": "open",
+      "title": "IV: one computation entry for the plots (#455)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/458",
+      "merged": false,
+      "updatedAt": "2026-12-12T12:00:34Z"
+    },
     "completed": null,
     "outcome": null
   }
