@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:09:25.039Z",
+  "updatedAt": "2026-12-12T11:14:44.881Z",
   "task": {
     "id": "refactor/455-rt-computation",
     "branch": "refactor/455-rt-computation",
@@ -8,15 +8,26 @@
     "task": "Development branch: refactor/455-rt-computation",
     "started": "2026-12-12T11:09:04Z",
     "status": "In progress",
-    "current": "RT: one standalone computation that the Workbench calls (#455)",
+    "current": "RT: tighten the UI rules baseline",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T11:14:34Z",
+        "text": "RT: one standalone computation that the Workbench calls (#455)"
+      }
+    ],
     "commits": [
       {
         "sha": "69695ba902d394126fc4fc35790bf8be96aac144",
         "branch": "refactor/455-rt-computation",
         "timestamp": "2026-12-12T11:09:04Z",
         "message": "RT: one standalone computation that the Workbench calls (#455)"
+      },
+      {
+        "sha": "ebb90f60ea476618a99f1e59e83bf099e0d506d5",
+        "branch": "refactor/455-rt-computation",
+        "timestamp": "2026-12-12T11:14:34Z",
+        "message": "RT: tighten the UI rules baseline"
       }
     ],
     "pr": null,
