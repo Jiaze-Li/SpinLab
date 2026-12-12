@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:13:27.255Z",
+  "updatedAt": "2026-12-12T14:22:37.669Z",
   "task": {
     "id": "ci/split-local-and-github",
     "branch": "ci/split-local-and-github",
@@ -8,12 +8,16 @@
     "task": "Development branch: ci/split-local-and-github",
     "started": "2026-12-12T14:06:29Z",
     "status": "In progress",
-    "current": "Say why the rule suites and the AST guard test run in one place only",
+    "current": "Merge main (#460, #461) into #462; keep v7.0.11",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T14:13:07Z",
         "text": "Split checks between the local full run and GitHub; time the local build and tests"
+      },
+      {
+        "at": "2026-12-12T14:22:21Z",
+        "text": "Say why the rule suites and the AST guard test run in one place only"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "ci/split-local-and-github",
         "timestamp": "2026-12-12T14:13:07Z",
         "message": "Say why the rule suites and the AST guard test run in one place only"
+      },
+      {
+        "sha": "a0600e441c1612e34064713ac776cbccfe4c39fd",
+        "branch": "ci/split-local-and-github",
+        "timestamp": "2026-12-12T14:22:21Z",
+        "message": "Merge main (#460, #461) into #462; keep v7.0.11"
       }
     ],
     "pr": {
