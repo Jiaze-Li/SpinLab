@@ -368,7 +368,7 @@ struct FilenameRuleSet: Decodable {
         do {
             return try NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
         } catch {
-            warnings.append("Failed to compile regex for \(label): \(pattern)")
+            warnings.append("Failed to compile regex for \(label): \(pattern) (\(error.localizedDescription))")
             return nil
         }
     }

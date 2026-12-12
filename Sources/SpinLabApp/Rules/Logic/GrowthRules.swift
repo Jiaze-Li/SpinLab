@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Growth Type configuration: which Tags a type uses, in what order, which are required, confirmed
 /// defaults, and option lists. Only *references* Tag IDs; it can never define or change a Tag.
@@ -168,7 +169,14 @@ struct GrowthRules: Sendable {
         guard let increment, !increment.aliases.isEmpty || !increment.types.isEmpty else { return "builtin" }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let data = (try? encoder.encode(increment)) ?? Data()
+        let data: Data
+        do {
+            data = try encoder.encode(increment)
+        } catch {
+            AppLogger.shared.error(.import, "GrowthRules: rules increment could not be encoded for its fingerprint",
+                                   metadata: ["reason": error.localizedDescription])
+            data = Data()
+        }
         return String(GrowthDigest.hex(String(decoding: data, as: UTF8.self)).prefix(12))
     }
 
@@ -214,12 +222,24 @@ struct GrowthRules: Sendable {
     /// (today every real user file) contributes nothing, so V1 behaviour is unchanged.
     static func load(rulesFileData: Data?) throws -> GrowthRules {
         guard let rulesFileData,
-              let object = try? JSONSerialization.jsonObject(with: rulesFileData) as? [String: Any],
+              let object = rulesFileObject(rulesFileData),
               let version = object["version"] as? Int, version >= minimumRulesFileVersion,
               let section = object["growthRules"] else {
             return try make(increment: nil)
         }
         let sectionData = try JSONSerialization.data(withJSONObject: section)
         return try make(increment: try JSONDecoder().decode(GrowthRulesIncrement.self, from: sectionData))
+    }
+
+    /// The Rules Book file as a JSON object, or nil when it is not one. Not JSON at all is logged:
+    /// the built-in Growth rules are used, and the log says why.
+    private static func rulesFileObject(_ data: Data) -> [String: Any]? {
+        do {
+            return try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        } catch {
+            AppLogger.shared.warning(.import, "GrowthRules: Rules Book file is not JSON; using the built-in Growth rules",
+                                     metadata: ["reason": error.localizedDescription])
+            return nil
+        }
     }
 }

@@ -89,10 +89,8 @@ extension RulesBootstrapper {
     // MARK: - Helpers
 
     private static func loadDraftFromBundle() -> LibraryRegistryFileDraft? {
-        guard let bundleURL = Bundle.spinLabConfig.url(forResource: "library_import_rules", withExtension: "json") else {
-            return nil
-        }
-        return try? JSONDecoder().decode(LibraryRegistryFileDraft.self, from: Data(contentsOf: bundleURL))
+        guard let url = Bundle.spinLabConfig.url(forResource: "library_import_rules", withExtension: "json") else { return nil }
+        return RulesFileSteps.decodeJSON(LibraryRegistryFileDraft.self, at: url)
     }
 
     private struct PartialLibraryRegistryFileDraft: Decodable {

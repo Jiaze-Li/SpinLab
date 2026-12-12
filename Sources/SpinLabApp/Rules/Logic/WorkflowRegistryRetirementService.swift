@@ -56,14 +56,25 @@ struct WorkflowRegistryRetirementService {
             return
         }
 
-        guard fileManager.fileExists(atPath: paths.workflowURL.path),
-              let workflowData = try? Data(contentsOf: paths.workflowURL),
-              var draft = try? decoder.decode(WorkflowFileDraft.self, from: workflowData) else {
+        guard fileManager.fileExists(atPath: paths.workflowURL.path) else {
             // No workflow.json — retire the outer registry without merging
             let backupURL = outerRegistryURL.deletingLastPathComponent()
                 .appendingPathComponent("workflow_registry.json.backup-\(ts)")
             try fileManager.moveItem(at: outerRegistryURL, to: backupURL)
             AppLogger.shared.info(.import, "WorkflowRegistry retired (no workflow.json to merge into)", metadata: [:])
+            return
+        }
+        var draft: WorkflowFileDraft
+        do {
+            draft = try decoder.decode(WorkflowFileDraft.self, from: Data(contentsOf: paths.workflowURL))
+        } catch {
+            // workflow.json unreadable — retire the outer registry without merging, as before, and say why
+            let backupURL = outerRegistryURL.deletingLastPathComponent()
+                .appendingPathComponent("workflow_registry.json.backup-\(ts)")
+            try fileManager.moveItem(at: outerRegistryURL, to: backupURL)
+            AppLogger.shared.error(.import, "WorkflowRegistry retired without merge: workflow.json unreadable", metadata: [
+                "reason": error.localizedDescription
+            ])
             return
         }
 

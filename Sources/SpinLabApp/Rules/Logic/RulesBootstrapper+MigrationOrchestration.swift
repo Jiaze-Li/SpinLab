@@ -91,7 +91,7 @@ extension RulesBootstrapper {
         if sampleVersion >= 5, workflowVersion >= 4 {
             var sourceHash: [String: String] = ["sample_identification.json": sha256Hex(sourceSampleData)]
             if let wfd = sourceWorkflowData { sourceHash["workflow.json"] = sha256Hex(wfd) }
-            try? fm.removeItem(at: failedURL)
+            RulesFileSteps.removeFailureMarker(failedURL, fileManager: fm)
             writeMigrationState(to: stateURL, sourceSHA: sourceHash, targetSHA: sourceHash, warnings: [])
             return
         }
@@ -179,7 +179,7 @@ extension RulesBootstrapper {
         if shouldWriteBackup {
             do {
                 try fm.createDirectory(at: backupDir, withIntermediateDirectories: true)
-                if hasLegacyMeasuringCondition, let measData = try? Data(contentsOf: legacyMeasuringConditionURL) {
+                if hasLegacyMeasuringCondition, let measData = RulesFileSteps.readLegacyForBackup(legacyMeasuringConditionURL) {
                     try measData.write(to: backupDir.appendingPathComponent("measuring_condition.json"), options: .atomic)
                 }
                 try sourceSampleData.write(to: backupDir.appendingPathComponent("sample_identification.json"), options: .atomic)
@@ -220,7 +220,7 @@ extension RulesBootstrapper {
             sourceSHA["workflow.json"] = sha256Hex(wfSrc)
             targetSHA["workflow.json"] = sha256Hex(wfTgt)
         }
-        try? fm.removeItem(at: failedURL)
+        RulesFileSteps.removeFailureMarker(failedURL, fileManager: fm)
         writeMigrationState(to: stateURL, sourceSHA: sourceSHA, targetSHA: targetSHA, warnings: warnings)
 
         do {

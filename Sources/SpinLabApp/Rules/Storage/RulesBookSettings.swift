@@ -84,8 +84,8 @@ final class RulesBookSettings {
 
     private func saveToDisk() {
         guard let url = rulesBookURL else { return }
-        guard let data = try? JSONEncoder().encode(Stored(rulesBookPath: url.path)) else { return }
         do {
+            let data = try JSONEncoder().encode(Stored(rulesBookPath: url.path))
             try FileManager.default.createDirectory(
                 at: internalPaths.appSupportDirectoryURL,
                 withIntermediateDirectories: true)

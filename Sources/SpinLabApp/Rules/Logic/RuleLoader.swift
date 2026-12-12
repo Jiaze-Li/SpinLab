@@ -317,8 +317,16 @@ struct RuleLoader {
     private func compositeHash(paths: RulesConfigPaths) -> String {
         var parts: [Data] = []
         for url in paths.allSchemaFileURLs {
-            guard FileManager.default.fileExists(atPath: url.path),
-                  let data = try? Data(contentsOf: url) else { continue }
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let data: Data
+            do {
+                data = try Data(contentsOf: url)
+            } catch {
+                logger.warning(.import, "RuleLoader: schema file unreadable; left out of the rules hash", metadata: [
+                    "file": url.lastPathComponent, "reason": error.localizedDescription
+                ])
+                continue
+            }
             parts.append(Data(url.lastPathComponent.utf8))
             parts.append(data)
         }
@@ -371,7 +379,7 @@ struct RuleLoader {
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(state)
-            try? FileManager.default.createDirectory(
+            try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
