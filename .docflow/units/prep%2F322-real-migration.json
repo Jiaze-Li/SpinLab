@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T08:54:06.292Z",
+  "updatedAt": "2026-12-12T09:01:43.860Z",
   "task": {
     "id": "prep/322-real-migration",
     "branch": "prep/322-real-migration",
@@ -8,7 +8,7 @@
     "task": "Development branch: prep/322-real-migration",
     "started": "2026-12-12T08:14:19Z",
     "status": "In progress",
-    "current": "3ω list: noise floor is mean |1st R| below 50 µV, with a 5x gap check",
+    "current": "Migration: stop at preflight when a 3ω list entry is not a file of the Library",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-12T08:53:53Z",
         "text": "3ω diagnose: say so when there are too few files"
+      },
+      {
+        "at": "2026-12-12T09:01:29Z",
+        "text": "3ω list: noise floor is mean |1st R| below 50 µV, with a 5x gap check"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "prep/322-real-migration",
         "timestamp": "2026-12-12T08:53:53Z",
         "message": "3ω list: noise floor is mean |1st R| below 50 µV, with a 5x gap check"
+      },
+      {
+        "sha": "c31222d734c0ac1c6e29d4fb30750fd4f204c8df",
+        "branch": "prep/322-real-migration",
+        "timestamp": "2026-12-12T09:01:29Z",
+        "message": "Migration: stop at preflight when a 3ω list entry is not a file of the Library"
       }
     ],
     "pr": {
