@@ -187,8 +187,5 @@
   },
   "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift": {
     "numeric-spacing": 6
-  },
-  "Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift": {
-    "cjk-ui-literal": 2
   }
 }
