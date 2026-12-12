@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:28:42.210Z",
+  "updatedAt": "2026-12-12T10:28:58.729Z",
   "task": {
     "id": "fix/450-ppms-full-csv",
     "branch": "fix/450-ppms-full-csv",
@@ -19,7 +19,14 @@
         "message": "Inbox: import a PPMS run's full CSV, not its slim copy (#450)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 453,
+      "state": "open",
+      "title": "Inbox: import a PPMS run's full CSV, not its slim copy (#450)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/453",
+      "merged": false,
+      "updatedAt": "2026-12-12T10:28:41Z"
+    },
     "completed": null,
     "outcome": null
   }
