@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:04:38.868Z",
+  "updatedAt": "2026-12-12T09:15:30.654Z",
   "task": {
     "id": "prep/322-real-migration",
     "branch": "prep/322-real-migration",
     "title": "prep/322-real-migration",
     "task": "Development branch: prep/322-real-migration",
     "started": "2026-12-12T08:14:19Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "3ω list script: require the audit's 820 readable Field files",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 443,
-      "state": "open",
+      "state": "closed",
       "title": "Prepare the real V2 migration: batch files in the report, 3ω list script, v7.0.0",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/443",
-      "merged": false,
-      "updatedAt": "2026-12-12T09:04:26Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T09:15:20Z",
+      "closedAt": "2026-12-12T09:15:20Z",
+      "updatedAt": "2026-12-12T09:15:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T09:15:20Z",
+    "outcome": "Merged"
   }
 }
