@@ -31,6 +31,8 @@ struct AnalysisDatasetSummary: Equatable, Sendable {
     let sampleDisplayName: String
     let batchID: String
     let substrate: String
+    /// The owner Sample's key (`sample.id`), as a V1 sidecar hit carries it; never identity.
+    var sampleKey: String = ""
 }
 
 extension LibraryAssetService {
@@ -106,7 +108,8 @@ extension LibraryAssetService {
             result.append(AnalysisDatasetSummary(
                 datasetID: datasetID, revision: Int(row.int("revision") ?? 1), sourceID: sourceID, sampleUID: uid,
                 originalFileName: row.string("file_name") ?? "", channelIDs: decodeChannelIDs(row.string("locator")),
-                sampleDisplayName: sample.displayName, batchID: sample.batchId, substrate: sample.substrateDisplay
+                sampleDisplayName: sample.displayName, batchID: sample.batchId, substrate: sample.substrateDisplay,
+                sampleKey: sample.id
             ))
         }
         return result

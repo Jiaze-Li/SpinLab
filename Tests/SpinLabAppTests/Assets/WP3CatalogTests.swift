@@ -254,6 +254,33 @@ struct WP3CatalogTests {
         #expect(entry.sampleNumericTags["生长温度"] == 800)
     }
 
+    @Test("A V2 hit carries the owner Sample's key like a V1 hit, so the Workbench finds the Sample's numeric display")
+    func hitSampleKeyFindsNumericDisplay() async throws {
+        let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }
+        let a = try Self.store(e, uid: e.s.uidA)
+        let afm = try T.ingest(e.s, file: try T.writeFixture(), target: e.s.uidB)
+        // Batch A shows its growth temperature in titles and legends; Batch B shows nothing.
+        let batchURL = e.s.store.v2BatchDirectoryURL(e.s.root, batchID: e.s.sampleA.batchId).appending(path: "batch.json")
+        var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: batchURL)) as? [String: Any])
+        json["numericDisplay"] = ["生长温度": "800"]
+        try JSONSerialization.data(withJSONObject: json).write(to: batchURL)
+        _ = try e.s.store.syncIndexFromFilesystem(rootURL: e.s.root)
+
+        let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        )
+        let aheHit = try #require(hits.first { $0.id == a.datasetIDs[0] })
+        let afmHit = try #require(hits.first { $0.id == afm.datasetIDs[0] })
+        #expect(e.s.sampleA.id != e.s.sampleA.displayName, "the fixture must tell the key from the display name")
+        #expect(aheHit.sampleKey == e.s.sampleA.id && afmHit.sampleKey == e.s.sampleB.id)
+
+        let display = await SpinLabDataActor().lookupSampleNumericDisplays(
+            libraryRootPath: e.s.root.path, sampleKeys: [aheHit.sampleKey, afmHit.sampleKey]
+        )
+        #expect(display[aheHit.sampleKey]?["生长温度"] == "800")
+        #expect(display[afmHit.sampleKey] == nil)
+    }
+
     @Test("A Source with an unconfirmed workflow is a table Dataset but no AHE hit, and a standardized one cannot be amended yet")
     func standardizedSourceCannotBeAmendedIntoAHit() throws {
         let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }
