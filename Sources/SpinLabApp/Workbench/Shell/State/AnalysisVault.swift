@@ -13,6 +13,9 @@ final class AnalysisVault {
 
     private(set) var packs: [AnalysisPack.ID: AnalysisPack] = [:]
 
+    /// Why some saved analyses are missing from the list, when the last load could not read them; nil when all were read.
+    private(set) var loadProblem: String?
+
     /// Root directory for pack files. Set via `configurePersistence(libraryRootPath:)`.
     @ObservationIgnored private var persistenceBaseURL: URL?
 
@@ -43,6 +46,7 @@ final class AnalysisVault {
         self.libraryRootPath = libraryRootPath
         persistenceBaseURL = baseURL
         packs = [:]
+        loadProblem = nil
         _loadAllFromDisk()
     }
 
@@ -102,7 +106,8 @@ final class AnalysisVault {
             let data = try Self.encoder.encode(pack)
             try data.write(to: url, options: .atomic)
         } catch {
-            print("[SpinLab][AnalysisVault] Write failed for \(pack.id): \(error)")
+            AppLogger.shared.error(.library, "AnalysisVault: saved analysis could not be written",
+                                   metadata: ["pack": pack.id.uuidString, "reason": error.localizedDescription])
         }
     }
 
@@ -120,24 +125,47 @@ final class AnalysisVault {
         }
 
         // Scan <baseURL>/<workflowID>/<packID>.json
-        guard let workflowDirs = try? fm.contentsOfDirectory(
-            at: baseURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
-        ) else { return }
-
         var loaded: [AnalysisPack.ID: AnalysisPack] = [:]
-        for wfDir in workflowDirs where wfDir.hasDirectoryPath {
-            guard let files = try? fm.contentsOfDirectory(
-                at: wfDir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
-            ) else { continue }
-            for file in files where file.pathExtension == "json" {
-                guard let data = try? Data(contentsOf: file),
-                      let pack = try? Self.decoder.decode(AnalysisPack.self, from: data) else {
-                    print("[SpinLab][AnalysisVault] Failed to load: \(file.lastPathComponent)")
+        var unreadable: [String] = []
+        do {
+            let workflowDirs = try fm.contentsOfDirectory(at: baseURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            for wfDir in workflowDirs where wfDir.hasDirectoryPath {
+                let files: [URL]
+                do {
+                    files = try fm.contentsOfDirectory(at: wfDir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+                } catch {
+                    // failure-handled: named in loadProblem, which the Load popover shows
+                    unreadable.append("\(wfDir.lastPathComponent)/")
                     continue
                 }
-                loaded[pack.id] = pack
+                for file in files where file.pathExtension == "json" {
+                    do {
+                        let pack = try Self.decoder.decode(AnalysisPack.self, from: Data(contentsOf: file))
+                        loaded[pack.id] = pack
+                    } catch {
+                        // failure-handled: named in loadProblem, which the Load popover shows
+                        unreadable.append("\(wfDir.lastPathComponent)/\(file.lastPathComponent)")
+                    }
+                }
             }
+        } catch {
+            // failure-handled: shown in the Load popover and logged
+            loadProblem = "Saved analyses could not be read: \(error.localizedDescription)"
+            AppLogger.shared.error(.library, "AnalysisVault: saved analyses folder could not be listed",
+                                   metadata: ["path": baseURL.path, "reason": error.localizedDescription])
+            return
         }
         packs = loaded
+        loadProblem = Self.unreadableSummary(unreadable.sorted())
+        if let loadProblem {
+            AppLogger.shared.error(.library, "AnalysisVault: some saved analyses could not be read", metadata: ["files": loadProblem])
+        }
+    }
+
+    static func unreadableSummary(_ names: [String]) -> String? {
+        guard !names.isEmpty else { return nil }
+        let shown = names.prefix(3).joined(separator: ", ")
+        let more = names.count > 3 ? " and \(names.count - 3) more" : ""
+        return "\(names.count) saved analysis file(s) could not be read and are not listed: \(shown)\(more)."
     }
 }

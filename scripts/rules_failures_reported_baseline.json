@@ -1,11 +1,11 @@
 {
   "Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift": 1,
   "Sources/SpinLabApp/Rules/Logic/GrowthRules.swift": 2,
-  "Sources/SpinLabApp/Rules/Logic/RuleLoader.swift": 6,
+  "Sources/SpinLabApp/Rules/Logic/RuleLoader.swift": 2,
   "Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+LibraryRegistrySeed.swift": 1,
   "Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationOrchestration.swift": 3,
   "Sources/SpinLabApp/Rules/Logic/WorkflowDefinitionStore.swift": 1,
   "Sources/SpinLabApp/Rules/Logic/WorkflowRegistryRetirementService.swift": 2,
   "Sources/SpinLabApp/Rules/Logic/WorkflowRulesMigration.swift": 2,
-  "Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift": 3
+  "Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift": 1
 }

@@ -62,6 +62,7 @@ enum LibraryMigrationRunner {
         MainActor.assumeIsolated {
             let settings = RulesBookSettings()
             guard let paths = settings.rulesBookPaths else {
+                if let problem = settings.loadProblem { return "\(problem). Table files stay Source-only." }
                 return "No Rules Book is configured on this Mac: table files stay Source-only."
             }
             RuleLoader.configure(bookPaths: paths, internalPaths: settings.internalPaths)
