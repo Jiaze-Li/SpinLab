@@ -142,28 +142,14 @@ jobs:
           fi
           python3 -I "$guard" --root . ${args[@]+"${args[@]}"}
 
-      # Pull requests leave out the two real-layout suites (ControlsSurfaceLayoutTests and
-      # ControlsSurfaceWorkflowTests). Pushes to main, the daily run and manual runs include
-      # them, as does the full `swift test`. Any event other than pull_request runs everything.
-      #
-      # The real-tree scan is the step above, so ControlsContractGuardTests (the same scan)
-      # is left to the full `swift test`. It must be skipped explicitly: it lives in
-      # ControlsContractRegistryTests.swift, so the filter on that name also matches it.
-      - name: Registry, planner, adapter and restore tests (real-layout tests outside pull requests)
-        if: steps.changes.outputs.needs_build == 'true'
-        run: |
-          skip="ControlsContractGuardTests"
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            skip="$skip|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests"
-          fi
-          swift test --filter "WorkbenchFlowPlannerTests|ControlsContractRegistryTests|ControlsSurfaceLayoutTests|ControlsSurfaceWorkflowTests|ControlsWorkflowAdapterTests|ControlsRestoreTests|GapOnlyStackingTests|V85APackPersistenceGapTests|AHEStackGapTests|ThreeOmegaUniformGapOffsetTests|V557StandardXYSharedTypographyTitleTests|V78BPlotSystemBoundaryTests" --skip "$skip"
-
-      # The standard table format measurement_table_v1 is frozen (specs/07_MEASUREMENT_TABLE_FORMAT.md):
-      # a fixed sample of every codec version must encode exactly as recorded in
-      # Tests/SpinLabAppTests/TestData/MeasurementTableFormat, and every record must still decode.
-      - name: Standard table format is frozen
-        if: steps.changes.outputs.needs_build == 'true'
-        run: swift test --filter MeasurementTableFormatFreezeTests
+      # Swift tests run in the local full run (`./scripts/run_full_tests.sh`), not here, so nothing
+      # runs in both places on a pull request ("Where checks run" in
+      # docs/architecture/TESTING_STRATEGY.md). The one exception: architecture rule 4b is enforced
+      # by ControlsSurfaceLayoutTests, so after a merge into main and daily it runs here too, to
+      # catch a merge that skipped the local run.
+      - name: Rule 4b controls panel layout (main and daily only)
+        if: steps.changes.outputs.needs_build == 'true' && github.event_name != 'pull_request'
+        run: swift test --filter ControlsSurfaceLayoutTests
 
       # The records themselves are never rewritten: compared with the parent commit (the base of a
       # pull request merge commit; for a push, the commit before the push), recorded codec files may only be added and the vocabulary only grows.
