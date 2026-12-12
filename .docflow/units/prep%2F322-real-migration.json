@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T08:14:37.980Z",
+  "task": {
+    "id": "prep/322-real-migration",
+    "branch": "prep/322-real-migration",
+    "title": "prep/322-real-migration",
+    "task": "Development branch: prep/322-real-migration",
+    "started": "2026-12-12T08:14:19Z",
+    "status": "In progress",
+    "current": "Prepare the real V2 migration: batch files in the report, 3ω list script, v7.0.0",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "df84b6cfa44baa583395ea2dee88ecceb6bc137c",
+        "branch": "prep/322-real-migration",
+        "timestamp": "2026-12-12T08:14:19Z",
+        "message": "Prepare the real V2 migration: batch files in the report, 3ω list script, v7.0.0"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
