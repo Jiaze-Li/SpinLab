@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T09:15:53.265Z",
+  "task": {
+    "id": "fix/440-mapping-test",
+    "branch": "fix/440-mapping-test",
+    "title": "fix/440-mapping-test",
+    "task": "Development branch: fix/440-mapping-test",
+    "started": "2026-12-12T09:15:42Z",
+    "status": "In progress",
+    "current": "Migration runner test binds the mapping to its own Rules Book (#440)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "239951adb15105bd487258b02d603bd95e03f5a7",
+        "branch": "fix/440-mapping-test",
+        "timestamp": "2026-12-12T09:15:42Z",
+        "message": "Migration runner test binds the mapping to its own Rules Book (#440)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
