@@ -106,6 +106,38 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(curves.series.map(\.y) == stored.series.map(\.y))   // a stored Plot's curves stay as saved
     }
 
+    @Test("A Plot that cannot be read does not stop the others from going stale; the warning names it (#397)")
+    func unreadablePlotIsNamed() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        store.tabs.activeTab = .fieldSweep3omega
+        for _ in 0..<2 {
+            store.saveFormalPlot(mode: .new, currentRootURL: f.e.root, service: f.e.service)
+            for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        let rows = try f.e.service.listPlots(rootURL: f.e.root)
+        try #require(rows.count == 2, "\(store.saveMessage ?? "")")
+        let broken = rows[0].record, readable = rows[1].record
+        try Data("not a manifest".utf8).write(to: f.e.root.appending(path: broken.storageRelPath + "/" + XYCurvesPlotCodec.manifestName))
+
+        let service = LibraryResultService(libraryStore: f.e.s.store)
+        let source = SampleResultSource(sampleUID: f.e.s.uidA, datasetID: f.hits[0].id, revision: 1)
+        let sample = try service.resolveV2AssignmentTarget(sampleUID: f.e.s.uidA, sources: [source], rootURL: f.e.root)
+        var table = try #require(sample.deviceGeometry)
+        table.devices[0].lxxUm = 27
+        let warning = try #require(try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: f.e.root))
+        #expect(warning.contains(broken.originalFilename ?? broken.id) && warning.contains("1 Plot(s)"), "\(warning)")
+        let after = Dictionary(uniqueKeysWithValues: try f.e.service.listPlots(rootURL: f.e.root).map { ($0.record.id, $0.record.liveState) })
+        #expect(after[readable.id] == "stale")
+        #expect(after[broken.id] == "current")
+    }
+
     @Test("Reopening a Plot restores harmonic and the RT it declared, with no new choice")
     func rtBindingPersists() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }

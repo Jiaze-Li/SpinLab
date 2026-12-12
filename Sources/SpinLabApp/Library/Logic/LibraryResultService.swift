@@ -368,13 +368,20 @@ struct LibraryResultService {
         let written = try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
         // K10: the table is saved; if marking old Plots out of date fails, say so instead of reporting a failed save.
         do {
-            try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
+            let outcome = try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
                 sampleUID: sample.sampleUID ?? sample.id, geometry: written.deviceGeometry, rootURL: rootURL
             )
-            return nil
+            return Self.unreadablePlotsWarning(outcome.unreadable)
         } catch {
             return "Dimensions saved, but Plots made with the old ones could not be marked out of date: \(error.localizedDescription)"
         }
+    }
+
+    /// The other Plots were checked; these could not be read, so they may still show the old dimensions (#397).
+    static func unreadablePlotsWarning(_ names: [String]) -> String? {
+        guard !names.isEmpty else { return nil }
+        let shown = names.prefix(5).joined(separator: ", ") + (names.count > 5 ? " and \(names.count - 5) more" : "")
+        return "Dimensions saved. \(names.count) Plot(s) could not be read to check whether they used the old dimensions: \(shown)."
     }
 
     func markPhoneOpCloudAcked(
