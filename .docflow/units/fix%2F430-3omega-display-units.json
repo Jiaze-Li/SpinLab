@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T01:47:36.092Z",
+  "updatedAt": "2026-12-12T02:01:07.225Z",
   "task": {
     "id": "fix/430-3omega-display-units",
     "branch": "fix/430-3omega-display-units",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/430-3omega-display-units",
     "started": "2026-12-12T09:46:44+08:00",
     "status": "In progress",
-    "current": "Start fixing 3ω plot display unit inconsistencies (#430)",
+    "current": "Fix 3ω display unit refusal message, tick formatting, and fit results panel (#430)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T09:55:19+08:00",
+        "text": "Start fixing 3ω plot display unit inconsistencies (#430)"
+      }
+    ],
     "commits": [
       {
         "sha": "b9aeebb16eab5fe5d0e7a5877d63a07283394486",
         "branch": "fix/430-3omega-display-units",
         "timestamp": "2026-12-12T09:46:44+08:00",
         "message": "Start fixing 3ω plot display unit inconsistencies (#430)"
+      },
+      {
+        "sha": "1a67782b95dbd4c642eca0eabb4e1e8dddd14456",
+        "branch": "fix/430-3omega-display-units",
+        "timestamp": "2026-12-12T09:55:19+08:00",
+        "message": "Fix 3ω display unit refusal message, tick formatting, and fit results panel (#430)"
       }
     ],
     "pr": {
