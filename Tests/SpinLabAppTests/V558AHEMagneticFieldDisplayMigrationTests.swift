@@ -6,7 +6,7 @@ import Testing
 /// v5.5.6 — AHE magnetic-field visible-label migration.
 ///
 /// AHE's data/display decoupling (AHEDataFieldKey, AHEAxisDetector.displayXField/YField) is
-/// already in place (see AHE_LABEL_KEY_AUDIT.md). This suite locks the follow-on migration:
+/// already in place (see AHE_LABEL_KEY_AUDIT (docs/HISTORY.md)). This suite locks the follow-on migration:
 /// AHE's rendered field-sweep axis now routes through `WorkbenchMagneticFieldDisplayPolicy` /
 /// `WorkbenchPlotDisplayVocabulary.magneticFieldLabel`, same as 3ω.
 ///

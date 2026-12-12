@@ -12,6 +12,8 @@ enum RulesBookState: Equatable {
 @Observable
 final class RulesBookSettings {
     private(set) var rulesBookURL: URL?
+    /// Why the saved Rules Book choice was not used, when its settings file is damaged or names a folder that is gone.
+    private(set) var loadProblem: String?
     let internalPaths: AppInternalPaths
 
     var rulesBookPaths: RulesConfigPaths? {
@@ -31,6 +33,7 @@ final class RulesBookSettings {
             return
         }
         rulesBookURL = url
+        loadProblem = nil
         saveToDisk()
     }
 
@@ -55,9 +58,17 @@ final class RulesBookSettings {
 
     private func loadFromDisk() {
         let settingsURL = internalPaths.rulesBookSettingsURL
-        guard let data = try? Data(contentsOf: settingsURL),
-              let raw = try? JSONDecoder().decode(Stored.self, from: data),
-              !raw.rulesBookPath.isEmpty else { return }
+        guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
+        let raw: Stored
+        do {
+            raw = try JSONDecoder().decode(Stored.self, from: Data(contentsOf: settingsURL))
+        } catch {
+            loadProblem = "The saved Rules Book choice could not be read (\(settingsURL.lastPathComponent)): \(error.localizedDescription)"
+            AppLogger.shared.error(.system, "RulesBookSettings: settings file could not be read",
+                                   metadata: ["path": settingsURL.path, "reason": error.localizedDescription])
+            return
+        }
+        guard !raw.rulesBookPath.isEmpty else { return }
         let resolved = URL(fileURLWithPath: raw.rulesBookPath)
             .standardizedFileURL.resolvingSymlinksInPath()
         var isDir: ObjCBool = false
@@ -65,6 +76,7 @@ final class RulesBookSettings {
               isDir.boolValue else {
             AppLogger.shared.warning(.system, "RulesBookSettings: configured path no longer exists",
                                      metadata: ["path": raw.rulesBookPath])
+            loadProblem = "The saved Rules Book folder no longer exists: \(raw.rulesBookPath)"
             return
         }
         rulesBookURL = resolved

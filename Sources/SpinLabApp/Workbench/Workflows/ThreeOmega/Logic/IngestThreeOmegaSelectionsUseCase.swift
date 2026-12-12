@@ -50,6 +50,7 @@ struct IngestThreeOmegaSelectionsUseCase {
         var iRmsValues: [Double: Double] = [:]
 
         var seen = Set<String>()
+        var standardFailures: [StandardReadFailure] = []
 
         for hit in hits {
             guard seen.insert(hit.inputRef?.stableID ?? hit.measurementFilePath).inserted else { continue }
@@ -64,6 +65,7 @@ struct IngestThreeOmegaSelectionsUseCase {
                     if device.isEmpty { device = sweep.device }
                     warnings.append(contentsOf: notes)
                 case let .failure(reason):
+                    standardFailures.append(reason)
                     warnings.append(reason.description)
                 }
                 continue
@@ -120,6 +122,9 @@ struct IngestThreeOmegaSelectionsUseCase {
         }
 
         fieldSweeps.sort { $0.temperatureK < $1.temperatureK }
+        if fieldSweeps.isEmpty, let summary = Self.nothingAnalysedSummary(standardFailures) {
+            warnings.insert(summary, at: 0)
+        }
 
         // RAHE(1ω) HFE/WA divergence check
         for sweep in fieldSweeps {
@@ -181,7 +186,10 @@ struct IngestThreeOmegaSelectionsUseCase {
             guard let resolve else { throw LibraryAssetError.v2Required }
             let resolved = try resolve(ref)
             name = resolved.identity.originalFileName
-            if resolved.isSampleTrashed { throw LibraryAssetError.ownershipViolation("its Sample is in the Trash; restore the Sample to analyse this file") }
+            if resolved.isSampleTrashed {
+                return .failure(StandardReadFailure(file: name, reason: "its Sample is in the Trash; restore the Sample to analyse this file",
+                                                    sampleTrashed: true))
+            }
             let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: harmonic)
             var result = fitter.process(signals: reading.signals)
             result.standardInput = reading.input
@@ -202,6 +210,29 @@ struct IngestThreeOmegaSelectionsUseCase {
         } catch {
             return .failure(StandardReadFailure(file: name, reason: error.localizedDescription))
         }
+    }
+
+    /// Starts the run's summary when no file produced a sweep, so an empty run says why.
+    static let nothingAnalysedPrefix = "Nothing was analysed: "
+
+    static func nothingAnalysedSummary(_ failures: [StandardReadFailure]) -> String? {
+        guard !failures.isEmpty else { return nil }
+        let trashed = failures.filter(\.sampleTrashed).count
+        if trashed == failures.count {
+            return nothingAnalysedPrefix + "all \(trashed) selected file(s) belong to a Sample in the Trash. Restore the Sample to analyse them."
+        }
+        var text = nothingAnalysedPrefix + "all \(failures.count) selected file(s) were skipped"
+        if trashed > 0 { text += " (\(trashed) belong to a Sample in the Trash)" }
+        return text + ". The reasons are listed in the warnings."
+    }
+
+    /// The run's one-line status: the empty-run summary when nothing was analysed, otherwise the count.
+    static func runMessage(_ result: ThreeOmegaIngestionResult) -> String {
+        if result.fieldSweeps.isEmpty, let summary = result.warnings.first(where: { $0.hasPrefix(nothingAnalysedPrefix) }) {
+            return summary
+        }
+        let rtNote = result.rtResult != nil ? ", RT curve loaded" : ""
+        return "Analyzed \(result.fieldSweeps.count) field-sweep file(s)\(rtNote)."
     }
 
     private static func describe(_ error: SemanticColumnLookupError) -> String {
@@ -230,5 +261,6 @@ struct IngestThreeOmegaSelectionsUseCase {
 struct StandardReadFailure: Error, CustomStringConvertible {
     let file: String
     let reason: String
+    var sampleTrashed = false
     var description: String { "Skipped [\(file)]: \(reason)" }
 }

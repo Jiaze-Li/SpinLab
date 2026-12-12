@@ -113,12 +113,18 @@ struct WorkbenchLoadPackPopover<Store: WorkbenchWorkspaceProviding>: View {
             showPopover.toggle()
         }
         .buttonStyle(.bordered)
-        .disabled(allPacks.isEmpty)
+        .disabled(allPacks.isEmpty && vault.loadProblem == nil)
         .popover(isPresented: $showPopover, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 Text("Saved Analyses")
                     .font(.body.bold())
                     .foregroundStyle(.secondary)
+
+                if let problem = vault.loadProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
 
                 if allPacks.count > 3 {
                     TextField("Filter…", text: $filterText)

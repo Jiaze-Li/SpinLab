@@ -164,7 +164,7 @@ enum WorkbenchPlotDisplayVocabulary {
         case .raheCombined:
             // AHE's harmonic-agnostic combined R_AHE (post ordinary-Hall background
             // correction) — same quantity family as rahe1omega/rahe3omega, distinct case
-            // because AHE has no harmonic to tag. See AHE_LABEL_KEY_AUDIT.md.
+            // because AHE has no harmonic to tag. See AHE_LABEL_KEY_AUDIT (docs/HISTORY.md).
             switch context {
             case .plotAxis:
                 return #"math:R_{AHE} (Ω)"#
@@ -275,7 +275,7 @@ enum WorkbenchPlotDisplayVocabulary {
     /// Kept separate from `label(for:context:)` because that function's output for these two
     /// quantities is also consumed by `AHEAxisDetector.displayXField` to feed chart-identity
     /// hashing (`WorkbenchArtifactIdentity`) — AHE's migration to this policy is a separate,
-    /// not-yet-scheduled phase (see AHE_LABEL_KEY_AUDIT.md).
+    /// not-yet-scheduled phase (see AHE_LABEL_KEY_AUDIT (docs/HISTORY.md)).
     static func magneticFieldLabel(
         for quantity: WorkbenchPhysicalQuantity,
         context: WorkbenchDisplayContext,
