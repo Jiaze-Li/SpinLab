@@ -95,7 +95,7 @@ final class LibraryXLSXSyncService {
         // confirmed Sample-owned field may pass; Batch-owned AND Unknown
         // are both rejected — an unclassified Registry column is never
         // silently written into the shared Batch row. See
-        // docs/library-architecture-audit.md §13.6/F1.
+        // the Library architecture audit (docs/HISTORY.md) §13.6/F1.
         let changedMetadataKeys = Set(oldSample.metadata.keys).union(updatedSample.metadata.keys)
             .filter { oldSample.metadata[$0] != updatedSample.metadata[$0] }
         let rejectedFromWrites = fieldOwnership.nonSampleOwnedKeys(among: metadataWrites.map(\.key))

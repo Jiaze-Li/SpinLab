@@ -4,7 +4,7 @@ import Foundation
 /// Sample, or Unknown (no classification evidence yet).
 ///
 /// Growth-condition fields (e.g. growth temperature, pressure) belong to the
-/// Batch per `docs/experiment-data-contract.md` §3.1. The raw Registry
+/// Batch per the historical experiment data contract (docs/HISTORY.md) §3.1. The raw Registry
 /// substrate cell (e.g. `STO(110), STO(111)`) describes the whole Batch's
 /// sample composition and is itself Batch-owned — it is not the same thing
 /// as the *parsed* per-Sample substrate identity (`LibrarySample
@@ -12,7 +12,7 @@ import Foundation
 /// from that cell but lives outside the generic `metadata` dict and is not
 /// written back to the Registry through this path. A field with no
 /// classification evidence must never be silently treated as Sample-owned —
-/// see `docs/library-architecture-audit.md` §13.6/F1, and §10 "Needs
+/// see the Library architecture audit (docs/HISTORY.md) §13.6/F1, and §10 "Needs
 /// Decision" for the fields this deliberately leaves Unknown.
 enum LibraryFieldOwnershipScope: Equatable, Sendable {
     case batch
@@ -29,7 +29,7 @@ enum LibraryFieldOwnershipScope: Equatable, Sendable {
 /// from a Sample edit context. Both `.batch` and `.unknown` are rejected —
 /// an unclassified Registry column is never silently written into the
 /// shared Batch row, warned-and-allowed or otherwise. See
-/// `docs/library-architecture-audit.md` §13.6/F1.
+/// the Library architecture audit (docs/HISTORY.md) §13.6/F1.
 struct LibraryFieldOwnershipRuleBook: Sendable {
     /// Batch-owned aliases: canonical growth-parameter keys derived from
     /// `NewSampleFormSchema` plus compatibility mappings for confirmed Registry

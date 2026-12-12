@@ -278,10 +278,13 @@ struct RuleLoader {
         )
 
         // library_import_rules.json: registry only (optional)
-        if FileManager.default.fileExists(atPath: paths.libraryImportRulesURL.path),
-           let data = try? Data(contentsOf: paths.libraryImportRulesURL),
-           let file = try? JSONDecoder().decode(LibraryImportRulesFile.self, from: data) {
-            ruleSet.registry = file.registry
+        if FileManager.default.fileExists(atPath: paths.libraryImportRulesURL.path) {
+            do {
+                ruleSet.registry = try loadAndDecode(LibraryImportRulesFile.self, from: paths.libraryImportRulesURL, label: label).registry
+            } catch {
+                // failure-handled: an optional file; the reason goes into the load warnings the user sees
+                warnings.append("\(error.localizedDescription). Its registry settings are not used.")
+            }
         }
 
         let schemaWarnings = migrateRuleSetSchemaIfNeeded(ruleSet: &ruleSet, sourceLabel: label)
@@ -336,15 +339,19 @@ struct RuleLoader {
     }
 
     private func readRuleSetState(from url: URL) -> RuleSetState {
-        guard let data = try? Data(contentsOf: url) else {
+        guard FileManager.default.fileExists(atPath: url.path) else {
             return RuleSetState(ruleSetVersion: 1, updatedAt: Date())
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let state = try? decoder.decode(RuleSetState.self, from: data) else {
+        do {
+            return try decoder.decode(RuleSetState.self, from: Data(contentsOf: url))
+        } catch {
+            // failure-handled: logged; the count restarts at 1 so rules stay usable
+            logger.error(.import, "rule_set_state.json could not be read; the rules version count restarts at 1",
+                         metadata: ["path": url.path, "reason": error.localizedDescription])
             return RuleSetState(ruleSetVersion: 1, updatedAt: Date())
         }
-        return state
     }
 
     private func readRuleSetVersion(from url: URL) -> Int {

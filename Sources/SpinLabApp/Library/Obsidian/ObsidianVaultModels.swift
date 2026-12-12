@@ -4,7 +4,7 @@ import Foundation
 //
 // Describes only what an Obsidian note actually says. This is not application
 // state (see `LibraryIndex`) and not a reconciliation result (see
-// `SampleDossierIndex`) — see docs/library-architecture-audit.md Phase 4 scope
+// `SampleDossierIndex`) — see the Library architecture audit (docs/HISTORY.md) Phase 4 scope
 // notes for the three-layer separation this type family exists to preserve.
 
 /// Where one field's value came from: which note, which raw frontmatter key,
@@ -23,7 +23,7 @@ struct ObsidianFieldClaim: Hashable, Sendable {
 }
 
 /// The Batch-owned growth fields this phase normalizes, per
-/// docs/experiment-data-contract.md §3.1 and the Phase 3A ownership boundary.
+/// the historical experiment data contract (docs/HISTORY.md) §3.1 and the Phase 3A ownership boundary.
 /// Deliberately does not include `core`/`purpose`/`note`/growth-film
 /// `material` — those stay as raw, uninterpreted fields (see
 /// `ObsidianNoteRecord.rawFields`) because their semantics are not yet stable

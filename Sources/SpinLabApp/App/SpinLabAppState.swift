@@ -209,7 +209,7 @@ final class SpinLabAppState {
                 // The flag is read at save time, so tests, previews and isolated launches never publish.
                 self?.publishFeatureStore.rulesSectionSaved(section)
             },
-            rulesBookPaths: self.rulesBookSettings.rulesBookPaths
+            rulesBookPaths: self.rulesBookSettings.rulesBookPaths, rulesBookLoadProblem: self.rulesBookSettings.loadProblem
         )
     }()
 

@@ -10,7 +10,7 @@ import Testing
 // SwiftUI `GeometryReader`/`HStack` composition, not an `NSSplitView`). This
 // supersedes the earlier Workbench-only "single AppColumnShell" guard, which
 // is now obsolete: `AppColumnShell` no longer exists in the tree. See
-// `docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md`.
+// WORKBENCH_LAYOUT_OWNERSHIP_AUDIT (docs/HISTORY.md).
 @Suite("App-wide workspace ownership regression guard")
 struct AppWorkspaceOwnershipRegressionTests {
 
