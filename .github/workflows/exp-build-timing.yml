@@ -21,18 +21,7 @@ jobs:
       - name: Apply mode
         if: matrix.mode == 'wmo'
         run: |
-          python3 - <<'PY'
-          p='Package.swift'; s=open(p).read()
-          s=s.replace('''            resources: [
-                .copy("TestData")
-            ]
-        )''','''            resources: [
-                .copy("TestData")
-            ],
-            swiftSettings: [.unsafeFlags(["-wmo"])]
-        )''')
-          open(p,'w').write(s)
-          PY
+          perl -0pi -e 's/(\.copy\("TestData"\)\n\s*\])/$1,\n            swiftSettings: [.unsafeFlags(["-wmo"])]/' Package.swift
           git diff --stat
       - name: Timed builds
         run: |
