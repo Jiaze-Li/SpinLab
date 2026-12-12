@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T01:46:58.959Z",
+  "updatedAt": "2026-12-12T01:47:32.856Z",
   "task": {
     "id": "rehearsal/322-wp9-copy-rehearsal",
     "branch": "rehearsal/322-wp9-copy-rehearsal",
@@ -19,7 +19,14 @@
         "message": "Start WP9 rehearsal of the V2 migration on a copy of the real Library (#322)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 434,
+      "state": "open",
+      "title": "WP9 rehearsal: migrate a copy of the real Library to V2 (#322)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/434",
+      "merged": false,
+      "updatedAt": "2026-12-12T01:47:15Z"
+    },
     "completed": null,
     "outcome": null
   }
