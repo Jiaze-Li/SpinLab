@@ -138,4 +138,25 @@ struct MigrationRunnerTests {
         #expect(try standardizedCount(withMapping: true) == 1)
         #expect(try standardizedCount(withMapping: false) == 0)
     }
+
+    @Test("in an isolated test launch every folder must be inside the isolated folders; inside them the run completes")
+    func isolatedLaunchConfinesFolders() throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let outside = FileManager.default.temporaryDirectory.appending(path: "wp9-outside-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        var env = environment(f)
+        env.isolation = IsolatedLaunch.Configuration(
+            configDirectory: IsolatedLaunch.canonical(outside.appending(path: "config")), libraryRoot: IsolatedLaunch.canonical(f.base)
+        )
+        let escaped = ["--migrate-v1-library", "--source", f.source.path, "--target", outside.appending(path: "v2").path, "--report-dir", f.report.path, "--no-3omega-list"]
+        #expect(throws: AppError.self) { _ = try LibraryMigrationRunner.execute(mode: "--migrate-v1-library", arguments: escaped, environment: env) }
+        #expect(!FileManager.default.fileExists(atPath: outside.appending(path: "v2").path))
+        let rollback = ["--rollback-migration", "--source", f.source.path, "--target", f.target.path, "--report-dir", outside.path]
+        #expect(throws: AppError.self) { _ = try LibraryMigrationRunner.execute(mode: "--rollback-migration", arguments: rollback, environment: env) }
+
+        let output = try LibraryMigrationRunner.execute(mode: "--migrate-v1-library", arguments: migrateArguments(f), environment: env)
+        #expect(output.contains("No tombstone written"))
+        #expect(FileManager.default.fileExists(atPath: f.target.appending(path: "_spinlab").path))
+    }
 }

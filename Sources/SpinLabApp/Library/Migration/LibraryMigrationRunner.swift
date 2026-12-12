@@ -43,6 +43,8 @@ enum LibraryMigrationRunner {
         var settingsStore: LibrarySettingsStore = LibrarySettingsStore()
         /// Where the lock files go; nil is the per-user folder every SpinLab shares.
         var leaseDirectory: URL?
+        /// Set in an isolated test launch: every folder the tool is given must be inside the isolated folders.
+        var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
 
         func lease(_ name: String) -> LibraryWriteLease {
             LibraryWriteLease(lockDirectory: leaseDirectory?.appending(path: name, directoryHint: .isDirectory))
@@ -70,7 +72,13 @@ enum LibraryMigrationRunner {
         }
         func url(_ flag: String) throws -> URL {
             guard let path = value(flag) else { throw AppError.validation("\(mode) needs \(flag) <folder>") }
-            return URL(fileURLWithPath: path, isDirectory: true)
+            return try insideIsolation(URL(fileURLWithPath: path, isDirectory: true), flag)
+        }
+        func insideIsolation(_ url: URL, _ flag: String) throws -> URL {
+            if let isolation = environment.isolation, !isolation.authorizes(url) {
+                throw AppError.validation("Isolated test mode: \(flag) must be inside the isolated folders")
+            }
+            return url
         }
         switch mode {
         case "--migrate-v1-library":
@@ -78,7 +86,7 @@ enum LibraryMigrationRunner {
             if arguments.contains("--no-3omega-list") {
                 policy = .notApplicable
             } else if let list = value("--disposition-list"), let digest = value("--disposition-digest") {
-                policy = .required(url: URL(fileURLWithPath: list), expectedDigest: digest)
+                policy = .required(url: try insideIsolation(URL(fileURLWithPath: list), "--disposition-list"), expectedDigest: digest)
             } else {
                 throw AppError.validation("Give --disposition-list <file> --disposition-digest <sha256>, or --no-3omega-list for a Library without 3ω data.")
             }
@@ -131,11 +139,12 @@ enum LibraryMigrationRunner {
             try LibraryRootSwitch.apply(newRoot: try url("--target"), reportDirectory: try url("--report-dir"), store: environment.settingsStore)
             return "Library root switched; the previous settings are kept in the report folder."
         case "--rollback-migration":
+            let givenReportDirectory = try value("--report-dir").map { try insideIsolation(URL(fileURLWithPath: $0, isDirectory: true), "--report-dir") }
             let outcome = try MigrationRollback.run(
                 sourceRoot: try url("--source"), targetRoot: try url("--target"), frozenLease: environment.lease("source"), targetLease: environment.lease("copy")
             )
             // The settings go back on every run, also on a rerun: the first run may have stopped before this step.
-            let reportDirectory = value("--report-dir").map { URL(fileURLWithPath: $0, isDirectory: true) } ?? outcome.reportDirectory
+            let reportDirectory = givenReportDirectory ?? outcome.reportDirectory
             let restored = try reportDirectory.map { try LibraryRootSwitch.restore(reportDirectory: $0, store: environment.settingsStore) } ?? false
             let settingsNote = restored ? "The previous settings are restored." : "No saved settings were found: choose the Library folder again in SpinLab."
             if outcome.alreadyRolledBack { return "Already rolled back. \(settingsNote)" }

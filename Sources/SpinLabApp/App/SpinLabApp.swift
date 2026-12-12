@@ -12,11 +12,9 @@ struct SpinLabApp: App {
         // First thing at launch, before any live service exists: resolve isolated
         // test mode. A bad or incomplete isolated configuration terminates here,
         // before any production data is read or written.
+        // The headless tools below run after it too, so an isolated rehearsal of them reads the
+        // isolated settings and Rules Book, never the real ones.
         let launchArguments = CommandLine.arguments
-        if launchArguments.contains("--migrate-d1-notes") {
-            exit(LibraryNoteMigrationRunner.run(arguments: launchArguments))
-        }
-        if let migrationExit = LibraryMigrationRunner.runIfRequested(arguments: launchArguments) { exit(migrationExit) }
         if case let .failure(refusal) = IsolatedLaunch.bootstrap(
             arguments: launchArguments,
             environment: ProcessInfo.processInfo.environment
@@ -24,6 +22,10 @@ struct SpinLabApp: App {
             fputs("SpinLab refused to start in isolated test mode: \(refusal)\n", stderr)
             exit(IsolatedLaunch.refusalExitCode)
         }
+        if launchArguments.contains("--migrate-d1-notes") {
+            exit(LibraryNoteMigrationRunner.run(arguments: launchArguments))
+        }
+        if let migrationExit = LibraryMigrationRunner.runIfRequested(arguments: launchArguments) { exit(migrationExit) }
         let bundle = WorkflowRegistry.shared.defaultBundle()
         let rulesBookSettings = RulesBookSettings()
         // Must run before AppEnvironment.live(): that factory constructs rule-dependent
