@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T02:01:10.376Z",
+  "updatedAt": "2026-12-12T02:09:20.027Z",
   "task": {
     "id": "fix/430-3omega-display-units",
     "branch": "fix/430-3omega-display-units",
     "title": "fix/430-3omega-display-units",
     "task": "Development branch: fix/430-3omega-display-units",
     "started": "2026-12-12T09:46:44+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Fix 3ω display unit refusal message, tick formatting, and fit results panel (#430)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 435,
-      "state": "open",
+      "state": "closed",
       "title": "Fix 3ω display units: refusal message, tick suffix, fit results panel (#430)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/435",
-      "merged": false,
-      "updatedAt": "2026-12-12T02:00:59Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T02:09:10Z",
+      "closedAt": "2026-12-12T02:09:10Z",
+      "updatedAt": "2026-12-12T02:09:10Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T02:09:10Z",
+    "outcome": "Merged"
   }
 }
