@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:58:22.378Z",
+  "updatedAt": "2026-12-12T13:07:00.532Z",
   "task": {
     "id": "refactor/451-threeomega-computation",
     "branch": "refactor/451-threeomega-computation",
@@ -8,7 +8,7 @@
     "task": "Development branch: refactor/451-threeomega-computation",
     "started": "2026-12-12T10:33:09Z",
     "status": "In progress",
-    "current": "3ω tests: follow the computation entry; share one fit range in the scaling parity test",
+    "current": "Merge main (#447, #448, #453) into #454; keep v7.0.5",
     "next": "",
     "history": [
       {
@@ -30,6 +30,14 @@
       {
         "at": "2026-12-12T11:58:08Z",
         "text": "Code map: add the 3ω computation entry"
+      },
+      {
+        "at": "2026-12-12T13:06:15Z",
+        "text": "3ω tests: follow the computation entry; share one fit range in the scaling parity test"
+      },
+      {
+        "at": "2026-12-12T13:06:48Z",
+        "text": "3ω scaling parity test: compare without the per-fit segment id"
       }
     ],
     "commits": [
@@ -68,6 +76,18 @@
         "branch": "refactor/451-threeomega-computation",
         "timestamp": "2026-12-12T11:58:08Z",
         "message": "3ω tests: follow the computation entry; share one fit range in the scaling parity test"
+      },
+      {
+        "sha": "be244a941585b40421441eb46c992c4f6c195e46",
+        "branch": "refactor/451-threeomega-computation",
+        "timestamp": "2026-12-12T13:06:15Z",
+        "message": "3ω scaling parity test: compare without the per-fit segment id"
+      },
+      {
+        "sha": "4fbe91141cad64e456319bb9038e039e656651b5",
+        "branch": "refactor/451-threeomega-computation",
+        "timestamp": "2026-12-12T13:06:48Z",
+        "message": "Merge main (#447, #448, #453) into #454; keep v7.0.5"
       }
     ],
     "pr": {
