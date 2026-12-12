@@ -46,8 +46,8 @@ def populate(lib: Library) -> None:
         lib.add(lvm(1e-9 * (1 + 0.01 * i), 3e-9, seed=i))
     for i in range(6):
         lib.add(lvm(2e-4 * (1 + 0.01 * i), 2e-4 * (1 + 0.01 * i), seed=1000 + i))
-    for i in range(287):
-        lib.add(lvm(1e-4 * (1 + 0.01 * i), 1e-6, seed=2000 + i))
+    for i in range(707):  # 820 Field files in all, as in the audit
+        lib.add(lvm(1e-4 * (1 + 0.001 * i), 1e-6, seed=2000 + i))
     lib.add(lvm(1e-9, 1e-9, first="Position"))  # not a field sweep
     lib.add(lvm(1e-9, 1e-9, seed=9999), workflow="iv")  # not 3ω
 
@@ -73,7 +73,7 @@ class DispositionListTests(unittest.TestCase):
         self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(out), "--diagnose"]), 1)
         self.assertFalse(out.exists())
         self.assertEqual(before, self.snapshot())
-        self.assertTrue(lines[0].startswith("files 400;"))
+        self.assertTrue(lines[0].startswith("files 820;"))
         self.assertIn("median|R1|: gap at rank 107", "\n".join(lines))
         self.assertTrue(any(line.startswith("agree R all rows: 6;") for line in lines))
         self.assertFalse(any("run" in line or "PN" in line or str(self.base) in line for line in lines), "no names or paths")
@@ -104,6 +104,14 @@ class DispositionListTests(unittest.TestCase):
         self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(out)]), 1)
         self.assertFalse(out.exists())
 
+    def test_a_field_file_without_readable_rows_writes_nothing(self):
+        populate(self.lib)
+        self.lib.add(HEADER + "\n\nTableau:\n")  # an 821st Field file the script cannot read
+        out = self.base / "private/list.json"
+        self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(out)]), 1)
+        self.assertFalse(out.exists())
+        self.assertEqual(tool.classify(self.lib.root)["unreadableFieldFiles"], 1)
+
     def test_a_file_close_to_the_noise_level_writes_nothing(self):
         # 107 below and 6 agreeing as required, but one normal file sits just above 50 µV and one noise
         # file just below: the gap around the level is under 5x, so the level would decide files.
@@ -113,8 +121,8 @@ class DispositionListTests(unittest.TestCase):
         for i in range(6):
             self.lib.add(lvm(2e-4 * (1 + 0.01 * i), 2e-4 * (1 + 0.01 * i), seed=1000 + i))
         self.lib.add(lvm(6e-5, 1e-6, seed=600))
-        for i in range(286):
-            self.lib.add(lvm(1e-4 * (1 + 0.01 * i), 1e-6, seed=2000 + i))
+        for i in range(706):
+            self.lib.add(lvm(1e-4 * (1 + 0.001 * i), 1e-6, seed=2000 + i))
         out = self.base / "private/list.json"
         self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(out)]), 1)
         self.assertFalse(out.exists())

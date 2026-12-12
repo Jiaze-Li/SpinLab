@@ -11,6 +11,11 @@ Reads a V1 Library (never writes it) and classifies every 3ω (`3w`) Zurich LVM 
   - two channels agree (among the other files): |1st R - 2nd R| / |1st R| < 0.2 % at every row
     -> "oneOmegaOnly"
 
+The script reads the files on its own rules, not with the app's loader, so it pins the audit's numbers:
+it writes a list only when it finds the audit's 820 Field files, every one of them with readable rows,
+and exactly 6 + 107 entries. The migration then checks the list again on its side: its preflight stops
+if any listed SHA-256 is not the content of a measurement file of the Library it migrates.
+
 `--diagnose` prints the aggregate numbers behind the rule (counts, gap ratios, histograms) and writes
 nothing; that is how the rule was matched to the audit's counts on the real Library (#322).
 
@@ -38,6 +43,7 @@ from pathlib import Path
 
 EXPECTED_ONE_OMEGA_ONLY = 6
 EXPECTED_DECLINED = 107
+EXPECTED_FIELD_FILES = 820
 AGREE_TOLERANCE = 0.002
 MIN_NOISE_GAP = 5.0
 NOISE_LEVEL_V = 5e-5
@@ -103,7 +109,7 @@ def candidate_files(root: Path):
                     yield path
 
 
-def field_files(root: Path) -> list[dict]:
+def field_files(root: Path, unreadable: list[int] | None = None) -> list[dict]:
     files = []
     for path in candidate_files(root):
         raw = path.read_bytes()
@@ -112,6 +118,8 @@ def field_files(root: Path) -> list[dict]:
             continue
         rows = data_rows(lines)
         if not rows:
+            if unreadable is not None:
+                unreadable.append(1)
             continue
         files.append({
             "sha256": hashlib.sha256(raw).hexdigest(),
@@ -123,7 +131,8 @@ def field_files(root: Path) -> list[dict]:
 
 
 def classify(root: Path) -> dict:
-    files = field_files(root)
+    unreadable: list[int] = []
+    files = field_files(root, unreadable)
     threshold = NOISE_LEVEL_V
     below = [f["amplitude"] for f in files if f["amplitude"] < threshold]
     above = [f["amplitude"] for f in files if f["amplitude"] >= threshold]
@@ -142,6 +151,7 @@ def classify(root: Path) -> dict:
             conflicts += 1
     return {
         "fieldFiles": len(files),
+        "unreadableFieldFiles": len(unreadable),
         "noiseGapRatio": gap,
         "noiseThresholdV": threshold,
         "declinedFiles": sum(1 for f in files if f["amplitude"] < threshold),
@@ -243,14 +253,16 @@ def main(argv: list[str]) -> int:
     entries = result["entries"]
     one = sum(1 for d in entries.values() if d == "oneOmegaOnly")
     declined = sum(1 for d in entries.values() if d == "declined")
-    print(f"3w Field LVM files: {result['fieldFiles']} (audit: 820)")
+    print(f"3w Field LVM files: {result['fieldFiles']} (audit: {EXPECTED_FIELD_FILES}); without readable rows: {result['unreadableFieldFiles']}")
     print(f"noise floor: {result['declinedFiles']} files below {result['noiseThresholdV']:.3g} V, gap around it x{result['noiseGapRatio']:.3g} (need >= {MIN_NOISE_GAP:g})")
     print(f"two channels agree: {result['agreeFiles']} files")
     print(f"list entries (unique content): oneOmegaOnly {one}, declined {declined}; conflicts {result['conflicts']}")
     ok = (one == EXPECTED_ONE_OMEGA_ONLY and declined == EXPECTED_DECLINED
+          and result["fieldFiles"] == EXPECTED_FIELD_FILES and result["unreadableFieldFiles"] == 0
           and result["noiseGapRatio"] >= MIN_NOISE_GAP and result["conflicts"] == 0)
     if not ok:
-        print(f"NOT WRITTEN: the migration needs exactly {EXPECTED_ONE_OMEGA_ONLY} and {EXPECTED_DECLINED} with a clear gap")
+        print(f"NOT WRITTEN: the migration needs the audit's {EXPECTED_FIELD_FILES} readable Field files, "
+              f"exactly {EXPECTED_ONE_OMEGA_ONLY} and {EXPECTED_DECLINED} entries and a clear gap")
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
     body = {"version": 1, "entries": [{"sha256": s, "disposition": d} for s, d in sorted(entries.items())]}
