@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T08:51:47.876Z",
+  "updatedAt": "2026-12-12T08:54:03.497Z",
   "task": {
     "id": "prep/322-real-migration",
     "branch": "prep/322-real-migration",
@@ -8,7 +8,7 @@
     "task": "Development branch: prep/322-real-migration",
     "started": "2026-12-12T08:14:19Z",
     "status": "In progress",
-    "current": "3ω diagnose: say so when there are too few files",
+    "current": "3ω list: noise floor is mean |1st R| below 50 µV, with a 5x gap check",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-12T08:51:33Z",
         "text": "3ω list script: --diagnose prints aggregate counts to find the audit's rule"
+      },
+      {
+        "at": "2026-12-12T08:53:53Z",
+        "text": "3ω diagnose: say so when there are too few files"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "prep/322-real-migration",
         "timestamp": "2026-12-12T08:51:33Z",
         "message": "3ω diagnose: say so when there are too few files"
+      },
+      {
+        "sha": "1f4c5d7ef9b39994486e7806e0c9e0c6390f9844",
+        "branch": "prep/322-real-migration",
+        "timestamp": "2026-12-12T08:53:53Z",
+        "message": "3ω list: noise floor is mean |1st R| below 50 µV, with a 5x gap check"
       }
     ],
     "pr": {
