@@ -1,0 +1,120 @@
+import Testing
+@testable import SpinLabApp
+
+/// #451: the standalone 3ω computation gives the same plot data as the renderer calls the page made before.
+@Suite("ThreeOmega plot computation")
+struct ThreeOmegaPlotComputationTests {
+
+    private func sweep(device: String, temperatureK: Double, rahe1: Double, rahe3: Double) -> ThreeOmegaFieldSweepResult {
+        var result = ThreeOmegaFieldSweepResult(
+            temperatureK: temperatureK,
+            device: device,
+            hField: [-1, -0.5, 0, 0.5, 1],
+            r1omega: [-rahe1, -rahe1, 0, rahe1, rahe1],
+            r3omega: [-rahe3, -rahe3, 0, rahe3, rahe3],
+            iRms: 1e-4,
+            rahe1omega: rahe1,
+            rahe1omegaWA: rahe1 * 0.98,
+            hc1omega: nil, hc3omega: nil,
+            v3omegaWindow: rahe3 * 1e-4,
+            v3omegaFit: rahe3 * 1e-4
+        )
+        result.sourceFilePath = "/data/PN120/\(device)_\(Int(temperatureK))K.csv"
+        return result
+    }
+
+    private func ingestion() -> ThreeOmegaIngestionResult {
+        ThreeOmegaIngestionResult(
+            fieldSweeps: [
+                sweep(device: "D1", temperatureK: 100, rahe1: 0.10, rahe3: 0.20),
+                sweep(device: "D1", temperatureK: 200, rahe1: 0.30, rahe3: 0.60),
+                sweep(device: "D1", temperatureK: 300, rahe1: 0.50, rahe3: 1.00),
+            ],
+            rtResult: ThreeOmegaRTResult(device: "D1", temperatureK: [100, 200, 300], rxx: [10, 12, 14]),
+            device: "D1"
+        )
+    }
+
+    private let methods = ThreeOmegaPlotComputation.Methods(
+        rahe1omega: .window, rahe3omega: .highField,
+        rahe1omegaVsDevice: .window, rahe3omegaVsDevice: .highField, scaling: .window
+    )
+
+    @Test("each plot matches the renderer call it replaces")
+    func parityWithRendererCalls() {
+        let data = ingestion()
+        let renderer = ThreeOmegaPlotRenderer()
+        let sweeps = data.fieldSweeps
+        let order = ThreeOmegaPlotComputation.defaultFieldSweepOrder(sweeps)
+
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.rahe, ingestion: data, seriesOrder: order, methods: methods, renderer: renderer)
+            == renderer.makeRAHEPayload(sweeps: sweeps, device: "D1", seriesOrder: order, rahe1Method: .window, rahe3Method: .highField))
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.fieldSweep1omega, ingestion: data, seriesOrder: order, renderer: renderer)
+            == renderer.makeR1omegaPayload(sweeps: sweeps, device: "D1", seriesOrder: order))
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.fieldSweep3omega, ingestion: data, seriesOrder: order, renderer: renderer)
+            == renderer.makeR3omegaPayload(sweeps: sweeps, device: "D1", seriesOrder: order))
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.rahe1omegaVsDevice, ingestion: data, methods: methods, renderer: renderer)
+            == renderer.makeRAHE1omegaVsDevicePayload(sweeps: sweeps, device: "D1", method: .window))
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.rahe3omegaVsDevice, ingestion: data, methods: methods, renderer: renderer)
+            == renderer.makeRAHE3omegaVsDevicePayload(sweeps: sweeps, device: "D1", method: .highField))
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.hcVsT, ingestion: data, renderer: renderer)
+            == renderer.makeHcPayload(sweeps: sweeps, device: "D1"))
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.rtCurve, ingestion: data, renderer: renderer)
+            == data.rtResult.flatMap { renderer.makeRTPayload(rt: $0) })
+    }
+
+    @Test("stacked display data matches the renderer, hidden curves included")
+    func displayParity() {
+        let data = ingestion()
+        let renderer = ThreeOmegaPlotRenderer()
+        let order = ThreeOmegaPlotComputation.defaultFieldSweepOrder(data.fieldSweeps)
+        let hidden = [order[1]]
+        let viaComputation = ThreeOmegaPlotComputation.displayPayload(
+            .fieldSweep3omega, ingestion: data, seriesOrder: order, hiddenSeriesKeys: hidden, renderer: renderer
+        )
+        let direct = renderer.makeR3omegaDisplayPayload(sweeps: data.fieldSweeps, device: "D1", seriesOrder: order, hiddenSeriesKeys: hidden)
+        #expect(viaComputation?.payload == direct?.payload)
+        #expect(viaComputation?.warnings == direct?.warnings)
+    }
+
+    @Test("scaling plot needs a scaling result and carries the method tag")
+    func scalingPlot() {
+        let data = ingestion()
+        let renderer = ThreeOmegaPlotRenderer()
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.scaling, ingestion: data, renderer: renderer) == nil)
+        let scaling = ThreeOmegaScalingResult(
+            points: [
+                ThreeOmegaScalingPoint(temperatureK: 100, sigma2xx: 4.0, scalingY: 3.0),
+                ThreeOmegaScalingPoint(temperatureK: 200, sigma2xx: 9.0, scalingY: 1.0)
+            ],
+            segments: []
+        )
+        #expect(ThreeOmegaPlotComputation.manifestPayload(.scaling, ingestion: data, scaling: scaling, methods: methods, renderer: renderer)
+            == renderer.makeScalingPayload(result: scaling, device: "D1", method: "(WA)"))
+    }
+
+    @Test("default curve order puts the last sweep on top")
+    func defaultOrder() {
+        let sweeps = ingestion().fieldSweeps
+        #expect(ThreeOmegaPlotComputation.defaultFieldSweepOrder(sweeps) == sweeps.map(\.stableSourceRef).reversed())
+        #expect(ThreeOmegaWorkspaceStore.defaultFieldSweepVisualSeriesOrder(from: sweeps, workflowID: "3w", tab: .fieldSweep1omega)
+            == ThreeOmegaPlotComputation.defaultFieldSweepOrder(sweeps))
+    }
+
+    @Test("a whole run fills every plot that has data, the same as one plot at a time")
+    func wholeRun() {
+        let data = ingestion()
+        let result = ThreeOmegaPlotComputation.run(ingestion: data, methods: methods)
+        let order = ThreeOmegaPlotComputation.defaultFieldSweepOrder(data.fieldSweeps)
+        #expect(result.manifests[.scaling] == nil)
+        #expect(result.manifests[.fieldSweep1omega] != nil)
+        #expect(result.manifests[.rtCurve] != nil)
+        #expect(result.manifests[.fieldSweep1omega]
+            == ThreeOmegaPlotComputation.manifestPayload(.fieldSweep1omega, ingestion: data, seriesOrder: order, methods: methods))
+    }
+
+    @Test("ingest with nothing selected matches the use case")
+    func ingestParity() {
+        #expect(ThreeOmegaPlotComputation.ingest(hits: []) == IngestThreeOmegaSelectionsUseCase().execute(hits: []))
+    }
+}
