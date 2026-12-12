@@ -108,7 +108,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/State/SampleResultAssignmentHost.swift` — what a Workbench store gives the Sample Result panel
 - `Sources/SpinLabApp/Workbench/Shell/State/OverlaySnapshot.swift` — stores decoupled overlay pack data for RAHE rendering
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchActiveTabPersistence.swift` — stable tab IDs and the single tab-change entry for remembering each workflow's active tab
-- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` — owns IV analysis, pack, and render state for the IV workflow assembly
+- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` — owns IV search, pack, and display state and calls IVPlotComputation for plot data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` — mounts the IV workflow shell and workflow-specific control content
 - `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVSpecificPlotControls.swift` — IV's Controls adapter and Specific content (Input, Channel Assignment, Fitting, Angular Analysis)
 - `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVPowerLawFitAdapter.swift` — IV-owned adapter wiring the generic PowerLawFit module and WorkbenchPlotSeriesOverlay contract into IV: channel selection, Peak/RMS + A→mA/V→mV conversion, IV harmonic labels, and overlay projection
@@ -219,6 +219,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` — defines IV signal, sweep, and ingestion result contracts
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` — interprets IV LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` — defines the IV pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotComputation.swift` — turns IV sweeps and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` — renders IV plots including angle-dependence views
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMDataParser.swift` — interprets loaded RSM text data into the canonical dataset

@@ -5,7 +5,8 @@ import SpinLabDomain
 
 /// Isolated state and actions for the IV workflow workspace.
 ///
-/// Owned by `WorkbenchFeatureStore`. Views bind directly to this store.
+/// Owned by `WorkbenchFeatureStore`. Views bind directly to this store. Which numbers go on which
+/// plot comes from `IVPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
 final class IVWorkspaceStore: WorkbenchSaveCoordinating {
@@ -236,31 +237,23 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    // MARK: - Renderer snapshot
+    // MARK: - Computation settings
 
-    private func _snapshotRenderer(forTab tab: IVWorkbenchTab) -> IVPlotRenderer {
-        var r = IVPlotRenderer()
-        r.workflowID = workflowID
-        r.titleTemplate = titleTemplate
-        r.seriesOrder = tabs.state(for: tab).seriesOrder
-        r.ch1Component = ch1Component
-        r.ch2Component = ch2Component
-        r.xCurrentBasis = xCurrentBasis
-        r.fitMode = fitMode
-        r.zeroAtCurrentOrigin = zeroAtCurrentOrigin
-        r.angularPlotEnabled = angularPlotEnabled
-        r.angularFitMode = angularFitMode
-        r.angularFitFold = angularFitFold
-        r.titleTokens = _titleTokens
-        // Zero at I=0 aligns curves at their extrapolated zero-current origin; stacking offsets
-        // would hide that alignment, so suppress them for display while zeroAtCurrentOrigin is on.
-        // The stored Gap is left untouched and takes effect again as soon as Zero is turned off.
-        if zeroAtCurrentOrigin {
-            r.minGapFraction = 0.0
-        } else {
-            r.minGapFraction = minGapFraction
-        }
-        return r
+    private func _computationSettings() -> IVPlotComputation.Settings {
+        IVPlotComputation.Settings(
+            workflowID: workflowID,
+            ch1Component: ch1Component,
+            ch2Component: ch2Component,
+            xCurrentBasis: xCurrentBasis,
+            fitMode: fitMode,
+            zeroAtCurrentOrigin: zeroAtCurrentOrigin,
+            angularPlotEnabled: angularPlotEnabled,
+            angularFitMode: angularFitMode,
+            angularFitFold: angularFitFold,
+            minGapFraction: minGapFraction,
+            titleTemplate: titleTemplate,
+            titleTokens: _titleTokens
+        )
     }
 
     // MARK: - Private render
@@ -270,26 +263,11 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         print("[PERF][count] render workspace=IV tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
         let tab = tabs.activeTab
-        var renderer = _snapshotRenderer(forTab: tab)
-        let sweeps = ingestion.sweeps
-        let device = ingestion.device
         let tabState = tabs.displayStateSnapshot(for: tab)
-        let payloads: IVPlotRenderer.StackedIVPayloads?
-        switch tab {
-        case .voltage:
-            payloads = renderer.makeFirstHarmonicPayloads(
-                sweeps: sweeps,
-                device: device,
-                hiddenSeriesKeys: tabState.hiddenSeriesKeys
-            )
-        case .resistance:
-            payloads = renderer.makeSecondHarmonicPayloads(
-                sweeps: sweeps,
-                device: device,
-                hiddenSeriesKeys: tabState.hiddenSeriesKeys
-            )
-        }
-        guard let payloads else { return }
+        guard let payloads = IVPlotComputation.plotData(
+            tab, ingestion: ingestion, settings: _computationSettings(),
+            seriesOrder: tabs.state(for: tab).seriesOrder, hiddenSeriesKeys: tabState.hiddenSeriesKeys
+        ) else { return }
         let displayPayload = payloads.displayPayload
         let manifestPayload = payloads.manifestPayload
         let input = tabs.buildPipelineInput(
@@ -342,31 +320,17 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 
     private func _rerenderAllTabs(policy: DisplayOverridePolicy = .preserveDisplayOverrides) {
         guard let ingestion = ingestionResult else { return }
-        let sweeps = ingestion.sweeps
-        let device = ingestion.device
+        let settings = _computationSettings()
 
         _renderRevision &+= 1
         let revision = _renderRevision
 
         for tab in IVWorkbenchTab.allCases {
-            var renderer = _snapshotRenderer(forTab: tab)
             let tabState = tabs.displayStateSnapshot(for: tab)
-            let payloads: IVPlotRenderer.StackedIVPayloads?
-            switch tab {
-            case .voltage:
-                payloads = renderer.makeFirstHarmonicPayloads(
-                    sweeps: sweeps,
-                    device: device,
-                    hiddenSeriesKeys: tabState.hiddenSeriesKeys
-                )
-            case .resistance:
-                payloads = renderer.makeSecondHarmonicPayloads(
-                    sweeps: sweeps,
-                    device: device,
-                    hiddenSeriesKeys: tabState.hiddenSeriesKeys
-                )
-            }
-            guard let payloads else { continue }
+            guard let payloads = IVPlotComputation.plotData(
+                tab, ingestion: ingestion, settings: settings,
+                seriesOrder: tabs.state(for: tab).seriesOrder, hiddenSeriesKeys: tabState.hiddenSeriesKeys
+            ) else { continue }
             let displayPayload = payloads.displayPayload
             let manifestPayload = payloads.manifestPayload
             // Centralized, policy-aware path (same as AHE/RT full-analysis): preparedState
@@ -570,11 +534,9 @@ extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
         ingestionResult = result.ingestionResult
 
         if let hit = config.cachedSearchResults.first {
-            var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            _titleTokens = tokens
+            _titleTokens = IVPlotComputation.titleTokens(
+                hit: hit, numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
+            )
         } else {
             _titleTokens = [:]
         }
@@ -652,11 +614,9 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
         }
 
         if let hit = selectedHits.first {
-            var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            _titleTokens = tokens
+            _titleTokens = IVPlotComputation.titleTokens(
+                hit: hit, numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
+            )
         }
 
         isAnalyzing = true
@@ -671,10 +631,7 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
             guard let self else { return }
 
             let result = await Task.detached(priority: .userInitiated) {
-                IngestIVSelectionsUseCase().execute(
-                    hits: selectedHits,
-                    numericDisplayBySample: snapshot
-                )
+                IVPlotComputation.ingest(hits: selectedHits, numericDisplayBySample: snapshot)
             }.value
 
             guard !Task.isCancelled else { return }
