@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:36:20.999Z",
+  "updatedAt": "2026-12-12T10:36:55.496Z",
   "task": {
     "id": "docs/overview-and-cleanup",
     "branch": "docs/overview-and-cleanup",
@@ -8,12 +8,16 @@
     "task": "Development branch: docs/overview-and-cleanup",
     "started": "2026-12-12T10:19:53Z",
     "status": "In progress",
-    "current": "Docs: one structure spec for SpinLab's layers and the per-type contract",
+    "current": "Docs: link the structure gaps to #455",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T10:36:06Z",
         "text": "Docs: one overview entry, merge Web Library notes, link orphaned Workbench docs"
+      },
+      {
+        "at": "2026-12-12T10:36:41Z",
+        "text": "Docs: one structure spec for SpinLab's layers and the per-type contract"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "docs/overview-and-cleanup",
         "timestamp": "2026-12-12T10:36:06Z",
         "message": "Docs: one structure spec for SpinLab's layers and the per-type contract"
+      },
+      {
+        "sha": "5b76f105ab09dabd74cf81c596256db70adc6ea7",
+        "branch": "docs/overview-and-cleanup",
+        "timestamp": "2026-12-12T10:36:41Z",
+        "message": "Docs: link the structure gaps to #455"
       }
     ],
     "pr": {
