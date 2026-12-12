@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T10:28:42.210Z",
+  "task": {
+    "id": "fix/450-ppms-full-csv",
+    "branch": "fix/450-ppms-full-csv",
+    "title": "fix/450-ppms-full-csv",
+    "task": "Development branch: fix/450-ppms-full-csv",
+    "started": "2026-12-12T10:28:31Z",
+    "status": "In progress",
+    "current": "Inbox: import a PPMS run's full CSV, not its slim copy (#450)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "2552bcee6333a085a806fac5e6b8dd38053c3675",
+        "branch": "fix/450-ppms-full-csv",
+        "timestamp": "2026-12-12T10:28:31Z",
+        "message": "Inbox: import a PPMS run's full CSV, not its slim copy (#450)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
