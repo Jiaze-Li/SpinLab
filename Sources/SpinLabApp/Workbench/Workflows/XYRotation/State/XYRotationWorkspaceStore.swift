@@ -5,7 +5,8 @@ import SpinLabDomain
 
 /// Isolated state and actions for the XY Rotation workflow workspace.
 ///
-/// Owned by `WorkbenchFeatureStore`. Views bind directly to this store.
+/// Owned by `WorkbenchFeatureStore`. Views bind directly to this store. Which numbers go on which
+/// plot comes from `XYRotationPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
 final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
@@ -99,22 +100,21 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
         relatedChartsTask?.cancel()
     }
 
-    // MARK: - Renderer snapshot
+    // MARK: - Computation settings
 
-    /// Single source of truth for building a payload-construction renderer from current
-    /// store state. Display/control state (title, axis, tick, series-label overrides,
-    /// legend, chart style) is no longer copied here — it's applied by
+    /// The computation's settings from current store state. Display/control state (title, axis,
+    /// tick, series-label overrides, legend, chart style) is not part of it — it's applied by
     /// `TabRenderManager.buildPipelineInput` when the store assembles the render `Input`.
-    private func _snapshotRenderer() -> XYRotationPlotRenderer {
-        var r = XYRotationPlotRenderer()
-        r.workflowID = workflowID
-        r.minGapFraction = minGapFraction
-        r.centerBaseline = centerBaseline
-        r.linearDetrend = linearDetrend
-        r.titleTemplate = titleTemplate
-        r.titleTokens = _titleTokens
-        r.phiOffsetOverrides = phiOffsetOverrides
-        return r
+    private func _computationSettings() -> XYRotationPlotComputation.Settings {
+        XYRotationPlotComputation.Settings(
+            workflowID: workflowID,
+            minGapFraction: minGapFraction,
+            centerBaseline: centerBaseline,
+            linearDetrend: linearDetrend,
+            phiOffsetOverrides: phiOffsetOverrides,
+            titleTemplate: titleTemplate,
+            titleTokens: _titleTokens
+        )
     }
 
     /// Extra styleParams the shared pipeline doesn't know about (grid/legend/tick/axis
@@ -139,11 +139,12 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
         print("[PERF][count] render workspace=XYRotation tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
         let tab = tabs.activeTab
-        let renderer = _snapshotRenderer()
         let tabState = tabs.displayStateSnapshot(for: tab)
-        let device = ingestion.device
 
-        guard let render = _buildTabRenderPlan(renderer: renderer, ingestion: ingestion, device: device, tab: tab, tabState: tabState) else { return }
+        guard let render = XYRotationPlotComputation.plotData(
+            tab, ingestion: ingestion, settings: _computationSettings(),
+            seriesOrder: tabState.seriesOrder, hiddenSeriesKeys: tabState.hiddenSeriesKeys
+        ) else { return }
 
         let input = tabs.buildPipelineInput(
             payload: render.displayPayload,
@@ -178,33 +179,6 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
                 }
             }
         }
-    }
-
-    /// Builds the canonical (manifest) payload and the stacked/hidden-filtered display
-    /// payload for `tab`, plus the workflow-specific base render options (dynamic height,
-    /// full-cycle angle axis span). Returns nil when there's nothing to plot.
-    private func _buildTabRenderPlan(
-        renderer: XYRotationPlotRenderer,
-        ingestion: XYRotationIngestionResult,
-        device: String,
-        tab: XYRotationWorkbenchTab,
-        tabState: WorkbenchTabDisplayStateSnapshot
-    ) -> (manifestPayload: WorkbenchPlotPayload, displayPayload: WorkbenchPlotPayload, warnings: [String], baseOptions: WorkbenchChartRenderer.Options)? {
-        let manifestPayload: WorkbenchPlotPayload?
-        let displayResult: (payload: WorkbenchPlotPayload, warnings: [String])?
-        let sweepCount: Int
-        switch tab {
-        case .rxxVsPhi:
-            manifestPayload = renderer.makeRxxVsPhiPayload(sweeps: ingestion.sweeps, device: device, seriesOrder: tabState.seriesOrder)
-            displayResult = renderer.makeRxxVsPhiDisplayPayload(sweeps: ingestion.sweeps, device: device, seriesOrder: tabState.seriesOrder, hiddenSeriesKeys: tabState.hiddenSeriesKeys)
-            sweepCount = ingestion.sweeps.count
-        case .rxyVsPhi:
-            manifestPayload = renderer.makeRxyVsPhiPayload(sweeps: ingestion.sweeps, device: device, seriesOrder: tabState.seriesOrder)
-            displayResult = renderer.makeRxyVsPhiDisplayPayload(sweeps: ingestion.sweeps, device: device, seriesOrder: tabState.seriesOrder, hiddenSeriesKeys: tabState.hiddenSeriesKeys)
-            sweepCount = ingestion.sweeps.filter { $0.resistanceXY != nil }.count
-        }
-        guard let manifestPayload, let displayResult else { return nil }
-        return (manifestPayload, displayResult.payload, displayResult.warnings, XYRotationPlotRenderer.stackedOptions(sweepCount: sweepCount))
     }
 
     func clearPlot() {
@@ -339,15 +313,17 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     /// Re-renders both tabs after loadPack.
     private func _rerenderAllTabs() {
         guard let ingestion = ingestionResult else { return }
-        let device = ingestion.device
-        let renderer = _snapshotRenderer()
+        let settings = _computationSettings()
 
         _renderRevision &+= 1
         let revision = _renderRevision
 
         for tab in XYRotationWorkbenchTab.allCases {
             let tabState = tabs.displayStateSnapshot(for: tab)
-            guard let render = _buildTabRenderPlan(renderer: renderer, ingestion: ingestion, device: device, tab: tab, tabState: tabState) else { continue }
+            guard let render = XYRotationPlotComputation.plotData(
+                tab, ingestion: ingestion, settings: settings,
+                seriesOrder: tabState.seriesOrder, hiddenSeriesKeys: tabState.hiddenSeriesKeys
+            ) else { continue }
 
             let input = tabs.buildPipelineInput(
                 payload: render.displayPayload,
@@ -460,11 +436,9 @@ extension XYRotationWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
 
         // Build title tokens from restored search results
         if let hit = config.cachedSearchResults.first {
-            var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            _titleTokens = tokens
+            _titleTokens = XYRotationPlotComputation.titleTokens(
+                hit: hit, numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
+            )
         } else {
             _titleTokens = [:]
         }
@@ -552,16 +526,14 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
 
         // Build title tokens from representative hit
         if let hit = selectedHits.first {
-            var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            _titleTokens = tokens
+            _titleTokens = XYRotationPlotComputation.titleTokens(
+                hit: hit, numericDisplay: cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
+            )
         }
 
-        // Snapshot renderer for payload construction (workflowID/stacking/detrend/phi-offset —
+        // Settings for payload construction (workflowID/stacking/detrend/phi-offset —
         // no display/control state; that's applied later via TabRenderManager).
-        let renderer = _snapshotRenderer()
+        let settings = _computationSettings()
         let capturedOrderRxx = tabs.state(for: .rxxVsPhi).seriesOrder
         let capturedOrderRxy = tabs.state(for: .rxyVsPhi).seriesOrder
         let capturedHiddenRxx = tabs.state(for: .rxxVsPhi).hiddenSeriesKeys
@@ -584,27 +556,18 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
 
             // Stage 1 (detached): ingestion + manifest/display payload assembly only.
             // Display/control overrides are not yet applied.
-            let (result, rxxManifest, rxyManifest, rxxOrder, rxxDisplay, rxyDisplay) = await Task.detached(priority: .userInitiated) {
-                () -> (
-                    XYRotationIngestionResult, WorkbenchPlotPayload?, WorkbenchPlotPayload?, [XYRotationAngleSweep],
-                    (payload: WorkbenchPlotPayload, warnings: [String])?, (payload: WorkbenchPlotPayload, warnings: [String])?
-                ) in
-                let result = IngestXYRotationSelectionsUseCase().execute(hits: selectedHits, numericDisplayBySample: capturedNumericDisplay)
-                let rxxOrder = AlignXYSeriesOrderUseCase.applySeriesOrder(capturedOrderRxx, to: result.sweeps)
-                let rxxManifest = renderer.makeRxxVsPhiPayload(sweeps: rxxOrder, device: result.device)
-                let rxyManifest = renderer.makeRxyVsPhiPayload(
-                    sweeps: result.sweeps,
-                    device: result.device,
-                    seriesOrder: capturedOrderRxy
+            let (result, rxxData, rxyData) = await Task.detached(priority: .userInitiated) {
+                () -> (XYRotationIngestionResult, XYRotationPlotComputation.PlotData?, XYRotationPlotComputation.PlotData?) in
+                let result = XYRotationPlotComputation.ingest(hits: selectedHits, numericDisplayBySample: capturedNumericDisplay)
+                let rxxData = XYRotationPlotComputation.freshPlotData(
+                    .rxxVsPhi, ingestion: result, settings: settings,
+                    seriesOrder: capturedOrderRxx, hiddenSeriesKeys: capturedHiddenRxx
                 )
-                let rxxDisplay = renderer.makeRxxVsPhiDisplayPayload(sweeps: rxxOrder, device: result.device, hiddenSeriesKeys: capturedHiddenRxx)
-                let rxyDisplay = renderer.makeRxyVsPhiDisplayPayload(
-                    sweeps: result.sweeps,
-                    device: result.device,
-                    seriesOrder: capturedOrderRxy,
-                    hiddenSeriesKeys: capturedHiddenRxy
+                let rxyData = XYRotationPlotComputation.freshPlotData(
+                    .rxyVsPhi, ingestion: result, settings: settings,
+                    seriesOrder: capturedOrderRxy, hiddenSeriesKeys: capturedHiddenRxy
                 )
-                return (result, rxxManifest, rxyManifest, rxxOrder, rxxDisplay, rxyDisplay)
+                return (result, rxxData, rxyData)
             }.value
 
             guard !Task.isCancelled else { return }
@@ -615,12 +578,12 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             // state, which must never be mistaken for a real source change), then assemble
             // each tab's render Input from the display payload via buildPipelineInput.
             var rxxInput: WorkbenchRenderPipeline.Input?
-            if let rxxManifest, let rxxDisplay {
-                let key = WorkbenchChartIdentity.makeSourceIdentityKey(from: rxxManifest)
+            if let rxxData {
+                let key = WorkbenchChartIdentity.makeSourceIdentityKey(from: rxxData.manifestPayload)
                 let prepared = self.tabs.preparedDisplayState(for: .rxxVsPhi, sourceIdentityKey: key, policy: .clearDisplayOverridesIfSourceChanged)
                 rxxInput = self.tabs.buildPipelineInput(
-                    payload: rxxDisplay.payload,
-                    baseOptions: XYRotationPlotRenderer.stackedOptions(sweepCount: rxxOrder.count),
+                    payload: rxxData.displayPayload,
+                    baseOptions: rxxData.baseOptions,
                     globalPlotDefaults: self.globalPlotDefaults,
                     extraStyleParams: self._extraStyleParams,
                     tabState: prepared,
@@ -632,13 +595,12 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
                 )
             }
             var rxyInput: WorkbenchRenderPipeline.Input?
-            if let rxyManifest, let rxyDisplay {
-                let key = WorkbenchChartIdentity.makeSourceIdentityKey(from: rxyManifest)
+            if let rxyData {
+                let key = WorkbenchChartIdentity.makeSourceIdentityKey(from: rxyData.manifestPayload)
                 let prepared = self.tabs.preparedDisplayState(for: .rxyVsPhi, sourceIdentityKey: key, policy: .clearDisplayOverridesIfSourceChanged)
-                let rxySweepCount = result.sweeps.filter { $0.resistanceXY != nil }.count
                 rxyInput = self.tabs.buildPipelineInput(
-                    payload: rxyDisplay.payload,
-                    baseOptions: XYRotationPlotRenderer.stackedOptions(sweepCount: rxySweepCount),
+                    payload: rxyData.displayPayload,
+                    baseOptions: rxyData.baseOptions,
                     globalPlotDefaults: self.globalPlotDefaults,
                     extraStyleParams: self._extraStyleParams,
                     tabState: prepared,
@@ -657,8 +619,8 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
                 let rxyOutput: WorkbenchRenderPipeline.Output? = rxyInput.flatMap { try? WorkbenchRenderPipeline.render($0) }
                 // Deduplicate pipeline + planner warnings from both tabs
                 let pipelineWarnings = Array(Set(
-                    (rxxOutput?.warnings ?? []) + (rxxDisplay?.warnings ?? []) +
-                    (rxyOutput?.warnings ?? []) + (rxyDisplay?.warnings ?? [])
+                    (rxxOutput?.warnings ?? []) + (rxxData?.warnings ?? []) +
+                    (rxyOutput?.warnings ?? []) + (rxyData?.warnings ?? [])
                 ))
                 return (rxxOutput, rxyOutput, pipelineWarnings)
             }.value
@@ -667,12 +629,12 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             guard !Task.isCancelled else { return }
 
             self.ingestionResult = result
-            let rxxPayload = rxxManifest ?? rxxDisplay?.payload
-            let rxyPayload = rxyManifest ?? rxyDisplay?.payload
+            let rxxPayload = rxxData?.manifestPayload
+            let rxyPayload = rxyData?.manifestPayload
             let rxxPresentations = rxxOutput.map { TabRenderManager<XYRotationWorkbenchTab>.resolvedPresentations(from: $0) } ?? []
             let rxyPresentations = rxyOutput.map { TabRenderManager<XYRotationWorkbenchTab>.resolvedPresentations(from: $0) } ?? []
-            self.tabs.setOutput(TabRenderOutput(imageData: rxxOutput?.imageData, pdfData: rxxOutput?.pdfData, layout: rxxOutput?.layout, manifestPayload: rxxPayload, displayPayload: rxxDisplay?.payload ?? rxxPayload, resolvedPresentations: rxxPresentations), for: .rxxVsPhi, policy: .clearDisplayOverridesIfSourceChanged)
-            self.tabs.setOutput(TabRenderOutput(imageData: rxyOutput?.imageData, pdfData: rxyOutput?.pdfData, layout: rxyOutput?.layout, manifestPayload: rxyPayload, displayPayload: rxyDisplay?.payload ?? rxyPayload, resolvedPresentations: rxyPresentations), for: .rxyVsPhi, policy: .clearDisplayOverridesIfSourceChanged)
+            self.tabs.setOutput(TabRenderOutput(imageData: rxxOutput?.imageData, pdfData: rxxOutput?.pdfData, layout: rxxOutput?.layout, manifestPayload: rxxPayload, displayPayload: rxxData?.displayPayload, resolvedPresentations: rxxPresentations), for: .rxxVsPhi, policy: .clearDisplayOverridesIfSourceChanged)
+            self.tabs.setOutput(TabRenderOutput(imageData: rxyOutput?.imageData, pdfData: rxyOutput?.pdfData, layout: rxyOutput?.layout, manifestPayload: rxyPayload, displayPayload: rxyData?.displayPayload, resolvedPresentations: rxyPresentations), for: .rxyVsPhi, policy: .clearDisplayOverridesIfSourceChanged)
 
             let sweepCount = result.sweeps.count
             self.analysisMessage = "Analyzed \(sweepCount) angle-sweep file(s)."
