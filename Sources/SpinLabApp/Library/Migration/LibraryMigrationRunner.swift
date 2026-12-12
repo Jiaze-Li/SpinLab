@@ -43,6 +43,10 @@ enum LibraryMigrationRunner {
         var settingsStore: LibrarySettingsStore = LibrarySettingsStore()
         /// Where the lock files go; nil is the per-user folder every SpinLab shares.
         var leaseDirectory: URL?
+        /// Set in an isolated test launch: every folder the tool is given must be inside the isolated folders.
+        var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
+        /// P12: the places outside the Library that must stay valid after the switch (only looked at, never written).
+        var externalItems: (LibrarySettingsStore) -> [MigrationPreflight.ExternalItem] = LibraryMigrationRunner.externalItemsLikeTheApp
 
         func lease(_ name: String) -> LibraryWriteLease {
             LibraryWriteLease(lockDirectory: leaseDirectory?.appending(path: name, directoryHint: .isDirectory))
@@ -63,6 +67,21 @@ enum LibraryMigrationRunner {
         }
     }
 
+    /// The outside places of design-11 §3.1 P12, read from the settings the app uses: Registry, Obsidian,
+    /// Web Library, backup folder, Rules Book, the pending import queue and the settings file itself.
+    /// A place that is not configured is still listed (empty path), so the preflight reports it as missing.
+    static func externalItemsLikeTheApp(settingsStore: LibrarySettingsStore) -> [MigrationPreflight.ExternalItem] {
+        let settings = settingsStore.load()
+        var items = V2BackupExternalItem.items(from: settings).map { MigrationPreflight.ExternalItem(name: $0.name, path: $0.path) }
+        items.append(.init(name: "Backup folder", path: settings.backupPath ?? ""))
+        let rulesBook = MainActor.assumeIsolated { RulesBookSettings().rulesBookURL?.path }
+        items.append(.init(name: "Rules Book", path: rulesBook ?? ""))
+        let dataDirectory = settingsStore.settingsURL.deletingLastPathComponent()
+        items.append(.init(name: "Pending import queue", path: dataDirectory.appending(path: "pending_imports.json").path))
+        items.append(.init(name: "Library settings", path: settingsStore.settingsURL.path))
+        return items
+    }
+
     static func execute(mode: String, arguments: [String], environment: Environment = Environment()) throws -> String {
         func value(_ flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
@@ -70,7 +89,13 @@ enum LibraryMigrationRunner {
         }
         func url(_ flag: String) throws -> URL {
             guard let path = value(flag) else { throw AppError.validation("\(mode) needs \(flag) <folder>") }
-            return URL(fileURLWithPath: path, isDirectory: true)
+            return try insideIsolation(URL(fileURLWithPath: path, isDirectory: true), flag)
+        }
+        func insideIsolation(_ url: URL, _ flag: String) throws -> URL {
+            if let isolation = environment.isolation, !isolation.authorizes(url) {
+                throw AppError.validation("Isolated test mode: \(flag) must be inside the isolated folders")
+            }
+            return url
         }
         switch mode {
         case "--migrate-v1-library":
@@ -78,7 +103,7 @@ enum LibraryMigrationRunner {
             if arguments.contains("--no-3omega-list") {
                 policy = .notApplicable
             } else if let list = value("--disposition-list"), let digest = value("--disposition-digest") {
-                policy = .required(url: URL(fileURLWithPath: list), expectedDigest: digest)
+                policy = .required(url: try insideIsolation(URL(fileURLWithPath: list), "--disposition-list"), expectedDigest: digest)
             } else {
                 throw AppError.validation("Give --disposition-list <file> --disposition-digest <sha256>, or --no-3omega-list for a Library without 3ω data.")
             }
@@ -91,7 +116,7 @@ enum LibraryMigrationRunner {
             let session = MigrationSession(
                 options: .init(
                     sourceRoot: try url("--source"), targetRoot: try url("--target"), reportDirectory: try url("--report-dir"),
-                    acceptedFindingIDs: accepted, dispositionPolicy: policy
+                    acceptedFindingIDs: accepted, dispositionPolicy: policy, externalItems: environment.externalItems(environment.settingsStore)
                 ),
                 frozenLease: environment.lease("source"), targetLease: environment.leaseDirectory == nil ? .shared : environment.lease("copy")
             )
@@ -128,14 +153,20 @@ enum LibraryMigrationRunner {
             try session.completeInterruptedHandover()
             return "Tombstone written."
         case "--switch-library-root":
+            // An isolated launch only accepts its own Library Root as the stored root; any other root would make
+            // every later isolated launch with this configuration refuse to start.
+            if let isolation = environment.isolation, !isolation.authorizesLibraryRoot(try url("--target")) {
+                throw AppError.validation("Isolated test mode: --switch-library-root --target must be the isolated Library Root")
+            }
             try LibraryRootSwitch.apply(newRoot: try url("--target"), reportDirectory: try url("--report-dir"), store: environment.settingsStore)
             return "Library root switched; the previous settings are kept in the report folder."
         case "--rollback-migration":
+            let givenReportDirectory = try value("--report-dir").map { try insideIsolation(URL(fileURLWithPath: $0, isDirectory: true), "--report-dir") }
             let outcome = try MigrationRollback.run(
                 sourceRoot: try url("--source"), targetRoot: try url("--target"), frozenLease: environment.lease("source"), targetLease: environment.lease("copy")
             )
             // The settings go back on every run, also on a rerun: the first run may have stopped before this step.
-            let reportDirectory = value("--report-dir").map { URL(fileURLWithPath: $0, isDirectory: true) } ?? outcome.reportDirectory
+            let reportDirectory = givenReportDirectory ?? outcome.reportDirectory
             let restored = try reportDirectory.map { try LibraryRootSwitch.restore(reportDirectory: $0, store: environment.settingsStore) } ?? false
             let settingsNote = restored ? "The previous settings are restored." : "No saved settings were found: choose the Library folder again in SpinLab."
             if outcome.alreadyRolledBack { return "Already rolled back. \(settingsNote)" }
