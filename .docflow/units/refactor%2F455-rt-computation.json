@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:59:03.794Z",
+  "updatedAt": "2026-12-12T12:01:03.842Z",
   "task": {
     "id": "refactor/455-rt-computation",
     "branch": "refactor/455-rt-computation",
@@ -40,7 +40,14 @@
         "message": "Version v7.0.8"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 459,
+      "state": "open",
+      "title": "RT: one computation entry for the plots (#455)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/459",
+      "merged": false,
+      "updatedAt": "2026-12-12T12:00:36Z"
+    },
     "completed": null,
     "outcome": null
   }
