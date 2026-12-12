@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T15:58:17.866Z",
+  "task": {
+    "id": "rehearsal/v2-real-copy",
+    "branch": "rehearsal/v2-real-copy",
+    "title": "rehearsal/v2-real-copy",
+    "task": "Development branch: rehearsal/v2-real-copy",
+    "started": "2026-12-12T15:58:06Z",
+    "status": "In progress",
+    "current": "Rehearsal tooling: one-command V2 migration rehearsal on a real-Library copy (#322)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "95bffa54d2e221dd4dd4529d245873ddb352c249",
+        "branch": "rehearsal/v2-real-copy",
+        "timestamp": "2026-12-12T15:58:06Z",
+        "message": "Rehearsal tooling: one-command V2 migration rehearsal on a real-Library copy (#322)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
