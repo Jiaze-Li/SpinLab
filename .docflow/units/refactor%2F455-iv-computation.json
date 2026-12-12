@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T12:01:13.477Z",
+  "updatedAt": "2026-12-12T14:01:47.769Z",
   "task": {
     "id": "refactor/455-iv-computation",
     "branch": "refactor/455-iv-computation",
@@ -8,7 +8,7 @@
     "task": "Development branch: refactor/455-iv-computation",
     "started": "2026-12-12T11:14:25Z",
     "status": "In progress",
-    "current": "Version v7.0.7",
+    "current": "Merge main (#447, #448, #453); keep the version",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-12T11:58:44Z",
         "text": "IV computation test: call the mutating renderer outside #require"
+      },
+      {
+        "at": "2026-12-12T13:58:25Z",
+        "text": "Version v7.0.7"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "refactor/455-iv-computation",
         "timestamp": "2026-12-12T11:58:44Z",
         "message": "Version v7.0.7"
+      },
+      {
+        "sha": "55045356d415e564f33d0448fae1889419d0a0bc",
+        "branch": "refactor/455-iv-computation",
+        "timestamp": "2026-12-12T13:58:25Z",
+        "message": "Merge main (#447, #448, #453); keep the version"
       }
     ],
     "pr": {
