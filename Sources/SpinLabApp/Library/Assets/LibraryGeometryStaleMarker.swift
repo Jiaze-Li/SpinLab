@@ -10,21 +10,14 @@ import Foundation
 struct LibraryGeometryStaleMarker {
     let service: LibraryAssetService
 
-    struct Outcome: Equatable {
-        /// Plot IDs marked stale.
-        var marked: [String] = []
-        /// Plots whose manifest could not be read, by file name (or ID): they could not be checked and stay as they were.
-        var unreadable: [String] = []
-    }
-
     /// Marks stale each current Plot of the Sample that declared device dimensions which differ from `geometry`.
-    /// A Plot whose manifest cannot be read does not stop the others: it is named in `unreadable` (#397).
-    /// A Library without an asset database has no Plots.
+    /// A Plot whose manifest cannot be read does not stop the others (#397). Returns those Plots, by file name
+    /// (or ID), sorted: they could not be checked and stay as they were. A Library without an asset database has no Plots.
     @discardableResult
-    func mark(sampleUID: String, geometry: SampleDeviceGeometry?, rootURL: URL) throws -> Outcome {
-        guard try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) != nil else { return Outcome() }
+    func mark(sampleUID: String, geometry: SampleDeviceGeometry?, rootURL: URL) throws -> [String] {
+        guard try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) != nil else { return [] }
         let prefix = "geometry:\(sampleUID):"
-        var outcome = Outcome()
+        var unreadable: [String] = []
         var outdated: [String] = []
         for row in try service.listPlots(rootURL: rootURL)
         where row.sampleUIDs.contains(sampleUID) && row.record.format == XYCurvesPlotCodec.format && row.record.liveState == "current" {
@@ -32,8 +25,8 @@ struct LibraryGeometryStaleMarker {
             do {
                 manifest = try XYCurvesPlotCodec.decodeManifest(try service.readPlotFile(plotID: row.record.id, name: XYCurvesPlotCodec.manifestName, rootURL: rootURL))
             } catch {
-                // failure-handled: named in the outcome, which the caller shows to the user
-                outcome.unreadable.append(row.record.originalFilename ?? row.record.id)
+                // failure-handled: returned by name, and the caller shows it to the user
+                unreadable.append(row.record.originalFilename ?? row.record.id)
                 continue
             }
             let declared = (manifest.science.declaredInputs ?? [:]).filter { $0.key.hasPrefix(prefix) }
@@ -41,16 +34,15 @@ struct LibraryGeometryStaleMarker {
                 outdated.append(row.record.id)
             }
         }
-        outcome.unreadable.sort()
-        guard !outdated.isEmpty else { return outcome }
+        unreadable.sort()
+        guard !outdated.isEmpty else { return unreadable }
         LibraryAssetService.commitLock.lock()
         defer { LibraryAssetService.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) else { return outcome }
+        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) else { return unreadable }
         let now = LibraryAssetService.timestamp()
         for id in outdated {
             try db.execute("UPDATE assets SET live_state = 'stale', updated_at = ? WHERE asset_id = ? AND live_state = 'current';", [.text(now), .text(id)])
         }
-        outcome.marked = outdated.sorted()
-        return outcome
+        return unreadable
     }
 }

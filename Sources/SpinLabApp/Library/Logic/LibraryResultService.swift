@@ -368,10 +368,10 @@ struct LibraryResultService {
         let written = try LibraryDeviceGeometryService(libraryStore: libraryStore).set(table, expected: expected, sample: sample, rootURL: rootURL)
         // K10: the table is saved; if marking old Plots out of date fails, say so instead of reporting a failed save.
         do {
-            let outcome = try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
+            let unreadable = try LibraryGeometryStaleMarker(service: LibraryAssetService(libraryStore: libraryStore)).mark(
                 sampleUID: sample.sampleUID ?? sample.id, geometry: written.deviceGeometry, rootURL: rootURL
             )
-            return Self.unreadablePlotsWarning(outcome.unreadable)
+            return Self.unreadablePlotsWarning(unreadable)
         } catch {
             return "Dimensions saved, but Plots made with the old ones could not be marked out of date: \(error.localizedDescription)"
         }
