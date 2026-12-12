@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:28:09.696Z",
+  "updatedAt": "2026-12-12T14:47:48.681Z",
   "task": {
     "id": "refactor/455-ahe-computation",
     "branch": "refactor/455-ahe-computation",
@@ -8,7 +8,7 @@
     "task": "Development branch: refactor/455-ahe-computation",
     "started": "2026-12-12T11:16:39Z",
     "status": "In progress",
-    "current": "Merge main (#460, #461, #462); version v7.0.13",
+    "current": "Merge main (#454); keep version v7.0.13",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-12T14:27:20Z",
         "text": "Merge main (#447, #448, #453); keep the version"
+      },
+      {
+        "at": "2026-12-12T14:47:38Z",
+        "text": "Merge main (#460, #461, #462); version v7.0.13"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "refactor/455-ahe-computation",
         "timestamp": "2026-12-12T14:27:20Z",
         "message": "Merge main (#460, #461, #462); version v7.0.13"
+      },
+      {
+        "sha": "3d20f5fd7503d3cf04fc3f2d955ffe521848c4a3",
+        "branch": "refactor/455-ahe-computation",
+        "timestamp": "2026-12-12T14:47:38Z",
+        "message": "Merge main (#454); keep version v7.0.13"
       }
     ],
     "pr": {
