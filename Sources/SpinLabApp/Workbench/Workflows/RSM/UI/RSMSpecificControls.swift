@@ -29,7 +29,7 @@ extension RSMWorkspaceStore {
     ) -> WorkbenchControlsDescriptor {
         let state = heatmapDisplayState
         let sourceToken = "\(cachedInputFiles.first ?? "")|\(activeView.rawValue)"
-        let zLabel = parsedDataset.map { RSMWorkspaceStore.publicationZLabel(for: $0.detectorColumnName) } ?? ""
+        let zLabel = parsedDataset.map { RSMPlotComputation.publicationZLabel(for: $0.detectorColumnName) } ?? ""
         // Tick counts and labels live only in RSM's display state (not a snapshot field): re-render only.
         let tickChange: () -> Void = { self.rerenderForStyleChange() }
         let axes = PlotAxesModel(
