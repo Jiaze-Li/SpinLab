@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:15:53.265Z",
+  "updatedAt": "2026-12-12T09:15:57.154Z",
   "task": {
     "id": "fix/440-mapping-test",
     "branch": "fix/440-mapping-test",
@@ -19,7 +19,14 @@
         "message": "Migration runner test binds the mapping to its own Rules Book (#440)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 445,
+      "state": "open",
+      "title": "Migration runner test binds the mapping to its own Rules Book (#440)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/445",
+      "merged": false,
+      "updatedAt": "2026-12-12T09:15:45Z"
+    },
     "completed": null,
     "outcome": null
   }
