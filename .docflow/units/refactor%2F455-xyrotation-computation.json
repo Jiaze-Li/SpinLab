@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:13:03.870Z",
+  "updatedAt": "2026-12-12T11:58:58.821Z",
   "task": {
     "id": "refactor/455-xyrotation-computation",
     "branch": "refactor/455-xyrotation-computation",
@@ -8,15 +8,26 @@
     "task": "Development branch: refactor/455-xyrotation-computation",
     "started": "2026-12-12T11:12:50Z",
     "status": "In progress",
-    "current": "XY rotation: one standalone computation that the Workbench calls (#455)",
+    "current": "Version v7.0.9",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T11:58:47Z",
+        "text": "XY rotation: one standalone computation that the Workbench calls (#455)"
+      }
+    ],
     "commits": [
       {
         "sha": "aa344771b678541276d798396946e9a41444451c",
         "branch": "refactor/455-xyrotation-computation",
         "timestamp": "2026-12-12T11:12:50Z",
         "message": "XY rotation: one standalone computation that the Workbench calls (#455)"
+      },
+      {
+        "sha": "06850e419131e8461060ba501dddfa462fc17516",
+        "branch": "refactor/455-xyrotation-computation",
+        "timestamp": "2026-12-12T11:58:47Z",
+        "message": "Version v7.0.9"
       }
     ],
     "pr": null,
