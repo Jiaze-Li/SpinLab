@@ -223,8 +223,7 @@ extension LibraryAssetService {
                 measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
                 sampleDisplayName: owner.displayName, batchID: owner.batchId, substrate: owner.substrateDisplay,
                 sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch },
-                growthLayers: growthLayers(uid, batchID: owner.batchId),
-                sampleKey: owner.id
+                growthLayers: growthLayers(uid, batchID: owner.batchId), sampleKey: owner.id
             )
             if query.matches(entry) { datasets.append(entry) }
         }
