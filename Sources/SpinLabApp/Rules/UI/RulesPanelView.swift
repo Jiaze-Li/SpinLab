@@ -53,6 +53,11 @@ struct RulesPanelView: View {
             Text("Select a folder that contains your rules files (import_filters.json, etc.).")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
+            if let problem = store.rulesBookLoadProblem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.orange)
+            }
             Button("Select Rules Book Folder…") {
                 selectRulesBookFolder()
             }
