@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T01:47:00.057Z",
+  "task": {
+    "id": "fix/430-3omega-display-units",
+    "branch": "fix/430-3omega-display-units",
+    "title": "fix/430-3omega-display-units",
+    "task": "Development branch: fix/430-3omega-display-units",
+    "started": "2026-12-12T09:46:44+08:00",
+    "status": "In progress",
+    "current": "Start fixing 3ω plot display unit inconsistencies (#430)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b9aeebb16eab5fe5d0e7a5877d63a07283394486",
+        "branch": "fix/430-3omega-display-units",
+        "timestamp": "2026-12-12T09:46:44+08:00",
+        "message": "Start fixing 3ω plot display unit inconsistencies (#430)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
