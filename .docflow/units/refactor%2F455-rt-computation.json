@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T11:09:25.039Z",
+  "task": {
+    "id": "refactor/455-rt-computation",
+    "branch": "refactor/455-rt-computation",
+    "title": "refactor/455-rt-computation",
+    "task": "Development branch: refactor/455-rt-computation",
+    "started": "2026-12-12T11:09:04Z",
+    "status": "In progress",
+    "current": "RT: one standalone computation that the Workbench calls (#455)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "69695ba902d394126fc4fc35790bf8be96aac144",
+        "branch": "refactor/455-rt-computation",
+        "timestamp": "2026-12-12T11:09:04Z",
+        "message": "RT: one standalone computation that the Workbench calls (#455)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
