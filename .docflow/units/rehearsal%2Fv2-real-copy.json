@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T16:19:54.339Z",
+  "updatedAt": "2026-12-12T16:22:44.978Z",
   "task": {
     "id": "rehearsal/v2-real-copy",
     "branch": "rehearsal/v2-real-copy",
@@ -8,12 +8,16 @@
     "task": "Development branch: rehearsal/v2-real-copy",
     "started": "2026-12-12T15:58:06Z",
     "status": "In progress",
-    "current": "Rehearsal: check every hit's Sample key reaches its Sample, group 3ω warnings by kind, make the rollback write land in records/",
+    "current": "Merge branch 'fix/v2-hit-sample-key' into rehearsal/v2-real-copy",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T16:19:40Z",
         "text": "Rehearsal tooling: one-command V2 migration rehearsal on a real-Library copy (#322)"
+      },
+      {
+        "at": "2026-12-12T16:22:20Z",
+        "text": "Rehearsal: check every hit's Sample key reaches its Sample, group 3ω warnings by kind, make the rollback write land in records/"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "rehearsal/v2-real-copy",
         "timestamp": "2026-12-12T16:19:40Z",
         "message": "Rehearsal: check every hit's Sample key reaches its Sample, group 3ω warnings by kind, make the rollback write land in records/"
+      },
+      {
+        "sha": "806df669fc14c293e0c434d37f613e9f89de540e",
+        "branch": "rehearsal/v2-real-copy",
+        "timestamp": "2026-12-12T16:22:20Z",
+        "message": "Merge branch 'fix/v2-hit-sample-key' into rehearsal/v2-real-copy"
       }
     ],
     "pr": null,
