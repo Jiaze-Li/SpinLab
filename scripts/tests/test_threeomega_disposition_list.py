@@ -104,6 +104,21 @@ class DispositionListTests(unittest.TestCase):
         self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(out)]), 1)
         self.assertFalse(out.exists())
 
+    def test_a_file_close_to_the_noise_level_writes_nothing(self):
+        # 107 below and 6 agreeing as required, but one normal file sits just above 50 µV and one noise
+        # file just below: the gap around the level is under 5x, so the level would decide files.
+        for i in range(106):
+            self.lib.add(lvm(1e-9 * (1 + 0.01 * i), 3e-9, seed=i))
+        self.lib.add(lvm(4e-5, 3e-9, seed=500))
+        for i in range(6):
+            self.lib.add(lvm(2e-4 * (1 + 0.01 * i), 2e-4 * (1 + 0.01 * i), seed=1000 + i))
+        self.lib.add(lvm(6e-5, 1e-6, seed=600))
+        for i in range(286):
+            self.lib.add(lvm(1e-4 * (1 + 0.01 * i), 1e-6, seed=2000 + i))
+        out = self.base / "private/list.json"
+        self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(out)]), 1)
+        self.assertFalse(out.exists())
+
     def test_out_inside_library_or_repository_is_refused(self):
         populate(self.lib)
         self.assertEqual(tool.main(["--library-root", str(self.lib.root), "--out", str(self.lib.root / "x.json")]), 2)

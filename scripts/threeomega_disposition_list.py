@@ -4,9 +4,15 @@
 Reads a V1 Library (never writes it) and classifies every 3ω (`3w`) Zurich LVM field-sweep file
 (first column `Field`) the way the measurement-semantics audit did, on the front column group:
 
-  - noise floor: the file's 1st lock-in amplitude (median of |1st R|) sits below the instrument noise,
-    seen as the widest gap in the low end of all files' amplitudes  -> "declined" (not standardized)
-  - two channels agree: |1st R - 2nd R| / |1st R| < 0.2 % at every row  -> "oneOmegaOnly"
+  - noise floor: the file's 1st lock-in amplitude (mean of |1st R|) is below the instrument noise
+    level, 50 µV  -> "declined" (not standardized). On the real Library the files fall on either side
+    of that level with a gap of more than 5x, so the exact level does not decide any file; the script
+    checks that gap every run.
+  - two channels agree (among the other files): |1st R - 2nd R| / |1st R| < 0.2 % at every row
+    -> "oneOmegaOnly"
+
+`--diagnose` prints the aggregate numbers behind the rule (counts, gap ratios, histograms) and writes
+nothing; that is how the rule was matched to the audit's counts on the real Library (#322).
 
 The migration tool only accepts a list with exactly 6 oneOmegaOnly and 107 declined entries and the
 recorded digest, so this script writes the list only when it finds exactly those counts with a clear
@@ -34,7 +40,7 @@ EXPECTED_ONE_OMEGA_ONLY = 6
 EXPECTED_DECLINED = 107
 AGREE_TOLERANCE = 0.002
 MIN_NOISE_GAP = 5.0
-LOW_END_FRACTION = 0.3
+NOISE_LEVEL_V = 5e-5
 MIN_COLUMNS = 10
 COL_1ST_R = 3
 COL_2ND_R = 7
@@ -109,7 +115,7 @@ def field_files(root: Path) -> list[dict]:
             continue
         files.append({
             "sha256": hashlib.sha256(raw).hexdigest(),
-            "amplitude": statistics.median(abs(r[0]) for r in rows),
+            "amplitude": statistics.fmean(abs(r[0]) for r in rows),
             "agree": all(abs(r[0]) > 0 and abs(r[0] - r[1]) / abs(r[0]) < AGREE_TOLERANCE for r in rows),
             "rows": rows,
         })
@@ -118,15 +124,14 @@ def field_files(root: Path) -> list[dict]:
 
 def classify(root: Path) -> dict:
     files = field_files(root)
-    amplitudes = sorted(f["amplitude"] for f in files)
-    noise_count, gap = 0, 0.0
-    low_end = max(2, int(len(amplitudes) * LOW_END_FRACTION))
-    for i in range(1, min(low_end, len(amplitudes))):
-        lower, upper = amplitudes[i - 1], amplitudes[i]
-        ratio = math.inf if lower <= 0 < upper else (upper / lower if lower > 0 else 1.0)
-        if ratio > gap:
-            gap, noise_count = ratio, i
-    threshold = amplitudes[noise_count] if files else 0.0
+    threshold = NOISE_LEVEL_V
+    below = [f["amplitude"] for f in files if f["amplitude"] < threshold]
+    above = [f["amplitude"] for f in files if f["amplitude"] >= threshold]
+    if not below or not above:
+        gap = 0.0
+    else:
+        low, high = max(below), min(above)
+        gap = math.inf if low <= 0 else high / low
     by_sha: dict[str, str] = {}
     conflicts = 0
     for f in files:
@@ -239,7 +244,7 @@ def main(argv: list[str]) -> int:
     one = sum(1 for d in entries.values() if d == "oneOmegaOnly")
     declined = sum(1 for d in entries.values() if d == "declined")
     print(f"3w Field LVM files: {result['fieldFiles']} (audit: 820)")
-    print(f"noise floor: {result['declinedFiles']} files below {result['noiseThresholdV']:.3g} V, gap x{result['noiseGapRatio']:.3g} (need >= {MIN_NOISE_GAP:g})")
+    print(f"noise floor: {result['declinedFiles']} files below {result['noiseThresholdV']:.3g} V, gap around it x{result['noiseGapRatio']:.3g} (need >= {MIN_NOISE_GAP:g})")
     print(f"two channels agree: {result['agreeFiles']} files")
     print(f"list entries (unique content): oneOmegaOnly {one}, declined {declined}; conflicts {result['conflicts']}")
     ok = (one == EXPECTED_ONE_OMEGA_ONLY and declined == EXPECTED_DECLINED
