@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T01:47:00.057Z",
+  "updatedAt": "2026-12-12T01:47:36.092Z",
   "task": {
     "id": "fix/430-3omega-display-units",
     "branch": "fix/430-3omega-display-units",
@@ -19,7 +19,14 @@
         "message": "Start fixing 3ω plot display unit inconsistencies (#430)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 435,
+      "state": "open",
+      "title": "Fix 3ω display units: refusal message, tick suffix, fit results panel (#430)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/435",
+      "merged": false,
+      "updatedAt": "2026-12-12T01:47:18Z"
+    },
     "completed": null,
     "outcome": null
   }
