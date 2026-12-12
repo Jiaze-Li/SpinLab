@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T08:51:28.445Z",
+  "updatedAt": "2026-12-12T08:51:43.504Z",
   "task": {
     "id": "prep/322-real-migration",
     "branch": "prep/322-real-migration",
@@ -8,12 +8,16 @@
     "task": "Development branch: prep/322-real-migration",
     "started": "2026-12-12T08:14:19Z",
     "status": "In progress",
-    "current": "3ω list script: --diagnose prints aggregate counts to find the audit's rule",
+    "current": "3ω diagnose: say so when there are too few files",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T08:51:09Z",
         "text": "Prepare the real V2 migration: batch files in the report, 3ω list script, v7.0.0"
+      },
+      {
+        "at": "2026-12-12T08:51:33Z",
+        "text": "3ω list script: --diagnose prints aggregate counts to find the audit's rule"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "prep/322-real-migration",
         "timestamp": "2026-12-12T08:51:09Z",
         "message": "3ω list script: --diagnose prints aggregate counts to find the audit's rule"
+      },
+      {
+        "sha": "46db340c4d8d2e98e83cd34ff3f082b603222624",
+        "branch": "prep/322-real-migration",
+        "timestamp": "2026-12-12T08:51:33Z",
+        "message": "3ω diagnose: say so when there are too few files"
       }
     ],
     "pr": {
