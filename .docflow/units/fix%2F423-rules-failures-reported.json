@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T15:14:25.051Z",
+  "updatedAt": "2026-12-12T15:39:54.416Z",
   "task": {
     "id": "fix/423-rules-failures-reported",
     "branch": "fix/423-rules-failures-reported",
     "title": "fix/423-rules-failures-reported",
     "task": "Development branch: fix/423-rules-failures-reported",
     "started": "2026-12-12T15:09:04Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (#454, #457-#459); keep bundle lookup in the seed file",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 463,
-      "state": "open",
+      "state": "closed",
       "title": "Rules: report the last 15 silent failures (#423)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/463",
-      "merged": false,
-      "updatedAt": "2026-12-12T15:14:12Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T15:39:45Z",
+      "closedAt": "2026-12-12T15:39:45Z",
+      "updatedAt": "2026-12-12T15:39:45Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T15:39:45Z",
+    "outcome": "Merged"
   }
 }
