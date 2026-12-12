@@ -5,8 +5,13 @@
 #
 # Builds first, then runs every test without rebuilding, each step under the external hang
 # watchdog (scripts/swift_test_watchdog.py), and prints how long each step took. Arguments are
-# passed to `swift test`; parallelism is unchanged. ControlsContractGuardTests is skipped because
-# it only re-runs scripts/check_controls_contract.sh, which the GitHub Controls Contract check runs.
+# passed to `swift test`; parallelism is unchanged.
+#
+# ControlsContractGuardTests is skipped: its one test only runs scripts/check_controls_contract.sh
+# and checks the exit status. The required GitHub check `Controls Contract` runs that same script
+# on every pull request that changes anything besides docs (scripts/ci_needs_build.sh), and its
+# self-test (scripts/test_controls_contract.sh). Run the
+# script directly to check it locally. The other Controls Contract tests still run here.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

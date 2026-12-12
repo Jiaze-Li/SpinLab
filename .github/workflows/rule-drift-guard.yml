@@ -10,8 +10,12 @@ jobs:
   guard:
     name: Run Rule Drift Guard
     # Only the Python Rules Book guards run here. The rule test suites that
-    # scripts/test_rule_drift_guard.sh selects are part of the local full run
-    # (`./scripts/run_full_tests.sh`), so they are not repeated on GitHub.
+    # scripts/test_rule_drift_guard.sh selects (DEFAULT_SUITES: V210ImportAndParseTests,
+    # V515RulesBookStateTests, RuleBookSSOTRepairTests and the rest) are ordinary Swift Testing
+    # suites with no enable condition, so the unfiltered `swift test` in the local full run
+    # (`./scripts/run_full_tests.sh`) runs every one of them on every pull request, whatever
+    # files it changes. Running them here as well would repeat that run. The script stays for a
+    # quick local run of just those suites.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
