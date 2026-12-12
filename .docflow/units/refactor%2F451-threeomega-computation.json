@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:38:38.072Z",
+  "updatedAt": "2026-12-12T11:26:57.678Z",
   "task": {
     "id": "refactor/451-threeomega-computation",
     "branch": "refactor/451-threeomega-computation",
@@ -8,7 +8,7 @@
     "task": "Development branch: refactor/451-threeomega-computation",
     "started": "2026-12-12T10:33:09Z",
     "status": "In progress",
-    "current": "3ω computation: drop the whole-run entry nothing calls yet",
+    "current": "Code map: add the 3ω computation entry",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-12T10:38:24Z",
         "text": "Tighten file-size baseline after the 3ω store shrank"
+      },
+      {
+        "at": "2026-12-12T11:26:46Z",
+        "text": "3ω computation: drop the whole-run entry nothing calls yet"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "refactor/451-threeomega-computation",
         "timestamp": "2026-12-12T10:38:24Z",
         "message": "3ω computation: drop the whole-run entry nothing calls yet"
+      },
+      {
+        "sha": "03e30ab76e8d1bb6d9167997d48fc1228a30caf6",
+        "branch": "refactor/451-threeomega-computation",
+        "timestamp": "2026-12-12T11:26:46Z",
+        "message": "Code map: add the 3ω computation entry"
       }
     ],
     "pr": {
