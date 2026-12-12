@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 final class WorkflowDefinitionStore {
     private let fixedFileURL: URL?
@@ -33,7 +34,8 @@ final class WorkflowDefinitionStore {
                 )
             }
         } catch {
-            fputs("[WorkflowDefinitionStore] load failed: \(error)\n", stderr)
+            AppLogger.shared.error(.import, "WorkflowDefinitionStore: workflow.json unreadable; no workflow definitions loaded",
+                                   metadata: ["reason": error.localizedDescription])
             return []
         }
     }

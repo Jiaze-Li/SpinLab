@@ -10,4 +10,4 @@ Area rules add to the seven architecture rules in [`../INDEX.md`](../INDEX.md); 
 
 | ID | Status | How it is kept |
 |---|---|---|
-| R1 | Enforced | `scripts/check_library_failures_reported.py` (--area rules; silent catch blocks and try? on file or JSON operations in the Rules area; the baseline only shrinks, cleared by #423) |
+| R1 | Enforced | `scripts/check_library_failures_reported.py` (--area rules; silent catch blocks and try? on file or JSON operations in the Rules area; the baseline is empty since #423, so any new finding fails) |
