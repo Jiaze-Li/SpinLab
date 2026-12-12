@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T10:20:10.858Z",
+  "task": {
+    "id": "docs/overview-and-cleanup",
+    "branch": "docs/overview-and-cleanup",
+    "title": "docs/overview-and-cleanup",
+    "task": "Development branch: docs/overview-and-cleanup",
+    "started": "2026-12-12T10:19:53Z",
+    "status": "In progress",
+    "current": "Docs: one overview entry, merge Web Library notes, link orphaned Workbench docs",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9c5a7808cbd1a79f8c2bbca072553b0c1f4225f8",
+        "branch": "docs/overview-and-cleanup",
+        "timestamp": "2026-12-12T10:19:53Z",
+        "message": "Docs: one overview entry, merge Web Library notes, link orphaned Workbench docs"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
