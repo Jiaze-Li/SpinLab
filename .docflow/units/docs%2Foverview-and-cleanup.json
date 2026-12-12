@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:09:46.681Z",
+  "updatedAt": "2026-12-12T11:43:54.442Z",
   "task": {
     "id": "docs/overview-and-cleanup",
     "branch": "docs/overview-and-cleanup",
@@ -8,7 +8,7 @@
     "task": "Development branch: docs/overview-and-cleanup",
     "started": "2026-12-12T10:19:53Z",
     "status": "In progress",
-    "current": "Docs: one-page CLAUDE.md entry, old audits and drafts to docs/HISTORY.md",
+    "current": "Docs: pin history permalinks to the full merge-base SHA",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-12T11:09:26Z",
         "text": "Docs: link the structure gaps to #455"
+      },
+      {
+        "at": "2026-12-12T11:43:43Z",
+        "text": "Docs: one-page CLAUDE.md entry, old audits and drafts to docs/HISTORY.md"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "docs/overview-and-cleanup",
         "timestamp": "2026-12-12T11:09:26Z",
         "message": "Docs: one-page CLAUDE.md entry, old audits and drafts to docs/HISTORY.md"
+      },
+      {
+        "sha": "f9e4f6b67a8d96d9e1929c271aa294e5f485faf5",
+        "branch": "docs/overview-and-cleanup",
+        "timestamp": "2026-12-12T11:43:43Z",
+        "message": "Docs: pin history permalinks to the full merge-base SHA"
       }
     ],
     "pr": {
