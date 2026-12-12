@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T16:20:44.398Z",
+  "updatedAt": "2026-12-12T16:20:46.067Z",
   "task": {
     "id": "fix/v2-hit-sample-key",
     "branch": "fix/v2-hit-sample-key",
@@ -36,7 +36,7 @@
       "title": "Give V2 Workbench hits the owner Sample's key, so numeric display and legends match V1",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/465",
       "merged": false,
-      "updatedAt": "2026-12-12T16:18:28Z"
+      "updatedAt": "2026-12-12T16:20:33Z"
     },
     "completed": null,
     "outcome": null
