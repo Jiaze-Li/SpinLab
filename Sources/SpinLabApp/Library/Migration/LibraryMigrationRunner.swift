@@ -47,6 +47,9 @@ enum LibraryMigrationRunner {
         var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
         /// P12: the places outside the Library that must stay valid after the switch (only looked at, never written).
         var externalItems: (LibrarySettingsStore) -> [MigrationPreflight.ExternalItem] = LibraryMigrationRunner.externalItemsLikeTheApp
+        /// How the build standardizes; nil uses the app's own configuration (the Rules Book configured above).
+        /// Tests pass one bound to their own Rules Book, so another suite reconfiguring the global loader cannot change it (#440).
+        var mappingConfiguration: MeasurementMappingConfiguration?
 
         func lease(_ name: String) -> LibraryWriteLease {
             LibraryWriteLease(lockDirectory: leaseDirectory?.appending(path: name, directoryHint: .isDirectory))
@@ -116,7 +119,8 @@ enum LibraryMigrationRunner {
             let session = MigrationSession(
                 options: .init(
                     sourceRoot: try url("--source"), targetRoot: try url("--target"), reportDirectory: try url("--report-dir"),
-                    acceptedFindingIDs: accepted, dispositionPolicy: policy, externalItems: environment.externalItems(environment.settingsStore)
+                    acceptedFindingIDs: accepted, dispositionPolicy: policy, externalItems: environment.externalItems(environment.settingsStore),
+                    mappingConfiguration: environment.mappingConfiguration
                 ),
                 frozenLease: environment.lease("source"), targetLease: environment.leaseDirectory == nil ? .shared : environment.lease("copy")
             )
