@@ -1,0 +1,37 @@
+name: Version Bump
+
+# After a PR merges into main, move the app version by the kind the PR names
+# ("Version: patch|minor|major - <why>") and tag main. Rules: AGENTS.md, section "Versioning".
+# The push to main uses the version-bump deploy key, the only key the main ruleset lets bypass;
+# its private key is a secret of the version-bump environment, which only main may use.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: version-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Version Bump
+    runs-on: ubuntu-latest
+    environment: version-bump
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.VERSION_BUMP_KEY }}
+      - name: Bump the version for the merged PR and tag main
+        env:
+          PUSHED_SHA: ${{ github.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          CAN_PUSH_MAIN: ${{ secrets.VERSION_BUMP_KEY != '' }}
+        run: bash scripts/bump_version_after_merge.sh

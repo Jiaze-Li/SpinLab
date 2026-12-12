@@ -21,4 +21,5 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           bash scripts/test_check_version_bump.sh
+          bash scripts/test_bump_version_after_merge.sh
           ./scripts/check_version_bump.sh "origin/${{ github.base_ref }}"
