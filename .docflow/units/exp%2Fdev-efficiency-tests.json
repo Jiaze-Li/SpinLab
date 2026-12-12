@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T14:53:21.547Z",
+  "task": {
+    "id": "exp/dev-efficiency-tests",
+    "branch": "exp/dev-efficiency-tests",
+    "title": "exp/dev-efficiency-tests",
+    "task": "Development branch: exp/dev-efficiency-tests",
+    "started": "2026-12-12T14:53:10Z",
+    "status": "In progress",
+    "current": "EXP: test-phase profile (not for merge)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "99aaa9ec0e5aa95c128ffede09ad9a715cfe5d8c",
+        "branch": "exp/dev-efficiency-tests",
+        "timestamp": "2026-12-12T14:53:10Z",
+        "message": "EXP: test-phase profile (not for merge)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
