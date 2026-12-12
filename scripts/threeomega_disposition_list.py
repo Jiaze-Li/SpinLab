@@ -154,6 +154,8 @@ def diagnose(root: Path) -> list[str]:
     """Aggregate numbers only (no names, paths or per-file values), to find the audit's rule when the
     default rule does not give 6 / 107. Writes nothing."""
     files = field_files(root)
+    if len(files) < 108:
+        return [f"files {len(files)}: too few Field files to diagnose"]
     out = [f"files {len(files)}; 21-column (L1x) {sum(1 for f in files if max(r[4] for r in f['rows']) >= 21)}"]
     l1x = [max(r[4] for r in f["rows"]) >= 21 for f in files]
     zero = sum(1 for f in files if all(r[0] == 0 for r in f["rows"]))
