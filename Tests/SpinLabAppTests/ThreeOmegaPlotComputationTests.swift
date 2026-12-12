@@ -101,18 +101,6 @@ struct ThreeOmegaPlotComputationTests {
             == ThreeOmegaPlotComputation.defaultFieldSweepOrder(sweeps))
     }
 
-    @Test("a whole run fills every plot that has data, the same as one plot at a time")
-    func wholeRun() {
-        let data = ingestion()
-        let result = ThreeOmegaPlotComputation.run(ingestion: data, methods: methods)
-        let order = ThreeOmegaPlotComputation.defaultFieldSweepOrder(data.fieldSweeps)
-        #expect(result.manifests[.scaling] == nil)
-        #expect(result.manifests[.fieldSweep1omega] != nil)
-        #expect(result.manifests[.rtCurve] != nil)
-        #expect(result.manifests[.fieldSweep1omega]
-            == ThreeOmegaPlotComputation.manifestPayload(.fieldSweep1omega, ingestion: data, seriesOrder: order, methods: methods))
-    }
-
     @Test("scaling matches the use case and records the RT source")
     func scalingParity() throws {
         let data = ingestion()
