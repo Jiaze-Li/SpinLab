@@ -109,7 +109,32 @@ struct InboxImportFilterService: Sendable {
             }
         }
 
-        return collected.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return Self.droppingSlimCopiesOfFullExports(collected)
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Folder, inside a PPMS run folder, that holds the run's full CSV.
+    static let fullExportFolderName = "details"
+    /// File-name ending of a PPMS full CSV: `<name>_full.csv`.
+    static let fullExportSuffix = "_full"
+
+    /// A PPMS run is written twice: `<name>/<name>.csv` (core columns only) and
+    /// `<name>/details/<name>_full.csv` (every column). Only the full CSV has every column a mapping may
+    /// need, so the slim CSV is left out when its full CSV is among `urls`. A slim CSV whose full CSV is not
+    /// among `urls` is kept, and nothing else is dropped.
+    static func droppingSlimCopiesOfFullExports(_ urls: [URL]) -> [URL] {
+        let paths = Set(urls.map { $0.standardizedFileURL.path })
+        return urls.filter { !paths.contains(fullExportPath(forSlim: $0)) }
+    }
+
+    /// Where the full CSV of `url` would be, if `url` were the slim CSV of a PPMS run.
+    static func fullExportPath(forSlim url: URL) -> String {
+        let stem = url.deletingPathExtension().lastPathComponent
+        return url.deletingLastPathComponent()
+            .appendingPathComponent(fullExportFolderName, isDirectory: true)
+            .appendingPathComponent(stem + fullExportSuffix)
+            .appendingPathExtension(url.pathExtension)
+            .standardizedFileURL.path
     }
 
     private func shouldImportMeasurementFile(

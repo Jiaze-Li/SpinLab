@@ -33,6 +33,8 @@ Active per-module contracts that supplement `MODULE_BOUNDARIES.md`.
 | `modules/HEATMAP_RENDER_PATH.md` | Heatmap render-path contract | Heatmap payload/layout/render/state boundaries; colorbar/colormap/Z-range ownership; RSM adapter boundary |
 | `modules/DUAL_AXIS_CONTROL_CONTRACT.md` | DualAxis controls contract | DualAxis payload + display-state snapshot rule, target files, generic template scope, 3ω adapter boundary |
 | `modules/PACK_RESTORE.md` | Pack / restore details | AnalysisPack / AnalysisVault, workspace vs Library save, restore as cross-module op, per-workflow pack contracts |
+| `modules/RENDER_ROUTE.md` | Render route reference | How a plot payload goes from workflow state through `TabRenderManager` to the XY, DualAxis or Heatmap pipeline |
+| `modules/SAMPLE_WORK_TRACKER.md` | Sample work tracker | Read-only per-sample × per-workflow status summary derived from Library facts |
 
 ### Current References
 
@@ -74,7 +76,8 @@ Covers current contracts and references only.
 10. [modules/HEATMAP_RENDER_PATH.md](modules/HEATMAP_RENDER_PATH.md) - heatmap payload/layout/render/state boundary
 11. [modules/DUAL_AXIS_CONTROL_CONTRACT.md](modules/DUAL_AXIS_CONTROL_CONTRACT.md) - DualAxis controls, display-state snapshot, template, and 3ω adapter boundary
 12. [modules/PACK_RESTORE.md](modules/PACK_RESTORE.md) - pack / restore lifecycle and write boundaries
-13. [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) - state ownership contract for plot defaults, tabs, packs, sidecars, and measurement sets
+13. [modules/RENDER_ROUTE.md](modules/RENDER_ROUTE.md) - how a plot gets from workflow state to the render pipeline
+14. [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) - state ownership contract for plot defaults, tabs, packs, sidecars, and measurement sets
 
 ## Dispatch Rules
 
@@ -130,6 +133,7 @@ Inbox core verbs: parse/route/review/apply. Library core verbs: browse/select/ed
 
 This directory describes Workbench-internal behavior only. Cross-domain contracts live in:
 
+- `specs/02_STRUCTURE.md` - the six layers and the per-measurement-type contract (one computation entry per type, the page only calls it)
 - `specs/01_PRODUCT_RULES.md` - PO promises (core workflow, workflow registration invariants)
 - `specs/03_DATA_MODEL.md` - Sample-centred data model (Source/Dataset/Result/Plot, K1–K13)
 - `specs/04_UI_RULES.md` - design tokens (fonts, spacing, buttons) consumed by Workbench UI
