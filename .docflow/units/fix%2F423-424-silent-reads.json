@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T12:15:43.156Z",
+  "updatedAt": "2026-12-12T12:18:26.836Z",
   "task": {
     "id": "fix/423-424-silent-reads",
     "branch": "fix/423-424-silent-reads",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/423-424-silent-reads",
     "started": "2026-12-12T09:39:35Z",
     "status": "In progress",
-    "current": "Give the real-file AFM tests time to finish on a busy Mac",
+    "current": "Merge main (#447) into #448; keep v7.0.3",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-12T12:15:31Z",
         "text": "Tighten the Rules failure-reporting baseline after #423"
+      },
+      {
+        "at": "2026-12-12T12:18:09Z",
+        "text": "Give the real-file AFM tests time to finish on a busy Mac"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "fix/423-424-silent-reads",
         "timestamp": "2026-12-12T12:15:31Z",
         "message": "Give the real-file AFM tests time to finish on a busy Mac"
+      },
+      {
+        "sha": "1b6a79a3e99b22b8ba28840144b74cf70d3ba12e",
+        "branch": "fix/423-424-silent-reads",
+        "timestamp": "2026-12-12T12:18:09Z",
+        "message": "Merge main (#447) into #448; keep v7.0.3"
       }
     ],
     "pr": {
