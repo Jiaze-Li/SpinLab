@@ -49,6 +49,7 @@ The Rules Book consists of four required sections (`Import Filters`, `Filename T
 - `Clear Imports` only affects pending queue and unarchived managed temp files.
 - `Clear Imports` must never touch files already archived into Library drawers.
 - Duplicate import detection: `fileName + contentHash`. If matched, reject the import and do not create a new pending item.
+- A PPMS run folder holds one run twice: `<name>.csv` (core columns) and `details/<name>_full.csv` (every column). When both are dropped in together, only the full CSV is imported. A slim CSV without its full CSV is imported as usual.
 
 ## Library Metadata Editing
 
