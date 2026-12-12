@@ -35,6 +35,7 @@ struct MigrationReport: Codable, Equatable {
         for item in findings.first(where: { $0.id == "P10:unregistered" })?.items ?? [] {
             let parts = item.split(separator: "/").map(String.init)
             if parts.first == "library" { counts["library: \(parts.dropFirst().joined(separator: "/"))", default: 0] += 1; continue }
+            if parts.first == "batch", parts.count > 2 { counts["batch: \(parts[2])", default: 0] += 1; continue }
             if (item as NSString).lastPathComponent == "measurement_sets.json" { counts["measurement sets", default: 0] += 1; continue }
             let category = parts.count > 3 ? parts[2] : "other sample files"
             counts[category, default: 0] += 1
