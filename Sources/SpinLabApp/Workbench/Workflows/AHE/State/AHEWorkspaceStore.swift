@@ -8,7 +8,8 @@ import SpinLabDomain
 ///
 /// Owned by `WorkbenchFeatureStore`. AHE views bind directly to this store
 /// for all selection, plot, and artifact state. No AHE-specific state
-/// remains in `WorkbenchFeatureStore` after V3.3.3.
+/// remains in `WorkbenchFeatureStore` after V3.3.3. What a run computes (metrics, verdicts, plot
+/// data) comes from `AHEPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
 final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
@@ -160,7 +161,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     var titleTemplate: String = "#tab #device #sample"
     /// Tokens of the rendered sample, as the title resolver sees them.
     var titleDataTokens: [String: String] {
-        Self.buildTitleDataTokens(
+        AHEPlotComputation.titleTokens(
             sampleKeys: lastRenderedSampleKeys,
             sampleLabelsByKey: lastRenderedSampleLabelsByKey,
             numericDisplayByKey: cachedSampleNumericDisplay,
@@ -168,20 +169,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private nonisolated static func buildTitleDataTokens(
-        sampleKeys: [String],
-        sampleLabelsByKey: [String: String],
-        numericDisplayByKey: [String: [String: String]],
-        conditionsByKey: [String: [String: String]]
-    ) -> [String: String] {
-        guard let sampleKey = sampleKeys.sorted().first else { return [:] }
-        var tokens: [String: String] = ["sample": sampleLabelsByKey[sampleKey] ?? ""]
-        for (k, v) in numericDisplayByKey[sampleKey] ?? [:] { tokens[k] = v }
-        if let testTemp = conditionsByKey[sampleKey]?["temperature"], !testTemp.isEmpty {
-            tokens["测试温度"] = testTemp
-        }
-        return tokens
-    }
     var minGapFraction: Double = 0
     /// Cached per-sample numericDisplay from library index, populated by WorkbenchFeatureStore.
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
@@ -246,21 +233,12 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         let capturedSeriesRenderMode = tabs.seriesRenderMode
         let capturedChartStyleOverrides = tabs.chartStyleOverrides
         let capturedLegendAnchor = tabs.legendAnchor
-        let resolvedTitle: String = {
-            if !tabState.titleOverride.isEmpty { return tabState.titleOverride }
-            var tokens = Self.buildTitleDataTokens(
-                sampleKeys: lastRenderedSampleKeys,
-                sampleLabelsByKey: lastRenderedSampleLabelsByKey,
-                numericDisplayByKey: cachedSampleNumericDisplay,
-                conditionsByKey: lastRenderedConditionsBySampleKey
-            )
-            tokens["tab"] = "AHE"
-            return WorkbenchTitleResolver.resolve(template: titleTemplate, tokens: tokens)
-        }()
-        let payloads = BuildAHEPlotPayloadUseCase().executePayloads(
+        let resolvedTitle = AHEPlotComputation.title(
+            template: titleTemplate, titleOverride: tabState.titleOverride, tokens: titleDataTokens
+        )
+        let payloads = AHEPlotComputation.payloads(
             ingestion: ingestion,
             title: resolvedTitle,
-            styleParams: [:],
             seriesOrder: tabState.seriesOrder,
             hiddenSeriesKeys: tabState.hiddenSeriesKeys,
             minGapFraction: minGapFraction
@@ -751,7 +729,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         let capturedNumericDisplay = cachedSampleNumericDisplay
         let runPreflightWarnings = preflightWarnings
         let hasStandardInput = selections.contains { $0.inputRef != nil }
-        let resolver: IngestAHESelectionsUseCase.StandardInputResolver? = hasStandardInput
+        let resolver: AHEPlotComputation.StandardInputResolver? = hasStandardInput
             ? (standardInputResolverFactory ?? { AHEWorkspaceStore.defaultStandardInputResolver(rootPath: $0) })(lastLibraryRootPath)
             : nil
         let capturedLibraryRoot = lastLibraryRootPath
@@ -778,70 +756,33 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             do {
                 // Stage 1 (detached, off the main actor): ingestion + payload assembly.
                 // I/O- and CPU-heavy; does not touch `tabs` and needs no display-override state.
-                let (ingestion, payload, extractedMetrics, candidateVerdicts, resolvedInputs, survivingSampleKeys, resolvedConditionsBySampleKey, resolvedSampleLabelsByKey) = try await Task.detached(priority: .userInitiated) {
-                    let (ingestion, resolvedInputs) = try IngestAHESelectionsUseCase().executeResolvingInputs(
+                let (analysis, payload) = try await Task.detached(priority: .userInitiated) {
+                    let analysis = try AHEPlotComputation.analyze(
                         selections: selections,
                         numericDisplayBySample: capturedNumericDisplay,
+                        sampleLabelsBySampleKey: capturedSampleInfoByKey.mapValues(\.sampleLabel),
                         resolveStandardInput: resolver
                     )
-                    var seenSamples = Set<String>()
-                    let survivingSampleKeys = ingestion.series.compactMap { series -> String? in
-                        guard let key = series.sampleID, seenSamples.insert(key).inserted else { return nil }
-                        return key
-                    }
-                    let resolvedConditionsBySampleKey: [String: [String: String]] = {
-                        var selectionByIdentity: [String: AHEPlotSelectionItem] = [:]
-                        for sel in selections {
-                            selectionByIdentity[BuildAHEResultCandidatesUseCase.seriesIdentityKey(for: sel)] = sel
-                        }
-                        var map: [String: [String: String]] = [:]
-                        for series in ingestion.series {
-                            guard let sampleKey = series.sampleID, map[sampleKey] == nil,
-                                  let identity = series.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey],
-                                  let sel = selectionByIdentity[identity] else { continue }
-                            map[sampleKey] = resolvedInputs[sel.inputKey]?.conditions ?? sel.conditions
-                        }
-                        return map
-                    }()
-                    let resolvedSampleLabelsByKey: [String: String] = {
-                        var map: [String: String] = [:]
-                        for key in survivingSampleKeys {
-                            map[key] = capturedSampleInfoByKey[key]?.sampleLabel ?? ""
-                        }
-                        return map
-                    }()
-                    // Metrics must come from the ordinary-Hall-background-corrected series,
-                    // never the raw or stacked/display-offset one — see
-                    // AHEBackgroundCorrectionUseCase and BuildAHEPlotPayloadUseCase.
-                    let correctedSeries = AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
-                    let extractedMetrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: correctedSeries).get()
-                    let resolvedTitle: String = {
-                        if !capturedTabState.titleOverride.isEmpty { return capturedTabState.titleOverride }
-                        var tokens = Self.buildTitleDataTokens(
-                            sampleKeys: survivingSampleKeys,
-                            sampleLabelsByKey: resolvedSampleLabelsByKey,
+                    let resolvedTitle = AHEPlotComputation.title(
+                        template: capturedTemplate,
+                        titleOverride: capturedTabState.titleOverride,
+                        tokens: AHEPlotComputation.titleTokens(
+                            sampleKeys: analysis.sampleKeys,
+                            sampleLabelsByKey: analysis.sampleLabelsBySampleKey,
                             numericDisplayByKey: capturedSampleInfoByKey.mapValues(\.numericDisplay),
-                            conditionsByKey: resolvedConditionsBySampleKey
+                            conditionsByKey: analysis.conditionsBySampleKey
                         )
-                        tokens["tab"] = "AHE"
-                        return WorkbenchTitleResolver.resolve(template: capturedTemplate, tokens: tokens)
-                    }()
-                    let payloads = BuildAHEPlotPayloadUseCase().executePayloads(
-                        ingestion: ingestion,
+                    )
+                    let payloads = AHEPlotComputation.payloads(
+                        ingestion: analysis.ingestion,
                         title: resolvedTitle,
-                        styleParams: [:],
                         seriesOrder: capturedTabState.seriesOrder,
                         hiddenSeriesKeys: capturedTabState.hiddenSeriesKeys,
                         minGapFraction: capturedMinGapFraction
                     )
-                    let verdicts = BuildAHEResultCandidatesUseCase().execute(
-                        selections: selections,
-                        correctedSeries: correctedSeries,
-                        metrics: extractedMetrics,
-                        resolvedInputs: resolvedInputs
-                    )
-                    return (ingestion, payloads, extractedMetrics, verdicts, resolvedInputs, survivingSampleKeys, resolvedConditionsBySampleKey, resolvedSampleLabelsByKey)
+                    return (analysis, payloads)
                 }.value
+                let ingestion = analysis.ingestion
                 guard !Task.isCancelled, self._renderRevision == revision else { return }
 
                 // Stage 2 (main actor): build the render Input through the same centralized,
@@ -876,7 +817,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                     self.appendWarning(source: "Ingestion", message: w)
                 }
                 self.analysisCapture = Self.makeCapture(
-                    selections: selections, ingestion: ingestion, resolvedInputs: resolvedInputs, libraryRootPath: capturedLibraryRoot
+                    selections: selections, ingestion: ingestion, resolvedInputs: analysis.resolvedInputs, libraryRootPath: capturedLibraryRoot
                 )
                 // Opening a different set of data or channels ends the explicit replace target.
                 if let opened = self.openedFormalPlotTarget,
@@ -884,15 +825,15 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                     self.openedFormalPlotTarget = nil
                 }
                 self.isDisplayRendering = false
-                self.lastExtractedMetrics = extractedMetrics
+                self.lastExtractedMetrics = analysis.metrics
                 self.invalidateResultCandidates()
-                self.candidateVerdicts = candidateVerdicts
+                self.candidateVerdicts = analysis.candidateVerdicts
                 self.candidateVerdictsRunToken = self.resultRunToken
                 // Session captured at run start; if the Library changed meanwhile, the verdicts stay unusable.
                 self.candidateLibrarySession = runLibrarySession
-                self.lastRenderedSampleKeys = survivingSampleKeys
-                self.lastRenderedConditionsBySampleKey = resolvedConditionsBySampleKey
-                self.lastRenderedSampleLabelsByKey = resolvedSampleLabelsByKey
+                self.lastRenderedSampleKeys = analysis.sampleKeys
+                self.lastRenderedConditionsBySampleKey = analysis.conditionsBySampleKey
+                self.lastRenderedSampleLabelsByKey = analysis.sampleLabelsBySampleKey
                 self.cachedInputFiles = selections.map(\.inputKey)
                 self.commitRunTrace()
                 self.isPlotRendering = false

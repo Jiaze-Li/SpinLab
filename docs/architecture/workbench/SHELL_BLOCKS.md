@@ -98,7 +98,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchWarningPanel.swift` — renders the shared warning log disclosure and empty-state panel
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceStatusBlock.swift` — composes the shared lower-right trace and warning block
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchPlotActionStrip.swift` — shared Clear Plot action strip mounted inside the shared result header
-- `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` — owns AHE selection, plot, warning, pack, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` — owns AHE selection, display, warning, pack, and result state and calls AHEPlotComputation for what a run computes
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift` — mounts the AHE workflow shell and workflow-specific panels
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift` — AHE's Controls adapter and Specific content (Metric Overrides: Hc and R_AHE pre-persist overrides)
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore+ResultCandidates.swift` — builds per-Sample Hc / R_AHE assignment offers from the latest run and judges whether a candidate is still current
@@ -211,6 +211,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEBackgroundCorrectionUseCase.swift` — removes the ordinary-Hall linear background from AHE series
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEIngestionContracts.swift` — defines AHE channel, selection, and ingestion result contracts
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` — defines the AHE pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPlotComputation.swift` — runs one AHE analysis (ingestion, background correction, metrics, result verdicts, title, plot data) from explicit inputs, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEPlotPayloadUseCase.swift` — builds AHE plot payloads
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/BuildAHEResultCandidatesUseCase.swift` — decides which Samples have an Hc / R_AHE trustworthy enough to offer for assignment
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift` — extracts AHE Hc and R_AHE from sweep series
