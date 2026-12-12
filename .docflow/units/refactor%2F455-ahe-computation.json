@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:58:53.022Z",
+  "updatedAt": "2026-12-12T12:00:43.875Z",
   "task": {
     "id": "refactor/455-ahe-computation",
     "branch": "refactor/455-ahe-computation",
@@ -30,7 +30,14 @@
         "message": "Version v7.0.6"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 457,
+      "state": "open",
+      "title": "AHE: one computation entry for the plots (#455)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/457",
+      "merged": false,
+      "updatedAt": "2026-12-12T12:00:33Z"
+    },
     "completed": null,
     "outcome": null
   }
