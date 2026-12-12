@@ -55,9 +55,10 @@ struct IVPlotComputationTests {
         let hidden = ["/tmp/b.csv"]
 
         var first = renderer(settings, seriesOrder: order)
-        let expectedFirst = try #require(first.makeFirstHarmonicPayloads(
+        let firstPayloads = first.makeFirstHarmonicPayloads(
             sweeps: input.sweeps, device: input.device, hiddenSeriesKeys: hidden
-        ))
+        )
+        let expectedFirst = try #require(firstPayloads)
         let actualFirst = try #require(IVPlotComputation.plotData(
             .voltage, ingestion: input, settings: settings, seriesOrder: order, hiddenSeriesKeys: hidden
         ))
@@ -66,9 +67,10 @@ struct IVPlotComputationTests {
         #expect(actualFirst.warnings == expectedFirst.warnings)
 
         var second = renderer(settings, seriesOrder: order)
-        let expectedSecond = try #require(second.makeSecondHarmonicPayloads(
+        let secondPayloads = second.makeSecondHarmonicPayloads(
             sweeps: input.sweeps, device: input.device, hiddenSeriesKeys: hidden
-        ))
+        )
+        let expectedSecond = try #require(secondPayloads)
         let actualSecond = try #require(IVPlotComputation.plotData(
             .resistance, ingestion: input, settings: settings, seriesOrder: order, hiddenSeriesKeys: hidden
         ))
