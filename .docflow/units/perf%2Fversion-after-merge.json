@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T16:25:14.197Z",
+  "updatedAt": "2026-12-12T16:25:20.434Z",
   "task": {
     "id": "perf/version-after-merge",
     "branch": "perf/version-after-merge",
@@ -36,7 +36,7 @@
       "title": "Bump the version on main after each merge instead of in every PR",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/466",
       "merged": false,
-      "updatedAt": "2026-12-12T16:19:38Z"
+      "updatedAt": "2026-12-12T16:25:04Z"
     },
     "completed": null,
     "outcome": null
