@@ -4,7 +4,7 @@ import Testing
 @testable import SpinLabDomain
 
 /// Regression coverage for the 3ω magnetic-field storage-unit migration
-/// (docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md): the `magneticFieldStorageUnit`
+/// (MAGNETIC_FIELD_STORAGE_AUDIT (docs/HISTORY.md)): the `magneticFieldStorageUnit`
 /// metadata marker, the restore-time internal-Tesla boundary (`normalizedToInternalTesla`), and
 /// the save-time invariant guard (`normalizedForPackSave`). Fresh ingestion and new pack saves now
 /// both use Tesla natively; old Oe packs (marked or unmarked) keep restoring/displaying correctly

@@ -8,7 +8,7 @@ import Testing
 /// Detail content. The prior `AppWorkspaceSplitView` (an `NSViewRepresentable`
 /// wrapping three independent `NSHostingView` roots) broke that — SwiftUI
 /// environment does not cross an `NSHostingView` boundary implicitly.
-/// See `docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md`.
+/// See WORKBENCH_LAYOUT_OWNERSHIP_AUDIT (docs/HISTORY.md).
 @Suite("AppWorkspaceShell environment-boundary contract")
 struct AppWorkspaceShellContractTests {
 

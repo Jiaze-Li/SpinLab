@@ -1,6 +1,6 @@
 # SpinLab 总览
 
-这是 SpinLab 文档的唯一入口：讲清 SpinLab 是什么、数据怎么流、每个界面干什么，再指向各主题的权威文档。本页不定义新规则；规则以 `specs/` 为准，两者不一致时以 `specs/` 为准。整体分几层、每层管什么，先看 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md)。
+这是 SpinLab 给人看的总览：讲清 SpinLab 是什么、数据怎么流、每个界面干什么，再指向各主题的权威文档。本页不定义新规则；规则以 `specs/` 为准，两者不一致时以 `specs/` 为准。整体分几层、每层管什么，先看 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md)。
 
 ## 1. SpinLab 是什么
 
@@ -50,11 +50,7 @@
 
 ## 5. 不变的原则
 
-- 解析出的值只是建议，用户确认后才算数。
-- 不知道就留空；读不出、有冲突或不确定时报出来或问用户，不悄悄猜。
-- 原始文件不改写；ID 永不改变。
-- 一件事只在一个地方做，一个事实只有一份权威记录（架构规则见 [architecture/INDEX.md](architecture/INDEX.md)）。
-- 每种测量类型的计算和页面分开：计算写成一个独立的计算入口，Workbench 页面只调用它（见 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md) 第 3 节）。
+关键规则只写在 [CLAUDE.md](../CLAUDE.md) 一处，每条指向负责它的文档。
 
 ## 6. 自动化和改进方向
 
@@ -64,7 +60,7 @@
 
 ### 后期：自动出图和自动分析
 
-自动化不是另一条出图管线，而是计算入口的另一个调用方：归档后，按用户在 Workbench 里保存的预设，调用手动分析用的同一个计算和出图，再用同一个入口把 Plot 存进 Library。依据：[D5 决策稿](architecture/spinlab/README.md) §0.1–0.2、§4（参考稿，不是规范）。AFM 已经这样做（`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift`）；其他类型等计算入口都做好后，再建一个所有类型共用的自动运行框架（[#452](https://github.com/Jiaze-Li/SpinLab/issues/452)）。
+自动化不是另一条出图管线，而是计算入口的另一个调用方：归档后，按用户在 Workbench 里保存的预设，调用手动分析用的同一个计算和出图，再用同一个入口把 Plot 存进 Library。依据：[D5 决策稿](HISTORY.md#早期科研决策稿) §0.1–0.2、§4（参考稿，不是规范）。AFM 已经这样做（`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift`）；其他类型等计算入口都做好后，再建一个所有类型共用的自动运行框架（[#452](https://github.com/Jiaze-Li/SpinLab/issues/452)）。
 
 设想的用法：数据从实验室电脑拷到 Mac 后，不用发命令，SpinLab 的脚本自动处理、出图、发布，几分钟后就能在网页上看图，AI 的分析建议也写好了。固定的部分用脚本和明确规则，不交给 AI 自由发挥，这样结果不漂移、可复查、省 token；AI 只在这之上写建议。需要时仍能手动分析。
 
@@ -92,11 +88,11 @@
 | UI、图、Workbench 控件 | [04](../specs/04_UI_RULES.md)、[05](../specs/05_PLOT_RULES.md)、[06](../specs/06_WORKBENCH_CONTROLS_UI.md) | 各有一个负责文档 |
 | 标准表格格式 | [specs/07_MEASUREMENT_TABLE_FORMAT.md](../specs/07_MEASUREMENT_TABLE_FORMAT.md) | 所有表格类测量的 Dataset 格式 |
 | 代码怎么组织 | [architecture/INDEX.md](architecture/INDEX.md) | 再进各区域：Inbox、Library、Rules、Workbench |
-| Agent 工程规则 | [AGENTS.md](../AGENTS.md) | [CLAUDE.md](../CLAUDE.md) 只是指向它 |
+| AI 入口和关键规则 | [CLAUDE.md](../CLAUDE.md) | AI 打开仓库自动读；工程规则在 [AGENTS.md](../AGENTS.md)，随它一起加载 |
 | 任务顺序和进度 | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues)，置顶 [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | 仓库文件里不记进度 |
 | 进行中的任务 11 | [execution/](architecture/spinlab/execution/README.md) | 任务 11 关闭时删除 |
 | Web 版本和导出 | [ecosystem.md](ecosystem.md)、[web_library.md](web_library.md) | |
 | Jack 的开发习惯 | [philosophy.md](philosophy.md) | 理由，不是规则 |
-| 历史与参考 | [历史设计索引](architecture/spinlab/README.md)、[experiment-data-contract.md](experiment-data-contract.md)、[library-architecture-audit.md](library-architecture-audit.md) | 只作参考，不约束当前实现 |
+| 历史与参考 | [HISTORY.md](HISTORY.md) | 旧审计和决策稿的固定链接；只作参考，不约束当前实现 |
 
 任务材料（brief、设计、审计、证据、交接）放在 PR 和 issue 里，不进仓库（见 [AGENTS.md](../AGENTS.md) › Documentation）。

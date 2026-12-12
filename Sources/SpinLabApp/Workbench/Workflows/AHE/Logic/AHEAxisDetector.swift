@@ -3,7 +3,7 @@ import SpinLabDomain
 
 /// Persisted per-sample metric-identity keys for AHE (`WorkbenchMetricIdentity`, sample-library
 /// metric ledger). These are data keys, not display text — they must never be derived from or
-/// coupled to `WorkbenchPlotDisplayVocabulary` output. See AHE_LABEL_KEY_AUDIT.md.
+/// coupled to `WorkbenchPlotDisplayVocabulary` output. See AHE_LABEL_KEY_AUDIT (docs/HISTORY.md).
 enum AHEDataFieldKey: String {
     case hc = "Hc"
     case rAHE = "R_AHE"
@@ -14,7 +14,7 @@ struct AHEAxisDetector {
     /// Display-only axis text for the AHE plot (`WorkbenchAxisMapping.xField`/`.yField`).
     /// Sourced from the display vocabulary; must never be used as a data lookup or persisted
     /// key. Raw-file column lookups use `rawMagneticFieldColumn`/`yColumnName` instead, which
-    /// are independent of this text. See AHE_LABEL_KEY_AUDIT.md.
+    /// are independent of this text. See AHE_LABEL_KEY_AUDIT (docs/HISTORY.md).
     static let displayXField = WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField)
     static let displayYField = WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .hallResistance)
     static let rawMagneticFieldColumn = "Magnetic Field (Oe)"

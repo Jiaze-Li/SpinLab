@@ -2,7 +2,7 @@
 
 Purpose: make repository-wide engineering constraints automatically discoverable for Claude, Codex, and other agents working in this repository.
 
-This is the maintained common engineering instruction entry. `CLAUDE.md` points here instead of duplicating repository-wide rules. Product and data requirements belong to the owning specs; task requirements belong to the task's PR or issue.
+Start with [CLAUDE.md](CLAUDE.md): one page with SpinLab's structure and key rules, each pointing to the document that owns it (Claude loads it automatically, and it loads this file). This file holds the engineering mechanics: where code goes, checks, tests, docs and versioning. Product and data requirements belong to the owning specs; task requirements belong to the task's PR or issue.
 
 ## Workbench controls
 
@@ -22,7 +22,7 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 - Task order, progress and status live only in GitHub issues; the pinned [roadmap issue #323](https://github.com/Jiaze-Li/SpinLab/issues/323) lists the order. Do not start a task whose prerequisite issues are still open.
 - A PR that completes a task closes its issue (`Closes #N` in the PR description); update the roadmap issue if the order changes. If the work changes a data-model rule, change `specs/03_DATA_MODEL.md` in the same PR.
 - Anything found but not fixed in the current PR (bug, risk, tech debt, follow-up task) gets its own GitHub issue (`bug`, `tech-debt` or `enhancement`) before handover, linked from the PR; never leave it only in chat, a PR comment or a doc. A new task goes into the roadmap issue in its place. Agents open these issues and update the roadmap without asking; ask Jack only when the order or scope changes product direction. `scripts/check_roadmap.py` (Roadmap Guard workflow) labels any open issue that is neither in the roadmap nor `tech-debt` as `未排期` until it is added.
-- The D2/D4/D5 decision drafts in `docs/architecture/spinlab/decisions/` are scientific reference only. Where they disagree with the execution folder, the execution folder wins. Earlier designs (D6-A/B, G0, G1-01, new-database v0.2) were removed from the working tree and are not current constraints.
+- Old audits and the D2/D4/D5 decision drafts are listed in [docs/HISTORY.md](docs/HISTORY.md) as permalinks: scientific and historical reference only, never current constraints. Where they disagree with a spec or the execution folder, the spec or execution folder wins.
 
 ## Adding Swift code
 
@@ -109,23 +109,6 @@ This section is the single source of the version rules. Other places (version fi
 - **Every bumping PR description must contain one line** `Version: vX.Y.Z - <why this digit moved>`. Version Guard fails without it, and also rejects bumps that do not reset the lower digits.
 - **Major (first digit) needs Jack's explicit confirmation, every time.** It only moves when (1) a Library data-format change needs migration, or (2) the product gains a whole new way of being used. Before asking, state in one plain sentence what this major version is. The PR must then carry the `major-approved` label, or Version Guard fails (this also applies to `no-release` PRs). The AI uses Jack's GitHub account, so the label cannot prove approval by itself: never add it without Jack's explicit say-so in the current conversation.
 - Versions before v5.6.0 are historical and inconsistent; do not rewrite them.
-
-### v6.0.0 = Publish integration complete
-
-v6.0.0 is reserved for the moment Publish (the web library) is finished. v7 and beyond have no planned trigger yet. The checklist below is the definition of "finished" (Jack confirmed v6.0.0 on 2026-11-17; all items met).
-
-- [x] Publishing the Library to the web repository works from the Publish area of the app in one action
-- [x] The Web Repository location is a setting; when unset, nothing is published automatically and nothing breaks
-- [x] After publishing, the live page is checked automatically and a failed check is reported
-- [x] A sample submitted from the phone shows up in the desktop Library
-- [x] A note written on the phone reaches the desktop sample
-- [x] One real publish to the live site has been verified end to end by Jack
-
-Duties for the AI:
-
-- Every PR that touches Publish updates the checklist status above in the same PR.
-- When every item is checked, stop and ask Jack in plain words: "Publish integration is complete; bump to v6.0.0?" Bump only after he says yes, then add `major-approved`.
-- If the checklist and reality disagree (an item regressed, or a needed item is missing), fix the checklist and tell Jack.
 
 ## Usage assumptions
 

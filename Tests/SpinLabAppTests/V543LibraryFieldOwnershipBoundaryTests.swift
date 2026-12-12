@@ -5,7 +5,7 @@ import Testing
 /// Phase 3A: Batch / Sample Field Ownership Boundary.
 ///
 /// Regression coverage for the confirmed integrity bug in
-/// `docs/library-architecture-audit.md` §13.6/F1: editing a metadata field
+/// the Library architecture audit (docs/HISTORY.md) §13.6/F1: editing a metadata field
 /// on one `LibrarySample` (e.g. `PN109|o|STO|110`) used to write directly
 /// into the Registry row shared by every sibling Sample of the same Batch
 /// (e.g. `PN109|o|STO|111`), with zero ownership guard. Both enforcement

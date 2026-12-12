@@ -5,7 +5,7 @@ architecture as it exists in the codebase today — not a future target. Where a
 remains partially implemented, that gap is named explicitly rather than implied (§8).
 Scope: all Workbench plot-producing code (payload builders, renderers, axis mapping, label/legend
 constants, numeric unit conversions).
-Baseline: [UNIT_LABEL_AUDIT.md](UNIT_LABEL_AUDIT.md) documents the pre-migration hardcoded
+Baseline: [UNIT_LABEL_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/UNIT_LABEL_AUDIT.md) documents the pre-migration hardcoded
 label/conversion state this architecture replaced — read it for history, not current behavior.
 
 Purpose: record the single-direction display architecture the codebase now implements — what
@@ -26,7 +26,7 @@ deferred.
    string is also reused as a lookup/identity key, that coupling is a documented, tracked risk,
    not something silently accepted. Two concrete instances:
    - AHE's `AHEAxisDetector.semanticXField`/`.semanticYField` are display-only strings that also
-     serve as `WorkbenchAxisMapping` field-name keys (see [AHE_LABEL_KEY_AUDIT.md](AHE_LABEL_KEY_AUDIT.md)).
+     serve as `WorkbenchAxisMapping` field-name keys (see [AHE_LABEL_KEY_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md)).
    - The persisted per-sample metric-identity keys `"Hc"` and `"R_AHE"`
      (`AHEWorkspaceStore.swift`) are **not** display labels and must never be sourced from, or
      rewritten to match, the vocabulary's output (§7).
@@ -101,10 +101,16 @@ Applied at:
   originally shipped with):** `hField`/`hc1omega`/`hc3omega` are converted Oe→Tesla once, at
   ingestion (`ThreeOmegaFitUseCase.process()`) or at legacy-pack restore
   (`ThreeOmegaIngestionResult.normalizedToInternalTesla()`) — see
-  [MAGNETIC_FIELD_STORAGE_AUDIT.md](MAGNETIC_FIELD_STORAGE_AUDIT.md) and
+  [MAGNETIC_FIELD_STORAGE_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md) and
   `V564ThreeOmegaMagneticFieldStorageUnitTests.swift`, which owns the Oe→Tesla numeric
   assertions. `ThreeOmegaFieldSweepResult.hField`/`.hc1omega`/`.hc3omega` are canonical Tesla by
   the time any renderer sees them.
+- **Storage unit of record: Tesla, for 3ω and AHE.** Raw PPMS field columns may be Oe; each
+  workflow converts Oe→T (`×1e-4`) exactly once at its ingestion boundary, and no render or
+  manifest path converts again. New 3ω packs record `magneticFieldStorageUnit = "T"`; a pack
+  without the marker is legacy Oe and is normalised only on restore, never on save. AHE was
+  Tesla end to end before this; its persisted metric keys `"Hc"`/`"R_AHE"` are identity strings,
+  not units (§7).
 - 3ω field-sweep x-axis (`ThreeOmegaPlotRenderer.makeR1omegaPayload`): passes `hField` through
   unconverted (already T); only the display *label* is computed here.
 - 3ω Hc-vs-T y-axis (`ThreeOmegaPlotRenderer.makeHcPayload`): converts `hc1omega`/`hc3omega`
@@ -115,7 +121,7 @@ Applied at:
 **Deliberately not migrated in this phase — AHE.** `AHEAxisDetector.semanticXField` (currently
 `"H (T)"`, unconverted-style plain label) is **not** routed through `magneticFieldLabel`, because
 that string is also a `WorkbenchAxisMapping` lookup key consumed elsewhere in AHE (see
-[AHE_LABEL_KEY_AUDIT.md](AHE_LABEL_KEY_AUDIT.md) and §7 below). Changing AHE's field label to
+[AHE_LABEL_KEY_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md) and §7 below). Changing AHE's field label to
 `μ₀H (T)` is a distinct, not-yet-scheduled migration that requires a key/label decoupling design
 pass first — regression tests (`V556AHELabelKeyBoundaryRegressionTests.swift`) lock this
 boundary so a future edit cannot silently cross it.
@@ -124,7 +130,7 @@ The persisted metric-identity key `"Hc"` (`AHEWorkspaceStore.swift`) is unaffect
 policy — it is a data key, not a display label (§7).
 
 A magnitude-based T/mT auto-switch (`μ₀H (T)` if `max|μ₀H| ≥ 0.1 T` else `μ₀H (mT)`, as sketched
-in the original [UNIT_LABEL_AUDIT.md](UNIT_LABEL_AUDIT.md) §7 canonical-standard draft) is **not
+in the original [UNIT_LABEL_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/UNIT_LABEL_AUDIT.md) §7 canonical-standard draft) is **not
 implemented**. This phase uses a fixed per-quantity target unit instead (H always displays in T;
 Hc always displays in mT) — simpler, and sufficient for the current product need. Revisit only if
 a future product decision asks for magnitude-adaptive units.
@@ -142,7 +148,7 @@ code.
   - y: `E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm³·V⁻²)`, transform `×1e20` (values),
     `×1e31`/`×1e20` (fit slope/intercept).
   - Implemented in `ThreeOmegaPlotRenderer.makeScalingPayload` and untouched by the Temperature
-    Dependence work below — see [UNIT_LABEL_AUDIT.md](UNIT_LABEL_AUDIT.md) §4/§5 for the
+    Dependence work below — see [UNIT_LABEL_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/UNIT_LABEL_AUDIT.md) §4/§5 for the
     do-not-change literal values, and `V556TemperatureDependenceDisplayConventionTests.swift` for
     the regression proof that Scaling Law's labels/values are unaffected.
 
@@ -203,7 +209,7 @@ The direction is one-way: a renderer never writes back into the Plot Parameter S
 spec never writes back into the workflow's physics mapping. Both the on-screen render and the
 manifest/export path read the same label constants (`ThreeOmegaPlotRenderer` static labels,
 sourced from `WorkbenchPlotDisplayVocabulary`) instead of each maintaining an independent string
-literal — this is what closed the drift risk [UNIT_LABEL_AUDIT.md](UNIT_LABEL_AUDIT.md) §1
+literal — this is what closed the drift risk [UNIT_LABEL_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/UNIT_LABEL_AUDIT.md) §1
 documented between the 3ω display path and its manifest-cache path.
 
 ---
@@ -272,14 +278,14 @@ interprets it, the vocabulary does not strip it as a workaround. Plain labels
 
 - **AHE display/key decoupling is not complete.** `AHEAxisDetector.semanticXField`/
   `.semanticYField` remain both a display label and a `WorkbenchAxisMapping` lookup key
-  simultaneously (see [AHE_LABEL_KEY_AUDIT.md](AHE_LABEL_KEY_AUDIT.md) §3–4 for the full
+  simultaneously (see [AHE_LABEL_KEY_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md) §3–4 for the full
   go/no-go breakdown). The axis-label migration itself is a mechanically safe "go"; it has not
   been scheduled/executed. Do not migrate AHE's field label to `μ₀H (T)` (§3) without first
   resolving this key/label coupling.
 - **Run-trace/provenance labels still contain hardcoded strings.** e.g.
   `ThreeOmegaWorkspaceStore+Plotting.swift`'s `"H (Oe)"` run-trace/provenance mapping is a raw
   provenance record, not a display axis, and was intentionally left outside this migration's
-  scope (see [UNIT_LABEL_AUDIT.md](UNIT_LABEL_AUDIT.md) §2, row 3).
+  scope (see [UNIT_LABEL_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/UNIT_LABEL_AUDIT.md) §2, row 3).
 - **`angleOffset`'s "Angle offset (deg)" rename is still pending.** The vocabulary source carries
   a `// Future target label: "Angle offset (deg)"` comment on `.angleOffset` that has not been
   acted on — XY Rotation still displays the legacy `φ (deg)` (§4). This is unrelated to, and must
@@ -290,7 +296,7 @@ interprets it, the vocabulary does not strip it as a workaround. Plain labels
   is why `magneticFieldLabel(for:context:unit:)` exists as a **separate** entry point rather than
   a change to `label(for:context:)` itself. Any future workflow that needs the new magnetic-field
   policy should call `magneticFieldLabel`, not `label`, for these two quantities. Display labels
-  and semantic lookup keys need a proper decoupling design (AHE_LABEL_KEY_AUDIT.md §6 Phase C)
+  and semantic lookup keys need a proper decoupling design ([AHE_LABEL_KEY_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf1/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md) §6 Phase C)
   before this dual-API situation can be collapsed back into one function.
 
 ---
