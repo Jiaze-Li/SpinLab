@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T16:18:28.538Z",
+  "updatedAt": "2026-12-12T16:18:39.093Z",
   "task": {
     "id": "fix/v2-hit-sample-key",
     "branch": "fix/v2-hit-sample-key",
@@ -19,7 +19,14 @@
         "message": "Give V2 Workbench hits the owner Sample's key so numeric display, legends and the 3ω target match V1"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 465,
+      "state": "open",
+      "title": "Give V2 Workbench hits the owner Sample's key, so numeric display and legends match V1",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/465",
+      "merged": false,
+      "updatedAt": "2026-12-12T16:18:28Z"
+    },
     "completed": null,
     "outcome": null
   }
