@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:35:53.067Z",
+  "updatedAt": "2026-12-12T09:41:22.297Z",
   "task": {
     "id": "fix/397-stale-marker",
     "branch": "fix/397-stale-marker",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/397-stale-marker",
     "started": "2026-12-12T09:32:49Z",
     "status": "In progress",
-    "current": "An empty 3ω run says that nothing was analysed and why (#391)",
+    "current": "Drop the unread list of marked Plots from the stale marker",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T09:35:39Z",
         "text": "One unreadable Plot no longer stops the others going stale (#397)"
+      },
+      {
+        "at": "2026-12-12T09:41:11Z",
+        "text": "An empty 3ω run says that nothing was analysed and why (#391)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/397-stale-marker",
         "timestamp": "2026-12-12T09:35:39Z",
         "message": "An empty 3ω run says that nothing was analysed and why (#391)"
+      },
+      {
+        "sha": "4634d11e227dfff8c9a9ae07ec84334b9920f304",
+        "branch": "fix/397-stale-marker",
+        "timestamp": "2026-12-12T09:41:11Z",
+        "message": "Drop the unread list of marked Plots from the stale marker"
       }
     ],
     "pr": {
