@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:34:55.156Z",
+  "updatedAt": "2026-12-12T14:52:39.680Z",
   "task": {
     "id": "exp/dev-efficiency-build",
     "branch": "exp/dev-efficiency-build",
@@ -8,12 +8,16 @@
     "task": "Development branch: exp/dev-efficiency-build",
     "started": "2026-12-12T14:33:46Z",
     "status": "In progress",
-    "current": "EXP: fix workflow yaml",
+    "current": "EXP: no index store variants",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T14:34:44Z",
         "text": "EXP: build timing measurement (not for merge)"
+      },
+      {
+        "at": "2026-12-12T14:52:26Z",
+        "text": "EXP: fix workflow yaml"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "exp/dev-efficiency-build",
         "timestamp": "2026-12-12T14:34:44Z",
         "message": "EXP: fix workflow yaml"
+      },
+      {
+        "sha": "f9e8c7b248989e3d83972c0b293a7d9be7385cc1",
+        "branch": "exp/dev-efficiency-build",
+        "timestamp": "2026-12-12T14:52:26Z",
+        "message": "EXP: no index store variants"
       }
     ],
     "pr": null,
