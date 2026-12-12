@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T15:09:25.224Z",
+  "updatedAt": "2026-12-12T15:14:21.679Z",
   "task": {
     "id": "fix/423-rules-failures-reported",
     "branch": "fix/423-rules-failures-reported",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/423-rules-failures-reported",
     "started": "2026-12-12T15:09:04Z",
     "status": "In progress",
-    "current": "Rules: report the last 15 silent failures (closes #423)",
+    "current": "Merge main (#454, #457-#459); keep bundle lookup in the seed file",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T15:14:10Z",
+        "text": "Rules: report the last 15 silent failures (closes #423)"
+      }
+    ],
     "commits": [
       {
         "sha": "3403e5347285b0b444f5c4224f6b0eaece0c6153",
         "branch": "fix/423-rules-failures-reported",
         "timestamp": "2026-12-12T15:09:04Z",
         "message": "Rules: report the last 15 silent failures (closes #423)"
+      },
+      {
+        "sha": "d064d4fa4ae4fae4c9959748f0ec819fe8df2a5d",
+        "branch": "fix/423-rules-failures-reported",
+        "timestamp": "2026-12-12T15:14:10Z",
+        "message": "Merge main (#454, #457-#459); keep bundle lookup in the seed file"
       }
     ],
     "pr": {
