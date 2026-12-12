@@ -1,0 +1,38 @@
+name: EXP test profile (not for merge)
+on:
+  push:
+    branches: ['exp/dev-efficiency-tests']
+jobs:
+  profile:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: '26.6' }
+      - run: swift package resolve
+      - run: swift build --build-tests --disable-index-store > b.log 2>&1 || tail -40 b.log
+      - name: Test with timestamps, CPU time and main-thread samples
+        run: |
+          set +e
+          ( /usr/bin/time -l swift test --skip-build --skip ControlsContractGuardTests 2>time.txt | python3 -I .github/exp/ts.py t.log ) &
+          bg=$!
+          for i in 1 2 3 4 5 6 7 8; do
+            sleep 40
+            pid=$(pgrep -f 'SpinLabPackageTests.xctest' | head -1)
+            [ -n "$pid" ] && sample "$pid" 8 -mayDie -file "sample_$i.txt" >/dev/null 2>&1
+          done
+          wait $bg
+          tail -25 time.txt
+          grep -E 'Test run with' t.log | tail -1
+          echo "--- suites finished per 30s bucket"
+          grep -E 'Suite ".*" (passed|failed) after' t.log | awk '{b=int($1/30)*30; c[b]++} END {for (k in c) print k, c[k]}' | sort -n
+          echo "--- tests finished per 30s bucket"
+          grep -E '✔ Test |✘ Test .* (failed|passed) after' t.log | awk '{b=int($1/30)*30; c[b]++} END {for (k in c) print k, c[k]}' | sort -n
+          echo "--- last 40 suites to finish"
+          grep -E 'Suite ".*" (passed|failed) after' t.log | tail -40 | cut -c1-160
+          for f in sample_*.txt; do echo "=== $f main thread top frames"; awk '/Thread_[0-9]+.*DispatchQueue_1: com.apple.main-thread/{f=1} f&&/Thread_[0-9]+/&&!/main-thread/{f=0} f' "$f" | grep -oE '[A-Za-z0-9_]+(Tests|Test|Store|View|Suite)[A-Za-z0-9_]*' | sort | uniq -c | sort -rn | head -15; done
+          echo "--- heaviest stack (sample_3)"; sed -n '/Sort by top of stack/,+25p' sample_3.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: profile, path: "t.log\nsample_*.txt\ntime.txt" }
