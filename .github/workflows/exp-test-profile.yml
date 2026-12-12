@@ -12,15 +12,11 @@ jobs:
         with: { xcode-version: '26.6' }
       - run: swift package resolve
       - run: swift build --build-tests > b.log 2>&1 || tail -40 b.log
-      - name: Unsharded vs sharded on the same runner
+      - name: Chunked pool, 3 workers, twice
         run: |
           set +e
-          fails() { grep -E '✘ Test "' "$1" | sed -E 's/.*✘ Test "([^"]*)".*/\1/' | sort -u; }
-          s=$SECONDS; swift test --skip-build --skip ControlsContractGuardTests > u.log 2>&1; echo "RESULT unsharded exit=$? sec=$((SECONDS-s)) $(grep -E 'Test run with' u.log | tail -1)"
-          fails u.log > fu.txt; echo "unsharded failing tests: $(wc -l < fu.txt)"
-          for n in 3 2 4; do
-            s=$SECONDS; python3 -I scripts/run_tests_sharded.py --shards $n --skip ControlsContractGuardTests > s$n.log 2>&1; ec=$?
-            echo "RESULT shards=$n exit=$ec sec=$((SECONDS-s))"; grep -E '^\[sharded\]' s$n.log | grep -v 'Test run with'
-            d=$(grep -oE 'logs in \S+' s$n.log | cut -d' ' -f3); cat $d/shard*.log > all$n.log; fails all$n.log > fs$n.txt
-            echo "sharded failing tests: $(wc -l < fs$n.txt); only in sharded:"; comm -13 fu.txt fs$n.txt; echo "only in unsharded:"; comm -23 fu.txt fs$n.txt
+          swift test list --skip-build 2>/dev/null | grep -c '^SpinLabAppTests\.' | sed 's/^/listed: /'
+          for r in 1 2; do
+            s=$SECONDS; python3 -I scripts/run_tests_sharded.py --workers 3 --skip ControlsContractGuardTests > p$r.log 2>&1; ec=$?
+            echo "RESULT pool3 rep=$r exit=$ec sec=$((SECONDS-s))"; grep -E '^\[tests\]' p$r.log | cut -c1-220
           done
