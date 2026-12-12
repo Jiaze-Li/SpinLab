@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SpinLabApp
 
@@ -108,7 +109,6 @@ struct ThreeOmegaPlotComputationTests {
         rt.sourceFilePath = "/data/PN120/rt.dat"
         rt.channelID = "2"
         let geometry = ThreeOmegaGeometry(lxx: 20, lxy: 10, dNm: 5)
-        // One fit range for both calls: each new range gets its own id, which the result carries.
         let ranges = [ThreeOmegaFitRange()]
         let viaComputation = ThreeOmegaPlotComputation.scaling(
             sweeps: data.fieldSweeps, rt: rt, geometry: geometry, fitRanges: ranges, method: .window
@@ -118,7 +118,21 @@ struct ThreeOmegaPlotComputationTests {
         )
         direct.rtSourceFilePath = "/data/PN120/rt.dat"
         direct.rtChannelID = "2"
-        #expect(viaComputation == direct)
+        #expect(direct.segments.count == 1)
+        // Each fit gives its segment a fresh id, so compare everything but the id.
+        #expect(withoutSegmentIDs(viaComputation) == withoutSegmentIDs(direct))
+    }
+
+    private func withoutSegmentIDs(_ result: ThreeOmegaScalingResult) -> ThreeOmegaScalingResult {
+        var copy = result
+        copy.segments = result.segments.map {
+            ThreeOmegaScalingSegment(
+                id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+                tLo: $0.tLo, tHi: $0.tHi, alpha: $0.alpha, beta: $0.beta,
+                rSquared: $0.rSquared, pointCount: $0.pointCount, participatingXValues: $0.participatingXValues
+            )
+        }
+        return copy
     }
 
     @Test("ingest with nothing selected matches the use case")
