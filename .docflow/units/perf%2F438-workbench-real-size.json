@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T02:55:14.027Z",
+  "updatedAt": "2026-12-12T05:01:12.561Z",
   "task": {
     "id": "perf/438-workbench-real-size",
     "branch": "perf/438-workbench-real-size",
@@ -8,15 +8,36 @@
     "task": "Development branch: perf/438-workbench-real-size",
     "started": "2026-12-12T10:54:45+08:00",
     "status": "In progress",
-    "current": "Plan the Workbench speed-up for a real-size Library",
+    "current": "Speed up RT Analyze and the AFM search on a real-size Library",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T11:26:50+08:00",
+        "text": "Plan the Workbench speed-up for a real-size Library"
+      },
+      {
+        "at": "2026-12-12T11:43:28+08:00",
+        "text": "Merge main into the Workbench speed-up branch"
+      }
+    ],
     "commits": [
       {
         "sha": "67c86acc8a8d8983e4ddbd44e14eb3ec520d1de4",
         "branch": "perf/438-workbench-real-size",
         "timestamp": "2026-12-12T10:54:45+08:00",
         "message": "Plan the Workbench speed-up for a real-size Library"
+      },
+      {
+        "sha": "1bb664857f3e37d83ed22aea302698ed21613339",
+        "branch": "perf/438-workbench-real-size",
+        "timestamp": "2026-12-12T11:26:50+08:00",
+        "message": "Merge main into the Workbench speed-up branch"
+      },
+      {
+        "sha": "02d933633f0952052f8d21c475a5f6976bda512e",
+        "branch": "perf/438-workbench-real-size",
+        "timestamp": "2026-12-12T11:43:28+08:00",
+        "message": "Speed up RT Analyze and the AFM search on a real-size Library"
       }
     ],
     "pr": {
