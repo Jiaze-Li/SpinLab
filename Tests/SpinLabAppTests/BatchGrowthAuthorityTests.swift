@@ -136,6 +136,9 @@ struct BatchGrowthAuthorityTests {
         let actor = SpinLabDataActor()
         let actorDisplay = try await actor.lookupSampleNumericDisplay(libraryRootPath: root.path, sampleKey: "smp_a002")
         #expect(actorDisplay["生长温度"] == "720 °C")
+        // One read of the index answers many Samples exactly as one lookup per Sample does; a Sample without display is absent.
+        let batched = await actor.lookupSampleNumericDisplays(libraryRootPath: root.path, sampleKeys: ["smp_a002", "smp_missing"])
+        #expect(batched == ["smp_a002": actorDisplay])
     }
 
     @Test("Sample notes preserve legacy purpose/note on first display without disk write, and persist across restart")

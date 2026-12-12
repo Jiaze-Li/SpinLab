@@ -112,6 +112,20 @@ extension LibraryIndex {
             return sanitized == diskKey
         })
     }
+
+    /// `sample(matchingDiskKey:)` for many keys in one pass over the Samples (same answers, same precedence).
+    func samples(matchingDiskKeys diskKeys: [String]) -> [String: LibrarySample] {
+        var byID: [String: LibrarySample] = [:]
+        var bySanitizedID: [String: LibrarySample] = [:]
+        for sample in samples {
+            if byID[sample.id] == nil { byID[sample.id] = sample }
+            let sanitized = sample.id.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
+            if bySanitizedID[sanitized] == nil { bySanitizedID[sanitized] = sample }
+        }
+        var result: [String: LibrarySample] = [:]
+        for key in diskKeys { result[key] = byID[key] ?? bySanitizedID[key] }
+        return result
+    }
 }
 
 struct LibraryBatch: Identifiable, Codable, Hashable, Sendable {

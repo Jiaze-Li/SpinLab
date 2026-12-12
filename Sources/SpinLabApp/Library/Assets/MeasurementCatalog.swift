@@ -120,9 +120,11 @@ struct MeasurementCatalogQuery: Equatable, Sendable {
 extension LibraryAssetService {
 
     /// One batched read: every ready Dataset whose Source is actively owned by a Sample that is not in
-    /// the Trash, plus the Sources that have no ready Dataset. No matrix and no Source payload is read.
+    /// the Trash, plus the Sources that have no ready Dataset (unless `includeSourceOnly` is false).
+    /// No matrix and no Source payload is read. A Dataset, Sample or format filter narrows the read itself,
+    /// so a one-Dataset lookup does not load every other Sample of the Library.
     func listMeasurementCatalog(
-        query: MeasurementCatalogQuery = MeasurementCatalogQuery(), rootURL: URL
+        query: MeasurementCatalogQuery = MeasurementCatalogQuery(), includeSourceOnly: Bool = true, rootURL: URL
     ) throws -> MeasurementCatalog {
         try requireV2(rootURL)
         Self.commitLock.lock()
@@ -161,6 +163,12 @@ extension LibraryAssetService {
             return GrowthSearchFacts.layerNumbers(forSampleUID: uid, in: record)
         }
 
+        var narrowing = ""
+        var narrowingParams: [SQLValue] = []
+        if let datasetID = query.datasetID { narrowing += " AND d.asset_id = ?"; narrowingParams.append(.text(datasetID)) }
+        if let sampleUID = query.sampleUID { narrowing += " AND l.sample_uid = ?"; narrowingParams.append(.text(sampleUID)) }
+        if let datasetFormat = query.datasetFormat { narrowing += " AND d.format = ?"; narrowingParams.append(.text(datasetFormat)) }
+
         let datasetRows = try db.query(
             """
             SELECT d.asset_id AS dataset_id, d.format AS dataset_format, d.current_revision AS revision,
@@ -176,9 +184,10 @@ extension LibraryAssetService {
             JOIN sample_asset_links l ON l.asset_id = s.asset_id AND l.ownership_status = 'active'
             LEFT JOIN source_context c ON c.source_id = s.asset_id
             LEFT JOIN standardization_outcome o ON o.source_id = s.asset_id
-            WHERE d.kind = 'dataset' AND d.status = 'ready'
+            WHERE d.kind = 'dataset' AND d.status = 'ready'\(narrowing)
             ORDER BY s.created_at, d.asset_id;
-            """
+            """,
+            narrowingParams
         )
         var datasets: [MeasurementCatalogEntry] = []
         for row in datasetRows {
@@ -216,6 +225,7 @@ extension LibraryAssetService {
             if query.matches(entry) { datasets.append(entry) }
         }
 
+        guard includeSourceOnly else { return MeasurementCatalog(datasets: datasets, sourceOnly: []) }
         let sourceOnlyRows = try db.query(
             """
             SELECT a.asset_id AS source_id, a.original_filename AS file_name, l.sample_uid AS sample_uid,

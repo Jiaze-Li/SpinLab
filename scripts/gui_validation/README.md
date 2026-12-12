@@ -39,6 +39,7 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 - **3ω plot display units** (`3w` preset; screenshots for each claim are written to `SPINLAB_GUI_SHOTS_DIR`, which must exist):
   `mkdir -p "$RUN_DIR/shots"; SPINLAB_GUI_SHOTS_DIR="$RUN_DIR/shots" ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/three_omega_units_flow.js`
   The flow asserts the default units on the Scaling Law and Temperature Dependence axes, a same-dimension unit change, and a refused wrong-dimension unit, reading every value back from the app.
+- **Workbench speed on a real-size V2 Library** (`v2_real_size_rt_flow.js`, `v2_real_size_afm_flow.js`; one fresh launch per flow): export the synthetic Library with `SPINLAB_REAL_SIZE_EXPORT_DIR=<new dir> SPINLAB_REAL_SIZE_TIMING=1 swift test --filter RealSizeWorkbench` (it also prints the headless timings), make a `library` preset fixture, delete its `library/batches`, copy the exported Library over `library/`, then run the flows with `SPINLAB_GUI_SHOTS_DIR` set. Each flow takes one screenshot per second without reading the Accessibility tree (reading it loads the app's main thread and distorts the timing); the first screenshot equal to the last one is the time to result.
 - **Reset fixture between runs** (refuses if active lock points to the workspace):
   `./scripts/gui_validation/workspace.sh reset-fixture pr290 --preset rt`
 - **Clean up task workspace** (only deletes directories carrying `.spinlab-gui-work-root` with no active lock):
