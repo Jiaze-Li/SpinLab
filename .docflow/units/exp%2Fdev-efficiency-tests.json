@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T14:53:21.547Z",
+  "updatedAt": "2026-12-12T15:24:25.019Z",
   "task": {
     "id": "exp/dev-efficiency-tests",
     "branch": "exp/dev-efficiency-tests",
@@ -8,15 +8,26 @@
     "task": "Development branch: exp/dev-efficiency-tests",
     "started": "2026-12-12T14:53:10Z",
     "status": "In progress",
-    "current": "EXP: test-phase profile (not for merge)",
+    "current": "EXP: sharded test run measurement",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-12T15:24:13Z",
+        "text": "EXP: test-phase profile (not for merge)"
+      }
+    ],
     "commits": [
       {
         "sha": "99aaa9ec0e5aa95c128ffede09ad9a715cfe5d8c",
         "branch": "exp/dev-efficiency-tests",
         "timestamp": "2026-12-12T14:53:10Z",
         "message": "EXP: test-phase profile (not for merge)"
+      },
+      {
+        "sha": "9aed6de62fcdc82e68f84f673c7323fd0b29d232",
+        "branch": "exp/dev-efficiency-tests",
+        "timestamp": "2026-12-12T15:24:13Z",
+        "message": "EXP: sharded test run measurement"
       }
     ],
     "pr": null,
