@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T12:18:39.003Z",
+  "updatedAt": "2026-12-12T12:31:18.138Z",
   "task": {
     "id": "fix/423-424-silent-reads",
     "branch": "fix/423-424-silent-reads",
     "title": "fix/423-424-silent-reads",
     "task": "Development branch: fix/423-424-silent-reads",
     "started": "2026-12-12T09:39:35Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (#447) into #448; keep v7.0.3",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 448,
-      "state": "open",
+      "state": "closed",
       "title": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/448",
-      "merged": false,
-      "updatedAt": "2026-12-12T12:18:18Z"
+      "merged": true,
+      "mergedAt": "2026-12-12T12:31:07Z",
+      "closedAt": "2026-12-12T12:31:07Z",
+      "updatedAt": "2026-12-12T12:31:07Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-12T12:31:07Z",
+    "outcome": "Merged"
   }
 }
