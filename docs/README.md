@@ -1,6 +1,6 @@
 # SpinLab 总览
 
-这是 SpinLab 文档的唯一入口：讲清 SpinLab 是什么、数据怎么流、每个界面干什么，再指向各主题的权威文档。本页不定义新规则；规则以 `specs/` 为准，两者不一致时以 `specs/` 为准。
+这是 SpinLab 文档的唯一入口：讲清 SpinLab 是什么、数据怎么流、每个界面干什么，再指向各主题的权威文档。本页不定义新规则；规则以 `specs/` 为准，两者不一致时以 `specs/` 为准。整体分几层、每层管什么，先看 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md)。
 
 ## 1. SpinLab 是什么
 
@@ -24,7 +24,7 @@
 
 ## 3. 数据怎么流
 
-导入 → 确认 → 归档 → 看图 → 分析 → 保存（产品规则见 [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md)）。
+导入 → 确认 → 归档 → 看图 → 分析 → 保存（产品规则见 [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md)）。这对应六层：读取、确认和归档、计算、出图、调用方、保存，见 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md)。
 
 1. **测量**：PPMS（另一个仓库的 Windows 程序）每次运行写一个文件夹，里面有 CSV 和日志。
 2. **导入**：把文件或文件夹拖进 Inbox。SpinLab 从文件名和文件夹名读出 Sample、Device、测量类型，取值顺序是 文件名 > 最近的文件夹 > 更远的文件夹（目前读到祖父文件夹为止，见 specs/01）。
@@ -54,16 +54,21 @@
 - 不知道就留空；读不出、有冲突或不确定时报出来或问用户，不悄悄猜。
 - 原始文件不改写；ID 永不改变。
 - 一件事只在一个地方做，一个事实只有一份权威记录（架构规则见 [architecture/INDEX.md](architecture/INDEX.md)）。
+- 每种测量类型的计算和页面分开：计算写成一个独立的计算入口，Workbench 页面只调用它（见 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md) 第 3 节）。
 
 ## 6. 自动化和改进方向
 
-### 自动出图：和 Workbench 走同一条路
+### 现在：先把分析做全
 
-自动出图不是另一条出图管线。归档后，自动化读 Library 里的标准数据，按用户在 Workbench 里保存的预设，调用 Workbench 手动分析用的同一套计算和出图，再用同一个入口把 Plot 存进 Library。依据：[D5 决策稿](architecture/spinlab/README.md) §0.1–0.2、§4（参考稿，不是规范）。
+现阶段先把每种测量类型的分析在 Workbench 里做全，并按 [specs/02](../specs/02_STRUCTURE.md) 把计算拆成独立的计算入口。怎么自动调用，是 SpinLab 建好之后的使用管线，放到后期。
 
-- **已实现（AFM）**：`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift` 不经过页面，直接调用 Workbench 用的 `AFMPlotComputation`；预设从 Workbench 当前设置生成，用户点 Apply 才生效；用户删掉的自动图不会重画。
-- **目标（未批准）**：其他工作流照这个做法。每个工作流先把计算从 Workbench 页面状态里拆成独立的计算函数，页面和自动化都调用它；自动化只负责触发、预设和保存，不写自己的计算。
-- 自动保存图不等于自动采用结果：α、β 等 Sample Result 仍由用户确认。
+### 后期：自动出图和自动分析
+
+自动化不是另一条出图管线，而是计算入口的另一个调用方：归档后，按用户在 Workbench 里保存的预设，调用手动分析用的同一个计算和出图，再用同一个入口把 Plot 存进 Library。依据：[D5 决策稿](architecture/spinlab/README.md) §0.1–0.2、§4（参考稿，不是规范）。AFM 已经这样做（`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift`）；其他类型等计算入口都做好后，再建一个所有类型共用的自动运行框架（[#452](https://github.com/Jiaze-Li/SpinLab/issues/452)）。
+
+设想的用法：数据从实验室电脑拷到 Mac 后，不用发命令，SpinLab 的脚本自动处理、出图、发布，几分钟后就能在网页上看图，AI 的分析建议也写好了。固定的部分用脚本和明确规则，不交给 AI 自由发挥，这样结果不漂移、可复查、省 token；AI 只在这之上写建议。需要时仍能手动分析。
+
+自动保存图不等于自动采用结果：α、β 等 Sample Result 仍由用户确认。
 
 ### 已定（目标，尚未实现）
 
@@ -81,6 +86,7 @@
 
 | 主题 | 权威文档 | 说明 |
 |---|---|---|
+| 整体结构 | [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md) | 六层、每种测量类型的约定、哪些类型还不符合 |
 | 产品规则 | [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md) | 导入、确认、归档的行为 |
 | 数据模型 | [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md) | 新工作的目标模型，不代表都已实现 |
 | UI、图、Workbench 控件 | [04](../specs/04_UI_RULES.md)、[05](../specs/05_PLOT_RULES.md)、[06](../specs/06_WORKBENCH_CONTROLS_UI.md) | 各有一个负责文档 |

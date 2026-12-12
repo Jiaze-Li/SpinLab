@@ -133,6 +133,7 @@ Inbox core verbs: parse/route/review/apply. Library core verbs: browse/select/ed
 
 This directory describes Workbench-internal behavior only. Cross-domain contracts live in:
 
+- `specs/02_STRUCTURE.md` - the six layers and the per-measurement-type contract (one computation entry per type, the page only calls it)
 - `specs/01_PRODUCT_RULES.md` - PO promises (core workflow, workflow registration invariants)
 - `specs/03_DATA_MODEL.md` - Sample-centred data model (Source/Dataset/Result/Plot, K1–K13)
 - `specs/04_UI_RULES.md` - design tokens (fonts, spacing, buttons) consumed by Workbench UI

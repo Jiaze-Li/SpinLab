@@ -6,6 +6,7 @@ This is the maintained common engineering instruction entry. `CLAUDE.md` points 
 
 ## Workbench controls
 
+- Every measurement type follows the layers and the per-type contract in `specs/02_STRUCTURE.md`: its calculation is one page-independent computation entry in `Workbench/Workflows/<Type>/Logic/` (like `AFMPlotComputation`), and the Workbench page only calls it, with a parity test.
 - Any change to Workbench controls (Common / Plot / Workflow Specific, responsive layout, adding a workflow or Plot Mode) must follow `specs/06_WORKBENCH_CONTROLS_UI.md`. Run `./scripts/check_controls_contract.sh`; do not re-implement Common/Plot controls inside a workflow.
 
 ## UI changes
