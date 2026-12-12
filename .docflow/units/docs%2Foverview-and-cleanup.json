@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:37:01.175Z",
+  "updatedAt": "2026-12-12T11:09:46.681Z",
   "task": {
     "id": "docs/overview-and-cleanup",
     "branch": "docs/overview-and-cleanup",
@@ -8,7 +8,7 @@
     "task": "Development branch: docs/overview-and-cleanup",
     "started": "2026-12-12T10:19:53Z",
     "status": "In progress",
-    "current": "Docs: link the structure gaps to #455",
+    "current": "Docs: one-page CLAUDE.md entry, old audits and drafts to docs/HISTORY.md",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-12T10:36:41Z",
         "text": "Docs: one structure spec for SpinLab's layers and the per-type contract"
+      },
+      {
+        "at": "2026-12-12T11:09:26Z",
+        "text": "Docs: link the structure gaps to #455"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "docs/overview-and-cleanup",
         "timestamp": "2026-12-12T10:36:41Z",
         "message": "Docs: link the structure gaps to #455"
+      },
+      {
+        "sha": "4f885e06b2a60ff837d95135e7e245fbc0a081df",
+        "branch": "docs/overview-and-cleanup",
+        "timestamp": "2026-12-12T11:09:26Z",
+        "message": "Docs: one-page CLAUDE.md entry, old audits and drafts to docs/HISTORY.md"
       }
     ],
     "pr": {
