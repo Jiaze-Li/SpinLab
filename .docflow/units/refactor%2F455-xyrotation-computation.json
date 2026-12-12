@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:58:58.821Z",
+  "updatedAt": "2026-12-12T12:01:05.696Z",
   "task": {
     "id": "refactor/455-xyrotation-computation",
     "branch": "refactor/455-xyrotation-computation",
@@ -30,7 +30,14 @@
         "message": "Version v7.0.9"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 460,
+      "state": "open",
+      "title": "XY rotation: one computation entry for the plots (#455)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/460",
+      "merged": false,
+      "updatedAt": "2026-12-12T12:00:37Z"
+    },
     "completed": null,
     "outcome": null
   }
