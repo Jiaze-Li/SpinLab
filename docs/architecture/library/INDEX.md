@@ -1,6 +1,6 @@
 # Library Architecture — Dispatch Entry
 
-> **Status**: 5.7.2 首发。Library 功能区文档结构从「文档类型」维度切换到「功能区 × 层」维度，本目录包含 Library 所有层。
+> **Status**: current. 本目录按「功能区 × 层」组织，包含 Library 的所有层。
 > **Source**: `docs/architecture/INDEX.md` 负责 region 级派发；本文件负责 Library region 内层级派发。
 
 ## Directory Layout

@@ -50,7 +50,6 @@ ALLOWED_LOCATIONS = [
     "docs/architecture/*.md",
     "docs/architecture/*/*.md",
     "docs/architecture/workbench/**/*.md",
-    "docs/architecture/spinlab/decisions/*.md",
     "docs/architecture/spinlab/rules/README.md",
     "scripts/gui_validation/README.md",
     "Tests/SpinLabAppTests/README.md",
@@ -61,13 +60,6 @@ TASK_MATERIAL = re.compile(r"(^|[-_/])(brief|design|audit|evidence|plan|handoff)
 
 # Existing exceptions. This list only shrinks: never add a file to it.
 GRANDFATHERED = {
-    # Audit records that Swift source and test comments still cite as rationale.
-    # Remove each together with the comments that cite it.
-    "docs/library-architecture-audit.md",
-    "docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md",
-    "docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md",
-    "docs/architecture/workbench/UNIT_LABEL_AUDIT.md",
-    "docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md",
     # Task 11 is still in progress; its execution pack goes when task 11 closes.
     "docs/architecture/spinlab/execution/README.md",
     "docs/architecture/spinlab/execution/audit-11-cross-workflow-architecture.md",

@@ -6,7 +6,7 @@ import Testing
 ///
 /// Locks the conversion factors, the new display labels, and the persisted-key/AHE boundaries
 /// this migration must not cross. See docs/architecture/workbench/PLOT_DISPLAY_SPEC.md §4 and
-/// UNIT_LABEL_AUDIT.md §5 item 7 for the approved target this test enforces.
+/// UNIT_LABEL_AUDIT (docs/HISTORY.md) §5 item 7 for the approved target this test enforces.
 @Suite("v5.5.6 - Magnetic field unit conversion")
 struct V556MagneticFieldUnitConversionTests {
 
@@ -38,7 +38,7 @@ struct V556MagneticFieldUnitConversionTests {
     // MARK: - Display labels
 
     // MARK: - 3ω renderer consumes already-Tesla field-sweep data (v5.6.4 ingestion-boundary
-    // migration, docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md).
+    // migration, MAGNETIC_FIELD_STORAGE_AUDIT (docs/HISTORY.md)).
     //
     // `ThreeOmegaFieldSweepResult.hField`/`.hc1omega`/`.hc3omega` are canonical Tesla as of
     // ingestion (`ThreeOmegaFitUseCase.process()`) or legacy-pack restore
