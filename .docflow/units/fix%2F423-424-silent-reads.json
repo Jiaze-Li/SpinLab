@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:41:38.885Z",
+  "updatedAt": "2026-12-12T12:15:41.810Z",
   "task": {
     "id": "fix/423-424-silent-reads",
     "branch": "fix/423-424-silent-reads",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/423-424-silent-reads",
     "started": "2026-12-12T09:39:35Z",
     "status": "In progress",
-    "current": "Tighten the Rules failure-reporting baseline after #423",
+    "current": "Give the real-file AFM tests time to finish on a busy Mac",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T09:41:25Z",
         "text": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)"
+      },
+      {
+        "at": "2026-12-12T12:15:31Z",
+        "text": "Tighten the Rules failure-reporting baseline after #423"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/423-424-silent-reads",
         "timestamp": "2026-12-12T09:41:25Z",
         "message": "Tighten the Rules failure-reporting baseline after #423"
+      },
+      {
+        "sha": "7859b311da2a30cef5ff62213d3ef93103363ee5",
+        "branch": "fix/423-424-silent-reads",
+        "timestamp": "2026-12-12T12:15:31Z",
+        "message": "Give the real-file AFM tests time to finish on a busy Mac"
       }
     ],
     "pr": {
