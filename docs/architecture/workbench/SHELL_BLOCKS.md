@@ -153,7 +153,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — dispatches workflow IDs to workspace views
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` — declares each workflow kind's Plot Modes and its Controls adapter dispatch (exhaustive) for the Controls Contract (`specs/06_WORKBENCH_CONTROLS_UI.md`)
 - `Sources/SpinLabApp/Workbench/Shell/UI/NotImplementedWorkflowView.swift` — placeholder view rendered when a Rule Book workflow is recognized but has no workspace implementation yet
-- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` — owns XY Rotation search, analysis, and render state
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` — owns XY Rotation search and display state and calls XYRotationPlotComputation for plot data
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift` — mounts the XY Rotation workflow shell through the shared Controls Surface
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — owns RSM search, file parsing, heatmap payload build, and render state; passes nil layout to canvas
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationSpecificControls.swift` — XY Rotation's Controls adapter and Specific content (Data Correction, Plot Annotation, per-file φ calibration)
@@ -259,4 +259,5 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationIngestionContracts.swift` — defines XY Rotation file kinds, angle sweeps, tabs, and ingestion results
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationLVMParser.swift` — interprets XY Rotation LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` — defines the XY Rotation pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotComputation.swift` — turns XY Rotation sweeps and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` — builds XY Rotation plot payloads
