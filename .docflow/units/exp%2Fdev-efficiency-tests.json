@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T15:24:25.019Z",
+  "updatedAt": "2026-12-12T15:50:35.753Z",
   "task": {
     "id": "exp/dev-efficiency-tests",
     "branch": "exp/dev-efficiency-tests",
@@ -8,12 +8,16 @@
     "task": "Development branch: exp/dev-efficiency-tests",
     "started": "2026-12-12T14:53:10Z",
     "status": "In progress",
-    "current": "EXP: sharded test run measurement",
+    "current": "EXP: chunked worker pool",
     "next": "",
     "history": [
       {
         "at": "2026-12-12T15:24:13Z",
         "text": "EXP: test-phase profile (not for merge)"
+      },
+      {
+        "at": "2026-12-12T15:50:24Z",
+        "text": "EXP: sharded test run measurement"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "exp/dev-efficiency-tests",
         "timestamp": "2026-12-12T15:24:13Z",
         "message": "EXP: sharded test run measurement"
+      },
+      {
+        "sha": "a81ed099be8fe75cfcf4ce54a686279a42e8e274",
+        "branch": "exp/dev-efficiency-tests",
+        "timestamp": "2026-12-12T15:50:24Z",
+        "message": "EXP: chunked worker pool"
       }
     ],
     "pr": null,
