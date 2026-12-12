@@ -92,6 +92,7 @@ extension ThreeOmegaWorkspaceStore {
         renderer.titleTemplate = globalSettings.titleTemplate
         renderer.titleTokens = globalSettings.titleTokens
         renderer.displayUnits = globalSettings.displayUnits
+        let methods = computationMethods
 
         var resolvedFieldSweepVisualOrder: [String]? = nil
         var effectiveTabSnapshot = tabSnapshot
@@ -104,12 +105,8 @@ extension ThreeOmegaWorkspaceStore {
         let preparedRender: PreparedRender
         switch tab {
         case .rahe:
-            guard let payload = renderer.makeRAHEPayload(
-                sweeps: ingestion.fieldSweeps,
-                device: ingestion.device,
-                seriesOrder: tabSnapshot.seriesOrder,
-                rahe1Method: rahe1omegaMethod,
-                rahe3Method: rahe3omegaMethod
+            guard let payload = ThreeOmegaPlotComputation.manifestPayload(
+                .rahe, ingestion: ingestion, seriesOrder: tabSnapshot.seriesOrder, methods: methods, renderer: renderer
             ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
@@ -142,10 +139,8 @@ extension ThreeOmegaWorkspaceStore {
                     tab: tab
                 )
             resolvedFieldSweepVisualOrder = visualOrder
-            guard var manifestPayload = renderer.makeR1omegaPayload(
-                sweeps: ingestion.fieldSweeps,
-                device: ingestion.device,
-                seriesOrder: visualOrder
+            guard var manifestPayload = ThreeOmegaPlotComputation.manifestPayload(
+                .fieldSweep1omega, ingestion: ingestion, seriesOrder: visualOrder, methods: methods, renderer: renderer
             ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
@@ -163,11 +158,9 @@ extension ThreeOmegaWorkspaceStore {
                 sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: manifestPayload),
                 policy: policy
             ).with(seriesOrder: visualOrder)
-            guard let displayResult = renderer.makeR1omegaDisplayPayload(
-                sweeps: ingestion.fieldSweeps,
-                device: ingestion.device,
-                seriesOrder: visualOrder,
-                hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys
+            guard let displayResult = ThreeOmegaPlotComputation.displayPayload(
+                .fieldSweep1omega, ingestion: ingestion, seriesOrder: visualOrder,
+                hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys, methods: methods, renderer: renderer
             ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
@@ -195,10 +188,8 @@ extension ThreeOmegaWorkspaceStore {
                     tab: tab
                 )
             resolvedFieldSweepVisualOrder = visualOrder
-            guard var manifestPayload = renderer.makeR3omegaPayload(
-                sweeps: ingestion.fieldSweeps,
-                device: ingestion.device,
-                seriesOrder: visualOrder
+            guard var manifestPayload = ThreeOmegaPlotComputation.manifestPayload(
+                .fieldSweep3omega, ingestion: ingestion, seriesOrder: visualOrder, methods: methods, renderer: renderer
             ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
@@ -216,11 +207,9 @@ extension ThreeOmegaWorkspaceStore {
                 sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: manifestPayload),
                 policy: policy
             ).with(seriesOrder: visualOrder)
-            guard let displayResult = renderer.makeR3omegaDisplayPayload(
-                sweeps: ingestion.fieldSweeps,
-                device: ingestion.device,
-                seriesOrder: visualOrder,
-                hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys
+            guard let displayResult = ThreeOmegaPlotComputation.displayPayload(
+                .fieldSweep3omega, ingestion: ingestion, seriesOrder: visualOrder,
+                hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys, methods: methods, renderer: renderer
             ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
@@ -245,17 +234,14 @@ extension ThreeOmegaWorkspaceStore {
             }
             return emptyResult()
         case .rahe1omegaVsDevice:
-            guard let payload = renderer.makeRAHE1omegaVsDevicePayload(
-                sweeps: ingestion.fieldSweeps,
-                device: ingestion.device,
-                method: rahe1omegaVsDeviceMethod
+            guard let payload = ThreeOmegaPlotComputation.manifestPayload(
+                .rahe1omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
             ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
-                let warnings = renderer.makeRAHE1omegaVsDeviceWarnings(
-                    sweeps: ingestion.fieldSweeps,
-                    method: rahe1omegaVsDeviceMethod
+                let warnings = ThreeOmegaPlotComputation.emptyPlotWarnings(
+                    .rahe1omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
                 )
                 return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: warnings)
             }
@@ -277,17 +263,14 @@ extension ThreeOmegaWorkspaceStore {
             )
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .rahe3omegaVsDevice:
-            guard let payload = renderer.makeRAHE3omegaVsDevicePayload(
-                sweeps: ingestion.fieldSweeps,
-                device: ingestion.device,
-                method: rahe3omegaVsDeviceMethod
+            guard let payload = ThreeOmegaPlotComputation.manifestPayload(
+                .rahe3omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
             ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
-                let warnings = renderer.makeRAHE3omegaVsDeviceWarnings(
-                    sweeps: ingestion.fieldSweeps,
-                    method: rahe3omegaVsDeviceMethod
+                let warnings = ThreeOmegaPlotComputation.emptyPlotWarnings(
+                    .rahe3omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
                 )
                 return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: warnings)
             }
@@ -309,7 +292,7 @@ extension ThreeOmegaWorkspaceStore {
             )
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .hcVsT:
-            guard let payload = renderer.makeHcPayload(sweeps: ingestion.fieldSweeps, device: ingestion.device) else {
+            guard let payload = ThreeOmegaPlotComputation.manifestPayload(.hcVsT, ingestion: ingestion, renderer: renderer) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
@@ -333,7 +316,7 @@ extension ThreeOmegaWorkspaceStore {
             )
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .rtCurve:
-            guard let payload = ingestion.rtResult.flatMap({ renderer.makeRTPayload(rt: $0) }) else {
+            guard let payload = ThreeOmegaPlotComputation.manifestPayload(.rtCurve, ingestion: ingestion, renderer: renderer) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
@@ -363,8 +346,9 @@ extension ThreeOmegaWorkspaceStore {
                 }
                 return emptyResult()
             }
-            let method = v3Method == .highField ? "(HFE)" : "(WA)"
-            guard let payload = renderer.makeScalingPayload(result: scalingResult, device: ingestion.device, method: method) else {
+            guard let payload = ThreeOmegaPlotComputation.manifestPayload(
+                .scaling, ingestion: ingestion, scaling: scalingResult, methods: methods, renderer: renderer
+            ) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
@@ -745,6 +729,19 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
+    // MARK: - Computation inputs
+
+    /// The estimate each plot uses, read from the current page choices.
+    var computationMethods: ThreeOmegaPlotComputation.Methods {
+        ThreeOmegaPlotComputation.Methods(
+            rahe1omega: rahe1omegaMethod,
+            rahe3omega: rahe3omegaMethod,
+            rahe1omegaVsDevice: rahe1omegaVsDeviceMethod,
+            rahe3omegaVsDevice: rahe3omegaVsDeviceMethod,
+            scaling: v3Method
+        )
+    }
+
     // MARK: - Field sweep default ordering
 
     nonisolated static func defaultFieldSweepVisualSeriesOrder(
@@ -752,8 +749,7 @@ extension ThreeOmegaWorkspaceStore {
         workflowID: String,
         tab: ThreeOmegaWorkbenchTab
     ) -> [String] {
-        guard !fieldSweeps.isEmpty else { return [] }
-        return Array(fieldSweeps.map(\.stableSourceRef).reversed())
+        ThreeOmegaPlotComputation.defaultFieldSweepOrder(fieldSweeps)
     }
 
     /// Re-renders all tabs from cached ingestion/scaling results (used after pack load).

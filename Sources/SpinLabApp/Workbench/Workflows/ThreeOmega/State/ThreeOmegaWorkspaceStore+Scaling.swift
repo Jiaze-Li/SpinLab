@@ -55,16 +55,10 @@ extension ThreeOmegaWorkspaceStore {
         scalingTask = Task { [weak self] in
             guard let self else { return }
             let scalingRes = await Task.detached(priority: .userInitiated) {
-                let scalingUseCase = ThreeOmegaScalingUseCase()
-                var computed = scalingUseCase.executeWithIRms(
-                    fieldSweeps: capturedSweeps,
-                    rtResult: rt,
-                    geometry: capturedGeometry,
-                    fitRanges: capturedRanges,
-                    v3Method: capturedV3Method
+                var computed = ThreeOmegaPlotComputation.scaling(
+                    sweeps: capturedSweeps, rt: rt, geometry: capturedGeometry,
+                    fitRanges: capturedRanges, method: capturedV3Method
                 )
-                computed.rtSourceFilePath = rt.sourceFilePath
-                computed.rtChannelID = rt.channelID
                 computed.recordStandard(plan, rt: rt)
                 return computed
             }.value

@@ -85,8 +85,8 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
         // the same shared route RAHE/Hc/RT/Scaling (and XYRotation, since v5.5.4) use.
         let renderingSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift")
 
-        #expect(renderingSource.contains("renderer.makeR1omegaDisplayPayload("))
-        #expect(renderingSource.contains("renderer.makeR3omegaDisplayPayload("))
+        #expect(renderingSource.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep1omega,"))
+        #expect(renderingSource.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep3omega,"))
         #expect(renderingSource.contains("tabs.buildPipelineInput("))
     }
 }

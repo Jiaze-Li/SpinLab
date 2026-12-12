@@ -158,9 +158,6 @@
   "Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift": {
     "small-text": 2
   },
-  "Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": {
-    "cjk-ui-literal": 1
-  },
   "Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift": {
     "cjk-ui-literal": 1
   },
