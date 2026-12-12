@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T12:18:26.836Z",
+  "updatedAt": "2026-12-12T12:18:39.003Z",
   "task": {
     "id": "fix/423-424-silent-reads",
     "branch": "fix/423-424-silent-reads",
@@ -56,7 +56,7 @@
       "title": "Damaged settings, rules and saved-analysis files are reported, not treated as absent (#423, #424)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/448",
       "merged": false,
-      "updatedAt": "2026-12-12T12:15:33Z"
+      "updatedAt": "2026-12-12T12:18:18Z"
     },
     "completed": null,
     "outcome": null
