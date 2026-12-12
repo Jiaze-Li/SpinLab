@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T14:06:39.434Z",
+  "task": {
+    "id": "ci/split-local-and-github",
+    "branch": "ci/split-local-and-github",
+    "title": "ci/split-local-and-github",
+    "task": "Development branch: ci/split-local-and-github",
+    "started": "2026-12-12T14:06:29Z",
+    "status": "In progress",
+    "current": "Split checks between the local full run and GitHub; time the local build and tests",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "44c2e5d2d8a527777624f4c8317677d066c92e1d",
+        "branch": "ci/split-local-and-github",
+        "timestamp": "2026-12-12T14:06:29Z",
+        "message": "Split checks between the local full run and GitHub; time the local build and tests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
