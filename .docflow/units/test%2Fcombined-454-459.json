@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T14:28:48.658Z",
+  "task": {
+    "id": "test/combined-454-459",
+    "branch": "test/combined-454-459",
+    "title": "test/combined-454-459",
+    "task": "Development branch: test/combined-454-459",
+    "started": "2026-12-12T14:28:17Z",
+    "status": "In progress",
+    "current": "Test only: settle the baselines after combining",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-12T14:28:17Z",
+        "text": "Test only: merge refactor/455-ahe-computation"
+      },
+      {
+        "at": "2026-12-12T14:28:17Z",
+        "text": "Test only: merge refactor/455-iv-computation"
+      },
+      {
+        "at": "2026-12-12T14:28:36Z",
+        "text": "Test only: merge refactor/455-rt-computation"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "32c08d3635d487a92c1dfaed3c13baa77bb863f3",
+        "branch": "test/combined-454-459",
+        "timestamp": "2026-12-12T14:28:17Z",
+        "message": "Test only: merge refactor/455-ahe-computation"
+      },
+      {
+        "sha": "adaa15169f4b61443fa00300652ac190175c8a69",
+        "branch": "test/combined-454-459",
+        "timestamp": "2026-12-12T14:28:17Z",
+        "message": "Test only: merge refactor/455-iv-computation"
+      },
+      {
+        "sha": "3d0165c0b5eb1e3f9c8e334eb261c6bb405ca707",
+        "branch": "test/combined-454-459",
+        "timestamp": "2026-12-12T14:28:17Z",
+        "message": "Test only: merge refactor/455-rt-computation"
+      },
+      {
+        "sha": "b34f690e092ba7fe89de80c7dc490cf59f695fb2",
+        "branch": "test/combined-454-459",
+        "timestamp": "2026-12-12T14:28:36Z",
+        "message": "Test only: settle the baselines after combining"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
