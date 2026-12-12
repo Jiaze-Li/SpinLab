@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:38:35.731Z",
+  "updatedAt": "2026-12-12T10:38:38.072Z",
   "task": {
     "id": "refactor/451-threeomega-computation",
     "branch": "refactor/451-threeomega-computation",
@@ -56,7 +56,7 @@
       "title": "3ω: one standalone computation that the Workbench calls (#451)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/454",
       "merged": false,
-      "updatedAt": "2026-12-12T10:34:31Z"
+      "updatedAt": "2026-12-12T10:38:27Z"
     },
     "completed": null,
     "outcome": null
