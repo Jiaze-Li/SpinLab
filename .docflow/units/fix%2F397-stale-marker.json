@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T09:32:58.812Z",
+  "updatedAt": "2026-12-12T09:33:02.380Z",
   "task": {
     "id": "fix/397-stale-marker",
     "branch": "fix/397-stale-marker",
@@ -19,7 +19,14 @@
         "message": "One unreadable Plot no longer stops the others going stale (#397)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 447,
+      "state": "open",
+      "title": "One unreadable Plot no longer stops the others going stale (#397)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/447",
+      "merged": false,
+      "updatedAt": "2026-12-12T09:32:51Z"
+    },
     "completed": null,
     "outcome": null
   }
