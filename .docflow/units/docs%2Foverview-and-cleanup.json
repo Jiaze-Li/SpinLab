@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:43:54.442Z",
+  "updatedAt": "2026-12-12T11:44:04.281Z",
   "task": {
     "id": "docs/overview-and-cleanup",
     "branch": "docs/overview-and-cleanup",
@@ -63,10 +63,10 @@
     "pr": {
       "number": 449,
       "state": "open",
-      "title": "Docs: one overview page as the entry, plus cleanup",
+      "title": "Docs: one-page CLAUDE.md entry for AI, old docs to HISTORY.md",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/449",
       "merged": false,
-      "updatedAt": "2026-12-12T11:09:36Z"
+      "updatedAt": "2026-12-12T11:43:46Z"
     },
     "completed": null,
     "outcome": null
