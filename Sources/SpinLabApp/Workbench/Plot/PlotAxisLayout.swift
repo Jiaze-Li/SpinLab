@@ -409,14 +409,7 @@ struct PlotAxisSpacingCalculator {
 
     static func formatTick(_ value: Double, step: Double) -> String {
         if abs(value) < step * 1e-9 { return "0" }
-        if step >= 500 && abs(value.truncatingRemainder(dividingBy: 1000)) < 0.5 {
-            let k = value / 1000
-            return k == k.rounded(.toNearestOrEven)
-                ? "\(Int(k.rounded()))k"
-                : String(format: "%.1fk", k)
-        }
-        if step >= 100  { return String(format: "%.0f", value) }
-        if step >= 10   { return String(format: "%.0f", value) }
+        if step >= 1e4  { return compactScientificString(value) }
         if step >= 1    { return String(format: "%.0f", value) }
         if step >= 0.1  { return String(format: "%.1f", value) }
         if step >= 0.01 { return String(format: "%.2f", value) }

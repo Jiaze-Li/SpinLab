@@ -126,17 +126,20 @@ for (const value of ["200", "50", "20"]) {
 await waitFor(() => treeHas(app, "Scaling Law is up to date."), {timeoutMs: 20000, label: "Scaling Law up to date"});
 out.checks.scalingUpToDate = true;
 
-// 2. Scaling Law defaults
+// 2. Scaling Law defaults + Fit Results panel in display units
 const X = "controls.plot.axisUnits.x", Y = "controls.plot.axisUnits.y";
 const XL = "controls.plot.axisLabels.x", YL = "controls.plot.axisLabels.y";
 out.values.scalingDefault = {
   xUnit: await fieldValue(app, X), yUnit: await fieldValue(app, Y),
-  xLabel: await fieldValue(app, XL), yLabel: await fieldValue(app, YL)
+  xLabel: await fieldValue(app, XL), yLabel: await fieldValue(app, YL),
+  betaLine: await treeLineWith(app, "β (Q_xxz) ="),
+  alphaLine: await treeLineWith(app, "α (skew) =")
 };
 const sd = out.values.scalingDefault;
 out.checks.scalingDefaultUnits = sd.xUnit === "kS²/cm²" && sd.yUnit === "mΩ·μm³/V²";
 out.checks.scalingDefaultLabels = sd.xLabel.includes("(kS²/cm²)") && sd.yLabel.includes("(mΩ·μm³/V²)");
 out.checks.scalingNoTimesTen = ![sd.xLabel, sd.yLabel].some(t => /×\s*10|\\times\s*10|10\^/.test(t));
+out.checks.fitPanelDefaultUnits = sd.betaLine.includes("mΩ·μm³/V²") && sd.alphaLine.includes("(mΩ·μm³/V²) / (kS²/cm²)");
 out.shots.scalingDefault = await shot(mainWin, "01_scaling_law_default_units");
 
 // 3. Temperature Dependence defaults
@@ -155,17 +158,22 @@ out.shots.tempDefault = await shot(mainWin, "02_temperature_dependence_default_u
 // 4. Same-dimension unit change on the Scaling Law x axis
 await selectTab(app, "Scaling Law");
 await typeIntoField(app, mainWin.window_id, e => e.value === "kS²/cm²", "S²/cm²");
-out.values.changed = {xUnit: await fieldValue(app, X), xLabel: await fieldValue(app, XL)};
+out.values.changed = {
+  xUnit: await fieldValue(app, X),
+  xLabel: await fieldValue(app, XL),
+  alphaLine: await treeLineWith(app, "α (skew) =")
+};
 out.checks.unitChangeAccepted = out.values.changed.xUnit === "S²/cm²" && out.values.changed.xLabel.includes("(S²/cm²)");
+out.checks.fitPanelFollowsChangedUnit = out.values.changed.alphaLine.includes("(mΩ·μm³/V²) / (S²/cm²)");
 out.shots.changed = await shot(mainWin, "03_scaling_law_x_unit_changed");
 
-// 5. Wrong-dimension unit: refused with a stated reason, previous unit kept
+// 5. Wrong-dimension unit: refused with a stated reason naming the active unit, previous unit kept
 await typeIntoField(app, mainWin.window_id, e => e.value === "S²/cm²", "V");
 out.values.refused = {
   xUnit: await fieldValue(app, X), xLabel: await fieldValue(app, XL),
   reason: await treeLineWith(app, "Dimension mismatch")
 };
-out.checks.wrongDimensionRefusedWithReason = out.values.refused.reason.includes("Dimension mismatch");
+out.checks.wrongDimensionRefusedWithReason = out.values.refused.reason.includes("cannot convert to S²/cm².");
 out.checks.wrongDimensionKeepsPreviousUnit = out.values.refused.xUnit === "S²/cm²" && out.values.refused.xLabel.includes("(S²/cm²)");
 out.shots.refused = await shot(mainWin, "04_scaling_law_wrong_dimension_refused");
 

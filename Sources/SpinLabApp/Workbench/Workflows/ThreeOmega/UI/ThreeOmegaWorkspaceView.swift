@@ -46,8 +46,11 @@ struct ThreeOmegaWorkspaceRightView: View {
                         ThreeOmegaTransportStatusPanel(status: store.transportDerivedStatus)
                             .equatable()
                         if let sr = store.scalingResult {
-                            ThreeOmegaScalingResultPanel(result: sr)
-                                .equatable()
+                            ThreeOmegaScalingResultPanel(
+                                result: sr,
+                                displayUnits: store.displayUnitSettings
+                            )
+                            .equatable()
                         }
                     }
                 }
@@ -170,15 +173,17 @@ extension ThreeOmegaTransportStatusPanel: Equatable {}
 
 private struct ThreeOmegaScalingResultPanel: View {
     let result: ThreeOmegaScalingResult
+    let displayUnits: ThreeOmegaDisplayUnitSettings
 
     var body: some View {
         let _ = { if WorkbenchPerformanceDiagnostics.isEnabled { print("[PERF][scaling] build resultPanel") } }()
         GroupBox("Scaling Law Fit Results") {
             VStack(alignment: .leading, spacing: 6) {
                 if result.isSingleFullRange(), let seg = result.segments.first {
-                    Text(String(format: "β (Q_xxz) = %.4e %@", ThreeOmegaResultMetric.beta.value(of: seg), ThreeOmegaResultMetric.beta.unit))
+                    let display = displayUnits.scalingFitDisplayValues(for: seg)
+                    Text(String(format: "β (Q_xxz) = %.4e %@", display.betaValue, display.betaUnit))
                         .font(.system(.body, design: .monospaced))
-                    Text(String(format: "α (skew) = %.4e %@", ThreeOmegaResultMetric.alpha.value(of: seg), ThreeOmegaResultMetric.alpha.unit))
+                    Text(String(format: "α (skew) = %.4e %@", display.alphaValue, display.alphaUnit))
                         .font(.system(.body, design: .monospaced))
                     Text(String(format: "R² = %.4f", seg.rSquared))
                         .font(.system(.body, design: .monospaced))
@@ -188,13 +193,14 @@ private struct ThreeOmegaScalingResultPanel: View {
                 } else {
                     ForEach(Array(result.segments.enumerated()), id: \.element.id) { idx, seg in
                         if idx > 0 { Divider() }
+                        let display = displayUnits.scalingFitDisplayValues(for: seg)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(Int(seg.tLo.rounded())) K – \(Int(seg.tHi.rounded())) K  (n=\(seg.pointCount))")
                                 .font(.callout.bold())
                                 .foregroundStyle(.secondary)
-                            Text(String(format: "β (Q_xxz) = %.4e %@", ThreeOmegaResultMetric.beta.value(of: seg), ThreeOmegaResultMetric.beta.unit))
+                            Text(String(format: "β (Q_xxz) = %.4e %@", display.betaValue, display.betaUnit))
                                 .font(.system(.callout, design: .monospaced))
-                            Text(String(format: "α (skew) = %.4e %@", ThreeOmegaResultMetric.alpha.value(of: seg), ThreeOmegaResultMetric.alpha.unit))
+                            Text(String(format: "α (skew) = %.4e %@", display.alphaValue, display.alphaUnit))
                                 .font(.system(.callout, design: .monospaced))
                             Text(String(format: "R² = %.4f", seg.rSquared))
                                 .font(.system(.callout, design: .monospaced))
