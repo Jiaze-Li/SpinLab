@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T10:33:25.820Z",
+  "task": {
+    "id": "refactor/451-threeomega-computation",
+    "branch": "refactor/451-threeomega-computation",
+    "title": "refactor/451-threeomega-computation",
+    "task": "Development branch: refactor/451-threeomega-computation",
+    "started": "2026-12-12T10:33:09Z",
+    "status": "In progress",
+    "current": "3ω: one standalone computation for the plot data, called by the Workbench (#451)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "22982ca0aa54e14aab0553c586f57ac5a1e8a914",
+        "branch": "refactor/451-threeomega-computation",
+        "timestamp": "2026-12-12T10:33:09Z",
+        "message": "3ω: one standalone computation for the plot data, called by the Workbench (#451)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
