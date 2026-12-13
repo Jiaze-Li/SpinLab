@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:38:44.965Z",
+  "updatedAt": "2026-12-13T11:47:06.522Z",
   "task": {
     "id": "feat/481-phase3-a2-layout-data-pane",
     "branch": "feat/481-phase3-a2-layout-data-pane",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/481-phase3-a2-layout-data-pane",
     "started": "2026-12-13T19:38:23+08:00",
     "status": "In progress",
-    "current": "Start PR branch for Workbench Phase 3 A2 layout and data pane (#481)",
+    "current": "Add A2 params bar above plot and unified batch/sample/device data pane tree (#481)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T19:46:33+08:00",
+        "text": "Start PR branch for Workbench Phase 3 A2 layout and data pane (#481)"
+      }
+    ],
     "commits": [
       {
         "sha": "f1cf934d67aee41939f26be5a2e84f333c06f67d",
         "branch": "feat/481-phase3-a2-layout-data-pane",
         "timestamp": "2026-12-13T19:38:23+08:00",
         "message": "Start PR branch for Workbench Phase 3 A2 layout and data pane (#481)"
+      },
+      {
+        "sha": "518e4a1db9b2f2e143ca7aea974f88353b2b6561",
+        "branch": "feat/481-phase3-a2-layout-data-pane",
+        "timestamp": "2026-12-13T19:46:33+08:00",
+        "message": "Add A2 params bar above plot and unified batch/sample/device data pane tree (#481)"
       }
     ],
     "pr": {
