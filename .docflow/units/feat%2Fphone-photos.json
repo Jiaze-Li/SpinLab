@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T04:34:53.319Z",
+  "task": {
+    "id": "feat/phone-photos",
+    "branch": "feat/phone-photos",
+    "title": "feat/phone-photos",
+    "task": "Development branch: feat/phone-photos",
+    "started": "2026-12-13T04:34:29Z",
+    "status": "In progress",
+    "current": "Phone: add photos to a Sample (#263)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-13T04:34:29Z",
+        "text": "Tighten unused-code baseline: schemaVersion is now read (#263)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "d1d915c681462e3b44a55cf8c93b12baf7a4665b",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:34:29Z",
+        "message": "Tighten unused-code baseline: schemaVersion is now read (#263)"
+      },
+      {
+        "sha": "b28409f085b29ea5978ad95f1cfb55198b5312a1",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:34:29Z",
+        "message": "Phone: add photos to a Sample (#263)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
