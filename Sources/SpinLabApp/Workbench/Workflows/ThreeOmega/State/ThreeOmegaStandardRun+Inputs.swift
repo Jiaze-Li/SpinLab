@@ -107,6 +107,7 @@ extension ThreeOmegaWorkspaceStore {
         return plan.devices[(at + 1) % plan.devices.count]
     }
 
+
     /// Remembers the selection of a run that starts (for a changed harmonic).
     func beginStandardRun(_ hits: [WorkflowMeasurementSearchHit]) {
         standardRun.lastAnalyzedHits = hits

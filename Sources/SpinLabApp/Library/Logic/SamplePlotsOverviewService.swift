@@ -67,11 +67,11 @@ struct SamplePlotsOverviewService: Sendable {
 
     init(
         libraryRootURL: URL,
-        workflowDefinitions: [WorkflowDefinition]? = nil,
+        workflowDefinitions: [WorkflowDefinition],
         cache: MultiSampleChartDirectoryCache = .shared
     ) {
         self.libraryRootURL = libraryRootURL
-        self.workflowDefinitions = workflowDefinitions ?? WorkflowDefinitionStore().load()
+        self.workflowDefinitions = workflowDefinitions
         self.cache = cache
     }
 

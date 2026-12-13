@@ -100,10 +100,7 @@ final class SpinLabSidebarMenuProvider {
         ]
 
         // 1. Workflow Gallery section
-        var defs = appState.workflowDefinitions.isEmpty ? appState.workbench.workflowDefinitions : appState.workflowDefinitions
-        if defs.isEmpty {
-            defs = WorkflowDefinitionStore().load()
-        }
+        let defs = appState.workflowDefinitions.isEmpty ? appState.workbench.workflowDefinitions : appState.workflowDefinitions
         let workflowChildren = defs.map { def in
             SidebarMenuNode(
                 id: SidebarMenuNodeID.libraryWorkflowGallery(def.id),

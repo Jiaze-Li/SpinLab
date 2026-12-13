@@ -268,7 +268,7 @@ struct LibraryTrashAndTieredDeletionTests {
         #expect(hits.map(\.sampleKey) == ["PN103-B"])
 
         // Workflow Gallery should hide single-A and keep shared-AB
-        let gallery = WorkflowGalleryQueryService(libraryRootURL: root).execute()
+        let gallery = WorkflowGalleryQueryService(libraryRootURL: root, workflowDefinitions: []).execute()
         #expect(gallery.items.map(\.chartIdentityKey) == ["shared-AB"])
     }
 
