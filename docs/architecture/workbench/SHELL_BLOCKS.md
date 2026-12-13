@@ -221,6 +221,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` — defines IV signal, sweep, and ingestion result contracts
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` — interprets IV LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` — defines the IV pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVChannelMappingPolicy.swift` — keeps the user's X/Y pick for a lock-in channel across samples and turns a differing detection into a warning
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotComputation.swift` — turns IV sweeps and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` — renders IV plots including angle-dependence views
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset

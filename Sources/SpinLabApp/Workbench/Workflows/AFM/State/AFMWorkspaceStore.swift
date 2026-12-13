@@ -430,15 +430,10 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
         _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
     }
 
-    /// AFM is a single-file workflow: the selection basket is structurally capped to at most
-    /// one hit by `WorkbenchFeatureStore`'s single-selection mode, so this guard rejecting
-    /// >1 is a defensive check against malformed/legacy state, not a `.first`-style fallback.
+    /// AFM draws one file. The selection basket is normally capped to one hit by `WorkbenchFeatureStore`'s
+    /// single-selection mode; a longer list is never refused: the first file is drawn and the run says so.
     private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
-        guard hits.count <= 1 else {
-            analysisMessage = "AFM analyzes exactly one file; multiple selected hits are not supported."
-            appendWarning(source: "Selection", message: "AFM received \(hits.count) selected hits; expected at most 1.")
-            return
-        }
+        let selectedCount = hits.count
         guard let hit = hits.first else {
             analysisMessage = "No files selected."
             return
@@ -472,6 +467,9 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
         _renderRevision &+= 1
         let revision = _renderRevision
         warningLog.clear()
+        if selectedCount > 1 {
+            appendWarning(source: "Selection", message: "AFM draws one file at a time; \(selectedCount) were selected, so the first is drawn.")
+        }
 
         analysisTask = Task { [weak self] in
             let parsed = await Task.detached(priority: .userInitiated) {

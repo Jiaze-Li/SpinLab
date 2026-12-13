@@ -89,12 +89,12 @@ extension IVWorkspaceStore {
                 WorkbenchSpecificRow("channels", label: "Channels") {
                     WorkbenchSpecificInput.control("ch1", IVChannelPicker(
                         label: "ch1",
-                        component: Binding(get: { self.ch1Component }, set: { self.ch1Component = $0 }),
+                        component: Binding(get: { self.ch1Component }, set: { self.chooseCh1Component($0) }),
                         confidence: ch1Confidence,
                         onChange: rerender))
                     WorkbenchSpecificInput.control("ch2", IVChannelPicker(
                         label: "ch2",
-                        component: Binding(get: { self.ch2Component }, set: { self.ch2Component = $0 }),
+                        component: Binding(get: { self.ch2Component }, set: { self.chooseCh2Component($0) }),
                         confidence: ch2Confidence,
                         onChange: rerender))
                 }

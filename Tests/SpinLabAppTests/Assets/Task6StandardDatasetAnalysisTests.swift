@@ -268,3 +268,39 @@ private final class Task6CallLog: @unchecked Sendable {
     func append(_ id: String) { lock.lock(); ids.append(id); lock.unlock() }
     var value: [String] { lock.lock(); defer { lock.unlock() }; return ids }
 }
+
+extension Task6StandardDatasetAnalysisTests {
+    @MainActor
+    @Test("AFM: several selected files are not refused (the first is drawn, with a warning) and the processing settings carry over to the next sample")
+    func severalFilesAndCarryOver() async throws {
+        let s = try T.makeScenario()
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let r = try ingestThree(s)
+        let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: [], numericTerms: [], displayNameByID: [:]
+        )
+        let first = try #require(hits.first { $0.id == r.a1.datasetIDs[0] })
+        let second = try #require(hits.first { $0.id == r.a2.datasetIDs[0] })
+        let loader: StandardDatasetLoader = { id, root in
+            try LibraryAssetService(libraryStore: LibraryStore()).loadDatasetForAnalysis(datasetID: id, codec: AFMDatasetCodec(), rootURL: root)
+        }
+        let store = makeStore(root: s.root.path, loader: loader)
+
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
+            workflowID: "afm", queryText: "", selectedIDs: [first.id, second.id] as Set<String>, selectedHits: [first, second],
+            sourceHitCount: 2, selectionSource: .canonicalSnapshot
+        ))
+        await awaitIdle(store)
+        #expect(store.renderedImageData != nil)
+        #expect(store.analyzedHit?.id == first.id)
+        #expect(store.warningLog.entries.contains { $0.source == "Selection" && $0.message.contains("2 were selected") })
+
+        store.processingConfiguration.lineFlattenOrder = .order1
+        store.processingConfiguration.zeroReference = .minimum
+        store.runAnalysis(selectedHitsSnapshot: v2Hit(second))
+        await awaitIdle(store)
+        #expect(store.analyzedHit?.id == second.id)
+        #expect(store.processingConfiguration.lineFlattenOrder == .order1)
+        #expect(store.processingConfiguration.zeroReference == .minimum)
+    }
+}
