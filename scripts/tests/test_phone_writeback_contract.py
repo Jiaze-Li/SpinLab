@@ -20,7 +20,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "Sources" / "SpinLabApp" / "config" / "new_sample_form_schema.json"
-SWIFT_FIELDS_PATH = ROOT / "Sources" / "SpinLabApp" / "Library" / "NewSampleFields.swift"
+SWIFT_FIELDS_PATH = ROOT / "Sources" / "SpinLabApp" / "Library" / "Logic" / "NewSampleFields.swift"
 NEW_SAMPLE_JS_PATH = ROOT / "Resources" / "WebLibraryTemplate" / "new-sample.js"
 TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
 CONTRACT_DOC_PATH = ROOT / "docs" / "phone_writeback_contract.md"

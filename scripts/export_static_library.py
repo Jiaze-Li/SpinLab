@@ -37,6 +37,7 @@ from web_library_export import (
     chart_sort_key,
     clean_generated_output,
     collect_active_chart_sources,
+    sample_keys_by_uid,
     default_new_sample_schema_path,
     default_rules_book_dir,
     default_substrate_treatment,
@@ -150,7 +151,9 @@ def main() -> int:
         print(f"[spinlab-export] cannot build the new sample form: {error}", file=sys.stderr)
         return 2
 
-    active_sources, active_warnings = collect_active_chart_sources(library_root)
+    active_sources, active_warnings = collect_active_chart_sources(
+        library_root, sample_keys_by_uid(index, disk_samples)
+    )
     asset_records = build_asset_records(library_root, output_dir, active_sources)
     asset_records = sort_asset_records(library_root, asset_records)
     warnings, errors = build_warnings_and_errors(asset_records)

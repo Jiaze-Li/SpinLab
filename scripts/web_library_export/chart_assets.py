@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import re
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -238,7 +240,135 @@ def ordered_chart_paths_for_sample(library_root: Path, sample_key: str) -> list[
     return []
 
 
-def collect_active_chart_sources(library_root: Path) -> tuple[list[ActiveChartSource], list[dict[str, Any]]]:
+def is_v2_layout(library_root: Path) -> bool:
+    marker = library_root / "_spinlab" / "layout_version.json"
+    try:
+        data = read_json(marker) if marker.exists() else None
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("version") == 2
+
+
+def sample_keys_by_uid(index: dict[str, Any], disk_samples_by_id: dict[str, dict[str, Any]] | None) -> dict[str, str]:
+    """Maps each published sample's `sampleUID` to the `id` the web page keys charts by."""
+    mapping: dict[str, str] = {}
+    for sample in index.get("samples", []):
+        if not isinstance(sample, dict) or not isinstance(sample.get("id"), str):
+            continue
+        uid = sample.get("sampleUID")
+        if not isinstance(uid, str) and disk_samples_by_id is not None:
+            uid = (disk_samples_by_id.get(sample["id"]) or {}).get("sampleUID")
+        if isinstance(uid, str) and uid:
+            mapping[uid] = sample["id"]
+    return mapping
+
+
+# A Plot's Samples are derived, never stored (spec 03 K5): Plot -> input Datasets (through derived
+# Datasets) -> each Dataset's Source -> that Source's active Sample ownership.
+_V2_PLOT_SAMPLES_SQL = """
+WITH RECURSIVE inputs(dataset_id) AS (
+    SELECT upstream_asset_id FROM asset_dependencies
+    WHERE consumer_asset_id = ? AND dependency_kind IN ('live_input', 'snapshot_input')
+    UNION
+    SELECT d.upstream_asset_id FROM asset_dependencies d JOIN inputs ON d.consumer_asset_id = inputs.dataset_id
+    WHERE d.dependency_kind IN ('live_input', 'snapshot_input')
+)
+SELECT DISTINCT l.sample_uid FROM inputs
+JOIN asset_dependencies s ON s.consumer_asset_id = inputs.dataset_id AND s.dependency_kind = 'dataset_source'
+JOIN sample_asset_links l ON l.asset_id = s.upstream_asset_id AND l.ownership_status = 'active'
+ORDER BY l.sample_uid
+"""
+
+
+def _plot_label(plot_dir: Path, plot_id: str) -> str:
+    try:
+        manifest = json.loads((plot_dir / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        manifest = None
+    if isinstance(manifest, dict):
+        for key in ("resolvedTitle", "title", "workflowLabel"):
+            value = manifest.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return plot_id
+
+
+def collect_v2_plot_sources(
+    library_root: Path, uid_to_key: dict[str, str]
+) -> tuple[list[ActiveChartSource], list[dict[str, Any]]]:
+    """Ready Plots in a V2 Library, one source per Sample the Plot's inputs belong to."""
+    sources: list[ActiveChartSource] = []
+    warnings: list[dict[str, Any]] = []
+    db_path = library_root / "_spinlab" / "library.sqlite"
+    if not db_path.exists():
+        warnings.append({"code": "v2_asset_database_missing", "message": "V2 Library has no asset database; no Plots exported."})
+        return sources, warnings
+    try:
+        connection = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
+    except sqlite3.Error as error:
+        warnings.append({"code": "v2_asset_database_unreadable", "message": f"Cannot open the asset database: {error}"})
+        return sources, warnings
+    try:
+        plots = connection.execute(
+            "SELECT asset_id, storage_rel_path, files_json FROM assets "
+            "WHERE kind = 'plot' AND status = 'ready' ORDER BY created_at, asset_id"
+        ).fetchall()
+        for plot_id, rel_dir, files_json in plots:
+            try:
+                names = [entry.get("name") for entry in json.loads(files_json or "[]") if isinstance(entry, dict)]
+            except ValueError:
+                names = []
+            images = sorted(
+                (name for name in names if isinstance(name, str) and Path(name).suffix.lower() in IMAGE_EXTENSIONS),
+                key=lambda name: (Path(name).suffix.lower() != ".png", name),
+            )
+            sample_keys = [
+                uid_to_key[uid]
+                for (uid,) in connection.execute(_V2_PLOT_SAMPLES_SQL, (plot_id,)).fetchall()
+                if uid in uid_to_key
+            ]
+            if not sample_keys:
+                continue  # every owning Sample is gone from the published index (e.g. in the Trash)
+            if not images:
+                warnings.append(
+                    {"code": "plot_without_image", "message": "Ready Plot has no image file.", "plot_id": plot_id}
+                )
+                continue
+            source_relpath = f"{rel_dir}/{images[0]}"
+            source_path = library_root / source_relpath
+            if not source_path.exists():
+                warnings.append(
+                    {
+                        "code": "missing_active_chart_png",
+                        "message": "Ready Plot points to a missing image.",
+                        "plot_id": plot_id,
+                        "chart_image_path": source_relpath,
+                    }
+                )
+                continue
+            label = _plot_label(source_path.parent, plot_id)
+            for sample_key in sample_keys:
+                sources.append(
+                    ActiveChartSource(
+                        chart_identity_key=f"{plot_id}::{sample_key}",
+                        sample_key=sample_key,
+                        source_file=f"{label}{source_path.suffix.lower()}",
+                        source_relpath=source_relpath,
+                        source_path=source_path,
+                    )
+                )
+    except sqlite3.Error as error:
+        warnings.append({"code": "v2_asset_database_unreadable", "message": f"Cannot read Plots: {error}"})
+    finally:
+        connection.close()
+    return sources, warnings
+
+
+def collect_active_chart_sources(
+    library_root: Path, uid_to_key: dict[str, str] | None = None
+) -> tuple[list[ActiveChartSource], list[dict[str, Any]]]:
+    if is_v2_layout(library_root):
+        return collect_v2_plot_sources(library_root, uid_to_key or {})
     sources: list[ActiveChartSource] = []
     warnings: list[dict[str, Any]] = []
     samples_root = library_root / "samples"
