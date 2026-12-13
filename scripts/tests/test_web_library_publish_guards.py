@@ -19,6 +19,17 @@ import check_web_library_page as page_check  # noqa: E402
 import export_static_library as exporter  # noqa: E402
 import validate_web_library as validator  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_new_sample_form import _rules_book  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _fixture_rules_book(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Every export here reads a fixture Rules Book, never the one configured on this machine."""
+    rules_book = _rules_book(tmp_path_factory.mktemp("rules_book"), [{"displayName": "o"}])
+    monkeypatch.setenv("SPINLAB_RULES_BOOK_DIR", str(rules_book))
+    return rules_book
+
 
 def _write_json(path: Path, payload: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +53,8 @@ def _make_library(root: Path) -> None:
 
 def _export(library: Path, out: Path) -> None:
     subprocess.run(
-        [sys.executable, str(SCRIPTS / "export_static_library.py"), "--library-root", str(library), "--output-dir", str(out)],
+        [sys.executable, str(SCRIPTS / "export_static_library.py"), "--library-root", str(library), "--output-dir", str(out),
+         "--rules-book-dir", os.environ["SPINLAB_RULES_BOOK_DIR"]],
         check=True, capture_output=True, text=True,
     )
 
