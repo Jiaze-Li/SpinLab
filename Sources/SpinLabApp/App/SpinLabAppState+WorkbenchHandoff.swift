@@ -5,16 +5,18 @@ import SpinLabDomain
 /// existing analysis entry once. Nothing is saved; the Plot and Result save paths stay separate.
 extension SpinLabAppState {
 
-    /// Returns a message to show when nothing could be opened, or nil on success.
+    /// Returns a message to show when nothing was run, or nil when the analysis was started.
     @discardableResult
     func openWorkbenchForSample(sampleKey: String, workflowID: String) -> String? {
         guard let rootURL = v2LibraryRootURL else { return "No standard Library is open." }
+        // The registration id is the Workbench workflow id; a Rule Book id or display name is never used as one.
         guard let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: workflowID),
-              let store = analysisStore(for: workflowID) else {
+              let store = analysisStore(for: registration.workflowID) else {
             return "This workbench cannot open standard data yet."
         }
+        let wf = registration.workflowID
         let displayName = workbench.workflowDefinitions
-            .first { $0.id.caseInsensitiveCompare(workflowID) == .orderedSame }?.displayName ?? registration.defaultDisplayName
+            .first { $0.id.caseInsensitiveCompare(wf) == .orderedSame }?.displayName ?? registration.defaultDisplayName
         let hits: [WorkflowMeasurementSearchHit]
         do {
             let catalog = try LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore).listMeasurementCatalog(rootURL: rootURL)
@@ -23,16 +25,28 @@ extension SpinLabAppState {
             return error.localizedDescription
         }
         guard !hits.isEmpty else { return "This sample has no \(displayName) data in the standard Library." }
-        let wf = workflowID
+        return handOffToWorkbench(hits: hits, workflowID: wf, isAnalyzing: store.isAnalyzing) { snapshot in
+            store.runAnalysis(selectedHitsSnapshot: snapshot)
+        }
+    }
+
+    /// Selection and run decision for a handoff. `run` is the workflow's own analysis entry and the only
+    /// action taken after selecting; nothing is saved here.
+    func handOffToWorkbench(
+        hits: [WorkflowMeasurementSearchHit], workflowID wf: String, isAnalyzing: Bool,
+        run: (WorkbenchSelectedHitsSnapshot) -> Void
+    ) -> String? {
+        if isAnalyzing {
+            // Leave the running analysis and its selection untouched.
+            return "An analysis is already running in this Workbench; wait for it to finish, then click again."
+        }
         if workbench.selectionMode(for: wf) == .single, hits.count > 1 {
             // One input only: the user picks, the app does not guess.
             showWorkbenchSelection(hits: hits, selecting: [], workflowID: wf, message: "\(hits.count) files for this sample; pick one and press Analyze.")
             return nil
         }
         showWorkbenchSelection(hits: hits, selecting: Set(hits.map(\.id)), workflowID: wf, message: "Opened from Measurements (\(hits.count) hit(s)).")
-        if !store.isAnalyzing {
-            store.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
-        }
+        run(workbench.selectedHitsSnapshot(for: wf))
         return nil
     }
 
