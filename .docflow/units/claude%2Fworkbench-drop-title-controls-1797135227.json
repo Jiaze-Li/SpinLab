@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T05:58:34.609Z",
+  "updatedAt": "2026-12-13T05:58:37.205Z",
   "task": {
     "id": "claude/workbench-drop-title-controls-1797135227",
     "branch": "claude/workbench-drop-title-controls-1797135227",
@@ -96,7 +96,7 @@
       "title": "Workbench: drop the title controls; new figures draw no title",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/480",
       "merged": false,
-      "updatedAt": "2026-12-13T05:00:01Z"
+      "updatedAt": "2026-12-13T05:58:25Z"
     },
     "completed": null,
     "outcome": null
