@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T08:33:14.884Z",
+  "task": {
+    "id": "feat/485-unify-axis-units",
+    "branch": "feat/485-unify-axis-units",
+    "title": "feat/485-unify-axis-units",
+    "task": "Development branch: feat/485-unify-axis-units",
+    "started": "2026-12-13T16:33:00+08:00",
+    "status": "In progress",
+    "current": "Start unified UnitBook axis unit conversion (#485)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "257561c2a75af3f2923a2391e199167892513d29",
+        "branch": "feat/485-unify-axis-units",
+        "timestamp": "2026-12-13T16:33:00+08:00",
+        "message": "Start unified UnitBook axis unit conversion (#485)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
