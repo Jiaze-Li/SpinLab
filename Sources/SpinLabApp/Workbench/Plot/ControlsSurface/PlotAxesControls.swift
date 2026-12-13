@@ -280,3 +280,104 @@ private struct PlotAxisUnitField: View {
         onError(edit.commit(unit.onCommit))
     }
 }
+
+/// Snapshot of the single axis being edited from a double-click popover on the plot canvas.
+struct WorkbenchAxisEditSession {
+    var role: PlotAxisRole
+    var sourceResetToken: String
+    var range: PlotAxisRangeModel?
+    var unit: PlotAxisUnitModel?
+    var hasRangeOverride: Bool
+    var onResetRanges: () -> Void
+
+    var title: String {
+        switch role {
+        case .x: return "X Axis"
+        case .y: return "Y Axis"
+        case .leftY: return "Left Y Axis"
+        case .rightY: return "Right Y Axis"
+        }
+    }
+}
+
+/// Compact popover editor shown when the user double-clicks an axis tick or label hit rect.
+/// Reuses `AxisRangeFieldRow`, `PlotRangeResetControl`, and `PlotAxisUnitField` so validation
+/// and draft semantics stay identical to the fallback fields inside Plot Style.
+struct PlotAxisInlineEditPopover: View {
+    let session: WorkbenchAxisEditSession
+    let onDismiss: () -> Void
+
+    @State private var unitError: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                Text(session.title)
+                    .font(AppFontScale.groupHeader)
+                Spacer(minLength: AppSpacing.sm)
+                Button("Done") { onDismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("plotAxisPopover.done")
+            }
+
+            if let range = session.range {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("Range")
+                        .font(WorkbenchUIStyle.controlLabelFont)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: AppSpacing.sm) {
+                        AxisRangeFieldRow(
+                            axisLabel: range.role.title,
+                            minDebugName: range.minDebugName,
+                            maxDebugName: range.maxDebugName,
+                            minPlaceholder: formatPlotAxisRangeValue(range.layoutMin),
+                            maxPlaceholder: formatPlotAxisRangeValue(range.layoutMax),
+                            minValue: range.overrideMin,
+                            maxValue: range.overrideMax,
+                            effectiveMinBound: range.overrideMin ?? range.layoutMin,
+                            effectiveMaxBound: range.overrideMax ?? range.layoutMax,
+                            sourceResetToken: session.sourceResetToken,
+                            onCommitMin: range.onCommitMin,
+                            onCommitMax: range.onCommitMax,
+                            debugLog: range.debugLog
+                        )
+                        PlotRangeResetControl(
+                            hasActiveOverride: session.hasRangeOverride,
+                            onReset: session.onResetRanges,
+                            alwaysPresent: true
+                        )
+                    }
+                }
+            }
+
+            if let unit = session.unit {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("Unit")
+                        .font(WorkbenchUIStyle.controlLabelFont)
+                        .foregroundStyle(.secondary)
+                    PlotAxisUnitField(
+                        unit: unit,
+                        sourceResetToken: session.sourceResetToken,
+                        idPrefix: "plotAxisPopover",
+                        onError: { unitError = $0 }
+                    )
+                    if let unitError {
+                        Text(unitError)
+                            .font(WorkbenchUIStyle.controlHintFont)
+                            .foregroundStyle(WorkbenchUIStyle.errorColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("plotAxisPopover.unitError")
+                    }
+                }
+            }
+        }
+        .padding(AppSpacing.lg)
+        .frame(minWidth: 280, alignment: .leading)
+        .accessibilityIdentifier("plotAxisPopover.\(session.role.rawValue)")
+        .task(id: session.sourceResetToken) {
+            unitError = nil
+        }
+    }
+}

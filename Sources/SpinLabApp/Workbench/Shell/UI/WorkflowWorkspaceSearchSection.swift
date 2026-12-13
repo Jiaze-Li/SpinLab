@@ -45,16 +45,6 @@ struct WorkflowWorkspaceSearchSection<Store: WorkbenchWorkspaceProviding, Search
             }
             .padding(.leading, AppSpacing.xs)
 
-            HStack(spacing: AppSpacing.xs) {
-                Text("Library Root:")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(libraryRoot ?? "Not configured — set in Library settings")
-                    .font(.caption)
-                    .foregroundStyle(libraryRoot == nil ? .red : .secondary)
-                    .textSelection(.enabled)
-            }
-
             WorkflowWorkspaceActionBar(
                 workflowID: workflowID,
                 store: store,

@@ -104,4 +104,66 @@ final class V535HitRectScreenMappingTests: XCTestCase {
         XCTAssertEqual(context.displayRect.width, container.width, accuracy: 0.01)
         XCTAssertEqual(context.displayRect.height, 375, accuracy: 0.01)
     }
+
+    func testAxisHitTestMapsTickAndLabelRectsToCorrectAxis() {
+        let payload = WorkbenchPlotPayload(
+            workflowID: "test",
+            workflowDisplayName: "WF",
+            title: "Title",
+            axisMapping: WorkbenchAxisMapping(xField: "Field (T)", yField: "R (Ohm)"),
+            series: [WorkbenchPlotSeries(label: "A", x: [0, 10], y: [-5, 5])]
+        )
+        let layout = WorkbenchPlotLayout.compute(
+            options: .init(),
+            payload: payload,
+            legendPoint: nil,
+            showTitle: false
+        )
+        let fitted = CGRect(x: 0, y: 0, width: layout.rendererSize.width, height: layout.rendererSize.height)
+        let context = CoordinateContext(rendererSize: layout.rendererSize, displayRect: fitted)
+
+        let xLabelPoint = context.rendererToScreen(CGPoint(x: layout.xLabelHitRect.midX, y: layout.xLabelHitRect.midY))
+        let xTickPoint = context.rendererToScreen(CGPoint(x: layout.xTickHitRect.midX, y: layout.xTickHitRect.midY))
+        let yLabelPoint = context.rendererToScreen(CGPoint(x: layout.yLabelHitRect.midX, y: layout.yLabelHitRect.midY))
+        let yTickPoint = context.rendererToScreen(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY))
+
+        XCTAssertEqual(layout.hitTestAxis(location: xLabelPoint, fittedRect: fitted), .xAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: xTickPoint, fittedRect: fitted), .xAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: yLabelPoint, fittedRect: fitted), .yAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: yTickPoint, fittedRect: fitted), .yAxis)
+
+        let plotCenter = context.rendererToScreen(CGPoint(x: layout.plotRect.midX, y: layout.plotRect.midY))
+        XCTAssertNil(layout.hitTestAxis(location: plotCenter, fittedRect: fitted))
+        XCTAssertNil(layout.hitTestAxis(location: CGPoint(x: -10, y: -10), fittedRect: fitted))
+    }
+
+    func testAxisHitTestRespectsScaledDisplayRectAndUnionBounds() {
+        let payload = WorkbenchPlotPayload(
+            workflowID: "test",
+            workflowDisplayName: "WF",
+            title: "Title",
+            axisMapping: WorkbenchAxisMapping(xField: "Field (T)", yField: "R (Ohm)"),
+            series: [WorkbenchPlotSeries(label: "A", x: [0, 1], y: [0, 1])]
+        )
+        let layout = WorkbenchPlotLayout.compute(
+            options: .init(),
+            payload: payload,
+            legendPoint: nil,
+            showTitle: false
+        )
+        let scaled = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let context = CoordinateContext(rendererSize: layout.rendererSize, displayRect: scaled)
+
+        let xPoint = context.rendererToScreen(CGPoint(x: layout.xLabelHitRect.midX, y: layout.xLabelHitRect.midY))
+        let yPoint = context.rendererToScreen(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY))
+        XCTAssertEqual(layout.hitTestAxis(location: xPoint, fittedRect: scaled), .xAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: yPoint, fittedRect: scaled), .yAxis)
+
+        let xUnion = layout.axisHitRect(for: .xAxis)
+        let yUnion = layout.axisHitRect(for: .yAxis)
+        XCTAssertTrue(xUnion.contains(CGPoint(x: layout.xTickHitRect.midX, y: layout.xTickHitRect.midY)))
+        XCTAssertTrue(xUnion.contains(CGPoint(x: layout.xLabelHitRect.midX, y: layout.xLabelHitRect.midY)))
+        XCTAssertTrue(yUnion.contains(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY)))
+        XCTAssertTrue(yUnion.contains(CGPoint(x: layout.yLabelHitRect.midX, y: layout.yLabelHitRect.midY)))
+    }
 }

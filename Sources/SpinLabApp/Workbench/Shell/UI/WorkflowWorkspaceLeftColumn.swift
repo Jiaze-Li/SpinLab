@@ -32,7 +32,7 @@ struct WorkflowWorkspaceLeftColumn<
         self.store = store
         self.workbench = workbench
         self.searchExtra = searchExtra()
-        self.surface = WorkbenchControlsSurface(descriptor: controls)
+        self.surface = WorkbenchControlsSurface(descriptor: controls, plotStyleInPopover: true)
         self.leftExtra = leftExtra()
         self.actionBarTrailing = actionBarTrailing()
     }

@@ -94,6 +94,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let stored = try XYCurvesPlotCodec.decode(files: try f.e.service.loadPlot(plotID: row.record.id, rootURL: f.e.root).files)
         let declared = try #require(stored.manifest.science.declaredInputs)
         #expect(declared["harmonic"] == "3" && declared["rt.dataset"] == f.rtHit.id)
+        #expect(declared["focusedDevice"] == store.standardPlan?.focusKey)
         let key = SampleDeviceGeometry.declarationKey(sampleUID: f.e.s.uidA, device: "30deg")
         #expect(declared[key] != nil)
         #expect(try XYCurvesPlotCodec.render(stored: stored, styleDefaults: [:]).pdfData.isEmpty == false)
@@ -277,6 +278,53 @@ struct P5bThreeOmegaStoreFlowTests {
         try await settle(store)
         let fresh = try #require(store.scalingResult?.segments.first.flatMap { store.resultCandidate(segment: $0, metric: .alpha) })
         #expect(fresh.conditions["geometry"]?.contains("40.0") == true && fresh.value != alpha.value)
+    }
+
+    @Test("Reopening a legacy formal Plot without focusedDevice decodes safely and clears stale focus")
+    func legacyFormalPlotWithoutFocusedDeviceDecodesSafely() throws {
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.standardRun.focusedDevice = "previous-device"
+        let manifest = XYCurvesPlotCodec.Manifest(
+            schemaVersion: XYCurvesPlotCodec.schemaVersion,
+            format: XYCurvesPlotCodec.format,
+            title: "Saved 3ω",
+            resolvedTitle: "Saved 3ω",
+            savedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            appVersion: "7.0.0",
+            workflowID: ThreeOmegaWorkspaceStore.formalWorkflowID,
+            workflowLabel: "3ω",
+            xAxisLabel: "B (T)",
+            yAxisLabel: "R (Ω)",
+            channelSummary: "ch1",
+            inputs: [],
+            sampleUIDs: [],
+            curves: [],
+            science: XYCurvesPlotCodec.ScienceParameters(
+                methodID: "3w_field_sweep_nomega_v1",
+                fieldUnit: nil,
+                minGapFraction: 0.15,
+                declaredInputs: ["harmonic": "3"]
+            ),
+            display: TabRenderState(),
+            showPlotGrid: true,
+            legendAnchor: "top-right",
+            chartStyleOverrides: [:],
+            globalPlotDefaults: [:],
+            curvesSHA256: "",
+            curvesByteLength: 0
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let encoded = try encoder.encode(manifest)
+        let decoded = try XYCurvesPlotCodec.decodeManifest(encoded)
+        #expect(decoded.science.declaredInputs?["focusedDevice"] == nil)
+
+        store.prepareToOpenFormalPlot(
+            manifest: decoded,
+            target: FormalPlotReplaceTarget(plotID: "p1", expectedRevision: 1, expectedInputs: []),
+            libraryRootPath: "/tmp/unused"
+        )
+        #expect(store.standardRun.focusedDevice == nil)
     }
 
     @Test("The RT search box offers standard RT files under their names, and no field sweeps")

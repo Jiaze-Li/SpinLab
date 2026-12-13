@@ -83,6 +83,9 @@ Heatmap has two typed capability configurations, chosen by the workflow adapter 
   It supplies: a `WorkbenchControlsPlotAdapter` (which names the Plot Mode and
   carries state + callbacks), a `WorkbenchCommonControlsModel`, and an optional
   Specific builder. Nothing else about Common or Plot is a workflow decision.
+  In the Workbench left column, `plotStyleInPopover: true` presents Common + Plot
+  inside a compact **Plot Style** popover while keeping Workflow Specific inline;
+  the default (`false`) renders all three sections inline.
 - **CS-2** Section order is Common → Plot → Specific. It never varies.
 - **CS-3** A workflow without Specific controls shows no Specific section (no
   divider, no empty box).
@@ -183,6 +186,9 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   marker stays glued to its field and wraps with it as a whole; each field keeps its own
   accessibility name (`X axis label`, `Y axis label`, `Left Y axis label`, `Right Y axis label`). Heatmap Z Range belongs to
   Color Mapping, never to Axes. RSM has no spatial range control (not implemented, not added).
+  Double-clicking an axis tick or label hit rect (`WorkbenchPlotLayout.hitTestAxis`) opens
+  `PlotAxisInlineEditPopover` for that axis's range and unit when supported by the active Plot Mode;
+  the Plot Style popover fields remain the fallback.
 - **CS-38c** *Cartesian XY rows.* The `cartesianXY` Plot region is three logical rows, each its own
   justified flow so a row wraps by whole groups at narrow widths and aligns to the same right edge when
   it fits: (1) Draw · Line · Scatter · Label (X · Y); (2) Range X/Y · Reset ranges · Ticks X/Y;

@@ -16,12 +16,18 @@ struct WorkbenchPlotActionStrip: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        Menu {
             Button("Clear Plot") {
                 onClearPlot()
             }
-            .buttonStyle(.bordered)
             .disabled(isClearPlotDisabled)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .accessibilityLabel("Plot actions")
         }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .disabled(isClearPlotDisabled)
+        .accessibilityIdentifier("workbench.plotMoreMenu")
     }
 }

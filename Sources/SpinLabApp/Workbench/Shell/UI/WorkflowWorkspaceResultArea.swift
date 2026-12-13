@@ -9,6 +9,7 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
 
     var body: some View {
         let queryText = workbench.searchQueryText(for: workflowID)
+        @Bindable var bindableWorkbench = workbench
 
         return VStack(alignment: .leading, spacing: AppSpacing.xs) {
             WorkbenchResultHeaderShell(
@@ -46,6 +47,14 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 },
                 onTogglePointLabelVisibility: { key, p in
                     store.togglePointLabelVisibility(sampleID: key, pointIndex: p)
+                },
+                axisEditSessionProvider: { target in
+                    guard let kind = workbench.workflowKind(for: workflowID) else { return nil }
+                    let descriptor = kind.controlsDescriptor(
+                        appState: appState,
+                        globalPlotDefaults: $bindableWorkbench.globalPlotDefaults
+                    )
+                    return descriptor.plot.axisEditSession(for: target)
                 },
                 seriesPayload: store.activeChartManifestPayload,
                 relatedCharts: store.relatedCharts,
