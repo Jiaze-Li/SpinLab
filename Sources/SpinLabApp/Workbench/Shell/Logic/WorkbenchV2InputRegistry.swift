@@ -46,6 +46,10 @@ enum WorkbenchV2InputRegistry {
             workflowID: WorkflowKey.rt.rawValue, defaultDisplayName: "RT", datasetFormat: MeasurementTableCodec.format,
             requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
         ),
+        WorkbenchV2InputRegistration(
+            workflowID: WorkflowKey.rsm.rawValue, defaultDisplayName: "RSM", datasetFormat: MeasurementTableCodec.format,
+            requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: false
+        ),
     ]
 
     static func registration(for entry: MeasurementCatalogEntry) -> WorkbenchV2InputRegistration? {
