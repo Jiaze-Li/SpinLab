@@ -198,24 +198,11 @@ struct ThreeOmegaPlotRenderer {
         rahe3Method: ThreeOmegaV3Method
     ) -> StackedFieldSweepPayloads? {
         guard !sweeps.isEmpty else { return nil }
-        let xUnit = displayUnits[.temperature]
-        let yUnit = displayUnits[.raheCombined]
-        let temps1 = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) != nil ? $0.temperatureK : nil },
-            for: .temperature, to: xUnit
-        )
-        let vals1  = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) },
-            for: .raheCombined, to: yUnit
-        )
-        let temps3 = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) != nil ? $0.temperatureK : nil },
-            for: .temperature, to: xUnit
-        )
-        let vals3  = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) },
-            for: .raheCombined, to: yUnit
-        )
+        let xUnit = displayUnits[.temperature], yUnit = displayUnits[.raheCombined]
+        let temps1 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let vals1  = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) }, for: .raheCombined, to: yUnit)
+        let temps3 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let vals3  = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) }, for: .raheCombined, to: yUnit)
 
         var rawSeries: [WorkbenchPlotSeries] = []
         if !temps1.isEmpty {
@@ -464,28 +451,15 @@ struct ThreeOmegaPlotRenderer {
         let hcUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
             values: sweeps.compactMap(\.hc1omega) + sweeps.compactMap(\.hc3omega), sourceUnit: .tesla
         )
-        let xUnit = displayUnits[.temperature]
-        let yUnit = displayUnits[.coerciveField] ?? hcUnit.symbol
+        let xUnit = displayUnits[.temperature], yUnit = displayUnits[.coerciveField] ?? hcUnit.symbol
         let xAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature, displayUnit: xUnit)
         let hcAxisLabel = displayUnits[.coerciveField] != nil
             ? WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, displayUnit: yUnit)
             : WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, unit: hcUnit)
-        let temps1 = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.hc1omega != nil ? $0.temperatureK : nil },
-            for: .temperature, to: xUnit
-        )
-        let hc1    = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.hc1omega },
-            for: .coerciveField, to: yUnit
-        )
-        let temps3 = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.hc3omega != nil ? $0.temperatureK : nil },
-            for: .temperature, to: xUnit
-        )
-        let hc3    = WorkbenchDisplayUnitSettings.convert(
-            sweeps.compactMap { $0.hc3omega },
-            for: .coerciveField, to: yUnit
-        )
+        let temps1 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc1omega != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let hc1    = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc1omega }, for: .coerciveField, to: yUnit)
+        let temps3 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc3omega != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let hc3    = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc3omega }, for: .coerciveField, to: yUnit)
         guard !temps1.isEmpty || !temps3.isEmpty else { return nil }
 
         var series: [WorkbenchPlotSeries] = []

@@ -239,12 +239,8 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             template: titleTemplate, titleOverride: tabState.titleOverride, tokens: titleDataTokens
         )
         let payloads = AHEPlotComputation.payloads(
-            ingestion: ingestion,
-            title: resolvedTitle,
-            seriesOrder: tabState.seriesOrder,
-            hiddenSeriesKeys: tabState.hiddenSeriesKeys,
-            minGapFraction: minGapFraction,
-            displayUnits: displayUnitSettings.units
+            ingestion: ingestion, title: resolvedTitle, seriesOrder: tabState.seriesOrder,
+            hiddenSeriesKeys: tabState.hiddenSeriesKeys, minGapFraction: minGapFraction, displayUnits: displayUnitSettings.units
         )
         let input = tabs.buildPipelineInput(
             payload: payloads.displayPayload,
@@ -778,12 +774,8 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                         )
                     )
                     let payloads = AHEPlotComputation.payloads(
-                        ingestion: analysis.ingestion,
-                        title: resolvedTitle,
-                        seriesOrder: capturedTabState.seriesOrder,
-                        hiddenSeriesKeys: capturedTabState.hiddenSeriesKeys,
-                        minGapFraction: capturedMinGapFraction,
-                        displayUnits: capturedDisplayUnits
+                        ingestion: analysis.ingestion, title: resolvedTitle, seriesOrder: capturedTabState.seriesOrder,
+                        hiddenSeriesKeys: capturedTabState.hiddenSeriesKeys, minGapFraction: capturedMinGapFraction, displayUnits: capturedDisplayUnits
                     )
                     return (analysis, payloads)
                 }.value
