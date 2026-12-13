@@ -46,7 +46,7 @@
       "title": "Report unreadable workflow.json in Workbench and remove direct WorkflowDefinitionStore reads",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/478",
       "merged": false,
-      "updatedAt": "2026-12-13T04:20:59Z"
+      "updatedAt": "2026-12-13T04:24:45Z"
     },
     "completed": null,
     "outcome": null
