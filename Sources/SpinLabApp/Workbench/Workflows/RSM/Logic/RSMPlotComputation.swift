@@ -32,6 +32,7 @@ enum RSMPlotComputation {
         let view: RSMView
         let imageData: Data
         let pdfData: Data
+        let layout: HeatmapPlotLayout
     }
 
     /// Interprets the scan, picks the view and draws it.
@@ -48,7 +49,7 @@ enum RSMPlotComputation {
         let dataset = RSMDataParser.interpret(measurement, title: title, sourceRef: sourceRef)
         let view = adaptView && !dataset.isViewCompatible(requestedView) ? dataset.recommendedView : requestedView
         let output = try render(dataset: dataset, view: view, title: title, display: display)
-        return Candidate(dataset: dataset, view: view, imageData: output.imageData, pdfData: output.pdfData)
+        return Candidate(dataset: dataset, view: view, imageData: output.imageData, pdfData: output.pdfData, layout: output.layout)
     }
 
     /// Draws an already interpreted scan (display-only changes reuse the dataset).

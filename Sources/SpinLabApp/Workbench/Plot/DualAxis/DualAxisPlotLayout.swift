@@ -48,6 +48,44 @@ struct DualAxisPlotLayout: Sendable {
     let legendBoxRect: CGRect?
     let legendOriginCG: CGPoint?
 
+    /// Non-overlapping union hit rects (tick + label) for X, Left-Y, and Right-Y axes
+    /// in CG renderer pixel space (origin bottom-left).
+    var xAxisHitRect: CGRect {
+        CGRect(
+            x: plotRect.minX,
+            y: 0,
+            width: plotRect.width,
+            height: max(0, plotRect.minY)
+        )
+    }
+
+    var leftYAxisHitRect: CGRect {
+        CGRect(
+            x: 0,
+            y: plotRect.minY,
+            width: max(0, plotRect.minX),
+            height: plotRect.height
+        )
+    }
+
+    var rightYAxisHitRect: CGRect {
+        CGRect(
+            x: plotRect.maxX,
+            y: plotRect.minY,
+            width: max(0, rendererSize.width - plotRect.maxX),
+            height: plotRect.height
+        )
+    }
+
+    var axisHitGeometry: PlotAxisHitGeometry {
+        PlotAxisHitGeometry(
+            rendererSize: rendererSize,
+            xAxisHitRect: xAxisHitRect,
+            leftYAxisHitRect: leftYAxisHitRect,
+            rightYAxisHitRect: rightYAxisHitRect
+        )
+    }
+
     var legendDragGeometry: PlotLegendDragGeometry? {
         guard let legendBoxRect, let legendOriginCG else { return nil }
         return PlotLegendDragGeometry(

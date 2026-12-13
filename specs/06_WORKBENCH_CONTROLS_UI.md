@@ -186,14 +186,22 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   marker stays glued to its field and wraps with it as a whole; each field keeps its own
   accessibility name (`X axis label`, `Y axis label`, `Left Y axis label`, `Right Y axis label`). Heatmap Z Range belongs to
   Color Mapping, never to Axes. RSM has no spatial range control (not implemented, not added).
-  Double-clicking an axis tick or label hit rect (`WorkbenchPlotLayout.hitTestAxis`) opens
-  `PlotAxisInlineEditPopover` for that axis's range and unit when supported by the active Plot Mode;
-  the Plot Style popover fields remain the fallback.
-- **CS-38c** *Cartesian XY rows.* The `cartesianXY` Plot region is three logical rows, each its own
+  Double-clicking an axis's combined label+tick hit region (`PlotAxisHitGeometry`, projected by
+  `WorkbenchPlotLayout`, `DualAxisPlotLayout` for X/L-Y/R-Y, and `HeatmapPlotLayout` for RSM X/Y;
+  axis-free AFM returns `nil`) opens the unified single-axis `PlotAxisInlineEditPopover` (`Label`,
+  `Range` with single-axis Reset, `Unit` when declared, and `Ticks` count stepper). When
+  `WorkbenchControlsSurface` runs with `plotStyleInPopover: true`, `PlotAxesControls` is omitted
+  from the Plot Style popover so per-axis controls are never duplicated; global controls (including
+  shared `Font`) stay in Plot Style. Inline default mounts (`plotStyleInPopover: false`) keep
+  `PlotAxesControls` for shared-module layout tests.
+- **CS-38c** *Cartesian XY rows.* On inline mounts, the `cartesianXY` Plot region is three logical rows, each its own
   justified flow so a row wraps by whole groups at narrow widths and aligns to the same right edge when
   it fits: (1) Draw · Line · Scatter · Label (X · Y); (2) Range X/Y · Reset ranges · Ticks X/Y;
   (3) Font (Axis · Ticks · Legend · Point) · Gap · Grid (· Point Tags where enabled); Grid stays
-  part of Shared Curve Appearance and only sits in row 3 for layout. In-row
+  part of Shared Curve Appearance and only sits in row 3 for layout. Inside the Plot Style popover
+  (`plotStyleInPopover: true`), the per-axis parts (Label, Unit, Range, Ticks) are omitted and edited
+  only on the plot via `PlotAxisInlineEditPopover` (CS-38a), leaving Draw/Line/Scatter, Font, Gap,
+  Grid (· Point Tags), and Series. In-row
   spacing is `WorkbenchControlMetrics.planeRowSpacing`; control widths are shared tokens in
   `WorkbenchInputWidth`. Tightening spacing is the only lever for fitting a row — fonts, hit areas and
   VC-4 minimums are never reduced, and a row that cannot fit wraps by whole groups.
@@ -202,14 +210,16 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   Left/Right series styles. Field lists need not match. A control whose effect the renderer does not
   implement is not shown. Heatmap does not use Curve Appearance.
 
-- **CS-38d** *Heatmap rows* (applies CS-41, VC-8, VC-10, VC-11; AFM and RSM share it). The `heatmap`
-  Plot region is three logical rows, each its own justified flow that wraps by whole groups:
+- **CS-38d** *Heatmap rows* (applies CS-41, VC-8, VC-10, VC-11; AFM and RSM share it). On inline
+  mounts, the `heatmap` Plot region is three logical rows, each its own justified flow that wraps by
+  whole groups:
   (1) **Colorbar checkbox + Linear/Log segmented control** (one visual group, no visible "Color scale"
   title; the segmented control keeps the accessibility name `Color scale`, and the two stay independent:
   Colorbar off never disables or changes Linear/Log) · **Interpolation** · **Font** (last in the row;
   RSM: Axis, Ticks; AFM has no Font, CS-9 and CS-15); (2) **Z range** + its companion; (3) **Spatial Axes**
   `Label X/Y · Ticks X/Y` through Shared Axes (CS-38a), present only when the capability declares axes:
-  AFM has no row 3 and no placeholder. Interpolation shows the visible label `Interp.` (accessibility
+  AFM has no row 3 and no placeholder. Inside the Plot Style popover (`plotStyleInPopover: true`),
+  row 3 is omitted and RSM spatial axes are edited on the plot via `PlotAxisInlineEditPopover` (CS-38a). Interpolation shows the visible label `Interp.` (accessibility
   name `Interpolation`), and the Interpolation and Preset menus take their native intrinsic width
   (`workbenchContentFitMenu`, VC-8), so each shows its longest option in full whichever option is
   selected; their rows are atomic, so a row too narrow for label and menu moves the label above the menu

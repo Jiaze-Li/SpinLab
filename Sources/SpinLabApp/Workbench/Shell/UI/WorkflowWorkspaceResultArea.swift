@@ -41,6 +41,7 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 exportArtifacts: store.activeExportArtifacts,
                 layout: store.activeLayout,
                 legendDragGeometry: store.activeLegendDragGeometry,
+                axisHitGeometry: store.activeAxisHitGeometry,
                 onLegendDrag: { pt in
                     store.updateLegendPoint(pt)
                     appState.scheduleInteractionSnapshotFlush(source: "legendDrag")

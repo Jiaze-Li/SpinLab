@@ -37,6 +37,7 @@ struct CartesianXYControlsModel {
     var axisRangeOverride: AxisRangeOverride?
     var onAxisBoundUpdate: (AxisRangeBound, Double?) -> Void
     var onResetRanges: () -> Void
+    var onResetAxisRange: (PlotTickAxis) -> Void = { _ in }
     var tickOverride: PlotTickOverride?
     var onTickCountUpdate: (PlotTickAxis, Int) -> Void
     /// Persisted style change (re-render + snapshot flush).
@@ -48,6 +49,7 @@ struct CartesianXYControlsModel {
 /// The single `cartesianXY` Plot section (CS-11).
 struct CartesianXYPlotControls: View {
     let model: CartesianXYControlsModel
+    var includeAxes: Bool = true
     private let id = "controls.plot"
 
     private var resolvedXTickCount: Int {
@@ -63,15 +65,19 @@ struct CartesianXYPlotControls: View {
         VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 curveGroup
-                PlotAxesControls(model: axesModel, idPrefix: id, parts: .labels)
+                if includeAxes {
+                    PlotAxesControls(model: axesModel, idPrefix: id, parts: .labels)
+                }
             }
-            if !axesModel.units.isEmpty {
+            if includeAxes, !axesModel.units.isEmpty {
                 WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                     PlotAxesControls(model: axesModel, idPrefix: id, parts: .units)
                 }
             }
-            WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
-                PlotAxesControls(model: axesModel, idPrefix: id, parts: [.ranges, .ticks])
+            if includeAxes {
+                WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
+                    PlotAxesControls(model: axesModel, idPrefix: id, parts: [.ranges, .ticks])
+                }
             }
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 PlotTypographyControls(

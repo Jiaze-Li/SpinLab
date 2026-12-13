@@ -285,10 +285,13 @@ private struct PlotAxisUnitField: View {
 struct WorkbenchAxisEditSession {
     var role: PlotAxisRole
     var sourceResetToken: String
-    var range: PlotAxisRangeModel?
-    var unit: PlotAxisUnitModel?
-    var hasRangeOverride: Bool
-    var onResetRanges: () -> Void
+    var label: PlotAxisLabelModel? = nil
+    var range: PlotAxisRangeModel? = nil
+    var unit: PlotAxisUnitModel? = nil
+    var tick: PlotAxisTickModel? = nil
+    var hasRangeOverride: Bool = false
+    var onResetRange: () -> Void = {}
+    var onLabelCommitted: () -> Void = {}
 
     var title: String {
         switch role {
@@ -300,9 +303,10 @@ struct WorkbenchAxisEditSession {
     }
 }
 
-/// Compact popover editor shown when the user double-clicks an axis tick or label hit rect.
-/// Reuses `AxisRangeFieldRow`, `PlotRangeResetControl`, and `PlotAxisUnitField` so validation
-/// and draft semantics stay identical to the fallback fields inside Plot Style.
+/// Unified single-axis popover editor shown when the user double-clicks an axis hit region.
+/// Reuses `LabelOverrideField`, `AxisRangeFieldRow`, `PlotRangeResetControl`,
+/// `PlotAxisUnitField`, and `SharedPlotTickCountControls` so validation and draft semantics
+/// stay identical across all Plot Modes.
 struct PlotAxisInlineEditPopover: View {
     let session: WorkbenchAxisEditSession
     let onDismiss: () -> Void
@@ -320,6 +324,27 @@ struct PlotAxisInlineEditPopover: View {
                     .controlSize(.small)
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("plotAxisPopover.done")
+            }
+
+            if let label = session.label {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("Label")
+                        .font(WorkbenchUIStyle.controlLabelFont)
+                        .foregroundStyle(.secondary)
+                    LabelOverrideField(
+                        label: "",
+                        renderedDefault: label.rendered,
+                        currentValue: label.override,
+                        sourceResetToken: session.sourceResetToken,
+                        onCommit: {
+                            label.onCommit($0)
+                            session.onLabelCommitted()
+                        },
+                        fieldMaxWidth: .infinity
+                    )
+                    .workbenchAccessibilityName(label.role.labelFieldAccessibilityName, id: "plotAxisPopover.label")
+                    .accessibilityIdentifier("plotAxisPopover.label.\(session.role.rawValue)")
+                }
             }
 
             if let range = session.range {
@@ -345,7 +370,7 @@ struct PlotAxisInlineEditPopover: View {
                         )
                         PlotRangeResetControl(
                             hasActiveOverride: session.hasRangeOverride,
-                            onReset: session.onResetRanges,
+                            onReset: session.onResetRange,
                             alwaysPresent: true
                         )
                     }
@@ -370,6 +395,18 @@ struct PlotAxisInlineEditPopover: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("plotAxisPopover.unitError")
                     }
+                }
+            }
+
+            if let tick = session.tick {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("Ticks")
+                        .font(WorkbenchUIStyle.controlLabelFont)
+                        .foregroundStyle(.secondary)
+                    SharedPlotTickCountControls(entries: [
+                        .init(id: tick.role.rawValue, label: tick.role.title, count: tick.count, onChange: tick.onChange)
+                    ])
+                    .accessibilityIdentifier("plotAxisPopover.ticks.\(session.role.rawValue)")
                 }
             }
         }

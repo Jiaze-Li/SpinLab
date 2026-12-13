@@ -17,6 +17,112 @@ struct DualAxisControlsModel {
     /// Session-only change (ranges, labels, series style, axis colors).
     var onTransientChange: () -> Void
     var onResetRanges: () -> Void
+
+    /// Builds a single-axis edit session for the double-click popover (reusing the same
+    /// label/range/unit/tick semantics as `DualAxisPlotControls`).
+    func axisEditSession(for target: PlotAxisHitGeometry.Target) -> WorkbenchAxisEditSession? {
+        let state = displayState.wrappedValue
+        let layout = activeLayout
+        let override = state.axisRangeOverride
+        let overrides = chartStyleOverrides.wrappedValue
+        let sharedY = overrides["tickTargetY"].flatMap(Int.init) ?? 5
+
+        func tickCount(_ key: String, fallback: Int) -> Int {
+            overrides[key].flatMap(Int.init) ?? fallback
+        }
+
+        func updateTick(_ key: String, _ value: Int) {
+            let clamped = max(PlotTickConfiguration.validRange.lowerBound, min(PlotTickConfiguration.validRange.upperBound, value))
+            guard chartStyleOverrides.wrappedValue[key] != "\(clamped)" else { return }
+            chartStyleOverrides.wrappedValue[key] = "\(clamped)"
+            onDisplayStateChange()
+        }
+
+        func updateRange(_ bound: DualAxisAxisRangeBound, _ value: Double?) {
+            let next = dualAxisRangeOverrideByUpdating(
+                displayState.wrappedValue.axisRangeOverride,
+                bound: bound,
+                value: value,
+                layout: activeLayout
+            )
+            guard next != displayState.wrappedValue.axisRangeOverride else { return }
+            displayState.wrappedValue.axisRangeOverride = next
+            onTransientChange()
+        }
+
+        func resetAxis(_ axis: DualAxisAxis) {
+            let next = dualAxisRangeOverrideByResetting(displayState.wrappedValue.axisRangeOverride, axis: axis)
+            guard next != displayState.wrappedValue.axisRangeOverride else { return }
+            displayState.wrappedValue.axisRangeOverride = next
+            onTransientChange()
+        }
+
+        func labelModel(
+            _ role: PlotAxisRole,
+            rendered: String,
+            current: String,
+            key path: WritableKeyPath<DualAxisDisplayState, String>
+        ) -> PlotAxisLabelModel {
+            PlotAxisLabelModel(role: role, rendered: rendered, override: current) { value in
+                guard displayState.wrappedValue[keyPath: path] != value else { return }
+                displayState.wrappedValue[keyPath: path] = value
+                onTransientChange()
+            }
+        }
+
+        switch target {
+        case .xAxis:
+            return WorkbenchAxisEditSession(
+                role: .x,
+                sourceResetToken: sourceResetToken,
+                label: labelModel(.x, rendered: renderedXLabel, current: state.xLabelOverride, key: \.xLabelOverride),
+                range: PlotAxisRangeModel(
+                    role: .x, minDebugName: "dualAxisXMin", maxDebugName: "dualAxisXMax",
+                    layoutMin: layout?.axisXMin, layoutMax: layout?.axisXMax,
+                    overrideMin: override?.xMin, overrideMax: override?.xMax,
+                    onCommitMin: { updateRange(.xMin, $0) }, onCommitMax: { updateRange(.xMax, $0) }
+                ),
+                unit: axisUnits.first { $0.role == .x },
+                tick: PlotAxisTickModel(role: .x, count: tickCount("tickTargetX", fallback: 6)) { updateTick("tickTargetX", $0) },
+                hasRangeOverride: override?.xMin != nil || override?.xMax != nil,
+                onResetRange: { resetAxis(.x) }
+            )
+        case .leftYAxis:
+            return WorkbenchAxisEditSession(
+                role: .leftY,
+                sourceResetToken: sourceResetToken,
+                label: labelModel(.leftY, rendered: renderedLeftYLabel, current: state.leftYLabelOverride, key: \.leftYLabelOverride),
+                range: PlotAxisRangeModel(
+                    role: .leftY, minDebugName: "dualAxisLeftYMin", maxDebugName: "dualAxisLeftYMax",
+                    layoutMin: layout?.axisLeftYMin, layoutMax: layout?.axisLeftYMax,
+                    overrideMin: override?.leftYMin, overrideMax: override?.leftYMax,
+                    onCommitMin: { updateRange(.leftYMin, $0) }, onCommitMax: { updateRange(.leftYMax, $0) }
+                ),
+                unit: axisUnits.first { $0.role == .leftY },
+                tick: PlotAxisTickModel(role: .leftY, count: tickCount("tickTargetLeftY", fallback: sharedY)) { updateTick("tickTargetLeftY", $0) },
+                hasRangeOverride: override?.leftYMin != nil || override?.leftYMax != nil,
+                onResetRange: { resetAxis(.leftY) }
+            )
+        case .rightYAxis:
+            return WorkbenchAxisEditSession(
+                role: .rightY,
+                sourceResetToken: sourceResetToken,
+                label: labelModel(.rightY, rendered: renderedRightYLabel, current: state.rightYLabelOverride, key: \.rightYLabelOverride),
+                range: PlotAxisRangeModel(
+                    role: .rightY, minDebugName: "dualAxisRightYMin", maxDebugName: "dualAxisRightYMax",
+                    layoutMin: layout?.axisRightYMin, layoutMax: layout?.axisRightYMax,
+                    overrideMin: override?.rightYMin, overrideMax: override?.rightYMax,
+                    onCommitMin: { updateRange(.rightYMin, $0) }, onCommitMax: { updateRange(.rightYMax, $0) }
+                ),
+                unit: axisUnits.first { $0.role == .rightY },
+                tick: PlotAxisTickModel(role: .rightY, count: tickCount("tickTargetRightY", fallback: sharedY)) { updateTick("tickTargetRightY", $0) },
+                hasRangeOverride: override?.rightYMin != nil || override?.rightYMax != nil,
+                onResetRange: { resetAxis(.rightY) }
+            )
+        case .yAxis:
+            return nil
+        }
+    }
 }
 
 private enum DualAxisPresets {
@@ -27,13 +133,16 @@ private enum DualAxisPresets {
 /// The single `dualAxis` Plot section (CS-11).
 struct DualAxisPlotControls: View {
     let model: DualAxisControlsModel
+    var includeAxes: Bool = true
     private let id = "controls.plot"
 
     private var state: DualAxisDisplayState { model.displayState.wrappedValue }
 
     var body: some View {
         WorkbenchControlFlow(justified: true) {
-            PlotAxesControls(model: axesModel, idPrefix: id)
+            if includeAxes {
+                PlotAxesControls(model: axesModel, idPrefix: id)
+            }
             axisColorsGroup
             PlotTypographyControls(
                 globalPlotDefaults: model.globalPlotDefaults,

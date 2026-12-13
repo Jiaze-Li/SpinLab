@@ -61,6 +61,7 @@ extension WorkbenchStandardPlotWorkspaceStore {
             axisRangeOverride: state.axisRangeOverride,
             onAxisBoundUpdate: { self.updateAxisBound($0, value: $1) },
             onResetRanges: { self.resetAxisRanges() },
+            onResetAxisRange: { self.resetAxisRange(for: $0) },
             tickOverride: state.tickOverride,
             onTickCountUpdate: { self.updateTickCount(axis: $0, count: $1) },
             onChange: onChange,

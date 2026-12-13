@@ -127,8 +127,10 @@ await waitFor(() => treeHas(app, "Scaling Law is up to date."), {timeoutMs: 2000
 out.checks.scalingUpToDate = true;
 
 // 2. Scaling Law defaults + Fit Results panel in display units
-const X = "controls.plot.axisUnits.x", Y = "controls.plot.axisUnits.y";
-const XL = "controls.plot.axisLabels.x", YL = "controls.plot.axisLabels.y";
+// Axis unit/label fields now live in the on-plot double-click popover (`plotAxisPopover.*`);
+// the Plot Style popover no longer duplicates `controls.plot.axisUnits.*` / `controls.plot.axisLabels.*`.
+const X = "plotAxisPopover.axisUnits.x", Y = "plotAxisPopover.axisUnits.y";
+const XL = "plotAxisPopover.label.x", YL = "plotAxisPopover.label.y";
 out.values.scalingDefault = {
   xUnit: await fieldValue(app, X), yUnit: await fieldValue(app, Y),
   xLabel: await fieldValue(app, XL), yLabel: await fieldValue(app, YL),
@@ -144,10 +146,10 @@ out.shots.scalingDefault = await shot(mainWin, "01_scaling_law_default_units");
 
 // 3. Temperature Dependence defaults
 await selectTab(app, "T dependence");
-const LY = "controls.plot.axisUnits.leftY", RY = "controls.plot.axisUnits.rightY";
+const LY = "plotAxisPopover.axisUnits.leftY", RY = "plotAxisPopover.axisUnits.rightY";
 out.values.tempDefault = {
   leftUnit: await fieldValue(app, LY), rightUnit: await fieldValue(app, RY),
-  leftLabel: await fieldValue(app, "controls.plot.axisLabels.leftY"), rightLabel: await fieldValue(app, "controls.plot.axisLabels.rightY")
+  leftLabel: await fieldValue(app, "plotAxisPopover.label.leftY"), rightLabel: await fieldValue(app, "plotAxisPopover.label.rightY")
 };
 const td = out.values.tempDefault;
 out.checks.tempDefaultUnits = td.leftUnit === "μm²/V²" && td.rightUnit === "kS/cm";
