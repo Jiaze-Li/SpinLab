@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T07:46:50.746Z",
+  "task": {
+    "id": "audit/481-plot-style-vs-onplot",
+    "branch": "audit/481-plot-style-vs-onplot",
+    "title": "audit/481-plot-style-vs-onplot",
+    "task": "Development branch: audit/481-plot-style-vs-onplot",
+    "started": "2026-12-13T15:46:30+08:00",
+    "status": "In progress",
+    "current": "Start unified on-plot axis editing and remove Plot Style duplication (#481)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ae6a3c057385df894c2356fbf9b2cf6db6d2e2dd",
+        "branch": "audit/481-plot-style-vs-onplot",
+        "timestamp": "2026-12-13T15:46:30+08:00",
+        "message": "Start unified on-plot axis editing and remove Plot Style duplication (#481)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
