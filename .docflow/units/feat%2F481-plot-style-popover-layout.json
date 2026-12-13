@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T08:14:10.968Z",
+  "updatedAt": "2026-12-13T08:14:19.060Z",
   "task": {
     "id": "feat/481-plot-style-popover-layout",
     "branch": "feat/481-plot-style-popover-layout",
@@ -19,7 +19,14 @@
         "message": "Start Plot Style popover layout reorganization (#481)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 487,
+      "state": "open",
+      "title": "Workbench: reorganize Plot Style popover layout into clear compact sections",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/487",
+      "merged": false,
+      "updatedAt": "2026-12-13T08:14:07Z"
+    },
     "completed": null,
     "outcome": null
   }
