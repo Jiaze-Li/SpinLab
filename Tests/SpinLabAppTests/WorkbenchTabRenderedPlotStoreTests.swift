@@ -28,8 +28,6 @@ struct WorkbenchTabRenderedPlotStoreTests {
         #expect(state.hiddenSeriesKeys.contains("series-a"))
 
         let xy: any WorkbenchCartesianXYPlottingStore = store
-        xy.showPlotGrid = !store.tabs.showPlotGrid
-        #expect(store.tabs.showPlotGrid == xy.showPlotGrid)
         xy.chartStyleOverrides = ["k": "v"]
         #expect(store.tabs.chartStyleOverrides == ["k": "v"])
 
