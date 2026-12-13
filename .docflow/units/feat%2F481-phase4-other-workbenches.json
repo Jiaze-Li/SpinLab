@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T13:05:57.280Z",
+  "updatedAt": "2026-12-13T13:12:30.883Z",
   "task": {
     "id": "feat/481-phase4-other-workbenches",
     "branch": "feat/481-phase4-other-workbenches",
     "title": "feat/481-phase4-other-workbenches",
     "task": "Development branch: feat/481-phase4-other-workbenches",
     "started": "2026-12-13T20:28:21+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Record converted warnings with the saved run trace and Plot; fix multi-hit RSM test",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 494,
-      "state": "open",
+      "state": "closed",
       "title": "Workbench Phase 4: other Workbenches warn instead of refusing and reuse last parameters (#481)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/494",
-      "merged": false,
-      "updatedAt": "2026-12-13T13:05:47Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T13:12:21Z",
+      "closedAt": "2026-12-13T13:12:21Z",
+      "updatedAt": "2026-12-13T13:12:21Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T13:12:21Z",
+    "outcome": "Merged"
   }
 }
