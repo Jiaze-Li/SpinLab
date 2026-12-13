@@ -14,6 +14,14 @@ It also scans open issues for ``<!-- review-after-merges: N -->``: once at least
 ``N`` PRs have merged into main since the issue was opened, it posts one
 reminder comment mentioning ``@Jiaze-Li`` and adds the ``review-due`` label.
 
+Each new checkup issue also lists open issues that may be stale: a PR merged
+since the previous checkup mentions them (a PR that finished the work but said
+``Refs #N``, or fixed it in passing) or nobody touched them for ``STALE_DAYS``
+days. The roadmap, the
+checkup issues and the issues that Docs Guard keeps open (baseline owners and
+Planned rules) are left out. Whoever takes the checkup verifies each against
+``HEAD`` and closes the stale ones with a reason.
+
 ``--check-overdue`` (run by the Docs Guard workflow on every PR) fails when a
 checkup issue has been open—or a ``review-due`` issue has been marked due—for
 more than ``DEADLINE_DAYS`` days, so neither can be forgotten: closing the
@@ -25,6 +33,7 @@ Usage: python3 scripts/architecture_checkup.py [--dry-run | --check-overdue]   (
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -41,6 +50,9 @@ REVIEW_MARKER_RE = re.compile(r"<!--\s*review-after-merges:\s*(\d+)\s*-->")
 EVERY = 15
 DEADLINE_DAYS = 7
 TITLE = "架构体检"
+STALE_DAYS = 14
+ROADMAP_ISSUE = 323
+PLANNED_RE = re.compile(r"Planned #(\d+)")
 
 
 def should_open(last_checkup: dict | None, merged_since: int) -> bool:
@@ -200,7 +212,79 @@ def baseline_numbers(root: Path) -> dict[str, int]:
     }
 
 
-def issue_body(numbers: dict[str, int], previous: dict | None, merged_since: int) -> str:
+def kept_open_issues(root: Path) -> set[int]:
+    """Issues that must stay open while their reason lasts: Docs Guard fails when a
+    non-empty baseline's owner or a Planned rule's issue is closed."""
+    sys.path.insert(0, str(root / "scripts"))
+    import check_docs  # noqa: E402  (sibling script)
+
+    keep = {ROADMAP_ISSUE} | {n for n in check_docs.BASELINE_OWNERS.values() if n}
+    for index in [root / check_docs.RULES_INDEX, *sorted((root / "docs/architecture").glob("*/INDEX.md"))]:
+        if index.is_file():
+            keep |= {int(n) for n in PLANNED_RE.findall(index.read_text(encoding="utf-8"))}
+    return keep
+
+
+def stale_issue_candidates(issues: list[dict], merged_refs: dict[int, list[int]],
+                           now: datetime, keep: set[int]) -> list[dict]:
+    """Open issues to verify at the checkup: a merged PR mentions them, or idle STALE_DAYS."""
+    candidates = []
+    for issue in sorted(issues, key=lambda i: i["number"]):
+        number = issue["number"]
+        if ("pull_request" in issue or issue.get("state", "open").lower() != "open"
+                or number in keep or LABEL in _issue_labels(issue)):
+            continue
+        reasons = []
+        prs = sorted(merged_refs.get(number) or [])
+        if prs:
+            reasons.append("上次体检后合并的 PR 提到它：" + "、".join(f"#{n}" for n in prs))
+        idle = int((now - _parse_iso(issue.get("updated_at") or issue["updatedAt"])).total_seconds() // 86400)
+        if idle >= STALE_DAYS:
+            reasons.append(f"{idle} 天没有动静")
+        if reasons:
+            candidates.append({"number": number, "title": issue.get("title", ""), "reasons": reasons})
+    return candidates
+
+
+def merged_prs_mentioning(timeline: list[dict], repo: str | None,
+                          since: datetime | None = None) -> list[int]:
+    """Merged PRs of this repository that cross-reference the issue (issue timeline events),
+    mentioned at or after ``since`` (the previous checkup; older mentions were checked then)."""
+    prs = set()
+    for event in timeline:
+        if event.get("event") != "cross-referenced":
+            continue
+        if since and event.get("created_at") and _parse_iso(event["created_at"]) < since:
+            continue
+        source = (event.get("source") or {}).get("issue") or {}
+        pull = source.get("pull_request") or {}
+        if not pull.get("merged_at"):
+            continue
+        if repo and (source.get("repository") or {}).get("full_name", repo).lower() != repo.lower():
+            continue
+        prs.add(source["number"])
+    return sorted(prs)
+
+
+def stale_section(candidates: list[dict] | None) -> str:
+    if candidates is None:
+        return ""
+    if not candidates:
+        lines = "没有。"
+    else:
+        lines = "\n".join(f"- [ ] #{c['number']} {c['title']}（{'；'.join(c['reasons'])}）"
+                          for c in candidates)
+    return f"""
+## 可能过期的 open issue（{len(candidates)} 个）
+
+上次体检后合并的 PR 提到、或 {STALE_DAYS} 天没有动静的 open issue（路线图、体检 issue、基线负责 issue 和 Planned 规矩的 issue 不列）。逐个对照当前 `HEAD` 核对：
+
+{lines}
+"""
+
+
+def issue_body(numbers: dict[str, int], previous: dict | None, merged_since: int,
+               stale: list[dict] | None = None) -> str:
     table = "\n".join(f"| {name} | {value} |" for name, value in numbers.items())
     since = (f"上次体检：#{previous['number']}（其后合并了 {merged_since} 个 PR）。请与它的数字对比。"
              if previous else "这是第一次体检，以下数字就是基线。")
@@ -211,13 +295,14 @@ def issue_body(numbers: dict[str, int], previous: dict | None, merged_since: int
 | 指标 | 数值 |
 |---|---|
 {table}
-
+{stale_section(stale)}
 ## 怎么做
 
 - 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
 - 与上次体检的数字对比，说明变好还是变坏、原因是什么。
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
 - 不再起作用的规矩提议删除。
+- 上面列出的可能过期的 issue 逐个核对：已经做完、不再需要或重复的，评论一句理由（重复的指向原 issue）后关闭；仍然有效的留着。拿不准、或关不关涉及产品方向的，在报告里列出来问 Jack。报告写明关了哪些。
 - 报告作为本 issue 的评论，写完关闭本 issue。
 
 本 issue 排在所有其他任务之前；开出 {DEADLINE_DAYS} 天后仍未关闭，所有 PR 的 Docs Guard 都会失败，直到关闭。
@@ -253,6 +338,19 @@ def fetch_merged_prs_since(since_iso: str) -> list[dict]:
             break
         page += 1
     return merged
+
+
+def fetch_stale_candidates(root: Path, previous: dict | None) -> list[dict]:
+    open_items = gh_api_paginated("repos/{owner}/{repo}/issues?state=open&per_page=100")
+    keep = kept_open_issues(root)
+    issues = [i for i in open_items if "pull_request" not in i and i["number"] not in keep
+              and LABEL not in _issue_labels(i)]
+    repo = os.environ.get("GH_REPO")
+    since = _parse_iso(previous["createdAt"]) if previous else None
+    refs = {i["number"]: merged_prs_mentioning(
+        gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues/{i['number']}/timeline?per_page=100"),
+        repo, since) for i in issues}
+    return stale_issue_candidates(issues, refs, datetime.now(timezone.utc), keep)
 
 
 def check_overdue() -> int:
@@ -353,7 +451,7 @@ def main() -> int:
           f"merged since: {merged_since}")
     if not should_open(previous, merged_since):
         return 0
-    body = issue_body(baseline_numbers(ROOT), previous, merged_since)
+    body = issue_body(baseline_numbers(ROOT), previous, merged_since, fetch_stale_candidates(ROOT, previous))
     if dry:
         print(body)
         return 0
