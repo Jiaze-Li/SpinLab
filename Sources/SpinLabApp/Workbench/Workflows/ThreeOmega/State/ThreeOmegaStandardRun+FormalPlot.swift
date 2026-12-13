@@ -87,7 +87,7 @@ extension ThreeOmegaWorkspaceStore {
         tabs.chartStyleOverrides = manifest.chartStyleOverrides
         let tab: ThreeOmegaWorkbenchTab = manifest.science.methodID.hasSuffix("1omega_v1") ? .fieldSweep1omega : .fieldSweep3omega
         tabs.activeTab = tab
-        tabs.restoreStates([tab.stableKey: manifest.display]) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
+        tabs.restoreStates([tab.stableKey: manifest.display], keepTitles: true) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
         if let id = manifest.science.declaredInputs?["rt.dataset"] { standardRun.restoredRTDatasetID = id }
         selectedRTHit = nil; cachedRTResult = nil
         standardRun.openedFormalPlotTarget = target

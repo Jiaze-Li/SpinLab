@@ -43,7 +43,7 @@ extension AHEWorkspaceStore {
         tabs.showPlotGrid = manifest.showPlotGrid
         tabs.legendAnchor = manifest.legendAnchor
         tabs.chartStyleOverrides = manifest.chartStyleOverrides
-        tabs.restoreStates([AHEWorkbenchTab.ahe.rawValue: manifest.display]) { AHEWorkbenchTab(rawValue: $0) }
+        tabs.restoreStates([AHEWorkbenchTab.ahe.rawValue: manifest.display], keepTitles: true) { AHEWorkbenchTab(rawValue: $0) }
         openedFormalPlotTarget = target
     }
 }

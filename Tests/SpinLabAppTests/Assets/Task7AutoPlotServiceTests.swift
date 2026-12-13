@@ -91,18 +91,20 @@ struct Task7AutoPlotServiceTests {
         // Display-only change: different colour mapping, identical numbers.
         var other = preset(defaults: ["font": "Times"])
         other.displayState.colorScaleMode = .log10
+        other.displayState.showTitle = true
         let applied2 = try e.service.applyAutoPlotPreset(other, rootURL: e.s.root)
         let r2 = try ingest(e, version: applied2.presetVersionID, seed: 0)
         guard case let .published(plot2) = try run(e, r2) else { Issue.record("expected published"); return }
         let stored2 = try AFMPlotCodec.decode(files: try e.service.loadPlot(plotID: plot2, rootURL: e.s.root).files)
         #expect(stored2.values.map { $0.map(\.bitPattern) } == stored.values.map { $0.map(\.bitPattern) })
         #expect(stored2.manifest.displayState.colorScaleMode == .log10)
+        #expect(!stored2.manifest.displayState.showTitle, "new auto-plot figures draw no title even if an old preset has showTitle=true")
     }
 
     @Test("PDF export uses the saved style, not today's global defaults")
     func exportUsesSavedStyle() throws {
         let e = try makeEnv(); defer { cleanup(e) }
-        let saved = ["titleFontSize": "40"], other = ["titleFontSize": "10"]
+        let saved = ["transparentBackground": "true"], other = ["transparentBackground": "false"]
         let applied = try e.service.applyAutoPlotPreset(preset(defaults: saved), rootURL: e.s.root)
         let r = try ingest(e, version: applied.presetVersionID)
         guard case let .published(plotID) = try run(e, r) else { Issue.record("expected published"); return }
