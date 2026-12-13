@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:47:24.314Z",
+  "updatedAt": "2026-12-13T03:47:28.608Z",
   "task": {
     "id": "fix/406-formal-plot-display",
     "branch": "fix/406-formal-plot-display",
@@ -36,7 +36,7 @@
       "title": "Fix formal plot display on Sample page, RT file name in Result panel, and plot open message",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/471",
       "merged": false,
-      "updatedAt": "2026-12-13T03:44:17Z"
+      "updatedAt": "2026-12-13T03:47:15Z"
     },
     "completed": null,
     "outcome": null
