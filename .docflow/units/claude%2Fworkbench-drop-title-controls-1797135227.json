@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:49:01.786Z",
+  "updatedAt": "2026-12-13T04:58:38.058Z",
   "task": {
     "id": "claude/workbench-drop-title-controls-1797135227",
     "branch": "claude/workbench-drop-title-controls-1797135227",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/workbench-drop-title-controls-1797135227",
     "started": "2026-12-13T04:17:54Z",
     "status": "In progress",
-    "current": "Plot layout: drop unused chartTitle; tests read the title from the payload",
+    "current": "Merge branch 'claude/3w-alpha-per-device-1797134563' into claude/workbench-drop-title-controls-1797135227",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-13T04:48:46Z",
         "text": "Workbench: drop the title controls; new figures draw no title"
+      },
+      {
+        "at": "2026-12-13T04:58:25Z",
+        "text": "Plot layout: drop unused chartTitle; tests read the title from the payload"
+      },
+      {
+        "at": "2026-12-13T04:58:27Z",
+        "text": "Merge branch 'claude/3w-warn-not-refuse-1797133731' into claude/3w-alpha-per-device-1797134563"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "claude/workbench-drop-title-controls-1797135227",
         "timestamp": "2026-12-13T04:48:46Z",
         "message": "Plot layout: drop unused chartTitle; tests read the title from the payload"
+      },
+      {
+        "sha": "ed275bdcb61d285c9a4547a1ef06fbd006d3d035",
+        "branch": "claude/workbench-drop-title-controls-1797135227",
+        "timestamp": "2026-12-13T04:58:25Z",
+        "message": "Merge branch 'claude/3w-warn-not-refuse-1797133731' into claude/3w-alpha-per-device-1797134563"
+      },
+      {
+        "sha": "9b9d6dd10d794a5af63720707051a3f4b3fc4889",
+        "branch": "claude/workbench-drop-title-controls-1797135227",
+        "timestamp": "2026-12-13T04:58:27Z",
+        "message": "Merge branch 'claude/3w-alpha-per-device-1797134563' into claude/workbench-drop-title-controls-1797135227"
       }
     ],
     "pr": {
