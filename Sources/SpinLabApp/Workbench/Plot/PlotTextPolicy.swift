@@ -32,13 +32,30 @@ enum PlotTextPolicy {
         return bold ? boldFontName : regularFontName
     }
 
+    private struct FontKey: Hashable {
+        let name: String
+        let size: CGFloat
+    }
+
+    private static let fontLock = NSLock()
+    private static var fontCache: [FontKey: CTFont] = [:]
+
     static func font(name requested: String, size: CGFloat, bold: Bool = false) -> CTFont {
-        CTFontCreateWithName(resolvedFontName(requested, bold: bold) as CFString, size, nil)
+        let name = resolvedFontName(requested, bold: bold)
+        let key = FontKey(name: name, size: size)
+        fontLock.lock()
+        defer { fontLock.unlock() }
+        if let cached = fontCache[key] { return cached }
+        // Serialized and cached: concurrent CTFontCreateWithName calls can deadlock inside
+        // macOS XTypeXPCClient/fontd during parallel test runs.
+        let created = CTFontCreateWithName(name as CFString, size, nil)
+        fontCache[key] = created
+        return created
     }
 
     /// True when the installed Arial resolves to the Arial family (false on a host without Arial).
     static var isArialInstalled: Bool {
-        let f = CTFontCreateWithName(regularFontName as CFString, 12, nil)
+        let f = font(name: regularFontName, size: 12)
         return (CTFontCopyFamilyName(f) as String) == familyName
     }
 
