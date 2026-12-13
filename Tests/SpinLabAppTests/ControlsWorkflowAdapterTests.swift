@@ -29,32 +29,21 @@ struct ControlsWorkflowAdapterTests {
         guard case .cartesianXY(let plot) = d.plot else { Issue.record("\(name) must be cartesianXY"); return }
         await settle(appState)
 
-        // Persisted style change: written to the store AND flushed.
-        d.common.onShowTitleChange(false)
-        #expect(store.tabs.activeState.showTitle == false, "\(name) showTitle")
-        #expect(appState.isInteractionSnapshotFlushPending, "\(name) showTitle is a persisted change")
-        await settle(appState)
+        // Persisted style change: flushed.
         plot.onChange()
         #expect(appState.isInteractionSnapshotFlushPending, "\(name) onChange flushes")
         await settle(appState)
 
         // Bindings reach the store.
         plot.minGapFraction.wrappedValue = 0.25
-        d.common.titleTemplate.wrappedValue = "#tab #sample"
         plot.seriesRenderMode.wrappedValue = .scatter
         #expect(store.minGapFraction == 0.25, "\(name) gap")
-        #expect(store.titleTemplate == "#tab #sample", "\(name) title template")
         #expect(store.seriesRenderMode == .scatter, "\(name) render mode")
-        let grid = plot.showGrid.wrappedValue
-        plot.showGrid.wrappedValue = !grid
-        #expect(store.showPlotGrid == !grid, "\(name) grid")
         plot.chartStyleOverrides.wrappedValue = ["tickTargetX": "7"]
         #expect(store.chartStyleOverrides["tickTargetX"] == "7", "\(name) chart style overrides")
         await settle(appState)
 
         // Transient per-tab render state: written to the store, NEVER flushed.
-        d.common.onTitleOverride("My title")
-        #expect(store.tabs.activeState.titleOverride == "My title", "\(name) title override")
         plot.onXLabelOverride("X!")
         plot.onYLabelOverride("Y!")
         #expect(store.tabs.activeState.xLabelOverride == "X!", "\(name) x label")
@@ -101,7 +90,7 @@ struct ControlsWorkflowAdapterTests {
         plot.onTransientChange()
         #expect(!appState.isInteractionSnapshotFlushPending)
         plot.onDisplayStateChange()
-        #expect(appState.isInteractionSnapshotFlushPending, "title template / typography / ticks are persisted")
+        #expect(appState.isInteractionSnapshotFlushPending, "typography / ticks are persisted")
         await settle(appState)
     }
 
@@ -119,7 +108,8 @@ struct ControlsWorkflowAdapterTests {
         }
     }
 
-    // MARK: Common Title Template (CS-9, CS-9a)
+    // MARK: Saved Plot names (CS-9): the Workbench draws no title, but an old template or
+    // manual title still names the Plot it saves.
 
     private func hit(sample: String = "PN31|b|STO|111", temperature: String? = nil) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
@@ -128,7 +118,7 @@ struct ControlsWorkflowAdapterTests {
             sampleSubstrate: "STO111", conditions: temperature.map { ["temperature": $0] } ?? [:], channels: [], appliedAt: .distantPast)
     }
 
-    @Test("Title priority: manual title > template result > default; Show Title and clearing never lose the template")
+    @Test("Saved Plot name priority: manual title > template result > default; clearing never loses the template")
     func heatmapTitlePriority() {
         let tokens = HeatmapTitleResolution.tokens(tab: "AFM", hit: hit(), numeric: [:])
         var state = HeatmapTabRenderState()
@@ -141,9 +131,6 @@ struct ControlsWorkflowAdapterTests {
         state.titleOverride = "Manual"
         #expect(HeatmapTitleResolution.renderTitleOverride(for: state, tokens: tokens) == "Manual")
 
-        state.showTitle = false
-        #expect(state.titleTemplate == "#tab #sample" && state.titleOverride == "Manual", "Show Title only toggles visibility")
-
         state.titleOverride = ""
         #expect(HeatmapTitleResolution.renderTitleOverride(for: state, tokens: tokens) == templated, "clearing the override restores the template")
 
@@ -153,72 +140,22 @@ struct ControlsWorkflowAdapterTests {
         #expect(HeatmapTitleResolution.renderTitleOverride(for: state, tokens: tokens).isEmpty, "a template that resolves to nothing → default")
     }
 
-    @Test("Available tokens list only what the data provides; they come from the same resolver as the other modes")
+    @Test("Name tokens come only from what the data provides, through the shared resolver")
     func heatmapAvailableTokens() {
-        let none = HeatmapTitleResolution.tokens(tab: "RSM", hit: nil, numeric: [:])
-        #expect(HeatmapTitleResolution.availableTokens(from: none) == ["#tab"])
+        #expect(HeatmapTitleResolution.tokens(tab: "RSM", hit: nil, numeric: [:]) == ["tab": "RSM"])
         let tokens = HeatmapTitleResolution.tokens(
             tab: "AFM", hit: hit(temperature: "300K"), numeric: ["能量": "5"])
-        let available = HeatmapTitleResolution.availableTokens(from: tokens)
-        #expect(available.first == "#tab")
-        #expect(available.contains("#sample") && available.contains("#测试温度") && available.contains("#能量"))
-        #expect(!available.contains("#device") && !available.contains("#method"), "no invented variables")
+        #expect(Set(tokens.keys) == ["tab", "sample", "测试温度", "能量"], "no invented variables")
         #expect(HeatmapTitleResolution.templateTitle("#tab #测试温度", tokens: tokens) == "AFM 300K")
     }
 
-    @Test("Common Title Template is present with the same state interface in every Plot Mode, and heatmap edits reach the store")
-    func commonTitleTemplateAllModes() {
-        let appState = SpinLabAppState()
-        for kind in WorkbenchWorkflowKind.allCases {
-            let d = descriptor(kind, appState)
-            _ = d.common.titleTemplate.wrappedValue
-            #expect(d.common.availableTokens.contains("#tab"), "\(kind) offers #tab")
-        }
-        for kind in [WorkbenchWorkflowKind.afm, .rsm] {
-            let before = descriptor(kind, appState)
-            before.common.titleTemplate.wrappedValue = "#tab #sample"
-            let after = descriptor(kind, appState)
-            #expect(after.common.titleTemplate.wrappedValue == "#tab #sample", "\(kind) template persisted in display state")
-            after.common.onTitleOverride("Manual")
-            #expect(descriptor(kind, appState).common.titleOverride == "Manual")
-            descriptor(kind, appState).common.onTitleOverride("")
-            #expect(descriptor(kind, appState).common.titleTemplate.wrappedValue == "#tab #sample", "clearing the manual title keeps the template")
-        }
-    }
-
-    @Test("Available lists only tokens the workflow's renderer and the current data provide (XY and DualAxis)")
-    func availableTokensMatchSupport() {
-        let appState = SpinLabAppState()
-        func available(_ kind: WorkbenchWorkflowKind) -> [String] { descriptor(kind, appState).common.availableTokens }
-        // Nothing analyzed: only what the renderer itself always supplies.
-        #expect(available(.ahe) == ["#tab"], "AHE has no #device/#method")
-        #expect(available(.iv) == ["#tab", "#device"])
-        #expect(available(.rt) == ["#tab", "#device"])
-        #expect(available(.xyRotation) == ["#tab", "#device"])
-        let threeOmega = appState.workbench.threeOmegaWorkspace
-        threeOmega.tabs.activeTab = .scaling
-        #expect(available(.threeOmega) == ["#tab", "#device", "#method"], "#method exists on the Scaling tab only")
-        threeOmega.tabs.activeTab = .fieldSweep1omega
-        #expect(available(.threeOmega) == ["#tab", "#device"])
-        threeOmega.tabs.activeTab = .temperatureDependence
-        #expect(available(.threeOmega) == ["#tab"], "the Temperature Dependence renderer supplies only #tab")
-
-        // Data tokens appear exactly when the data provides them.
-        threeOmega._titleTokens = ["sample": "PN31-STO", "氧压": "5", "能量": ""]
-        #expect(available(.threeOmega) == ["#tab", "#sample", "#氧压"], "empty values and absent 测试温度 are not offered")
-        threeOmega._titleTokens = ["sample": "PN31-STO", "测试温度": "300K"]
-        #expect(available(.threeOmega).contains("#测试温度"))
-        #expect(WorkbenchTitleTokens.available(renderer: ["tab"], data: [:]) == ["#tab"])
-    }
-
-    @Test("Title Size is Shared Typography, not Common; fonts follow the declared roles per Plot Mode")
+    @Test("No title controls anywhere; fonts follow the declared roles per Plot Mode")
     func typographyRolesPerMode() {
         let appState = SpinLabAppState()
         guard case .heatmap(let afm) = descriptor(.afm, appState).plot,
               case .heatmap(let rsm) = descriptor(.rsm, appState).plot else { Issue.record("heatmap"); return }
-        #expect(afm.fontRoles.contains(.title) && rsm.fontRoles.contains(.title))
-        #expect(!afm.fontRoles.contains(.axis) && rsm.fontRoles.contains(.axis))
-        #expect(PlotFontRole.allCases.map(\.styleKey).contains("titleFontSize"))
+        #expect(afm.fontRoles.isEmpty && rsm.fontRoles == [.axis, .ticks])
+        #expect(!PlotFontRole.allCases.map(\.styleKey).contains("titleFontSize"))
     }
 }
 

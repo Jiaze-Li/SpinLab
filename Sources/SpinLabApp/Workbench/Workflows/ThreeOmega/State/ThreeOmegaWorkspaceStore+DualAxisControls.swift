@@ -8,7 +8,7 @@ extension ThreeOmegaWorkspaceStore {
     func rerenderTemperatureDependenceForDualAxisControlChange() {
         guard let scalingResult else { return }
 
-        let displaySnapshot = temperatureDependenceDisplayState.snapshot()
+        let displaySnapshot = temperatureDependenceDisplayState.workbenchSnapshot()
         let capturedWorkflowID = workflowID
         let capturedShowGrid = tabs.showPlotGrid
         let capturedRenderMode = tabs.seriesRenderMode

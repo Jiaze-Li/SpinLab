@@ -14,13 +14,13 @@ struct V567TitleVisibilitySchemaTests {
 
     // MARK: - Defaults and persisted round-trip (all three families)
 
-    @Test("showTitle defaults to true in every display-state type")
-    func showTitleDefaultsToTrue() {
-        #expect(TabRenderState().showTitle)
+    @Test("showTitle defaults: new XY and Heatmap states draw no title (specs/06 CS-9); DualAxis defaults to true and its Workbench render path forces it off")
+    func showTitleDefaults() {
+        #expect(!TabRenderState().showTitle)
         #expect(DualAxisDisplayState().showTitle)
         #expect(DualAxisDisplayStateSnapshot().showTitle)
         #expect(DualAxisDisplayStateSnapshot.default.showTitle)
-        #expect(HeatmapTabRenderState().showTitle)
+        #expect(!HeatmapTabRenderState().showTitle)
     }
 
     @Test("showTitle = false survives encode/decode for every persisted display-state type")
@@ -50,6 +50,66 @@ struct V567TitleVisibilitySchemaTests {
         """
         let decoded = try JSONDecoder().decode(TabRenderState.self, from: Data(json.utf8))
         #expect(decoded.showTitle, "showTitle missing in old pack must default to true")
+    }
+
+    @Test("XY: an old Plot's title is drawn only when the Plot is redrawn as saved; restored into the Workbench it is hidden")
+    @MainActor
+    func xyOldTitleKeptOnlyForSavedRedraw() throws {
+        let old = try JSONDecoder().decode(TabRenderState.self, from: Data(#"{"titleOverride": "Saved"}"#.utf8))
+        let redraw = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe)
+        redraw.restoreStates([AHEWorkbenchTab.ahe.rawValue: old], keepTitles: true) { AHEWorkbenchTab(rawValue: $0) }
+        #expect(redraw.displayStateSnapshot(for: .ahe).showTitle, "a stored Plot redraws with the title it was saved with")
+        let workbench = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe)
+        workbench.restoreStates([AHEWorkbenchTab.ahe.rawValue: old]) { AHEWorkbenchTab(rawValue: $0) }
+        #expect(!workbench.displayStateSnapshot(for: .ahe).showTitle, "the Workbench draws no title (specs/06 CS-9)")
+        #expect(workbench.state(for: .ahe).titleOverride == "Saved", "the saved name is kept")
+    }
+
+    @Test("XY: reopening a saved formal Plot for editing preserves showTitle and titleOverride across AHE, RT, and 3ω")
+    @MainActor
+    func prepareToOpenFormalPlotKeepsSavedShowTitle() {
+        func manifest(workflowID: String, methodID: String) -> XYCurvesPlotCodec.Manifest {
+            XYCurvesPlotCodec.Manifest(
+                schemaVersion: 1,
+                format: XYCurvesPlotCodec.format,
+                title: "Saved",
+                resolvedTitle: "Saved",
+                savedAt: Date(timeIntervalSince1970: 0),
+                appVersion: "test",
+                workflowID: workflowID,
+                workflowLabel: workflowID,
+                xAxisLabel: "X",
+                yAxisLabel: "Y",
+                channelSummary: "ch",
+                inputs: [],
+                sampleUIDs: [],
+                curves: [],
+                science: .init(methodID: methodID, fieldUnit: nil, minGapFraction: 0.15),
+                display: TabRenderState(titleOverride: "Saved", showTitle: true),
+                showPlotGrid: true,
+                legendAnchor: "",
+                chartStyleOverrides: [:],
+                globalPlotDefaults: [:],
+                curvesSHA256: "",
+                curvesByteLength: 0
+            )
+        }
+        let target = FormalPlotReplaceTarget(plotID: "plot-1", expectedRevision: 1, expectedInputs: [])
+
+        let ahe = AHEWorkspaceStore(workflowID: "ahe")
+        ahe.prepareToOpenFormalPlot(manifest: manifest(workflowID: "ahe", methodID: "ahe_ordinary_hall_linear_v1"), target: target, libraryRootPath: "/tmp")
+        #expect(ahe.tabs.state(for: .ahe).showTitle)
+        #expect(ahe.tabs.state(for: .ahe).titleOverride == "Saved")
+
+        let rt = RTWorkspaceStore(workflowID: "rt")
+        rt.prepareToOpenFormalPlot(manifest: manifest(workflowID: "rt", methodID: "rt_linear_rxx_vs_temperature_v1"), target: target, libraryRootPath: "/tmp")
+        #expect(rt.tabs.state(for: .rtCurve).showTitle)
+        #expect(rt.tabs.state(for: .rtCurve).titleOverride == "Saved")
+
+        let threeOmega = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        threeOmega.prepareToOpenFormalPlot(manifest: manifest(workflowID: "3w", methodID: "3w_field_sweep_1omega_v1"), target: target, libraryRootPath: "/tmp")
+        #expect(threeOmega.tabs.state(for: .fieldSweep1omega).showTitle)
+        #expect(threeOmega.tabs.state(for: .fieldSweep1omega).titleOverride == "Saved")
     }
 
     @Test("XY: WorkbenchTabDisplayStateSnapshot carries showTitle")

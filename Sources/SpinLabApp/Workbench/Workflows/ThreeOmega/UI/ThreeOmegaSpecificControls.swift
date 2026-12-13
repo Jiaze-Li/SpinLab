@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 // MARK: - 3ω controls adapter and Specific content
 //
@@ -20,18 +21,13 @@ extension ThreeOmegaWorkspaceStore {
     ) -> WorkbenchControlsDescriptor {
         let specific = controlsSpecificContent(appState: appState)
         guard tabs.activeTab == .temperatureDependence else {
-            let axisUnits: [PlotAxisUnitModel] = tabs.activeTab == .scaling ? [
-                axisUnitModel(role: .x, quantity: .scalingLawX, appState: appState),
-                axisUnitModel(role: .y, quantity: .scalingLawY, appState: appState),
-            ] : []
+            let axisUnits = activeCartesianAxisUnits(appState: appState)
             return standardControlsDescriptor(
                 appState: appState,
                 globalPlotDefaults: globalPlotDefaults,
                 flushSource: "threeOmegaStyleChange",
                 canReorderSeries: canReorderSeries,
                 currentSeriesOrder: activeSeriesOrder,
-                // #method exists only on the Scaling tab; #device is empty for angle sweeps.
-                rendererTitleTokens: tabs.activeTab == .scaling ? ["tab", "device", "method"] : ["tab", "device"],
                 axisUnits: axisUnits,
                 specific: specific
             )
@@ -40,10 +36,72 @@ extension ThreeOmegaWorkspaceStore {
             appState: appState, globalPlotDefaults: globalPlotDefaults, specific: specific)
     }
 
+    @MainActor
+    private func activeCartesianAxisUnits(appState: any WorkbenchAppContext) -> [PlotAxisUnitModel] {
+        let sweeps = ingestionResult?.fieldSweeps ?? []
+        switch tabs.activeTab {
+        case .rahe, .rahe1omegaVsT, .rahe3omegaVsT:
+            return [
+                axisUnitModel(role: .x, quantity: .temperature, appState: appState),
+                axisUnitModel(role: .y, quantity: .raheCombined, appState: appState),
+            ]
+        case .fieldSweep1omega:
+            let fieldDefault = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
+                values: sweeps.flatMap(\.hField), sourceUnit: .tesla
+            ).symbol
+            return [
+                axisUnitModel(role: .x, quantity: .externalMagneticField, defaultOverride: fieldDefault, appState: appState),
+                axisUnitModel(role: .y, quantity: .resistance1omega, appState: appState),
+            ]
+        case .fieldSweep3omega:
+            let fieldDefault = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
+                values: sweeps.flatMap(\.hField), sourceUnit: .tesla
+            ).symbol
+            return [
+                axisUnitModel(role: .x, quantity: .externalMagneticField, defaultOverride: fieldDefault, appState: appState),
+                axisUnitModel(role: .y, quantity: .resistance3omega, appState: appState),
+            ]
+        case .rahe1omegaVsDevice:
+            return [
+                axisUnitModel(role: .x, quantity: .deviceAngle, appState: appState),
+                axisUnitModel(role: .y, quantity: .rahe1omega, appState: appState),
+            ]
+        case .rahe3omegaVsDevice:
+            return [
+                axisUnitModel(role: .x, quantity: .deviceAngle, appState: appState),
+                axisUnitModel(role: .y, quantity: .rahe3omega, appState: appState),
+            ]
+        case .hcVsT:
+            let hcDefault = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
+                values: sweeps.compactMap(\.hc1omega) + sweeps.compactMap(\.hc3omega), sourceUnit: .tesla
+            ).symbol
+            return [
+                axisUnitModel(role: .x, quantity: .temperature, appState: appState),
+                axisUnitModel(role: .y, quantity: .coerciveField, defaultOverride: hcDefault, appState: appState),
+            ]
+        case .rtCurve:
+            return [
+                axisUnitModel(role: .x, quantity: .temperature, appState: appState),
+                axisUnitModel(role: .y, quantity: .rxx, appState: appState),
+            ]
+        case .scaling:
+            return [
+                axisUnitModel(role: .x, quantity: .scalingLawX, appState: appState),
+                axisUnitModel(role: .y, quantity: .scalingLawY, appState: appState),
+            ]
+        case .temperatureDependence:
+            return []
+        }
+    }
+
     /// Validates `candidate` via `UnitBook` for `quantity`. Returns `nil` when accepted
     /// (re-rendering the affected tab), or a user-facing reason when refused.
-    func updateDisplayUnit(_ candidate: String, for quantity: WorkbenchPhysicalQuantity) -> String? {
-        switch displayUnitSettings.update(candidate, for: quantity) {
+    func updateDisplayUnit(
+        _ candidate: String,
+        for quantity: WorkbenchPhysicalQuantity,
+        defaultOverride: String? = nil
+    ) -> String? {
+        switch displayUnitSettings.update(candidate, for: quantity, defaultOverride: defaultOverride) {
         case .failure(let error):
             return error.message
         case .success(false):
@@ -54,8 +112,14 @@ extension ThreeOmegaWorkspaceStore {
                 _rerender(tab: .scaling)
             case .sigmaXX, .temperatureDependenceERatio:
                 rerenderTemperatureDependenceForDualAxisControlChange()
+            case .temperature:
+                if tabs.activeTab == .temperatureDependence {
+                    rerenderTemperatureDependenceForDualAxisControlChange()
+                } else {
+                    _rerender(tab: tabs.activeTab)
+                }
             default:
-                break
+                _rerender(tab: tabs.activeTab)
             }
             _refreshManifestPayloads()
             return nil
@@ -66,13 +130,14 @@ extension ThreeOmegaWorkspaceStore {
     private func axisUnitModel(
         role: PlotAxisRole,
         quantity: WorkbenchPhysicalQuantity,
+        defaultOverride: String? = nil,
         appState: any WorkbenchAppContext
     ) -> PlotAxisUnitModel {
         PlotAxisUnitModel(
             role: role,
-            currentUnit: displayUnitSettings.unit(for: quantity),
+            currentUnit: displayUnitSettings.unit(for: quantity, defaultOverride: defaultOverride),
             onCommit: { candidate in
-                if let error = self.updateDisplayUnit(candidate, for: quantity) {
+                if let error = self.updateDisplayUnit(candidate, for: quantity, defaultOverride: defaultOverride) {
                     return error
                 }
                 appState.scheduleInteractionSnapshotFlush(source: "threeOmegaDisplayUnitChange")
@@ -91,34 +156,13 @@ extension ThreeOmegaWorkspaceStore {
         let payload = output.dualAxisPayload
         let sourceToken = tabs.activeSourceIdentityKey
         let rerender: () -> Void = { self.rerenderTemperatureDependenceForDualAxisControlChange() }
-        // Persisted change (title template, typography, tick counts): re-render and flush.
+        // Persisted change (typography, tick counts): re-render and flush.
         let onDisplayStateChange: () -> Void = {
             rerender()
             appState.scheduleInteractionSnapshotFlush(source: "threeOmegaDualAxisControlChange")
         }
-        let displayState = temperatureDependenceDisplayState
 
-        let common = WorkbenchCommonControlsModel(
-            showTitle: displayState.showTitle,
-            titleOverride: displayState.titleOverride,
-            renderedTitle: payload?.title ?? "",
-            sourceResetToken: sourceToken,
-            globalPlotDefaults: globalPlotDefaults,
-            titleTemplate: Binding(get: { self.titleTemplate }, set: { self.titleTemplate = $0 }),
-            // The Temperature Dependence renderer supplies only #tab beside the data tokens.
-            availableTokens: WorkbenchTitleTokens.available(renderer: ["tab"], data: titleDataTokens),
-            onShowTitleChange: { value in
-                self.temperatureDependenceDisplayState.showTitle = value
-                onDisplayStateChange()
-            },
-            onTitleOverride: { value in
-                guard self.temperatureDependenceDisplayState.titleOverride != value else { return }
-                self.temperatureDependenceDisplayState.titleOverride = value
-                rerender()
-            },
-            onTitleTemplateChange: onDisplayStateChange,
-            onStyleChange: onDisplayStateChange
-        )
+        let common = WorkbenchCommonControlsModel(globalPlotDefaults: globalPlotDefaults, onStyleChange: onDisplayStateChange)
 
         let plot = DualAxisControlsModel(
             displayState: Binding(
@@ -134,6 +178,7 @@ extension ThreeOmegaWorkspaceStore {
             renderedLeftYLabel: payload?.leftYLabel ?? "",
             renderedRightYLabel: payload?.rightYLabel ?? "",
             axisUnits: [
+                axisUnitModel(role: .x, quantity: .temperature, appState: appState),
                 axisUnitModel(role: .leftY, quantity: .temperatureDependenceERatio, appState: appState),
                 axisUnitModel(role: .rightY, quantity: .sigmaXX, appState: appState),
             ],
@@ -173,15 +218,15 @@ extension ThreeOmegaWorkspaceStore {
                     WorkbenchSpecificRow("geometry") {
                         WorkbenchSpecificInput.control("lxx", ThreeOmegaGeometryNumberInput(
                             label: "Lxx", unit: "μm", placeholder: "26", labelWidth: 36, fieldWidth: 44...60,
-                            value: Binding(get: { self.geometry.lxx }, set: { if store_hasStandard { self.setDeviceDimension(.lxx, to: $0) } else { self.geometry.lxx = $0 } }),
+                            value: Binding(get: { self.shownGeometry.lxx }, set: { if store_hasStandard { self.setDeviceDimension(.lxx, to: $0) } else { self.geometry.lxx = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("lxy", ThreeOmegaGeometryNumberInput(
                             label: "Lxy", unit: "μm", placeholder: "21", labelWidth: 36, fieldWidth: 44...60,
-                            value: Binding(get: { self.geometry.lxy }, set: { if store_hasStandard { self.setDeviceDimension(.lxy, to: $0) } else { self.geometry.lxy = $0 } }),
+                            value: Binding(get: { self.shownGeometry.lxy }, set: { if store_hasStandard { self.setDeviceDimension(.lxy, to: $0) } else { self.geometry.lxy = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("d", ThreeOmegaGeometryNumberInput(
                             label: "d", unit: "nm", placeholder: "30", labelWidth: 24, fieldWidth: 40...52,
-                            value: Binding(get: { self.geometry.dNm }, set: { if store_hasStandard { self.setDeviceDimension(.thickness, to: $0) } else { self.geometry.dNm = $0 } }),
+                            value: Binding(get: { self.shownGeometry.dNm }, set: { if store_hasStandard { self.setDeviceDimension(.thickness, to: $0) } else { self.geometry.dNm = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("v3Method", ThreeOmegaV3MethodInput(
                             method: Binding(get: { self.v3Method }, set: { self.v3Method = $0 }),
@@ -219,7 +264,7 @@ extension ThreeOmegaWorkspaceStore {
                     WorkbenchSpecificRow("harmonic", label: "Harmonic n") {
                         WorkbenchSpecificInput.menu(
                             "picker",
-                            selection: Binding(get: { self.standardRun.harmonic }, set: { self.standardRun.harmonic = $0 }),
+                            selection: Binding(get: { self.standardRun.harmonic }, set: { self.setStandardHarmonic($0) }),
                             options: [2, 3, 4, 5].map { (title: "\($0)ω", value: $0) })
                     }
                     WorkbenchSpecificRow("status") {

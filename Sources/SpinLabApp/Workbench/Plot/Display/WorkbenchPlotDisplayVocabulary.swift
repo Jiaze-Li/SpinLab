@@ -68,8 +68,7 @@ struct PlotAxisUnitSpec: Hashable, Sendable {
             return .failure(.unreadable(trimmed))
         }
         guard let stored = UnitBook.parse(storedUnit),
-              parsed.dimension == stored.dimension,
-              parsed.offset == stored.offset else {
+              parsed.dimension == stored.dimension else {
             return .failure(.dimensionMismatch(input: trimmed, expectedUnit: expectedUnit ?? defaultDisplayUnit))
         }
         return .success(trimmed)
@@ -82,6 +81,58 @@ struct PlotAxisUnitSpec: Hashable, Sendable {
 
 enum WorkbenchPlotDisplayVocabulary {
     static let axisUnitSpecs: [WorkbenchPhysicalQuantity: PlotAxisUnitSpec] = [
+        .externalMagneticField: PlotAxisUnitSpec(
+            storedUnit: "T",
+            defaultDisplayUnit: "T"
+        ),
+        .coerciveField: PlotAxisUnitSpec(
+            storedUnit: "T",
+            defaultDisplayUnit: "Oe"
+        ),
+        .temperature: PlotAxisUnitSpec(
+            storedUnit: "K",
+            defaultDisplayUnit: "K"
+        ),
+        .deviceAngle: PlotAxisUnitSpec(
+            storedUnit: "deg",
+            defaultDisplayUnit: "deg"
+        ),
+        .angleOffset: PlotAxisUnitSpec(
+            storedUnit: "deg",
+            defaultDisplayUnit: "deg"
+        ),
+        .resistance1omega: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
+        .resistance3omega: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
+        .rahe1omega: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
+        .rahe3omega: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
+        .raheCombined: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
+        .rxx: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
+        .rxy: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
+        .hallResistance: PlotAxisUnitSpec(
+            storedUnit: "Ω",
+            defaultDisplayUnit: "Ω"
+        ),
         .sigmaXX: PlotAxisUnitSpec(
             storedUnit: "S/m",
             defaultDisplayUnit: "kS/cm"
@@ -97,6 +148,14 @@ enum WorkbenchPlotDisplayVocabulary {
         .temperatureDependenceERatio: PlotAxisUnitSpec(
             storedUnit: "m²/V²",
             defaultDisplayUnit: "μm²/V²"
+        ),
+        .current: PlotAxisUnitSpec(
+            storedUnit: "A",
+            defaultDisplayUnit: "mA"
+        ),
+        .voltage: PlotAxisUnitSpec(
+            storedUnit: "V",
+            defaultDisplayUnit: "V"
         ),
     ]
 
@@ -116,81 +175,94 @@ enum WorkbenchPlotDisplayVocabulary {
     ) -> String {
         switch quantity {
         case .externalMagneticField:
+            let unit = resolvedDisplayUnit(for: .externalMagneticField, override: displayUnit)
             // Future target label: "μ₀H (T/mT)"
-            return "H (T)"
+            return "H (\(unit))"
         case .coerciveField:
+            let unit = resolvedDisplayUnit(for: .coerciveField, override: displayUnit)
             // Future target label: "μ₀Hc (T/mT)"
             switch context {
             case .plotAxis:
-                return #"math:H_{c} (Oe)"#
+                return #"math:H_{c} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "Hc (Oe)"
+                return "Hc (\(unit))"
             }
         case .temperature:
-            return "Temperature (K)"
+            let unit = resolvedDisplayUnit(for: .temperature, override: displayUnit)
+            return "Temperature (\(unit))"
         case .deviceAngle:
-            return "Ψ (deg)"
+            let unit = resolvedDisplayUnit(for: .deviceAngle, override: displayUnit)
+            return "Ψ (\(unit))"
         case .angleOffset:
+            let unit = resolvedDisplayUnit(for: .angleOffset, override: displayUnit)
             // Future target label: "Angle offset (deg)"
-            return "φ (deg)"
+            return "φ (\(unit))"
         case .resistance1omega:
+            let unit = resolvedDisplayUnit(for: .resistance1omega, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R^{1ω} (Ω)"#
+                return #"math:R^{1ω} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "R(1ω) (Ω)"
+                return "R(1ω) (\(unit))"
             }
         case .resistance3omega:
+            let unit = resolvedDisplayUnit(for: .resistance3omega, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R^{3ω} (Ω)"#
+                return #"math:R^{3ω} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "R(3ω) (Ω)"
+                return "R(3ω) (\(unit))"
             }
         case .rahe1omega:
+            let unit = resolvedDisplayUnit(for: .rahe1omega, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R_{AHE}^{1ω} (Ω)"#
+                return #"math:R_{AHE}^{1ω} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "RAHE(1ω) (Ω)"
+                return "RAHE(1ω) (\(unit))"
             }
         case .rahe3omega:
+            let unit = resolvedDisplayUnit(for: .rahe3omega, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R_{AHE}^{3ω} (Ω)"#
+                return #"math:R_{AHE}^{3ω} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "RAHE(3ω) (Ω)"
+                return "RAHE(3ω) (\(unit))"
             }
         case .raheCombined:
+            let unit = resolvedDisplayUnit(for: .raheCombined, override: displayUnit)
             // AHE's harmonic-agnostic combined R_AHE (post ordinary-Hall background
             // correction) — same quantity family as rahe1omega/rahe3omega, distinct case
             // because AHE has no harmonic to tag. See AHE_LABEL_KEY_AUDIT (docs/HISTORY.md).
             switch context {
             case .plotAxis:
-                return #"math:R_{AHE} (Ω)"#
+                return #"math:R_{AHE} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "RAHE (Ω)"
+                return "RAHE (\(unit))"
             }
         case .rxx:
+            let unit = resolvedDisplayUnit(for: .rxx, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R_{xx} (Ω)"#
+                return #"math:R_{xx} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "Rxx (Ω)"
+                return "Rxx (\(unit))"
             }
         case .rxy:
+            let unit = resolvedDisplayUnit(for: .rxy, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R_{xy} (Ω)"#
+                return #"math:R_{xy} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "Rxy (Ω)"
+                return "Rxy (\(unit))"
             }
         case .hallResistance:
+            let unit = resolvedDisplayUnit(for: .hallResistance, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R_{H} (Ω)"#
+                return #"math:R_{H} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "R_H (Ω)"
+                return "R_H (\(unit))"
             }
         case .sigmaXX:
             let unit = resolvedDisplayUnit(for: .sigmaXX, override: displayUnit)
@@ -205,14 +277,16 @@ enum WorkbenchPlotDisplayVocabulary {
             let unit = resolvedDisplayUnit(for: .temperatureDependenceERatio, override: displayUnit)
             return #"math:E_{AHE}^{3ω} / E_{xx}^{3} (\#(formatUnitForMathMarkup(unit)))"#
         case .current:
+            let unit = resolvedDisplayUnit(for: .current, override: displayUnit)
             switch currentBasis ?? .peak {
             case .peak:
-                return "Current (mA, peak)"
+                return "Current (\(unit), peak)"
             case .rms:
-                return "Current (mA, RMS)"
+                return "Current (\(unit), RMS)"
             }
         case .voltage:
-            return "V (V)"
+            let unit = resolvedDisplayUnit(for: .voltage, override: displayUnit)
+            return "V (\(unit))"
         case .reciprocalH:
             return "H (r.l.u.)"
         case .reciprocalK:
@@ -256,9 +330,10 @@ enum WorkbenchPlotDisplayVocabulary {
     /// markup meant only for the chart renderer.
     static func plainTextLabel(
         for quantity: WorkbenchPhysicalQuantity,
-        currentBasis: WorkbenchCurrentBasis? = nil
+        currentBasis: WorkbenchCurrentBasis? = nil,
+        displayUnit: String? = nil
     ) -> String {
-        label(for: quantity, context: .manifestPlainText, currentBasis: currentBasis)
+        label(for: quantity, context: .manifestPlainText, currentBasis: currentBasis, displayUnit: displayUnit)
     }
 
     /// `plotLabel(for:)` variant for the magnetic-field-unit-aware quantities.

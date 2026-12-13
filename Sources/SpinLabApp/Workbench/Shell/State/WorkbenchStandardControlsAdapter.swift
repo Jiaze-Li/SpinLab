@@ -15,9 +15,6 @@ extension WorkbenchStandardPlotWorkspaceStore {
         flushSource: String,
         canReorderSeries: Bool,
         currentSeriesOrder: [String]?,
-        /// Tokens the workflow's renderer always supplies (`tab`, `device`, `method`, …); the data
-        /// tokens come from the store.
-        rendererTitleTokens: [String],
         axisUnits: [PlotAxisUnitModel] = [],
         specific: WorkbenchSpecificContent = .empty
     ) -> WorkbenchControlsDescriptor {
@@ -33,29 +30,10 @@ extension WorkbenchStandardPlotWorkspaceStore {
         let layout = tabs.activeLayout
         let sourceToken = tabs.activeSourceIdentityKey
 
-        let common = WorkbenchCommonControlsModel(
-            showTitle: state.showTitle,
-            titleOverride: state.titleOverride,
-            renderedTitle: layout?.chartTitle ?? "",
-            sourceResetToken: sourceToken,
-            globalPlotDefaults: globalPlotDefaults,
-            titleTemplate: Binding(get: { self.titleTemplate }, set: { self.titleTemplate = $0 }),
-            availableTokens: WorkbenchTitleTokens.available(renderer: rendererTitleTokens, data: titleDataTokens),
-            onShowTitleChange: { value in
-                self.tabs.updateShowTitle(value)
-                onChange()
-            },
-            onTitleOverride: { value in
-                self.updatePlotTitle(value)
-                onTransientChange()
-            },
-            onTitleTemplateChange: onChange,
-            onStyleChange: onChange
-        )
+        let common = WorkbenchCommonControlsModel(globalPlotDefaults: globalPlotDefaults, onStyleChange: onChange)
 
         let plot = CartesianXYControlsModel(
             minGapFraction: Binding(get: { self.minGapFraction }, set: { self.minGapFraction = $0 }),
-            showGrid: Binding(get: { self.showPlotGrid }, set: { self.showPlotGrid = $0 }),
             seriesRenderMode: Binding(get: { self.seriesRenderMode }, set: { self.seriesRenderMode = $0 }),
             globalPlotDefaults: globalPlotDefaults,
             chartStyleOverrides: Binding(get: { self.chartStyleOverrides }, set: { self.chartStyleOverrides = $0 }),
@@ -82,6 +60,7 @@ extension WorkbenchStandardPlotWorkspaceStore {
             axisRangeOverride: state.axisRangeOverride,
             onAxisBoundUpdate: { self.updateAxisBound($0, value: $1) },
             onResetRanges: { self.resetAxisRanges() },
+            onResetAxisRange: { self.resetAxisRange(for: $0) },
             tickOverride: state.tickOverride,
             onTickCountUpdate: { self.updateTickCount(axis: $0, count: $1) },
             onChange: onChange,

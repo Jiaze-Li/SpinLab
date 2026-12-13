@@ -28,7 +28,7 @@ Each check runs in exactly one place: the whole `swift test` suite runs on a Mac
 
 | Where | What runs |
 |---|---|
-| Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It prints the build time and the test time. |
+| Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. |
 | GitHub, macOS (`Controls Contract`) | Controls Contract AST guard and its self-test, the unused-code guard (Periphery) and its self-test, and the check that table-format records are never rewritten. No Swift tests on pull requests; after a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | GitHub, Linux | Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. |
 
@@ -119,7 +119,7 @@ Deliver owns check registration, exact-HEAD evidence and delivery gates.
    required Deliver checks on that exact HEAD—normally one full acceptance run
    via `./scripts/run_full_tests.sh` (which wraps `swift test` with the external
    hang-diagnostic watchdog `scripts/swift_test_watchdog.py` without dropping
-   tests or changing parallelism) when full `swift test` is required—then push
+   tests) when full `swift test` is required—then push
    under the normal Deliver rules;
    use the resulting build for dependent checks when inputs and environment
    match. Never substitute an earlier diagnostic or baseline run for required

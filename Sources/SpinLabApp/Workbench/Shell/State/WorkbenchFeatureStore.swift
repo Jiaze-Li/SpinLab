@@ -124,10 +124,9 @@ final class WorkbenchFeatureStore {
     }
 
     var sampleWorkTracker: WorkbenchSampleWorkTrackerRuntime { sampleWorkTrackerRuntimeInstance }
-    /// Workflow IDs that are missing from the active Rule Book.
-    /// Stores still use stable Rule Book ids as identity sources; this set makes
-    /// the missing-definition state explicit instead of crashing at startup.
+    /// Workflow IDs missing from the active Rule Book; tracked explicitly instead of crashing at startup.
     private(set) var missingWorkflowDefinitionIDs: Set<String> = []
+    private(set) var workflowDefinitionsLoadError: String? = nil
     private(set) var conditionDefinitionOptions: [ConditionDefinitionOption]
 
     var selectedWorkflowID: String? {
@@ -160,9 +159,9 @@ final class WorkbenchFeatureStore {
     ) {
         let initialArchivedRecords = libraryRepository.archivedRecords
         let initialProjectCatalog = libraryRepository.projects
-        let initialWorkflowDefinitions = workflowDefinitionStore.load()
-        let initialRuleSet = RuleLoader.shared.loadCached().ruleSet
-        let initialConditionOptions = ConditionDefinitionOption.options(from: initialRuleSet)
+        let initialWorkflowLoad = workflowDefinitionStore.loadResult()
+        let initialWorkflowDefinitions = initialWorkflowLoad.definitions
+        let initialConditionOptions = ConditionDefinitionOption.options(from: RuleLoader.shared.loadCached().ruleSet)
 
         let wfIDs = WorkspaceWorkflowIDResolver(definitions: initialWorkflowDefinitions)
         self.aheWorkspace        = AHEWorkspaceStore(workflowID: wfIDs.aheID ?? WorkflowKey.ahe.rawValue)
@@ -183,6 +182,7 @@ final class WorkbenchFeatureStore {
         self.projectCatalog = initialProjectCatalog
         self.selectedArchivedRecordID = initialArchivedRecords.first?.id
         self.workflowDefinitions = initialWorkflowDefinitions
+        self.workflowDefinitionsLoadError = initialWorkflowLoad.errorMessage
         self.missingWorkflowDefinitionIDs = Self.missingWorkflowDefinitionIDs(in: initialWorkflowDefinitions)
         self.conditionDefinitionOptions = initialConditionOptions
         self.currentRoute = .measurements
@@ -427,8 +427,8 @@ final class WorkbenchFeatureStore {
     }
 
     /// Restores search state for any workflow (used by shell's Load Pack popover).
-    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String) {
-        mainSearchRuntime.restoreSearchState(results: results, queryText: queryText, for: wf)
+    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil) {
+        mainSearchRuntime.restoreSearchState(results: results, queryText: queryText, for: wf, message: message)
     }
 
     /// Waits for the post-restore numeric-display refresh of `wf` to finish.
@@ -735,9 +735,9 @@ final class WorkbenchFeatureStore {
     }
 
     private func reloadWorkflowDefinitions(selectedID: String?) {
-        let ruleSet = RuleLoader.shared.loadCached().ruleSet
-        conditionDefinitionOptions = ConditionDefinitionOption.options(from: ruleSet)
-        workflowDefinitions = workflowDefinitionStore.load()
+        conditionDefinitionOptions = ConditionDefinitionOption.options(from: RuleLoader.shared.loadCached().ruleSet)
+        let loadResult = workflowDefinitionStore.loadResult()
+        (workflowDefinitions, workflowDefinitionsLoadError) = (loadResult.definitions, loadResult.errorMessage)
         missingWorkflowDefinitionIDs = Self.missingWorkflowDefinitionIDs(in: workflowDefinitions)
         if let selectedID,
            workflowDefinitions.contains(where: { $0.id.caseInsensitiveCompare(selectedID) == .orderedSame }) {

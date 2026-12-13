@@ -9,14 +9,30 @@ final class WorkflowDefinitionStore {
         self.fixedFileURL = fileURL
     }
 
-    func load() -> [WorkflowDefinition] {
+    enum LoadResult: Equatable {
+        case missing
+        case loaded([WorkflowDefinition])
+        case failed(String)
+
+        var definitions: [WorkflowDefinition] {
+            if case let .loaded(definitions) = self { return definitions }
+            return []
+        }
+
+        var errorMessage: String? {
+            if case let .failed(reason) = self { return reason }
+            return nil
+        }
+    }
+
+    func loadResult() -> LoadResult {
         guard let url = fixedFileURL ?? RuleLoader.currentBookPaths?.workflowURL,
-              FileManager.default.fileExists(atPath: url.path) else { return [] }
+              FileManager.default.fileExists(atPath: url.path) else { return .missing }
         do {
             let data = try Data(contentsOf: url)
             let draft = try decoder.decode(WorkflowFileDraft.self, from: data)
             let sharedInputs = draft.sharedInputs ?? WorkflowFileDraft.defaultSharedInputs
-            return draft.workflows.map { entry in
+            let definitions = draft.workflows.map { entry in
                 let usesShared = entry.usesSharedInputs ?? ["device"]
                 let sharedForWorkflow = sharedInputs.filter { usesShared.contains($0.id) }
                 let perWorkflow = entry.inputs ?? []
@@ -33,10 +49,11 @@ final class WorkflowDefinitionStore {
                     declaredInputs: declaredInputs
                 )
             }
+            return .loaded(definitions)
         } catch {
             AppLogger.shared.error(.import, "WorkflowDefinitionStore: workflow.json unreadable; no workflow definitions loaded",
                                    metadata: ["reason": error.localizedDescription])
-            return []
+            return .failed("Rules configuration (workflow.json) could not be read: \(error.localizedDescription)")
         }
     }
 }

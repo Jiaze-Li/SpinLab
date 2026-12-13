@@ -20,6 +20,7 @@ enum XYRotationPlotComputation {
         var phiOffsetOverrides: [String: Double] = [:]
         var titleTemplate: String = "#tab #device #sample"
         var titleTokens: [String: String] = [:]
+        var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
     }
 
     /// One plot's data: the manifest (recorded with the plot), the stacked, visible-only copy that is
@@ -116,6 +117,7 @@ enum XYRotationPlotComputation {
         renderer.titleTemplate = settings.titleTemplate
         renderer.titleTokens = settings.titleTokens
         renderer.phiOffsetOverrides = settings.phiOffsetOverrides
+        renderer.displayUnits = settings.displayUnits
         return renderer
     }
 }

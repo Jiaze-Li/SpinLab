@@ -150,6 +150,30 @@ func dualAxisRangeOverrideByUpdating(
     return next.isEmpty ? nil : next
 }
 
+enum DualAxisAxis: Sendable {
+    case x, leftY, rightY
+}
+
+/// Atomically clears both bounds of a single axis without affecting the other two axes.
+func dualAxisRangeOverrideByResetting(
+    _ current: DualAxisAxisRangeOverride?,
+    axis: DualAxisAxis
+) -> DualAxisAxisRangeOverride? {
+    guard var next = current else { return nil }
+    switch axis {
+    case .x:
+        next.xMin = nil
+        next.xMax = nil
+    case .leftY:
+        next.leftYMin = nil
+        next.leftYMax = nil
+    case .rightY:
+        next.rightYMin = nil
+        next.rightYMax = nil
+    }
+    return next.isEmpty ? nil : next
+}
+
 private func isValidRangePair(min: Double?, max: Double?) -> Bool {
     guard let min, let max else { return true }
     return min.isFinite && max.isFinite && max > min
@@ -219,6 +243,13 @@ struct DualAxisDisplayState: Codable, Hashable, Sendable {
             axisColorPolicy: axisColorPolicy,
             showTitle: showTitle
         )
+    }
+
+    /// What the Workbench draws: never a title (the Workbench has no title controls; a stored Plot keeps its own).
+    func workbenchSnapshot() -> DualAxisDisplayStateSnapshot {
+        var snap = snapshot()
+        snap.showTitle = false
+        return snap
     }
 
     private enum CodingKeys: String, CodingKey {

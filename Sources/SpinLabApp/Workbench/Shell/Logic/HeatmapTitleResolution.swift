@@ -23,11 +23,6 @@ enum HeatmapTitleResolution {
         return tokens
     }
 
-    /// Tokens for the Available hint, each with its leading `#`.
-    static func availableTokens(from tokens: [String: String]) -> [String] {
-        WorkbenchTitleTokens.available(renderer: ["tab"], data: tokens)
-    }
-
     /// The hit of the analyzed source, matched by source file then sample key within `results`.
     /// Never falls back to the first search result: an unmatched source offers no sample tokens.
     static func analyzedHit(in results: [WorkflowMeasurementSearchHit], file: String?, sampleKey: String?) -> WorkflowMeasurementSearchHit? {
@@ -63,10 +58,11 @@ extension WorkbenchHeatmapControlsStore {
     }
 
     /// Display state to hand to a render or save: identical to the stored state except that the
-    /// title override carries the effective title. Never written back, so clearing the manual
-    /// title restores the template result.
+    /// title override carries the effective title (it names the saved Plot) and no title is drawn
+    /// (specs/06 CS-9). Never written back.
     func heatmapRenderState(_ state: HeatmapTabRenderState, hit: WorkflowMeasurementSearchHit?, numeric: [String: String]) -> HeatmapTabRenderState {
         var render = state
+        render.showTitle = false
         render.titleOverride = HeatmapTitleResolution.renderTitleOverride(
             for: state,
             tokens: HeatmapTitleResolution.tokens(

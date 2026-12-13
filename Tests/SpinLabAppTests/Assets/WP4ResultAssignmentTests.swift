@@ -132,6 +132,34 @@ extension LibraryWriteLeaseTests {
         }
     }
 
+    @Test("A source of another Sample (a borrowed RT) is written with the value; a source recorded under the wrong Sample is refused")
+    func v2BorrowedSource() throws {
+        try withV2Fixture { f in
+            let borrowed = try WP3CatalogTests.store(
+                f.env, uid: f.s.uidB, name: "AHE_B.dat", bytes: WP3CatalogTests.ahe(seed: 7), channels: ["ch1"]).datasetIDs[0]
+            let sources = [src(f, f.datasetID), SampleResultSource(sampleUID: f.s.uidB, datasetID: borrowed, revision: 1)]
+            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: sources, rootURL: f.s.root)
+            let guarded = ResultWriteGuard(
+                rootURL: f.s.root, leaseSessionID: f.session, definition: f.definition, targetBatchID: target.batchId,
+                v2Binding: .init(sampleUID: f.s.uidA, sources: sources))
+            let written = try f.service.setValue(
+                sample: target, definitionID: f.definition.definitionID, newValue: 0.4, expectedCurrent: nil,
+                rootURL: f.s.root, writeGuard: guarded)
+            #expect(written.results?[f.definition.definitionID]?.sources == sources)
+            #expect(v2Value(f, f.s.sampleB) == nil, "the lending Sample is not written")
+
+            // Only borrowed sources: the value is about no measurement of the target.
+            #expect(throws: LibraryResultError.self) {
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [sources[1]], rootURL: f.s.root)
+            }
+            // A record that names the wrong Sample for a Dataset is refused.
+            let mislabelled = SampleResultSource(sampleUID: f.s.uidA, datasetID: borrowed, revision: 1)
+            #expect(throws: LibraryResultError.self) {
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [sources[0], mislabelled], rootURL: f.s.root)
+            }
+        }
+    }
+
     @Test("A V1 guard (no binding) is still refused on a standard Library and a V2 guard on a V1 Library")
     func layoutMismatchStillRefused() throws {
         try withV2Fixture { f in

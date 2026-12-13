@@ -23,7 +23,7 @@ extension ThreeOmegaWorkspaceStore {
             ) ?? ""
             return WorkbenchPlotSeries(
                 label: _temperatureLabel(sweep.temperatureK),
-                x: sweep.hField.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .tesla, to: fieldUnit) },
+                x: sweep.hField.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: fieldUnit.symbol) },
                 y: sweep[keyPath: yValues],
                 sourceRef: sourceRef,
                 sampleID: sweep.sampleID,

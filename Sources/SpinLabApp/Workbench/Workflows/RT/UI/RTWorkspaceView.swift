@@ -40,7 +40,33 @@ extension RTWorkspaceStore {
             flushSource: "rtStyleChange",
             canReorderSeries: canReorderSeries,
             currentSeriesOrder: activeSeriesOrder,
-            rendererTitleTokens: ["tab", "device"]
+            axisUnits: [
+                axisUnitModel(role: .x, quantity: .temperature),
+                axisUnitModel(role: .y, quantity: .rxx),
+            ]
+        )
+    }
+
+    func updateDisplayUnit(_ candidate: String, for quantity: WorkbenchPhysicalQuantity) -> String? {
+        switch displayUnitSettings.update(candidate, for: quantity) {
+        case .failure(let error):
+            return error.message
+        case .success(false):
+            return nil
+        case .success(true):
+            rerenderForStyleChange()
+            return nil
+        }
+    }
+
+    @MainActor
+    private func axisUnitModel(role: PlotAxisRole, quantity: WorkbenchPhysicalQuantity) -> PlotAxisUnitModel {
+        PlotAxisUnitModel(
+            role: role,
+            currentUnit: displayUnitSettings.unit(for: quantity),
+            onCommit: { candidate in
+                self.updateDisplayUnit(candidate, for: quantity)
+            }
         )
     }
 }

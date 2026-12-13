@@ -36,7 +36,7 @@ struct WorkbenchTabDisplayStateSnapshot: Sendable {
         axisRangeOverride: AxisRangeOverride?,
         tickOverride: PlotTickOverride? = nil,
         showPointTags: Bool,
-        showTitle: Bool = true
+        showTitle: Bool = false
     ) {
         self.titleOverride = titleOverride
         self.xLabelOverride = xLabelOverride

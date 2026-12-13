@@ -313,9 +313,8 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 
 ### Title / Style / Legend Controls
 
-- Classification: Module-owned — common module group within Plot System.
+- Classification: Module-owned — common module group within Plot System. The Workbench no longer edits or draws titles (specs/06 CS-9); stored titles and templates only name saved Plots.
 - Current implementation files:
-  - `Sources/SpinLabApp/Workbench/Plot/Controls/CartesianXY/WorkbenchTitleTemplateField.swift`
   - `Sources/SpinLabApp/Workbench/Plot/Preservation/TabRenderManager.swift`
   - `Sources/SpinLabApp/Workbench/Plot/Pipeline/WorkbenchRenderPipeline.swift`
   - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift`

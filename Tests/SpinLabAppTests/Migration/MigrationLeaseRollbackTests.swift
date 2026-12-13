@@ -3,7 +3,7 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 
-@Suite("WP8 leases, guard, root switch and rollback")
+@Suite("WP8 leases, guard, root switch and rollback", .rulesGlobalState)
 struct MigrationLeaseRollbackTests {
     typealias M = MigrationTestSupport
     struct Crash: Error {}

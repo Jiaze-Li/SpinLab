@@ -34,7 +34,7 @@ struct V557TabRenderManagerSnapshotMappingTests {
         let manager = TabRenderManager<TestTab>(defaultTab: .first)
         // Establish an initial source identity and commit display overrides against it.
         _ = manager.buildPipelineInput(payload: makePayload(sourceRef: "/tmp/a.dat"), for: .first)
-        manager.updateTitleOverride("Committed Title")
+        manager.setSavedTitleOverride("Committed Title")
         _ = manager.updateAxisBound(.xMin, value: 1.0)
         return manager
     }

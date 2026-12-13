@@ -49,7 +49,7 @@ The XY Rotation Input Adapter converts raw Zurich Instruments `.lvm` files and P
 | Condition mapping | Sidecar `temperature` overrides parser temperature. Sidecar `shift` leading number becomes per-sweep default φ offset. Sidecar `device` participates in device title/metadata and mixed-device warnings. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/IngestXYRotationSelectionsUseCase.swift` |
 | Unit conversions | LVM derives resistance from voltage/current for Rxy; DAT uses stored resistance/resistivity values without conversion. Angle remains degrees. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationLVMParser.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationDATParser.swift` |
 | Derived transforms | Optional linear detrend subtracts first-to-last line. Optional center baseline subtracts per-curve mean. φ rebasing subtracts sweep offset, wraps to `[0, 360)`, sorts, and adds ghost points for near-full cycles. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPlotRenderer.swift` |
-| UI overrides | Workflow exposes Gap-only stacking, baseline centering, linear detrend, `x=180` reference line, title template, and per-sweep φ offset controls. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
+| UI overrides | Workflow exposes Gap-only stacking, baseline centering, linear detrend, `x=180` reference line, and per-sweep φ offset controls. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
 
 ## Analysis Pipeline
 

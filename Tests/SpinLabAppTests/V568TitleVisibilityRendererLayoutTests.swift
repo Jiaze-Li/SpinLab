@@ -60,8 +60,8 @@ struct V568TitleVisibilityRendererLayoutTests {
         let output = try WorkbenchRenderPipeline.render(.init(payload: xyPayload(title: "Keep Me"), showTitle: false))
         #expect(output.manifestPayload.title == "Keep Me",
                 "showTitle must only control visual display, never delete payload title metadata")
-        #expect(output.layout.chartTitle == "Keep Me",
-                "layout.chartTitle must still resolve the real title text even when not drawn")
+        #expect(output.displayPayload.title == "Keep Me",
+                "the display payload must still carry the real title text even when not drawn")
     }
 
     // MARK: - DualAxis

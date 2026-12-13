@@ -102,7 +102,8 @@ extension AHEWorkspaceStore {
         appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
-        standardControlsDescriptor(
+        let fieldDefault = fieldDisplayUnit.symbol
+        return standardControlsDescriptor(
             appState: appState,
             globalPlotDefaults: globalPlotDefaults,
             flushSource: "aheStyleChange",
@@ -110,8 +111,42 @@ extension AHEWorkspaceStore {
             // only in the tab render state and it is always reorderable.
             canReorderSeries: true,
             currentSeriesOrder: tabs.activeState.seriesOrder,
-            rendererTitleTokens: ["tab"],
+            axisUnits: [
+                axisUnitModel(role: .x, quantity: .externalMagneticField, defaultOverride: fieldDefault),
+                axisUnitModel(role: .y, quantity: .raheCombined),
+            ],
             specific: controlsSpecificContent
+        )
+    }
+
+    func updateDisplayUnit(
+        _ candidate: String,
+        for quantity: WorkbenchPhysicalQuantity,
+        defaultOverride: String? = nil
+    ) -> String? {
+        switch displayUnitSettings.update(candidate, for: quantity, defaultOverride: defaultOverride) {
+        case .failure(let error):
+            return error.message
+        case .success(false):
+            return nil
+        case .success(true):
+            rerenderForStyleChange()
+            return nil
+        }
+    }
+
+    @MainActor
+    private func axisUnitModel(
+        role: PlotAxisRole,
+        quantity: WorkbenchPhysicalQuantity,
+        defaultOverride: String? = nil
+    ) -> PlotAxisUnitModel {
+        PlotAxisUnitModel(
+            role: role,
+            currentUnit: displayUnitSettings.unit(for: quantity, defaultOverride: defaultOverride),
+            onCommit: { candidate in
+                self.updateDisplayUnit(candidate, for: quantity, defaultOverride: defaultOverride)
+            }
         )
     }
 

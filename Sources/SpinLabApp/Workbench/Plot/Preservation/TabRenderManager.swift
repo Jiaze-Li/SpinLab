@@ -146,7 +146,7 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
 
     init(
         defaultTab: Tab,
-        showPlotGrid: Bool = true,
+        showPlotGrid: Bool = false,
         seriesRenderMode: SeriesRenderMode = .line,
         chartStyleOverrides: [String: String] = [:]
     ) {
@@ -205,20 +205,12 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         tabStates[activeTab, default: TabRenderState()].legendPoint = CGPointCodable(point)
     }
 
-    func updateTitleOverride(_ title: String) {
-        tabStates[activeTab, default: TabRenderState()].titleOverride = title
-    }
-
     func updateXLabelOverride(_ label: String) {
         tabStates[activeTab, default: TabRenderState()].xLabelOverride = label
     }
 
     func updateYLabelOverride(_ label: String) {
         tabStates[activeTab, default: TabRenderState()].yLabelOverride = label
-    }
-
-    func updateShowTitle(_ isShown: Bool) {
-        tabStates[activeTab, default: TabRenderState()].showTitle = isShown
     }
 
     func updateSeriesLabel(identityKey: String, newLabel: String) {
@@ -515,19 +507,14 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         return true
     }
 
-    /// Atomically clears all four Cartesian axis-range bounds (xMin/xMax/yMin/yMax)
-    /// for the active tab in a single write — the counterpart to `updateAxisBound`
-    /// for a "reset ranges" action, so callers never need to invoke four separate
-    /// per-bound commits to clear an override. Touches only `axisRangeOverride`;
-    /// all other `TabRenderState` fields (title/label overrides, series style,
-    /// tick override, hidden series, legend) are untouched.
-    /// Returns true iff an override actually existed and was cleared, so callers
-    /// can skip an unnecessary rerender/flush when there was nothing to reset.
+    /// Atomically clears both bounds of `axis`, or all four bounds when `axis` is nil.
     @discardableResult
-    func resetAxisRangeOverride() -> Bool {
-        guard let existing = tabStates[activeTab]?.axisRangeOverride, !existing.isEmpty else { return false }
-        AxisRangeDebug.log("TabRenderManager.resetAxisRangeOverride | activeTab=\(activeTab) clearing axisRangeOverride=\(existing)")
-        tabStates[activeTab]?.axisRangeOverride = nil
+    func resetAxisRangeOverride(for axis: PlotTickAxis? = nil) -> Bool {
+        guard let current = tabStates[activeTab]?.axisRangeOverride, !current.isEmpty else { return false }
+        let next = axis.map { axisRangeOverrideByResetting(current, axis: $0) } ?? nil
+        guard next != current else { return false }
+        AxisRangeDebug.log("TabRenderManager.resetAxisRangeOverride | activeTab=\(activeTab) axis=\(String(describing: axis)) next=\(String(describing: next))")
+        tabStates[activeTab]?.axisRangeOverride = next
         return true
     }
 
@@ -569,10 +556,14 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
     }
 
     /// Restores per-tab state from a pack snapshot.
-    func restoreStates(_ snapshot: [String: TabRenderState], tabFor: (String) -> Tab?) {
+    /// Restores per-tab states. The Workbench draws no title (specs/06 CS-9), so a restored title
+    /// is hidden unless `keepTitles` — set only when redrawing a stored Plot exactly as saved.
+    func restoreStates(_ snapshot: [String: TabRenderState], keepTitles: Bool = false, tabFor: (String) -> Tab?) {
         tabStates = [:]
         for (key, state) in snapshot {
             if let tab = tabFor(key) {
+                var state = state
+                if !keepTitles { state.showTitle = false }
                 tabStates[tab] = state
             }
         }

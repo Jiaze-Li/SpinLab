@@ -57,8 +57,8 @@ Which module each Plot Mode renders. "—" = not rendered (the control would hav
 
 | Module | Class | `cartesianXY` | `dualAxis` | `heatmap` |
 |---|---|---|---|---|
-| Plot title · Show Title · Transparent · Title Template (+Available) | Common | ✓ | ✓ | ✓ |
-| Typography (Font row) | Shared | Title · Axis · Ticks · Legend · Point | Title · Axis · Ticks · Legend | Title always; Axis · Ticks iff the mode has spatial axes |
+| Transparent background | Common | ✓ | ✓ | ✓ |
+| Typography (Font row) | Shared | Axis · Ticks · Legend · Point | Axis · Ticks · Legend | Axis · Ticks iff the mode has spatial axes; none otherwise |
 | Axes: labels · ranges · tick counts | Shared | X, Y · labels + ranges + ticks | X, L-Y, R-Y · labels + ranges + ticks | X, Y · labels + ticks (no range, not yet implemented); none for axis-free figures |
 | Curve Appearance: Draw · Line · Scatter/Marker · Grid | Shared | Draw, Line, Scatter, Grid (whole-group + per-series) | Left/Right series line/marker style; Draw/Grid only if the renderer supports them (today: —) | — |
 | Point Tags | Plot-Specific | capability, default off | — | — |
@@ -71,11 +71,11 @@ Per workflow (Common is identical for all; Specific groups are listed in CS-19):
 
 | Workflow | Plot Mode (capability configuration) | Shared modules rendered | Plot-Specific modules rendered |
 |---|---|---|---|
-| AHE, IV, RT, XY Rotation | `cartesianXY` | Typography (5 roles) · Axes X, Y · Curve Appearance | Gap · Series order/visibility · Point Tags (where enabled) |
+| AHE, IV, RT, XY Rotation | `cartesianXY` | Typography (4 roles) · Axes X, Y · Curve Appearance | Gap · Series order/visibility · Point Tags (where enabled) |
 | 3ω — Scaling, RAHE and other tabs | `cartesianXY` | as above | as above |
-| 3ω — Temperature Dependence | `dualAxis` | Typography (4 roles) · Axes X, L-Y, R-Y · Curve Appearance (L/R series) | Axis colour policy |
-| RSM | `heatmap`, with spatial axes | Typography (Title, Axis, Ticks) · Axes X, Y (labels, ticks) | Color Scale · Interpolation · Colorbar · Z Range |
-| AFM | `heatmap`, axis-free | Typography (Title) | Color Scale · Interpolation · Colorbar · Z Range |
+| 3ω — Temperature Dependence | `dualAxis` | Typography (3 roles) · Axes X, L-Y, R-Y · Curve Appearance (L/R series) | Axis colour policy |
+| RSM | `heatmap`, with spatial axes | Typography (Axis, Ticks) · Axes X, Y (labels, ticks) | Color Scale · Interpolation · Colorbar · Z Range |
+| AFM | `heatmap`, axis-free | none (no title, no axes) | Color Scale · Interpolation · Colorbar · Z Range |
 
 Heatmap has two typed capability configurations, chosen by the workflow adapter through the model
 (not by a workflow id): **with spatial axes** (RSM: X/Y) and **axis-free** (AFM: none).
@@ -83,6 +83,11 @@ Heatmap has two typed capability configurations, chosen by the workflow adapter 
   It supplies: a `WorkbenchControlsPlotAdapter` (which names the Plot Mode and
   carries state + callbacks), a `WorkbenchCommonControlsModel`, and an optional
   Specific builder. Nothing else about Common or Plot is a workflow decision.
+  In the Workbench A2 layout (`WorkflowWorkspaceResultArea`), `plotStyleInPopover: true`
+  renders Workflow Specific inline as a params bar above the plot canvas while Common + Plot
+  open inside the **Plot Style** popover triggered from the right-side Result plot action area
+  (`WorkbenchResultHeaderShell` / `WorkbenchPlotStylePopoverButton`); the default (`false`)
+  renders all three sections inline.
 - **CS-2** Section order is Common → Plot → Specific. It never varies.
 - **CS-3** A workflow without Specific controls shows no Specific section (no
   divider, no empty box).
@@ -109,25 +114,21 @@ Heatmap has two typed capability configurations, chosen by the workflow adapter 
 
 ## 3. Common section (all workflows, all Plot Modes)
 
-Component: `WorkbenchCommonControls`. Exactly these controls, in this order, for every
-workflow and Plot Mode:
+Component: `WorkbenchCommonControls`. Exactly one control for every workflow and Plot Mode:
+the **Transparent** background checkbox.
 
-1. **Plot title** override field (label "Plot title"; placeholder shows the rendered title)
-2. **Show Title** (checkbox) and **Transparent** background (checkbox) — the right-hand logical group
-3. **Title template** field with its **Available** token hint
-
-- **CS-8** Same control set, labels, order and interaction semantics for all seven workflows and all
-  three Plot Modes. Values and the Available tokens may differ with the data. (Title Size is not Common:
-  it is a Shared Typography control, CS-38.)
-- **CS-9** *Title Template is Common.* One template field, one resolver (`WorkbenchTitleResolver`, one
-  `#token` syntax) for every Plot Mode; no second parser. Available lists only the tokens the active data
-  actually supports; a token that the data does not provide is never offered.
-- **CS-9a** *Title priority:* manual Plot title > Title Template result > source-data default title.
-  Show Title controls visibility only and never clears the title or template. Clearing the manual
-  override restores the template result; an empty or unresolvable template falls back to the default
-  title. The title drawn in the figure equals the title in the saved chart metadata (PNG/PDF included).
-  Template tokens bind to the data source that was actually analyzed (for single-file workflows, the analyzed hit, restored with the Pack), never to the first search result, and the Available list shows only the tokens that workflow's renderer and the current data provide. Title edits never change scientific data. Saved manual overrides and existing Analysis Packs remain
-  readable; new template state persists and restores (CS-30).
+- **CS-8** Same control set, label and interaction semantics for all seven workflows and all three
+  Plot Modes.
+- **CS-9** *The Workbench draws no title.* There is no Plot title field, Show Title checkbox, Title
+  template, token list or title font size (removed 2026-12-13, #325: a figure goes into a paper or a
+  slide that has its own caption). A new figure is drawn without a title in every Plot Mode, PNG/PDF
+  export included.
+- **CS-9a** *Saved names.* The title text still names the Plot a store saves: a manual title kept from
+  an older session or Pack > the stored Title template result (one resolver, `WorkbenchTitleResolver`,
+  bound to the data source that was actually analyzed, never to the first search result) > the
+  source-data default. Plots saved before CS-9 keep their stored title and redraw with it from the
+  Library; old Packs and display states still decode and are never rewritten (CS-30). Names never
+  change scientific data.
 - **CS-10** Common takes state as plain values/closures (`WorkbenchCommonControlsModel`); it has no
   knowledge of Plot Mode. `pointTags` remains a `cartesianXY` Plot-Specific capability.
 
@@ -139,7 +140,7 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
 
 | Plot Mode | Component | Modules (reading order is a layout result, CS-39) |
 |---|---|---|
-| `cartesianXY` | `CartesianXYPlotControls` | Curve Appearance (Draw/Line/Scatter + Grid) · Axes (X, Y: labels, ranges + Reset, ticks) · Typography · Gap · Series Appearance · Series Order/Visibility/Rename, arranged as three logical rows (CS-38c) |
+| `cartesianXY` | `CartesianXYPlotControls` | Curve Appearance (Draw/Line/Scatter) · Axes (X, Y: labels, ranges + Reset, ticks) · Typography · Gap · Series Appearance · Series Order/Visibility/Rename, arranged as three logical rows (CS-38c) |
 | `dualAxis` | `DualAxisPlotControls` | Axes (X, L-Y, R-Y: labels, ranges + Reset, ticks) · Axis Colour Policy · Typography · Left/Right Series Appearance |
 | `heatmap` | `HeatmapPlotControls` | three logical rows (CS-38d): Colorbar + Linear/Log · Interpolation · Typography; Z Range; Axes (X, Y labels + ticks; only with spatial axes) |
 
@@ -156,15 +157,14 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
 
   | Scope | Capability | Rule |
   |---|---|---|
-  | `cartesianXY` | `.pointTags` (OptionSet member, default off) | Adds a Point Tags checkbox beside the Title Template |
+  | `cartesianXY` | `.pointTags` (OptionSet member, default off) | Adds a Point Tags checkbox to row 3 (CS-38c) |
   | `cartesianXY` | Series panel | Rendered iff the active payload has series, identical for every workflow |
   | Shared Axes | axis roles (`X`, `Y`, `L-Y`, `R-Y`) | One control set per declared role; an empty role list renders no Axes module |
-  | Shared Typography | font roles (`Title`, `Axis`, `Ticks`, `Legend`, `Point`) | One picker per declared role; `Title` always present |
+  | Shared Typography | font roles (`Axis`, `Ticks`, `Legend`, `Point`) | One picker per declared role; an empty role list renders no Font row |
   | `heatmap` | spatial axes (with / without) | Declared through the Axes and Typography role lists |
 
   Adding a capability requires editing this table, the shared module and its contract test.
-- **CS-13** Common's controls (title, title visibility, template, transparent) are **not** rendered by
-  Plot components. Title Size is rendered by Shared Typography only.
+- **CS-13** Common's control (Transparent) is **not** rendered by Plot components.
 - **CS-14** A new Plot Mode must add its own shared Plot component, extend `WorkbenchPlotMode`/adapter,
   and ship its controls-contract tests before any workflow uses it.
 - **CS-15** *Typed heatmap capabilities.* The workflow adapter supplies spatial-axis roles
@@ -178,7 +178,7 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   Dependence versus a field sweep) can switch Plot Mode without duplicating Common
   or bypassing the shared Surface (CS-1, CS-2).
 - **CS-38** *Shared Typography.* One Font row for every mode, one picker per declared font role
-  (including Title Size). It adds no section title. New font roles (e.g. colorbar, scale bar) are not
+  (there is no Title Size, CS-9). It adds no section title. New font roles (e.g. colorbar, scale bar) are not
   added by this contract; existing workflow-specific font settings whose semantics are not unified stay
   in Specific.
 - **CS-38a** *Shared Axes.* Per declared axis role: label override, tick count and (where the mode
@@ -188,11 +188,27 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   marker stays glued to its field and wraps with it as a whole; each field keeps its own
   accessibility name (`X axis label`, `Y axis label`, `Left Y axis label`, `Right Y axis label`). Heatmap Z Range belongs to
   Color Mapping, never to Axes. RSM has no spatial range control (not implemented, not added).
-- **CS-38c** *Cartesian XY rows.* The `cartesianXY` Plot region is three logical rows, each its own
+  Double-clicking an axis's combined label+tick hit region (`PlotAxisHitGeometry`, projected by
+  `WorkbenchPlotLayout`, `DualAxisPlotLayout` for X/L-Y/R-Y, and `HeatmapPlotLayout` for RSM X/Y;
+  axis-free AFM returns `nil`) opens the unified single-axis `PlotAxisInlineEditPopover` (`Label`,
+  `Range` with single-axis Reset, `Unit` when declared, and `Ticks` count stepper). When
+  `WorkbenchControlsSurface` runs with `plotStyleInPopover: true`, `PlotAxesControls` is omitted
+  from the Plot Style popover so per-axis controls are never duplicated; global controls (including
+  shared `Font`) stay in Plot Style. Inline default mounts (`plotStyleInPopover: false`) keep
+  `PlotAxesControls` for shared-module layout tests.
+- **CS-38c** *Cartesian XY rows.* On inline mounts, the `cartesianXY` Plot region is three logical rows, each its own
   justified flow so a row wraps by whole groups at narrow widths and aligns to the same right edge when
   it fits: (1) Draw · Line · Scatter · Label (X · Y); (2) Range X/Y · Reset ranges · Ticks X/Y;
-  (3) Font (Title · Axis · Ticks · Legend · Point) · Gap · Grid (· Point Tags where enabled); Grid stays
-  part of Shared Curve Appearance and only sits in row 3 for layout. In-row
+  (3) Font (Axis · Ticks · Legend · Point) · Gap (· Point Tags where enabled). The Grid toggle UI is
+  removed (new figures default to no grid; legacy saved Plots and Analysis Packs still decode cleanly
+  and are never rewritten). Inside the Plot Style popover
+  (`plotStyleInPopover: true`, mounted in the right-side Result plot action area via
+  `WorkbenchPlotStylePopoverButton`), the per-axis parts (Label, Unit, Range, Ticks) are omitted and edited
+  only on the plot via `PlotAxisInlineEditPopover` (CS-38a). The popover uses compact functional groups
+  separated by dividers (`minWidth: 460`, `idealWidth: 520`): (1) Appearance (`Draw · Line · Scatter`,
+  leading-aligned); (2) Fonts (`Axis · Ticks · Legend · Point`) on one dedicated aligned row;
+  (3) Canvas & Display toggles (`Transparent · [Point Tags] · Gap`); (4) Series list
+  (`WorkbenchSeriesOrderPanel`) below when present. In-row
   spacing is `WorkbenchControlMetrics.planeRowSpacing`; control widths are shared tokens in
   `WorkbenchInputWidth`. Tightening spacing is the only lever for fitting a row — fonts, hit areas and
   VC-4 minimums are never reduced, and a row that cannot fit wraps by whole groups.
@@ -201,14 +217,18 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   Left/Right series styles. Field lists need not match. A control whose effect the renderer does not
   implement is not shown. Heatmap does not use Curve Appearance.
 
-- **CS-38d** *Heatmap rows* (applies CS-41, VC-8, VC-10, VC-11; AFM and RSM share it). The `heatmap`
-  Plot region is three logical rows, each its own justified flow that wraps by whole groups:
+- **CS-38d** *Heatmap rows* (applies CS-41, VC-8, VC-10, VC-11; AFM and RSM share it). On inline
+  mounts, the `heatmap` Plot region is three logical rows, each its own justified flow that wraps by
+  whole groups:
   (1) **Colorbar checkbox + Linear/Log segmented control** (one visual group, no visible "Color scale"
   title; the segmented control keeps the accessibility name `Color scale`, and the two stay independent:
   Colorbar off never disables or changes Linear/Log) · **Interpolation** · **Font** (last in the row;
-  AFM: Title; RSM: Title, Axis, Ticks); (2) **Z range** + its companion; (3) **Spatial Axes**
+  RSM: Axis, Ticks; AFM has no Font, CS-9 and CS-15); (2) **Z range** + its companion; (3) **Spatial Axes**
   `Label X/Y · Ticks X/Y` through Shared Axes (CS-38a), present only when the capability declares axes:
-  AFM has no row 3 and no placeholder. Interpolation shows the visible label `Interp.` (accessibility
+  AFM has no row 3 and no placeholder. Inside the Plot Style popover (`plotStyleInPopover: true`),
+  row 3 is omitted and RSM spatial axes are edited on the plot via `PlotAxisInlineEditPopover` (CS-38a).
+  The popover groups Appearance (`Colorbar + Linear/Log · Interp.` above `Z range`), Fonts (`Axis · Ticks`
+  on its own dedicated row for RSM; omitted for AFM), and Canvas (`Transparent`) with dividers. Interpolation shows the visible label `Interp.` (accessibility
   name `Interpolation`), and the Interpolation and Preset menus take their native intrinsic width
   (`workbenchContentFitMenu`, VC-8), so each shows its longest option in full whichever option is
   selected; their rows are atomic, so a row too narrow for label and menu moves the label above the menu
@@ -224,8 +244,8 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   gets an outline, a tooltip and an accessibility hint ("Enter both Min and Max; the Auto range is used
   until then."), no text row is added, and the render still falls back to Auto. A value that is present
   but invalid or inverted keeps the red message under the Z range row.
-  *Measured fit:* AFM row 1 fits one line from 667pt; the full RSM row 1 (with Title/Axis/Ticks) needs
-  720pt on one line, so at 667pt it wraps by whole groups (a 53pt shortfall); fonts and pickers are never
+  *Measured fit:* AFM row 1 fits one line from 667pt; the full RSM row 1 (with Axis/Ticks) fits one
+  line at 720pt and below its measured threshold wraps by whole groups; fonts and pickers are never
   shrunk to close it.
 - **CS-41** *Plot Mode layout consistency.* Within one Plot Mode, the same control has the same logical
   row, relative order and layout role in every workflow; workflows do not rearrange it. A capability
@@ -244,7 +264,9 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   pickers share their left edge column by column whatever is selected. Menu widths are the series
   tokens in `WorkbenchInputWidth`. When the width is short the table wraps by column bands and both
   rows break at the same column; text is never shrunk and nothing is clipped. The alignment does not
-  extend to other controls.
+  extend to other controls. Inside the Plot Style popover (`plotStyleInPopover: true`), DualAxis omits
+  `PlotAxesControls` and groups Appearance (`Axis colors` + `Left / Right` table), Fonts (`Axis · Ticks · Legend`
+  on one dedicated row), and Canvas (`Transparent`) with dividers.
 
 ### 4.1 Special cases
 
@@ -254,8 +276,7 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
 
   | Control | AFM | RSM | Owner |
   |---|---|---|---|
-  | Title · Show Title · Transparent · Title Template | yes | yes | Common |
-  | Title Size | yes | yes | Shared Typography |
+  | Transparent | yes | yes | Common |
   | Axis / Ticks font sizes | no (no spatial axes) | yes | Shared Typography |
   | X / Y axis labels, X / Y tick counts | no | yes | Shared Axes |
   | X / Y ranges | no | no (not implemented) | — |
@@ -391,12 +412,9 @@ SwiftUI `Layout` containers — never on workflow ids or window width.
   `04_UI_RULES.md` (`WorkbenchUIStyle`, `WorkbenchControlMetrics`, `WorkbenchInputWidth`,
   `AppSpacing`); this document and individual views add no visual values of their own.
 - **CS-33** *Line alignment.* Groups on the same line of `WorkbenchControlFlow` align on the
-  first text baseline (VC-5), not on top edges. Common therefore reads as one baseline:
-  Plot title · Show Title · Transparent · Title template, at any width where they share a line;
-  where they wrap, each line is baseline-aligned and the order never changes (CS-8).
-- **CS-34** *Common typography.* Show Title and Transparent checkboxes use the label role
-  exactly like the Plot title and Title template labels (VC-2); the Plot title and Title template
-  fields use the value role.
+  first text baseline (VC-5), not on top edges; where they wrap, each line is baseline-aligned and the
+  order never changes (CS-8).
+- **CS-34** *Common typography.* The Transparent checkbox uses the label role (VC-2).
 - **CS-35** *Gap control.* Stacking has one input, **Gap label + number field** (CS-23); there is no
   Stack slider, read-out or checkbox. Gap is any non-negative finite decimal and is stored exactly as
   typed (no step quantizing); an empty, negative, non-numeric or non-finite entry is rejected and the
@@ -428,14 +446,8 @@ SwiftUI `Layout` containers — never on workflow ids or window width.
   being compressed; narrow widths wrap, never shrink fonts or controls (VC-7). A tick strip
   (Ticks X · Y, or X · L-Y · R-Y) is one unbreakable unit: its Row is `atomic`, so when the strip does
   not fit beside the "Ticks" label the label moves above it instead of a stepper wrapping away.
-- **CS-40** *Common layout.* Plot title sits on the left; Show Title and Transparent form one right-hand
-  group. Title template follows, with Available to its right when wide and wrapped whole below (multi-line
-  allowed) when narrow; the template input is never compressed to make Available fit (CS-36). The input
-  is bounded, not line-filling: it sits at `WorkbenchInputWidth.templateIdeal` and flexes up by at most
-  `WorkbenchInputWidth.templateMaxGrowth` only with leftover room, so Available
-  (e.g. `#tab #device`) gets its whole natural width beside it first; an Available that does not fit
-  beside even an ideal-width input wraps whole below at its normal size.
-- **CS-36** *Hints.* Helper text (e.g. Available title tokens) uses the hint role and wraps to
+- **CS-40** *Common layout.* Common is one line: the Transparent checkbox at the leading edge.
+- **CS-36** *Hints.* Helper text uses the hint role and wraps to
   as many lines as needed; it is never truncated, dimmed or set below the readable size (VC-1, VC-3).
 - **CS-37** *Specific parity.* Specific typed inputs (`.toggle`, `.menu`, `.number`, `.text`,
   `.readout`) obey VC-1…VC-5 through the same primitives as Common and Plot; a workflow
@@ -450,7 +462,7 @@ SwiftUI `Layout` containers — never on workflow ids or window width.
   `.heatmap(HeatmapControlsModel)`).
 - **CS-29** Re-render and snapshot-flush policy stays in the adapter closures
   (`onChange` vs `onTransientChange` semantics are preserved).
-- **CS-30** Pack/Restore and persisted keys are unchanged by layout. New persisted state (heatmap title template) is additive, decodes from old Packs with defaults, and never rewrites existing override values.
+- **CS-30** Pack/Restore and persisted keys are unchanged by layout. Persisted state that the Workbench no longer edits (titles, title templates, Show Title) still decodes from old Packs with its old defaults and is never rewritten.
 
 ## 8. Extension rules
 
@@ -489,8 +501,8 @@ tests ("Where checks run" in `docs/architecture/TESTING_STRATEGY.md`).
 | I5 | Same Plot Mode **and capability configuration** ⇒ identical control inventory & order for different adapters | `ControlsSurfaceLayoutTests` (real SwiftUI host) |
 | I6 | At 300/364/420/520/720 pt: no overlap, no clipping, in-bounds | `ControlsSurfaceLayoutTests` |
 | I7 | Negative samples (violations) are rejected by the check | `scripts/test_controls_contract.sh` |
-| I8 | AFM and RSM have identical Common and Heatmap Plot-Specific inventory; their Typography/Axes inventory equals exactly the declared capability configuration (AFM: Title font only, no axes; RSM: Title/Axis/Ticks fonts, X/Y labels and ticks) | `ControlsSurfaceLayoutTests` |
-| I9 | Common inventory/order/labels (incl. Title Template) identical across all seven workflows' surfaces (IV vs AFM included) | `ControlsSurfaceLayoutTests` |
+| I8 | AFM and RSM have identical Common and Heatmap Plot-Specific inventory; their Typography/Axes inventory equals exactly the declared capability configuration (AFM: no fonts, no axes; RSM: Axis/Ticks fonts, X/Y labels and ticks) | `ControlsSurfaceLayoutTests` |
+| I9 | Common inventory/order/labels (Transparent only, no title control) identical across all seven workflows' surfaces (IV vs AFM included) | `ControlsSurfaceLayoutTests` |
 | I10 | Edit drafts, focus and saved values survive width changes | `ControlsSurfaceLayoutTests` (resize same host) |
 | I11 | Results list stays reachable: left column scrolls vertically when controls grow | `ControlsSurfaceLayoutTests` |
 | I12 | Real SwiftUI hosting covers **all seven** full surfaces (and every 3ω tab); source-text checks never substitute | `ControlsSurfaceLayoutTests` |
@@ -502,12 +514,12 @@ tests ("Where checks run" in `docs/architecture/TESTING_STRATEGY.md`).
 | I18 | Sibling labels (checkbox, field, picker, slider labels) share one text role; Common labels in all seven workflows' surfaces match the shared role; a deliberately mis-styled label is reported | `ControlsSurfaceLayoutTests` + AST rule `controls-literal-text-style` (`scripts/test_controls_contract.sh`) |
 | I19 | Groups on one line share a first-baseline; a deliberately offset group is reported | `ControlsSurfaceLayoutTests` |
 | I20 | Logical pairs (Gap label + field) stay on one line as a unit when the compound input wraps internally; a pair split across lines is reported | `ControlsSurfaceLayoutTests` |
-| I21 | Common layout (CS-40): Plot title left of the checkbox group, template on its own line, Available beside the input when wide and wrapped whole below when narrow, template input never below its comfortable width | `ControlsSurfaceLayoutTests` |
+| I21 | Common layout (CS-40): Transparent alone, no title control anywhere | `ControlsSurfaceLayoutTests` |
 | I22a | Cartesian XY at 677pt is exactly three rows (CS-38c), right edges aligned, nothing undersized or clipped; Gap-only stacking: uniform net gap = max peak-to-peak × Gap, Gap 0 = in place, non-quantized Gaps, flat curves, old Pack/session restore (Stack ignored, Gap kept; old Stack 0 + Gap 0.15 restores Gap 0.15 and stacks), re-save and reopen for all five workflows (CS-35, CS-35a) | `ControlsSurfaceLayoutTests`, `GapOnlyStackingTests` |
 | I22b | Gap field draft: a valid commit is stored once; invalid text snaps back; a saved Gap changed from outside while editing (Pack restore, state switch) replaces the draft, and blurring afterwards never writes the stale text back | `GapOnlyStackingTests` |
 | I22 | Tick strips of every mode with axes never split at any width; a deliberately wrapped strip is reported; related axis labels wrap as whole fields | `ControlsSurfaceLayoutTests` |
 | I23 | No Specific group title is drawn in any workflow; a visible title is reported; unlabeled Specific rows are limited to a reviewed self-labelled list | `ControlsSurfaceLayoutTests` + `ControlsSurfaceWorkflowTests` |
-| I24 | Title Template reaches the rendered AFM and RSM figures (override > template > default), restores from Packs, and old Packs decode | `ControlsRestoreTests` + `ControlsWorkflowAdapterTests` |
+| I24 | No title is drawn in AFM and RSM figures; the saved Plot name follows override > template > default, bound to the analyzed hit; old Packs decode | `ControlsRestoreTests` + `ControlsWorkflowAdapterTests` |
 | I25a | Heatmap rows (CS-38d, CS-41): AFM and RSM at 300/364/420/520/667/720pt share the order Colorbar + Linear/Log · Interpolation · Font; Z range keeps its start and row 1 / row 3 do not move when Auto / Manual / Percentile switches; AFM has no axes row; RSM full row 1 single-line threshold is measured and wraps by whole groups below it; empty Manual draft is a field cue, invalid/inverted keeps the red message | `HeatmapSharedRowsLayoutTests` |
 | I25b | AFM Specific regions (CS-18b): at 300/364/420/520/667/720pt and Scale Bar Off / Auto / Manual, region one is `Channel · Leveling · (Line Flatten · Zero)` and Scale Bar starts region two; the four share one line as soon as their native widths fit (measured threshold) and below it Line Flatten · Zero wrap together; a long Channel name wraps whole without clipping; switching Scale Bar mode moves nothing in region one; menu widths are intrinsic and independent of the selection; Leveling names and full-name semantics; groups, titles, identifiers and bindings unchanged; no Edge Crop placeholder; no other workflow uses lines | `AFMSpecificLayoutTests` |
 | I25 | Heatmap (AFM and RSM; Auto / Manual / Percentile; every interpolation option and visible preset; narrow to wide representative widths): menu width equals the intrinsic width a real SwiftUI menu Picker needs in the same environment (including environments a separate measurement could not predict), is identical for every selection, and a row too narrow wraps instead of squeezing it; nothing overflows or is clipped; Preset shares Z range's line when it fits; Manual Z range fields sit on one line in order min, connector, max inside the row; their accessibility labels are the shared constants. DualAxis Left/Right cells share X and width per column at every tested width for any selection | `ControlsRepeatedRowAndCompactMenuTests` |
@@ -538,11 +550,8 @@ Every control below has exactly one owner.
 
 | Control | Owner |
 |---|---|
-| Show Title checkbox | Common |
-| Plot title override | Common |
-| Title font size | Shared Typography (all modes) |
 | Transparent background | Common |
-| Title Template | Common (all modes, one resolver) |
+| Plot title, Show Title, Title Template, title font size | none: removed (CS-9); stored values only name saved Plots |
 | Gap (stacking) | Plot-Specific (`cartesianXY` only). The 3ω Temperature Dependence tab showed it, but the DualAxis renderer does not consume stack/gap (inert control), so it is intentionally not part of `dualAxis`; the 3ω store keeps the values for its Cartesian tabs |
 | Draw / Line / Scatter, Grid | Shared Curve Appearance (cartesianXY; dualAxis series styles) |
 | X/Y labels, ranges, ticks, reset | Shared Axes (cartesianXY) |

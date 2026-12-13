@@ -14,15 +14,14 @@ struct V5118ThreeOmegaLabelMigrationRegressionTests {
         #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(
             for: .externalMagneticField, context: .plotAxis, unit: .tesla
         ) == "μ₀H (T)")
-        #expect(ThreeOmegaPlotRenderer.temperatureAxisLabel == V.label(for: .temperature, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.deviceAngleAxisLabel == V.label(for: .deviceAngle, context: .plotAxis))
-        // Remaining renderer constants must stay wired to the vocabulary (literals are pinned in V5117).
-        #expect(ThreeOmegaPlotRenderer.r1AxisLabel == V.label(for: .resistance1omega, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.r3AxisLabel == V.label(for: .resistance3omega, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.rAHE1AxisLabel == V.label(for: .rahe1omega, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.rAHE3AxisLabel == V.label(for: .rahe3omega, context: .plotAxis))
         #expect(ThreeOmegaPlotRenderer.hcAxisLabel == "μ₀Hc (mT)")
-        #expect(ThreeOmegaPlotRenderer.rxxAxisLabel == V.label(for: .rxx, context: .plotAxis))
-        #expect(ThreeOmegaPlotRenderer.rAHEAxisLabel == V.label(for: .raheCombined, context: .plotAxis))
+        #expect(V.plotLabel(for: .temperature) == V.label(for: .temperature, context: .plotAxis))
+        #expect(V.plotLabel(for: .deviceAngle) == V.label(for: .deviceAngle, context: .plotAxis))
+        #expect(V.plotLabel(for: .resistance1omega) == V.label(for: .resistance1omega, context: .plotAxis))
+        #expect(V.plotLabel(for: .resistance3omega) == V.label(for: .resistance3omega, context: .plotAxis))
+        #expect(V.plotLabel(for: .rahe1omega) == V.label(for: .rahe1omega, context: .plotAxis))
+        #expect(V.plotLabel(for: .rahe3omega) == V.label(for: .rahe3omega, context: .plotAxis))
+        #expect(V.plotLabel(for: .rxx) == V.label(for: .rxx, context: .plotAxis))
+        #expect(V.plotLabel(for: .raheCombined) == V.label(for: .raheCombined, context: .plotAxis))
     }
 }

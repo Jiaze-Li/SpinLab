@@ -164,7 +164,7 @@ final class V532WorkbenchRenderPipelineTests: XCTestCase {
         var input = WorkbenchRenderPipeline.Input(payload: makePayload(title: "Original"))
         input.titleOverride = "Overridden"
         let output = try WorkbenchRenderPipeline.render(input)
-        XCTAssertEqual(output.layout.chartTitle, "Overridden")
+        XCTAssertEqual(output.displayPayload.title, "Overridden")
     }
 
     // MARK: - Series order mismatch check must not false-positive on reversed stacks

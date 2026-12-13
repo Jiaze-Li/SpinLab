@@ -98,6 +98,37 @@ struct HeatmapPlotLayout: Sendable {
     /// Optional scale bar overlay (drawn inside lower-left of grid).
     let scaleBarOverlay: HeatmapScaleBarOverlay?
 
+    /// Non-overlapping union hit rects (tick + label) for X and Y spatial axes in CG
+    /// renderer pixel space. Empty when spatial axes are hidden (e.g. AFM).
+    var xAxisHitRect: CGRect {
+        guard !hideSpatialAxes else { return .zero }
+        return CGRect(
+            x: gridRect.minX,
+            y: 0,
+            width: gridRect.width,
+            height: max(0, gridRect.minY)
+        )
+    }
+
+    var yAxisHitRect: CGRect {
+        guard !hideSpatialAxes else { return .zero }
+        return CGRect(
+            x: 0,
+            y: gridRect.minY,
+            width: max(0, gridRect.minX),
+            height: gridRect.height
+        )
+    }
+
+    var axisHitGeometry: PlotAxisHitGeometry? {
+        guard !hideSpatialAxes else { return nil }
+        return PlotAxisHitGeometry(
+            rendererSize: rendererSize,
+            xAxisHitRect: xAxisHitRect,
+            yAxisHitRect: yAxisHitRect
+        )
+    }
+
     // MARK: - Factory
 
     static func compute(

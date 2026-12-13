@@ -25,7 +25,7 @@ final class Stage4BIVManifestTitleCharacterizationTests: XCTestCase {
         let scientificTitle = payload.title
 
         store.tabs.activeTab = .voltage
-        store.tabs.updateTitleOverride("User IV Title")
+        store.tabs.setSavedTitleOverride("User IV Title")
 
         let input  = store.tabs.buildPipelineInput(payload: payload, globalPlotDefaults: [:], for: .voltage)
         let output = try WorkbenchRenderPipeline.render(input)

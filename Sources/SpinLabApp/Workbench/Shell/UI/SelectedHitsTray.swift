@@ -36,19 +36,13 @@ private struct SelectedHitsTrayRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            // Line 1: sample name left · workflow badge + remove right
+            // Line 1: sample name left · remove right
             HStack(alignment: .center, spacing: 4) {
                 Text(info.resolvedLabels.first?.finalLabel ?? info.sampleBatchAndSubstrate)
                     .font(.callout.weight(.medium))  // 12pt — minimum
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 4)
-                Text(info.workflowDisplayName)
-                    .font(.callout)                  // 12pt — minimum
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 3))
-                    .foregroundStyle(Color.accentColor)
                 Button(action: onRemove) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .medium))

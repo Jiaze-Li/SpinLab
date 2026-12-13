@@ -3,8 +3,26 @@ import SpinLabDomain
 
 struct WorkbenchMeasurementsWorkflowCell: View {
     let summary: WorkflowWorkSummary
+    @AppContext private var appState: any WorkbenchAppContext
+    @State private var openMessage: String?
 
     var body: some View {
+        if summary.status == .noData {
+            content
+        } else {
+            Button {
+                openMessage = WorkbenchSampleHandoffCoordinator(context: appState)
+                    .openForSample(sampleKey: summary.sampleKey, workflowID: summary.workflowID)
+            } label: {
+                content
+            }
+            .buttonStyle(.plain)
+            .help("Open \(summary.workflowDisplayName) with this sample and analyze")
+            .accessibilityIdentifier("workbench.measurements.open.\(summary.id)")
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xxs) {
             Text(summary.status.badgeLabel)
                 .font(WorkbenchUIStyle.minimumReadableFont.weight(.medium))
@@ -19,7 +37,15 @@ struct WorkbenchMeasurementsWorkflowCell: View {
                     .font(WorkbenchUIStyle.minimumReadableFont)
                     .foregroundStyle(WorkbenchUIStyle.secondaryTextColor)
             }
+
+            if let openMessage {
+                Text(openMessage)
+                    .font(WorkbenchUIStyle.minimumReadableFont)
+                    .foregroundStyle(WorkbenchUIStyle.warningColor)
+                    .frame(maxWidth: 160, alignment: .leading)
+            }
         }
+        .contentShape(Rectangle())
         .frame(minWidth: 68, alignment: .leading)
     }
 }

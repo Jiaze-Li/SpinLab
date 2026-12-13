@@ -10,5 +10,7 @@ protocol WorkbenchAppContext: AnyObject {
     func scheduleInteractionSnapshotFlush(source: String)
     func libraryResultContext() -> (service: LibraryResultService, rootURL: URL)?
     func refreshLibraryAfterResultChange()
+    /// Navigates to the Workbench page of a workflow.
+    func showWorkbenchWorkflow(id: String)
     func loadFormalPlotSummaries() -> Result<[FormalPlotSummary], Error>
 }

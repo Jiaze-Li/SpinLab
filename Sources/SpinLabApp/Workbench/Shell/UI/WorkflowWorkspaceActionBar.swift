@@ -23,26 +23,6 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
             .disabled(workbench.isSearchRunning(for: workflowID) || appState.library.librarySettings.rootPath == nil)
             .accessibilityIdentifier("workbench.searchButton")
 
-            Button("Clear Selected") {
-                workbench.deselectAll(for: workflowID)
-            }
-            .buttonStyle(.bordered)
-            .disabled(workbench.basketSelectedCount(for: workflowID) == 0)
-            .accessibilityIdentifier("workbench.clearSelected")
-
-            if workbench.selectionMode(for: workflowID) == .multiple {
-                Button(workbench.isAllSelected(for: workflowID) ? "Deselect All" : "Select All") {
-                    if workbench.isAllSelected(for: workflowID) {
-                        workbench.deselectCurrentResults(for: workflowID)
-                    } else {
-                        workbench.selectAll(for: workflowID)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(!readiness.hasFoundData)
-                .accessibilityIdentifier("workbench.selectAll")
-            }
-
             Button("Analyze") {
                 store.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: workflowID))
             }
@@ -51,6 +31,32 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
             .accessibilityIdentifier("workbench.analyzeButton")
 
             WorkbenchLoadPackPopover(workflowID: workflowID, store: store)
+
+            Menu {
+                if workbench.selectionMode(for: workflowID) == .multiple {
+                    Button(workbench.isAllSelected(for: workflowID) ? "Deselect All" : "Select All") {
+                        if workbench.isAllSelected(for: workflowID) {
+                            workbench.deselectCurrentResults(for: workflowID)
+                        } else {
+                            workbench.selectAll(for: workflowID)
+                        }
+                    }
+                    .disabled(!readiness.hasFoundData)
+                    .accessibilityIdentifier("workbench.selectAll")
+                }
+
+                Button("Clear Selected") {
+                    workbench.deselectAll(for: workflowID)
+                }
+                .disabled(workbench.basketSelectedCount(for: workflowID) == 0)
+                .accessibilityIdentifier("workbench.clearSelected")
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .accessibilityLabel("More actions")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .accessibilityIdentifier("workbench.moreMenu")
 
             if readiness.isRunning {
                 ProgressView().controlSize(.small)
