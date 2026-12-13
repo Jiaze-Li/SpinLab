@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:28:32.465Z",
+  "updatedAt": "2026-12-13T12:28:39.139Z",
   "task": {
     "id": "feat/481-phase4-other-workbenches",
     "branch": "feat/481-phase4-other-workbenches",
@@ -19,7 +19,14 @@
         "message": "Plan warn-not-refuse and parameter reuse for other Workbenches"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 494,
+      "state": "open",
+      "title": "Workbench Phase 4: other Workbenches warn instead of refusing and reuse last parameters (#481)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/494",
+      "merged": false,
+      "updatedAt": "2026-12-13T12:28:26Z"
+    },
     "completed": null,
     "outcome": null
   }
