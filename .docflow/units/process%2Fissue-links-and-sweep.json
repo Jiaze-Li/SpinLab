@@ -19,7 +19,14 @@
         "message": "Require PRs to name their issue; list stale issues at the checkup"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 468,
+      "state": "open",
+      "title": "Require PRs to name their issue; list stale issues at the checkup",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/468",
+      "merged": false,
+      "updatedAt": "2026-12-13T03:04:14Z"
+    },
     "completed": null,
     "outcome": null
   }
