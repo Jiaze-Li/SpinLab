@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T12:28:32.465Z",
+  "task": {
+    "id": "feat/481-phase4-other-workbenches",
+    "branch": "feat/481-phase4-other-workbenches",
+    "title": "feat/481-phase4-other-workbenches",
+    "task": "Development branch: feat/481-phase4-other-workbenches",
+    "started": "2026-12-13T20:28:21+08:00",
+    "status": "In progress",
+    "current": "Plan warn-not-refuse and parameter reuse for other Workbenches",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e0bc3d62548ff8ea475bbbdf41eae9e1effdb102",
+        "branch": "feat/481-phase4-other-workbenches",
+        "timestamp": "2026-12-13T20:28:21+08:00",
+        "message": "Plan warn-not-refuse and parameter reuse for other Workbenches"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
