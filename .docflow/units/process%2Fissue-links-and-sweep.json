@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:04:25.871Z",
+  "updatedAt": "2026-12-13T03:08:07.354Z",
   "task": {
     "id": "process/issue-links-and-sweep",
     "branch": "process/issue-links-and-sweep",
@@ -8,15 +8,26 @@
     "task": "Development branch: process/issue-links-and-sweep",
     "started": "2026-12-13T03:04:12Z",
     "status": "In progress",
-    "current": "Require PRs to name their issue; list stale issues at the checkup",
+    "current": "Note that PR descriptions create cross-reference events",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T03:07:54Z",
+        "text": "Require PRs to name their issue; list stale issues at the checkup"
+      }
+    ],
     "commits": [
       {
         "sha": "3bd228f029a3088812c83b085bbb81868e2c018a",
         "branch": "process/issue-links-and-sweep",
         "timestamp": "2026-12-13T03:04:12Z",
         "message": "Require PRs to name their issue; list stale issues at the checkup"
+      },
+      {
+        "sha": "a5a6322a38de4359bd126eeef6a06091c4293f4a",
+        "branch": "process/issue-links-and-sweep",
+        "timestamp": "2026-12-13T03:07:54Z",
+        "message": "Note that PR descriptions create cross-reference events"
       }
     ],
     "pr": {
