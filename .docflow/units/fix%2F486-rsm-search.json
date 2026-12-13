@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:53:19.480Z",
+  "updatedAt": "2026-12-13T12:24:10.208Z",
   "task": {
     "id": "fix/486-rsm-search",
     "branch": "fix/486-rsm-search",
     "title": "fix/486-rsm-search",
     "task": "Development branch: fix/486-rsm-search",
     "started": "2026-12-13T19:38:21+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Tighten unused code baseline for used ResolvedMeasurement properties",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 490,
-      "state": "open",
+      "state": "closed",
       "title": "Fix RSM search returning no files in Workbench (#486)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/490",
-      "merged": false,
-      "updatedAt": "2026-12-13T11:53:08Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T12:24:01Z",
+      "closedAt": "2026-12-13T12:24:01Z",
+      "updatedAt": "2026-12-13T12:24:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T12:24:01Z",
+    "outcome": "Merged"
   }
 }
