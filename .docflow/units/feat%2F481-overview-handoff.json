@@ -19,7 +19,14 @@
         "message": "Plan opening the Workbench from the Library overview"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 493,
+      "state": "open",
+      "title": "Workbench: open from Library overview and auto-analyse (#481 phase 3 leftover)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/493",
+      "merged": false,
+      "updatedAt": "2026-12-13T12:28:21Z"
+    },
     "completed": null,
     "outcome": null
   }
