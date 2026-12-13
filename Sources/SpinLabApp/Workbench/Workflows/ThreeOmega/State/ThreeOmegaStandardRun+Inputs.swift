@@ -114,9 +114,11 @@ extension ThreeOmegaWorkspaceStore {
         guard hasStandardSweeps, selectedRTHit != nil || cachedRTResult != nil else { return }
         switch standardRun.rtBinding {
         case .forNextRun: standardRun.rtBinding = .device(standardRTContext)
-        case .device(let context) where context != standardRTContext: dropRTOfStandardRun()
+        case .device(let context) where context != standardRTContext: dropRTOfStandardRun(); return
         case .device: break
         }
+        // An RT read while the run was being read reached the run it replaced: this run takes it too.
+        if ingestionResult?.rtResult == nil, let rt = cachedRTResult, !rt.temperatureK.isEmpty { bindRTCurve(rt) }
     }
 
     /// Clearing the run also forgets the RT a reopened Plot asked for and the dimensions it showed.

@@ -364,6 +364,28 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
     }
 
+    @Test("An RT chosen after a run, or read while the next run is read, gives α/β for that run and the next")
+    func rtChosenAfterRunGivesAlphaBeta() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        #expect(store.ingestionResult?.rtResult != nil)
+        #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
+
+        // Analyse again before the RT is read again: whichever finishes first, the new run gets the RT.
+        store.selectRTHit(f.rtHit)
+        try await run(store, [f.hits[0], f.hits[1]])
+        try await settle(store)
+        #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+        #expect(store.ingestionResult?.rtResult != nil)
+        #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
+    }
+
     @Test("An RT chosen while several devices are shown goes when one other device is analysed")
     func rtChosenForSeveralDevicesGoesForAnother() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
