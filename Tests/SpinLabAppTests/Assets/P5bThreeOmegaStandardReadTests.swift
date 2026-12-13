@@ -380,20 +380,32 @@ struct P5bScalingPlanTests {
         #expect(plan(ok, table: ["S1": noThickness]).blockers.contains { $0.contains("d of device 30deg") })
     }
 
-    @Test("Several devices are analysed together; only α/β waits for one device, and the plan says which devices")
+    @Test("Several devices are analysed together; α/β is for the picked device only, with that device's sweeps")
     func severalDevices() {
         let one = Self.sweep(device: "30deg", temperature: 10)
-        #expect(ThreeOmegaStandardScalingPlan.deviceNames([one, Self.sweep(device: "30deg", temperature: 20)]).count == 1)
+        #expect(ThreeOmegaStandardScalingPlan.deviceChoices([one, Self.sweep(device: "30deg", temperature: 20)]).count == 1)
         for other in [
             Self.sweep(device: "60deg", temperature: 10),
             Self.sweep(device: "30deg", temperature: 20, sample: "S2"),
             Self.sweep(device: nil, temperature: 20),
         ] {
-            let plan = ThreeOmegaStandardScalingPlan.make(sweeps: [one, other], harmonic: 3, geometryBySample: Self.table(), rt: Self.rt)
-            #expect(plan.devices.count == 2 && plan.device == nil && !plan.isReady)
-            #expect(plan.sweeps.count == 2, "every sweep stays in the run")
-            #expect(plan.blockers == [plan.blockers[0]] && plan.blockers[0].contains("one device at a time"))
+            let unpicked = ThreeOmegaStandardScalingPlan.make(sweeps: [one, other], harmonic: 3, geometryBySample: Self.table(), rt: Self.rt)
+            #expect(unpicked.devices.count == 2 && unpicked.device == nil && unpicked.focusKey == nil && !unpicked.isReady)
+            #expect(unpicked.blockers == [unpicked.blockers[0]] && unpicked.blockers[0].contains("one device at a time"))
         }
+        let sixty = Self.sweep(device: "60deg", temperature: 10)
+        let choices = ThreeOmegaStandardScalingPlan.deviceChoices([one, sixty])
+        #expect(choices.map(\.name) == ["30deg", "60deg"])   // the test sweeps carry no Sample name
+        for (choice, device) in zip(choices, ["30deg", "60deg"]) {
+            let picked = ThreeOmegaStandardScalingPlan.make(
+                sweeps: [one, sixty], harmonic: 3, geometryBySample: Self.table(), rt: Self.rt, focus: choice.key)
+            #expect(picked.device == device && picked.focusKey == choice.key && picked.devices.count == 2)
+            #expect(picked.sweeps.count == 1 && picked.sweeps[0].standardInput?.device == device, "only that device is fitted")
+        }
+        // The 60deg row has its own Lxx (200); the 30deg row inherits the Sample default (100).
+        let sixtyPlan = ThreeOmegaStandardScalingPlan.make(
+            sweeps: [one, sixty], harmonic: 3, geometryBySample: Self.table(), rt: Self.rt, focus: choices[1].key)
+        #expect(sixtyPlan.geometry.lxx == 200)
     }
 
     @Test("Doubts never block: another device's RT, another Sample's RT and a doubtful sweep are shown and α/β is computed")

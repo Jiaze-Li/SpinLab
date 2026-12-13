@@ -14,6 +14,16 @@ final class ThreeOmegaStandardRun {
     /// The device dimensions the run's α/β uses, from the Sample's device table. Kept here, not in the
     /// typed Transport Geometry fields, so a later run on version 1 files starts from what the user typed (#403).
     var shownGeometry: ThreeOmegaGeometry?
+    /// The device α/β is for when the run covers several (`ThreeOmegaStandardScalingPlan.DeviceChoice.key`);
+    /// nil or a device the run does not have = the first device.
+    var focusedDevice: String?
+    /// The last complete device dimensions a run used, offered once for a device that has none (`reusableDimensions`).
+    struct UsedDimensions: Equatable {
+        let deviceKey: String
+        let deviceName: String
+        let geometry: ThreeOmegaGeometry
+    }
+    var lastUsedDimensions: UsedDimensions?
     /// The selection of the last run, so a changed harmonic can analyse it again.
     @ObservationIgnored var lastAnalyzedHits: [WorkflowMeasurementSearchHit] = []
     /// Which device the chosen RT is for (`chooseRT`), so a run on another device drops it.

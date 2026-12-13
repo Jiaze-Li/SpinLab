@@ -10,14 +10,27 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
         _ = store.candidateEpoch   // the plan reads the device table from disk, which is not observed
         return VStack(alignment: .leading, spacing: AppSpacing.xs) {
             if let plan = store.standardPlan {
-                Text("\(plan.devices.count > 1 ? "\(plan.devices.count) devices" : "Device \(plan.device ?? "unknown")"), \(store.shownHarmonic)ω")
-                    .font(WorkbenchUIStyle.controlLabelFont)
+                if plan.devices.count > 1 {
+                    ThreeOmegaStandardDevicePicker(store: store, plan: plan)
+                } else {
+                    Text("Device \(plan.device ?? "unknown"), \(store.shownHarmonic)ω")
+                        .font(WorkbenchUIStyle.controlLabelFont)
+                }
                 if !plan.blockers.isEmpty {
                     Text("α/β needs: " + plan.blockers.joined(separator: "; ") + ".")
                         .font(WorkbenchUIStyle.controlHintFont)
                         .foregroundStyle(WorkbenchUIStyle.warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                         .workbenchProbed("workbench.3w.standard.blockers")
+                }
+                if let reuse = store.reusableDimensions {
+                    let g = reuse.geometry
+                    Button("Use \(reuse.deviceName)'s Dimensions (Lxx \(g.lxx.formatted()) μm, Lxy \(g.lxy.formatted()) μm, d \(g.dNm.formatted()) nm)") {
+                        store.useLastDimensions()
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Writes these dimensions into this device's row of the Sample's device table")
+                    .workbenchProbed("workbench.3w.standard.reuseDimensions")
                 }
                 if plan.isReady, let used = store.scalingResult?.dimensions, used != plan.dimensions {
                     Text("The device dimensions changed since α/β was calculated. Run Analyze again.")
@@ -43,6 +56,38 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
             if let message = store.standardRun.geometryEditMessage {
                 Text(message).font(WorkbenchUIStyle.controlHintFont).foregroundStyle(WorkbenchUIStyle.warningColor)
             }
+        }
+    }
+}
+
+/// A run over several devices plots them all; α/β is for the device picked here (its own RT and dimensions).
+/// "Next device" steps through them, so a whole Sample or batch is analysed once and written device by device.
+struct ThreeOmegaStandardDevicePicker: View {
+    let store: ThreeOmegaWorkspaceStore
+    let plan: ThreeOmegaStandardScalingPlan
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+            Text("α/β for").font(WorkbenchUIStyle.controlLabelFont).fixedSize()
+            Picker("", selection: Binding(
+                get: { plan.focusKey ?? "" },
+                set: { store.focusStandardDevice($0) }
+            )) {
+                ForEach(plan.devices, id: \.key) { choice in Text(choice.name).tag(choice.key) }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .accessibilityLabel("Device for α/β")
+            .workbenchProbed("workbench.3w.standard.device")
+            if let next = store.nextStandardDevice {
+                Button("Next Device") { store.focusStandardDevice(next.key) }
+                    .buttonStyle(.bordered)
+                    .help("α/β for \(next.name)")
+                    .workbenchProbed("workbench.3w.standard.nextDevice")
+            }
+            Text("\(plan.devices.count) devices, \(store.shownHarmonic)ω")
+                .font(WorkbenchUIStyle.controlHintFont).fixedSize()
         }
     }
 }

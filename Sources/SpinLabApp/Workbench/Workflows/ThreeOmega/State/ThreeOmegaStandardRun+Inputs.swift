@@ -22,10 +22,12 @@ extension ThreeOmegaWorkspaceStore {
     var standardPlan: ThreeOmegaStandardScalingPlan? {
         guard let result = ingestionResult, hasStandardSweeps else { return nil }
         let tables = deviceTables
+        let choices = ThreeOmegaStandardScalingPlan.deviceChoices(result.fieldSweeps).map(\.key)
+        let focus = standardRun.focusedDevice.flatMap { choices.contains($0) ? $0 : nil } ?? choices.first
         return ThreeOmegaStandardScalingPlan.make(
             sweeps: result.fieldSweeps, harmonic: shownHarmonic,
             geometryBySample: tables.bySample, geometryErrors: tables.errors,
-            rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID
+            rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID, focus: focus
         )
     }
 
@@ -84,11 +86,27 @@ extension ThreeOmegaWorkspaceStore {
         prepareStandardInputs()
     }
 
-    /// Which device of which Sample a standard run is about; nil when it reads no standard sweep or several devices.
-    var standardRTContext: String? {
-        guard let plan = standardPlan, plan.devices.count == 1, let uid = plan.sweeps.first?.standardInput?.sampleUID else { return nil }
-        return uid + "\u{1F}" + (plan.device ?? "")
+    /// Which device of which Sample α/β is for; nil when the run reads no standard sweep.
+    var standardRTContext: String? { standardPlan?.focusKey }
+
+    /// Moves α/β to another device of the run. Its own RT and dimensions apply; the plots stay as they are.
+    func focusStandardDevice(_ key: String) {
+        let before = standardRTContext
+        standardRun.focusedDevice = key
+        guard before != standardRTContext else { return }
+        dropRTOfStandardRun()
+        standardRun.geometryEditMessage = nil
+        standardRun.candidateEpoch &+= 1
+        prepareStandardInputs()   // binds that device's own RT where there is one, then recomputes α/β
     }
+
+    /// The device after the one α/β is for, in the order shown (wrapping round); nil with one device.
+    var nextStandardDevice: ThreeOmegaStandardScalingPlan.DeviceChoice? {
+        guard let plan = standardPlan, plan.devices.count > 1,
+              let at = plan.devices.firstIndex(where: { $0.key == plan.focusKey }) else { return nil }
+        return plan.devices[(at + 1) % plan.devices.count]
+    }
+
 
     /// Remembers the selection of a run that starts (for a changed harmonic).
     func beginStandardRun(_ hits: [WorkflowMeasurementSearchHit]) {
@@ -127,6 +145,7 @@ extension ThreeOmegaWorkspaceStore {
         standardRun.restoredRTDatasetID = nil
         standardRun.shownGeometry = nil
         standardRun.lastAnalyzedHits = []
+        standardRun.focusedDevice = nil
         standardRun.sweepsPending = false
     }
 
@@ -175,6 +194,10 @@ extension ThreeOmegaWorkspaceStore {
     /// Doubts do not stop it: they are shown beside the result.
     func standardScalingBlocked(_ plan: ThreeOmegaStandardScalingPlan, rt: ThreeOmegaRTResult?) -> Bool {
         standardRun.shownGeometry = plan.geometry
+        if let key = plan.focusKey, let name = plan.device, plan.dimensions?.isComplete == true {
+            let used = ThreeOmegaStandardRun.UsedDimensions(deviceKey: key, deviceName: name, geometry: plan.geometry)
+            if standardRun.lastUsedDimensions != used { standardRun.lastUsedDimensions = used }
+        }
         guard !plan.isReady || rt == nil else { return false }
         isRefreshingTransportDerivedPlots = false
         transportDerivedStatus = .unavailable(plan.blockers.isEmpty
@@ -201,8 +224,8 @@ extension ThreeOmegaWorkspaceStore {
     private func bindDefaultRTIfNeeded() {
         guard selectedRTHit == nil, cachedRTResult == nil, !isAnalyzingRT, let plan = standardPlan,
               let uid = plan.sweeps.first?.standardInput?.sampleUID else { return }
-        if standardRun.restoredRTDatasetID == nil, plan.devices.count > 1 {
-            standardRun.notice = nil   // several devices: no one RT fits them all; α/β says to pick one device
+        if standardRun.restoredRTDatasetID == nil, plan.focusKey == nil {
+            standardRun.notice = nil   // no one device: no one RT fits; α/β says to pick one device
             return
         }
         let device = plan.device
@@ -250,13 +273,33 @@ extension ThreeOmegaWorkspaceStore {
     /// the default). `nil` removes the override so the Sample default applies again; the row stays, because it is
     /// what registers the device on the Sample.
     func setDeviceDimension(_ field: DeviceDimensionField, to value: Double?) {
-        guard let plan = standardPlan, plan.devices.count == 1, let uid = plan.sweeps.first?.standardInput?.sampleUID,
+        setDeviceDimensions([(field, value)])
+    }
+
+    /// The last complete dimensions α/β used for another device in this session, offered for a device that has
+    /// none yet (same Hall-bar pattern). Nothing is copied until the user presses it; then it is typed into the
+    /// Sample's table like any other edit.
+    var reusableDimensions: ThreeOmegaStandardRun.UsedDimensions? {
+        guard let last = standardRun.lastUsedDimensions, let plan = standardPlan, plan.focusKey != last.deviceKey,
+              plan.dimensions?.isComplete != true else { return nil }
+        return last
+    }
+
+    func useLastDimensions() {
+        guard let last = reusableDimensions else { return }
+        setDeviceDimensions([(.lxx, last.geometry.lxx), (.lxy, last.geometry.lxy), (.thickness, last.geometry.dNm)])
+    }
+
+    private func setDeviceDimensions(_ changes: [(DeviceDimensionField, Double?)]) {
+        guard let plan = standardPlan, plan.focusKey != nil, let uid = plan.sweeps.first?.standardInput?.sampleUID,
               let dataset = plan.sweeps.first?.standardInput, let name = plan.device,
               let key = SampleDeviceKey(conditionText: name) else {
             standardRun.geometryEditMessage = "Dimensions can be set once the sweeps name a device of one Sample."
             return
         }
-        if let value, !(value.isFinite && value > 0) { standardRun.geometryEditMessage = "A dimension must be a positive number."; return }
+        if changes.contains(where: { $0.1.map { !($0.isFinite && $0 > 0) } ?? false }) {
+            standardRun.geometryEditMessage = "A dimension must be a positive number."; return
+        }
         guard !lastLibraryRootPath.isEmpty else { return }
         let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
         let service = LibraryResultService(libraryStore: LibraryStore())
@@ -265,14 +308,17 @@ extension ThreeOmegaWorkspaceStore {
             let sample = try service.resolveV2AssignmentTarget(sampleUID: uid, sources: [source], rootURL: root)
             var table = sample.deviceGeometry ?? SampleDeviceGeometry()
             let index = table.devices.firstIndex { $0.key == table.row(for: key)?.key }
-            if index == nil, value != nil {
+            let adds = changes.contains { $0.1 != nil }
+            if index == nil, adds {
                 table.devices.append(SampleDeviceGeometry.Device(angleDeg: key.angleDeg, number: key.number))
             }
-            if let at = index ?? (value != nil ? table.devices.count - 1 : nil) {
-                switch field {
-                case .lxx: table.devices[at].lxxUm = value
-                case .lxy: table.devices[at].lxyUm = value
-                case .thickness: table.devices[at].thicknessNm = value
+            if let at = index ?? (adds ? table.devices.count - 1 : nil) {
+                for (field, value) in changes {
+                    switch field {
+                    case .lxx: table.devices[at].lxxUm = value
+                    case .lxy: table.devices[at].lxyUm = value
+                    case .thickness: table.devices[at].thicknessNm = value
+                    }
                 }
             }
             standardRun.geometryEditMessage = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: root)

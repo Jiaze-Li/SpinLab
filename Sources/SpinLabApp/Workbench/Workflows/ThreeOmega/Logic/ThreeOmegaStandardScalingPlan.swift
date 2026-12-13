@@ -8,11 +8,19 @@ import Foundation
 // the doubt is shown, and it is recorded with any value the user then writes (specs/01, K9).
 
 struct ThreeOmegaStandardScalingPlan: Equatable {
-    /// The one device of the run; nil when the sweeps name no readable device or name several.
+    /// One device of one Sample in a run: `key` is stable (Sample UID + device), `name` is shown ("PN105 30deg").
+    struct DeviceChoice: Hashable, Sendable {
+        let key: String
+        let name: String
+    }
+
+    /// The device α/β is for; nil when the sweeps name no readable device, or several and none is chosen.
     let device: String?
-    /// Every device the run's sweeps name ("Sample device"), sorted; more than one means no α/β.
-    let devices: [String]
-    /// The run's standard sweeps.
+    /// Every device the run's sweeps name, sorted by name. All are plotted; α/β is for one at a time.
+    let devices: [DeviceChoice]
+    /// The key of the device α/β is for (one of `devices`), nil when none.
+    let focusKey: String?
+    /// The standard sweeps α/β is derived from: the run's sweeps of that one device.
     let sweeps: [ThreeOmegaFieldSweepResult]
     /// Effective dimensions of that device, with where each came from.
     let dimensions: EffectiveDeviceDimensions?
@@ -24,37 +32,42 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
 
     var isReady: Bool { blockers.isEmpty }
 
+    static func deviceKey(_ input: ThreeOmegaStandardInput) -> String { input.sampleUID + "\u{1F}" + (input.device ?? "") }
+
     /// The devices the sweeps name, as "Sample device". A sweep that names no readable device cannot be
     /// shown to be the same device as one that does, so it counts as a device of its own.
-    static func deviceNames(_ sweeps: [ThreeOmegaFieldSweepResult]) -> [String] {
+    static func deviceChoices(_ sweeps: [ThreeOmegaFieldSweepResult]) -> [DeviceChoice] {
         var names: [String: String] = [:]
         for sweep in sweeps {
             guard let input = sweep.standardInput else { continue }
             let sample = sweep.sampleID?.components(separatedBy: "#").first ?? ""
-            names[input.sampleUID + "\u{1F}" + (input.device ?? "")] = "\(sample) \(input.device ?? "unknown device")"
+            names[deviceKey(input)] = [sample, input.device ?? "unknown device"].filter { !$0.isEmpty }.joined(separator: " ")
         }
-        return names.values.sorted()
+        return names.map { DeviceChoice(key: $0.key, name: $0.value) }.sorted { ($0.name, $0.key) < ($1.name, $1.key) }
     }
 
     /// - Parameters:
-    ///   - sweeps: the run's sweeps; any number of devices (α/β is offered for exactly one).
+    ///   - sweeps: the run's sweeps; any number of devices.
+    ///   - focus: the key of the device α/β is for, when the sweeps name several (see `DeviceChoice`).
     ///   - geometryBySample: the device table of each Sample (nil = the Sample has none).
     ///   - rtSampleUID: the Sample the chosen RT Dataset belongs to, when it is a standard Dataset.
     static func make(
         sweeps: [ThreeOmegaFieldSweepResult], harmonic: Int,
         geometryBySample: [String: SampleDeviceGeometry?], geometryErrors: [String: String] = [:],
-        rt: ThreeOmegaRTResult?, rtSampleUID: String? = nil
+        rt: ThreeOmegaRTResult?, rtSampleUID: String? = nil, focus: String? = nil
     ) -> ThreeOmegaStandardScalingPlan {
-        let chosen = sweeps.filter { $0.standardInput != nil }
-        let devices = deviceNames(chosen)
-        let several = devices.count > 1
+        let standard = sweeps.filter { $0.standardInput != nil }
+        let devices = deviceChoices(standard)
+        let focusKey = devices.count == 1 ? devices[0].key : devices.first { $0.key == focus }?.key
+        let several = focusKey == nil && devices.count > 1
+        // Each device has its own dimensions, so α/β is fitted over the sweeps of one device only.
+        let chosen = focusKey.map { key in standard.filter { $0.standardInput.map(Self.deviceKey) == key } } ?? standard
         let device = several ? nil : chosen.first?.standardInput?.device
         let sampleUID = chosen.first?.standardInput?.sampleUID
         var blockers: [String] = []
 
         if several {
-            // Each device has its own dimensions, so one fit over several devices has no meaning.
-            blockers.append("α/β is fitted for one device at a time; the selection covers \(devices.count) devices (\(devices.joined(separator: ", "))). The other plots are shown; pick one device for α/β")
+            blockers.append("α/β is fitted for one device at a time; the selection covers \(devices.count) devices (\(devices.map(\.name).joined(separator: ", "))). Pick the device for α/β")
         }
         var concerns: [String] = []
         if harmonic != 3 {
@@ -104,7 +117,7 @@ struct ThreeOmegaStandardScalingPlan: Equatable {
             geometry.dNm = dimensions.thicknessNm?.value ?? 0
         }
         return ThreeOmegaStandardScalingPlan(
-            device: device, devices: devices, sweeps: chosen, dimensions: dimensions, geometry: geometry,
+            device: device, devices: devices, focusKey: focusKey, sweeps: chosen, dimensions: dimensions, geometry: geometry,
             blockers: blockers, concerns: concerns
         )
     }
