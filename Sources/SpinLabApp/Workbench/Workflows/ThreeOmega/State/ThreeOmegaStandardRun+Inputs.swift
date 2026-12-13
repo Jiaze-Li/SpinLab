@@ -336,7 +336,9 @@ extension ThreeOmegaWorkspaceStore {
             func text(_ v: EffectiveDeviceDimensions.Value?) -> String { v.map { "\($0.value) (\($0.origin == .sampleDefault ? "default" : "device"))" } ?? "-" }
             entry.conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
         }
-        if let rt = scalingResult?.rtSourceFilePath { entry.conditions["rt"] = "\(rt) \(scalingResult?.rtChannelID ?? "")" }
+        if let rt = selectedRTHit?.fileName ?? scalingResult?.rtSourceFilePath {
+            entry.conditions["rt"] = [rt, scalingResult?.rtChannelID].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        }
         let confirmations = plan.concerns.map { "\($0) (confirmed by the user)" }
         if !confirmations.isEmpty { entry.conditions["confirmed"] = confirmations.joined(separator: "; ") }
         return SampleResultCandidate(
