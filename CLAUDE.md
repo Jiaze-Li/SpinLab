@@ -42,7 +42,7 @@
 |---|---|
 | 加或改一种测量类型的分析 | [02](specs/02_STRUCTURE.md) §3 → [Workbench](docs/architecture/workbench/INDEX.md) → [加工作流](docs/architecture/workbench/ADDING_WORKFLOW.md) |
 | 导入、确认、归档 | [01](specs/01_PRODUCT_RULES.md) → [Inbox](docs/architecture/inbox/INDEX.md) |
-| Sample 数据模型、V2 | [03](specs/03_DATA_MODEL.md) → [Library](docs/architecture/library/INDEX.md)；任务 11 另见 [执行包](docs/architecture/spinlab/execution/README.md) |
+| Sample 数据模型、V2 | [03](specs/03_DATA_MODEL.md) → [Library](docs/architecture/library/INDEX.md) |
 | 界面、图、控件 | [04](specs/04_UI_RULES.md)、[05](specs/05_PLOT_RULES.md)、[06](specs/06_WORKBENCH_CONTROLS_UI.md) |
 | 修 bug、重构 | [架构索引](docs/architecture/INDEX.md) → 所属区域 |
 | 测试 | [测试策略](docs/architecture/TESTING_STRATEGY.md) |
