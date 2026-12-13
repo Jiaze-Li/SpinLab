@@ -149,9 +149,6 @@
   "Workbench/Shell/UI/WorkflowHitRow.swift": {
     "numeric-spacing": 9
   },
-  "Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift": {
-    "small-text": 1
-  },
   "Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift": {
     "cjk-ui-literal": 1
   },

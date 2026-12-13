@@ -83,11 +83,11 @@ Heatmap has two typed capability configurations, chosen by the workflow adapter 
   It supplies: a `WorkbenchControlsPlotAdapter` (which names the Plot Mode and
   carries state + callbacks), a `WorkbenchCommonControlsModel`, and an optional
   Specific builder. Nothing else about Common or Plot is a workflow decision.
-  In the Workbench left column, `plotStyleInPopover: true` renders only Workflow
-  Specific inline while Common + Plot open inside the **Plot Style** popover
-  triggered from the right-side Result plot action area (`WorkbenchResultHeaderShell`
-  / `WorkbenchPlotStylePopoverButton`); the default (`false`) renders all three
-  sections inline.
+  In the Workbench A2 layout (`WorkflowWorkspaceResultArea`), `plotStyleInPopover: true`
+  renders Workflow Specific inline as a params bar above the plot canvas while Common + Plot
+  open inside the **Plot Style** popover triggered from the right-side Result plot action area
+  (`WorkbenchResultHeaderShell` / `WorkbenchPlotStylePopoverButton`); the default (`false`)
+  renders all three sections inline.
 - **CS-2** Section order is Common → Plot → Specific. It never varies.
 - **CS-3** A workflow without Specific controls shows no Specific section (no
   divider, no empty box).
