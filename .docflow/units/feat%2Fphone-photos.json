@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:36:37.661Z",
+  "updatedAt": "2026-12-13T04:37:01.891Z",
   "task": {
     "id": "feat/phone-photos",
     "branch": "feat/phone-photos",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/phone-photos",
     "started": "2026-12-13T04:34:29Z",
     "status": "In progress",
-    "current": "Phone: one rule for what each sent item offers (#263)",
+    "current": "Docs: phone write-back contract leads with the unified queue and photos (#263)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-13T04:36:23Z",
         "text": "Phone: Awaiting SpinLab rows come from the unified queue (#263)"
+      },
+      {
+        "at": "2026-12-13T04:36:49Z",
+        "text": "Phone: one rule for what each sent item offers (#263)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/phone-photos",
         "timestamp": "2026-12-13T04:36:23Z",
         "message": "Phone: one rule for what each sent item offers (#263)"
+      },
+      {
+        "sha": "140a8b7610403c693c7bdbd342dc47d740b5d5ff",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:36:49Z",
+        "message": "Docs: phone write-back contract leads with the unified queue and photos (#263)"
       }
     ],
     "pr": {
