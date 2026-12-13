@@ -414,6 +414,9 @@ struct P5bThreeOmegaStoreFlowTests {
         }
         #expect(store.standardRun.harmonic == 3 && store.shownHarmonic == 3)
         #expect(store.ingestionResult?.fieldSweeps.count == 2, "\(store.analysisMessage ?? "")")
+        for tab in [ThreeOmegaWorkbenchTab.fieldSweep1omega, .fieldSweep3omega] {
+            #expect(store.tabs.output(for: tab).imageData != nil, "the field sweeps are drawn again for \(tab)")
+        }
         store.clearPlot()
         #expect(store.geometry == typed)
     }
