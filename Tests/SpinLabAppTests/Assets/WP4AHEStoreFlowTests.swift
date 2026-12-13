@@ -72,7 +72,7 @@ struct WP4AHEStoreFlowTests {
         #expect(FormalPlotRanker.recommend(list, subject: subject) == .replace(plotID: first.plotID))
 
         // A display-only edit redraws without re-reading; saving is refused only while the redraw is in flight.
-        store.updatePlotTitle("Edited title")
+        store.setSavedPlotTitle("Edited title")
         #expect(store.isDisplayRendering && store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) != nil)
         await settle(store)
         #expect(!store.isDisplayRendering)

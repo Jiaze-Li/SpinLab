@@ -203,7 +203,7 @@ struct V710StaleOverrideResetTests {
         )
         let outputA = try makeMinimalPipelineOutput(payload: payloadA)
         manager.applyPipelineOutput(outputA, for: .main)
-        manager.updateTitleOverride("test")
+        manager.setSavedTitleOverride("test")
 
         let payloadB = makeMinimalPayload(
             title: "Source B default",
@@ -239,7 +239,7 @@ struct V710StaleOverrideResetTests {
             legendPoint: legendPt,
             seriesOrder: ["key-b", "key-a"]
         )
-        manager.updateTitleOverride("Title to clear")
+        manager.setSavedTitleOverride("Title to clear")
 
         let payloadA = makeMinimalPayload(semanticParams: ["temperature": "80K"])
         let outputA = try makeMinimalPipelineOutput(payload: payloadA)
@@ -478,7 +478,7 @@ struct V710StaleOverrideResetTests {
         manager.applyPipelineOutput(output1, for: .main)
 
         // Set overrides
-        manager.updateTitleOverride("Keep This")
+        manager.setSavedTitleOverride("Keep This")
         manager.updateSeriesLabel(identityKey: "/tmp/sample-a.dat", newLabel: "Preserved Label")
 
         // Re-render with same payload (style change scenario)
@@ -752,7 +752,7 @@ struct V710LabelDisplayAndOrderTests {
         let output = try makeMinimalPipelineOutput(payload: payload)
         manager.applyPipelineOutput(output, for: .main)
 
-        manager.updateTitleOverride("Custom Title")
+        manager.setSavedTitleOverride("Custom Title")
         manager.updateXLabelOverride("My X")
         manager.updateYLabelOverride("My Y")
 
@@ -770,10 +770,10 @@ struct V710LabelDisplayAndOrderTests {
         let output = try makeMinimalPipelineOutput(payload: payload)
         manager.applyPipelineOutput(output, for: .main)
 
-        manager.updateTitleOverride("Temporary Title")
+        manager.setSavedTitleOverride("Temporary Title")
         #expect(manager.state(for: .main).titleOverride == "Temporary Title")
 
-        manager.updateTitleOverride("")
+        manager.setSavedTitleOverride("")
 
         let state = manager.state(for: .main)
         let layout = manager.tabOutputs[.main]?.layout

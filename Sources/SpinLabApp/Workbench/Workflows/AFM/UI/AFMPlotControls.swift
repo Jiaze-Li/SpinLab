@@ -138,11 +138,9 @@ extension AFMWorkspaceStore {
         }
         return heatmapControlsDescriptor(
             appState: appState, globalPlotDefaults: globalPlotDefaults, flushSource: "afmStyleChange",
-            defaultTitle: parsedDataset?.title ?? "",
-            sourceResetToken: "\(cachedInputFiles.first ?? "")|\(configuration.activeChannelID)",
-            // AFM draws no spatial axes: Title font only, no Axes module (CS-15).
+            // AFM draws no spatial axes and no title: no font sizes, no Axes module (CS-15).
             axes: PlotAxesModel(sourceResetToken: ""),
-            fontRoles: [.title],
+            fontRoles: [],
             specific: specific)
     }
 }

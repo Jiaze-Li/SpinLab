@@ -3,11 +3,10 @@ import SwiftUI
 /// Font role a Plot Mode can expose. Each role maps to one shared style key and is shown only
 /// when the mode's capability list declares it (CS-38).
 enum PlotFontRole: CaseIterable {
-    case title, axis, ticks, legend, point
+    case axis, ticks, legend, point
 
     var label: String {
         switch self {
-        case .title: return "Title"
         case .axis: return "Axis"
         case .ticks: return "Ticks"
         case .legend: return "Legend"
@@ -17,7 +16,6 @@ enum PlotFontRole: CaseIterable {
 
     var styleKey: String {
         switch self {
-        case .title: return "titleFontSize"
         case .axis: return "axisTitleFontSize"
         case .ticks: return "tickLabelFontSize"
         case .legend: return "legendFontSize"
@@ -27,7 +25,6 @@ enum PlotFontRole: CaseIterable {
 
     func size(in style: WorkbenchChartStyle) -> CGFloat {
         switch self {
-        case .title: return style.titleFontSize
         case .axis: return style.axisTitleFontSize
         case .ticks: return style.tickLabelFontSize
         case .legend: return style.legendFontSize

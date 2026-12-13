@@ -14,9 +14,9 @@ struct V567TitleVisibilitySchemaTests {
 
     // MARK: - Defaults and persisted round-trip (all three families)
 
-    @Test("showTitle defaults to true in every display-state type")
-    func showTitleDefaultsToTrue() {
-        #expect(TabRenderState().showTitle)
+    @Test("showTitle defaults: a new XY tab draws no title (specs/06 CS-9); the other types default to true and their Workbench render paths force it off")
+    func showTitleDefaults() {
+        #expect(!TabRenderState().showTitle)
         #expect(DualAxisDisplayState().showTitle)
         #expect(DualAxisDisplayStateSnapshot().showTitle)
         #expect(DualAxisDisplayStateSnapshot.default.showTitle)

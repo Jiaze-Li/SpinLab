@@ -388,7 +388,7 @@ struct V537WorkbenchSelectionShellTests {
         let hit = makeHit(id: "ahe-plot-boundary", workflowID: "ahe", workflowCanonicalID: "ahe")
 
         wfs.aheWorkspace.cachedSearchResults = [hit]
-        wfs.aheWorkspace.updatePlotTitle("Boundary Title")
+        wfs.aheWorkspace.setSavedPlotTitle("Boundary Title")
         wfs.aheWorkspace.updateXAxisLabel("X Custom")
         wfs.aheWorkspace.updateYAxisLabel("Y Custom")
         wfs.aheWorkspace.updateLegendPoint(CGPoint(x: 0.3, y: 0.7))

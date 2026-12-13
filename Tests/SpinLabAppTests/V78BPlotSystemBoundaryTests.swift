@@ -8,7 +8,7 @@ import Testing
 /// Invariants documented in MODULE_BOUNDARIES.md (Plot System section) and
 /// PLOT_SYSTEM.md that are not yet covered by earlier boundary suites:
 ///
-///   1. Plot display mutations (updatePlotTitle, updateLegendPoint, updateSeriesLabel,
+///   1. Plot display mutations (updateXAxisLabel, updateLegendPoint, updateSeriesLabel,
 ///      togglePointLabelVisibility) must not touch search/selection/ingestion state.
 ///   2. titleTemplate changes (Layer 2 extraction gate pre-condition) must not touch
 ///      search/selection/ingestion state.
@@ -17,7 +17,7 @@ import Testing
 ///      does NOT route through clearStates — which would wipe the text overrides.
 ///
 /// Scope guard:
-///   - AHE updatePlotTitle / updateLegendPoint at search level are already covered
+///   - AHE plot edits / updateLegendPoint at search level are already covered
 ///     in V563WorkflowStateBoundaryTests. Tests here cover the remaining mutations and
 ///     workflows.
 ///   - Item 4 (AHE vs XY/3ω controls specialization source-inspection) is deferred:
@@ -198,20 +198,20 @@ struct V78BPlotSystemBoundaryTests {
         }
     }
 
-    // MARK: updatePlotTitle / updateLegendPoint for XY and 3ω (AHE covered by V563)
+    // MARK: updateXAxisLabel / updateLegendPoint for XY and 3ω (AHE covered by V563)
 
     @MainActor
-    @Test("XY updatePlotTitle does not mutate cachedSearchResults or ingestionResult")
-    func xyUpdatePlotTitleDoesNotMutateSearchOrIngestion() {
+    @Test("XY updateXAxisLabel does not mutate cachedSearchResults or ingestionResult")
+    func xyUpdateXAxisLabelDoesNotMutateSearchOrIngestion() {
         let store = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
         let hits = [makeSearchHit(id: "xy2")]
         store.cachedSearchResults = hits
 
-        store.updatePlotTitle("New XY Title")
+        store.updateXAxisLabel("New XY label")
 
         #expect(store.cachedSearchResults == hits)
         #expect(store.ingestionResult == nil)
-        #expect(store.tabs.state(for: .rxxVsPhi).titleOverride == "New XY Title")
+        #expect(store.tabs.state(for: .rxxVsPhi).xLabelOverride == "New XY label")
     }
 
     @MainActor
@@ -228,15 +228,15 @@ struct V78BPlotSystemBoundaryTests {
     }
 
     @MainActor
-    @Test("3ω updatePlotTitle does not mutate cachedSearchResults or ingestionResult")
-    func threeOmegaUpdatePlotTitleDoesNotMutateSearchOrIngestion() {
+    @Test("3ω updateXAxisLabel does not mutate cachedSearchResults or ingestionResult")
+    func threeOmegaUpdateXAxisLabelDoesNotMutateSearchOrIngestion() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         let hits = [makeSearchHit(id: "3w4")]
         store.cachedSearchResults = hits
         store.ingestionResult = make3OmegaIngestion()
         let beforeIngestion = store.ingestionResult
 
-        store.updatePlotTitle("New 3ω Title")
+        store.updateXAxisLabel("New 3ω label")
 
         #expect(store.cachedSearchResults == hits)
         #expect(store.ingestionResult == beforeIngestion)

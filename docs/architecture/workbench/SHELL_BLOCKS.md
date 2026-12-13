@@ -90,7 +90,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/SelectedHitsTray.swift` — compact tray panel showing selected hit display cards after search results change, with per-row remove and basket clear
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchStandardControlsAdapter.swift` — reads a Cartesian XY workflow store and builds the shared Controls Surface descriptor (AHE, IV, RT, XY Rotation, 3ω)
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchHeatmapControlsAdapter.swift` — reads a Heatmap workflow store and builds the shared Controls Surface descriptor (AFM, RSM)
-- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — resolves the Heatmap title (manual title, then Title Template through the shared resolver, then the source default) and lists the template tokens the data supports
+- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — resolves the name of a saved Heatmap Plot (manual title, then a stored Title Template through the shared resolver, then the source default); the Workbench draws no title (specs/06 CS-9)
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift` — 3ω's Controls adapter (Plot Mode per tab) and Specific content (Transport Geometry, Fit Range, RAHE Method, Auxiliary Input)
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceRightColumn.swift` — composes the shared right workspace column around results, traces, warnings, and workflow extras
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultArea.swift` — wires result header, pack loading, and plot canvas presentation for the shared result stack

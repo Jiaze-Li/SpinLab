@@ -76,7 +76,7 @@ struct CartesianXYPlotControls: View {
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 PlotTypographyControls(
                     globalPlotDefaults: model.globalPlotDefaults,
-                    roles: [.title, .axis, .ticks, .legend, .point],
+                    roles: [.axis, .ticks, .legend, .point],
                     onStyleChange: model.onChange,
                     idPrefix: id
                 )

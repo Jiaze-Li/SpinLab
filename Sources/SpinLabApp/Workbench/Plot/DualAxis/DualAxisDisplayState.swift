@@ -221,6 +221,13 @@ struct DualAxisDisplayState: Codable, Hashable, Sendable {
         )
     }
 
+    /// What the Workbench draws: never a title (the Workbench has no title controls; a stored Plot keeps its own).
+    func workbenchSnapshot() -> DualAxisDisplayStateSnapshot {
+        var snap = snapshot()
+        snap.showTitle = false
+        return snap
+    }
+
     private enum CodingKeys: String, CodingKey {
         case titleOverride
         case xLabelOverride

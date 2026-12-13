@@ -49,7 +49,7 @@ extension ThreeOmegaWorkspaceStore {
         }()
 
         _ = tab == .temperatureDependence ? nil : tabs.output(for: tab).manifestPayload
-        let dualAxisDisplaySnapshot = temperatureDependenceDisplayState.snapshot()
+        let dualAxisDisplaySnapshot = temperatureDependenceDisplayState.workbenchSnapshot()
 
         func emptyResult() -> ThreeOmegaTabRenderResult {
             ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: [])
