@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:00:23.271Z",
+  "updatedAt": "2026-12-13T04:00:29.405Z",
   "task": {
     "id": "fix/plot-font-xpc-deadlock",
     "branch": "fix/plot-font-xpc-deadlock",
@@ -19,7 +19,14 @@
         "message": "Serialize and cache CoreText font lookups in PlotTextPolicy to stop fontd deadlocks"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 475,
+      "state": "open",
+      "title": "Serialize and cache CoreText font lookups in PlotTextPolicy to stop fontd deadlocks",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/475",
+      "merged": false,
+      "updatedAt": "2026-12-13T04:00:17Z"
+    },
     "completed": null,
     "outcome": null
   }
