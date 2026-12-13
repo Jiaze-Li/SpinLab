@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:44:24.820Z",
+  "updatedAt": "2026-12-13T12:51:12.035Z",
   "task": {
     "id": "feat/481-overview-handoff",
     "branch": "feat/481-overview-handoff",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/481-overview-handoff",
     "started": "2026-12-13T20:28:17+08:00",
     "status": "In progress",
-    "current": "Resolve handoff by registration workflow ID, keep pick-one for single-select, report busy runs",
+    "current": "Add WorkbenchSampleHandoffCoordinator so the overview handoff no longer grows SpinLabAppState",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-13T20:44:00+08:00",
         "text": "Open a workflow's Workbench from a Measurements overview cell and analyze"
+      },
+      {
+        "at": "2026-12-13T20:50:10+08:00",
+        "text": "Resolve handoff by registration workflow ID, keep pick-one for single-select, report busy runs"
+      },
+      {
+        "at": "2026-12-13T20:50:19+08:00",
+        "text": "Move the Measurements handoff out of SpinLabAppState into a Workbench Shell coordinator"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "feat/481-overview-handoff",
         "timestamp": "2026-12-13T20:44:00+08:00",
         "message": "Resolve handoff by registration workflow ID, keep pick-one for single-select, report busy runs"
+      },
+      {
+        "sha": "fd77248ff859a77e27fe34a8c5fb0e861ba6e85e",
+        "branch": "feat/481-overview-handoff",
+        "timestamp": "2026-12-13T20:50:10+08:00",
+        "message": "Move the Measurements handoff out of SpinLabAppState into a Workbench Shell coordinator"
+      },
+      {
+        "sha": "b0e9d3cb91b94477711545d75ba6fc05018545c3",
+        "branch": "feat/481-overview-handoff",
+        "timestamp": "2026-12-13T20:50:19+08:00",
+        "message": "Add WorkbenchSampleHandoffCoordinator so the overview handoff no longer grows SpinLabAppState"
       }
     ],
     "pr": {
