@@ -105,7 +105,8 @@ function populateFilters() {
     .join("");
 }
 
-// Submissions from the phone that SpinLab has not collected yet (read from the cloud inbox).
+// New Samples sent from any phone that SpinLab has not filed yet, read from the unified cloud queue.
+// A cloud without that list yet falls back to the older samples queue.
 function pendingSampleName(fields) {
   const one = (material, orientation) => `${fields.batch ?? "?"} - ${material ?? "?"}(${orientation ?? "?"})`;
   const extras = Array.isArray(fields.extraSubstrates) ? fields.extraSubstrates : [];
@@ -115,7 +116,8 @@ function pendingSampleName(fields) {
 
 async function refreshPendingSamples() {
   try {
-    const response = await fetch("./api/samples", { cache: "no-store" });
+    let response = await fetch("./api/ops/pending-samples", { cache: "no-store" });
+    if (response.status === 404) response = await fetch("./api/samples", { cache: "no-store" });
     if (!response.ok) return;
     const body = await response.json();
     state.pending = (body.submissions ?? []).filter((item) => item && item.fields);
