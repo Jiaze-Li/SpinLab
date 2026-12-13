@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T07:59:34.113Z",
+  "updatedAt": "2026-12-13T08:04:28.127Z",
   "task": {
     "id": "audit/481-plot-style-vs-onplot",
     "branch": "audit/481-plot-style-vs-onplot",
@@ -8,12 +8,16 @@
     "task": "Development branch: audit/481-plot-style-vs-onplot",
     "started": "2026-12-13T15:46:30+08:00",
     "status": "In progress",
-    "current": "Move axis controls to on-plot popover and drop Plot Style duplication",
+    "current": "Extract PlotAxisHitGeometry and unify single-axis reset to satisfy file-size guard",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T15:56:37+08:00",
         "text": "Start unified on-plot axis editing and remove Plot Style duplication (#481)"
+      },
+      {
+        "at": "2026-12-13T16:00:35+08:00",
+        "text": "Move axis controls to on-plot popover and drop Plot Style duplication"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "audit/481-plot-style-vs-onplot",
         "timestamp": "2026-12-13T15:56:37+08:00",
         "message": "Move axis controls to on-plot popover and drop Plot Style duplication"
+      },
+      {
+        "sha": "ed8e1b111f81417065c7ab7316637d51f30b1a4d",
+        "branch": "audit/481-plot-style-vs-onplot",
+        "timestamp": "2026-12-13T16:00:35+08:00",
+        "message": "Extract PlotAxisHitGeometry and unify single-axis reset to satisfy file-size guard"
       }
     ],
     "pr": {
