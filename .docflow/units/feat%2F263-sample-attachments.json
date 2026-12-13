@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T15:04:03.779Z",
+  "updatedAt": "2026-12-13T15:31:27.314Z",
   "task": {
     "id": "feat/263-sample-attachments",
     "branch": "feat/263-sample-attachments",
     "title": "feat/263-sample-attachments",
     "task": "Development branch: feat/263-sample-attachments",
     "started": "2026-12-13T04:08:40Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Photos: a repeat add after permanent delete stays deleted; fix schema 3 upgrade test",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 477,
-      "state": "open",
+      "state": "closed",
       "title": "Sample photos in the Library (#263, Desktop)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/477",
-      "merged": false,
-      "updatedAt": "2026-12-13T15:03:51Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T15:31:17Z",
+      "closedAt": "2026-12-13T15:31:17Z",
+      "updatedAt": "2026-12-13T15:31:17Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T15:31:17Z",
+    "outcome": "Merged"
   }
 }
