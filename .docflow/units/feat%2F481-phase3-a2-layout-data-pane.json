@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:54:45.916Z",
+  "updatedAt": "2026-12-13T12:24:24.348Z",
   "task": {
     "id": "feat/481-phase3-a2-layout-data-pane",
     "branch": "feat/481-phase3-a2-layout-data-pane",
     "title": "feat/481-phase3-a2-layout-data-pane",
     "task": "Development branch: feat/481-phase3-a2-layout-data-pane",
     "started": "2026-12-13T19:38:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove unused isUnbatched property and verify A2 params bar renders Workflow Specific controls",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 491,
-      "state": "open",
+      "state": "closed",
       "title": "Workbench Phase 3: A2 params bar and unified data pane tree (#481)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/491",
-      "merged": false,
-      "updatedAt": "2026-12-13T11:54:33Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T12:24:14Z",
+      "closedAt": "2026-12-13T12:24:14Z",
+      "updatedAt": "2026-12-13T12:24:14Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T12:24:14Z",
+    "outcome": "Merged"
   }
 }
