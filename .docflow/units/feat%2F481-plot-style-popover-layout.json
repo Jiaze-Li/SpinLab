@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T08:14:10.968Z",
+  "task": {
+    "id": "feat/481-plot-style-popover-layout",
+    "branch": "feat/481-plot-style-popover-layout",
+    "title": "feat/481-plot-style-popover-layout",
+    "task": "Development branch: feat/481-plot-style-popover-layout",
+    "started": "2026-12-13T16:13:59+08:00",
+    "status": "In progress",
+    "current": "Start Plot Style popover layout reorganization (#481)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c1ed48c9485cb08b9d8c5d289713f3ee11ca6422",
+        "branch": "feat/481-plot-style-popover-layout",
+        "timestamp": "2026-12-13T16:13:59+08:00",
+        "message": "Start Plot Style popover layout reorganization (#481)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
