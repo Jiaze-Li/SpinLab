@@ -105,7 +105,10 @@ def run_chunk(k: int, types: list[str], logdir: Path) -> tuple[int, int, int, fl
     text = log.read_text(errors="replace")
     swift_testing = sum(int(m.group(1)) for m in SWIFT_TESTING_RE.finditer(text))
     xctest = max((int(m.group(1)) for m in XCTEST_RE.finditer(text)), default=0)
-    shutil.rmtree(tmp, ignore_errors=True)
+    if status == 0:
+        shutil.rmtree(tmp, ignore_errors=True)
+    else:
+        print(f"[tests] chunk {k:02d}: keeping temp dir for diagnostics: {tmp}", flush=True)
     return status, swift_testing, xctest, secs, log
 
 
