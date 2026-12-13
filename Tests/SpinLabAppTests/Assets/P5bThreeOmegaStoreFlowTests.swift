@@ -318,7 +318,7 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(reopened.standardRun.notice?.contains("no longer available") == true, "\(reopened.standardRun.notice ?? "")")
     }
 
-    @Test("A selection with two devices is analysed; only α/β waits for one device, and the RT of the earlier device goes")
+    @Test("A selection with two devices is analysed; α/β is for one device at a time and Next Device moves it")
     func severalDevicesAnalysed() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
@@ -334,14 +334,22 @@ struct P5bThreeOmegaStoreFlowTests {
         try await settle(store)
         #expect(store.standardPlan?.isReady == true)
 
+        // Both devices are read and plotted; α/β stays on the first (30deg), so its RT is kept.
         try await run(store, mixed)
         try await settle(store)
         #expect(store.ingestionResult?.fieldSweeps.count == 3, "\(store.analysisMessage ?? "")")
-        #expect(store.standardPlan?.devices.count == 2 && store.scalingResult == nil)
-        #expect(store.standardPlan?.blockers.first?.contains("one device at a time") == true)
-        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil, "the RT was chosen for device 30deg only")
-        store.setDeviceDimension(.lxx, to: 40)
-        #expect(store.standardRun.geometryEditMessage?.contains("one Sample") == true, "a dimension needs one device")
+        let plan = try #require(store.standardPlan)
+        #expect(plan.devices.count == 2 && plan.device == "30deg" && plan.sweeps.count == 2 && plan.isReady)
+        #expect(store.selectedRTHit?.id == f.rtHit.id && store.scalingResult != nil)
+
+        // Next Device: α/β for 60deg, which has no row in the device table and no RT of its own.
+        let next = try #require(store.nextStandardDevice)
+        store.focusStandardDevice(next.key)
+        try await settle(store)
+        #expect(store.standardPlan?.device == "60deg" && store.ingestionResult?.fieldSweeps.count == 3)
+        #expect(store.selectedRTHit == nil && store.scalingResult == nil, "the RT was chosen for device 30deg only")
+        #expect(store.standardPlan?.blockers.contains { $0.contains("no row") } == true)
+        #expect(store.nextStandardDevice?.key == plan.focusKey, "it wraps round to the first device")
     }
 
     @Test("The RT the user chose stays when the same device is analysed again")

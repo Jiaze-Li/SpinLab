@@ -14,6 +14,9 @@ final class ThreeOmegaStandardRun {
     /// The device dimensions the run's α/β uses, from the Sample's device table. Kept here, not in the
     /// typed Transport Geometry fields, so a later run on version 1 files starts from what the user typed (#403).
     var shownGeometry: ThreeOmegaGeometry?
+    /// The device α/β is for when the run covers several (`ThreeOmegaStandardScalingPlan.DeviceChoice.key`);
+    /// nil or a device the run does not have = the first device.
+    var focusedDevice: String?
     /// The selection of the last run, so a changed harmonic can analyse it again.
     @ObservationIgnored var lastAnalyzedHits: [WorkflowMeasurementSearchHit] = []
     /// Why the RT curve was not bound by itself (shown beside the RT control).
