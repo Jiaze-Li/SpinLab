@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T05:33:38.472Z",
+  "updatedAt": "2026-12-13T05:35:16.571Z",
   "task": {
     "id": "feat/phone-photos",
     "branch": "feat/phone-photos",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/phone-photos",
     "started": "2026-12-13T04:34:29Z",
     "status": "In progress",
-    "current": "Docs: handoff for SpinLab Mobile and #263 photos",
+    "current": "Docs: move #263 handoff to the issue (docs guard)",
     "next": "",
     "history": [
       {
@@ -58,6 +58,10 @@
       {
         "at": "2026-12-13T05:33:23Z",
         "text": "Docs: phone write-back contract leads with the unified queue and photos (#263)"
+      },
+      {
+        "at": "2026-12-13T05:35:03Z",
+        "text": "Docs: handoff for SpinLab Mobile and #263 photos"
       }
     ],
     "commits": [
@@ -138,6 +142,12 @@
         "branch": "feat/phone-photos",
         "timestamp": "2026-12-13T05:33:23Z",
         "message": "Docs: handoff for SpinLab Mobile and #263 photos"
+      },
+      {
+        "sha": "ea89aa929dfb31b9008dcb7d79de0a41b7f7186c",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T05:35:03Z",
+        "message": "Docs: move #263 handoff to the issue (docs guard)"
       }
     ],
     "pr": {
