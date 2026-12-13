@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T11:38:33.000Z",
+  "task": {
+    "id": "fix/486-rsm-search",
+    "branch": "fix/486-rsm-search",
+    "title": "fix/486-rsm-search",
+    "task": "Development branch: fix/486-rsm-search",
+    "started": "2026-12-13T19:38:21+08:00",
+    "status": "In progress",
+    "current": "Start PR branch for RSM search fix (#486)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "67e16e9065a2fae15703f4b04bd531f9a3f9e05b",
+        "branch": "fix/486-rsm-search",
+        "timestamp": "2026-12-13T19:38:21+08:00",
+        "message": "Start PR branch for RSM search fix (#486)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
