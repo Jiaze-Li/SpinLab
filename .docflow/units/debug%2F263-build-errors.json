@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:16:21.093Z",
+  "updatedAt": "2026-12-13T04:23:17.704Z",
   "task": {
     "id": "debug/263-build-errors",
     "branch": "debug/263-build-errors",
@@ -13,6 +13,14 @@
     "history": [
       {
         "at": "2026-12-13T04:16:10Z",
+        "text": "Phone ops intake: one kind table, one outcome, photo pickup (#263)"
+      },
+      {
+        "at": "2026-12-13T04:23:02Z",
+        "text": "debug: show build errors (never merged)"
+      },
+      {
+        "at": "2026-12-13T04:23:07Z",
         "text": "Phone ops intake: one kind table, one outcome, photo pickup (#263)"
       }
     ],
@@ -27,6 +35,18 @@
         "sha": "74011f73d6d3b76ebfd994c8434866170090b581",
         "branch": "debug/263-build-errors",
         "timestamp": "2026-12-13T04:16:10Z",
+        "message": "debug: show build errors (never merged)"
+      },
+      {
+        "sha": "f35cb85463ad964aaed56d26334abf43d358ce50",
+        "branch": "debug/263-build-errors",
+        "timestamp": "2026-12-13T04:23:02Z",
+        "message": "Phone ops intake: one kind table, one outcome, photo pickup (#263)"
+      },
+      {
+        "sha": "5f7944384cad7966711928dd0ff9d69d9ef4b3c4",
+        "branch": "debug/263-build-errors",
+        "timestamp": "2026-12-13T04:23:07Z",
         "message": "debug: show build errors (never merged)"
       }
     ],
