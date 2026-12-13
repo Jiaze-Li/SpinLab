@@ -42,6 +42,8 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 FormalPlotSaveBar(store: formal)
             }
 
+            // `plotStyleInPopover: true` renders only `WorkbenchSpecificSection` inline here;
+            // Common + Plot controls live inside `WorkbenchPlotStylePopoverButton` in the header.
             if let plotStyleDescriptor, !plotStyleDescriptor.specific.isEmpty {
                 WorkbenchControlsSurface(descriptor: plotStyleDescriptor, plotStyleInPopover: true)
                     .accessibilityIdentifier("workbench.a2ParamsBar")

@@ -325,6 +325,20 @@ struct ControlsSurfaceWorkflowTests {
         plot.onInterpolationModeChange(.logSpaceGaussian1p5x)
         #expect(store.heatmapDisplayState.interpolationMode == .logSpaceGaussian1p5x)
     }
+
+    @Test("plotStyleInPopover mounts Workflow Specific inline and omits Common/Plot")
+    func popoverModeRendersOnlySpecificControls() {
+        let appState = SpinLabAppState()
+        let d = descriptor(.afm, appState)
+        #expect(!d.specific.isEmpty)
+        let h = ControlsSurfaceHost(width: 520) {
+            WorkbenchControlsSurface(descriptor: d, plotStyleInPopover: true)
+        }
+        let ids = Set(h.probe.frames.keys)
+        #expect(ids.contains { $0.hasPrefix("controls.specific.") })
+        #expect(!ids.contains { $0.hasPrefix("controls.common.") })
+        #expect(!ids.contains { $0.hasPrefix("controls.plot.") })
+    }
 }
 
 /// One real-layout pass per workflow, shared by every identity/geometry test above: the

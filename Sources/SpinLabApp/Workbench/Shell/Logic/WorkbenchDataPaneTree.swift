@@ -34,7 +34,6 @@ enum WorkbenchDataPaneTree {
     struct BatchNode: Identifiable, Hashable, Sendable {
         let id: String
         let batchLabel: String
-        let isUnbatched: Bool
         let samples: [SampleNode]
 
         var totalHitCount: Int {
@@ -97,7 +96,6 @@ enum WorkbenchDataPaneTree {
             return BatchNode(
                 id: batchID,
                 batchLabel: batchLabel,
-                isUnbatched: isUnbatched,
                 samples: samples
             )
         }
