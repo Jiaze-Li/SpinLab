@@ -297,6 +297,17 @@
     }
   }
 
+  // One policy for what each outbox row offers, on every phone page. Photos keep their bytes only in
+  // the page that picked them, so Retry and Export for a photo live in the photo section itself.
+  function rowActions(item) {
+    const photo = item.kind === "attachmentAdd";
+    return {
+      retry: !photo && item.status === "local_confirmed",
+      exportJson: !photo && ["local_confirmed", "conflict", "held", "rejected"].includes(item.status),
+      dismiss: ["applied", "rejected", "discarded", "conflict", "photo_not_sent"].includes(item.status),
+    };
+  }
+
   function registerServiceWorker() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {
@@ -320,6 +331,7 @@
     pollStatuses,
     exportJsonBlob,
     statusLabel,
+    rowActions,
     registerServiceWorker,
     getStorageBlockedReason: () => storageBlockedReason,
   };

@@ -750,10 +750,9 @@ async function renderOutbox() {
   section.hidden = mine.length === 0;
   listEl.innerHTML = mine
     .map((item) => {
-      const canRetry = item.status === "local_confirmed";
-      const canDismiss = item.status === "applied" || item.status === "discarded" || item.status === "conflict" || item.status === "rejected";
+      const { retry: canRetry, exportJson, dismiss: canDismiss } = M.rowActions(item);
       const retryBtn = canRetry ? ` <button type="button" class="another-button" data-op-retry="${escapeHtml(item.operation_id)}">Retry</button>` : "";
-      const exportBtn = ` <button type="button" class="another-button" data-op-export="${escapeHtml(item.operation_id)}">Export JSON</button>`;
+      const exportBtn = !exportJson ? "" : ` <button type="button" class="another-button" data-op-export="${escapeHtml(item.operation_id)}">Export JSON</button>`;
       const dismissBtn = canDismiss ? ` <button type="button" class="another-button" data-op-dismiss="${escapeHtml(item.operation_id)}">Clear</button>` : "";
       return `<li><strong>${escapeHtml(item.summary || item.kind)}</strong> — ${escapeHtml(M.statusLabel(item))}${retryBtn}${exportBtn}${dismissBtn}</li>`;
     })

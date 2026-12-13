@@ -138,11 +138,8 @@
 
   function renderOutboxItemRow(item) {
     const store = storeApi();
-    const label = store ? store.statusLabel(item) : item.status;
-    const canRetry = item.status === "local_confirmed";
-    const canDismiss = item.status === "applied" || item.status === "rejected" || item.status === "discarded";
-    const needsRescue =
-      item.status === "local_confirmed" || item.status === "conflict" || item.status === "held" || item.status === "rejected";
+    const label = store.statusLabel(item);
+    const { retry: canRetry, exportJson: needsRescue, dismiss: canDismiss } = store.rowActions(item);
     return `
       <div class="result-outbox-item result-status-${escapeHtml(item.status)}" data-result-op-id="${escapeHtml(item.operation_id)}">
         <div class="result-outbox-summary">${escapeHtml(item.summary || "Result update")}</div>
