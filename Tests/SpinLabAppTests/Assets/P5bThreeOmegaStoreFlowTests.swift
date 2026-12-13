@@ -318,8 +318,8 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(reopened.standardRun.notice?.contains("no longer available") == true, "\(reopened.standardRun.notice ?? "")")
     }
 
-    @Test("A selection with two devices is not analysed, and no earlier result or RT stays")
-    func severalDevicesRefused() async throws {
+    @Test("A selection with two devices is analysed; only α/β waits for one device, and the RT of the earlier device goes")
+    func severalDevicesAnalysed() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
         let mixed = f.hits + (try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
@@ -335,13 +335,17 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(store.standardPlan?.isReady == true)
 
         try await run(store, mixed)
-        #expect(store.ingestionResult == nil && store.scalingResult == nil && store.standardPlan == nil)
-        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
-        #expect(store.analysisMessage?.contains("one device only") == true, "\(store.analysisMessage ?? "")")
+        try await settle(store)
+        #expect(store.ingestionResult?.fieldSweeps.count == 3, "\(store.analysisMessage ?? "")")
+        #expect(store.standardPlan?.devices.count == 2 && store.scalingResult == nil)
+        #expect(store.standardPlan?.blockers.first?.contains("one device at a time") == true)
+        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil, "the RT was chosen for device 30deg only")
+        store.setDeviceDimension(.lxx, to: 40)
+        #expect(store.standardRun.geometryEditMessage?.contains("one Sample") == true, "a dimension needs one device")
     }
 
-    @Test("An RT chosen in one analysis is not carried into the next")
-    func rtNotCarriedOver() async throws {
+    @Test("The RT the user chose stays when the same device is analysed again")
+    func rtKeptForSameDevice() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         try setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
@@ -353,11 +357,34 @@ struct P5bThreeOmegaStoreFlowTests {
         try await settle(store)
         #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
 
-        // The fixture's RT names no device, so the next run has no unique same-device RT and nothing is bound.
+        // Analyse again (fewer temperatures): same device of the same Sample, so the choice is kept and α/β follows.
+        try await run(store, [f.hits[0], f.hits[1]])
+        try await settle(store)
+        #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+        #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
+    }
+
+    @Test("Changing the harmonic analyses the shown selection again; the typed geometry is never overwritten (#403)")
+    func harmonicReanalysesAndGeometryStaysTyped() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        let typed = ThreeOmegaGeometry(lxx: 7, lxy: 8, dNm: 9)
+        store.geometry = typed
         try await run(store, f.hits)
-        for _ in 0..<500 where store.standardRun.notice == nil { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
-        #expect(store.standardRun.notice?.contains("No RT") == true)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        #expect(store.shownGeometry.lxx == 26 && store.geometry == typed)
+
+        store.setStandardHarmonic(5)
+        for _ in 0..<800 where store.isAnalyzing || store.ingestionResult?.fieldSweeps.isEmpty == false {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.standardRun.harmonic == 5 && store.ingestionResult?.fieldSweeps.isEmpty == true)
+        #expect(store.ingestionResult?.warnings.joined().contains("no 5ω signal") == true)
+        store.clearPlot()
+        #expect(store.geometry == typed)
     }
 
     @Test("A two-channel RT file gives one Dataset per device; the sweeps' device is taken by itself")

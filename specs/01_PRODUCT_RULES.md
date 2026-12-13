@@ -8,7 +8,8 @@ Scope: `Import -> Confirm -> Visualize -> Analyze -> Save -> Archive` describes 
 - SpinLab follows: `Import -> Confirm -> Visualize -> Analyze -> Save -> Archive`.
 - Parsed metadata is suggestion-only until user confirmation.
 - User confirmation is the authority before archive/apply.
-- The user decides scientific questions: the app warns about a mismatch or doubt, proceeds once the user confirms, and records the confirmation where the result keeps its inputs.
+- The user decides scientific questions: the app warns about a mismatch or doubt and still does what the user chose (e.g. an RT curve of another device or another Sample). A doubt never stops an analysis or a plot. Writing a result to the Library is where the user confirms it; the doubts shown are recorded with the value.
+- A missing input stops only what needs it: the rest of the analysis and its plots still run, and the missing piece is named (e.g. α/β waits for one device's dimensions while the field sweeps of every device are plotted).
 - Hard refusal is only for data safety (unreadable or changed files, identity and ownership, write permissions), never for scientific judgment.
 
 ## Inbox -> Library contract

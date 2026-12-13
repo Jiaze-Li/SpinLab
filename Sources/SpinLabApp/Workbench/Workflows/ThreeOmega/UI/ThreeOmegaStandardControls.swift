@@ -10,7 +10,7 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
         _ = store.candidateEpoch   // the plan reads the device table from disk, which is not observed
         return VStack(alignment: .leading, spacing: AppSpacing.xs) {
             if let plan = store.standardPlan {
-                Text("Device \(plan.device ?? "unknown"), \(store.shownHarmonic)ω")
+                Text("\(plan.devices.count > 1 ? "\(plan.devices.count) devices" : "Device \(plan.device ?? "unknown")"), \(store.shownHarmonic)ω")
                     .font(WorkbenchUIStyle.controlLabelFont)
                 if !plan.blockers.isEmpty {
                     Text("α/β needs: " + plan.blockers.joined(separator: "; ") + ".")
@@ -26,20 +26,14 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
                         .fixedSize(horizontal: false, vertical: true)
                         .workbenchProbed("workbench.3w.standard.dimensionsChanged")
                 }
-                if !plan.unconfirmed.isEmpty {
-                    Text("Please check: " + plan.unconfirmed.joined(separator: "; ") + ".")
+                if !plan.concerns.isEmpty {
+                    // A doubt is the person's to judge (specs/01): α/β is computed, the doubt stays in view and is
+                    // recorded with any value written from this run.
+                    Text("Calculated as you chose; please check: " + plan.concerns.joined(separator: "; ") + ".")
                         .font(WorkbenchUIStyle.controlHintFont)
                         .foregroundStyle(WorkbenchUIStyle.warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                         .workbenchProbed("workbench.3w.standard.concerns")
-                    Button("Calculate α/β Anyway") { store.confirmStandardConcerns(plan.concerns) }
-                        .buttonStyle(.bordered)
-                        .workbenchProbed("workbench.3w.standard.confirm")
-                } else if !plan.concerns.isEmpty {
-                    Text("Confirmed by you: " + plan.concerns.joined(separator: "; ") + ".")
-                        .font(WorkbenchUIStyle.controlHintFont)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .workbenchProbed("workbench.3w.standard.confirmed")
                 }
             }
             if let notice = store.standardRun.notice {

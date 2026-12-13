@@ -5,11 +5,15 @@ import SpinLabDomain
 
 extension LibraryResultService {
 
-    /// Every source must be listed for exactly the target Sample at exactly its recorded revision
-    /// (the Library, not the UI, is asked). One failure refuses the whole write.
+    /// Every source must still be in the Library, under the Sample its record names, at exactly its recorded
+    /// revision (the Library, not the UI, is asked), and at least one must be the target Sample's own: a value
+    /// is about the Sample it was measured on. One failure refuses the whole write.
     func verifyV2Binding(_ binding: ResultWriteGuard.V2Binding, rootURL: URL) throws {
         guard !binding.sources.isEmpty else {
             throw LibraryResultError.targetUnavailable("The value names no source measurement; nothing was written. Run the analysis again.")
+        }
+        guard binding.sources.contains(where: { $0.sampleUID == binding.sampleUID }) else {
+            throw LibraryResultError.targetUnavailable("No measurement behind this value belongs to the target Sample; nothing was written. Run the analysis again.")
         }
         for source in binding.sources {
             let entry = try catalogEntry(datasetID: source.datasetID, rootURL: rootURL)
@@ -17,9 +21,11 @@ extension LibraryResultService {
                 throw LibraryResultError.targetUnavailable(
                     "A measurement behind this value is no longer available for an active Sample; nothing was written. Run the analysis again.")
             }
-            guard source.sampleUID == binding.sampleUID, entry.sampleUID == binding.sampleUID else {
+            // A source may belong to another Sample (an RT borrowed from a sister Sample, specs/03 K8): the user chose
+            // it and was warned. What must hold is that the record names the Sample the Dataset really belongs to.
+            guard entry.sampleUID == source.sampleUID else {
                 throw LibraryResultError.targetUnavailable(
-                    "\(entry.originalFileName) belongs to a different Sample; nothing was written. Run the analysis again.")
+                    "\(entry.originalFileName) is recorded for another Sample than the one that holds it; nothing was written. Run the analysis again.")
             }
             guard entry.revision == source.revision else {
                 throw LibraryResultError.targetUnavailable(

@@ -56,7 +56,7 @@ extension ThreeOmegaWorkspaceStore {
         }
 
         if tab == .scaling {
-            guard scalingResult != nil, geometry.isComplete else {
+            guard scalingResult != nil, shownGeometry.isComplete else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
@@ -65,7 +65,7 @@ extension ThreeOmegaWorkspaceStore {
         }
 
         if tab == .temperatureDependence {
-            guard scalingResult != nil, geometry.isComplete else {
+            guard scalingResult != nil, shownGeometry.isComplete else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(
                         TabRenderOutput(
@@ -340,7 +340,7 @@ extension ThreeOmegaWorkspaceStore {
             )
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
         case .scaling:
-            guard let scalingResult, geometry.isComplete else {
+            guard let scalingResult, shownGeometry.isComplete else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }

@@ -45,7 +45,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         )
         var config = ThreeOmegaPackConfig(
             device: ingestionResult?.device ?? "",
-            geometry: geometry,
+            geometry: shownGeometry,   // a standard run saves the Sample device dimensions it used
             fitRanges: fitRanges,
             v3Method: v3Method.rawValue,
             rahe1Method: rahe1omegaMethod.rawValue,

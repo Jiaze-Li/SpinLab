@@ -362,14 +362,15 @@ struct P5bScalingPlanTests {
         #expect(plan.dimensions?.lxxUm?.origin == .sampleDefault)
     }
 
-    @Test("Each missing piece is named and blocks α/β: geometry row, a dimension, RT, harmonic")
+    @Test("Each missing piece is named and blocks α/β: geometry row, a dimension, RT; another harmonic only warns")
     func blockers() {
         let ok = [Self.sweep(device: "30deg", temperature: 10)]
         func plan(_ sweeps: [ThreeOmegaFieldSweepResult], harmonic: Int = 3, table: [String: SampleDeviceGeometry?]? = nil, rt: ThreeOmegaRTResult? = Self.rt) -> ThreeOmegaStandardScalingPlan {
             .make(sweeps: sweeps, harmonic: harmonic, geometryBySample: table ?? Self.table(), rt: rt)
         }
         #expect(plan(ok, rt: nil).blockers.contains { $0.contains("no RT") })
-        #expect(plan(ok, harmonic: 2).blockers.contains { $0.contains("3ω signal only") })
+        let second = plan(ok, harmonic: 2)
+        #expect(second.isReady && second.concerns.first?.contains("this run uses 2ω") == true)
         #expect(plan([Self.sweep(device: "45deg", temperature: 10)]).blockers.contains { $0.contains("no row") })
         #expect(plan(ok, table: ["S1": nil]).blockers.contains { $0.contains("no row") })
         #expect(plan([Self.sweep(device: nil, temperature: 10)]).blockers.contains { $0.contains("no device") })
@@ -379,34 +380,35 @@ struct P5bScalingPlanTests {
         #expect(plan(ok, table: ["S1": noThickness]).blockers.contains { $0.contains("d of device 30deg") })
     }
 
-    @Test("One analysis is one device of one Sample: two devices, two Samples or an unnamed device beside a named one are refused")
-    func oneDevice() {
+    @Test("Several devices are analysed together; only α/β waits for one device, and the plan says which devices")
+    func severalDevices() {
         let one = Self.sweep(device: "30deg", temperature: 10)
-        #expect(ThreeOmegaStandardScalingPlan.oneDeviceRefusal([one, Self.sweep(device: "30deg", temperature: 20)]) == nil)
+        #expect(ThreeOmegaStandardScalingPlan.deviceNames([one, Self.sweep(device: "30deg", temperature: 20)]).count == 1)
         for other in [
             Self.sweep(device: "60deg", temperature: 10),
             Self.sweep(device: "30deg", temperature: 20, sample: "S2"),
             Self.sweep(device: nil, temperature: 20),
         ] {
-            #expect(ThreeOmegaStandardScalingPlan.oneDeviceRefusal([one, other])?.contains("one device only") == true)
+            let plan = ThreeOmegaStandardScalingPlan.make(sweeps: [one, other], harmonic: 3, geometryBySample: Self.table(), rt: Self.rt)
+            #expect(plan.devices.count == 2 && plan.device == nil && !plan.isReady)
+            #expect(plan.sweeps.count == 2, "every sweep stays in the run")
+            #expect(plan.blockers == [plan.blockers[0]] && plan.blockers[0].contains("one device at a time"))
         }
     }
 
-    @Test("Doubts do not block: another device's RT and a doubtful sweep wait for confirmation, then α/β is possible")
-    func doubtsNeedConfirmation() {
-        func plan(_ confirmed: [String], rtSample: String = "S1") -> ThreeOmegaStandardScalingPlan {
+    @Test("Doubts never block: another device's RT, another Sample's RT and a doubtful sweep are shown and α/β is computed")
+    func doubtsDoNotBlock() {
+        func plan(rtSample: String = "S1") -> ThreeOmegaStandardScalingPlan {
             .make(
                 sweeps: [Self.sweep(device: "60deg", temperature: 10, concern: "the current differs")], harmonic: 3,
-                geometryBySample: Self.table(), rt: Self.rt, rtSampleUID: rtSample, confirmed: confirmed)
+                geometryBySample: Self.table(), rt: Self.rt, rtSampleUID: rtSample)
         }
-        let asked = plan([])
-        #expect(asked.blockers.isEmpty && !asked.isReady && asked.unconfirmed == asked.concerns)
-        #expect(asked.concerns == ["T=10 K: the current differs", "RT is from device 30deg, the sweeps are device 60deg"])
-        let confirmed = plan(asked.concerns)
-        #expect(confirmed.isReady && confirmed.concerns == asked.concerns)
-        #expect(!plan(Array(asked.concerns.dropLast())).isReady)   // a doubt that was not shown is not confirmed
-        // Ownership is data safety, not a doubt: another Sample's RT cannot be confirmed away.
-        #expect(plan(asked.concerns, rtSample: "S2").blockers.contains { $0.contains("another Sample") })
+        let same = plan()
+        #expect(same.isReady && same.blockers.isEmpty)
+        #expect(same.concerns == ["T=10 K: the current differs", "RT is from device 30deg, the sweeps are device 60deg"])
+        // A borrowed RT (another Sample) is the user's choice: warned and computed, never refused.
+        let borrowed = plan(rtSample: "S2")
+        #expect(borrowed.isReady && borrowed.concerns.contains("the RT curve is from another Sample"))
     }
 }
 
