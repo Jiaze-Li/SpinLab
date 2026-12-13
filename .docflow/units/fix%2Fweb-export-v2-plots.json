@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:49:55.923Z",
+  "updatedAt": "2026-12-13T03:50:09.637Z",
   "task": {
     "id": "fix/web-export-v2-plots",
     "branch": "fix/web-export-v2-plots",
@@ -19,7 +19,14 @@
         "message": "Export V2 Plots to the web page under the Samples their inputs belong to"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 473,
+      "state": "open",
+      "title": "Show V2 Plots on the web page",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/473",
+      "merged": false,
+      "updatedAt": "2026-12-13T03:49:59Z"
+    },
     "completed": null,
     "outcome": null
   }
