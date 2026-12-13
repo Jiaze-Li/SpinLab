@@ -124,9 +124,7 @@ final class WorkbenchFeatureStore {
     }
 
     var sampleWorkTracker: WorkbenchSampleWorkTrackerRuntime { sampleWorkTrackerRuntimeInstance }
-    /// Workflow IDs that are missing from the active Rule Book.
-    /// Stores still use stable Rule Book ids as identity sources; this set makes
-    /// the missing-definition state explicit instead of crashing at startup.
+    /// Workflow IDs missing from the active Rule Book; tracked explicitly instead of crashing at startup.
     private(set) var missingWorkflowDefinitionIDs: Set<String> = []
     private(set) var workflowDefinitionsLoadError: String? = nil
     private(set) var conditionDefinitionOptions: [ConditionDefinitionOption]
@@ -163,8 +161,7 @@ final class WorkbenchFeatureStore {
         let initialProjectCatalog = libraryRepository.projects
         let initialWorkflowLoad = workflowDefinitionStore.loadResult()
         let initialWorkflowDefinitions = initialWorkflowLoad.definitions
-        let initialRuleSet = RuleLoader.shared.loadCached().ruleSet
-        let initialConditionOptions = ConditionDefinitionOption.options(from: initialRuleSet)
+        let initialConditionOptions = ConditionDefinitionOption.options(from: RuleLoader.shared.loadCached().ruleSet)
 
         let wfIDs = WorkspaceWorkflowIDResolver(definitions: initialWorkflowDefinitions)
         self.aheWorkspace        = AHEWorkspaceStore(workflowID: wfIDs.aheID ?? WorkflowKey.ahe.rawValue)
@@ -738,11 +735,9 @@ final class WorkbenchFeatureStore {
     }
 
     private func reloadWorkflowDefinitions(selectedID: String?) {
-        let ruleSet = RuleLoader.shared.loadCached().ruleSet
-        conditionDefinitionOptions = ConditionDefinitionOption.options(from: ruleSet)
+        conditionDefinitionOptions = ConditionDefinitionOption.options(from: RuleLoader.shared.loadCached().ruleSet)
         let loadResult = workflowDefinitionStore.loadResult()
-        workflowDefinitions = loadResult.definitions
-        workflowDefinitionsLoadError = loadResult.errorMessage
+        (workflowDefinitions, workflowDefinitionsLoadError) = (loadResult.definitions, loadResult.errorMessage)
         missingWorkflowDefinitionIDs = Self.missingWorkflowDefinitionIDs(in: workflowDefinitions)
         if let selectedID,
            workflowDefinitions.contains(where: { $0.id.caseInsensitiveCompare(selectedID) == .orderedSame }) {
