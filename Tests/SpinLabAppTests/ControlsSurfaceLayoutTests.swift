@@ -65,7 +65,8 @@ struct ControlsSurfaceLayoutTests {
             let signatures = hosts.map(signature)
             #expect(signatures[0] == signatures[1], "cartesian vs dual @\(Int(width))")
             #expect(signatures[0] == signatures[2], "cartesian vs heatmap @\(Int(width))")
-            #expect(signatures[0].contains { $0.hasPrefix("controls.common.transparent.checkbox|") })
+            #expect(signatures[0].contains { $0.hasPrefix("controls.common.background|") })
+            #expect(hosts[0].probe.roles["controls.common.transparent.checkbox"] == .label)
         }
     }
 

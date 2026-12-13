@@ -101,7 +101,7 @@ struct PlotSystemLegendDisplayStateRegressionTests {
 
         #expect(result.imageData != nil)
         #expect(result.displayPayload != nil)
-        #expect(result.displayPayload?.title == "Custom 1ω Title")
+        #expect(store.tabs.state(for: .fieldSweep1omega).titleOverride == "Custom 1ω Title")
         #expect(layout.axisXMin == -1)
         #expect(layout.axisXMax == 1)
         #expect(store.tabs.state(for: .fieldSweep1omega).legendPoint?.cgPoint == legendPoint)
@@ -144,7 +144,7 @@ struct PlotSystemLegendDisplayStateRegressionTests {
 
         #expect(result.imageData != nil)
         #expect(result.displayPayload != nil)
-        #expect(result.displayPayload?.title == "Custom 3ω Title")
+        #expect(store.tabs.state(for: .fieldSweep3omega).titleOverride == "Custom 3ω Title")
         #expect(layout.axisXMin == -2)
         #expect(layout.axisXMax == 2)
         #expect(store.tabs.state(for: .fieldSweep3omega).legendPoint?.cgPoint == legendPoint)

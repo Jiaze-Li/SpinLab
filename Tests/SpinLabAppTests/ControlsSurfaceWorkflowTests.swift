@@ -61,7 +61,7 @@ struct ControlsSurfaceWorkflowTests {
         await SurfaceSnapshots.prepare()
         for width in F.representativeWidths {
             let reference = SurfaceSnapshots.facts(.ahe, width).common
-            #expect(reference.count >= 4)
+            #expect(reference.map(\.id) == ["controls.common.background"])
             for kind in WorkbenchWorkflowKind.allCases {
                 let problem = sameCommon(SurfaceSnapshots.facts(kind, width).common, reference)
                 #expect(problem == nil, "\(kind) Common differs @\(Int(width)): \(problem ?? "")")

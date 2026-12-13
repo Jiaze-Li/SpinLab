@@ -327,7 +327,7 @@ struct V563WorkflowStateBoundaryTests {
         let store = makeHeavyScalingReadyStore()
         store.tabs.activeTab = .fieldSweep1omega
 
-        store.setSavedPlotTitle("Title A")
+        store.updateXAxisLabel("X Label A")
         await Task.yield()
         var firstImage: Data?
         var attempts = 0
@@ -340,7 +340,7 @@ struct V563WorkflowStateBoundaryTests {
         }
         let baselineImage = try #require(firstImage)
 
-        store.setSavedPlotTitle("Title B")
+        store.updateXAxisLabel("X Label B")
 
         attempts = 0
         while attempts < 60 {
