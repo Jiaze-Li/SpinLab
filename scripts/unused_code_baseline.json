@@ -420,7 +420,6 @@
   "property frames @ s:10SpinLabApp20WorkbenchLayoutProbeC6framesSDySSSo6CGRectVGvp": 1,
   "property hitRect @ s:10SpinLabApp19WorkbenchPlotLayoutV9LegendRowV7hitRectSo6CGRectVvp": 1,
   "property isCorrupt @ s:10SpinLabApp12PlotAssetRowV9isCorruptSbvp": 1,
-  "property isEmpty @ s:10SpinLabApp19WorkbenchWarningLogV7isEmptySbvp": 1,
   "property isEmpty @ s:10SpinLabApp26RegistryGrowthEnergyMapperO0F10ComponentsV7isEmptySbvp": 1,
   "property isEmpty @ s:10SpinLabApp29WorkbenchSelectedHitsSnapshotV7isEmptySbvp": 1,
   "property isLibrarySettingsExpanded @ s:10SpinLabApp18LibraryPrimaryViewV02isD16SettingsExpandedSbvp": 1,

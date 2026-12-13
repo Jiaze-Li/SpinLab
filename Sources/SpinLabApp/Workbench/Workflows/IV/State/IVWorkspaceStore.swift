@@ -99,7 +99,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Cached data for title template + persistence prep
 
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
-    @ObservationIgnored private(set) var cachedInputFiles: [String] = []
+    @ObservationIgnored var cachedInputFiles: [String] = []
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
 
@@ -234,10 +234,11 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
             saveMessage = "No chart to save. Run analysis first."
             return
         }
-        guard let payload = activeChartManifestPayload else {
+        guard var payload = activeChartManifestPayload else {
             saveMessage = "No manifest payload available."
             return
         }
+        payload.semanticParams = warningLog.recorded(in: payload.semanticParams)
         executeSave(
             input: SaveActiveChartInput(
                 png: png,
@@ -588,7 +589,7 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
                 ),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .voltage)
             ),
-            semanticParams: ["sweeps": "\(ingestionResult?.sweeps.count ?? 0)"],
+            semanticParams: warningLog.recorded(in: ["sweeps": "\(ingestionResult?.sweeps.count ?? 0)"]),
             outputImagePath: "",
             manifestPath: "",
             generatedAt: Date()

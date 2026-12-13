@@ -294,6 +294,8 @@ extension Task6StandardDatasetAnalysisTests {
         #expect(store.renderedImageData != nil)
         #expect(store.analyzedHit?.id == first.id)
         #expect(store.warningLog.entries.contains { $0.source == "Selection" && $0.message.contains("2 were selected") })
+        let recorded = try #require(store.buildRunTrace()?.semanticParams[WorkbenchWarningLog.recordedParamKey])
+        #expect(recorded.contains("2 were selected"), "the warning is recorded with the run trace")
 
         store.processingConfiguration.lineFlattenOrder = .order1
         store.processingConfiguration.zeroReference = .minimum

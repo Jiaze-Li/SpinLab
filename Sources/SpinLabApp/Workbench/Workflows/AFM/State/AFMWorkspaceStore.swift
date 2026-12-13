@@ -337,12 +337,12 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
             yLabel: yLabel,
             zLabel: zLabel,
             sourceFileIdentity: cachedInputFiles.first,
-            semanticParams: [
+            semanticParams: warningLog.recorded(in: [
                 "surfaceLevel": processingConfiguration.surfaceLevel.rawValue,
                 "lineFlatten": processingConfiguration.lineFlattenOrder.rawValue,
                 "zeroReference": processingConfiguration.zeroReference.rawValue,
                 "scaleBar": scaleBar.mode.rawValue,
-            ]
+            ])
         )
         executeAFMSave(
             input: SaveAFMChartInput(
@@ -588,7 +588,7 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
             workflowID: workflowID,
             inputFiles: cachedInputFiles,
             axisMapping: WorkbenchAxisMapping(xField: "X (\(CanonicalAFMDataset.xUnit))", yField: "Y (\(CanonicalAFMDataset.yUnit))"),
-            semanticParams: semanticParams,
+            semanticParams: warningLog.recorded(in: semanticParams),
             outputImagePath: "",
             manifestPath: "",
             generatedAt: Date()

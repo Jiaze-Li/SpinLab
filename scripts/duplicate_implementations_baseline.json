@@ -9,7 +9,6 @@
   "func cancelInflightWork()": 2,
   "func clearPlot()": 1,
   "func clearResults()": 5,
-  "func persistToLibrary(onComplete: (() -> Void)? = nil)": 1,
   "func refreshRelatedCharts()": 2,
   "func rerenderForStyleChange()": 4,
   "func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot)": 4,

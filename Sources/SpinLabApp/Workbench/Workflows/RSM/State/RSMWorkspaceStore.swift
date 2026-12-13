@@ -264,7 +264,7 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
             yLabel: yLabel,
             zLabel: zLabel,
             sourceFileIdentity: cachedInputFiles.first,
-            semanticParams: ["view": view.rawValue]
+            semanticParams: warningLog.recorded(in: ["view": view.rawValue])
         )
         executeRSMSave(
             input: SaveRSMChartInput(
@@ -429,7 +429,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
             workflowID: workflowID,
             inputFiles: cachedInputFiles,
             axisMapping: WorkbenchAxisMapping(xField: activeView.xLabel, yField: activeView.yLabel),
-            semanticParams: ["view": activeView.rawValue],
+            semanticParams: warningLog.recorded(in: ["view": activeView.rawValue]),
             outputImagePath: "",
             manifestPath: "",
             generatedAt: Date()

@@ -102,6 +102,9 @@ struct Phase4WarnNotRefuseTests {
         #expect(store.buildRunTrace()?.semanticParams["view"] == RSMView.hk.rawValue)
         #expect(store.buildRunTrace()?.axisMapping.xField == RSMView.hk.xLabel)
         #expect(store.buildPackConfig().packState.activeView == .hk)
+        // The warning is recorded with the run trace (one shared path: WorkbenchWarningLog.recorded).
+        let recorded = try #require(store.buildRunTrace()?.semanticParams[WorkbenchWarningLog.recordedParamKey])
+        #expect(recorded.contains("HL choice stays"))
 
         await run(store, [hit(hl.path, sample: "S2")])
         #expect(store.activeView == .hl, "the next scan that allows HL is drawn in HL again")
@@ -124,6 +127,33 @@ struct Phase4WarnNotRefuseTests {
         #expect(store.renderedImageData != nil)
         #expect(store.analyzedHit?.id == first.id)
         #expect(store.warningLog.entries.contains { $0.source == "Selection" && $0.message.contains("2 were selected") })
+        let recorded = try #require(store.buildRunTrace()?.semanticParams[WorkbenchWarningLog.recordedParamKey])
+        #expect(recorded.contains("2 were selected"))
+        #expect(store.buildRunTrace()?.inputFiles.count == 1, "only the drawn file is recorded as input")
+    }
+
+    // MARK: Warnings are recorded with what is saved
+
+    @Test("The shared record adds warnings as one entry and leaves a warning-free run untouched")
+    func warningRecordHelper() {
+        var log = WorkbenchWarningLog()
+        #expect(log.recorded(in: ["view": "hk"]) == ["view": "hk"])
+        log.append(source: "RSM", message: "a")
+        log.append(source: "Channels", message: "b")
+        let out = log.recorded(in: ["view": "hk"])
+        #expect(out["view"] == "hk")
+        #expect(out[WorkbenchWarningLog.recordedParamKey] == "RSM: a;;Channels: b")
+    }
+
+    @MainActor
+    @Test("IV: a kept channel pick that differs from the detection is recorded with the run trace")
+    func ivChannelWarningRecorded() throws {
+        let store = IVWorkspaceStore(workflowID: WorkflowKey.iv.rawValue)
+        store.cachedInputFiles = ["iv.dat"]
+        let outcome = IVChannelMappingPolicy.resolve(channel: "ch1", chosen: .x, detected: .y)
+        store.appendWarning(source: "Channels", message: try #require(outcome.warning))
+        let recorded = try #require(store.buildRunTrace()?.semanticParams[WorkbenchWarningLog.recordedParamKey])
+        #expect(recorded.contains("ch1 keeps your choice X"))
     }
 
     // MARK: Moving to the next sample keeps the Workbench's parameters

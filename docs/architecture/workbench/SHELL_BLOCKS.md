@@ -150,6 +150,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchView.swift` — Workbench root shows WorkbenchMeasurementsPanel directly; workflow child selections open the corresponding workspace
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift` — renders the shared search-result row
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift` — defines workspace-view and shell-facing workbench contracts
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchWarningRecord.swift` — records a Workbench's warnings with its run trace and saved Plot parameters
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol; owns the common Task body (outcome, trace, message, refreshRelatedCharts) and the per-workflow didCompleteSave hook
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — dispatches workflow IDs to workspace views
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` — declares each workflow kind's Plot Modes and its Controls adapter dispatch (exhaustive) for the Controls Contract (`specs/06_WORKBENCH_CONTROLS_UI.md`)
