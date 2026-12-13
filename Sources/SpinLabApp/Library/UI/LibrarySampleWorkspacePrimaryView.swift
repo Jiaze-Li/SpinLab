@@ -16,6 +16,7 @@ struct LibrarySampleWorkspacePrimaryView: View {
     @State private var isShowingCreateSampleSheet = false
     @State private var isShowingEditBatchSheet = false
     @State private var isShowingBatchGrowthSheet = false
+    @State private var formalPlots: [FormalPlotSummary] = []
 
     private var lib: LibraryFeatureStore { appState.library }
 
@@ -281,11 +282,29 @@ struct LibrarySampleWorkspacePrimaryView: View {
             onDeleteChart: canDelete ? { ref in lib.deleteWorkbenchResult(ref) } : nil,
             deleteErrorMessage: lib.librarySampleEditError,
             onDismissDeleteError: { lib.librarySampleEditError = nil },
-            onItemsLoaded: { items in lib.plotsOverviewItems = items }
+            onItemsLoaded: { items in lib.plotsOverviewItems = items },
+            formalPlots: formalPlots,
+            onOpenFormalPlot: { plot in _ = appState.openFormalPlotInWorkbench(plotID: plot.plotID) }
         )
+        .task(id: formalPlotReloadKey(sample)) {
+            reloadFormalPlots(for: sample)
+        }
         // A new identity per Sample resets sheets, pending deletes and cached
         // grid state so nothing from the previous Sample can linger.
         .id(sample.id)
+    }
+
+    private func formalPlotReloadKey(_ sample: LibrarySample) -> String {
+        "\(sample.sampleUID ?? sample.id)|\(lib.librarySettings.rootPath ?? "")|\(appState.autoPlotReportVersion)"
+    }
+
+    private func reloadFormalPlots(for sample: LibrarySample) {
+        let uid = sample.sampleUID ?? sample.id
+        if case let .success(all) = appState.loadFormalPlotSummaries() {
+            formalPlots = all.filter { $0.sampleUIDs.contains(uid) }
+        } else {
+            formalPlots = []
+        }
     }
 
     private var emptyState: some View {

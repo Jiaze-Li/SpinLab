@@ -28,6 +28,8 @@ struct SamplePlotsOverviewSection: View {
     var deleteErrorMessage: String? = nil
     var onDismissDeleteError: (() -> Void)? = nil
     var onItemsLoaded: (([WorkflowGalleryItem]) -> Void)? = nil
+    var formalPlots: [FormalPlotSummary] = []
+    var onOpenFormalPlot: ((FormalPlotSummary) -> Void)? = nil
 
     @State private var items: [WorkflowGalleryItem] = []
     @State private var isShowingGallerySheet: Bool = false
@@ -66,7 +68,7 @@ struct SamplePlotsOverviewSection: View {
             }
 
             // Content Area
-            if items.isEmpty {
+            if items.isEmpty && formalPlots.isEmpty {
                 emptyStateView
             } else {
                 plotsGridView
@@ -158,15 +160,16 @@ struct SamplePlotsOverviewSection: View {
             Text("Plots")
                 .font(AppFontScale.sectionHeader)
 
-            if !items.isEmpty {
-                Text("\(items.count)")
+            let totalCount = items.count + formalPlots.count
+            if totalCount > 0 {
+                Text("\(totalCount)")
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(Color.secondary.opacity(0.15))
                     .clipShape(Capsule())
                     .accessibilityIdentifier("SamplePlotsOverview.BadgeCount")
-                    .accessibilityValue("\(items.count)")
+                    .accessibilityValue("\(totalCount)")
             }
 
             Spacer()
@@ -228,6 +231,9 @@ struct SamplePlotsOverviewSection: View {
     private var plotsGridView: some View {
         ScrollView(.vertical) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: cardWidth, maximum: 260), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
+                ForEach(formalPlots) { plot in
+                    formalPlotCard(plot)
+                }
                 ForEach(items) { item in
                     WorkflowGalleryThumbnailCard(
                         item: item,
@@ -262,6 +268,30 @@ struct SamplePlotsOverviewSection: View {
             .padding(.vertical, 2)
             .accessibilityIdentifier("SamplePlotsOverview.Grid")
         }
+    }
+
+    private func formalPlotCard(_ plot: FormalPlotSummary) -> some View {
+        Button {
+            if plot.inputSet != nil { onOpenFormalPlot?(plot) }
+        } label: {
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                FormalPlotThumbnail(plotID: plot.plotID, size: cardWidth)
+                Text(plot.title)
+                    .font(WorkbenchUIStyle.controlValueFont)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(plot.isStale ? "Out of date" : "Current")
+                    .font(WorkbenchUIStyle.controlHintFont)
+                    .foregroundStyle(plot.isStale ? .orange : .secondary)
+            }
+            .frame(width: cardWidth, alignment: .leading)
+            .padding(AppSpacing.xs)
+            .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.sm))
+        }
+        .buttonStyle(.plain)
+        .disabled(plot.inputSet == nil || onOpenFormalPlot == nil)
+        .accessibilityIdentifier("SamplePlotsOverview.FormalPlot.\(plot.plotID)")
     }
 
     // MARK: - Helpers

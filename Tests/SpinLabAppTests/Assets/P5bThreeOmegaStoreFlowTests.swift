@@ -184,7 +184,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let segment = try #require(store.scalingResult?.segments.first)
         let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
         #expect(alpha.conditions["device"] == "30deg" && alpha.conditions["harmonic"] == "3ω")
-        #expect(alpha.conditions["geometry"]?.contains("26.0") == true && alpha.conditions["rt"]?.contains(f.rtHit.id) == true)
+        #expect(alpha.conditions["geometry"]?.contains("26.0") == true && alpha.conditions["rt"]?.contains(f.rtHit.fileName) == true)
         #expect(Set(alpha.sources.map(\.datasetID)) == Set(f.hits.map(\.id) + [f.rtHit.id]) && alpha.sources.count == f.hits.count + 1)
         #expect(alpha.sources.allSatisfy { $0.sampleUID == f.e.s.uidA && $0.revision == 1 })
         #expect(store.isCurrent(alpha))
