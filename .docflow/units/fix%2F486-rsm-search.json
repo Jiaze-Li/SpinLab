@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:47:40.052Z",
+  "updatedAt": "2026-12-13T11:47:42.053Z",
   "task": {
     "id": "fix/486-rsm-search",
     "branch": "fix/486-rsm-search",
@@ -36,7 +36,7 @@
       "title": "Fix RSM search returning no files in Workbench (#486)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/490",
       "merged": false,
-      "updatedAt": "2026-12-13T11:38:32Z"
+      "updatedAt": "2026-12-13T11:47:30Z"
     },
     "completed": null,
     "outcome": null
