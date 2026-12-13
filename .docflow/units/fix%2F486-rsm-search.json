@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:38:44.204Z",
+  "updatedAt": "2026-12-13T11:47:40.052Z",
   "task": {
     "id": "fix/486-rsm-search",
     "branch": "fix/486-rsm-search",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/486-rsm-search",
     "started": "2026-12-13T19:38:21+08:00",
     "status": "In progress",
-    "current": "Start PR branch for RSM search fix (#486)",
+    "current": "Register RSM in V2 input registry and load V2 datasets in RSMWorkspaceStore",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T19:46:43+08:00",
+        "text": "Start PR branch for RSM search fix (#486)"
+      }
+    ],
     "commits": [
       {
         "sha": "67e16e9065a2fae15703f4b04bd531f9a3f9e05b",
         "branch": "fix/486-rsm-search",
         "timestamp": "2026-12-13T19:38:21+08:00",
         "message": "Start PR branch for RSM search fix (#486)"
+      },
+      {
+        "sha": "02ccad565de784c12a783175cd5a59a7740af099",
+        "branch": "fix/486-rsm-search",
+        "timestamp": "2026-12-13T19:46:43+08:00",
+        "message": "Register RSM in V2 input registry and load V2 datasets in RSMWorkspaceStore"
       }
     ],
     "pr": {
