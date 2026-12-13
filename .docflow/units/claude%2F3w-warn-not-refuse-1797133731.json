@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:58:36.907Z",
+  "updatedAt": "2026-12-13T05:44:36.477Z",
   "task": {
     "id": "claude/3w-warn-not-refuse-1797133731",
     "branch": "claude/3w-warn-not-refuse-1797133731",
     "title": "claude/3w-warn-not-refuse-1797133731",
     "task": "Development branch: claude/3w-warn-not-refuse-1797133731",
     "started": "2026-12-13T03:57:54Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "3ω: an RT read during a run reaches the run that replaces it",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 474,
-      "state": "open",
+      "state": "closed",
       "title": "3ω: warn instead of refusing; analyse every device; keep the chosen RT",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/474",
-      "merged": false,
-      "updatedAt": "2026-12-13T04:58:26Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T05:44:27Z",
+      "closedAt": "2026-12-13T05:44:27Z",
+      "updatedAt": "2026-12-13T05:44:27Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T05:44:27Z",
+    "outcome": "Merged"
   }
 }
