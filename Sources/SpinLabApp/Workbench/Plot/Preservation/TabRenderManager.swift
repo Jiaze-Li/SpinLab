@@ -507,39 +507,14 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         return true
     }
 
-    /// Atomically clears all four Cartesian axis-range bounds (xMin/xMax/yMin/yMax)
-    /// for the active tab in a single write — the counterpart to `updateAxisBound`
-    /// for a "reset ranges" action, so callers never need to invoke four separate
-    /// per-bound commits to clear an override. Touches only `axisRangeOverride`;
-    /// all other `TabRenderState` fields (title/label overrides, series style,
-    /// tick override, hidden series, legend) are untouched.
-    /// Returns true iff an override actually existed and was cleared, so callers
-    /// can skip an unnecessary rerender/flush when there was nothing to reset.
+    /// Atomically clears both bounds of `axis`, or all four bounds when `axis` is nil.
     @discardableResult
-    func resetAxisRangeOverride() -> Bool {
-        guard let existing = tabStates[activeTab]?.axisRangeOverride, !existing.isEmpty else { return false }
-        AxisRangeDebug.log("TabRenderManager.resetAxisRangeOverride | activeTab=\(activeTab) clearing axisRangeOverride=\(existing)")
-        tabStates[activeTab]?.axisRangeOverride = nil
-        return true
-    }
-
-    /// Atomically clears both bounds of a single Cartesian axis (X or Y) without affecting
-    /// the other axis. Returns true iff an override on that axis actually existed and was cleared.
-    @discardableResult
-    func resetAxisRangeOverride(for axis: PlotTickAxis) -> Bool {
-        guard var state = tabStates[activeTab], var existing = state.axisRangeOverride else { return false }
-        let original = existing
-        switch axis {
-        case .x:
-            existing.xMin = nil
-            existing.xMax = nil
-        case .y:
-            existing.yMin = nil
-            existing.yMax = nil
-        }
-        guard existing != original else { return false }
-        state.axisRangeOverride = existing.isEmpty ? nil : existing
-        tabStates[activeTab] = state
+    func resetAxisRangeOverride(for axis: PlotTickAxis? = nil) -> Bool {
+        guard let current = tabStates[activeTab]?.axisRangeOverride, !current.isEmpty else { return false }
+        let next = axis.map { axisRangeOverrideByResetting(current, axis: $0) } ?? nil
+        guard next != current else { return false }
+        AxisRangeDebug.log("TabRenderManager.resetAxisRangeOverride | activeTab=\(activeTab) axis=\(String(describing: axis)) next=\(String(describing: next))")
+        tabStates[activeTab]?.axisRangeOverride = next
         return true
     }
 
