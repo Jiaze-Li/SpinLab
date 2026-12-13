@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:27:52.632Z",
+  "updatedAt": "2026-12-13T04:58:34.701Z",
   "task": {
     "id": "claude/3w-warn-not-refuse-1797133731",
     "branch": "claude/3w-warn-not-refuse-1797133731",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/3w-warn-not-refuse-1797133731",
     "started": "2026-12-13T03:57:54Z",
     "status": "In progress",
-    "current": "3ω: a changed harmonic runs again after one that gave no sweep; an RT stays only for the device it was chosen for",
+    "current": "3ω: an RT read during a run reaches the run that replaces it",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T04:24:37Z",
         "text": "3ω: warn instead of refusing on scientific doubts; analyse every device"
+      },
+      {
+        "at": "2026-12-13T04:58:23Z",
+        "text": "3ω: a changed harmonic runs again after one that gave no sweep; an RT stays only for the device it was chosen for"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/3w-warn-not-refuse-1797133731",
         "timestamp": "2026-12-13T04:24:37Z",
         "message": "3ω: a changed harmonic runs again after one that gave no sweep; an RT stays only for the device it was chosen for"
+      },
+      {
+        "sha": "25cf62effd1e29546c78fbd8667df797bda83951",
+        "branch": "claude/3w-warn-not-refuse-1797133731",
+        "timestamp": "2026-12-13T04:58:23Z",
+        "message": "3ω: an RT read during a run reaches the run that replaces it"
       }
     ],
     "pr": {
