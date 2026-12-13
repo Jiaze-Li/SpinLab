@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T06:30:28.190Z",
+  "updatedAt": "2026-12-13T06:30:35.811Z",
   "task": {
     "id": "feat/481-phase2-plot-popover-axis-edit",
     "branch": "feat/481-phase2-plot-popover-axis-edit",
@@ -19,7 +19,14 @@
         "message": "Start Phase 2 Workbench batch analysis (#481)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 483,
+      "state": "open",
+      "title": "Workbench Phase 2: double-click axis editing, plot style popover, and chrome cleanup",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/483",
+      "merged": false,
+      "updatedAt": "2026-12-13T06:30:25Z"
+    },
     "completed": null,
     "outcome": null
   }
