@@ -240,7 +240,6 @@
   "property (set but never read) isSufficient @ s:10SpinLabApp23IVAngleDependenceResultV12isSufficientSbvp": 1,
   "property (set but never read) label @ s:10SpinLabApp15OverlaySnapshotV5labelSSvp": 1,
   "property (set but never read) lastRefreshedAt @ s:13SpinLabDomain17SampleWorkSummaryV15lastRefreshedAt10Foundation4DateVvp": 1,
-  "property (set but never read) layout @ s:10SpinLabApp21HeatmapRenderPipelineO6OutputV6layoutAA0D10PlotLayoutVvp": 1,
   "property (set but never read) layoutHcVsT @ s:10SpinLabApp23ThreeOmegaRenderedPlotsV11layoutHcVsTAA19WorkbenchPlotLayoutVSgvp": 1,
   "property (set but never read) layoutR1omega @ s:10SpinLabApp23ThreeOmegaRenderedPlotsV13layoutR1omegaAA19WorkbenchPlotLayoutVSgvp": 1,
   "property (set but never read) layoutR3omega @ s:10SpinLabApp23ThreeOmegaRenderedPlotsV13layoutR3omegaAA19WorkbenchPlotLayoutVSgvp": 1,

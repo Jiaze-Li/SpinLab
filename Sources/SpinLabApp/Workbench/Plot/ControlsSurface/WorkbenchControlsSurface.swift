@@ -15,14 +15,19 @@ enum WorkbenchControlsPlotAdapter {
         }
     }
 
-    /// Builds an inline popover edit session for the double-clicked axis target when the
-    /// active Plot Mode exposes editable range or unit controls for that axis.
-    func axisEditSession(for target: WorkbenchPlotLayout.AxisHitTarget) -> WorkbenchAxisEditSession? {
+    /// Builds a unified single-axis popover edit session for the double-clicked axis target
+    /// across Cartesian XY, DualAxis, and Heatmap (when spatial axes are declared).
+    func axisEditSession(for target: PlotAxisHitGeometry.Target) -> WorkbenchAxisEditSession? {
         switch self {
         case .cartesianXY(let model):
+            guard target == .xAxis || target == .yAxis else { return nil }
             let role: PlotAxisRole = target == .xAxis ? .x : .y
             let layout = model.activeLayout
             let override = model.axisRangeOverride
+            let tickOverrides = model.chartStyleOverrides.wrappedValue
+            let label = role == .x
+                ? PlotAxisLabelModel(role: .x, rendered: model.renderedXLabel, override: model.xLabelOverride, onCommit: model.onXLabelOverride)
+                : PlotAxisLabelModel(role: .y, rendered: model.renderedYLabel, override: model.yLabelOverride, onCommit: model.onYLabelOverride)
             let range: PlotAxisRangeModel = role == .x
                 ? PlotAxisRangeModel(
                     role: .x,
@@ -49,16 +54,53 @@ enum WorkbenchControlsPlotAdapter {
                     debugLog: { AxisRangeDebug.log($0) }
                 )
             let unit = model.axisUnits.first { $0.role == role }
+            let tick: PlotAxisTickModel = role == .x
+                ? PlotAxisTickModel(
+                    role: .x,
+                    count: model.tickOverride?.x ?? tickOverrides["tickTargetX"].flatMap(Int.init) ?? 6,
+                    onChange: { model.onTickCountUpdate(.x, PlotTickConfiguration.clamp($0)) }
+                )
+                : PlotAxisTickModel(
+                    role: .y,
+                    count: model.tickOverride?.y ?? tickOverrides["tickTargetY"].flatMap(Int.init) ?? 5,
+                    onChange: { model.onTickCountUpdate(.y, PlotTickConfiguration.clamp($0)) }
+                )
+            let hasRangeOverride = role == .x
+                ? (override?.xMin != nil || override?.xMax != nil)
+                : (override?.yMin != nil || override?.yMax != nil)
             return WorkbenchAxisEditSession(
                 role: role,
                 sourceResetToken: model.sourceResetToken,
+                label: label,
                 range: range,
                 unit: unit,
-                hasRangeOverride: override != nil,
-                onResetRanges: model.onResetRanges
+                tick: tick,
+                hasRangeOverride: hasRangeOverride,
+                onResetRange: { model.onResetAxisRange(role == .x ? .x : .y) },
+                onLabelCommitted: model.onTransientChange
             )
-        case .dualAxis, .heatmap:
-            return nil
+        case .dualAxis(let model):
+            return model.axisEditSession(for: target)
+        case .heatmap(let model):
+            guard !model.axes.isEmpty, target == .xAxis || target == .yAxis else { return nil }
+            let role: PlotAxisRole = target == .xAxis ? .x : .y
+            let label = model.axes.labels.first { $0.role == role }
+            let range = model.axes.ranges.first { $0.role == role }
+            let unit = model.axes.units.first { $0.role == role }
+            let tick = model.axes.ticks.first { $0.role == role }
+            guard label != nil || range != nil || unit != nil || tick != nil else { return nil }
+            let hasRangeOverride = range.map { $0.overrideMin != nil || $0.overrideMax != nil } ?? false
+            return WorkbenchAxisEditSession(
+                role: role,
+                sourceResetToken: model.axes.sourceResetToken,
+                label: label,
+                range: range,
+                unit: unit,
+                tick: tick,
+                hasRangeOverride: hasRangeOverride,
+                onResetRange: model.axes.onResetRanges,
+                onLabelCommitted: model.axes.onLabelCommitted
+            )
         }
     }
 }
@@ -94,7 +136,7 @@ struct WorkbenchControlsSurface: View {
             VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
                 WorkbenchCommonControls(model: descriptor.common)
                 Divider()
-                plotSection
+                plotSection(includeAxes: true)
                 if !descriptor.specific.isEmpty {
                     Divider()
                     WorkbenchSpecificSection(content: descriptor.specific)
@@ -122,7 +164,7 @@ struct WorkbenchControlsSurface: View {
                         VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
                             WorkbenchCommonControls(model: descriptor.common)
                             Divider()
-                            plotSection
+                            plotSection(includeAxes: false)
                         }
                         .padding(AppSpacing.lg)
                         .coordinateSpace(name: WorkbenchControlMetrics.coordinateSpaceName)
@@ -145,11 +187,11 @@ struct WorkbenchControlsSurface: View {
     }
 
     @ViewBuilder
-    private var plotSection: some View {
+    private func plotSection(includeAxes: Bool) -> some View {
         switch descriptor.plot {
-        case .cartesianXY(let model): CartesianXYPlotControls(model: model)
-        case .dualAxis(let model): DualAxisPlotControls(model: model)
-        case .heatmap(let model): HeatmapPlotControls(model: model)
+        case .cartesianXY(let model): CartesianXYPlotControls(model: model, includeAxes: includeAxes)
+        case .dualAxis(let model): DualAxisPlotControls(model: model, includeAxes: includeAxes)
+        case .heatmap(let model): HeatmapPlotControls(model: model, includeAxes: includeAxes)
         }
     }
 }

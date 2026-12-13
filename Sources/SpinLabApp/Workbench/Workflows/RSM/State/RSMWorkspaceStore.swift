@@ -86,6 +86,8 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
     private(set) var renderedImageData: Data?
     /// Vector PDF artifact rendered from the same payload/layout as `renderedImageData`.
     private(set) var renderedPdfData: Data?
+    /// Layout from the most recent RSM render; powers axis double-click hit-testing.
+    private(set) var renderedLayout: HeatmapPlotLayout?
 
     // MARK: - Warnings / trace
 
@@ -209,6 +211,7 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         parsedDataset = nil
         renderedImageData = nil
         renderedPdfData = nil
+        renderedLayout = nil
         currentRunTrace = nil
         isAnalyzing = false
         analysisMessage = nil
@@ -279,12 +282,12 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         let revision = _renderRevision
 
         Task.detached(priority: .userInitiated) {
-            let result: Result<(Data, Data), Error>
+            let result: Result<(Data, Data, HeatmapPlotLayout), Error>
             do {
                 let output = try RSMPlotComputation.render(
                     dataset: dataset, view: view, title: dataset.title, display: display
                 )
-                result = .success((output.imageData, output.pdfData))
+                result = .success((output.imageData, output.pdfData, output.layout))
             } catch {
                 result = .failure(error)
             }
@@ -292,13 +295,15 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
             await MainActor.run { [weak self] in
                 guard let self, self._renderRevision == revision else { return }
                 switch result {
-                case .success(let (data, pdf)):
+                case .success(let (data, pdf, layout)):
                     self.renderedImageData = data
                     self.renderedPdfData = pdf
+                    self.renderedLayout = layout
                 case .failure(let error):
                     self.appendWarning(source: "Render", message: error.localizedDescription)
                     self.renderedImageData = nil
                     self.renderedPdfData = nil
+                    self.renderedLayout = nil
                 }
             }
         }
@@ -340,13 +345,14 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         saveMessage = nil
         renderedImageData = nil
         renderedPdfData = nil
+        renderedLayout = nil
         _renderRevision &+= 1
         let revision = _renderRevision
         warningLog.clear()
 
         analysisTask = Task { [weak self] in
             let parsed = await Task.detached(priority: .userInitiated) {
-                () -> Result<(CanonicalRSMDataset, Data, Data, RSMView), Error> in
+                () -> Result<(CanonicalRSMDataset, Data, Data, RSMView, HeatmapPlotLayout), Error> in
                 do {
                     let measurement = try RSMTextLoader().load(fileURL: URL(fileURLWithPath: filePath))
                     // A view that the scan's fixed axis does not allow is replaced by the recommended one.
@@ -354,7 +360,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
                         measurement: measurement, title: title, sourceRef: filePath,
                         requestedView: view, adaptView: true, display: display
                     )
-                    return .success((candidate.dataset, candidate.imageData, candidate.pdfData, candidate.view))
+                    return .success((candidate.dataset, candidate.imageData, candidate.pdfData, candidate.view, candidate.layout))
                 } catch {
                     return .failure(error)
                 }
@@ -363,10 +369,11 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
             guard let self, !Task.isCancelled, self._renderRevision == revision else { return }
 
             switch parsed {
-            case .success(let (dataset, imageData, pdfData, usedView)):
+            case .success(let (dataset, imageData, pdfData, usedView, layout)):
                 self.parsedDataset = dataset
                 self.renderedImageData = imageData
                 self.renderedPdfData = pdfData
+                self.renderedLayout = layout
                 if usedView != view {
                     self.activeView = usedView
                     self.analysisMessage = "Auto-selected \(usedView.rawValue.uppercased()) view (data is a \(usedView.rawValue.uppercased())-plane scan)."
@@ -383,6 +390,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
                 self.parsedDataset = nil
                 self.renderedImageData = nil
                 self.renderedPdfData = nil
+                self.renderedLayout = nil
                 let msg: String
                 if let e = error as? RSMDataParser.ParseError {
                     msg = e.errorDescription ?? e.localizedDescription
@@ -416,6 +424,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
     var activeImageData: Data? { renderedImageData }
     var activePdfData: Data? { renderedPdfData }
     var activeLayout: WorkbenchPlotLayout? { nil }
+    var activeAxisHitGeometry: PlotAxisHitGeometry? { renderedLayout?.axisHitGeometry }
     var seriesLabelOverrides: [String: String] { [:] }
     var relatedCharts: [WorkbenchResultReference]? { nil }
     var libraryRootURL: URL? {
@@ -510,20 +519,21 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         isAnalyzing = true
         renderedImageData = nil
         renderedPdfData = nil
+        renderedLayout = nil
         _renderRevision &+= 1
         let revision = _renderRevision
         warningLog.clear()
 
         analysisTask = Task { [weak self] in
             let parsed = await Task.detached(priority: .userInitiated) {
-                () -> Result<(CanonicalRSMDataset, Data, Data), Error> in
+                () -> Result<(CanonicalRSMDataset, Data, Data, HeatmapPlotLayout), Error> in
                 do {
                     let measurement = try RSMTextLoader().load(fileURL: URL(fileURLWithPath: sourceIdentity))
                     let candidate = try RSMPlotComputation.run(
                         measurement: measurement, title: title, sourceRef: sourceIdentity,
                         requestedView: packState.activeView, adaptView: false, display: display
                     )
-                    return .success((candidate.dataset, candidate.imageData, candidate.pdfData))
+                    return .success((candidate.dataset, candidate.imageData, candidate.pdfData, candidate.layout))
                 } catch {
                     return .failure(error)
                 }
@@ -532,16 +542,18 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
             guard let self, !Task.isCancelled, self._renderRevision == revision else { return }
 
             switch parsed {
-            case .success(let (dataset, imageData, pdfData)):
+            case .success(let (dataset, imageData, pdfData, layout)):
                 self.parsedDataset = dataset
                 self.renderedImageData = imageData
                 self.renderedPdfData = pdfData
+                self.renderedLayout = layout
                 self.isAnalyzing = false
                 self.commitRunTrace()
             case .failure(let error):
                 self.parsedDataset = nil
                 self.renderedImageData = nil
                 self.renderedPdfData = nil
+                self.renderedLayout = nil
                 self.appendWarning(source: "RSM Restore", message: error.localizedDescription)
                 // loadPack()'s synchronous PackRestoreFailureReporting check already ran and
                 // wrote the optimistic "Loaded" message before this async reparse finished, so

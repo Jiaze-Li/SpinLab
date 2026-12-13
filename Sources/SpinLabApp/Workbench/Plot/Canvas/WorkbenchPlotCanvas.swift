@@ -45,6 +45,8 @@ struct WorkbenchPlotCanvas: View {
     var layout: WorkbenchPlotLayout? = nil
     /// Optional explicit legend geometry for non-Cartesian render paths.
     var legendDragGeometry: PlotLegendDragGeometry? = nil
+    /// Optional explicit axis hit-test geometry for non-Cartesian render paths (DualAxis, RSM).
+    var axisHitGeometry: PlotAxisHitGeometry? = nil
 
     /// Called with a plotRect-normalized point (x,y ∈ [0,1], y=0 bottom, y=1 top)
     /// when the user finishes a drag over the plot area. Nil = drag disabled.
@@ -52,7 +54,7 @@ struct WorkbenchPlotCanvas: View {
     /// Point-dot toggle callback: (key, pointIndex) — key is sampleID or Int-string fallback.
     var onTogglePointLabelVisibility: ((String, Int) -> Void)? = nil
     /// Supplies an axis edit session when the user double-clicks an axis tick or label rect.
-    var axisEditSessionProvider: ((WorkbenchPlotLayout.AxisHitTarget) -> WorkbenchAxisEditSession?)? = nil
+    var axisEditSessionProvider: ((PlotAxisHitGeometry.Target) -> WorkbenchAxisEditSession?)? = nil
     /// Manifest payload for the active chart; used for point-label hit metadata.
     var seriesPayload: WorkbenchPlotPayload? = nil
 
@@ -74,7 +76,7 @@ struct WorkbenchPlotCanvas: View {
     /// column-width drag) so the PNG is decoded once per distinct content, not once per body.
     @State private var decodedImageCache = DecodedPlotImageCache()
     /// Currently open double-click axis edit popover target and anchor rect in canvas coords.
-    @State private var activeAxisEdit: (target: WorkbenchPlotLayout.AxisHitTarget, anchorRect: CGRect)? = nil
+    @State private var activeAxisEdit: (target: PlotAxisHitGeometry.Target, anchorRect: CGRect)? = nil
 
     var body: some View {
         // Always consult the cache (even with nil data) so an emptied plot releases the image.
@@ -87,7 +89,8 @@ struct WorkbenchPlotCanvas: View {
             GeometryReader { geo in
                 let fittedRect = CGRect(origin: .zero, size: geo.size)
                 let legendGeometry = legendDragGeometry ?? layout?.legendDragGeometry
-                let rendererSize = legendGeometry?.rendererSize ?? layout?.rendererSize
+                let effectiveAxisHitGeometry = axisHitGeometry ?? layout?.axisHitGeometry
+                let rendererSize = legendGeometry?.rendererSize ?? effectiveAxisHitGeometry?.rendererSize ?? layout?.rendererSize
                 if let rendererSize {
                     let coordinateContext = CoordinateContext(
                         rendererSize: rendererSize,
@@ -302,7 +305,7 @@ struct WorkbenchPlotCanvas: View {
                         get: { activeAxisEdit != nil },
                         set: { if !$0 { activeAxisEdit = nil } }
                     ),
-                    arrowEdge: active.target == .xAxis ? .top : .trailing
+                    arrowEdge: Self.popoverArrowEdge(for: active.target)
                 ) {
                     PlotAxisInlineEditPopover(session: session) {
                         activeAxisEdit = nil
@@ -311,11 +314,20 @@ struct WorkbenchPlotCanvas: View {
         }
     }
 
+    private static func popoverArrowEdge(for target: PlotAxisHitGeometry.Target) -> Edge {
+        switch target {
+        case .xAxis: return .top
+        case .yAxis, .leftYAxis: return .trailing
+        case .rightYAxis: return .leading
+        }
+    }
+
     private func handleDoubleClick(at location: CGPoint, coordinateContext: CoordinateContext) {
-        guard let layout, axisEditSessionProvider != nil else { return }
-        guard let target = layout.hitTestAxis(location: location, coordinateContext: coordinateContext) else { return }
+        guard let effectiveAxisHitGeometry = axisHitGeometry ?? layout?.axisHitGeometry,
+              axisEditSessionProvider != nil else { return }
+        guard let target = effectiveAxisHitGeometry.hitTest(location: location, coordinateContext: coordinateContext) else { return }
         guard axisEditSessionProvider?(target) != nil else { return }
-        let anchorRect = coordinateContext.rendererToScreen(layout.axisHitRect(for: target))
+        let anchorRect = coordinateContext.rendererToScreen(effectiveAxisHitGeometry.rect(for: target))
         activeAxisEdit = (target: target, anchorRect: anchorRect)
     }
 

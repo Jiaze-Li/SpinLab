@@ -23,6 +23,7 @@ struct HeatmapControlsModel {
 /// arranged as the three logical rows of CS-41.
 struct HeatmapPlotControls: View {
     let model: HeatmapControlsModel
+    var includeAxes: Bool = true
     private let id = "controls.plot"
 
     private var z: HeatmapZDomainState { model.zDomainState }
@@ -44,7 +45,7 @@ struct HeatmapPlotControls: View {
                 }
             }
             zRangeRow
-            if !model.axes.isEmpty {
+            if includeAxes, !model.axes.isEmpty {
                 WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                     PlotAxesControls(model: model.axes, idPrefix: id, parts: [.labels, .ticks])
                 }

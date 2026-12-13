@@ -126,15 +126,16 @@ final class V535HitRectScreenMappingTests: XCTestCase {
         let xTickPoint = context.rendererToScreen(CGPoint(x: layout.xTickHitRect.midX, y: layout.xTickHitRect.midY))
         let yLabelPoint = context.rendererToScreen(CGPoint(x: layout.yLabelHitRect.midX, y: layout.yLabelHitRect.midY))
         let yTickPoint = context.rendererToScreen(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY))
+        let geo = layout.axisHitGeometry
 
-        XCTAssertEqual(layout.hitTestAxis(location: xLabelPoint, coordinateContext: context), .xAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: xTickPoint, coordinateContext: context), .xAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: yLabelPoint, coordinateContext: context), .yAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: yTickPoint, coordinateContext: context), .yAxis)
+        XCTAssertEqual(geo.hitTest(location: xLabelPoint, coordinateContext: context), .xAxis)
+        XCTAssertEqual(geo.hitTest(location: xTickPoint, coordinateContext: context), .xAxis)
+        XCTAssertEqual(geo.hitTest(location: yLabelPoint, coordinateContext: context), .yAxis)
+        XCTAssertEqual(geo.hitTest(location: yTickPoint, coordinateContext: context), .yAxis)
 
         let plotCenter = context.rendererToScreen(CGPoint(x: layout.plotRect.midX, y: layout.plotRect.midY))
-        XCTAssertNil(layout.hitTestAxis(location: plotCenter, coordinateContext: context))
-        XCTAssertNil(layout.hitTestAxis(location: CGPoint(x: -10, y: -10), coordinateContext: context))
+        XCTAssertNil(geo.hitTest(location: plotCenter, coordinateContext: context))
+        XCTAssertNil(geo.hitTest(location: CGPoint(x: -10, y: -10), coordinateContext: context))
     }
 
     func testAxisHitTestRespectsScaledDisplayRectAndUnionBounds() {
@@ -153,17 +154,136 @@ final class V535HitRectScreenMappingTests: XCTestCase {
         )
         let scaled = CGRect(x: 0, y: 0, width: 400, height: 300)
         let context = CoordinateContext(rendererSize: layout.rendererSize, displayRect: scaled)
+        let geo = layout.axisHitGeometry
 
         let xPoint = context.rendererToScreen(CGPoint(x: layout.xLabelHitRect.midX, y: layout.xLabelHitRect.midY))
         let yPoint = context.rendererToScreen(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY))
-        XCTAssertEqual(layout.hitTestAxis(location: xPoint, coordinateContext: context), .xAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: yPoint, coordinateContext: context), .yAxis)
+        XCTAssertEqual(geo.hitTest(location: xPoint, coordinateContext: context), .xAxis)
+        XCTAssertEqual(geo.hitTest(location: yPoint, coordinateContext: context), .yAxis)
 
-        let xUnion = layout.axisHitRect(for: .xAxis)
-        let yUnion = layout.axisHitRect(for: .yAxis)
+        let xUnion = geo.rect(for: .xAxis)
+        let yUnion = geo.rect(for: .yAxis)
         XCTAssertTrue(xUnion.contains(CGPoint(x: layout.xTickHitRect.midX, y: layout.xTickHitRect.midY)))
         XCTAssertTrue(xUnion.contains(CGPoint(x: layout.xLabelHitRect.midX, y: layout.xLabelHitRect.midY)))
         XCTAssertTrue(yUnion.contains(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY)))
         XCTAssertTrue(yUnion.contains(CGPoint(x: layout.yLabelHitRect.midX, y: layout.yLabelHitRect.midY)))
+    }
+
+    func testDualAxisHitRectsCoverLabelsAndTicksWithoutOverlap() {
+        let payload = DualAxisPlotPayload(
+            workflowID: "3omega",
+            workflowDisplayName: "3ω",
+            title: "Temp Dep",
+            xLabel: "T (K)",
+            leftYLabel: "Left",
+            rightYLabel: "Right",
+            leftSeries: [DualAxisPlotSeries(label: "L", x: [10, 300], y: [1, 5])],
+            rightSeries: [DualAxisPlotSeries(label: "R", x: [10, 300], y: [10, 50])]
+        )
+        let layout = DualAxisPlotLayout.compute(payload: payload)
+        let xRect = layout.xAxisHitRect
+        let leftRect = layout.leftYAxisHitRect
+        let rightRect = layout.rightYAxisHitRect
+
+        XCTAssertFalse(xRect.isEmpty)
+        XCTAssertFalse(leftRect.isEmpty)
+        XCTAssertFalse(rightRect.isEmpty)
+
+        XCTAssertFalse(xRect.intersects(leftRect))
+        XCTAssertFalse(xRect.intersects(rightRect))
+        XCTAssertFalse(leftRect.intersects(rightRect))
+
+        XCTAssertTrue(xRect.contains(layout.xLabelCenter))
+        XCTAssertTrue(leftRect.contains(layout.leftYLabelCenter))
+        XCTAssertTrue(rightRect.contains(layout.rightYLabelCenter))
+
+        let scaled = CGRect(x: 0, y: 0, width: 450, height: 300)
+        let context = CoordinateContext(rendererSize: layout.rendererSize, displayRect: scaled)
+        let geo = layout.axisHitGeometry
+
+        XCTAssertEqual(geo.hitTest(location: context.rendererToScreen(layout.xLabelCenter), coordinateContext: context), .xAxis)
+        XCTAssertEqual(geo.hitTest(location: context.rendererToScreen(layout.leftYLabelCenter), coordinateContext: context), .leftYAxis)
+        XCTAssertEqual(geo.hitTest(location: context.rendererToScreen(layout.rightYLabelCenter), coordinateContext: context), .rightYAxis)
+        XCTAssertNil(geo.hitTest(location: context.rendererToScreen(CGPoint(x: layout.plotRect.midX, y: layout.plotRect.midY)), coordinateContext: context))
+    }
+
+    func testHeatmapHitRectsPresentForRSMAndAbsentForAFM() {
+        let grid = HeatmapGrid(
+            xValues: [0, 1, 2],
+            yValues: [0, 1, 2],
+            zMatrix: [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+        )
+        let rsmPayload = HeatmapPlotPayload(
+            workflowID: "rsm",
+            title: "RSM",
+            xLabel: "Qx",
+            yLabel: "Qz",
+            zLabel: "I",
+            grid: grid,
+            hideSpatialAxes: false
+        )
+        let rsmLayout = HeatmapPlotLayout.compute(payload: rsmPayload)
+        guard let geo = rsmLayout.axisHitGeometry else {
+            XCTFail("Expected RSM HeatmapPlotLayout to expose axisHitGeometry")
+            return
+        }
+        XCTAssertFalse(rsmLayout.xAxisHitRect.intersects(rsmLayout.yAxisHitRect))
+        XCTAssertTrue(rsmLayout.xAxisHitRect.contains(rsmLayout.xLabelCenter))
+        XCTAssertTrue(rsmLayout.yAxisHitRect.contains(rsmLayout.yLabelCenter))
+
+        let context = CoordinateContext(
+            rendererSize: rsmLayout.rendererSize,
+            displayRect: CGRect(x: 0, y: 0, width: rsmLayout.rendererSize.width, height: rsmLayout.rendererSize.height)
+        )
+        XCTAssertEqual(geo.hitTest(location: context.rendererToScreen(rsmLayout.xLabelCenter), coordinateContext: context), .xAxis)
+        XCTAssertEqual(geo.hitTest(location: context.rendererToScreen(rsmLayout.yLabelCenter), coordinateContext: context), .yAxis)
+        XCTAssertNil(geo.hitTest(location: context.rendererToScreen(CGPoint(x: rsmLayout.gridRect.midX, y: rsmLayout.gridRect.midY)), coordinateContext: context))
+
+        let afmPayload = HeatmapPlotPayload(
+            workflowID: "afm",
+            title: "AFM",
+            xLabel: "",
+            yLabel: "",
+            zLabel: "nm",
+            grid: grid,
+            hideSpatialAxes: true
+        )
+        let afmLayout = HeatmapPlotLayout.compute(payload: afmPayload)
+        XCTAssertNil(afmLayout.axisHitGeometry)
+        XCTAssertEqual(afmLayout.xAxisHitRect, .zero)
+        XCTAssertEqual(afmLayout.yAxisHitRect, .zero)
+    }
+
+    @MainActor
+    func testSingleAxisResetClearsOnlyTargetAxis() {
+        let dual = DualAxisAxisRangeOverride(
+            xMin: 0, xMax: 100,
+            leftYMin: 1, leftYMax: 5,
+            rightYMin: 10, rightYMax: 50
+        )
+        let afterX = dualAxisRangeOverrideByResetting(dual, axis: .x)
+        XCTAssertNil(afterX?.xMin)
+        XCTAssertNil(afterX?.xMax)
+        XCTAssertEqual(afterX?.leftYMin, 1)
+        XCTAssertEqual(afterX?.rightYMax, 50)
+
+        let afterLeft = dualAxisRangeOverrideByResetting(afterX, axis: .leftY)
+        XCTAssertNil(afterLeft?.leftYMin)
+        XCTAssertEqual(afterLeft?.rightYMin, 10)
+        XCTAssertNil(dualAxisRangeOverrideByResetting(afterLeft, axis: .rightY))
+
+        let manager = TabRenderManager(defaultTab: "tab1")
+        XCTAssertTrue(manager.updateAxisBound(.xMin, value: 0))
+        XCTAssertTrue(manager.updateAxisBound(.xMax, value: 10))
+        XCTAssertTrue(manager.updateAxisBound(.yMin, value: -5))
+        XCTAssertTrue(manager.updateAxisBound(.yMax, value: 5))
+        XCTAssertTrue(manager.resetAxisRangeOverride(for: .x))
+        XCTAssertNil(manager.activeState.axisRangeOverride?.xMin)
+        XCTAssertNil(manager.activeState.axisRangeOverride?.xMax)
+        XCTAssertEqual(manager.activeState.axisRangeOverride?.yMin, -5)
+        XCTAssertEqual(manager.activeState.axisRangeOverride?.yMax, 5)
+        XCTAssertFalse(manager.resetAxisRangeOverride(for: .x))
+        XCTAssertTrue(manager.resetAxisRangeOverride(for: .y))
+        XCTAssertNil(manager.activeState.axisRangeOverride)
     }
 }

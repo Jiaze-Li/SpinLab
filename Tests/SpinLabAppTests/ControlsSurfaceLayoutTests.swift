@@ -522,4 +522,74 @@ struct ControlsSurfaceLayoutTests {
             #expect(!WorkbenchNumericFieldText.formatRoundedIfRepresentable(value).isEmpty)
         }
     }
+
+    @Test("Plot Style popover mode omits PlotAxesControls while keeping global controls")
+    func popoverModeOmitsDuplicatedAxesControls() {
+        let forbiddenPrefixes = [
+            "controls.plot.axisLabels",
+            "controls.plot.axisUnits",
+            "controls.plot.ranges",
+            "controls.plot.ticks",
+        ]
+
+        let xy = ControlsSurfaceHost(width: 520) {
+            CartesianXYPlotControls(model: F.cartesian(), includeAxes: false)
+        }
+        for prefix in forbiddenPrefixes {
+            #expect(xy.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "CartesianXY should omit \(prefix)")
+        }
+        #expect(xy.probe.frames["controls.plot.curve"] != nil)
+        #expect(xy.probe.frames["controls.plot.typography"] != nil)
+        #expect(xy.probe.frames["controls.plot.spacing"] != nil)
+        #expect(xy.probe.frames["controls.plot.grid"] != nil)
+
+        let dual = ControlsSurfaceHost(width: 520) {
+            DualAxisPlotControls(model: F.dualAxis(), includeAxes: false)
+        }
+        for prefix in forbiddenPrefixes {
+            #expect(dual.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "DualAxis should omit \(prefix)")
+        }
+        #expect(dual.probe.frames["controls.plot.axisColors"] != nil)
+        #expect(dual.probe.frames["controls.plot.typography"] != nil)
+
+        let rsm = ControlsSurfaceHost(width: 520) {
+            HeatmapPlotControls(model: F.heatmap(mode: .auto, withAxes: true), includeAxes: false)
+        }
+        for prefix in forbiddenPrefixes {
+            #expect(rsm.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "RSM should omit \(prefix)")
+        }
+        #expect(rsm.probe.frames["controls.plot.colorScale"] != nil)
+        #expect(rsm.probe.frames["controls.plot.interpolation"] != nil)
+        #expect(rsm.probe.frames["controls.plot.zRange"] != nil)
+        #expect(rsm.probe.frames["controls.plot.typography"] != nil)
+    }
+
+    @Test("Unified axis edit sessions expose single-axis controls across all Plot Modes")
+    func axisEditSessionsExposeSingleAxisControls() {
+        var xyModel = F.cartesian()
+        xyModel.axisUnits = [PlotAxisUnitModel(role: .x, currentUnit: "T", onCommit: { _ in nil })]
+        let xyAdapter = WorkbenchControlsPlotAdapter.cartesianXY(xyModel)
+        let xyX = xyAdapter.axisEditSession(for: .xAxis)
+        #expect(xyX?.role == .x)
+        #expect(xyX?.label != nil && xyX?.range != nil && xyX?.unit != nil && xyX?.tick != nil)
+        let xyY = xyAdapter.axisEditSession(for: .yAxis)
+        #expect(xyY?.role == .y)
+        #expect(xyY?.label != nil && xyY?.range != nil && xyY?.unit == nil && xyY?.tick != nil)
+        #expect(xyAdapter.axisEditSession(for: .leftYAxis) == nil)
+
+        let dualAdapter = WorkbenchControlsPlotAdapter.dualAxis(F.dualAxis())
+        #expect(dualAdapter.axisEditSession(for: .xAxis)?.role == .x)
+        #expect(dualAdapter.axisEditSession(for: .leftYAxis)?.role == .leftY)
+        #expect(dualAdapter.axisEditSession(for: .rightYAxis)?.role == .rightY)
+        #expect(dualAdapter.axisEditSession(for: .yAxis) == nil)
+
+        let rsmAdapter = WorkbenchControlsPlotAdapter.heatmap(F.heatmap(mode: .auto, withAxes: true))
+        let rsmX = rsmAdapter.axisEditSession(for: .xAxis)
+        #expect(rsmX?.role == .x && rsmX?.label != nil && rsmX?.tick != nil && rsmX?.range == nil)
+        #expect(rsmAdapter.axisEditSession(for: .yAxis)?.role == .y)
+
+        let afmAdapter = WorkbenchControlsPlotAdapter.heatmap(F.heatmap(mode: .auto, withAxes: false))
+        #expect(afmAdapter.axisEditSession(for: .xAxis) == nil)
+        #expect(afmAdapter.axisEditSession(for: .yAxis) == nil)
+    }
 }

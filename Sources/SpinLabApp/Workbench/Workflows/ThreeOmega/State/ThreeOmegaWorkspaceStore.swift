@@ -371,6 +371,14 @@ final class ThreeOmegaWorkspaceStore {
             return tabs.activeLayout?.legendDragGeometry
         }
     }
+    var activeAxisHitGeometry: PlotAxisHitGeometry? {
+        switch tabs.activeTab {
+        case .temperatureDependence:
+            return tabs.output(for: .temperatureDependence).dualAxisLayout?.axisHitGeometry
+        default:
+            return tabs.activeLayout?.axisHitGeometry
+        }
+    }
     var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
     var activeSeriesOrder: [String]? {
         switch tabs.activeTab {

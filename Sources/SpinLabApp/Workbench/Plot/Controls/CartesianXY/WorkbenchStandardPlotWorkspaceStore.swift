@@ -18,6 +18,7 @@ protocol WorkbenchTabRenderedPlotStore: WorkbenchCartesianXYPlottingStore {
     func rerenderForStyleChange()
     func resetAxisRanges()
     func updateAxisBound(_ bound: AxisRangeBound, value: Double?)
+    func resetAxisRange(for axis: PlotTickAxis)
     func updateTickCount(axis: PlotTickAxis, count: Int)
 }
 
@@ -68,6 +69,12 @@ extension WorkbenchTabRenderedPlotStore {
     /// Atomically clears all four axis-range bounds for the active tab.
     func resetAxisRanges() {
         guard tabs.resetAxisRangeOverride() else { return }
+        rerenderForStyleChange()
+    }
+
+    /// Atomically clears both bounds of a single axis (X or Y) for the active tab.
+    func resetAxisRange(for axis: PlotTickAxis) {
+        guard tabs.resetAxisRangeOverride(for: axis) else { return }
         rerenderForStyleChange()
     }
 

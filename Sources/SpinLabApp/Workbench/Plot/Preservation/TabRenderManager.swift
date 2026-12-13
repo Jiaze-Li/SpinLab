@@ -523,6 +523,26 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         return true
     }
 
+    /// Atomically clears both bounds of a single Cartesian axis (X or Y) without affecting
+    /// the other axis. Returns true iff an override on that axis actually existed and was cleared.
+    @discardableResult
+    func resetAxisRangeOverride(for axis: PlotTickAxis) -> Bool {
+        guard var state = tabStates[activeTab], var existing = state.axisRangeOverride else { return false }
+        let original = existing
+        switch axis {
+        case .x:
+            existing.xMin = nil
+            existing.xMax = nil
+        case .y:
+            existing.yMin = nil
+            existing.yMax = nil
+        }
+        guard existing != original else { return false }
+        state.axisRangeOverride = existing.isEmpty ? nil : existing
+        tabStates[activeTab] = state
+        return true
+    }
+
     /// Updates the per-tab Cartesian XY tick-count override for the given axis.
     /// Returns true iff the stored value actually changed, so callers can skip an
     /// unnecessary rerender. Parallel to `updateAxisBound` for tick density instead of axis range.
