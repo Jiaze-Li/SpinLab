@@ -25,10 +25,6 @@ final class WorkflowDefinitionStore {
         }
     }
 
-    func load() -> [WorkflowDefinition] {
-        loadResult().definitions
-    }
-
     func loadResult() -> LoadResult {
         guard let url = fixedFileURL ?? RuleLoader.currentBookPaths?.workflowURL,
               FileManager.default.fileExists(atPath: url.path) else { return .missing }
