@@ -20,7 +20,6 @@ struct CartesianXYControlsModel {
     var pointTags: Binding<Bool> = .constant(false)
     /// The single Gap input.
     var minGapFraction: Binding<Double>
-    var showGrid: Binding<Bool>
     var seriesRenderMode: Binding<SeriesRenderMode>
     var globalPlotDefaults: Binding<[String: String]>
     var chartStyleOverrides: Binding<[String: String]>
@@ -37,6 +36,7 @@ struct CartesianXYControlsModel {
     var axisRangeOverride: AxisRangeOverride?
     var onAxisBoundUpdate: (AxisRangeBound, Double?) -> Void
     var onResetRanges: () -> Void
+    var onResetAxisRange: (PlotTickAxis) -> Void = { _ in }
     var tickOverride: PlotTickOverride?
     var onTickCountUpdate: (PlotTickAxis, Int) -> Void
     /// Persisted style change (re-render + snapshot flush).
@@ -46,9 +46,21 @@ struct CartesianXYControlsModel {
 }
 
 /// The single `cartesianXY` Plot section (CS-11).
-struct CartesianXYPlotControls: View {
+struct CartesianXYPlotControls<Canvas: View>: View {
     let model: CartesianXYControlsModel
+    var includeAxes: Bool = true
+    private let canvas: Canvas
     private let id = "controls.plot"
+
+    init(
+        model: CartesianXYControlsModel,
+        includeAxes: Bool = true,
+        @ViewBuilder canvas: () -> Canvas = { EmptyView() }
+    ) {
+        self.model = model
+        self.includeAxes = includeAxes
+        self.canvas = canvas()
+    }
 
     private var resolvedXTickCount: Int {
         model.tickOverride?.x ?? model.chartStyleOverridesValue["tickTargetX"].flatMap(Int.init) ?? 6
@@ -57,9 +69,17 @@ struct CartesianXYPlotControls: View {
         model.tickOverride?.y ?? model.chartStyleOverridesValue["tickTargetY"].flatMap(Int.init) ?? 5
     }
 
-    /// Three logical rows (CS-38c): curve look + axis labels · ranges + ticks · font + gap + grid.
-    /// Each row is its own justified flow, so at any width a row wraps by whole groups.
+    /// Inline mode renders the three logical rows of CS-38c; popover mode (`includeAxes: false`)
+    /// separates Appearance, Fonts, Canvas/Display toggles, and Series into clean compact groups.
     var body: some View {
+        if includeAxes {
+            inlineBody
+        } else {
+            popoverBody
+        }
+    }
+
+    private var inlineBody: some View {
         VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 curveGroup
@@ -76,22 +96,37 @@ struct CartesianXYPlotControls: View {
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 PlotTypographyControls(
                     globalPlotDefaults: model.globalPlotDefaults,
-                    roles: [.title, .axis, .ticks, .legend, .point],
+                    roles: [.axis, .ticks, .legend, .point],
                     onStyleChange: model.onChange,
                     idPrefix: id
                 )
                 spacingGroup
-                gridGroup
                 if model.capabilities.contains(.pointTags) { pointTagsGroup }
             }
             if model.series.payload != nil { seriesGroup }
         }
     }
 
-    private var gridGroup: some View {
-        WorkbenchControlGroup(id: "\(id).grid") {
-            WorkbenchCheckbox(title: "Grid", isOn: model.showGrid)
-                .onChange(of: model.showGrid.wrappedValue) { _, _ in model.onChange() }
+    private var popoverBody: some View {
+        VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
+            curveGroup
+            Divider()
+            PlotTypographyControls(
+                globalPlotDefaults: model.globalPlotDefaults,
+                roles: [.axis, .ticks, .legend, .point],
+                onStyleChange: model.onChange,
+                idPrefix: id
+            )
+            Divider()
+            WorkbenchControlFlow(spacing: WorkbenchControlMetrics.groupSpacing, lineSpacing: AppSpacing.sm) {
+                if Canvas.self != EmptyView.self { canvas }
+                if model.capabilities.contains(.pointTags) { pointTagsGroup }
+                spacingGroup
+            }
+            if model.series.payload != nil {
+                Divider()
+                seriesGroup
+            }
         }
     }
 
@@ -114,7 +149,7 @@ struct CartesianXYPlotControls: View {
     private var curveGroup: some View {
         WorkbenchControlGroup(id: "\(id).curve") {
             WorkbenchControlRow(id: "\(id).curve.row", label: "Draw") {
-                WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, lineSpacing: AppSpacing.sm, justified: true) {
+                WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, lineSpacing: AppSpacing.sm, justified: includeAxes) {
                     Picker("", selection: Binding<SeriesRenderMode>(
                         get: { model.seriesRenderMode.wrappedValue },
                         set: { model.seriesRenderMode.wrappedValue = $0; model.onChange() }
@@ -133,7 +168,7 @@ struct CartesianXYPlotControls: View {
                 }
             }
         }
-        .workbenchFlowFill(maxGrowth: WorkbenchControlMetrics.justifyMaxExtraGap * 2)
+        .workbenchFlowFill(includeAxes, maxGrowth: includeAxes ? WorkbenchControlMetrics.justifyMaxExtraGap * 2 : nil)
     }
 
     /// Shared Axes configuration for the X / Y roles (CS-38a).

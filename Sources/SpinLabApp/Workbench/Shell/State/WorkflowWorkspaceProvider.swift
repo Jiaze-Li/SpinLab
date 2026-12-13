@@ -78,6 +78,7 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
     var activePdfData: Data? { get }
     var activeLayout: WorkbenchPlotLayout? { get }
     var activeLegendDragGeometry: PlotLegendDragGeometry? { get }
+    var activeAxisHitGeometry: PlotAxisHitGeometry? { get }
     var seriesLabelOverrides: [String: String] { get }
     var relatedCharts: [WorkbenchResultReference]? { get }
     var libraryRootURL: URL? { get }
@@ -136,6 +137,7 @@ extension WorkbenchWorkspaceProviding {
     func resetSeriesOrder() {}
 
     var activeLegendDragGeometry: PlotLegendDragGeometry? { activeLayout?.legendDragGeometry }
+    var activeAxisHitGeometry: PlotAxisHitGeometry? { activeLayout?.axisHitGeometry }
 
     var saveMessage: String? { nil }
 }

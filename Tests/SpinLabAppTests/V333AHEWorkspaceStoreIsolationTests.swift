@@ -64,7 +64,7 @@ struct V333AHEWorkspaceStoreIsolationTests {
 
         // Seed some state
         wfs.toggleSearchHitSelection("id-1", for: .ahe)
-        store.tabs.updateTitleOverride("My Plot")
+        store.tabs.setSavedTitleOverride("My Plot")
         store.tabs.showPlotGrid = true
         store.tabs.legendAnchor = "top-left"
         store.tabs.tabStates[.ahe, default: TabRenderState()].seriesLabelOverrides = ["0": "Custom A"]

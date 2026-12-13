@@ -206,7 +206,7 @@ struct RTSemanticWorkflowTests {
         let store = RTWorkspaceStore(workflowID: "rt")
         store.lastLibraryRootPath = e.base.root.path
         try await run(store, [old])
-        #expect(store.titleDataTokens["测试温度"] == "77K")
+        #expect(store._titleTokens["测试温度"] == "77K")
 
         // A channel that is no longer confirmed is refused, not replaced by the new one.
         try correct(e, id, channel: "ch2", operationID: "rt-channel-fix")

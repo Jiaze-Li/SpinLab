@@ -327,7 +327,7 @@ struct V563WorkflowStateBoundaryTests {
         let store = makeHeavyScalingReadyStore()
         store.tabs.activeTab = .fieldSweep1omega
 
-        store.updatePlotTitle("Title A")
+        store.updateXAxisLabel("X Label A")
         await Task.yield()
         var firstImage: Data?
         var attempts = 0
@@ -340,7 +340,7 @@ struct V563WorkflowStateBoundaryTests {
         }
         let baselineImage = try #require(firstImage)
 
-        store.updatePlotTitle("Title B")
+        store.updateXAxisLabel("X Label B")
 
         attempts = 0
         while attempts < 60 {
@@ -1169,7 +1169,7 @@ struct V563WorkflowStateBoundaryTests {
         wfs.setSearchQueryText("ahe pn31 80k", for: .ahe)
         wfs.restoreSearchState(results: hits, queryText: "ahe pn31 80k", for: .ahe)
         wfs.aheWorkspace.cachedSearchResults = hits
-        wfs.aheWorkspace.updatePlotTitle("Edited title")
+        wfs.aheWorkspace.setSavedPlotTitle("Edited title")
 
         #expect(wfs.searchQueryText(for: .ahe) == "ahe pn31 80k")
         #expect(wfs.searchResultsList(for: .ahe) == hits)
@@ -1323,7 +1323,7 @@ struct V563WorkflowStateBoundaryTests {
             workflowCanonicalID: "threeOmega"
         )]
         store.tabs.activeTab = .fieldSweep1omega
-        store.tabs.updateTitleOverride("Cartesian Override")
+        store.tabs.setSavedTitleOverride("Cartesian Override")
         store.tabs.updateXLabelOverride("Cartesian X")
         store.tabs.updateYLabelOverride("Cartesian Y")
         store.tabs.updateAxisBound(.xMin, value: 1.0)

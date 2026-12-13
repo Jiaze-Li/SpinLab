@@ -9,11 +9,11 @@ import Testing
 struct ControlsSurfaceLayoutTests {
     private typealias F = ControlsSurfaceFixtures
 
-    private func surface(_ plot: WorkbenchControlsPlotAdapter, specific: WorkbenchSpecificContent = .empty, width: CGFloat,
-                         tokens: [String] = ["#tab", "#sample"]) async -> ControlsSurfaceHost<WorkbenchControlsSurface> {
+    private func surface(_ plot: WorkbenchControlsPlotAdapter, specific: WorkbenchSpecificContent = .empty,
+                         width: CGFloat) async -> ControlsSurfaceHost<WorkbenchControlsSurface> {
         // Host creation is expensive; yield afterwards so other main-actor work (and its
         // time-based expectations) is never starved for the length of a whole test.
-        let host = ControlsSurfaceHost(width: width) { WorkbenchControlsSurface(descriptor: F.descriptor(plot, specific: specific, tokens: tokens)) }
+        let host = ControlsSurfaceHost(width: width) { WorkbenchControlsSurface(descriptor: F.descriptor(plot, specific: specific)) }
         await Task.yield()
         return host
     }
@@ -65,20 +65,9 @@ struct ControlsSurfaceLayoutTests {
             let signatures = hosts.map(signature)
             #expect(signatures[0] == signatures[1], "cartesian vs dual @\(Int(width))")
             #expect(signatures[0] == signatures[2], "cartesian vs heatmap @\(Int(width))")
-            #expect(signatures[0].count >= 4)
+            #expect(signatures[0].contains { $0.hasPrefix("controls.common.background|") })
+            #expect(hosts[0].probe.roles["controls.common.transparent.checkbox"] == .label)
         }
-    }
-
-    @Test("Same Plot Mode, different workflow state: identical control inventory and order")
-    func plotModeIdentity() async {
-        func inventory(title: String, capabilities: CartesianXYCapabilities = []) -> [String] {
-            let host = ControlsSurfaceHost(width: 520) {
-                WorkbenchControlsSurface(descriptor: WorkbenchControlsDescriptor(
-                    common: F.common(title: title), plot: .cartesianXY(F.cartesian(capabilities: capabilities))))
-            }
-            return host.probe.frames.keys.sorted()
-        }
-        #expect(inventory(title: "AHE") == inventory(title: "IV with a much longer rendered title"))
     }
 
     @Test("Heatmap Plot: same capability configuration gives the same inventory; Axes/Typography follow the configuration; Z range modes only add inner rows")
@@ -211,12 +200,12 @@ struct ControlsSurfaceLayoutTests {
 
     // MARK: Visual contract (VC-1…VC-5)
 
-    @Test("Cartesian XY Plot is three rows at 677pt: Draw·Line·Scatter·Label(X·Y) / Range·Reset·Ticks / Font·Gap·Grid")
+    @Test("Cartesian XY Plot is three rows at 677pt: Draw·Line·Scatter·Label(X·Y) / Range·Reset·Ticks / Font·Gap")
     func threeRowsAt677() async {
         let host = await surface(.cartesianXY(F.cartesian()), width: 677)
         let f = host.probe.frames
         func g(_ id: String) -> CGRect { f["controls.plot." + id] ?? .zero }
-        let rows: [[String]] = [["curve", "axisLabels"], ["ranges", "ticks"], ["typography", "spacing", "grid"]]
+        let rows: [[String]] = [["curve", "axisLabels"], ["ranges", "ticks"], ["typography", "spacing"]]
         var rowY: [CGFloat] = []
         for ids in rows {
             let frames = ids.map(g)
@@ -228,11 +217,12 @@ struct ControlsSurfaceLayoutTests {
         }
         #expect(rowY == rowY.sorted() && Set(rowY.map { $0.rounded() }).count == 3, "three distinct rows in order: \(rowY)")
         let rightEdges = rows.map { ids in ids.map { g($0).maxX }.max() ?? 0 }
-        #expect(rightEdges.max()! - rightEdges.min()! <= 1, "right edges line up: \(rightEdges)")
+        #expect(abs(rightEdges[0] - rightEdges[1]) <= 1, "rows 1 and 2 right edges line up: \(rightEdges)")
+        #expect(rightEdges[2] <= rightEdges[0] + 1, "row 3 stays inside the right edge (bounded gap with Grid removed): \(rightEdges)")
         func widths(_ kind: WorkbenchControlKind) -> [Int] { host.probe.controlFrames(kind).map { Int($0.width.rounded()) }.sorted() }
         print("[THREE-ROW-677] textFields=\(widths(.textField)) menus=\(widths(.menu)) steppers=\(widths(.stepper)) iconButtons=\(widths(.iconButton))")
         print("[THREE-ROW-677] rowY=\(rowY.map { Int($0) }) rightEdges=\(rightEdges.map { Int($0.rounded()) })")
-        for id in ["curve", "axisLabels", "ranges", "ticks", "typography", "spacing", "grid"] {
+        for id in ["curve", "axisLabels", "ranges", "ticks", "typography", "spacing"] {
             let r = g(id); print("[THREE-ROW-677] \(id) x=\(Int(r.minX)) y=\(Int(r.minY)) w=\(Int(r.width.rounded())) h=\(Int(r.height.rounded()))")
         }
         for id in ["curve.row#content", "axisLabels.x#content", "axisLabels.y#content", "spacing"] {
@@ -246,8 +236,7 @@ struct ControlsSurfaceLayoutTests {
     @Test("Common labels, checkboxes and fields use the shared label role in every Plot Mode")
     func commonUsesSharedRoles() async {
         let expected: [String: WorkbenchTextRole] = [
-            "controls.common.showTitle.checkbox": .label, "controls.common.plotTitle.field": .label,
-            "controls.common.titleTemplate.field": .label, "controls.common.transparent.checkbox": .label,
+            "controls.common.transparent.checkbox": .label,
         ]
         for (name, plot) in allPlots() {
             let host = await surface(plot, width: 420)
@@ -262,7 +251,6 @@ struct ControlsSurfaceLayoutTests {
             host.resize(to: width)
             await Task.yield()
             #expect(ControlsGeometry.baselineProblems(host.probe).isEmpty, "@\(Int(width)): \(ControlsGeometry.baselineProblems(host.probe))")
-            #expect(host.probe.baselineOffsets["controls.common.plotTitle"] != nil && host.probe.baselineOffsets["controls.common.titleOptions"] != nil)
         }
     }
 
@@ -299,9 +287,9 @@ struct ControlsSurfaceLayoutTests {
     @Test("Checker detects a Common control that bypasses the shared text role")
     func checkerDetectsRoleBypass() {
         let host = ControlsSurfaceHost(width: 400) {
-            Toggle("Show Title", isOn: .constant(true)).toggleStyle(.checkbox)
+            Toggle("Transparent", isOn: .constant(true)).toggleStyle(.checkbox)
         }
-        let problems = ControlsGeometry.roleProblems(host.probe, expecting: ["controls.common.showTitle.checkbox": .label])
+        let problems = ControlsGeometry.roleProblems(host.probe, expecting: ["controls.common.transparent.checkbox": .label])
         #expect(!problems.isEmpty)
     }
 
@@ -315,68 +303,19 @@ struct ControlsSurfaceLayoutTests {
         #expect(!ControlsGeometry.baselineProblems(probe).isEmpty)
     }
 
-    // MARK: Logical row layout (CS-39, CS-40)
+    // MARK: Logical row layout (CS-39)
 
-    private let manyTokens = ["#tab", "#method", "#device", "#sample", "#测试温度", "#氧压", "#能量", "#磁场", "#电流"]
-
-    @Test("Common: Plot title left, Show Title/Transparent as one right group, Title template on its own line")
-    func commonLogicalLayout() async {
+    @Test("Common is the background toggle alone in every Plot Mode, with no title controls (CS-9)")
+    func commonHoldsNoTitle() async {
         for (name, plot) in allPlots() {
             let host = await surface(plot, width: F.representativeWidths[0])
             for width in F.representativeWidths {
                 host.resize(to: width)
                 await Task.yield()
                 let f = host.probe.frames
-                let title = f["controls.common.plotTitle"]!, options = f["controls.common.titleOptions"]!
-                let template = f["controls.common.titleTemplate"]!
-                // The two checkboxes are one logical group: both inside it, and it never splits.
-                let show = f["controls.common.titleOptions"]!
-                #expect(show.width > 0)
-                if abs(title.midY - options.midY) < title.height {   // same line
-                    #expect(title.maxX <= options.minX + 1, "\(name)@\(Int(width)): Plot title is left of the checkboxes")
-                }
-                #expect(template.minY >= max(title.maxY, options.maxY) - 1, "\(name)@\(Int(width)): template is on its own line below")
-                // The template input is never compressed (CS-40): comfortable width at every width.
-                let input = f["controls.common.titleTemplate.field#content"]!
-                #expect(input.width + 0.5 >= WorkbenchInputWidth.wide, "\(name)@\(Int(width)): template input \(input.width)")
+                #expect((f["controls.common.background"]?.width ?? 0) > 0, "\(name)@\(Int(width))")
+                #expect(!f.keys.contains { $0.contains("itle") && $0.hasPrefix("controls.common.") }, "\(name)@\(Int(width)): no title control")
             }
-        }
-    }
-
-    private let shortTokens = ["#tab", "#device"]
-    private let longTokens = (1...16).map { "#variable\($0)" }
-
-    @Test("Short Available sits right of a bounded template input at 720; a long token set wraps whole below")
-    func availableBesideOrBelow() async {
-        let short = await surface(.cartesianXY(F.cartesian()), width: 720, tokens: shortTokens)
-        let many = await surface(.cartesianXY(F.cartesian()), width: 720, tokens: longTokens)
-        for width in F.representativeWidths {
-            short.resize(to: width); many.resize(to: width)
-            await Task.yield()
-            let f = short.probe.frames
-            let field = f["controls.common.titleTemplate.field"]!, hint = f["controls.common.titleTemplate.available"]!
-            let input = f["controls.common.titleTemplate.field#content"]!
-            let beside = hint.minX >= field.maxX - 1 && abs(hint.minY - field.minY) < field.height
-            if width >= 720 {
-                #expect(beside, "short tokens: Available is right of the input (\(field) vs \(hint))")
-                // The input is bounded (ideal…ideal+growth) and does not swallow the line.
-                #expect(input.width <= WorkbenchInputWidth.templateIdeal + WorkbenchInputWidth.templateMaxGrowth + 0.5, "input \(input.width)")
-                #expect(input.width + 0.5 >= WorkbenchInputWidth.templateIdeal + WorkbenchInputWidth.templateMaxGrowth, "input uses its room up to 340: \(input.width)")
-                // Available is whole on one line (hint line height), inside the surface.
-                #expect(hint.height <= 20 && hint.maxX <= Double(width) + 0.5, "Available stays on one line: \(hint)")
-            }
-            if width <= 420 { #expect(!beside && hint.minY >= field.maxY - 1, "narrow: Available wraps whole below @\(Int(width))") }
-            #expect(hint.height > 0 && hint.maxX <= Double(width) + 0.5, "Available is fully visible @\(Int(width))")
-            // Narrow widths keep an operable input; the input is never compressed below `wide`.
-            #expect(input.width + 0.5 >= WorkbenchInputWidth.wide)
-            #expect(ControlsGeometry.problems(short.probe, width: width).isEmpty, "short @\(Int(width))")
-
-            let g = many.probe.frames
-            let manyField = g["controls.common.titleTemplate.field"]!, manyHint = g["controls.common.titleTemplate.available"]!
-            let manyBeside = manyHint.minX >= manyField.maxX - 1 && abs(manyHint.minY - manyField.minY) < manyField.height
-            if width <= 720 { #expect(!manyBeside && manyHint.minY >= manyField.maxY - 1, "many tokens wrap whole below @\(Int(width))") }
-            #expect(manyHint.maxX <= Double(width) + 0.5 && manyHint.height > 0, "many tokens fully visible @\(Int(width))")
-            #expect(ControlsGeometry.problems(many.probe, width: width).isEmpty, "many @\(Int(width))")
         }
     }
 
@@ -387,8 +326,8 @@ struct ControlsSurfaceLayoutTests {
         let host = await surface(.cartesianXY(F.cartesian()), width: 720)
         let f = host.probe.frames
         let group = f["controls.plot.typography"]!, content = f["controls.plot.typography.row#content"]!
-        let pickers = ["title", "axis", "ticks", "legend", "point"].map { f["controls.plot.typography.\($0)"] }.compactMap { $0 }
-        #expect(pickers.count == 5, "all five Font roles are mounted")
+        let pickers = ["axis", "ticks", "legend", "point"].map { f["controls.plot.typography.\($0)"] }.compactMap { $0 }
+        #expect(pickers.count == 4, "all four Font roles are mounted")
         let gaps = zip(pickers, pickers.dropFirst()).map { $1.minX - $0.maxX }
         let maxGap = WorkbenchControlMetrics.groupSpacing + WorkbenchControlMetrics.justifyMaxExtraGap
         #expect(gaps.allSatisfy { $0 >= WorkbenchControlMetrics.groupSpacing - 0.5 && $0 <= maxGap + 0.5 }, "gaps \(gaps)")
@@ -438,7 +377,7 @@ struct ControlsSurfaceLayoutTests {
 
     @Test("Resizing one host back and forth keeps frames stable and the row count monotone")
     func resizeStable() async {
-        let host = await surface(.cartesianXY(F.cartesian()), width: 300, tokens: shortTokens)
+        let host = await surface(.cartesianXY(F.cartesian()), width: 300)
         var previousBottom = CGFloat.infinity
         for width in stride(from: 300 as CGFloat, through: 760, by: 20) {
             host.resize(to: width)
@@ -562,7 +501,7 @@ struct ControlsSurfaceLayoutTests {
 
     @Test("Layout is deterministic: returning to a width reproduces the same frames")
     func layoutReturnsToSameFrames() async {
-        let host = await surface(.cartesianXY(F.cartesian()), width: 720, tokens: manyTokens)
+        let host = await surface(.cartesianXY(F.cartesian()), width: 720)
         let first = host.probe.frames.filter { !$0.key.contains("#") }
         for width in [300, 520, 364, 720] as [CGFloat] { host.resize(to: width); await Task.yield() }
         let again = host.probe.frames.filter { !$0.key.contains("#") }
@@ -583,5 +522,166 @@ struct ControlsSurfaceLayoutTests {
             #expect(!WorkbenchNumericFieldText.formatIntegerIfExact(value).isEmpty)
             #expect(!WorkbenchNumericFieldText.formatRoundedIfRepresentable(value).isEmpty)
         }
+    }
+
+    @Test("Plot Style popover mode omits PlotAxesControls and organizes clean functional groups")
+    func popoverModeOmitsDuplicatedAxesControls() async {
+        let forbiddenPrefixes = [
+            "controls.plot.axisLabels",
+            "controls.plot.axisUnits",
+            "controls.plot.ranges",
+            "controls.plot.ticks",
+        ]
+        func sameLine(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.midY - b.midY) < max(a.height, b.height) * 0.7
+        }
+
+        // Cartesian XY (with Point Tags + Transparent + Series)
+        var xyModel = F.cartesian()
+        xyModel.capabilities = [.pointTags]
+        let xy = ControlsSurfaceHost(width: 520) {
+            CartesianXYPlotControls(model: xyModel, includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
+        for prefix in forbiddenPrefixes {
+            #expect(xy.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "CartesianXY should omit \(prefix)")
+        }
+        let xyFrames = xy.probe.frames
+        guard let curve = xyFrames["controls.plot.curve"],
+              let typography = xyFrames["controls.plot.typography"],
+              let transparent = xyFrames["controls.common.background"],
+              let pointTags = xyFrames["controls.plot.pointTags"],
+              let spacing = xyFrames["controls.plot.spacing"] else {
+            Issue.record("CartesianXY popover groups missing: \(xyFrames.keys.sorted())")
+            return
+        }
+        #expect(xyFrames["controls.plot.grid"] == nil, "Grid toggle UI is removed from Plot Style")
+        #expect(typography.minY >= curve.maxY - 1, "Fonts row sits below Appearance")
+        let xyFonts = ["axis", "ticks", "legend", "point"].compactMap { xyFrames["controls.plot.typography.\($0)"] }
+        #expect(xyFonts.count == 4)
+        for font in xyFonts.dropFirst() {
+            #expect(sameLine(xyFonts[0], font), "All 4 Cartesian XY font menus share one row at 520pt")
+        }
+        #expect(transparent.minY >= typography.maxY - 1, "Canvas row sits below Fonts")
+        #expect(sameLine(transparent, pointTags) && sameLine(pointTags, spacing),
+                "Transparent, Point Tags, Gap share one Canvas row at 520pt")
+        #expect(ControlsGeometry.problems(xy.probe, width: 520).isEmpty,
+                "CartesianXY popover problems: \(ControlsGeometry.problems(xy.probe, width: 520))")
+
+        // Also confirm fonts + canvas rows fit cleanly at minWidth 460pt.
+        xy.resize(to: 460); await Task.yield()
+        let xyNarrow = xy.probe.frames
+        let xyNarrowFonts = ["axis", "ticks", "legend", "point"].compactMap { xyNarrow["controls.plot.typography.\($0)"] }
+        if xyNarrowFonts.count == 4 {
+            for font in xyNarrowFonts.dropFirst() {
+                #expect(sameLine(xyNarrowFonts[0], font), "All 4 Cartesian XY font menus share one row at 460pt")
+            }
+        }
+        #expect(ControlsGeometry.problems(xy.probe, width: 460).isEmpty,
+                "CartesianXY popover problems @460: \(ControlsGeometry.problems(xy.probe, width: 460))")
+
+        // Dual Axis
+        let dual = ControlsSurfaceHost(width: 520) {
+            DualAxisPlotControls(model: F.dualAxis(), includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
+        for prefix in forbiddenPrefixes {
+            #expect(dual.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "DualAxis should omit \(prefix)")
+        }
+        let dualFrames = dual.probe.frames
+        guard let axisColors = dualFrames["controls.plot.axisColors"],
+              let dualSeries = dualFrames["controls.plot.seriesAppearance"],
+              let dualTypo = dualFrames["controls.plot.typography"],
+              let dualTransparent = dualFrames["controls.common.background"] else {
+            Issue.record("DualAxis popover groups missing")
+            return
+        }
+        #expect(dualSeries.minY >= axisColors.maxY - 1, "Left/Right table sits below Axis colors")
+        #expect(dualTypo.minY >= dualSeries.maxY - 1, "DualAxis Fonts row sits below Appearance")
+        let dualFonts = ["axis", "ticks", "legend"].compactMap { dualFrames["controls.plot.typography.\($0)"] }
+        #expect(dualFonts.count == 3)
+        for font in dualFonts.dropFirst() {
+            #expect(sameLine(dualFonts[0], font), "All 3 DualAxis font menus share one row")
+        }
+        #expect(dualTransparent.minY >= dualTypo.maxY - 1, "DualAxis Canvas row sits below Fonts")
+        #expect(ControlsGeometry.problems(dual.probe, width: 520).isEmpty,
+                "DualAxis popover problems: \(ControlsGeometry.problems(dual.probe, width: 520))")
+
+        // Heatmap (RSM with spatial axes)
+        let rsm = ControlsSurfaceHost(width: 520) {
+            HeatmapPlotControls(model: F.heatmap(mode: .auto, withAxes: true), includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
+        for prefix in forbiddenPrefixes {
+            #expect(rsm.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "RSM should omit \(prefix)")
+        }
+        let rsmFrames = rsm.probe.frames
+        guard let colorScale = rsmFrames["controls.plot.colorScale"],
+              let interp = rsmFrames["controls.plot.interpolation"],
+              let zRange = rsmFrames["controls.plot.zRange"],
+              let rsmTypo = rsmFrames["controls.plot.typography"],
+              let rsmTransparent = rsmFrames["controls.common.background"] else {
+            Issue.record("RSM popover groups missing")
+            return
+        }
+        #expect(sameLine(colorScale, interp), "Colorbar/Scale and Interp share row 1 in Heatmap popover")
+        #expect(zRange.minY >= colorScale.maxY - 1, "Z range sits below Colorbar/Scale")
+        #expect(rsmTypo.minY >= zRange.maxY - 1, "RSM Fonts row sits on its own row below Z range")
+        #expect(rsmTransparent.minY >= rsmTypo.maxY - 1, "RSM Canvas row sits below Fonts")
+        #expect(ControlsGeometry.problems(rsm.probe, width: 520).isEmpty,
+                "RSM popover problems: \(ControlsGeometry.problems(rsm.probe, width: 520))")
+
+        // Heatmap (AFM axis-free: no Fonts row)
+        let afm = ControlsSurfaceHost(width: 520) {
+            HeatmapPlotControls(model: F.heatmap(mode: .auto, withAxes: false), includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
+        let afmFrames = afm.probe.frames
+        #expect(afmFrames["controls.plot.typography"] == nil, "AFM has no Fonts row")
+        if let afmZ = afmFrames["controls.plot.zRange"],
+           let afmTransparent = afmFrames["controls.common.background"] {
+            #expect(afmTransparent.minY >= afmZ.maxY - 1, "AFM Canvas row sits below Z range")
+        } else {
+            Issue.record("AFM popover groups missing")
+        }
+        #expect(ControlsGeometry.problems(afm.probe, width: 520).isEmpty,
+                "AFM popover problems: \(ControlsGeometry.problems(afm.probe, width: 520))")
+    }
+
+    @Test("Unified axis edit sessions expose single-axis controls across all Plot Modes")
+    func axisEditSessionsExposeSingleAxisControls() {
+        var xyModel = F.cartesian()
+        xyModel.axisUnits = [PlotAxisUnitModel(role: .x, currentUnit: "T", onCommit: { _ in nil })]
+        let xyAdapter = WorkbenchControlsPlotAdapter.cartesianXY(xyModel)
+        let xyX = xyAdapter.axisEditSession(for: .xAxis)
+        #expect(xyX?.role == .x)
+        #expect(xyX?.label != nil && xyX?.range != nil && xyX?.unit != nil && xyX?.tick != nil)
+        let xyY = xyAdapter.axisEditSession(for: .yAxis)
+        #expect(xyY?.role == .y)
+        #expect(xyY?.label != nil && xyY?.range != nil && xyY?.unit == nil && xyY?.tick != nil)
+        #expect(xyAdapter.axisEditSession(for: .leftYAxis) == nil)
+
+        let dualAdapter = WorkbenchControlsPlotAdapter.dualAxis(F.dualAxis())
+        #expect(dualAdapter.axisEditSession(for: .xAxis)?.role == .x)
+        #expect(dualAdapter.axisEditSession(for: .leftYAxis)?.role == .leftY)
+        #expect(dualAdapter.axisEditSession(for: .rightYAxis)?.role == .rightY)
+        #expect(dualAdapter.axisEditSession(for: .yAxis) == nil)
+
+        let rsmAdapter = WorkbenchControlsPlotAdapter.heatmap(F.heatmap(mode: .auto, withAxes: true))
+        let rsmX = rsmAdapter.axisEditSession(for: .xAxis)
+        #expect(rsmX?.role == .x && rsmX?.label != nil && rsmX?.tick != nil && rsmX?.range == nil)
+        #expect(rsmAdapter.axisEditSession(for: .yAxis)?.role == .y)
+
+        let afmAdapter = WorkbenchControlsPlotAdapter.heatmap(F.heatmap(mode: .auto, withAxes: false))
+        #expect(afmAdapter.axisEditSession(for: .xAxis) == nil)
+        #expect(afmAdapter.axisEditSession(for: .yAxis) == nil)
     }
 }

@@ -16,12 +16,11 @@ struct WorkbenchPlotActionStrip: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button("Clear Plot") {
-                onClearPlot()
-            }
-            .buttonStyle(.bordered)
-            .disabled(isClearPlotDisabled)
+        Button("Clear Plot") {
+            onClearPlot()
         }
+        .buttonStyle(.bordered)
+        .disabled(isClearPlotDisabled)
+        .accessibilityIdentifier("workbench.clearPlot")
     }
 }

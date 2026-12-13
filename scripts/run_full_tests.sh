@@ -3,9 +3,12 @@
 # script checks instead, so nothing runs in both places (table "Where checks run" in
 # docs/architecture/TESTING_STRATEGY.md).
 #
-# Builds first, then runs every test without rebuilding, each step under the external hang
-# watchdog (scripts/swift_test_watchdog.py), and prints how long each step took. Arguments are
-# passed to `swift test`; parallelism is unchanged.
+# Builds first, then runs every test without rebuilding, under the external hang watchdog
+# (scripts/swift_test_watchdog.py), and prints how long each step took. With no arguments the
+# tests run in several test processes at once (scripts/run_tests_in_parallel.py: every test
+# exactly once, and the run fails if fewer ran than `swift test list` lists), because one process
+# keeps under one CPU core busy. SPINLAB_TEST_WORKERS=1 runs them in one process instead.
+# Arguments (for example --filter) are passed to one plain `swift test` run.
 #
 # ControlsContractGuardTests is skipped: its one test only runs scripts/check_controls_contract.sh
 # and checks the exit status. The required GitHub check `Controls Contract` runs that same script
@@ -27,6 +30,10 @@ echo "[run_full_tests] build took ${build_sec}s"
 
 test_start=$SECONDS
 status=0
-watchdog swift test --skip-build --skip ControlsContractGuardTests "$@" || status=$?
+if [[ $# -eq 0 && "${SPINLAB_TEST_WORKERS:-}" != "1" ]]; then
+  python3 -u "$script_dir/run_tests_in_parallel.py" --skip ControlsContractGuardTests || status=$?
+else
+  watchdog swift test --skip-build --skip ControlsContractGuardTests "$@" || status=$?
+fi
 echo "[run_full_tests] build took ${build_sec}s, tests took $((SECONDS - test_start))s"
 exit "$status"

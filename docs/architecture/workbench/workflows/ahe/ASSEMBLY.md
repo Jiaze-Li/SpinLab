@@ -47,7 +47,7 @@ The AHE Input Adapter converts raw PPMS `.dat` files into the `AHEIngestionResul
 | Bridge/channel mapping | `AHEPlotSelectionItem.channel.bridgeIndex` selects Bridge 1/2/3. The selected bridge determines the internal y data column for semantic `R_H (Ω)`. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEIngestionContracts.swift` |
 | Unit conversion | Magnetic field defaults to tesla display by converting Oe to T. Resistivity fallback is not converted; the warning says no unit conversion was applied. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/IngestAHESelectionsUseCase.swift` |
 | Derived metrics | Hc and R_AHE are extracted from rendered series. Hc uses midpoint crossings where possible, otherwise nearest midpoint. R_AHE uses high-field plateau medians when both plateaus exist, otherwise half range. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/ExtractAHEMetricsUseCase.swift`; `Tests/SpinLabAppTests/V5111ExtractAHEMetricsUseCaseTests.swift`; `Tests/SpinLabAppTests/V5114AHEMetricSourceTests.swift` |
-| UI controls | The workflow exposes title template, grid toggle, Hc override, and R_AHE override. X/y raw-column axis pickers are retired. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
+| UI controls | The workflow exposes grid toggle, Hc override, and R_AHE override (no title controls, specs/06 CS-9). X/y raw-column axis pickers are retired. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
 
 ## Analysis Pipeline
 
@@ -64,7 +64,7 @@ The AHE Input Adapter converts raw PPMS `.dat` files into the `AHEIngestionResul
 
 | Contribution | Assembly-owned semantics | Trace |
 |---|---|---|
-| AHE plot controls | Title template, grid, render mode, stack offset/gap and style controls come from the shared Cartesian XY Plot section via `AHEWorkspaceStore.controlsDescriptor` (AHE is single-tab, so no tab picker is shown). Only AHE's Hc/R_AHE override controls remain workflow-owned, supplied as the Metric Overrides Specific group. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`, `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift` |
+| AHE plot controls | Grid, render mode, stack offset/gap and style controls come from the shared Cartesian XY Plot section via `AHEWorkspaceStore.controlsDescriptor` (AHE is single-tab, so no tab picker is shown). Only AHE's Hc/R_AHE override controls remain workflow-owned, supplied as the Metric Overrides Specific group. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`, `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift` |
 | Hc override panel | AHE allows manual Hc correction before persistence. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
 | R_AHE override panel | AHE allows manual R_AHE correction before persistence. | `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEWorkspaceView.swift`; `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
 

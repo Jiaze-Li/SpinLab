@@ -130,10 +130,7 @@
     "cjk-ui-literal": 1
   },
   "Workbench/Shell/UI/SelectedHitsTray.swift": {
-    "numeric-spacing": 13
-  },
-  "Workbench/Shell/UI/WorkbenchPlotActionStrip.swift": {
-    "numeric-spacing": 1
+    "numeric-spacing": 11
   },
   "Workbench/Shell/UI/WorkbenchResultHeaderShell.swift": {
     "numeric-spacing": 1,
@@ -150,13 +147,7 @@
     "small-text": 6
   },
   "Workbench/Shell/UI/WorkflowHitRow.swift": {
-    "numeric-spacing": 11
-  },
-  "Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift": {
-    "small-text": 1
-  },
-  "Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift": {
-    "small-text": 2
+    "numeric-spacing": 9
   },
   "Workbench/Workflows/AHE/UI/AHESpecificPlotControls.swift": {
     "cjk-ui-literal": 1

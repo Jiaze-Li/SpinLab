@@ -260,7 +260,7 @@ struct DisplayOverridePolicyTests {
         let manager = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe)
         let p1 = makeSourcePayload(sourceRef: "/data/file.dat", semanticParam: "A")
         manager.setOutput(TabRenderOutput(manifestPayload: p1), for: .ahe)
-        manager.updateTitleOverride("My Title")
+        manager.setSavedTitleOverride("My Title")
         manager.updateXLabelOverride("Custom X")
         manager.updateYLabelOverride("Custom Y")
 

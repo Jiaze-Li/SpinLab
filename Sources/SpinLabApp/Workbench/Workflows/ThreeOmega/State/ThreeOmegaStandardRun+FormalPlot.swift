@@ -28,7 +28,7 @@ extension ThreeOmegaWorkspaceStore {
         let tabs = TabRenderManager<ThreeOmegaWorkbenchTab>(defaultTab: tab, showPlotGrid: m.showPlotGrid)
         tabs.chartStyleOverrides = m.chartStyleOverrides
         tabs.legendAnchor = m.legendAnchor
-        tabs.restoreStates([tab.stableKey: m.display]) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
+        tabs.restoreStates([tab.stableKey: m.display], keepTitles: true) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
         return try WorkbenchRenderPipeline.render(
             tabs.buildPipelineInput(payload: payload, globalPlotDefaults: m.globalPlotDefaults.isEmpty ? styleDefaults : m.globalPlotDefaults, for: tab)
         )
@@ -74,6 +74,7 @@ extension ThreeOmegaWorkspaceStore {
             declared[SampleDeviceGeometry.declarationKey(sampleUID: input.sampleUID, device: device)] = SampleDeviceGeometry.declaration(table, device: device)
         }
         if let rt = cachedRTResult?.standardInput { declared["rt.dataset"] = rt.datasetID }
+        if let focusKey = standardPlan?.focusKey { declared["focusedDevice"] = focusKey }
         return declared
     }
 
@@ -87,8 +88,9 @@ extension ThreeOmegaWorkspaceStore {
         tabs.chartStyleOverrides = manifest.chartStyleOverrides
         let tab: ThreeOmegaWorkbenchTab = manifest.science.methodID.hasSuffix("1omega_v1") ? .fieldSweep1omega : .fieldSweep3omega
         tabs.activeTab = tab
-        tabs.restoreStates([tab.stableKey: manifest.display]) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
+        tabs.restoreStates([tab.stableKey: manifest.display], keepTitles: true) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
         if let id = manifest.science.declaredInputs?["rt.dataset"] { standardRun.restoredRTDatasetID = id }
+        standardRun.focusedDevice = manifest.science.declaredInputs?["focusedDevice"]
         selectedRTHit = nil; cachedRTResult = nil
         standardRun.openedFormalPlotTarget = target
     }

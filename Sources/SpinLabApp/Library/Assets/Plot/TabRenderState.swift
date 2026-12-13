@@ -66,8 +66,9 @@ struct TabRenderState: Codable, Hashable, Sendable {
     var tickOverride: PlotTickOverride? = nil
     /// Whether point tags are visible for this tab. Default false.
     var showPointTags: Bool = false
-    /// Whether the chart title is visible for this tab. Default true.
-    var showTitle: Bool = true
+    /// Whether the chart title is drawn. New states draw none (specs/06 CS-9); a stored state
+    /// without the key predates that and decodes as shown, so old Plots redraw as saved.
+    var showTitle: Bool = false
 
     init(
         legendPoint: CGPointCodable? = nil,
@@ -81,7 +82,7 @@ struct TabRenderState: Codable, Hashable, Sendable {
         axisRangeOverride: AxisRangeOverride? = nil,
         tickOverride: PlotTickOverride? = nil,
         showPointTags: Bool = false,
-        showTitle: Bool = true
+        showTitle: Bool = false
     ) {
         self.legendPoint = legendPoint
         self.titleOverride = titleOverride
@@ -125,6 +126,8 @@ struct TabRenderState: Codable, Hashable, Sendable {
         axisRangeOverride = try c.decodeIfPresent(AxisRangeOverride.self, forKey: .axisRangeOverride)
         tickOverride = try c.decodeIfPresent(PlotTickOverride.self, forKey: .tickOverride)
         showPointTags = try c.decodeIfPresent(Bool.self, forKey: .showPointTags) ?? false
+        // Missing key = saved before showTitle existed, when every title was drawn. Kept as true so a stored
+        // Plot redraws as saved; the live Workbench hides it on restore (TabRenderManager.restoreStates).
         showTitle = try c.decodeIfPresent(Bool.self, forKey: .showTitle) ?? true
     }
 }

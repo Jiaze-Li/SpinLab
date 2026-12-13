@@ -170,7 +170,7 @@ final class V539WorkbenchPersistenceContractClosureTests: XCTestCase {
         store.aheWorkspace.updateSeriesOrder(["b", "a"])
         store.aheWorkspace.updateSeriesLabel(identityKey: "a", newLabel: "Renamed A")
         store.aheWorkspace.updateSeriesVisibility(identityKey: "a", isVisible: false)
-        store.aheWorkspace.updatePlotTitle("local override")
+        store.aheWorkspace.setSavedPlotTitle("local override")
         store.aheWorkspace.updateXAxisLabel("local x")
         store.aheWorkspace.updateYAxisLabel("local y")
 
@@ -216,7 +216,6 @@ final class V539WorkbenchPersistenceContractClosureTests: XCTestCase {
         store.rsmWorkspace.updateHeatmapColorScaleMode(.log10)
         store.rsmWorkspace.updateHeatmapShowColorbar(false)
         store.rsmWorkspace.updateHeatmapXTickCount(9)
-        store.rsmWorkspace.updateHeatmapTitle("rsm override")
 
         var after = SpinLabInteractionSnapshot()
         store.captureInteraction(into: &after)

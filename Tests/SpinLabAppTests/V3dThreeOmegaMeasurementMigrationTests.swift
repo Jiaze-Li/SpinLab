@@ -116,13 +116,13 @@ struct V3dThreeOmegaMeasurementMigrationTests {
 
     // MARK: G — Oe -> Tesla conversion unchanged (workflow-owned, via canonical converter)
 
-    @Test("G: ThreeOmegaFitUseCase converts raw Oe col0 to Tesla via WorkbenchMagneticFieldUnitConverter")
+    @Test("G: ThreeOmegaFitUseCase converts raw Oe col0 to Tesla via UnitBook")
     func oeToTeslaConversionUnchanged() throws {
         let url = try fieldSweepFixtureURL()
         let file = try ThreeOmegaLVMParser().parse(fileURL: url)
         let result = ThreeOmegaFitUseCase().process(file: file)
 
-        let expectedH = file.col0.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
+        let expectedH = file.col0.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) }
         #expect(result.hField == expectedH)
         // Sanity: conversion factor is 1e-4 (Oe -> T), never applied twice.
         let index = try #require(file.col0.firstIndex(where: { $0 != 0 }), "fixture needs a nonzero field value")

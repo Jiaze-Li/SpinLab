@@ -173,7 +173,7 @@ struct Task6WorkbenchPlotFlowTests {
         #expect(FormalPlotRanker.recommend(list, subject: subject) == .replace(plotID: first.plotID))
 
         // Replace advances the revision and keeps one Plot; target moves to the new revision.
-        store.updateHeatmapTitle("Edited title")
+        store.setSavedHeatmapTitle("Edited title")
         await settle(store)
         await save(store, e, .replace(.init(plotID: first.plotID, expectedRevision: 1, expectedInputs: first.inputs)))
         list = try lib.summaries(rootURL: e.s.root)
@@ -240,7 +240,7 @@ struct Task6WorkbenchPlotFlowTests {
         store.updateSurfaceLevel(.robustPlane)
         store.updateLineFlattenOrder(.order1)
         await analyze(store, e.hit1)
-        store.updateHeatmapTitle("My title")
+        store.setSavedHeatmapTitle("My title")
         await settle(store)
         await save(store, e, .new)
         let summary = try #require(try FormalPlotLibrary(service: e.s.service).summaries(rootURL: e.s.root).first)

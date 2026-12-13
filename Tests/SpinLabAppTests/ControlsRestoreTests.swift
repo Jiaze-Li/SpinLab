@@ -79,7 +79,7 @@ struct ControlsRestoreTests {
             Issue.record("restored XY must use the Cartesian plot controls"); return
         }
         #expect(plot.minGapFraction.wrappedValue == corrected.minGapFraction)
-        #expect(plot.showGrid.wrappedValue == corrected.showPlotGrid)
+        #expect(corrected.tabs.showPlotGrid == true)
     }
 
     // MARK: 3ω — Plot Mode after restore
@@ -163,7 +163,6 @@ struct ControlsRestoreTests {
         let appState = SpinLabAppState()
         let d = store.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
         let plainDescriptor = plainStore.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        #expect(d.common.showTitle == false)
         guard case .heatmap(let plot) = d.plot else { Issue.record("AFM must be heatmap"); return }
         #expect(plot.colorScaleMode == .log10)
         let decoration = d.specific.groups.first { $0.id == "plotDecoration" }
@@ -184,7 +183,13 @@ struct ControlsRestoreTests {
         #expect(store.processingConfiguration.surfaceLevel == .off)
     }
 
-    // MARK: Heatmap Title Template — real AFM / RSM data (CS-9, CS-9a)
+    // MARK: Heatmap saved Plot names — real AFM / RSM data (CS-9). The Workbench draws no title;
+    // an old Title Template or manual title only names the Plot it saves.
+
+    /// The name the store gives a Plot it saves (the render state's title override).
+    private func savedName(_ store: some WorkbenchHeatmapControlsStore) -> String {
+        store.heatmapRenderState(store.heatmapDisplayState, hit: store.analyzedHit, numeric: store.titleNumericDisplay).titleOverride
+    }
 
     private static let rsmScan = """
     # RSM scan — HL plane, K=0 fixed
@@ -243,15 +248,16 @@ struct ControlsRestoreTests {
         // Search order [A, B] with B analyzed renders B's title, identical to a search list of B alone.
         let (store, figureB) = try await afmFigure(display: display, search: [a, b], analyzed: b)
         let (_, figureBOnly) = try await afmFigure(display: display, search: [b], analyzed: b)
-        let (_, figureA) = try await afmFigure(display: display, search: [a, b], analyzed: a)
-        #expect(figureB == figureBOnly, "title must come from the analyzed hit even when it is not first")
-        #expect(figureB != figureA, "a different analyzed hit gives a different title")
+        #expect(figureB == figureBOnly)
+        #expect(savedName(store) == b.sampleBatchAndSubstrate, "the name comes from the analyzed hit even when it is not first")
         #expect(store.analyzedHit == b)
+        let (storeA, _) = try await afmFigure(display: display, search: [a, b], analyzed: a)
+        #expect(savedName(storeA) == a.sampleBatchAndSubstrate, "a different analyzed hit gives a different name")
 
         // A pack without the analyzed hit (older pack): the source file identifies it, never the first result.
         let (legacy, figureLegacy) = try await afmFigure(display: display, search: [a, b], analyzed: nil)
         #expect(legacy.analyzedHit == b, "matched by the pack's source file")
-        #expect(figureLegacy == figureB)
+        #expect(figureLegacy == figureB && savedName(legacy) == b.sampleBatchAndSubstrate)
 
         // Control changes re-render with the same source.
         legacy.updateHeatmapShowColorbar(false)
@@ -294,21 +300,16 @@ struct ControlsRestoreTests {
             return (store, try #require(store.renderedImageData))
         }
         let (store, withFirstA) = try await restore(search: [a, b], analyzed: nil)
-        let (_, bOnly) = try await restore(search: [b], analyzed: b)
+        let (bOnlyStore, bOnly) = try await restore(search: [b], analyzed: b)
         #expect(store.analyzedHit == b)
-        #expect(withFirstA == bOnly, "first search result A must not supply the tokens")
-        let (_, asAnalyzed) = try await restore(search: [a, b], analyzed: a)
-        #expect(asAnalyzed != bOnly)
+        #expect(withFirstA == bOnly)
+        #expect(savedName(store) == savedName(bOnlyStore) && savedName(store) == b.sampleBatchAndSubstrate,
+                "first search result A must not supply the tokens")
+        let (asAnalyzed, _) = try await restore(search: [a, b], analyzed: a)
+        #expect(savedName(asAnalyzed) == a.sampleBatchAndSubstrate)
     }
 
     // MARK: Numeric title tokens survive a later search
-
-    private func previewTitle(_ store: some WorkbenchHeatmapControlsStore) -> (title: String, available: [String]) {
-        let common = store.heatmapControlsDescriptor(
-            appState: SpinLabAppState(), globalPlotDefaults: .constant([:]), flushSource: "t", defaultTitle: "Default",
-            sourceResetToken: "t", axes: PlotAxesModel(sourceResetToken: "t"), fontRoles: [.title], specific: .empty).common
-        return (common.renderedTitle, common.availableTokens)
-    }
 
     /// A search for A replaces the cache, as `WorkbenchMainSearchRuntime` does after a query.
     private func searchForA(_ store: AnyObject, a: WorkflowMeasurementSearchHit) {
@@ -331,10 +332,8 @@ struct ControlsRestoreTests {
         let (store, before) = try await afmFigure(display: display, search: [a, b], analyzed: b, numeric: bNumeric)
         searchForA(store, a: a)
 
-        // 1. Title preview and Available list.
-        let preview = previewTitle(store)
-        #expect(preview.title == "\(b.sampleBatchAndSubstrate) 5Pa", "preview must show B's values, got \(preview.title)")
-        #expect(preview.available.contains("#氧压"))
+        // 1. The saved Plot name.
+        #expect(savedName(store) == "\(b.sampleBatchAndSubstrate) 5Pa", "the name must use B's values, got \(savedName(store))")
 
         // 2. Re-render after a control change equals a fresh render of B with that change.
         store.updateHeatmapShowColorbar(false)
@@ -390,9 +389,7 @@ struct ControlsRestoreTests {
         let (store, before) = try await restore(display, search: [a, b])
         searchForA(store, a: a)
 
-        let preview = previewTitle(store)
-        #expect(preview.title == "\(b.sampleBatchAndSubstrate) 5Pa", "preview must show B's values, got \(preview.title)")
-        #expect(preview.available.contains("#氧压"))
+        #expect(savedName(store) == "\(b.sampleBatchAndSubstrate) 5Pa", "the name must use B's values, got \(savedName(store))")
 
         store.updateHeatmapShowColorbar(false)
         try await Task.sleep(nanoseconds: 600_000_000)
@@ -417,42 +414,39 @@ struct ControlsRestoreTests {
         #expect(old.analyzedNumericDisplay == nil && old.analyzedHit == b)
     }
 
-    @Test("AFM: the Title Template reaches the rendered figure; a manual title wins; an unresolvable template falls back to the default")
-    func afmTitleTemplateDrivesFigure() async throws {
+    @Test("AFM: no title is drawn; a manual title outranks the template in the saved Plot name; an unresolvable template falls back to the default")
+    func afmTitleNamesSavedPlotOnly() async throws {
         var plain = HeatmapTabRenderState()
-        let (_, defaultImage) = try await afmFigure(display: plain)
+        let (defaultStore, defaultImage) = try await afmFigure(display: plain)
+        #expect(savedName(defaultStore).isEmpty, "no template, no manual title: the source default names the Plot")
 
         plain.titleTemplate = "#tab"
         let (store, templated) = try await afmFigure(display: plain)
-        #expect(templated != defaultImage, "the template title must be drawn instead of the dataset default")
+        #expect(templated == defaultImage, "the Workbench never draws the template title")
+        #expect(!savedName(store).isEmpty)
         #expect(store.heatmapDisplayState.titleTemplate == "#tab", "the template restored from the pack")
 
         var manual = plain
         manual.titleOverride = "My manual title"
-        let (_, manualImage) = try await afmFigure(display: manual)
-        #expect(manualImage != templated && manualImage != defaultImage, "manual title outranks the template")
+        let (manualStore, manualImage) = try await afmFigure(display: manual)
+        #expect(manualImage == defaultImage)
+        #expect(savedName(manualStore) == "My manual title", "manual title outranks the template")
 
         var missing = HeatmapTabRenderState()
         missing.titleTemplate = "#sample #nothingHere"   // no sample, unknown token → resolves to nothing
-        let (_, fallbackImage) = try await afmFigure(display: missing)
-        #expect(fallbackImage == defaultImage, "an empty template result falls back to the source default title")
-
-        var hidden = plain
-        hidden.showTitle = false
-        let (hiddenStore, hiddenImage) = try await afmFigure(display: hidden)
-        #expect(hiddenImage != templated, "Show Title off hides the title")
-        #expect(hiddenStore.heatmapDisplayState.titleTemplate == "#tab", "Show Title never clears the template")
+        let (missingStore, _) = try await afmFigure(display: missing)
+        #expect(savedName(missingStore).isEmpty, "an empty template result falls back to the source default name")
     }
 
-    @Test("RSM: the Title Template reaches the rendered figure from a real scan file; manual title wins")
-    func rsmTitleTemplateDrivesFigure() async throws {
+    @Test("RSM: no title is drawn from a real scan file; a manual title names the saved Plot")
+    func rsmTitleNamesSavedPlotOnly() async throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: "rsm-title-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appending(path: "scan.dat")
         try Self.rsmScan.write(to: file, atomically: true, encoding: .utf8)
 
-        func figure(_ display: HeatmapTabRenderState) async throws -> Data {
+        func figure(_ display: HeatmapTabRenderState) async throws -> (RSMWorkspaceStore, Data) {
             let config = RSMPackConfig(
                 packState: RSMPackState(sourceFileIdentity: file.path, detectorColumnName: "Detector", activeView: .hl),
                 displayState: display)
@@ -461,23 +455,25 @@ struct ControlsRestoreTests {
             let store = RSMWorkspaceStore(workflowID: "rsm")
             store.restoreFromPack(config: config, result: RSMPackResult(), pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
             for _ in 0..<300 where store.isAnalyzing || store.renderedImageData == nil { try await Task.sleep(nanoseconds: 20_000_000) }
-            return try #require(store.renderedImageData)
+            return (store, try #require(store.renderedImageData))
         }
 
-        let defaultImage = try await figure(HeatmapTabRenderState())
+        let (_, defaultImage) = try await figure(HeatmapTabRenderState())
         var templated = HeatmapTabRenderState()
         templated.titleTemplate = "#tab"
-        let templatedImage = try await figure(templated)
-        #expect(templatedImage != defaultImage)
+        let (templatedStore, templatedImage) = try await figure(templated)
+        #expect(templatedImage == defaultImage)
+        #expect(!savedName(templatedStore).isEmpty)
 
         var manual = templated
         manual.titleOverride = "My manual title"
-        let manualImage = try await figure(manual)
-        #expect(manualImage != templatedImage && manualImage != defaultImage)
+        let (manualStore, manualImage) = try await figure(manual)
+        #expect(manualImage == defaultImage)
+        #expect(savedName(manualStore) == "My manual title")
 
         var unresolved = HeatmapTabRenderState()
         unresolved.titleTemplate = "#nothingHere"
-        #expect(try await figure(unresolved) == defaultImage)
+        #expect(savedName(try await figure(unresolved).0).isEmpty)
     }
 
     @Test("Heatmap display state: old packs decode with an empty template; the template round-trips and keeps saved overrides")

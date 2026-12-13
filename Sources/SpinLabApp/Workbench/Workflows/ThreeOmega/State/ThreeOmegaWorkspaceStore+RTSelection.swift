@@ -14,8 +14,7 @@ extension ThreeOmegaWorkspaceStore {
     }
 
     func selectRTHit(_ hit: WorkflowMeasurementSearchHit) {
-        if refuseSeveralChannelRT(hit) { return }
-        selectedRTHit = hit
+        guard chooseRT(hit) else { return }
         rtSearchResults = []
         showRTPopover = false
         launchRTAnalysis(for: hit)
@@ -36,19 +35,19 @@ extension ThreeOmegaWorkspaceStore {
             await MainActor.run {
                 guard self.acceptStandardRT(result, hit: hit) else { return }
                 self.cachedRTResult = result
-                self.ingestionResult?.rtResult = ThreeOmegaRTResult(
-                    device: result.device,
-                    temperatureK: result.temperatureK,
-                    rxx: result.rxx,
-                    sourceFilePath: result.sourceFilePath,
-                    channelID: result.channelID
-                )
+                self.bindRTCurve(result)
                 self.isAnalyzingRT = false
                 self.rtAnalysisMessage = result.warnings.isEmpty ? nil : result.warnings.joined(separator: " | ")
                 self.refreshTransportDerivedPlots(reason: "RT analysis completed")
                 self._rerenderRTCurveTab()
             }
         }
+    }
+
+    /// Puts the chosen RT curve into the shown run, where α/β reads it.
+    func bindRTCurve(_ result: RTAnalysisResult) {
+        ingestionResult?.rtResult = ThreeOmegaRTResult(device: result.device, temperatureK: result.temperatureK, rxx: result.rxx,
+                                                       sourceFilePath: result.sourceFilePath, channelID: result.channelID)
     }
 
     func clearRTSelection() {

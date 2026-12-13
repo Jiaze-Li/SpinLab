@@ -395,9 +395,9 @@ struct SampleAttachmentService: Sendable {
     /// A repeat of an earlier add answers "already added" only after re-checking the stored bytes, so a
     /// retry (including a phone pickup after a crash) never reports a photo whose file is gone or changed.
     func verifiedAttachment(_ db: LibraryAssetDatabase, id: String, rootURL: URL) throws -> SampleAttachment? {
-        guard let record = try assets.assetRecord(db, id: id), record.kind == "attachment" else {
-            throw LibraryAssetError.assetNotFound(id)
-        }
+        // A permanently deleted photo has no record left: the repeat is answered, the photo stays gone.
+        guard let record = try assets.assetRecord(db, id: id) else { return nil }
+        guard record.kind == "attachment" else { throw LibraryAssetError.assetNotFound(id) }
         do {
             try assets.verifyFiles(record.files, relativeDirectory: record.storageRelPath, rootURL: rootURL)
         } catch {

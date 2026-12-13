@@ -83,7 +83,7 @@ extension LibraryWriteLeaseTests {
         #expect(try stored()?.value == 2 && stored()?.sources == nil)
     }
 
-    @Test("α from another device's RT: asked, confirmed, recorded with the value; a new RT or analysis asks again")
+    @Test("α from another device's RT: computed at once with the warning shown, and the warning is recorded with the written value")
     @MainActor
     func confirmedDoubtIsRecorded() async throws {
         let flow = P5bThreeOmegaStoreFlowTests()
@@ -108,13 +108,9 @@ extension LibraryWriteLeaseTests {
         store.selectRTHit(otherRT)
         try await flow.settle(store)
 
-        let asked = try #require(store.standardPlan)
-        #expect(asked.blockers.isEmpty && !asked.isReady, "\(asked.blockers)")
-        #expect(asked.unconfirmed.contains("RT is from device 60deg, the sweeps are device 30deg"))
-        #expect(store.scalingResult == nil)
-
-        store.confirmStandardConcerns(asked.concerns)
-        try await flow.settle(store)
+        let shown = try #require(store.standardPlan)
+        #expect(shown.isReady, "\(shown.blockers)")
+        #expect(shown.concerns.contains("RT is from device 60deg, the sweeps are device 30deg"))
         let segment = try #require(store.scalingResult?.segments.first)
         let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
         #expect(alpha.conditions["confirmed"]?.contains("RT is from device 60deg") == true)
@@ -134,17 +130,11 @@ extension LibraryWriteLeaseTests {
         let stored = try #require(written.results?[definition.definitionID])
         #expect(stored.confirmations == alpha.confirmations && stored.sources == alpha.sources)
 
-        // Choosing the RT again asks again; so does analysing again.
-        store.selectRTHit(otherRT)
-        try await flow.settle(store)
-        #expect(store.standardPlan?.isReady == false && !store.isCurrent(alpha))
-        store.confirmStandardConcerns(store.standardPlan?.concerns ?? [])
-        try await flow.settle(store)
-        #expect(store.standardPlan?.isReady == true)
+        // Analysing the same device again keeps the chosen RT, so the warning (and α/β) follow it.
         try await flow.run(store, f.hits)
-        store.selectRTHit(otherRT)
         try await flow.settle(store)
-        #expect(store.standardRun.confirmedConcerns.isEmpty && store.standardPlan?.isReady == false)
+        #expect(store.selectedRTHit?.id == otherRT.id && store.standardPlan?.isReady == true)
+        #expect(store.standardPlan?.concerns.contains("RT is from device 60deg, the sweeps are device 30deg") == true)
     }
 
     @Test("A stored Result without a sources field still reads")

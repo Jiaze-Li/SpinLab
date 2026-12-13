@@ -530,7 +530,7 @@ struct V825HeatmapTabRenderStatePersistenceTests {
                 "XY render must still produce non-empty PNG after heatmap persistence changes")
         #expect([UInt8](output.imageData.prefix(4)) == [0x89, 0x50, 0x4E, 0x47],
                 "XY render output must be a valid PNG")
-        #expect(output.layout.chartTitle == "Gate8.2 XY Smoke",
+        #expect(output.displayPayload.title == "Gate8.2 XY Smoke",
                 "XY render must preserve chart title")
         #expect(output.layout.xAxisLabel == "H (Oe)",
                 "XY render must preserve x-axis label")

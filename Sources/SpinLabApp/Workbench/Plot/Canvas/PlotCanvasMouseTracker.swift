@@ -10,6 +10,7 @@ struct PlotCanvasMouseTracker: NSViewRepresentable {
     var minimumDragDistance: CGFloat = 4
 
     var onTap: ((CGPoint) -> Void)?
+    var onDoubleClick: ((CGPoint) -> Void)?
     /// (startLocation, currentLocation) — called on every mouseDragged once threshold met
     var onDragChanged: ((CGPoint, CGPoint) -> Void)?
     /// (startLocation, finalLocation)
@@ -78,6 +79,8 @@ final class _PlotMouseView: NSView {
             guard let start = downPt else { return }
             if dragging {
                 tracker?.onDragEnded?(start, pt)
+            } else if event.clickCount == 2, let onDoubleClick = tracker?.onDoubleClick {
+                onDoubleClick(pt)
             } else {
                 tracker?.onTap?(pt)
             }

@@ -7,12 +7,30 @@ import SpinLabDomain
 @MainActor
 @Observable
 final class ThreeOmegaStandardRun {
-    /// The harmonic n analysed besides 1ω (2 or higher). α/β scaling exists for 3 only.
+    /// The harmonic n analysed besides 1ω (2 or higher). α/β scaling assumes 3; another one is computed with a warning.
     var harmonic = 3
     /// Test seam: how a standard Dataset is read. Default: the Library's single input seam.
     @ObservationIgnored var resolverFactory: ((String) -> IngestThreeOmegaSelectionsUseCase.StandardResolver)?
-    /// The doubts the user confirmed for the current analysis and RT; emptied when either changes.
-    var confirmedConcerns: [String] = []
+    /// The device dimensions the run's α/β uses, from the Sample's device table. Kept here, not in the
+    /// typed Transport Geometry fields, so a later run on version 1 files starts from what the user typed (#403).
+    var shownGeometry: ThreeOmegaGeometry?
+    /// The device α/β is for when the run covers several (`ThreeOmegaStandardScalingPlan.DeviceChoice.key`);
+    /// nil or a device the run does not have = the first device.
+    var focusedDevice: String?
+    /// The last complete device dimensions a run used, offered once for a device that has none (`reusableDimensions`).
+    struct UsedDimensions: Equatable {
+        let deviceKey: String
+        let deviceName: String
+        let geometry: ThreeOmegaGeometry
+    }
+    var lastUsedDimensions: UsedDimensions?
+    /// The selection of the last run, so a changed harmonic can analyse it again.
+    @ObservationIgnored var lastAnalyzedHits: [WorkflowMeasurementSearchHit] = []
+    /// Which device the chosen RT is for (`chooseRT`), so a run on another device drops it.
+    enum RTBinding: Equatable { case forNextRun, device(String?) }
+    @ObservationIgnored var rtBinding: RTBinding = .forNextRun
+    /// A run has started and its sweeps are not in yet.
+    @ObservationIgnored var sweepsPending = false
     /// Why the RT curve was not bound by itself (shown beside the RT control).
     var notice: String?
     var geometryEditMessage: String?

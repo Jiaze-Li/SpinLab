@@ -94,6 +94,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let stored = try XYCurvesPlotCodec.decode(files: try f.e.service.loadPlot(plotID: row.record.id, rootURL: f.e.root).files)
         let declared = try #require(stored.manifest.science.declaredInputs)
         #expect(declared["harmonic"] == "3" && declared["rt.dataset"] == f.rtHit.id)
+        #expect(declared["focusedDevice"] == store.standardPlan?.focusKey)
         let key = SampleDeviceGeometry.declarationKey(sampleUID: f.e.s.uidA, device: "30deg")
         #expect(declared[key] != nil)
         #expect(try XYCurvesPlotCodec.render(stored: stored, styleDefaults: [:]).pdfData.isEmpty == false)
@@ -184,7 +185,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let segment = try #require(store.scalingResult?.segments.first)
         let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
         #expect(alpha.conditions["device"] == "30deg" && alpha.conditions["harmonic"] == "3ω")
-        #expect(alpha.conditions["geometry"]?.contains("26.0") == true && alpha.conditions["rt"]?.contains(f.rtHit.id) == true)
+        #expect(alpha.conditions["geometry"]?.contains("26.0") == true && alpha.conditions["rt"]?.contains(f.rtHit.fileName) == true)
         #expect(Set(alpha.sources.map(\.datasetID)) == Set(f.hits.map(\.id) + [f.rtHit.id]) && alpha.sources.count == f.hits.count + 1)
         #expect(alpha.sources.allSatisfy { $0.sampleUID == f.e.s.uidA && $0.revision == 1 })
         #expect(store.isCurrent(alpha))
@@ -279,6 +280,53 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(fresh.conditions["geometry"]?.contains("40.0") == true && fresh.value != alpha.value)
     }
 
+    @Test("Reopening a legacy formal Plot without focusedDevice decodes safely and clears stale focus")
+    func legacyFormalPlotWithoutFocusedDeviceDecodesSafely() throws {
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.standardRun.focusedDevice = "previous-device"
+        let manifest = XYCurvesPlotCodec.Manifest(
+            schemaVersion: XYCurvesPlotCodec.schemaVersion,
+            format: XYCurvesPlotCodec.format,
+            title: "Saved 3ω",
+            resolvedTitle: "Saved 3ω",
+            savedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            appVersion: "7.0.0",
+            workflowID: ThreeOmegaWorkspaceStore.formalWorkflowID,
+            workflowLabel: "3ω",
+            xAxisLabel: "B (T)",
+            yAxisLabel: "R (Ω)",
+            channelSummary: "ch1",
+            inputs: [],
+            sampleUIDs: [],
+            curves: [],
+            science: XYCurvesPlotCodec.ScienceParameters(
+                methodID: "3w_field_sweep_nomega_v1",
+                fieldUnit: nil,
+                minGapFraction: 0.15,
+                declaredInputs: ["harmonic": "3"]
+            ),
+            display: TabRenderState(),
+            showPlotGrid: true,
+            legendAnchor: "top-right",
+            chartStyleOverrides: [:],
+            globalPlotDefaults: [:],
+            curvesSHA256: "",
+            curvesByteLength: 0
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let encoded = try encoder.encode(manifest)
+        let decoded = try XYCurvesPlotCodec.decodeManifest(encoded)
+        #expect(decoded.science.declaredInputs?["focusedDevice"] == nil)
+
+        store.prepareToOpenFormalPlot(
+            manifest: decoded,
+            target: FormalPlotReplaceTarget(plotID: "p1", expectedRevision: 1, expectedInputs: []),
+            libraryRootPath: "/tmp/unused"
+        )
+        #expect(store.standardRun.focusedDevice == nil)
+    }
+
     @Test("The RT search box offers standard RT files under their names, and no field sweeps")
     func rtSearchOffersStandardRT() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
@@ -318,8 +366,8 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(reopened.standardRun.notice?.contains("no longer available") == true, "\(reopened.standardRun.notice ?? "")")
     }
 
-    @Test("A selection with two devices is not analysed, and no earlier result or RT stays")
-    func severalDevicesRefused() async throws {
+    @Test("A selection with two devices is analysed; α/β is for one device at a time and Next Device moves it")
+    func severalDevicesAnalysed() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
         let mixed = f.hits + (try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
@@ -334,14 +382,34 @@ struct P5bThreeOmegaStoreFlowTests {
         try await settle(store)
         #expect(store.standardPlan?.isReady == true)
 
+        // Both devices are read and plotted; α/β stays on the first (30deg), so its RT is kept.
         try await run(store, mixed)
-        #expect(store.ingestionResult == nil && store.scalingResult == nil && store.standardPlan == nil)
-        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
-        #expect(store.analysisMessage?.contains("one device only") == true, "\(store.analysisMessage ?? "")")
+        try await settle(store)
+        #expect(store.ingestionResult?.fieldSweeps.count == 3, "\(store.analysisMessage ?? "")")
+        let plan = try #require(store.standardPlan)
+        #expect(plan.devices.count == 2 && plan.device == "30deg" && plan.sweeps.count == 2 && plan.isReady)
+        #expect(store.selectedRTHit?.id == f.rtHit.id && store.scalingResult != nil)
+
+        // Next Device: α/β for 60deg, which has no row in the device table and no RT of its own.
+        let next = try #require(store.nextStandardDevice)
+        store.focusStandardDevice(next.key)
+        try await settle(store)
+        #expect(store.standardPlan?.device == "60deg" && store.ingestionResult?.fieldSweeps.count == 3)
+        #expect(store.selectedRTHit == nil && store.scalingResult == nil, "the RT was chosen for device 30deg only")
+        #expect(store.standardPlan?.blockers.contains { $0.contains("no row") } == true)
+        #expect(store.nextStandardDevice?.key == plan.focusKey, "it wraps round to the first device")
+
+        // The 30deg dimensions are offered for 60deg; pressing it types them into 60deg's row of the Sample.
+        let reuse = try #require(store.reusableDimensions)
+        #expect(reuse.deviceName == "30deg" && reuse.geometry == ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30))
+        store.useLastDimensions()
+        try await settle(store)
+        #expect(store.standardPlan?.blockers.contains { $0.contains("no row") } == false, "\(store.standardPlan?.blockers ?? [])")
+        #expect(store.standardPlan?.geometry == ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30) && store.reusableDimensions == nil)
     }
 
-    @Test("An RT chosen in one analysis is not carried into the next")
-    func rtNotCarriedOver() async throws {
+    @Test("The RT the user chose stays when the same device is analysed again")
+    func rtKeptForSameDevice() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         try setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
@@ -353,11 +421,90 @@ struct P5bThreeOmegaStoreFlowTests {
         try await settle(store)
         #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
 
-        // The fixture's RT names no device, so the next run has no unique same-device RT and nothing is bound.
+        // Analyse again (fewer temperatures): same device of the same Sample, so the choice is kept and α/β follows.
+        try await run(store, [f.hits[0], f.hits[1]])
+        try await settle(store)
+        #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+        #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
+    }
+
+    @Test("An RT chosen after a run, or read while the next run is read, gives α/β for that run and the next")
+    func rtChosenAfterRunGivesAlphaBeta() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
         try await run(store, f.hits)
-        for _ in 0..<500 where store.standardRun.notice == nil { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
-        #expect(store.standardRun.notice?.contains("No RT") == true)
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        #expect(store.ingestionResult?.rtResult != nil)
+        #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
+
+        // Analyse again before the RT is read again: whichever finishes first, the new run gets the RT.
+        store.selectRTHit(f.rtHit)
+        try await run(store, [f.hits[0], f.hits[1]])
+        try await settle(store)
+        #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+        #expect(store.ingestionResult?.rtResult != nil)
+        #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
+    }
+
+    @Test("An RT chosen while several devices are shown goes when one other device is analysed")
+    func rtChosenForSeveralDevicesGoesForAnother() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
+        let otherHit = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        ).first { $0.id == other.identity.datasetID })
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits + [otherHit])
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+
+        try await run(store, [otherHit])
+        try await settle(store)
+        #expect(store.standardPlan?.devices.count == 1)
+        #expect(store.cachedRTResult?.standardInput?.datasetID != f.rtHit.id, "the RT was not chosen for device 60deg")
+        #expect(store.selectedRTHit?.id != f.rtHit.id)
+    }
+
+    @Test("Changing the harmonic analyses the last selection again, also after one that gave no sweep; the typed geometry is never overwritten (#403)")
+    func harmonicReanalysesAndGeometryStaysTyped() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        let typed = ThreeOmegaGeometry(lxx: 7, lxy: 8, dNm: 9)
+        store.geometry = typed
+        try await run(store, f.hits)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        #expect(store.shownGeometry.lxx == 26 && store.geometry == typed)
+
+        store.setStandardHarmonic(5)
+        for _ in 0..<800 where store.isAnalyzing || store.ingestionResult?.fieldSweeps.isEmpty == false {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.standardRun.harmonic == 5 && store.ingestionResult?.fieldSweeps.isEmpty == true)
+        #expect(store.ingestionResult?.warnings.joined().contains("no 5ω signal") == true)
+
+        // A harmonic that gave no sweep does not keep the next choice from running.
+        store.setStandardHarmonic(3)
+        for _ in 0..<800 where store.isAnalyzing || store.ingestionResult?.fieldSweeps.isEmpty != false {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.standardRun.harmonic == 3 && store.shownHarmonic == 3)
+        #expect(store.ingestionResult?.fieldSweeps.count == 2, "\(store.analysisMessage ?? "")")
+        for tab in [ThreeOmegaWorkbenchTab.fieldSweep1omega, .fieldSweep3omega] {
+            #expect(store.tabs.output(for: tab).imageData != nil, "the field sweeps are drawn again for \(tab)")
+        }
+        store.clearPlot()
+        #expect(store.geometry == typed)
     }
 
     @Test("A two-channel RT file gives one Dataset per device; the sweeps' device is taken by itself")

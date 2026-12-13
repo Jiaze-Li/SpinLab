@@ -2,14 +2,14 @@ import SwiftUI
 
 /// State and callbacks of the `heatmap` Plot section (CS-28). The Heatmap-specific modules are
 /// identical for AFM and RSM; Typography and Axes follow the typed capability configuration
-/// (`fontRoles`, `axes`): an axis-free figure declares only the title font and no axes (CS-15).
+/// (`fontRoles`, `axes`): an axis-free figure declares no font sizes and no axes (CS-15).
 struct HeatmapControlsModel {
     var colorScaleMode: PlotScaleTransform
     var interpolationMode: HeatmapInterpolationMode
     var zDomainState: HeatmapZDomainState
     var showColorbar: Bool
     var globalPlotDefaults: Binding<[String: String]>
-    var fontRoles: [PlotFontRole] = [.title]
+    var fontRoles: [PlotFontRole] = []
     var axes: PlotAxesModel
     var onStyleChange: () -> Void
     var onColorScaleModeChange: (PlotScaleTransform) -> Void
@@ -21,25 +21,53 @@ struct HeatmapControlsModel {
 /// The single `heatmap` Plot section (CS-11): Colorbar/Color scale · Interpolation · Z Range,
 /// plus the Shared Typography and Axes modules for the declared capability configuration,
 /// arranged as the three logical rows of CS-41.
-struct HeatmapPlotControls: View {
+struct HeatmapPlotControls<Canvas: View>: View {
     let model: HeatmapControlsModel
+    var includeAxes: Bool = true
+    private let canvas: Canvas
     private let id = "controls.plot"
+
+    init(
+        model: HeatmapControlsModel,
+        includeAxes: Bool = true,
+        @ViewBuilder canvas: () -> Canvas = { EmptyView() }
+    ) {
+        self.model = model
+        self.includeAxes = includeAxes
+        self.canvas = canvas()
+    }
 
     private var z: HeatmapZDomainState { model.zDomainState }
 
-    /// Three logical rows shared by AFM and RSM (CS-41): (1) Colorbar + Linear/Log · Interpolation ·
-    /// Font; (2) Z range + its mode-dependent companion; (3) Spatial Axes, only when declared.
+    /// Three logical rows shared by AFM and RSM (CS-41) on inline mounts. Popover mode
+    /// (`includeAxes: false`) groups Appearance (Colorbar/Scale/Interp + Z range), Fonts
+    /// (RSM only), and Canvas cleanly with dividers.
     var body: some View {
+        Group {
+            if includeAxes {
+                inlineBody
+            } else {
+                popoverBody
+            }
+        }
+        .onAppear(perform: normalizeCustomPercentilePresetIfNeeded)
+        .onChange(of: z.mode) { _, _ in normalizeCustomPercentilePresetIfNeeded() }
+        .onChange(of: z.percentilePreset) { _, _ in normalizeCustomPercentilePresetIfNeeded() }
+    }
+
+    private var inlineBody: some View {
         VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 colorMappingGroup
                 interpolationGroup
-                PlotTypographyControls(
-                    globalPlotDefaults: model.globalPlotDefaults,
-                    roles: model.fontRoles,
-                    onStyleChange: model.onStyleChange,
-                    idPrefix: id
-                )
+                if !model.fontRoles.isEmpty {
+                    PlotTypographyControls(
+                        globalPlotDefaults: model.globalPlotDefaults,
+                        roles: model.fontRoles,
+                        onStyleChange: model.onStyleChange,
+                        idPrefix: id
+                    )
+                }
             }
             zRangeRow
             if !model.axes.isEmpty {
@@ -48,9 +76,29 @@ struct HeatmapPlotControls: View {
                 }
             }
         }
-        .onAppear(perform: normalizeCustomPercentilePresetIfNeeded)
-        .onChange(of: z.mode) { _, _ in normalizeCustomPercentilePresetIfNeeded() }
-        .onChange(of: z.percentilePreset) { _, _ in normalizeCustomPercentilePresetIfNeeded() }
+    }
+
+    private var popoverBody: some View {
+        VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
+            WorkbenchControlFlow(spacing: WorkbenchControlMetrics.groupSpacing, lineSpacing: AppSpacing.sm) {
+                colorMappingGroup
+                interpolationGroup
+            }
+            zRangeRow
+            if !model.fontRoles.isEmpty {
+                Divider()
+                PlotTypographyControls(
+                    globalPlotDefaults: model.globalPlotDefaults,
+                    roles: model.fontRoles,
+                    onStyleChange: model.onStyleChange,
+                    idPrefix: id
+                )
+            }
+            if Canvas.self != EmptyView.self {
+                Divider()
+                canvas
+            }
+        }
     }
 
     /// Colorbar checkbox and Linear/Log share one visual group but stay independent controls; the

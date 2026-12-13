@@ -280,7 +280,6 @@ final class ThreeOmegaWorkspaceStore {
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
     /// Title tokens resolved from selected hit (sample + numericDisplay). Tab/device added by renderer.
     var _titleTokens: [String: String] = [:]
-    var titleDataTokens: [String: String] { _titleTokens }
 
     // MARK: - Persistence
 
@@ -364,14 +363,8 @@ final class ThreeOmegaWorkspaceStore {
     var activeImageData: Data? { tabs.activeImageData }
     var activePdfData: Data? { tabs.activePdfData }
     var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
-    var activeLegendDragGeometry: PlotLegendDragGeometry? {
-        switch tabs.activeTab {
-        case .temperatureDependence:
-            return tabs.output(for: .temperatureDependence).dualAxisLayout?.legendDragGeometry
-        default:
-            return tabs.activeLayout?.legendDragGeometry
-        }
-    }
+    var activeLegendDragGeometry: PlotLegendDragGeometry? { tabs.activeTab == .temperatureDependence ? tabs.output(for: .temperatureDependence).dualAxisLayout?.legendDragGeometry : tabs.activeLayout?.legendDragGeometry }
+    var activeAxisHitGeometry: PlotAxisHitGeometry? { tabs.activeTab == .temperatureDependence ? tabs.output(for: .temperatureDependence).dualAxisLayout?.axisHitGeometry : tabs.activeLayout?.axisHitGeometry }
     var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
     var activeSeriesOrder: [String]? {
         switch tabs.activeTab {

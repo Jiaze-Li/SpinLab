@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_new_sample_form import _rules_book  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +40,10 @@ def _setup_library_index(library_root: Path, sample_id: str = "S1") -> None:
 
 
 def _run_export(library_root: Path, output_dir: Path) -> subprocess.CompletedProcess[str]:
+    # A fixture Rules Book keeps these tests independent of the machine's own SpinLab settings.
+    rules_dir = output_dir.parent / "rules_book"
+    rules_dir.mkdir(parents=True, exist_ok=True)
+    rules_book = _rules_book(rules_dir, [{"displayName": "o"}])
     return subprocess.run(
         [
             "python3",
@@ -43,6 +52,8 @@ def _run_export(library_root: Path, output_dir: Path) -> subprocess.CompletedPro
             str(library_root),
             "--output-dir",
             str(output_dir),
+            "--rules-book-dir",
+            str(rules_book),
         ],
         cwd=ROOT,
         text=True,
@@ -213,3 +224,127 @@ def test_compare_files_are_exported_unchanged(tmp_path: Path) -> None:
     for name in ["compare-overview.js", "compare-scope.js"]:
         assert not (output_dir / name).exists(), name
         assert name not in index, name
+
+
+# MARK: - V2 Library: Plots come from the asset database, Samples are derived from Plot inputs.
+
+
+def _v2_library(tmp_path: Path, samples: list[tuple[str, str]]) -> tuple[Path, sqlite3.Connection]:
+    root = tmp_path / "library"
+    _write_json(root / "_spinlab" / "layout_version.json", {"version": 2})
+    _write_json(
+        root / "index" / "library_index.json",
+        {
+            "version": 1,
+            "batches": [{"id": "B1", "displayName": "B1", "sampleKeys": [key for key, _ in samples]}],
+            "samples": [{"id": key, "batchId": "B1", "sampleUID": uid} for key, uid in samples],
+            "metadataColumnOrder": [],
+        },
+    )
+    for key, uid in samples:
+        _write_json(root / "records" / "samples" / uid / "sample.json", {"id": key, "sampleUID": uid})
+    db = sqlite3.connect(root / "_spinlab" / "library.sqlite")
+    db.executescript(
+        """
+        CREATE TABLE assets (asset_id TEXT PRIMARY KEY, kind TEXT, format TEXT, status TEXT,
+            storage_rel_path TEXT, files_json TEXT, created_at TEXT);
+        CREATE TABLE sample_asset_links (asset_id TEXT PRIMARY KEY, sample_uid TEXT, ownership_status TEXT);
+        CREATE TABLE asset_dependencies (consumer_asset_id TEXT, upstream_asset_id TEXT, dependency_kind TEXT);
+        """
+    )
+    return root, db
+
+
+def _asset(db: sqlite3.Connection, asset_id: str, kind: str, status: str = "ready", files: list[str] | None = None) -> str:
+    rel = f"storage/{asset_id}/rev_1"
+    db.execute(
+        "INSERT INTO assets VALUES (?, ?, 'f', ?, ?, ?, ?)",
+        (asset_id, kind, status, rel, json.dumps([{"name": n, "sha256": "x", "size": 1} for n in files or []]), asset_id),
+    )
+    return rel
+
+
+def _source_for(db: sqlite3.Connection, source_id: str, sample_uid: str, status: str = "active") -> None:
+    _asset(db, source_id, "source")
+    db.execute("INSERT INTO sample_asset_links VALUES (?, ?, ?)", (source_id, sample_uid, status))
+
+
+def _dataset(db: sqlite3.Connection, dataset_id: str, source_id: str | None = None, inputs: list[str] | None = None) -> None:
+    _asset(db, dataset_id, "dataset")
+    if source_id:
+        db.execute("INSERT INTO asset_dependencies VALUES (?, ?, 'dataset_source')", (dataset_id, source_id))
+    for upstream in inputs or []:
+        db.execute("INSERT INTO asset_dependencies VALUES (?, ?, 'snapshot_input')", (dataset_id, upstream))
+
+
+def _plot(db: sqlite3.Connection, root: Path, plot_id: str, datasets: list[str], status: str = "ready",
+          title: str | None = None, write_png: bool = True) -> None:
+    rel = _asset(db, plot_id, "plot", status, ["manifest.json", "plot.png"])
+    for dataset_id in datasets:
+        db.execute("INSERT INTO asset_dependencies VALUES (?, ?, 'live_input')", (plot_id, dataset_id))
+    _write_json(root / rel / "manifest.json", {"title": title or "", "resolvedTitle": title or ""})
+    if write_png:
+        _write_png(root / rel / "plot.png")
+
+
+def test_v2_plots_are_exported_under_the_sample_their_inputs_belong_to(tmp_path: Path) -> None:
+    root, db = _v2_library(tmp_path, [("PN1||STO|001", "smp_a"), ("PN2||STO|001", "smp_b")])
+    _source_for(db, "src_a", "smp_a")
+    _source_for(db, "src_b", "smp_b")
+    _dataset(db, "ds_a", "src_a")
+    _dataset(db, "ds_b", "src_b")
+    _dataset(db, "ds_a_derived", inputs=["ds_a"])  # a derived Dataset reaches its Sample through its inputs
+    _plot(db, root, "plt_one", ["ds_a_derived"], title="AHE 300 K")
+    _plot(db, root, "plt_both", ["ds_a", "ds_b"])
+    db.commit()
+    db.close()
+
+    output_dir = tmp_path / "out"
+    result = _run_export(root, output_dir)
+    assert result.returncode == 0, result.stderr + "\n" + result.stdout
+
+    assets = _read_report(output_dir)["assetStats"]["assets"]
+    by_sample: dict[str, list[str]] = {}
+    for asset in assets:
+        by_sample.setdefault(asset["sample_key"], []).append(asset["source_file"])
+        assert (output_dir / asset["url"]).exists()
+    assert sorted(by_sample["PN1||STO|001"]) == ["AHE 300 K.png", "plt_both.png"]
+    assert by_sample["PN2||STO|001"] == ["plt_both.png"]
+    library = json.loads((output_dir / "data" / "library.json").read_text(encoding="utf-8"))
+    assert library["sourceSummary"]["chartCount"] == 3
+
+
+def test_v2_plots_that_are_not_ready_or_not_owned_are_left_out(tmp_path: Path) -> None:
+    root, db = _v2_library(tmp_path, [("PN1||STO|001", "smp_a")])
+    _source_for(db, "src_a", "smp_a")
+    _source_for(db, "src_gone", "smp_trashed")  # Sample no longer in the published index
+    _source_for(db, "src_old", "smp_a", status="historical")
+    _dataset(db, "ds_a", "src_a")
+    _dataset(db, "ds_gone", "src_gone")
+    _dataset(db, "ds_old", "src_old")
+    _plot(db, root, "plt_staging", ["ds_a"], status="staging")
+    _plot(db, root, "plt_trashed", ["ds_gone"])
+    _plot(db, root, "plt_historical", ["ds_old"])
+    _plot(db, root, "plt_missing_png", ["ds_a"], write_png=False)
+    db.commit()
+    db.close()
+
+    output_dir = tmp_path / "out"
+    result = _run_export(root, output_dir)
+    assert result.returncode == 0, result.stderr + "\n" + result.stdout
+    report = _read_report(output_dir)
+    assert report["assetStats"]["assets"] == []
+    codes = [warning["code"] for warning in report["warnings"]]
+    assert codes == ["missing_active_chart_png"]
+
+
+def test_v2_library_without_asset_database_warns_instead_of_exporting_nothing_silently(tmp_path: Path) -> None:
+    root, db = _v2_library(tmp_path, [("PN1||STO|001", "smp_a")])
+    db.close()
+    (root / "_spinlab" / "library.sqlite").unlink()
+
+    output_dir = tmp_path / "out"
+    result = _run_export(root, output_dir)
+    assert result.returncode == 0, result.stderr + "\n" + result.stdout
+    codes = [warning["code"] for warning in _read_report(output_dir)["warnings"]]
+    assert codes == ["v2_asset_database_missing"]

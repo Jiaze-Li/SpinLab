@@ -160,7 +160,6 @@ struct AFMAutoPlotPresetSheet: View {
                     Text("Log").tag(HeatmapColorScaleMode.log10)
                 }
                 Toggle("Show colour bar", isOn: $draft.displayState.showColorbar)
-                Toggle("Show title", isOn: $draft.displayState.showTitle)
                 LabeledContent("Title") {
                     TextField("Empty uses the file's own title", text: $draft.displayState.titleOverride)
                         .frame(minWidth: 200)

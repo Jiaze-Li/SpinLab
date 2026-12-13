@@ -65,7 +65,6 @@ extension RSMWorkspaceStore {
         }
         return heatmapControlsDescriptor(
             appState: appState, globalPlotDefaults: globalPlotDefaults, flushSource: "rsmStyleChange",
-            defaultTitle: parsedDataset?.title ?? "", sourceResetToken: sourceToken,
-            axes: axes, fontRoles: [.title, .axis, .ticks], specific: specific)
+            axes: axes, fontRoles: [.axis, .ticks], specific: specific)
     }
 }

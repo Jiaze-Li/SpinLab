@@ -11,14 +11,58 @@ extension IVWorkspaceStore {
         appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
-        standardControlsDescriptor(
+        let axisUnits: [PlotAxisUnitModel]
+        if angularPlotEnabled {
+            axisUnits = [axisUnitModel(role: .x, quantity: .deviceAngle)]
+        } else if fitMode == .none {
+            axisUnits = [
+                axisUnitModel(role: .x, quantity: .current, defaultOverride: "mA"),
+                axisUnitModel(role: .y, quantity: .voltage, defaultOverride: "mV"),
+            ]
+        } else {
+            axisUnits = [
+                axisUnitModel(role: .y, quantity: .voltage, defaultOverride: "mV"),
+            ]
+        }
+        return standardControlsDescriptor(
             appState: appState,
             globalPlotDefaults: globalPlotDefaults,
             flushSource: "ivStyleChange",
             canReorderSeries: canReorderSeries,
             currentSeriesOrder: activeSeriesOrder,
-            rendererTitleTokens: ["tab", "device"],
+            axisUnits: axisUnits,
             specific: controlsSpecificContent
+        )
+    }
+
+    func updateDisplayUnit(
+        _ candidate: String,
+        for quantity: WorkbenchPhysicalQuantity,
+        defaultOverride: String? = nil
+    ) -> String? {
+        switch displayUnitSettings.update(candidate, for: quantity, defaultOverride: defaultOverride) {
+        case .failure(let error):
+            return error.message
+        case .success(false):
+            return nil
+        case .success(true):
+            rerenderForStyleChange()
+            return nil
+        }
+    }
+
+    @MainActor
+    private func axisUnitModel(
+        role: PlotAxisRole,
+        quantity: WorkbenchPhysicalQuantity,
+        defaultOverride: String? = nil
+    ) -> PlotAxisUnitModel {
+        PlotAxisUnitModel(
+            role: role,
+            currentUnit: displayUnitSettings.unit(for: quantity, defaultOverride: defaultOverride),
+            onCommit: { candidate in
+                self.updateDisplayUnit(candidate, for: quantity, defaultOverride: defaultOverride)
+            }
         )
     }
 
@@ -45,12 +89,12 @@ extension IVWorkspaceStore {
                 WorkbenchSpecificRow("channels", label: "Channels") {
                     WorkbenchSpecificInput.control("ch1", IVChannelPicker(
                         label: "ch1",
-                        component: Binding(get: { self.ch1Component }, set: { self.ch1Component = $0 }),
+                        component: Binding(get: { self.ch1Component }, set: { self.chooseCh1Component($0) }),
                         confidence: ch1Confidence,
                         onChange: rerender))
                     WorkbenchSpecificInput.control("ch2", IVChannelPicker(
                         label: "ch2",
-                        component: Binding(get: { self.ch2Component }, set: { self.ch2Component = $0 }),
+                        component: Binding(get: { self.ch2Component }, set: { self.chooseCh2Component($0) }),
                         confidence: ch2Confidence,
                         onChange: rerender))
                 }

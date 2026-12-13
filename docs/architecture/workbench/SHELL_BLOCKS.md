@@ -86,11 +86,12 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SelectedHitsLayout.swift` — pure responsive width policy computing the Selected Hits pane width from the current Primary pane width
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
-- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift` — renders the searchable hit list and empty-state messaging
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift` — renders the unified batch → sample → device data pane tree (with "All devices" selection row) and empty-state messaging
+- `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchDataPaneTree.swift` — pure grouping of search hits into the batch → sample → device data pane tree
 - `Sources/SpinLabApp/Workbench/Shell/UI/SelectedHitsTray.swift` — compact tray panel showing selected hit display cards after search results change, with per-row remove and basket clear
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchStandardControlsAdapter.swift` — reads a Cartesian XY workflow store and builds the shared Controls Surface descriptor (AHE, IV, RT, XY Rotation, 3ω)
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchHeatmapControlsAdapter.swift` — reads a Heatmap workflow store and builds the shared Controls Surface descriptor (AFM, RSM)
-- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — resolves the Heatmap title (manual title, then Title Template through the shared resolver, then the source default) and lists the template tokens the data supports
+- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — resolves the name of a saved Heatmap Plot (manual title, then a stored Title Template through the shared resolver, then the source default); the Workbench draws no title (specs/06 CS-9)
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift` — 3ω's Controls adapter (Plot Mode per tab) and Specific content (Transport Geometry, Fit Range, RAHE Method, Auxiliary Input)
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceRightColumn.swift` — composes the shared right workspace column around results, traces, warnings, and workflow extras
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultArea.swift` — wires result header, pack loading, and plot canvas presentation for the shared result stack
@@ -145,10 +146,11 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchTracePanel.swift` — renders the shared run-trace disclosure
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
-- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count; a cell with data is a button that opens that workflow with the sample selected and analyzed
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchView.swift` — Workbench root shows WorkbenchMeasurementsPanel directly; workflow child selections open the corresponding workspace
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift` — renders the shared search-result row
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift` — defines workspace-view and shell-facing workbench contracts
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchWarningRecord.swift` — records a Workbench's warnings with its run trace and saved Plot parameters
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol; owns the common Task body (outcome, trace, message, refreshRelatedCharts) and the per-workflow didCompleteSave hook
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — dispatches workflow IDs to workspace views
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` — declares each workflow kind's Plot Modes and its Controls adapter dispatch (exhaustive) for the Controls Contract (`specs/06_WORKBENCH_CONTROLS_UI.md`)
@@ -172,6 +174,8 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift` — persists a rendered chart artifact
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift` — persists measurement data and reports partial metric-write failures
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift` — saves the active chart and its pending metrics to the Library
+- `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchSampleHandoff.swift` — picks one Sample's Datasets of a workflow (all devices) for the Measurements overview to open in the Workbench
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSampleHandoffCoordinator.swift` — opens a workflow with one Sample selected and runs its analysis once; also the shared show-selection path for saved plots
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` — searches Library measurements and standard Datasets for a workflow's hits
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift` — resolves title templates against the tokens the current data provides
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchV2InputRegistry.swift` — registers which workflows can consume standard Datasets
@@ -220,6 +224,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` — defines IV signal, sweep, and ingestion result contracts
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` — interprets IV LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` — defines the IV pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVChannelMappingPolicy.swift` — keeps the user's X/Y pick for a lock-in channel across samples and turns a differing detection into a warning
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotComputation.swift` — turns IV sweeps and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` — renders IV plots including angle-dependence views
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset

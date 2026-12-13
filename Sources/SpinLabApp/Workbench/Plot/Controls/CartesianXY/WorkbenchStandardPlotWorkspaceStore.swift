@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// A Cartesian XY workflow store whose plot state lives in a `TabRenderManager` — AHE, IV, RT,
-/// XY Rotation and 3ω. The plot style edits (title, axis labels, legend position, series labels
+/// XY Rotation and 3ω. The plot style edits (axis labels, legend position, series labels
 /// and visibility, axis ranges, tick counts) and the shared display settings are the same for all
 /// of them, so they are written once here as default implementations (rule 1b in
 /// `docs/architecture/INDEX.md`; `scripts/check_duplicate_implementations.py` keeps new copies
@@ -18,15 +18,11 @@ protocol WorkbenchTabRenderedPlotStore: WorkbenchCartesianXYPlottingStore {
     func rerenderForStyleChange()
     func resetAxisRanges()
     func updateAxisBound(_ bound: AxisRangeBound, value: Double?)
+    func resetAxisRange(for axis: PlotTickAxis)
     func updateTickCount(axis: PlotTickAxis, count: Int)
 }
 
 extension WorkbenchTabRenderedPlotStore {
-    var showPlotGrid: Bool {
-        get { tabs.showPlotGrid }
-        set { tabs.showPlotGrid = newValue }
-    }
-
     var seriesRenderMode: SeriesRenderMode {
         get { tabs.seriesRenderMode }
         set { tabs.seriesRenderMode = newValue }
@@ -39,11 +35,6 @@ extension WorkbenchTabRenderedPlotStore {
 
     func updateLegendPoint(_ point: CGPoint) {
         tabs.updateLegendPoint(point)
-        rerenderForStyleChange()
-    }
-
-    func updatePlotTitle(_ title: String) {
-        tabs.updateTitleOverride(title)
         rerenderForStyleChange()
     }
 
@@ -76,6 +67,12 @@ extension WorkbenchTabRenderedPlotStore {
         rerenderForStyleChange()
     }
 
+    /// Atomically clears both bounds of a single axis (X or Y) for the active tab.
+    func resetAxisRange(for axis: PlotTickAxis) {
+        guard tabs.resetAxisRangeOverride(for: axis) else { return }
+        rerenderForStyleChange()
+    }
+
     func updateTickCount(axis: PlotTickAxis, count: Int) {
         guard tabs.updateTickCount(axis: axis, count: count) else { return }
         rerenderForStyleChange()
@@ -98,10 +95,6 @@ extension WorkbenchTabRenderedPlotStore {
 @MainActor
 protocol WorkbenchStandardPlotWorkspaceStore: WorkbenchWorkspaceProviding, WorkbenchTabRenderedPlotStore
 where PlotTab: CaseIterable & Identifiable, PlotTab.AllCases: RandomAccessCollection {
-    var titleTemplate: String { get set }
-    /// Title tokens the current data provides (`sample`, numeric display keys, `测试温度`);
-    /// empty until something is analyzed.
-    var titleDataTokens: [String: String] { get }
     var minGapFraction: Double { get set }
 }
 

@@ -238,20 +238,13 @@ struct V5114ArchitectureImportDirectionTests {
                 "MagneticFieldUnit's single definition must live in Sources/SpinLabDomain/PhysicalQuantity/")
     }
 
-    // INV-15c: WorkbenchMagneticFieldUnitConverter has exactly one definition, in SpinLabDomain/PhysicalQuantity
-    @Test("INV-15c: WorkbenchMagneticFieldUnitConverter has exactly one definition, in SpinLabDomain/PhysicalQuantity")
-    func magneticFieldConverterDefinedOnceInDomain() throws {
+    // INV-15c: WorkbenchMagneticFieldUnitConverter has been retired onto UnitBook (0 definitions)
+    @Test("INV-15c: WorkbenchMagneticFieldUnitConverter is retired onto UnitBook")
+    func magneticFieldConverterRetiredOntoUnitBook() throws {
         let sourcesDir = Self.projectRoot.appendingPathComponent("Sources", isDirectory: true)
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabDomain/PhysicalQuantity", isDirectory: true)
-
         let allDefinitions = try swiftFilesContaining(pattern: "enum WorkbenchMagneticFieldUnitConverter", under: sourcesDir)
-        #expect(allDefinitions.count == 1,
-                "WorkbenchMagneticFieldUnitConverter must be defined exactly once — found \(allDefinitions.count) definition(s) in: \(allDefinitions)")
-
-        let domainDefinitions = try swiftFilesContaining(pattern: "enum WorkbenchMagneticFieldUnitConverter", under: domainDir)
-        #expect(!domainDefinitions.isEmpty,
-                "WorkbenchMagneticFieldUnitConverter's single definition must live in Sources/SpinLabDomain/PhysicalQuantity/")
+        #expect(allDefinitions.isEmpty,
+                "WorkbenchMagneticFieldUnitConverter was retired onto UnitBook — found definition(s) in: \(allDefinitions)")
     }
 
     // INV-15d: PhysicalQuantityID/PhysicalQuantityRegistry do not leak into Workbench/

@@ -51,7 +51,7 @@ struct ThreeOmegaFitUseCase {
         process(signals: Signals(
             temperatureK: file.temperatureK,
             device: deviceOverride ?? file.device,
-            field: file.col0.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) },
+            field: file.col0.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) },
             v1: file.col1, vN: file.col5, rHall: file.col9, iRms: file.iRms
         ))
     }

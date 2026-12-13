@@ -143,8 +143,8 @@ struct WorkbenchSingleSelectionModeTests {
     // MARK: - RSM defensively rejects a structurally-impossible >1 hit snapshot
 
     @MainActor
-    @Test("RSMWorkspaceStore.runAnalysis rejects a >1-hit snapshot instead of silently using .first")
-    func rsmRunAnalysisRejectsMultiHitSnapshot() {
+    @Test("RSMWorkspaceStore.runAnalysis never refuses a >1-hit snapshot: it starts, draws the first file and warns")
+    func rsmRunAnalysisDrawsFirstOfMultiHitSnapshot() {
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
         let hitA = makeHit(id: "rsm-A", workflowID: "rsm")
         let hitB = makeHit(id: "rsm-B", workflowID: "rsm")
@@ -159,8 +159,9 @@ struct WorkbenchSingleSelectionModeTests {
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
 
-        #expect(store.analysisMessage != nil, "a >1-hit snapshot must produce a rejection message, not a silent .first analysis")
-        #expect(!store.isAnalyzing, "analysis must not have started for a rejected snapshot")
+        #expect(store.isAnalyzing, "a >1-hit snapshot is analysed (first file), not refused")
+        #expect(store.warningLog.entries.contains { $0.source == "Selection" && $0.message.contains("2 were selected") })
+        store.clearPlot()
     }
 
     @MainActor
