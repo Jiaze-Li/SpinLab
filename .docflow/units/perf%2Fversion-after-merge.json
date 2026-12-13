@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T16:25:20.434Z",
+  "updatedAt": "2026-12-13T00:49:30.361Z",
   "task": {
     "id": "perf/version-after-merge",
     "branch": "perf/version-after-merge",
     "title": "perf/version-after-merge",
     "task": "Development branch: perf/version-after-merge",
     "started": "2026-12-12T16:19:26Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Run the version script tests in Version Bump before it changes main",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 466,
-      "state": "open",
+      "state": "closed",
       "title": "Bump the version on main after each merge instead of in every PR",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/466",
-      "merged": false,
-      "updatedAt": "2026-12-12T16:25:04Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T00:49:19Z",
+      "closedAt": "2026-12-13T00:49:19Z",
+      "updatedAt": "2026-12-13T00:49:19Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T00:49:19Z",
+    "outcome": "Merged"
   }
 }
