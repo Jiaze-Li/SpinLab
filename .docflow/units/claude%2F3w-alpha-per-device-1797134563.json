@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:58:45.633Z",
+  "updatedAt": "2026-12-13T05:49:39.799Z",
   "task": {
     "id": "claude/3w-alpha-per-device-1797134563",
     "branch": "claude/3w-alpha-per-device-1797134563",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/3w-alpha-per-device-1797134563",
     "started": "2026-12-13T04:04:34Z",
     "status": "In progress",
-    "current": "Merge branch 'claude/3w-warn-not-refuse-1797133731' into claude/3w-alpha-per-device-1797134563",
+    "current": "Merge main (v7.0.21, PR #474) into 3w per-device alpha/beta branch",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-13T04:27:37Z",
         "text": "3ω: test that a changed harmonic draws the field sweeps again"
+      },
+      {
+        "at": "2026-12-13T13:46:54+08:00",
+        "text": "Merge branch 'claude/3w-warn-not-refuse-1797133731' into claude/3w-alpha-per-device-1797134563"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "claude/3w-alpha-per-device-1797134563",
         "timestamp": "2026-12-13T04:27:37Z",
         "message": "Merge branch 'claude/3w-warn-not-refuse-1797133731' into claude/3w-alpha-per-device-1797134563"
+      },
+      {
+        "sha": "ba9f30af9f821446669fbb3982e4e294a063b16e",
+        "branch": "claude/3w-alpha-per-device-1797134563",
+        "timestamp": "2026-12-13T13:46:54+08:00",
+        "message": "Merge main (v7.0.21, PR #474) into 3w per-device alpha/beta branch"
       }
     ],
     "pr": {
