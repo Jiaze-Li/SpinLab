@@ -59,26 +59,7 @@ ALLOWED_LOCATIONS = [
 TASK_MATERIAL = re.compile(r"(^|[-_/])(brief|design|audit|evidence|plan|handoff)s?([-_./]|$)", re.I)
 
 # Existing exceptions. This list only shrinks: never add a file to it.
-GRANDFATHERED = {
-    # Task 11 is still in progress; its execution pack goes when task 11 closes.
-    "docs/architecture/spinlab/execution/README.md",
-    "docs/architecture/spinlab/execution/audit-11-cross-workflow-architecture.md",
-    "docs/architecture/spinlab/execution/audit-11-measurement-semantics.md",
-    "docs/architecture/spinlab/execution/audit-11-real-library-summary.md",
-    "docs/architecture/spinlab/execution/brief-11-p2-measurement-semantics.md",
-    "docs/architecture/spinlab/execution/brief-11-p2a-measurement-foundation.md",
-    "docs/architecture/spinlab/execution/brief-11-p2a2-dataset-correction.md",
-    "docs/architecture/spinlab/execution/brief-11-p2b-rt-semantic-workflow.md",
-    "docs/architecture/spinlab/execution/brief-11-p3-ahe-semantic-workflow.md",
-    "docs/architecture/spinlab/execution/brief-11-parser-fidelity.md",
-    "docs/architecture/spinlab/execution/brief-11-v2-migration.md",
-    "docs/architecture/spinlab/execution/design-11-p2-measurement-semantics.md",
-    "docs/architecture/spinlab/execution/design-11-v2-migration-readiness.md",
-    "docs/architecture/spinlab/execution/design-11-wp1-source-ingest.md",
-    "docs/architecture/spinlab/execution/design-growth-data-contract.md",
-    "docs/architecture/spinlab/execution/evidence-11-p2b-rt.md",
-    "docs/architecture/spinlab/execution/evidence-11-p3-ahe.md",
-}
+GRANDFATHERED: set[str] = set()
 
 # Every "only shrinks" baseline and the issue that empties it (rule 6: leftovers get an
 # issue with an end condition). A new baseline file goes here with its open issue in the
@@ -94,7 +75,7 @@ BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/sample_edit_entry_baseline.json": None,
     "scripts/ui_rules_baseline.json": 372,
     "scripts/unused_code_baseline.json": 363,
-    GRANDFATHERED_KEY: 373,
+    GRANDFATHERED_KEY: None,
 }
 BASELINE_FILE = re.compile(r"scripts/[^/]*baseline[^/]*\.json\Z")
 
