@@ -98,6 +98,10 @@ struct Phase4WarnNotRefuseTests {
         #expect(store.activeView == .hk, "the drawn view is shown")
         #expect(store.chosenView == .hl, "the user's choice is not overwritten")
         #expect(store.warningLog.entries.contains { $0.source == "RSM" && $0.message.contains("HL choice stays") })
+        // Run trace and Analysis Pack record and label the view actually drawn, not the choice.
+        #expect(store.buildRunTrace()?.semanticParams["view"] == RSMView.hk.rawValue)
+        #expect(store.buildRunTrace()?.axisMapping.xField == RSMView.hk.xLabel)
+        #expect(store.buildPackConfig().packState.activeView == .hk)
 
         await run(store, [hit(hl.path, sample: "S2")])
         #expect(store.activeView == .hl, "the next scan that allows HL is drawn in HL again")
