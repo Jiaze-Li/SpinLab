@@ -137,14 +137,14 @@ struct SampleAttachmentService: Sendable {
             if existing.state == "committed" {
                 let done = try assets.decodeJSON(AttachmentAddOpPayload.self, existing.payload)
                 guard done.requestHash == hash else { throw LibraryAssetError.operationRequestMismatch(operationID) }
-                return .alreadyAdded(attachmentID: done.attachmentID, attachment: try attachmentRow(db, id: done.attachmentID))
+                return .alreadyAdded(attachmentID: done.attachmentID, attachment: try verifiedAttachment(db, id: done.attachmentID, rootURL: rootURL))
             }
         }
         if let origin = request.originOperationID,
            let row = try db.query(
                "SELECT attachment_id FROM sample_attachments WHERE origin_operation_id = ?;", [.text(origin)]
            ).first?.string("attachment_id") {
-            return .alreadyAdded(attachmentID: row, attachment: try attachmentRow(db, id: row))
+            return .alreadyAdded(attachmentID: row, attachment: try verifiedAttachment(db, id: row, rootURL: rootURL))
         }
 
         let attachmentID = "att_" + UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
@@ -376,6 +376,20 @@ struct SampleAttachmentService: Sendable {
         } catch LibraryAssetError.databaseUpgradeRequired {
             return nil
         }
+    }
+
+    /// A repeat of an earlier add answers "already added" only after re-checking the stored bytes, so a
+    /// retry (including a phone pickup after a crash) never reports a photo whose file is gone or changed.
+    func verifiedAttachment(_ db: LibraryAssetDatabase, id: String, rootURL: URL) throws -> SampleAttachment? {
+        guard let record = try assets.assetRecord(db, id: id), record.kind == "attachment" else {
+            throw LibraryAssetError.assetNotFound(id)
+        }
+        do {
+            try assets.verifyFiles(record.files, relativeDirectory: record.storageRelPath, rootURL: rootURL)
+        } catch {
+            throw LibraryAssetError.datasetCorrupt("the photo file of '\(id)' is missing or changed: \(error.localizedDescription)")
+        }
+        return try attachmentRow(db, id: id)
     }
 
     func attachmentRow(_ db: LibraryAssetDatabase, id: String) throws -> SampleAttachment? {

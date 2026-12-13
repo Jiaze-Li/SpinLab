@@ -223,6 +223,16 @@ struct SampleAttachmentTests {
         guard case .alreadyAdded(_, let attachment?) = replay else { Issue.record("expected the committed photo"); return }
         #expect(try P(s).readData(attachmentID: attachment.id, rootURL: s.root) == Self.jpeg(5))
         #expect(try P(s).list(sampleUID: s.uidA, rootURL: s.root).count == 2)
+
+        // A repeat never answers "already added" for a photo whose file has since gone missing.
+        try FileManager.default.removeItem(at: try P(s).fileURL(attachmentID: attachment.id, rootURL: s.root))
+        var missingReported = false
+        do {
+            _ = try P(s).add(request(s, data: Self.jpeg(5)), operationID: "op-after-commit", rootURL: s.root)
+        } catch LibraryAssetError.datasetCorrupt {
+            missingReported = true
+        }
+        #expect(missingReported)
     }
 
     @Test("A schema 5 Library reads as having no photos, and the first writer upgrades it to 6 without touching other data")
