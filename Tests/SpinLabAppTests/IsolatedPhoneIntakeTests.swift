@@ -41,6 +41,10 @@ struct IsolatedPhoneIntakeTests {
         func ackOperation(operationId: String, status: PhoneOperationAckStatus, receipt: PhoneOperationReceipt?) async throws {
             ackCount += 1
         }
+
+        func fetchAttachmentData(operationId: String) async throws -> Data {
+            throw PhonePickupTransportError.unexpectedResponse("no photos in this test")
+        }
     }
 
     private final class TransportFactoryCounters: @unchecked Sendable {

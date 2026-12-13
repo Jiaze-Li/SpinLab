@@ -97,8 +97,8 @@ extension SpinLabAppState {
             }
         }
         let problem: String
-        if let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) {
-            switch applier.apply(submissionId: held.submissionId, envelope: held.envelope, decision: .confirmed) {
+        if let envelope = held.envelope, let applier = phoneGrowthApplier(choices: NativeSampleSubstrateChoices.current()) {
+            switch applier.apply(submissionId: held.submissionId, envelope: envelope, decision: .confirmed) {
             case .applied:
                 if let unifiedOp = held.unifiedOperation {
                     do {

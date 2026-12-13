@@ -268,6 +268,17 @@ struct SampleAttachmentService: Sendable {
         ).map(Self.attachment(from:))
     }
 
+    /// The photo already filed for a phone operation, if any, so a repeated pickup does not download it again.
+    func addedAttachmentID(originOperationID: String, rootURL: URL) throws -> String? {
+        try assets.requireV2(rootURL)
+        LibraryAssetService.commitLock.lock()
+        defer { LibraryAssetService.commitLock.unlock() }
+        guard let db = try openForAttachmentRead(rootURL: rootURL) else { return nil }
+        return try db.query(
+            "SELECT attachment_id FROM sample_attachments WHERE origin_operation_id = ?;", [.text(originOperationID)]
+        ).first?.string("attachment_id")
+    }
+
     /// The original bytes, verified against the registered size and hash.
     func readData(attachmentID: String, rootURL: URL) throws -> Data {
         try assets.requireV2(rootURL)
