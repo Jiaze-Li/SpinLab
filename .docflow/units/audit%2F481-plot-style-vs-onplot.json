@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T07:59:30.015Z",
+  "updatedAt": "2026-12-13T07:59:34.113Z",
   "task": {
     "id": "audit/481-plot-style-vs-onplot",
     "branch": "audit/481-plot-style-vs-onplot",
@@ -36,7 +36,7 @@
       "title": "Workbench: move axis controls onto the plot popover and remove Plot Style duplication",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/484",
       "merged": false,
-      "updatedAt": "2026-12-13T07:46:40Z"
+      "updatedAt": "2026-12-13T07:59:22Z"
     },
     "completed": null,
     "outcome": null
