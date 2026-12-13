@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:05:59.584Z",
+  "updatedAt": "2026-12-13T04:06:09.461Z",
   "task": {
     "id": "claude/3w-alpha-per-device-1797134563",
     "branch": "claude/3w-alpha-per-device-1797134563",
@@ -36,7 +36,7 @@
       "title": "3ω: α/β per device in a multi-device run, with Next Device",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/476",
       "merged": false,
-      "updatedAt": "2026-12-13T04:04:44Z"
+      "updatedAt": "2026-12-13T04:05:50Z"
     },
     "completed": null,
     "outcome": null
