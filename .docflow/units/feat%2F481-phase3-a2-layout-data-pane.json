@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:47:08.192Z",
+  "updatedAt": "2026-12-13T11:54:41.381Z",
   "task": {
     "id": "feat/481-phase3-a2-layout-data-pane",
     "branch": "feat/481-phase3-a2-layout-data-pane",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/481-phase3-a2-layout-data-pane",
     "started": "2026-12-13T19:38:23+08:00",
     "status": "In progress",
-    "current": "Add A2 params bar above plot and unified batch/sample/device data pane tree (#481)",
+    "current": "Remove unused isUnbatched property and verify A2 params bar renders Workflow Specific controls",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T19:46:33+08:00",
         "text": "Start PR branch for Workbench Phase 3 A2 layout and data pane (#481)"
+      },
+      {
+        "at": "2026-12-13T19:53:53+08:00",
+        "text": "Add A2 params bar above plot and unified batch/sample/device data pane tree (#481)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/481-phase3-a2-layout-data-pane",
         "timestamp": "2026-12-13T19:46:33+08:00",
         "message": "Add A2 params bar above plot and unified batch/sample/device data pane tree (#481)"
+      },
+      {
+        "sha": "643ca81274703f261b27a2c342a02ab532770e58",
+        "branch": "feat/481-phase3-a2-layout-data-pane",
+        "timestamp": "2026-12-13T19:53:53+08:00",
+        "message": "Remove unused isUnbatched property and verify A2 params bar renders Workflow Specific controls"
       }
     ],
     "pr": {
