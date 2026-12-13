@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:06:09.461Z",
+  "updatedAt": "2026-12-13T04:06:31.681Z",
   "task": {
     "id": "claude/3w-alpha-per-device-1797134563",
     "branch": "claude/3w-alpha-per-device-1797134563",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/3w-alpha-per-device-1797134563",
     "started": "2026-12-13T04:04:34Z",
     "status": "In progress",
-    "current": "3ω: offer the last device's dimensions for a device that has none",
+    "current": "Merge remote-tracking branch 'origin/main' into claude/3w-alpha-per-device-1797134563",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T04:05:48Z",
         "text": "3ω: α/β per device in a multi-device run, with Next Device"
+      },
+      {
+        "at": "2026-12-13T04:06:09Z",
+        "text": "3ω: offer the last device's dimensions for a device that has none"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/3w-alpha-per-device-1797134563",
         "timestamp": "2026-12-13T04:05:48Z",
         "message": "3ω: offer the last device's dimensions for a device that has none"
+      },
+      {
+        "sha": "739900c2606aea1b4c02141ec9f36980bc92633c",
+        "branch": "claude/3w-alpha-per-device-1797134563",
+        "timestamp": "2026-12-13T04:06:09Z",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/3w-alpha-per-device-1797134563"
       }
     ],
     "pr": {
