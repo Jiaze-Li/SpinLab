@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:49:49.354Z",
+  "updatedAt": "2026-12-13T04:00:56.594Z",
   "task": {
     "id": "perf/parallel-test-processes",
     "branch": "perf/parallel-test-processes",
     "title": "perf/parallel-test-processes",
     "task": "Development branch: perf/parallel-test-processes",
     "started": "2026-12-12T16:08:51Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Document how chunk watchdog limits and kills behave",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 464,
-      "state": "open",
+      "state": "closed",
       "title": "Run the local full test suite in several test processes at once",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/464",
-      "merged": false,
-      "updatedAt": "2026-12-13T03:49:33Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T04:00:46Z",
+      "closedAt": "2026-12-13T04:00:46Z",
+      "updatedAt": "2026-12-13T04:00:46Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T04:00:46Z",
+    "outcome": "Merged"
   }
 }
