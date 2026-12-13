@@ -16,7 +16,7 @@ struct WorkflowHitRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            // Line 1: selection icon | base sample name | workflow badge
+            // Line 1: selection icon | base sample name
             HStack(alignment: .center, spacing: 6) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.45))
@@ -27,15 +27,6 @@ struct WorkflowHitRow: View {
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
-
-                Text(hit.workflowDisplayName)
-                    .font(.body)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
-                    .foregroundStyle(Color.accentColor)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
             }
 
             // Line 2: parenthetical numeric details

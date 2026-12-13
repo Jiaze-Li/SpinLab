@@ -51,6 +51,8 @@ struct WorkbenchPlotCanvas: View {
     var onLegendDrag: ((CGPoint) -> Void)? = nil
     /// Point-dot toggle callback: (key, pointIndex) — key is sampleID or Int-string fallback.
     var onTogglePointLabelVisibility: ((String, Int) -> Void)? = nil
+    /// Supplies an axis edit session when the user double-clicks an axis tick or label rect.
+    var axisEditSessionProvider: ((WorkbenchPlotLayout.AxisHitTarget) -> WorkbenchAxisEditSession?)? = nil
     /// Manifest payload for the active chart; used for point-label hit metadata.
     var seriesPayload: WorkbenchPlotPayload? = nil
 
@@ -71,6 +73,8 @@ struct WorkbenchPlotCanvas: View {
     /// Keeps the decoded `NSImage` alive across body re-evaluations (e.g. every frame of a
     /// column-width drag) so the PNG is decoded once per distinct content, not once per body.
     @State private var decodedImageCache = DecodedPlotImageCache()
+    /// Currently open double-click axis edit popover target and anchor rect in canvas coords.
+    @State private var activeAxisEdit: (target: WorkbenchPlotLayout.AxisHitTarget, anchorRect: CGRect)? = nil
 
     var body: some View {
         // Always consult the cache (even with nil data) so an emptied plot releases the image.
@@ -94,9 +98,11 @@ struct WorkbenchPlotCanvas: View {
                             .resizable()
                             .frame(width: fittedRect.width, height: fittedRect.height)
                         legendDragPreview()
+                        axisEditPopoverAnchor()
                         PlotCanvasMouseTracker(
                             isEnabled: true,
                             onTap: { handleTap(at: $0, coordinateContext: coordinateContext) },
+                            onDoubleClick: { handleDoubleClick(at: $0, coordinateContext: coordinateContext) },
                             onDragChanged: { start, current in
                                 guard let legendGeometry else { return }
                                 if !PlotLegendDragEngine.isInsideLegend(
@@ -279,6 +285,38 @@ struct WorkbenchPlotCanvas: View {
     func _isInLegendFrame(_ location: CGPoint, coordinateContext: CoordinateContext) -> Bool {
         guard let geometry = legendDragGeometry ?? layout?.legendDragGeometry else { return false }
         return PlotLegendDragEngine.isInsideLegend(location: location, geometry: geometry, coordinateContext: coordinateContext)
+    }
+
+    // MARK: - Double-click axis edit popover
+
+    @ViewBuilder
+    private func axisEditPopoverAnchor() -> some View {
+        if let active = activeAxisEdit,
+           let session = axisEditSessionProvider?(active.target) {
+            Color.clear
+                .frame(width: max(1, active.anchorRect.width), height: max(1, active.anchorRect.height))
+                .position(x: active.anchorRect.midX, y: active.anchorRect.midY)
+                .allowsHitTesting(false)
+                .popover(
+                    isPresented: Binding(
+                        get: { activeAxisEdit != nil },
+                        set: { if !$0 { activeAxisEdit = nil } }
+                    ),
+                    arrowEdge: active.target == .xAxis ? .top : .trailing
+                ) {
+                    PlotAxisInlineEditPopover(session: session) {
+                        activeAxisEdit = nil
+                    }
+                }
+        }
+    }
+
+    private func handleDoubleClick(at location: CGPoint, coordinateContext: CoordinateContext) {
+        guard let layout, axisEditSessionProvider != nil else { return }
+        guard let target = layout.hitTestAxis(location: location, coordinateContext: coordinateContext) else { return }
+        guard axisEditSessionProvider?(target) != nil else { return }
+        let anchorRect = coordinateContext.rendererToScreen(layout.axisHitRect(for: target))
+        activeAxisEdit = (target: target, anchorRect: anchorRect)
     }
 
     // MARK: - Tap hit-testing (point dot toggle only)

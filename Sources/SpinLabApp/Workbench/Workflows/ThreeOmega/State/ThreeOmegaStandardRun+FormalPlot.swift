@@ -74,6 +74,7 @@ extension ThreeOmegaWorkspaceStore {
             declared[SampleDeviceGeometry.declarationKey(sampleUID: input.sampleUID, device: device)] = SampleDeviceGeometry.declaration(table, device: device)
         }
         if let rt = cachedRTResult?.standardInput { declared["rt.dataset"] = rt.datasetID }
+        if let focusKey = standardPlan?.focusKey { declared["focusedDevice"] = focusKey }
         return declared
     }
 
@@ -89,6 +90,7 @@ extension ThreeOmegaWorkspaceStore {
         tabs.activeTab = tab
         tabs.restoreStates([tab.stableKey: manifest.display], keepTitles: true) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
         if let id = manifest.science.declaredInputs?["rt.dataset"] { standardRun.restoredRTDatasetID = id }
+        standardRun.focusedDevice = manifest.science.declaredInputs?["focusedDevice"]
         selectedRTHit = nil; cachedRTResult = nil
         standardRun.openedFormalPlotTarget = target
     }

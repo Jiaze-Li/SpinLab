@@ -20,7 +20,6 @@ struct ResolvedSeriesLabel: Sendable, Hashable {
 
 struct SelectedHitDisplayInfo: Sendable {
     let id: String
-    let workflowDisplayName: String
     let sampleBatchAndSubstrate: String
     let conditionSummary: String
     let shortFilename: String
@@ -37,7 +36,6 @@ struct SelectedHitDisplayInfo: Sendable {
 
     init(from hit: WorkflowMeasurementSearchHit) {
         id = hit.id
-        workflowDisplayName = hit.workflowDisplayName
         sampleBatchAndSubstrate = hit.sampleBatchAndSubstrate
         conditionSummary = hit.conditionSummary
         if case let .datasetV2(_, _, _, originalFileName, _)? = hit.inputRef {

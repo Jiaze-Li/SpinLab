@@ -510,6 +510,43 @@ struct WorkbenchPlotLayout: Sendable {
     }
 }
 
+// MARK: - Axis hit-test
+
+extension WorkbenchPlotLayout {
+
+    enum AxisHitTarget: Equatable, Sendable {
+        case xAxis
+        case yAxis
+    }
+
+    /// Combined bounding rect in CG renderer space for the axis tick and label strips.
+    func axisHitRect(for target: AxisHitTarget) -> CGRect {
+        switch target {
+        case .xAxis:
+            return xTickHitRect.union(xLabelHitRect)
+        case .yAxis:
+            return yTickHitRect.union(yLabelHitRect)
+        }
+    }
+
+    /// Maps a screen-space location inside `coordinateContext.displayRect` to an axis target
+    /// using the layout's existing tick and label hit rects. Returns `nil` outside both axes.
+    func hitTestAxis(
+        location: CGPoint,
+        coordinateContext: CoordinateContext
+    ) -> AxisHitTarget? {
+        if coordinateContext.rendererToScreen(xTickHitRect).contains(location)
+            || coordinateContext.rendererToScreen(xLabelHitRect).contains(location) {
+            return .xAxis
+        }
+        if coordinateContext.rendererToScreen(yTickHitRect).contains(location)
+            || coordinateContext.rendererToScreen(yLabelHitRect).contains(location) {
+            return .yAxis
+        }
+        return nil
+    }
+}
+
 // MARK: - Series hit-test
 
 extension WorkbenchPlotLayout {
