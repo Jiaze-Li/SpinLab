@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:39:16.422Z",
+  "updatedAt": "2026-12-13T12:44:19.470Z",
   "task": {
     "id": "feat/481-overview-handoff",
     "branch": "feat/481-overview-handoff",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/481-overview-handoff",
     "started": "2026-12-13T20:28:17+08:00",
     "status": "In progress",
-    "current": "Open a workflow's Workbench from a Measurements overview cell and analyze",
+    "current": "Resolve handoff by registration workflow ID, keep pick-one for single-select, report busy runs",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T20:38:59+08:00",
         "text": "Plan opening the Workbench from the Library overview"
+      },
+      {
+        "at": "2026-12-13T20:44:00+08:00",
+        "text": "Open a workflow's Workbench from a Measurements overview cell and analyze"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/481-overview-handoff",
         "timestamp": "2026-12-13T20:38:59+08:00",
         "message": "Open a workflow's Workbench from a Measurements overview cell and analyze"
+      },
+      {
+        "sha": "04e399603e34c5267d83464a389ffde046c62372",
+        "branch": "feat/481-overview-handoff",
+        "timestamp": "2026-12-13T20:44:00+08:00",
+        "message": "Resolve handoff by registration workflow ID, keep pick-one for single-select, report busy runs"
       }
     ],
     "pr": {
