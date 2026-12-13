@@ -90,7 +90,6 @@
 | 代码怎么组织 | [architecture/INDEX.md](architecture/INDEX.md) | 再进各区域：Inbox、Library、Rules、Workbench |
 | AI 入口和关键规则 | [CLAUDE.md](../CLAUDE.md) | AI 打开仓库自动读；工程规则在 [AGENTS.md](../AGENTS.md)，随它一起加载 |
 | 任务顺序和进度 | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues)，置顶 [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | 仓库文件里不记进度 |
-| 进行中的任务 11 | [execution/](architecture/spinlab/execution/README.md) | 任务 11 关闭时删除 |
 | Web 版本和导出 | [ecosystem.md](ecosystem.md)、[web_library.md](web_library.md) | |
 | Jack 的开发习惯 | [philosophy.md](philosophy.md) | 理由，不是规则 |
 | 历史与参考 | [HISTORY.md](HISTORY.md) | 旧审计和决策稿的固定链接；只作参考，不约束当前实现 |

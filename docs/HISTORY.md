@@ -31,6 +31,8 @@
 
 [specs/ 精简前的版本](https://github.com/Jiaze-Li/SpinLab/tree/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/specs)：当时的版本号标注、迁移前后对照表和历史说明。
 
-## 还在工作区的任务材料
+## 已完成的任务执行包
 
-任务 11（V2 迁移，[#322](https://github.com/Jiaze-Li/SpinLab/issues/322)）还没完成，它的 [执行包](architecture/spinlab/execution/README.md) 留在原处，任务 11 关闭时整体删除，届时把链接加到本页。
+| 文档 | 内容 | 现行规则在哪 |
+|---|---|---|
+| [任务 11（V2 迁移，#322）执行包](https://github.com/Jiaze-Li/SpinLab/tree/b9a6d8f40a267768e9e1a87fcdfc7efb201ccc66/docs/architecture/spinlab/execution) | V2 迁移、Growth 数据契约、P2/P3/P5 设计与审计材料（固定指向删除前的 `b9a6d8f4`） | [03 数据模型](../specs/03_DATA_MODEL.md)、[07 标准表格格式](../specs/07_MEASUREMENT_TABLE_FORMAT.md) |

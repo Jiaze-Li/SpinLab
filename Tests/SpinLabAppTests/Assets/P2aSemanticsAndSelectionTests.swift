@@ -126,14 +126,71 @@ struct P2aSemanticsAndSelectionTests {
 
     @Test("The design example profile loads verbatim")
     func designExampleLoads() throws {
-        let design = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "docs/architecture/spinlab/execution/design-11-p2-measurement-semantics.md")
-        let text = try String(contentsOf: design, encoding: .utf8)
-        let section = try #require(text.range(of: "### 3.1"))
-        let start = try #require(text.range(of: "```json\n", range: section.upperBound..<text.endIndex))
-        let end = try #require(text.range(of: "\n```", range: start.upperBound..<text.endIndex))
-        let loaded = MeasurementMappingBookLoader.decode(Data(text[start.upperBound..<end.lowerBound].utf8))
+        // Verbatim §3.1 example preserved after removing docs/architecture/spinlab/execution/.
+        let json = """
+        {
+          "schemaVersion": 1,
+          "profiles": [
+            {
+              "id": "rt_ppms_dat_standard",
+              "version": 1,
+              "displayName": "RT PPMS DAT (Bridge N = Rxx)",
+              "deviceScope": "channelScoped",
+              "applicability": {
+                "containerFormat": "ppmsDAT",
+                "requiredWorkflowID": "RT",
+                "firstColumnHeaderName": null,
+                "expectedDataColumnCount": null,
+                "requiredRawLabels": ["Temperature (K)"],
+                "requiredFilenameTokens": [],
+                "excludedFilenameTokens": ["MR", "AHE", "XY"],
+                "headerSignatureHash": null
+              },
+              "channelBinding": {
+                "mode": "templatePerConfirmedChannel",
+                "bridgeColumnTemplate": "Bridge {N} Resistance (Ohms)",
+                "excitationColumnTemplate": "Bridge {N} Excitation (uA)"
+              },
+              "columnMappings": [
+                {
+                  "match": { "rawLabel": "Temperature (K)" },
+                  "quantity": "temperature",
+                  "sourceUnit": "K",
+                  "role": "sweepAxis",
+                  "harmonic": { "kind": "unspecified" },
+                  "component": null,
+                  "amplitudeBasis": null,
+                  "valueOrigin": "measured",
+                  "channelSlot": "file",
+                  "required": true
+                },
+                {
+                  "match": { "bridgeTemplate": "Bridge {N} Resistance (Ohms)" },
+                  "quantity": "rxx",
+                  "sourceUnit": "ohm",
+                  "role": "longitudinal",
+                  "harmonic": { "kind": "dc" },
+                  "component": null,
+                  "amplitudeBasis": null,
+                  "valueOrigin": "instrumentComputed",
+                  "channelSlot": "ch{N}",
+                  "required": true
+                }
+              ],
+              "requiredSignals": [
+                { "quantity": "temperature", "role": "sweepAxis", "scope": "file" },
+                { "quantity": "rxx", "role": "longitudinal", "scope": "perConfirmedChannel" }
+              ],
+              "requiredContext": [],
+              "consistencyChecks": [],
+              "undeclaredColumnPolicy": "allowDeclaredAuxiliary",
+              "knownAuxiliaryRawLabels": ["Comment", "Time Stamp (sec)", "Status (code)", "Sample Position (deg)", "Magnetic Field (Oe)"],
+              "knownAuxiliaryTemplates": ["Bridge {N} Resistivity*", "Bridge {N} Excitation (uA)", "UnconfirmedBridgeResistance"]
+            }
+          ]
+        }
+        """
+        let loaded = MeasurementMappingBookLoader.decode(Data(json.utf8))
         #expect(loaded.book?.profiles.map(\.id) == ["rt_ppms_dat_standard"], "\(loaded)")
     }
 
