@@ -150,6 +150,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchView.swift` — Workbench root shows WorkbenchMeasurementsPanel directly; workflow child selections open the corresponding workspace
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift` — renders the shared search-result row
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift` — defines workspace-view and shell-facing workbench contracts
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchWarningRecord.swift` — records a Workbench's warnings with its run trace and saved Plot parameters
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSaveCoordinating.swift` — shared async save orchestration protocol; owns the common Task body (outcome, trace, message, refreshRelatedCharts) and the per-workflow didCompleteSave hook
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — dispatches workflow IDs to workspace views
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` — declares each workflow kind's Plot Modes and its Controls adapter dispatch (exhaustive) for the Controls Contract (`specs/06_WORKBENCH_CONTROLS_UI.md`)
@@ -223,6 +224,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` — defines IV signal, sweep, and ingestion result contracts
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` — interprets IV LVM data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` — defines the IV pack config and result snapshots
+- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVChannelMappingPolicy.swift` — keeps the user's X/Y pick for a lock-in channel across samples and turns a differing detection into a warning
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotComputation.swift` — turns IV sweeps and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` — renders IV plots including angle-dependence views
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset

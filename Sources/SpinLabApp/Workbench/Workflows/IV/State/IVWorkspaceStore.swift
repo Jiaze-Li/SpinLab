@@ -37,6 +37,19 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 
     var ch1Component: IVSignalComponent = .x
     var ch2Component: IVSignalComponent = .x
+    /// Set when the user picks a component; such a pick stays for the next sample (see `IVChannelMappingPolicy`).
+    @ObservationIgnored private(set) var ch1ComponentChosen = false
+    @ObservationIgnored private(set) var ch2ComponentChosen = false
+
+    func chooseCh1Component(_ component: IVSignalComponent) {
+        ch1Component = component
+        ch1ComponentChosen = true
+    }
+
+    func chooseCh2Component(_ component: IVSignalComponent) {
+        ch2Component = component
+        ch2ComponentChosen = true
+    }
     var xCurrentBasis: IVCurrentBasis = .peak
     /// Display-only confidence ratios, set from ingestion auto-detection.
     private(set) var ch1Confidence: Double = 1.0
@@ -86,7 +99,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Cached data for title template + persistence prep
 
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
-    @ObservationIgnored private(set) var cachedInputFiles: [String] = []
+    @ObservationIgnored var cachedInputFiles: [String] = []
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
 
@@ -221,10 +234,11 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
             saveMessage = "No chart to save. Run analysis first."
             return
         }
-        guard let payload = activeChartManifestPayload else {
+        guard var payload = activeChartManifestPayload else {
             saveMessage = "No manifest payload available."
             return
         }
+        payload.semanticParams = warningLog.recorded(in: payload.semanticParams)
         executeSave(
             input: SaveActiveChartInput(
                 png: png,
@@ -575,7 +589,7 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
                 ),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .voltage)
             ),
-            semanticParams: ["sweeps": "\(ingestionResult?.sweeps.count ?? 0)"],
+            semanticParams: warningLog.recorded(in: ["sweeps": "\(ingestionResult?.sweeps.count ?? 0)"]),
             outputImagePath: "",
             manifestPath: "",
             generatedAt: Date()
@@ -642,9 +656,16 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
             self.cachedSampleKeys = selectedHits.map { $0.sampleKey }
 
             // Auto-fill channel mapping from ingestion result.
-            self.ch1Component = result.ch1State.autoComponent
+            let ch1 = IVChannelMappingPolicy.resolve(
+                channel: "ch1", chosen: self.ch1ComponentChosen ? self.ch1Component : nil, detected: result.ch1State.autoComponent)
+            let ch2 = IVChannelMappingPolicy.resolve(
+                channel: "ch2", chosen: self.ch2ComponentChosen ? self.ch2Component : nil, detected: result.ch2State.autoComponent)
+            self.ch1Component = ch1.component
             self.ch1Confidence = result.ch1State.confidence
-            self.ch2Component = result.ch2State.autoComponent
+            self.ch2Component = ch2.component
+            for warning in [ch1.warning, ch2.warning].compactMap({ $0 }) {
+                self.appendWarning(source: "Channels", message: warning)
+            }
             self.ch2Confidence = result.ch2State.confidence
             self._normalizeXAxisLabelOverridesForCurrentBasis()
 

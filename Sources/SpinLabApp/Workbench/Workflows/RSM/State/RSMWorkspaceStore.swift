@@ -79,7 +79,13 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - View selection (HL / KL / HK)
 
-    var activeView: RSMView = .hl
+    var activeView: RSMView = .hl {
+        didSet { if !isAdaptingView { chosenView = activeView } }
+    }
+    /// The view the user picked (or a Pack restored). A scan whose fixed axis does not allow it is drawn in the
+    /// recommended view with a warning, and the choice stays for the next scan.
+    @ObservationIgnored private(set) var chosenView: RSMView = .hl
+    @ObservationIgnored private var isAdaptingView = false
 
     // MARK: - Render output
 
@@ -258,7 +264,7 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
             yLabel: yLabel,
             zLabel: zLabel,
             sourceFileIdentity: cachedInputFiles.first,
-            semanticParams: ["view": view.rawValue]
+            semanticParams: warningLog.recorded(in: ["view": view.rawValue])
         )
         executeRSMSave(
             input: SaveRSMChartInput(
@@ -318,16 +324,10 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
     }
 
-    /// RSM is a single-file workflow: the selection basket is structurally capped to at most
-    /// one hit by `WorkbenchFeatureStore`'s single-selection mode, so this guard rejecting
-    /// >1 is a defensive check against malformed/legacy state, not a `.first`-style fallback
-    /// that would silently mask an invalid multi-hit selection.
+    /// RSM draws one file. The selection basket is normally capped to one hit by `WorkbenchFeatureStore`'s
+    /// single-selection mode; a longer list is never refused: the first file is drawn and the run says so.
     private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
-        guard hits.count <= 1 else {
-            analysisMessage = "RSM analyzes exactly one file; multiple selected hits are not supported."
-            appendWarning(source: "Selection", message: "RSM received \(hits.count) selected hits; expected at most 1.")
-            return
-        }
+        let selectedCount = hits.count
         guard let hit = hits.first else {
             analysisMessage = "No files selected."
             return
@@ -338,7 +338,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         let inputIdentity = inputRef?.stableID ?? filePath
         let rootPath = lastLibraryRootPath
         let title = hit.sampleBatchAndSubstrate
-        let view = activeView
+        let view = chosenView
         let capturedNumeric = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
         let display = computationDisplay(heatmapRenderState(heatmapDisplayState, hit: hit, numeric: capturedNumeric))
 
@@ -352,6 +352,9 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         _renderRevision &+= 1
         let revision = _renderRevision
         warningLog.clear()
+        if selectedCount > 1 {
+            appendWarning(source: "Selection", message: "RSM draws one file at a time; \(selectedCount) were selected, so the first is drawn.")
+        }
 
         analysisTask = Task { [weak self] in
             let parsed = await Task.detached(priority: .userInitiated) {
@@ -383,9 +386,13 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
                     self.appendWarning(source: "RSM", message: warning)
                 }
                 if usedView != view {
+                    self.isAdaptingView = true
                     self.activeView = usedView
+                    self.isAdaptingView = false
+                    self.appendWarning(source: "RSM", message: "The \(view.rawValue.uppercased()) view needs a scan with the matching fixed axis; this scan is drawn in the \(usedView.rawValue.uppercased()) view. Your \(view.rawValue.uppercased()) choice stays for the next scan.")
                     self.analysisMessage = "Auto-selected \(usedView.rawValue.uppercased()) view (data is a \(usedView.rawValue.uppercased())-plane scan)."
                 } else {
+                    if self.activeView != view { self.activeView = view }
                     self.analysisMessage = "Rendered \(view.rawValue.uppercased()) heatmap."
                 }
                 self.cachedInputFiles = [inputIdentity]
@@ -422,7 +429,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
             workflowID: workflowID,
             inputFiles: cachedInputFiles,
             axisMapping: WorkbenchAxisMapping(xField: activeView.xLabel, yField: activeView.yLabel),
-            semanticParams: ["view": activeView.rawValue],
+            semanticParams: warningLog.recorded(in: ["view": activeView.rawValue]),
             outputImagePath: "",
             manifestPath: "",
             generatedAt: Date()
