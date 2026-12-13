@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T08:32:25.290Z",
+  "updatedAt": "2026-12-13T09:11:46.398Z",
   "task": {
     "id": "feat/481-plot-strip-grid-cleanup",
     "branch": "feat/481-plot-strip-grid-cleanup",
@@ -8,15 +8,66 @@
     "task": "Development branch: feat/481-plot-strip-grid-cleanup",
     "started": "2026-12-13T16:32:06+08:00",
     "status": "In progress",
-    "current": "Start Plot Style placement, Grid removal, and Clear Plot cleanup (#481)",
+    "current": "Drop removed showPlotGrid from V78E plotting store contract test",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T16:47:43+08:00",
+        "text": "Start Plot Style placement, Grid removal, and Clear Plot cleanup (#481)"
+      },
+      {
+        "at": "2026-12-13T16:54:30+08:00",
+        "text": "Move Plot Style button to Result area, remove Grid toggle, expose Clear Plot directly"
+      },
+      {
+        "at": "2026-12-13T16:58:26+08:00",
+        "text": "Remove unused showPlotGrid forwarding properties after Grid toggle removal"
+      },
+      {
+        "at": "2026-12-13T17:00:57+08:00",
+        "text": "Remove obsolete showPlotGrid assertion from WorkbenchTabRenderedPlotStoreTests"
+      },
+      {
+        "at": "2026-12-13T17:06:26+08:00",
+        "text": "Read showPlotGrid from tabs in ControlsRestoreTests after removing store forwarder"
+      }
+    ],
     "commits": [
       {
         "sha": "162a3d34c075e9541141f8ad6813a4f378327692",
         "branch": "feat/481-plot-strip-grid-cleanup",
         "timestamp": "2026-12-13T16:32:06+08:00",
         "message": "Start Plot Style placement, Grid removal, and Clear Plot cleanup (#481)"
+      },
+      {
+        "sha": "dc93432271ff2a3ac68673e2fd1132779a8abed5",
+        "branch": "feat/481-plot-strip-grid-cleanup",
+        "timestamp": "2026-12-13T16:47:43+08:00",
+        "message": "Move Plot Style button to Result area, remove Grid toggle, expose Clear Plot directly"
+      },
+      {
+        "sha": "f8d7c6ac5861fa38f94bf6122437082336deb265",
+        "branch": "feat/481-plot-strip-grid-cleanup",
+        "timestamp": "2026-12-13T16:54:30+08:00",
+        "message": "Remove unused showPlotGrid forwarding properties after Grid toggle removal"
+      },
+      {
+        "sha": "7a220f5a38f821864134a76ad01c5b33893e91a7",
+        "branch": "feat/481-plot-strip-grid-cleanup",
+        "timestamp": "2026-12-13T16:58:26+08:00",
+        "message": "Remove obsolete showPlotGrid assertion from WorkbenchTabRenderedPlotStoreTests"
+      },
+      {
+        "sha": "17132ba65d5240cd1acf33b6140a6d946c4dec67",
+        "branch": "feat/481-plot-strip-grid-cleanup",
+        "timestamp": "2026-12-13T17:00:57+08:00",
+        "message": "Read showPlotGrid from tabs in ControlsRestoreTests after removing store forwarder"
+      },
+      {
+        "sha": "fee7f97161c09562b38ae0e7414be11c10300f1c",
+        "branch": "feat/481-plot-strip-grid-cleanup",
+        "timestamp": "2026-12-13T17:06:26+08:00",
+        "message": "Drop removed showPlotGrid from V78E plotting store contract test"
       }
     ],
     "pr": {
