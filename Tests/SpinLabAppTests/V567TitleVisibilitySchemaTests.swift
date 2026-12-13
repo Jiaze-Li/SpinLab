@@ -52,6 +52,19 @@ struct V567TitleVisibilitySchemaTests {
         #expect(decoded.showTitle, "showTitle missing in old pack must default to true")
     }
 
+    @Test("XY: an old Plot's title is drawn only when the Plot is redrawn as saved; restored into the Workbench it is hidden")
+    @MainActor
+    func xyOldTitleKeptOnlyForSavedRedraw() throws {
+        let old = try JSONDecoder().decode(TabRenderState.self, from: Data(#"{"titleOverride": "Saved"}"#.utf8))
+        let redraw = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe)
+        redraw.restoreStates([AHEWorkbenchTab.ahe.rawValue: old], keepTitles: true) { AHEWorkbenchTab(rawValue: $0) }
+        #expect(redraw.displayStateSnapshot(for: .ahe).showTitle, "a stored Plot redraws with the title it was saved with")
+        let workbench = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe)
+        workbench.restoreStates([AHEWorkbenchTab.ahe.rawValue: old]) { AHEWorkbenchTab(rawValue: $0) }
+        #expect(!workbench.displayStateSnapshot(for: .ahe).showTitle, "the Workbench draws no title (specs/06 CS-9)")
+        #expect(workbench.state(for: .ahe).titleOverride == "Saved", "the saved name is kept")
+    }
+
     @Test("XY: WorkbenchTabDisplayStateSnapshot carries showTitle")
     func xySnapshotCarriesShowTitle() {
         let snapshot = WorkbenchTabDisplayStateSnapshot(

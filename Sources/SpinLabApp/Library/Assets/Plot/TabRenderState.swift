@@ -126,6 +126,8 @@ struct TabRenderState: Codable, Hashable, Sendable {
         axisRangeOverride = try c.decodeIfPresent(AxisRangeOverride.self, forKey: .axisRangeOverride)
         tickOverride = try c.decodeIfPresent(PlotTickOverride.self, forKey: .tickOverride)
         showPointTags = try c.decodeIfPresent(Bool.self, forKey: .showPointTags) ?? false
+        // Missing key = saved before showTitle existed, when every title was drawn. Kept as true so a stored
+        // Plot redraws as saved; the live Workbench hides it on restore (TabRenderManager.restoreStates).
         showTitle = try c.decodeIfPresent(Bool.self, forKey: .showTitle) ?? true
     }
 }
