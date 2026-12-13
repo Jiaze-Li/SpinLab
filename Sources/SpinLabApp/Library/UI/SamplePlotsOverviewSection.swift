@@ -29,6 +29,7 @@ struct SamplePlotsOverviewSection: View {
     var onDismissDeleteError: (() -> Void)? = nil
     var onItemsLoaded: (([WorkflowGalleryItem]) -> Void)? = nil
     var formalPlots: [FormalPlotSummary] = []
+    var formalPlotsLoadError: String? = nil
     var onOpenFormalPlot: ((FormalPlotSummary) -> Void)? = nil
 
     @State private var items: [WorkflowGalleryItem] = []
@@ -198,6 +199,9 @@ struct SamplePlotsOverviewSection: View {
 
     private var emptyStateView: some View {
         let (icon, title, detail): (String, String, String) = {
+            if let formalPlotsLoadError {
+                return ("exclamationmark.triangle", "Saved plots could not be loaded", formalPlotsLoadError)
+            }
             switch loadIssue {
             case .noLibraryRoot:
                 return ("externaldrive.badge.xmark", "No Library root selected", "Choose a Library root in Library Management to load plots.")
@@ -212,7 +216,7 @@ struct SamplePlotsOverviewSection: View {
         return VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.title2)
-                .foregroundStyle(loadIssue == nil ? Color.secondary.opacity(0.6) : Color.orange)
+                .foregroundStyle(loadIssue == nil && formalPlotsLoadError == nil ? Color.secondary.opacity(0.6) : Color.orange)
             Text(title).font(.headline)
             Text(detail).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }

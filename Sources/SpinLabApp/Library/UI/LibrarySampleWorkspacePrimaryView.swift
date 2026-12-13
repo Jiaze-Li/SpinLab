@@ -17,6 +17,7 @@ struct LibrarySampleWorkspacePrimaryView: View {
     @State private var isShowingEditBatchSheet = false
     @State private var isShowingBatchGrowthSheet = false
     @State private var formalPlots: [FormalPlotSummary] = []
+    @State private var formalPlotsLoadError: String? = nil
 
     private var lib: LibraryFeatureStore { appState.library }
 
@@ -284,7 +285,10 @@ struct LibrarySampleWorkspacePrimaryView: View {
             onDismissDeleteError: { lib.librarySampleEditError = nil },
             onItemsLoaded: { items in lib.plotsOverviewItems = items },
             formalPlots: formalPlots,
-            onOpenFormalPlot: { plot in _ = appState.openFormalPlotInWorkbench(plotID: plot.plotID) }
+            formalPlotsLoadError: formalPlotsLoadError,
+            onOpenFormalPlot: { plot in
+                lib.librarySampleEditError = appState.openFormalPlotInWorkbench(plotID: plot.plotID)
+            }
         )
         .task(id: formalPlotReloadKey(sample)) {
             reloadFormalPlots(for: sample)
@@ -300,10 +304,13 @@ struct LibrarySampleWorkspacePrimaryView: View {
 
     private func reloadFormalPlots(for sample: LibrarySample) {
         let uid = sample.sampleUID ?? sample.id
-        if case let .success(all) = appState.loadFormalPlotSummaries() {
+        switch appState.loadFormalPlotSummaries() {
+        case let .success(all):
             formalPlots = all.filter { $0.sampleUIDs.contains(uid) }
-        } else {
+            formalPlotsLoadError = nil
+        case let .failure(error):
             formalPlots = []
+            formalPlotsLoadError = error.localizedDescription
         }
     }
 
