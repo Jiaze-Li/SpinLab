@@ -229,6 +229,10 @@ def scan(root: Path) -> list[dict]:
     scratch = root / SCRATCH
     build = ["swift", "build", "--build-system", "native", "--scratch-path", str(scratch),
              "--enable-index-store"]
+    tests = subprocess.run(["swift", "build", "--build-tests"], cwd=root, capture_output=True, text=True)
+    lines = [l for l in (tests.stdout + tests.stderr).splitlines() if "error:" in l]
+    print("DEBUG build-tests rc", tests.returncode, "errors", len(lines))
+    print("\n".join(lines[:200]))
     result = subprocess.run(build, cwd=root, capture_output=True, text=True)
     if result.returncode != 0:
         raise ValueError("swift build failed:\n" + (result.stdout + result.stderr)[-4000:])
