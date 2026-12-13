@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T09:11:46.398Z",
+  "updatedAt": "2026-12-13T09:11:58.037Z",
   "task": {
     "id": "feat/481-plot-strip-grid-cleanup",
     "branch": "feat/481-plot-strip-grid-cleanup",
@@ -76,7 +76,7 @@
       "title": "Workbench: move Plot Style button to plot area, remove Grid toggle, expose Clear Plot",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/488",
       "merged": false,
-      "updatedAt": "2026-12-13T08:32:14Z"
+      "updatedAt": "2026-12-13T09:11:38Z"
     },
     "completed": null,
     "outcome": null
