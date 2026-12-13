@@ -83,6 +83,8 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     /// Increments whenever candidates may have changed, so views and open panels refresh.
     private(set) var candidateEpoch: Int = 0
 
+    var displayUnitSettings = WorkbenchDisplayUnitSettings()
+
     /// The magnetic-field display unit for the current chart, selected by magnitude from
     /// `ingestionResult.series.x` (always canonical Tesla — see `IngestAHESelectionsUseCase`).
     /// Transient/derived, not persisted; matches what `BuildAHEPlotPayloadUseCase` renders.
@@ -241,7 +243,8 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             title: resolvedTitle,
             seriesOrder: tabState.seriesOrder,
             hiddenSeriesKeys: tabState.hiddenSeriesKeys,
-            minGapFraction: minGapFraction
+            minGapFraction: minGapFraction,
+            displayUnits: displayUnitSettings.units
         )
         let input = tabs.buildPipelineInput(
             payload: payloads.displayPayload,
@@ -751,6 +754,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         persistenceOutcome = nil
 
         let seriesCount = selections.count
+        let capturedDisplayUnits = displayUnitSettings.units
         plotTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -778,7 +782,8 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                         title: resolvedTitle,
                         seriesOrder: capturedTabState.seriesOrder,
                         hiddenSeriesKeys: capturedTabState.hiddenSeriesKeys,
-                        minGapFraction: capturedMinGapFraction
+                        minGapFraction: capturedMinGapFraction,
+                        displayUnits: capturedDisplayUnits
                     )
                     return (analysis, payloads)
                 }.value

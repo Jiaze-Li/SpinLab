@@ -193,9 +193,8 @@ struct IngestAHESelectionsUseCase {
                     xColumn: AHEAxisDetector.rawMagneticFieldColumn,
                     yColumn: resolvedYCol
                 )
-                // Oe -> T via the canonical converter (2026-08-08 registry migration, Phase 3a) —
-                // was a bare `* 1e-4` literal duplicating WorkbenchMagneticFieldUnitConverter's math.
-                xs = rawXs.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
+                // Oe -> T via UnitBook (single unit conversion engine).
+                xs = rawXs.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) }
                 ys = rawYs
                 effectiveConditions = selection.conditions
             }

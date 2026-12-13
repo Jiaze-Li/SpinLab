@@ -54,13 +54,41 @@ extension XYRotationWorkspaceStore {
         appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
-        standardControlsDescriptor(
+        let yQuantity: WorkbenchPhysicalQuantity = tabs.activeTab == .rxxVsPhi ? .rxx : .rxy
+        return standardControlsDescriptor(
             appState: appState,
             globalPlotDefaults: globalPlotDefaults,
             flushSource: "xyRotationStyleChange",
             canReorderSeries: canReorderSeries,
             currentSeriesOrder: activeSeriesOrder,
+            axisUnits: [
+                axisUnitModel(role: .x, quantity: .angleOffset),
+                axisUnitModel(role: .y, quantity: yQuantity),
+            ],
             specific: controlsSpecificContent(appState: appState)
+        )
+    }
+
+    func updateDisplayUnit(_ candidate: String, for quantity: WorkbenchPhysicalQuantity) -> String? {
+        switch displayUnitSettings.update(candidate, for: quantity) {
+        case .failure(let error):
+            return error.message
+        case .success(false):
+            return nil
+        case .success(true):
+            rerenderForStyleChange()
+            return nil
+        }
+    }
+
+    @MainActor
+    private func axisUnitModel(role: PlotAxisRole, quantity: WorkbenchPhysicalQuantity) -> PlotAxisUnitModel {
+        PlotAxisUnitModel(
+            role: role,
+            currentUnit: displayUnitSettings.unit(for: quantity),
+            onCommit: { candidate in
+                self.updateDisplayUnit(candidate, for: quantity)
+            }
         )
     }
 

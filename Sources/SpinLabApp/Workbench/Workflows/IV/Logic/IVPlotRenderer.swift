@@ -47,6 +47,7 @@ struct IVPlotRenderer {
     /// consulted when angularPlotEnabled is true.
     var angularFitMode: AngularFitMode = .none
     var angularFitFold: Int = 1
+    var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
 
     struct StackedIVPayloads {
         let manifestPayload: WorkbenchPlotPayload
@@ -152,14 +153,17 @@ struct IVPlotRenderer {
         let result = IVAngleDependenceUseCase().execute(sweeps: inputs, fitMode: fitMode)
         let title = _defaultTitle("\(titleSuffix) \(IVAngleDependenceProjection.titleSuffix)", device: device)
 
-        let manifestSeries = IVAngleDependenceProjection.makeSeries(
+        let angleUnit = displayUnits[.deviceAngle] ?? "deg"
+        var manifestSeries = IVAngleDependenceProjection.makeSeries(
             from: result,
             legendLabel: IVAngleDependenceProjection.legendLabel(mode: fitMode, component: component, context: .manifestPlainText)
         )
-        let displaySeries = IVAngleDependenceProjection.makeSeries(
+        manifestSeries.x = WorkbenchDisplayUnitSettings.convert(manifestSeries.x, for: .deviceAngle, to: angleUnit)
+        var displaySeries = IVAngleDependenceProjection.makeSeries(
             from: result,
             legendLabel: IVAngleDependenceProjection.legendLabel(mode: fitMode, component: component, context: .plotAxis)
         )
+        displaySeries.x = WorkbenchDisplayUnitSettings.convert(displaySeries.x, for: .deviceAngle, to: angleUnit)
 
         // Additive-only: appends a fit-line overlay anchored to the scatter series above
         // when angularFitMode is .harmonic; leaves manifestSeries/displaySeries, sort
@@ -169,7 +173,11 @@ struct IVPlotRenderer {
             from: result,
             fitMode: angularFitMode,
             fold: angularFitFold
-        )
+        ).map { overlay -> WorkbenchPlotSeriesOverlay in
+            var copy = overlay
+            copy.series.x = WorkbenchDisplayUnitSettings.convert(copy.series.x, for: .deviceAngle, to: angleUnit)
+            return copy
+        }
         let overlays = fitOverlay.map { [$0] } ?? []
 
         let manifestPayload = WorkbenchPlotPayload(
@@ -177,7 +185,7 @@ struct IVPlotRenderer {
             workflowDisplayName: "IV",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: IVAngleDependenceProjection.xAxisLabel(context: .manifestPlainText),
+                xField: IVAngleDependenceProjection.xAxisLabel(context: .manifestPlainText, displayUnit: angleUnit),
                 yField: IVAngleDependenceProjection.yAxisLabel(mode: fitMode, component: component, context: .manifestPlainText)
             ),
             series: [manifestSeries],
@@ -188,7 +196,7 @@ struct IVPlotRenderer {
             workflowDisplayName: "IV",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: IVAngleDependenceProjection.xAxisLabel(context: .plotAxis),
+                xField: IVAngleDependenceProjection.xAxisLabel(context: .plotAxis, displayUnit: angleUnit),
                 yField: IVAngleDependenceProjection.yAxisLabel(mode: fitMode, component: component, context: .plotAxis)
             ),
             series: [displaySeries],
@@ -229,6 +237,8 @@ struct IVPlotRenderer {
     ) -> StackedIVPayloads? {
         guard !sweeps.isEmpty else { return nil }
 
+        let currentUnit = fitMode == .none ? (displayUnits[.current] ?? "mA") : "mA"
+        let voltageUnit = displayUnits[.voltage] ?? "mV"
         var series: [WorkbenchPlotSeries] = []
         var projectionsByIdentityKey: [String: IVPowerLawFitAdapter.SeriesProjection] = [:]
         for sweep in sweeps {
@@ -239,13 +249,26 @@ struct IVPlotRenderer {
                 sampleID: sweep.id,
                 fallback: sweep.stem
             ) ?? sweep.stem
-            let projection = IVPowerLawFitAdapter.project(
+            var projection = IVPowerLawFitAdapter.project(
                 currentMA: _adjustedCurrent(sweep.current),
                 voltageV: yValueForSweep(sweep),
                 fitMode: fitMode,
                 zeroAtCurrentOrigin: zeroAtCurrentOrigin,
                 component: component
             )
+            if fitMode == .none {
+                projection.currentTransformed = WorkbenchDisplayUnitSettings.convert(
+                    projection.currentTransformed, for: .current, from: "mA", to: currentUnit
+                )
+            }
+            projection.voltageMV = WorkbenchDisplayUnitSettings.convert(
+                projection.voltageMV, for: .voltage, from: "mV", to: voltageUnit
+            )
+            if let fitY = projection.fitLineY {
+                projection.fitLineY = WorkbenchDisplayUnitSettings.convert(
+                    fitY, for: .voltage, from: "mV", to: voltageUnit
+                )
+            }
             let metadata = _seriesMetadata(
                 base: sweep.sampleMetadata ?? [:],
                 tabKey: tabKey,
@@ -294,8 +317,8 @@ struct IVPlotRenderer {
             workflowDisplayName: "IV",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: IVPowerLawFitAdapter.xAxisLabel(mode: fitMode, basis: xCurrentBasis, context: .manifestPlainText),
-                yField: IVPowerLawFitAdapter.yAxisLabel(mode: fitMode, component: component, context: .manifestPlainText)
+                xField: IVPowerLawFitAdapter.xAxisLabel(mode: fitMode, basis: xCurrentBasis, context: .manifestPlainText, displayUnit: currentUnit),
+                yField: IVPowerLawFitAdapter.yAxisLabel(mode: fitMode, component: component, context: .manifestPlainText, displayUnit: voltageUnit)
             ),
             series: plan.visualSeries,
             seriesOverlays: manifestOverlays,
@@ -306,8 +329,8 @@ struct IVPlotRenderer {
             workflowDisplayName: "IV",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: IVPowerLawFitAdapter.xAxisLabel(mode: fitMode, basis: xCurrentBasis, context: .plotAxis),
-                yField: IVPowerLawFitAdapter.yAxisLabel(mode: fitMode, component: component, context: .plotAxis)
+                xField: IVPowerLawFitAdapter.xAxisLabel(mode: fitMode, basis: xCurrentBasis, context: .plotAxis, displayUnit: currentUnit),
+                yField: IVPowerLawFitAdapter.yAxisLabel(mode: fitMode, component: component, context: .plotAxis, displayUnit: voltageUnit)
             ),
             series: plan.displaySeries,
             seriesOverlays: displayOverlays,

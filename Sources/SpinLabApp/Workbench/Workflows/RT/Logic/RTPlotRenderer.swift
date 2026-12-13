@@ -14,6 +14,7 @@ struct RTPlotRenderer {
     var workflowID: String = WorkflowKey.rt.rawValue
     var titleTemplate: String = "#tab #device #sample"
     var titleTokens: [String: String] = [:]
+    var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
 
     struct RTPayloads {
         let manifestPayload: WorkbenchPlotPayload
@@ -38,6 +39,8 @@ struct RTPlotRenderer {
         let device = nonEmpty.first?.device ?? ""
         let title = _resolveTitle(device: device)
 
+        let xUnit = displayUnits[.temperature]
+        let yUnit = displayUnits[.rxx]
         let series: [WorkbenchPlotSeries] = nonEmpty.map { result in
             // Two confirmed channels of one Dataset are two curves.
             let stableSemanticID = result.standardInput.map { "\($0.datasetID)#\($0.channelID)" }
@@ -48,8 +51,8 @@ struct RTPlotRenderer {
                 ) ?? result.sourceFilePath
             return WorkbenchPlotSeries(
                 label: _seriesLabel(result),
-                x: result.temperatureK,
-                y: result.rxx,
+                x: WorkbenchDisplayUnitSettings.convert(result.temperatureK, for: .temperature, to: xUnit),
+                y: WorkbenchDisplayUnitSettings.convert(result.rxx, for: .rxx, to: yUnit),
                 sourceRef: result.sourceFilePath,
                 sampleID: result.sampleID ?? result.sampleKey,
                 metadata: WorkbenchSeriesIdentityMetadata.metadata(
@@ -73,8 +76,8 @@ struct RTPlotRenderer {
             workflowDisplayName: "RT",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .temperature),
-                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rxx)
+                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .temperature, displayUnit: xUnit),
+                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rxx, displayUnit: yUnit)
             ),
             series: series,
             semanticParams: semanticParams
@@ -84,8 +87,8 @@ struct RTPlotRenderer {
             workflowDisplayName: "RT",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature),
-                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxx)
+                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature, displayUnit: xUnit),
+                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxx, displayUnit: yUnit)
             ),
             series: series,
             semanticParams: semanticParams

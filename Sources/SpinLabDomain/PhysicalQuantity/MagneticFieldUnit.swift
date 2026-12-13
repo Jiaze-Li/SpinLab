@@ -25,18 +25,6 @@ extension MagneticFieldUnit {
     }
 }
 
-package enum WorkbenchMagneticFieldUnitConverter {
-    package static func convert(_ value: Double, from: MagneticFieldUnit, to: MagneticFieldUnit) -> Double {
-        UnitBook.convert(value, fromSymbol: from.symbol, toSymbol: to.symbol)
-    }
-}
-
-/// Chooses a magnetic-field display unit (mT vs T) from the magnitude of the values being
-/// displayed, so small fields (e.g. coercive fields) read in mT and large fields (e.g. sweep
-/// ranges) read in T. `externalMagneticField` and `coerciveField` share this same selector —
-/// they remain distinct quantity identities; only the unit-selection mechanics are shared. The
-/// unit this returns must drive both the numeric conversion and the label — never infer a unit
-/// from label text.
 package enum WorkbenchMagneticFieldDisplayPolicy {
     /// - Parameter canonicalTeslaValues: values already converted to Tesla.
     /// - Returns: `.millitesla` if the max absolute magnitude is below 1.0 T, else `.tesla`.
@@ -49,10 +37,10 @@ package enum WorkbenchMagneticFieldDisplayPolicy {
 
     /// Converts `values` from `sourceUnit` to Tesla for magnitude comparison, then selects a
     /// display unit. Does not convert `values` itself — callers convert to the returned unit
-    /// separately via `WorkbenchMagneticFieldUnitConverter`.
+    /// separately via `UnitBook`.
     package static func preferredUnit(values: [Double], sourceUnit: MagneticFieldUnit) -> MagneticFieldUnit {
         preferredUnit(canonicalTeslaValues: values.map {
-            WorkbenchMagneticFieldUnitConverter.convert($0, from: sourceUnit, to: .tesla)
+            UnitBook.convert($0, fromSymbol: sourceUnit.symbol, toSymbol: MagneticFieldUnit.tesla.symbol)
         })
     }
 }

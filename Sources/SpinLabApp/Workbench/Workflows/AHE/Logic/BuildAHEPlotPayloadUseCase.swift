@@ -44,25 +44,29 @@ struct BuildAHEPlotPayloadUseCase {
         styleParams: [String: String] = [:],
         seriesOrder: [String]? = nil,
         hiddenSeriesKeys: [String] = [],
-        minGapFraction: Double = 0.0
+        minGapFraction: Double = 0.0,
+        displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
     ) -> AHEPlotPayloads {
         let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
             canonicalTeslaValues: ingestion.series.flatMap(\.x)
         )
+        let xUnit = displayUnits[.externalMagneticField] ?? fieldUnit.symbol
+        let yUnit = displayUnits[.raheCombined] ?? WorkbenchPlotDisplayVocabulary.defaultDisplayUnit(for: .raheCombined) ?? "Ω"
 
         // Ordinary-Hall linear background correction must run before any display-only
         // transform (unit conversion, stacking/gap) — see AHEBackgroundCorrectionUseCase.
         let correctedSeries = AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
 
-        let displaySeries: [WorkbenchPlotSeries] = fieldUnit == .tesla
-            ? correctedSeries
-            : correctedSeries.map { series in
-                var converted = series
-                converted.x = series.x.map {
-                    WorkbenchMagneticFieldUnitConverter.convert($0, from: .tesla, to: fieldUnit)
-                }
-                return converted
-            }
+        let displaySeries: [WorkbenchPlotSeries] = correctedSeries.map { series in
+            var converted = series
+            converted.x = WorkbenchDisplayUnitSettings.convert(
+                series.x, for: .externalMagneticField, to: xUnit
+            )
+            converted.y = WorkbenchDisplayUnitSettings.convert(
+                series.y, for: .raheCombined, to: yUnit
+            )
+            return converted
+        }
 
         let plan = SeriesVisualPlanner.plan(
             SeriesVisualPlanningInput(
@@ -74,7 +78,7 @@ struct BuildAHEPlotPayloadUseCase {
         )
         return payloads(
             plan: plan, fieldUnit: fieldUnit, workflowID: workflowID, workflowDisplayName: workflowDisplayName,
-            title: title, styleParams: styleParams
+            title: title, styleParams: styleParams, displayUnits: displayUnits
         )
     }
 
@@ -86,20 +90,25 @@ struct BuildAHEPlotPayloadUseCase {
         workflowID: String = "AHE",
         workflowDisplayName: String = "AHE",
         title: String,
-        styleParams: [String: String] = [:]
+        styleParams: [String: String] = [:],
+        displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
     ) -> AHEPlotPayloads {
+        let xUnit = displayUnits[.externalMagneticField]
+        let yUnit = displayUnits[.raheCombined]
         // Post-correction, the plotted quantity is the anomalous Hall signal R_AHE, not raw
         // R_H — same physical-quantity family as 3ω's R_AHE^{1ω}/R_AHE^{3ω}
         // (WorkbenchPlotDisplayVocabulary.raheCombined). Manifest gets plain text; the
         // rendered chart axis gets the math-markup label so it renders with a subscript,
         // mirroring the 3ω RAHE-vs-Device tab.
         let manifestAxisMapping = WorkbenchAxisMapping(
-            xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
-            yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .raheCombined)
+            xField: xUnit.map { WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, displayUnit: $0) }
+                ?? WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
+            yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .raheCombined, displayUnit: yUnit)
         )
         let displayAxisMapping = WorkbenchAxisMapping(
-            xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, unit: fieldUnit),
-            yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .raheCombined)
+            xField: xUnit.map { WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: $0) }
+                ?? WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, unit: fieldUnit),
+            yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .raheCombined, displayUnit: yUnit)
         )
 
         let manifestPayload = WorkbenchPlotPayload(

@@ -59,7 +59,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
         // same way `AHEWorkspaceStore.fieldDisplayUnit` does.
         let hcTesla = 0.05
         let unit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues: [-0.05, 0, 0.05])
-        let converted = WorkbenchMagneticFieldUnitConverter.convert(hcTesla, from: .tesla, to: unit)
+        let converted = UnitBook.convert(hcTesla, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: unit.symbol)
         let label = WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .coerciveField, context: .uiText, unit: unit)
 
         #expect(unit == .millitesla)
@@ -71,7 +71,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
     func hcLargeValuesUsesTesla() {
         let hcTesla = 7.0
         let unit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues: [-7, 0, 7])
-        let converted = WorkbenchMagneticFieldUnitConverter.convert(hcTesla, from: .tesla, to: unit)
+        let converted = UnitBook.convert(hcTesla, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: unit.symbol)
         let label = WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .coerciveField, context: .uiText, unit: unit)
 
         #expect(unit == .tesla)

@@ -187,9 +187,9 @@ extension ThreeOmegaIngestionResult {
         var copy = self
         copy.fieldSweeps = fieldSweeps.map { sweep in
             var s = sweep
-            s.hField = sweep.hField.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
-            s.hc1omega = sweep.hc1omega.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
-            s.hc3omega = sweep.hc3omega.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
+            s.hField = sweep.hField.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) }
+            s.hc1omega = sweep.hc1omega.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) }
+            s.hc3omega = sweep.hc3omega.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) }
             return s
         }
         copy.magneticFieldStorageUnit = ThreeOmegaIngestionResult.teslaStorageUnit

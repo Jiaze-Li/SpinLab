@@ -114,7 +114,8 @@ enum AHEPlotComputation {
         title: String,
         seriesOrder: [String]? = nil,
         hiddenSeriesKeys: [String] = [],
-        minGapFraction: Double = 0
+        minGapFraction: Double = 0,
+        displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
     ) -> AHEPlotPayloads {
         BuildAHEPlotPayloadUseCase().executePayloads(
             ingestion: ingestion,
@@ -122,7 +123,8 @@ enum AHEPlotComputation {
             styleParams: [:],
             seriesOrder: seriesOrder,
             hiddenSeriesKeys: hiddenSeriesKeys,
-            minGapFraction: minGapFraction
+            minGapFraction: minGapFraction,
+            displayUnits: displayUnits
         )
     }
 }

@@ -1,0 +1,218 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabDomain
+
+@Suite("Unified axis unit conversion via UnitBook (#485)")
+struct V721UnifiedAxisUnitConversionTests {
+
+    @Test("All convertible WorkbenchPhysicalQuantity cases are registered; dimensionless RSM cases stay out")
+    func axisUnitSpecsCoverage() {
+        let excluded: Set<WorkbenchPhysicalQuantity> = [
+            .reciprocalH, .reciprocalK, .reciprocalL, .diffractionIntensity,
+        ]
+        for quantity in WorkbenchPhysicalQuantity.allCases {
+            let spec = WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity)
+            if excluded.contains(quantity) {
+                #expect(spec == nil, "\(quantity) is dimensionless and must stay out of axisUnitSpecs")
+            } else {
+                #expect(spec != nil, "\(quantity) must be registered in axisUnitSpecs")
+                if let spec {
+                    #expect(UnitBook.parse(spec.storedUnit) != nil, "\(quantity) storedUnit \(spec.storedUnit)")
+                    #expect(UnitBook.parse(spec.defaultDisplayUnit) != nil, "\(quantity) defaultDisplayUnit \(spec.defaultDisplayUnit)")
+                }
+            }
+        }
+    }
+
+    @Test("Standard unit conversions (Ω↔mΩ, V↔mV, A↔mA, T↔Oe, T↔mT, K↔°C, deg↔rad) validate and convert via UnitBook")
+    func standardUnitConversions() throws {
+        let cases: [(WorkbenchPhysicalQuantity, String, Double, Double)] = [
+            (.rxx, "mΩ", 1.5, 1500.0),
+            (.rxy, "kΩ", 2500.0, 2.5),
+            (.raheCombined, "mΩ", 0.25, 250.0),
+            (.resistance1omega, "mΩ", 0.5, 500.0),
+            (.resistance3omega, "mΩ", 0.1, 100.0),
+            (.voltage, "mV", 0.012, 12.0),
+            (.current, "A", 0.005, 0.005),
+            (.current, "mA", 0.005, 5.0),
+            (.externalMagneticField, "Oe", 1.0, 10_000.0),
+            (.externalMagneticField, "mT", 0.5, 500.0),
+            (.coerciveField, "T", 0.05, 0.05),
+            (.coerciveField, "mT", 0.05, 50.0),
+            (.temperature, "°C", 273.15, 0.0),
+            (.temperature, "mK", 1.0, 1000.0),
+            (.deviceAngle, "rad", 180.0, Double.pi),
+            (.angleOffset, "rad", 90.0, Double.pi / 2.0),
+        ]
+        for (quantity, target, input, expected) in cases {
+            let spec = try #require(WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity))
+            guard case .success(let accepted) = spec.validate(target) else {
+                Issue.record("Expected \(target) to validate for \(quantity)")
+                continue
+            }
+            #expect(accepted == target)
+            let actual = spec.convertFromStored(input, to: accepted)
+            #expect(abs(actual - expected) < 1e-9, "\(quantity) \(input) \(spec.storedUnit) -> \(target): got \(actual), expected \(expected)")
+            let label = WorkbenchPlotDisplayVocabulary.plotLabel(for: quantity, displayUnit: target)
+            #expect(label.contains("(\(target)"), "Expected label '\(label)' to include (\(target))")
+        }
+    }
+
+    @Test("Default label outputs are unchanged when displayUnit is nil")
+    func defaultLabelsUnchanged() {
+        #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField) == "H (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .coerciveField) == "Hc (Oe)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField) == #"math:H_{c} (Oe)"#)
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature) == "Temperature (K)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .deviceAngle) == "Ψ (deg)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .angleOffset) == "φ (deg)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxx) == #"math:R_{xx} (Ω)"#)
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxy) == #"math:R_{xy} (Ω)"#)
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .raheCombined) == #"math:R_{AHE} (Ω)"#)
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .hallResistance) == #"math:R_{H} (Ω)"#)
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .current, currentBasis: .peak) == "Current (mA, peak)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .current, currentBasis: .rms) == "Current (mA, RMS)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .voltage) == "V (V)")
+    }
+
+    @Test("AHE payload converts x (T↔Oe) and y (Ω↔mΩ) and updates labels consistently")
+    func ahePayloadUnitConversion() {
+        let series = WorkbenchPlotSeries(
+            label: "300 K",
+            x: [-1.0, 0.0, 1.0],
+            y: [-0.2, 0.0, 0.2]
+        )
+        let ingestion = AHEIngestionResult(
+            defaultAxisMapping: WorkbenchAxisMapping(xField: "H (T)", yField: "R_H (Ω)"),
+            series: [series],
+            sourceFiles: nil,
+            warnings: []
+        )
+        let payloads = BuildAHEPlotPayloadUseCase().executePayloads(
+            ingestion: ingestion,
+            title: "AHE Test",
+            displayUnits: [.externalMagneticField: "Oe", .raheCombined: "mΩ"]
+        )
+        #expect(payloads.displayPayload.axisMapping.xField == "H (Oe)")
+        #expect(payloads.displayPayload.axisMapping.yField == #"math:R_{AHE} (mΩ)"#)
+        #expect(payloads.manifestPayload.axisMapping.xField == "H (Oe)")
+        #expect(payloads.manifestPayload.axisMapping.yField == "RAHE (mΩ)")
+        #expect(payloads.displayPayload.series[0].x == [-10_000.0, 0.0, 10_000.0])
+        #expect(payloads.displayPayload.series[0].y[0] == -200.0)
+        #expect(payloads.displayPayload.series[0].y[2] == 200.0)
+    }
+
+    @Test("RT payload converts temperature (K↔°C) and Rxx (Ω↔mΩ)")
+    func rtPayloadUnitConversion() throws {
+        let result = RTAnalysisResult(
+            workflowID: WorkflowKey.rt.rawValue,
+            sourceFilePath: "f",
+            sidecarPath: "sc",
+            sampleKey: "S1",
+            sampleID: "S1",
+            format: .ppmsDat,
+            channelID: "ch1",
+            bridgeIndex: nil,
+            device: "d1",
+            conditions: [:],
+            sampleMetadata: nil,
+            temperatureK: [273.15, 300.0],
+            rxx: [1.0, 2.0],
+            warnings: []
+        )
+        var renderer = RTPlotRenderer()
+        renderer.displayUnits = [.temperature: "°C", .rxx: "mΩ"]
+        let payloads = try #require(renderer.makePayloads(results: [result]))
+        #expect(payloads.displayPayload.axisMapping.xField == "Temperature (°C)")
+        #expect(payloads.displayPayload.axisMapping.yField == #"math:R_{xx} (mΩ)"#)
+        #expect(abs(payloads.displayPayload.series[0].x[0] - 0.0) < 1e-9)
+        #expect(abs(payloads.displayPayload.series[0].x[1] - 26.85) < 1e-9)
+        #expect(payloads.displayPayload.series[0].y == [1000.0, 2000.0])
+    }
+
+    @Test("IV payload converts current (mA↔A) and voltage (mV↔V) in .none mode")
+    func ivPayloadUnitConversion() throws {
+        let sweep = IVSweep(
+            stem: "s1",
+            temperatureK: 300,
+            fieldT: 0,
+            current: [0.001, 0.002], // A
+            ch1X: [0.005, 0.010],    // V
+            ch1Y: [0.0, 0.0],
+            ch2X: [0.0, 0.0],
+            ch2Y: [0.0, 0.0],
+            measurementFilePath: nil,
+            sampleMetadata: nil,
+            sourceHitID: nil
+        )
+        var renderer = IVPlotRenderer()
+        renderer.displayUnits = [.current: "A", .voltage: "V"]
+        let maybePayloads = renderer.makeFirstHarmonicPayloads(sweeps: [sweep], device: "d1")
+        let payloads = try #require(maybePayloads)
+        #expect(payloads.displayPayload.axisMapping.xField == "Current (A, peak)")
+        #expect(payloads.displayPayload.axisMapping.yField == "V (V)")
+        #expect(abs(payloads.displayPayload.series[0].x[0] - 0.001) < 1e-12)
+        #expect(abs(payloads.displayPayload.series[0].y[0] - 0.005) < 1e-12)
+    }
+
+    @Test("XY Rotation payload converts φ (deg↔rad) and Rxx (Ω↔mΩ)")
+    func xyRotationPayloadUnitConversion() throws {
+        let sweep = XYRotationAngleSweep(
+            temperatureK: 300,
+            stem: "sw1",
+            sourceKind: .dat,
+            angleDeg: [0, 90, 180],
+            resistanceXX: [1.0, 2.0, 3.0],
+            resistanceXY: nil,
+            defaultPhiOffset: 0,
+            measurementFilePath: nil,
+            sampleMetadata: nil
+        )
+        var renderer = XYRotationPlotRenderer()
+        renderer.displayUnits = [.angleOffset: "rad", .rxx: "mΩ"]
+        let result = try #require(renderer.makeRxxVsPhiDisplayPayload(sweeps: [sweep], device: "d1"))
+        #expect(result.payload.axisMapping.xField == "φ (rad)")
+        #expect(result.payload.axisMapping.yField == #"math:R_{xx} (mΩ)"#)
+        #expect(abs(result.payload.series[0].x[1] - Double.pi / 2.0) < 1e-9)
+        #expect(result.payload.series[0].y == [1000.0, 2000.0, 3000.0])
+    }
+
+    @Test("Legacy ThreeOmegaPackConfig without displayUnits decodes safely; unknown keys are dropped")
+    func legacyDecodeCompatibility() throws {
+        let legacyJSON = """
+        {
+          "device": "dev",
+          "geometry": { "lxx": 26, "lxy": 21, "dNm": 30 },
+          "fitRanges": [],
+          "v3Method": "highField",
+          "rahe1Method": "highField",
+          "rahe3Method": "highField",
+          "sampleBatchAndSubstrate": "PN1",
+          "activeTab": "scaling",
+          "titleTemplate": "#tab",
+          "minGapFraction": 0.15,
+          "showPlotGrid": true,
+          "plotLegendAnchor": ""
+        }
+        """
+        let decoded = try JSONDecoder().decode(ThreeOmegaPackConfig.self, from: Data(legacyJSON.utf8))
+        #expect(decoded.displayUnits == nil)
+
+        var settings = WorkbenchDisplayUnitSettings()
+        settings.restore([
+            "sigmaXX": "S/cm",
+            "rxx": "mΩ",
+            "unknownLegacyKey": "furlongs",
+            "temperature": "not-a-unit",
+        ])
+        #expect(settings.unit(for: .sigmaXX) == "S/cm")
+        #expect(settings.unit(for: .rxx) == "mΩ")
+        #expect(settings.unit(for: .temperature) == "K")
+        let persisted = try #require(settings.persisted())
+        #expect(persisted["sigmaXX"] == "S/cm")
+        #expect(persisted["rxx"] == "mΩ")
+        #expect(persisted["unknownLegacyKey"] == nil)
+        #expect(persisted["temperature"] == nil)
+    }
+}

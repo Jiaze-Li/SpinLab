@@ -14,25 +14,25 @@ struct V556MagneticFieldUnitConversionTests {
 
     @Test("Oe -> T is ×1e-4")
     func oeToTesla() {
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(10000, from: .oersted, to: .tesla) == 1.0)
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(1, from: .oersted, to: .tesla) == 1e-4)
+        #expect(UnitBook.convert(10000, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) == 1.0)
+        #expect(UnitBook.convert(1, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) == 1e-4)
     }
 
     @Test("Oe -> mT is ×0.1")
     func oeToMillitesla() {
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(10, from: .oersted, to: .millitesla) == 1.0)
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(1, from: .oersted, to: .millitesla) == 0.1)
+        #expect(UnitBook.convert(10, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.millitesla.symbol) == 1.0)
+        #expect(UnitBook.convert(1, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.millitesla.symbol) == 0.1)
     }
 
     @Test("T -> mT is ×1000")
     func teslaToMillitesla() {
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(1, from: .tesla, to: .millitesla) == 1000)
+        #expect(UnitBook.convert(1, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: MagneticFieldUnit.millitesla.symbol) == 1000)
     }
 
     @Test("mT -> T is ×1e-3")
     func milliteslaToTesla() {
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(1000, from: .millitesla, to: .tesla) == 1.0)
-        #expect(WorkbenchMagneticFieldUnitConverter.convert(1, from: .millitesla, to: .tesla) == 1e-3)
+        #expect(UnitBook.convert(1000, fromSymbol: MagneticFieldUnit.millitesla.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) == 1.0)
+        #expect(UnitBook.convert(1, fromSymbol: MagneticFieldUnit.millitesla.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) == 1e-3)
     }
 
     // MARK: - Display labels

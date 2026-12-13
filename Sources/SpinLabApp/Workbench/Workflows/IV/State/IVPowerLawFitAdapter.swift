@@ -131,13 +131,15 @@ enum IVPowerLawFitAdapter {
     static func xAxisLabel(
         mode: PowerLawFitMode,
         basis: IVCurrentBasis,
-        context: WorkbenchDisplayContext
+        context: WorkbenchDisplayContext,
+        displayUnit: String? = nil
     ) -> String {
         guard let exponent = mode.exponent else {
             return WorkbenchPlotDisplayVocabulary.label(
                 for: .current,
                 context: context,
-                currentBasis: basis.workbenchCurrentBasis
+                currentBasis: basis.workbenchCurrentBasis,
+                displayUnit: displayUnit
             )
         }
         let order = Int(exponent)
@@ -158,18 +160,20 @@ enum IVPowerLawFitAdapter {
     static func yAxisLabel(
         mode: PowerLawFitMode,
         component: IVSignalComponent,
-        context: WorkbenchDisplayContext
+        context: WorkbenchDisplayContext,
+        displayUnit: String? = nil
     ) -> String {
+        let unit = (displayUnit?.isEmpty == false) ? displayUnit! : "mV"
         guard let exponent = mode.exponent else {
-            return "V (mV)"
+            return "V (\(unit))"
         }
         let order = Int(exponent)
         let componentTag = component.rawValue.lowercased()
         switch context {
         case .plotAxis:
-            return "math:V_{\(componentTag)}^{\(order)ω} (mV)"
+            return "math:V_{\(componentTag)}^{\(order)ω} (\(unit))"
         case .manifestPlainText, .uiText:
-            return "V(\(order)ω) (mV)"
+            return "V(\(order)ω) (\(unit))"
         }
     }
 

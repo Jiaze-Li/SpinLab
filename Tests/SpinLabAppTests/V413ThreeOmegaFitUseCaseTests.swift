@@ -341,7 +341,7 @@ struct V413ThreeOmegaFitUseCaseTests {
         // Reproduce ThreeOmegaFitUseCase's own H/centering step, then confirm the envelope
         // algorithm (with the use case's production parameters) does NOT fall back for this
         // typical fixture, and that its output is exactly what r1omega/r3omega carry.
-        let H = file.col0.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
+        let H = file.col0.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) }
         func centered(_ raw: [Double]) -> [Double] {
             let lo = raw.min() ?? 0, hi = raw.max() ?? 0
             let mid = 0.5 * (hi + lo)
@@ -375,7 +375,7 @@ struct V413ThreeOmegaFitUseCaseTests {
         let file = makeFieldSweepFile(nHalf: 3)
         let result = uc.process(file: file)
 
-        let H = file.col0.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .oersted, to: .tesla) }
+        let H = file.col0.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.oersted.symbol, toSymbol: MagneticFieldUnit.tesla.symbol) }
         func centered(_ raw: [Double]) -> [Double] {
             let lo = raw.min() ?? 0, hi = raw.max() ?? 0
             let mid = 0.5 * (hi + lo)

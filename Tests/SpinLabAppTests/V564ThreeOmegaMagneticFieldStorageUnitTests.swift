@@ -256,8 +256,8 @@ struct V564ThreeOmegaMagneticFieldStorageUnitTests {
             hField: [0], hc1omega: 100, hc3omega: nil, magneticFieldStorageUnit: nil
         )
         let normalized = ingestion.normalizedToInternalTesla()
-        let displayMilliTesla = WorkbenchMagneticFieldUnitConverter.convert(
-            normalized.fieldSweeps.first!.hc1omega!, from: .tesla, to: .millitesla
+        let displayMilliTesla = UnitBook.convert(
+            normalized.fieldSweeps.first!.hc1omega!, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: MagneticFieldUnit.millitesla.symbol
         )
         #expect(displayMilliTesla == 10.0)
     }
@@ -269,8 +269,8 @@ struct V564ThreeOmegaMagneticFieldStorageUnitTests {
         )
         let normalized = ingestion.normalizedToInternalTesla()
         #expect(normalized.magneticFieldStorageUnit == "T")
-        let displayMilliTesla = WorkbenchMagneticFieldUnitConverter.convert(
-            normalized.fieldSweeps.first!.hc1omega!, from: .tesla, to: .millitesla
+        let displayMilliTesla = UnitBook.convert(
+            normalized.fieldSweeps.first!.hc1omega!, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: MagneticFieldUnit.millitesla.symbol
         )
         #expect(displayMilliTesla == 10.0)
     }
