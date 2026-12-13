@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T12:28:31.547Z",
+  "task": {
+    "id": "feat/481-overview-handoff",
+    "branch": "feat/481-overview-handoff",
+    "title": "feat/481-overview-handoff",
+    "task": "Development branch: feat/481-overview-handoff",
+    "started": "2026-12-13T20:28:17+08:00",
+    "status": "In progress",
+    "current": "Plan opening the Workbench from the Library overview",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ca1f1db03ebea5a099e178c7be67a8e01c8f8a0c",
+        "branch": "feat/481-overview-handoff",
+        "timestamp": "2026-12-13T20:28:17+08:00",
+        "message": "Plan opening the Workbench from the Library overview"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
