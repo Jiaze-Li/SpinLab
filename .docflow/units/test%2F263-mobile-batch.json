@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T04:40:00.398Z",
+  "task": {
+    "id": "test/263-mobile-batch",
+    "branch": "test/263-mobile-batch",
+    "title": "test/263-mobile-batch",
+    "task": "Development branch: test/263-mobile-batch",
+    "started": "2026-12-13T04:38:43Z",
+    "status": "In progress",
+    "current": "Merge remote-tracking branch 'origin/fix/web-export-v2-plots' into test/263-mobile-batch",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-13T04:38:43Z",
+        "text": "Merge remote-tracking branch 'origin/main' into test/263-mobile-batch"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "5a9ea0bf8d952ec903e1f979db028ccd5d99cace",
+        "branch": "test/263-mobile-batch",
+        "timestamp": "2026-12-13T04:38:43Z",
+        "message": "Merge remote-tracking branch 'origin/main' into test/263-mobile-batch"
+      },
+      {
+        "sha": "b93c4580178d460ea37972544b0704f32b72ecd6",
+        "branch": "test/263-mobile-batch",
+        "timestamp": "2026-12-13T04:38:43Z",
+        "message": "Merge remote-tracking branch 'origin/fix/web-export-v2-plots' into test/263-mobile-batch"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
