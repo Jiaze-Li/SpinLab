@@ -19,7 +19,14 @@
         "message": "Start unified on-plot axis editing and remove Plot Style duplication (#481)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 484,
+      "state": "open",
+      "title": "Workbench: move axis controls onto the plot popover and remove Plot Style duplication",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/484",
+      "merged": false,
+      "updatedAt": "2026-12-13T07:46:40Z"
+    },
     "completed": null,
     "outcome": null
   }
