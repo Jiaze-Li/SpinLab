@@ -273,10 +273,13 @@ struct SampleAttachmentService: Sendable {
         try assets.requireV2(rootURL)
         LibraryAssetService.commitLock.lock()
         defer { LibraryAssetService.commitLock.unlock() }
-        guard let db = try openForAttachmentRead(rootURL: rootURL) else { return nil }
-        return try db.query(
-            "SELECT attachment_id FROM sample_attachments WHERE origin_operation_id = ?;", [.text(originOperationID)]
-        ).first?.string("attachment_id")
+        guard let db = try openForAttachmentRead(rootURL: rootURL),
+              let id = try db.query(
+                  "SELECT attachment_id FROM sample_attachments WHERE origin_operation_id = ?;", [.text(originOperationID)]
+              ).first?.string("attachment_id") else { return nil }
+        // Only a photo whose file is still intact counts as filed, so the cloud keeps its copy otherwise.
+        _ = try verifiedAttachment(db, id: id, rootURL: rootURL)
+        return id
     }
 
     /// The original bytes, verified against the registered size and hash.
