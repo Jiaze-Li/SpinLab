@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T09:07:57.528Z",
+  "updatedAt": "2026-12-13T09:17:45.774Z",
   "task": {
     "id": "feat/485-unify-axis-units",
     "branch": "feat/485-unify-axis-units",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/485-unify-axis-units",
     "started": "2026-12-13T16:33:00+08:00",
     "status": "In progress",
-    "current": "Keep AHEWorkspaceStore and ThreeOmegaPlotRenderer within file-size limits and tighten baseline",
+    "current": "Add K↔°C offset/slope and IV fit-mode axis-unit parity tests (#489)",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-13T17:01:42+08:00",
         "text": "Unify axis Unit conversion across workflows on UnitBook and retire magnetic field converter wrapper"
+      },
+      {
+        "at": "2026-12-13T17:13:26+08:00",
+        "text": "Keep AHEWorkspaceStore and ThreeOmegaPlotRenderer within file-size limits and tighten baseline"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/485-unify-axis-units",
         "timestamp": "2026-12-13T17:01:42+08:00",
         "message": "Keep AHEWorkspaceStore and ThreeOmegaPlotRenderer within file-size limits and tighten baseline"
+      },
+      {
+        "sha": "7b5d184a3a8a1ff2c4c1eb51b98942bd7713c7e6",
+        "branch": "feat/485-unify-axis-units",
+        "timestamp": "2026-12-13T17:13:26+08:00",
+        "message": "Add K↔°C offset/slope and IV fit-mode axis-unit parity tests (#489)"
       }
     ],
     "pr": {
