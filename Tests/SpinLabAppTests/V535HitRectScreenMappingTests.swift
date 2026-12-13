@@ -127,14 +127,14 @@ final class V535HitRectScreenMappingTests: XCTestCase {
         let yLabelPoint = context.rendererToScreen(CGPoint(x: layout.yLabelHitRect.midX, y: layout.yLabelHitRect.midY))
         let yTickPoint = context.rendererToScreen(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY))
 
-        XCTAssertEqual(layout.hitTestAxis(location: xLabelPoint, fittedRect: fitted), .xAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: xTickPoint, fittedRect: fitted), .xAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: yLabelPoint, fittedRect: fitted), .yAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: yTickPoint, fittedRect: fitted), .yAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: xLabelPoint, coordinateContext: context), .xAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: xTickPoint, coordinateContext: context), .xAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: yLabelPoint, coordinateContext: context), .yAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: yTickPoint, coordinateContext: context), .yAxis)
 
         let plotCenter = context.rendererToScreen(CGPoint(x: layout.plotRect.midX, y: layout.plotRect.midY))
-        XCTAssertNil(layout.hitTestAxis(location: plotCenter, fittedRect: fitted))
-        XCTAssertNil(layout.hitTestAxis(location: CGPoint(x: -10, y: -10), fittedRect: fitted))
+        XCTAssertNil(layout.hitTestAxis(location: plotCenter, coordinateContext: context))
+        XCTAssertNil(layout.hitTestAxis(location: CGPoint(x: -10, y: -10), coordinateContext: context))
     }
 
     func testAxisHitTestRespectsScaledDisplayRectAndUnionBounds() {
@@ -156,8 +156,8 @@ final class V535HitRectScreenMappingTests: XCTestCase {
 
         let xPoint = context.rendererToScreen(CGPoint(x: layout.xLabelHitRect.midX, y: layout.xLabelHitRect.midY))
         let yPoint = context.rendererToScreen(CGPoint(x: layout.yTickHitRect.midX, y: layout.yTickHitRect.midY))
-        XCTAssertEqual(layout.hitTestAxis(location: xPoint, fittedRect: scaled), .xAxis)
-        XCTAssertEqual(layout.hitTestAxis(location: yPoint, fittedRect: scaled), .yAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: xPoint, coordinateContext: context), .xAxis)
+        XCTAssertEqual(layout.hitTestAxis(location: yPoint, coordinateContext: context), .yAxis)
 
         let xUnion = layout.axisHitRect(for: .xAxis)
         let yUnion = layout.axisHitRect(for: .yAxis)

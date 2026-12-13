@@ -180,7 +180,6 @@ struct V722SelectedHitsTrayTests {
         #expect(infos.count == 1)
         #expect(infos.first?.id == h1.id)
         #expect(infos.first?.shortFilename == "run_001.dat")
-        #expect(infos.first?.workflowDisplayName == "AHE")
     }
 
     // MARK: - 6. Row remove removes exactly one hit

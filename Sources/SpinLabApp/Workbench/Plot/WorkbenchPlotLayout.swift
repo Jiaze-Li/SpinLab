@@ -545,14 +545,6 @@ extension WorkbenchPlotLayout {
         }
         return nil
     }
-
-    func hitTestAxis(
-        location: CGPoint,
-        fittedRect: CGRect
-    ) -> AxisHitTarget? {
-        let context = CoordinateContext(rendererSize: rendererSize, displayRect: fittedRect)
-        return hitTestAxis(location: location, coordinateContext: context)
-    }
 }
 
 // MARK: - Series hit-test
