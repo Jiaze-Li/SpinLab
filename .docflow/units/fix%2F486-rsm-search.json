@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:47:42.053Z",
+  "updatedAt": "2026-12-13T11:53:19.480Z",
   "task": {
     "id": "fix/486-rsm-search",
     "branch": "fix/486-rsm-search",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/486-rsm-search",
     "started": "2026-12-13T19:38:21+08:00",
     "status": "In progress",
-    "current": "Register RSM in V2 input registry and load V2 datasets in RSMWorkspaceStore",
+    "current": "Tighten unused code baseline for used ResolvedMeasurement properties",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T19:46:43+08:00",
         "text": "Start PR branch for RSM search fix (#486)"
+      },
+      {
+        "at": "2026-12-13T19:52:21+08:00",
+        "text": "Register RSM in V2 input registry and load V2 datasets in RSMWorkspaceStore"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/486-rsm-search",
         "timestamp": "2026-12-13T19:46:43+08:00",
         "message": "Register RSM in V2 input registry and load V2 datasets in RSMWorkspaceStore"
+      },
+      {
+        "sha": "b9b5a6745fe0df4d10b4ab6e3818f5521aeb48bb",
+        "branch": "fix/486-rsm-search",
+        "timestamp": "2026-12-13T19:52:21+08:00",
+        "message": "Tighten unused code baseline for used ResolvedMeasurement properties"
       }
     ],
     "pr": {
