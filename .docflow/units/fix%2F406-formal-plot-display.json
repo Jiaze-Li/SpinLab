@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:47:28.608Z",
+  "updatedAt": "2026-12-13T04:01:05.339Z",
   "task": {
     "id": "fix/406-formal-plot-display",
     "branch": "fix/406-formal-plot-display",
     "title": "fix/406-formal-plot-display",
     "task": "Development branch: fix/406-formal-plot-display",
     "started": "2026-12-13T11:44:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Show formal Plot open and load errors on the Sample page",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 471,
-      "state": "open",
+      "state": "closed",
       "title": "Fix formal plot display on Sample page, RT file name in Result panel, and plot open message",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/471",
-      "merged": false,
-      "updatedAt": "2026-12-13T03:47:15Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T04:00:53Z",
+      "closedAt": "2026-12-13T04:00:53Z",
+      "updatedAt": "2026-12-13T04:00:53Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T04:00:53Z",
+    "outcome": "Merged"
   }
 }
