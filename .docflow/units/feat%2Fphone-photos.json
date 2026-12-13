@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T05:35:16.571Z",
+  "updatedAt": "2026-12-13T15:38:20.308Z",
   "task": {
     "id": "feat/phone-photos",
     "branch": "feat/phone-photos",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/phone-photos",
     "started": "2026-12-13T04:34:29Z",
     "status": "In progress",
-    "current": "Docs: move #263 handoff to the issue (docs guard)",
+    "current": "Phone photos: a held photo can be retried after its Sample is restored",
     "next": "",
     "history": [
       {
@@ -62,6 +62,14 @@
       {
         "at": "2026-12-13T05:35:03Z",
         "text": "Docs: handoff for SpinLab Mobile and #263 photos"
+      },
+      {
+        "at": "2026-12-13T23:32:52+08:00",
+        "text": "Docs: move #263 handoff to the issue (docs guard)"
+      },
+      {
+        "at": "2026-12-13T23:37:29+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into feat/phone-photos"
       }
     ],
     "commits": [
@@ -148,6 +156,18 @@
         "branch": "feat/phone-photos",
         "timestamp": "2026-12-13T05:35:03Z",
         "message": "Docs: move #263 handoff to the issue (docs guard)"
+      },
+      {
+        "sha": "391deab99aa8591338de05ab92ea5fe4ef0052e2",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T23:32:52+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into feat/phone-photos"
+      },
+      {
+        "sha": "e576c399645e8470dee7b6407248d6f7646bc53e",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T23:37:29+08:00",
+        "message": "Phone photos: a held photo can be retried after its Sample is restored"
       }
     ],
     "pr": {
