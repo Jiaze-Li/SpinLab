@@ -215,4 +215,93 @@ struct V721UnifiedAxisUnitConversionTests {
         #expect(persisted["unknownLegacyKey"] == nil)
         #expect(persisted["temperature"] == nil)
     }
+
+    @Test("Temperature K↔°C preserves the 273.15 offset across spec, settings, and ThreeOmega renderers; slopes reject °C")
+    func temperatureOffsetPreservedAndSlopesRejected() throws {
+        let spec = try #require(WorkbenchPlotDisplayVocabulary.unitSpec(for: .temperature))
+        let samples: [(kelvin: Double, celsius: Double)] = [
+            (0.0, -273.15),
+            (273.15, 0.0),
+            (300.0, 26.85),
+            (373.15, 100.0),
+        ]
+        for (k, c) in samples {
+            for spelling in ["°C", "C", "℃", "degC"] {
+                guard case .success(let valid) = spec.validate(spelling) else {
+                    Issue.record("Expected \(spelling) to validate for .temperature")
+                    continue
+                }
+                let converted = spec.convertFromStored(k, to: valid)
+                #expect(abs(converted - c) < 1e-9, "\(k) K -> \(spelling): got \(converted), expected \(c)")
+                let roundTrip = UnitBook.convert(converted, fromSymbol: valid, toSymbol: "K")
+                #expect(abs(roundTrip - k) < 1e-9, "\(converted) \(spelling) -> K: got \(roundTrip), expected \(k)")
+            }
+        }
+        let convertedArray = WorkbenchDisplayUnitSettings.convert(samples.map(\.kelvin), for: .temperature, to: "°C")
+        for (actual, expected) in zip(convertedArray, samples.map(\.celsius)) {
+            #expect(abs(actual - expected) < 1e-9)
+        }
+        #expect(abs(spec.convertFromStored(1.0, to: "mK") - 1000.0) < 1e-9)
+        #expect(UnitBook.convertSlope(1.0, fromX: "K", fromY: "Ω", toX: "°C", toY: "Ω") == nil)
+
+        var renderer = ThreeOmegaPlotRenderer()
+        renderer.displayUnits = [.temperature: "°C"]
+        let rtPayload = try #require(renderer.makeRTPayload(rt: ThreeOmegaRTResult(
+            device: "d1",
+            temperatureK: [273.15, 300.0],
+            rxx: [1.0, 2.0]
+        )))
+        #expect(rtPayload.axisMapping.xField == "Temperature (°C)")
+        #expect(abs(rtPayload.series[0].x[0] - 0.0) < 1e-9)
+        #expect(abs(rtPayload.series[0].x[1] - 26.85) < 1e-9)
+
+        let tdPayload = try #require(renderer.makeTemperatureDependencePayload(result: ThreeOmegaScalingResult(
+            points: [
+                ThreeOmegaScalingPoint(temperatureK: 273.15, sigma2xx: 1.0, scalingY: 1.0),
+                ThreeOmegaScalingPoint(temperatureK: 300.0, sigma2xx: 4.0, scalingY: 1.0),
+            ],
+            segments: []
+        )))
+        #expect(tdPayload.xLabel == "Temperature (°C)")
+        #expect(abs(tdPayload.leftSeries[0].x[0] - 0.0) < 1e-9)
+        #expect(abs(tdPayload.leftSeries[0].x[1] - 26.85) < 1e-9)
+        #expect(abs(tdPayload.rightSeries[0].x[0] - 0.0) < 1e-9)
+        #expect(abs(tdPayload.rightSeries[0].x[1] - 26.85) < 1e-9)
+    }
+
+    @Test("IV fit mode keeps x in mA^n and converts both y series and fit-line overlay to picked voltage unit")
+    func ivFitModeAxisLabelsMatchPlottedValues() throws {
+        let sweep = IVSweep(
+            stem: "s1",
+            temperatureK: 300,
+            fieldT: 0,
+            current: [0.001, 0.002, 0.003], // A -> 1, 2, 3 mA
+            ch1X: [0.010, 0.020, 0.030],    // V -> 10, 20, 30 mV -> 0.01, 0.02, 0.03 V
+            ch1Y: [0.0, 0.0, 0.0],
+            ch2X: [0.0, 0.0, 0.0],
+            ch2Y: [0.0, 0.0, 0.0],
+            measurementFilePath: nil,
+            sampleMetadata: nil,
+            sourceHitID: nil
+        )
+        var renderer = IVPlotRenderer()
+        renderer.fitMode = .one
+        renderer.displayUnits = [.current: "A", .voltage: "V"]
+        let maybePayloads = renderer.makeFirstHarmonicPayloads(sweeps: [sweep], device: "d1")
+        let payloads = try #require(maybePayloads)
+
+        #expect(payloads.displayPayload.axisMapping.xField == "math:I_x^{ω} (mA)")
+        #expect(payloads.manifestPayload.axisMapping.xField == "I_x^{ω} (mA)")
+        #expect(abs(payloads.displayPayload.series[0].x[0] - 1.0) < 1e-9)
+        #expect(abs(payloads.displayPayload.series[0].x[2] - 3.0) < 1e-9)
+
+        #expect(payloads.displayPayload.axisMapping.yField == "math:V_{x}^{1ω} (V)")
+        #expect(payloads.manifestPayload.axisMapping.yField == "V(1ω) (V)")
+        #expect(abs(payloads.displayPayload.series[0].y[0] - 0.010) < 1e-9)
+        #expect(abs(payloads.displayPayload.series[0].y[2] - 0.030) < 1e-9)
+
+        let overlay = try #require(payloads.displayPayload.seriesOverlays.first)
+        #expect(abs(overlay.series.y[0] - 0.010) < 1e-6)
+        #expect(abs(overlay.series.y[overlay.series.y.count - 1] - 0.030) < 1e-6)
+    }
 }
