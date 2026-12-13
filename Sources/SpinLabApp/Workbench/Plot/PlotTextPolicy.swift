@@ -32,17 +32,12 @@ enum PlotTextPolicy {
         return bold ? boldFontName : regularFontName
     }
 
-    private struct FontKey: Hashable {
-        let name: String
-        let size: CGFloat
-    }
-
     private static let fontLock = NSLock()
-    private static var fontCache: [FontKey: CTFont] = [:]
+    private static var fontCache: [String: CTFont] = [:]
 
     static func font(name requested: String, size: CGFloat, bold: Bool = false) -> CTFont {
         let name = resolvedFontName(requested, bold: bold)
-        let key = FontKey(name: name, size: size)
+        let key = "\(name)|\(size.bitPattern)"
         fontLock.lock()
         defer { fontLock.unlock() }
         if let cached = fontCache[key] { return cached }
