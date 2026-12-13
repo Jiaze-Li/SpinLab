@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:05:28.615Z",
+  "updatedAt": "2026-12-13T03:45:51.853Z",
   "task": {
     "id": "perf/parallel-test-processes",
     "branch": "perf/parallel-test-processes",
@@ -8,12 +8,20 @@
     "task": "Development branch: perf/parallel-test-processes",
     "started": "2026-12-12T16:08:51Z",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into perf/parallel-test-processes",
+    "current": "Keep parallel test chunk temp dir on failure so watchdog hang artifacts survive",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T03:05:08Z",
         "text": "Run the local full test suite in several test processes at once"
+      },
+      {
+        "at": "2026-12-13T11:45:29+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into perf/parallel-test-processes"
+      },
+      {
+        "at": "2026-12-13T11:45:38+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into perf/parallel-test-processes"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "perf/parallel-test-processes",
         "timestamp": "2026-12-13T03:05:08Z",
         "message": "Merge remote-tracking branch 'origin/main' into perf/parallel-test-processes"
+      },
+      {
+        "sha": "e89badb390a9f3cfea42e963ea8b2341a8d55d81",
+        "branch": "perf/parallel-test-processes",
+        "timestamp": "2026-12-13T11:45:29+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into perf/parallel-test-processes"
+      },
+      {
+        "sha": "6d1e249009e10875a083cd14ad9127c0d09428d1",
+        "branch": "perf/parallel-test-processes",
+        "timestamp": "2026-12-13T11:45:38+08:00",
+        "message": "Keep parallel test chunk temp dir on failure so watchdog hang artifacts survive"
       }
     ],
     "pr": {
