@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:21:06.122Z",
+  "updatedAt": "2026-12-13T04:21:10.526Z",
   "task": {
     "id": "fix/369-workflow-store-loading",
     "branch": "fix/369-workflow-store-loading",
@@ -36,7 +36,7 @@
       "title": "Report unreadable workflow.json in Workbench and remove direct WorkflowDefinitionStore reads",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/478",
       "merged": false,
-      "updatedAt": "2026-12-13T04:17:36Z"
+      "updatedAt": "2026-12-13T04:20:59Z"
     },
     "completed": null,
     "outcome": null
