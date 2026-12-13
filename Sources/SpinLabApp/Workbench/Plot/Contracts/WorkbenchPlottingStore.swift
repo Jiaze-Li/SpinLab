@@ -38,8 +38,6 @@ protocol WorkbenchGlobalPlotDefaultsProviding: AnyObject {
 /// the generic workbench surface.
 @MainActor
 protocol WorkbenchCartesianXYPlottingStore: WorkbenchPlottingStore, WorkbenchGlobalPlotDefaultsProviding {
-    /// 是否显示网格线。
-    var showPlotGrid: Bool { get set }
     /// 全局序列渲染模式覆盖。
     var seriesRenderMode: SeriesRenderMode { get set }
     /// Chart style overrides (font sizes, tick density).
