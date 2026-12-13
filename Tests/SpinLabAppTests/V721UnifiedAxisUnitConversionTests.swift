@@ -304,4 +304,71 @@ struct V721UnifiedAxisUnitConversionTests {
         #expect(abs(overlay.series.y[0] - 0.010) < 1e-6)
         #expect(abs(overlay.series.y[overlay.series.y.count - 1] - 0.030) < 1e-6)
     }
+
+    @Test("IV angular plot converts scatter and harmonic-fit overlay x to rad without disturbing the fit")
+    func ivAngularPlotRadMatchesDegFitAndOverlay() throws {
+        let anglesDeg: [Double] = [0, 90, 180, 270]
+        let sweeps: [IVSweep] = anglesDeg.enumerated().map { idx, angle in
+            let rad = angle * .pi / 180.0
+            let expectedSlopeMVPerMA = 1.0 + 0.5 * cos(rad) + 0.25 * sin(rad)
+            let currentsA = [0.001, 0.002, 0.003] // 1, 2, 3 mA (peak)
+            let voltagesV = currentsA.map { $0 * expectedSlopeMVPerMA } // mA * (mV/mA) = mV -> * 1e-3 = V
+            return IVSweep(
+                stem: "s\(idx)",
+                temperatureK: 300,
+                fieldT: 0,
+                current: currentsA,
+                ch1X: voltagesV,
+                ch1Y: [0.0, 0.0, 0.0],
+                ch2X: [0.0, 0.0, 0.0],
+                ch2Y: [0.0, 0.0, 0.0],
+                measurementFilePath: nil,
+                sampleMetadata: ["device": "\(Int(angle))deg"],
+                sourceHitID: nil
+            )
+        }
+
+        var degRenderer = IVPlotRenderer()
+        degRenderer.fitMode = .one
+        degRenderer.angularPlotEnabled = true
+        degRenderer.angularFitMode = .harmonic
+        degRenderer.angularFitFold = 1
+        degRenderer.displayUnits = [.deviceAngle: "deg"]
+        let maybeDegPayloads = degRenderer.makeFirstHarmonicPayloads(sweeps: sweeps, device: "d1")
+        let degPayloads = try #require(maybeDegPayloads)
+
+        var radRenderer = degRenderer
+        radRenderer.displayUnits = [.deviceAngle: "rad"]
+        let maybeRadPayloads = radRenderer.makeFirstHarmonicPayloads(sweeps: sweeps, device: "d1")
+        let radPayloads = try #require(maybeRadPayloads)
+
+        #expect(radPayloads.displayPayload.axisMapping.xField == "Ψ (rad)")
+        #expect(radPayloads.manifestPayload.axisMapping.xField == "Ψ (rad)")
+
+        let degX = degPayloads.displayPayload.series[0].x
+        let degY = degPayloads.displayPayload.series[0].y
+        let radDisplayX = radPayloads.displayPayload.series[0].x
+        let radManifestX = radPayloads.manifestPayload.series[0].x
+        let radY = radPayloads.displayPayload.series[0].y
+
+        #expect(degX.count == 4)
+        for i in 0..<4 {
+            let expectedRad = degX[i] * .pi / 180.0
+            #expect(abs(radDisplayX[i] - expectedRad) < 1e-9)
+            #expect(abs(radManifestX[i] - expectedRad) < 1e-9)
+            #expect(abs(radY[i] - degY[i]) < 1e-9)
+        }
+
+        let degOverlay = try #require(degPayloads.displayPayload.seriesOverlays.first)
+        let radOverlay = try #require(radPayloads.displayPayload.seriesOverlays.first)
+        #expect(degOverlay.series.x.count == radOverlay.series.x.count)
+        for i in 0..<degOverlay.series.x.count {
+            #expect(abs(radOverlay.series.x[i] - degOverlay.series.x[i] * .pi / 180.0) < 1e-9)
+            #expect(abs(radOverlay.series.y[i] - degOverlay.series.y[i]) < 1e-9)
+        }
+        #expect(abs(radOverlay.series.x.first! - radDisplayX.first!) < 1e-9)
+        #expect(abs(radOverlay.series.x.last! - radDisplayX.last!) < 1e-9)
+        #expect(abs(radOverlay.series.y.first! - radY.first!) < 1e-6)
+        #expect(abs(radOverlay.series.y.last! - radY.last!) < 1e-6)
+    }
 }
