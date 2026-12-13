@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:31:03.160Z",
+  "updatedAt": "2026-12-13T11:35:10.670Z",
   "task": {
     "id": "feat/485-unify-axis-units",
     "branch": "feat/485-unify-axis-units",
     "title": "feat/485-unify-axis-units",
     "task": "Development branch: feat/485-unify-axis-units",
     "started": "2026-12-13T16:33:00+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Add regression test for IV angular plot rad/deg parity with harmonic fit",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 489,
-      "state": "open",
+      "state": "closed",
       "title": "Unify axis Unit conversion across all workflows on UnitBook (#485)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/489",
-      "merged": false,
-      "updatedAt": "2026-12-13T11:30:51Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T11:35:00Z",
+      "closedAt": "2026-12-13T11:35:00Z",
+      "updatedAt": "2026-12-13T11:35:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T11:35:00Z",
+    "outcome": "Merged"
   }
 }
