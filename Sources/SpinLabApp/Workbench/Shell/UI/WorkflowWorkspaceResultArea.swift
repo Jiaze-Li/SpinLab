@@ -42,6 +42,11 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 FormalPlotSaveBar(store: formal)
             }
 
+            if let plotStyleDescriptor, !plotStyleDescriptor.specific.isEmpty {
+                WorkbenchControlsSurface(descriptor: plotStyleDescriptor, plotStyleInPopover: true)
+                    .accessibilityIdentifier("workbench.a2ParamsBar")
+            }
+
             WorkbenchPlotCanvas(
                 exportArtifacts: store.activeExportArtifacts,
                 layout: store.activeLayout,

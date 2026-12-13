@@ -86,7 +86,8 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SelectedHitsLayout.swift` — pure responsive width policy computing the Selected Hits pane width from the current Primary pane width
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
-- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift` — renders the searchable hit list and empty-state messaging
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultsList.swift` — renders the unified batch → sample → device data pane tree (with "All devices" selection row) and empty-state messaging
+- `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchDataPaneTree.swift` — pure grouping of search hits into the batch → sample → device data pane tree
 - `Sources/SpinLabApp/Workbench/Shell/UI/SelectedHitsTray.swift` — compact tray panel showing selected hit display cards after search results change, with per-row remove and basket clear
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchStandardControlsAdapter.swift` — reads a Cartesian XY workflow store and builds the shared Controls Surface descriptor (AHE, IV, RT, XY Rotation, 3ω)
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchHeatmapControlsAdapter.swift` — reads a Heatmap workflow store and builds the shared Controls Surface descriptor (AFM, RSM)
