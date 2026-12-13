@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:08:07.354Z",
+  "updatedAt": "2026-12-13T03:08:08.552Z",
   "task": {
     "id": "process/issue-links-and-sweep",
     "branch": "process/issue-links-and-sweep",
@@ -36,7 +36,7 @@
       "title": "Require PRs to name their issue; list stale issues at the checkup",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/468",
       "merged": false,
-      "updatedAt": "2026-12-13T03:04:14Z"
+      "updatedAt": "2026-12-13T03:07:57Z"
     },
     "completed": null,
     "outcome": null
