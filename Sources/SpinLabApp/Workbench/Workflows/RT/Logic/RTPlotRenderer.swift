@@ -113,7 +113,7 @@ struct RTPlotRenderer {
         let tabs = TabRenderManager<RTWorkbenchTab>(defaultTab: .rtCurve, showPlotGrid: m.showPlotGrid)
         tabs.chartStyleOverrides = m.chartStyleOverrides
         tabs.legendAnchor = m.legendAnchor
-        tabs.restoreStates([RTWorkbenchTab.rtCurve.stableKey: m.display]) { key in
+        tabs.restoreStates([RTWorkbenchTab.rtCurve.stableKey: m.display], keepTitles: true) { key in
             RTWorkbenchTab.allCases.first { $0.stableKey == key }
         }
         let input = tabs.buildPipelineInput(

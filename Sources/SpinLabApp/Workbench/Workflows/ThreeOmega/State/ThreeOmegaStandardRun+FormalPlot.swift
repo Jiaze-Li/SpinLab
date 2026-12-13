@@ -28,7 +28,7 @@ extension ThreeOmegaWorkspaceStore {
         let tabs = TabRenderManager<ThreeOmegaWorkbenchTab>(defaultTab: tab, showPlotGrid: m.showPlotGrid)
         tabs.chartStyleOverrides = m.chartStyleOverrides
         tabs.legendAnchor = m.legendAnchor
-        tabs.restoreStates([tab.stableKey: m.display]) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
+        tabs.restoreStates([tab.stableKey: m.display], keepTitles: true) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
         return try WorkbenchRenderPipeline.render(
             tabs.buildPipelineInput(payload: payload, globalPlotDefaults: m.globalPlotDefaults.isEmpty ? styleDefaults : m.globalPlotDefaults, for: tab)
         )

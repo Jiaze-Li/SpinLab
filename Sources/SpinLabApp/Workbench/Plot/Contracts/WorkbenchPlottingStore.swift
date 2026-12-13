@@ -8,8 +8,6 @@ import SwiftUI
 protocol WorkbenchPlottingStore: AnyObject {
     /// 用户拖拽图例后回调，point 为 plot 归一化坐标（x,y ∈ [0,1]，Y-up）。
     func updateLegendPoint(_ point: CGPoint)
-    /// 用户行内编辑图表标题后回调。
-    func updatePlotTitle(_ title: String)
     /// 用户行内编辑 X 轴标签后回调。
     func updateXAxisLabel(_ label: String)
     /// 用户行内编辑 Y 轴标签后回调。
@@ -50,7 +48,6 @@ protocol WorkbenchCartesianXYPlottingStore: WorkbenchPlottingStore, WorkbenchGlo
 
 extension WorkbenchPlottingStore {
     func updateLegendPoint(_ point: CGPoint) {}
-    func updatePlotTitle(_ title: String) {}
     func updateXAxisLabel(_ label: String) {}
     func updateYAxisLabel(_ label: String) {}
     func updateSeriesLabel(identityKey: String, newLabel: String) {}

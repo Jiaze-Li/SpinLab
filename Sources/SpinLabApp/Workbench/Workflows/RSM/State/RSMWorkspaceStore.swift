@@ -159,18 +159,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         rerenderForStyleChange()
     }
 
-    func updateHeatmapTitle(_ title: String) {
-        guard heatmapDisplayState.titleOverride != title else { return }
-        heatmapDisplayState.titleOverride = title
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapTitleTemplate(_ template: String) {
-        guard heatmapDisplayState.titleTemplate != template else { return }
-        heatmapDisplayState.titleTemplate = template
-        rerenderForStyleChange()
-    }
-
     func updateHeatmapXAxisLabel(_ label: String) {
         guard heatmapDisplayState.xLabelOverride != label else { return }
         heatmapDisplayState.xLabelOverride = label
@@ -192,12 +180,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
     func updateHeatmapShowColorbar(_ isShown: Bool) {
         guard heatmapDisplayState.showColorbar != isShown else { return }
         heatmapDisplayState.showColorbar = isShown
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapShowTitle(_ isShown: Bool) {
-        guard heatmapDisplayState.showTitle != isShown else { return }
-        heatmapDisplayState.showTitle = isShown
         rerenderForStyleChange()
     }
 
