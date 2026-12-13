@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T07:46:50.746Z",
+  "updatedAt": "2026-12-13T07:59:30.015Z",
   "task": {
     "id": "audit/481-plot-style-vs-onplot",
     "branch": "audit/481-plot-style-vs-onplot",
@@ -8,15 +8,26 @@
     "task": "Development branch: audit/481-plot-style-vs-onplot",
     "started": "2026-12-13T15:46:30+08:00",
     "status": "In progress",
-    "current": "Start unified on-plot axis editing and remove Plot Style duplication (#481)",
+    "current": "Move axis controls to on-plot popover and drop Plot Style duplication",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T15:56:37+08:00",
+        "text": "Start unified on-plot axis editing and remove Plot Style duplication (#481)"
+      }
+    ],
     "commits": [
       {
         "sha": "ae6a3c057385df894c2356fbf9b2cf6db6d2e2dd",
         "branch": "audit/481-plot-style-vs-onplot",
         "timestamp": "2026-12-13T15:46:30+08:00",
         "message": "Start unified on-plot axis editing and remove Plot Style duplication (#481)"
+      },
+      {
+        "sha": "f473f01c70dcbb6c1e0a75faa01af75aa4751d3f",
+        "branch": "audit/481-plot-style-vs-onplot",
+        "timestamp": "2026-12-13T15:56:37+08:00",
+        "message": "Move axis controls to on-plot popover and drop Plot Style duplication"
       }
     ],
     "pr": {
