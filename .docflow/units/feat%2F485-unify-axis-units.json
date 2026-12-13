@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T08:33:14.884Z",
+  "updatedAt": "2026-12-13T08:33:27.701Z",
   "task": {
     "id": "feat/485-unify-axis-units",
     "branch": "feat/485-unify-axis-units",
@@ -19,7 +19,14 @@
         "message": "Start unified UnitBook axis unit conversion (#485)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 489,
+      "state": "open",
+      "title": "Unify axis Unit conversion across all workflows on UnitBook (#485)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/489",
+      "merged": false,
+      "updatedAt": "2026-12-13T08:33:09Z"
+    },
     "completed": null,
     "outcome": null
   }
