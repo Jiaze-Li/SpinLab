@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T06:05:42.622Z",
+  "updatedAt": "2026-12-13T06:20:06.360Z",
   "task": {
     "id": "claude/workbench-drop-title-controls-1797135227",
     "branch": "claude/workbench-drop-title-controls-1797135227",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/workbench-drop-title-controls-1797135227",
     "started": "2026-12-13T04:17:54Z",
     "status": "In progress",
-    "current": "Update stale title-control test expectations and rules state isolation",
+    "current": "Keep saved titles when reopening formal Plots and default new heatmaps to hidden titles",
     "next": "",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-13T14:01:26+08:00",
         "text": "Merge origin/main (v7.0.22, #474, #476) into Workbench drop-title-controls branch"
+      },
+      {
+        "at": "2026-12-13T14:15:14+08:00",
+        "text": "Update stale title-control test expectations and rules state isolation"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "claude/workbench-drop-title-controls-1797135227",
         "timestamp": "2026-12-13T14:01:26+08:00",
         "message": "Update stale title-control test expectations and rules state isolation"
+      },
+      {
+        "sha": "00109d332b2833d17bb054ed500054efef85ad03",
+        "branch": "claude/workbench-drop-title-controls-1797135227",
+        "timestamp": "2026-12-13T14:15:14+08:00",
+        "message": "Keep saved titles when reopening formal Plots and default new heatmaps to hidden titles"
       }
     ],
     "pr": {
