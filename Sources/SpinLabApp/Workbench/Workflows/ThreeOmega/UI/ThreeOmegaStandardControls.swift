@@ -23,6 +23,15 @@ struct ThreeOmegaStandardStatusControl: WorkbenchLeafInput {
                         .fixedSize(horizontal: false, vertical: true)
                         .workbenchProbed("workbench.3w.standard.blockers")
                 }
+                if let reuse = store.reusableDimensions {
+                    let g = reuse.geometry
+                    Button("Use \(reuse.deviceName)'s Dimensions (Lxx \(g.lxx.formatted()) μm, Lxy \(g.lxy.formatted()) μm, d \(g.dNm.formatted()) nm)") {
+                        store.useLastDimensions()
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Writes these dimensions into this device's row of the Sample's device table")
+                    .workbenchProbed("workbench.3w.standard.reuseDimensions")
+                }
                 if plan.isReady, let used = store.scalingResult?.dimensions, used != plan.dimensions {
                     Text("The device dimensions changed since α/β was calculated. Run Analyze again.")
                         .font(WorkbenchUIStyle.controlHintFont)

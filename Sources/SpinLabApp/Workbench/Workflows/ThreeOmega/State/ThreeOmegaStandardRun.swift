@@ -17,6 +17,13 @@ final class ThreeOmegaStandardRun {
     /// The device α/β is for when the run covers several (`ThreeOmegaStandardScalingPlan.DeviceChoice.key`);
     /// nil or a device the run does not have = the first device.
     var focusedDevice: String?
+    /// The last complete device dimensions a run used, offered once for a device that has none (`reusableDimensions`).
+    struct UsedDimensions: Equatable {
+        let deviceKey: String
+        let deviceName: String
+        let geometry: ThreeOmegaGeometry
+    }
+    var lastUsedDimensions: UsedDimensions?
     /// The selection of the last run, so a changed harmonic can analyse it again.
     @ObservationIgnored var lastAnalyzedHits: [WorkflowMeasurementSearchHit] = []
     /// Why the RT curve was not bound by itself (shown beside the RT control).

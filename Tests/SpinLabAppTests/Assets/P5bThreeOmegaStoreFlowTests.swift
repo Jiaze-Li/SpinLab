@@ -350,6 +350,14 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(store.selectedRTHit == nil && store.scalingResult == nil, "the RT was chosen for device 30deg only")
         #expect(store.standardPlan?.blockers.contains { $0.contains("no row") } == true)
         #expect(store.nextStandardDevice?.key == plan.focusKey, "it wraps round to the first device")
+
+        // The 30deg dimensions are offered for 60deg; pressing it types them into 60deg's row of the Sample.
+        let reuse = try #require(store.reusableDimensions)
+        #expect(reuse.deviceName == "30deg" && reuse.geometry == ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30))
+        store.useLastDimensions()
+        try await settle(store)
+        #expect(store.standardPlan?.blockers.contains { $0.contains("no row") } == false, "\(store.standardPlan?.blockers ?? [])")
+        #expect(store.standardPlan?.geometry == ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30) && store.reusableDimensions == nil)
     }
 
     @Test("The RT the user chose stays when the same device is analysed again")

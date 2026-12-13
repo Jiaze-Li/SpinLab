@@ -93,6 +93,7 @@ The 3ω Input Adapter converts raw Zurich Instruments `.lvm` files (both field-s
 - The excitation current is the Dataset's excitation-current column; every 3ω source format provides it (CSV records it, LVM standardization computes 1ω voltage / Hall resistance). The analysis never reads a typed condition or the file name for it.
 - The device table is never cached: the plan, the calculation, an offered value and a saved Plot each read it from the Sample when they need it. After an edit in the Library, a value fitted with the old dimensions can no longer be written; analyse again.
 - Clearing a dimension in the Workbench removes that override only; the device's row stays.
+- A device with no complete dimensions is offered the last complete dimensions α/β used in this session for another device ("Use 30deg's Dimensions …"). Nothing is copied until the user presses it; then the three values are written into that device's row of the Sample's table, like a typed edit.
 - A reopened Plot whose RT can no longer be found gets no RT: none is substituted, the user chooses.
 - α/β written to a Sample Result are the physical values in the unit shown (α_SI × 10²², β_SI × 10¹⁸). The plot, its labels, the fit-result text and the V1 saved metrics still carry the plot's display multiplier.
 - The RT the user chose stays while the analysis is about the same device of the same Sample (Analyze again, another harmonic, fewer temperatures); a run on another device drops it so that device's own RT can be bound. Changing the harmonic analyses the shown selection again.
