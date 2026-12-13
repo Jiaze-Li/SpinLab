@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T03:16:42.662Z",
+  "task": {
+    "id": "docs/322-cleanup-execution-docs",
+    "branch": "docs/322-cleanup-execution-docs",
+    "title": "docs/322-cleanup-execution-docs",
+    "task": "Development branch: docs/322-cleanup-execution-docs",
+    "started": "2026-12-13T11:05:30+08:00",
+    "status": "In progress",
+    "current": "Remove task 11 execution docs and clear the grandfathered docs list",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8305d11a074dd897595abd172d91da7612306eaf",
+        "branch": "docs/322-cleanup-execution-docs",
+        "timestamp": "2026-12-13T11:05:30+08:00",
+        "message": "Remove task 11 execution docs and clear the grandfathered docs list"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
