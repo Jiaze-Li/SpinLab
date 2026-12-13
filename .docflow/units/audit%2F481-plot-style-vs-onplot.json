@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T08:04:41.151Z",
+  "updatedAt": "2026-12-13T08:13:53.407Z",
   "task": {
     "id": "audit/481-plot-style-vs-onplot",
     "branch": "audit/481-plot-style-vs-onplot",
     "title": "audit/481-plot-style-vs-onplot",
     "task": "Development branch: audit/481-plot-style-vs-onplot",
     "started": "2026-12-13T15:46:30+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Extract PlotAxisHitGeometry and unify single-axis reset to satisfy file-size guard",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 484,
-      "state": "open",
+      "state": "closed",
       "title": "Workbench: move axis controls onto the plot popover and remove Plot Style duplication",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/484",
-      "merged": false,
-      "updatedAt": "2026-12-13T08:04:19Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T08:13:38Z",
+      "closedAt": "2026-12-13T08:13:38Z",
+      "updatedAt": "2026-12-13T08:13:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T08:13:38Z",
+    "outcome": "Merged"
   }
 }
