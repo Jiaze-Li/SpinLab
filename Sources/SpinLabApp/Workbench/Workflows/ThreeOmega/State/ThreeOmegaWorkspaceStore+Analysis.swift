@@ -37,7 +37,7 @@ extension ThreeOmegaWorkspaceStore {
         if !_targetInputFiles.isEmpty, inputFiles != _targetInputFiles { clearScalingTarget() }
         _targetInputFiles = inputFiles
 
-        let rtContextBefore = beginStandardRun(selectedHits)   // the RT is kept or dropped once the sweeps are in
+        beginStandardRun(selectedHits)   // the RT is kept or dropped once the sweeps are in
         analysisTask?.cancel()
         scalingTask?.cancel()
         scalingTask = nil
@@ -134,7 +134,7 @@ extension ThreeOmegaWorkspaceStore {
 
                 self._snapshotAndCacheManifestPayloads(from: selectedHits)
                 self.commitRunTrace()
-                self.reconcileRTAfterRun(contextBefore: rtContextBefore)
+                self.reconcileRTAfterRun()
                 self.refreshTransportDerivedPlots(reason: "analysis completed")
                 self.finishStandardAnalysis(result)
                 self.isAnalyzing = false
