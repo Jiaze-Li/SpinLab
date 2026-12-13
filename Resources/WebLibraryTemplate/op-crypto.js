@@ -75,6 +75,14 @@
     return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => x.toString(16).padStart(8, "0")).join("");
   }
 
+  async function sha256BytesHex(bytes) {
+    if (window.crypto?.subtle?.digest) {
+      const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    return sha256FallbackHex(bytes);
+  }
+
   async function sha256Hex(text) {
     const bytes = new TextEncoder().encode(text);
     if (window.crypto?.subtle?.digest) {
@@ -99,6 +107,7 @@
   window.SpinLabOpCrypto = {
     canonicalizeJson,
     sha256Hex,
+    sha256BytesHex,
     computeOperationHash,
   };
 })();

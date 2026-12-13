@@ -286,6 +286,12 @@
         return "Discarded on desktop";
       case "conflict":
         return `Conflict${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "photo_sending":
+        return `Not sent yet${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "photo_waiting_space":
+        return `Waiting for cloud space${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "photo_not_sent":
+        return "Not sent: this page closed before the cloud received the photo. Add it again.";
       default:
         return item.status;
     }
