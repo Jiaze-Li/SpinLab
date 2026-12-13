@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:46:15.839Z",
+  "updatedAt": "2026-12-13T13:05:57.280Z",
   "task": {
     "id": "feat/481-phase4-other-workbenches",
     "branch": "feat/481-phase4-other-workbenches",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/481-phase4-other-workbenches",
     "started": "2026-12-13T20:28:21+08:00",
     "status": "In progress",
-    "current": "Test that RSM trace and Analysis Pack record the drawn view, not the kept choice",
+    "current": "Record converted warnings with the saved run trace and Plot; fix multi-hit RSM test",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-13T20:45:48+08:00",
         "text": "Other Workbenches keep the user's view and channel picks and never refuse several files"
+      },
+      {
+        "at": "2026-12-13T21:05:18+08:00",
+        "text": "Test that RSM trace and Analysis Pack record the drawn view, not the kept choice"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/481-phase4-other-workbenches",
         "timestamp": "2026-12-13T20:45:48+08:00",
         "message": "Test that RSM trace and Analysis Pack record the drawn view, not the kept choice"
+      },
+      {
+        "sha": "507618953ac2e1d2212d1897fd74873967576279",
+        "branch": "feat/481-phase4-other-workbenches",
+        "timestamp": "2026-12-13T21:05:18+08:00",
+        "message": "Record converted warnings with the saved run trace and Plot; fix multi-hit RSM test"
       }
     ],
     "pr": {
