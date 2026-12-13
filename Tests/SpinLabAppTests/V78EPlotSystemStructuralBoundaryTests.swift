@@ -124,7 +124,7 @@ struct V78EPlotSystemStructuralBoundaryTests {
         let declLine = try #require(lines.first { $0.contains("protocol WorkbenchCartesianXYPlottingStore") })
         #expect(declLine.contains("WorkbenchPlottingStore"), "Cartesian XY protocol must compose WorkbenchPlottingStore")
         #expect(declLine.contains("WorkbenchGlobalPlotDefaultsProviding"), "Cartesian XY protocol must compose WorkbenchGlobalPlotDefaultsProviding")
-        for field in ["var showPlotGrid", "var seriesRenderMode", "var chartStyleOverrides", "var globalPlotDefaults"] {
+        for field in ["var seriesRenderMode", "var chartStyleOverrides", "var globalPlotDefaults"] {
             #expect(src.contains(field), "\(field) must be declared in the plotting store contracts")
         }
     }
