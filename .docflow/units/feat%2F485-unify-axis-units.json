@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T08:33:27.701Z",
+  "updatedAt": "2026-12-13T09:00:46.091Z",
   "task": {
     "id": "feat/485-unify-axis-units",
     "branch": "feat/485-unify-axis-units",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/485-unify-axis-units",
     "started": "2026-12-13T16:33:00+08:00",
     "status": "In progress",
-    "current": "Start unified UnitBook axis unit conversion (#485)",
+    "current": "Unify axis Unit conversion across workflows on UnitBook and retire magnetic field converter wrapper",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T16:54:47+08:00",
+        "text": "Start unified UnitBook axis unit conversion (#485)"
+      }
+    ],
     "commits": [
       {
         "sha": "257561c2a75af3f2923a2391e199167892513d29",
         "branch": "feat/485-unify-axis-units",
         "timestamp": "2026-12-13T16:33:00+08:00",
         "message": "Start unified UnitBook axis unit conversion (#485)"
+      },
+      {
+        "sha": "706eca344271a8fe8a4cf0a710260836ac1e27f2",
+        "branch": "feat/485-unify-axis-units",
+        "timestamp": "2026-12-13T16:54:47+08:00",
+        "message": "Unify axis Unit conversion across workflows on UnitBook and retire magnetic field converter wrapper"
       }
     ],
     "pr": {
