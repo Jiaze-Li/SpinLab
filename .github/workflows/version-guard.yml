@@ -20,5 +20,8 @@ jobs:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          # The first test covers the PR check and --next (the version main moves to);
+          # the second covers the post-merge bump that uses --next.
           bash scripts/test_check_version_bump.sh
+          bash scripts/test_bump_version_after_merge.sh
           ./scripts/check_version_bump.sh "origin/${{ github.base_ref }}"
