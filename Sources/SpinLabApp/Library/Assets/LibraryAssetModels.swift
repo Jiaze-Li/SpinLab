@@ -169,6 +169,8 @@ struct PermanentDeletionPlan: Codable, Equatable, Sendable {
     /// Retained Live assets that lose an input and become stale.
     let staleLiveAssetIDs: [String]
     let fingerprint: String
+    /// Number of photos (Attachments) included in `assetsToDelete`.
+    var deletePhotoCount: Int = 0
 }
 
 struct PermanentDeletionResult: Codable, Equatable, Sendable {
@@ -205,4 +207,6 @@ enum AssetFaultPoint: Equatable, Sendable {
     case plotAfterStaging
     case plotBeforeCommit
     case plotAfterCommit
+    case attachmentAfterStaging
+    case attachmentAfterCommit
 }

@@ -36,7 +36,7 @@ struct P2aPersistenceTests {
         }
         #expect(throws: LibraryAssetError.self) { _ = try LibraryAssetDatabase.open(rootURL: e.root, createIfMissing: false) }
         _ = try e.service.recoverPendingOperations(rootURL: e.root)
-        #expect(try text(e, "SELECT value FROM schema_meta WHERE key = 'schema_version';") == "5")
+        #expect(try text(e, "SELECT value FROM schema_meta WHERE key = 'schema_version';") == "6")
         // The pre-upgrade operation record has no mapping fields and still replays.
         #expect(try P.standardize(e, source, op: "old-op") == first)
         #expect(!(try P.resolve(e, first.datasetIDs[0]).isSemanticallyMapped))

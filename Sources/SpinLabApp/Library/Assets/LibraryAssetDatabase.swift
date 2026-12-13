@@ -157,7 +157,8 @@ struct SQLRow: Sendable {
 /// Thin wrapper over the system SQLite3 library. One connection per instance; callers never
 /// share an instance across threads.
 final class LibraryAssetDatabase {
-    static let schemaVersion = "5"
+    static let schemaVersion = "6"
+    static let schema5Version = "5"
     static let schema4Version = "4"
     static let schema3Version = "3"
     static let schema2Version = "2"
@@ -168,6 +169,8 @@ final class LibraryAssetDatabase {
     static let schema4OutcomeColumns = ["mapping_id", "mapping_hash", "context_digest", "device_scope"]
     /// Column added to `asset_dependencies` by schema 5 (Task 11 P5a): which run of a Source's rows a Dataset is.
     static let schema5DependencyColumns = ["slice_key"]
+    /// Table added by schema 6 (#263): photo Attachments and their one owning Sample.
+    static let schema6Tables = ["sample_attachments"]
 
     let url: URL
     private var handle: OpaquePointer?
@@ -256,7 +259,9 @@ final class LibraryAssetDatabase {
         do {
             let database = try LibraryAssetDatabase(url: tempURL, create: true, useWAL: false)
             try database.transaction {
-                for statement in schemaStatements + schema3Statements + schema4Statements + schema5Statements { try database.execute(statement) }
+                for statement in schemaStatements + schema3Statements + schema4Statements + schema5Statements + schema6Statements {
+                    try database.execute(statement)
+                }
                 try database.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?), ('layout_version', '2');",
                     [.text(schemaVersion)]
@@ -285,12 +290,14 @@ final class LibraryAssetDatabase {
         guard let version else {
             throw LibraryAssetError.databaseCorrupt("schema_version is missing")
         }
-        if version == Self.schema2Version || version == Self.schema3Version || version == Self.schema4Version {
+        let older = [Self.schema2Version, Self.schema3Version, Self.schema4Version, Self.schema5Version]
+        if let step = older.firstIndex(of: version) {
             guard upgrade else { throw LibraryAssetError.databaseUpgradeRequired(version) }
             // Each step is its own transaction: a failure leaves the last complete version.
-            if version == Self.schema2Version { try upgradeFromVersion2(lease: dbURL) }
-            if version != Self.schema4Version { try upgradeFromVersion3(lease: dbURL) }
-            try upgradeFromVersion4(lease: dbURL)
+            if step <= 0 { try upgradeFromVersion2(lease: dbURL) }
+            if step <= 1 { try upgradeFromVersion3(lease: dbURL) }
+            if step <= 2 { try upgradeFromVersion4(lease: dbURL) }
+            try upgradeFromVersion5(lease: dbURL)
             return
         }
         guard version == Self.schemaVersion else {
@@ -309,6 +316,10 @@ final class LibraryAssetDatabase {
         let missingDependencyColumns = Self.schema5DependencyColumns.filter { !dependencyColumns.contains($0) }
         guard missingDependencyColumns.isEmpty else {
             throw LibraryAssetError.databaseCorrupt("missing columns: \(missingDependencyColumns.joined(separator: ", "))")
+        }
+        let missingV6 = Self.schema6Tables.filter { !tables.contains($0) }
+        guard missingV6.isEmpty else {
+            throw LibraryAssetError.databaseCorrupt("missing tables: \(missingV6.joined(separator: ", "))")
         }
     }
 
@@ -338,6 +349,15 @@ final class LibraryAssetDatabase {
         try LibraryWriteLease.shared.ensureWritable(dbURL)
         try transaction {
             for statement in Self.schema5Statements { try execute(statement) }
+            try execute("UPDATE schema_meta SET value = ? WHERE key = 'schema_version';", [.text(Self.schema5Version)])
+        }
+    }
+
+    /// Additive 5→6 upgrade: photo Attachments (#263). No existing row changes.
+    private func upgradeFromVersion5(lease dbURL: URL) throws {
+        try LibraryWriteLease.shared.ensureWritable(dbURL)
+        try transaction {
+            for statement in Self.schema6Statements { try execute(statement) }
             try execute("UPDATE schema_meta SET value = ? WHERE key = 'schema_version';", [.text(Self.schemaVersion)])
         }
     }
@@ -374,6 +394,37 @@ final class LibraryAssetDatabase {
             [.text(datasetID)]
         ).first?.string("slice_key")
     }
+
+    /// An Attachment is an `assets` row of kind `attachment` (its bytes and hash) plus exactly one row here: the
+    /// one Sample it belongs to and the photo's own facts. Ownership lives here, not in `sample_asset_links`,
+    /// which stays Source-only, so no Measurement query can ever see a photo. `origin_operation_id` makes a
+    /// phone upload land at most once, even after the photo was moved or trashed; after a permanent delete the
+    /// committed `attachment_add` operation record (kept forever) still answers a late repeat.
+    static let schema6Statements: [String] = [
+        """
+        CREATE TABLE sample_attachments (
+            attachment_id       TEXT PRIMARY KEY REFERENCES assets(asset_id),
+            sample_uid          TEXT NOT NULL,
+            caption             TEXT,
+            taken_at            TEXT,
+            origin              TEXT NOT NULL CHECK (origin IN ('desktop', 'phone')),
+            origin_operation_id TEXT,
+            trashed_at          TEXT,
+            added_at            TEXT NOT NULL,
+            updated_at          TEXT NOT NULL
+        );
+        """,
+        "CREATE INDEX idx_attachments_sample ON sample_attachments(sample_uid);",
+        "CREATE UNIQUE INDEX idx_attachments_origin_op ON sample_attachments(origin_operation_id) WHERE origin_operation_id IS NOT NULL;",
+        """
+        CREATE TRIGGER trg_sample_attachments_kind
+        BEFORE INSERT ON sample_attachments
+        BEGIN
+            SELECT RAISE(ABORT, 'only attachment assets can be sample attachments')
+            WHERE NOT EXISTS (SELECT 1 FROM assets WHERE asset_id = NEW.attachment_id AND kind = 'attachment');
+        END;
+        """
+    ]
 
     static let schema5Statements: [String] = [
         "ALTER TABLE asset_dependencies ADD COLUMN slice_key TEXT;"

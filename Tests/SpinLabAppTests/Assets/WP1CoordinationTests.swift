@@ -391,7 +391,7 @@ extension WP1CoordinationTests {
         // Wrong size and missing file are conclusive from a stat alone.
         try Data("x".utf8).write(to: payload)
         #expect(try status(e.s.uidA).copyIssue != nil)
-        LibraryAssetService.noteIntegrity(rootURL: e.s.root, sourceID: sourceID, failure: nil)
+        SourceIntegrityMemory.note(rootURL: e.s.root, sourceID: sourceID, failure: nil)
         #expect(try status(e.s.uidA).copyIssue == "the stored copy has the wrong size")
         try FileManager.default.removeItem(at: payload)
         #expect(try status(e.s.uidA).copyIssue == "the stored copy is missing")

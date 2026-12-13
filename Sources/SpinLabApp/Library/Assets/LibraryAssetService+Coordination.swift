@@ -200,7 +200,7 @@ extension LibraryAssetService {
                 state = (row.int("dataset_count") ?? 0) > 0 ? .standardized(adapterID: nil) : .pending
             }
             // Cheap, conclusive checks only (missing file, wrong size) plus any earlier full-hash failure.
-            var copyIssue = Self.knownIntegrityFailure(rootURL: rootURL, sourceID: id)
+            var copyIssue = SourceIntegrityMemory.knownFailure(rootURL: rootURL, sourceID: id)
             if copyIssue == nil, let rel = row.string("rel"),
                let url = try? storageURL(rootURL: rootURL, relativePath: rel + "/payload.bin") {
                 if let attrs = try? fileManager.attributesOfItem(atPath: url.path) {
