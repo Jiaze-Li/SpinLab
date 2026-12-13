@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T04:16:21.093Z",
+  "task": {
+    "id": "debug/263-build-errors",
+    "branch": "debug/263-build-errors",
+    "title": "debug/263-build-errors",
+    "task": "Development branch: debug/263-build-errors",
+    "started": "2026-12-13T04:16:10Z",
+    "status": "In progress",
+    "current": "debug: show build errors (never merged)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-13T04:16:10Z",
+        "text": "Phone ops intake: one kind table, one outcome, photo pickup (#263)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "3d54b7619f47d80c808bbf219df6aa9513ed49f8",
+        "branch": "debug/263-build-errors",
+        "timestamp": "2026-12-13T04:16:10Z",
+        "message": "Phone ops intake: one kind table, one outcome, photo pickup (#263)"
+      },
+      {
+        "sha": "74011f73d6d3b76ebfd994c8434866170090b581",
+        "branch": "debug/263-build-errors",
+        "timestamp": "2026-12-13T04:16:10Z",
+        "message": "debug: show build errors (never merged)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
