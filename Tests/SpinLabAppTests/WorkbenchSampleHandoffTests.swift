@@ -51,7 +51,7 @@ struct WorkbenchSampleHandoffTests {
         let appState = SpinLabAppState()
         let h = hits(1, workflow: "afm")
         var snapshots: [WorkbenchSelectedHitsSnapshot] = []
-        let message = appState.handOffToWorkbench(hits: h, workflowID: "afm", isAnalyzing: false) { snapshots.append($0) }
+        let message = WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: h, workflowID: "afm", isAnalyzing: false) { snapshots.append($0) }
         #expect(message == nil)
         #expect(snapshots.count == 1)
         #expect(snapshots.first?.selectedIDs == Set(h.map(\.id)))
@@ -61,7 +61,7 @@ struct WorkbenchSampleHandoffTests {
     func severalFilesAskToPick() {
         let appState = SpinLabAppState()
         var runs = 0
-        let message = appState.handOffToWorkbench(hits: hits(3, workflow: "rsm"), workflowID: "rsm", isAnalyzing: false) { _ in runs += 1 }
+        let message = WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: hits(3, workflow: "rsm"), workflowID: "rsm", isAnalyzing: false) { _ in runs += 1 }
         #expect(message == nil)
         #expect(runs == 0)
         #expect(appState.workbench.selectedSearchResultIDs(for: "rsm").isEmpty)
@@ -73,10 +73,10 @@ struct WorkbenchSampleHandoffTests {
         let appState = SpinLabAppState()
         let h = hits(2, workflow: "rt")
         var runs = 0
-        #expect(appState.handOffToWorkbench(hits: h, workflowID: "rt", isAnalyzing: false) { _ in runs += 1 } == nil)
+        #expect(WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: h, workflowID: "rt", isAnalyzing: false) { _ in runs += 1 } == nil)
         #expect(runs == 1)
         #expect(appState.workbench.selectedSearchResultIDs(for: "rt") == Set(h.map(\.id)))
-        let busy = appState.handOffToWorkbench(hits: h, workflowID: "rt", isAnalyzing: true) { _ in runs += 1 }
+        let busy = WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: h, workflowID: "rt", isAnalyzing: true) { _ in runs += 1 }
         #expect(busy?.contains("already running") == true)
         #expect(runs == 1)
     }
@@ -85,7 +85,7 @@ struct WorkbenchSampleHandoffTests {
     func noSave() {
         let appState = SpinLabAppState()
         let before = appState.workbench.searchMessage(for: "rt")
-        _ = appState.handOffToWorkbench(hits: hits(1, workflow: "rt"), workflowID: "rt", isAnalyzing: false) { _ in }
+        _ = WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: hits(1, workflow: "rt"), workflowID: "rt", isAnalyzing: false) { _ in }
         #expect(before != appState.workbench.searchMessage(for: "rt"))
         #expect(appState.v2LibraryRootURL == nil, "no Library is open, so a save would have nowhere to go")
     }

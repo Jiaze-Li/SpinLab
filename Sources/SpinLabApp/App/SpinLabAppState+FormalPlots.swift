@@ -165,9 +165,7 @@ extension SpinLabAppState {
     }
 
     private func showRestoredPlotSelection(hits: [WorkflowMeasurementSearchHit], workflowID: String) {
-        showWorkbenchSelection(
-            hits: hits, selecting: Set(hits.map(\.id)), workflowID: workflowID, message: "Opened saved plot (\(hits.count) hit(s))."
-        )
+        WorkbenchSampleHandoffCoordinator(context: self).showSelection(hits: hits, selecting: Set(hits.map(\.id)), workflowID: workflowID, message: "Opened saved plot (\(hits.count) hit(s)).")
     }
 }
 

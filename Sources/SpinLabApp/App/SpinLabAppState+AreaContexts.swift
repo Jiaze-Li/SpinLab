@@ -6,6 +6,8 @@ import SpinLabCore
 // Workbench's internals out of the areas' protocols.
 extension SpinLabAppState: RulesAppContext, PublishAppContext, WorkbenchAppContext, InboxAppContext, LibraryAppContext {
 
+    func showWorkbenchWorkflow(id: String) { navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: id)])) }
+
     // MARK: Inbox
 
     func inboxViewInteractionState() -> InboxInteractionState {

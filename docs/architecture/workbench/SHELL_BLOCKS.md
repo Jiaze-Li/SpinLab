@@ -174,6 +174,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift` — persists measurement data and reports partial metric-write failures
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift` — saves the active chart and its pending metrics to the Library
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchSampleHandoff.swift` — picks one Sample's Datasets of a workflow (all devices) for the Measurements overview to open in the Workbench
+- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSampleHandoffCoordinator.swift` — opens a workflow with one Sample selected and runs its analysis once; also the shared show-selection path for saved plots
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` — searches Library measurements and standard Datasets for a workflow's hits
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift` — resolves title templates against the tokens the current data provides
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchV2InputRegistry.swift` — registers which workflows can consume standard Datasets

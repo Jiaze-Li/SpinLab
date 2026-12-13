@@ -10,8 +10,7 @@ protocol WorkbenchAppContext: AnyObject {
     func scheduleInteractionSnapshotFlush(source: String)
     func libraryResultContext() -> (service: LibraryResultService, rootURL: URL)?
     func refreshLibraryAfterResultChange()
-    /// Opens a workflow's Workbench with one Sample's Datasets selected and runs its analysis once.
-    /// Returns a message when nothing could be opened.
-    @discardableResult func openWorkbenchForSample(sampleKey: String, workflowID: String) -> String?
+    /// Navigates to the Workbench page of a workflow.
+    func showWorkbenchWorkflow(id: String)
     func loadFormalPlotSummaries() -> Result<[FormalPlotSummary], Error>
 }

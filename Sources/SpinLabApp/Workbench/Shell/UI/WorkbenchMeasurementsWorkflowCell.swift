@@ -11,7 +11,8 @@ struct WorkbenchMeasurementsWorkflowCell: View {
             content
         } else {
             Button {
-                openMessage = appState.openWorkbenchForSample(sampleKey: summary.sampleKey, workflowID: summary.workflowID)
+                openMessage = WorkbenchSampleHandoffCoordinator(context: appState)
+                    .openForSample(sampleKey: summary.sampleKey, workflowID: summary.workflowID)
             } label: {
                 content
             }
