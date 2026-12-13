@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T04:43:41.509Z",
+  "task": {
+    "id": "claude/workbench-drop-title-controls-1797135227",
+    "branch": "claude/workbench-drop-title-controls-1797135227",
+    "title": "claude/workbench-drop-title-controls-1797135227",
+    "task": "Development branch: claude/workbench-drop-title-controls-1797135227",
+    "started": "2026-12-13T04:17:54Z",
+    "status": "In progress",
+    "current": "Workbench: drop the title controls; new figures draw no title",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-13T04:32:55Z",
+        "text": "WIP: drop Workbench title controls"
+      },
+      {
+        "at": "2026-12-13T04:43:28Z",
+        "text": "Merge branch 'claude/3w-alpha-per-device-1797134563' into claude/workbench-drop-title-controls-1797135227"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "937e3367225a6294a4d2a45a89458c40c0e64bfd",
+        "branch": "claude/workbench-drop-title-controls-1797135227",
+        "timestamp": "2026-12-13T04:17:54Z",
+        "message": "WIP: drop Workbench title controls"
+      },
+      {
+        "sha": "473012945302fe5c6f24dbcdc8968228c1990f5e",
+        "branch": "claude/workbench-drop-title-controls-1797135227",
+        "timestamp": "2026-12-13T04:32:55Z",
+        "message": "Merge branch 'claude/3w-alpha-per-device-1797134563' into claude/workbench-drop-title-controls-1797135227"
+      },
+      {
+        "sha": "74fd055c6c703863d19f653140e16f44ed7ced01",
+        "branch": "claude/workbench-drop-title-controls-1797135227",
+        "timestamp": "2026-12-13T04:43:28Z",
+        "message": "Workbench: drop the title controls; new figures draw no title"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
