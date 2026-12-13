@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T16:09:15.959Z",
+  "updatedAt": "2026-12-13T03:05:22.241Z",
   "task": {
     "id": "perf/parallel-test-processes",
     "branch": "perf/parallel-test-processes",
@@ -8,15 +8,26 @@
     "task": "Development branch: perf/parallel-test-processes",
     "started": "2026-12-12T16:08:51Z",
     "status": "In progress",
-    "current": "Run the local full test suite in several test processes at once",
+    "current": "Merge remote-tracking branch 'origin/main' into perf/parallel-test-processes",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T03:05:08Z",
+        "text": "Run the local full test suite in several test processes at once"
+      }
+    ],
     "commits": [
       {
         "sha": "e05e5cd4760dd35a07e2dce48b98ff92d0cd39ec",
         "branch": "perf/parallel-test-processes",
         "timestamp": "2026-12-12T16:08:51Z",
         "message": "Run the local full test suite in several test processes at once"
+      },
+      {
+        "sha": "a12c818b78f5a8523f40441f0082991a6357b163",
+        "branch": "perf/parallel-test-processes",
+        "timestamp": "2026-12-13T03:05:08Z",
+        "message": "Merge remote-tracking branch 'origin/main' into perf/parallel-test-processes"
       }
     ],
     "pr": {
