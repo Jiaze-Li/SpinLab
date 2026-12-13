@@ -109,10 +109,10 @@ final class WorkbenchMainSearchRuntime {
         )
     }
 
-    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String) {
+    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil) {
         searchResults[wf] = results
         setSearchQueryText(queryText, for: wf)
-        setSearchMessage("Restored from analysis pack (\(results.count) hit(s)).", for: wf)
+        setSearchMessage(message ?? "Restored from analysis pack (\(results.count) hit(s)).", for: wf)
         searchRunning[wf] = false
         projectSearchResults(results, for: wf)
         refreshNumericDisplayCacheAfterRestore(results, for: wf)

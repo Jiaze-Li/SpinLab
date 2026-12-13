@@ -427,8 +427,8 @@ final class WorkbenchFeatureStore {
     }
 
     /// Restores search state for any workflow (used by shell's Load Pack popover).
-    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String) {
-        mainSearchRuntime.restoreSearchState(results: results, queryText: queryText, for: wf)
+    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil) {
+        mainSearchRuntime.restoreSearchState(results: results, queryText: queryText, for: wf, message: message)
     }
 
     /// Waits for the post-restore numeric-display refresh of `wf` to finish.
