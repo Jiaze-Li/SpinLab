@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:17:54.061Z",
+  "updatedAt": "2026-12-13T04:21:06.122Z",
   "task": {
     "id": "fix/369-workflow-store-loading",
     "branch": "fix/369-workflow-store-loading",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/369-workflow-store-loading",
     "started": "2026-12-13T12:17:30+08:00",
     "status": "In progress",
-    "current": "Report unreadable workflow.json in Workbench and remove direct WorkflowDefinitionStore reads",
+    "current": "Keep WorkbenchFeatureStore within its large-file size baseline",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T12:20:53+08:00",
+        "text": "Report unreadable workflow.json in Workbench and remove direct WorkflowDefinitionStore reads"
+      }
+    ],
     "commits": [
       {
         "sha": "2490039561c2c7a1d9620a664b62bafbcd4824d8",
         "branch": "fix/369-workflow-store-loading",
         "timestamp": "2026-12-13T12:17:30+08:00",
         "message": "Report unreadable workflow.json in Workbench and remove direct WorkflowDefinitionStore reads"
+      },
+      {
+        "sha": "14b4483e02210f0d02adb3ab4c7ce9b0d41fdffc",
+        "branch": "fix/369-workflow-store-loading",
+        "timestamp": "2026-12-13T12:20:53+08:00",
+        "message": "Keep WorkbenchFeatureStore within its large-file size baseline"
       }
     ],
     "pr": {
