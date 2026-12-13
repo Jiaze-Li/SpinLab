@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:42:28.429Z",
+  "updatedAt": "2026-12-13T12:46:15.839Z",
   "task": {
     "id": "feat/481-phase4-other-workbenches",
     "branch": "feat/481-phase4-other-workbenches",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/481-phase4-other-workbenches",
     "started": "2026-12-13T20:28:21+08:00",
     "status": "In progress",
-    "current": "Other Workbenches keep the user's view and channel picks and never refuse several files",
+    "current": "Test that RSM trace and Analysis Pack record the drawn view, not the kept choice",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T20:41:41+08:00",
         "text": "Plan warn-not-refuse and parameter reuse for other Workbenches"
+      },
+      {
+        "at": "2026-12-13T20:45:48+08:00",
+        "text": "Other Workbenches keep the user's view and channel picks and never refuse several files"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/481-phase4-other-workbenches",
         "timestamp": "2026-12-13T20:41:41+08:00",
         "message": "Other Workbenches keep the user's view and channel picks and never refuse several files"
+      },
+      {
+        "sha": "66a9ec74a00241aa0fdf4e361d7ecd10e7187790",
+        "branch": "feat/481-phase4-other-workbenches",
+        "timestamp": "2026-12-13T20:45:48+08:00",
+        "message": "Test that RSM trace and Analysis Pack record the drawn view, not the kept choice"
       }
     ],
     "pr": {
