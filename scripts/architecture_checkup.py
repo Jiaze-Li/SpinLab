@@ -249,7 +249,12 @@ def stale_issue_candidates(issues: list[dict], merged_refs: dict[int, list[int]]
 def merged_prs_mentioning(timeline: list[dict], repo: str | None,
                           since: datetime | None = None) -> list[int]:
     """Merged PRs of this repository that cross-reference the issue (issue timeline events),
-    mentioned at or after ``since`` (the previous checkup; older mentions were checked then)."""
+    mentioned at or after ``since`` (the previous checkup; older mentions were checked then).
+
+    GitHub records a ``cross-referenced`` event on the issue for a mention anywhere in the
+    PR: its description, a comment or a commit message. Example: PR #465 names #322 only
+    in its description, and #322's timeline has the event from #465 one second after the
+    PR was opened (2026-12-12T16:18:29Z). So a ``Refs #N`` line in a description is seen."""
     prs = set()
     for event in timeline:
         if event.get("event") != "cross-referenced":
