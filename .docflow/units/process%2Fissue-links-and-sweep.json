@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:08:08.552Z",
+  "updatedAt": "2026-12-13T03:12:05.209Z",
   "task": {
     "id": "process/issue-links-and-sweep",
     "branch": "process/issue-links-and-sweep",
     "title": "process/issue-links-and-sweep",
     "task": "Development branch: process/issue-links-and-sweep",
     "started": "2026-12-13T03:04:12Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Note that PR descriptions create cross-reference events",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 468,
-      "state": "open",
+      "state": "closed",
       "title": "Require PRs to name their issue; list stale issues at the checkup",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/468",
-      "merged": false,
-      "updatedAt": "2026-12-13T03:07:57Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T03:11:55Z",
+      "closedAt": "2026-12-13T03:11:55Z",
+      "updatedAt": "2026-12-13T03:11:55Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T03:11:55Z",
+    "outcome": "Merged"
   }
 }
