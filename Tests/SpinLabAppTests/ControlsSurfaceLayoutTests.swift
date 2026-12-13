@@ -523,45 +523,136 @@ struct ControlsSurfaceLayoutTests {
         }
     }
 
-    @Test("Plot Style popover mode omits PlotAxesControls while keeping global controls")
-    func popoverModeOmitsDuplicatedAxesControls() {
+    @Test("Plot Style popover mode omits PlotAxesControls and organizes clean functional groups")
+    func popoverModeOmitsDuplicatedAxesControls() async {
         let forbiddenPrefixes = [
             "controls.plot.axisLabels",
             "controls.plot.axisUnits",
             "controls.plot.ranges",
             "controls.plot.ticks",
         ]
-
-        let xy = ControlsSurfaceHost(width: 520) {
-            CartesianXYPlotControls(model: F.cartesian(), includeAxes: false)
+        func sameLine(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.midY - b.midY) < max(a.height, b.height) * 0.7
         }
+
+        // Cartesian XY (with Point Tags + Transparent + Series)
+        var xyModel = F.cartesian()
+        xyModel.capabilities = [.pointTags]
+        let xy = ControlsSurfaceHost(width: 520) {
+            CartesianXYPlotControls(model: xyModel, includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
         for prefix in forbiddenPrefixes {
             #expect(xy.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "CartesianXY should omit \(prefix)")
         }
-        #expect(xy.probe.frames["controls.plot.curve"] != nil)
-        #expect(xy.probe.frames["controls.plot.typography"] != nil)
-        #expect(xy.probe.frames["controls.plot.spacing"] != nil)
-        #expect(xy.probe.frames["controls.plot.grid"] != nil)
-
-        let dual = ControlsSurfaceHost(width: 520) {
-            DualAxisPlotControls(model: F.dualAxis(), includeAxes: false)
+        let xyFrames = xy.probe.frames
+        guard let curve = xyFrames["controls.plot.curve"],
+              let typography = xyFrames["controls.plot.typography"],
+              let transparent = xyFrames["controls.common.background"],
+              let grid = xyFrames["controls.plot.grid"],
+              let pointTags = xyFrames["controls.plot.pointTags"],
+              let spacing = xyFrames["controls.plot.spacing"] else {
+            Issue.record("CartesianXY popover groups missing: \(xyFrames.keys.sorted())")
+            return
         }
+        #expect(typography.minY >= curve.maxY - 1, "Fonts row sits below Appearance")
+        let xyFonts = ["axis", "ticks", "legend", "point"].compactMap { xyFrames["controls.plot.typography.\($0)"] }
+        #expect(xyFonts.count == 4)
+        for font in xyFonts.dropFirst() {
+            #expect(sameLine(xyFonts[0], font), "All 4 Cartesian XY font menus share one row at 520pt")
+        }
+        #expect(transparent.minY >= typography.maxY - 1, "Canvas row sits below Fonts")
+        #expect(sameLine(transparent, grid) && sameLine(grid, pointTags) && sameLine(pointTags, spacing),
+                "Transparent, Grid, Point Tags, Gap share one Canvas row at 520pt")
+        #expect(ControlsGeometry.problems(xy.probe, width: 520).isEmpty,
+                "CartesianXY popover problems: \(ControlsGeometry.problems(xy.probe, width: 520))")
+
+        // Also confirm fonts + canvas rows fit cleanly at minWidth 460pt.
+        xy.resize(to: 460); await Task.yield()
+        let xyNarrow = xy.probe.frames
+        let xyNarrowFonts = ["axis", "ticks", "legend", "point"].compactMap { xyNarrow["controls.plot.typography.\($0)"] }
+        if xyNarrowFonts.count == 4 {
+            for font in xyNarrowFonts.dropFirst() {
+                #expect(sameLine(xyNarrowFonts[0], font), "All 4 Cartesian XY font menus share one row at 460pt")
+            }
+        }
+        #expect(ControlsGeometry.problems(xy.probe, width: 460).isEmpty,
+                "CartesianXY popover problems @460: \(ControlsGeometry.problems(xy.probe, width: 460))")
+
+        // Dual Axis
+        let dual = ControlsSurfaceHost(width: 520) {
+            DualAxisPlotControls(model: F.dualAxis(), includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
         for prefix in forbiddenPrefixes {
             #expect(dual.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "DualAxis should omit \(prefix)")
         }
-        #expect(dual.probe.frames["controls.plot.axisColors"] != nil)
-        #expect(dual.probe.frames["controls.plot.typography"] != nil)
-
-        let rsm = ControlsSurfaceHost(width: 520) {
-            HeatmapPlotControls(model: F.heatmap(mode: .auto, withAxes: true), includeAxes: false)
+        let dualFrames = dual.probe.frames
+        guard let axisColors = dualFrames["controls.plot.axisColors"],
+              let dualSeries = dualFrames["controls.plot.seriesAppearance"],
+              let dualTypo = dualFrames["controls.plot.typography"],
+              let dualTransparent = dualFrames["controls.common.background"] else {
+            Issue.record("DualAxis popover groups missing")
+            return
         }
+        #expect(dualSeries.minY >= axisColors.maxY - 1, "Left/Right table sits below Axis colors")
+        #expect(dualTypo.minY >= dualSeries.maxY - 1, "DualAxis Fonts row sits below Appearance")
+        let dualFonts = ["axis", "ticks", "legend"].compactMap { dualFrames["controls.plot.typography.\($0)"] }
+        #expect(dualFonts.count == 3)
+        for font in dualFonts.dropFirst() {
+            #expect(sameLine(dualFonts[0], font), "All 3 DualAxis font menus share one row")
+        }
+        #expect(dualTransparent.minY >= dualTypo.maxY - 1, "DualAxis Canvas row sits below Fonts")
+        #expect(ControlsGeometry.problems(dual.probe, width: 520).isEmpty,
+                "DualAxis popover problems: \(ControlsGeometry.problems(dual.probe, width: 520))")
+
+        // Heatmap (RSM with spatial axes)
+        let rsm = ControlsSurfaceHost(width: 520) {
+            HeatmapPlotControls(model: F.heatmap(mode: .auto, withAxes: true), includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
         for prefix in forbiddenPrefixes {
             #expect(rsm.probe.frames.keys.filter { $0.hasPrefix(prefix) }.isEmpty, "RSM should omit \(prefix)")
         }
-        #expect(rsm.probe.frames["controls.plot.colorScale"] != nil)
-        #expect(rsm.probe.frames["controls.plot.interpolation"] != nil)
-        #expect(rsm.probe.frames["controls.plot.zRange"] != nil)
-        #expect(rsm.probe.frames["controls.plot.typography"] != nil)
+        let rsmFrames = rsm.probe.frames
+        guard let colorScale = rsmFrames["controls.plot.colorScale"],
+              let interp = rsmFrames["controls.plot.interpolation"],
+              let zRange = rsmFrames["controls.plot.zRange"],
+              let rsmTypo = rsmFrames["controls.plot.typography"],
+              let rsmTransparent = rsmFrames["controls.common.background"] else {
+            Issue.record("RSM popover groups missing")
+            return
+        }
+        #expect(sameLine(colorScale, interp), "Colorbar/Scale and Interp share row 1 in Heatmap popover")
+        #expect(zRange.minY >= colorScale.maxY - 1, "Z range sits below Colorbar/Scale")
+        #expect(rsmTypo.minY >= zRange.maxY - 1, "RSM Fonts row sits on its own row below Z range")
+        #expect(rsmTransparent.minY >= rsmTypo.maxY - 1, "RSM Canvas row sits below Fonts")
+        #expect(ControlsGeometry.problems(rsm.probe, width: 520).isEmpty,
+                "RSM popover problems: \(ControlsGeometry.problems(rsm.probe, width: 520))")
+
+        // Heatmap (AFM axis-free: no Fonts row)
+        let afm = ControlsSurfaceHost(width: 520) {
+            HeatmapPlotControls(model: F.heatmap(mode: .auto, withAxes: false), includeAxes: false) {
+                WorkbenchCommonControls(model: F.common())
+            }
+        }
+        await Task.yield()
+        let afmFrames = afm.probe.frames
+        #expect(afmFrames["controls.plot.typography"] == nil, "AFM has no Fonts row")
+        if let afmZ = afmFrames["controls.plot.zRange"],
+           let afmTransparent = afmFrames["controls.common.background"] {
+            #expect(afmTransparent.minY >= afmZ.maxY - 1, "AFM Canvas row sits below Z range")
+        } else {
+            Issue.record("AFM popover groups missing")
+        }
+        #expect(ControlsGeometry.problems(afm.probe, width: 520).isEmpty,
+                "AFM popover problems: \(ControlsGeometry.problems(afm.probe, width: 520))")
     }
 
     @Test("Unified axis edit sessions expose single-axis controls across all Plot Modes")

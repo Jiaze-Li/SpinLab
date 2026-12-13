@@ -131,18 +131,35 @@ private enum DualAxisPresets {
 }
 
 /// The single `dualAxis` Plot section (CS-11).
-struct DualAxisPlotControls: View {
+struct DualAxisPlotControls<Canvas: View>: View {
     let model: DualAxisControlsModel
     var includeAxes: Bool = true
+    private let canvas: Canvas
     private let id = "controls.plot"
+
+    init(
+        model: DualAxisControlsModel,
+        includeAxes: Bool = true,
+        @ViewBuilder canvas: () -> Canvas = { EmptyView() }
+    ) {
+        self.model = model
+        self.includeAxes = includeAxes
+        self.canvas = canvas()
+    }
 
     private var state: DualAxisDisplayState { model.displayState.wrappedValue }
 
     var body: some View {
+        if includeAxes {
+            inlineBody
+        } else {
+            popoverBody
+        }
+    }
+
+    private var inlineBody: some View {
         WorkbenchControlFlow(justified: true) {
-            if includeAxes {
-                PlotAxesControls(model: axesModel, idPrefix: id)
-            }
+            PlotAxesControls(model: axesModel, idPrefix: id)
             axisColorsGroup
             PlotTypographyControls(
                 globalPlotDefaults: model.globalPlotDefaults,
@@ -151,6 +168,24 @@ struct DualAxisPlotControls: View {
                 idPrefix: id
             )
             seriesGroup.workbenchFlowFill()
+        }
+    }
+
+    private var popoverBody: some View {
+        VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
+            axisColorsGroup
+            seriesGroup
+            Divider()
+            PlotTypographyControls(
+                globalPlotDefaults: model.globalPlotDefaults,
+                roles: [.axis, .ticks, .legend],
+                onStyleChange: model.onDisplayStateChange,
+                idPrefix: id
+            )
+            if Canvas.self != EmptyView.self {
+                Divider()
+                canvas
+            }
         }
     }
 

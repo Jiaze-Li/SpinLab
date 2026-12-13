@@ -200,8 +200,11 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   (3) Font (Axis · Ticks · Legend · Point) · Gap · Grid (· Point Tags where enabled); Grid stays
   part of Shared Curve Appearance and only sits in row 3 for layout. Inside the Plot Style popover
   (`plotStyleInPopover: true`), the per-axis parts (Label, Unit, Range, Ticks) are omitted and edited
-  only on the plot via `PlotAxisInlineEditPopover` (CS-38a), leaving Draw/Line/Scatter, Font, Gap,
-  Grid (· Point Tags), and Series. In-row
+  only on the plot via `PlotAxisInlineEditPopover` (CS-38a). The popover uses compact functional groups
+  separated by dividers (`minWidth: 460`, `idealWidth: 520`): (1) Appearance (`Draw · Line · Scatter`,
+  leading-aligned); (2) Fonts (`Axis · Ticks · Legend · Point`) on one dedicated aligned row;
+  (3) Canvas & Display toggles (`Transparent · Grid · [Point Tags] · Gap`); (4) Series list
+  (`WorkbenchSeriesOrderPanel`) below when present. In-row
   spacing is `WorkbenchControlMetrics.planeRowSpacing`; control widths are shared tokens in
   `WorkbenchInputWidth`. Tightening spacing is the only lever for fitting a row — fonts, hit areas and
   VC-4 minimums are never reduced, and a row that cannot fit wraps by whole groups.
@@ -219,7 +222,9 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   RSM: Axis, Ticks; AFM has no Font, CS-9 and CS-15); (2) **Z range** + its companion; (3) **Spatial Axes**
   `Label X/Y · Ticks X/Y` through Shared Axes (CS-38a), present only when the capability declares axes:
   AFM has no row 3 and no placeholder. Inside the Plot Style popover (`plotStyleInPopover: true`),
-  row 3 is omitted and RSM spatial axes are edited on the plot via `PlotAxisInlineEditPopover` (CS-38a). Interpolation shows the visible label `Interp.` (accessibility
+  row 3 is omitted and RSM spatial axes are edited on the plot via `PlotAxisInlineEditPopover` (CS-38a).
+  The popover groups Appearance (`Colorbar + Linear/Log · Interp.` above `Z range`), Fonts (`Axis · Ticks`
+  on its own dedicated row for RSM; omitted for AFM), and Canvas (`Transparent`) with dividers. Interpolation shows the visible label `Interp.` (accessibility
   name `Interpolation`), and the Interpolation and Preset menus take their native intrinsic width
   (`workbenchContentFitMenu`, VC-8), so each shows its longest option in full whichever option is
   selected; their rows are atomic, so a row too narrow for label and menu moves the label above the menu
@@ -255,7 +260,9 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
   pickers share their left edge column by column whatever is selected. Menu widths are the series
   tokens in `WorkbenchInputWidth`. When the width is short the table wraps by column bands and both
   rows break at the same column; text is never shrunk and nothing is clipped. The alignment does not
-  extend to other controls.
+  extend to other controls. Inside the Plot Style popover (`plotStyleInPopover: true`), DualAxis omits
+  `PlotAxesControls` and groups Appearance (`Axis colors` + `Left / Right` table), Fonts (`Axis · Ticks · Legend`
+  on one dedicated row), and Canvas (`Transparent`) with dividers.
 
 ### 4.1 Special cases
 
