@@ -110,7 +110,7 @@ struct SearchWorkflowMeasurementsUseCase {
         WorkflowMeasurementSearchHit(
             sidecarPath: "", measurementFilePath: "", sourceFilePath: "",
             workflowID: "afm", workflowDisplayName: displayName, workflowCanonicalID: "afm",
-            batchID: summary.batchID, sampleKey: summary.sampleDisplayName, sampleSubstrate: summary.substrate,
+            batchID: summary.batchID, sampleKey: summary.sampleKey.isEmpty ? summary.sampleDisplayName : summary.sampleKey, sampleSubstrate: summary.substrate,
             conditions: [:], channels: summary.channelIDs, appliedAt: .distantPast,
             inputRef: .datasetV2(
                 datasetID: summary.datasetID, sourceID: summary.sourceID, sampleUID: summary.sampleUID,
@@ -130,7 +130,7 @@ struct SearchWorkflowMeasurementsUseCase {
             sidecarPath: "", measurementFilePath: "", sourceFilePath: "",
             workflowID: registration.workflowID, workflowDisplayName: displayName,
             workflowCanonicalID: registration.workflowID,
-            batchID: entry.batchID, sampleKey: entry.sampleDisplayName, sampleSubstrate: entry.substrate,
+            batchID: entry.batchID, sampleKey: entry.sampleKey.isEmpty ? entry.sampleDisplayName : entry.sampleKey, sampleSubstrate: entry.substrate,
             conditions: confirmedConditions,
             typedConditions: TypedConditionAccessor.typedConditions(from: confirmedConditions),
             channels: channels, appliedAt: entry.measuredAtDate ?? .distantPast,
@@ -160,7 +160,7 @@ struct SearchWorkflowMeasurementsUseCase {
             let displayName = displayNameByID[registration.workflowID] ?? registration.defaultDisplayName
             let hit = Self.standardHit(entry: entry, registration: registration, displayName: displayName)
             var tokens: Set<String> = []
-            for value in [registration.workflowID, displayName, entry.batchID, entry.sampleDisplayName, entry.substrate,
+            for value in [registration.workflowID, displayName, entry.batchID, entry.sampleDisplayName, hit.sampleKey, entry.substrate,
                           hit.sampleBatchAndSubstrate, entry.originalFileName] + hit.channels {
                 appendSearchTokens(from: value, to: &tokens)
             }

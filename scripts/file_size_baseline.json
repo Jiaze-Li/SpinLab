@@ -8,7 +8,7 @@
   "types": {
     "AFMWorkspaceStore": 926,
     "AHEWorkspaceStore": 1051,
-    "LibraryAssetService": 4592,
+    "LibraryAssetService": 4578,
     "LibraryFeatureStore": 2448,
     "LibraryStore": 2468,
     "NativeSampleCreationService": 813,
