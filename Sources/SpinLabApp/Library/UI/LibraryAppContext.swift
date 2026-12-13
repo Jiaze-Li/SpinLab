@@ -102,6 +102,7 @@ protocol LibraryAppContext: AnyObject {
     @discardableResult func commitV2AssetDeletion(
         target: LibraryAssetService.AssetDeletionTarget, plan: PermanentDeletionPlan, operationPrefix: String
     ) -> Result<PermanentDeletionResult, Error>
+    var v2ActiveSamplesByBatch: [(batchId: String, samples: [LibrarySample])] { get }
     func planV2PermanentSampleDeletion(samples: [LibrarySample]) -> Result<PermanentDeletionPlan, Error>
     @discardableResult func commitV2PermanentSampleDeletion(
         plan: PermanentDeletionPlan, operationPrefix: String, successMessage: (PermanentDeletionResult) -> String

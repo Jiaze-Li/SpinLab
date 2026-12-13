@@ -125,6 +125,12 @@ struct LibraryDetailView: View {
                             Divider()
                             sampleNotesSection(for: sample)
 
+                            if appState.isV2LibraryLayout {
+                                Divider()
+                                SampleAttachmentsSection(sample: sample)
+                                    .id(sample.id)
+                            }
+
                             Divider()
                             SampleResultsSection(sample: sample)
                                 .id(sample.id)

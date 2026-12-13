@@ -32,11 +32,13 @@ struct P2aPersistenceTests {
                 try db.execute("ALTER TABLE standardization_outcome DROP COLUMN \(column);")
             }
             try db.execute("ALTER TABLE asset_dependencies DROP COLUMN slice_key;")
+            try db.execute("DROP TRIGGER trg_sample_attachments_kind;")
+            try db.execute("DROP TABLE sample_attachments;")
             try db.execute("UPDATE schema_meta SET value = '3' WHERE key = 'schema_version';")
         }
         #expect(throws: LibraryAssetError.self) { _ = try LibraryAssetDatabase.open(rootURL: e.root, createIfMissing: false) }
         _ = try e.service.recoverPendingOperations(rootURL: e.root)
-        #expect(try text(e, "SELECT value FROM schema_meta WHERE key = 'schema_version';") == "5")
+        #expect(try text(e, "SELECT value FROM schema_meta WHERE key = 'schema_version';") == "6")
         // The pre-upgrade operation record has no mapping fields and still replays.
         #expect(try P.standardize(e, source, op: "old-op") == first)
         #expect(!(try P.resolve(e, first.datasetIDs[0]).isSemanticallyMapped))

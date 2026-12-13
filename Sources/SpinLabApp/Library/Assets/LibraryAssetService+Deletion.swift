@@ -137,12 +137,14 @@ extension LibraryAssetService {
             }
         }
 
+        let photos = try SampleAttachmentService.ownerRows(db).filter { deletingUIDs.contains($0.sampleUID) && assets[$0.id] != nil }
+        deleting.formUnion(photos.map(\.id))
         let stale = retained.intersection(candidates).filter { assets[$0]?.liveState != nil }.sorted()
         let deleteCount = deleting.reduce(0) { $0 + (assets[$1]?.files.count ?? 0) }
         let retainedCount = retained.reduce(0) { $0 + (assets[$1]?.files.count ?? 0) }
 
         let involved = candidates
-        var lines: [String] = uids.map { "sample|\($0)" }
+        var lines: [String] = uids.map { "sample|\($0)" } + photos.map(\.fingerprintLine)
         for link in links where involved.contains(link.assetID) || deletingUIDs.contains(link.sampleUID) {
             lines.append("L|\(link.sampleUID)|\(link.assetID)|\(link.status)")
         }
@@ -159,7 +161,7 @@ extension LibraryAssetService {
         return PermanentDeletionPlan(
             sampleUIDs: uids, assetsToDelete: deleting.sorted(), deleteMeasurementCount: deleteMeasurementCount,
             retainedAssets: retained.sorted(), deleteFileCount: deleteCount, retainedFileCount: retainedCount,
-            staleLiveAssetIDs: stale, fingerprint: fingerprint
+            staleLiveAssetIDs: stale, fingerprint: fingerprint, deletePhotoCount: photos.count
         )
     }
 
@@ -241,10 +243,11 @@ extension LibraryAssetService {
         case dataset(String)
         /// A formal Plot: only the Plot is removed; its input Datasets stay.
         case plot(String)
+        case attachment(String)  // a photo already in the photo Trash
 
         var assetID: String {
             switch self {
-            case let .source(id), let .dataset(id), let .plot(id):
+            case let .source(id), let .dataset(id), let .plot(id), let .attachment(id):
                 return id
             }
         }
@@ -288,6 +291,9 @@ extension LibraryAssetService {
             }
             candidates = Set([plotID])
             retained = Set(deps.filter { $0.consumer == plotID }.map(\.upstream))
+        case let .attachment(id):
+            try SampleAttachmentService.requireTrashedPhoto(id, record: targetRecord, db: db)
+            candidates = [id]; retained = []
         case let .source(sourceID):
             guard targetRecord.kind == "source" else {
                 throw LibraryAssetError.invalidPayload("expected source asset '\(sourceID)'")
@@ -354,7 +360,7 @@ extension LibraryAssetService {
             deleteFileCount: deleteCount,
             retainedFileCount: retainedCount,
             staleLiveAssetIDs: [],
-            fingerprint: fingerprint
+            fingerprint: fingerprint, deletePhotoCount: deleting.filter { assets[$0]?.kind == "attachment" }.count
         )
     }
 
@@ -469,6 +475,7 @@ extension LibraryAssetService {
                 try db.execute("DELETE FROM context_amendment WHERE source_id IN (\(marks));", params)
                 try db.execute("DELETE FROM coordinator_followup WHERE source_id IN (\(marks));", params)
                 try db.execute("DELETE FROM sample_asset_links WHERE asset_id IN (\(marks));", params)
+                try db.execute("DELETE FROM sample_attachments WHERE attachment_id IN (\(marks));", params)
                 try db.execute("DELETE FROM assets WHERE asset_id IN (\(marks)) AND status = 'deleting';", params)
             }
             try updateOperation(db, id: operationID, state: "committed", payload: try encodeJSON(done))
@@ -529,31 +536,28 @@ extension LibraryAssetService {
             switch type {
             case "ingest":
                 try abortIngest(db: db, operationID: id, payload: decodeJSON(IngestOpPayload.self, payloadText), rootURL: rootURL)
-                report.abortedOperations.append(id)
             case "ingest_source":
                 try abortSourceIngest(db: db, operationID: id, payload: decodeJSON(SourceIngestOpPayload.self, payloadText), rootURL: rootURL)
-                report.abortedOperations.append(id)
             case "standardize":
                 try abortStandardize(db: db, operationID: id, payload: decodeJSON(StandardizeOpPayload.self, payloadText), rootURL: rootURL)
-                report.abortedOperations.append(id)
             case "revise":
                 try abortRevise(db: db, operationID: id, payload: decodeJSON(ReviseOpPayload.self, payloadText), rootURL: rootURL)
-                report.abortedOperations.append(id)
             case Self.correctionOperationType:
                 try abortCorrection(db: db, operationID: id, payload: decodeJSON(CorrectionOpPayload.self, payloadText), rootURL: rootURL)
-                report.abortedOperations.append(id)
             case "plot_publish":
                 try abortPlotPublish(db: db, operationID: id, payload: decodeJSON(PlotOpPayload.self, payloadText), rootURL: rootURL)
-                report.abortedOperations.append(id)
             case "plot_update":
                 try abortPlotUpdate(db: db, operationID: id, payload: decodeJSON(PlotOpPayload.self, payloadText), rootURL: rootURL)
-                report.abortedOperations.append(id)
+            case SampleAttachmentService.addOperationType:
+                try SampleAttachmentService(assets: self).abortAdd(db: db, operationID: id, payloadText: payloadText, rootURL: rootURL)
             case "delete_sample", "delete_assets":
                 _ = try finishDeletion(db: db, operationID: id, payload: decodeJSON(DeleteOpPayload.self, payloadText), rootURL: rootURL)
                 report.recoveredOperations.append(id)
+                continue
             default:
                 throw LibraryAssetError.databaseCorrupt("unknown operation type '\(type)'")
             }
+            report.abortedOperations.append(id)
         }
 
         let uncleaned = try db.query(

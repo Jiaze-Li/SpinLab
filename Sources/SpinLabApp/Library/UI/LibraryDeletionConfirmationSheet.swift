@@ -6,6 +6,7 @@ struct DeletionConfirmationContext: Identifiable {
         case emptyTrash(sampleCount: Int, plan: PermanentDeletionPlan?)
         case measurement(title: String, datasetCount: Int, isSingleDataset: Bool, plan: PermanentDeletionPlan)
         case plot(title: String, plan: PermanentDeletionPlan)
+        case photo(title: String, plan: PermanentDeletionPlan)
     }
 
     let id = UUID()
@@ -23,6 +24,8 @@ struct DeletionConfirmationContext: Identifiable {
             return isSingleDataset ? "Delete Dataset?" : "Delete Measurement?"
         case .plot:
             return "Delete Plot?"
+        case .photo:
+            return "Delete Photo Permanently?"
         }
     }
 
@@ -36,6 +39,8 @@ struct DeletionConfirmationContext: Identifiable {
             return isSingleDataset ? "Delete Dataset" : "Delete Measurement"
         case .plot:
             return "Delete Plot"
+        case .photo:
+            return "Delete Photo"
         }
     }
 
@@ -51,6 +56,8 @@ struct DeletionConfirmationContext: Identifiable {
                 : "Permanently remove this measurement and its standardized data?"
         case .plot:
             return "Permanently remove this plot? It cannot be restored. The measurement data it was made from is not changed."
+        case .photo:
+            return "Permanently remove this photo from the Library? Its Sample and measurements are not changed."
         }
     }
 
@@ -63,7 +70,7 @@ struct DeletionConfirmationContext: Identifiable {
             return "\(count) sample(s) in Trash"
         case let .measurement(title, _, _, _):
             return title
-        case let .plot(title, _):
+        case let .plot(title, _), let .photo(title, _):
             return title
         }
     }
@@ -72,19 +79,25 @@ struct DeletionConfirmationContext: Identifiable {
         switch kind {
         case let .singleSample(_, batchID, plan):
             if let plan {
-                return "Batch \(batchID) · \(plan.deleteMeasurementCount) measurement(s)"
+                return "Batch \(batchID) · \(plan.deleteMeasurementCount) measurement(s)" + Self.photoSuffix(plan)
             }
             return "Batch \(batchID)"
         case let .emptyTrash(_, plan):
             if let plan {
-                return "\(plan.deleteMeasurementCount) measurement(s)"
+                return "\(plan.deleteMeasurementCount) measurement(s)" + Self.photoSuffix(plan)
             }
             return nil
         case let .measurement(_, datasetCount, isSingleDataset, _):
             return isSingleDataset ? "1 standardized dataset" : "\(datasetCount) standardized dataset(s)"
         case .plot:
             return "Formal plot"
+        case .photo:
+            return "Photo"
         }
+    }
+
+    private static func photoSuffix(_ plan: PermanentDeletionPlan) -> String {
+        plan.deletePhotoCount == 0 ? "" : " · \(plan.deletePhotoCount) photo(s)"
     }
 
     var plan: PermanentDeletionPlan? {
@@ -93,7 +106,7 @@ struct DeletionConfirmationContext: Identifiable {
             return plan
         case let .measurement(_, _, _, plan):
             return plan
-        case let .plot(_, plan):
+        case let .plot(_, plan), let .photo(_, plan):
             return plan
         }
     }
@@ -191,6 +204,9 @@ struct LibraryDeletionConfirmationSheet: View {
                         Grid(alignment: .leading, horizontalSpacing: AppSpacing.lg, verticalSpacing: AppSpacing.xs) {
                             detailRow("Assets to delete", "\(plan.assetsToDelete.count)")
                             detailRow("Files to delete", "\(plan.deleteFileCount)")
+                            if plan.deletePhotoCount > 0 {
+                                detailRow("Photos to delete", "\(plan.deletePhotoCount)")
+                            }
                             detailRow("Retained assets", "\(plan.retainedAssets.count)")
                             detailRow("Retained files", "\(plan.retainedFileCount)")
                             if !plan.staleLiveAssetIDs.isEmpty {
