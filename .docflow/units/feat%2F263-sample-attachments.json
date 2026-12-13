@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:09:08.699Z",
+  "updatedAt": "2026-12-13T04:23:11.808Z",
   "task": {
     "id": "feat/263-sample-attachments",
     "branch": "feat/263-sample-attachments",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/263-sample-attachments",
     "started": "2026-12-13T04:08:40Z",
     "status": "In progress",
-    "current": "Add Sample photos (#263): one formal write path, Trash, move, delete and recovery",
+    "current": "Photos section: import SpinLabCore for the write lease (#263)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T04:23:00Z",
+        "text": "Add Sample photos (#263): one formal write path, Trash, move, delete and recovery"
+      }
+    ],
     "commits": [
       {
         "sha": "431aadaafa7ec8bdef6c021999db9aa376656579",
         "branch": "feat/263-sample-attachments",
         "timestamp": "2026-12-13T04:08:40Z",
         "message": "Add Sample photos (#263): one formal write path, Trash, move, delete and recovery"
+      },
+      {
+        "sha": "dd6e8d073a4417dd934c2b1e5509b692ebdb646b",
+        "branch": "feat/263-sample-attachments",
+        "timestamp": "2026-12-13T04:23:00Z",
+        "message": "Photos section: import SpinLabCore for the write lease (#263)"
       }
     ],
     "pr": {
