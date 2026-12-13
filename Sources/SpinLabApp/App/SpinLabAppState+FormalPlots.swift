@@ -101,9 +101,7 @@ extension SpinLabAppState {
         let hit = SearchWorkflowMeasurementsUseCase.standardHit(summary: summary, displayName: "AFM")
         let wf = afm.workflowID
         afm.prepareToOpenFormalPlot(manifest: manifest, target: target, libraryRootPath: rootURL.path)
-        workbench.restoreSearchState(results: [hit], queryText: "afm", for: wf, message: "Opened saved plot (1 hit(s)).")
-        workbench.seedSelection([hit.id], hits: [hit], for: wf)
-        navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: wf)]))
+        showRestoredPlotSelection(hits: [hit], workflowID: wf)
         afm.runAnalysis(selectedHitsSnapshot: workbench.selectedHitsSnapshot(for: wf))
         return nil
     }
@@ -167,9 +165,9 @@ extension SpinLabAppState {
     }
 
     private func showRestoredPlotSelection(hits: [WorkflowMeasurementSearchHit], workflowID: String) {
-        workbench.restoreSearchState(results: hits, queryText: workflowID, for: workflowID, message: "Opened saved plot (\(hits.count) hit(s)).")
-        workbench.seedSelection(Set(hits.map(\.id)), hits: hits, for: workflowID)
-        navigate(to: AppRouteStack(paths: [.workbench, .workbenchWorkflow(id: workflowID)]))
+        showWorkbenchSelection(
+            hits: hits, selecting: Set(hits.map(\.id)), workflowID: workflowID, message: "Opened saved plot (\(hits.count) hit(s))."
+        )
     }
 }
 

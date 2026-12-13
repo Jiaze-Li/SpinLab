@@ -146,7 +146,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchTracePanel.swift` — renders the shared run-trace disclosure
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
-- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count; a cell with data is a button that opens that workflow with the sample selected and analyzed
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchView.swift` — Workbench root shows WorkbenchMeasurementsPanel directly; workflow child selections open the corresponding workspace
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowHitRow.swift` — renders the shared search-result row
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift` — defines workspace-view and shell-facing workbench contracts
@@ -173,6 +173,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistChartArtifactUseCase.swift` — persists a rendered chart artifact
 - `Sources/SpinLabApp/Workbench/Shell/Logic/PersistMeasurementDataUseCase.swift` — persists measurement data and reports partial metric-write failures
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift` — saves the active chart and its pending metrics to the Library
+- `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchSampleHandoff.swift` — picks one Sample's Datasets of a workflow (all devices) for the Measurements overview to open in the Workbench
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` — searches Library measurements and standard Datasets for a workflow's hits
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift` — resolves title templates against the tokens the current data provides
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchV2InputRegistry.swift` — registers which workflows can consume standard Datasets
