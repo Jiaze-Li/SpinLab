@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:34:53.319Z",
+  "updatedAt": "2026-12-13T04:35:05.054Z",
   "task": {
     "id": "feat/phone-photos",
     "branch": "feat/phone-photos",
@@ -30,7 +30,14 @@
         "message": "Phone: add photos to a Sample (#263)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 479,
+      "state": "open",
+      "title": "Phone photos and one pickup path for phone submissions (#263)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/479",
+      "merged": false,
+      "updatedAt": "2026-12-13T04:34:52Z"
+    },
     "completed": null,
     "outcome": null
   }
