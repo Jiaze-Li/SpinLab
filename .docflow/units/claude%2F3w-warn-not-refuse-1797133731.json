@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:58:05.422Z",
+  "updatedAt": "2026-12-13T03:58:17.149Z",
   "task": {
     "id": "claude/3w-warn-not-refuse-1797133731",
     "branch": "claude/3w-warn-not-refuse-1797133731",
@@ -19,7 +19,14 @@
         "message": "3ω: warn instead of refusing on scientific doubts; analyse every device"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 474,
+      "state": "open",
+      "title": "3ω: warn instead of refusing; analyse every device; keep the chosen RT",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/474",
+      "merged": false,
+      "updatedAt": "2026-12-13T03:58:06Z"
+    },
     "completed": null,
     "outcome": null
   }
