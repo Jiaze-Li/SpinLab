@@ -24,6 +24,17 @@ struct WorkbenchPrimaryView: View {
 
                 Divider()
 
+                if let error = appState.workbench.workflowDefinitionsLoadError {
+                    Text(error)
+                        .font(WorkbenchUIStyle.controlValueFont)
+                        .foregroundStyle(WorkbenchUIStyle.errorColor)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, AppSpacing.lg)
+                        .padding(.vertical, AppSpacing.sm)
+                        .background(WorkbenchUIStyle.errorColor.opacity(0.08))
+                        .accessibilityIdentifier("workbench.workflowDefinitionsLoadError")
+                }
+
                 ScrollView {
                     WorkbenchMeasurementsPanel(runtime: appState.workbench.sampleWorkTracker)
                         .padding(16)
