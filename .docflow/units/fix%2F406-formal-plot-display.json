@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T03:44:19.976Z",
+  "task": {
+    "id": "fix/406-formal-plot-display",
+    "branch": "fix/406-formal-plot-display",
+    "title": "fix/406-formal-plot-display",
+    "task": "Development branch: fix/406-formal-plot-display",
+    "started": "2026-12-13T11:44:05+08:00",
+    "status": "In progress",
+    "current": "Fix formal plot display in Sample page, RT file name in Result panel, and plot open message",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c6cf21090a06ff0664637a986838606164c88f24",
+        "branch": "fix/406-formal-plot-display",
+        "timestamp": "2026-12-13T11:44:05+08:00",
+        "message": "Fix formal plot display in Sample page, RT file name in Result panel, and plot open message"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
