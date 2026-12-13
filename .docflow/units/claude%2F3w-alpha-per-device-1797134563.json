@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T05:49:43.910Z",
+  "updatedAt": "2026-12-13T05:53:57.262Z",
   "task": {
     "id": "claude/3w-alpha-per-device-1797134563",
     "branch": "claude/3w-alpha-per-device-1797134563",
     "title": "claude/3w-alpha-per-device-1797134563",
     "task": "Development branch: claude/3w-alpha-per-device-1797134563",
     "started": "2026-12-13T04:04:34Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (v7.0.21, PR #474) into 3w per-device alpha/beta branch",
     "next": "",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 476,
-      "state": "open",
+      "state": "closed",
       "title": "3ω: α/β per device in a multi-device run, with Next Device",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/476",
-      "merged": false,
-      "updatedAt": "2026-12-13T05:49:31Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T05:53:47Z",
+      "closedAt": "2026-12-13T05:53:47Z",
+      "updatedAt": "2026-12-13T05:53:47Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T05:53:47Z",
+    "outcome": "Merged"
   }
 }
