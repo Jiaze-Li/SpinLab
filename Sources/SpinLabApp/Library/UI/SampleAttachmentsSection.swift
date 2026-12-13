@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import SpinLabCore
 import SwiftUI
 import UniformTypeIdentifiers
 
