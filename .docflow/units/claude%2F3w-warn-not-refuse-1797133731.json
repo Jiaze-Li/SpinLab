@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:58:17.149Z",
+  "updatedAt": "2026-12-13T04:24:51.234Z",
   "task": {
     "id": "claude/3w-warn-not-refuse-1797133731",
     "branch": "claude/3w-warn-not-refuse-1797133731",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/3w-warn-not-refuse-1797133731",
     "started": "2026-12-13T03:57:54Z",
     "status": "In progress",
-    "current": "3ω: warn instead of refusing on scientific doubts; analyse every device",
+    "current": "3ω: a changed harmonic runs again after one that gave no sweep; an RT stays only for the device it was chosen for",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T04:24:37Z",
+        "text": "3ω: warn instead of refusing on scientific doubts; analyse every device"
+      }
+    ],
     "commits": [
       {
         "sha": "5be739d813ed41a4ece0419406ef186c845b24cb",
         "branch": "claude/3w-warn-not-refuse-1797133731",
         "timestamp": "2026-12-13T03:57:54Z",
         "message": "3ω: warn instead of refusing on scientific doubts; analyse every device"
+      },
+      {
+        "sha": "7930294036d7e0ab244775c311f4795110c3a795",
+        "branch": "claude/3w-warn-not-refuse-1797133731",
+        "timestamp": "2026-12-13T04:24:37Z",
+        "message": "3ω: a changed harmonic runs again after one that gave no sweep; an RT stays only for the device it was chosen for"
       }
     ],
     "pr": {
