@@ -29,6 +29,10 @@ struct PhoneOpsUnifiedWritebackTests {
                 ops[idx].receipt = receipt
             }
         }
+
+        func fetchAttachmentData(operationId: String) async throws -> Data {
+            throw PhonePickupTransportError.unexpectedResponse("no photos in this test")
+        }
     }
 
     private func makeTempLibrary(v2: Bool = true) throws -> (rootURL: URL, store: LibraryStore, settings: LibrarySettings) {
@@ -289,6 +293,10 @@ struct PhoneOpsUnifiedWritebackTests {
             }
             func ackOperation(operationId: String, status: PhoneOperationAckStatus, receipt: PhoneOperationReceipt?) async throws {
                 acks.append(operationId)
+            }
+
+            func fetchAttachmentData(operationId: String) async throws -> Data {
+                throw PhonePickupTransportError.unexpectedResponse("no photos in this test")
             }
         }
         struct EmptyLegacyTransport: PendingSampleTransport {

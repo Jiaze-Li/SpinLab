@@ -31,11 +31,25 @@ struct PhoneHeldSubmissionsSheetView: View {
         if let note = held.noteDetail {
             return "Note · \(note.sampleDisplayName)"
         }
-        switch held.envelope.kind {
-        case .newSample: return "New Sample · \(held.envelope.batch)"
-        case .addLayer: return "Add Layer · \(held.envelope.batch)"
-        case .editGrowth: return "Edit Growth · \(held.envelope.batch)"
+        if let photo = held.photoDetail {
+            return "Photo · \(photo.sampleUID) · \(photo.fileName)"
         }
+        guard let envelope = held.envelope else {
+            return "Phone submission · \(held.unifiedOperation?.kind ?? "unknown kind")"
+        }
+        switch envelope.kind {
+        case .newSample: return "New Sample · \(envelope.batch)"
+        case .addLayer: return "Add Layer · \(envelope.batch)"
+        case .editGrowth: return "Edit Growth · \(envelope.batch)"
+        }
+    }
+
+    private static func detailLine(_ held: HeldPhoneSubmission) -> String {
+        if let photo = held.photoDetail {
+            return ByteCountFormatter.string(fromByteCount: photo.byteSize, countStyle: .file)
+        }
+        guard let growth = held.envelope?.growth else { return "" }
+        return growth.keys.sorted().map { "\($0): \(growth[$0] ?? "")" }.joined(separator: " · ")
     }
 
     private func formatResultValue(_ value: Double?, unit: String) -> String {
@@ -105,7 +119,7 @@ struct PhoneHeldSubmissionsSheetView: View {
                                     }
                                 }
                             } else {
-                                Text(held.envelope.growth.keys.sorted().map { "\($0): \(held.envelope.growth[$0] ?? "")" }.joined(separator: " · "))
+                                Text(Self.detailLine(held))
                                     .font(WorkbenchUIStyle.controlHintFont)
                             }
                             HStack {
