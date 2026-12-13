@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:49:46.159Z",
+  "updatedAt": "2026-12-13T03:49:49.354Z",
   "task": {
     "id": "perf/parallel-test-processes",
     "branch": "perf/parallel-test-processes",
@@ -66,7 +66,7 @@
       "title": "Run the local full test suite in several test processes at once",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/464",
       "merged": false,
-      "updatedAt": "2026-12-13T03:45:42Z"
+      "updatedAt": "2026-12-13T03:49:33Z"
     },
     "completed": null,
     "outcome": null
