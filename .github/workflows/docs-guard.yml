@@ -2,6 +2,8 @@ name: Docs Guard
 
 on:
   pull_request:
+    # edited: a fixed PR description re-runs the issue-link check.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches:
       - main
@@ -33,5 +35,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 
+      # Every PR names its issue (Closes #N / Refs #N), so finished issues get closed.
+      - name: PR names its issue
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_pr_issue_link.py
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+
       - name: Test docs guard
-        run: python3 -m unittest scripts/tests/test_check_docs.py
+        run: |
+          python3 -m unittest scripts/tests/test_check_docs.py
+          python3 -m unittest scripts/tests/test_check_pr_issue_link.py

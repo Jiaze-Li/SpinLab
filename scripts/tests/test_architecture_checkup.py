@@ -445,3 +445,78 @@ class ReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaleIssueTests(unittest.TestCase):
+    NOW = datetime(2027, 2, 1, tzinfo=timezone.utc)
+
+    def issue(self, number, updated, labels=(), **extra):
+        return {"number": number, "title": f"issue {number}", "state": "open",
+                "updated_at": updated, "labels": [{"name": n} for n in labels], **extra}
+
+    def test_lists_issues_mentioned_by_merged_prs_or_idle(self):
+        issues = [
+            self.issue(10, "2027-01-31T00:00:00Z"),                     # fresh, no merged PR
+            self.issue(11, "2027-01-31T00:00:00Z"),                     # fresh, merged PR mentions it
+            self.issue(12, "2027-01-10T00:00:00Z"),                     # idle 22 days
+            self.issue(13, "2027-01-19T00:00:01Z"),                     # idle 12 days
+        ]
+        found = checkup.stale_issue_candidates(issues, {11: [50, 40]}, self.NOW, keep=set())
+        self.assertEqual([c["number"] for c in found], [11, 12])
+        self.assertEqual(found[0]["reasons"], ["上次体检后合并的 PR 提到它：#40、#50"])
+        self.assertEqual(found[1]["reasons"], ["22 天没有动静"])
+
+    def test_skips_kept_checkup_closed_and_pull_requests(self):
+        old = "2026-01-01T00:00:00Z"
+        issues = [
+            self.issue(323, old),
+            self.issue(400, old, labels=[checkup.LABEL]),
+            self.issue(401, old, state="closed"),
+            self.issue(402, old, pull_request={}),
+            self.issue(403, old),
+        ]
+        found = checkup.stale_issue_candidates(issues, {}, self.NOW, keep={323})
+        self.assertEqual([c["number"] for c in found], [403])
+
+    def test_kept_issues_are_the_roadmap_baseline_owners_and_planned_rules(self):
+        root = Path(__file__).resolve().parents[2]
+        keep = checkup.kept_open_issues(root)
+        sys.path.insert(0, str(root / "scripts"))
+        import check_docs
+        self.assertIn(checkup.ROADMAP_ISSUE, keep)
+        for number in check_docs.BASELINE_OWNERS.values():
+            if number:
+                self.assertIn(number, keep)
+        index = (root / check_docs.RULES_INDEX).read_text(encoding="utf-8")
+        for number in checkup.PLANNED_RE.findall(index):
+            self.assertIn(int(number), keep)
+
+    def test_merged_prs_mentioning_reads_cross_references(self):
+        def ref(number, merged, repo="o/r", pull=True, at="2027-01-05T00:00:00Z"):
+            source = {"number": number, "repository": {"full_name": repo}}
+            if pull:
+                source["pull_request"] = {"merged_at": "2027-01-06T00:00:00Z" if merged else None}
+            return {"event": "cross-referenced", "created_at": at,
+                    "source": {"type": "issue", "issue": source}}
+        timeline = [ref(5, True), ref(6, False), ref(7, True, repo="x/y"), ref(8, True, pull=False),
+                    ref(5, True), {"event": "commented"}]
+        self.assertEqual(checkup.merged_prs_mentioning(timeline, "o/r"), [5])
+        self.assertEqual(checkup.merged_prs_mentioning(timeline, None), [5, 7])
+
+    def test_mentions_before_the_previous_checkup_were_checked_then(self):
+        def ref(number, at):
+            return {"event": "cross-referenced", "created_at": at, "source": {"type": "issue", "issue": {
+                "number": number, "repository": {"full_name": "o/r"},
+                "pull_request": {"merged_at": "2027-01-20T00:00:00Z"}}}}
+        timeline = [ref(5, "2027-01-09T23:59:59Z"), ref(6, "2027-01-10T00:00:00Z")]
+        since = datetime(2027, 1, 10, tzinfo=timezone.utc)
+        self.assertEqual(checkup.merged_prs_mentioning(timeline, "o/r", since), [6])
+
+    def test_body_lists_stale_candidates_and_says_what_to_do(self):
+        stale = [{"number": 12, "title": "old thing", "reasons": ["22 天没有动静"]}]
+        body = checkup.issue_body({"Swift 文件数": 3}, LAST, 15, stale)
+        self.assertIn("可能过期的 open issue（1 个）", body)
+        self.assertIn("- [ ] #12 old thing（22 天没有动静）", body)
+        self.assertIn("评论一句理由", body)
+        self.assertIn("没有。", checkup.issue_body({}, LAST, 15, []))
+        self.assertNotIn("可能过期的 open issue（", checkup.issue_body({}, LAST, 15))
