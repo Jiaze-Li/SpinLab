@@ -79,7 +79,7 @@ struct ControlsRestoreTests {
             Issue.record("restored XY must use the Cartesian plot controls"); return
         }
         #expect(plot.minGapFraction.wrappedValue == corrected.minGapFraction)
-        #expect(plot.showGrid.wrappedValue == corrected.showPlotGrid)
+        #expect(corrected.tabs.showPlotGrid == true)
     }
 
     // MARK: 3ω — Plot Mode after restore

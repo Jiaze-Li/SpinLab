@@ -170,8 +170,10 @@ struct V78BPlotSystemBoundaryTests {
         let resultHeader = try loadSource("Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchResultHeaderShell.swift")
         let strip = try loadSource("Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchPlotActionStrip.swift")
         #expect(resultHeader.contains("WorkbenchPlotActionStrip("))
+        #expect(resultHeader.contains("WorkbenchPlotStylePopoverButton("))
         #expect(resultHeader.contains("hasActiveImageData: hasActiveImageData"))
         #expect(strip.contains("Button(\"Clear Plot\")"))
+        #expect(!strip.contains("workbench.plotMoreMenu"))
         #expect(strip.contains("isClearPlotDisabled"))
 
         // The old panel classes were retired. Guard all three replacement Plot Modes,

@@ -116,16 +116,15 @@ struct WorkbenchControlsDescriptor {
 /// The one view that renders a workflow's controls: Common → Plot → Specific (CS-2).
 struct WorkbenchControlsSurface: View {
     let descriptor: WorkbenchControlsDescriptor
-    /// When true, Common + Plot controls open inside a compact "Plot Style" popover while
-    /// Workflow Specific controls remain visible inline. Defaults to false so inline mounts
-    /// and contract layout tests keep rendering all three sections directly.
+    /// When true, Common + Plot controls are presented via `WorkbenchPlotStylePopoverButton`
+    /// in the right-side Result plot action area, while Workflow Specific controls remain
+    /// inline here. Defaults to false so inline mounts and contract layout tests keep
+    /// rendering all three sections directly.
     var plotStyleInPopover: Bool = false
-
-    @State private var isPlotStylePopoverPresented = false
 
     var body: some View {
         if plotStyleInPopover {
-            popoverSurface
+            specificOnlySurface
         } else {
             inlineSurface
         }
@@ -148,38 +147,52 @@ struct WorkbenchControlsSurface: View {
         .accessibilityIdentifier("controls.surface.\(descriptor.plot.mode.rawValue)")
     }
 
-    private var popoverSurface: some View {
-        VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
-            HStack(spacing: AppSpacing.sm) {
-                Button {
-                    isPlotStylePopoverPresented.toggle()
-                } label: {
-                    Label("Plot Style", systemImage: "slider.horizontal.3")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityIdentifier("controls.plotStyleButton")
-                .popover(isPresented: $isPlotStylePopoverPresented, arrowEdge: .trailing) {
-                    ScrollView(.vertical) {
-                        popoverPlotSection
-                            .padding(AppSpacing.lg)
-                            .coordinateSpace(name: WorkbenchControlMetrics.coordinateSpaceName)
-                    }
-                    .frame(minWidth: 460, idealWidth: 520)
-                    .accessibilityIdentifier("controls.plotStylePopover")
-                }
-                Spacer(minLength: AppSpacing.xs)
+    @ViewBuilder
+    private var specificOnlySurface: some View {
+        if !descriptor.specific.isEmpty {
+            GroupBox {
+                WorkbenchSpecificSection(content: descriptor.specific)
+                    .padding(.vertical, AppSpacing.xs)
+                    .coordinateSpace(name: WorkbenchControlMetrics.coordinateSpaceName)
             }
-
-            if !descriptor.specific.isEmpty {
-                GroupBox {
-                    WorkbenchSpecificSection(content: descriptor.specific)
-                        .padding(.vertical, AppSpacing.xs)
-                        .coordinateSpace(name: WorkbenchControlMetrics.coordinateSpaceName)
-                }
-            }
+            .accessibilityIdentifier("controls.surface.\(descriptor.plot.mode.rawValue)")
         }
-        .accessibilityIdentifier("controls.surface.\(descriptor.plot.mode.rawValue)")
+    }
+
+    @ViewBuilder
+    private func plotSection(includeAxes: Bool) -> some View {
+        switch descriptor.plot {
+        case .cartesianXY(let model): CartesianXYPlotControls(model: model, includeAxes: includeAxes)
+        case .dualAxis(let model): DualAxisPlotControls(model: model, includeAxes: includeAxes)
+        case .heatmap(let model): HeatmapPlotControls(model: model, includeAxes: includeAxes)
+        }
+    }
+}
+
+/// Compact "Plot Style" popover trigger mounted in the Result plot action area next to the figure.
+struct WorkbenchPlotStylePopoverButton: View {
+    let descriptor: WorkbenchControlsDescriptor
+    var arrowEdge: Edge = .bottom
+
+    @State private var isPresented = false
+
+    var body: some View {
+        Button {
+            isPresented.toggle()
+        } label: {
+            Label("Plot Style", systemImage: "slider.horizontal.3")
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("controls.plotStyleButton")
+        .popover(isPresented: $isPresented, arrowEdge: arrowEdge) {
+            ScrollView(.vertical) {
+                popoverPlotSection
+                    .padding(AppSpacing.lg)
+                    .coordinateSpace(name: WorkbenchControlMetrics.coordinateSpaceName)
+            }
+            .frame(minWidth: 460, idealWidth: 520)
+            .accessibilityIdentifier("controls.plotStylePopover")
+        }
     }
 
     @ViewBuilder
@@ -197,15 +210,6 @@ struct WorkbenchControlsSurface: View {
             HeatmapPlotControls(model: model, includeAxes: false) {
                 WorkbenchCommonControls(model: descriptor.common)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func plotSection(includeAxes: Bool) -> some View {
-        switch descriptor.plot {
-        case .cartesianXY(let model): CartesianXYPlotControls(model: model, includeAxes: includeAxes)
-        case .dualAxis(let model): DualAxisPlotControls(model: model, includeAxes: includeAxes)
-        case .heatmap(let model): HeatmapPlotControls(model: model, includeAxes: includeAxes)
         }
     }
 }

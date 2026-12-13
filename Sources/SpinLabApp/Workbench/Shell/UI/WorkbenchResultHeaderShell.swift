@@ -17,6 +17,8 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
     let hasActiveManifestPayload: Bool
     /// True when the workflow saves formal Plots through `FormalPlotSaveBar`; its legacy Save is then not shown.
     var usesFormalPlotSave: Bool = false
+    /// Controls descriptor powering the right-side Plot Style popover button next to the figure.
+    var plotStyleDescriptor: WorkbenchControlsDescriptor? = nil
 
     let onClearPlot: () -> Void
     let onSaveAnalysis: () -> Void
@@ -28,6 +30,10 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
                 Text("Result")
                     .font(AppFontScale.sectionTitle)
                 Spacer()
+
+                if let plotStyleDescriptor {
+                    WorkbenchPlotStylePopoverButton(descriptor: plotStyleDescriptor, arrowEdge: .bottom)
+                }
 
                 WorkbenchPlotActionStrip(
                     onClearPlot: onClearPlot,

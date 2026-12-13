@@ -146,7 +146,7 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
 
     init(
         defaultTab: Tab,
-        showPlotGrid: Bool = true,
+        showPlotGrid: Bool = false,
         seriesRenderMode: SeriesRenderMode = .line,
         chartStyleOverrides: [String: String] = [:]
     ) {

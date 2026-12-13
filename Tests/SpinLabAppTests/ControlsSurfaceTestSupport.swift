@@ -15,7 +15,7 @@ enum ControlsSurfaceFixtures {
     static func cartesian(capabilities: CartesianXYCapabilities = []) -> CartesianXYControlsModel {
         CartesianXYControlsModel(
             capabilities: capabilities,
-            minGapFraction: .constant(0.15), showGrid: .constant(true),
+            minGapFraction: .constant(0.15),
             seriesRenderMode: .constant(.line), globalPlotDefaults: .constant([:]),
             chartStyleOverrides: .constant([:]),
             series: CartesianXYSeriesControls(

@@ -34,7 +34,7 @@ struct ThreeOmegaPlotRenderer {
     static let sigmaXXLegendLabel = #"math:σ_{xx}"#
 
     var workflowID: String = WorkflowKey.threeOmega.rawValue
-    var showGrid: Bool = true
+    var showGrid: Bool = false
     var legendAnchor: String = ""           // "" = top-right (default)
     var legendPoint: CGPoint? = nil         // normalized free-position; overrides anchor
     /// The Gap input: net gap between stacked curves = max peak-to-peak × Gap; 0 = not stacked.

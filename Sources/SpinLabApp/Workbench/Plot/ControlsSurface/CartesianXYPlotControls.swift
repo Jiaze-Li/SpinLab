@@ -20,7 +20,6 @@ struct CartesianXYControlsModel {
     var pointTags: Binding<Bool> = .constant(false)
     /// The single Gap input.
     var minGapFraction: Binding<Double>
-    var showGrid: Binding<Bool>
     var seriesRenderMode: Binding<SeriesRenderMode>
     var globalPlotDefaults: Binding<[String: String]>
     var chartStyleOverrides: Binding<[String: String]>
@@ -102,7 +101,6 @@ struct CartesianXYPlotControls<Canvas: View>: View {
                     idPrefix: id
                 )
                 spacingGroup
-                gridGroup
                 if model.capabilities.contains(.pointTags) { pointTagsGroup }
             }
             if model.series.payload != nil { seriesGroup }
@@ -122,7 +120,6 @@ struct CartesianXYPlotControls<Canvas: View>: View {
             Divider()
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.groupSpacing, lineSpacing: AppSpacing.sm) {
                 if Canvas.self != EmptyView.self { canvas }
-                gridGroup
                 if model.capabilities.contains(.pointTags) { pointTagsGroup }
                 spacingGroup
             }
@@ -130,13 +127,6 @@ struct CartesianXYPlotControls<Canvas: View>: View {
                 Divider()
                 seriesGroup
             }
-        }
-    }
-
-    private var gridGroup: some View {
-        WorkbenchControlGroup(id: "\(id).grid") {
-            WorkbenchCheckbox(title: "Grid", isOn: model.showGrid)
-                .onChange(of: model.showGrid.wrappedValue) { _, _ in model.onChange() }
         }
     }
 

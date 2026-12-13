@@ -10,6 +10,10 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
     var body: some View {
         let queryText = workbench.searchQueryText(for: workflowID)
         @Bindable var bindableWorkbench = workbench
+        let plotStyleDescriptor = workbench.workflowKind(for: workflowID)?.controlsDescriptor(
+            appState: appState,
+            globalPlotDefaults: $bindableWorkbench.globalPlotDefaults
+        )
 
         return VStack(alignment: .leading, spacing: AppSpacing.xs) {
             WorkbenchResultHeaderShell(
@@ -21,6 +25,7 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 hasActiveImageData: store.activeImageData != nil,
                 hasActiveManifestPayload: store.activeChartManifestPayload != nil,
                 usesFormalPlotSave: (store as? any FormalPlotSaving)?.usesFormalPlotSave(isV2Library: appState.isV2LibraryLayout) ?? false,
+                plotStyleDescriptor: plotStyleDescriptor,
                 onClearPlot: { store.clearPlot() },
                 onSaveAnalysis: {
                     store.saveAnalysis(searchQueryText: queryText)

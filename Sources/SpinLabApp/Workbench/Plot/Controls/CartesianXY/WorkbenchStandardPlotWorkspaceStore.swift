@@ -23,11 +23,6 @@ protocol WorkbenchTabRenderedPlotStore: WorkbenchCartesianXYPlottingStore {
 }
 
 extension WorkbenchTabRenderedPlotStore {
-    var showPlotGrid: Bool {
-        get { tabs.showPlotGrid }
-        set { tabs.showPlotGrid = newValue }
-    }
-
     var seriesRenderMode: SeriesRenderMode {
         get { tabs.seriesRenderMode }
         set { tabs.seriesRenderMode = newValue }
