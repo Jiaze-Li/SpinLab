@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:25:13.550Z",
+  "updatedAt": "2026-12-13T04:27:47.481Z",
   "task": {
     "id": "claude/3w-alpha-per-device-1797134563",
     "branch": "claude/3w-alpha-per-device-1797134563",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/3w-alpha-per-device-1797134563",
     "started": "2026-12-13T04:04:34Z",
     "status": "In progress",
-    "current": "Merge #474's review fixes into the per-device α/β branch",
+    "current": "Merge branch 'claude/3w-warn-not-refuse-1797133731' into claude/3w-alpha-per-device-1797134563",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-13T04:24:59Z",
         "text": "Merge remote-tracking branch 'origin/main' into claude/3w-alpha-per-device-1797134563"
+      },
+      {
+        "at": "2026-12-13T04:27:35Z",
+        "text": "Merge #474's review fixes into the per-device α/β branch"
+      },
+      {
+        "at": "2026-12-13T04:27:37Z",
+        "text": "3ω: test that a changed harmonic draws the field sweeps again"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "claude/3w-alpha-per-device-1797134563",
         "timestamp": "2026-12-13T04:24:59Z",
         "message": "Merge #474's review fixes into the per-device α/β branch"
+      },
+      {
+        "sha": "6fa7a4333939980ec7a39293361af1c9b021e7b9",
+        "branch": "claude/3w-alpha-per-device-1797134563",
+        "timestamp": "2026-12-13T04:27:35Z",
+        "message": "3ω: test that a changed harmonic draws the field sweeps again"
+      },
+      {
+        "sha": "1da410212dee911c628c551d173ad84f56badee9",
+        "branch": "claude/3w-alpha-per-device-1797134563",
+        "timestamp": "2026-12-13T04:27:37Z",
+        "message": "Merge branch 'claude/3w-warn-not-refuse-1797133731' into claude/3w-alpha-per-device-1797134563"
       }
     ],
     "pr": {
