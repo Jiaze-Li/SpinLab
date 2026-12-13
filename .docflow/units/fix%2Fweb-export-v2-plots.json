@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T03:49:55.923Z",
+  "task": {
+    "id": "fix/web-export-v2-plots",
+    "branch": "fix/web-export-v2-plots",
+    "title": "fix/web-export-v2-plots",
+    "task": "Development branch: fix/web-export-v2-plots",
+    "started": "2026-12-13T03:49:44Z",
+    "status": "In progress",
+    "current": "Export V2 Plots to the web page under the Samples their inputs belong to",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "164ea1ccb879adb1bee18320cff7a5cb50dab78a",
+        "branch": "fix/web-export-v2-plots",
+        "timestamp": "2026-12-13T03:49:44Z",
+        "message": "Export V2 Plots to the web page under the Samples their inputs belong to"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
