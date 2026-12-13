@@ -17,7 +17,7 @@ struct V628WorkflowDeclaredInputsTests {
     func bundledWorkflowDeclarations() throws {
         let defs = try withTempRulesDirectory(prefix: "SL-v628-wf") { _, paths in
             seedBundledRulesForTest(at: paths)
-            return WorkflowDefinitionStore(fileURL: paths.workflowURL).load()
+            return WorkflowDefinitionStore(fileURL: paths.workflowURL).loadResult().definitions
         }
         let byID = Dictionary(uniqueKeysWithValues: defs.map { ($0.id, $0) })
 

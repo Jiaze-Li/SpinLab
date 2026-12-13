@@ -13,9 +13,9 @@ struct WorkflowGalleryQueryService: Sendable {
     let libraryRootURL: URL
     let workflowDefinitions: [WorkflowDefinition]
 
-    init(libraryRootURL: URL, workflowDefinitions: [WorkflowDefinition]? = nil) {
+    init(libraryRootURL: URL, workflowDefinitions: [WorkflowDefinition]) {
         self.libraryRootURL = libraryRootURL
-        self.workflowDefinitions = workflowDefinitions ?? WorkflowDefinitionStore().load()
+        self.workflowDefinitions = workflowDefinitions
     }
 
     /// Executes the read-only gallery scan, optionally filtering by canonical workflow ID.
