@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T15:38:21.840Z",
+  "updatedAt": "2026-12-13T15:45:48.287Z",
   "task": {
     "id": "feat/phone-photos",
     "branch": "feat/phone-photos",
     "title": "feat/phone-photos",
     "task": "Development branch: feat/phone-photos",
     "started": "2026-12-13T04:34:29Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Phone photos: a held photo can be retried after its Sample is restored",
     "next": "",
     "history": [
@@ -172,13 +172,15 @@
     ],
     "pr": {
       "number": 479,
-      "state": "open",
+      "state": "closed",
       "title": "Phone photos and one pickup path for phone submissions (#263)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/479",
-      "merged": false,
-      "updatedAt": "2026-12-13T15:38:10Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T15:45:38Z",
+      "closedAt": "2026-12-13T15:45:38Z",
+      "updatedAt": "2026-12-13T15:45:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T15:45:38Z",
+    "outcome": "Merged"
   }
 }
