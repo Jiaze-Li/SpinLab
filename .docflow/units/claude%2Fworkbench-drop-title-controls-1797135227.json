@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T05:58:37.205Z",
+  "updatedAt": "2026-12-13T06:05:30.164Z",
   "task": {
     "id": "claude/workbench-drop-title-controls-1797135227",
     "branch": "claude/workbench-drop-title-controls-1797135227",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/workbench-drop-title-controls-1797135227",
     "started": "2026-12-13T04:17:54Z",
     "status": "In progress",
-    "current": "Merge origin/main (v7.0.22, #474, #476) into Workbench drop-title-controls branch",
+    "current": "Update stale title-control test expectations and rules state isolation",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-13T13:54:41+08:00",
         "text": "Plot titles: pin that only a saved-Plot redraw keeps an old title"
+      },
+      {
+        "at": "2026-12-13T14:01:26+08:00",
+        "text": "Merge origin/main (v7.0.22, #474, #476) into Workbench drop-title-controls branch"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "claude/workbench-drop-title-controls-1797135227",
         "timestamp": "2026-12-13T13:54:41+08:00",
         "message": "Merge origin/main (v7.0.22, #474, #476) into Workbench drop-title-controls branch"
+      },
+      {
+        "sha": "10cbd64116d89c4ef636404f8d62be9897dee6ed",
+        "branch": "claude/workbench-drop-title-controls-1797135227",
+        "timestamp": "2026-12-13T14:01:26+08:00",
+        "message": "Update stale title-control test expectations and rules state isolation"
       }
     ],
     "pr": {
