@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T09:11:58.037Z",
+  "updatedAt": "2026-12-13T10:55:05.608Z",
   "task": {
     "id": "feat/481-plot-strip-grid-cleanup",
     "branch": "feat/481-plot-strip-grid-cleanup",
     "title": "feat/481-plot-strip-grid-cleanup",
     "task": "Development branch: feat/481-plot-strip-grid-cleanup",
     "started": "2026-12-13T16:32:06+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Drop removed showPlotGrid from V78E plotting store contract test",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 488,
-      "state": "open",
+      "state": "closed",
       "title": "Workbench: move Plot Style button to plot area, remove Grid toggle, expose Clear Plot",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/488",
-      "merged": false,
-      "updatedAt": "2026-12-13T09:11:38Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T10:54:51Z",
+      "closedAt": "2026-12-13T10:54:51Z",
+      "updatedAt": "2026-12-13T10:54:51Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T10:54:51Z",
+    "outcome": "Merged"
   }
 }
