@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:38:03.257Z",
+  "updatedAt": "2026-12-13T15:04:03.779Z",
   "task": {
     "id": "feat/263-sample-attachments",
     "branch": "feat/263-sample-attachments",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/263-sample-attachments",
     "started": "2026-12-13T04:08:40Z",
     "status": "In progress",
-    "current": "Photos: a repeated add re-checks the stored file before answering already added (#263)",
+    "current": "Photos: a repeat add after permanent delete stays deleted; fix schema 3 upgrade test",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-13T04:37:49Z",
         "text": "Photos section: import SpinLabCore for the write lease (#263)"
+      },
+      {
+        "at": "2026-12-13T22:39:09+08:00",
+        "text": "Photos: a repeated add re-checks the stored file before answering already added (#263)"
+      },
+      {
+        "at": "2026-12-13T23:03:23+08:00",
+        "text": "Merge origin/main into feat/263-sample-attachments"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "feat/263-sample-attachments",
         "timestamp": "2026-12-13T04:37:49Z",
         "message": "Photos: a repeated add re-checks the stored file before answering already added (#263)"
+      },
+      {
+        "sha": "aa2138ac7d6ad9666335d3645645deecbb4c131a",
+        "branch": "feat/263-sample-attachments",
+        "timestamp": "2026-12-13T22:39:09+08:00",
+        "message": "Merge origin/main into feat/263-sample-attachments"
+      },
+      {
+        "sha": "1b4d3a72719ae07cf3db35c846462e2c1fc4482c",
+        "branch": "feat/263-sample-attachments",
+        "timestamp": "2026-12-13T23:03:23+08:00",
+        "message": "Photos: a repeat add after permanent delete stays deleted; fix schema 3 upgrade test"
       }
     ],
     "pr": {
