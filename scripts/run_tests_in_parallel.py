@@ -91,6 +91,12 @@ def make_chunks(per_type: collections.Counter, count: int) -> list[list[str]]:
 
 
 def run_chunk(k: int, types: list[str], logdir: Path) -> tuple[int, int, int, float, Path]:
+    """Run one chunk under the watchdog with its usual limits (SPINLAB_WATCHDOG_MAX_SEC, default
+    900 s; SPINLAB_WATCHDOG_IDLE_SEC, default 240 s; both reach the chunk through the inherited
+    environment). Before chunking, the whole suite ran as one process under the same limits;
+    a chunk holds about 1/(workers*3) of it (the full parallel run took 185-188 s on a GitHub Mac).
+    A chunk the watchdog kills returns its non-zero code (124 idle, 125 max time), which main()
+    makes the run's status, so a kill always fails the run and is never hidden."""
     tmp = Path(tempfile.mkdtemp(prefix=f"spinlab-tests-{k}-"))
     env = dict(os.environ, TMPDIR=str(tmp) + "/")
     regex = "^" + re.escape(MODULE) + r"\.(" + "|".join(re.escape(t) for t in types) + r")(/|\.|$)"
