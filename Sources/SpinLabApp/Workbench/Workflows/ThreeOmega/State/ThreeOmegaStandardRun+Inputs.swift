@@ -25,8 +25,7 @@ extension ThreeOmegaWorkspaceStore {
         return ThreeOmegaStandardScalingPlan.make(
             sweeps: result.fieldSweeps, harmonic: shownHarmonic,
             geometryBySample: tables.bySample, geometryErrors: tables.errors,
-            rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID,
-            confirmed: standardRun.confirmedConcerns
+            rt: result.rtResult, rtSampleUID: cachedRTResult?.standardInput?.sampleUID
         )
     }
 
@@ -70,7 +69,6 @@ extension ThreeOmegaWorkspaceStore {
     func acceptStandardRT(_ result: RTAnalysisResult, hit: WorkflowMeasurementSearchHit) -> Bool {
         guard hit.inputRef != nil else { return true }
         guard selectedRTHit == hit else { return false }   // read for a run or choice that has since been replaced
-        standardRun.confirmedConcerns = []                 // a newly chosen RT is confirmed anew
         guard result.temperatureK.isEmpty || result.rxx.isEmpty else { return true }
         isAnalyzingRT = false
         selectedRTHit = nil
@@ -83,40 +81,83 @@ extension ThreeOmegaWorkspaceStore {
 
     func finishStandardAnalysis(_ result: ThreeOmegaIngestionResult) {
         standardRun.candidateEpoch &+= 1
-        standardRun.confirmedConcerns = []                 // a new analysis is confirmed anew
         prepareStandardInputs()
     }
 
-    /// The user saw these doubts and wants α/β anyway (K9: the person decides).
-    func confirmStandardConcerns(_ shown: [String]) {
-        standardRun.confirmedConcerns = shown
-        standardRun.candidateEpoch &+= 1
-        refreshTransportDerivedPlots(reason: "inputs confirmed by the user")
+    /// Which device of which Sample a standard run is about; nil when it reads no standard sweep or several devices.
+    var standardRTContext: String? {
+        guard let plan = standardPlan, plan.devices.count == 1, let uid = plan.sweeps.first?.standardInput?.sampleUID else { return nil }
+        return uid + "\u{1F}" + (plan.device ?? "")
     }
 
-    /// Nothing of a selection that covers several devices is analysed; returns true after saying so.
-    func refuseSeveralDevices(_ result: ThreeOmegaIngestionResult) -> Bool {
-        guard let refusal = ThreeOmegaStandardScalingPlan.oneDeviceRefusal(result.fieldSweeps) else { return false }
-        clearPlot()
-        analysisMessage = refusal
+    /// Remembers the selection of a run that starts (for a changed harmonic).
+    func beginStandardRun(_ hits: [WorkflowMeasurementSearchHit]) {
+        standardRun.lastAnalyzedHits = hits
+        standardRun.sweepsPending = true
+    }
+
+    /// Takes the RT the user (or the default) chose, and records which device it is for: the one shown, or the
+    /// run being read when it is chosen before or during one. False when it is refused.
+    func chooseRT(_ hit: WorkflowMeasurementSearchHit) -> Bool {
+        if refuseSeveralChannelRT(hit) { return false }
+        selectedRTHit = hit
+        let pending = standardRun.sweepsPending && isAnalyzing   // a cancelled run leaves no run pending
+        standardRun.rtBinding = !pending && hasStandardSweeps ? .device(standardRTContext) : .forNextRun
         return true
     }
 
-    /// Clearing the run also forgets the RT a reopened Plot asked for.
+    /// Called when a new run's sweeps are in, before α/β is computed. The RT the user chose stays while the
+    /// run is about the device it was chosen for (Analyze again, another harmonic, fewer temperatures); for
+    /// another device or Sample it goes, so that device's own RT can be bound.
+    func reconcileRTAfterRun() {
+        standardRun.sweepsPending = false
+        guard hasStandardSweeps, selectedRTHit != nil || cachedRTResult != nil else { return }
+        switch standardRun.rtBinding {
+        case .forNextRun: standardRun.rtBinding = .device(standardRTContext)
+        case .device(let context) where context != standardRTContext: dropRTOfStandardRun(); return
+        case .device: break
+        }
+        // An RT read while the run was being read reached the run it replaced: this run takes it too.
+        if ingestionResult?.rtResult == nil, let rt = cachedRTResult, !rt.temperatureK.isEmpty { bindRTCurve(rt) }
+    }
+
+    /// Clearing the run also forgets the RT a reopened Plot asked for and the dimensions it showed.
     func endStandardRun() {
         dropRTOfStandardRun()
         standardRun.restoredRTDatasetID = nil
+        standardRun.shownGeometry = nil
+        standardRun.lastAnalyzedHits = []
+        standardRun.sweepsPending = false
     }
 
-    /// An RT belongs to the analysis it was chosen in: when a standard run is replaced or cleared, its RT goes
-    /// with it. One chosen before the first run is kept for that run.
+    /// The RT of a standard run, dropped when the run is cleared or moves to another device.
     func dropRTOfStandardRun() {
         guard hasStandardSweeps else { return }
         selectedRTHit = nil
         cachedRTResult = nil
+        ingestionResult?.rtResult = nil
         isAnalyzingRT = false
         rtAnalysisMessage = nil
         standardRun.notice = nil
+    }
+
+    /// The dimensions the Transport Geometry fields show: for a standard run the Sample's device table (kept
+    /// apart from the typed fields, so they come back unchanged for a run on version 1 files, #403); else the
+    /// typed fields.
+    var shownGeometry: ThreeOmegaGeometry {
+        hasStandardSweeps ? (standardRun.shownGeometry ?? ThreeOmegaGeometry()) : geometry
+    }
+
+    /// A changed harmonic analyses the last run's selection again, so what is shown follows the setting.
+    func setStandardHarmonic(_ n: Int) {
+        guard n != standardRun.harmonic else { return }
+        standardRun.harmonic = n
+        let hits = standardRun.lastAnalyzedHits
+        // Not what it showed: a harmonic that gave no sweep must not stop the next one; a run being read is replaced.
+        guard hits.contains(where: { $0.inputRef != nil }) else { return }
+        runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
+            workflowID: workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
+            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot))
     }
 
     /// A standard RT Dataset is one channel (specs/03 K7). One that still holds several (standardized before
@@ -130,13 +171,14 @@ extension ThreeOmegaWorkspaceStore {
         return true
     }
 
-    /// For a standard run the Scaling Law needs the device's dimensions and RT; says what is missing and stops.
+    /// For a standard run the Scaling Law needs one device, its dimensions and RT; says what is missing and stops.
+    /// Doubts do not stop it: they are shown beside the result.
     func standardScalingBlocked(_ plan: ThreeOmegaStandardScalingPlan, rt: ThreeOmegaRTResult?) -> Bool {
-        geometry = plan.geometry
+        standardRun.shownGeometry = plan.geometry
         guard !plan.isReady || rt == nil else { return false }
         isRefreshingTransportDerivedPlots = false
         transportDerivedStatus = .unavailable(plan.blockers.isEmpty
-            ? "Scaling Law waits for your confirmation: " + plan.unconfirmed.joined(separator: "; ") + "."
+            ? "Scaling Law unavailable: no RT curve is chosen."
             : "Scaling Law unavailable: " + plan.blockers.joined(separator: "; ") + ".")
         scalingResult = nil
         standardRun.candidateEpoch &+= 1
@@ -159,13 +201,17 @@ extension ThreeOmegaWorkspaceStore {
     private func bindDefaultRTIfNeeded() {
         guard selectedRTHit == nil, cachedRTResult == nil, !isAnalyzingRT, let plan = standardPlan,
               let uid = plan.sweeps.first?.standardInput?.sampleUID else { return }
+        if standardRun.restoredRTDatasetID == nil, plan.devices.count > 1 {
+            standardRun.notice = nil   // several devices: no one RT fits them all; α/β says to pick one device
+            return
+        }
         let device = plan.device
         let root = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
         if let restored = standardRun.restoredRTDatasetID {
             // A stored Plot declared this RT curve: use it, with no reminder (the Plot keeps the choice).
             standardRun.restoredRTDatasetID = nil
             if let catalog = try? LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: root),
-               let entry = catalog.datasets.first(where: { $0.datasetID == restored && $0.sampleUID == uid }),
+               let entry = catalog.datasets.first(where: { $0.datasetID == restored }),   // it may be another Sample's RT
                let registration = WorkbenchV2InputRegistry.registration(for: entry) {
                 selectRTHit(SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: "RT"))
                 return
@@ -204,7 +250,7 @@ extension ThreeOmegaWorkspaceStore {
     /// the default). `nil` removes the override so the Sample default applies again; the row stays, because it is
     /// what registers the device on the Sample.
     func setDeviceDimension(_ field: DeviceDimensionField, to value: Double?) {
-        guard let plan = standardPlan, let uid = plan.sweeps.first?.standardInput?.sampleUID,
+        guard let plan = standardPlan, plan.devices.count == 1, let uid = plan.sweeps.first?.standardInput?.sampleUID,
               let dataset = plan.sweeps.first?.standardInput, let name = plan.device,
               let key = SampleDeviceKey(conditionText: name) else {
             standardRun.geometryEditMessage = "Dimensions can be set once the sweeps name a device of one Sample."
@@ -232,10 +278,10 @@ extension ThreeOmegaWorkspaceStore {
             standardRun.geometryEditMessage = try service.setDeviceGeometry(table, expected: sample.deviceGeometry, sample: sample, rootURL: root)
             standardRun.candidateEpoch &+= 1
             refreshTransportDerivedPlots(reason: "device dimensions edited")
-            geometry = standardPlan?.geometry ?? geometry
+            standardRun.shownGeometry = standardPlan?.geometry ?? standardRun.shownGeometry
         } catch {
             // The table may have been written even though a later step failed: show what is on disk, not a guess.
-            geometry = standardPlan?.geometry ?? geometry
+            standardRun.shownGeometry = standardPlan?.geometry ?? standardRun.shownGeometry
             standardRun.geometryEditMessage = error.localizedDescription
         }
     }

@@ -6,9 +6,8 @@ extension ThreeOmegaWorkspaceStore {
 
     // MARK: - Analysis
 
-    /// Parse all selected files, fit RAHE/Hc, render tabs 1–5. `selectedHitsSnapshot` is
-    /// captured once by the caller before this run starts (see `WorkbenchWorkspaceProviding`'s
-    /// `runAnalysis(selectedHitsSnapshot:)` doc) and used as-is for the whole run.
+    /// Parse all selected files, fit RAHE/Hc, render tabs 1–5. `selectedHitsSnapshot` is captured once by the
+    /// caller before this run starts (`WorkbenchWorkspaceProviding.runAnalysis`) and used as-is for the whole run.
     func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
         _runAnalysis(selectedHits: _sortedSelectedHits(selectedHitsSnapshot.selectedHits))
     }
@@ -38,7 +37,7 @@ extension ThreeOmegaWorkspaceStore {
         if !_targetInputFiles.isEmpty, inputFiles != _targetInputFiles { clearScalingTarget() }
         _targetInputFiles = inputFiles
 
-        dropRTOfStandardRun()
+        beginStandardRun(selectedHits)   // the RT is kept or dropped once the sweeps are in
         analysisTask?.cancel()
         scalingTask?.cancel()
         scalingTask = nil
@@ -84,7 +83,7 @@ extension ThreeOmegaWorkspaceStore {
                 )
             }.value
 
-            guard !Task.isCancelled, !self.refuseSeveralDevices(result) else { return }
+            guard !Task.isCancelled else { return }
             let alignedSeriesOrder = ThreeOmegaWorkspaceStore.alignSeriesOrder(old: capturedFieldSweepSeriesOrder, fieldSweeps: result.fieldSweeps)
             let snap1 = capturedTabSnaps[.fieldSweep1omega]!.with(seriesOrder: alignedSeriesOrder)
             let snap3 = capturedTabSnaps[.fieldSweep3omega]!.with(seriesOrder: alignedSeriesOrder)
@@ -135,6 +134,7 @@ extension ThreeOmegaWorkspaceStore {
 
                 self._snapshotAndCacheManifestPayloads(from: selectedHits)
                 self.commitRunTrace()
+                self.reconcileRTAfterRun()
                 self.refreshTransportDerivedPlots(reason: "analysis completed")
                 self.finishStandardAnalysis(result)
                 self.isAnalyzing = false

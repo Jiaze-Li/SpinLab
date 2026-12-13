@@ -173,15 +173,15 @@ extension ThreeOmegaWorkspaceStore {
                     WorkbenchSpecificRow("geometry") {
                         WorkbenchSpecificInput.control("lxx", ThreeOmegaGeometryNumberInput(
                             label: "Lxx", unit: "μm", placeholder: "26", labelWidth: 36, fieldWidth: 44...60,
-                            value: Binding(get: { self.geometry.lxx }, set: { if store_hasStandard { self.setDeviceDimension(.lxx, to: $0) } else { self.geometry.lxx = $0 } }),
+                            value: Binding(get: { self.shownGeometry.lxx }, set: { if store_hasStandard { self.setDeviceDimension(.lxx, to: $0) } else { self.geometry.lxx = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("lxy", ThreeOmegaGeometryNumberInput(
                             label: "Lxy", unit: "μm", placeholder: "21", labelWidth: 36, fieldWidth: 44...60,
-                            value: Binding(get: { self.geometry.lxy }, set: { if store_hasStandard { self.setDeviceDimension(.lxy, to: $0) } else { self.geometry.lxy = $0 } }),
+                            value: Binding(get: { self.shownGeometry.lxy }, set: { if store_hasStandard { self.setDeviceDimension(.lxy, to: $0) } else { self.geometry.lxy = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("d", ThreeOmegaGeometryNumberInput(
                             label: "d", unit: "nm", placeholder: "30", labelWidth: 24, fieldWidth: 40...52,
-                            value: Binding(get: { self.geometry.dNm }, set: { if store_hasStandard { self.setDeviceDimension(.thickness, to: $0) } else { self.geometry.dNm = $0 } }),
+                            value: Binding(get: { self.shownGeometry.dNm }, set: { if store_hasStandard { self.setDeviceDimension(.thickness, to: $0) } else { self.geometry.dNm = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("v3Method", ThreeOmegaV3MethodInput(
                             method: Binding(get: { self.v3Method }, set: { self.v3Method = $0 }),
@@ -219,7 +219,7 @@ extension ThreeOmegaWorkspaceStore {
                     WorkbenchSpecificRow("harmonic", label: "Harmonic n") {
                         WorkbenchSpecificInput.menu(
                             "picker",
-                            selection: Binding(get: { self.standardRun.harmonic }, set: { self.standardRun.harmonic = $0 }),
+                            selection: Binding(get: { self.standardRun.harmonic }, set: { self.setStandardHarmonic($0) }),
                             options: [2, 3, 4, 5].map { (title: "\($0)ω", value: $0) })
                     }
                     WorkbenchSpecificRow("status") {
