@@ -32,6 +32,8 @@ struct P2aPersistenceTests {
                 try db.execute("ALTER TABLE standardization_outcome DROP COLUMN \(column);")
             }
             try db.execute("ALTER TABLE asset_dependencies DROP COLUMN slice_key;")
+            try db.execute("DROP TRIGGER trg_sample_attachments_kind;")
+            try db.execute("DROP TABLE sample_attachments;")
             try db.execute("UPDATE schema_meta SET value = '3' WHERE key = 'schema_version';")
         }
         #expect(throws: LibraryAssetError.self) { _ = try LibraryAssetDatabase.open(rootURL: e.root, createIfMissing: false) }
