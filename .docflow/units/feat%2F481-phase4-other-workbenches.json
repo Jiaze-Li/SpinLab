@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:28:39.139Z",
+  "updatedAt": "2026-12-13T12:42:25.468Z",
   "task": {
     "id": "feat/481-phase4-other-workbenches",
     "branch": "feat/481-phase4-other-workbenches",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/481-phase4-other-workbenches",
     "started": "2026-12-13T20:28:21+08:00",
     "status": "In progress",
-    "current": "Plan warn-not-refuse and parameter reuse for other Workbenches",
+    "current": "Other Workbenches keep the user's view and channel picks and never refuse several files",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T20:41:41+08:00",
+        "text": "Plan warn-not-refuse and parameter reuse for other Workbenches"
+      }
+    ],
     "commits": [
       {
         "sha": "e0bc3d62548ff8ea475bbbdf41eae9e1effdb102",
         "branch": "feat/481-phase4-other-workbenches",
         "timestamp": "2026-12-13T20:28:21+08:00",
         "message": "Plan warn-not-refuse and parameter reuse for other Workbenches"
+      },
+      {
+        "sha": "e32bf8027f09c451013f549daf33e825ac143351",
+        "branch": "feat/481-phase4-other-workbenches",
+        "timestamp": "2026-12-13T20:41:41+08:00",
+        "message": "Other Workbenches keep the user's view and channel picks and never refuse several files"
       }
     ],
     "pr": {
