@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T06:30:28.190Z",
+  "task": {
+    "id": "feat/481-phase2-plot-popover-axis-edit",
+    "branch": "feat/481-phase2-plot-popover-axis-edit",
+    "title": "feat/481-phase2-plot-popover-axis-edit",
+    "task": "Development branch: feat/481-phase2-plot-popover-axis-edit",
+    "started": "2026-12-13T14:30:15+08:00",
+    "status": "In progress",
+    "current": "Start Phase 2 Workbench batch analysis (#481)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "47bd94617fb49106980eed833e697e5e3c181a0f",
+        "branch": "feat/481-phase2-plot-popover-axis-edit",
+        "timestamp": "2026-12-13T14:30:15+08:00",
+        "message": "Start Phase 2 Workbench batch analysis (#481)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
