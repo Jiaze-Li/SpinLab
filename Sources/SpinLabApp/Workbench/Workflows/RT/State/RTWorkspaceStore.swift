@@ -41,6 +41,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Cached data
 
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
+    var displayUnitSettings = WorkbenchDisplayUnitSettings()
     @ObservationIgnored private(set) var cachedInputFiles: [String] = []
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private(set) var _titleTokens: [String: String] = [:]   // name a saved Plot (never drawn)
@@ -201,7 +202,12 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Private render helpers
 
     private func _plotInput() -> RTPlotComputation.PlotInput {
-        RTPlotComputation.PlotInput(workflowID: workflowID, titleTemplate: titleTemplate, titleTokens: _titleTokens)
+        RTPlotComputation.PlotInput(
+            workflowID: workflowID,
+            titleTemplate: titleTemplate,
+            titleTokens: _titleTokens,
+            displayUnits: displayUnitSettings.units
+        )
     }
 
     private func _rerenderActiveTab() {

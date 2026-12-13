@@ -31,6 +31,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 
     var tabs = TabRenderManager<IVWorkbenchTab>(defaultTab: .voltage)
     var globalPlotDefaults: [String: String] = [:]
+    var displayUnitSettings = WorkbenchDisplayUnitSettings()
 
     // MARK: - Channel mapping (user-overridable; auto-filled after analysis)
 
@@ -251,7 +252,8 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
             angularFitFold: angularFitFold,
             minGapFraction: minGapFraction,
             titleTemplate: titleTemplate,
-            titleTokens: _titleTokens
+            titleTokens: _titleTokens,
+            displayUnits: displayUnitSettings.units
         )
     }
 

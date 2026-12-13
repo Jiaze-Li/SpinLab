@@ -25,6 +25,7 @@ enum IVPlotComputation {
         var minGapFraction: Double = 0
         var titleTemplate: String = "#tab #device #sample"
         var titleTokens: [String: String] = [:]
+        var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
     }
 
     // MARK: - Science
@@ -89,6 +90,7 @@ enum IVPlotComputation {
         renderer.angularFitMode = settings.angularFitMode
         renderer.angularFitFold = settings.angularFitFold
         renderer.minGapFraction = effectiveGap(settings)
+        renderer.displayUnits = settings.displayUnits
         return renderer
     }
 }

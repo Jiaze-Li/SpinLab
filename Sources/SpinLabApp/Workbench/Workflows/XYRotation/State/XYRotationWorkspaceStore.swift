@@ -34,6 +34,7 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
 
     var tabs = TabRenderManager<XYRotationWorkbenchTab>(defaultTab: .rxxVsPhi)
     var globalPlotDefaults: [String: String] = [:]
+    var displayUnitSettings = WorkbenchDisplayUnitSettings()
 
     // MARK: - Rendered plot (non-tab state)
 
@@ -112,7 +113,8 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
             linearDetrend: linearDetrend,
             phiOffsetOverrides: phiOffsetOverrides,
             titleTemplate: titleTemplate,
-            titleTokens: _titleTokens
+            titleTokens: _titleTokens,
+            displayUnits: displayUnitSettings.units
         )
     }
 

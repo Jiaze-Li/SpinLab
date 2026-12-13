@@ -18,6 +18,7 @@ enum RTPlotComputation {
         var workflowID: String = WorkflowKey.rt.rawValue
         var titleTemplate: String = "#tab #device #sample"
         var titleTokens: [String: String] = [:]
+        var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
     }
 
     // MARK: - Science
@@ -70,6 +71,7 @@ enum RTPlotComputation {
         renderer.workflowID = plot.workflowID
         renderer.titleTemplate = plot.titleTemplate
         renderer.titleTokens = plot.titleTokens
+        renderer.displayUnits = plot.displayUnits
         return renderer.makePayloads(results: results)
     }
 }

@@ -14,16 +14,7 @@ struct ThreeOmegaPlotRenderer {
     // Keep these in the same lightweight math-text style as the Scaling Law tab.
     // The PlotSystem parser expects the `math:` prefix and understands subscript/superscript
     // fragments such as σ_{xx}^{2}, R_{AHE}^{1ω}, and E_{AHE}^{3ω}.
-    static let temperatureAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature)
-    static let deviceAngleAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .deviceAngle)
-
-    static let r1AxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .resistance1omega)
-    static let r3AxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .resistance3omega)
-    static let rAHE1AxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .rahe1omega)
-    static let rAHE3AxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .rahe3omega)
     static let hcAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, unit: .millitesla)
-    static let rxxAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxx)
-    static let rAHEAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .raheCombined)
 
     static let rAHE1LegendLabel = #"math:R_{AHE}^{1ω}"#
     static let rAHE3LegendLabel = #"math:R_{AHE}^{3ω}"#
@@ -175,7 +166,7 @@ struct ThreeOmegaPlotRenderer {
             seriesOrder: seriesOrder,
             hiddenSeriesKeys: hiddenSeriesKeys,
             tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaR1omegaVsH,
-            yAxisLabel: Self.r1AxisLabel,
+            yQuantity: .resistance1omega,
             plotTitle: "R(1ω)"
         )
     }
@@ -193,7 +184,7 @@ struct ThreeOmegaPlotRenderer {
             seriesOrder: seriesOrder,
             hiddenSeriesKeys: hiddenSeriesKeys,
             tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaR3omegaVsH,
-            yAxisLabel: Self.r3AxisLabel,
+            yQuantity: .resistance3omega,
             plotTitle: "R(3ω)"
         )
     }
@@ -207,10 +198,11 @@ struct ThreeOmegaPlotRenderer {
         rahe3Method: ThreeOmegaV3Method
     ) -> StackedFieldSweepPayloads? {
         guard !sweeps.isEmpty else { return nil }
-        let temps1 = sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) != nil ? $0.temperatureK : nil }
-        let vals1  = sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) }
-        let temps3 = sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) != nil ? $0.temperatureK : nil }
-        let vals3  = sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) }
+        let xUnit = displayUnits[.temperature], yUnit = displayUnits[.raheCombined]
+        let temps1 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let vals1  = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) }, for: .raheCombined, to: yUnit)
+        let temps3 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let vals3  = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 3, method: rahe3Method) }, for: .raheCombined, to: yUnit)
 
         var rawSeries: [WorkbenchPlotSeries] = []
         if !temps1.isEmpty {
@@ -256,11 +248,13 @@ struct ThreeOmegaPlotRenderer {
         // legend dimension is resolved. This workflow must not special-case its own
         // legend banner.
         let title = _defaultTitle("RAHE", device: device, deviceMode: _deviceMode(for: device))
+        let xLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature, displayUnit: xUnit)
+        let yLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .raheCombined, displayUnit: yUnit)
         let manifestPayload = WorkbenchPlotPayload(
             workflowID: workflowID,
             workflowDisplayName: "3w",
             title: title,
-            axisMapping: WorkbenchAxisMapping(xField: Self.temperatureAxisLabel, yField: Self.rAHEAxisLabel),
+            axisMapping: WorkbenchAxisMapping(xField: xLabel, yField: yLabel),
             series: plan.visualSeries,
             reverseSeriesForLegend: false,
             seriesReorderable: true
@@ -269,7 +263,7 @@ struct ThreeOmegaPlotRenderer {
             workflowID: workflowID,
             workflowDisplayName: "3w",
             title: title,
-            axisMapping: WorkbenchAxisMapping(xField: Self.temperatureAxisLabel, yField: Self.rAHEAxisLabel),
+            axisMapping: WorkbenchAxisMapping(xField: xLabel, yField: yLabel),
             series: plan.displaySeries,
             reverseSeriesForLegend: false,
             seriesReorderable: true
@@ -288,16 +282,19 @@ struct ThreeOmegaPlotRenderer {
         seriesOrder: [String]?,
         hiddenSeriesKeys: [String],
         tabKey: String,
-        yAxisLabel: String,
+        yQuantity: WorkbenchPhysicalQuantity,
         plotTitle: String
     ) -> StackedFieldSweepPayloads? {
         guard !sweeps.isEmpty else { return nil }
         let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
             values: sweeps.flatMap(\.hField), sourceUnit: .tesla
         )
-        let fieldAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(
-            for: .externalMagneticField, unit: fieldUnit
-        )
+        let xUnit = displayUnits[.externalMagneticField] ?? fieldUnit.symbol
+        let yUnit = displayUnits[yQuantity]
+        let fieldAxisLabel = displayUnits[.externalMagneticField] != nil
+            ? WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: xUnit)
+            : WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, unit: fieldUnit)
+        let yAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity, displayUnit: yUnit)
 
         // Field-sweep stacked rendering must not order raw sweeps directly.
         // Build real WorkbenchPlotSeries with full identity metadata first, then
@@ -310,8 +307,8 @@ struct ThreeOmegaPlotRenderer {
             ) ?? sweep.device
             return WorkbenchPlotSeries(
                 label: _tempLabel(sweep.temperatureK),
-                x: sweep.hField.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .tesla, to: fieldUnit) },
-                y: yValueForSweep(sweep),
+                x: WorkbenchDisplayUnitSettings.convert(sweep.hField, for: .externalMagneticField, to: xUnit),
+                y: WorkbenchDisplayUnitSettings.convert(yValueForSweep(sweep), for: yQuantity, to: yUnit),
                 sourceRef: sweep.stableSourceRef,
                 sampleID: sweep.sampleID,
                 metadata: _seriesMetadata(
@@ -420,18 +417,22 @@ struct ThreeOmegaPlotRenderer {
         let methodTag = method == .highField ? "HFE" : "WA"
         let tabKey = harmonic == 1 ? "rahe1omegaVsDevice" : "rahe3omegaVsDevice"
         let angleLabels = sorted.map { "\(Int($0.angle.rounded()))°" }
-        let yLabel = harmonic == 1 ? Self.rAHE1AxisLabel : Self.rAHE3AxisLabel
+        let yQuantity: WorkbenchPhysicalQuantity = harmonic == 1 ? .rahe1omega : .rahe3omega
+        let xUnit = displayUnits[.deviceAngle]
+        let yUnit = displayUnits[yQuantity]
+        let xLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .deviceAngle, displayUnit: xUnit)
+        let yLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity, displayUnit: yUnit)
         let legendLabel = harmonic == 1 ? Self.rAHE1LegendLabel : Self.rAHE3LegendLabel
 
         return WorkbenchPlotPayload(
             workflowID: workflowID,
             workflowDisplayName: "3w",
             title: _defaultTitle("R_AHE(\(hLabel)) (\(methodTag))", device: device, deviceMode: _deviceMode(for: device)),
-            axisMapping: WorkbenchAxisMapping(xField: Self.deviceAngleAxisLabel, yField: yLabel),
+            axisMapping: WorkbenchAxisMapping(xField: xLabel, yField: yLabel),
             series: [WorkbenchPlotSeries(
                 label: legendLabel,
-                x: sorted.map(\.angle),
-                y: sorted.map(\.rahe),
+                x: WorkbenchDisplayUnitSettings.convert(sorted.map(\.angle), for: .deviceAngle, to: xUnit),
+                y: WorkbenchDisplayUnitSettings.convert(sorted.map(\.rahe), for: yQuantity, to: yUnit),
                 renderMode: .scatter,
                 renderModeLocked: true,
                 pointLabels: angleLabels,
@@ -450,13 +451,15 @@ struct ThreeOmegaPlotRenderer {
         let hcUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
             values: sweeps.compactMap(\.hc1omega) + sweeps.compactMap(\.hc3omega), sourceUnit: .tesla
         )
-        let hcAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(
-            for: .coerciveField, unit: hcUnit
-        )
-        let temps1 = sweeps.compactMap { $0.hc1omega != nil ? $0.temperatureK : nil }
-        let hc1    = sweeps.compactMap { $0.hc1omega }.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .tesla, to: hcUnit) }
-        let temps3 = sweeps.compactMap { $0.hc3omega != nil ? $0.temperatureK : nil }
-        let hc3    = sweeps.compactMap { $0.hc3omega }.map { WorkbenchMagneticFieldUnitConverter.convert($0, from: .tesla, to: hcUnit) }
+        let xUnit = displayUnits[.temperature], yUnit = displayUnits[.coerciveField] ?? hcUnit.symbol
+        let xAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature, displayUnit: xUnit)
+        let hcAxisLabel = displayUnits[.coerciveField] != nil
+            ? WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, displayUnit: yUnit)
+            : WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, unit: hcUnit)
+        let temps1 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc1omega != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let hc1    = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc1omega }, for: .coerciveField, to: yUnit)
+        let temps3 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc3omega != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
+        let hc3    = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc3omega }, for: .coerciveField, to: yUnit)
         guard !temps1.isEmpty || !temps3.isEmpty else { return nil }
 
         var series: [WorkbenchPlotSeries] = []
@@ -492,7 +495,7 @@ struct ThreeOmegaPlotRenderer {
             workflowDisplayName: "3w",
             title: _defaultTitle("H_c", device: device, deviceMode: _deviceMode(for: device)),
             // Formula: Hc = |H_asc − H_desc| / 2  (midpoint crossings on ascending/descending segments)
-            axisMapping: WorkbenchAxisMapping(xField: Self.temperatureAxisLabel, yField: hcAxisLabel),
+            axisMapping: WorkbenchAxisMapping(xField: xAxisLabel, yField: hcAxisLabel),
             series: series
         )
     }
@@ -500,16 +503,21 @@ struct ThreeOmegaPlotRenderer {
     /// Tab 5: Rxx vs T (from RT file)
     func makeRTPayload(rt: ThreeOmegaRTResult) -> WorkbenchPlotPayload? {
         guard !rt.temperatureK.isEmpty else { return nil }
+        let xUnit = displayUnits[.temperature]
+        let yUnit = displayUnits[.rxx]
         return WorkbenchPlotPayload(
             workflowID: workflowID,
             workflowDisplayName: "3w",
             title: _defaultTitle("R_xx(T)", device: rt.device, deviceMode: _deviceMode(for: rt.device)),
             // Formula: Rxx(T) = Col[9] = V¹ω_X / I_rms (pre-calculated in RT file)
-            axisMapping: WorkbenchAxisMapping(xField: Self.temperatureAxisLabel, yField: Self.rxxAxisLabel),
+            axisMapping: WorkbenchAxisMapping(
+                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature, displayUnit: xUnit),
+                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .rxx, displayUnit: yUnit)
+            ),
             series: [WorkbenchPlotSeries(
                 label: Self.rxxLegendLabel,
-                x: rt.temperatureK,
-                y: rt.rxx,
+                x: WorkbenchDisplayUnitSettings.convert(rt.temperatureK, for: .temperature, to: xUnit),
+                y: WorkbenchDisplayUnitSettings.convert(rt.rxx, for: .rxx, to: yUnit),
                 metadata: _seriesMetadata(
                     tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRT,
                     seriesRole: "series",
@@ -563,7 +571,8 @@ struct ThreeOmegaPlotRenderer {
             )
         }
 
-        let x = seriesPoints.map(\.temperatureK)
+        let xUnit = _resolvedUnit(for: .temperature)
+        let x = WorkbenchDisplayUnitSettings.convert(seriesPoints.map(\.temperatureK), for: .temperature, to: xUnit)
         let leftUnit = _resolvedUnit(for: .temperatureDependenceERatio)
         let rightUnit = _resolvedUnit(for: .sigmaXX)
         let leftSpec = WorkbenchPlotDisplayVocabulary.unitSpec(for: .temperatureDependenceERatio)!
@@ -575,7 +584,7 @@ struct ThreeOmegaPlotRenderer {
             workflowID: workflowID,
             workflowDisplayName: "3w",
             title: "Temperature Dependence",
-            xLabel: Self.temperatureAxisLabel,
+            xLabel: WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature, displayUnit: xUnit),
             leftYLabel: WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperatureDependenceERatio, displayUnit: leftUnit),
             rightYLabel: WorkbenchPlotDisplayVocabulary.plotLabel(for: .sigmaXX, displayUnit: rightUnit),
             leftSeries: [

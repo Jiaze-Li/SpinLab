@@ -27,8 +27,8 @@ enum IVAngleDependenceProjection {
     }
 
     /// X axis is the shared device-angle vocabulary entry — do not fork a local copy.
-    static func xAxisLabel(context: WorkbenchDisplayContext) -> String {
-        WorkbenchPlotDisplayVocabulary.label(for: .deviceAngle, context: context)
+    static func xAxisLabel(context: WorkbenchDisplayContext, displayUnit: String? = nil) -> String {
+        WorkbenchPlotDisplayVocabulary.label(for: .deviceAngle, context: context, displayUnit: displayUnit)
     }
 
     /// a_n = V^{nω}/(I^ω)^n. Y axis unit: mV/mA, mV/(mA)^2, mV/(mA)^3 for n = 1, 2, 3.

@@ -16,6 +16,7 @@ struct XYRotationPlotRenderer {
     var phiOffsetOverrides: [String: Double] = [:]
     var centerBaseline: Bool = false
     var linearDetrend: Bool = false
+    var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
 
     private struct StackedRotationPayloads {
         let manifestPayload: WorkbenchPlotPayload
@@ -167,6 +168,8 @@ struct XYRotationPlotRenderer {
             return (sweep: sweep, y: y)
         }
 
+        let xUnit = displayUnits[.angleOffset]
+        let yUnit = displayUnits[yQuantity]
         let rawSeries = preparedSweeps.map { prepared in
             let sweep = prepared.sweep
             let phiOffset = phiOffsetOverrides[sweep.id] ?? sweep.defaultPhiOffset
@@ -178,8 +181,8 @@ struct XYRotationPlotRenderer {
             ) ?? sweep.stem
             return WorkbenchPlotSeries(
                 label: _tempLabel(sweep.temperatureK),
-                x: paired.x,
-                y: paired.y,
+                x: WorkbenchDisplayUnitSettings.convert(paired.x, for: .angleOffset, to: xUnit),
+                y: WorkbenchDisplayUnitSettings.convert(paired.y, for: yQuantity, to: yUnit),
                 sourceRef: (sweep.measurementFilePath ?? "").isEmpty ? sweep.stem : (sweep.measurementFilePath ?? ""),
                 sampleID: sweep.id,
                 metadata: _seriesMetadata(
@@ -208,8 +211,8 @@ struct XYRotationPlotRenderer {
             workflowDisplayName: "XY Rotation",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .angleOffset),
-                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: yQuantity)
+                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .angleOffset, displayUnit: xUnit),
+                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: yQuantity, displayUnit: yUnit)
             ),
             series: plan.visualSeries,
             reverseSeriesForLegend: false,
@@ -220,8 +223,8 @@ struct XYRotationPlotRenderer {
             workflowDisplayName: "XY Rotation",
             title: title,
             axisMapping: WorkbenchAxisMapping(
-                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .angleOffset),
-                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity)
+                xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .angleOffset, displayUnit: xUnit),
+                yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity, displayUnit: yUnit)
             ),
             series: plan.displaySeries,
             reverseSeriesForLegend: false,
