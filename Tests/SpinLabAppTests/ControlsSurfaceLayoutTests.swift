@@ -200,12 +200,12 @@ struct ControlsSurfaceLayoutTests {
 
     // MARK: Visual contract (VC-1…VC-5)
 
-    @Test("Cartesian XY Plot is three rows at 677pt: Draw·Line·Scatter·Label(X·Y) / Range·Reset·Ticks / Font·Gap·Grid")
+    @Test("Cartesian XY Plot is three rows at 677pt: Draw·Line·Scatter·Label(X·Y) / Range·Reset·Ticks / Font·Gap")
     func threeRowsAt677() async {
         let host = await surface(.cartesianXY(F.cartesian()), width: 677)
         let f = host.probe.frames
         func g(_ id: String) -> CGRect { f["controls.plot." + id] ?? .zero }
-        let rows: [[String]] = [["curve", "axisLabels"], ["ranges", "ticks"], ["typography", "spacing", "grid"]]
+        let rows: [[String]] = [["curve", "axisLabels"], ["ranges", "ticks"], ["typography", "spacing"]]
         var rowY: [CGFloat] = []
         for ids in rows {
             let frames = ids.map(g)
@@ -217,11 +217,12 @@ struct ControlsSurfaceLayoutTests {
         }
         #expect(rowY == rowY.sorted() && Set(rowY.map { $0.rounded() }).count == 3, "three distinct rows in order: \(rowY)")
         let rightEdges = rows.map { ids in ids.map { g($0).maxX }.max() ?? 0 }
-        #expect(rightEdges.max()! - rightEdges.min()! <= 1, "right edges line up: \(rightEdges)")
+        #expect(abs(rightEdges[0] - rightEdges[1]) <= 1, "rows 1 and 2 right edges line up: \(rightEdges)")
+        #expect(rightEdges[2] <= rightEdges[0] + 1, "row 3 stays inside the right edge (bounded gap with Grid removed): \(rightEdges)")
         func widths(_ kind: WorkbenchControlKind) -> [Int] { host.probe.controlFrames(kind).map { Int($0.width.rounded()) }.sorted() }
         print("[THREE-ROW-677] textFields=\(widths(.textField)) menus=\(widths(.menu)) steppers=\(widths(.stepper)) iconButtons=\(widths(.iconButton))")
         print("[THREE-ROW-677] rowY=\(rowY.map { Int($0) }) rightEdges=\(rightEdges.map { Int($0.rounded()) })")
-        for id in ["curve", "axisLabels", "ranges", "ticks", "typography", "spacing", "grid"] {
+        for id in ["curve", "axisLabels", "ranges", "ticks", "typography", "spacing"] {
             let r = g(id); print("[THREE-ROW-677] \(id) x=\(Int(r.minX)) y=\(Int(r.minY)) w=\(Int(r.width.rounded())) h=\(Int(r.height.rounded()))")
         }
         for id in ["curve.row#content", "axisLabels.x#content", "axisLabels.y#content", "spacing"] {
@@ -551,12 +552,12 @@ struct ControlsSurfaceLayoutTests {
         guard let curve = xyFrames["controls.plot.curve"],
               let typography = xyFrames["controls.plot.typography"],
               let transparent = xyFrames["controls.common.background"],
-              let grid = xyFrames["controls.plot.grid"],
               let pointTags = xyFrames["controls.plot.pointTags"],
               let spacing = xyFrames["controls.plot.spacing"] else {
             Issue.record("CartesianXY popover groups missing: \(xyFrames.keys.sorted())")
             return
         }
+        #expect(xyFrames["controls.plot.grid"] == nil, "Grid toggle UI is removed from Plot Style")
         #expect(typography.minY >= curve.maxY - 1, "Fonts row sits below Appearance")
         let xyFonts = ["axis", "ticks", "legend", "point"].compactMap { xyFrames["controls.plot.typography.\($0)"] }
         #expect(xyFonts.count == 4)
@@ -564,8 +565,8 @@ struct ControlsSurfaceLayoutTests {
             #expect(sameLine(xyFonts[0], font), "All 4 Cartesian XY font menus share one row at 520pt")
         }
         #expect(transparent.minY >= typography.maxY - 1, "Canvas row sits below Fonts")
-        #expect(sameLine(transparent, grid) && sameLine(grid, pointTags) && sameLine(pointTags, spacing),
-                "Transparent, Grid, Point Tags, Gap share one Canvas row at 520pt")
+        #expect(sameLine(transparent, pointTags) && sameLine(pointTags, spacing),
+                "Transparent, Point Tags, Gap share one Canvas row at 520pt")
         #expect(ControlsGeometry.problems(xy.probe, width: 520).isEmpty,
                 "CartesianXY popover problems: \(ControlsGeometry.problems(xy.probe, width: 520))")
 

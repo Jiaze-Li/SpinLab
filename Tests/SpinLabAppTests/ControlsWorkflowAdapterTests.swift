@@ -39,9 +39,6 @@ struct ControlsWorkflowAdapterTests {
         plot.seriesRenderMode.wrappedValue = .scatter
         #expect(store.minGapFraction == 0.25, "\(name) gap")
         #expect(store.seriesRenderMode == .scatter, "\(name) render mode")
-        let grid = plot.showGrid.wrappedValue
-        plot.showGrid.wrappedValue = !grid
-        #expect(store.showPlotGrid == !grid, "\(name) grid")
         plot.chartStyleOverrides.wrappedValue = ["tickTargetX": "7"]
         #expect(store.chartStyleOverrides["tickTargetX"] == "7", "\(name) chart style overrides")
         await settle(appState)

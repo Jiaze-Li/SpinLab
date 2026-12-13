@@ -34,7 +34,6 @@ extension WorkbenchStandardPlotWorkspaceStore {
 
         let plot = CartesianXYControlsModel(
             minGapFraction: Binding(get: { self.minGapFraction }, set: { self.minGapFraction = $0 }),
-            showGrid: Binding(get: { self.showPlotGrid }, set: { self.showPlotGrid = $0 }),
             seriesRenderMode: Binding(get: { self.seriesRenderMode }, set: { self.seriesRenderMode = $0 }),
             globalPlotDefaults: globalPlotDefaults,
             chartStyleOverrides: Binding(get: { self.chartStyleOverrides }, set: { self.chartStyleOverrides = $0 }),

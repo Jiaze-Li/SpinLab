@@ -83,9 +83,11 @@ Heatmap has two typed capability configurations, chosen by the workflow adapter 
   It supplies: a `WorkbenchControlsPlotAdapter` (which names the Plot Mode and
   carries state + callbacks), a `WorkbenchCommonControlsModel`, and an optional
   Specific builder. Nothing else about Common or Plot is a workflow decision.
-  In the Workbench left column, `plotStyleInPopover: true` presents Common + Plot
-  inside a compact **Plot Style** popover while keeping Workflow Specific inline;
-  the default (`false`) renders all three sections inline.
+  In the Workbench left column, `plotStyleInPopover: true` renders only Workflow
+  Specific inline while Common + Plot open inside the **Plot Style** popover
+  triggered from the right-side Result plot action area (`WorkbenchResultHeaderShell`
+  / `WorkbenchPlotStylePopoverButton`); the default (`false`) renders all three
+  sections inline.
 - **CS-2** Section order is Common → Plot → Specific. It never varies.
 - **CS-3** A workflow without Specific controls shows no Specific section (no
   divider, no empty box).
@@ -138,7 +140,7 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
 
 | Plot Mode | Component | Modules (reading order is a layout result, CS-39) |
 |---|---|---|
-| `cartesianXY` | `CartesianXYPlotControls` | Curve Appearance (Draw/Line/Scatter + Grid) · Axes (X, Y: labels, ranges + Reset, ticks) · Typography · Gap · Series Appearance · Series Order/Visibility/Rename, arranged as three logical rows (CS-38c) |
+| `cartesianXY` | `CartesianXYPlotControls` | Curve Appearance (Draw/Line/Scatter) · Axes (X, Y: labels, ranges + Reset, ticks) · Typography · Gap · Series Appearance · Series Order/Visibility/Rename, arranged as three logical rows (CS-38c) |
 | `dualAxis` | `DualAxisPlotControls` | Axes (X, L-Y, R-Y: labels, ranges + Reset, ticks) · Axis Colour Policy · Typography · Left/Right Series Appearance |
 | `heatmap` | `HeatmapPlotControls` | three logical rows (CS-38d): Colorbar + Linear/Log · Interpolation · Typography; Z Range; Axes (X, Y labels + ticks; only with spatial axes) |
 
@@ -197,13 +199,15 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
 - **CS-38c** *Cartesian XY rows.* On inline mounts, the `cartesianXY` Plot region is three logical rows, each its own
   justified flow so a row wraps by whole groups at narrow widths and aligns to the same right edge when
   it fits: (1) Draw · Line · Scatter · Label (X · Y); (2) Range X/Y · Reset ranges · Ticks X/Y;
-  (3) Font (Axis · Ticks · Legend · Point) · Gap · Grid (· Point Tags where enabled); Grid stays
-  part of Shared Curve Appearance and only sits in row 3 for layout. Inside the Plot Style popover
-  (`plotStyleInPopover: true`), the per-axis parts (Label, Unit, Range, Ticks) are omitted and edited
+  (3) Font (Axis · Ticks · Legend · Point) · Gap (· Point Tags where enabled). The Grid toggle UI is
+  removed (new figures default to no grid; legacy saved Plots and Analysis Packs still decode cleanly
+  and are never rewritten). Inside the Plot Style popover
+  (`plotStyleInPopover: true`, mounted in the right-side Result plot action area via
+  `WorkbenchPlotStylePopoverButton`), the per-axis parts (Label, Unit, Range, Ticks) are omitted and edited
   only on the plot via `PlotAxisInlineEditPopover` (CS-38a). The popover uses compact functional groups
   separated by dividers (`minWidth: 460`, `idealWidth: 520`): (1) Appearance (`Draw · Line · Scatter`,
   leading-aligned); (2) Fonts (`Axis · Ticks · Legend · Point`) on one dedicated aligned row;
-  (3) Canvas & Display toggles (`Transparent · Grid · [Point Tags] · Gap`); (4) Series list
+  (3) Canvas & Display toggles (`Transparent · [Point Tags] · Gap`); (4) Series list
   (`WorkbenchSeriesOrderPanel`) below when present. In-row
   spacing is `WorkbenchControlMetrics.planeRowSpacing`; control widths are shared tokens in
   `WorkbenchInputWidth`. Tightening spacing is the only lever for fitting a row — fonts, hit areas and
