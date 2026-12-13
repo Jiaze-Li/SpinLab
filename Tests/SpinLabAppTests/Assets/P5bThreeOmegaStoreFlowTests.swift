@@ -380,7 +380,30 @@ struct P5bThreeOmegaStoreFlowTests {
         #expect(store.scalingResult != nil && store.standardPlan?.isReady == true)
     }
 
-    @Test("Changing the harmonic analyses the shown selection again; the typed geometry is never overwritten (#403)")
+    @Test("An RT chosen while several devices are shown goes when one other device is analysed")
+    func rtChosenForSeveralDevicesGoesForAnother() async throws {
+        let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
+        let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
+        let otherHit = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+        ).first { $0.id == other.identity.datasetID })
+        try setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await run(store, f.hits + [otherHit])
+        try await settle(store)
+        store.selectRTHit(f.rtHit)
+        try await settle(store)
+        #expect(store.cachedRTResult?.standardInput?.datasetID == f.rtHit.id)
+
+        try await run(store, [otherHit])
+        try await settle(store)
+        #expect(store.standardPlan?.devices.count == 1)
+        #expect(store.cachedRTResult?.standardInput?.datasetID != f.rtHit.id, "the RT was not chosen for device 60deg")
+        #expect(store.selectedRTHit?.id != f.rtHit.id)
+    }
+
+    @Test("Changing the harmonic analyses the last selection again, also after one that gave no sweep; the typed geometry is never overwritten (#403)")
     func harmonicReanalysesAndGeometryStaysTyped() async throws {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         try setGeometry(f, lxx: 26)
@@ -399,6 +422,14 @@ struct P5bThreeOmegaStoreFlowTests {
         }
         #expect(store.standardRun.harmonic == 5 && store.ingestionResult?.fieldSweeps.isEmpty == true)
         #expect(store.ingestionResult?.warnings.joined().contains("no 5ω signal") == true)
+
+        // A harmonic that gave no sweep does not keep the next choice from running.
+        store.setStandardHarmonic(3)
+        for _ in 0..<800 where store.isAnalyzing || store.ingestionResult?.fieldSweeps.isEmpty != false {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.standardRun.harmonic == 3 && store.shownHarmonic == 3)
+        #expect(store.ingestionResult?.fieldSweeps.count == 2, "\(store.analysisMessage ?? "")")
         store.clearPlot()
         #expect(store.geometry == typed)
     }

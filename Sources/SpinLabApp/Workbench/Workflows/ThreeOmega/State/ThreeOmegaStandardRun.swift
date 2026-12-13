@@ -26,6 +26,11 @@ final class ThreeOmegaStandardRun {
     var lastUsedDimensions: UsedDimensions?
     /// The selection of the last run, so a changed harmonic can analyse it again.
     @ObservationIgnored var lastAnalyzedHits: [WorkflowMeasurementSearchHit] = []
+    /// Which device the chosen RT is for (`chooseRT`), so a run on another device drops it.
+    enum RTBinding: Equatable { case forNextRun, device(String?) }
+    @ObservationIgnored var rtBinding: RTBinding = .forNextRun
+    /// A run has started and its sweeps are not in yet.
+    @ObservationIgnored var sweepsPending = false
     /// Why the RT curve was not bound by itself (shown beside the RT control).
     var notice: String?
     var geometryEditMessage: String?
