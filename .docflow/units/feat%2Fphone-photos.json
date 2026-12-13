@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:35:05.054Z",
+  "updatedAt": "2026-12-13T04:35:52.503Z",
   "task": {
     "id": "feat/phone-photos",
     "branch": "feat/phone-photos",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/phone-photos",
     "started": "2026-12-13T04:34:29Z",
     "status": "In progress",
-    "current": "Phone: add photos to a Sample (#263)",
+    "current": "Phone: Awaiting SpinLab rows come from the unified queue (#263)",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T04:34:29Z",
         "text": "Tighten unused-code baseline: schemaVersion is now read (#263)"
+      },
+      {
+        "at": "2026-12-13T04:35:40Z",
+        "text": "Phone: add photos to a Sample (#263)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/phone-photos",
         "timestamp": "2026-12-13T04:34:29Z",
         "message": "Phone: add photos to a Sample (#263)"
+      },
+      {
+        "sha": "1eaf19aaeea616a20492e81e4652140816eb8125",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:35:40Z",
+        "message": "Phone: Awaiting SpinLab rows come from the unified queue (#263)"
       }
     ],
     "pr": {
