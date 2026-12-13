@@ -739,7 +739,7 @@ struct V710LabelDisplayAndOrderTests {
         #expect(state.titleOverride.isEmpty, "titleOverride must be empty when no edit has occurred")
         #expect(state.xLabelOverride.isEmpty)
         #expect(state.yLabelOverride.isEmpty)
-        #expect(layout?.chartTitle == "Test", "layout.chartTitle is the rendered default title")
+        #expect(output.displayPayload.title == "Test", "the render carries the default title")
         #expect(layout?.xAxisLabel == "H (T)", "layout.xAxisLabel is the rendered default x label")
         #expect(layout?.yAxisLabel == "R (Ω)", "layout.yAxisLabel is the rendered default y label")
     }
@@ -776,9 +776,8 @@ struct V710LabelDisplayAndOrderTests {
         manager.setSavedTitleOverride("")
 
         let state = manager.state(for: .main)
-        let layout = manager.tabOutputs[.main]?.layout
         #expect(state.titleOverride.isEmpty, "override cleared after reset commit")
-        #expect(layout?.chartTitle == "Test", "rendered default unchanged after override reset")
+        #expect(manager.tabOutputs[.main]?.manifestPayload?.title == "Test", "stored default title unchanged after override reset")
     }
 
     // MARK: Series order mechanisms

@@ -199,8 +199,6 @@ struct WorkbenchPlotLayout: Sendable {
     let pointDotHitTargets:   [PointHitTarget]
     let pointLabelHitTargets: [PointHitTarget]
 
-    /// The rendered chart title (after title override and workflow-name fallback).
-    let chartTitle:  String
     /// The rendered X-axis label text (after display-label override).
     let xAxisLabel:  String
     /// The rendered Y-axis label text (after display-label override).
@@ -289,7 +287,6 @@ struct WorkbenchPlotLayout: Sendable {
             }
         }
 
-        let chartTitle = payload.title.isEmpty ? payload.workflowDisplayName : payload.title
         let xAxisLabel = payload.axisMapping.xField
         let yAxisLabel = payload.axisMapping.yField
 
@@ -311,7 +308,6 @@ struct WorkbenchPlotLayout: Sendable {
             legendRows:    legendRows,
             pointDotHitTargets: pointDotHitTargets,
             pointLabelHitTargets: pointLabelHitTargets,
-            chartTitle:    chartTitle,
             xAxisLabel:    xAxisLabel,
             yAxisLabel:    yAxisLabel,
             axisXMin:      axisXMin,
