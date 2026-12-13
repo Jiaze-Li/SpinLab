@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:08:50.134Z",
+  "updatedAt": "2026-12-13T04:09:08.699Z",
   "task": {
     "id": "feat/263-sample-attachments",
     "branch": "feat/263-sample-attachments",
@@ -19,7 +19,14 @@
         "message": "Add Sample photos (#263): one formal write path, Trash, move, delete and recovery"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 477,
+      "state": "open",
+      "title": "Sample photos in the Library (#263, Desktop)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/477",
+      "merged": false,
+      "updatedAt": "2026-12-13T04:08:59Z"
+    },
     "completed": null,
     "outcome": null
   }
