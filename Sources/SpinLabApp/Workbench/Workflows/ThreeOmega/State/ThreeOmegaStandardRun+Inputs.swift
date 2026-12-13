@@ -107,19 +107,33 @@ extension ThreeOmegaWorkspaceStore {
         return plan.devices[(at + 1) % plan.devices.count]
     }
 
-    /// Remembers the selection of a run that starts (for a changed harmonic) and returns which device it was about.
-    func beginStandardRun(_ hits: [WorkflowMeasurementSearchHit]) -> String? {
+    /// Remembers the selection of a run that starts (for a changed harmonic).
+    func beginStandardRun(_ hits: [WorkflowMeasurementSearchHit]) {
         standardRun.lastAnalyzedHits = hits
-        return standardRTContext
+        standardRun.sweepsPending = true
+    }
+
+    /// Takes the RT the user (or the default) chose, and records which device it is for: the one shown, or the
+    /// run being read when it is chosen before or during one. False when it is refused.
+    func chooseRT(_ hit: WorkflowMeasurementSearchHit) -> Bool {
+        if refuseSeveralChannelRT(hit) { return false }
+        selectedRTHit = hit
+        let pending = standardRun.sweepsPending && isAnalyzing   // a cancelled run leaves no run pending
+        standardRun.rtBinding = !pending && hasStandardSweeps ? .device(standardRTContext) : .forNextRun
+        return true
     }
 
     /// Called when a new run's sweeps are in, before α/β is computed. The RT the user chose stays while the
-    /// run is about the same device of the same Sample (Analyze again, another harmonic, fewer temperatures);
-    /// for another device or Sample it goes, so that device's own RT can be bound. An RT chosen before the
-    /// first run is kept for that run.
-    func reconcileRTAfterRun(contextBefore: String?) {
-        guard hasStandardSweeps, let contextBefore, contextBefore != standardRTContext else { return }
-        dropRTOfStandardRun()
+    /// run is about the device it was chosen for (Analyze again, another harmonic, fewer temperatures); for
+    /// another device or Sample it goes, so that device's own RT can be bound.
+    func reconcileRTAfterRun() {
+        standardRun.sweepsPending = false
+        guard hasStandardSweeps, selectedRTHit != nil || cachedRTResult != nil else { return }
+        switch standardRun.rtBinding {
+        case .forNextRun: standardRun.rtBinding = .device(standardRTContext)
+        case .device(let context) where context != standardRTContext: dropRTOfStandardRun()
+        case .device: break
+        }
     }
 
     /// Clearing the run also forgets the RT a reopened Plot asked for and the dimensions it showed.
@@ -129,6 +143,7 @@ extension ThreeOmegaWorkspaceStore {
         standardRun.shownGeometry = nil
         standardRun.lastAnalyzedHits = []
         standardRun.focusedDevice = nil
+        standardRun.sweepsPending = false
     }
 
     /// The RT of a standard run, dropped when the run is cleared or moves to another device.
@@ -149,12 +164,13 @@ extension ThreeOmegaWorkspaceStore {
         hasStandardSweeps ? (standardRun.shownGeometry ?? ThreeOmegaGeometry()) : geometry
     }
 
-    /// A changed harmonic analyses the shown selection again, so what is shown follows the setting.
+    /// A changed harmonic analyses the last run's selection again, so what is shown follows the setting.
     func setStandardHarmonic(_ n: Int) {
         guard n != standardRun.harmonic else { return }
         standardRun.harmonic = n
         let hits = standardRun.lastAnalyzedHits
-        guard hasStandardSweeps, !hits.isEmpty, !isAnalyzing else { return }
+        // Not what it showed: a harmonic that gave no sweep must not stop the next one; a run being read is replaced.
+        guard hits.contains(where: { $0.inputRef != nil }) else { return }
         runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
             workflowID: workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
             sourceHitCount: hits.count, selectionSource: .canonicalSnapshot))
