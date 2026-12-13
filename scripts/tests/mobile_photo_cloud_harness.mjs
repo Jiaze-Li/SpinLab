@@ -99,3 +99,11 @@ test('phone refuses non-photos and oversize files before sending anything', asyn
   const r2 = await w.SpinLabPhotoUpload.readPhoto({ name: 'big.jpg', size: 50 * 1024 * 1024 + 1, async arrayBuffer() { throw new Error('not read'); } });
   assert.equal(r2.ok, false);
 });
+
+test('a photo whose page closed offers Dismiss only: no Retry or Export, because its bytes are gone', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, console, Date, String, Array });
+  vm.runInContext(readFileSync(`${spinlab}/Resources/WebLibraryTemplate/mobile-store.js`, 'utf8'), ctx);
+  const actions = window.SpinLabMobileStore.rowActions({ kind: 'attachmentAdd', status: 'photo_not_sent' });
+  assert.deepEqual({ ...actions }, { retry: false, exportJson: false, dismiss: true });
+});

@@ -126,6 +126,12 @@ struct PhoneHeldSubmissionsSheetView: View {
                                 Spacer()
                                 Button("Discard", role: .destructive) { appState.discardHeldPhoneSubmission(held) }
                                     .accessibilityIdentifier("PhoneHeld.Discard.\(held.submissionId)")
+                                if held.photoDetail != nil {
+                                    // A photo held because its Sample is in the Trash or gone: after restoring the Sample,
+                                    // this files it now instead of at the next automatic pickup.
+                                    Button("Try again now") { appState.pickUpPhoneSamples(manual: true) }
+                                        .accessibilityIdentifier("PhoneHeld.Retry.\(held.submissionId)")
+                                }
                                 if held.reason.isConfirmable {
                                     Button("Confirm and apply") {
                                         let merged = held.noteDetail.map { noteMergeDrafts[held.submissionId] ?? $0.requestedNotes }

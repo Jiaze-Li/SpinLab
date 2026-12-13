@@ -92,7 +92,7 @@ struct PhoneAttachmentApplier {
     }
 
     private static func sampleUnavailable(_ reason: String) -> PhoneHoldReason {
-        .targetInvalid("The photo's Sample cannot take it now (\(reason)). Restore the Sample and it is filed at the next pickup, or discard the photo.")
+        .targetInvalid("The photo's Sample cannot take it now (\(reason)). Restore the Sample and press Try again now (or wait for the next pickup), or discard the photo.")
     }
 
     private static func held(_ op: PhonePendingOperation, _ declared: Declared?, _ reason: PhoneHoldReason) -> HeldPhoneSubmission {
