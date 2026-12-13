@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T11:38:33.882Z",
+  "updatedAt": "2026-12-13T11:38:44.965Z",
   "task": {
     "id": "feat/481-phase3-a2-layout-data-pane",
     "branch": "feat/481-phase3-a2-layout-data-pane",
@@ -19,7 +19,14 @@
         "message": "Start PR branch for Workbench Phase 3 A2 layout and data pane (#481)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 491,
+      "state": "open",
+      "title": "Workbench Phase 3: A2 layout, unified data pane, and overview click-to-analyse (#481)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/491",
+      "merged": false,
+      "updatedAt": "2026-12-13T11:38:35Z"
+    },
     "completed": null,
     "outcome": null
   }
