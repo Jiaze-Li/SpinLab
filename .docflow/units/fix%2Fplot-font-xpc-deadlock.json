@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:00:29.405Z",
+  "updatedAt": "2026-12-13T04:04:03.891Z",
   "task": {
     "id": "fix/plot-font-xpc-deadlock",
     "branch": "fix/plot-font-xpc-deadlock",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/plot-font-xpc-deadlock",
     "started": "2026-12-13T12:00:10+08:00",
     "status": "In progress",
-    "current": "Serialize and cache CoreText font lookups in PlotTextPolicy to stop fontd deadlocks",
+    "current": "Key PlotTextPolicy font cache by string to satisfy unused-code check",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T12:03:49+08:00",
+        "text": "Serialize and cache CoreText font lookups in PlotTextPolicy to stop fontd deadlocks"
+      }
+    ],
     "commits": [
       {
         "sha": "cfb61f79788ad010d4b079c765c0dc6ffcaf248c",
         "branch": "fix/plot-font-xpc-deadlock",
         "timestamp": "2026-12-13T12:00:10+08:00",
         "message": "Serialize and cache CoreText font lookups in PlotTextPolicy to stop fontd deadlocks"
+      },
+      {
+        "sha": "74588cf92c7f0d0a445da0b3600ab54687755692",
+        "branch": "fix/plot-font-xpc-deadlock",
+        "timestamp": "2026-12-13T12:03:49+08:00",
+        "message": "Key PlotTextPolicy font cache by string to satisfy unused-code check"
       }
     ],
     "pr": {
