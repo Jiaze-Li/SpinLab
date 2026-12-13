@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T04:04:52.409Z",
+  "task": {
+    "id": "claude/3w-alpha-per-device-1797134563",
+    "branch": "claude/3w-alpha-per-device-1797134563",
+    "title": "claude/3w-alpha-per-device-1797134563",
+    "task": "Development branch: claude/3w-alpha-per-device-1797134563",
+    "started": "2026-12-13T04:04:34Z",
+    "status": "In progress",
+    "current": "3ω: α/β per device in a multi-device run, with Next Device",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "356e4fd0b0039fe60536e80f42f79792ec1192fc",
+        "branch": "claude/3w-alpha-per-device-1797134563",
+        "timestamp": "2026-12-13T04:04:34Z",
+        "message": "3ω: α/β per device in a multi-device run, with Next Device"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
