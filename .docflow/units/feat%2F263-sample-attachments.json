@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T04:08:50.134Z",
+  "task": {
+    "id": "feat/263-sample-attachments",
+    "branch": "feat/263-sample-attachments",
+    "title": "feat/263-sample-attachments",
+    "task": "Development branch: feat/263-sample-attachments",
+    "started": "2026-12-13T04:08:40Z",
+    "status": "In progress",
+    "current": "Add Sample photos (#263): one formal write path, Trash, move, delete and recovery",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "431aadaafa7ec8bdef6c021999db9aa376656579",
+        "branch": "feat/263-sample-attachments",
+        "timestamp": "2026-12-13T04:08:40Z",
+        "message": "Add Sample photos (#263): one formal write path, Trash, move, delete and recovery"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
