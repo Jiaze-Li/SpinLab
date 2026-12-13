@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:23:16.728Z",
+  "updatedAt": "2026-12-13T04:38:03.257Z",
   "task": {
     "id": "feat/263-sample-attachments",
     "branch": "feat/263-sample-attachments",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/263-sample-attachments",
     "started": "2026-12-13T04:08:40Z",
     "status": "In progress",
-    "current": "Photos section: import SpinLabCore for the write lease (#263)",
+    "current": "Photos: a repeated add re-checks the stored file before answering already added (#263)",
     "next": "",
     "history": [
       {
         "at": "2026-12-13T04:23:00Z",
         "text": "Add Sample photos (#263): one formal write path, Trash, move, delete and recovery"
+      },
+      {
+        "at": "2026-12-13T04:37:49Z",
+        "text": "Photos section: import SpinLabCore for the write lease (#263)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/263-sample-attachments",
         "timestamp": "2026-12-13T04:23:00Z",
         "message": "Photos section: import SpinLabCore for the write lease (#263)"
+      },
+      {
+        "sha": "9c1e42eb8acc06ab368c82f05578e58ed5f2db5e",
+        "branch": "feat/263-sample-attachments",
+        "timestamp": "2026-12-13T04:37:49Z",
+        "message": "Photos: a repeated add re-checks the stored file before answering already added (#263)"
       }
     ],
     "pr": {
