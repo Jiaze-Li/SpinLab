@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T09:17:52.605Z",
+  "updatedAt": "2026-12-13T11:31:01.045Z",
   "task": {
     "id": "feat/485-unify-axis-units",
     "branch": "feat/485-unify-axis-units",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/485-unify-axis-units",
     "started": "2026-12-13T16:33:00+08:00",
     "status": "In progress",
-    "current": "Add K↔°C offset/slope and IV fit-mode axis-unit parity tests (#489)",
+    "current": "Add regression test for IV angular plot rad/deg parity with harmonic fit",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-13T17:13:26+08:00",
         "text": "Keep AHEWorkspaceStore and ThreeOmegaPlotRenderer within file-size limits and tighten baseline"
+      },
+      {
+        "at": "2026-12-13T19:29:02+08:00",
+        "text": "Add K↔°C offset/slope and IV fit-mode axis-unit parity tests (#489)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/485-unify-axis-units",
         "timestamp": "2026-12-13T17:13:26+08:00",
         "message": "Add K↔°C offset/slope and IV fit-mode axis-unit parity tests (#489)"
+      },
+      {
+        "sha": "cd7ba7c65176d17ae404d71a461db808d14846cb",
+        "branch": "feat/485-unify-axis-units",
+        "timestamp": "2026-12-13T19:29:02+08:00",
+        "message": "Add regression test for IV angular plot rad/deg parity with harmonic fit"
       }
     ],
     "pr": {
