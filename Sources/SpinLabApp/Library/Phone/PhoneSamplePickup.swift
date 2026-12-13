@@ -325,6 +325,11 @@ enum PhoneSamplePickup {
 
     /// Collects unified `/api/desktop/ops` operations with permanent compact idempotency (`PhoneOpsJournal`),
     /// `target_library_id` verification, and write-before-ACK crash safety.
+    ///
+    /// Every kind goes through one table (`applyOperation`) and ends in one `PhoneOpOutcome`, which `finish`
+    /// turns into the same journal entry and acknowledgement: applied and rejected are journaled before the
+    /// ACK; held is shown and acknowledged as held; failed stays waiting and is reported. A kind this Desktop
+    /// does not know is held visibly, never skipped.
     static func pickUpOperations(
         transport: any PhoneOperationTransport,
         rootURL: URL,
@@ -338,432 +343,267 @@ enum PhoneSamplePickup {
         var summary = PhonePickupSummary()
         var known: Set<String>?
         var journal = try PhoneOpsJournal.load(rootURL: rootURL)
-        let iso = ISO8601DateFormatter()
+        let sink = PhoneOpOutcomeSink(transport: transport, rootURL: rootURL, libraryStore: libraryStore)
 
         for op in try await transport.fetchOperations(statuses: ["accepted", "held"]) {
             // Crash-safe replay & post-retention protection: if already terminal in local journal, never re-mutate.
             if let recorded = journal.entries[op.operationId], recorded.isTerminal {
-                if recorded.operationHash != op.operationHash {
-                    do {
-                        try await transport.ackOperation(
-                            operationId: op.operationId,
-                            status: .rejected,
-                            receipt: PhoneOperationReceipt(
-                                reasonCode: "operation_id_hash_mismatch",
-                                message: "Operation ID was already recorded with a different hash.",
-                                appliedAt: nil,
-                                desktopVersion: AppVersion.current
-                            )
-                        )
-                    } catch {
-                        summary.markFailures += 1
-                    }
-                    continue
-                }
-                if let ackStatus = PhoneOperationAckStatus(rawValue: recorded.status) {
-                    do {
-                        try await transport.ackOperation(
-                            operationId: op.operationId,
-                            status: ackStatus,
-                            receipt: PhoneOperationReceipt(
-                                reasonCode: recorded.reasonCode,
-                                message: recorded.message,
-                                appliedAt: recorded.recordedAt,
-                                desktopVersion: AppVersion.current
-                            )
-                        )
-                        try? PhoneOpsJournal.markCloudAcked(
-                            rootURL: rootURL,
-                            operationId: op.operationId,
-                            ackedAt: iso.string(from: Date()),
-                            libraryStore: libraryStore
-                        )
-                    } catch {
-                        summary.markFailures += 1
-                    }
-                }
+                await sink.replay(op, recorded: recorded, summary: &summary)
                 continue
             }
-
-            // Phase 1-3: newSample, addLayer, editGrowth, resultSet, noteSet.
-            guard op.kind == "newSample" || op.kind == "addLayer" || op.kind == "editGrowth" || op.kind == "resultSet" || op.kind == "noteSet" else {
-                continue
-            }
-
-            // Library identity guard: refuse/hold operations targeting a different Library.
+            // Library identity guard: hold operations targeting a different Library.
             if op.targetLibraryId != libraryId {
                 let reason = PhoneHoldReason.targetInvalid(
                     "Submission targets a different Library (\(op.targetLibraryId); current is \(libraryId))."
                 )
-                let fallbackEnvelope = op.growthEnvelope ?? PhoneGrowthEnvelope(
-                    kind: PhoneGrowthEnvelope.Kind(rawValue: op.kind) ?? .newSample,
-                    batch: op.newSampleFields?.batch ?? "-",
-                    growthType: "-",
-                    growth: [:]
-                )
-                summary.held.append(HeldPhoneSubmission(
-                    submissionId: op.operationId,
-                    envelope: fallbackEnvelope,
-                    reason: reason,
-                    unifiedOperation: op
-                ))
-                if op.status != "held" {
-                    try? await transport.ackOperation(
-                        operationId: op.operationId,
-                        status: .held,
-                        receipt: PhoneOperationReceipt(
-                            reasonCode: "library_id_mismatch",
-                            message: reason.message,
-                            appliedAt: nil,
-                            desktopVersion: AppVersion.current
-                        )
-                    )
-                }
-                continue
-            }
-
-            if op.kind == "resultSet" {
-                let applier = PhoneResultApplier(rootURL: rootURL, store: libraryStore)
-                switch applier.apply(op: op, decision: .normal) {
-                case let .applied(sample, appliedAt), let .alreadyApplied(sample, appliedAt):
-                    let appliedAtString = iso.string(from: appliedAt)
-                    do {
-                        try await transport.ackOperation(
-                            operationId: op.operationId,
-                            status: .applied,
-                            receipt: PhoneOperationReceipt(
-                                reasonCode: nil,
-                                message: "Saved in SpinLab.",
-                                appliedAt: appliedAtString,
-                                desktopVersion: AppVersion.current
-                            )
-                        )
-                        try? LibraryResultService(libraryStore: libraryStore).markPhoneOpCloudAcked(
-                            sample: sample,
-                            operationId: op.operationId,
-                            rootURL: rootURL
-                        )
-                    } catch {
-                        summary.markFailures += 1
-                    }
-                case let .held(reason, detail):
-                    let placeholder = PhoneGrowthEnvelope(kind: .newSample, batch: detail?.sampleUID ?? "-", growthType: "resultSet", growth: [:])
-                    await recordAndSurfaceHeld(
-                        op: op,
-                        envelope: placeholder,
-                        reason: reason,
-                        resultDetail: detail,
-                        transport: transport,
-                        summary: &summary
-                    )
-                case let .rejected(reasonCode, message):
-                    summary.rejected.append("\(op.operationId): \(message)")
-                    let now = iso.string(from: Date())
-                    let entry = PhoneOpJournalEntry(
-                        operationId: op.operationId,
-                        operationHash: op.operationHash,
-                        kind: op.kind,
-                        status: "rejected",
-                        reasonCode: reasonCode,
-                        message: message,
-                        recordedAt: now,
-                        cloudAckedAt: nil
-                    )
-                    try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryStore)
-                    journal.entries[op.operationId] = entry
-                    do {
-                        try await transport.ackOperation(
-                            operationId: op.operationId,
-                            status: .rejected,
-                            receipt: PhoneOperationReceipt(
-                                reasonCode: reasonCode,
-                                message: message,
-                                appliedAt: nil,
-                                desktopVersion: AppVersion.current
-                            )
-                        )
-                        try? PhoneOpsJournal.markCloudAcked(rootURL: rootURL, operationId: op.operationId, ackedAt: iso.string(from: Date()), libraryStore: libraryStore)
-                    } catch {
-                        summary.markFailures += 1
-                    }
-                case let .failed(message):
-                    summary.failed.append("\(op.operationId): \(message)")
-                }
-                continue
-            }
-
-            if op.kind == "noteSet" {
-                let applier = PhoneNoteApplier(rootURL: rootURL, store: libraryStore)
-                switch applier.apply(op: op, decision: .normal) {
-                case let .applied(sample, appliedAt), let .alreadyApplied(sample, appliedAt):
-                    let appliedAtString = iso.string(from: appliedAt)
-                    do {
-                        try await transport.ackOperation(
-                            operationId: op.operationId,
-                            status: .applied,
-                            receipt: PhoneOperationReceipt(
-                                reasonCode: nil,
-                                message: "Saved in SpinLab.",
-                                appliedAt: appliedAtString,
-                                desktopVersion: AppVersion.current
-                            )
-                        )
-                        try? LibraryNoteService(libraryStore: libraryStore).markPhoneOpCloudAcked(
-                            sample: sample,
-                            operationId: op.operationId,
-                            rootURL: rootURL
-                        )
-                    } catch {
-                        summary.markFailures += 1
-                    }
-                case let .held(reason, detail):
-                    let placeholder = PhoneGrowthEnvelope(kind: .newSample, batch: detail?.sampleUID ?? "-", growthType: "noteSet", growth: [:])
-                    await recordAndSurfaceHeld(
-                        op: op,
-                        envelope: placeholder,
-                        reason: reason,
-                        noteDetail: detail,
-                        transport: transport,
-                        summary: &summary
-                    )
-                case let .rejected(reasonCode, message):
-                    summary.rejected.append("\(op.operationId): \(message)")
-                    let now = iso.string(from: Date())
-                    let entry = PhoneOpJournalEntry(
-                        operationId: op.operationId,
-                        operationHash: op.operationHash,
-                        kind: op.kind,
-                        status: "rejected",
-                        reasonCode: reasonCode,
-                        message: message,
-                        recordedAt: now,
-                        cloudAckedAt: nil
-                    )
-                    try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryStore)
-                    journal.entries[op.operationId] = entry
-                    do {
-                        try await transport.ackOperation(
-                            operationId: op.operationId,
-                            status: .rejected,
-                            receipt: PhoneOperationReceipt(
-                                reasonCode: reasonCode,
-                                message: message,
-                                appliedAt: nil,
-                                desktopVersion: AppVersion.current
-                            )
-                        )
-                        try? PhoneOpsJournal.markCloudAcked(rootURL: rootURL, operationId: op.operationId, ackedAt: iso.string(from: Date()), libraryStore: libraryStore)
-                    } catch {
-                        summary.markFailures += 1
-                    }
-                case let .failed(message):
-                    summary.failed.append("\(op.operationId): \(message)")
-                }
-                continue
-            }
-
-            if op.kind == "newSample" {
-                if let growthEnv = op.growthEnvelope, let applyGrowth {
-                    switch applyGrowth(op.operationId, growthEnv) {
-                    case let .applied(created, index):
-                        if known != nil && created > 0 { known = nil }
-                        summary.created += created
-                        if let index { summary.lastIndex = index }
-                        await recordAndAckApplied(
-                            op: op,
-                            rootURL: rootURL,
-                            libraryStore: libraryStore,
-                            transport: transport,
-                            iso: iso,
-                            journal: &journal,
-                            summary: &summary
-                        )
-                    case let .held(reason):
-                        await recordAndSurfaceHeld(
-                            op: op,
-                            envelope: growthEnv,
-                            reason: reason,
-                            transport: transport,
-                            summary: &summary
-                        )
-                    case let .failed(message):
-                        summary.failed.append("\(op.operationId): \(message)")
-                    }
-                    continue
-                }
-
-                // V1 New Sample path (or fallback when fields are plain NewSampleFields).
-                guard let fields = op.newSampleFields else {
-                    let msg = "content could not be read"
-                    summary.rejected.append("\(op.operationId): \(msg)")
-                    let now = iso.string(from: Date())
-                    let entry = PhoneOpJournalEntry(
-                        operationId: op.operationId,
-                        operationHash: op.operationHash,
-                        kind: op.kind,
-                        status: "rejected",
-                        reasonCode: "invalid_payload",
-                        message: msg,
-                        recordedAt: now,
-                        cloudAckedAt: nil
-                    )
-                    try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryStore)
-                    journal.entries[op.operationId] = entry
-                    do {
-                        try await transport.ackOperation(
-                            operationId: op.operationId,
-                            status: .rejected,
-                            receipt: PhoneOperationReceipt(
-                                reasonCode: "invalid_payload",
-                                message: msg,
-                                appliedAt: nil,
-                                desktopVersion: AppVersion.current
-                            )
-                        )
-                        try? PhoneOpsJournal.markCloudAcked(rootURL: rootURL, operationId: op.operationId, ackedAt: iso.string(from: Date()), libraryStore: libraryStore)
-                    } catch {
-                        summary.markFailures += 1
-                    }
-                    continue
-                }
-
-                let drafts: [CreateNativeSampleDraft]
-                switch fields.makeDrafts(sampleUID: sampleUID(forSubmission: op.operationId), choices: choices) {
-                case let .success(made): drafts = made
-                case let .failure(error):
-                    summary.rejected.append("\(op.operationId): \(error.localizedDescription)")
-                    continue
-                }
-                var allSaved = true
-                for draft in drafts {
-                    if known == nil { known = knownSampleIDs() }
-                    switch create(draft) {
-                    case let .failure(error):
-                        summary.failed.append("\(op.operationId): \(error.localizedDescription)")
-                        allSaved = false
-                    case let .success(_, _, index):
-                        if known?.insert(draft.sampleUID).inserted ?? true { summary.created += 1 }
-                        summary.lastIndex = index
-                    }
-                }
-                guard allSaved else { continue }
-                await recordAndAckApplied(
-                    op: op,
-                    rootURL: rootURL,
-                    libraryStore: libraryStore,
-                    transport: transport,
-                    iso: iso,
-                    journal: &journal,
-                    summary: &summary
+                await sink.surfaceHeld(
+                    HeldPhoneSubmission(submissionId: op.operationId, envelope: op.growthEnvelope, reason: reason, unifiedOperation: op),
+                    op: op, reasonCode: "library_id_mismatch", summary: &summary
                 )
                 continue
             }
-
-            // addLayer / editGrowth
-            guard let growthEnv = op.growthEnvelope else {
-                summary.rejected.append("\(op.operationId): content could not be read")
-                continue
-            }
-            guard let applyGrowth else {
-                let reason = PhoneHoldReason.targetInvalid("Growth submissions require a V2 Library.")
-                await recordAndSurfaceHeld(op: op, envelope: growthEnv, reason: reason, transport: transport, summary: &summary)
-                continue
-            }
-            switch applyGrowth(op.operationId, growthEnv) {
-            case let .applied(created, index):
-                if known != nil && created > 0 { known = nil }
-                summary.created += created
-                if let index { summary.lastIndex = index }
-                await recordAndAckApplied(
-                    op: op,
-                    rootURL: rootURL,
-                    libraryStore: libraryStore,
-                    transport: transport,
-                    iso: iso,
-                    journal: &journal,
-                    summary: &summary
-                )
-            case let .held(reason):
-                await recordAndSurfaceHeld(op: op, envelope: growthEnv, reason: reason, transport: transport, summary: &summary)
-            case let .failed(message):
-                summary.failed.append("\(op.operationId): \(message)")
-            }
+            let outcome = await applyOperation(
+                op, rootURL: rootURL, libraryStore: libraryStore, transport: transport, choices: choices,
+                knownSampleIDs: knownSampleIDs, applyGrowth: applyGrowth, create: create, known: &known, summary: &summary
+            )
+            await sink.finish(op, outcome, journal: &journal, summary: &summary)
         }
         return summary
     }
 
-    private static func recordAndAckApplied(
-        op: PhonePendingOperation,
+    /// The one table from operation kind to its applier.
+    private static func applyOperation(
+        _ op: PhonePendingOperation,
         rootURL: URL,
         libraryStore: LibraryStore,
         transport: any PhoneOperationTransport,
-        iso: ISO8601DateFormatter,
-        journal: inout PhoneOpsJournalFile,
+        choices: NativeSampleSubstrateChoices,
+        knownSampleIDs: () -> Set<String>,
+        applyGrowth: ((String, PhoneGrowthEnvelope) -> PhoneGrowthOutcome)?,
+        create: (CreateNativeSampleDraft) -> CreateNativeSampleOutcome,
+        known: inout Set<String>?,
         summary: inout PhonePickupSummary
-    ) async {
-        let now = iso.string(from: Date())
-        let entry = PhoneOpJournalEntry(
-            operationId: op.operationId,
-            operationHash: op.operationHash,
-            kind: op.kind,
-            status: "applied",
-            reasonCode: nil,
-            message: nil,
-            recordedAt: now,
-            cloudAckedAt: nil
-        )
-        do {
-            try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryStore)
-            journal.entries[op.operationId] = entry
-        } catch {
-            summary.failed.append("\(op.operationId): \(error.localizedDescription)")
+    ) async -> PhoneOpOutcome {
+        switch op.kind {
+        case "newSample":
+            if let envelope = op.growthEnvelope, let applyGrowth {
+                return growthOutcome(op, envelope, applyGrowth(op.operationId, envelope), known: &known, summary: &summary)
+            }
+            return createNewSample(op, choices: choices, knownSampleIDs: knownSampleIDs, create: create, known: &known, summary: &summary)
+        case "addLayer", "editGrowth":
+            guard let envelope = op.growthEnvelope else { return unreadable(op) }
+            guard let applyGrowth else {
+                return .held(HeldPhoneSubmission(
+                    submissionId: op.operationId, envelope: envelope,
+                    reason: .targetInvalid("Growth submissions require a V2 Library."), unifiedOperation: op
+                ))
+            }
+            return growthOutcome(op, envelope, applyGrowth(op.operationId, envelope), known: &known, summary: &summary)
+        case "resultSet":
+            return PhoneOpOutcome(op, PhoneResultApplier(rootURL: rootURL, store: libraryStore).apply(op: op, decision: .normal)) { sample in
+                try LibraryResultService(libraryStore: libraryStore).markPhoneOpCloudAcked(sample: sample, operationId: op.operationId, rootURL: rootURL)
+            }
+        case "noteSet":
+            return PhoneOpOutcome(op, PhoneNoteApplier(rootURL: rootURL, store: libraryStore).apply(op: op, decision: .normal)) { sample in
+                try LibraryNoteService(libraryStore: libraryStore).markPhoneOpCloudAcked(sample: sample, operationId: op.operationId, rootURL: rootURL)
+            }
+        case PhoneAttachmentApplier.kind:
+            return await PhoneAttachmentApplier(rootURL: rootURL, store: libraryStore).apply(op, transport: transport)
+        default:
+            return .held(HeldPhoneSubmission(
+                submissionId: op.operationId, envelope: nil,
+                reason: .invalidInput("This phone submission (\(op.kind)) needs a newer SpinLab. It keeps waiting in the cloud."),
+                unifiedOperation: op
+            ), reasonCode: "unsupported_kind")
+        }
+    }
+
+    /// Content this Desktop cannot read may come from a newer phone page, so it waits visibly.
+    private static func unreadable(_ op: PhonePendingOperation) -> PhoneOpOutcome {
+        .held(HeldPhoneSubmission(
+            submissionId: op.operationId, envelope: op.growthEnvelope,
+            reason: .invalidInput("The content of this phone submission could not be read by this SpinLab version."),
+            unifiedOperation: op
+        ))
+    }
+
+    private static func growthOutcome(
+        _ op: PhonePendingOperation, _ envelope: PhoneGrowthEnvelope, _ outcome: PhoneGrowthOutcome,
+        known: inout Set<String>?, summary: inout PhonePickupSummary
+    ) -> PhoneOpOutcome {
+        switch outcome {
+        case let .applied(created, index):
+            if known != nil && created > 0 { known = nil }
+            summary.created += created
+            if let index { summary.lastIndex = index }
+            return .applied()
+        case let .held(reason):
+            return .held(HeldPhoneSubmission(submissionId: op.operationId, envelope: envelope, reason: reason, unifiedOperation: op))
+        case let .failed(message):
+            return .failed(message)
+        }
+    }
+
+    /// Plain New Sample fields: one sample per substrate through the desktop creation path.
+    private static func createNewSample(
+        _ op: PhonePendingOperation,
+        choices: NativeSampleSubstrateChoices,
+        knownSampleIDs: () -> Set<String>,
+        create: (CreateNativeSampleDraft) -> CreateNativeSampleOutcome,
+        known: inout Set<String>?,
+        summary: inout PhonePickupSummary
+    ) -> PhoneOpOutcome {
+        guard let fields = op.newSampleFields else { return unreadable(op) }
+        let drafts: [CreateNativeSampleDraft]
+        switch fields.makeDrafts(sampleUID: sampleUID(forSubmission: op.operationId), choices: choices) {
+        case let .success(made): drafts = made
+        case let .failure(error):
+            // Usually the Rules Book's substrate choices: it waits until they change or the user discards it.
+            return .held(HeldPhoneSubmission(
+                submissionId: op.operationId,
+                envelope: PhoneGrowthEnvelope(kind: .newSample, batch: fields.batch, growthType: "-", growth: [:]),
+                reason: .invalidInput(error.localizedDescription), unifiedOperation: op
+            ))
+        }
+        var problems: [String] = []
+        for draft in drafts {
+            if known == nil { known = knownSampleIDs() }
+            switch create(draft) {
+            case let .failure(error):
+                problems.append(error.localizedDescription)
+            case let .success(_, _, index):
+                if known?.insert(draft.sampleUID).inserted ?? true { summary.created += 1 }
+                summary.lastIndex = index
+            }
+        }
+        return problems.isEmpty ? .applied() : .failed(problems.joined(separator: "; "))
+    }
+}
+
+/// One phone operation's result, the same for every kind.
+enum PhoneOpOutcome {
+    /// Saved in the Library. `afterAck` updates a kind's own record once the cloud knows.
+    case applied(afterAck: (() throws -> Void)? = nil)
+    /// Waits, visibly, for the user or for the Library to change. `reasonCode` overrides the hold reason's code.
+    case held(HeldPhoneSubmission, reasonCode: String? = nil)
+    /// Can never be applied; journaled and acknowledged so the phone shows why.
+    case rejected(reasonCode: String, message: String)
+    /// Not saved this time; it stays waiting in the cloud and is retried at the next pickup.
+    case failed(String)
+}
+
+extension PhoneOpOutcome {
+    init(_ op: PhonePendingOperation, _ outcome: PhoneResultOutcome, markAcked: @escaping (LibrarySample) throws -> Void) {
+        switch outcome {
+        case let .applied(sample, _), let .alreadyApplied(sample, _): self = .applied(afterAck: { try markAcked(sample) })
+        case let .held(reason, detail):
+            self = .held(HeldPhoneSubmission(submissionId: op.operationId, envelope: nil, reason: reason, unifiedOperation: op, resultDetail: detail))
+        case let .rejected(code, message): self = .rejected(reasonCode: code, message: message)
+        case let .failed(message): self = .failed(message)
+        }
+    }
+
+    init(_ op: PhonePendingOperation, _ outcome: PhoneNoteOutcome, markAcked: @escaping (LibrarySample) throws -> Void) {
+        switch outcome {
+        case let .applied(sample, _), let .alreadyApplied(sample, _): self = .applied(afterAck: { try markAcked(sample) })
+        case let .held(reason, detail):
+            self = .held(HeldPhoneSubmission(submissionId: op.operationId, envelope: nil, reason: reason, unifiedOperation: op, noteDetail: detail))
+        case let .rejected(code, message): self = .rejected(reasonCode: code, message: message)
+        case let .failed(message): self = .failed(message)
+        }
+    }
+}
+
+/// Turns outcomes into journal entries and acknowledgements, the same way for every kind.
+struct PhoneOpOutcomeSink {
+    let transport: any PhoneOperationTransport
+    let rootURL: URL
+    let libraryStore: LibraryStore
+
+    private static func now() -> String { ISO8601DateFormatter().string(from: Date()) }
+
+    func finish(_ op: PhonePendingOperation, _ outcome: PhoneOpOutcome, journal: inout PhoneOpsJournalFile, summary: inout PhonePickupSummary) async {
+        switch outcome {
+        case let .applied(afterAck):
+            guard record(op, status: .applied, reasonCode: nil, message: nil, journal: &journal, summary: &summary) else { return }
+            if await ack(op, .applied, reasonCode: nil, message: "Saved in SpinLab.", appliedAt: journal.entries[op.operationId]?.recordedAt, summary: &summary) {
+                do { try afterAck?() } catch { summary.failed.append("\(op.operationId): saved, but its local receipt was not updated: \(error.localizedDescription)") }
+            }
+        case let .held(held, reasonCode):
+            await surfaceHeld(held, op: op, reasonCode: reasonCode, summary: &summary)
+        case let .rejected(code, message):
+            summary.rejected.append("\(op.operationId): \(message)")
+            guard record(op, status: .rejected, reasonCode: code, message: message, journal: &journal, summary: &summary) else { return }
+            _ = await ack(op, .rejected, reasonCode: code, message: message, appliedAt: nil, summary: &summary)
+        case let .failed(message):
+            summary.failed.append("\(op.operationId): \(message)")
+        }
+    }
+
+    /// An operation already terminal in the journal: never re-applied, only acknowledged again.
+    func replay(_ op: PhonePendingOperation, recorded: PhoneOpJournalEntry, summary: inout PhonePickupSummary) async {
+        guard recorded.operationHash == op.operationHash else {
+            _ = await ack(op, .rejected, reasonCode: "operation_id_hash_mismatch",
+                          message: "Operation ID was already recorded with a different hash.", appliedAt: nil, summary: &summary,
+                          journalAck: false)
             return
         }
+        guard let status = PhoneOperationAckStatus(rawValue: recorded.status) else { return }
+        _ = await ack(op, status, reasonCode: recorded.reasonCode, message: recorded.message, appliedAt: recorded.recordedAt, summary: &summary)
+    }
+
+    func surfaceHeld(_ held: HeldPhoneSubmission, op: PhonePendingOperation, reasonCode: String?, summary: inout PhonePickupSummary) async {
+        summary.held.append(held)
+        let code = reasonCode ?? held.reason.reasonCode
+        guard op.status != "held" || op.receipt?.reasonCode != code else { return }
         do {
             try await transport.ackOperation(
-                operationId: op.operationId,
-                status: .applied,
-                receipt: PhoneOperationReceipt(
-                    reasonCode: nil,
-                    message: "Saved in SpinLab.",
-                    appliedAt: now,
-                    desktopVersion: AppVersion.current
-                )
+                operationId: op.operationId, status: .held,
+                receipt: PhoneOperationReceipt(reasonCode: code, message: held.reason.message, appliedAt: nil, desktopVersion: AppVersion.current)
             )
-            try? PhoneOpsJournal.markCloudAcked(rootURL: rootURL, operationId: op.operationId, ackedAt: iso.string(from: Date()), libraryStore: libraryStore)
         } catch {
             summary.markFailures += 1
         }
     }
 
-    private static func recordAndSurfaceHeld(
-        op: PhonePendingOperation,
-        envelope: PhoneGrowthEnvelope,
-        reason: PhoneHoldReason,
-        resultDetail: PhoneHeldResultDetail? = nil,
-        noteDetail: PhoneHeldNoteDetail? = nil,
-        transport: any PhoneOperationTransport,
-        summary: inout PhonePickupSummary
-    ) async {
-        summary.held.append(HeldPhoneSubmission(
-            submissionId: op.operationId,
-            envelope: envelope,
-            reason: reason,
-            unifiedOperation: op,
-            resultDetail: resultDetail,
-            noteDetail: noteDetail
-        ))
-        if op.status != "held" || op.receipt?.reasonCode != reason.reasonCode {
-            try? await transport.ackOperation(
-                operationId: op.operationId,
-                status: .held,
-                receipt: PhoneOperationReceipt(
-                    reasonCode: reason.reasonCode,
-                    message: reason.message,
-                    appliedAt: nil,
-                    desktopVersion: AppVersion.current
-                )
-            )
+    /// Journals a terminal outcome before any ACK. A journal that cannot be written stops the ACK.
+    private func record(
+        _ op: PhonePendingOperation, status: PhoneOperationAckStatus, reasonCode: String?, message: String?,
+        journal: inout PhoneOpsJournalFile, summary: inout PhonePickupSummary
+    ) -> Bool {
+        let entry = PhoneOpJournalEntry(
+            operationId: op.operationId, operationHash: op.operationHash, kind: op.kind, status: status.rawValue,
+            reasonCode: reasonCode, message: message, recordedAt: Self.now(), cloudAckedAt: nil
+        )
+        do {
+            try PhoneOpsJournal.recordOutcome(rootURL: rootURL, entry: entry, libraryStore: libraryStore)
+            journal.entries[op.operationId] = entry
+            return true
+        } catch {
+            summary.failed.append("\(op.operationId): \(error.localizedDescription)")
+            return false
         }
+    }
+
+    private func ack(
+        _ op: PhonePendingOperation, _ status: PhoneOperationAckStatus, reasonCode: String?, message: String?,
+        appliedAt: String?, summary: inout PhonePickupSummary, journalAck: Bool = true
+    ) async -> Bool {
+        do {
+            try await transport.ackOperation(
+                operationId: op.operationId, status: status,
+                receipt: PhoneOperationReceipt(reasonCode: reasonCode, message: message, appliedAt: appliedAt, desktopVersion: AppVersion.current)
+            )
+        } catch {
+            summary.markFailures += 1
+            return false
+        }
+        guard journalAck else { return true }
+        do {
+            try PhoneOpsJournal.markCloudAcked(rootURL: rootURL, operationId: op.operationId, ackedAt: Self.now(), libraryStore: libraryStore)
+        } catch {
+            summary.failed.append("\(op.operationId): acknowledged, but the local journal was not updated: \(error.localizedDescription)")
+        }
+        return true
     }
 }

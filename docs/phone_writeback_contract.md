@@ -7,6 +7,35 @@ This document defines the shared contract for the two phone write-back flows bet
 
 SpinLab owns the canonical field definitions, required-field rules, and desktop ingestion semantics. The live Cloudflare Pages Functions endpoints (`functions/api/samples.js`, `functions/api/note.js`) act as transport/storage queues and must remain compatible with this contract.
 
+## 0. Current flow (read this first)
+
+Every phone write now goes through one queue: `POST /api/ops` on `SpinLab-Web-Library` stores an
+operation envelope (`operation_id`, `kind`, `schema_version`, `target_library_id`, `target`, `baseline`,
+`payload`, `operation_hash` = JCS SHA-256). Desktop reads `GET /api/desktop/ops`, applies each operation
+through `PhoneSamplePickup.pickUpOperations` (one switch on `kind`, one outcome type, one place that
+records the outcome in `_spinlab/phone_ops_log.json` and ACKs it with `POST /api/desktop/ops/ack`).
+
+| `kind` | Desktop applier | Formal write path |
+| --- | --- | --- |
+| `newSample`, `addLayer`, `editGrowth` | `PhoneGrowthApplier` (or New Sample create) | Growth / Sample services |
+| `resultSet` | `PhoneResultApplier` | Sample Result service |
+| `noteSet` | `PhoneNoteApplier` | Sample note |
+| `attachmentAdd` | `PhoneAttachmentApplier` | `SampleAttachmentService.add` (same as Desktop Add Photos) |
+
+Outcomes: `applied` (filed), `held` (visible on Desktop until confirmed, restored or discarded),
+`rejected` (can never be filed; reason sent back), `failed` (retried next pickup, nothing ACKed). An
+unknown `kind` is held, never skipped.
+
+Photos (`attachmentAdd`, #263): the phone uploads the bytes first with
+`PUT /api/ops/attachment?operation_id=&sha256=&byte_size=` (kept as sent, JPEG/PNG/HEIC, at most 50 MB),
+then submits the operation; the cloud accepts it only when the upload is there. Desktop downloads with
+`GET /api/desktop/ops/attachment`, checks size and sha256, files the photo, then ACKs. The cloud deletes
+the bytes only after an `applied`, `rejected` or `discarded` ACK. Payload: `target.sample_uid`;
+`payload.sha256`, `payload.byte_size`, `payload.original_filename`, optional `caption`, `taken_at`.
+
+The `/api/samples` and `/api/note` flows below are the older paths. Desktop still drains `/api/samples`
+each cycle so nothing sent by an old cached phone page is lost; they are retired once that queue is empty.
+
 ---
 
 ## 1. Ownership Matrix

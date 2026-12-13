@@ -105,6 +105,8 @@ enum AnyCodableValue: Codable, Equatable, Sendable {
 protocol PhoneOperationTransport: Sendable {
     func fetchOperations(statuses: [String]) async throws -> [PhonePendingOperation]
     func ackOperation(operationId: String, status: PhoneOperationAckStatus, receipt: PhoneOperationReceipt?) async throws
+    /// The bytes of a phone photo the cloud is keeping for this `attachmentAdd` operation (#263).
+    func fetchAttachmentData(operationId: String) async throws -> Data
 }
 
 struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
@@ -194,13 +196,19 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
         _ = try await send(url: siteURL.appending(path: "api/desktop/ops/ack"), method: "POST", body: body)
     }
 
-    private func send(url: URL, method: String, body: Data?) async throws -> Data {
+    func fetchAttachmentData(operationId: String) async throws -> Data {
+        var components = URLComponents(url: siteURL.appending(path: "api/desktop/ops/attachment"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "operation_id", value: operationId)]
+        return try await send(url: components.url!, method: "GET", body: nil, expectsJSON: false, timeout: 120)
+    }
+
+    private func send(url: URL, method: String, body: Data?, expectsJSON: Bool = true, timeout: TimeInterval = 20) async throws -> Data {
         guard !isIsolated() else {
             throw PhonePickupTransportError.isolatedLaunchDisabled
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 20
+        request.timeoutInterval = timeout
         request.setValue(token.clientId, forHTTPHeaderField: "CF-Access-Client-Id")
         request.setValue(token.clientSecret, forHTTPHeaderField: "CF-Access-Client-Secret")
         if let body {
@@ -221,8 +229,9 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
             throw PhonePickupTransportError.notAuthorized
         }
         let sameHost = http.url?.host == siteURL.host
-        let isJSON = (http.value(forHTTPHeaderField: "Content-Type") ?? "").contains("json")
-        guard (200..<300).contains(http.statusCode), sameHost, isJSON else {
+        let contentType = http.value(forHTTPHeaderField: "Content-Type") ?? ""
+        let isExpectedType = expectsJSON ? contentType.contains("json") : contentType.hasPrefix("application/octet-stream")
+        guard (200..<300).contains(http.statusCode), sameHost, isExpectedType else {
             if !sameHost { throw PhonePickupTransportError.notAuthorized }
             throw PhonePickupTransportError.unexpectedResponse("status \(http.statusCode)")
         }

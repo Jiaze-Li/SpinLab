@@ -286,9 +286,26 @@
         return "Discarded on desktop";
       case "conflict":
         return `Conflict${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "photo_sending":
+        return `Not sent yet${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "photo_waiting_space":
+        return `Waiting for cloud space${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
+      case "photo_not_sent":
+        return "Not sent: this page closed before the cloud received the photo. Add it again.";
       default:
         return item.status;
     }
+  }
+
+  // One policy for what each outbox row offers, on every phone page. Photos keep their bytes only in
+  // the page that picked them, so Retry and Export for a photo live in the photo section itself.
+  function rowActions(item) {
+    const photo = item.kind === "attachmentAdd";
+    return {
+      retry: !photo && item.status === "local_confirmed",
+      exportJson: !photo && ["local_confirmed", "conflict", "held", "rejected"].includes(item.status),
+      dismiss: ["applied", "rejected", "discarded", "conflict", "photo_not_sent"].includes(item.status),
+    };
   }
 
   function registerServiceWorker() {
@@ -314,6 +331,7 @@
     pollStatuses,
     exportJsonBlob,
     statusLabel,
+    rowActions,
     registerServiceWorker,
     getStorageBlockedReason: () => storageBlockedReason,
   };

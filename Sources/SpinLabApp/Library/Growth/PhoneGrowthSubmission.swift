@@ -133,11 +133,20 @@ struct PhoneHeldNoteDetail: Equatable, Sendable {
 struct HeldPhoneSubmission: Equatable, Sendable, Identifiable {
     var id: String { submissionId }
     var submissionId: String
-    var envelope: PhoneGrowthEnvelope
+    /// Only Growth and New Sample submissions carry one; Result, Note and photo submissions carry their own detail.
+    var envelope: PhoneGrowthEnvelope?
     var reason: PhoneHoldReason
     var unifiedOperation: PhonePendingOperation? = nil
     var resultDetail: PhoneHeldResultDetail? = nil
     var noteDetail: PhoneHeldNoteDetail? = nil
+    var photoDetail: PhoneHeldPhotoDetail? = nil
+}
+
+/// What the confirmation sheet shows for a phone photo that is waiting (#263).
+struct PhoneHeldPhotoDetail: Equatable, Sendable {
+    var sampleUID: String
+    var fileName: String
+    var byteSize: Int64
 }
 
 /// Applies one phone Growth submission through the shared commit boundary. Replays are no-ops (the Growth

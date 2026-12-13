@@ -130,10 +130,9 @@ async function recent() {
   const legacy = G.remembered().filter((e) => !outbox.some((o) => o.operation_id === e.id));
   byId("recent").hidden = outbox.length === 0 && legacy.length === 0;
   const outboxHtml = outbox.map((item) => {
-    const canRetry = item.status === "local_confirmed";
-    const canDismiss = item.status === "applied" || item.status === "discarded" || item.status === "conflict" || item.status === "rejected";
+    const { retry: canRetry, exportJson, dismiss: canDismiss } = M.rowActions(item);
     const retryBtn = canRetry ? ` <button type="button" class="another-button" data-op-retry="${G.esc(item.operation_id)}">Retry</button>` : "";
-    const exportBtn = ` <button type="button" class="another-button" data-op-export="${G.esc(item.operation_id)}">Export JSON</button>`;
+    const exportBtn = !exportJson ? "" : ` <button type="button" class="another-button" data-op-export="${G.esc(item.operation_id)}">Export JSON</button>`;
     const dismissBtn = canDismiss ? ` <button type="button" class="another-button" data-op-dismiss="${G.esc(item.operation_id)}">Clear</button>` : "";
     return `<li><strong>${G.esc(item.summary || item.kind)}</strong> — ${G.esc(M.statusLabel(item))}${retryBtn}${exportBtn}${dismissBtn}</li>`;
   });

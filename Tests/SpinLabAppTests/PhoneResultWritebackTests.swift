@@ -29,6 +29,10 @@ struct PhoneResultWritebackTests {
                 ops[idx].receipt = receipt
             }
         }
+
+        func fetchAttachmentData(operationId: String) async throws -> Data {
+            throw PhonePickupTransportError.unexpectedResponse("no photos in this test")
+        }
     }
 
     private func makeV2Library(withSampleUID sampleUID: String = "smp_11111111111141118111111111111111") throws -> (
