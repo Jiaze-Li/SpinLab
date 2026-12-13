@@ -336,7 +336,6 @@
   "property (set but never read) sampleUID @ s:10SpinLabApp33MeasurementCatalogSourceOnlyEntryV9sampleUIDSSvp": 1,
   "property (set but never read) samples @ s:10SpinLabApp18SampleDossierIndexV7samplesSayAA0dE0VGvp": 1,
   "property (set but never read) scaling @ s:10SpinLabApp23ThreeOmegaRenderedPlotsV7scaling10Foundation4DataVSgvp": 1,
-  "property (set but never read) schemaVersion @ s:10SpinLabApp21PhonePendingOperationV13schemaVersionSivp": 1,
   "property (set but never read) selectedArea @ s:10SpinLabApp24WorkbenchRouteResolutionV12selectedAreaAA0cH0Ovp": 1,
   "property (set but never read) selectedIDs @ s:10SpinLabApp29WorkbenchSelectedHitsSnapshotV11selectedIDsShySSGvp": 1,
   "property (set but never read) selectionSource @ s:10SpinLabApp29WorkbenchSelectedHitsSnapshotV15selectionSourceAC09SelectionI0Ovp": 1,
