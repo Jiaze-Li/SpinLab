@@ -30,8 +30,6 @@ extension ThreeOmegaWorkspaceStore {
                 flushSource: "threeOmegaStyleChange",
                 canReorderSeries: canReorderSeries,
                 currentSeriesOrder: activeSeriesOrder,
-                // #method exists only on the Scaling tab; #device is empty for angle sweeps.
-                rendererTitleTokens: tabs.activeTab == .scaling ? ["tab", "device", "method"] : ["tab", "device"],
                 axisUnits: axisUnits,
                 specific: specific
             )
@@ -91,34 +89,13 @@ extension ThreeOmegaWorkspaceStore {
         let payload = output.dualAxisPayload
         let sourceToken = tabs.activeSourceIdentityKey
         let rerender: () -> Void = { self.rerenderTemperatureDependenceForDualAxisControlChange() }
-        // Persisted change (title template, typography, tick counts): re-render and flush.
+        // Persisted change (typography, tick counts): re-render and flush.
         let onDisplayStateChange: () -> Void = {
             rerender()
             appState.scheduleInteractionSnapshotFlush(source: "threeOmegaDualAxisControlChange")
         }
-        let displayState = temperatureDependenceDisplayState
 
-        let common = WorkbenchCommonControlsModel(
-            showTitle: displayState.showTitle,
-            titleOverride: displayState.titleOverride,
-            renderedTitle: payload?.title ?? "",
-            sourceResetToken: sourceToken,
-            globalPlotDefaults: globalPlotDefaults,
-            titleTemplate: Binding(get: { self.titleTemplate }, set: { self.titleTemplate = $0 }),
-            // The Temperature Dependence renderer supplies only #tab beside the data tokens.
-            availableTokens: WorkbenchTitleTokens.available(renderer: ["tab"], data: titleDataTokens),
-            onShowTitleChange: { value in
-                self.temperatureDependenceDisplayState.showTitle = value
-                onDisplayStateChange()
-            },
-            onTitleOverride: { value in
-                guard self.temperatureDependenceDisplayState.titleOverride != value else { return }
-                self.temperatureDependenceDisplayState.titleOverride = value
-                rerender()
-            },
-            onTitleTemplateChange: onDisplayStateChange,
-            onStyleChange: onDisplayStateChange
-        )
+        let common = WorkbenchCommonControlsModel(globalPlotDefaults: globalPlotDefaults, onStyleChange: onDisplayStateChange)
 
         let plot = DualAxisControlsModel(
             displayState: Binding(

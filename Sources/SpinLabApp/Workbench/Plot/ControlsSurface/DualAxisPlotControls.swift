@@ -37,7 +37,7 @@ struct DualAxisPlotControls: View {
             axisColorsGroup
             PlotTypographyControls(
                 globalPlotDefaults: model.globalPlotDefaults,
-                roles: [.title, .axis, .ticks, .legend],
+                roles: [.axis, .ticks, .legend],
                 onStyleChange: model.onDisplayStateChange,
                 idPrefix: id
             )

@@ -4,7 +4,8 @@ import Testing
 @testable import SpinLabApp
 
 /// Real SwiftUI layout of the Heatmap logical rows shared by AFM and RSM (CS-41): row 1 Colorbar +
-/// Linear/Log · Interpolation · Font, row 2 Z range + companion, row 3 Spatial Axes (RSM only).
+/// Linear/Log · Interpolation · Font (RSM only; AFM draws no title and no axes, so it has no font sizes),
+/// row 2 Z range + companion, row 3 Spatial Axes (RSM only).
 @MainActor
 @Suite("Controls Surface — Heatmap shared logical rows")
 struct HeatmapSharedRowsLayoutTests {
@@ -22,15 +23,19 @@ struct HeatmapSharedRowsLayoutTests {
 
     private func frames(_ h: ControlsSurfaceHost<WorkbenchControlsSurface>) -> [String: CGRect] { h.probe.frames }
 
-    private let row1IDs = ["controls.plot.colorScale.colorbar", "controls.plot.colorScale.mode#content",
-                           "controls.plot.interpolation.mode#content", "controls.plot.typography.title"]
+    private func row1IDs(withAxes: Bool) -> [String] {
+        ["controls.plot.colorScale.colorbar", "controls.plot.colorScale.mode#content",
+         "controls.plot.interpolation.mode#content"] + (withAxes ? ["controls.plot.typography.axis"] : [])
+    }
 
     /// Controls of row 1 in reading order must be left-to-right, and wrapped lines only after whole groups.
-    @Test("Row 1 order is Colorbar, Linear/Log, Interpolation, Font (Title first) for AFM and RSM at every width")
+    @Test("Row 1 order is Colorbar, Linear/Log, Interpolation, then Font (RSM only) at every width")
     func rowOneOrder() async {
         for withAxes in [false, true] {
             let name = withAxes ? "RSM" : "AFM"
             let h = await host(mode: .auto, withAxes: withAxes, width: 300)
+            let row1IDs = row1IDs(withAxes: withAxes)
+            #expect((frames(h)["controls.plot.typography"] != nil) == withAxes, "\(name): font sizes only where axes are drawn")
             for width in widths {
                 h.resize(to: width); await Task.yield()
                 let f = frames(h)
@@ -116,16 +121,18 @@ struct HeatmapSharedRowsLayoutTests {
                 h.resize(to: width); await Task.yield()
                 let f = frames(h)
                 guard let bar = f["controls.plot.colorScale.colorbar"], let seg = f["controls.plot.colorScale.mode#content"],
-                      let interp = f["controls.plot.interpolation.mode#content"], let font = f["controls.plot.typography"] else {
+                      let interp = f["controls.plot.interpolation.mode#content"] else {
                     Issue.record("\(name)@\(Int(width)) row 1 missing"); continue
                 }
-                let rects = [bar, seg, interp, font]
+                let font = f["controls.plot.typography"]
+                if withAxes && font == nil { Issue.record("RSM@\(Int(width)) font sizes missing"); continue }
+                let rects = [bar, seg, interp] + (font.map { [$0] } ?? [])
                 let top = rects.map(\.minY).min()!
                 let singleLine = rects.allSatisfy { $0.midY < top + 40 && abs($0.midY - bar.midY) < 20 }
-                let needed = rects.map(\.width).reduce(0, +) + WorkbenchControlMetrics.planeRowSpacing * 3
-                print("SIZES \(name)@\(Int(width)) row1 singleLine=\(singleLine) controlsWidth=\(Int(needed)) interp=\(Int(interp.width)) font=\(Int(font.width))")
+                let needed = rects.map(\.width).reduce(0, +) + WorkbenchControlMetrics.planeRowSpacing * CGFloat(rects.count - 1)
+                print("SIZES \(name)@\(Int(width)) row1 singleLine=\(singleLine) controlsWidth=\(Int(needed)) interp=\(Int(interp.width)) font=\(Int(font?.width ?? 0))")
                 for r in rects { #expect(r.minX >= -tolerance && r.maxX <= width + tolerance, "\(name)@\(Int(width)) row 1 control outside \(r)") }
-                for (a, b) in [(bar, seg), (seg, interp), (interp, font)] where abs(a.midY - b.midY) < 10 {
+                for (a, b) in zip(rects, rects.dropFirst()) where abs(a.midY - b.midY) < 10 {
                     #expect(a.maxX <= b.minX + tolerance, "\(name)@\(Int(width)) overlap \(a) \(b)")
                 }
                 #expect(interp.width + tolerance >= WorkbenchInputWidth.menuMinimum, "\(name)@\(Int(width)) interpolation menu narrower than its minimum")
@@ -137,7 +144,7 @@ struct HeatmapSharedRowsLayoutTests {
     }
 
     /// Reports the narrowest width at which the full RSM row 1 (Colorbar + Linear/Log · Interpolation · Font
-    /// Title/Axis/Ticks) is a single line; below it the row wraps by whole groups, never compressing a control.
+    /// Axis/Ticks) is a single line; below it the row wraps by whole groups, never compressing a control.
     @Test("RSM row 1 single-line threshold is reported and wrapping below it is by whole groups")
     func rowOneThreshold() async {
         let h = await host(mode: .auto, withAxes: true, width: 800)

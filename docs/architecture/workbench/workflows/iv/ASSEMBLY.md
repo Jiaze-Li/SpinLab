@@ -103,7 +103,7 @@ None. IV uses the default shell with no optional panels or secondary input searc
 | Legend | Default position |
 | Tab picker | Rendered by `WorkflowWorkspaceShell` (two-tab workflow) |
 
-Controls (shared Surface): Common and the Cartesian XY Plot section (title template, grid and Gap), plus IV Specific groups — Input (xCurrentBasis: Peak / RMS), Channel Assignment (ch1/ch2 component with confidence), Fitting (power-law fit mode, zero at I=0), Angular Analysis.
+Controls (shared Surface): Common and the Cartesian XY Plot section (grid and Gap; no title controls, specs/06 CS-9), plus IV Specific groups — Input (xCurrentBasis: Peak / RMS), Channel Assignment (ch1/ch2 component with confidence), Fitting (power-law fit mode, zero at I=0), Angular Analysis.
 
 IV uses the shared Plot System render path for legend and series-order behavior:
 

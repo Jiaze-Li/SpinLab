@@ -61,7 +61,7 @@ struct ControlsSurfaceWorkflowTests {
         await SurfaceSnapshots.prepare()
         for width in F.representativeWidths {
             let reference = SurfaceSnapshots.facts(.ahe, width).common
-            #expect(reference.count >= 4)
+            #expect(reference.map(\.id) == ["controls.common.background"])
             for kind in WorkbenchWorkflowKind.allCases {
                 let problem = sameCommon(SurfaceSnapshots.facts(kind, width).common, reference)
                 #expect(problem == nil, "\(kind) Common differs @\(Int(width)): \(problem ?? "")")
@@ -115,8 +115,7 @@ struct ControlsSurfaceWorkflowTests {
         appState.workbench.threeOmegaWorkspace.tabs.activeTab = .temperatureDependence
         let cases: [(WorkbenchWorkflowKind, [CGFloat])] = [(.ahe, [520, 720]), (.iv, [364, 520, 720]), (.afm, [364]), (.rsm, [364]), (.threeOmega, [420])]
         let commonRoles: [String: WorkbenchTextRole] = [
-            "controls.common.showTitle.checkbox": .label, "controls.common.plotTitle.field": .label,
-            "controls.common.titleTemplate.field": .label, "controls.common.transparent.checkbox": .label,
+            "controls.common.transparent.checkbox": .label,
         ]
         for (kind, widths) in cases {
             for width in widths {
@@ -136,7 +135,7 @@ struct ControlsSurfaceWorkflowTests {
                 let gaps = ControlsGeometry.groupIDs(h.probe).filter { $0.hasPrefix("controls.plot.") }.compactMap { fr[$0] }
                     .sorted { ($0.minY.rounded(), $0.minX) < ($1.minY.rounded(), $1.minX) }
                 let trailing = Dictionary(grouping: gaps, by: { $0.minY.rounded() }).values.map { Int(width - ($0.map(\.maxX).max() ?? 0)) }.sorted()
-                print("[LAYOUT-FRAMES] \(kind) \(Int(width))pt templateInput=\(box("controls.common.titleTemplate.field#content")) available=\(box("controls.common.titleTemplate.available")) plotLines=\(plotLines) trailingBlankPerLine=\(trailing) font=\(box("controls.plot.typography")) axisX=\(box("controls.plot.axisLabels.x#content")) axisY=\(box("controls.plot.axisLabels.y#content")) gap=\(box("controls.plot.spacing"))")
+                print("[LAYOUT-FRAMES] \(kind) \(Int(width))pt plotLines=\(plotLines) trailingBlankPerLine=\(trailing) font=\(box("controls.plot.typography")) axisX=\(box("controls.plot.axisLabels.x#content")) axisY=\(box("controls.plot.axisLabels.y#content")) gap=\(box("controls.plot.spacing"))")
                 print("[LAYOUT-EVIDENCE] \(kind) \(Int(width))pt undersized=\(h.probe.undersizedControls.count) baselineIssues=\(ControlsGeometry.baselineProblems(h.probe).count) common=\(common)")
             }
         }
@@ -176,7 +175,7 @@ struct ControlsSurfaceWorkflowTests {
         #expect(groups(.threeOmega) == ["auxiliaryInput"])
     }
 
-    @Test("Heatmap capability configurations: RSM has Shared Axes + Axis/Ticks fonts, axis-free AFM has only the Title font")
+    @Test("Heatmap capability configurations: RSM has Shared Axes + Axis/Ticks fonts, axis-free AFM has neither")
     func heatmapCapabilityConfigurations() async {
         let appState = SpinLabAppState()
         func model(_ kind: WorkbenchWorkflowKind) -> HeatmapControlsModel? {
@@ -184,11 +183,11 @@ struct ControlsSurfaceWorkflowTests {
             return nil
         }
         guard let rsm = model(.rsm), let afm = model(.afm) else { Issue.record("AFM and RSM are heatmap workflows"); return }
-        #expect(rsm.fontRoles == [.title, .axis, .ticks])
+        #expect(rsm.fontRoles == [.axis, .ticks])
         #expect(rsm.axes.labels.map(\.role) == [.x, .y])
         #expect(rsm.axes.ticks.map(\.role) == [.x, .y])
         #expect(rsm.axes.ranges.isEmpty, "RSM spatial ranges are not implemented and not offered")
-        #expect(afm.fontRoles == [.title])
+        #expect(afm.fontRoles.isEmpty, "AFM draws no title and no axes")
         #expect(afm.axes.isEmpty, "AFM draws no spatial axes")
 
         await SurfaceSnapshots.prepare()
@@ -197,7 +196,7 @@ struct ControlsSurfaceWorkflowTests {
                    "controls.plot.typography.row", "controls.specific.zLabel.zLabel"] {
             #expect(rsmIDs.contains(id), "RSM has \(id)")
         }
-        #expect(afmIDs.contains("controls.plot.typography.row"))
+        #expect(!afmIDs.contains("controls.plot.typography.row"), "AFM has no font sizes")
         #expect(!afmIDs.contains { $0.contains(".axisLabels") || $0.contains(".ticks") }, "AFM has no Axes module")
         // Nothing of RSM's former Axis Controls group remains in Specific.
         #expect(!rsmIDs.contains { $0.contains("controls.specific.axisControls") })
@@ -297,18 +296,11 @@ struct ControlsSurfaceWorkflowTests {
         let store = appState.workbench.aheWorkspace
         let d = descriptor(.ahe, appState)
 
-        d.common.onShowTitleChange(false)
-        #expect(store.tabs.activeState.showTitle == false)
-        d.common.onShowTitleChange(true)
-        #expect(store.tabs.activeState.showTitle == true)
-
         guard case .cartesianXY(let plot) = d.plot else { Issue.record("AHE must be cartesianXY"); return }
         plot.minGapFraction.wrappedValue = 0.3
         #expect(store.minGapFraction == 0.3)
         plot.showGrid.wrappedValue.toggle()
         #expect(store.showPlotGrid == plot.showGrid.wrappedValue)
-        d.common.titleTemplate.wrappedValue = "#tab #sample"
-        #expect(store.titleTemplate == "#tab #sample")
     }
 
     @Test("AHE Hc and R_AHE override edits reach the pending override state")
@@ -334,22 +326,6 @@ struct ControlsSurfaceWorkflowTests {
         #expect(store.heatmapDisplayState.showColorbar == false)
         plot.onInterpolationModeChange(.logSpaceGaussian1p5x)
         #expect(store.heatmapDisplayState.interpolationMode == .logSpaceGaussian1p5x)
-        d.common.onTitleOverride("My title")
-        #expect(store.heatmapDisplayState.titleOverride == "My title")
-        d.common.onShowTitleChange(false)
-        #expect(store.heatmapDisplayState.showTitle == false)
-    }
-
-    @Test("3ω Temperature Dependence Common edits write the DualAxis display state")
-    func threeOmegaTemperatureDependenceCommon() {
-        let appState = SpinLabAppState()
-        let store = appState.workbench.threeOmegaWorkspace
-        store.tabs.activeTab = .temperatureDependence
-        let d = descriptor(.threeOmega, appState)
-        d.common.onShowTitleChange(false)
-        #expect(store.temperatureDependenceDisplayState.showTitle == false)
-        d.common.onTitleOverride("TD title")
-        #expect(store.temperatureDependenceDisplayState.titleOverride == "TD title")
     }
 }
 

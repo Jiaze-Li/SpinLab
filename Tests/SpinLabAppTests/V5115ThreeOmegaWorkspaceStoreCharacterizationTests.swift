@@ -60,7 +60,7 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
         XCTAssertTrue(refresh.contains("ThreeOmegaPlotComputation.scaling("))
         XCTAssertTrue(refresh.contains("method: capturedV3Method"))
         XCTAssertTrue(refresh.contains("self.rerenderTemperatureDependenceForDualAxisControlChange()"))
-        XCTAssertTrue(tdHelper.contains("let displaySnapshot = temperatureDependenceDisplayState.snapshot()"))
+        XCTAssertTrue(tdHelper.contains("let displaySnapshot = temperatureDependenceDisplayState.workbenchSnapshot()"))
         XCTAssertTrue(tdHelper.contains("let (imageData, pdfData, layout, payload, warnings) = renderer.renderTemperatureDependence("))
     }
 

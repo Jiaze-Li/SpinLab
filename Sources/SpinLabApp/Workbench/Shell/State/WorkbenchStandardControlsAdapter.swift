@@ -15,9 +15,6 @@ extension WorkbenchStandardPlotWorkspaceStore {
         flushSource: String,
         canReorderSeries: Bool,
         currentSeriesOrder: [String]?,
-        /// Tokens the workflow's renderer always supplies (`tab`, `device`, `method`, …); the data
-        /// tokens come from the store.
-        rendererTitleTokens: [String],
         axisUnits: [PlotAxisUnitModel] = [],
         specific: WorkbenchSpecificContent = .empty
     ) -> WorkbenchControlsDescriptor {
@@ -33,25 +30,7 @@ extension WorkbenchStandardPlotWorkspaceStore {
         let layout = tabs.activeLayout
         let sourceToken = tabs.activeSourceIdentityKey
 
-        let common = WorkbenchCommonControlsModel(
-            showTitle: state.showTitle,
-            titleOverride: state.titleOverride,
-            renderedTitle: layout?.chartTitle ?? "",
-            sourceResetToken: sourceToken,
-            globalPlotDefaults: globalPlotDefaults,
-            titleTemplate: Binding(get: { self.titleTemplate }, set: { self.titleTemplate = $0 }),
-            availableTokens: WorkbenchTitleTokens.available(renderer: rendererTitleTokens, data: titleDataTokens),
-            onShowTitleChange: { value in
-                self.tabs.updateShowTitle(value)
-                onChange()
-            },
-            onTitleOverride: { value in
-                self.updatePlotTitle(value)
-                onTransientChange()
-            },
-            onTitleTemplateChange: onChange,
-            onStyleChange: onChange
-        )
+        let common = WorkbenchCommonControlsModel(globalPlotDefaults: globalPlotDefaults, onStyleChange: onChange)
 
         let plot = CartesianXYControlsModel(
             minGapFraction: Binding(get: { self.minGapFraction }, set: { self.minGapFraction = $0 }),

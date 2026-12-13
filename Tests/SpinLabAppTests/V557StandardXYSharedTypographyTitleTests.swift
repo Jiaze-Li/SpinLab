@@ -4,7 +4,7 @@ import Testing
 @testable import SpinLabApp
 
 /// Current Controls Surface replacement for the retired v5.5.7 source-inspection guards.
-/// Title belongs to shared Common; all Plot Modes reuse shared Axes and typography.
+/// The Workbench has no title controls and draws no title; all Plot Modes reuse shared Axes and typography.
 @MainActor
 @Suite("Shared Controls Surface — Title and range reset", .rulesGlobalState)
 struct V557StandardXYSharedTypographyTitleTests {
@@ -19,37 +19,29 @@ struct V557StandardXYSharedTypographyTitleTests {
         try String(contentsOf: repoRoot().appendingPathComponent(relativePath), encoding: .utf8)
     }
 
-    @Test("Show Title is owned by shared Common and not duplicated by any Plot Mode")
-    func sharedCommonOwnsTitle() throws {
+    @Test("No Plot Mode offers a title control; shared Common holds only the background toggle (specs/06 CS-9)")
+    func noTitleControls() throws {
         let surface = try loadSource("Sources/SpinLabApp/Workbench/Plot/ControlsSurface/WorkbenchControlsSurface.swift")
         let common = try loadSource("Sources/SpinLabApp/Workbench/Plot/ControlsSurface/WorkbenchCommonControls.swift")
         #expect(surface.contains("WorkbenchCommonControls(model: descriptor.common)"))
-        #expect(common.contains("title: \"Show Title\""))
-        #expect(common.contains("model.onShowTitleChange($0)"))
         #expect(common.contains("SharedPlotTransparentBackgroundToggle("))
-        for file in ["CartesianXYPlotControls.swift", "DualAxisPlotControls.swift", "HeatmapPlotControls.swift"] {
+        for file in ["WorkbenchCommonControls.swift", "CartesianXYPlotControls.swift", "DualAxisPlotControls.swift", "HeatmapPlotControls.swift"] {
             let src = try loadSource("Sources/SpinLabApp/Workbench/Plot/ControlsSurface/" + file)
-            #expect(!src.contains("title: \"Show Title\""), "\(file) must not duplicate Common's toggle")
-            #expect(!src.contains("WorkbenchCommonControls("), "\(file) must not mount a second Common")
+            #expect(!src.contains("Show Title") && !src.contains("Plot title"), "\(file) must offer no title control")
+            if file != "WorkbenchCommonControls.swift" {
+                #expect(!src.contains("WorkbenchCommonControls("), "\(file) must not mount a second Common")
+            }
         }
     }
 
-    @Test("Shared Common Title callbacks update the actual Cartesian and dual-axis stores")
-    func titleCallbackReachesActualStores() {
+    @Test("The Workbench draws no title on Cartesian or dual-axis plots")
+    func workbenchDrawsNoTitle() {
         let appState = SpinLabAppState()
         let ahe = appState.workbench.aheWorkspace
-        let cartesian = ahe.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        cartesian.common.onShowTitleChange(false)
         #expect(ahe.tabs.activeState.showTitle == false)
-        #expect(ahe.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:])).common.showTitle == false)
-
         let omega = appState.workbench.threeOmegaWorkspace
-        omega.tabs.activeTab = .temperatureDependence
-        let dualAxis = omega.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        #expect(dualAxis.plot.mode == .dualAxis)
-        dualAxis.common.onShowTitleChange(false)
-        #expect(omega.temperatureDependenceDisplayState.showTitle == false)
-        #expect(omega.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:])).common.showTitle == false)
+        omega.temperatureDependenceDisplayState.showTitle = true   // as an old Pack may hold it
+        #expect(omega.temperatureDependenceDisplayState.workbenchSnapshot().showTitle == false)
     }
 
     @Test("Range reset is owned by shared Axes and wired from both Cartesian and dual-axis adapters")

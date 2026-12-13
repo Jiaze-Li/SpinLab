@@ -18,8 +18,9 @@ struct HeatmapTabRenderState: Codable, Hashable, Sendable {
     var zLabelOverride: String = ""
     /// Whether the colorbar block (gradient, tick labels, Z title) is shown.
     var showColorbar: Bool = true
-    /// Whether the chart title is shown. Default true.
-    var showTitle: Bool = true
+    /// Whether the chart title is drawn. New states draw none (specs/06 CS-9); a stored state
+    /// without the key predates that and decodes as shown, so old Plots redraw as saved.
+    var showTitle: Bool = false
     var colorScaleMode: HeatmapColorScaleMode = .linear
     /// Explicit user colormap override. Nil = no override (defer to payload.colormapKey /
     /// workflow default / viridis fallback). Must not default to "viridis" — that would
@@ -52,7 +53,7 @@ struct HeatmapTabRenderState: Codable, Hashable, Sendable {
         yLabelOverride: String = "",
         zLabelOverride: String = "",
         showColorbar: Bool = true,
-        showTitle: Bool = true,
+        showTitle: Bool = false,
         colorScaleMode: HeatmapColorScaleMode = .linear,
         colormapKey: String? = nil,
         zDomainState: HeatmapZDomainState = .init(),
@@ -114,6 +115,8 @@ struct HeatmapTabRenderState: Codable, Hashable, Sendable {
             showColorbar = true
         }
 
+        // Missing key = saved before showTitle existed, when every title was drawn. Kept as true so a stored
+        // Plot redraws as saved; new states and Workbench/auto-plot renders default to false.
         showTitle = try c.decodeIfPresent(Bool.self, forKey: .showTitle) ?? true
 
         colorScaleMode = try c.decodeIfPresent(HeatmapColorScaleMode.self, forKey: .colorScaleMode) ?? .linear

@@ -2,14 +2,14 @@ import SwiftUI
 
 /// State and callbacks of the `heatmap` Plot section (CS-28). The Heatmap-specific modules are
 /// identical for AFM and RSM; Typography and Axes follow the typed capability configuration
-/// (`fontRoles`, `axes`): an axis-free figure declares only the title font and no axes (CS-15).
+/// (`fontRoles`, `axes`): an axis-free figure declares no font sizes and no axes (CS-15).
 struct HeatmapControlsModel {
     var colorScaleMode: PlotScaleTransform
     var interpolationMode: HeatmapInterpolationMode
     var zDomainState: HeatmapZDomainState
     var showColorbar: Bool
     var globalPlotDefaults: Binding<[String: String]>
-    var fontRoles: [PlotFontRole] = [.title]
+    var fontRoles: [PlotFontRole] = []
     var axes: PlotAxesModel
     var onStyleChange: () -> Void
     var onColorScaleModeChange: (PlotScaleTransform) -> Void
@@ -34,12 +34,14 @@ struct HeatmapPlotControls: View {
             WorkbenchControlFlow(spacing: WorkbenchControlMetrics.planeRowSpacing, justified: true) {
                 colorMappingGroup
                 interpolationGroup
-                PlotTypographyControls(
-                    globalPlotDefaults: model.globalPlotDefaults,
-                    roles: model.fontRoles,
-                    onStyleChange: model.onStyleChange,
-                    idPrefix: id
-                )
+                if !model.fontRoles.isEmpty {
+                    PlotTypographyControls(
+                        globalPlotDefaults: model.globalPlotDefaults,
+                        roles: model.fontRoles,
+                        onStyleChange: model.onStyleChange,
+                        idPrefix: id
+                    )
+                }
             }
             zRangeRow
             if !model.axes.isEmpty {

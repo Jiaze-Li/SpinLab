@@ -105,7 +105,7 @@ struct AFMFinalAcceptanceTests {
         store.updateScaleBar(AFMScaleBarSetting(mode: .manual, manualLengthMicrometers: 0.5, color: .black))
         store.updateHeatmapShowColorbar(false)
         store.updateHeatmapZDomainState(HeatmapZDomainState(mode: .percentile, percentilePreset: .p1_99))
-        store.updateHeatmapTitle("My custom title")
+        store.setSavedHeatmapTitle("My custom title")
 
         await analyze(store, second)
 
@@ -125,7 +125,7 @@ struct AFMFinalAcceptanceTests {
         let url = try writeFixture(named: "FileC.ibw")
         let store = AFMWorkspaceStore(workflowID: "afm")
         await analyze(store, url)
-        store.updateHeatmapTitle("Keep me")
+        store.setSavedHeatmapTitle("Keep me")
         store.updateSurfaceLevel(.plane)
         await analyze(store, url)
         #expect(store.heatmapDisplayState.titleOverride == "Keep me")
@@ -156,10 +156,10 @@ struct AFMFinalAcceptanceTests {
         }
         #expect(store.isAnalyzing)
         store.updateSurfaceLevel(.plane)
-        store.updateHeatmapTitle("Latest title")
+        store.setSavedHeatmapTitle("Latest title")
         let expected = AFMWorkspaceStore(workflowID: "afm")
         expected.updateSurfaceLevel(.plane)
-        expected.updateHeatmapTitle("Latest title")
+        expected.setSavedHeatmapTitle("Latest title")
         await analyze(expected, expectedURL)
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline, store.isAnalyzing || store.renderedImageData != expected.renderedImageData {

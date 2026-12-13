@@ -59,6 +59,7 @@ struct AFMAutoPlotService: @unchecked Sendable {
             }
 
             var display = preset.displayState
+            display.showTitle = false    // new figures draw no title (specs/06 CS-9)
             display.titleTemplate = ""   // templates need a Workbench search hit; the auto plot uses an explicit title or the file's own
             let title = display.titleOverride.isEmpty ? loaded.dataset.title : display.titleOverride
             display.titleOverride = title

@@ -6,7 +6,7 @@
     "Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": 978
   },
   "types": {
-    "AFMWorkspaceStore": 926,
+    "AFMWorkspaceStore": 908,
     "AHEWorkspaceStore": 1051,
     "LibraryAssetService": 4578,
     "LibraryFeatureStore": 2448,
@@ -15,8 +15,7 @@
     "RegistryGrowthImportPlanner": 892,
     "RulesBootstrapper": 1015,
     "SpinLabAppState": 3325,
-    "TabRenderManager": 804,
-    "ThreeOmegaWorkspaceStore": 3095,
+    "ThreeOmegaWorkspaceStore": 3094,
     "WorkbenchFeatureStore": 826
   }
 }

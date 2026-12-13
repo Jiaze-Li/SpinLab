@@ -146,7 +146,7 @@ struct WorkbenchChartRenderer {
             )
         }
 
-        // Title — payload.title (and layout.chartTitle) retain their resolved text
+        // Title — payload.title retains their resolved text
         // regardless of showTitle; only the visual draw is gated here.
         if layout.showTitle {
             let title = payload.title.isEmpty ? payload.workflowDisplayName : payload.title

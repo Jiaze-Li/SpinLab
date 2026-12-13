@@ -30,14 +30,12 @@ struct V537WorkflowShellPhase4Tests {
     // MARK: - AHE: early-return rerender paths
 
     @MainActor
-    @Test("AHE updatePlotTitle / updateXAxisLabel / updateYAxisLabel write to active tab state")
+    @Test("AHE updateXAxisLabel / updateYAxisLabel write to active tab state")
     func aheOverrideMutationsWriteToActiveTabState() {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
-        store.updatePlotTitle("My Title")
         store.updateXAxisLabel("X Label")
         store.updateYAxisLabel("Y Label")
         let state = store.tabs.state(for: .ahe)
-        #expect(state.titleOverride == "My Title")
         #expect(state.xLabelOverride == "X Label")
         #expect(state.yLabelOverride == "Y Label")
     }

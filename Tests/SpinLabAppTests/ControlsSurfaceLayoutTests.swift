@@ -9,11 +9,11 @@ import Testing
 struct ControlsSurfaceLayoutTests {
     private typealias F = ControlsSurfaceFixtures
 
-    private func surface(_ plot: WorkbenchControlsPlotAdapter, specific: WorkbenchSpecificContent = .empty, width: CGFloat,
-                         tokens: [String] = ["#tab", "#sample"]) async -> ControlsSurfaceHost<WorkbenchControlsSurface> {
+    private func surface(_ plot: WorkbenchControlsPlotAdapter, specific: WorkbenchSpecificContent = .empty,
+                         width: CGFloat) async -> ControlsSurfaceHost<WorkbenchControlsSurface> {
         // Host creation is expensive; yield afterwards so other main-actor work (and its
         // time-based expectations) is never starved for the length of a whole test.
-        let host = ControlsSurfaceHost(width: width) { WorkbenchControlsSurface(descriptor: F.descriptor(plot, specific: specific, tokens: tokens)) }
+        let host = ControlsSurfaceHost(width: width) { WorkbenchControlsSurface(descriptor: F.descriptor(plot, specific: specific)) }
         await Task.yield()
         return host
     }
@@ -65,20 +65,9 @@ struct ControlsSurfaceLayoutTests {
             let signatures = hosts.map(signature)
             #expect(signatures[0] == signatures[1], "cartesian vs dual @\(Int(width))")
             #expect(signatures[0] == signatures[2], "cartesian vs heatmap @\(Int(width))")
-            #expect(signatures[0].count >= 4)
+            #expect(signatures[0].contains { $0.hasPrefix("controls.common.background|") })
+            #expect(hosts[0].probe.roles["controls.common.transparent.checkbox"] == .label)
         }
-    }
-
-    @Test("Same Plot Mode, different workflow state: identical control inventory and order")
-    func plotModeIdentity() async {
-        func inventory(title: String, capabilities: CartesianXYCapabilities = []) -> [String] {
-            let host = ControlsSurfaceHost(width: 520) {
-                WorkbenchControlsSurface(descriptor: WorkbenchControlsDescriptor(
-                    common: F.common(title: title), plot: .cartesianXY(F.cartesian(capabilities: capabilities))))
-            }
-            return host.probe.frames.keys.sorted()
-        }
-        #expect(inventory(title: "AHE") == inventory(title: "IV with a much longer rendered title"))
     }
 
     @Test("Heatmap Plot: same capability configuration gives the same inventory; Axes/Typography follow the configuration; Z range modes only add inner rows")
@@ -246,8 +235,7 @@ struct ControlsSurfaceLayoutTests {
     @Test("Common labels, checkboxes and fields use the shared label role in every Plot Mode")
     func commonUsesSharedRoles() async {
         let expected: [String: WorkbenchTextRole] = [
-            "controls.common.showTitle.checkbox": .label, "controls.common.plotTitle.field": .label,
-            "controls.common.titleTemplate.field": .label, "controls.common.transparent.checkbox": .label,
+            "controls.common.transparent.checkbox": .label,
         ]
         for (name, plot) in allPlots() {
             let host = await surface(plot, width: 420)
@@ -262,7 +250,6 @@ struct ControlsSurfaceLayoutTests {
             host.resize(to: width)
             await Task.yield()
             #expect(ControlsGeometry.baselineProblems(host.probe).isEmpty, "@\(Int(width)): \(ControlsGeometry.baselineProblems(host.probe))")
-            #expect(host.probe.baselineOffsets["controls.common.plotTitle"] != nil && host.probe.baselineOffsets["controls.common.titleOptions"] != nil)
         }
     }
 
@@ -299,9 +286,9 @@ struct ControlsSurfaceLayoutTests {
     @Test("Checker detects a Common control that bypasses the shared text role")
     func checkerDetectsRoleBypass() {
         let host = ControlsSurfaceHost(width: 400) {
-            Toggle("Show Title", isOn: .constant(true)).toggleStyle(.checkbox)
+            Toggle("Transparent", isOn: .constant(true)).toggleStyle(.checkbox)
         }
-        let problems = ControlsGeometry.roleProblems(host.probe, expecting: ["controls.common.showTitle.checkbox": .label])
+        let problems = ControlsGeometry.roleProblems(host.probe, expecting: ["controls.common.transparent.checkbox": .label])
         #expect(!problems.isEmpty)
     }
 
@@ -315,68 +302,19 @@ struct ControlsSurfaceLayoutTests {
         #expect(!ControlsGeometry.baselineProblems(probe).isEmpty)
     }
 
-    // MARK: Logical row layout (CS-39, CS-40)
+    // MARK: Logical row layout (CS-39)
 
-    private let manyTokens = ["#tab", "#method", "#device", "#sample", "#测试温度", "#氧压", "#能量", "#磁场", "#电流"]
-
-    @Test("Common: Plot title left, Show Title/Transparent as one right group, Title template on its own line")
-    func commonLogicalLayout() async {
+    @Test("Common is the background toggle alone in every Plot Mode, with no title controls (CS-9)")
+    func commonHoldsNoTitle() async {
         for (name, plot) in allPlots() {
             let host = await surface(plot, width: F.representativeWidths[0])
             for width in F.representativeWidths {
                 host.resize(to: width)
                 await Task.yield()
                 let f = host.probe.frames
-                let title = f["controls.common.plotTitle"]!, options = f["controls.common.titleOptions"]!
-                let template = f["controls.common.titleTemplate"]!
-                // The two checkboxes are one logical group: both inside it, and it never splits.
-                let show = f["controls.common.titleOptions"]!
-                #expect(show.width > 0)
-                if abs(title.midY - options.midY) < title.height {   // same line
-                    #expect(title.maxX <= options.minX + 1, "\(name)@\(Int(width)): Plot title is left of the checkboxes")
-                }
-                #expect(template.minY >= max(title.maxY, options.maxY) - 1, "\(name)@\(Int(width)): template is on its own line below")
-                // The template input is never compressed (CS-40): comfortable width at every width.
-                let input = f["controls.common.titleTemplate.field#content"]!
-                #expect(input.width + 0.5 >= WorkbenchInputWidth.wide, "\(name)@\(Int(width)): template input \(input.width)")
+                #expect((f["controls.common.background"]?.width ?? 0) > 0, "\(name)@\(Int(width))")
+                #expect(!f.keys.contains { $0.contains("itle") && $0.hasPrefix("controls.common.") }, "\(name)@\(Int(width)): no title control")
             }
-        }
-    }
-
-    private let shortTokens = ["#tab", "#device"]
-    private let longTokens = (1...16).map { "#variable\($0)" }
-
-    @Test("Short Available sits right of a bounded template input at 720; a long token set wraps whole below")
-    func availableBesideOrBelow() async {
-        let short = await surface(.cartesianXY(F.cartesian()), width: 720, tokens: shortTokens)
-        let many = await surface(.cartesianXY(F.cartesian()), width: 720, tokens: longTokens)
-        for width in F.representativeWidths {
-            short.resize(to: width); many.resize(to: width)
-            await Task.yield()
-            let f = short.probe.frames
-            let field = f["controls.common.titleTemplate.field"]!, hint = f["controls.common.titleTemplate.available"]!
-            let input = f["controls.common.titleTemplate.field#content"]!
-            let beside = hint.minX >= field.maxX - 1 && abs(hint.minY - field.minY) < field.height
-            if width >= 720 {
-                #expect(beside, "short tokens: Available is right of the input (\(field) vs \(hint))")
-                // The input is bounded (ideal…ideal+growth) and does not swallow the line.
-                #expect(input.width <= WorkbenchInputWidth.templateIdeal + WorkbenchInputWidth.templateMaxGrowth + 0.5, "input \(input.width)")
-                #expect(input.width + 0.5 >= WorkbenchInputWidth.templateIdeal + WorkbenchInputWidth.templateMaxGrowth, "input uses its room up to 340: \(input.width)")
-                // Available is whole on one line (hint line height), inside the surface.
-                #expect(hint.height <= 20 && hint.maxX <= Double(width) + 0.5, "Available stays on one line: \(hint)")
-            }
-            if width <= 420 { #expect(!beside && hint.minY >= field.maxY - 1, "narrow: Available wraps whole below @\(Int(width))") }
-            #expect(hint.height > 0 && hint.maxX <= Double(width) + 0.5, "Available is fully visible @\(Int(width))")
-            // Narrow widths keep an operable input; the input is never compressed below `wide`.
-            #expect(input.width + 0.5 >= WorkbenchInputWidth.wide)
-            #expect(ControlsGeometry.problems(short.probe, width: width).isEmpty, "short @\(Int(width))")
-
-            let g = many.probe.frames
-            let manyField = g["controls.common.titleTemplate.field"]!, manyHint = g["controls.common.titleTemplate.available"]!
-            let manyBeside = manyHint.minX >= manyField.maxX - 1 && abs(manyHint.minY - manyField.minY) < manyField.height
-            if width <= 720 { #expect(!manyBeside && manyHint.minY >= manyField.maxY - 1, "many tokens wrap whole below @\(Int(width))") }
-            #expect(manyHint.maxX <= Double(width) + 0.5 && manyHint.height > 0, "many tokens fully visible @\(Int(width))")
-            #expect(ControlsGeometry.problems(many.probe, width: width).isEmpty, "many @\(Int(width))")
         }
     }
 
@@ -387,8 +325,8 @@ struct ControlsSurfaceLayoutTests {
         let host = await surface(.cartesianXY(F.cartesian()), width: 720)
         let f = host.probe.frames
         let group = f["controls.plot.typography"]!, content = f["controls.plot.typography.row#content"]!
-        let pickers = ["title", "axis", "ticks", "legend", "point"].map { f["controls.plot.typography.\($0)"] }.compactMap { $0 }
-        #expect(pickers.count == 5, "all five Font roles are mounted")
+        let pickers = ["axis", "ticks", "legend", "point"].map { f["controls.plot.typography.\($0)"] }.compactMap { $0 }
+        #expect(pickers.count == 4, "all four Font roles are mounted")
         let gaps = zip(pickers, pickers.dropFirst()).map { $1.minX - $0.maxX }
         let maxGap = WorkbenchControlMetrics.groupSpacing + WorkbenchControlMetrics.justifyMaxExtraGap
         #expect(gaps.allSatisfy { $0 >= WorkbenchControlMetrics.groupSpacing - 0.5 && $0 <= maxGap + 0.5 }, "gaps \(gaps)")
@@ -438,7 +376,7 @@ struct ControlsSurfaceLayoutTests {
 
     @Test("Resizing one host back and forth keeps frames stable and the row count monotone")
     func resizeStable() async {
-        let host = await surface(.cartesianXY(F.cartesian()), width: 300, tokens: shortTokens)
+        let host = await surface(.cartesianXY(F.cartesian()), width: 300)
         var previousBottom = CGFloat.infinity
         for width in stride(from: 300 as CGFloat, through: 760, by: 20) {
             host.resize(to: width)
@@ -562,7 +500,7 @@ struct ControlsSurfaceLayoutTests {
 
     @Test("Layout is deterministic: returning to a width reproduces the same frames")
     func layoutReturnsToSameFrames() async {
-        let host = await surface(.cartesianXY(F.cartesian()), width: 720, tokens: manyTokens)
+        let host = await surface(.cartesianXY(F.cartesian()), width: 720)
         let first = host.probe.frames.filter { !$0.key.contains("#") }
         for width in [300, 520, 364, 720] as [CGFloat] { host.resize(to: width); await Task.yield() }
         let again = host.probe.frames.filter { !$0.key.contains("#") }

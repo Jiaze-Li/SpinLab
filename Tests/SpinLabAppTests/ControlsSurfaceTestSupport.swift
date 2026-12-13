@@ -8,13 +8,8 @@ import SwiftUI
 enum ControlsSurfaceFixtures {
     static let representativeWidths: [CGFloat] = [300, 364, 420, 520, 720]
 
-    static func common(title: String = "Title", showTitle: Bool = true,
-                       tokens: [String] = ["#tab", "#sample"]) -> WorkbenchCommonControlsModel {
-        WorkbenchCommonControlsModel(
-            showTitle: showTitle, titleOverride: "", renderedTitle: title, sourceResetToken: "t",
-            globalPlotDefaults: .constant([:]),
-            titleTemplate: .constant("#tab"), availableTokens: tokens,
-            onShowTitleChange: { _ in }, onTitleOverride: { _ in }, onTitleTemplateChange: {}, onStyleChange: {})
+    static func common() -> WorkbenchCommonControlsModel {
+        WorkbenchCommonControlsModel(globalPlotDefaults: .constant([:]), onStyleChange: {})
     }
 
     static func cartesian(capabilities: CartesianXYCapabilities = []) -> CartesianXYControlsModel {
@@ -41,14 +36,14 @@ enum ControlsSurfaceFixtures {
     }
 
     /// `withAxes: true` is the RSM capability configuration (X/Y labels + ticks, Axis/Ticks fonts);
-    /// `false` is the axis-free AFM configuration (Title font only).
+    /// `false` is the axis-free AFM configuration (no font sizes, no axes).
     static func heatmap(mode: HeatmapZDomainMode = .auto, withAxes: Bool = false,
                         interpolation: HeatmapInterpolationMode = .nearest) -> HeatmapControlsModel {
         HeatmapControlsModel(
             colorScaleMode: .linear, interpolationMode: interpolation,
             zDomainState: HeatmapZDomainState(mode: mode), showColorbar: true,
             globalPlotDefaults: .constant([:]),
-            fontRoles: withAxes ? [.title, .axis, .ticks] : [.title],
+            fontRoles: withAxes ? [.axis, .ticks] : [],
             axes: withAxes
                 ? PlotAxesModel(
                     sourceResetToken: "t",
@@ -66,9 +61,8 @@ enum ControlsSurfaceFixtures {
             onZDomainStateChange: { _ in }, onShowColorbarChange: { _ in })
     }
 
-    static func descriptor(_ plot: WorkbenchControlsPlotAdapter, specific: WorkbenchSpecificContent = .empty,
-                           title: String = "Title", tokens: [String] = ["#tab", "#sample"]) -> WorkbenchControlsDescriptor {
-        WorkbenchControlsDescriptor(common: common(title: title, tokens: tokens), plot: plot, specific: specific)
+    static func descriptor(_ plot: WorkbenchControlsPlotAdapter, specific: WorkbenchSpecificContent = .empty) -> WorkbenchControlsDescriptor {
+        WorkbenchControlsDescriptor(common: common(), plot: plot, specific: specific)
     }
 }
 
@@ -137,12 +131,12 @@ enum ControlsLayoutComparison {
         return nil
     }
 
-    /// Common's composition: same ids in the same order, and the non-template controls on the same
-    /// lines with the same heights.
+    /// Common's composition: same ids in the same order, and the controls on the same lines with the
+    /// same heights.
     static func sameCommon(_ a: Frames, _ b: Frames) -> String? {
         if let problem = idOrOrderProblem(a, b) { return problem }
         let other = Dictionary(uniqueKeysWithValues: b.map { ($0.id, $0.frame) })
-        for x in a where !x.id.hasPrefix("controls.common.titleTemplate") {
+        for x in a {
             let y = other[x.id]!
             if abs(x.frame.minY - y.minY) > tolerance || abs(x.frame.height - y.height) > tolerance {
                 return "\(x.id) line/height \(x.frame) vs \(y)"

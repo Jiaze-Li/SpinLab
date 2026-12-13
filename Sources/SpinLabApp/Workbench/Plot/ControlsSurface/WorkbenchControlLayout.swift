@@ -27,10 +27,6 @@ enum WorkbenchInputWidth {
     static let compact: CGFloat = 54
     static let standard: CGFloat = 96
     static let wide: CGFloat = 160
-    /// Title template: ideal input width, and how far it may flex when there is room (ideal +
-    /// growth = 340). Available keeps the rest of the line (CS-40).
-    static let templateIdeal: CGFloat = 220
-    static let templateMaxGrowth: CGFloat = 120
     /// Flexible Plot label fields (X / Y label) may grow this much beyond their ideal width.
     static let labelFieldMaxGrowth: CGFloat = 60
     /// Gap number field, Draw menu and the Line / Scatter menus of the Plot rows.

@@ -43,8 +43,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
     @ObservationIgnored private(set) var cachedInputFiles: [String] = []
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
-    @ObservationIgnored private var _titleTokens: [String: String] = [:]
-    var titleDataTokens: [String: String] { _titleTokens }
+    @ObservationIgnored private(set) var _titleTokens: [String: String] = [:]   // name a saved Plot (never drawn)
 
     // MARK: - Standard (V2) inputs and formal Plot
 

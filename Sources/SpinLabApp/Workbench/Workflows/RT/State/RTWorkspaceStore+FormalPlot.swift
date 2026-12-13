@@ -33,7 +33,7 @@ extension RTWorkspaceStore {
         tabs.showPlotGrid = manifest.showPlotGrid
         tabs.legendAnchor = manifest.legendAnchor
         tabs.chartStyleOverrides = manifest.chartStyleOverrides
-        tabs.restoreStates([RTWorkbenchTab.rtCurve.stableKey: manifest.display]) { key in
+        tabs.restoreStates([RTWorkbenchTab.rtCurve.stableKey: manifest.display], keepTitles: true) { key in
             RTWorkbenchTab.allCases.first { $0.stableKey == key }
         }
         openedFormalPlotTarget = target

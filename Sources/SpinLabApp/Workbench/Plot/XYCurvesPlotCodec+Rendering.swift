@@ -119,7 +119,7 @@ extension XYCurvesPlotCodec {
         let tabs = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe, showPlotGrid: m.showPlotGrid)
         tabs.chartStyleOverrides = m.chartStyleOverrides
         tabs.legendAnchor = m.legendAnchor
-        tabs.restoreStates([AHEWorkbenchTab.ahe.rawValue: m.display]) { AHEWorkbenchTab(rawValue: $0) }
+        tabs.restoreStates([AHEWorkbenchTab.ahe.rawValue: m.display], keepTitles: true) { AHEWorkbenchTab(rawValue: $0) }
         let input = tabs.buildPipelineInput(
             payload: payloads.displayPayload,
             globalPlotDefaults: m.globalPlotDefaults.isEmpty ? styleDefaults : m.globalPlotDefaults,

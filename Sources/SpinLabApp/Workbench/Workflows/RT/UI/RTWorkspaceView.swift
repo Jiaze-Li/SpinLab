@@ -39,8 +39,7 @@ extension RTWorkspaceStore {
             globalPlotDefaults: globalPlotDefaults,
             flushSource: "rtStyleChange",
             canReorderSeries: canReorderSeries,
-            currentSeriesOrder: activeSeriesOrder,
-            rendererTitleTokens: ["tab", "device"]
+            currentSeriesOrder: activeSeriesOrder
         )
     }
 }

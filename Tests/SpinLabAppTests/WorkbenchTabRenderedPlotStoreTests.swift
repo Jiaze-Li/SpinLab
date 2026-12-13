@@ -14,7 +14,6 @@ struct WorkbenchTabRenderedPlotStoreTests {
 
     private func assertStyleEdits<S: WorkbenchTabRenderedPlotStore>(_ store: S) {
         let plotting: any WorkbenchPlottingStore = store
-        plotting.updatePlotTitle("Title")
         plotting.updateXAxisLabel("X label")
         plotting.updateYAxisLabel("Y label")
         plotting.updateLegendPoint(CGPoint(x: 0.25, y: 0.75))
@@ -22,7 +21,6 @@ struct WorkbenchTabRenderedPlotStoreTests {
         plotting.updateSeriesVisibility(identityKey: "series-a", isVisible: false)
 
         let state = store.tabs.activeState
-        #expect(state.titleOverride == "Title")
         #expect(state.xLabelOverride == "X label")
         #expect(state.yLabelOverride == "Y label")
         #expect(state.legendPoint.map { CGPoint(x: $0.x, y: $0.y) } == CGPoint(x: 0.25, y: 0.75))

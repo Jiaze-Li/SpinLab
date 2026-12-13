@@ -205,20 +205,12 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         tabStates[activeTab, default: TabRenderState()].legendPoint = CGPointCodable(point)
     }
 
-    func updateTitleOverride(_ title: String) {
-        tabStates[activeTab, default: TabRenderState()].titleOverride = title
-    }
-
     func updateXLabelOverride(_ label: String) {
         tabStates[activeTab, default: TabRenderState()].xLabelOverride = label
     }
 
     func updateYLabelOverride(_ label: String) {
         tabStates[activeTab, default: TabRenderState()].yLabelOverride = label
-    }
-
-    func updateShowTitle(_ isShown: Bool) {
-        tabStates[activeTab, default: TabRenderState()].showTitle = isShown
     }
 
     func updateSeriesLabel(identityKey: String, newLabel: String) {
@@ -569,10 +561,14 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
     }
 
     /// Restores per-tab state from a pack snapshot.
-    func restoreStates(_ snapshot: [String: TabRenderState], tabFor: (String) -> Tab?) {
+    /// Restores per-tab states. The Workbench draws no title (specs/06 CS-9), so a restored title
+    /// is hidden unless `keepTitles` — set only when redrawing a stored Plot exactly as saved.
+    func restoreStates(_ snapshot: [String: TabRenderState], keepTitles: Bool = false, tabFor: (String) -> Tab?) {
         tabStates = [:]
         for (key, state) in snapshot {
             if let tab = tabFor(key) {
+                var state = state
+                if !keepTitles { state.showTitle = false }
                 tabStates[tab] = state
             }
         }

@@ -278,7 +278,7 @@ Developer checklist before modifying chip / legend / display controls:
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` — exhaustive per-workflow Plot Modes and Controls adapter dispatch (a new workflow must add both or it does not compile).
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchStandardControlsAdapter.swift` — Cartesian XY state adapter shared by AHE, IV, RT, XY Rotation (and 3ω's non-Temperature-Dependence tabs).
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchHeatmapControlsAdapter.swift` — Heatmap state adapter shared by AFM and RSM.
-- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — Heatmap title precedence (manual title, then Title Template through the shared resolver, then the source default) and the template tokens the data supports.
+- `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — name of a saved Heatmap Plot (manual title, then a stored Title Template through the shared resolver, then the source default). The Workbench draws no title (specs/06 CS-9).
 
 ### Heatmap
 

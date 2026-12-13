@@ -28,7 +28,7 @@ final class Stage4BAHEManifestTitleCharacterizationTests: XCTestCase {
         let scientificTitle = payload.title
 
         store.tabs.activeTab = .ahe
-        store.tabs.updateTitleOverride("User AHE Title")
+        store.tabs.setSavedTitleOverride("User AHE Title")
 
         let input  = store.tabs.buildPipelineInput(payload: payload, globalPlotDefaults: [:], for: .ahe)
         let output = try WorkbenchRenderPipeline.render(input)
@@ -75,7 +75,7 @@ final class Stage4BAHEManifestTitleCharacterizationTests: XCTestCase {
         // Simulate _rerenderActiveTab: resolved title is already the override.
         let (store, payload) = makeStoreAndPayload(title: "User AHE Title")
         store.tabs.activeTab = .ahe
-        store.tabs.updateTitleOverride("User AHE Title")
+        store.tabs.setSavedTitleOverride("User AHE Title")
 
         let input  = store.tabs.buildPipelineInput(payload: payload, globalPlotDefaults: [:], for: .ahe)
         let output = try WorkbenchRenderPipeline.render(input)

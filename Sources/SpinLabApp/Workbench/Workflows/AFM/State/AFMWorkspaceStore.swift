@@ -268,27 +268,9 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         rerenderForStyleChange()
     }
 
-    func updateHeatmapTitle(_ title: String) {
-        guard heatmapDisplayState.titleOverride != title else { return }
-        heatmapDisplayState.titleOverride = title
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapTitleTemplate(_ template: String) {
-        guard heatmapDisplayState.titleTemplate != template else { return }
-        heatmapDisplayState.titleTemplate = template
-        rerenderForStyleChange()
-    }
-
     func updateHeatmapShowColorbar(_ isShown: Bool) {
         guard heatmapDisplayState.showColorbar != isShown else { return }
         heatmapDisplayState.showColorbar = isShown
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapShowTitle(_ isShown: Bool) {
-        guard heatmapDisplayState.showTitle != isShown else { return }
-        heatmapDisplayState.showTitle = isShown
         rerenderForStyleChange()
     }
 
