@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T11:38:33.882Z",
+  "task": {
+    "id": "feat/481-phase3-a2-layout-data-pane",
+    "branch": "feat/481-phase3-a2-layout-data-pane",
+    "title": "feat/481-phase3-a2-layout-data-pane",
+    "task": "Development branch: feat/481-phase3-a2-layout-data-pane",
+    "started": "2026-12-13T19:38:23+08:00",
+    "status": "In progress",
+    "current": "Start PR branch for Workbench Phase 3 A2 layout and data pane (#481)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f1cf934d67aee41939f26be5a2e84f333c06f67d",
+        "branch": "feat/481-phase3-a2-layout-data-pane",
+        "timestamp": "2026-12-13T19:38:23+08:00",
+        "message": "Start PR branch for Workbench Phase 3 A2 layout and data pane (#481)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
