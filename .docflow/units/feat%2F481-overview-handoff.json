@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:28:31.547Z",
+  "updatedAt": "2026-12-13T12:39:16.422Z",
   "task": {
     "id": "feat/481-overview-handoff",
     "branch": "feat/481-overview-handoff",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/481-overview-handoff",
     "started": "2026-12-13T20:28:17+08:00",
     "status": "In progress",
-    "current": "Plan opening the Workbench from the Library overview",
+    "current": "Open a workflow's Workbench from a Measurements overview cell and analyze",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-13T20:38:59+08:00",
+        "text": "Plan opening the Workbench from the Library overview"
+      }
+    ],
     "commits": [
       {
         "sha": "ca1f1db03ebea5a099e178c7be67a8e01c8f8a0c",
         "branch": "feat/481-overview-handoff",
         "timestamp": "2026-12-13T20:28:17+08:00",
         "message": "Plan opening the Workbench from the Library overview"
+      },
+      {
+        "sha": "3e813ef0ced0b1f55eb4ea3d416df4de7fb1063b",
+        "branch": "feat/481-overview-handoff",
+        "timestamp": "2026-12-13T20:38:59+08:00",
+        "message": "Open a workflow's Workbench from a Measurements overview cell and analyze"
       }
     ],
     "pr": {
