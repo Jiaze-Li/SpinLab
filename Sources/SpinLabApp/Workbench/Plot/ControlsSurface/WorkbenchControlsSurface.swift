@@ -161,15 +161,11 @@ struct WorkbenchControlsSurface: View {
                 .accessibilityIdentifier("controls.plotStyleButton")
                 .popover(isPresented: $isPlotStylePopoverPresented, arrowEdge: .trailing) {
                     ScrollView(.vertical) {
-                        VStack(alignment: .leading, spacing: WorkbenchControlMetrics.lineSpacing) {
-                            WorkbenchCommonControls(model: descriptor.common)
-                            Divider()
-                            plotSection(includeAxes: false)
-                        }
-                        .padding(AppSpacing.lg)
-                        .coordinateSpace(name: WorkbenchControlMetrics.coordinateSpaceName)
+                        popoverPlotSection
+                            .padding(AppSpacing.lg)
+                            .coordinateSpace(name: WorkbenchControlMetrics.coordinateSpaceName)
                     }
-                    .frame(minWidth: 420, idealWidth: 520)
+                    .frame(minWidth: 460, idealWidth: 520)
                     .accessibilityIdentifier("controls.plotStylePopover")
                 }
                 Spacer(minLength: AppSpacing.xs)
@@ -184,6 +180,24 @@ struct WorkbenchControlsSurface: View {
             }
         }
         .accessibilityIdentifier("controls.surface.\(descriptor.plot.mode.rawValue)")
+    }
+
+    @ViewBuilder
+    private var popoverPlotSection: some View {
+        switch descriptor.plot {
+        case .cartesianXY(let model):
+            CartesianXYPlotControls(model: model, includeAxes: false) {
+                WorkbenchCommonControls(model: descriptor.common)
+            }
+        case .dualAxis(let model):
+            DualAxisPlotControls(model: model, includeAxes: false) {
+                WorkbenchCommonControls(model: descriptor.common)
+            }
+        case .heatmap(let model):
+            HeatmapPlotControls(model: model, includeAxes: false) {
+                WorkbenchCommonControls(model: descriptor.common)
+            }
+        }
     }
 
     @ViewBuilder
