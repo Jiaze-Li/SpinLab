@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T06:56:42.276Z",
+  "updatedAt": "2026-12-13T07:42:52.197Z",
   "task": {
     "id": "feat/481-phase2-plot-popover-axis-edit",
     "branch": "feat/481-phase2-plot-popover-axis-edit",
     "title": "feat/481-phase2-plot-popover-axis-edit",
     "task": "Development branch: feat/481-phase2-plot-popover-axis-edit",
     "started": "2026-12-13T14:30:15+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove unused axis hit-test helper and display name, tighten unused-code baseline",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 483,
-      "state": "open",
+      "state": "closed",
       "title": "Workbench Phase 2: double-click axis editing, plot style popover, and chrome cleanup",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/483",
-      "merged": false,
-      "updatedAt": "2026-12-13T06:56:25Z"
+      "merged": true,
+      "mergedAt": "2026-12-13T07:42:41Z",
+      "closedAt": "2026-12-13T07:42:41Z",
+      "updatedAt": "2026-12-13T07:42:41Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-13T07:42:41Z",
+    "outcome": "Merged"
   }
 }
