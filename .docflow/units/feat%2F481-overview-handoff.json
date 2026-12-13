@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T12:51:12.035Z",
+  "updatedAt": "2026-12-13T12:51:12.522Z",
   "task": {
     "id": "feat/481-overview-handoff",
     "branch": "feat/481-overview-handoff",
@@ -66,7 +66,7 @@
       "title": "Workbench: open from Measurements overview cell and auto-analyse (#481 phase 3 leftover)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/493",
       "merged": false,
-      "updatedAt": "2026-12-13T12:44:11Z"
+      "updatedAt": "2026-12-13T12:51:03Z"
     },
     "completed": null,
     "outcome": null
