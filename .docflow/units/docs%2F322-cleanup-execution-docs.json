@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T03:16:42.662Z",
+  "updatedAt": "2026-12-13T03:16:50.515Z",
   "task": {
     "id": "docs/322-cleanup-execution-docs",
     "branch": "docs/322-cleanup-execution-docs",
@@ -19,7 +19,14 @@
         "message": "Remove task 11 execution docs and clear the grandfathered docs list"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 470,
+      "state": "open",
+      "title": "Remove task 11 execution docs and clear the grandfathered docs list",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/470",
+      "merged": false,
+      "updatedAt": "2026-12-13T03:16:41Z"
+    },
     "completed": null,
     "outcome": null
   }
