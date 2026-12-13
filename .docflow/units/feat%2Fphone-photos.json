@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T04:37:07.425Z",
+  "updatedAt": "2026-12-13T04:38:16.060Z",
   "task": {
     "id": "feat/phone-photos",
     "branch": "feat/phone-photos",
@@ -25,6 +25,34 @@
       },
       {
         "at": "2026-12-13T04:36:49Z",
+        "text": "Phone: one rule for what each sent item offers (#263)"
+      },
+      {
+        "at": "2026-12-13T04:37:51Z",
+        "text": "Docs: phone write-back contract leads with the unified queue and photos (#263)"
+      },
+      {
+        "at": "2026-12-13T04:37:51Z",
+        "text": "Phone ops intake: one kind table, one outcome, photo pickup (#263)"
+      },
+      {
+        "at": "2026-12-13T04:38:01Z",
+        "text": "Tighten unused-code baseline: schemaVersion is now read (#263)"
+      },
+      {
+        "at": "2026-12-13T04:38:01Z",
+        "text": "Phone photo pickup: a filed photo counts only while its file is intact (#263)"
+      },
+      {
+        "at": "2026-12-13T04:38:01Z",
+        "text": "Phone: add photos to a Sample (#263)"
+      },
+      {
+        "at": "2026-12-13T04:38:01Z",
+        "text": "Phone: Awaiting SpinLab rows come from the unified queue (#263)"
+      },
+      {
+        "at": "2026-12-13T04:38:01Z",
         "text": "Phone: one rule for what each sent item offers (#263)"
       }
     ],
@@ -57,6 +85,48 @@
         "sha": "140a8b7610403c693c7bdbd342dc47d740b5d5ff",
         "branch": "feat/phone-photos",
         "timestamp": "2026-12-13T04:36:49Z",
+        "message": "Docs: phone write-back contract leads with the unified queue and photos (#263)"
+      },
+      {
+        "sha": "dbf1275ab0fb199c775b8e7ef7fc2aed9df14a79",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:37:51Z",
+        "message": "Phone ops intake: one kind table, one outcome, photo pickup (#263)"
+      },
+      {
+        "sha": "9652b95758e58f1f0ff9418d2a9ba2cde73f45eb",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:37:51Z",
+        "message": "Tighten unused-code baseline: schemaVersion is now read (#263)"
+      },
+      {
+        "sha": "4073ea5304fe68b9c39f92a345fa13d9e76b3dbf",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:38:01Z",
+        "message": "Phone photo pickup: a filed photo counts only while its file is intact (#263)"
+      },
+      {
+        "sha": "d00efe9d36feac9ca1228bed8da9182dba3572b6",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:38:01Z",
+        "message": "Phone: add photos to a Sample (#263)"
+      },
+      {
+        "sha": "cbf1aef5caa224a115aa9b07be0272c106b9611a",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:38:01Z",
+        "message": "Phone: Awaiting SpinLab rows come from the unified queue (#263)"
+      },
+      {
+        "sha": "08b2ad44c1f30bfb3e3147919ee98521e09bc5a6",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:38:01Z",
+        "message": "Phone: one rule for what each sent item offers (#263)"
+      },
+      {
+        "sha": "ff708b379e918673c3a92e0cdedfe1e3ccece3f7",
+        "branch": "feat/phone-photos",
+        "timestamp": "2026-12-13T04:38:01Z",
         "message": "Docs: phone write-back contract leads with the unified queue and photos (#263)"
       }
     ],
