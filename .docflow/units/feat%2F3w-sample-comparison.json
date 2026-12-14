@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:47:51.773Z",
+  "updatedAt": "2026-12-14T10:02:42.746Z",
   "task": {
     "id": "feat/3w-sample-comparison",
     "branch": "feat/3w-sample-comparison",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-sample-comparison",
     "started": "2026-12-14T15:41:11+08:00",
     "status": "In progress",
-    "current": "Choose the legacy series id before building the comparison series",
+    "current": "Remove the unused comparison group list, source-ref helper and empty-plot warning entry",
     "next": "",
     "history": [
       {
@@ -46,6 +46,10 @@
       {
         "at": "2026-12-14T17:43:41+08:00",
         "text": "Give the RAHE-vs-device run-trace tests a comparable input and the plotted axis label"
+      },
+      {
+        "at": "2026-12-14T17:59:42+08:00",
+        "text": "Choose the legacy series id before building the comparison series"
       }
     ],
     "commits": [
@@ -108,6 +112,12 @@
         "branch": "feat/3w-sample-comparison",
         "timestamp": "2026-12-14T17:43:41+08:00",
         "message": "Choose the legacy series id before building the comparison series"
+      },
+      {
+        "sha": "7314c49dbea0c7aa2dab45b6609c31c703bd0995",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:59:42+08:00",
+        "message": "Remove the unused comparison group list, source-ref helper and empty-plot warning entry"
       }
     ],
     "pr": {
