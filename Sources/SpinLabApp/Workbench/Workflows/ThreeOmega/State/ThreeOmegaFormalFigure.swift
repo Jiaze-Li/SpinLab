@@ -168,7 +168,7 @@ enum ThreeOmegaFormalFigure {
                 samples[input.datasetID] = input.sampleUID
             }
             guard !auxiliary.isEmpty else { return nil }
-            let sampleUID = samples.values.sorted().first ?? ""
+            let sampleUID = comparisonCurveSampleUID(samples)
             for series in payload.series {
                 guard let identity = series.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] else { return nil }
                 bindings.append(.init(identityKey: identity, sampleUID: sampleUID, datasetID: "", channelID: measurementFileChannelID))
@@ -193,6 +193,13 @@ enum ThreeOmegaFormalFigure {
         return XYCurvesAnalysisCapture(
             libraryRootPath: libraryRootPath, inputs: inputs, sampleUIDsByDataset: samples, bindings: bindings, auxiliaryInputs: auxiliary
         )
+    }
+
+    /// The Sample a comparison curve is recorded under: the one Sample all plotted Datasets belong to, or none
+    /// when they span several (the curve then names no Sample; every input keeps its own in `sampleUIDsByDataset`).
+    static func comparisonCurveSampleUID(_ sampleUIDsByDataset: [String: String]) -> String {
+        let unique = Set(sampleUIDsByDataset.values)
+        return unique.count == 1 ? (unique.first ?? "") : ""
     }
 
     /// The method ID a saved figure of `tab` records; reopening maps it back to the tab.

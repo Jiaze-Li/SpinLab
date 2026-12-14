@@ -261,6 +261,13 @@ struct ThreeOmegaAutoPlotTests {
         #expect(auto.png == workbench.png)
     }
 
+    @Test("A comparison curve over Datasets of several Samples names no Sample; one Sample is kept")
+    func comparisonCurveSample() {
+        #expect(ThreeOmegaFormalFigure.comparisonCurveSampleUID(["d1": "S-A", "d2": "S-A"]) == "S-A")
+        #expect(ThreeOmegaFormalFigure.comparisonCurveSampleUID(["d1": "S-A", "d2": "S-B"]).isEmpty)
+        #expect(ThreeOmegaFormalFigure.comparisonCurveSampleUID([:]).isEmpty)
+    }
+
     @Test("Parity: the automatic device and comparison Plots equal what the Workbench saves for the same Datasets and settings")
     func parityWithWorkbench() async throws {
         let f = try makeFixture(); defer { cleanup(f) }
