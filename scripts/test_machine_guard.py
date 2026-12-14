@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Coordinate local full test runs on a shared Mac.
+
+Responsibilities:
+- Machine-wide single full run via an OS lock (`fcntl.flock`) so concurrent runs
+  across worktrees serialize instead of thrashing the machine. The kernel releases
+  `flock` automatically on process exit or crash, so stale metadata never blocks.
+- Wait before starting while macOS Game Mode is on. Detection is cheap and
+  fails open with a printed warning if it cannot be read.
+- Behavior once a run has started: do not kill or pause mid-run if Game Mode
+  turns on later (killing discards valid progress; pausing trips wall-clock waits).
+  Instead, print the end Game Mode state and load average so any slowdown or
+  failure can be classified immediately.
+- Run the child command at lower scheduling priority (`nice -n 10` by default)
+  so foreground apps win CPU without confining tests to efficiency cores.
+- Print machine context at start and end (HEAD, load average, Game Mode state,
+  time spent waiting, nice level, elapsed time, exit code).
+
+Environment variables:
+- SPINLAB_SKIP_MACHINE_GUARD=1  Skip lock and Game Mode wait (still prints context).
+- SPINLAB_TEST_LOCK_FILE        Override the lock file path.
+- SPINLAB_GAME_MODE_CMD         Override Game Mode detection (shell command printing
+                                "on" or "off"; non-zero exit = detection failure).
+- SPINLAB_GAME_MODE_POLL_SEC    Seconds between Game Mode rechecks (default: 15).
+- SPINLAB_LOCK_POLL_SEC         Seconds between lock rechecks (default: 5).
+- SPINLAB_TEST_NICE             `nice` adjustment for the child (default: 10; 0 disables).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fcntl
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Callable, Optional, Sequence, Tuple
+
+FOUND_GAME_RE = re.compile(r"Found game\b.*?\bpid=(\d+)")
+GAME_MODE_STATUS_RE = re.compile(r"Game mode status is now (on|off|paused)\.")
+EXEC_GAME_EXIT_RE = re.compile(r"Exec'd game process exited.*?\bpid=(\d+)")
+
+DEFAULT_LOCK_POLL_SEC = 5.0
+DEFAULT_GAME_MODE_POLL_SEC = 15.0
+DEFAULT_NICE = 10
+DEFAULT_LOG_WINDOW = "120m"
+WAIT_LOG_INTERVAL_SEC = 30.0
+
+
+def default_lock_path() -> Path:
+    override = os.environ.get("SPINLAB_TEST_LOCK_FILE")
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".cache" / "spinlab" / "full-test-run.lock"
+
+
+def format_loadavg() -> str:
+    try:
+        one, five, fifteen = os.getloadavg()
+        return f"{one:.2f}/{five:.2f}/{fifteen:.2f}"
+    except (OSError, AttributeError):
+        return "unknown"
+
+
+def git_info(cwd: Path) -> Tuple[str, str]:
+    def _run(args: Sequence[str]) -> str:
+        try:
+            res = subprocess.run(
+                list(args), cwd=str(cwd), capture_output=True, text=True, timeout=5, check=False
+            )
+            return res.stdout.strip() if res.returncode == 0 else "unknown"
+        except (OSError, subprocess.SubprocessError):
+            return "unknown"
+
+    head = _run(["git", "rev-parse", "--short", "HEAD"])
+    branch = _run(["git", "branch", "--show-current"]) or "detached"
+    return head, branch
+
+
+def pid_is_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def parse_gamepolicyd_log(
+    text: str,
+    is_pid_alive: Callable[[int], bool] = pid_is_alive,
+) -> Tuple[str, str]:
+    """Parse `gamepolicyd` compact unified log output into (state, detail).
+
+    Returns ("on", ...) only when the latest status transition is `on` AND the
+    game process gamepolicyd last reported (`Found game ... pid=N`) has not
+    exited and is still alive. Stale log lines never block a run.
+    """
+    state = "off"
+    detail = "no active Game Mode transition in log window"
+    last_game_pid: Optional[int] = None
+    for line in text.splitlines():
+        m_found = FOUND_GAME_RE.search(line)
+        if m_found:
+            last_game_pid = int(m_found.group(1))
+            continue
+        m_status = GAME_MODE_STATUS_RE.search(line)
+        if m_status:
+            raw = m_status.group(1)
+            if raw == "on":
+                state = "on"
+                detail = "gamepolicyd: status is now on"
+            elif raw == "paused":
+                state = "off"
+                detail = "gamepolicyd: status is now paused"
+            else:
+                state = "off"
+                last_game_pid = None
+                detail = f"gamepolicyd: status is now {raw}"
+            continue
+        m_exit = EXEC_GAME_EXIT_RE.search(line)
+        if m_exit:
+            pid = int(m_exit.group(1))
+            if last_game_pid == pid:
+                last_game_pid = None
+                if state == "on":
+                    state = "off"
+                    detail = f"gamepolicyd: game pid {pid} exited"
+    if state == "on":
+        if last_game_pid is None:
+            return "off", "gamepolicyd: status on without live game process (stale log)"
+        if not is_pid_alive(last_game_pid):
+            return "off", f"gamepolicyd: game pid {last_game_pid} is no longer running"
+        return "on", f"gamepolicyd: status is now on (pid {last_game_pid} alive)"
+    return state, detail
+
+
+def detect_game_mode(
+    game_mode_cmd: Optional[str] = None,
+    log_window: str = DEFAULT_LOG_WINDOW,
+) -> Tuple[str, str]:
+    """Detect whether macOS Game Mode is active via gamepolicyd logs.
+
+    Returns (state, detail) where state is one of: "on", "off", "unknown".
+    """
+    cmd = game_mode_cmd if game_mode_cmd is not None else os.environ.get("SPINLAB_GAME_MODE_CMD")
+    if cmd:
+        try:
+            res = subprocess.run(
+                shlex.split(cmd), capture_output=True, text=True, timeout=10, check=False
+            )
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            return "unknown", f"injected command failed: {exc}"
+        if res.returncode != 0:
+            reason = (res.stderr or res.stdout).strip()[:200] or f"exit {res.returncode}"
+            return "unknown", f"injected command returned {res.returncode}: {reason}"
+        out = res.stdout.strip().lower()
+        first = out.splitlines()[0].strip() if out else ""
+        if first in ("on", "true", "1", "yes"):
+            return "on", f"injected: {first}"
+        if first in ("off", "false", "0", "no", "paused"):
+            return "off", f"injected: {first}"
+        return "unknown", f"unexpected injected output: {first!r}"
+
+    if sys.platform != "darwin":
+        return "off", "not macOS"
+
+    try:
+        res = subprocess.run(
+            [
+                "/usr/bin/log",
+                "show",
+                "--last",
+                log_window,
+                "--style",
+                "compact",
+                "--predicate",
+                'subsystem == "com.apple.gamepolicyd"',
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return "unknown", f"/usr/bin/log failed: {exc}"
+    if res.returncode != 0:
+        reason = (res.stderr or res.stdout).strip()[:200] or f"exit {res.returncode}"
+        return "unknown", f"/usr/bin/log returned {res.returncode}: {reason}"
+    return parse_gamepolicyd_log(res.stdout)
+
+
+def read_lock_metadata(lock_path: Path) -> str:
+    try:
+        raw = lock_path.read_text(encoding="utf-8", errors="replace").strip()
+        if not raw:
+            return "unknown holder"
+        meta = json.loads(raw)
+        pid = meta.get("pid", "?")
+        worktree = meta.get("worktree") or meta.get("cwd") or "?"
+        branch = meta.get("branch", "?")
+        phase = meta.get("phase", "running")
+        started = meta.get("started_at_utc", "?")
+        return f"pid={pid} worktree={worktree} branch={branch} phase={phase} since={started}"
+    except (OSError, json.JSONDecodeError, ValueError):
+        return "unknown holder"
+
+
+def write_lock_metadata(fd: int, meta: dict) -> None:
+    payload = (json.dumps(meta, indent=2) + "\n").encode("utf-8")
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.ftruncate(fd, 0)
+    os.write(fd, payload)
+    os.fsync(fd)
+
+
+def acquire_lock(
+    lock_path: Path,
+    poll_sec: float,
+    meta: dict,
+) -> Tuple[int, float]:
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    wait_start = time.monotonic()
+    last_log = 0.0
+    announced = False
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            now = time.monotonic()
+            waited = now - wait_start
+            if not announced or (now - last_log) >= WAIT_LOG_INTERVAL_SEC:
+                holder = read_lock_metadata(lock_path)
+                print(
+                    f"[machine-guard] waiting for another full test run ({waited:.0f}s): {holder}",
+                    flush=True,
+                )
+                announced = True
+                last_log = now
+            time.sleep(max(0.05, poll_sec))
+        except BaseException:
+            os.close(fd)
+            raise
+
+    write_lock_metadata(fd, meta)
+    waited_total = time.monotonic() - wait_start if announced else 0.0
+    return fd, waited_total
+
+
+def wait_for_game_mode(
+    poll_sec: float,
+    detector: Callable[[], Tuple[str, str]],
+) -> Tuple[str, str, float]:
+    wait_start = time.monotonic()
+    last_log = 0.0
+    announced = False
+    while True:
+        state, detail = detector()
+        if state == "off":
+            waited = time.monotonic() - wait_start if announced else 0.0
+            return state, detail, waited
+        if state == "unknown":
+            print(
+                f"[machine-guard] warning: could not detect Game Mode ({detail}); continuing",
+                flush=True,
+            )
+            waited = time.monotonic() - wait_start if announced else 0.0
+            return state, detail, waited
+        now = time.monotonic()
+        waited = now - wait_start
+        if not announced or (now - last_log) >= WAIT_LOG_INTERVAL_SEC:
+            print(
+                f"[machine-guard] waiting for Game Mode to end ({waited:.0f}s): {detail}",
+                flush=True,
+            )
+            announced = True
+            last_log = now
+        time.sleep(max(0.05, poll_sec))
+
+
+def wrap_with_nice(command: Sequence[str], nice_level: int) -> list[str]:
+    if nice_level <= 0:
+        return list(command)
+    return ["nice", "-n", str(nice_level), *command]
+
+
+def run_child(command: Sequence[str]) -> int:
+    proc = subprocess.Popen(list(command), start_new_session=True)
+    received_sig: Optional[int] = None
+
+    def _forward(signum: int, _frame: object) -> None:
+        nonlocal received_sig
+        received_sig = signum
+        try:
+            os.killpg(proc.pid, signum)
+        except OSError:
+            pass
+
+    prev_int = signal.signal(signal.SIGINT, _forward)
+    prev_term = signal.signal(signal.SIGTERM, _forward)
+    try:
+        rc = proc.wait()
+        if received_sig is not None and rc == 0:
+            return 128 + received_sig
+        return rc
+    finally:
+        signal.signal(signal.SIGINT, prev_int)
+        signal.signal(signal.SIGTERM, prev_term)
+
+
+def parse_args(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Coordinate a local full test run with other runs and macOS Game Mode."
+    )
+    parser.add_argument("--lock-file", default=None, help="Override lock file path.")
+    parser.add_argument(
+        "--lock-poll-sec",
+        type=float,
+        default=float(os.environ.get("SPINLAB_LOCK_POLL_SEC", str(DEFAULT_LOCK_POLL_SEC))),
+    )
+    parser.add_argument(
+        "--game-mode-poll-sec",
+        type=float,
+        default=float(
+            os.environ.get("SPINLAB_GAME_MODE_POLL_SEC", str(DEFAULT_GAME_MODE_POLL_SEC))
+        ),
+    )
+    parser.add_argument("--game-mode-cmd", default=None, help="Injected Game Mode check command.")
+    parser.add_argument(
+        "--nice",
+        type=int,
+        default=int(os.environ.get("SPINLAB_TEST_NICE", str(DEFAULT_NICE))),
+        help="Nice level for child command (0 disables; default: 10).",
+    )
+    parser.add_argument(
+        "command",
+        nargs=argparse.REMAINDER,
+        help="Command to execute (prefix with `--`).",
+    )
+    args = parser.parse_args(list(argv))
+    if args.command and args.command[0] == "--":
+        args.command = args.command[1:]
+    if not args.command:
+        parser.error("no command provided")
+    return args
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    cwd = Path.cwd()
+    head, branch = git_info(cwd)
+    skip = os.environ.get("SPINLAB_SKIP_MACHINE_GUARD") == "1"
+    lock_path = Path(args.lock_file).expanduser() if args.lock_file else default_lock_path()
+    detector: Callable[[], Tuple[str, str]] = lambda: detect_game_mode(args.game_mode_cmd)
+    child_cmd = wrap_with_nice(args.command, args.nice)
+
+    if skip:
+        gm_state, gm_detail = detector()
+        print(
+            f"[machine-guard] skipped (SPINLAB_SKIP_MACHINE_GUARD=1): "
+            f"head={head} load={format_loadavg()} game_mode={gm_state} ({gm_detail}) nice={args.nice}",
+            flush=True,
+        )
+        t0 = time.monotonic()
+        rc = run_child(child_cmd)
+        elapsed = time.monotonic() - t0
+        end_gm, end_detail = detector()
+        print(
+            f"[machine-guard] end: exit={rc} elapsed={elapsed:.1f}s (wait=0.0s) "
+            f"load={format_loadavg()} game_mode={end_gm} ({end_detail})",
+            flush=True,
+        )
+        return rc
+
+    meta = {
+        "pid": os.getpid(),
+        "worktree": cwd.name,
+        "cwd": str(cwd),
+        "branch": branch,
+        "head": head,
+        "phase": "waiting_for_game_mode",
+        "started_at_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+    lock_fd: Optional[int] = None
+    try:
+        lock_fd, lock_wait = acquire_lock(lock_path, args.lock_poll_sec, meta)
+        gm_state, gm_detail, game_wait = wait_for_game_mode(args.game_mode_poll_sec, detector)
+        meta["phase"] = "running"
+        meta["started_at_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        write_lock_metadata(lock_fd, meta)
+
+        print(
+            f"[machine-guard] start: head={head} load={format_loadavg()} "
+            f"game_mode={gm_state} ({gm_detail}) "
+            f"lock_wait={lock_wait:.1f}s game_wait={game_wait:.1f}s nice={args.nice}",
+            flush=True,
+        )
+        t0 = time.monotonic()
+        rc = run_child(child_cmd)
+        elapsed = time.monotonic() - t0
+        end_gm, end_detail = detector()
+        total_wait = lock_wait + game_wait
+        print(
+            f"[machine-guard] end: exit={rc} elapsed={elapsed:.1f}s (wait={total_wait:.1f}s: "
+            f"lock={lock_wait:.1f}s game={game_wait:.1f}s) "
+            f"load={format_loadavg()} game_mode={end_gm} ({end_detail})",
+            flush=True,
+        )
+        return rc
+    finally:
+        if lock_fd is not None:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            except OSError:
+                pass
+            os.close(lock_fd)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
