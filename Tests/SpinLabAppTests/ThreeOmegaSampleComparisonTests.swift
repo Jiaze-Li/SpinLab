@@ -39,8 +39,8 @@ struct ThreeOmegaSampleComparisonTests {
             sweep("0deg", 10.0, rahe: 1), sweep("30deg", 10.4, rahe: 2),
             sweep("0deg", 10.8, rahe: 3), sweep("30deg", 10.8, rahe: 4),
         ])
-        #expect(r.groups.count == 2)
-        #expect(r.groups.allSatisfy { $0.temperatureRangeK.upperBound - $0.temperatureRangeK.lowerBound <= 0.5 })
+        #expect((r.comparableGroups + r.notComparableGroups).count == 2)
+        #expect((r.comparableGroups + r.notComparableGroups).allSatisfy { $0.temperatureRangeK.upperBound - $0.temperatureRangeK.lowerBound <= 0.5 })
         let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature).joined(separator: "\n")
         #expect(notes.contains("10.2 K (10–10.4 K)"))
         #expect(notes.contains("10.8 K: devices"))
@@ -96,7 +96,7 @@ struct ThreeOmegaSampleComparisonTests {
     func temperatureTolerance() {
         let r = compute([sweep("0deg", 10, rahe: 1), sweep("30deg", 10.6, rahe: 2)])
         #expect(r.comparableGroups.isEmpty)
-        #expect(r.groups.count == 2)
+        #expect((r.comparableGroups + r.notComparableGroups).count == 2)
     }
 
     @Test("a device without a readable angle is excluded from the angle view with a reason")
@@ -112,7 +112,7 @@ struct ThreeOmegaSampleComparisonTests {
         let one = compute([sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2)])
         #expect(one.comparableGroups.count == 1)
         let empty = compute([])
-        #expect(empty.groups.isEmpty && empty.deviceSeries.isEmpty)
+        #expect(empty.comparableGroups.isEmpty && empty.notComparableGroups.isEmpty && empty.deviceSeries.isEmpty)
         #expect(ThreeOmegaPlotRenderer().makeSampleComparisonPayload(result: empty, view: .byTemperature, device: "D", method: .highField) == nil)
     }
 

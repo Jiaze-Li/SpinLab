@@ -88,8 +88,6 @@ enum ThreeOmegaSampleComparison {
     struct Result: Sendable, Hashable {
         var quantity: Quantity
         var settings: Settings
-        /// Every temperature and current condition that has at least one point.
-        var groups: [Group]
         /// Groups where at least two devices with an angle took part: the by-temperature comparisons.
         var comparableGroups: [Group]
         /// Groups where fewer than two devices with an angle took part.
@@ -183,7 +181,6 @@ enum ThreeOmegaSampleComparison {
         return Result(
             quantity: quantity,
             settings: settings,
-            groups: groups,
             comparableGroups: comparable,
             notComparableGroups: groups.filter { $0.devicesWithAngle.count < 2 },
             deviceSeries: deviceSeries,
@@ -192,13 +189,6 @@ enum ThreeOmegaSampleComparison {
             repeatsBySeries: repeatsBySeries,
             hasMultipleCurrents: currents.count > 1
         )
-    }
-
-    /// The sweeps the chosen view draws, for the manifest's contributing files.
-    static func plottedSourceRefs(
-        _ sweeps: [ThreeOmegaFieldSweepResult], _ quantity: Quantity, _ method: ThreeOmegaV3Method, _ view: View
-    ) -> Set<String> {
-        compute(sweeps: sweeps, quantity: quantity, method: method).plottedSourceRefs(view: view)
     }
 
     // MARK: - Notes shown with the plot

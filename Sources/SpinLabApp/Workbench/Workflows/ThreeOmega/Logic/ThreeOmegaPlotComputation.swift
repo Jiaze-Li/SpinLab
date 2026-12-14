@@ -176,21 +176,6 @@ enum ThreeOmegaPlotComputation {
         plot == .rahe1omegaVsDevice ? methods.rahe1omegaVsDevice : methods.rahe3omegaVsDevice
     }
 
-    /// Why a plot is empty, where the computation can say (the Sample comparison only).
-    static func emptyPlotWarnings(
-        _ plot: Plot,
-        ingestion: ThreeOmegaIngestionResult,
-        methods: Methods = Methods(),
-        renderer: ThreeOmegaPlotRenderer = ThreeOmegaPlotRenderer()
-    ) -> [String] {
-        switch plot {
-        case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
-            return comparisonNotes(plot, ingestion: ingestion, methods: methods)
-        default:
-            return []
-        }
-    }
-
     /// The method tag shown on the scaling plot.
     static func scalingMethodLabel(_ method: ThreeOmegaV3Method) -> String {
         method == .highField ? "(HFE)" : "(WA)"
