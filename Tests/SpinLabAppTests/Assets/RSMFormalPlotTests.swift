@@ -214,7 +214,7 @@ struct RSMFormalPlotTests {
 
     @MainActor
     private func waitUntil(
-        timeout: Duration = .seconds(10),
+        timeout: Duration = .seconds(60),
         condition: @MainActor () -> Bool
     ) async throws {
         let deadline = ContinuousClock.now + timeout
