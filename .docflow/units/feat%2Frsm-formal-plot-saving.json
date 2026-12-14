@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T01:52:27.717Z",
+  "updatedAt": "2026-12-14T01:52:42.312Z",
   "task": {
     "id": "feat/rsm-formal-plot-saving",
     "branch": "feat/rsm-formal-plot-saving",
@@ -19,7 +19,14 @@
         "message": "Add formal Plot saving, PDF export, and reopen support for RSM Workbench"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 505,
+      "state": "open",
+      "title": "RSM Workbench: support formal Plot saving, PDF export, and reopen",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/505",
+      "merged": false,
+      "updatedAt": "2026-12-14T01:52:21Z"
+    },
     "completed": null,
     "outcome": null
   }
