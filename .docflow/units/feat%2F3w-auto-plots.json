@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T13:46:20.841Z",
+  "updatedAt": "2026-12-14T14:01:23.715Z",
   "task": {
     "id": "feat/3w-auto-plots",
     "branch": "feat/3w-auto-plots",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-auto-plots",
     "started": "2026-12-14T18:13:08+08:00",
     "status": "In progress",
-    "current": "Limit a workflow's auto-plot intent to its own files; gate the 3ω auto-plot suite",
+    "current": "Move AutoPlotRunner idle wait into test support; drop its unused-code baseline entry",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-14T21:44:11+08:00",
         "text": "Record no Sample on a 3ω comparison curve that spans several Samples; tighten file-size baseline"
+      },
+      {
+        "at": "2026-12-14T21:56:47+08:00",
+        "text": "Limit a workflow's auto-plot intent to its own files; gate the 3ω auto-plot suite"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "feat/3w-auto-plots",
         "timestamp": "2026-12-14T21:44:11+08:00",
         "message": "Limit a workflow's auto-plot intent to its own files; gate the 3ω auto-plot suite"
+      },
+      {
+        "sha": "b8eb16c1326403a09e9bceeb46c0d853788f25b4",
+        "branch": "feat/3w-auto-plots",
+        "timestamp": "2026-12-14T21:56:47+08:00",
+        "message": "Move AutoPlotRunner idle wait into test support; drop its unused-code baseline entry"
       }
     ],
     "pr": {
