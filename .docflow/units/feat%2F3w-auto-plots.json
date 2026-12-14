@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T13:38:22.133Z",
+  "updatedAt": "2026-12-14T13:46:20.841Z",
   "task": {
     "id": "feat/3w-auto-plots",
     "branch": "feat/3w-auto-plots",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-auto-plots",
     "started": "2026-12-14T18:13:08+08:00",
     "status": "In progress",
-    "current": "Record no Sample on a 3ω comparison curve that spans several Samples; tighten file-size baseline",
+    "current": "Limit a workflow's auto-plot intent to its own files; gate the 3ω auto-plot suite",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-14T21:34:48+08:00",
         "text": "Merge origin/main into feat/3w-auto-plots"
+      },
+      {
+        "at": "2026-12-14T21:44:11+08:00",
+        "text": "Record no Sample on a 3ω comparison curve that spans several Samples; tighten file-size baseline"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "feat/3w-auto-plots",
         "timestamp": "2026-12-14T21:34:48+08:00",
         "message": "Record no Sample on a 3ω comparison curve that spans several Samples; tighten file-size baseline"
+      },
+      {
+        "sha": "ca018f5fa14bb53d3d4c9130be5524f6176257cc",
+        "branch": "feat/3w-auto-plots",
+        "timestamp": "2026-12-14T21:44:11+08:00",
+        "message": "Limit a workflow's auto-plot intent to its own files; gate the 3ω auto-plot suite"
       }
     ],
     "pr": {
