@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T02:14:26.075Z",
+  "updatedAt": "2026-12-14T04:12:22.197Z",
   "task": {
     "id": "feat/rsm-formal-plot-saving",
     "branch": "feat/rsm-formal-plot-saving",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/rsm-formal-plot-saving",
     "started": "2026-12-14T09:52:14+08:00",
     "status": "In progress",
-    "current": "Cover RSM plot PDF export and reopen dispatch with a test",
+    "current": "Give the RSM Plot save and reopen test more time on a loaded Mac",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-14T10:11:56+08:00",
         "text": "Save RSM and AFM formal Plots through one shared commit path"
+      },
+      {
+        "at": "2026-12-14T10:20:05+08:00",
+        "text": "Cover RSM plot PDF export and reopen dispatch with a test"
+      },
+      {
+        "at": "2026-12-14T10:35:13+08:00",
+        "text": "Cover that reopening an RSM Plot keeps its replace target through the re-run analysis"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "feat/rsm-formal-plot-saving",
         "timestamp": "2026-12-14T10:11:56+08:00",
         "message": "Cover RSM plot PDF export and reopen dispatch with a test"
+      },
+      {
+        "sha": "55e3286d9e7980c36a42bf5a0ba7f6c32edf1ce1",
+        "branch": "feat/rsm-formal-plot-saving",
+        "timestamp": "2026-12-14T10:20:05+08:00",
+        "message": "Cover that reopening an RSM Plot keeps its replace target through the re-run analysis"
+      },
+      {
+        "sha": "d1188798f94b77b71c7fa27d77d2dd08c2797a1f",
+        "branch": "feat/rsm-formal-plot-saving",
+        "timestamp": "2026-12-14T10:35:13+08:00",
+        "message": "Give the RSM Plot save and reopen test more time on a loaded Mac"
       }
     ],
     "pr": {
