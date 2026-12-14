@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T16:57:26.234Z",
+  "updatedAt": "2026-12-14T17:05:50.971Z",
   "task": {
     "id": "ux/325-research-flow",
     "branch": "ux/325-research-flow",
@@ -8,15 +8,26 @@
     "task": "Development branch: ux/325-research-flow",
     "started": "2026-12-15T00:57:07+08:00",
     "status": "In progress",
-    "current": "Plan research workflow convergence (#325)",
+    "current": "Unify saved plot previews in the sample gallery and reopen analysis explicitly",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-15T01:02:39+08:00",
+        "text": "Plan research workflow convergence (#325)"
+      }
+    ],
     "commits": [
       {
         "sha": "242915cbcb597e68e8754905bfc5c6b117716804",
         "branch": "ux/325-research-flow",
         "timestamp": "2026-12-15T00:57:07+08:00",
         "message": "Plan research workflow convergence (#325)"
+      },
+      {
+        "sha": "c42746aa665e0c73d0e18d161b1a9547db514323",
+        "branch": "ux/325-research-flow",
+        "timestamp": "2026-12-15T01:02:39+08:00",
+        "message": "Unify saved plot previews in the sample gallery and reopen analysis explicitly"
       }
     ],
     "pr": {
