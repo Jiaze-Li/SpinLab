@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T17:05:50.971Z",
+  "updatedAt": "2026-12-14T17:05:53.011Z",
   "task": {
     "id": "ux/325-research-flow",
     "branch": "ux/325-research-flow",
@@ -36,7 +36,7 @@
       "title": "科研接手：简化从样品看图、继续分析到找回成果的流程",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/523",
       "merged": false,
-      "updatedAt": "2026-12-14T16:57:11Z"
+      "updatedAt": "2026-12-14T17:05:41Z"
     },
     "completed": null,
     "outcome": null
