@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T13:30:11.031Z",
+  "updatedAt": "2026-12-14T13:38:22.133Z",
   "task": {
     "id": "feat/3w-auto-plots",
     "branch": "feat/3w-auto-plots",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-auto-plots",
     "started": "2026-12-14T18:13:08+08:00",
     "status": "In progress",
-    "current": "Point the 3ω render-route characterization test at the shared figure preparation",
+    "current": "Record no Sample on a 3ω comparison curve that spans several Samples; tighten file-size baseline",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-14T21:28:01+08:00",
         "text": "Draw 3ω plots automatically after filing, on one auto-run setup shared with AFM"
+      },
+      {
+        "at": "2026-12-14T21:34:42+08:00",
+        "text": "Point the 3ω render-route characterization test at the shared figure preparation"
+      },
+      {
+        "at": "2026-12-14T21:34:48+08:00",
+        "text": "Merge origin/main into feat/3w-auto-plots"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "feat/3w-auto-plots",
         "timestamp": "2026-12-14T21:28:01+08:00",
         "message": "Point the 3ω render-route characterization test at the shared figure preparation"
+      },
+      {
+        "sha": "cc2ca9f4df58128fcd24280f7373249a126066ab",
+        "branch": "feat/3w-auto-plots",
+        "timestamp": "2026-12-14T21:34:42+08:00",
+        "message": "Merge origin/main into feat/3w-auto-plots"
+      },
+      {
+        "sha": "9bf54a16a29b1738200f9c650fb3c429482d7ebc",
+        "branch": "feat/3w-auto-plots",
+        "timestamp": "2026-12-14T21:34:48+08:00",
+        "message": "Record no Sample on a 3ω comparison curve that spans several Samples; tighten file-size baseline"
       }
     ],
     "pr": {
