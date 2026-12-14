@@ -1,0 +1,264 @@
+"""Tests for scripts/test_machine_guard.py.
+
+Covers:
+- Machine-wide flock serialization (second waiter waits, prints holder metadata, then runs).
+- Stale lock metadata (dead PID, unlocked file) never blocks.
+- Injected Game Mode detection: on -> waits and says so -> off -> starts;
+  off -> starts immediately; detection failure -> warns and starts (fail-open).
+- gamepolicyd log parser (on/off/paused, exec'd game exit with dead vs live PID).
+- SPINLAB_SKIP_MACHINE_GUARD=1 escape hatch.
+- nice wrapping (default 10, 0 disables).
+- Start/end machine context output and exit code propagation.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "test_machine_guard.py"
+SPEC = importlib.util.spec_from_file_location("test_machine_guard", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
+mod = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(mod)
+
+
+def run_guard(
+    args: list[str],
+    env_extra: dict[str, str] | None = None,
+    timeout: float = 30.0,
+) -> subprocess.CompletedProcess[str]:
+    env = dict(os.environ)
+    env.pop("SPINLAB_SKIP_MACHINE_GUARD", None)
+    env.pop("SPINLAB_GAME_MODE_CMD", None)
+    env.pop("SPINLAB_TEST_LOCK_FILE", None)
+    if env_extra:
+        env.update(env_extra)
+    return subprocess.run(
+        [sys.executable, "-u", str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=timeout,
+        check=False,
+    )
+
+
+class ParseGamePolicyLogTests(unittest.TestCase):
+    def test_empty_log_is_off(self):
+        state, _ = mod.parse_gamepolicyd_log("")
+        self.assertEqual(state, "off")
+
+    def test_status_on_then_off(self):
+        log = (
+            "2026-12-14 16:13:52 Df gamepolicyd: Game mode status is now on.\n"
+            "2026-12-14 16:33:28 Df gamepolicyd: Game mode status is now off.\n"
+        )
+        state, detail = mod.parse_gamepolicyd_log(log)
+        self.assertEqual(state, "off")
+        self.assertIn("off", detail)
+
+    def test_status_paused_is_off(self):
+        log = (
+            "2026-12-14 16:13:52 Df gamepolicyd: Game mode status is now on.\n"
+            "2026-12-14 16:15:00 Df gamepolicyd: Game mode status is now paused.\n"
+        )
+        state, detail = mod.parse_gamepolicyd_log(log)
+        self.assertEqual(state, "off")
+        self.assertIn("paused", detail)
+
+    def test_status_on_stays_on(self):
+        log = "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
+        state, detail = mod.parse_gamepolicyd_log(log)
+        self.assertEqual(state, "on")
+        self.assertIn("on", detail)
+
+    def test_exec_game_exit_with_dead_pid_clears_on(self):
+        log = (
+            "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
+            '2026-12-14 16:53:44 Df gamepolicyd: Exec\'d game process exited (detected via dispatch source): GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501)\n'
+        )
+        state, detail = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda _pid: False)
+        self.assertEqual(state, "off")
+        self.assertIn("21945", detail)
+
+    def test_exec_game_exit_with_live_pid_stays_on(self):
+        log = (
+            "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
+            '2026-12-14 16:53:44 Df gamepolicyd: Exec\'d game process exited (detected via dispatch source): GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501)\n'
+        )
+        state, _ = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda _pid: True)
+        self.assertEqual(state, "on")
+
+
+class NiceWrapperTests(unittest.TestCase):
+    def test_default_wraps_with_nice(self):
+        self.assertEqual(mod.wrap_with_nice(["echo", "hi"], 10), ["nice", "-n", "10", "echo", "hi"])
+
+    def test_zero_disables_nice(self):
+        self.assertEqual(mod.wrap_with_nice(["echo", "hi"], 0), ["echo", "hi"])
+
+
+class GameModeWaitTests(unittest.TestCase):
+    def test_game_mode_off_starts_immediately(self):
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "test.lock"
+            res = run_guard(
+                [
+                    "--lock-file", str(lock),
+                    "--game-mode-cmd", f"{sys.executable} -c 'print(\"off\")'",
+                    "--", sys.executable, "-c", "print('ran-ok')",
+                ]
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("ran-ok", res.stdout)
+            self.assertIn("[machine-guard] start:", res.stdout)
+            self.assertIn("game_mode=off", res.stdout)
+            self.assertIn("[machine-guard] end: exit=0", res.stdout)
+            self.assertNotIn("waiting for Game Mode", res.stdout)
+
+    def test_game_mode_on_waits_then_starts_when_off(self):
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "test.lock"
+            flag = Path(td) / "gm_state"
+            flag.write_text("on", encoding="utf-8")
+
+            def flip_later() -> None:
+                time.sleep(0.45)
+                flag.write_text("off", encoding="utf-8")
+
+            t = threading.Thread(target=flip_later)
+            t.start()
+            res = run_guard(
+                [
+                    "--lock-file", str(lock),
+                    "--game-mode-poll-sec", "0.1",
+                    "--game-mode-cmd", f"cat {flag}",
+                    "--", sys.executable, "-c", "print('ran-after-wait')",
+                ]
+            )
+            t.join()
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("waiting for Game Mode", res.stdout)
+            self.assertIn("ran-after-wait", res.stdout)
+            self.assertIn("[machine-guard] end: exit=0", res.stdout)
+
+    def test_detection_failure_fails_open_with_warning(self):
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "test.lock"
+            res = run_guard(
+                [
+                    "--lock-file", str(lock),
+                    "--game-mode-cmd", f"{sys.executable} -c 'import sys; sys.exit(2)'",
+                    "--", sys.executable, "-c", "print('ran-fail-open')",
+                ]
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("warning: could not detect Game Mode", res.stdout)
+            self.assertIn("game_mode=unknown", res.stdout)
+            self.assertIn("ran-fail-open", res.stdout)
+
+
+class LockCoordinationTests(unittest.TestCase):
+    def test_stale_lock_metadata_never_blocks(self):
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "test.lock"
+            lock.write_text(
+                json.dumps({"pid": 999999, "worktree": "dead-wt", "branch": "old"}),
+                encoding="utf-8",
+            )
+            res = run_guard(
+                [
+                    "--lock-file", str(lock),
+                    "--game-mode-cmd", f"{sys.executable} -c 'print(\"off\")'",
+                    "--", sys.executable, "-c", "print('ran-stale-ok')",
+                ]
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("ran-stale-ok", res.stdout)
+            self.assertNotIn("waiting for another full test run", res.stdout)
+
+    def test_second_run_waits_for_first_and_prints_holder(self):
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "test.lock"
+            events = Path(td) / "events.log"
+            gm_cmd = f"{sys.executable} -c 'print(\"off\")'"
+            writer_1 = (
+                f"import time; open({str(events)!r}, 'a').write('1:start\\n'); "
+                f"time.sleep(0.6); open({str(events)!r}, 'a').write('1:end\\n')"
+            )
+            writer_2 = f"open({str(events)!r}, 'a').write('2:start\\n')"
+
+            p1 = subprocess.Popen(
+                [
+                    sys.executable, "-u", str(SCRIPT),
+                    "--lock-file", str(lock),
+                    "--lock-poll-sec", "0.1",
+                    "--game-mode-cmd", gm_cmd,
+                    "--", sys.executable, "-c", writer_1,
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            time.sleep(0.2)
+            p2 = subprocess.Popen(
+                [
+                    sys.executable, "-u", str(SCRIPT),
+                    "--lock-file", str(lock),
+                    "--lock-poll-sec", "0.1",
+                    "--game-mode-cmd", gm_cmd,
+                    "--", sys.executable, "-c", writer_2,
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            out1, err1 = p1.communicate(timeout=15)
+            out2, err2 = p2.communicate(timeout=15)
+            self.assertEqual(p1.returncode, 0, out1 + err1)
+            self.assertEqual(p2.returncode, 0, out2 + err2)
+            self.assertIn("waiting for another full test run", out2)
+            self.assertIn(f"pid={p1.pid}", out2)
+            lines = events.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(lines, ["1:start", "1:end", "2:start"])
+
+    def test_skip_env_var_bypasses_lock_and_game_mode(self):
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "test.lock"
+            res = run_guard(
+                [
+                    "--lock-file", str(lock),
+                    "--game-mode-cmd", f"{sys.executable} -c 'print(\"on\")'",
+                    "--", sys.executable, "-c", "print('ran-skipped')",
+                ],
+                env_extra={"SPINLAB_SKIP_MACHINE_GUARD": "1"},
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("skipped (SPINLAB_SKIP_MACHINE_GUARD=1)", res.stdout)
+            self.assertIn("ran-skipped", res.stdout)
+            self.assertNotIn("waiting for Game Mode", res.stdout)
+
+    def test_preserves_nonzero_exit_code(self):
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "test.lock"
+            res = run_guard(
+                [
+                    "--lock-file", str(lock),
+                    "--game-mode-cmd", f"{sys.executable} -c 'print(\"off\")'",
+                    "--", sys.executable, "-c", "import sys; sys.exit(7)",
+                ]
+            )
+            self.assertEqual(res.returncode, 7, res.stdout + res.stderr)
+            self.assertIn("[machine-guard] end: exit=7", res.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

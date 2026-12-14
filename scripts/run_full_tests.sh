@@ -21,6 +21,13 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
 cd "$repo_root"
 
+# Coordinate across worktrees and wait for macOS Game Mode / foreground games.
+# See scripts/test_machine_guard.py and docs/architecture/TESTING_STRATEGY.md.
+if [[ "${1:-}" != "--spinlab-guarded" ]]; then
+  exec python3 -u "$script_dir/test_machine_guard.py" -- "$script_dir/run_full_tests.sh" --spinlab-guarded "$@"
+fi
+shift
+
 watchdog() { python3 -u "$script_dir/swift_test_watchdog.py" -- "$@"; }
 
 build_start=$SECONDS
