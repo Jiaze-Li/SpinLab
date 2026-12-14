@@ -16,6 +16,10 @@ final class WorkbenchSampleWorkTrackerRuntime {
     private let chartLinkedBasenamesForSample: @Sendable (String) async throws -> Set<String>
     private let coverageProvider: @Sendable () async -> [ThreeOmegaCoverageFacts]
 
+    /// Counts refreshes; a slow coverage read of an older refresh must not overwrite a newer one's facts.
+    @ObservationIgnored
+    private var refreshGeneration = 0
+
     @ObservationIgnored
     var refreshTask: Task<Void, Never>?
 
@@ -35,6 +39,8 @@ final class WorkbenchSampleWorkTrackerRuntime {
         guard !isRefreshing else { return }
         isRefreshing = true
         lastErrorMessage = nil
+        refreshGeneration += 1
+        let generation = refreshGeneration
 
         let useCase = BuildSampleWorkSummariesUseCase(
             chartLinkedBasenamesForSample: chartLinkedBasenamesForSample
@@ -56,6 +62,7 @@ final class WorkbenchSampleWorkTrackerRuntime {
                 self.isRefreshing = false
                 // Facts are extra information: they arrive after the summaries and never block or fail them.
                 let facts = await coverageProvider()
+                guard generation == self.refreshGeneration else { return }
                 self.coverageBySample = Dictionary(
                     facts.map { ($0.sampleKey.trimmingCharacters(in: .whitespacesAndNewlines), $0) },
                     uniquingKeysWith: { first, _ in first }
