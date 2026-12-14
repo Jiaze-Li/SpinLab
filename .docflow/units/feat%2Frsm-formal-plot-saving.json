@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T01:52:27.717Z",
+  "task": {
+    "id": "feat/rsm-formal-plot-saving",
+    "branch": "feat/rsm-formal-plot-saving",
+    "title": "feat/rsm-formal-plot-saving",
+    "task": "Development branch: feat/rsm-formal-plot-saving",
+    "started": "2026-12-14T09:52:14+08:00",
+    "status": "In progress",
+    "current": "Add formal Plot saving, PDF export, and reopen support for RSM Workbench",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "891529a1bd6be6d280915fd678b74e2985fe7934",
+        "branch": "feat/rsm-formal-plot-saving",
+        "timestamp": "2026-12-14T09:52:14+08:00",
+        "message": "Add formal Plot saving, PDF export, and reopen support for RSM Workbench"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
