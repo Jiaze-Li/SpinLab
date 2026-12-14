@@ -19,7 +19,14 @@
         "message": "Initialize draft PR for Library detail clipping and move-sheet fixes (#497, #498)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 501,
+      "state": "open",
+      "title": "Library: fix Sample detail pane clipping at 1300 pt and empty batch header in move sheet",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/501",
+      "merged": false,
+      "updatedAt": "2026-12-14T00:36:56Z"
+    },
     "completed": null,
     "outcome": null
   }
