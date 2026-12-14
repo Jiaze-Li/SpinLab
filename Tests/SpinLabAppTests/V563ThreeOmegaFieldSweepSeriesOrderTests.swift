@@ -141,40 +141,25 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
     }
 
     @MainActor
-    private func waitForFieldSweepOutputs(_ store: ThreeOmegaWorkspaceStore, timeoutMS: UInt64 = 5_000) async -> Bool {
-        let deadline = timeoutMS * 1_000_000
-        let sleepNS: UInt64 = 50_000_000
-        var elapsed: UInt64 = 0
-        while elapsed <= deadline {
+    private func waitForFieldSweepOutputs(_ store: ThreeOmegaWorkspaceStore, polls: Int = 100) async -> Bool {
+        await MainActorPolling.wait(polls: polls, interval: .milliseconds(50)) {
             let out1 = store.tabs.output(for: .fieldSweep1omega)
             let out3 = store.tabs.output(for: .fieldSweep3omega)
-            if out1.layout != nil, out1.manifestPayload != nil, out1.displayPayload != nil,
-               out3.layout != nil, out3.manifestPayload != nil, out3.displayPayload != nil {
-                return true
-            }
-            try? await Task.sleep(nanoseconds: sleepNS)
-            elapsed += sleepNS
+            return out1.layout != nil && out1.manifestPayload != nil && out1.displayPayload != nil &&
+                   out3.layout != nil && out3.manifestPayload != nil && out3.displayPayload != nil
         }
-        return false
     }
 
     @MainActor
     private func waitForOutput(
         _ store: ThreeOmegaWorkspaceStore,
         tab: ThreeOmegaWorkbenchTab,
-        timeoutMS: UInt64 = 5_000
+        polls: Int = 100
     ) async -> WorkbenchPlotLayout? {
-        let deadline = timeoutMS * 1_000_000
-        let sleepNS: UInt64 = 50_000_000
-        var elapsed: UInt64 = 0
-        while elapsed <= deadline {
-            if let layout = store.tabs.output(for: tab).layout {
-                return layout
-            }
-            try? await Task.sleep(nanoseconds: sleepNS)
-            elapsed += sleepNS
+        _ = await MainActorPolling.wait(polls: polls, interval: .milliseconds(50)) {
+            store.tabs.output(for: tab).layout != nil
         }
-        return nil
+        return store.tabs.output(for: tab).layout
     }
 
     @MainActor
@@ -787,10 +772,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         store.tabs.activeTab = .fieldSweep1omega
 
         func waitForVisualOrder(_ expectedSourceRefs: [String]) async -> Bool {
-            let deadline: UInt64 = 5_000_000_000
-            let sleepNS: UInt64 = 50_000_000
-            var elapsed: UInt64 = 0
-            while elapsed <= deadline {
+            await MainActorPolling.wait(polls: 100, interval: .milliseconds(50)) {
                 let out1 = store.tabs.output(for: .fieldSweep1omega)
                 let out3 = store.tabs.output(for: .fieldSweep3omega)
                 guard let layout1 = out1.layout,
@@ -801,9 +783,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
                       let model3 = out3.seriesControlModel,
                       let manifest1 = out1.manifestPayload,
                       let manifest3 = out3.manifestPayload else {
-                    try? await Task.sleep(nanoseconds: sleepNS)
-                    elapsed += sleepNS
-                    continue
+                    return false
                 }
                 let expected1 = WorkbenchSeriesOrderKeyResolver.resolveOrderKeys(expectedSourceRefs, series: manifest1.series)
                 let expected3 = WorkbenchSeriesOrderKeyResolver.resolveOrderKeys(expectedSourceRefs, series: manifest3.series)
@@ -813,14 +793,9 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
                 let chips3 = model3.items.map(\.identityKey)
                 let stacked1 = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: display1.series).map(\.identityKey)
                 let stacked3 = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: display3.series).map(\.identityKey)
-                if legend1 == expected1, chips1 == expected1, stacked1 == expected1,
-                   legend3 == expected3, chips3 == expected3, stacked3 == expected3 {
-                    return true
-                }
-                try? await Task.sleep(nanoseconds: sleepNS)
-                elapsed += sleepNS
+                return legend1 == expected1 && chips1 == expected1 && stacked1 == expected1 &&
+                       legend3 == expected3 && chips3 == expected3 && stacked3 == expected3
             }
-            return false
         }
 
         store.minGapFraction = 0

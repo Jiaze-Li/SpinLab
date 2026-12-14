@@ -60,7 +60,7 @@ scientific correctness.
 
 A wall-clock deadline on work that has to return to the main actor measures the
 main-actor queue of a full parallel run; budget such waits in main-actor turns
-(`MainActorPolling`).
+(`MainActorPolling`, enforced by `scripts/check_test_waits.py` in CI).
 
 ## Test Selection Rule
 
