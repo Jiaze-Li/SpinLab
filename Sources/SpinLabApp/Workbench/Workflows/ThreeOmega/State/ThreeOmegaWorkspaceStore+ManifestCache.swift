@@ -191,10 +191,8 @@ extension ThreeOmegaWorkspaceStore {
                 title: resolveTitle("RAHE(1ω)") + " (\(tag))",
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: comparisonView == .byDevice ? .temperature : .deviceAngle),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe1omega),
-                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) { [plotted = ThreeOmegaSampleComparison.compute(
-                    sweeps: fieldSweeps, quantity: .rahe1omega, method: rahe1omegaVsDeviceMethod
-                ).plottedSourceRefs(view: comparisonView)] in
-                    plotted.contains($0.stableSourceRef)
+                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) { [plotted = ThreeOmegaSampleComparison.plottedSourceRefs(
+                    fieldSweeps, .rahe1omega, rahe1omegaVsDeviceMethod, comparisonView)] in plotted.contains($0.stableSourceRef)
                 },
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE1omegaVsDevice,
                 extraParams: ["v3method": tag]
@@ -205,10 +203,8 @@ extension ThreeOmegaWorkspaceStore {
                 title: resolveTitle("RAHE(3ω)") + " (\(tag))",
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: comparisonView == .byDevice ? .temperature : .deviceAngle),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe3omega),
-                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) { [plotted = ThreeOmegaSampleComparison.compute(
-                    sweeps: fieldSweeps, quantity: .rahe3omega, method: rahe3omegaVsDeviceMethod
-                ).plottedSourceRefs(view: comparisonView)] in
-                    plotted.contains($0.stableSourceRef)
+                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) { [plotted = ThreeOmegaSampleComparison.plottedSourceRefs(
+                    fieldSweeps, .rahe3omega, rahe3omegaVsDeviceMethod, comparisonView)] in plotted.contains($0.stableSourceRef)
                 },
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE3omegaVsDevice,
                 extraParams: ["v3method": tag]

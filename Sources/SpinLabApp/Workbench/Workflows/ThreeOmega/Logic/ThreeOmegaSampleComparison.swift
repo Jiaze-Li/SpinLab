@@ -194,6 +194,13 @@ enum ThreeOmegaSampleComparison {
         )
     }
 
+    /// The sweeps the chosen view draws, for the manifest's contributing files.
+    static func plottedSourceRefs(
+        _ sweeps: [ThreeOmegaFieldSweepResult], _ quantity: Quantity, _ method: ThreeOmegaV3Method, _ view: View
+    ) -> Set<String> {
+        compute(sweeps: sweeps, quantity: quantity, method: method).plottedSourceRefs(view: view)
+    }
+
     // MARK: - Notes shown with the plot
 
     /// Plain-language notes: who took part, repeats and their spread, what is not comparable, and the tolerances.
