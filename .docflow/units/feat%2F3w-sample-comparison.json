@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T07:41:26.264Z",
+  "task": {
+    "id": "feat/3w-sample-comparison",
+    "branch": "feat/3w-sample-comparison",
+    "title": "feat/3w-sample-comparison",
+    "task": "Development branch: feat/3w-sample-comparison",
+    "started": "2026-12-14T15:41:11+08:00",
+    "status": "In progress",
+    "current": "Start one 3ω comparison across devices, temperatures and crystal directions",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "14a0f5431d8bd0d2c3a3eb239d77f5529c6920b8",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T15:41:11+08:00",
+        "message": "Start one 3ω comparison across devices, temperatures and crystal directions"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
