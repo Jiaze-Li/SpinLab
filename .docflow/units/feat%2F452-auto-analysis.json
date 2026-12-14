@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T04:27:32.403Z",
+  "updatedAt": "2026-12-14T04:27:34.535Z",
   "task": {
     "id": "feat/452-auto-analysis",
     "branch": "feat/452-auto-analysis",
@@ -19,7 +19,14 @@
         "message": "Plan automatic analysis after filing for AFM and 3ω (#452)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 507,
+      "state": "open",
+      "title": "自动分析：归档后 AFM 与 3ω 自动出结果（共用一套机制）",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/507",
+      "merged": false,
+      "updatedAt": "2026-12-14T04:27:23Z"
+    },
     "completed": null,
     "outcome": null
   }
