@@ -177,6 +177,24 @@ jobs:
           fi
           python3 -I "$guard" --root .
 
+      # Global Rules state isolation (issue #482): every test suite that changes the process-global
+      # RuleLoader state must hold the .rulesGlobalState gate (or withRulesGlobalState in XCTest).
+      # Pull requests run main's copy once main has it; only the introducing PR runs its own copy.
+      - name: Test the Rules global-state isolation guard
+        run: python3 -m unittest scripts/tests/test_check_rules_global_state_isolation.py
+
+      - name: Every test suite mutating global Rules state holds the gate
+        run: |
+          set -euo pipefail
+          guard=scripts/check_rules_global_state_isolation.py
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if git cat-file -e origin/main:scripts/check_rules_global_state_isolation.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_rules_global_state_isolation.py"
+              git show origin/main:scripts/check_rules_global_state_isolation.py > "$guard"
+            fi
+          fi
+          python3 -I "$guard" --root .
+
       # GET repos/{repo}/rules/branches/main (rules that apply to a branch) needs only read access,
       # so `contents: read` suffices; it is not the admin-only rulesets endpoint. Run 48059625854
       # printed "ENFORCED: 'Architecture'" with this token. Unreadable rules exit 2 and fail the job.

@@ -65,20 +65,22 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
     }
 
     @MainActor
-    func testTransportGeometryPanelAppearsForScalingAndTemperatureDependence() {
+    func testTransportGeometryPanelAppearsForScalingAndTemperatureDependence() async {
         // The geometry fields (Lxx/Lxy/d/V(3ω)) are 3ω Specific content for exactly the tabs
         // that derive their plotted values from the scaling result; the fit-range editor
         // only affects Scaling's linear-fit segments. Checked on the real store through the
         // shared Controls Surface descriptor, not by reading source text.
-        let appState = SpinLabAppState()
-        let store = appState.workbench.threeOmegaWorkspace
-        for tab in ThreeOmegaWorkbenchTab.allCases {
-            store.tabs.activeTab = tab
-            let groups = store.controlsSpecificContent(appState: appState).groups.map(\.id)
-            XCTAssertEqual(
-                groups.contains("transportGeometry"), tab == .scaling || tab == .temperatureDependence,
-                "transport geometry visibility for \(tab)")
-            XCTAssertEqual(groups.contains("fitRange"), tab == .scaling, "fit range visibility for \(tab)")
+        await withRulesGlobalState {
+            let appState = SpinLabAppState()
+            let store = appState.workbench.threeOmegaWorkspace
+            for tab in ThreeOmegaWorkbenchTab.allCases {
+                store.tabs.activeTab = tab
+                let groups = store.controlsSpecificContent(appState: appState).groups.map(\.id)
+                XCTAssertEqual(
+                    groups.contains("transportGeometry"), tab == .scaling || tab == .temperatureDependence,
+                    "transport geometry visibility for \(tab)")
+                XCTAssertEqual(groups.contains("fitRange"), tab == .scaling, "fit range visibility for \(tab)")
+            }
         }
     }
 

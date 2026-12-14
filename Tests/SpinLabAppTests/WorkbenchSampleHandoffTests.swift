@@ -4,7 +4,7 @@ import SpinLabDomain
 @testable import SpinLabApp
 
 /// Measurements overview handoff: which Datasets a sample cell opens. Synthetic entries only.
-@Suite("Workbench sample handoff")
+@Suite("Workbench sample handoff", .rulesGlobalState)
 @MainActor
 struct WorkbenchSampleHandoffTests {
     private func entry(_ id: String, sample: String, uid: String, workflow: String?, format: String = MeasurementTableCodec.format) -> MeasurementCatalogEntry {
