@@ -74,28 +74,50 @@ class ParseGamePolicyLogTests(unittest.TestCase):
         self.assertEqual(state, "off")
         self.assertIn("paused", detail)
 
-    def test_status_on_stays_on(self):
+    def test_status_on_without_found_game_is_stale_off(self):
         log = "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
-        state, detail = mod.parse_gamepolicyd_log(log)
-        self.assertEqual(state, "on")
-        self.assertIn("on", detail)
+        state, detail = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda _pid: True)
+        self.assertEqual(state, "off")
+        self.assertIn("stale", detail)
 
-    def test_exec_game_exit_with_dead_pid_clears_on(self):
+    def test_found_game_paused_then_on_with_live_pid_is_on(self):
         log = (
+            '2026-12-14 16:35:47 Df gamepolicyd: Found game GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501, labelReason=Plist category type)\n'
+            "2026-12-14 16:35:47 Df gamepolicyd: Game mode status is now paused.\n"
             "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
-            '2026-12-14 16:53:44 Df gamepolicyd: Exec\'d game process exited (detected via dispatch source): GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501)\n'
+        )
+        state, detail = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda pid: pid == 21945)
+        self.assertEqual(state, "on")
+        self.assertIn("21945", detail)
+
+    def test_found_game_on_with_dead_pid_without_exit_log_is_off(self):
+        log = (
+            '2026-12-14 16:35:47 Df gamepolicyd: Found game GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501, labelReason=Plist category type)\n'
+            "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
         )
         state, detail = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda _pid: False)
         self.assertEqual(state, "off")
         self.assertIn("21945", detail)
 
-    def test_exec_game_exit_with_live_pid_stays_on(self):
+    def test_exec_game_exit_clears_matching_game_even_if_pid_reused(self):
         log = (
+            '2026-12-14 16:35:47 Df gamepolicyd: Found game GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501, labelReason=Plist category type)\n'
             "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
             '2026-12-14 16:53:44 Df gamepolicyd: Exec\'d game process exited (detected via dispatch source): GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501)\n'
         )
-        state, _ = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda _pid: True)
+        state, detail = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda _pid: True)
+        self.assertEqual(state, "off")
+        self.assertIn("21945", detail)
+
+    def test_exec_game_exit_for_old_pid_does_not_clear_new_live_game(self):
+        log = (
+            '2026-12-14 16:35:47 Df gamepolicyd: Found game GameProcess(Optional("LeagueofLegends"), pid=21945, euid=501, labelReason=Plist category type)\n'
+            "2026-12-14 16:35:55 Df gamepolicyd: Game mode status is now on.\n"
+            '2026-12-14 16:36:00 Df gamepolicyd: Exec\'d game process exited (detected via dispatch source): GameProcess(Optional("OldGame"), pid=11111, euid=501)\n'
+        )
+        state, detail = mod.parse_gamepolicyd_log(log, is_pid_alive=lambda pid: pid == 21945)
         self.assertEqual(state, "on")
+        self.assertIn("21945", detail)
 
 
 class NiceWrapperTests(unittest.TestCase):

@@ -43,6 +43,7 @@ import time
 from pathlib import Path
 from typing import Callable, Optional, Sequence, Tuple
 
+FOUND_GAME_RE = re.compile(r"Found game\b.*?\bpid=(\d+)")
 GAME_MODE_STATUS_RE = re.compile(r"Game mode status is now (on|off|paused)\.")
 EXEC_GAME_EXIT_RE = re.compile(r"Exec'd game process exited.*?\bpid=(\d+)")
 BUNDLE_PATH_RE = re.compile(r'bundle path="([^"]+)"')
@@ -105,30 +106,46 @@ def parse_gamepolicyd_log(
 ) -> Tuple[str, str]:
     """Parse `gamepolicyd` compact unified log output into (state, detail).
 
-    Returns ("on", ...), or ("off", ...). On macOS 27+, an exec'd game process
-    (e.g. League of Legends) can log `Exec'd game process exited ... pid=N`
-    without emitting `Game mode status is now off.`, so if status is still `on`
-    and that tracked PID is dead we treat Game Mode as `off`.
+    Returns ("on", ...) only when the latest status transition is `on` AND the
+    game process gamepolicyd last reported (`Found game ... pid=N`) has not
+    exited and is still alive. Stale log lines never block a run.
     """
     state = "off"
     detail = "no active Game Mode transition in log window"
+    last_game_pid: Optional[int] = None
     for line in text.splitlines():
+        m_found = FOUND_GAME_RE.search(line)
+        if m_found:
+            last_game_pid = int(m_found.group(1))
+            continue
         m_status = GAME_MODE_STATUS_RE.search(line)
         if m_status:
             raw = m_status.group(1)
             if raw == "on":
                 state = "on"
                 detail = "gamepolicyd: status is now on"
+            elif raw == "paused":
+                state = "off"
+                detail = "gamepolicyd: status is now paused"
             else:
                 state = "off"
+                last_game_pid = None
                 detail = f"gamepolicyd: status is now {raw}"
             continue
         m_exit = EXEC_GAME_EXIT_RE.search(line)
-        if m_exit and state == "on":
+        if m_exit:
             pid = int(m_exit.group(1))
-            if not is_pid_alive(pid):
-                state = "off"
-                detail = f"gamepolicyd: game pid {pid} exited"
+            if last_game_pid == pid:
+                last_game_pid = None
+                if state == "on":
+                    state = "off"
+                    detail = f"gamepolicyd: game pid {pid} exited"
+    if state == "on":
+        if last_game_pid is None:
+            return "off", "gamepolicyd: status on without live game process (stale log)"
+        if not is_pid_alive(last_game_pid):
+            return "off", f"gamepolicyd: game pid {last_game_pid} is no longer running"
+        return "on", f"gamepolicyd: status is now on (pid {last_game_pid} alive)"
     return state, detail
 
 
