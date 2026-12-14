@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T09:25:05.751Z",
+  "task": {
+    "id": "test/full-run-machine-coordination",
+    "branch": "test/full-run-machine-coordination",
+    "title": "test/full-run-machine-coordination",
+    "task": "Development branch: test/full-run-machine-coordination",
+    "started": "2026-12-14T17:24:52+08:00",
+    "status": "In progress",
+    "current": "Start coordinating full test runs with the game and other runs on this Mac",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "298e17c43d618897ca9444824a4dd477d221237b",
+        "branch": "test/full-run-machine-coordination",
+        "timestamp": "2026-12-14T17:24:52+08:00",
+        "message": "Start coordinating full test runs with the game and other runs on this Mac"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
