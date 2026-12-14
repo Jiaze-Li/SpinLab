@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T01:05:07.157Z",
+  "updatedAt": "2026-12-14T01:15:04.130Z",
   "task": {
     "id": "feat/workbench-figure-pager",
     "branch": "feat/workbench-figure-pager",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/workbench-figure-pager",
     "started": "2026-12-14T08:36:48+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into feat/workbench-figure-pager",
+    "current": "Keep the figure paging in one place for both Workbenches",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-14T09:00:35+08:00",
         "text": "Measurements handoff to RSM/AFM now draws every file of the sample"
+      },
+      {
+        "at": "2026-12-14T09:10:34+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into feat/workbench-figure-pager"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/workbench-figure-pager",
         "timestamp": "2026-12-14T09:00:35+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into feat/workbench-figure-pager"
+      },
+      {
+        "sha": "abc263ab635ac521a05c134be9b3ced22c243646",
+        "branch": "feat/workbench-figure-pager",
+        "timestamp": "2026-12-14T09:10:34+08:00",
+        "message": "Keep the figure paging in one place for both Workbenches"
       }
     ],
     "pr": {
