@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T10:13:24.752Z",
+  "task": {
+    "id": "feat/3w-auto-plots",
+    "branch": "feat/3w-auto-plots",
+    "title": "feat/3w-auto-plots",
+    "task": "Development branch: feat/3w-auto-plots",
+    "started": "2026-12-14T18:13:08+08:00",
+    "status": "In progress",
+    "current": "Start 3ω automatic plots on one auto-run setup shared with AFM",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "41e4f2a86c918d39efb77ccbefcaa0af72f8f5a2",
+        "branch": "feat/3w-auto-plots",
+        "timestamp": "2026-12-14T18:13:08+08:00",
+        "message": "Start 3ω automatic plots on one auto-run setup shared with AFM"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
