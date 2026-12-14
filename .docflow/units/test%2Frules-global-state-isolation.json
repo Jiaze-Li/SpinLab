@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:25:34.927Z",
+  "updatedAt": "2026-12-14T09:43:35.334Z",
   "task": {
     "id": "test/rules-global-state-isolation",
     "branch": "test/rules-global-state-isolation",
@@ -8,15 +8,26 @@
     "task": "Development branch: test/rules-global-state-isolation",
     "started": "2026-12-14T17:25:05+08:00",
     "status": "In progress",
-    "current": "Start isolating every suite that changes the global Rules configuration",
+    "current": "Isolate every test suite that changes global Rules state behind the Rules gate",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-14T17:38:02+08:00",
+        "text": "Start isolating every suite that changes the global Rules configuration"
+      }
+    ],
     "commits": [
       {
         "sha": "c4d13f228a0232069a6fbe398a711c8230b64c74",
         "branch": "test/rules-global-state-isolation",
         "timestamp": "2026-12-14T17:25:05+08:00",
         "message": "Start isolating every suite that changes the global Rules configuration"
+      },
+      {
+        "sha": "cfe5c45bc8a20d92ff530d3cf5eb680365645988",
+        "branch": "test/rules-global-state-isolation",
+        "timestamp": "2026-12-14T17:38:02+08:00",
+        "message": "Isolate every test suite that changes global Rules state behind the Rules gate"
       }
     ],
     "pr": {
