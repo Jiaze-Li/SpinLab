@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T09:25:14.762Z",
+  "task": {
+    "id": "test/load-insensitive-waits",
+    "branch": "test/load-insensitive-waits",
+    "title": "test/load-insensitive-waits",
+    "task": "Development branch: test/load-insensitive-waits",
+    "started": "2026-12-14T17:24:59+08:00",
+    "status": "In progress",
+    "current": "Start making asynchronous test waits independent of machine load",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6433e776bb74d44ef295154dd005b5558467213c",
+        "branch": "test/load-insensitive-waits",
+        "timestamp": "2026-12-14T17:24:59+08:00",
+        "message": "Start making asynchronous test waits independent of machine load"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
