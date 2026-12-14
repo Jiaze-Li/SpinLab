@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T04:12:22.197Z",
+  "updatedAt": "2026-12-14T04:16:18.471Z",
   "task": {
     "id": "feat/rsm-formal-plot-saving",
     "branch": "feat/rsm-formal-plot-saving",
     "title": "feat/rsm-formal-plot-saving",
     "task": "Development branch: feat/rsm-formal-plot-saving",
     "started": "2026-12-14T09:52:14+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Give the RSM Plot save and reopen test more time on a loaded Mac",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 505,
-      "state": "open",
+      "state": "closed",
       "title": "RSM Workbench: support formal Plot saving, PDF export, and reopen",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/505",
-      "merged": false,
-      "updatedAt": "2026-12-14T04:12:11Z"
+      "merged": true,
+      "mergedAt": "2026-12-14T04:15:58Z",
+      "closedAt": "2026-12-14T04:15:58Z",
+      "updatedAt": "2026-12-14T04:15:58Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-14T04:15:58Z",
+    "outcome": "Merged"
   }
 }
