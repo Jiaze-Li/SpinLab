@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T10:03:36.669Z",
+  "updatedAt": "2026-12-14T10:03:38.500Z",
   "task": {
     "id": "test/load-insensitive-waits",
     "branch": "test/load-insensitive-waits",
@@ -46,7 +46,7 @@
       "title": "Tests wait in main-actor turns, not wall-clock time",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/518",
       "merged": false,
-      "updatedAt": "2026-12-14T09:38:57Z"
+      "updatedAt": "2026-12-14T10:03:28Z"
     },
     "completed": null,
     "outcome": null
