@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T00:37:06.307Z",
+  "updatedAt": "2026-12-14T00:54:26.971Z",
   "task": {
     "id": "fix/library-detail-clipping-and-move-sheet",
     "branch": "fix/library-detail-clipping-and-move-sheet",
@@ -8,15 +8,36 @@
     "task": "Development branch: fix/library-detail-clipping-and-move-sheet",
     "started": "2026-12-14T08:36:53+08:00",
     "status": "In progress",
-    "current": "Initialize draft PR for Library detail clipping and move-sheet fixes (#497, #498)",
+    "current": "Make the Library detail GUI flow open the sidebar tree reliably",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-14T08:47:14+08:00",
+        "text": "Initialize draft PR for Library detail clipping and move-sheet fixes (#497, #498)"
+      },
+      {
+        "at": "2026-12-14T08:52:18+08:00",
+        "text": "Fit the Sample detail pane at the default window and drop empty Batches from the move-photo sheet"
+      }
+    ],
     "commits": [
       {
         "sha": "d4cd00dcfac5df3d006dadd7da9029be6f0f0461",
         "branch": "fix/library-detail-clipping-and-move-sheet",
         "timestamp": "2026-12-14T08:36:53+08:00",
         "message": "Initialize draft PR for Library detail clipping and move-sheet fixes (#497, #498)"
+      },
+      {
+        "sha": "2e5c083eef9abf333f051ac4134c084b93c6d569",
+        "branch": "fix/library-detail-clipping-and-move-sheet",
+        "timestamp": "2026-12-14T08:47:14+08:00",
+        "message": "Fit the Sample detail pane at the default window and drop empty Batches from the move-photo sheet"
+      },
+      {
+        "sha": "2fcac12eaba550a544c5118464763c6af9ef163a",
+        "branch": "fix/library-detail-clipping-and-move-sheet",
+        "timestamp": "2026-12-14T08:52:18+08:00",
+        "message": "Make the Library detail GUI flow open the sidebar tree reliably"
       }
     ],
     "pr": {
