@@ -18,7 +18,13 @@ const mainWin = await waitFor(async () => (await wins()).find(w => w.title === "
 const app = await cua.getApp({pid: PID, windowId: mainWin.window_id});
 const button = async (target, name) => (await target.query({role: "button", name})).find(b => b.label === name);
 const press = async name => app.click((await waitFor(() => button(app, name), name)).element_token);
-await press("Library");
+// The first press may only switch area; press again until the Batch tree is open.
+await waitFor(async () => {
+  if (await button(app, "PN")) return true;
+  await press("Library");
+  await cua.sleep(1200);
+  return false;
+}, "PN sidebar row");
 await press("PN");
 const batch = await waitFor(async () => (await app.query({role: "button", name: "PN501"})).find(b => b.label.startsWith("PN501")), "PN501 row");
 await app.click(batch.element_token);
