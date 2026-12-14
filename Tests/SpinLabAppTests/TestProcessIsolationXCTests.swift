@@ -42,14 +42,12 @@ final class TestProcessIsolationXCTests: XCTestCase {
         XCTAssertFalse(IsolatedLaunch.isInsideProductionProtectedPath(featureStore.librarySettingsStore.settingsURL))
     }
 
-    func testDefaultSpinLabAppStateNeverOpensRealLibrary() {
-        let savedBookPaths = RuleLoader.currentBookPaths
-        let savedInternalPaths = RuleLoader.currentInternalPaths
-        defer { RuleLoader.configure(bookPaths: savedBookPaths, internalPaths: savedInternalPaths) }
-
-        let appState = SpinLabAppState()
-        XCTAssertNil(appState.library.librarySettings.rootPath)
-        XCTAssertEqual(appState.library.libraryWriteState, .none)
-        XCTAssertFalse(IsolatedLaunch.isInsideProductionProtectedPath(appState.library.librarySettingsStore.settingsURL))
+    func testDefaultSpinLabAppStateNeverOpensRealLibrary() async {
+        await withRulesGlobalState {
+            let appState = SpinLabAppState()
+            XCTAssertNil(appState.library.librarySettings.rootPath)
+            XCTAssertEqual(appState.library.libraryWriteState, .none)
+            XCTAssertFalse(IsolatedLaunch.isInsideProductionProtectedPath(appState.library.librarySettingsStore.settingsURL))
+        }
     }
 }
