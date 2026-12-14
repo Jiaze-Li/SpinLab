@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T16:57:20.282Z",
+  "task": {
+    "id": "ux/325-research-flow",
+    "branch": "ux/325-research-flow",
+    "title": "ux/325-research-flow",
+    "task": "Development branch: ux/325-research-flow",
+    "started": "2026-12-15T00:57:07+08:00",
+    "status": "In progress",
+    "current": "Plan research workflow convergence (#325)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "242915cbcb597e68e8754905bfc5c6b117716804",
+        "branch": "ux/325-research-flow",
+        "timestamp": "2026-12-15T00:57:07+08:00",
+        "message": "Plan research workflow convergence (#325)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
