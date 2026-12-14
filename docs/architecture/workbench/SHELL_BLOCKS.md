@@ -95,6 +95,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift` — 3ω's Controls adapter (Plot Mode per tab) and Specific content (Transport Geometry, Fit Range, RAHE Method, Auxiliary Input)
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceRightColumn.swift` — composes the shared right workspace column around results, traces, warnings, and workflow extras
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceResultArea.swift` — wires result header, pack loading, and plot canvas presentation for the shared result stack
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchFigurePager.swift` — pages up and down through a figure set above the canvas
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchLoadPackPopover.swift` — presents saved-analysis loading and vault-row editing in the shared pack popover
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchWarningPanel.swift` — renders the shared warning log disclosure and empty-state panel
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceStatusBlock.swift` — composes the shared lower-right trace and warning block
@@ -190,12 +191,12 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSearchSnapshot.swift` — exposes per-workflow search fields as one immutable value
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSecondaryInputSearchRuntime.swift` — owns session state for secondary-input search slots
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectedHitsSnapshot.swift` — exposes workflow-selected hits as a read-only value
-- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectionMode.swift` — defines the selection cardinality policy of a workflow
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectionRuntime.swift` — owns selection state and the read surface workspace stores use
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchState.swift` — holds the Workbench state values
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchWorkflowKind.swift` — defines the typed identity of the concrete Workbench workflows
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkspaceWorkflowIDResolver.swift` — resolves workspace workflow IDs from the active Rule Book
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMHeatmapPayloadBuilder.swift` — converts a processed AFM channel into a heatmap payload
+- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMFigureInput.swift` — reads one selected AFM file into the computation input, with its Library capture
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMPlotCodec+Rendering.swift` — encodes a computed AFM plot into the Library plot format and redraws a stored AFM plot
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMPlotComputation.swift` — computes an AFM plot candidate from a standard matrix and explicit configuration
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMSaveProjection.swift` — carries the metadata needed to save an AFM heatmap

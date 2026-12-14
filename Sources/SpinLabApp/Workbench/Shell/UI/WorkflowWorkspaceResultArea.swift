@@ -49,6 +49,10 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                     .accessibilityIdentifier("workbench.a2ParamsBar")
             }
 
+            if let paging = store as? any WorkbenchFigurePaging {
+                WorkbenchFigurePager(store: paging)
+            }
+
             WorkbenchPlotCanvas(
                 exportArtifacts: store.activeExportArtifacts,
                 layout: store.activeLayout,

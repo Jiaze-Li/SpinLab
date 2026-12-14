@@ -14,7 +14,6 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
         let results = workbench.searchResultsList(for: workflowID)
         let message = workbench.searchMessage(for: workflowID)
         let selectedIDs = workbench.selectedSearchResultIDs(for: workflowID)
-        let isMultipleSelection = workbench.selectionMode(for: workflowID) == .multiple
 
         return Group {
             if results.isEmpty {
@@ -49,11 +48,7 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
                             }
                         }
                         ForEach(batches) { batch in
-                            batchSection(
-                                batch,
-                                selectedIDs: selectedIDs,
-                                isMultipleSelection: isMultipleSelection
-                            )
+                            batchSection(batch, selectedIDs: selectedIDs)
                         }
                     }
                     .padding(.horizontal, AppSpacing.lg)
@@ -66,8 +61,7 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
 
     private func batchSection(
         _ batch: WorkbenchDataPaneTree.BatchNode,
-        selectedIDs: Set<String>,
-        isMultipleSelection: Bool
+        selectedIDs: Set<String>
     ) -> some View {
         let isExpanded = Binding(
             get: { !collapsedBatchIDs.contains(batch.id) },
@@ -88,11 +82,7 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
             if isExpanded.wrappedValue {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {
                     ForEach(batch.samples) { sample in
-                        sampleSection(
-                            sample,
-                            selectedIDs: selectedIDs,
-                            isMultipleSelection: isMultipleSelection
-                        )
+                        sampleSection(sample, selectedIDs: selectedIDs)
                     }
                 }
                 .padding(.leading, AppSpacing.md)
@@ -102,8 +92,7 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
 
     private func sampleSection(
         _ sample: WorkbenchDataPaneTree.SampleNode,
-        selectedIDs: Set<String>,
-        isMultipleSelection: Bool
+        selectedIDs: Set<String>
     ) -> some View {
         let isExpanded = Binding(
             get: { !collapsedSampleIDs.contains(sample.id) },
@@ -124,11 +113,7 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
             if isExpanded.wrappedValue {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     if sample.showsAllDevicesRow {
-                        allDevicesRow(
-                            sample: sample,
-                            selectedIDs: selectedIDs,
-                            isMultipleSelection: isMultipleSelection
-                        )
+                        allDevicesRow(sample: sample, selectedIDs: selectedIDs)
                     }
                     if sample.flattensDeviceLevel {
                         ForEach(sample.allHits) { hit in
@@ -147,19 +132,16 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
 
     private func allDevicesRow(
         sample: WorkbenchDataPaneTree.SampleNode,
-        selectedIDs: Set<String>,
-        isMultipleSelection: Bool
+        selectedIDs: Set<String>
     ) -> some View {
         let sampleHitIDs = sample.allHits.map(\.id)
         let selectedCount = sampleHitIDs.filter { selectedIDs.contains($0) }.count
         let allSelected = !sampleHitIDs.isEmpty && selectedCount == sampleHitIDs.count
 
         return HStack(spacing: AppSpacing.sm) {
-            if isMultipleSelection {
-                Image(systemName: allSelected ? "checkmark.circle.fill" : (selectedCount > 0 ? "minus.circle.fill" : "circle"))
-                    .foregroundStyle(selectedCount > 0 ? Color.accentColor : Color.secondary.opacity(0.45))
-                    .font(WorkbenchUIStyle.controlValueFont)
-            }
+            Image(systemName: allSelected ? "checkmark.circle.fill" : (selectedCount > 0 ? "minus.circle.fill" : "circle"))
+                .foregroundStyle(selectedCount > 0 ? Color.accentColor : Color.secondary.opacity(0.45))
+                .font(WorkbenchUIStyle.controlValueFont)
             Text("All devices")
                 .font(WorkbenchUIStyle.controlLabelFont)
                 .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
@@ -176,7 +158,6 @@ struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
         )
         .contentShape(Rectangle())
         .onTapGesture {
-            guard isMultipleSelection else { return }
             if allSelected {
                 for id in sampleHitIDs where selectedIDs.contains(id) {
                     workbench.toggleSearchHitSelection(id, for: workflowID)

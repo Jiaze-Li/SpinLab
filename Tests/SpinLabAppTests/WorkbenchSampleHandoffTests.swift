@@ -46,7 +46,7 @@ struct WorkbenchSampleHandoffTests {
         return WorkbenchSampleHandoff.hits(in: catalog, sampleKey: "S1", registration: reg, displayName: workflow)
     }
 
-    @Test("single-select workflow with one file selects it and runs once")
+    @Test("one file is selected and runs once")
     func singleFileRuns() {
         let appState = SpinLabAppState()
         let h = hits(1, workflow: "afm")
@@ -57,18 +57,18 @@ struct WorkbenchSampleHandoffTests {
         #expect(snapshots.first?.selectedIDs == Set(h.map(\.id)))
     }
 
-    @Test("single-select workflow with several files runs nothing and keeps the pick-one message")
-    func severalFilesAskToPick() {
+    @Test("RSM with several files selects all of them and runs once (one figure per file)")
+    func severalFilesRun() {
         let appState = SpinLabAppState()
-        var runs = 0
-        let message = WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: hits(3, workflow: "rsm"), workflowID: "rsm", isAnalyzing: false) { _ in runs += 1 }
+        let h = hits(3, workflow: "rsm")
+        var snapshots: [WorkbenchSelectedHitsSnapshot] = []
+        let message = WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: h, workflowID: "rsm", isAnalyzing: false) { snapshots.append($0) }
         #expect(message == nil)
-        #expect(runs == 0)
-        #expect(appState.workbench.selectedSearchResultIDs(for: "rsm").isEmpty)
-        #expect(appState.workbench.searchMessage(for: "rsm")?.contains("pick one") == true)
+        #expect(snapshots.count == 1)
+        #expect(snapshots.first?.selectedHits.count == 3)
     }
 
-    @Test("multi-select workflow selects every device and runs once; a running analysis is reported, not run")
+    @Test("a workflow selects every device and runs once; a running analysis is reported, not run")
     func multiSelectAndBusy() {
         let appState = SpinLabAppState()
         let h = hits(2, workflow: "rt")

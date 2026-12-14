@@ -42,11 +42,6 @@ struct WorkbenchSampleHandoffCoordinator {
             // Leave the running analysis and its selection untouched.
             return "An analysis is already running in this Workbench; wait for it to finish, then click again."
         }
-        if context.workbench.selectionMode(for: wf) == .single, hits.count > 1 {
-            // One input only: the user picks, the app does not guess.
-            showSelection(hits: hits, selecting: [], workflowID: wf, message: "\(hits.count) files for this sample; pick one and press Analyze.")
-            return nil
-        }
         showSelection(hits: hits, selecting: Set(hits.map(\.id)), workflowID: wf, message: "Opened from Measurements (\(hits.count) hit(s)).")
         run(context.workbench.selectedHitsSnapshot(for: wf))
         return nil

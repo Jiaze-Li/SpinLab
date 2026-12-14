@@ -33,17 +33,15 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
             WorkbenchLoadPackPopover(workflowID: workflowID, store: store)
 
             Menu {
-                if workbench.selectionMode(for: workflowID) == .multiple {
-                    Button(workbench.isAllSelected(for: workflowID) ? "Deselect All" : "Select All") {
-                        if workbench.isAllSelected(for: workflowID) {
-                            workbench.deselectCurrentResults(for: workflowID)
-                        } else {
-                            workbench.selectAll(for: workflowID)
-                        }
+                Button(workbench.isAllSelected(for: workflowID) ? "Deselect All" : "Select All") {
+                    if workbench.isAllSelected(for: workflowID) {
+                        workbench.deselectCurrentResults(for: workflowID)
+                    } else {
+                        workbench.selectAll(for: workflowID)
                     }
-                    .disabled(!readiness.hasFoundData)
-                    .accessibilityIdentifier("workbench.selectAll")
                 }
+                .disabled(!readiness.hasFoundData)
+                .accessibilityIdentifier("workbench.selectAll")
 
                 Button("Clear Selected") {
                     workbench.deselectAll(for: workflowID)

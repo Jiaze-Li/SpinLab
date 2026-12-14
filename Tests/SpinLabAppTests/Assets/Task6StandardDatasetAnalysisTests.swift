@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabDomain
+@testable import SpinLabCore
 
 /// Task 6 batch 1 (AC1–AC3): standard Dataset selection/read, shared page-independent analysis.
 @Suite("Task 6: standard Dataset analysis (AC1–AC3)")
@@ -271,10 +272,18 @@ private final class Task6CallLog: @unchecked Sendable {
 
 extension Task6StandardDatasetAnalysisTests {
     @MainActor
-    @Test("AFM: several selected files are not refused (the first is drawn, with a warning) and the processing settings carry over to the next sample")
+    @Test("AFM: several selected files give one figure each; paging keeps the processing settings and Save Plot stores the shown file")
     func severalFilesAndCarryOver() async throws {
         let s = try T.makeScenario()
-        defer { try? FileManager.default.removeItem(at: s.root) }
+        let lockDir = FileManager.default.temporaryDirectory.appending(path: "pagerlease_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let lease = LibraryWriteLease(lockDirectory: lockDir)
+        defer {
+            lease.release()
+            try? FileManager.default.removeItem(at: s.root)
+            try? FileManager.default.removeItem(at: lockDir)
+        }
+        #expect(lease.acquire(rootURL: s.root) == .writable)
+        s.service.writeLease = lease
         let r = try ingestThree(s)
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
             rootURL: s.root, libraryAccess: LibraryStore(), textTokens: [], numericTerms: [], displayNameByID: [:]
@@ -293,16 +302,25 @@ extension Task6StandardDatasetAnalysisTests {
         await awaitIdle(store)
         #expect(store.renderedImageData != nil)
         #expect(store.analyzedHit?.id == first.id)
-        #expect(store.warningLog.entries.contains { $0.source == "Selection" && $0.message.contains("2 were selected") })
-        let recorded = try #require(store.buildRunTrace()?.semanticParams[WorkbenchWarningLog.recordedParamKey])
-        #expect(recorded.contains("2 were selected"), "the warning is recorded with the run trace")
+        #expect(store.figurePageCount == 2 && store.figurePageIndex == 0)
+
+        let firstImage = try #require(store.renderedImageData)
 
         store.processingConfiguration.lineFlattenOrder = .order1
         store.processingConfiguration.zeroReference = .minimum
-        store.runAnalysis(selectedHitsSnapshot: v2Hit(second))
+        store.showFigurePage(1)
         await awaitIdle(store)
         #expect(store.analyzedHit?.id == second.id)
+        #expect(store.renderedImageData != nil && store.renderedImageData != firstImage)
+        #expect(store.analysisCapture?.datasetID == second.id)
+        #expect(store.buildRunTrace()?.inputFiles == [second.inputRef?.stableID ?? ""])
         #expect(store.processingConfiguration.lineFlattenOrder == .order1)
         #expect(store.processingConfiguration.zeroReference == .minimum)
+
+        store.saveFormalPlot(mode: .new, currentRootURL: s.root, service: s.service)
+        #expect(!store.canChangeFigurePage, "the pager waits for the save")
+        for _ in 0..<400 where store.isSavingFormalPlot { try? await Task.sleep(for: .milliseconds(25)) }
+        let plots = try s.service.listPlots(rootURL: s.root)
+        #expect(plots.map { $0.inputs.map(\.datasetID) } == [[second.id]], "\(store.saveMessage ?? "")")
     }
 }

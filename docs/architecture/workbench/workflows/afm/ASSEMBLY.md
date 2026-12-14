@@ -1,6 +1,6 @@
 # AFM Workflow — Assembly Record
 
-> AFM V1 is a single-file heatmap workflow, architecturally closest to RSM (see
+> AFM V1 is a one-figure-per-file heatmap workflow, architecturally closest to RSM (see
 > `docs/architecture/workbench/workflows/rsm/DRAFT_ASSEMBLY.md`). This record tracks the actual
 > implementation status — sections marked **(Phase N — not yet implemented)** describe accepted
 > design intent, not shipped code; update the status line as each phase lands.
@@ -13,7 +13,7 @@
 |---|---|
 | Workflow ID | `afm` — configured in the active Rule Book's `workflow.json` (`matchRules`: tokens `afm`, `ibw`) |
 | `WorkbenchWorkflowKind` case | `.afm` |
-| Selection mode | `.single` (see `WorkbenchSelectionMode`) — same policy as RSM |
+| Selection mode | Multi-select; one figure per selected file, paged through `WorkbenchFigureSet` — same as RSM |
 | Implementation status | **Phases 2–4 implemented**: Input Adapter Contract, `CanonicalAFMDataset`, processing pipeline, `AFMHeatmapPayloadBuilder`, `AFMWorkspaceStore`/`AFMWorkspaceView`, dispatch/registration, pack/restore, Save to Library. |
 
 ---
@@ -119,8 +119,8 @@ code that exists so far, and neither is imported by any Heatmap-module file.
 ## Workspace / UI (Phase 4 — implemented)
 
 `AFMWorkspaceStore` (`Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMWorkspaceStore.swift`) +
-`AFMWorkspaceView`, following RSM's structure exactly (shared search, single selected-hit
-snapshot, Analyze lifecycle, warning/status area, plot canvas, Save, Pack/Restore, common
+`AFMWorkspaceView`, following RSM's structure exactly (shared search, one figure per selected hit
+(snapshot), Analyze lifecycle, warning/status area, plot canvas, Save, Pack/Restore, common
 Heatmap controls). Registered through the five standard surfaces (see
 `docs/architecture/workbench/ADDING_WORKFLOW.md`): `WorkflowKey.afm`, `WorkbenchWorkflowKind.afm`,
 `WorkflowWorkspaceRegistry` left/right dispatch, `WorkbenchFeatureStore.afmWorkspace` +

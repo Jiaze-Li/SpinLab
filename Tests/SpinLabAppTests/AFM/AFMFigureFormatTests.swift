@@ -170,14 +170,6 @@ struct AFMFigureFormatTests {
         #expect(packState.processingConfiguration.surfaceLevel == .plane)
     }
 
-    // MARK: Controls / tray
-
-    @Test("Selected tray is gated on multiple-selection workflows only")
-    func selectedTrayGated() throws {
-        let left = try source("Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceLeftColumn.swift")
-        #expect(left.contains("workbench.selectionMode(for: workflowID) == .multiple"))
-        #expect(left.contains("SelectedHitsTray(workflowID: workflowID, workbench: workbench)"))
-    }
 }
 
 @Suite("AFM Z colorbar multi-tick")
