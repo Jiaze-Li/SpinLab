@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T00:54:26.971Z",
+  "updatedAt": "2026-12-14T00:54:28.915Z",
   "task": {
     "id": "fix/library-detail-clipping-and-move-sheet",
     "branch": "fix/library-detail-clipping-and-move-sheet",
@@ -46,7 +46,7 @@
       "title": "Library: fix Sample detail pane clipping at 1300 pt and empty batch header in move sheet",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/501",
       "merged": false,
-      "updatedAt": "2026-12-14T00:36:56Z"
+      "updatedAt": "2026-12-14T00:54:17Z"
     },
     "completed": null,
     "outcome": null
