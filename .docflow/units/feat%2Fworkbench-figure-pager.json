@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T00:37:05.217Z",
+  "task": {
+    "id": "feat/workbench-figure-pager",
+    "branch": "feat/workbench-figure-pager",
+    "title": "feat/workbench-figure-pager",
+    "task": "Development branch: feat/workbench-figure-pager",
+    "started": "2026-12-14T08:36:48+08:00",
+    "status": "In progress",
+    "current": "Initialize draft PR for Workbench figure-set pager (#495)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "00c4ceef26c3253f77209b9ab5d93223f42b71af",
+        "branch": "feat/workbench-figure-pager",
+        "timestamp": "2026-12-14T08:36:48+08:00",
+        "message": "Initialize draft PR for Workbench figure-set pager (#495)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
