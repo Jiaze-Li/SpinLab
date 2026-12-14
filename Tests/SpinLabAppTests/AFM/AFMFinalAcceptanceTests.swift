@@ -45,9 +45,8 @@ struct AFMFinalAcceptanceTests {
     @MainActor
     private func analyze(_ store: AFMWorkspaceStore, _ url: URL) async {
         store.runAnalysis(selectedHitsSnapshot: hit(url))
-        let deadline = Date().addingTimeInterval(30)
-        while Date() < deadline, store.isAnalyzing || store.renderedImageData == nil || store.cachedInputFiles.first != url.path {
-            try? await Task.sleep(nanoseconds: 20_000_000)
+        _ = await MainActorPolling.wait(polls: 1_500, interval: .milliseconds(20)) {
+            !store.isAnalyzing && store.renderedImageData != nil && store.cachedInputFiles.first == url.path
         }
     }
 
@@ -161,9 +160,8 @@ struct AFMFinalAcceptanceTests {
         expected.updateSurfaceLevel(.plane)
         expected.setSavedHeatmapTitle("Latest title")
         await analyze(expected, expectedURL)
-        let deadline = Date().addingTimeInterval(5)
-        while Date() < deadline, store.isAnalyzing || store.renderedImageData != expected.renderedImageData {
-            try await Task.sleep(nanoseconds: 20_000_000)
+        _ = await MainActorPolling.wait(polls: 250, interval: .milliseconds(20)) {
+            !store.isAnalyzing && store.renderedImageData == expected.renderedImageData
         }
         #expect(!store.isAnalyzing)
         #expect(store.cachedInputFiles == [expectedURL.path])

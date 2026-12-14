@@ -28,14 +28,12 @@ struct AFMEndToEndRealFileTests {
         return nil
     }
 
-    /// Generous limits: these tests read a real multi-megabyte `.ibw` while the full suite runs in
-    /// parallel, and a busy Mac can take longer than 30 s to render or 10 s to save (seen on PR #448).
-    private func waitUntil(timeoutMS: UInt64 = 90000, predicate: @escaping @Sendable () async -> Bool) async {
-        let intervalNS: UInt64 = 20_000_000
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if await predicate() { return }
-            try? await Task.sleep(nanoseconds: intervalNS)
+    /// Generous turn budgets: these tests read a real multi-megabyte `.ibw` while the full suite runs
+    /// in parallel; counting main-actor turns via `MainActorPolling` avoids expiring on queue delay.
+    @MainActor
+    private func waitUntil(polls: Int = 4_500, predicate: () -> Bool) async {
+        if await MainActorPolling.wait(polls: polls, interval: .milliseconds(20), until: predicate) {
+            return
         }
         Issue.record("Timed out waiting for condition.")
     }
@@ -61,7 +59,7 @@ struct AFMEndToEndRealFileTests {
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
-        await waitUntil { await MainActor.run { !store.isAnalyzing && store.renderedImageData != nil } }
+        await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }
 
         #expect(store.parsedDataset?.channels.count == 3)
         #expect(store.activeChannel?.sourceLabel == "HeightRetrace", "must default to Height per the channel resolution policy")
@@ -69,17 +67,17 @@ struct AFMEndToEndRealFileTests {
         let datasetBeforeToggles = store.parsedDataset
 
         store.updateSurfaceLevel(.plane)
-        await waitUntil { await MainActor.run { store.renderedImageData != nil } }
+        await waitUntil { store.renderedImageData != nil }
         #expect(store.processingConfiguration.surfaceLevel == .plane)
         #expect(store.parsedDataset?.sourceRef == datasetBeforeToggles?.sourceRef,
                 "toggling Plane Level must not trigger a re-parse of the source dataset")
 
         store.updateLineFlattenOrder(.order1)
-        await waitUntil { await MainActor.run { store.renderedImageData != nil } }
+        await waitUntil { store.renderedImageData != nil }
         #expect(store.processingConfiguration.lineFlattenOrder == .order1)
 
         store.updateZeroReference(.mean)
-        await waitUntil { await MainActor.run { store.renderedImageData != nil } }
+        await waitUntil { store.renderedImageData != nil }
         #expect(store.processingConfiguration.zeroReference == .mean)
 
         // The underlying canonical dataset must be byte-identical (same object contents) across
@@ -111,7 +109,7 @@ struct AFMEndToEndRealFileTests {
             sourceHitCount: 1, selectionSource: .canonicalSnapshot
         )
         store.runAnalysis(selectedHitsSnapshot: snapshot)
-        await waitUntil { await MainActor.run { !store.isAnalyzing && store.renderedImageData != nil } }
+        await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }
         store.updateSurfaceLevel(.plane)
         store.updateLineFlattenOrder(.order1)
         store.updateScaleBar(AFMScaleBarSetting(mode: .manual, manualLengthMicrometers: 2))
@@ -135,7 +133,7 @@ struct AFMEndToEndRealFileTests {
             restoreSearchState: { _, _ in },
             seedSelection: { _, _ in }
         )
-        await waitUntil { await MainActor.run { !restoredStore.isAnalyzing && restoredStore.renderedImageData != nil } }
+        await waitUntil { !restoredStore.isAnalyzing && restoredStore.renderedImageData != nil }
 
         #expect(restoredStore.processingConfiguration.lineFlattenOrder == .order1)
         #expect(restoredStore.processingConfiguration.surfaceLevel == .plane)
@@ -172,7 +170,7 @@ struct AFMEndToEndRealFileTests {
             sourceHitCount: 1, selectionSource: .canonicalSnapshot
         )
         store.runAnalysis(selectedHitsSnapshot: snapshot)
-        await waitUntil { await MainActor.run { !store.isAnalyzing && store.renderedImageData != nil } }
+        await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }
 
         guard store.renderedImageData != nil else {
             Issue.record("AFM analysis produced no image — cannot test save")
@@ -180,7 +178,7 @@ struct AFMEndToEndRealFileTests {
         }
 
         store.persistToLibrary()
-        await waitUntil(timeoutMS: 60000) { await MainActor.run { store.persistenceOutcome != nil } }
+        await waitUntil(polls: 3_000) { store.persistenceOutcome != nil }
 
         guard case .success = store.persistenceOutcome else {
             Issue.record("Expected .success; got \(String(describing: store.persistenceOutcome))")

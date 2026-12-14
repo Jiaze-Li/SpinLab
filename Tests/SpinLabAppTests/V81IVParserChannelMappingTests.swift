@@ -573,8 +573,8 @@ struct V81IVParserChannelMappingTests {
             }
         )
 
-        await waitUntil(timeoutMS: 1000) {
-            await MainActor.run { restoreSearchCalled && seedSelectionCalled }
+        await waitUntil(polls: 50) {
+            restoreSearchCalled && seedSelectionCalled
         }
 
         #expect(store.tabs.activeTab == .resistance)
@@ -874,12 +874,10 @@ struct V81IVParserChannelMappingTests {
         """
     }
 
-    private func waitUntil(timeoutMS: UInt64, predicate: @escaping @Sendable () async -> Bool) async {
-        let intervalNS: UInt64 = 20_000_000
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if await predicate() { return }
-            try? await Task.sleep(nanoseconds: intervalNS)
+    @MainActor
+    private func waitUntil(polls: Int, predicate: () -> Bool) async {
+        if await MainActorPolling.wait(polls: polls, interval: .milliseconds(20), until: predicate) {
+            return
         }
         Issue.record("Timed out waiting for condition.")
     }

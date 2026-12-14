@@ -373,11 +373,13 @@ extension Task7AutoPlotStorageTests {
                 try db.execute("INSERT INTO coordinator_followup(standardize_operation_id, source_id, kind, request_json, state) VALUES (?, ?, 'auto_plot', ?, 'pending');", [.text("bulk-\(i)"), .text(src), .text(intent)])
             }
         }
-        let start = Date()
+        // Measure calling-thread CPU time instead of wall-clock elapsed time so OS scheduling /
+        // background deprioritization (e.g. Game Mode) or parallel test load never trips the guard.
+        let cpuStartNS = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         let pending = try e.service.pendingAutoPlotIntents(presetVersionID: version, format: format, rootURL: e.s.root)
-        let elapsed = Date().timeIntervalSince(start)
-        print("T7-PERF pendingAutoPlotIntents: \(pending.count) candidates from 20000 ingests in \(String(format: "%.3f", elapsed)) s")
+        let cpuElapsed = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStartNS) / 1_000_000_000
+        print("T7-PERF pendingAutoPlotIntents: \(pending.count) candidates from 20000 ingests in \(String(format: "%.3f", cpuElapsed)) s thread-CPU")
         #expect(pending.count == 10_001)
-        #expect(elapsed < 5)
+        #expect(cpuElapsed < 5)
     }
 }

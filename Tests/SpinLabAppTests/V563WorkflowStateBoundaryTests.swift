@@ -865,20 +865,12 @@ struct V563WorkflowStateBoundaryTests {
         )
 
         func waitForFieldSweepOutputs() async -> Bool {
-            let deadline: UInt64 = 5_000_000_000
-            let sleepNS: UInt64 = 50_000_000
-            var elapsed: UInt64 = 0
-            while elapsed <= deadline {
+            await MainActorPolling.wait(polls: 100, interval: .milliseconds(50)) {
                 let out1 = store.tabs.output(for: .fieldSweep1omega)
                 let out3 = store.tabs.output(for: .fieldSweep3omega)
-                if out1.layout != nil, out1.manifestPayload != nil, out1.displayPayload != nil,
-                   out3.layout != nil, out3.manifestPayload != nil, out3.displayPayload != nil {
-                    return true
-                }
-                try? await Task.sleep(nanoseconds: sleepNS)
-                elapsed += sleepNS
+                return out1.layout != nil && out1.manifestPayload != nil && out1.displayPayload != nil &&
+                       out3.layout != nil && out3.manifestPayload != nil && out3.displayPayload != nil
             }
-            return false
         }
 
         guard await waitForFieldSweepOutputs() else {

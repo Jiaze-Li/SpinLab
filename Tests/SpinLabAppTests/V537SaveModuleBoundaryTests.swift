@@ -60,35 +60,30 @@ struct V537SaveModuleBoundaryTests {
         )
     }
 
+    @MainActor
     private func waitUntil(
-        timeoutMS: UInt64,
-        predicate: @escaping @Sendable () async -> Bool
+        polls: Int,
+        predicate: () -> Bool
     ) async {
-        let intervalNS: UInt64 = 20_000_000
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if await predicate() { return }
-            try? await Task.sleep(nanoseconds: intervalNS)
+        if await MainActorPolling.wait(polls: polls, interval: .milliseconds(20), until: predicate) {
+            return
         }
         Issue.record("Timed out waiting for condition.")
     }
 
-    private func waitForAHEAnalysis(_ store: AHEWorkspaceStore, timeoutMS: UInt64 = 60000) async {
-        await waitUntil(timeoutMS: timeoutMS) {
-            await MainActor.run { !store.isPlotRendering }
-        }
+    @MainActor
+    private func waitForAHEAnalysis(_ store: AHEWorkspaceStore, polls: Int = 3_000) async {
+        await waitUntil(polls: polls) { !store.isPlotRendering }
     }
 
-    private func waitForXYAnalysis(_ store: XYRotationWorkspaceStore, timeoutMS: UInt64 = 60000) async {
-        await waitUntil(timeoutMS: timeoutMS) {
-            await MainActor.run { !store.isAnalyzing }
-        }
+    @MainActor
+    private func waitForXYAnalysis(_ store: XYRotationWorkspaceStore, polls: Int = 3_000) async {
+        await waitUntil(polls: polls) { !store.isAnalyzing }
     }
 
-    private func waitForThreeOmegaAnalysis(_ store: ThreeOmegaWorkspaceStore, timeoutMS: UInt64 = 60000) async {
-        await waitUntil(timeoutMS: timeoutMS) {
-            await MainActor.run { !store.isAnalyzing }
-        }
+    @MainActor
+    private func waitForThreeOmegaAnalysis(_ store: ThreeOmegaWorkspaceStore, polls: Int = 3_000) async {
+        await waitUntil(polls: polls) { !store.isAnalyzing }
     }
 
     private func sentinelTrace(runID: String, workflowID: String) -> WorkbenchRunTraceProjection {
@@ -352,8 +347,8 @@ struct V537SaveModuleBoundaryTests {
 
         // persistToLibrary passes guards, spawns Task, UseCase fails (empty lastLibraryRootPath)
         store.persistToLibrary()
-        await waitUntil(timeoutMS: 60000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntil(polls: 3_000) {
+            store.persistenceOutcome != nil
         }
 
         // Analysis output unchanged by save
@@ -403,8 +398,8 @@ struct V537SaveModuleBoundaryTests {
         }
 
         store.persistToLibrary()
-        await waitUntil(timeoutMS: 60000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntil(polls: 3_000) {
+            store.persistenceOutcome != nil
         }
 
         #expect(store.ingestionResult == preIngestion)
@@ -451,8 +446,8 @@ struct V537SaveModuleBoundaryTests {
         }
 
         store.persistToLibrary()
-        await waitUntil(timeoutMS: 60000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntil(polls: 3_000) {
+            store.persistenceOutcome != nil
         }
 
         #expect(store.ingestionResult == preIngestion)
@@ -505,8 +500,8 @@ struct V537SaveModuleBoundaryTests {
         let analysisMessageBeforeSave = store.analysisMessage
 
         store.persistToLibrary()
-        await waitUntil(timeoutMS: 60000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntil(polls: 3_000) {
+            store.persistenceOutcome != nil
         }
 
         // saveMessage received the save outcome
@@ -549,8 +544,8 @@ struct V537SaveModuleBoundaryTests {
         let analysisMessageBeforeSave = store.analysisMessage
 
         store.persistToLibrary()
-        await waitUntil(timeoutMS: 60000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntil(polls: 3_000) {
+            store.persistenceOutcome != nil
         }
 
         #expect(store.saveMessage != nil)

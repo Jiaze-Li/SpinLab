@@ -82,15 +82,13 @@ private func makeHit(filePath: String, sampleKey: String = "PN31|b|STO|111") -> 
     )
 }
 
+@MainActor
 private func waitUntilRSM(
-    timeoutMS: UInt64,
-    predicate: @escaping @Sendable () async -> Bool
+    polls: Int,
+    predicate: () -> Bool
 ) async {
-    let intervalNS: UInt64 = 20_000_000
-    let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
-    while DispatchTime.now().uptimeNanoseconds < deadline {
-        if await predicate() { return }
-        try? await Task.sleep(nanoseconds: intervalNS)
+    if await MainActorPolling.wait(polls: polls, interval: .milliseconds(20), until: predicate) {
+        return
     }
     Issue.record("Timed out waiting for condition.")
 }
@@ -318,8 +316,8 @@ struct V824RSMSaveToLibraryTests {
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
-        await waitUntilRSM(timeoutMS: 30000) {
-            await MainActor.run { !store.isAnalyzing && store.renderedImageData != nil }
+        await waitUntilRSM(polls: 1_500) {
+            !store.isAnalyzing && store.renderedImageData != nil
         }
 
         guard store.renderedImageData != nil else {
@@ -329,8 +327,8 @@ struct V824RSMSaveToLibraryTests {
         #expect(store.activeChartManifestPayload == nil, "RSM saves without a Cartesian manifest payload")
 
         store.persistToLibrary()
-        await waitUntilRSM(timeoutMS: 10000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntilRSM(polls: 500) {
+            store.persistenceOutcome != nil
         }
 
         guard case .success = store.persistenceOutcome else {
@@ -383,8 +381,8 @@ struct V824RSMSaveToLibraryTests {
             seedSelection: { _, _ in }
         )
 
-        await waitUntilRSM(timeoutMS: 30000) {
-            await MainActor.run { !store.isAnalyzing && store.renderedImageData != nil }
+        await waitUntilRSM(polls: 1_500) {
+            !store.isAnalyzing && store.renderedImageData != nil
         }
 
         guard store.renderedImageData != nil else {
@@ -393,8 +391,8 @@ struct V824RSMSaveToLibraryTests {
         }
 
         store.persistToLibrary()
-        await waitUntilRSM(timeoutMS: 10000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntilRSM(polls: 500) {
+            store.persistenceOutcome != nil
         }
 
         guard case .success = store.persistenceOutcome else {
@@ -455,8 +453,8 @@ struct V824RSMSaveToLibraryTests {
         // Library root must be restored from vault
         #expect(store.lastLibraryRootPath == libDir.path)
 
-        await waitUntilRSM(timeoutMS: 30000) {
-            await MainActor.run { !store.isAnalyzing && store.renderedImageData != nil }
+        await waitUntilRSM(polls: 1_500) {
+            !store.isAnalyzing && store.renderedImageData != nil
         }
 
         guard store.renderedImageData != nil else {
@@ -465,8 +463,8 @@ struct V824RSMSaveToLibraryTests {
         }
 
         store.persistToLibrary()
-        await waitUntilRSM(timeoutMS: 10000) {
-            await MainActor.run { store.persistenceOutcome != nil }
+        await waitUntilRSM(polls: 500) {
+            store.persistenceOutcome != nil
         }
 
         guard case .success = store.persistenceOutcome else {

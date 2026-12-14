@@ -9,13 +9,8 @@ struct SamplePlotsOverviewTests {
 
     @MainActor
     @discardableResult
-    static func waitUntil(timeout: TimeInterval = 3.0, condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return true }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
-        }
-        return condition()
+    static func waitUntil(polls: Int = 150, interval: TimeInterval = 0.02, condition: () -> Bool) -> Bool {
+        MainActorPolling.waitRunLoop(polls: polls, interval: interval, until: condition)
     }
 
     final class IsolatedFixture {
@@ -897,7 +892,7 @@ struct SamplePlotsOverviewTests {
         window.contentView = hostingView
         window.makeKeyAndOrderFront(nil)
         hostingView.layoutSubtreeIfNeeded()
-        #expect(Self.waitUntil(timeout: 3.0) { appState.library.plotsOverviewItems.count == 2 })
+        #expect(Self.waitUntil(polls: 150) { appState.library.plotsOverviewItems.count == 2 })
 
         // Verify loaded items in overview
         let service = SamplePlotsOverviewService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions())
@@ -1007,7 +1002,7 @@ struct SamplePlotsOverviewTests {
         hostingView.layoutSubtreeIfNeeded()
 
         // 1. Initial count in state & mounted UI is 2
-        #expect(Self.waitUntil(timeout: 3.0) { appState.library.plotsOverviewItems.count == 2 }, "Mounted UI must initialize with 2 plots")
+        #expect(Self.waitUntil(polls: 150) { appState.library.plotsOverviewItems.count == 2 }, "Mounted UI must initialize with 2 plots")
         #expect(appState.library.workbenchResults?.references.count == 2)
         #expect(appState.library.plotsOverviewItems.contains { $0.chartIdentityKey == "c1" })
         #expect(appState.library.plotsOverviewItems.contains { $0.chartIdentityKey == "c2" })
@@ -1032,7 +1027,7 @@ struct SamplePlotsOverviewTests {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(5)], ofItemAtPath: indexURL.path)
 
         // Exercise the disk mod-date poller: wait for background poll cycle and pump RunLoop for mounted view
-        #expect(Self.waitUntil(timeout: 4.0) { appState.library.plotsOverviewItems.count == 3 }, "Mounted UI must update to 3 plots via disk mod-date poller")
+        #expect(Self.waitUntil(polls: 200) { appState.library.plotsOverviewItems.count == 3 }, "Mounted UI must update to 3 plots via disk mod-date poller")
         hostingView.layoutSubtreeIfNeeded()
 
         // Verify the mounted LibraryDetailView reactively updated from disk poller
@@ -1041,7 +1036,7 @@ struct SamplePlotsOverviewTests {
         // 3. Delete chart c1 via appState
         appState.library.workbenchResults = updatedResults
         appState.library.deleteWorkbenchResult(ref1)
-        #expect(Self.waitUntil(timeout: 3.0) {
+        #expect(Self.waitUntil(polls: 150) {
             appState.library.plotsOverviewItems.count == 2 &&
             !appState.library.plotsOverviewItems.contains { $0.chartIdentityKey == "c1" }
         }, "Mounted UI must update to 2 plots after delete")
@@ -1108,7 +1103,7 @@ struct SamplePlotsOverviewTests {
 
         // 1. Select SA -> 2 charts
         _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SA")
-        #expect(Self.waitUntil(timeout: 3.0) {
+        #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SA" &&
             appState.library.plotsOverviewItems.count == 2
         }, "Mounted UI must show 2 plots for SA")
@@ -1118,7 +1113,7 @@ struct SamplePlotsOverviewTests {
 
         // 2. Switch to SB -> 1 chart
         _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SB")
-        #expect(Self.waitUntil(timeout: 3.0) {
+        #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SB" &&
             appState.library.plotsOverviewItems.count == 1
         }, "Mounted UI must show 1 plot for SB")
@@ -1128,7 +1123,7 @@ struct SamplePlotsOverviewTests {
 
         // 3. Switch to SC -> 0 charts (empty state)
         _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SC")
-        #expect(Self.waitUntil(timeout: 3.0) {
+        #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SC" &&
             appState.library.plotsOverviewItems.isEmpty
         }, "Mounted UI must show 0 plots for SC (empty state)")
@@ -1136,7 +1131,7 @@ struct SamplePlotsOverviewTests {
 
         // 4. Switch back to SA -> 2 charts restored
         _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SA")
-        #expect(Self.waitUntil(timeout: 3.0) {
+        #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SA" &&
             appState.library.plotsOverviewItems.count == 2
         }, "Mounted UI must restore 2 plots for SA")
@@ -1248,7 +1243,7 @@ struct SamplePlotsOverviewTests {
 
         // 1. Drawer navigation: Switch to S2
         appState.library.librarySelectedSampleId = "S2"
-        let dismissedOnDrawer = Self.waitUntil(timeout: 2.0) { dismissed }
+        let dismissedOnDrawer = Self.waitUntil(polls: 100) { dismissed }
         #expect(dismissedOnDrawer == true)
         window.orderOut(nil)
 
@@ -1282,7 +1277,7 @@ struct SamplePlotsOverviewTests {
 
         // Switch browser selection to S2
         appState.library.libraryBrowserSelectedSampleId = "S2"
-        let dismissedOnBrowser = Self.waitUntil(timeout: 2.0) { dismissed }
+        let dismissedOnBrowser = Self.waitUntil(polls: 100) { dismissed }
         #expect(dismissedOnBrowser == true)
         window2.orderOut(nil)
     }
@@ -1471,7 +1466,7 @@ struct SamplePlotsOverviewTests {
         window.makeKeyAndOrderFront(nil)
         hostingView.layoutSubtreeIfNeeded()
 
-        #expect(Self.waitUntil(timeout: 3.0) { appState.library.plotsOverviewItems.count == 1 })
+        #expect(Self.waitUntil(polls: 150) { appState.library.plotsOverviewItems.count == 1 })
 
         // 1. Enter edit mode -> the Primary grid stays browsable (PR 3); only deletion is disabled
         appState.library.librarySampleEditDraft = appState.library.librarySampleEditService.makeDraft(from: sample)
@@ -1480,11 +1475,11 @@ struct SamplePlotsOverviewTests {
 
         // 2. Exit edit mode -> overview items must restore
         appState.library.librarySampleEditDraft = nil
-        #expect(Self.waitUntil(timeout: 3.0) { appState.library.plotsOverviewItems.count == 1 }, "plotsOverviewItems must restore when exiting edit mode")
+        #expect(Self.waitUntil(polls: 150) { appState.library.plotsOverviewItems.count == 1 }, "plotsOverviewItems must restore when exiting edit mode")
 
         // 3. Clear sample selection -> overview items must be cleared
         appState.library.librarySelectedSampleId = nil
-        #expect(Self.waitUntil(timeout: 2.0) { appState.library.plotsOverviewItems.isEmpty }, "plotsOverviewItems must clear when selection is nil")
+        #expect(Self.waitUntil(polls: 100) { appState.library.plotsOverviewItems.isEmpty }, "plotsOverviewItems must clear when selection is nil")
 
         window.orderOut(nil)
     }

@@ -60,16 +60,12 @@ struct XYRotationSidecarShiftPhiOffsetTests {
         )
     }
 
+    @MainActor
     private func waitUntil(
-        timeoutMS: UInt64 = 30_000,
-        condition: @escaping @Sendable () async -> Bool
+        polls: Int = 1_200,
+        condition: () -> Bool
     ) async -> Bool {
-        let deadline = ContinuousClock.now + .milliseconds(timeoutMS)
-        while ContinuousClock.now < deadline {
-            if await condition() { return true }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        return await condition()
+        await MainActorPolling.wait(polls: polls, interval: .milliseconds(25), until: condition)
     }
 
     private func matchesExpectedXY(
@@ -117,7 +113,7 @@ struct XYRotationSidecarShiftPhiOffsetTests {
         store.runAnalysis(selectedHitsSnapshot: snapshot)
 
         let analyzed = await waitUntil {
-            await MainActor.run { !store.isAnalyzing && store.ingestionResult != nil && store.activeChartPNG != nil }
+            !store.isAnalyzing && store.ingestionResult != nil && store.activeChartPNG != nil
         }
         #expect(analyzed, "XY analysis and initial render should complete")
 
@@ -150,10 +146,8 @@ struct XYRotationSidecarShiftPhiOffsetTests {
         // Manual override to 180 must replace defaultPhiOffset (not add 90 + 180).
         store.updatePhiOffset(sweepID: sweep.id, offset: 180.0)
         let rerendered = await waitUntil {
-            await MainActor.run {
-                guard let s = store.tabs.output(for: .rxxVsPhi).manifestPayload?.series.first else { return false }
-                return self.matchesExpectedXY(series: s, expected: doubledShift)
-            }
+            guard let s = store.tabs.output(for: .rxxVsPhi).manifestPayload?.series.first else { return false }
+            return self.matchesExpectedXY(series: s, expected: doubledShift)
         }
         #expect(rerendered, "Manual phiOffsetOverride=180 should replace defaultPhiOffset=90 without double-applying")
         #expect(store.ingestionResult?.sweeps.first?.defaultPhiOffset == 90.0)
