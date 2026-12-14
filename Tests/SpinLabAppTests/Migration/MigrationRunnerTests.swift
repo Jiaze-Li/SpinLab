@@ -5,7 +5,7 @@ import Testing
 
 /// The command-line tool end to end, with every outside dependency (locks, settings file, terminal,
 /// Rules Book) replaced by a temporary one.
-@Suite("WP8 command-line tool")
+@Suite("WP8 command-line tool", .rulesGlobalState)
 struct MigrationRunnerTests {
     typealias M = MigrationTestSupport
 
