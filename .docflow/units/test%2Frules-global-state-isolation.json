@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:43:35.334Z",
+  "updatedAt": "2026-12-14T09:43:39.179Z",
   "task": {
     "id": "test/rules-global-state-isolation",
     "branch": "test/rules-global-state-isolation",
@@ -36,7 +36,7 @@
       "title": "Every suite that changes global Rules state holds the Rules gate",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/519",
       "merged": false,
-      "updatedAt": "2026-12-14T09:25:10Z"
+      "updatedAt": "2026-12-14T09:43:27Z"
     },
     "completed": null,
     "outcome": null
