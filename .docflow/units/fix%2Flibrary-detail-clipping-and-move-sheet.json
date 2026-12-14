@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-14T00:37:06.307Z",
+  "task": {
+    "id": "fix/library-detail-clipping-and-move-sheet",
+    "branch": "fix/library-detail-clipping-and-move-sheet",
+    "title": "fix/library-detail-clipping-and-move-sheet",
+    "task": "Development branch: fix/library-detail-clipping-and-move-sheet",
+    "started": "2026-12-14T08:36:53+08:00",
+    "status": "In progress",
+    "current": "Initialize draft PR for Library detail clipping and move-sheet fixes (#497, #498)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "d4cd00dcfac5df3d006dadd7da9029be6f0f0461",
+        "branch": "fix/library-detail-clipping-and-move-sheet",
+        "timestamp": "2026-12-14T08:36:53+08:00",
+        "message": "Initialize draft PR for Library detail clipping and move-sheet fixes (#497, #498)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
