@@ -381,27 +381,29 @@ private enum SurfaceSnapshots {
     }
 
     private static func build() async {
-        let appState = SpinLabAppState()
-        // The active tab is restored from the snapshot this test process shares; the layouts
-        // compared here are the single-axis ones.
-        appState.workbench.threeOmegaWorkspace.tabs.activeTab = .fieldSweep1omega
-        // Z-range inner rows depend on the Z-domain mode (data state): compare at equal state.
-        appState.workbench.rsmWorkspace.updateHeatmapZDomainState(appState.workbench.afmWorkspace.heatmapDisplayState.zDomainState)
-        for kind in WorkbenchWorkflowKind.allCases {
-            let d = kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-            let host = ControlsSurfaceHost(width: ControlsSurfaceFixtures.representativeWidths[0]) { WorkbenchControlsSurface(descriptor: d) }
-            await Task.yield()
-            var perWidth: [CGFloat: Facts] = [:]
-            for width in ControlsSurfaceFixtures.representativeWidths {
-                host.resize(to: width)
+        await withRulesGlobalState {
+            let appState = SpinLabAppState()
+            // The active tab is restored from the snapshot this test process shares; the layouts
+            // compared here are the single-axis ones.
+            appState.workbench.threeOmegaWorkspace.tabs.activeTab = .fieldSweep1omega
+            // Z-range inner rows depend on the Z-domain mode (data state): compare at equal state.
+            appState.workbench.rsmWorkspace.updateHeatmapZDomainState(appState.workbench.afmWorkspace.heatmapDisplayState.zDomainState)
+            for kind in WorkbenchWorkflowKind.allCases {
+                let d = kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
+                let host = ControlsSurfaceHost(width: ControlsSurfaceFixtures.representativeWidths[0]) { WorkbenchControlsSurface(descriptor: d) }
                 await Task.yield()
-                perWidth[width] = Facts(
-                    problems: ControlsGeometry.problems(host.probe, width: width),
-                    ids: host.probe.frames.keys.sorted(),
-                    common: section(host.probe, "common"), plot: section(host.probe, "plot"),
-                    hasSpecific: !d.specific.isEmpty)
+                var perWidth: [CGFloat: Facts] = [:]
+                for width in ControlsSurfaceFixtures.representativeWidths {
+                    host.resize(to: width)
+                    await Task.yield()
+                    perWidth[width] = Facts(
+                        problems: ControlsGeometry.problems(host.probe, width: width),
+                        ids: host.probe.frames.keys.sorted(),
+                        common: section(host.probe, "common"), plot: section(host.probe, "plot"),
+                        hasSpecific: !d.specific.isEmpty)
+                }
+                table[kind] = perWidth
             }
-            table[kind] = perWidth
         }
     }
 }

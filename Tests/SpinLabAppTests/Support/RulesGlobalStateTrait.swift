@@ -47,6 +47,30 @@ extension Trait where Self == RulesGlobalStateTrait {
     static var rulesGlobalState: Self { Self() }
 }
 
+/// Async helper for `XCTestCase` methods and helpers outside a `.rulesGlobalState` `@Suite`.
+/// Uses the same re-entrant process-wide gate and state save/restore as `RulesGlobalStateTrait`.
+@discardableResult
+func withRulesGlobalState<T>(_ body: () async throws -> T) async rethrows -> T {
+    guard !RulesGlobalStateGate.isHeldByCurrentTask else {
+        return try await body()
+    }
+    await RulesGlobalStateGate.shared.acquire()
+    let savedBookPaths = RuleLoader.currentBookPaths
+    let savedInternalPaths = RuleLoader.currentInternalPaths
+    do {
+        let result = try await RulesGlobalStateGate.$isHeldByCurrentTask.withValue(true) {
+            try await body()
+        }
+        RuleLoader.configure(bookPaths: savedBookPaths, internalPaths: savedInternalPaths)
+        await RulesGlobalStateGate.shared.release()
+        return result
+    } catch {
+        RuleLoader.configure(bookPaths: savedBookPaths, internalPaths: savedInternalPaths)
+        await RulesGlobalStateGate.shared.release()
+        throw error
+    }
+}
+
 actor RulesGlobalStateGate {
     static let shared = RulesGlobalStateGate()
     @TaskLocal static var isHeldByCurrentTask = false
