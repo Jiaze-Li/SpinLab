@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T07:41:26.264Z",
+  "updatedAt": "2026-12-14T08:30:00.893Z",
   "task": {
     "id": "feat/3w-sample-comparison",
     "branch": "feat/3w-sample-comparison",
@@ -8,15 +8,36 @@
     "task": "Development branch: feat/3w-sample-comparison",
     "started": "2026-12-14T15:41:11+08:00",
     "status": "In progress",
-    "current": "Start one 3ω comparison across devices, temperatures and crystal directions",
+    "current": "Keep the device-angle provenance test's sweeps at one excitation current",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-14T16:02:37+08:00",
+        "text": "Start one 3ω comparison across devices, temperatures and crystal directions"
+      },
+      {
+        "at": "2026-12-14T16:13:11+08:00",
+        "text": "Compare 3ω R_AHE across the devices and temperatures of one Sample"
+      }
+    ],
     "commits": [
       {
         "sha": "14a0f5431d8bd0d2c3a3eb239d77f5529c6920b8",
         "branch": "feat/3w-sample-comparison",
         "timestamp": "2026-12-14T15:41:11+08:00",
         "message": "Start one 3ω comparison across devices, temperatures and crystal directions"
+      },
+      {
+        "sha": "ebace21d1b319541075885d124c57f6c82e96fba",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T16:02:37+08:00",
+        "message": "Compare 3ω R_AHE across the devices and temperatures of one Sample"
+      },
+      {
+        "sha": "d7538fc2ffe62bfa895197e6288c4420a23323cb",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T16:13:11+08:00",
+        "message": "Keep the device-angle provenance test's sweeps at one excitation current"
       }
     ],
     "pr": {
