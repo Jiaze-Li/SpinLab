@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:04:13.088Z",
+  "updatedAt": "2026-12-14T09:04:14.729Z",
   "task": {
     "id": "feat/3w-coverage-facts",
     "branch": "feat/3w-coverage-facts",
@@ -46,7 +46,7 @@
       "title": "3ω: coverage and next-measurement facts in the research overview",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/511",
       "merged": false,
-      "updatedAt": "2026-12-14T08:46:37Z"
+      "updatedAt": "2026-12-14T09:04:04Z"
     },
     "completed": null,
     "outcome": null
