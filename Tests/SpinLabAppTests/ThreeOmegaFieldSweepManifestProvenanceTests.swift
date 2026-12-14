@@ -640,7 +640,8 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let bad = root.appending(path: "a_bad.lvm")
         try "not a measurement".write(to: bad, atomically: true, encoding: .utf8)
         var good: [WorkflowMeasurementSearchHit] = []
-        for (device, scale) in [("0deg", 1.0), ("90deg", 2.0)] {
+        // Same scale, so the same excitation current: sweeps at different currents are never compared.
+        for (device, scale) in [("0deg", 1.0), ("90deg", 1.0)] {
             let url = root.appending(path: "3w_\(device)_T_10 K_Iac_0.001 A.lvm")
             try writeSweep(url, scale: scale)
             good.append(makeHit(sampleKey: "SK-GOOD", device: device, temperature: "10 K", fileURL: url))
