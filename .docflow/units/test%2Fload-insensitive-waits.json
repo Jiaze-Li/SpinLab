@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T10:09:10.527Z",
+  "updatedAt": "2026-12-14T10:14:46.602Z",
   "task": {
     "id": "test/load-insensitive-waits",
     "branch": "test/load-insensitive-waits",
     "title": "test/load-insensitive-waits",
     "task": "Development branch: test/load-insensitive-waits",
     "started": "2026-12-14T17:24:59+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Detect wall-clock comparisons in test while/guard loops",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 518,
-      "state": "open",
+      "state": "closed",
       "title": "Tests wait in main-actor turns, not wall-clock time",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/518",
-      "merged": false,
-      "updatedAt": "2026-12-14T10:08:58Z"
+      "merged": true,
+      "mergedAt": "2026-12-14T10:14:32Z",
+      "closedAt": "2026-12-14T10:14:32Z",
+      "updatedAt": "2026-12-14T10:14:32Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-14T10:14:32Z",
+    "outcome": "Merged"
   }
 }
