@@ -3,6 +3,8 @@ import SpinLabDomain
 
 struct WorkbenchMeasurementsSampleRow: View {
     let summary: SampleWorkSummary
+    /// Facts about this Sample's 3ω measurements, when it has any.
+    var coverage: ThreeOmegaCoverageFacts? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
@@ -34,6 +36,10 @@ struct WorkbenchMeasurementsSampleRow: View {
                         }
                     }
                 }
+            }
+
+            if let coverage {
+                WorkbenchThreeOmegaCoverageView(coverage: coverage)
             }
         }
         .padding(.vertical, AppSpacing.xs)
