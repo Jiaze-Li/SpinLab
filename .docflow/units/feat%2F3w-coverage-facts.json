@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T08:46:51.125Z",
+  "updatedAt": "2026-12-14T09:04:13.088Z",
   "task": {
     "id": "feat/3w-coverage-facts",
     "branch": "feat/3w-coverage-facts",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/3w-coverage-facts",
     "started": "2026-12-14T15:41:16+08:00",
     "status": "In progress",
-    "current": "Show 3ω coverage facts and basis-carrying next-measurement options in the Measurements overview",
+    "current": "Keep a slow older coverage read from overwriting the facts of a newer refresh",
     "next": "",
     "history": [
       {
         "at": "2026-12-14T16:00:40+08:00",
         "text": "Start showing 3ω coverage and next-measurement facts in the overview"
+      },
+      {
+        "at": "2026-12-14T17:02:09+08:00",
+        "text": "Show 3ω coverage facts and basis-carrying next-measurement options in the Measurements overview"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/3w-coverage-facts",
         "timestamp": "2026-12-14T16:00:40+08:00",
         "message": "Show 3ω coverage facts and basis-carrying next-measurement options in the Measurements overview"
+      },
+      {
+        "sha": "7d26cdc1f5ad87230aa84496dc96e9108c5c17fd",
+        "branch": "feat/3w-coverage-facts",
+        "timestamp": "2026-12-14T17:02:09+08:00",
+        "message": "Keep a slow older coverage read from overwriting the facts of a newer refresh"
       }
     ],
     "pr": {
