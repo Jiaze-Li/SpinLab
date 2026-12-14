@@ -112,24 +112,54 @@ struct Phase4WarnNotRefuseTests {
     }
 
     @MainActor
-    @Test("RSM: several selected files are not refused; the first is drawn and the run says so")
-    func rsmSeveralFiles() async throws {
+    @Test("RSM: several selected files give one figure each; paging draws each file with the shared settings")
+    func rsmFigurePerFile() async throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: "p4-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let a = dir.appending(path: "a.dat"), b = dir.appending(path: "b.dat")
+        let a = dir.appending(path: "a.dat"), b = dir.appending(path: "b.dat"), bad = dir.appending(path: "bad.dat")
         try hlScan3x3.write(to: a, atomically: true, encoding: .utf8)
-        try hlScan3x3.write(to: b, atomically: true, encoding: .utf8)
+        try hkScan2x2.write(to: b, atomically: true, encoding: .utf8)
+        try "not a scan".write(to: bad, atomically: true, encoding: .utf8)
 
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
-        let first = hit(a.path, sample: "S1")
-        await run(store, [first, hit(b.path, sample: "S2")])
-        #expect(store.renderedImageData != nil)
-        #expect(store.analyzedHit?.id == first.id)
-        #expect(store.warningLog.entries.contains { $0.source == "Selection" && $0.message.contains("2 were selected") })
-        let recorded = try #require(store.buildRunTrace()?.semanticParams[WorkbenchWarningLog.recordedParamKey])
-        #expect(recorded.contains("2 were selected"))
-        #expect(store.buildRunTrace()?.inputFiles.count == 1, "only the drawn file is recorded as input")
+        let first = hit(a.path, sample: "S1"), second = hit(b.path, sample: "S2")
+        await run(store, [first, second, hit(bad.path, sample: "S3")])
+        #expect(store.figurePageCount == 3 && store.figurePageIndex == 0)
+        #expect(store.analyzedHit?.id == first.id && store.figurePageLabel.contains("a.dat"))
+        #expect(store.warningLog.isEmpty)
+        let firstImage = try #require(store.renderedImageData)
+
+        store.heatmapDisplayState.titleOverride = "only a"
+        store.heatmapDisplayState.colorScaleMode = .log10
+        await page(store, 1)
+        #expect(store.analyzedHit?.id == second.id && store.figurePageLabel.contains("b.dat"))
+        #expect(store.renderedImageData != nil && store.renderedImageData != firstImage)
+        #expect(store.buildRunTrace()?.inputFiles == [b.path], "only the shown file is the source")
+        #expect(store.buildPackConfig().packState.sourceFileIdentity == b.path)
+        #expect(store.activeChartSampleKeys == ["S2"])
+        #expect(store.activeView == .hk && store.chosenView == .hl, "the second scan adapts, the choice stays")
+        #expect(store.heatmapDisplayState.colorScaleMode == .log10, "shared settings follow the pages")
+        #expect(store.heatmapDisplayState.titleOverride.isEmpty, "a typed title stays with its file")
+
+        await page(store, 2)
+        #expect(store.renderedImageData == nil && !store.hasAnalysisResult, "an unreadable file leaves nothing to save")
+        #expect(store.analysisMessage == "RSM render failed." && !store.warningLog.isEmpty)
+
+        await page(store, 0)
+        #expect(store.activeView == .hl && store.heatmapDisplayState.titleOverride == "only a")
+        #expect(store.buildRunTrace()?.inputFiles == [a.path] && store.warningLog.isEmpty)
+        store.showFigurePage(-1)
+        #expect(store.figurePageIndex == 0 && !store.isAnalyzing, "there is no page before the first")
+
+        store.clearPlot()
+        #expect(store.figurePageCount == 0)
+    }
+
+    @MainActor
+    private func page(_ store: RSMWorkspaceStore, _ index: Int) async {
+        store.showFigurePage(index)
+        for _ in 0..<1200 where store.isAnalyzing { try? await Task.sleep(for: .milliseconds(25)) }
     }
 
     // MARK: Warnings are recorded with what is saved

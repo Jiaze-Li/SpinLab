@@ -20,13 +20,6 @@ struct AFMWorkflowWiringTests {
     }
 
     @MainActor
-    @Test("AFM selection mode is .single")
-    func afmSelectionModeIsSingle() {
-        let wfs = makeWFS()
-        #expect(wfs.selectionMode(for: wfs.afmWorkspace.workflowID) == .single)
-    }
-
-    @MainActor
     @Test("AFM search results project into afmWorkspace.cachedSearchResults")
     func afmSearchResultsProject() {
         let wfs = makeWFS()

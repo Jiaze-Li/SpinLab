@@ -2,91 +2,10 @@ import Foundation
 import Observation
 import SpinLabDomain
 
-// MARK: - Pack types (Phase 4D)
-
-struct AFMPackResult: Codable {
-    /// The full parsed ingestion result, so restore never re-reads/re-parses the source `.ibw`
-    /// file — everything needed to reprocess and rerender comes from here plus
-    /// `AFMPackState.processingConfiguration`.
-    var canonicalDataset: CanonicalAFMDataset?
-
-    init(canonicalDataset: CanonicalAFMDataset? = nil) {
-        self.canonicalDataset = canonicalDataset
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        canonicalDataset = try c.decodeIfPresent(CanonicalAFMDataset.self, forKey: .canonicalDataset)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case canonicalDataset
-    }
-}
-
-struct AFMPackConfig: Codable, SearchQueryTextInjectable {
-    var packState: AFMPackState
-    var displayState: HeatmapTabRenderState
-    var cachedSearchResults: [WorkflowMeasurementSearchHit] = []
-    var searchQueryText: String = ""
-    var selectedSearchResultIDs: [String] = []
-    /// The hit that was actually analyzed. Title tokens bind to it, never to the search list's
-    /// first entry. Additive: packs without it fall back to matching the pack's source file.
-    var analyzedHit: WorkflowMeasurementSearchHit? = nil
-    /// Numeric template values (#氧压 …) of the analyzed hit, frozen at analysis time so they do
-    /// not depend on the search cache. Additive: absent on older packs.
-    var analyzedNumericDisplay: [String: String]? = nil
-
-    init(
-        packState: AFMPackState,
-        displayState: HeatmapTabRenderState,
-        cachedSearchResults: [WorkflowMeasurementSearchHit] = [],
-        searchQueryText: String = "",
-        selectedSearchResultIDs: [String] = [],
-        analyzedHit: WorkflowMeasurementSearchHit? = nil,
-        analyzedNumericDisplay: [String: String]? = nil
-    ) {
-        self.analyzedHit = analyzedHit
-        self.analyzedNumericDisplay = analyzedNumericDisplay
-        self.packState = packState
-        self.displayState = displayState
-        self.cachedSearchResults = cachedSearchResults
-        self.searchQueryText = searchQueryText
-        self.selectedSearchResultIDs = selectedSearchResultIDs
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        packState = try c.decode(AFMPackState.self, forKey: .packState)
-        displayState = try c.decode(HeatmapTabRenderState.self, forKey: .displayState)
-        cachedSearchResults = try c.decodeIfPresent([WorkflowMeasurementSearchHit].self, forKey: .cachedSearchResults) ?? []
-        searchQueryText = try c.decodeIfPresent(String.self, forKey: .searchQueryText) ?? ""
-        selectedSearchResultIDs = try c.decodeIfPresent([String].self, forKey: .selectedSearchResultIDs) ?? []
-        analyzedHit = try c.decodeIfPresent(WorkflowMeasurementSearchHit.self, forKey: .analyzedHit)
-        analyzedNumericDisplay = try c.decodeIfPresent([String: String].self, forKey: .analyzedNumericDisplay)
-    }
-}
-
-// MARK: - Standard Dataset analysis capture
-
-/// What the current analysis read from the Library at its single controlled read point. Later commits
-/// (Task 6 batch 2) re-check these against the live Library; none of it comes from paths or UI state.
-struct AFMAnalysisCapture: Equatable, Sendable {
-    let libraryRootPath: String
-    let datasetID: String
-    let datasetRevision: Int
-    let sourceID: String
-    let sampleUID: String
-}
-
-/// Controlled Library read for one standard Dataset.
-typealias StandardDatasetLoader = @Sendable (_ datasetID: String, _ rootURL: URL) throws -> AnalysisDatasetContext<CanonicalAFMDataset>
-
 private struct AnalysisOutcome: Sendable {
-    let dataset: CanonicalAFMDataset
+    let input: AFMFigureInput
     let warnings: [String]
     let candidate: AFMPlotComputation.Candidate
-    let capture: AFMAnalysisCapture?
 }
 
 // MARK: - AFMWorkspaceStore
@@ -119,6 +38,9 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - AFM processing configuration (Phase 3)
 
     var processingConfiguration: AFMProcessingConfiguration = AFMProcessingConfiguration(activeChannelID: "")
+    /// The channel the user works with; a file without it shows another one without changing this.
+    @ObservationIgnored private var chosenChannelID = ""
+    private(set) var figureSet = WorkbenchFigureSet<AFMFigureInput>()
 
     // MARK: - Render output
 
@@ -220,6 +142,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
     func updateActiveChannel(_ channelID: String) {
         guard processingConfiguration.activeChannelID != channelID else { return }
         processingConfiguration.activeChannelID = channelID
+        chosenChannelID = channelID
         if let opened = openedFormalPlotTarget, opened.expectedInputs.first?.channelID != channelID {
             openedFormalPlotTarget = nil
         }
@@ -284,6 +207,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         analysisTask?.cancel()
         analysisTask = nil
         rerenderAfterAnalysis = false
+        figureSet = .init()
         parsedDataset = nil
         processingConfiguration = AFMProcessingConfiguration(activeChannelID: "")
         renderedImageData = nil
@@ -430,86 +354,90 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
         _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
     }
 
-    /// AFM draws one file. The selection basket is normally capped to one hit by `WorkbenchFeatureStore`'s
-    /// single-selection mode; a longer list is never refused: the first file is drawn and the run says so.
+    /// Reads every selected file, then draws the first one; the pager draws the others on demand.
     private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
-        let selectedCount = hits.count
-        guard let hit = hits.first else {
+        guard let first = hits.first else {
             analysisMessage = "No files selected."
             return
         }
 
-        // Identity of the input: the Dataset ID for a standard Dataset (never a path), else the file path.
-        let inputIdentity = hit.inputRef?.stableID ?? hit.measurementFilePath
         // A hand-typed title belongs to the input it was typed for; a different input
         // falls back to its own default. Every other display/processing setting carries over.
-        if let previous = cachedInputFiles.first, previous != inputIdentity, !heatmapDisplayState.titleOverride.isEmpty {
+        if let previous = cachedInputFiles.first, previous != Self.inputIdentity(first), !heatmapDisplayState.titleOverride.isEmpty {
             heatmapDisplayState.titleOverride = ""
         }
-        let capturedNumeric = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-        let displayState = heatmapRenderState(heatmapDisplayState, hit: hit, numeric: capturedNumeric)
-        let carriedConfiguration = processingConfiguration
-        let display = AFMPlotComputation.DisplayInput(
-            displayState: displayState, scaleBar: scaleBar, globalPlotDefaults: globalPlotDefaults, workflowID: workflowID
-        )
+        let numeric = hits.map { cachedSampleNumericDisplay[$0.sampleKey] ?? [:] }
         let rootPath = lastLibraryRootPath
         let loader = standardDatasetLoader ?? Self.defaultStandardDatasetLoader
-        let filePath = hit.measurementFilePath
+        chosenChannelID = processingConfiguration.activeChannelID
+        figureSet = .init()
+        let revision = beginRender()
 
+        analysisTask = Task { [weak self] in
+            let pages = await Task.detached(priority: .userInitiated) {
+                zip(hits, numeric).map { hit, numericDisplay in
+                    WorkbenchFigureSet<AFMFigureInput>.Page(
+                        hit: hit, numericDisplay: numericDisplay,
+                        content: Result { try AFMFigureInput.load(hit: hit, libraryRootPath: rootPath, loader: loader) }
+                    )
+                }
+            }.value
+            guard let self, !Task.isCancelled, self._renderRevision == revision else { return }
+            var pagesWithTitle = pages
+            pagesWithTitle[0].titleOverride = self.heatmapDisplayState.titleOverride
+            self.figureSet = WorkbenchFigureSet(pages: pagesWithTitle)
+            self.showCurrentPage()
+        }
+    }
+
+    /// Identity of an input: the Dataset ID for a standard Dataset (never a path), else the file path.
+    private static func inputIdentity(_ hit: WorkflowMeasurementSearchHit) -> String {
+        hit.inputRef?.stableID ?? hit.measurementFilePath
+    }
+
+    /// Takes the figure off the screen (so nothing stale can be saved) and starts a new render revision.
+    private func beginRender() -> UInt64 {
         analysisTask?.cancel()
         rerenderAfterAnalysis = false
         isAnalyzing = true
         analysisMessage = nil
         saveMessage = nil
+        currentRunTrace = nil
         renderedImageData = nil
         renderedPdfData = nil
         latestCandidate = nil
-        _renderRevision &+= 1
-        let revision = _renderRevision
         warningLog.clear()
-        if selectedCount > 1 {
-            appendWarning(source: "Selection", message: "AFM draws one file at a time; \(selectedCount) were selected, so the first is drawn.")
-        }
+        _renderRevision &+= 1
+        return _renderRevision
+    }
+
+    /// Draws the current page's file with the parameters the Workbench has now.
+    private func showCurrentPage() {
+        guard let page = figureSet.current else { return }
+        let hit = page.hit
+        let revision = beginRender()
+        processingConfiguration.activeChannelID = chosenChannelID
+        let displayState = heatmapRenderState(heatmapDisplayState, hit: hit, numeric: page.numericDisplay)
+        let carriedConfiguration = processingConfiguration
+        let display = AFMPlotComputation.DisplayInput(
+            displayState: displayState, scaleBar: scaleBar, globalPlotDefaults: globalPlotDefaults, workflowID: workflowID
+        )
 
         analysisTask = Task { [weak self] in
             let parsed = await Task.detached(priority: .userInitiated) {
                 () -> Result<AnalysisOutcome, Error> in
                 do {
-                    var warnings: [String] = []
-                    let dataset: CanonicalAFMDataset
-                    var capture: AFMAnalysisCapture?
-                    if let ref = hit.inputRef {
-                        // Standard Dataset: one controlled read, never the raw parser (Task 6 §2.6-B).
-                        guard !rootPath.isEmpty else { throw LibraryAssetError.v2Required }
-                        let context = try loader(ref.datasetID, URL(fileURLWithPath: rootPath, isDirectory: true))
-                        if context.isSampleTrashed {
-                            throw LibraryAssetError.ownershipViolation("the owning sample of '\(context.datasetID)' is in the Trash")
-                        }
-                        switch context.sourceAvailability {
-                        case .available: break
-                        case .missing: warnings.append("The original source file payload is missing; the standard dataset is still readable.")
-                        case let .corrupt(reason): warnings.append("The original source file payload is damaged (\(reason)); the standard dataset is still readable.")
-                        }
-                        dataset = context.dataset
-                        capture = AFMAnalysisCapture(
-                            libraryRootPath: rootPath, datasetID: context.datasetID, datasetRevision: context.revision,
-                            sourceID: context.sourceID, sampleUID: context.sampleUID
-                        )
-                    } else {
-                        let output = try AFMInputAdapter.load(fileURL: URL(fileURLWithPath: filePath))
-                        dataset = output.dataset
-                        warnings.append(contentsOf: output.warnings)
-                    }
+                    let input = try page.content.get()
                     // Keep the user's Surface Level / Line Flatten / Zero (and channel when the
                     // new input has it) instead of resetting to defaults on every Analyze.
                     let resolved = try AFMPlotComputation.resolveChannelID(
-                        preferred: carriedConfiguration.activeChannelID, in: dataset
+                        preferred: carriedConfiguration.activeChannelID, in: input.dataset
                     )
                     var config = carriedConfiguration
                     config.activeChannelID = resolved.id
-                    let candidate = try AFMPlotComputation.run(dataset: dataset, configuration: config, display: display)
-                    warnings = (resolved.warning.map { [$0] } ?? []) + warnings + candidate.processed.warnings
-                    return .success(AnalysisOutcome(dataset: dataset, warnings: warnings, candidate: candidate, capture: capture))
+                    let candidate = try AFMPlotComputation.run(dataset: input.dataset, configuration: config, display: display)
+                    let warnings = (resolved.warning.map { [$0] } ?? []) + input.warnings + candidate.processed.warnings
+                    return .success(AnalysisOutcome(input: input, warnings: warnings, candidate: candidate))
                 } catch {
                     return .failure(error)
                 }
@@ -519,11 +447,12 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
 
             switch parsed {
             case .success(let outcome):
-                self.parsedDataset = outcome.dataset
+                let dataset = outcome.input.dataset
+                self.parsedDataset = dataset
                 // Controls changed while analyzing stay in effect (they queue a rerender); only the
                 // channel is taken from the result when the dataset lacks the previously active one.
                 var appliedConfiguration = self.processingConfiguration
-                if !outcome.dataset.channels.contains(where: { $0.id == appliedConfiguration.activeChannelID }) {
+                if !dataset.channels.contains(where: { $0.id == appliedConfiguration.activeChannelID }) {
                     appliedConfiguration.activeChannelID = outcome.candidate.processed.channelID
                 }
                 self.processingConfiguration = appliedConfiguration
@@ -534,14 +463,14 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
                 self.latestCandidate = outcome.candidate.processed.configuration == self.processingConfiguration ? outcome.candidate : nil
                 // Opening a different Dataset or channel ends the explicit replace target.
                 if let opened = self.openedFormalPlotTarget,
-                   opened.expectedInputs != [PlotInputKey(datasetID: outcome.capture?.datasetID ?? "", channelID: self.processingConfiguration.activeChannelID)] {
+                   opened.expectedInputs != [PlotInputKey(datasetID: outcome.input.capture?.datasetID ?? "", channelID: self.processingConfiguration.activeChannelID)] {
                     self.openedFormalPlotTarget = nil
                 }
-                self.cachedInputFiles = [inputIdentity]
+                self.cachedInputFiles = [Self.inputIdentity(hit)]
                 self.cachedSampleKeys = [hit.sampleKey]
-                self.analysisCapture = outcome.capture
+                self.analysisCapture = outcome.input.capture
                 self.analyzedHit = hit
-                self.analyzedNumericDisplay = capturedNumeric
+                self.analyzedNumericDisplay = page.numericDisplay
                 for warning in outcome.warnings {
                     self.appendWarning(source: "AFM", message: warning)
                 }
@@ -551,9 +480,6 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
             case .failure(let error):
                 self.parsedDataset = nil
                 self.analysisCapture = nil
-                self.latestCandidate = nil
-                self.renderedImageData = nil
-                self.renderedPdfData = nil
                 let msg: String
                 if let e = error as? IBWReadError {
                     msg = e.description
@@ -602,6 +528,20 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
     var relatedCharts: [WorkbenchResultReference]? { nil }
     var libraryRootURL: URL? {
         lastLibraryRootPath.isEmpty ? nil : URL(fileURLWithPath: lastLibraryRootPath)
+    }
+}
+
+// MARK: - WorkbenchFigurePaging
+
+extension AFMWorkspaceStore: WorkbenchFigurePaging {
+    var figurePageCount: Int { figureSet.pages.count }
+    var figurePageIndex: Int { figureSet.index }
+    var figurePageLabel: String { figureSet.currentLabel }
+    var canChangeFigurePage: Bool { !isAnalyzing && !isSavingFormalPlot }
+
+    func showFigurePage(_ index: Int) {
+        guard canChangeFigurePage, figureSet.move(to: index, titleOverride: &heatmapDisplayState.titleOverride) else { return }
+        showCurrentPage()
     }
 }
 
@@ -667,6 +607,7 @@ extension AFMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         seedSelection: @escaping (Set<String>, [WorkflowMeasurementSearchHit]) -> Void
     ) {
         packRestoreErrorMessage = nil
+        figureSet = .init()
         analysisCapture = nil
         latestCandidate = nil
         openedFormalPlotTarget = nil

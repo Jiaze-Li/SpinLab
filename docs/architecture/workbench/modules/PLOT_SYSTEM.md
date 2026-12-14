@@ -255,6 +255,7 @@ Developer checklist before modifying chip / legend / display controls:
 - `Sources/SpinLabApp/Workbench/Plot/Canvas/WorkbenchPlotCanvas.swift` — PNG display shell and direct interaction callbacks.
 - `Sources/SpinLabApp/Workbench/Plot/Canvas/PlotCanvasMouseTracker.swift` — pointer tracking and hit-test support for supported layouts.
 - `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchPlottingStore.swift` — plot interaction contracts and Cartesian XY plot-state protocols.
+- `Sources/SpinLabApp/Workbench/Plot/WorkbenchFigureSet.swift` — holds one figure page per selected file and the paging contract of the canvas.
 - `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift` — Cartesian XY payload/result contracts.
 - `Sources/SpinLabApp/Workbench/Plot/Pipeline/WorkbenchRenderPipeline.swift` — Cartesian XY render pipeline.
 - `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartRenderer.swift` — Cartesian XY CoreGraphics renderer.

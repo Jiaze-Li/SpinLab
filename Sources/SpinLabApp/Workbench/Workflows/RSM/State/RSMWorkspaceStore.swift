@@ -52,13 +52,19 @@ struct RSMPackConfig: Codable, SearchQueryTextInjectable {
 
 struct RSMPackResult: Codable {}
 
+/// What one selected RSM file yields.
+struct RSMFigureInput: Sendable {
+    let measurement: LoadedMeasurement
+    let warnings: [String]
+}
+
 // MARK: - RSMWorkspaceStore
 
 /// Workspace store for the RSM (Reciprocal Space Map) workflow.
 ///
 /// Loads the selected scan and hands it to `RSMPlotComputation`, which interprets it and draws the
 /// heatmap; this store keeps only the page's display state and the result for WorkbenchPlotCanvas.
-/// Single-file workflow: the first selected hit is used.
+/// One figure per selected file; the shared pager shows one at a time.
 /// layout passed to WorkbenchPlotCanvas is always nil — heatmap V1 has no hit-testing.
 @MainActor
 @Observable
@@ -130,6 +136,9 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Internal
 
+    private(set) var figureSet = WorkbenchFigureSet<RSMFigureInput>()
+    @ObservationIgnored private var rerenderAfterAnalysis = false
+
     @ObservationIgnored private(set) var cachedInputFiles: [String] = []
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var analysisTask: Task<Void, Never>?
@@ -148,6 +157,11 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Core
 
     func rerenderForStyleChange() {
+        // A change made while a file is being read or drawn is applied once it is done.
+        guard !isAnalyzing else {
+            rerenderAfterAnalysis = true
+            return
+        }
         guard let dataset = parsedDataset else { return }
         _rerenderHeatmap(dataset: dataset)
     }
@@ -214,6 +228,8 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
     func clearPlot() {
         analysisTask?.cancel()
         analysisTask = nil
+        rerenderAfterAnalysis = false
+        figureSet = .init()
         parsedDataset = nil
         renderedImageData = nil
         renderedPdfData = nil
@@ -324,88 +340,111 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
     }
 
-    /// RSM draws one file. The selection basket is normally capped to one hit by `WorkbenchFeatureStore`'s
-    /// single-selection mode; a longer list is never refused: the first file is drawn and the run says so.
+    /// Reads every selected file, then draws the first one; the pager draws the others on demand.
     private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
-        let selectedCount = hits.count
-        guard let hit = hits.first else {
+        guard !hits.isEmpty else {
             analysisMessage = "No files selected."
             return
         }
-
-        let inputRef = hit.inputRef
-        let filePath = hit.measurementFilePath
-        let inputIdentity = inputRef?.stableID ?? filePath
+        let numeric = hits.map { cachedSampleNumericDisplay[$0.sampleKey] ?? [:] }
         let rootPath = lastLibraryRootPath
-        let title = hit.sampleBatchAndSubstrate
-        let view = chosenView
-        let capturedNumeric = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-        let display = computationDisplay(heatmapRenderState(heatmapDisplayState, hit: hit, numeric: capturedNumeric))
+        figureSet = .init()
+        let revision = beginRender()
 
+        analysisTask = Task { [weak self] in
+            var pages = await Task.detached(priority: .userInitiated) {
+                zip(hits, numeric).map { hit, numericDisplay in
+                    WorkbenchFigureSet<RSMFigureInput>.Page(
+                        hit: hit, numericDisplay: numericDisplay,
+                        content: Result {
+                            let (measurement, warnings) = try Self.loadMeasurement(
+                                inputRef: hit.inputRef, filePath: hit.measurementFilePath, libraryRootPath: rootPath
+                            )
+                            return RSMFigureInput(measurement: measurement, warnings: warnings)
+                        }
+                    )
+                }
+            }.value
+            guard let self, !Task.isCancelled, self._renderRevision == revision else { return }
+            pages[0].titleOverride = self.heatmapDisplayState.titleOverride
+            self.figureSet = WorkbenchFigureSet(pages: pages)
+            self.showCurrentPage()
+        }
+    }
+
+    /// Takes the figure off the screen (so nothing stale can be saved) and starts a new render revision.
+    private func beginRender() -> UInt64 {
         analysisTask?.cancel()
+        rerenderAfterAnalysis = false
         isAnalyzing = true
         analysisMessage = nil
         saveMessage = nil
+        currentRunTrace = nil
         renderedImageData = nil
         renderedPdfData = nil
         renderedLayout = nil
-        _renderRevision &+= 1
-        let revision = _renderRevision
         warningLog.clear()
-        if selectedCount > 1 {
-            appendWarning(source: "Selection", message: "RSM draws one file at a time; \(selectedCount) were selected, so the first is drawn.")
-        }
+        _renderRevision &+= 1
+        return _renderRevision
+    }
+
+    /// Draws the current page's file with the parameters the Workbench has now.
+    private func showCurrentPage() {
+        guard let page = figureSet.current else { return }
+        let hit = page.hit
+        let revision = beginRender()
+        let inputIdentity = hit.inputRef?.stableID ?? hit.measurementFilePath
+        let title = hit.sampleBatchAndSubstrate
+        let view = chosenView
+        let display = computationDisplay(heatmapRenderState(heatmapDisplayState, hit: hit, numeric: page.numericDisplay))
 
         analysisTask = Task { [weak self] in
             let parsed = await Task.detached(priority: .userInitiated) {
-                () -> Result<(CanonicalRSMDataset, Data, Data, RSMView, HeatmapPlotLayout, [String]), Error> in
-                do {
-                    let (measurement, warnings) = try Self.loadMeasurement(
-                        inputRef: inputRef, filePath: filePath, libraryRootPath: rootPath
-                    )
+                () -> Result<(RSMPlotComputation.Candidate, [String]), Error> in
+                Result {
+                    let input = try page.content.get()
                     // A view that the scan's fixed axis does not allow is replaced by the recommended one.
                     let candidate = try RSMPlotComputation.run(
-                        measurement: measurement, title: title, sourceRef: inputIdentity,
+                        measurement: input.measurement, title: title, sourceRef: inputIdentity,
                         requestedView: view, adaptView: true, display: display
                     )
-                    return .success((candidate.dataset, candidate.imageData, candidate.pdfData, candidate.view, candidate.layout, warnings))
-                } catch {
-                    return .failure(error)
+                    return (candidate, input.warnings)
                 }
             }.value
 
             guard let self, !Task.isCancelled, self._renderRevision == revision else { return }
+            if self.rerenderAfterAnalysis {
+                self.showCurrentPage()
+                return
+            }
 
             switch parsed {
-            case .success(let (dataset, imageData, pdfData, usedView, layout, warnings)):
-                self.parsedDataset = dataset
-                self.renderedImageData = imageData
-                self.renderedPdfData = pdfData
-                self.renderedLayout = layout
+            case .success(let (candidate, warnings)):
+                let usedView = candidate.view
+                self.parsedDataset = candidate.dataset
+                self.renderedImageData = candidate.imageData
+                self.renderedPdfData = candidate.pdfData
+                self.renderedLayout = candidate.layout
                 for warning in warnings {
                     self.appendWarning(source: "RSM", message: warning)
                 }
+                self.isAdaptingView = true
+                self.activeView = usedView
+                self.isAdaptingView = false
                 if usedView != view {
-                    self.isAdaptingView = true
-                    self.activeView = usedView
-                    self.isAdaptingView = false
                     self.appendWarning(source: "RSM", message: "The \(view.rawValue.uppercased()) view needs a scan with the matching fixed axis; this scan is drawn in the \(usedView.rawValue.uppercased()) view. Your \(view.rawValue.uppercased()) choice stays for the next scan.")
                     self.analysisMessage = "Auto-selected \(usedView.rawValue.uppercased()) view (data is a \(usedView.rawValue.uppercased())-plane scan)."
                 } else {
-                    if self.activeView != view { self.activeView = view }
                     self.analysisMessage = "Rendered \(view.rawValue.uppercased()) heatmap."
                 }
                 self.cachedInputFiles = [inputIdentity]
                 self.cachedSampleKeys = [hit.sampleKey]
                 self.analyzedHit = hit
-                self.analyzedNumericDisplay = capturedNumeric
+                self.analyzedNumericDisplay = page.numericDisplay
                 self.commitRunTrace()
 
             case .failure(let error):
                 self.parsedDataset = nil
-                self.renderedImageData = nil
-                self.renderedPdfData = nil
-                self.renderedLayout = nil
                 let msg: String
                 if let e = error as? RSMDataParser.ParseError {
                     msg = e.errorDescription ?? e.localizedDescription
@@ -444,6 +483,20 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
     var relatedCharts: [WorkbenchResultReference]? { nil }
     var libraryRootURL: URL? {
         lastLibraryRootPath.isEmpty ? nil : URL(fileURLWithPath: lastLibraryRootPath)
+    }
+}
+
+// MARK: - WorkbenchFigurePaging
+
+extension RSMWorkspaceStore: WorkbenchFigurePaging {
+    var figurePageCount: Int { figureSet.pages.count }
+    var figurePageIndex: Int { figureSet.index }
+    var figurePageLabel: String { figureSet.currentLabel }
+    var canChangeFigurePage: Bool { !isAnalyzing }
+
+    func showFigurePage(_ index: Int) {
+        guard canChangeFigurePage, figureSet.move(to: index, titleOverride: &heatmapDisplayState.titleOverride) else { return }
+        showCurrentPage()
     }
 }
 
@@ -504,6 +557,8 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         seedSelection: @escaping (Set<String>, [WorkflowMeasurementSearchHit]) -> Void
     ) {
         packRestoreErrorMessage = nil
+        figureSet = .init()
+        rerenderAfterAnalysis = false
         activeView = config.packState.activeView
         heatmapDisplayState = config.displayState
         cachedSearchResults = config.cachedSearchResults
@@ -570,6 +625,7 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
                     self.appendWarning(source: "RSM Restore", message: warning)
                 }
                 self.isAnalyzing = false
+                if self.rerenderAfterAnalysis { self.rerenderForStyleChange() }
                 self.commitRunTrace()
             case .failure(let error):
                 self.parsedDataset = nil
