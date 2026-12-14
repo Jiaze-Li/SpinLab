@@ -189,10 +189,10 @@ extension ThreeOmegaWorkspaceStore {
             let tag = rahe1omegaVsDeviceMethod == .highField ? "HFE" : "WA"
             return makePayload(
                 title: resolveTitle("RAHE(1ω)") + " (\(tag))",
-                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle),
+                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: comparisonView == .byDevice ? .temperature : .deviceAngle),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe1omega),
                 files: _contributingFiles(inputFiles, sweeps: fieldSweeps) {
-                    ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil
+                    (comparisonView == .byDevice || ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil)
                         && $0.rahe(harmonic: 1, method: rahe1omegaVsDeviceMethod) != nil
                 },
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE1omegaVsDevice,
@@ -202,10 +202,10 @@ extension ThreeOmegaWorkspaceStore {
             let tag = rahe3omegaVsDeviceMethod == .highField ? "HFE" : "WA"
             return makePayload(
                 title: resolveTitle("RAHE(3ω)") + " (\(tag))",
-                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle),
+                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: comparisonView == .byDevice ? .temperature : .deviceAngle),
                 yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe3omega),
                 files: _contributingFiles(inputFiles, sweeps: fieldSweeps) {
-                    ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil
+                    (comparisonView == .byDevice || ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil)
                         && $0.rahe(harmonic: 3, method: rahe3omegaVsDeviceMethod) != nil
                 },
                 tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE3omegaVsDevice,

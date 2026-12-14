@@ -322,7 +322,7 @@ Specific content is grouped by function into **Specific groups**, each containin
 | IV | cartesianXY | Input (current basis) · Channel Assignment · Fitting · Angular Analysis |
 | RT | cartesianXY | none (no Specific section) |
 | XY Rotation | cartesianXY | Data Correction (Center, Detrend) · Plot Annotation (x=180) · Per-file Calibration (φ offset per file) |
-| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry · Fit Range (Scaling tab) · Save α/β To (Scaling tab: result sample and device) · RAHE Method (RAHE tabs) · Auxiliary Input (RT selection search) |
+| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry · Fit Range (Scaling tab) · Save α/β To (Scaling tab: result sample and device) · RAHE Method and Compare view, by temperature or by device (RAHE-vs-device tabs) · Auxiliary Input (RT selection search) |
 | RSM | heatmap | View Selection · Z Label |
 | AFM | heatmap | Data Channel · Processing · Plot Decoration (Scale Bar) |
 

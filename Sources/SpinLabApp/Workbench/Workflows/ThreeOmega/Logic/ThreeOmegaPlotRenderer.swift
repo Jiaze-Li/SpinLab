@@ -354,98 +354,6 @@ struct ThreeOmegaPlotRenderer {
         )
     }
 
-    /// Tab 3c: R_AHE(1ω) vs Device angle
-    func makeRAHE1omegaVsDevicePayload(sweeps: [ThreeOmegaFieldSweepResult], device: String, method: ThreeOmegaV3Method) -> WorkbenchPlotPayload? {
-        return _makeRAHEVsDevicePayload(sweeps: sweeps, harmonic: 1, device: device, method: method)
-    }
-
-    /// Tab 3d: R_AHE(3ω) vs Device angle
-    func makeRAHE3omegaVsDevicePayload(sweeps: [ThreeOmegaFieldSweepResult], device: String, method: ThreeOmegaV3Method) -> WorkbenchPlotPayload? {
-        return _makeRAHEVsDevicePayload(sweeps: sweeps, harmonic: 3, device: device, method: method)
-    }
-
-    /// Tab 3c/3d: diagnostic warnings for the RAHE-vs-Device payload accessors.
-    /// Mixed temperatures make `_makeRAHEVsDevicePayload` return nil silently; this
-    /// reproduces the same parse to explain why, so the runtime shared route and tests
-    /// can observe the warning without going through the obsolete render entry points.
-    func makeRAHE1omegaVsDeviceWarnings(sweeps: [ThreeOmegaFieldSweepResult], method: ThreeOmegaV3Method) -> [String] {
-        _raheVsDeviceWarnings(sweeps: sweeps, harmonic: 1, method: method)
-    }
-
-    func makeRAHE3omegaVsDeviceWarnings(sweeps: [ThreeOmegaFieldSweepResult], method: ThreeOmegaV3Method) -> [String] {
-        _raheVsDeviceWarnings(sweeps: sweeps, harmonic: 3, method: method)
-    }
-
-    private func _raheVsDeviceWarnings(
-        sweeps: [ThreeOmegaFieldSweepResult],
-        harmonic: Int,
-        method: ThreeOmegaV3Method
-    ) -> [String] {
-        let parsed = sweeps.compactMap { sweep -> Double? in
-            guard ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device) != nil,
-                  sweep.rahe(harmonic: harmonic, method: method) != nil else { return nil }
-            return sweep.temperatureK
-        }
-        guard Set(parsed).count > 1 else { return [] }
-        let hLabel = harmonic == 1 ? "1ω" : "3ω"
-        return ["R_AHE(\(hLabel)) vs Device: mixed temperatures detected — chart requires a single temperature. Select sweeps from one temperature only."]
-    }
-
-    private func _makeRAHEVsDevicePayload(
-        sweeps: [ThreeOmegaFieldSweepResult],
-        harmonic: Int,
-        device: String,
-        method: ThreeOmegaV3Method
-    ) -> WorkbenchPlotPayload? {
-        struct ParsedPoint {
-            let angle: Double
-            let rahe: Double
-            let temperatureK: Double
-        }
-        let parsed: [ParsedPoint] = sweeps.compactMap { sweep in
-            guard let angle = ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
-                  let rahe = sweep.rahe(harmonic: harmonic, method: method) else { return nil }
-            return ParsedPoint(angle: angle, rahe: rahe, temperatureK: sweep.temperatureK)
-        }
-        guard !parsed.isEmpty else { return nil }
-
-        let distinctTemps = Set(parsed.map { $0.temperatureK })
-        if distinctTemps.count > 1 { return nil }
-
-        let sorted = parsed.sorted { $0.angle < $1.angle }
-        let hLabel = harmonic == 1 ? "1ω" : "3ω"
-        let methodTag = method == .highField ? "HFE" : "WA"
-        let tabKey = harmonic == 1 ? "rahe1omegaVsDevice" : "rahe3omegaVsDevice"
-        let angleLabels = sorted.map { "\(Int($0.angle.rounded()))°" }
-        let yQuantity: WorkbenchPhysicalQuantity = harmonic == 1 ? .rahe1omega : .rahe3omega
-        let xUnit = displayUnits[.deviceAngle]
-        let yUnit = displayUnits[yQuantity]
-        let xLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .deviceAngle, displayUnit: xUnit)
-        let yLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity, displayUnit: yUnit)
-        let legendLabel = harmonic == 1 ? Self.rAHE1LegendLabel : Self.rAHE3LegendLabel
-
-        return WorkbenchPlotPayload(
-            workflowID: workflowID,
-            workflowDisplayName: "3w",
-            title: _defaultTitle("R_AHE(\(hLabel)) (\(methodTag))", device: device, deviceMode: _deviceMode(for: device)),
-            axisMapping: WorkbenchAxisMapping(xField: xLabel, yField: yLabel),
-            series: [WorkbenchPlotSeries(
-                label: legendLabel,
-                x: WorkbenchDisplayUnitSettings.convert(sorted.map(\.angle), for: .deviceAngle, to: xUnit),
-                y: WorkbenchDisplayUnitSettings.convert(sorted.map(\.rahe), for: yQuantity, to: yUnit),
-                renderMode: .scatter,
-                renderModeLocked: true,
-                pointLabels: angleLabels,
-                metadata: _seriesMetadata(
-                    tabKey: harmonic == 1 ? WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE1omegaVsDevice : WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE3omegaVsDevice,
-                    seriesRole: "series",
-                    stableSemanticID: harmonic == 1 ? "rahe-1omega" : "rahe-3omega"
-                )
-            )],
-            semanticParams: ["device": device, "tabKey": tabKey, "v3method": methodTag]
-        )
-    }
-
     /// Tab 4: Hc¹ω and Hc³ω vs T
     func makeHcPayload(sweeps: [ThreeOmegaFieldSweepResult], device: String) -> WorkbenchPlotPayload? {
         let hcUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
@@ -701,7 +609,7 @@ struct ThreeOmegaPlotRenderer {
 
     // MARK: - Private
 
-    private func _seriesMetadata(
+    func _seriesMetadata(
         base: [String: String] = [:],
         tabKey: String,
         seriesRole: String,
@@ -720,7 +628,7 @@ struct ThreeOmegaPlotRenderer {
         )
     }
 
-    private func _defaultTitle(_ tabName: String, device: String, method: String = "", deviceMode: String = "single") -> String {
+    func _defaultTitle(_ tabName: String, device: String, method: String = "", deviceMode: String = "single") -> String {
         var tokens = titleTokens
         tokens["tab"] = tabName
         if deviceMode == "single" {
@@ -733,7 +641,7 @@ struct ThreeOmegaPlotRenderer {
         return WorkbenchTitleResolver.resolve(template: titleTemplate, tokens: tokens)
     }
 
-    private func _deviceMode(for device: String) -> String {
+    func _deviceMode(for device: String) -> String {
         device == "angle_sweep" ? "angleSweep" : "single"
     }
 

@@ -63,12 +63,12 @@ extension ThreeOmegaWorkspaceStore {
             ]
         case .rahe1omegaVsDevice:
             return [
-                axisUnitModel(role: .x, quantity: .deviceAngle, appState: appState),
+                axisUnitModel(role: .x, quantity: comparisonView == .byDevice ? .temperature : .deviceAngle, appState: appState),
                 axisUnitModel(role: .y, quantity: .rahe1omega, appState: appState),
             ]
         case .rahe3omegaVsDevice:
             return [
-                axisUnitModel(role: .x, quantity: .deviceAngle, appState: appState),
+                axisUnitModel(role: .x, quantity: comparisonView == .byDevice ? .temperature : .deviceAngle, appState: appState),
                 axisUnitModel(role: .y, quantity: .rahe3omega, appState: appState),
             ]
         case .hcVsT:
@@ -300,6 +300,14 @@ extension ThreeOmegaWorkspaceStore {
                                 get: { self.activeRAHEMethod ?? .highField },
                                 set: { self.updateRAHEMethod($0) }),
                             options: ThreeOmegaV3Method.allCases.map { (title: $0.rawValue, value: $0) })
+                    }
+                    WorkbenchSpecificRow("comparisonView", label: "Compare") {
+                        WorkbenchSpecificInput.menu(
+                            "picker",
+                            selection: Binding<ThreeOmegaSampleComparison.View>(
+                                get: { self.comparisonView },
+                                set: { self.updateComparisonView($0) }),
+                            options: ThreeOmegaSampleComparison.View.allCases.map { (title: $0.title, value: $0) })
                     }
                 }
             }

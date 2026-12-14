@@ -233,17 +233,14 @@ extension ThreeOmegaWorkspaceStore {
                 tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
             }
             return emptyResult()
-        case .rahe1omegaVsDevice:
-            guard let payload = ThreeOmegaPlotComputation.manifestPayload(
-                .rahe1omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
-            ) else {
+        case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
+            let plot: ThreeOmegaPlotComputation.Plot = tab == .rahe1omegaVsDevice ? .rahe1omegaVsDevice : .rahe3omegaVsDevice
+            let notes = ThreeOmegaPlotComputation.comparisonNotes(plot, ingestion: ingestion, methods: methods)
+            guard let payload = ThreeOmegaPlotComputation.manifestPayload(plot, ingestion: ingestion, methods: methods, renderer: renderer) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
-                let warnings = ThreeOmegaPlotComputation.emptyPlotWarnings(
-                    .rahe1omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
-                )
-                return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: warnings)
+                return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: notes)
             }
             let effectiveTabState = tabs.preparedDisplayState(
                 for: tab,
@@ -261,36 +258,7 @@ extension ThreeOmegaWorkspaceStore {
                 legendAnchor: globalSettings.legendAnchor,
                 for: tab
             )
-            preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
-        case .rahe3omegaVsDevice:
-            guard let payload = ThreeOmegaPlotComputation.manifestPayload(
-                .rahe3omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
-            ) else {
-                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
-                    tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
-                }
-                let warnings = ThreeOmegaPlotComputation.emptyPlotWarnings(
-                    .rahe3omegaVsDevice, ingestion: ingestion, methods: methods, renderer: renderer
-                )
-                return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: warnings)
-            }
-            let effectiveTabState = tabs.preparedDisplayState(
-                for: tab,
-                sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: payload),
-                policy: policy
-            )
-            let input = tabs.buildPipelineInput(
-                payload: payload,
-                baseOptions: baseOptions,
-                globalPlotDefaults: globalSettings.globalPlotDefaults,
-                tabState: effectiveTabState,
-                showPlotGrid: globalSettings.showGrid,
-                seriesRenderMode: globalSettings.seriesRenderMode,
-                chartStyleOverrides: globalSettings.chartStyleOverrides,
-                legendAnchor: globalSettings.legendAnchor,
-                for: tab
-            )
-            preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
+            preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: notes)
         case .hcVsT:
             guard let payload = ThreeOmegaPlotComputation.manifestPayload(.hcVsT, ingestion: ingestion, renderer: renderer) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
@@ -588,6 +556,14 @@ extension ThreeOmegaWorkspaceStore {
         _refreshManifestPayloads()
     }
 
+    /// Switches the RAHE-vs-device plots between by-temperature and by-device layouts.
+    func updateComparisonView(_ view: ThreeOmegaSampleComparison.View) {
+        guard view != comparisonView else { return }
+        comparisonView = view
+        _rerenderActiveTab()
+        _refreshManifestPayloads()
+    }
+
     // MARK: - Stack offset
 
     /// Re-renders Tab 1 and Tab 2 after stack offset multiplier changes.
@@ -738,7 +714,8 @@ extension ThreeOmegaWorkspaceStore {
             rahe3omega: rahe3omegaMethod,
             rahe1omegaVsDevice: rahe1omegaVsDeviceMethod,
             rahe3omegaVsDevice: rahe3omegaVsDeviceMethod,
-            scaling: v3Method
+            scaling: v3Method,
+            comparisonView: comparisonView
         )
     }
 

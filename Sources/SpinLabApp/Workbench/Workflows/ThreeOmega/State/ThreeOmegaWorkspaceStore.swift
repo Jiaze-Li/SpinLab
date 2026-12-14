@@ -149,6 +149,8 @@ final class ThreeOmegaWorkspaceStore {
     var rahe3omegaMethod: ThreeOmegaV3Method = .highField
     var rahe1omegaVsDeviceMethod: ThreeOmegaV3Method = .highField
     var rahe3omegaVsDeviceMethod: ThreeOmegaV3Method = .highField
+    /// Layout of the RAHE-vs-device plots: by temperature (x = angle) or by device (x = temperature).
+    var comparisonView: ThreeOmegaSampleComparison.View = .byTemperature
 
     /// The RAHE method for the currently active device-angle tab (nil otherwise).
     var activeRAHEMethod: ThreeOmegaV3Method? {
