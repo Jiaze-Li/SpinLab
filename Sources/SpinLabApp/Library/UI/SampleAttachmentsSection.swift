@@ -237,13 +237,23 @@ struct SampleAttachmentsSection: View {
 
 /// Picks the Sample a photo really belongs to, inside the same Library.
 @MainActor
-private struct MovePhotoSheet: View {
+struct MovePhotoSheet: View {
     @AppContext private var appState: any LibraryAppContext
     @Environment(\.dismiss) private var dismiss
     let photo: SampleAttachment
     let currentSampleUID: String
     let onMove: (String) -> Void
     @State private var targetUID: String?
+
+    /// Batches that still have a Sample to move to; an empty one would show a header with no rows.
+    static func targetGroups(
+        _ groups: [(batchId: String, samples: [LibrarySample])], excluding currentSampleUID: String
+    ) -> [(batchId: String, samples: [LibrarySample])] {
+        groups.compactMap { group in
+            let samples = group.samples.filter { ($0.sampleUID ?? $0.id) != currentSampleUID }
+            return samples.isEmpty ? nil : (batchId: group.batchId, samples: samples)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
@@ -252,9 +262,9 @@ private struct MovePhotoSheet: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             List(selection: $targetUID) {
-                ForEach(appState.v2ActiveSamplesByBatch, id: \.batchId) { group in
+                ForEach(Self.targetGroups(appState.v2ActiveSamplesByBatch, excluding: currentSampleUID), id: \.batchId) { group in
                     Section(group.batchId) {
-                        ForEach(group.samples.filter { ($0.sampleUID ?? $0.id) != currentSampleUID }, id: \.id) { sample in
+                        ForEach(group.samples, id: \.id) { sample in
                             Text(sample.displayName).font(.callout).tag(Optional(sample.sampleUID ?? sample.id))
                         }
                     }

@@ -21,7 +21,7 @@ gui_val_default_work_root() {
 gui_val_assert_safe_dir() {
   local target="$1"
   local repo_root="$2"
-  local here="${0:A:h}"
+  local here="${${(%):-%x}:A:h}"  # this file's folder; $0 is the function name here
   TARGET="$target" REPO_ROOT="$repo_root" HERE="$here" python3 -I - <<'PY'
 import json, os, subprocess, sys
 

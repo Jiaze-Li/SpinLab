@@ -32,12 +32,15 @@ struct SampleDeviceGeometrySection: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             header
-            HStack(spacing: AppSpacing.sm) {
-                Text("Default").font(.callout.weight(.semibold)).frame(width: 140, alignment: .leading)
-                dimensionFields($defaults, inherited: nil)
+            // The fields wrap: in one line they are wider than the Detail pane and stretch the whole column (#497).
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text("Default").font(.callout.weight(.semibold))
+                FlowLayout(spacing: AppSpacing.sm) {
+                    dimensionFields($defaults, inherited: nil)
+                }
             }
             ForEach($rows) { $row in
-                HStack(spacing: AppSpacing.sm) {
+                FlowLayout(spacing: AppSpacing.sm) {
                     field("Angle °", $row.angle, width: 64)
                     field("No.", $row.number, width: 48)
                     dimensionFields($row, inherited: defaults)
@@ -73,12 +76,11 @@ struct SampleDeviceGeometrySection: View {
             .disabled(!canWrite)
     }
 
+    @ViewBuilder
     private func dimensionFields(_ row: Binding<Row>, inherited: Row?) -> some View {
-        HStack(spacing: AppSpacing.sm) {
-            field(inherited.map { "Lxx \($0.lxx)" } ?? "Lxx", row.lxx, width: 84)
-            field(inherited.map { "Lxy \($0.lxy)" } ?? "Lxy", row.lxy, width: 84)
-            field(inherited.map { "d \($0.thickness)" } ?? "d", row.thickness, width: 84)
-        }
+        field(inherited.map { "Lxx \($0.lxx)" } ?? "Lxx", row.lxx, width: 84)
+        field(inherited.map { "Lxy \($0.lxy)" } ?? "Lxy", row.lxy, width: 84)
+        field(inherited.map { "d \($0.thickness)" } ?? "d", row.thickness, width: 84)
     }
 
     private static func text(_ value: Double?) -> String { value.map { $0.formatted(.number.grouping(.never)) } ?? "" }
