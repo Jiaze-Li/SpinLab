@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T10:02:46.605Z",
+  "updatedAt": "2026-12-14T10:12:44.876Z",
   "task": {
     "id": "feat/3w-sample-comparison",
     "branch": "feat/3w-sample-comparison",
     "title": "feat/3w-sample-comparison",
     "task": "Development branch: feat/3w-sample-comparison",
     "started": "2026-12-14T15:41:11+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove the unused comparison group list, source-ref helper and empty-plot warning entry",
     "next": "",
     "history": [
@@ -122,13 +122,15 @@
     ],
     "pr": {
       "number": 510,
-      "state": "open",
+      "state": "closed",
       "title": "3ω: compare devices, temperatures and crystal directions within a Sample",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/510",
-      "merged": false,
-      "updatedAt": "2026-12-14T10:02:34Z"
+      "merged": true,
+      "mergedAt": "2026-12-14T10:12:32Z",
+      "closedAt": "2026-12-14T10:12:32Z",
+      "updatedAt": "2026-12-14T10:12:33Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-14T10:12:32Z",
+    "outcome": "Merged"
   }
 }
