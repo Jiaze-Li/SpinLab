@@ -19,6 +19,21 @@ EXEMPT_RELATIVE_PATHS = frozenset({
     "Tests/SpinLabAppTests/Support/MainActorPolling.swift",
 })
 
+_CLOCK_READING = (
+    r"(?:"
+    r"Date\(\)"
+    r"|Date\.now\b"
+    r"|ContinuousClock\.now\b"
+    r"|SuspendingClock\.now\b"
+    r"|DispatchTime\.now\(\)(?:\.uptimeNanoseconds\b)?"
+    r"|CFAbsoluteTimeGetCurrent\(\)"
+    r"|ProcessInfo\.processInfo\.systemUptime\b"
+    r")"
+)
+_CLOCK_COMPARISON = (
+    rf"(?:{_CLOCK_READING}\s*(?:[<>]=?)|(?:[<>]=?)\s*{_CLOCK_READING})"
+)
+
 # Each rule: (id, compiled regex applied line-by-line after stripping comments, message)
 LINE_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
@@ -33,18 +48,18 @@ LINE_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "continuous-clock-deadline",
-        re.compile(r"\bContinuousClock\.now\s*\+"),
-        "use `MainActorPolling.wait` (turn budget) instead of a `ContinuousClock` deadline",
+        re.compile(r"\b(?:ContinuousClock|SuspendingClock)\.now\s*\+"),
+        "use `MainActorPolling.wait` (turn budget) instead of a `ContinuousClock`/`SuspendingClock` deadline",
     ),
     (
         "date-deadline-var",
-        re.compile(r"\bdeadline\s*=\s*Date\(\)\.addingTimeInterval\("),
+        re.compile(r"\bdeadline\s*=\s*(?:Date\(\)|Date\.now)\.addingTimeInterval\("),
         "use `MainActorPolling.wait` or `MainActorPolling.waitRunLoop` instead of a `Date` deadline",
     ),
     (
-        "while-wall-clock",
-        re.compile(r"\bwhile\s+(?:Date\(\)|ContinuousClock\.now|DispatchTime\.now\(\))\s*[<>]=?"),
-        "use `MainActorPolling.wait` / `MainActorPolling.waitRunLoop` instead of polling until a wall-clock time",
+        "wall-clock-loop-guard",
+        re.compile(rf"\b(?:while|guard)\b[^\n{{]*{_CLOCK_COMPARISON}"),
+        "use `MainActorPolling.wait` / `MainActorPolling.waitRunLoop` (turn budget) instead of looping/guarding on a wall-clock comparison",
     ),
     (
         "while-elapsed",
@@ -53,7 +68,7 @@ LINE_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "wall-clock-elapsed-assert",
-        re.compile(r"\bDate\(\)\.timeIntervalSince\("),
+        re.compile(r"\b(?:Date\(\)|Date\.now)\.timeIntervalSince\("),
         "avoid wall-clock elapsed assertions (`Date().timeIntervalSince(...)`); use calling-thread CPU time (`CLOCK_THREAD_CPUTIME_ID`) or a structural check",
     ),
 )

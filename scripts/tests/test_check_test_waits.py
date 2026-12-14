@@ -29,17 +29,33 @@ class CheckTestWaitsTest(unittest.TestCase):
             ("timeout-ms", "func waitUntil(timeoutMS: UInt64 = 5000) async {}"),
             ("dispatch-deadline", "let d = DispatchTime.now().uptimeNanoseconds + 1000"),
             ("continuous-clock-deadline", "let d = ContinuousClock.now + .seconds(5)"),
+            ("continuous-clock-deadline", "let d = SuspendingClock.now + .seconds(5)"),
             ("date-deadline-var", "let deadline = Date().addingTimeInterval(30)"),
-            ("while-wall-clock", "while Date() < end {}"),
-            ("while-wall-clock", "while ContinuousClock.now < end {}"),
+            ("date-deadline-var", "let deadline = Date.now.addingTimeInterval(2.0)"),
+            ("wall-clock-loop-guard", "while Date() < end {}"),
+            ("wall-clock-loop-guard", "while Date.now < deadline {}"),
+            ("wall-clock-loop-guard", "while !done && Date() < stopAt {}"),
+            ("wall-clock-loop-guard", "while end > Date() {}"),
+            ("wall-clock-loop-guard", "while ContinuousClock.now < end {}"),
+            ("wall-clock-loop-guard", "while SuspendingClock.now <= limit {}"),
+            ("wall-clock-loop-guard", "while DispatchTime.now() < end {}"),
+            ("wall-clock-loop-guard", "while DispatchTime.now().uptimeNanoseconds < end {}"),
+            ("wall-clock-loop-guard", "while CFAbsoluteTimeGetCurrent() < end {}"),
+            ("wall-clock-loop-guard", "while ProcessInfo.processInfo.systemUptime < end {}"),
+            ("wall-clock-loop-guard", "guard Date.now < end else { return }"),
+            ("wall-clock-loop-guard", "guard deadline > CFAbsoluteTimeGetCurrent() else { break }"),
             ("while-elapsed", "while elapsed <= deadline {}"),
             ("wall-clock-elapsed-assert", "let elapsed = Date().timeIntervalSince(start)"),
+            ("wall-clock-elapsed-assert", "let elapsed = Date.now.timeIntervalSince(start)"),
         ]
         for rule_id, snippet in cases:
             with self.subTest(rule_id=rule_id, snippet=snippet):
                 violations = self._scan_snippet("Tests/SpinLabAppTests/Sample.swift", snippet)
-                self.assertEqual(len(violations), 1, f"expected 1 violation for {snippet}, got {violations}")
-                self.assertIn(f"[{rule_id}]", violations[0])
+                self.assertGreaterEqual(len(violations), 1, f"expected violation for {snippet}, got {violations}")
+                self.assertTrue(
+                    any(f"[{rule_id}]" in v for v in violations),
+                    f"expected [{rule_id}] in {violations}",
+                )
 
     def test_allows_comments_strings_shared_helper_and_fixed_runloop(self) -> None:
         safe = """
@@ -50,6 +66,8 @@ class CheckTestWaitsTest(unittest.TestCase):
         for _ in 0..<3 {
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))
         }
+        let fixtureTime = now.addingTimeInterval(10)
+        let futureDate = Date().addingTimeInterval(60)
         let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         """
         self.assertEqual(self._scan_snippet("Tests/SpinLabAppTests/Safe.swift", safe), [])
