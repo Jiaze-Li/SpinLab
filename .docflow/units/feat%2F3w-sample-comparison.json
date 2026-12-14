@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:36:59.469Z",
+  "updatedAt": "2026-12-14T09:41:23.199Z",
   "task": {
     "id": "feat/3w-sample-comparison",
     "branch": "feat/3w-sample-comparison",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-sample-comparison",
     "started": "2026-12-14T15:41:11+08:00",
     "status": "In progress",
-    "current": "Tighten the recorded workspace store size after the manifest simplification",
+    "current": "Give the RAHE-vs-device run-trace tests a comparable input and the plotted axis label",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-14T17:33:20+08:00",
         "text": "Make the comparison manifest the drawn payload and keep the old R_AHE-vs-Device series identity"
+      },
+      {
+        "at": "2026-12-14T17:38:57+08:00",
+        "text": "Tighten the recorded workspace store size after the manifest simplification"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "feat/3w-sample-comparison",
         "timestamp": "2026-12-14T17:33:20+08:00",
         "message": "Tighten the recorded workspace store size after the manifest simplification"
+      },
+      {
+        "sha": "f2bc22ba10d15d00621bf50ddf000210a0318fea",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:38:57+08:00",
+        "message": "Give the RAHE-vs-device run-trace tests a comparable input and the plotted axis label"
       }
     ],
     "pr": {
