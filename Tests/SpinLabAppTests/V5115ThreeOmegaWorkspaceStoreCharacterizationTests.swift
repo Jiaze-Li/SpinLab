@@ -20,6 +20,7 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
                 "ThreeOmegaWorkspaceStore+Pack.swift",
                 "ThreeOmegaWorkspaceStore+Plotting.swift",
                 "ThreeOmegaRenderedPlots.swift",
+                "ThreeOmegaFormalFigure.swift",
                 "OverlaySnapshot.swift"
             ]
             return try names.map { name in
@@ -147,23 +148,22 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
     // propagation is therefore handled once, generically, inside
     // `TabRenderManager.buildPipelineInput`, not in a ThreeOmega-specific helper.
 
+    // Since #452 the savable tabs (field sweeps and the Sample comparison) are prepared by
+    // `ThreeOmegaFormalFigure.prepare`, which automatic plotting calls too.
     func testFieldSweepTabsRouteThroughSharedPipelineInputBuilder() throws {
         let source = try workspaceSource
         let renderTab = try extractFunction("renderThreeOmegaTab", from: source)
-        let r1CaseBody = try extractCaseBody(
-            "case .fieldSweep1omega:",
-            upTo: "case .fieldSweep3omega:",
-            from: renderTab
-        )
-        let r3CaseBody = try extractCaseBody(
-            "case .fieldSweep3omega:",
+        let savable = try extractCaseBody(
+            "case .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsDevice, .rahe3omegaVsDevice:",
             upTo: "case .rahe1omegaVsT",
             from: renderTab
         )
-        XCTAssertTrue(r1CaseBody.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep1omega,"))
-        XCTAssertTrue(r1CaseBody.contains("tabs.buildPipelineInput("))
-        XCTAssertTrue(r3CaseBody.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep3omega,"))
-        XCTAssertTrue(r3CaseBody.contains("tabs.buildPipelineInput("))
+        XCTAssertTrue(savable.contains("ThreeOmegaFormalFigure.prepare("))
+        let prepare = try extractFunction("prepare(\n        _ tab: ThreeOmegaWorkbenchTab,", from: source)
+        let fieldSweeps = try extractCaseBody("case .fieldSweep1omega, .fieldSweep3omega:", upTo: "case .rahe1omegaVsDevice", from: prepare)
+        XCTAssertTrue(fieldSweeps.contains("ThreeOmegaPlotComputation.displayPayload("))
+        XCTAssertTrue(fieldSweeps.contains("pipelineInput(display.payload"))
+        XCTAssertTrue(prepare.contains("tabs.buildPipelineInput("))
     }
 
     func testCommitRunTraceCallSitesStayLimited() throws {

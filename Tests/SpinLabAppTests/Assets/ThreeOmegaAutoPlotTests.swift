@@ -1,0 +1,409 @@
+import AppKit
+import Foundation
+import SwiftUI
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
+
+/// #452: 3ω automatic plots on the shared auto-run setup — one Plot per device, the Sample comparison when
+/// it has a comparable group, the same Plot the Workbench saves, and the AFM-era guarantees (inactive until
+/// Apply, idempotent, a deleted Plot is not redrawn, only Plots are written). Synthetic data only.
+@Suite("3ω automatic plots", .rulesGlobalState)
+@MainActor
+struct ThreeOmegaAutoPlotTests {
+    typealias R = P5bThreeOmegaStandardReadTests
+
+    struct Fixture {
+        let e: P2a.Env
+        let lease: LibraryWriteLease
+        let lockDir: URL
+        var root: URL { e.root }
+        var service: LibraryAssetService { e.service }
+        var uid: String { e.s.uidA }
+    }
+
+    private static var steps = 24
+
+    func makeFixture() throws -> Fixture {
+        let e = try P2a.makeEnv(enabled: ["3w", "RT"])
+        try P2a.writeBook(e, RTFixtures.defaultBookText())
+        let lockDir = FileManager.default.temporaryDirectory.appending(path: "t452lease_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let lease = LibraryWriteLease(lockDirectory: lockDir)
+        #expect(lease.acquire(rootURL: e.root) == .writable)
+        e.service.writeLease = lease
+        return Fixture(e: e, lease: lease, lockDir: lockDir)
+    }
+
+    func cleanup(_ f: Fixture) {
+        f.lease.release()
+        try? FileManager.default.removeItem(at: f.lockDir)
+        P2a.cleanup(f.e)
+    }
+
+    /// One standardized 3ω Dataset of Sample A; every call gives different bytes.
+    @discardableResult
+    func addDataset(_ f: Fixture, device: String, temperature: String) throws -> String {
+        Self.steps += 1
+        return try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: Self.steps)), conditions: R.conditions(device: device, temperature: temperature))
+            .identity.datasetID
+    }
+
+    func applyPreset(_ f: Fixture, enabled: Bool = true, from store: ThreeOmegaWorkspaceStore? = nil) throws -> ThreeOmegaAutoPlotPreset {
+        var preset = (store ?? ThreeOmegaWorkspaceStore(workflowID: "3w")).autoPlotPresetDraft()
+        preset.enabled = enabled
+        return try f.service.applyAutoPlotPreset(preset, rootURL: f.root)
+    }
+
+    func runner(_ f: Fixture) -> AutoPlotRunner {
+        let runner = AutoPlotRunner(workflows: [ThreeOmegaAutoPlotWorkflow()])
+        runner.makeService = { _ in f.service }
+        return runner
+    }
+
+    func trigger(_ f: Fixture, version: String, op: String? = nil) -> AutoPlotTrigger {
+        AutoPlotTrigger(
+            datasetIDs: [], datasetRevision: 1, sampleUID: f.uid, intent: AutoPlotIntent(presetVersionID: version, workflowID: "3w"),
+            rootURL: f.root, standardizeOperationID: op
+        )
+    }
+
+    func plots(_ f: Fixture) throws -> [(row: PlotAssetRow, stored: XYCurvesPlotCodec.StoredPlot)] {
+        try f.service.listPlots(rootURL: f.root).map { row in
+            (row, try XYCurvesPlotCodec.decode(files: try f.service.loadPlot(plotID: row.record.id, rootURL: f.root).files))
+        }
+    }
+
+    func sampleJSON(_ f: Fixture) throws -> Data {
+        try Data(contentsOf: f.e.s.store.v2SampleDirectoryURL(f.root, sampleUID: f.uid).appending(path: "sample.json"))
+    }
+
+    func results(_ runner: AutoPlotRunner) -> [String: AutoPlotRunResult] {
+        Dictionary(runner.reports.map { ($0.subjectID, $0.result) }, uniquingKeysWith: { _, last in last })
+    }
+
+    // MARK: Per device and per Sample
+
+    @Test("After an import: one Plot per device and one comparison; a re-run adds nothing; Sample Results untouched")
+    func perDeviceAndComparison() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        try addDataset(f, device: "0deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "150")
+        let before = try sampleJSON(f)
+        let preset = try applyPreset(f)
+
+        let runner = runner(f)
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID), trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        let first = results(runner)
+        #expect(first.count == 3, "\(runner.reports.map(\.displayText))")
+        #expect(first.values.allSatisfy { if case .published = $0 { return true } else { return false } }, "\(runner.reports.map(\.displayText))")
+
+        let stored = try plots(f)
+        let methods = stored.map(\.stored.manifest.science.methodID).sorted()
+        // A fresh page shows R(1ω) and compares R_AHE(nω): that is what its draft asks for.
+        #expect(preset.devicePlot == .fieldSweep1omega && preset.comparisonQuantity == .rahe3omega)
+        #expect(methods == ["3w_field_sweep_1omega_v1", "3w_field_sweep_1omega_v1", "3w_rahe_nomega_vs_device_v1"])
+        let comparison = try #require(stored.first { $0.stored.manifest.science.methodID.contains("vs_device") })
+        #expect(comparison.row.inputs.count == 2)   // the two 10 K sweeps; the 150 K one has no partner
+        #expect(comparison.stored.manifest.science.declaredInputs?["comparison.view"] == "byTemperature")
+        let device30 = try #require(stored.first { $0.row.inputs.count == 2 && $0.stored.manifest.science.methodID.contains("field_sweep") })
+        #expect(device30.stored.series.count == 2)
+        #expect(try XYCurvesPlotCodec.render(stored: comparison.stored, styleDefaults: [:]).pdfData.isEmpty == false)
+
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        #expect(results(runner).values.allSatisfy { $0 == .alreadyPublished })
+        #expect(try f.service.listPlots(rootURL: f.root).count == 3)
+        #expect(try sampleJSON(f) == before)
+    }
+
+    @Test("A Sample without a comparable group gets no comparison Plot; the report says why")
+    func noComparableGroup() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        try addDataset(f, device: "30deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "150")
+        let preset = try applyPreset(f)
+        let runner = runner(f)
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        #expect(try f.service.listPlots(rootURL: f.root).count == 1)
+        guard case let .skipped(reason) = results(runner)["sample|\(f.uid)"] else {
+            Issue.record("expected a skipped comparison: \(runner.reports.map(\.displayText))"); return
+        }
+        #expect(reason.contains("two or more devices"))
+    }
+
+    @Test("A deleted automatic Plot is not redrawn; new data later gives new Plots and never touches a user-saved one")
+    func deletedNotRedrawnNewDataPlotted() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        try addDataset(f, device: "0deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "10")
+        let preset = try applyPreset(f)
+        let runner = runner(f)
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        let comparison = try #require(try plots(f).first { $0.stored.manifest.science.methodID.contains("vs_device") })
+        let plan = try f.service.planAssetDeletion(target: .plot(comparison.row.record.id), rootURL: f.root)
+        _ = try f.service.commitAssetDeletion(target: .plot(comparison.row.record.id), plan: plan, operationID: "del-452", rootURL: f.root)
+        let kept = try f.service.listPlots(rootURL: f.root).map(\.record)
+
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        #expect(results(runner)["sample|\(f.uid)"] == .alreadyPublished)
+        #expect(try f.service.listPlots(rootURL: f.root).map(\.record) == kept)
+
+        try addDataset(f, device: "60deg", temperature: "10")
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        let after = results(runner)
+        if case .published = after["sample|\(f.uid)"] {} else { Issue.record("new comparison expected: \(runner.reports.map(\.displayText))") }
+        if case .published = after["device|\(f.uid)|60deg"] {} else { Issue.record("new device plot expected") }
+        #expect(after["device|\(f.uid)|0deg"] == .alreadyPublished)
+        let now = try f.service.listPlots(rootURL: f.root)
+        #expect(now.count == kept.count + 2)
+        for record in kept { #expect(now.contains { $0.record == record }) }
+    }
+
+    // MARK: Preset and intent
+
+    @Test("Inactive until Apply and switched on; an import records the 3ω intent; recovery plots it and closes the follow-up")
+    func presetIntentAndRecovery() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        let coordinator = V2SourceStandardizationCoordinator(service: f.service, rootURL: f.root)
+        #expect(coordinator.currentAutoPlotIntent(workflowID: "3w") == nil)
+        let runner = runner(f)
+        try addDataset(f, device: "30deg", temperature: "10")
+        runner.enqueue(triggers: [trigger(f, version: "never-applied")], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        #expect(runner.reports.allSatisfy { if case .cancelled = $0.result { return true } else { return false } })
+        #expect(try f.service.listPlots(rootURL: f.root).isEmpty)
+
+        _ = try applyPreset(f, enabled: false)
+        #expect(coordinator.currentAutoPlotIntent(workflowID: "3w") == nil)
+        let on = try f.service.autoPlotPresets.setAutoPlotEnabled(true, for: ThreeOmegaAutoPlotPreset.self, rootURL: f.root)
+        #expect(coordinator.currentAutoPlotIntent(workflowID: "3w") == AutoPlotIntent(presetVersionID: on.presetVersionID, workflowID: "3w"))
+        #expect(coordinator.currentAutoPlotIntent(workflowID: "AFM") == nil)   // AFM has no preset of its own here
+
+        let name = "SL1_0deg_3w_10K.lvm"
+        Self.steps += 1
+        let file = try WP1SourceIngestTests.writeFile(R.lvm(R.fieldsOe(steps: Self.steps)), name: name)
+        let source = try f.service.ingestSource(
+            SourceIngestRequest(
+                sourceFileURL: file, targetSampleUID: f.uid, operationID: "ing-452",
+                context: SourceContextInput(workflowID: "3w", workflowOrigin: .manual, conditions: R.conditions(device: "0deg")),
+                effectiveChannels: nil
+            ), rootURL: f.root
+        ).sourceID
+        let outcome = try coordinator.standardize(
+            sourceID: source, sampleUID: f.uid, operationID: "ing-452-std", fileName: name, confirmedWorkflowID: "3w",
+            autoPlotIntent: coordinator.currentAutoPlotIntent(workflowID: "3w")
+        )
+        let trigger = try #require(outcome.autoPlotTrigger)
+        #expect(trigger.intent.workflowID == "3w" && trigger.standardizeOperationID == "ing-452-std")
+        let pending = try f.service.pendingAutoPlotFollowups(workflowID: "3w", presetVersionID: on.presetVersionID, rootURL: f.root)
+        #expect(pending == [PendingAutoPlotFollowup(standardizeOperationID: "ing-452-std", sampleUID: f.uid)])
+        // The AFM recovery query never sees a 3ω intent.
+        #expect(try f.service.pendingAutoPlotIntents(presetVersionID: on.presetVersionID, format: MeasurementTableCodec.format, rootURL: f.root).isEmpty)
+
+        // The app stopped before the trigger ran: opening the Library again plots it.
+        let restarted = self.runner(f)
+        restarted.recover(rootURL: f.root, libraryStore: f.e.s.store)
+        await restarted.waitUntilIdle()
+        #expect(try f.service.listPlots(rootURL: f.root).count == 3, "\(restarted.reports.map(\.displayText))")
+        #expect(try f.service.pendingAutoPlotFollowups(workflowID: "3w", presetVersionID: on.presetVersionID, rootURL: f.root).isEmpty)
+        #expect(try f.service.followupStates(sourceID: source, rootURL: f.root)["ing-452-std"] == "done")
+    }
+
+    @Test("A 3ω intent is not recorded for a file confirmed into another workflow")
+    func intentOnlyForItsWorkflow() throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        let coordinator = V2SourceStandardizationCoordinator(service: f.service, rootURL: f.root)
+        _ = try applyPreset(f)
+        let intent = try #require(coordinator.currentAutoPlotIntent(workflowID: "3w"))
+        Self.steps += 1
+        let file = try WP1SourceIngestTests.writeFile(R.lvm(R.fieldsOe(steps: Self.steps)), name: "SL1_0deg_3w_10K.lvm")
+        let source = try f.service.ingestSource(
+            SourceIngestRequest(
+                sourceFileURL: file, targetSampleUID: f.uid, operationID: "ing-452-other",
+                context: SourceContextInput(workflowID: "3w", workflowOrigin: .manual, conditions: R.conditions(device: "0deg")),
+                effectiveChannels: nil
+            ), rootURL: f.root
+        ).sourceID
+        let outcome = try coordinator.standardize(
+            sourceID: source, sampleUID: f.uid, operationID: "ing-452-other-std", fileName: "SL1_0deg_3w_10K.lvm",
+            confirmedWorkflowID: "RT", autoPlotIntent: intent
+        )
+        #expect(outcome.autoPlotTrigger == nil)
+        #expect(try f.service.pendingAutoPlotFollowups(workflowID: "3w", presetVersionID: intent.presetVersionID, rootURL: f.root).isEmpty)
+    }
+
+    @Test("An intent written before #452 is AFM's; a 3ω intent keeps its workflow")
+    func intentDecoding() throws {
+        let old = try JSONDecoder().decode(AutoPlotIntent.self, from: Data(#"{"presetVersionID":"v1"}"#.utf8))
+        #expect(old.workflowID == nil && old.effectiveWorkflowID == "afm")
+        #expect(String(decoding: try JSONEncoder().encode(old), as: UTF8.self) == #"{"presetVersionID":"v1"}"#)
+        let new = AutoPlotIntent(presetVersionID: "v2", workflowID: "3w")
+        #expect(try JSONDecoder().decode(AutoPlotIntent.self, from: try JSONEncoder().encode(new)) == new)
+    }
+
+    // MARK: Parity with the Workbench
+
+    func analyze(_ store: ThreeOmegaWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
+            workflowID: store.workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
+            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        ))
+        for _ in 0..<800 where store.isAnalyzing || store.isRefreshingTransportDerivedPlots { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!store.isAnalyzing)
+    }
+
+    func saveFromWorkbench(_ f: Fixture, _ store: ThreeOmegaWorkspaceStore, tab: ThreeOmegaWorkbenchTab) async throws -> XYCurvesPlotCodec.StoredPlot {
+        store.tabs.activeTab = tab
+        for _ in 0..<400 where store.tabs.activeImageData == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let before = Set(try f.service.listPlots(rootURL: f.root).map(\.record.id))
+        store.saveFormalPlot(mode: .new, currentRootURL: f.root, service: f.service)
+        for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
+        let row = try #require(try f.service.listPlots(rootURL: f.root).first { !before.contains($0.record.id) }, "\(store.saveMessage ?? "")")
+        return try XYCurvesPlotCodec.decode(files: try f.service.loadPlot(plotID: row.record.id, rootURL: f.root).files)
+    }
+
+    func expectSamePlot(_ auto: XYCurvesPlotCodec.StoredPlot, _ workbench: XYCurvesPlotCodec.StoredPlot) {
+        let a = auto.manifest, w = workbench.manifest
+        #expect(auto.series == workbench.series)
+        #expect(a.curves == w.curves)
+        #expect(a.inputs == w.inputs)
+        #expect(a.title == w.title && a.xAxisLabel == w.xAxisLabel && a.yAxisLabel == w.yAxisLabel)
+        #expect(a.science.methodID == w.science.methodID && a.science.minGapFraction == w.science.minGapFraction)
+        var declared = w.science.declaredInputs ?? [:]
+        declared["focusedDevice"] = nil   // the Workbench page's α/β focus; automation computes no α/β
+        #expect(a.science.declaredInputs == declared)
+        #expect(a.display == w.display)
+        #expect(a.showPlotGrid == w.showPlotGrid && a.legendAnchor == w.legendAnchor && a.chartStyleOverrides == w.chartStyleOverrides)
+        #expect(auto.png == workbench.png)
+    }
+
+    @Test("A comparison curve over Datasets of several Samples names no Sample; one Sample is kept")
+    func comparisonCurveSample() {
+        #expect(ThreeOmegaFormalFigure.comparisonCurveSampleUID(["d1": "S-A", "d2": "S-A"]) == "S-A")
+        #expect(ThreeOmegaFormalFigure.comparisonCurveSampleUID(["d1": "S-A", "d2": "S-B"]).isEmpty)
+        #expect(ThreeOmegaFormalFigure.comparisonCurveSampleUID([:]).isEmpty)
+    }
+
+    @Test("Parity: the automatic device and comparison Plots equal what the Workbench saves for the same Datasets and settings")
+    func parityWithWorkbench() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        try addDataset(f, device: "0deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "150")
+        let all = try ThreeOmegaAutoPlotWorkflow.hits(sampleUID: f.uid, rootURL: f.root, service: f.service)
+
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.root.path
+        store.rahe3omegaVsDeviceMethod = .window
+        try await analyze(store, all.filter { ThreeOmegaAutoPlotWorkflow.deviceKey($0) == "30deg" })
+        let deviceFromWorkbench = try await saveFromWorkbench(f, store, tab: .fieldSweep3omega)
+        try await analyze(store, all)
+        let comparisonFromWorkbench = try await saveFromWorkbench(f, store, tab: .rahe3omegaVsDevice)
+        let preset = try applyPreset(f, from: store)
+        #expect(preset.comparisonMethod == .window && preset.comparisonQuantity == .rahe3omega)
+        // The comparison tab was open, so the draft names the nω field sweep for devices (the page's default).
+        #expect(preset.devicePlot == .fieldSweepNomega)
+
+        let workbenchIDs = Set(try f.service.listPlots(rootURL: f.root).map(\.record.id))
+        let runner = runner(f)
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        let auto = try plots(f).filter { !workbenchIDs.contains($0.row.record.id) }
+        #expect(auto.count == 3, "\(runner.reports.map(\.displayText))")
+        let autoDevice = try #require(auto.first { $0.stored.manifest.science.methodID.contains("field_sweep") && $0.row.inputs.count == 2 })
+        let autoComparison = try #require(auto.first { $0.stored.manifest.science.methodID.contains("vs_device") })
+        expectSamePlot(autoDevice.stored, deviceFromWorkbench)
+        expectSamePlot(autoComparison.stored, comparisonFromWorkbench)
+    }
+
+    // MARK: Evidence (opt-in)
+
+    /// Writes the 3ω preset sheet and the automatic Plots of the synthetic fixture as PNGs (#452 acceptance 5).
+    @Test(
+        "Evidence: render the 3ω preset sheet and the automatic Plots",
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_RENDER_DIR"] != nil)
+    )
+    func renderEvidence() async throws {
+        let out = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_RENDER_DIR"]), isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let f = try makeFixture(); defer { cleanup(f) }
+        try addDataset(f, device: "0deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "10")
+        try addDataset(f, device: "60deg", temperature: "10")
+        try addDataset(f, device: "30deg", temperature: "150")
+        let preset = try applyPreset(f)
+        let runner = runner(f)
+        runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
+        await runner.waitUntilIdle()
+        for (index, plot) in try plots(f).enumerated() {
+            try plot.stored.png.write(to: out.appending(path: "auto_plot_\(index)_\(plot.stored.manifest.science.methodID).png"))
+        }
+
+        let appState = SpinLabAppState()
+        let sheet = ThreeOmegaAutoPlotPresetSheet(isPresented: .constant(true)).environment(\.appContext, appState)
+        let hosting = NSHostingView(rootView: sheet)
+        hosting.frame = NSRect(x: 0, y: 0, width: 640, height: 520)
+        for _ in 0..<5 {
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        let rep = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        try #require(rep.representation(using: .png, properties: [:])).write(to: out.appending(path: "preset_sheet_3w.png"))
+        try Data(preset.summaryLines.joined(separator: "\n").utf8).write(to: out.appending(path: "preset_summary.txt"))
+    }
+
+    /// Runs the 3ω automation over every Sample of a *copy* of a real Library and prints counts only.
+    /// Never point it at the real Library: it applies a preset and saves Plots.
+    @Test(
+        "Real Library copy: 3ω auto run over all 3ω Samples (opt-in, counts only)",
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_LIBRARY_COPY"] != nil)
+    )
+    func realLibraryCopyRun() async throws {
+        let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_LIBRARY_COPY"]), isDirectory: true)
+        let lockDir = FileManager.default.temporaryDirectory.appending(path: "t452real_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let lease = LibraryWriteLease(lockDirectory: lockDir)
+        #expect(lease.acquire(rootURL: root) == .writable)
+        defer { lease.release(); try? FileManager.default.removeItem(at: lockDir) }
+        // The copy may predate the current database schema; the app upgrades it on its first write, so do that here.
+        _ = try LibraryAssetDatabase.open(rootURL: root, createIfMissing: false, upgrade: true)
+        let service = LibraryAssetService(libraryStore: LibraryStore())
+        service.writeLease = lease
+        var draft = ThreeOmegaWorkspaceStore(workflowID: "3w").autoPlotPresetDraft()
+        draft.enabled = true
+        let preset = try service.applyAutoPlotPreset(draft, rootURL: root)
+        let catalog = try service.listMeasurementCatalog(includeSourceOnly: false, rootURL: root)
+        let samples = Set(catalog.datasets.filter { WorkbenchV2InputRegistry.registration(for: $0)?.workflowID == "3w" }.map(\.sampleUID)).sorted()
+        let plotsBefore = try service.listPlots(rootURL: root).count
+        let runner = AutoPlotRunner(workflows: [ThreeOmegaAutoPlotWorkflow()])
+        runner.makeService = { _ in service }
+        let start = Date()
+        runner.enqueue(triggers: samples.map {
+            AutoPlotTrigger(datasetIDs: [], datasetRevision: 1, sampleUID: $0, intent: AutoPlotIntent(presetVersionID: preset.presetVersionID, workflowID: "3w"), rootURL: root)
+        }, libraryStore: LibraryStore())
+        await runner.waitUntilIdle()
+        var counts: [String: Int] = [:]
+        var reasons: [String: Int] = [:]
+        for report in runner.reports {
+            let kind = report.subjectID.hasPrefix("sample|") ? "comparison" : "device"
+            switch report.result {
+            case .published: counts["\(kind) published", default: 0] += 1
+            case .alreadyPublished: counts["\(kind) already", default: 0] += 1
+            case let .skipped(reason): counts["\(kind) skipped", default: 0] += 1; reasons["\(kind): \(reason)", default: 0] += 1
+            case let .failed(reason, _): counts["\(kind) failed", default: 0] += 1; reasons["FAILED \(kind): \(reason)", default: 0] += 1
+            case let .cancelled(reason): counts["\(kind) cancelled", default: 0] += 1; reasons["CANCELLED \(kind): \(reason)", default: 0] += 1
+            }
+        }
+        print("T452-REAL samples=\(samples.count) plotsBefore=\(plotsBefore) plotsAfter=\(try service.listPlots(rootURL: root).count) seconds=\(Int(Date().timeIntervalSince(start)))")
+        for (key, value) in counts.sorted(by: { $0.key < $1.key }) { print("T452-REAL count \(key)=\(value)") }
+        for (key, value) in reasons.sorted(by: { $0.key < $1.key }) { print("T452-REAL reason \(value)x \(key)") }
+        #expect(counts.keys.allSatisfy { !$0.hasSuffix("failed") && !$0.hasSuffix("cancelled") })
+    }
+}

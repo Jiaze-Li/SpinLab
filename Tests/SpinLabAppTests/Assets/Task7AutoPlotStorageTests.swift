@@ -103,7 +103,7 @@ struct Task7AutoPlotStorageTests {
         let e = try makeEnv(); defer { cleanup(e) }
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         let ingestResult = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID))
-        let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         let (c1, input) = try content(e, datasetID: ingestResult.datasetIDs[0], title: "first")
         let out1 = try e.service.publishAutoPlot(content: c1, input: input, capturedRootURL: e.s.root, rootURL: e.s.root, context: ctx)
         guard case let .published(result) = out1 else { Issue.record("expected published"); return }
@@ -122,7 +122,7 @@ struct Task7AutoPlotStorageTests {
         let e = try makeEnv(); defer { cleanup(e) }
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         let r = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID))
-        let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         let (c, input) = try content(e, datasetID: r.datasetIDs[0])
         guard case let .published(result) = try e.service.publishAutoPlot(content: c, input: input, capturedRootURL: e.s.root, rootURL: e.s.root, context: ctx) else {
             Issue.record("expected published"); return
@@ -145,7 +145,7 @@ struct Task7AutoPlotStorageTests {
             let e = try makeEnv(); defer { cleanup(e) }
             let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
             let r = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID))
-            let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+            let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
             let (c, input) = try content(e, datasetID: r.datasetIDs[0])
             e.service.faultHook = { if $0 == point { throw T.Crash() } }
             #expect(throws: T.Crash.self) {
@@ -165,7 +165,7 @@ struct Task7AutoPlotStorageTests {
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         let a = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID), seed: 0)
         let b = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID), seed: 3)
-        let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         for r in [a, b] {
             let (c, input) = try content(e, datasetID: r.datasetIDs[0])
             guard case .published = try e.service.publishAutoPlot(content: c, input: input, capturedRootURL: e.s.root, rootURL: e.s.root, context: ctx) else {
@@ -184,7 +184,7 @@ struct Task7AutoPlotStorageTests {
             let e = try makeEnv(); defer { cleanup(e) }
             let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
             let r = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID))
-            let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+            let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
             let (c, input) = try content(e, datasetID: r.datasetIDs[0])
             // The change lands exactly between staging and the commit transaction.
             e.service.faultHook = { point in
@@ -211,14 +211,14 @@ struct Task7AutoPlotStorageTests {
         let e = try makeEnv(); defer { cleanup(e) }
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         let r = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID))
-        let old = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let old = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         _ = e.lease.acquire(rootURL: e.s.root.appending(path: "other"))
         #expect(e.lease.acquire(rootURL: e.s.root) == .writable)
         let (c, input) = try content(e, datasetID: r.datasetIDs[0])
         #expect(throws: LibraryAssetError.self) {
             _ = try e.service.publishAutoPlot(content: c, input: input, capturedRootURL: e.s.root, rootURL: e.s.root, context: old)
         }
-        let fresh = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let fresh = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         #expect(fresh.sessionID != old.sessionID && fresh.presetVersionID == old.presetVersionID)
         if case .published = try e.service.publishAutoPlot(content: c, input: input, capturedRootURL: e.s.root, rootURL: e.s.root, context: fresh) {} else {
             Issue.record("fresh session should publish")
@@ -230,7 +230,7 @@ struct Task7AutoPlotStorageTests {
         let e = try makeEnv(); defer { cleanup(e) }
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         let r = try ingest(e, intent: AutoPlotIntent(presetVersionID: applied.presetVersionID))
-        let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         let (c, input) = try content(e, datasetID: r.datasetIDs[0])
         let loaded = try e.service.loadDataset(datasetID: r.datasetIDs[0], codec: AFMDatasetCodec(), rootURL: e.s.root)
         _ = try e.service.reviseDataset(
@@ -259,7 +259,7 @@ struct Task7AutoPlotStorageTests {
         #expect(Set(pending.map(\.datasetID)) == Set([a.datasetIDs[0], b.datasetIDs[0]]))
 
         // A published one drops out.
-        let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         let (c, input) = try content(e, datasetID: a.datasetIDs[0])
         _ = try e.service.publishAutoPlot(content: c, input: input, capturedRootURL: e.s.root, rootURL: e.s.root, context: ctx)
         pending = try e.service.pendingAutoPlotIntents(presetVersionID: v, format: format, rootURL: e.s.root)
@@ -281,30 +281,30 @@ struct Task7AutoPlotStorageTests {
     @Test("Preset is off by default; Apply and switch mint new version IDs; unreadable file fails closed")
     func presetLifecycle() throws {
         let e = try makeEnv(); defer { cleanup(e) }
-        #expect(try e.service.beginAutoPlotTask(rootURL: e.s.root) == nil)
+        #expect(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context == nil)
         let a1 = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         let a2 = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         #expect(a1.presetVersionID != a2.presetVersionID)
         #expect(try e.service.currentAutoPlotPreset(rootURL: e.s.root).load == .loaded(a2))
         let off = try e.service.setAutoPlotEnabled(false, rootURL: e.s.root)
         #expect(off.presetVersionID != a2.presetVersionID && !off.enabled)
-        #expect(try e.service.beginAutoPlotTask(rootURL: e.s.root) == nil)
+        #expect(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context == nil)
 
         // Damage: a fresh session reads it as off and reports why.
-        try Data("not json".utf8).write(to: e.service.autoPlotPresetURL(rootURL: e.s.root))
+        try Data("not json".utf8).write(to: e.service.autoPlotPresets.autoPlotPresetURL(rootURL: e.s.root))
         _ = e.lease.acquire(rootURL: e.s.root)
         let load = try e.service.currentAutoPlotPreset(rootURL: e.s.root).load
         guard case .unreadable = load else { Issue.record("expected unreadable"); return }
-        #expect(try e.service.beginAutoPlotTask(rootURL: e.s.root) == nil)
+        #expect(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context == nil)
     }
 
     @Test("A failed preset write restores the gate")
     func failedWriteRestoresGate() throws {
         let e = try makeEnv(); defer { cleanup(e) }
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
-        let ctx = try #require(try e.service.beginAutoPlotTask(rootURL: e.s.root))
+        let ctx = try #require(try e.service.beginAutoPlotRun(rootURL: e.s.root)?.context)
         // Make the folder read-only so the atomic write fails.
-        let folder = e.service.autoPlotPresetURL(rootURL: e.s.root).deletingLastPathComponent()
+        let folder = e.service.autoPlotPresets.autoPlotPresetURL(rootURL: e.s.root).deletingLastPathComponent()
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
         #expect(throws: Error.self) { _ = try e.service.applyAutoPlotPreset(preset(label: "Other"), rootURL: e.s.root) }

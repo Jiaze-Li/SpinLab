@@ -1,7 +1,6 @@
 {
   "Sources/SpinLabApp/Library/Assets/LibraryAssetModels.swift": 1,
   "Sources/SpinLabApp/Library/Assets/LibraryAssetService+Analysis.swift": 1,
-  "Sources/SpinLabApp/Library/Assets/LibraryAssetService+AutoPlot.swift": 2,
   "Sources/SpinLabApp/Library/Assets/LibraryAssetService+Coordination.swift": 1,
   "Sources/SpinLabApp/Library/Assets/LibraryAssetService+Plot.swift": 3,
   "Sources/SpinLabApp/Library/Assets/LibraryAssetService+SourceIngest.swift": 2,

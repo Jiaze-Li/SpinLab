@@ -60,7 +60,8 @@ enum AFMAutoChannelSelector {
 /// The one Library-level automation preset: enablement plus the *actual* science and display values.
 /// `presetVersionID` is a random UUID regenerated on every Apply or enabled change; it is the only
 /// configuration identity (Task 7 design §2.4). Nothing here is a hard-coded research default.
-struct AFMAutoPlotPreset: Codable, Equatable, Sendable {
+struct AFMAutoPlotPreset: AutoPlotPresetContent {
+    static let workflowID = "afm"
     static let currentSchemaVersion = 1
 
     var schemaVersion: Int = Self.currentSchemaVersion
@@ -76,7 +77,7 @@ struct AFMAutoPlotPreset: Codable, Equatable, Sendable {
     /// an automatic figure irreproducible.
     var globalPlotDefaults: [String: String]
 
-    static func newVersionID() -> String { UUID().uuidString.lowercased() }
+    var enableBlocker: String? { channelRule.isUsable ? nil : "an enabled preset needs a channel rule" }
 
     /// The AFM heatmap display defaults: a fresh AFM workspace and a new preset start from these.
     static var defaultDisplayState: HeatmapTabRenderState {
@@ -90,18 +91,5 @@ struct AFMAutoPlotPreset: Codable, Equatable, Sendable {
             activeChannelID: channelID, surfaceLevel: surfaceLevel, lineFlattenOrder: lineFlattenOrder,
             zeroReference: zeroReference
         )
-    }
-}
-
-enum AFMAutoPlotPresetLoad: Equatable, Sendable {
-    /// No preset file: automation is off.
-    case absent
-    case loaded(AFMAutoPlotPreset)
-    /// Corrupt or unknown version: treated as off (fail-closed), never repaired.
-    case unreadable(String)
-
-    var effective: AFMAutoPlotPreset? {
-        if case let .loaded(preset) = self { return preset }
-        return nil
     }
 }

@@ -7,7 +7,8 @@ extension ThreeOmegaWorkspaceStore {
     // MARK: - Manifest payload helpers
 
     /// Builds a manifest payload for the given tab with sourceRef properly filled.
-    private func _projectFieldSweepSeries(
+    nonisolated private static func _projectFieldSweepSeries(
+        workflowID: String,
         sweeps: [ThreeOmegaFieldSweepResult],
         inputFiles: [String],
         yValues: KeyPath<ThreeOmegaFieldSweepResult, [Double]>,
@@ -22,7 +23,7 @@ extension ThreeOmegaWorkspaceStore {
                 fallback: sourceRef
             ) ?? ""
             return WorkbenchPlotSeries(
-                label: _temperatureLabel(sweep.temperatureK),
+                label: "\(Int(sweep.temperatureK.rounded())) K",
                 x: sweep.hField.map { UnitBook.convert($0, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: fieldUnit.symbol) },
                 y: sweep[keyPath: yValues],
                 sourceRef: sourceRef,
@@ -59,20 +60,7 @@ extension ThreeOmegaWorkspaceStore {
         let devicesToken = devices.isEmpty ? "" : devices.joined(separator: ",")
 
         func resolveTitle(_ tabName: String) -> String {
-            var tokens = titleTokens
-            tokens["tab"] = tabName
-            if isAngleSweep {
-                tokens["device"] = ""
-                tokens["deviceMode"] = "angleSweep"
-            } else {
-                tokens["device"] = device
-            }
-            var result = titleTemplate
-            for (key, value) in tokens {
-                result = result.replacingOccurrences(of: "#\(key)", with: value)
-            }
-            result = result.replacingOccurrences(of: "#\\S+", with: "", options: .regularExpression)
-            return result.split(separator: " ").joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            Self.manifestTitle(tabName, device: device, deviceMode: deviceMode, titleTemplate: titleTemplate, titleTokens: titleTokens)
         }
 
         func makePayload(title: String, xField: String, yField: String, files: [String], tabKey: String, extraParams: [String: String] = [:]) -> WorkbenchPlotPayload {
@@ -127,75 +115,11 @@ extension ThreeOmegaWorkspaceStore {
             )
         case .rahe1omegaVsT, .rahe3omegaVsT:
             return nil
-        case .fieldSweep1omega:
-            let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
-                values: fieldSweeps.flatMap(\.hField), sourceUnit: .tesla
-            )
-            var payload = WorkbenchPlotPayload(
-                workflowID: workflowID,
-                workflowDisplayName: "3w",
-                title: resolveTitle("R(1ω)"),
-                axisMapping: WorkbenchAxisMapping(
-                    xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
-                    yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .resistance1omega)
-                ),
-                series: _plannedFieldSweepManifestSeries(
-                    sweeps: fieldSweeps,
-                    inputFiles: inputFiles,
-                    seriesOrder: seriesOrder,
-                    yValues: \.r1omega,
-                    tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaR1omegaVsH
-                ),
-                semanticParams: Self.fieldSweepSemanticParams(
-                    tab: tab,
-                    device: device,
-                    deviceMode: deviceMode,
-                    devices: devices
-                ),
-                seriesReorderable: true
-            )
-            _ = WorkbenchRenderPipeline.applyLegendDimensionResolution(to: &payload)
-            return payload
-        case .fieldSweep3omega:
-            let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
-                values: fieldSweeps.flatMap(\.hField), sourceUnit: .tesla
-            )
-            var payload = WorkbenchPlotPayload(
-                workflowID: workflowID,
-                workflowDisplayName: "3w",
-                title: resolveTitle("R(3ω)"),
-                axisMapping: WorkbenchAxisMapping(
-                    xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
-                    yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .resistance3omega)
-                ),
-                series: _plannedFieldSweepManifestSeries(
-                    sweeps: fieldSweeps,
-                    inputFiles: inputFiles,
-                    seriesOrder: seriesOrder,
-                    yValues: \.r3omega,
-                    tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaR3omegaVsH
-                ),
-                semanticParams: Self.fieldSweepSemanticParams(
-                    tab: tab,
-                    device: device,
-                    deviceMode: deviceMode,
-                    devices: devices
-                ),
-                seriesReorderable: true
-            )
-            _ = WorkbenchRenderPipeline.applyLegendDimensionResolution(to: &payload)
-            return payload
-        case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
-            // The drawn payload itself: the manifest and the plot cannot disagree on series or sources.
+        case .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsDevice, .rahe3omegaVsDevice:
             guard let ingestion = ingestionResult else { return nil }
-            var renderer = ThreeOmegaPlotRenderer()
-            renderer.workflowID = workflowID
-            renderer.titleTemplate = titleTemplate
-            renderer.titleTokens = titleTokens
-            renderer.displayUnits = displayUnitSettings.units
-            return ThreeOmegaPlotComputation.manifestPayload(
-                tab == .rahe1omegaVsDevice ? .rahe1omegaVsDevice : .rahe3omegaVsDevice,
-                ingestion: ingestion, methods: computationMethods, renderer: renderer
+            return ThreeOmegaFormalFigure.savedManifestPayload(
+                tab, ingestion: ingestion, workflowID: workflowID, inputFiles: inputFiles, seriesOrder: seriesOrder,
+                titleTemplate: titleTemplate, titleTokens: titleTokens, displayUnits: displayUnitSettings.units, methods: computationMethods
             )
         case .hcVsT:
             let hcUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
@@ -249,9 +173,69 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
+    /// The title a manifest records: the page's title template with its tokens filled in.
+    nonisolated static func manifestTitle(
+        _ tabName: String, device: String, deviceMode: String, titleTemplate: String, titleTokens: [String: String]
+    ) -> String {
+        var tokens = titleTokens
+        tokens["tab"] = tabName
+        if deviceMode == "angleSweep" {
+            tokens["device"] = ""
+            tokens["deviceMode"] = "angleSweep"
+        } else {
+            tokens["device"] = device
+        }
+        var result = titleTemplate
+        for (key, value) in tokens {
+            result = result.replacingOccurrences(of: "#\(key)", with: value)
+        }
+        result = result.replacingOccurrences(of: "#\\S+", with: "", options: .regularExpression)
+        return result.split(separator: " ").joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// What a saved field-sweep Plot records (one curve per sweep, unstacked, in the visual order). The page's
+    /// manifest cache and automatic plotting (#452) both build it here, so they record the same thing.
+    nonisolated static func fieldSweepManifestPayload(
+        _ tab: ThreeOmegaWorkbenchTab,
+        workflowID: String,
+        device: String,
+        deviceMode: String,
+        devices: [String],
+        inputFiles: [String],
+        fieldSweeps: [ThreeOmegaFieldSweepResult],
+        seriesOrder: [String]?,
+        titleTemplate: String,
+        titleTokens: [String: String]
+    ) -> WorkbenchPlotPayload {
+        let isOne = tab == .fieldSweep1omega
+        let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(values: fieldSweeps.flatMap(\.hField), sourceUnit: .tesla)
+        var payload = WorkbenchPlotPayload(
+            workflowID: workflowID,
+            workflowDisplayName: "3w",
+            title: manifestTitle(isOne ? "R(1ω)" : "R(3ω)", device: device, deviceMode: deviceMode, titleTemplate: titleTemplate, titleTokens: titleTokens),
+            axisMapping: WorkbenchAxisMapping(
+                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
+                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: isOne ? .resistance1omega : .resistance3omega)
+            ),
+            series: _plannedFieldSweepManifestSeries(
+                workflowID: workflowID,
+                sweeps: fieldSweeps,
+                inputFiles: inputFiles,
+                seriesOrder: seriesOrder,
+                yValues: isOne ? \.r1omega : \.r3omega,
+                tabKey: isOne ? WorkbenchPlotSeriesIdentityTabKey.threeOmegaR1omegaVsH : WorkbenchPlotSeriesIdentityTabKey.threeOmegaR3omegaVsH
+            ),
+            semanticParams: fieldSweepSemanticParams(tab: tab, device: device, deviceMode: deviceMode, devices: devices),
+            seriesReorderable: true
+        )
+        _ = WorkbenchRenderPipeline.applyLegendDimensionResolution(to: &payload)
+        return payload
+    }
+
     /// Builds field-sweep manifest series using the canonical visual order contract.
     /// Hidden filtering and stack placement stay out of the manifest cache path.
-    private func _plannedFieldSweepManifestSeries(
+    nonisolated private static func _plannedFieldSweepManifestSeries(
+        workflowID: String,
         sweeps: [ThreeOmegaFieldSweepResult],
         inputFiles: [String],
         seriesOrder: [String]?,
@@ -262,6 +246,7 @@ extension ThreeOmegaWorkspaceStore {
             values: sweeps.flatMap(\.hField), sourceUnit: .tesla
         )
         let rawSeries = _projectFieldSweepSeries(
+            workflowID: workflowID,
             sweeps: sweeps,
             inputFiles: inputFiles,
             yValues: yValues,
@@ -424,10 +409,6 @@ extension ThreeOmegaWorkspaceStore {
     nonisolated static func owningSampleKey(of sweep: ThreeOmegaFieldSweepResult) -> String? {
         guard let id = sweep.sampleID, let separator = id.lastIndex(of: "#") else { return nil }
         return String(id[..<separator])
-    }
-
-    private func _temperatureLabel(_ temperatureK: Double) -> String {
-        "\(Int(temperatureK.rounded())) K"
     }
 
     /// Single source of truth for field-sweep manifest `semanticParams`, shared by

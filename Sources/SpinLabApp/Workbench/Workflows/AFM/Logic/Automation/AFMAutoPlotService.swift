@@ -94,3 +94,57 @@ struct AFMAutoPlotService: @unchecked Sendable {
         }
     }
 }
+
+/// AFM's part in the shared automatic-plot runner: one attempt per new Dataset, at the revision the
+/// import made, against the applied AFM preset.
+struct AFMAutoPlotWorkflow: AutoPlotWorkflowRunning {
+    var workflowID: String { AFMAutoPlotPreset.workflowID }
+
+    func workItems(for triggers: [AutoPlotTrigger], rootURL: URL, service: LibraryAssetService) -> [AutoPlotWorkItem] {
+        var seen = Set<AutoPlotWorkItem>()
+        return triggers.flatMap { trigger in
+            trigger.datasetIDs.map {
+                AutoPlotWorkItem(
+                    workflowID: workflowID, subjectID: $0, revision: trigger.datasetRevision,
+                    sampleUID: trigger.sampleUID, intentVersion: trigger.intent.presetVersionID
+                )
+            }
+        }.filter { seen.insert($0).inserted }
+    }
+
+    func pendingWorkItems(rootURL: URL, service: LibraryAssetService) -> [AutoPlotWorkItem] {
+        guard let run = try? service.beginAutoPlotRun(rootURL: rootURL),
+              let pending = try? service.pendingAutoPlotIntents(
+                presetVersionID: run.context.presetVersionID, format: AFMDatasetCodec().datasetFormat, rootURL: rootURL
+              ) else { return [] }
+        return pending.map {
+            AutoPlotWorkItem(
+                workflowID: workflowID, subjectID: $0.datasetID, revision: $0.revision,
+                sampleUID: $0.sampleUID, intentVersion: $0.presetVersionID
+            )
+        }
+    }
+
+    func run(_ item: AutoPlotWorkItem, rootURL: URL, service: LibraryAssetService) async -> AutoPlotRunResult {
+        await Task.detached(priority: .utility) { Self.runOne(item, rootURL: rootURL, service: service) }.value
+    }
+
+    static func runOne(_ item: AutoPlotWorkItem, rootURL: URL, service: LibraryAssetService) -> AutoPlotRunResult {
+        do {
+            guard let run = try service.beginAutoPlotRun(rootURL: rootURL) else {
+                return item.intentVersion == nil
+                    ? .cancelled("Automatic plotting is off. Turn it on in the AFM preset first.")
+                    : .cancelled("Automatic plotting was turned off.")
+            }
+            if let version = item.intentVersion, version != run.context.presetVersionID {
+                return .cancelled("The preset was changed after this import. Use Run auto plot to apply the new one.")
+            }
+            return AFMAutoPlotService(assetService: service).run(
+                datasetID: item.subjectID, expectedRevision: item.revision, rootURL: rootURL,
+                context: run.context, preset: run.preset
+            )
+        } catch {
+            return .failed(error.localizedDescription, retryable: true)
+        }
+    }
+}

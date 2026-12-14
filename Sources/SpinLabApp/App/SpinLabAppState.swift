@@ -146,7 +146,7 @@ final class SpinLabAppState {
     let libraryMutationService = LibraryMutationService()
     let coordinator = AppCoordinator()
     let applyCoordinator = ApplyCoordinator()
-    let afmAutoPlotRunner = AFMAutoPlotRunner()
+    let autoPlotRunner = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow(), ThreeOmegaAutoPlotWorkflow()])
     let inboxArchiveApplyService = InboxArchiveApplyService()
     @ObservationIgnored
     lazy var archivedRecordDomainContext: SpinLabDomainContext = ArchivedRecordDomainContextAdapter(

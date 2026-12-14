@@ -172,7 +172,6 @@
   "method sourceOwnership(sourceID:rootURL:) @ s:10SpinLabApp19LibraryAssetServiceC15sourceOwnership0G2ID7rootURLAA06SourceH6RecordVSgSS_10Foundation0K0VtKF": 1,
   "method updateAxisRangeOverride(_:) @ s:10SpinLabApp16TabRenderManagerC23updateAxisRangeOverrideyyAA0hiJ0VSgF": 1,
   "method validationIssue(rawValues:) @ s:10SpinLabApp19HeatmapZDomainStateV15validationIssue9rawValuesAA0de10ValidationH0OSgSaySdG_tF": 1,
-  "method waitUntilIdle() @ s:10SpinLabApp17AFMAutoPlotRunnerC13waitUntilIdleyyYaF": 1,
   "method with(hiddenSeriesKeys:) @ s:10SpinLabApp32WorkbenchTabDisplayStateSnapshotV4with16hiddenSeriesKeysACSaySSG_tF": 1,
   "method withSeriesIdentityKey(_:) @ s:10SpinLabApp19WorkbenchPlotSeriesV04withF11IdentityKeyyACSSF": 1,
   "method writeSample(_:to:) @ s:10SpinLabApp12LibraryStoreC11writeSample_2toyAA0dG0V_10Foundation3URLVtF": 1,

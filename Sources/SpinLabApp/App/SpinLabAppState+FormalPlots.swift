@@ -170,7 +170,7 @@ extension SpinLabAppState {
     /// Re-evaluates unfinished automatic-plot intents whenever a writable v2 Library is opened,
     /// including the one open at launch.
     func wireAutoPlotRecovery() {
-        let runner = afmAutoPlotRunner
+        let runner = autoPlotRunner
         let store = libraryFeatureStore
         runner.onPublished = { [weak self] in self?.bumpAppStateRevision() }
         store.onWritableV2LibraryOpened = { [weak runner, weak store] rootURL in

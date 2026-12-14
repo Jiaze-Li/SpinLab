@@ -89,3 +89,21 @@ extension AFMWorkspaceStore: SingleFigureFormalPlotSaving {
         }
     }
 }
+
+extension AFMWorkspaceStore {
+    /// What the page shows right now as an automatic-plot preset (not applied, off), or nil with no channel open.
+    func autoPlotPresetDraft() -> AFMAutoPlotPreset? {
+        guard let channel = activeChannel else { return nil }
+        var display = heatmapDisplayState
+        display.titleOverride = ""
+        display.titleTemplate = ""
+        return AFMAutoPlotPreset(
+            enabled: false, presetVersionID: "",
+            channelRule: .init(semanticType: channel.semanticTypeRaw, sourceLabel: channel.sourceLabel),
+            surfaceLevel: processingConfiguration.surfaceLevel,
+            lineFlattenOrder: processingConfiguration.lineFlattenOrder,
+            zeroReference: processingConfiguration.zeroReference,
+            displayState: display, scaleBar: scaleBar, globalPlotDefaults: globalPlotDefaults
+        )
+    }
+}

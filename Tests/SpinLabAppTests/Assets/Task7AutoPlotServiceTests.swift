@@ -232,7 +232,7 @@ struct Task7AutoPlotServiceTests {
     func runnerEndToEnd() async throws {
         let e = try makeEnv(); defer { cleanup(e) }
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
-        let runner = AFMAutoPlotRunner()
+        let runner = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow()])
         let service = e.service
         runner.makeService = { _ in service }
 
@@ -248,7 +248,7 @@ struct Task7AutoPlotServiceTests {
         #expect(runner.reports.count == 1 && runner.latestReport(datasetID: a.datasetIDs[0])?.result.isSuccess == true)
 
         // Restart: recovery finishes b only.
-        let restarted = AFMAutoPlotRunner()
+        let restarted = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow()])
         restarted.makeService = { _ in service }
         _ = e.lease.acquire(rootURL: e.s.root)   // a fresh open of the same Library
         restarted.recover(rootURL: e.s.root, libraryStore: e.s.store)
@@ -257,7 +257,7 @@ struct Task7AutoPlotServiceTests {
         #expect(restarted.latestReport(datasetID: b.datasetIDs[0])?.result.isSuccess == true)
 
         // Another restart does nothing.
-        let again = AFMAutoPlotRunner()
+        let again = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow()])
         again.makeService = { _ in service }
         again.recover(rootURL: e.s.root, libraryStore: e.s.store)
         await again.waitUntilIdle()
@@ -270,7 +270,7 @@ struct Task7AutoPlotServiceTests {
         let e = try makeEnv(); defer { cleanup(e) }
         let applied = try e.service.applyAutoPlotPreset(preset(), rootURL: e.s.root)
         let r = try ingest(e, version: applied.presetVersionID)
-        let runner = AFMAutoPlotRunner()
+        let runner = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow()])
         let service = e.service
         runner.makeService = { _ in service }
         _ = try e.service.applyAutoPlotPreset(preset(surface: .off), rootURL: e.s.root)

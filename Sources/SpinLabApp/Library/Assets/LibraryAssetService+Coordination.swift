@@ -122,12 +122,13 @@ extension LibraryAssetService {
             );
             """
         )
-        // A successful standardization whose every Dataset already has its committed publish receipt
-        // at the receipted revision is finished: the intent has been fulfilled.
+        // An AFM standardization whose every Dataset already has its committed publish receipt at the
+        // receipted revision is finished: the intent has been fulfilled. Workflows that plot per Sample
+        // close their own follow-ups when their run is done (`closeAutoPlotFollowups`).
         try db.execute(
             """
             UPDATE coordinator_followup SET state = 'done'
-            WHERE state = 'pending' AND kind = 'auto_plot' AND EXISTS (
+            WHERE state = 'pending' AND kind = 'auto_plot' AND json_extract(request_json, '$.workflowID') IS NULL AND EXISTS (
                 SELECT 1 FROM asset_operations o
                 WHERE o.operation_id = coordinator_followup.standardize_operation_id AND o.op_type = 'standardize'
                   AND o.state = 'committed' AND json_extract(o.payload_json, '$.result.standardized') IS NOT NULL

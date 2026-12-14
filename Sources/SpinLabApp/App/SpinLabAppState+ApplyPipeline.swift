@@ -92,7 +92,7 @@ extension SpinLabAppState {
                 },
                 onAutoPlotTriggers: { [weak self] triggers in
                     guard let self else { return }
-                    self.afmAutoPlotRunner.enqueue(triggers: triggers, libraryStore: self.libraryFeatureStore.libraryStore)
+                    self.autoPlotRunner.enqueue(triggers: triggers, libraryStore: self.libraryFeatureStore.libraryStore)
                 },
                 onV2TargetResults: { [weak self] pendingID, results in
                     self?.recordV2TargetResults(pendingID: pendingID, results: results)

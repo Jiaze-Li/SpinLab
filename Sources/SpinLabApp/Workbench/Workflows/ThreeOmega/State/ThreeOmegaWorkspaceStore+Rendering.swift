@@ -81,17 +81,7 @@ extension ThreeOmegaWorkspaceStore {
             }
         }
 
-        var renderer = ThreeOmegaPlotRenderer()
-        renderer.workflowID = globalSettings.workflowID
-        renderer.showGrid = globalSettings.showGrid
-        renderer.seriesRenderMode = globalSettings.seriesRenderMode
-        renderer.chartStyleOverrides = globalSettings.chartStyleOverrides
-        renderer.globalPlotDefaults = globalSettings.globalPlotDefaults
-        renderer.legendAnchor = globalSettings.legendAnchor
-        renderer.minGapFraction = globalSettings.minGapFraction
-        renderer.titleTemplate = globalSettings.titleTemplate
-        renderer.titleTokens = globalSettings.titleTokens
-        renderer.displayUnits = globalSettings.displayUnits
+        let renderer = ThreeOmegaFormalFigure.renderer(globalSettings)
         let methods = computationMethods
 
         var resolvedFieldSweepVisualOrder: [String]? = nil
@@ -130,135 +120,26 @@ extension ThreeOmegaWorkspaceStore {
                 for: tab
             )
             preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
-        case .fieldSweep1omega:
-            let visualOrder = fieldSweepSeriesOrder
-                ?? tabSnapshot.seriesOrder
-                ?? Self.defaultFieldSweepVisualSeriesOrder(
-                    from: ingestion.fieldSweeps,
-                    workflowID: globalSettings.workflowID,
-                    tab: tab
-                )
-            resolvedFieldSweepVisualOrder = visualOrder
-            guard var manifestPayload = ThreeOmegaPlotComputation.manifestPayload(
-                .fieldSweep1omega, ingestion: ingestion, seriesOrder: visualOrder, methods: methods, renderer: renderer
-            ) else {
+        case .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsDevice, .rahe3omegaVsDevice:
+            switch ThreeOmegaFormalFigure.prepare(
+                tab, ingestion: ingestion, globalSettings: globalSettings, methods: methods, tabs: tabs,
+                tabSnapshot: tabSnapshot, fieldSweepSeriesOrder: fieldSweepSeriesOrder, policy: policy
+            ) {
+            case let .prepared(figure):
+                resolvedFieldSweepVisualOrder = figure.visualOrder
+                effectiveTabSnapshot = figure.tabSnapshot
+                preparedRender = .xy(figure.input, manifestPayload: figure.manifestPayload, displayPayload: figure.displayPayload, warnings: figure.warnings)
+            case let .empty(warnings):
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
-                return emptyResult()
+                return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: warnings)
             }
-            manifestPayload.semanticParams = Self.fieldSweepSemanticParams(
-                tab: tab,
-                device: ingestion.device,
-                deviceMode: ingestion.deviceMode,
-                devices: ingestion.devices
-            )
-            effectiveTabSnapshot = tabs.preparedDisplayState(
-                for: tab,
-                sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: manifestPayload),
-                policy: policy
-            ).with(seriesOrder: visualOrder)
-            guard let displayResult = ThreeOmegaPlotComputation.displayPayload(
-                .fieldSweep1omega, ingestion: ingestion, seriesOrder: visualOrder,
-                hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys, methods: methods, renderer: renderer
-            ) else {
-                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
-                    tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
-                }
-                return emptyResult()
-            }
-            let input = tabs.buildPipelineInput(
-                payload: displayResult.payload,
-                baseOptions: baseOptions,
-                globalPlotDefaults: globalSettings.globalPlotDefaults,
-                tabState: effectiveTabSnapshot,
-                showPlotGrid: globalSettings.showGrid,
-                seriesRenderMode: globalSettings.seriesRenderMode,
-                chartStyleOverrides: globalSettings.chartStyleOverrides,
-                legendAnchor: globalSettings.legendAnchor,
-                for: tab
-            )
-            preparedRender = .xy(input, manifestPayload: manifestPayload, displayPayload: displayResult.payload, warnings: displayResult.warnings)
-        case .fieldSweep3omega:
-            let visualOrder = fieldSweepSeriesOrder
-                ?? tabSnapshot.seriesOrder
-                ?? Self.defaultFieldSweepVisualSeriesOrder(
-                    from: ingestion.fieldSweeps,
-                    workflowID: globalSettings.workflowID,
-                    tab: tab
-                )
-            resolvedFieldSweepVisualOrder = visualOrder
-            guard var manifestPayload = ThreeOmegaPlotComputation.manifestPayload(
-                .fieldSweep3omega, ingestion: ingestion, seriesOrder: visualOrder, methods: methods, renderer: renderer
-            ) else {
-                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
-                    tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
-                }
-                return emptyResult()
-            }
-            manifestPayload.semanticParams = Self.fieldSweepSemanticParams(
-                tab: tab,
-                device: ingestion.device,
-                deviceMode: ingestion.deviceMode,
-                devices: ingestion.devices
-            )
-            effectiveTabSnapshot = tabs.preparedDisplayState(
-                for: tab,
-                sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: manifestPayload),
-                policy: policy
-            ).with(seriesOrder: visualOrder)
-            guard let displayResult = ThreeOmegaPlotComputation.displayPayload(
-                .fieldSweep3omega, ingestion: ingestion, seriesOrder: visualOrder,
-                hiddenSeriesKeys: effectiveTabSnapshot.hiddenSeriesKeys, methods: methods, renderer: renderer
-            ) else {
-                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
-                    tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
-                }
-                return emptyResult()
-            }
-            let input = tabs.buildPipelineInput(
-                payload: displayResult.payload,
-                baseOptions: baseOptions,
-                globalPlotDefaults: globalSettings.globalPlotDefaults,
-                tabState: effectiveTabSnapshot,
-                showPlotGrid: globalSettings.showGrid,
-                seriesRenderMode: globalSettings.seriesRenderMode,
-                chartStyleOverrides: globalSettings.chartStyleOverrides,
-                legendAnchor: globalSettings.legendAnchor,
-                for: tab
-            )
-            preparedRender = .xy(input, manifestPayload: manifestPayload, displayPayload: displayResult.payload, warnings: displayResult.warnings)
         case .rahe1omegaVsT, .rahe3omegaVsT:
             if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                 tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
             }
             return emptyResult()
-        case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
-            let plot: ThreeOmegaPlotComputation.Plot = tab == .rahe1omegaVsDevice ? .rahe1omegaVsDevice : .rahe3omegaVsDevice
-            let notes = ThreeOmegaPlotComputation.comparisonNotes(plot, ingestion: ingestion, methods: methods)
-            guard let payload = ThreeOmegaPlotComputation.manifestPayload(plot, ingestion: ingestion, methods: methods, renderer: renderer) else {
-                if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
-                    tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
-                }
-                return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: notes)
-            }
-            let effectiveTabState = tabs.preparedDisplayState(
-                for: tab,
-                sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: payload),
-                policy: policy
-            )
-            let input = tabs.buildPipelineInput(
-                payload: payload,
-                baseOptions: baseOptions,
-                globalPlotDefaults: globalSettings.globalPlotDefaults,
-                tabState: effectiveTabState,
-                showPlotGrid: globalSettings.showGrid,
-                seriesRenderMode: globalSettings.seriesRenderMode,
-                chartStyleOverrides: globalSettings.chartStyleOverrides,
-                legendAnchor: globalSettings.legendAnchor,
-                for: tab
-            )
-            preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: notes)
         case .hcVsT:
             guard let payload = ThreeOmegaPlotComputation.manifestPayload(.hcVsT, ingestion: ingestion, renderer: renderer) else {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
@@ -461,9 +342,9 @@ extension ThreeOmegaWorkspaceStore {
             }
 
             tabs.setOutput(output, for: tab, policy: policy)
-            // The renderer payload of a derived plot carries no input files; restore the
-            // provenance manifest so a rerender never changes what Save records.
-            if Self.derivedPlotTabs.contains(tab), !cachedInputFiles.isEmpty {
+            // The saved manifest is the cache's (the drawn payload of a derived plot carries no input
+            // files); restore it so a rerender never changes what Save records.
+            if Self.manifestFromCacheTabs.contains(tab), !cachedInputFiles.isEmpty {
                 _refreshManifestPayloads(only: tab)
             }
             return ThreeOmegaTabRenderResult(
@@ -503,8 +384,9 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-    nonisolated static let derivedPlotTabs: Set<ThreeOmegaWorkbenchTab> = [
-        .rahe1omegaVsDevice, .rahe3omegaVsDevice, .hcVsT, .rtCurve, .scaling
+    /// Tabs whose saved manifest is the manifest cache's, not the drawn payload: refreshed after every draw.
+    nonisolated static let manifestFromCacheTabs: Set<ThreeOmegaWorkbenchTab> = [
+        .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsDevice, .rahe3omegaVsDevice, .hcVsT, .rtCurve, .scaling
     ]
 
     /// Keeps the RT(T) image in step with the RT curve now held by the analysis.
