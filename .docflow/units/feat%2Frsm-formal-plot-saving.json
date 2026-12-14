@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T01:52:42.312Z",
+  "updatedAt": "2026-12-14T02:14:24.392Z",
   "task": {
     "id": "feat/rsm-formal-plot-saving",
     "branch": "feat/rsm-formal-plot-saving",
@@ -8,15 +8,36 @@
     "task": "Development branch: feat/rsm-formal-plot-saving",
     "started": "2026-12-14T09:52:14+08:00",
     "status": "In progress",
-    "current": "Add formal Plot saving, PDF export, and reopen support for RSM Workbench",
+    "current": "Cover RSM plot PDF export and reopen dispatch with a test",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-14T10:02:10+08:00",
+        "text": "Add formal Plot saving, PDF export, and reopen support for RSM Workbench"
+      },
+      {
+        "at": "2026-12-14T10:11:56+08:00",
+        "text": "Save RSM and AFM formal Plots through one shared commit path"
+      }
+    ],
     "commits": [
       {
         "sha": "891529a1bd6be6d280915fd678b74e2985fe7934",
         "branch": "feat/rsm-formal-plot-saving",
         "timestamp": "2026-12-14T09:52:14+08:00",
         "message": "Add formal Plot saving, PDF export, and reopen support for RSM Workbench"
+      },
+      {
+        "sha": "2775c95e328377059194472a706ddead334d67eb",
+        "branch": "feat/rsm-formal-plot-saving",
+        "timestamp": "2026-12-14T10:02:10+08:00",
+        "message": "Save RSM and AFM formal Plots through one shared commit path"
+      },
+      {
+        "sha": "044851653f5d7dbf3dc79ecd196e55958ba89edf",
+        "branch": "feat/rsm-formal-plot-saving",
+        "timestamp": "2026-12-14T10:11:56+08:00",
+        "message": "Cover RSM plot PDF export and reopen dispatch with a test"
       }
     ],
     "pr": {
