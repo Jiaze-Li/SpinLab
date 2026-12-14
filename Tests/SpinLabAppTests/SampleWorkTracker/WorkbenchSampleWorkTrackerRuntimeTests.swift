@@ -99,6 +99,20 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
         XCTAssertNotNil(runtime.lastRefreshAt)
     }
 
+    func test_refresh_loadsCoverageFactsByTrimmedSampleKey() async {
+        let measurement = ThreeOmegaCoverageMeasurement(
+            datasetID: "d", sampleKey: " S1 ", sampleName: "S1", batchID: "B", kind: .fieldSweep, devices: ["0deg"], temperatureK: 70,
+            excitationCurrentRmsMA: nil, excitationFrequencyHz: nil, measuredAt: nil, geometry: nil
+        )
+        let runtime = WorkbenchSampleWorkTrackerRuntime(
+            hitsProvider: { [] }, workflowColumnsProvider: { [] }, chartLinkedBasenamesForSample: { _ in [] },
+            coverageProvider: { ThreeOmegaCoverage.facts(for: [measurement]) }
+        )
+        runtime.refresh()
+        await runtime.refreshTask?.value
+        XCTAssertEqual(runtime.coverageBySample["S1"]?.fieldSweepCount, 1)
+    }
+
     // MARK: - Failure preserves existing summaries
 
     func test_refresh_failure_preservesOldSummaries() async throws {

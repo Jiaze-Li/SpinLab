@@ -84,6 +84,10 @@ final class WorkbenchFeatureStore {
                     }
                     return Set(index.entries.keys)
                 }
+            },
+            coverageProvider: { [weak self] in
+                guard let self else { return [] }
+                return await ThreeOmegaCoverageLoader.facts(settings: await MainActor.run { self.liveLibrarySettingsProvider?() ?? self.trackerLibrarySettings })
             }
         )
     }()
