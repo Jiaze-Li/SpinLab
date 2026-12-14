@@ -19,7 +19,14 @@
         "message": "Start showing 3ω coverage and next-measurement facts in the overview"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 511,
+      "state": "open",
+      "title": "3ω: coverage and next-measurement facts in the research overview",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/511",
+      "merged": false,
+      "updatedAt": "2026-12-14T07:41:19Z"
+    },
     "completed": null,
     "outcome": null
   }
