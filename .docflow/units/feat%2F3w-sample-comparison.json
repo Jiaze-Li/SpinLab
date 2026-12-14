@@ -19,7 +19,14 @@
         "message": "Start one 3ω comparison across devices, temperatures and crystal directions"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 510,
+      "state": "open",
+      "title": "3ω: compare devices, temperatures and crystal directions within a Sample",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/510",
+      "merged": false,
+      "updatedAt": "2026-12-14T07:41:15Z"
+    },
     "completed": null,
     "outcome": null
   }
