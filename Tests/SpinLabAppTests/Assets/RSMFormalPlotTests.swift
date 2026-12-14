@@ -175,6 +175,21 @@ struct RSMFormalPlotTests {
         #expect(reopened.heatmapDisplayState.zLabelOverride == "Intensity (cps)")
         #expect(reopened.openedFormalPlot == secondTarget)
 
+        // 4. The app-level dispatch exports the stored plot as PDF and opens it in the RSM Workbench.
+        let exported = try #require(try FormalPlotAppDispatcher.renderPDF(loaded: loaded, styleDefaults: [:]))
+        #expect(exported.fallbackName == "RSM Plot.pdf")
+        #expect(String(decoding: exported.pdf.prefix(4), as: UTF8.self) == "%PDF")
+
+        let workbench = WorkbenchFeatureStore(libraryRepository: LibraryRepository(persistence: LocalPersistenceStub(archivedRecords: [], projects: [])))
+        var shown: [WorkflowMeasurementSearchHit] = []
+        let failure = try FormalPlotAppDispatcher.openRSMPlot(
+            loaded: loaded, target: secondTarget, rootURL: env.s.root, service: env.service, workbench: workbench
+        ) { hits, _ in shown = hits }
+        #expect(failure == nil)
+        #expect(shown.map(\.inputRef) == [hit.inputRef])
+        #expect(workbench.rsmWorkspace.openedFormalPlot == secondTarget)
+        #expect(workbench.rsmWorkspace.heatmapDisplayState.zLabelOverride == "Intensity (cps)")
+
         reopened.clearPlot()
         #expect(reopened.openedFormalPlot == nil)
         #expect(reopened.analysisCapture == nil)
