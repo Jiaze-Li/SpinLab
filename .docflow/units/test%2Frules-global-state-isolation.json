@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:43:39.179Z",
+  "updatedAt": "2026-12-14T09:49:14.588Z",
   "task": {
     "id": "test/rules-global-state-isolation",
     "branch": "test/rules-global-state-isolation",
     "title": "test/rules-global-state-isolation",
     "task": "Development branch: test/rules-global-state-isolation",
     "started": "2026-12-14T17:25:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Isolate every test suite that changes global Rules state behind the Rules gate",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 519,
-      "state": "open",
+      "state": "closed",
       "title": "Every suite that changes global Rules state holds the Rules gate",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/519",
-      "merged": false,
-      "updatedAt": "2026-12-14T09:43:27Z"
+      "merged": true,
+      "mergedAt": "2026-12-14T09:49:01Z",
+      "closedAt": "2026-12-14T09:49:01Z",
+      "updatedAt": "2026-12-14T09:49:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-14T09:49:01Z",
+    "outcome": "Merged"
   }
 }
