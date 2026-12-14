@@ -35,25 +35,16 @@ extension SpinLabAppState {
         guard let rootURL = v2LibraryRootURL else { return "No standard Library is open." }
         do {
             let loaded = try formalPlotService.loadPlot(plotID: plotID, rootURL: rootURL)
-            let pdf: Data
-            let fallbackName: String
-            switch loaded.row.record.format {
-            case AFMPlotCodec.format:
-                let stored = try AFMPlotCodec.decode(files: loaded.files)
-                pdf = try AFMPlotCodec.render(stored: stored, styleDefaults: workbench.globalPlotDefaults).pdfData
-                fallbackName = "AFM Plot.pdf"
-            case XYCurvesPlotCodec.format:
-                let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
-                pdf = try XYCurvesPlotCodec.render(stored: stored, styleDefaults: workbench.globalPlotDefaults).pdfData
-                fallbackName = "\(stored.manifest.workflowLabel) Plot.pdf"
-            default:
+            guard let rendered = try FormalPlotAppDispatcher.renderPDF(
+                loaded: loaded, styleDefaults: workbench.globalPlotDefaults
+            ) else {
                 return "This plot format cannot be exported."
             }
             let panel = NSSavePanel()
             panel.allowedContentTypes = [.pdf]
-            panel.nameFieldStringValue = suggestedName.isEmpty ? fallbackName : suggestedName + ".pdf"
+            panel.nameFieldStringValue = suggestedName.isEmpty ? rendered.fallbackName : suggestedName + ".pdf"
             guard panel.runModal() == .OK, let url = panel.url else { return nil }
-            try pdf.write(to: url, options: .atomic)
+            try rendered.pdf.write(to: url, options: .atomic)
             return nil
         } catch {
             return error.localizedDescription
@@ -74,6 +65,11 @@ extension SpinLabAppState {
             )
             switch loaded.row.record.format {
             case AFMPlotCodec.format: return try openAFMPlot(loaded: loaded, target: target, rootURL: rootURL, service: service)
+            case RSMPlotCodec.format:
+                return try FormalPlotAppDispatcher.openRSMPlot(
+                    loaded: loaded, target: target, rootURL: rootURL, service: service,
+                    workbench: workbench, showSelection: showRestoredPlotSelection
+                )
             case XYCurvesPlotCodec.format:
                 let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
                 switch stored.manifest.workflowID {

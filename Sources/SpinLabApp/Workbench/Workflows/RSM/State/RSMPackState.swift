@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// RSM workflow pack state.
 ///
@@ -71,3 +72,51 @@ struct RSMPackState: Codable, Hashable, Sendable {
         return view
     }
 }
+
+struct RSMPackConfig: Codable, SearchQueryTextInjectable {
+    var packState: RSMPackState
+    var displayState: HeatmapTabRenderState
+    var cachedSearchResults: [WorkflowMeasurementSearchHit] = []
+    var searchQueryText: String = ""
+    /// Selected-hit IDs (v5.5.9+). Restored through the same reconciliation path as the other
+    /// five workflows. Absent on legacy RSM packs — decodes to `[]`, matching RSM's prior
+    /// behavior of never restoring a selection.
+    var selectedSearchResultIDs: [String] = []
+    /// The hit that was actually analyzed. Title tokens bind to it, never to the search list's
+    /// first entry. Additive: packs without it fall back to matching the pack's source file.
+    var analyzedHit: WorkflowMeasurementSearchHit? = nil
+    /// Numeric template values (#氧压 …) of the analyzed hit, frozen at analysis time so they do
+    /// not depend on the search cache. Additive: absent on older packs.
+    var analyzedNumericDisplay: [String: String]? = nil
+
+    init(
+        packState: RSMPackState,
+        displayState: HeatmapTabRenderState,
+        cachedSearchResults: [WorkflowMeasurementSearchHit] = [],
+        searchQueryText: String = "",
+        selectedSearchResultIDs: [String] = [],
+        analyzedHit: WorkflowMeasurementSearchHit? = nil,
+        analyzedNumericDisplay: [String: String]? = nil
+    ) {
+        self.analyzedHit = analyzedHit
+        self.analyzedNumericDisplay = analyzedNumericDisplay
+        self.packState = packState
+        self.displayState = displayState
+        self.cachedSearchResults = cachedSearchResults
+        self.searchQueryText = searchQueryText
+        self.selectedSearchResultIDs = selectedSearchResultIDs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        packState = try c.decode(RSMPackState.self, forKey: .packState)
+        displayState = try c.decode(HeatmapTabRenderState.self, forKey: .displayState)
+        cachedSearchResults = try c.decodeIfPresent([WorkflowMeasurementSearchHit].self, forKey: .cachedSearchResults) ?? []
+        searchQueryText = try c.decodeIfPresent(String.self, forKey: .searchQueryText) ?? ""
+        selectedSearchResultIDs = try c.decodeIfPresent([String].self, forKey: .selectedSearchResultIDs) ?? []
+        analyzedHit = try c.decodeIfPresent(WorkflowMeasurementSearchHit.self, forKey: .analyzedHit)
+        analyzedNumericDisplay = try c.decodeIfPresent([String: String].self, forKey: .analyzedNumericDisplay)
+    }
+}
+
+struct RSMPackResult: Codable {}

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - WP4 — registered formal Plot formats (design-11-wp1-source-ingest §3.5)
 //
@@ -23,7 +24,24 @@ struct PlotFormatDescriptor: Sendable {
     let workflowLabel: String
     /// Dataset formats a Plot of this format may depend on.
     let inputDatasetFormats: Set<String>
+    /// `true` for whole-file table workflows (such as RSM) that have no confirmed per-channel mapping
+    /// and bind to the virtual whole-file channel (`measurementFileChannelID`).
+    var acceptsWholeFileChannel: Bool = false
     let decodeSummary: @Sendable (Data) throws -> PlotManifestSummary
+
+    func validateInputChannel(
+        _ channelID: String, datasetID: String, datasetChannels: () throws -> [String]
+    ) throws {
+        if acceptsWholeFileChannel {
+            guard channelID == measurementFileChannelID else {
+                throw LibraryAssetError.invalidPayload("plot format '\(format)' expects channel '\(measurementFileChannelID)'")
+            }
+            return
+        }
+        guard try datasetChannels().contains(channelID) else {
+            throw LibraryAssetError.invalidPayload("dataset '\(datasetID)' has no channel '\(channelID)'")
+        }
+    }
 }
 
 enum PlotFormatRegistry {
@@ -47,6 +65,18 @@ enum PlotFormatRegistry {
                 return PlotManifestSummary(
                     title: manifest.resolvedTitle.isEmpty ? manifest.title : manifest.resolvedTitle,
                     savedAt: manifest.savedAt, channelSummary: manifest.channelSummary, workflowLabel: manifest.workflowLabel
+                )
+            }
+        ),
+        PlotFormatDescriptor(
+            format: RSMPlotCodec.format, manifestName: RSMPlotCodec.manifestName, pngName: RSMPlotCodec.pngName,
+            workflowLabel: "RSM", inputDatasetFormats: [MeasurementTableCodec.format],
+            acceptsWholeFileChannel: true,
+            decodeSummary: { data in
+                let manifest = try RSMPlotCodec.decodeManifest(data)
+                return PlotManifestSummary(
+                    title: manifest.resolvedTitle.isEmpty ? manifest.title : manifest.resolvedTitle,
+                    savedAt: manifest.savedAt, channelSummary: manifest.view.uppercased()
                 )
             }
         ),

@@ -7,13 +7,13 @@
   "types": {
     "AFMWorkspaceStore": 838,
     "AHEWorkspaceStore": 1048,
-    "LibraryAssetService": 4566,
+    "LibraryAssetService": 4561,
     "LibraryFeatureStore": 2448,
     "LibraryStore": 2468,
     "NativeSampleCreationService": 813,
     "RegistryGrowthImportPlanner": 892,
     "RulesBootstrapper": 1015,
-    "SpinLabAppState": 3323,
+    "SpinLabAppState": 3319,
     "ThreeOmegaWorkspaceStore": 3088
   }
 }

@@ -396,8 +396,9 @@ struct WP4AHEClosedLoopTests {
 
     @Test("The shipped AFM format and the registry keep their contract")
     func registry() {
-        #expect(LibraryAssetService.supportedPlotFormats == [AFMPlotCodec.format, XYCurvesPlotCodec.format])
+        #expect(LibraryAssetService.supportedPlotFormats == [AFMPlotCodec.format, XYCurvesPlotCodec.format, RSMPlotCodec.format])
         #expect(PlotFormatRegistry.descriptor(for: AFMPlotCodec.format)?.workflowLabel == "AFM")
+        #expect(PlotFormatRegistry.descriptor(for: RSMPlotCodec.format)?.workflowLabel == "RSM")
         #expect(PlotFormatRegistry.descriptor(for: "nope") == nil)
     }
 }

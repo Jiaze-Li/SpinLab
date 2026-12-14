@@ -540,7 +540,8 @@ extension LibraryAssetService {
                 throw LibraryAssetError.assetNotFound(input.datasetID)
             }
             guard record.status == "ready" else { throw LibraryAssetError.assetNotReady(input.datasetID) }
-            guard PlotFormatRegistry.descriptor(for: format)?.inputDatasetFormats.contains(record.format) == true else {
+            guard let descriptor = PlotFormatRegistry.descriptor(for: format),
+                  descriptor.inputDatasetFormats.contains(record.format) else {
                 throw LibraryAssetError.invalidPayload("plot format '\(format)' cannot take a '\(record.format)' dataset")
             }
             guard record.currentRevision == input.revision else {
@@ -552,17 +553,11 @@ extension LibraryAssetService {
             ).first, let sourceID = link.string("upstream_asset_id") else {
                 throw LibraryAssetError.ownershipViolation("dataset '\(input.datasetID)' has no source relation")
             }
-            let recorded = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
-            let channels: [String]
-            if record.format == MeasurementTableCodec.format {
-                // Table Datasets keep every column; the usable channels are the ones confirmed for the owning
-                // Sample on the Source link (unconfirmed = none). A channel of another Sample is never valid.
-                channels = try datasetChannels(db, sourceID: sourceID, datasetChannelIDs: recorded)?.map(\.id) ?? []
-            } else {
-                channels = recorded
-            }
-            guard channels.contains(input.channelID) else {
-                throw LibraryAssetError.invalidPayload("dataset '\(input.datasetID)' has no channel '\(input.channelID)'")
+            try descriptor.validateInputChannel(input.channelID, datasetID: input.datasetID) {
+                let recorded = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
+                return record.format == MeasurementTableCodec.format
+                    ? (try datasetChannels(db, sourceID: sourceID, datasetChannelIDs: recorded)?.map(\.id) ?? [])
+                    : recorded
             }
             guard let owner = try sourceOwnership(db, sourceID: sourceID), !owner.isHistorical else {
                 throw LibraryAssetError.ownershipViolation("dataset '\(input.datasetID)' has no active sample ownership")
