@@ -161,6 +161,22 @@ jobs:
           fi
           python3 -I "$guard" --area rules --root . "${args[@]}"
 
+      # Tests wait in turn budgets (MainActorPolling), not wall-clock deadlines (issue #318).
+      - name: Test the test-waits guard
+        run: python3 -m unittest scripts/tests/test_check_test_waits.py
+
+      - name: Tests use turn budgets instead of wall-clock deadlines
+        run: |
+          set -euo pipefail
+          guard=scripts/check_test_waits.py
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if git cat-file -e origin/main:scripts/check_test_waits.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_test_waits.py"
+              git show origin/main:scripts/check_test_waits.py > "$guard"
+            fi
+          fi
+          python3 -I "$guard" --root .
+
       # Global Rules state isolation (issue #482): every test suite that changes the process-global
       # RuleLoader state must hold the .rulesGlobalState gate (or withRulesGlobalState in XCTest).
       # Pull requests run main's copy once main has it; only the introducing PR runs its own copy.

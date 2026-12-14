@@ -214,16 +214,12 @@ struct RSMFormalPlotTests {
 
     @MainActor
     private func waitUntil(
-        timeout: Duration = .seconds(60),
+        polls: Int = 3_000,
         condition: @MainActor () -> Bool
     ) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !condition() {
-            if ContinuousClock.now >= deadline {
-                Issue.record("Timed out waiting for RSM async operation")
-                return
-            }
-            try await Task.sleep(for: .milliseconds(20))
+        if await MainActorPolling.wait(polls: polls, interval: .milliseconds(20), until: condition) {
+            return
         }
+        Issue.record("Timed out waiting for RSM async operation")
     }
 }

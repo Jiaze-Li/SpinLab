@@ -28,4 +28,15 @@ struct MainActorPollingTests {
         #expect(!done)
         #expect(checks == 6)
     }
+
+    @Test("RunLoop polling fails in bounded turns when condition never holds")
+    func unmetRunLoopConditionFails() {
+        var checks = 0
+        let done = MainActorPolling.waitRunLoop(polls: 5, interval: 0.001) {
+            checks += 1
+            return false
+        }
+        #expect(!done)
+        #expect(checks == 6)
+    }
 }

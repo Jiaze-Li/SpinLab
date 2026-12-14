@@ -165,35 +165,28 @@ struct V537AnalysisLifecycleBoundaryTests {
         store.warningLog.append(source: "Test", message: "seed warning")
     }
 
-    private func waitForAHEAnalysis(_ store: AHEWorkspaceStore, timeoutMS: UInt64 = 30000) async {
-        await waitUntil(timeoutMS: timeoutMS) {
-            await MainActor.run { !store.isPlotRendering }
-        }
+    @MainActor
+    private func waitForAHEAnalysis(_ store: AHEWorkspaceStore, polls: Int = 1_500) async {
+        await waitUntil(polls: polls) { !store.isPlotRendering }
     }
 
-    private func waitForXYAnalysis(_ store: XYRotationWorkspaceStore, timeoutMS: UInt64 = 60000) async {
-        await waitUntil(timeoutMS: timeoutMS) {
-            await MainActor.run { !store.isAnalyzing }
-        }
+    @MainActor
+    private func waitForXYAnalysis(_ store: XYRotationWorkspaceStore, polls: Int = 3_000) async {
+        await waitUntil(polls: polls) { !store.isAnalyzing }
     }
 
-    private func waitForThreeOmegaAnalysis(_ store: ThreeOmegaWorkspaceStore, timeoutMS: UInt64 = 60000) async {
-        await waitUntil(timeoutMS: timeoutMS) {
-            await MainActor.run { !store.isAnalyzing }
-        }
+    @MainActor
+    private func waitForThreeOmegaAnalysis(_ store: ThreeOmegaWorkspaceStore, polls: Int = 3_000) async {
+        await waitUntil(polls: polls) { !store.isAnalyzing }
     }
 
+    @MainActor
     private func waitUntil(
-        timeoutMS: UInt64,
-        predicate: @escaping @Sendable () async -> Bool
+        polls: Int,
+        predicate: () -> Bool
     ) async {
-        let intervalNS: UInt64 = 20_000_000
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutMS * 1_000_000
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if await predicate() {
-                return
-            }
-            try? await Task.sleep(nanoseconds: intervalNS)
+        if await MainActorPolling.wait(polls: polls, interval: .milliseconds(20), until: predicate) {
+            return
         }
         Issue.record("Timed out waiting for analysis to complete.")
     }

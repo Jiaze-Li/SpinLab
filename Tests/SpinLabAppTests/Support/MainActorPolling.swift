@@ -17,4 +17,15 @@ enum MainActorPolling {
         }
         return condition()
     }
+
+    /// Synchronous counterpart for tests that pump `RunLoop.current` while waiting for SwiftUI/AppKit
+    /// callbacks on the main actor. Counts loop turns instead of a wall-clock deadline.
+    @discardableResult
+    static func waitRunLoop(polls: Int, interval: TimeInterval, until condition: () -> Bool) -> Bool {
+        for _ in 0..<polls {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(interval))
+        }
+        return condition()
+    }
 }
