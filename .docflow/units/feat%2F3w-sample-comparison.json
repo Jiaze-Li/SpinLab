@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:25:31.436Z",
+  "updatedAt": "2026-12-14T09:36:59.469Z",
   "task": {
     "id": "feat/3w-sample-comparison",
     "branch": "feat/3w-sample-comparison",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-sample-comparison",
     "started": "2026-12-14T15:41:11+08:00",
     "status": "In progress",
-    "current": "Keep the manifest hook small and shrink the recorded workspace store size",
+    "current": "Tighten the recorded workspace store size after the manifest simplification",
     "next": "",
     "history": [
       {
@@ -30,6 +30,14 @@
       {
         "at": "2026-12-14T17:22:52+08:00",
         "text": "Give 3ω comparison series unique keys; manifest lists exactly the plotted sweeps"
+      },
+      {
+        "at": "2026-12-14T17:33:07+08:00",
+        "text": "Keep the manifest hook small and shrink the recorded workspace store size"
+      },
+      {
+        "at": "2026-12-14T17:33:20+08:00",
+        "text": "Make the comparison manifest the drawn payload and keep the old R_AHE-vs-Device series identity"
       }
     ],
     "commits": [
@@ -68,6 +76,18 @@
         "branch": "feat/3w-sample-comparison",
         "timestamp": "2026-12-14T17:22:52+08:00",
         "message": "Keep the manifest hook small and shrink the recorded workspace store size"
+      },
+      {
+        "sha": "6f62f2733a2fe65840a2e31b0cb08823a555c6b7",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:33:07+08:00",
+        "message": "Make the comparison manifest the drawn payload and keep the old R_AHE-vs-Device series identity"
+      },
+      {
+        "sha": "54b5b2bc57819515217ea2e4320e2670b332ca62",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:33:20+08:00",
+        "message": "Tighten the recorded workspace store size after the manifest simplification"
       }
     ],
     "pr": {
