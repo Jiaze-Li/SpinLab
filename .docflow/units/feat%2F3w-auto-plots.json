@@ -19,7 +19,14 @@
         "message": "Start 3ω automatic plots on one auto-run setup shared with AFM"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 520,
+      "state": "open",
+      "title": "3ω automatic plots after filing, on one auto-run setup shared with AFM",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/520",
+      "merged": false,
+      "updatedAt": "2026-12-14T10:13:13Z"
+    },
     "completed": null,
     "outcome": null
   }
