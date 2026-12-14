@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:37:22.879Z",
+  "updatedAt": "2026-12-14T09:53:11.241Z",
   "task": {
     "id": "test/full-run-machine-coordination",
     "branch": "test/full-run-machine-coordination",
@@ -8,7 +8,7 @@
     "task": "Development branch: test/full-run-machine-coordination",
     "started": "2026-12-14T17:24:52+08:00",
     "status": "In progress",
-    "current": "Require a live gamepolicyd-reported game process before treating Game Mode as on",
+    "current": "Merge main to pull in the Rules global-state test isolation fix from #519",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-14T17:36:29+08:00",
         "text": "Coordinate full test runs across worktrees and wait for Game Mode"
+      },
+      {
+        "at": "2026-12-14T17:49:57+08:00",
+        "text": "Require a live gamepolicyd-reported game process before treating Game Mode as on"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "test/full-run-machine-coordination",
         "timestamp": "2026-12-14T17:36:29+08:00",
         "message": "Require a live gamepolicyd-reported game process before treating Game Mode as on"
+      },
+      {
+        "sha": "0c31952ad99efaa45640685dfc711ded6a53b0d1",
+        "branch": "test/full-run-machine-coordination",
+        "timestamp": "2026-12-14T17:49:57+08:00",
+        "message": "Merge main to pull in the Rules global-state test isolation fix from #519"
       }
     ],
     "pr": {
