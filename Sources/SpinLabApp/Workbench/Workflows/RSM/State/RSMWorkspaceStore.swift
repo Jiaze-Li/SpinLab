@@ -84,7 +84,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
     private(set) var analysisCapture: RSMAnalysisCapture?
     /// The Plot the user opened from the Library, explicit replace target until Dataset changes.
     var openedFormalPlotTarget: FormalPlotReplaceTarget?
-    var openedFormalPlot: FormalPlotReplaceTarget? { openedFormalPlotTarget }
     /// The candidate matching the figure on screen; nil while a render is pending or failed.
     private(set) var latestCandidate: RSMPlotComputation.Candidate?
     var isSavingFormalPlot = false

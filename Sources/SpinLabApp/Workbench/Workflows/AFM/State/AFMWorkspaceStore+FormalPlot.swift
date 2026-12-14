@@ -32,9 +32,7 @@ protocol FormalPlotSaving: AnyObject {
     )
 }
 
-extension AFMWorkspaceStore: FormalPlotSaving {
-
-    func usesFormalPlotSave(isV2Library: Bool) -> Bool { true }
+extension AFMWorkspaceStore: SingleFigureFormalPlotSaving {
 
     var formalPlotSubjectDescription: String {
         let file: String
@@ -51,19 +49,6 @@ extension AFMWorkspaceStore: FormalPlotSaving {
             inputs: [PlotInputKey(datasetID: capture.datasetID, channelID: channel)],
             sampleUIDs: [capture.sampleUID], workflowLabel: "AFM", openedPlotID: openedFormalPlot?.plotID
         )
-    }
-
-    func formalPlotUnavailableReason(currentRootURL: URL?, isV2Library: Bool) -> String? {
-        guard isV2Library, currentRootURL != nil else {
-            return "Saving a plot needs a standard (V2) Library. Migrate this Library first."
-        }
-        if LibraryWriteLease.shared.isReadOnly { return LibraryWriteLease.readOnlyMessage }
-        guard analysisCapture != nil else {
-            return "Open a measurement from the standard Library and run Analyze to save a plot."
-        }
-        guard !isAnalyzing else { return "Analysis is still running." }
-        guard latestCandidate != nil else { return "The preview is out of date. Wait for it to render, then save." }
-        return nil
     }
 
     /// Records the user's explicit Open-from-Library target. It is dropped as soon as the Dataset or channel changes.
@@ -93,64 +78,14 @@ extension AFMWorkspaceStore: FormalPlotSaving {
         let sampleUID = capture.sampleUID
         let capturedRoot = URL(fileURLWithPath: capture.libraryRootPath, isDirectory: true)
         let fingerprint = "\(mode)|\(input)|\(candidate.processed.configuration)|\(display)|\(title)"
-        let operationID: String
-        if let pending = pendingFormalPlotSave, pending.fingerprint == fingerprint {
-            operationID = pending.operationID   // same request retried: the service resolves it idempotently
-        } else {
-            operationID = "plot-save-\(UUID().uuidString)"
-            pendingFormalPlotSave = (fingerprint, operationID)
-        }
-        isSavingFormalPlot = true
-        saveMessage = nil
-        let assetService = service ?? LibraryAssetService(libraryStore: LibraryStore())
-
-        Task { [weak self] in
-            let outcome = await Task.detached(priority: .userInitiated) { () -> Result<PlotCommitResult, Error> in
-                do {
-                    let content = try AFMPlotCodec.encode(
-                        candidate: candidate, input: input, sampleUIDs: [sampleUID], title: title,
-                        displayState: display, savedAt: Date(), appVersion: AppVersion.current
-                    )
-                    switch mode {
-                    case .new:
-                        return .success(try assetService.publishPlot(
-                            content: content, inputs: [input], operationID: operationID,
-                            capturedRootURL: capturedRoot, rootURL: rootURL
-                        ))
-                    case let .replace(target):
-                        let same = Set(target.expectedInputs) == [PlotInputKey(datasetID: input.datasetID, channelID: input.channelID)]
-                        return .success(try assetService.updatePlot(
-                            plotID: target.plotID, expectedPlotRevision: target.expectedRevision,
-                            expectedUpstream: target.expectedInputs, newInputs: [input],
-                            mode: same ? .sameSet : .manualSwap, content: content, operationID: operationID,
-                            capturedRootURL: capturedRoot, rootURL: rootURL
-                        ))
-                    }
-                } catch {
-                    return .failure(error)
-                }
-            }.value
-            guard let self else { return }
-            self.isSavingFormalPlot = false
-            switch outcome {
-            case let .success(result):
-                self.pendingFormalPlotSave = nil
-                self.openedFormalPlotTarget = FormalPlotReplaceTarget(
-                    plotID: result.plotID, expectedRevision: result.revision,
-                    expectedInputs: [PlotInputKey(datasetID: input.datasetID, channelID: input.channelID)]
-                )
-                switch mode {
-                case .new: self.saveMessage = "Saved a new plot to the Library."
-                case .replace: self.saveMessage = "Replaced the plot in the Library."
-                }
-                onComplete?()
-            case let .failure(error):
-                var message = error.localizedDescription
-                if case .replace = mode {
-                    message += " Use New Plot to keep your result."
-                }
-                self.saveMessage = message
-            }
+        commitFormalPlot(
+            mode: mode, inputs: [input], fingerprint: fingerprint, capturedRoot: capturedRoot, rootURL: rootURL,
+            service: service, onComplete: onComplete
+        ) {
+            try AFMPlotCodec.encode(
+                candidate: candidate, input: input, sampleUIDs: [sampleUID], title: title,
+                displayState: display, savedAt: Date(), appVersion: AppVersion.current
+            )
         }
     }
 }

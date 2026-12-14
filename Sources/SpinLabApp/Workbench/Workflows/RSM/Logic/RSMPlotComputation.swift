@@ -77,25 +77,6 @@ enum RSMPlotComputation {
         )
     }
 
-    /// Draws an already interpreted scan (display-only changes reuse the dataset).
-    static func render(
-        dataset: CanonicalRSMDataset, view: RSMView, title: String, display: DisplayInput
-    ) throws -> HeatmapRenderPipeline.Output {
-        let builtPayload = try payload(dataset: dataset, view: view, title: title, display: display)
-        let state = display.displayState
-        return try HeatmapRenderPipeline.render(.init(
-            payload: builtPayload,
-            colorScaleMode: state.colorScaleMode,
-            zDomainState: state.zDomainState,
-            chartStyle: WorkbenchChartStyle.from(styleParams: display.globalPlotDefaults),
-            showColorbar: state.showColorbar,
-            showTitle: state.showTitle,
-            xTickCount: state.xTickCount,
-            yTickCount: state.yTickCount,
-            interpolationMode: state.interpolationMode
-        ))
-    }
-
     /// The heatmap data for one view, with the user's label and colormap overrides applied.
     static func payload(
         dataset: CanonicalRSMDataset, view: RSMView, title: String, display: DisplayInput

@@ -63,7 +63,12 @@ struct RSMFormalPlotTests {
     @Test("LibraryAssetService publishes and lists an RSM formal Plot from a whole-file V2 Dataset, rejecting non-file channel")
     func servicePublishAndChannelValidation() throws {
         let env = try WP3CatalogTests.makeEnv()
-        defer { try? FileManager.default.removeItem(at: env.s.root) }
+        let lockDir = try Self.holdWriteLease(env)
+        defer {
+            env.service.writeLease.release()
+            try? FileManager.default.removeItem(at: env.s.root)
+            try? FileManager.default.removeItem(at: lockDir)
+        }
 
         let stored = try WP3CatalogTests.store(
             env, uid: env.s.uidA, name: "scan_hl.txt",
@@ -92,7 +97,7 @@ struct RSMFormalPlotTests {
         #expect(summary.plotID == result.plotID)
         #expect(summary.workflowLabel == "RSM")
         #expect(summary.channelSummary == "HL")
-        #expect(!summary.isCorrupt)
+        #expect(summary.inputSet == [PlotInputKey(datasetID: input.datasetID, channelID: input.channelID)])
 
         let wrongChannel = PlotInputRef(datasetID: stored.datasetIDs[0], channelID: "ch1", revision: 1)
         #expect(throws: LibraryAssetError.self) {
@@ -107,36 +112,30 @@ struct RSMFormalPlotTests {
     @Test("RSMWorkspaceStore saves New Plot, replaces it, and restores settings on prepareToOpenFormalPlot")
     func storeNewReplaceAndReopenFlow() async throws {
         let env = try WP3CatalogTests.makeEnv()
-        defer { try? FileManager.default.removeItem(at: env.s.root) }
+        let lockDir = try Self.holdWriteLease(env)
+        defer {
+            env.service.writeLease.release()
+            try? FileManager.default.removeItem(at: env.s.root)
+            try? FileManager.default.removeItem(at: lockDir)
+        }
 
         let stored = try WP3CatalogTests.store(
             env, uid: env.s.uidA, name: "scan_hl.txt",
             bytes: Data(Self.sampleRSM.utf8), workflow: "rsm", channels: nil, conditions: [:]
         )
-        let hit = WorkflowMeasurementSearchHit(
-            sampleKey: "PN100-A",
-            sampleSubstrate: "STO",
-            batchID: "PN100",
-            workflowID: WorkflowKey.rsm.rawValue,
-            workflowDisplayName: "RSM",
-            conditions: [:],
-            channels: [],
-            measurementFilePath: "",
-            inputRef: .datasetV2(
-                datasetID: stored.datasetIDs[0],
-                sourceID: stored.sourceID,
-                sampleUID: env.s.uidA,
-                originalFileName: "scan_hl.txt",
-                channelIDs: []
-            )
-        )
+        let hit = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
+            rootURL: env.s.root, libraryAccess: LibraryStore(), textTokens: ["rsm"], numericTerms: [], displayNameByID: [:]
+        ).first)
 
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
         store.lastLibraryRootPath = env.s.root.path
         #expect(store.usesFormalPlotSave(isV2Library: true))
         #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) != nil)
 
-        store.runAnalysis(selectedHitsSnapshot: .init(selectedHits: [hit]))
+        store.runAnalysis(selectedHitsSnapshot: .init(
+            workflowID: WorkflowKey.rsm.rawValue, queryText: "rsm", selectedIDs: [hit.id], selectedHits: [hit],
+            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        ))
         try await waitUntil { !store.isAnalyzing && store.latestCandidate != nil }
 
         #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) == nil)
@@ -180,6 +179,14 @@ struct RSMFormalPlotTests {
         #expect(reopened.openedFormalPlot == nil)
         #expect(reopened.analysisCapture == nil)
         #expect(reopened.latestCandidate == nil)
+    }
+
+    private static func holdWriteLease(_ env: WP3CatalogTests.Env) throws -> URL {
+        let lockDir = FileManager.default.temporaryDirectory.appending(path: "rsmlease_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let lease = LibraryWriteLease(lockDirectory: lockDir)
+        #expect(lease.acquire(rootURL: env.s.root) == .writable)
+        env.s.service.writeLease = lease
+        return lockDir
     }
 
     @MainActor

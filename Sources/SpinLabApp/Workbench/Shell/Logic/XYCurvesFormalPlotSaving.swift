@@ -15,11 +15,7 @@ struct XYCurvesAnalysisCapture: Equatable, Sendable {
 /// A Workbench store whose formal Plot is stored as `xy_curves_plot_v1` (AHE, RT). Saving, replacing and
 /// retry identity are the same for all of them; each store only says what it analyzed and how.
 @MainActor
-protocol XYCurvesFormalPlotHost: FormalPlotSaving {
-    var saveMessage: String? { get set }
-    var openedFormalPlotTarget: FormalPlotReplaceTarget? { get set }
-    var isSavingFormalPlot: Bool { get set }
-    var pendingFormalPlotSave: (fingerprint: String, operationID: String)? { get set }
+protocol XYCurvesFormalPlotHost: FormalPlotCommitting {
     var analysisCapture: XYCurvesAnalysisCapture? { get }
     /// True while the figure may not match the current analysis or controls.
     var isFigureOutOfDate: Bool { get }
@@ -69,8 +65,6 @@ extension XYCurvesFormalPlotHost {
             openedPlotID: openedFormalPlotTarget?.plotID
         )
     }
-
-    var openedFormalPlot: FormalPlotReplaceTarget? { openedFormalPlotTarget }
 
     func setOpenedFormalPlot(_ target: FormalPlotReplaceTarget?) {
         openedFormalPlotTarget = target
@@ -138,67 +132,18 @@ extension XYCurvesFormalPlotHost {
         let styleOverrides = figureStyleOverrides, globals = globalPlotDefaults
         let capturedRoot = URL(fileURLWithPath: capture.libraryRootPath, isDirectory: true)
         let fingerprint = "\(mode)|\(inputs)|\(science)|\(display)|\(savedTitle)|\(styleOverrides)|\(showGrid)"
-        let operationID: String
-        if let pending = pendingFormalPlotSave, pending.fingerprint == fingerprint {
-            operationID = pending.operationID   // the same request retried: the service resolves it idempotently
-        } else {
-            operationID = "plot-save-\(UUID().uuidString)"
-            pendingFormalPlotSave = (fingerprint, operationID)
-        }
-        isSavingFormalPlot = true
-        saveMessage = nil
-        let assetService = service ?? LibraryAssetService(libraryStore: LibraryStore())
-        let savedKeys = Set(inputs.map { PlotInputKey(datasetID: $0.datasetID, channelID: $0.channelID) })
-
-        Task { [weak self] in
-            let outcome = await Task.detached(priority: .userInitiated) { () -> Result<PlotCommitResult, Error> in
-                do {
-                    let content = try XYCurvesPlotCodec.encode(
-                        series: series, bindings: bindings, inputs: inputs, sampleUIDsByDataset: sampleUIDs, png: png,
-                        title: savedTitle, resolvedTitle: savedTitle, xAxisLabel: xLabel, yAxisLabel: yLabel,
-                        science: science, display: display, showPlotGrid: showGrid, legendAnchor: anchor,
-                        chartStyleOverrides: styleOverrides, globalPlotDefaults: globals,
-                        workflowID: workflowID, workflowLabel: workflowLabel, channelSummary: channelSummary,
-                        savedAt: Date(), appVersion: AppVersion.current
-                    )
-                    switch mode {
-                    case .new:
-                        return .success(try assetService.publishPlot(
-                            content: content, inputs: inputs, operationID: operationID,
-                            capturedRootURL: capturedRoot, rootURL: rootURL
-                        ))
-                    case let .replace(target):
-                        let same = Set(target.expectedInputs) == savedKeys
-                        return .success(try assetService.updatePlot(
-                            plotID: target.plotID, expectedPlotRevision: target.expectedRevision,
-                            expectedUpstream: target.expectedInputs, newInputs: inputs,
-                            mode: same ? .sameSet : .manualSwap, content: content, operationID: operationID,
-                            capturedRootURL: capturedRoot, rootURL: rootURL
-                        ))
-                    }
-                } catch {
-                    return .failure(error)
-                }
-            }.value
-            guard let self else { return }
-            self.isSavingFormalPlot = false
-            switch outcome {
-            case let .success(result):
-                self.pendingFormalPlotSave = nil
-                self.openedFormalPlotTarget = FormalPlotReplaceTarget(
-                    plotID: result.plotID, expectedRevision: result.revision,
-                    expectedInputs: savedKeys.sorted { ($0.datasetID, $0.channelID ?? "") < ($1.datasetID, $1.channelID ?? "") }
-                )
-                switch mode {
-                case .new: self.saveMessage = "Saved a new plot to the Library."
-                case .replace: self.saveMessage = "Replaced the plot in the Library."
-                }
-                onComplete?()
-            case let .failure(error):
-                var message = error.localizedDescription
-                if case .replace = mode { message += " Use New Plot to keep your result." }
-                self.saveMessage = message
-            }
+        commitFormalPlot(
+            mode: mode, inputs: inputs, fingerprint: fingerprint, capturedRoot: capturedRoot, rootURL: rootURL,
+            service: service, onComplete: onComplete
+        ) {
+            try XYCurvesPlotCodec.encode(
+                series: series, bindings: bindings, inputs: inputs, sampleUIDsByDataset: sampleUIDs, png: png,
+                title: savedTitle, resolvedTitle: savedTitle, xAxisLabel: xLabel, yAxisLabel: yLabel,
+                science: science, display: display, showPlotGrid: showGrid, legendAnchor: anchor,
+                chartStyleOverrides: styleOverrides, globalPlotDefaults: globals,
+                workflowID: workflowID, workflowLabel: workflowLabel, channelSummary: channelSummary,
+                savedAt: Date(), appVersion: AppVersion.current
+            )
         }
     }
 }
