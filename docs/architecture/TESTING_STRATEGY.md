@@ -40,13 +40,12 @@ full run on it: one build and one test run instead of one per pull request.
   override `SPINLAB_TEST_LOCK_FILE`) serializes concurrent runs across worktrees. The waiter
   prints who holds the lock (PID, worktree, branch, phase); the OS releases the lock automatically
   when the holder exits or dies, so stale metadata never blocks.
-- **Game Mode / foreground game wait**: before starting, the guard checks whether the frontmost
-  macOS app is in `public.app-category.games*` or `gamepolicyd` reports `Game mode status is now on.`
-  (within the last 120 minutes, clearing stale `on` when a tracked exec'd game PID has exited). While
-  active it waits and rechecks every 15 s (`SPINLAB_GAME_MODE_POLL_SEC`); if detection fails it
-  prints a warning and continues (fail-open). Once a run has started it is not killed or paused
-  mid-run; the end line reports the final Game Mode state and load average so mid-run game launches
-  are immediately visible.
+- **Game Mode wait**: before starting, the guard checks whether `gamepolicyd` reports
+  `Game mode status is now on.` within the last 120 minutes with its last reported game PID still
+  alive (not exited). While active it waits and rechecks every 15 s (`SPINLAB_GAME_MODE_POLL_SEC`);
+  if detection fails it prints a warning and continues (fail-open). Once a run has started it is not
+  killed or paused mid-run; the end line reports the final Game Mode state and load average so
+  mid-run game launches are immediately visible.
 - **Foreground priority**: test commands run under `nice -n 10` (`SPINLAB_TEST_NICE`, `0` disables)
   without pinning them to efficiency cores.
 - **Machine context**: start and end lines print HEAD, load average, Game Mode state, wait times,

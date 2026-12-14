@@ -5,8 +5,8 @@ Responsibilities:
 - Machine-wide single full run via an OS lock (`fcntl.flock`) so concurrent runs
   across worktrees serialize instead of thrashing the machine. The kernel releases
   `flock` automatically on process exit or crash, so stale metadata never blocks.
-- Wait before starting while macOS Game Mode is on (or a game app is frontmost).
-  Detection is cheap and fails open with a printed warning if it cannot be read.
+- Wait before starting while macOS Game Mode is on. Detection is cheap and
+  fails open with a printed warning if it cannot be read.
 - Behavior once a run has started: do not kill or pause mid-run if Game Mode
   turns on later (killing discards valid progress; pausing trips wall-clock waits).
   Instead, print the end Game Mode state and load average so any slowdown or
@@ -33,7 +33,6 @@ import datetime as dt
 import fcntl
 import json
 import os
-import plistlib
 import re
 import shlex
 import signal
@@ -46,8 +45,6 @@ from typing import Callable, Optional, Sequence, Tuple
 FOUND_GAME_RE = re.compile(r"Found game\b.*?\bpid=(\d+)")
 GAME_MODE_STATUS_RE = re.compile(r"Game mode status is now (on|off|paused)\.")
 EXEC_GAME_EXIT_RE = re.compile(r"Exec'd game process exited.*?\bpid=(\d+)")
-BUNDLE_PATH_RE = re.compile(r'bundle path="([^"]+)"')
-APP_NAME_RE = re.compile(r'^\s*"([^"]+)"\s+ASN:', re.M)
 
 DEFAULT_LOCK_POLL_SEC = 5.0
 DEFAULT_GAME_MODE_POLL_SEC = 15.0
@@ -149,48 +146,11 @@ def parse_gamepolicyd_log(
     return state, detail
 
 
-def detect_frontmost_game_app() -> Optional[Tuple[str, str]]:
-    """Cheaply check if the frontmost macOS app declares a Games category."""
-    try:
-        front = subprocess.run(
-            ["lsappinfo", "front"], capture_output=True, text=True, timeout=5, check=False
-        )
-        asn = front.stdout.strip()
-        if front.returncode != 0 or not asn:
-            return None
-        info = subprocess.run(
-            ["lsappinfo", "info", "-only", "bundlepath", "-only", "name", asn],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        if info.returncode != 0:
-            return None
-        m_path = BUNDLE_PATH_RE.search(info.stdout)
-        if not m_path:
-            return None
-        bundle_path = Path(m_path.group(1))
-        plist_path = bundle_path / "Contents" / "Info.plist"
-        if not plist_path.is_file():
-            return None
-        with plist_path.open("rb") as fh:
-            data = plistlib.load(fh)
-        category = str(data.get("LSApplicationCategoryType", ""))
-        if category.startswith("public.app-category.games"):
-            m_name = APP_NAME_RE.search(info.stdout)
-            name = m_name.group(1) if m_name else bundle_path.stem
-            return "on", f"frontmost game app: {name} ({category})"
-    except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException, ValueError):
-        return None
-    return None
-
-
 def detect_game_mode(
     game_mode_cmd: Optional[str] = None,
     log_window: str = DEFAULT_LOG_WINDOW,
 ) -> Tuple[str, str]:
-    """Detect whether macOS Game Mode or a frontmost game app is active.
+    """Detect whether macOS Game Mode is active via gamepolicyd logs.
 
     Returns (state, detail) where state is one of: "on", "off", "unknown".
     """
@@ -215,10 +175,6 @@ def detect_game_mode(
 
     if sys.platform != "darwin":
         return "off", "not macOS"
-
-    front_game = detect_frontmost_game_app()
-    if front_game is not None:
-        return front_game
 
     try:
         res = subprocess.run(
@@ -327,7 +283,7 @@ def wait_for_game_mode(
         waited = now - wait_start
         if not announced or (now - last_log) >= WAIT_LOG_INTERVAL_SEC:
             print(
-                f"[machine-guard] waiting for Game Mode / foreground game to end ({waited:.0f}s): {detail}",
+                f"[machine-guard] waiting for Game Mode to end ({waited:.0f}s): {detail}",
                 flush=True,
             )
             announced = True
