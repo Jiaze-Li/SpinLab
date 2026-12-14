@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:37:21.292Z",
+  "updatedAt": "2026-12-14T09:37:22.879Z",
   "task": {
     "id": "test/full-run-machine-coordination",
     "branch": "test/full-run-machine-coordination",
@@ -46,7 +46,7 @@
       "title": "Full test runs wait for a foreground game and for each other",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/517",
       "merged": false,
-      "updatedAt": "2026-12-14T09:29:35Z"
+      "updatedAt": "2026-12-14T09:37:11Z"
     },
     "completed": null,
     "outcome": null
