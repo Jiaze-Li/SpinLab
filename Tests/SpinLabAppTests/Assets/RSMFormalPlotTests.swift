@@ -181,14 +181,22 @@ struct RSMFormalPlotTests {
         #expect(String(decoding: exported.pdf.prefix(4), as: UTF8.self) == "%PDF")
 
         let workbench = WorkbenchFeatureStore(libraryRepository: LibraryRepository(persistence: LocalPersistenceStub(archivedRecords: [], projects: [])))
-        var shown: [WorkflowMeasurementSearchHit] = []
         let failure = try FormalPlotAppDispatcher.openRSMPlot(
             loaded: loaded, target: secondTarget, rootURL: env.s.root, service: env.service, workbench: workbench
-        ) { hits, _ in shown = hits }
+        ) { hits, wf in
+            // The search and selection state the app's handoff coordinator sets before Analyze runs.
+            workbench.restoreSearchState(results: hits, queryText: wf, for: wf, message: "Opened saved plot.")
+            workbench.seedSelection(Set(hits.map(\.id)), hits: hits, for: wf)
+        }
         #expect(failure == nil)
-        #expect(shown.map(\.inputRef) == [hit.inputRef])
-        #expect(workbench.rsmWorkspace.openedFormalPlot == secondTarget)
-        #expect(workbench.rsmWorkspace.heatmapDisplayState.zLabelOverride == "Intensity (cps)")
+
+        // The re-run analysis (runAnalysis → showCurrentPage) must keep the replace target.
+        let opened = workbench.rsmWorkspace
+        try await waitUntil { !opened.isAnalyzing && opened.latestCandidate != nil }
+        #expect(opened.analysisCapture?.datasetID == stored.datasetIDs[0])
+        #expect(opened.openedFormalPlot == secondTarget)
+        #expect(opened.heatmapDisplayState.zLabelOverride == "Intensity (cps)")
+        #expect(opened.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) == nil)
 
         reopened.clearPlot()
         #expect(reopened.openedFormalPlot == nil)
