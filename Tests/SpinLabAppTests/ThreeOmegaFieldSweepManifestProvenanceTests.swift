@@ -660,6 +660,14 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             let manifest = try await saveActive(store, tab: tab, library: library)
             #expect(Set(manifest.inputFiles) == Set(good.map(\.measurementFilePath)))
             #expect(store.activeChartSampleKeys == ["SK-GOOD"])
+            // The cached manifest is the drawn payload: same series, labels and identities.
+            let plot: ThreeOmegaPlotComputation.Plot = tab == .rahe1omegaVsDevice ? .rahe1omegaVsDevice : .rahe3omegaVsDevice
+            let ingestion = try #require(store.ingestionResult)
+            let shown = try #require(ThreeOmegaPlotComputation.displayPayload(
+                plot, ingestion: ingestion, methods: store.computationMethods))
+            let cached = try #require(store.tabs.output(for: tab).manifestPayload)
+            #expect(cached.series.map(\.label) == shown.payload.series.map(\.label))
+            #expect(cached.series.map(\.metadata) == shown.payload.series.map(\.metadata))
         }
     }
 }

@@ -56,6 +56,14 @@ extension ThreeOmegaPlotRenderer {
         }
         guard !plotSeries.isEmpty else { return nil }
 
+        // The old single-temperature plot had one series with this id; a Plot saved from it keeps its
+        // hidden/renamed/styled state when that one series is what the comparison draws.
+        if view == .byTemperature, plotSeries.count == 1 {
+            plotSeries[0].metadata = _seriesMetadata(
+                tabKey: identityTab, seriesRole: "series", stableSemanticID: harmonic == 1 ? "rahe-1omega" : "rahe-3omega"
+            )
+        }
+
         return WorkbenchPlotPayload(
             workflowID: workflowID,
             workflowDisplayName: "3w",
@@ -65,7 +73,11 @@ extension ThreeOmegaPlotRenderer {
                 yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity, displayUnit: yUnit)
             ),
             series: plotSeries,
-            semanticParams: ["device": device, "tabKey": tabKey, "v3method": methodTag, "comparison": view.rawValue]
+            semanticParams: [
+                "device": device, "tabKey": tabKey, "v3method": methodTag, "comparison": view.rawValue,
+                // A series covers many sweeps, so the files that put a point on the plot are recorded here.
+                "sourceFiles": result.plottedSourceRefs(view: view).sorted().joined(separator: "\n"),
+            ]
         )
     }
 }

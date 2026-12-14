@@ -151,4 +151,22 @@ struct ThreeOmegaSampleComparisonTests {
         #expect(payload?.semanticParams["tabKey"] == "rahe3omegaVsDevice")
         #expect(payload?.axisMapping.xField == "Ψ (deg)")
     }
+
+    @Test("a Plot saved from the old single-temperature tab keeps its series identity")
+    func legacySeriesIdentity() throws {
+        let sweeps = [sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2)]
+        for harmonic in [1, 3] {
+            let payload = try #require(ThreeOmegaPlotRenderer().makeRAHEVsDevicePayload(
+                harmonic: harmonic, sweeps: sweeps, device: "D", method: .highField))
+            #expect(payload.series.count == 1)
+            let key = try #require(payload.series[0].metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey])
+            let tab = harmonic == 1 ? "rahe-1omega-vs-device" : "rahe-3omega-vs-device"
+            #expect(key == "3w:\(tab):series:rahe-\(harmonic)omega")
+        }
+        // Several groups are new series and get their own ids.
+        let many = [sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2), sweep("0deg", 20, rahe: 1), sweep("30deg", 20, rahe: 2)]
+        let payload = try #require(ThreeOmegaPlotRenderer().makeRAHE1omegaVsDevicePayload(sweeps: many, device: "D", method: .highField))
+        #expect(payload.series.count == 2)
+        #expect(!payload.series.contains { $0.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey]?.hasSuffix(":rahe-1omega") == true })
+    }
 }
