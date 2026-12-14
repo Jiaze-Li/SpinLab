@@ -29,6 +29,10 @@ enum ThreeOmegaPlotComputation {
         var rahe1omegaVsDevice: ThreeOmegaV3Method = .highField
         var rahe3omegaVsDevice: ThreeOmegaV3Method = .highField
         var scaling: ThreeOmegaV3Method = .highField
+        /// Layout of the RAHE-vs-device plots (Sample comparison).
+        var comparisonView: ThreeOmegaSampleComparison.View = .byTemperature
+        /// The visible tolerances that decide what counts as the same temperature and current.
+        var comparisonSettings: ThreeOmegaSampleComparison.Settings = ThreeOmegaSampleComparison.Settings()
     }
 
     /// Reads one standard Dataset (the Library-side seam).
@@ -98,10 +102,11 @@ enum ThreeOmegaPlotComputation {
             return renderer.makeR1omegaPayload(sweeps: sweeps, device: device, seriesOrder: seriesOrder)
         case .fieldSweep3omega:
             return renderer.makeR3omegaPayload(sweeps: sweeps, device: device, seriesOrder: seriesOrder)
-        case .rahe1omegaVsDevice:
-            return renderer.makeRAHE1omegaVsDevicePayload(sweeps: sweeps, device: device, method: methods.rahe1omegaVsDevice)
-        case .rahe3omegaVsDevice:
-            return renderer.makeRAHE3omegaVsDevicePayload(sweeps: sweeps, device: device, method: methods.rahe3omegaVsDevice)
+        case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
+            let comparison = sampleComparison(plot, ingestion: ingestion, methods: methods)
+            return renderer.makeSampleComparisonPayload(
+                result: comparison, view: methods.comparisonView, device: device, method: comparisonMethod(plot, methods)
+            )
         case .hcVsT:
             return renderer.makeHcPayload(sweeps: sweeps, device: device)
         case .rtCurve:
@@ -134,6 +139,9 @@ enum ThreeOmegaPlotComputation {
             return renderer.makeR3omegaDisplayPayload(
                 sweeps: sweeps, device: device, seriesOrder: seriesOrder, hiddenSeriesKeys: hiddenSeriesKeys
             )
+        case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
+            return manifestPayload(plot, ingestion: ingestion, methods: methods, renderer: renderer)
+                .map { ($0, comparisonNotes(plot, ingestion: ingestion, methods: methods)) }
         default:
             return manifestPayload(
                 plot, ingestion: ingestion, scaling: scaling, seriesOrder: seriesOrder,
@@ -142,21 +150,30 @@ enum ThreeOmegaPlotComputation {
         }
     }
 
-    /// Why a plot is empty, where the computation can say (RAHE vs device only).
-    static func emptyPlotWarnings(
+    // MARK: - Sample comparison (#508)
+
+    /// Compares one fitted quantity across the devices and temperatures of the selected sweeps.
+    /// `plot` must be `.rahe1omegaVsDevice` or `.rahe3omegaVsDevice`.
+    static func sampleComparison(
         _ plot: Plot,
         ingestion: ThreeOmegaIngestionResult,
-        methods: Methods = Methods(),
-        renderer: ThreeOmegaPlotRenderer = ThreeOmegaPlotRenderer()
-    ) -> [String] {
-        switch plot {
-        case .rahe1omegaVsDevice:
-            return renderer.makeRAHE1omegaVsDeviceWarnings(sweeps: ingestion.fieldSweeps, method: methods.rahe1omegaVsDevice)
-        case .rahe3omegaVsDevice:
-            return renderer.makeRAHE3omegaVsDeviceWarnings(sweeps: ingestion.fieldSweeps, method: methods.rahe3omegaVsDevice)
-        default:
-            return []
-        }
+        methods: Methods = Methods()
+    ) -> ThreeOmegaSampleComparison.Result {
+        ThreeOmegaSampleComparison.compute(
+            sweeps: ingestion.fieldSweeps,
+            quantity: plot == .rahe1omegaVsDevice ? .rahe1omega : .rahe3omega,
+            method: comparisonMethod(plot, methods),
+            settings: methods.comparisonSettings
+        )
+    }
+
+    /// Who took part, repeats and their spread, what is not comparable, and the tolerances.
+    static func comparisonNotes(_ plot: Plot, ingestion: ThreeOmegaIngestionResult, methods: Methods = Methods()) -> [String] {
+        ThreeOmegaSampleComparison.notes(sampleComparison(plot, ingestion: ingestion, methods: methods), view: methods.comparisonView)
+    }
+
+    private static func comparisonMethod(_ plot: Plot, _ methods: Methods) -> ThreeOmegaV3Method {
+        plot == .rahe1omegaVsDevice ? methods.rahe1omegaVsDevice : methods.rahe3omegaVsDevice
     }
 
     /// The method tag shown on the scaling plot.

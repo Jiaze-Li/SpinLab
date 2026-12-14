@@ -61,7 +61,9 @@ struct PersistChartArtifactUseCase {
         let manifestAbsURL = try pathResolver.absoluteURL(for: manifestRelPath)
 
         // Build manifest
+        // A series that covers several source files lists them in `sourceFiles` (one per line).
         let inputFiles = payload.series.compactMap(\.sourceRef)
+            + (payload.semanticParams["sourceFiles"] ?? "").split(separator: "\n").map(String.init)
         let manifest = WorkbenchRunManifest(
             manifestID: UUID().uuidString,
             runID: runID,

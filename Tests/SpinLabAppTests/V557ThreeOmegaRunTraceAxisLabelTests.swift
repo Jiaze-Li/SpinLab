@@ -69,6 +69,19 @@ struct V557ThreeOmegaRunTraceAxisLabelTests {
         return store
     }
 
+    /// Two devices at one temperature: the smallest input the Sample comparison can plot by angle.
+    @MainActor
+    private func makeComparableStore(activeTab: ThreeOmegaWorkbenchTab) -> ThreeOmegaWorkspaceStore {
+        let store = makeStore(activeTab: activeTab)
+        var sweeps = makeSweeps()
+        sweeps[1].temperatureK = 5.0
+        sweeps[1].device = "30deg"
+        store.ingestionResult = ThreeOmegaIngestionResult(
+            fieldSweeps: sweeps, rtResult: nil, device: "0deg", iRmsValues: [5.0: 1e-4]
+        )
+        return store
+    }
+
     private let legacyFallbackXField = "H (Oe)"
     private let legacyFallbackYField = "R (Ω)"
 
@@ -126,7 +139,7 @@ struct V557ThreeOmegaRunTraceAxisLabelTests {
     @MainActor
     @Test("RAHE(1ω)-vs-Device tab run trace reflects device-angle/RAHE axis labels, not H (Oe)/R (Ω)")
     func rahe1omegaVsDeviceUsesPayloadAxisMapping() throws {
-        let store = makeStore(activeTab: .rahe1omegaVsDevice)
+        let store = makeComparableStore(activeTab: .rahe1omegaVsDevice)
         store._refreshManifestPayloads()
 
         let payload = try #require(store.activeChartManifestPayload)
@@ -134,7 +147,7 @@ struct V557ThreeOmegaRunTraceAxisLabelTests {
 
         #expect(trace.axisMapping == payload.axisMapping)
         #expect(trace.axisMapping.xField == WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle))
-        #expect(trace.axisMapping.yField == WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe1omega))
+        #expect(trace.axisMapping.yField == WorkbenchPlotDisplayVocabulary.plotLabel(for: .rahe1omega, displayUnit: ThreeOmegaPlotRenderer().displayUnits[.rahe1omega]))
         #expect(trace.axisMapping.xField != legacyFallbackXField)
         #expect(trace.axisMapping.yField != legacyFallbackYField)
     }
@@ -142,14 +155,14 @@ struct V557ThreeOmegaRunTraceAxisLabelTests {
     @MainActor
     @Test("RAHE(3ω)-vs-Device tab run trace reflects its own axis labels, distinct from the 1ω RAHE tab")
     func rahe3omegaVsDeviceUsesPayloadAxisMapping() throws {
-        let store = makeStore(activeTab: .rahe3omegaVsDevice)
+        let store = makeComparableStore(activeTab: .rahe3omegaVsDevice)
         store._refreshManifestPayloads()
 
         let payload = try #require(store.activeChartManifestPayload)
         let trace = try #require(store.buildRunTrace())
 
         #expect(trace.axisMapping == payload.axisMapping)
-        #expect(trace.axisMapping.yField == WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe3omega))
+        #expect(trace.axisMapping.yField == WorkbenchPlotDisplayVocabulary.plotLabel(for: .rahe3omega, displayUnit: ThreeOmegaPlotRenderer().displayUnits[.rahe3omega]))
         #expect(trace.axisMapping.yField != legacyFallbackYField)
         #expect(trace.axisMapping.yField != WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe1omega))
     }

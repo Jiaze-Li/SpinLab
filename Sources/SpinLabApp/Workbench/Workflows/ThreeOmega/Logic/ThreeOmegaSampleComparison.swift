@@ -1,0 +1,295 @@
+import Foundation
+
+/// Page-independent comparison of fitted 3ω quantities across the devices (crystal directions) and
+/// temperatures of one Sample (#508). Input: fitted sweeps; output: comparable groups, repeats with
+/// their spread, and what could not be compared and why. Nothing is scored, ranked, averaged or dropped.
+///
+/// Reached through `ThreeOmegaPlotComputation`; the Workbench and a later headless caller get the same groups.
+enum ThreeOmegaSampleComparison {
+
+    /// Which fitted number is compared.
+    enum Quantity: Sendable, Hashable {
+        case rahe1omega
+        case rahe3omega
+
+        var harmonic: Int { self == .rahe1omega ? 1 : 3 }
+    }
+
+    /// How the comparison is laid out.
+    enum View: String, Sendable, Hashable, CaseIterable {
+        /// x = device angle, one series per temperature (and excitation current).
+        case byTemperature
+        /// x = temperature, one series per device (and excitation current).
+        case byDevice
+
+        var title: String { self == .byTemperature ? "By temperature (x = angle)" : "By device (x = T)" }
+    }
+
+    /// The visible tolerances. Points closer than these are one condition; points further apart never merge.
+    struct Settings: Sendable, Hashable {
+        /// Two sweeps at temperatures within this many kelvin (from the first of the group) are the same temperature.
+        var temperatureToleranceK: Double = 0.5
+        /// Two sweeps with excitation currents within this fraction (of the first of the group) are the same current.
+        var currentRelativeTolerance: Double = 0.02
+    }
+
+    struct Point: Sendable, Hashable {
+        var device: String
+        var angle: Double?
+        var temperatureK: Double
+        /// Excitation current (A rms) of the sweep.
+        var currentA: Double
+        var value: Double
+        var sourceRef: String
+    }
+
+    /// Several points of one device under one condition. All stay in the plot; this reports how far apart they are.
+    struct Repeat: Sendable, Hashable {
+        var device: String
+        var count: Int
+        var absoluteSpread: Double
+        /// Spread over the mean magnitude; nil when the mean is zero.
+        var relativeSpread: Double?
+    }
+
+    /// All points of one temperature and one excitation current.
+    struct Group: Sendable, Hashable {
+        var temperatureK: Double
+        var currentA: Double
+        var points: [Point]
+
+        /// Lowest and highest actual sweep temperature in the group.
+        var temperatureRangeK: ClosedRange<Double> {
+            let values = points.map(\.temperatureK)
+            return (values.min() ?? temperatureK)...(values.max() ?? temperatureK)
+        }
+
+        /// Devices with a readable angle, in ascending angle.
+        var devicesWithAngle: [String] {
+            var seen = Set<String>()
+            return points.filter { $0.angle != nil }
+                .sorted { ($0.angle ?? 0, $0.device) < ($1.angle ?? 0, $1.device) }
+                .compactMap { seen.insert($0.device).inserted ? $0.device : nil }
+        }
+    }
+
+    /// One device's points under one excitation current, ascending in temperature.
+    struct DeviceSeries: Sendable, Hashable {
+        var device: String
+        var currentA: Double
+        var points: [Point]
+    }
+
+    struct ExcludedDevice: Sendable, Hashable {
+        var device: String
+        var reason: String
+    }
+
+    struct Result: Sendable, Hashable {
+        var quantity: Quantity
+        var settings: Settings
+        /// Groups where at least two devices with an angle took part: the by-temperature comparisons.
+        var comparableGroups: [Group]
+        /// Groups where fewer than two devices with an angle took part.
+        var notComparableGroups: [Group]
+        var deviceSeries: [DeviceSeries]
+        /// Devices left out of the by-temperature view, with the reason.
+        var excludedFromAngleView: [ExcludedDevice]
+        var repeatsByGroup: [Group: [Repeat]]
+        var repeatsBySeries: [DeviceSeries: [Repeat]]
+        /// More than one excitation current is present, so labels must say which.
+        var hasMultipleCurrents: Bool
+
+        /// Source references of exactly the sweeps the chosen view draws (the plot and its manifest share this).
+        func plottedSourceRefs(view: View) -> Set<String> {
+            switch view {
+            case .byTemperature:
+                return Set(comparableGroups.flatMap(\.points).filter { $0.angle != nil }.map(\.sourceRef))
+            case .byDevice:
+                return Set(deviceSeries.flatMap(\.points).map(\.sourceRef))
+            }
+        }
+    }
+
+    // MARK: - Computation
+
+    static func compute(
+        sweeps: [ThreeOmegaFieldSweepResult],
+        quantity: Quantity,
+        method: ThreeOmegaV3Method,
+        settings: Settings = Settings()
+    ) -> Result {
+        let points: [Point] = sweeps.compactMap { sweep in
+            guard let value = sweep.rahe(harmonic: quantity.harmonic, method: method), value.isFinite else { return nil }
+            return Point(
+                device: sweep.device,
+                angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
+                temperatureK: sweep.temperatureK,
+                currentA: abs(sweep.iRms),
+                value: value,
+                sourceRef: sweep.stableSourceRef
+            )
+        }
+
+        var groups: [Group] = []
+        for temperatureCluster in cluster(points, key: \.temperatureK, tolerance: { _ in settings.temperatureToleranceK }) {
+            for currentCluster in cluster(temperatureCluster, key: \.currentA, tolerance: { settings.currentRelativeTolerance * abs($0) }) {
+                groups.append(Group(
+                    temperatureK: mean(currentCluster.map(\.temperatureK)),
+                    currentA: mean(currentCluster.map(\.currentA)),
+                    points: currentCluster
+                ))
+            }
+        }
+        groups.sort { ($0.temperatureK, $0.currentA) < ($1.temperatureK, $1.currentA) }
+
+        var deviceSeries: [DeviceSeries] = []
+        let devices = Dictionary(grouping: points, by: \.device)
+        for device in devices.keys.sorted() {
+            for currentCluster in cluster(devices[device] ?? [], key: \.currentA, tolerance: { settings.currentRelativeTolerance * abs($0) }) {
+                deviceSeries.append(DeviceSeries(
+                    device: device,
+                    currentA: mean(currentCluster.map(\.currentA)),
+                    points: currentCluster.sorted { $0.temperatureK < $1.temperatureK }
+                ))
+            }
+        }
+        deviceSeries.sort { ($0.currentA, $0.device) < ($1.currentA, $1.device) }
+
+        var excluded: [ExcludedDevice] = []
+        for device in devices.keys.sorted() where (devices[device] ?? []).allSatisfy({ $0.angle == nil }) {
+            excluded.append(ExcludedDevice(device: device, reason: "no angle readable from the device name"))
+        }
+
+        var repeatsByGroup: [Group: [Repeat]] = [:]
+        for group in groups {
+            let found = repeats(in: group.points)
+            if !found.isEmpty { repeatsByGroup[group] = found }
+        }
+        var repeatsBySeries: [DeviceSeries: [Repeat]] = [:]
+        for series in deviceSeries {
+            // Repeats of a device at one temperature inside this series.
+            var found: [Repeat] = []
+            for temperatureCluster in cluster(series.points, key: \.temperatureK, tolerance: { _ in settings.temperatureToleranceK }) {
+                found += repeats(in: temperatureCluster)
+            }
+            if !found.isEmpty { repeatsBySeries[series] = found }
+        }
+
+        let comparable = groups.filter { $0.devicesWithAngle.count >= 2 }
+        let currents = cluster(points, key: \.currentA, tolerance: { settings.currentRelativeTolerance * abs($0) })
+        return Result(
+            quantity: quantity,
+            settings: settings,
+            comparableGroups: comparable,
+            notComparableGroups: groups.filter { $0.devicesWithAngle.count < 2 },
+            deviceSeries: deviceSeries,
+            excludedFromAngleView: excluded,
+            repeatsByGroup: repeatsByGroup,
+            repeatsBySeries: repeatsBySeries,
+            hasMultipleCurrents: currents.count > 1
+        )
+    }
+
+    // MARK: - Notes shown with the plot
+
+    /// Plain-language notes: who took part, repeats and their spread, what is not comparable, and the tolerances.
+    static func notes(_ result: Result, view: View) -> [String] {
+        var lines: [String] = []
+        switch view {
+        case .byTemperature:
+            if result.comparableGroups.isEmpty {
+                lines.append("No temperature was measured on two or more devices with a readable angle; use the by-device view.")
+            }
+            for group in result.comparableGroups {
+                lines.append("\(conditionText(group, result)): devices \(angleList(group))")
+                for rep in result.repeatsByGroup[group] ?? [] { lines.append(repeatText(rep, at: conditionText(group, result))) }
+            }
+            for group in result.notComparableGroups {
+                let names = Set(group.points.map(\.device)).sorted().joined(separator: ", ")
+                lines.append("\(conditionText(group, result)): measured on one device only (\(names)); not comparable here")
+            }
+            for item in result.excludedFromAngleView {
+                lines.append("Device \(item.device): \(item.reason); left out of this view")
+            }
+        case .byDevice:
+            for series in result.deviceSeries {
+                lines.append("\(seriesText(series, result)): \(series.points.count) points")
+                for rep in result.repeatsBySeries[series] ?? [] { lines.append(repeatText(rep, at: seriesText(series, result))) }
+            }
+        }
+        lines.append(String(
+            format: "Same temperature: within %g K; same excitation current: within %g%%",
+            result.settings.temperatureToleranceK, result.settings.currentRelativeTolerance * 100
+        ))
+        return lines
+    }
+
+    // MARK: - Labels
+
+    /// The group's mean temperature; when its sweeps differ by more than 0.05 K the actual range is shown too.
+    static func conditionText(_ group: Group, _ result: Result) -> String {
+        var t = String(format: "%g K", (group.temperatureK * 10).rounded() / 10)
+        let range = group.temperatureRangeK
+        if range.upperBound - range.lowerBound > 0.05 {
+            t += String(format: " (%g–%g K)", (range.lowerBound * 100).rounded() / 100, (range.upperBound * 100).rounded() / 100)
+        }
+        return result.hasMultipleCurrents ? "\(t), \(currentText(group.currentA))" : t
+    }
+
+    static func seriesText(_ series: DeviceSeries, _ result: Result) -> String {
+        result.hasMultipleCurrents ? "\(series.device), \(currentText(series.currentA))" : series.device
+    }
+
+    static func currentText(_ currentA: Double) -> String {
+        String(format: "%.3g μA", currentA * 1e6)
+    }
+
+    static func angleList(_ group: Group) -> String {
+        var seen = Set<String>()
+        return group.points.filter { $0.angle != nil }
+            .sorted { ($0.angle ?? 0, $0.device) < ($1.angle ?? 0, $1.device) }
+            .compactMap { p -> String? in
+                let n = group.points.filter { $0.device == p.device }.count
+                guard seen.insert(p.device).inserted else { return nil }
+                let a = String(format: "%g°", p.angle ?? 0)
+                return n > 1 ? "\(a) ×\(n)" : a
+            }
+            .joined(separator: ", ")
+    }
+
+    private static func repeatText(_ rep: Repeat, at condition: String) -> String {
+        let relative = rep.relativeSpread.map { String(format: " (%.1f%%)", $0 * 100) } ?? ""
+        return String(format: "%@, device %@: %d repeats kept, spread %.3g%@", condition, rep.device, rep.count, rep.absoluteSpread, relative)
+    }
+
+    // MARK: - Helpers
+
+    private static func repeats(in points: [Point]) -> [Repeat] {
+        Dictionary(grouping: points, by: \.device).keys.sorted().compactMap { device in
+            let values = points.filter { $0.device == device }.map(\.value)
+            guard values.count >= 2, let lo = values.min(), let hi = values.max() else { return nil }
+            let m = mean(values.map(abs))
+            return Repeat(device: device, count: values.count, absoluteSpread: hi - lo, relativeSpread: m > 0 ? (hi - lo) / m : nil)
+        }
+    }
+
+    /// Sorted single pass: an item joins the open cluster while it is within tolerance of the cluster's first item.
+    private static func cluster<T>(_ items: [T], key: (T) -> Double, tolerance: (Double) -> Double) -> [[T]] {
+        var result: [[T]] = []
+        var anchor = 0.0
+        for item in items.sorted(by: { key($0) < key($1) }) {
+            if let last = result.last, abs(key(item) - anchor) <= tolerance(anchor) {
+                result[result.count - 1] = last + [item]
+            } else {
+                result.append([item])
+                anchor = key(item)
+            }
+        }
+        return result
+    }
+
+    private static func mean(_ values: [Double]) -> Double {
+        values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
+    }
+}

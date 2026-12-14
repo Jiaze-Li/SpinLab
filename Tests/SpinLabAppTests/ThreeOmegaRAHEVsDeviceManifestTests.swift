@@ -9,7 +9,7 @@ struct ThreeOmegaRAHEVsDeviceManifestTests {
     @Test("rahe1omegaVsDevice display payload has correct workflowID and tabKey")
     func rahe1DevSemanticParams() {
         let r = ThreeOmegaPlotRenderer()
-        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2)]
+        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2), makeSweep(device: "90deg", rahe1: 0.5, rahe3: 1.0)]
         let display = r.makeRAHE1omegaVsDevicePayload(sweeps: sweeps, device: "0deg", method: .highField)
         #expect(display?.workflowID == "3w")
         #expect(display?.semanticParams["tabKey"] == "rahe1omegaVsDevice")
@@ -19,7 +19,7 @@ struct ThreeOmegaRAHEVsDeviceManifestTests {
     @Test("rahe3omegaVsDevice display payload has correct tabKey and v3method WA")
     func rahe3DevSemanticParamsWA() {
         let r = ThreeOmegaPlotRenderer()
-        let sweeps = [makeSweep(device: "30deg", rahe1: 0.3, rahe3: 0.6)]
+        let sweeps = [makeSweep(device: "30deg", rahe1: 0.3, rahe3: 0.6), makeSweep(device: "90deg", rahe1: 0.5, rahe3: 1.0)]
         let display = r.makeRAHE3omegaVsDevicePayload(sweeps: sweeps, device: "30deg", method: .window)
         #expect(display?.semanticParams["tabKey"] == "rahe3omegaVsDevice")
         #expect(display?.semanticParams["v3method"] == "WA")
@@ -28,7 +28,7 @@ struct ThreeOmegaRAHEVsDeviceManifestTests {
     @Test("x axis label is 'Device angle (deg)' for both new tabs")
     func xAxisLabel() {
         let r = ThreeOmegaPlotRenderer()
-        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2)]
+        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2), makeSweep(device: "90deg", rahe1: 0.5, rahe3: 1.0)]
         let display1 = r.makeRAHE1omegaVsDevicePayload(sweeps: sweeps, device: "0deg", method: .highField)
         let display3 = r.makeRAHE3omegaVsDevicePayload(sweeps: sweeps, device: "0deg", method: .highField)
         #expect(display1?.axisMapping.xField == "Ψ (deg)")
@@ -38,7 +38,7 @@ struct ThreeOmegaRAHEVsDeviceManifestTests {
     @Test("y axis label for 3ω tab is 'RAHE(3ω) (Ω)'")
     func yAxisLabel3() {
         let r = ThreeOmegaPlotRenderer()
-        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2)]
+        let sweeps = [makeSweep(device: "0deg", rahe1: 0.1, rahe3: 0.2), makeSweep(device: "90deg", rahe1: 0.5, rahe3: 1.0)]
         let display = r.makeRAHE3omegaVsDevicePayload(sweeps: sweeps, device: "0deg", method: .highField)
         #expect(display?.axisMapping.yField == #"math:R_{AHE}^{3ω} (Ω)"#)
     }

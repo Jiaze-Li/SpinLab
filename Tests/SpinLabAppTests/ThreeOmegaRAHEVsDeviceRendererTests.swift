@@ -124,21 +124,6 @@ struct ThreeOmegaRAHEVsDeviceRendererTests {
         #expect(abs(series.y[0] - 0.098) < 1e-9)
     }
 
-    // MARK: - Temperature policy
-
-    @Test("returns nil and warning when multiple temperatures are present")
-    func multiTempReturnsNil() {
-        let r = ThreeOmegaPlotRenderer()
-        let sweeps = [
-            makeSweep(device: "0deg",  temperatureK: 200, rahe1: 0.1, rahe3: 0.2),
-            makeSweep(device: "30deg", temperatureK: 300, rahe1: 0.3, rahe3: 0.6),
-        ]
-        let display = r.makeRAHE1omegaVsDevicePayload(sweeps: sweeps, device: "angle_sweep", method: .highField)
-        let warnings = r.makeRAHE1omegaVsDeviceWarnings(sweeps: sweeps, method: .highField)
-        #expect(display == nil)
-        #expect(!warnings.isEmpty, "should emit a warning for mixed temperatures")
-    }
-
     // MARK: - Sweeps without parseable device are skipped
 
     @Test("sweeps with non-angle device strings are excluded")

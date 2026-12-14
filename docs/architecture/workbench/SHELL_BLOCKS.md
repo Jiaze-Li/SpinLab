@@ -269,6 +269,8 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaDisplayUnitSettings.swift` — holds, validates against the UnitBook, persists and restores the user's 3ω plot axis display units
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotComputation.swift` — turns 3ω data and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift` — builds 3ω plot payloads
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+SampleComparison.swift` — builds the 3ω RAHE comparison plot across devices and temperatures
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaSampleComparison.swift` — groups fitted 3ω sweeps by device, temperature and current and reports participation and repeats
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+DualAxis.swift` — renders the 3ω temperature-dependence dual-axis plot
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` — defines 3ω scaling points, fit ranges, and segments
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingUseCase.swift` — computes the 3ω scaling-law analysis

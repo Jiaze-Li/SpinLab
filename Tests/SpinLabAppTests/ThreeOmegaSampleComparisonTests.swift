@@ -1,0 +1,172 @@
+import Testing
+@testable import SpinLabApp
+
+@Suite("ThreeOmega Sample comparison")
+struct ThreeOmegaSampleComparisonTests {
+
+    private func sweep(_ device: String, _ t: Double, rahe: Double, current: Double = 1e-4) -> ThreeOmegaFieldSweepResult {
+        ThreeOmegaFieldSweepResult(
+            temperatureK: t, device: device,
+            sourceFilePath: "\(device)-\(t)-\(rahe)-\(current)",
+            hField: [-1, 0, 1], r1omega: [0, 0, 0], r3omega: [0, 0, 0],
+            iRms: current,
+            rahe1omega: rahe, rahe1omegaWA: rahe,
+            hc1omega: nil, hc3omega: nil,
+            v3omegaWindow: rahe * current, v3omegaFit: rahe * current
+        )
+    }
+
+    private func compute(_ sweeps: [ThreeOmegaFieldSweepResult]) -> ThreeOmegaSampleComparison.Result {
+        ThreeOmegaSampleComparison.compute(sweeps: sweeps, quantity: .rahe1omega, method: .highField)
+    }
+
+    @Test("a temperature on 2 of 3 devices compares exactly those 2")
+    func partialOverlap() {
+        let r = compute([
+            sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2), sweep("60deg", 10, rahe: 3),
+            sweep("0deg", 20, rahe: 1), sweep("30deg", 20, rahe: 2),
+        ])
+        #expect(r.comparableGroups.count == 2)
+        let g20 = r.comparableGroups.first { abs($0.temperatureK - 20) < 0.1 }
+        #expect(g20?.devicesWithAngle == ["0deg", "30deg"])
+        let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature).joined(separator: "\n")
+        #expect(notes.contains("20 K: devices 0°, 30°"))
+    }
+
+    @Test("temperatures 10.0, 10.4, 10.8 never chain: 10.8 is its own group, labelled with actual temperatures")
+    func toleranceDoesNotChain() {
+        let r = compute([
+            sweep("0deg", 10.0, rahe: 1), sweep("30deg", 10.4, rahe: 2),
+            sweep("0deg", 10.8, rahe: 3), sweep("30deg", 10.8, rahe: 4),
+        ])
+        #expect((r.comparableGroups + r.notComparableGroups).count == 2)
+        #expect((r.comparableGroups + r.notComparableGroups).allSatisfy { $0.temperatureRangeK.upperBound - $0.temperatureRangeK.lowerBound <= 0.5 })
+        let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature).joined(separator: "\n")
+        #expect(notes.contains("10.2 K (10–10.4 K)"))
+        #expect(notes.contains("10.8 K: devices"))
+        #expect(r.comparableGroups.count == 2)
+    }
+
+    @Test("plotted source refs follow the view: unreadable angle and single-device temperatures are not in by-temperature")
+    func plottedRefsAgreeWithView() {
+        let sweeps = [
+            sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2),
+            sweep("0deg", 5, rahe: 1), sweep("wafer", 10, rahe: 9),
+        ]
+        let r = compute(sweeps)
+        let byT = r.plottedSourceRefs(view: .byTemperature)
+        #expect(byT == Set(sweeps.prefix(2).map(\.stableSourceRef)))
+        #expect(r.plottedSourceRefs(view: .byDevice) == Set(sweeps.map(\.stableSourceRef)))
+    }
+
+    @Test("a temperature on a single device is listed, not dropped")
+    func singleDeviceTemperature() {
+        let r = compute([sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2), sweep("0deg", 5, rahe: 1)])
+        #expect(r.comparableGroups.count == 1)
+        #expect(r.notComparableGroups.count == 1)
+        #expect(ThreeOmegaSampleComparison.notes(r, view: .byTemperature).joined().contains("one device only"))
+    }
+
+    @Test("different excitation currents never share a group")
+    func currentMismatch() {
+        let r = compute([
+            sweep("0deg", 10, rahe: 1, current: 1e-4), sweep("30deg", 10, rahe: 2, current: 1e-4),
+            sweep("0deg", 10, rahe: 1.1, current: 2e-4), sweep("30deg", 10, rahe: 2.1, current: 2e-4),
+        ])
+        #expect(r.comparableGroups.count == 2)
+        #expect(r.hasMultipleCurrents)
+        #expect(Set(r.comparableGroups.map(\.currentA)).count == 2)
+        let r2 = compute([sweep("0deg", 10, rahe: 1, current: 1e-4), sweep("30deg", 10, rahe: 2, current: 2e-4)])
+        #expect(r2.comparableGroups.isEmpty)
+        #expect(r2.notComparableGroups.count == 2)
+    }
+
+    @Test("repeats are all kept and their spread is reported")
+    func repeatsKept() throws {
+        let r = compute([sweep("0deg", 10, rahe: 1.0), sweep("0deg", 10.1, rahe: 1.2), sweep("30deg", 10, rahe: 2)])
+        let group = try #require(r.comparableGroups.first)
+        #expect(group.points.count == 3)
+        let rep = try #require(r.repeatsByGroup[group]?.first)
+        #expect(rep.device == "0deg" && rep.count == 2)
+        #expect(abs(rep.absoluteSpread - 0.2) < 1e-9)
+        #expect(abs((rep.relativeSpread ?? 0) - 0.2 / 1.1) < 1e-9)
+    }
+
+    @Test("temperatures further apart than the tolerance stay distinct")
+    func temperatureTolerance() {
+        let r = compute([sweep("0deg", 10, rahe: 1), sweep("30deg", 10.6, rahe: 2)])
+        #expect(r.comparableGroups.isEmpty)
+        #expect((r.comparableGroups + r.notComparableGroups).count == 2)
+    }
+
+    @Test("a device without a readable angle is excluded from the angle view with a reason")
+    func unparseableAngle() {
+        let r = compute([sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2), sweep("bridge", 10, rahe: 9)])
+        #expect(r.excludedFromAngleView.map(\.device) == ["bridge"])
+        #expect(r.comparableGroups.first?.devicesWithAngle == ["0deg", "30deg"])
+        #expect(r.deviceSeries.contains { $0.device == "bridge" })
+    }
+
+    @Test("single-temperature Sample and empty input")
+    func edgeCases() {
+        let one = compute([sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2)])
+        #expect(one.comparableGroups.count == 1)
+        let empty = compute([])
+        #expect(empty.comparableGroups.isEmpty && empty.notComparableGroups.isEmpty && empty.deviceSeries.isEmpty)
+        #expect(ThreeOmegaPlotRenderer().makeSampleComparisonPayload(result: empty, view: .byTemperature, device: "D", method: .highField) == nil)
+    }
+
+    @Test("by-device view has one series per device in ascending temperature")
+    func byDevice() throws {
+        let sweeps = [sweep("0deg", 20, rahe: 1), sweep("0deg", 10, rahe: 2), sweep("30deg", 10, rahe: 3)]
+        let payload = try #require(ThreeOmegaPlotRenderer().makeRAHEVsDevicePayload(
+            harmonic: 1, sweeps: sweeps, device: "D", method: .highField, view: .byDevice))
+        #expect(payload.series.count == 2)
+        #expect(payload.series[0].x == [10, 20])
+        #expect(payload.series[0].y == [2, 1])
+    }
+
+    @Test("the computation payload and notes are what the Workbench route uses")
+    func parity() throws {
+        let sweeps = [sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2), sweep("0deg", 20, rahe: 1), sweep("30deg", 20, rahe: 3)]
+        let ingestion = ThreeOmegaIngestionResult(fieldSweeps: sweeps, device: "D")
+        for view in ThreeOmegaSampleComparison.View.allCases {
+            var methods = ThreeOmegaPlotComputation.Methods()
+            methods.comparisonView = view
+            let shown = try #require(ThreeOmegaPlotComputation.displayPayload(.rahe1omegaVsDevice, ingestion: ingestion, methods: methods))
+            let direct = ThreeOmegaPlotRenderer().makeRAHEVsDevicePayload(
+                harmonic: 1, sweeps: sweeps, device: "D", method: .highField, view: view)
+            #expect(shown.payload == direct)
+            #expect(shown.warnings == ThreeOmegaSampleComparison.notes(
+                ThreeOmegaPlotComputation.sampleComparison(.rahe1omegaVsDevice, ingestion: ingestion, methods: methods), view: view))
+        }
+    }
+
+    @Test("the RAHE-vs-device tabs keep their stable keys so saved plots still open")
+    func legacyKeys() {
+        #expect(ThreeOmegaWorkbenchTab.tab(forStableKey: "rahe1omegaVsDevice") == .rahe1omegaVsDevice)
+        #expect(ThreeOmegaWorkbenchTab.tab(forStableKey: "rahe3omegaVsDevice") == .rahe3omegaVsDevice)
+        let sweeps = [sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2)]
+        let payload = ThreeOmegaPlotRenderer().makeRAHE3omegaVsDevicePayload(sweeps: sweeps, device: "D", method: .highField)
+        #expect(payload?.semanticParams["tabKey"] == "rahe3omegaVsDevice")
+        #expect(payload?.axisMapping.xField == "Ψ (deg)")
+    }
+
+    @Test("a Plot saved from the old single-temperature tab keeps its series identity")
+    func legacySeriesIdentity() throws {
+        let sweeps = [sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2)]
+        for harmonic in [1, 3] {
+            let payload = try #require(ThreeOmegaPlotRenderer().makeRAHEVsDevicePayload(
+                harmonic: harmonic, sweeps: sweeps, device: "D", method: .highField))
+            #expect(payload.series.count == 1)
+            let key = try #require(payload.series[0].metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey])
+            let tab = harmonic == 1 ? "rahe-1omega-vs-device" : "rahe-3omega-vs-device"
+            #expect(key == "3w:\(tab):series:rahe-\(harmonic)omega")
+        }
+        // Several groups are new series and get their own ids.
+        let many = [sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2), sweep("0deg", 20, rahe: 1), sweep("30deg", 20, rahe: 2)]
+        let payload = try #require(ThreeOmegaPlotRenderer().makeRAHE1omegaVsDevicePayload(sweeps: many, device: "D", method: .highField))
+        #expect(payload.series.count == 2)
+        #expect(!payload.series.contains { $0.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey]?.hasSuffix(":rahe-1omega") == true })
+    }
+}

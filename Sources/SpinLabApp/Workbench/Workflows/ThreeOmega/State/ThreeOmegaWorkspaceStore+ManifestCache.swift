@@ -185,31 +185,17 @@ extension ThreeOmegaWorkspaceStore {
             )
             _ = WorkbenchRenderPipeline.applyLegendDimensionResolution(to: &payload)
             return payload
-        case .rahe1omegaVsDevice:
-            let tag = rahe1omegaVsDeviceMethod == .highField ? "HFE" : "WA"
-            return makePayload(
-                title: resolveTitle("RAHE(1ω)") + " (\(tag))",
-                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle),
-                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe1omega),
-                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) {
-                    ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil
-                        && $0.rahe(harmonic: 1, method: rahe1omegaVsDeviceMethod) != nil
-                },
-                tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE1omegaVsDevice,
-                extraParams: ["v3method": tag]
-            )
-        case .rahe3omegaVsDevice:
-            let tag = rahe3omegaVsDeviceMethod == .highField ? "HFE" : "WA"
-            return makePayload(
-                title: resolveTitle("RAHE(3ω)") + " (\(tag))",
-                xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .deviceAngle),
-                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .rahe3omega),
-                files: _contributingFiles(inputFiles, sweeps: fieldSweeps) {
-                    ThreeOmegaDeviceAngleParser.parseDegrees($0.device) != nil
-                        && $0.rahe(harmonic: 3, method: rahe3omegaVsDeviceMethod) != nil
-                },
-                tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE3omegaVsDevice,
-                extraParams: ["v3method": tag]
+        case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
+            // The drawn payload itself: the manifest and the plot cannot disagree on series or sources.
+            guard let ingestion = ingestionResult else { return nil }
+            var renderer = ThreeOmegaPlotRenderer()
+            renderer.workflowID = workflowID
+            renderer.titleTemplate = titleTemplate
+            renderer.titleTokens = titleTokens
+            renderer.displayUnits = displayUnitSettings.units
+            return ThreeOmegaPlotComputation.manifestPayload(
+                tab == .rahe1omegaVsDevice ? .rahe1omegaVsDevice : .rahe3omegaVsDevice,
+                ingestion: ingestion, methods: computationMethods, renderer: renderer
             )
         case .hcVsT:
             let hcUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
