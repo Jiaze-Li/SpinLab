@@ -37,19 +37,19 @@ extension ThreeOmegaPlotRenderer {
         var plotSeries: [WorkbenchPlotSeries] = []
         switch view {
         case .byTemperature:
-            plotSeries = result.comparableGroups.map { group in
+            plotSeries = result.comparableGroups.enumerated().map { index, group in
                 let points = group.points.filter { $0.angle != nil }.sorted { ($0.angle ?? 0) < ($1.angle ?? 0) }
                 return series(
-                    label: ThreeOmegaSampleComparison.conditionText(group.temperatureK, group.currentA, result),
-                    id: String(format: "T%.2f-I%.4g", group.temperatureK, group.currentA),
+                    label: ThreeOmegaSampleComparison.conditionText(group, result),
+                    id: String(format: "cmp-byT-%d-T%.4f-I%.6g", index, group.temperatureK, group.currentA),
                     points: points
                 ) { $0.angle ?? 0 } tag: { String(format: "%g°", $0.angle ?? 0) }
             }
         case .byDevice:
-            plotSeries = result.deviceSeries.map { item in
+            plotSeries = result.deviceSeries.enumerated().map { index, item in
                 series(
                     label: ThreeOmegaSampleComparison.seriesText(item, result),
-                    id: "\(item.device)-I\(String(format: "%.4g", item.currentA))",
+                    id: "cmp-byD-\(index)-\(item.device)-I\(String(format: "%.6g", item.currentA))",
                     points: item.points
                 ) { $0.temperatureK } tag: { String(format: "%g K", ($0.temperatureK * 10).rounded() / 10) }
             }

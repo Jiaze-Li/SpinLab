@@ -58,6 +58,12 @@ enum ThreeOmegaSampleComparison {
         var currentA: Double
         var points: [Point]
 
+        /// Lowest and highest actual sweep temperature in the group.
+        var temperatureRangeK: ClosedRange<Double> {
+            let values = points.map(\.temperatureK)
+            return (values.min() ?? temperatureK)...(values.max() ?? temperatureK)
+        }
+
         /// Devices with a readable angle, in ascending angle.
         var devicesWithAngle: [String] {
             var seen = Set<String>()
@@ -95,6 +101,16 @@ enum ThreeOmegaSampleComparison {
         var repeatsBySeries: [DeviceSeries: [Repeat]]
         /// More than one excitation current is present, so labels must say which.
         var hasMultipleCurrents: Bool
+
+        /// Source references of exactly the sweeps the chosen view draws (the plot and its manifest share this).
+        func plottedSourceRefs(view: View) -> Set<String> {
+            switch view {
+            case .byTemperature:
+                return Set(comparableGroups.flatMap(\.points).filter { $0.angle != nil }.map(\.sourceRef))
+            case .byDevice:
+                return Set(deviceSeries.flatMap(\.points).map(\.sourceRef))
+            }
+        }
     }
 
     // MARK: - Computation
@@ -189,12 +205,12 @@ enum ThreeOmegaSampleComparison {
                 lines.append("No temperature was measured on two or more devices with a readable angle; use the by-device view.")
             }
             for group in result.comparableGroups {
-                lines.append("\(conditionText(group.temperatureK, group.currentA, result)): devices \(angleList(group))")
-                for rep in result.repeatsByGroup[group] ?? [] { lines.append(repeatText(rep, at: conditionText(group.temperatureK, group.currentA, result))) }
+                lines.append("\(conditionText(group, result)): devices \(angleList(group))")
+                for rep in result.repeatsByGroup[group] ?? [] { lines.append(repeatText(rep, at: conditionText(group, result))) }
             }
             for group in result.notComparableGroups {
                 let names = Set(group.points.map(\.device)).sorted().joined(separator: ", ")
-                lines.append("\(conditionText(group.temperatureK, group.currentA, result)): measured on one device only (\(names)); not comparable here")
+                lines.append("\(conditionText(group, result)): measured on one device only (\(names)); not comparable here")
             }
             for item in result.excludedFromAngleView {
                 lines.append("Device \(item.device): \(item.reason); left out of this view")
@@ -214,9 +230,14 @@ enum ThreeOmegaSampleComparison {
 
     // MARK: - Labels
 
-    static func conditionText(_ temperatureK: Double, _ currentA: Double, _ result: Result) -> String {
-        let t = String(format: "%g K", (temperatureK * 10).rounded() / 10)
-        return result.hasMultipleCurrents ? "\(t), \(currentText(currentA))" : t
+    /// The group's mean temperature; when its sweeps differ by more than 0.05 K the actual range is shown too.
+    static func conditionText(_ group: Group, _ result: Result) -> String {
+        var t = String(format: "%g K", (group.temperatureK * 10).rounded() / 10)
+        let range = group.temperatureRangeK
+        if range.upperBound - range.lowerBound > 0.05 {
+            t += String(format: " (%g–%g K)", (range.lowerBound * 100).rounded() / 100, (range.upperBound * 100).rounded() / 100)
+        }
+        return result.hasMultipleCurrents ? "\(t), \(currentText(group.currentA))" : t
     }
 
     static func seriesText(_ series: DeviceSeries, _ result: Result) -> String {

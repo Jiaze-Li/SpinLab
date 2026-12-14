@@ -33,6 +33,32 @@ struct ThreeOmegaSampleComparisonTests {
         #expect(notes.contains("20 K: devices 0°, 30°"))
     }
 
+    @Test("temperatures 10.0, 10.4, 10.8 never chain: 10.8 is its own group, labelled with actual temperatures")
+    func toleranceDoesNotChain() {
+        let r = compute([
+            sweep("0deg", 10.0, rahe: 1), sweep("30deg", 10.4, rahe: 2),
+            sweep("0deg", 10.8, rahe: 3), sweep("30deg", 10.8, rahe: 4),
+        ])
+        #expect(r.groups.count == 2)
+        #expect(r.groups.allSatisfy { $0.temperatureRangeK.upperBound - $0.temperatureRangeK.lowerBound <= 0.5 })
+        let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature).joined(separator: "\n")
+        #expect(notes.contains("10.2 K (10–10.4 K)"))
+        #expect(notes.contains("10.8 K: devices"))
+        #expect(r.comparableGroups.count == 2)
+    }
+
+    @Test("plotted source refs follow the view: unreadable angle and single-device temperatures are not in by-temperature")
+    func plottedRefsAgreeWithView() {
+        let sweeps = [
+            sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2),
+            sweep("0deg", 5, rahe: 1), sweep("wafer", 10, rahe: 9),
+        ]
+        let r = compute(sweeps)
+        let byT = r.plottedSourceRefs(view: .byTemperature)
+        #expect(byT == Set(sweeps.prefix(2).map(\.stableSourceRef)))
+        #expect(r.plottedSourceRefs(view: .byDevice) == Set(sweeps.map(\.stableSourceRef)))
+    }
+
     @Test("a temperature on a single device is listed, not dropped")
     func singleDeviceTemperature() {
         let r = compute([sweep("0deg", 10, rahe: 1), sweep("30deg", 10, rahe: 2), sweep("0deg", 5, rahe: 1)])
