@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:41:25.493Z",
+  "updatedAt": "2026-12-14T09:47:48.271Z",
   "task": {
     "id": "feat/3w-sample-comparison",
     "branch": "feat/3w-sample-comparison",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-sample-comparison",
     "started": "2026-12-14T15:41:11+08:00",
     "status": "In progress",
-    "current": "Give the RAHE-vs-device run-trace tests a comparable input and the plotted axis label",
+    "current": "Choose the legacy series id before building the comparison series",
     "next": "",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-14T17:38:57+08:00",
         "text": "Tighten the recorded workspace store size after the manifest simplification"
+      },
+      {
+        "at": "2026-12-14T17:43:41+08:00",
+        "text": "Give the RAHE-vs-device run-trace tests a comparable input and the plotted axis label"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "feat/3w-sample-comparison",
         "timestamp": "2026-12-14T17:38:57+08:00",
         "message": "Give the RAHE-vs-device run-trace tests a comparable input and the plotted axis label"
+      },
+      {
+        "sha": "a2ad04accea0ae0f0271b3e678a31a1abc516329",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:43:41+08:00",
+        "message": "Choose the legacy series id before building the comparison series"
       }
     ],
     "pr": {
