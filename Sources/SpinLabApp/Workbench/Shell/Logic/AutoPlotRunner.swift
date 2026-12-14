@@ -52,7 +52,7 @@ final class AutoPlotRunner {
     /// Tests inject a service bound to their own write lease.
     @ObservationIgnored var makeService: (LibraryStore) -> LibraryAssetService = { LibraryAssetService(libraryStore: $0) }
     @ObservationIgnored private let workflows: [String: any AutoPlotWorkflowRunning]
-    @ObservationIgnored private var chain: Task<Void, Never>?
+    @ObservationIgnored private(set) var chain: Task<Void, Never>?
     @ObservationIgnored private var inFlight = Set<String>()
     private static let reportLimit = 200
 
@@ -96,14 +96,6 @@ final class AutoPlotRunner {
             workflowID: AFMAutoPlotPreset.workflowID, subjectID: datasetID, revision: nil, sampleUID: nil, intentVersion: nil
         )
         submit(rootURL: rootURL, service: makeService(libraryStore), silentSuccess: false, count: 1) { [item] in [item] }
-    }
-
-    /// Returns once everything queued so far has finished.
-    func waitUntilIdle() async {
-        while let current = chain {
-            await current.value
-            if chain == current { break }
-        }
     }
 
     /// The latest report of one subject (an AFM Dataset ID, or a workflow's device/Sample subject).
