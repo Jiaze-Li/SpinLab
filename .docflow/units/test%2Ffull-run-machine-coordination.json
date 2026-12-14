@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:29:47.634Z",
+  "updatedAt": "2026-12-14T09:37:21.292Z",
   "task": {
     "id": "test/full-run-machine-coordination",
     "branch": "test/full-run-machine-coordination",
@@ -8,12 +8,16 @@
     "task": "Development branch: test/full-run-machine-coordination",
     "started": "2026-12-14T17:24:52+08:00",
     "status": "In progress",
-    "current": "Coordinate full test runs across worktrees and wait for Game Mode",
+    "current": "Require a live gamepolicyd-reported game process before treating Game Mode as on",
     "next": "",
     "history": [
       {
         "at": "2026-12-14T17:28:40+08:00",
         "text": "Start coordinating full test runs with the game and other runs on this Mac"
+      },
+      {
+        "at": "2026-12-14T17:36:29+08:00",
+        "text": "Coordinate full test runs across worktrees and wait for Game Mode"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "test/full-run-machine-coordination",
         "timestamp": "2026-12-14T17:28:40+08:00",
         "message": "Coordinate full test runs across worktrees and wait for Game Mode"
+      },
+      {
+        "sha": "3add0f633c7b22fb370cc31eb7626c511af76241",
+        "branch": "test/full-run-machine-coordination",
+        "timestamp": "2026-12-14T17:36:29+08:00",
+        "message": "Require a live gamepolicyd-reported game process before treating Game Mode as on"
       }
     ],
     "pr": {
