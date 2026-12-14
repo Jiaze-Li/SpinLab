@@ -83,6 +83,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 ## Code Map
 
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceLeftColumn.swift` — composes the shared left workspace column around search, controls, and results
+- `Sources/SpinLabApp/Workbench/Shell/Logic/FormalPlotCommitting.swift` — commits every Workbench formal Plot (New / Replace) and states when a single-figure store may save
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SelectedHitsLayout.swift` — pure responsive width policy computing the Selected Hits pane width from the current Primary pane width
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
@@ -159,6 +160,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` — owns XY Rotation search and display state and calls XYRotationPlotComputation for plot data
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationWorkspaceView.swift` — mounts the XY Rotation workflow shell through the shared Controls Surface
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore.swift` — owns RSM search, file loading, view and display state; calls RSMPlotComputation and passes nil layout to canvas
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMWorkspaceStore+FormalPlot.swift` — says what RSM saves as a formal Plot and how it is encoded
 - `Sources/SpinLabApp/Workbench/Workflows/XYRotation/UI/XYRotationSpecificControls.swift` — XY Rotation's Controls adapter and Specific content (Data Correction, Plot Annotation, per-file φ calibration)
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMWorkspaceView.swift` — mounts the RSM workflow shell through the shared Controls Surface
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/UI/RSMSpecificControls.swift` — RSM's Controls adapter and Specific content (View Selection with HL/KL/HK, RSM axis controls)
@@ -230,7 +232,9 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` — renders IV plots including angle-dependence views
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/CanonicalRSMDataset.swift` — defines the canonical reciprocal-space dataset
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMDataParser.swift` — interprets loaded RSM text data into the canonical dataset
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMFigureInput.swift` — loads one RSM scan from a V2 Dataset or legacy file and records its V2 capture
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMHeatmapPayloadBuilder.swift` — converts an RSM dataset into a heatmap payload
+- `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMPlotCodec+Rendering.swift` — encodes a computed RSM candidate into a formal Plot and redraws stored RSM Plots for PDF export
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMPlotComputation.swift` — computes the RSM heatmap from a loaded scan and explicit view and display settings
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — carries the metadata needed to save an RSM heatmap
 - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMViewClassifier.swift` — classifies which reciprocal-space views a dataset supports

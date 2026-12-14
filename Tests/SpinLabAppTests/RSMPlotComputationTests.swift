@@ -79,7 +79,7 @@ struct RSMPlotComputationTests {
             yTickCount: input.displayState.yTickCount,
             interpolationMode: input.displayState.interpolationMode
         ))
-        let output = try RSMPlotComputation.render(dataset: dataset, view: .hl, title: "PN120", display: input)
+        let output = try RSMPlotComputation.renderCandidate(dataset: dataset, view: .hl, title: "PN120", display: input)
         #expect(output.imageData == direct.imageData)
     }
 

@@ -30,6 +30,8 @@ enum RSMPlotComputation {
         let dataset: CanonicalRSMDataset
         /// The view actually drawn (may differ from the requested one when `adaptView` is set).
         let view: RSMView
+        let payload: HeatmapPlotPayload
+        let display: DisplayInput
         let imageData: Data
         let pdfData: Data
         let layout: HeatmapPlotLayout
@@ -48,18 +50,18 @@ enum RSMPlotComputation {
     ) throws -> Candidate {
         let dataset = RSMDataParser.interpret(measurement, title: title, sourceRef: sourceRef)
         let view = adaptView && !dataset.isViewCompatible(requestedView) ? dataset.recommendedView : requestedView
-        let output = try render(dataset: dataset, view: view, title: title, display: display)
-        return Candidate(dataset: dataset, view: view, imageData: output.imageData, pdfData: output.pdfData, layout: output.layout)
+        return try renderCandidate(dataset: dataset, view: view, title: title, display: display)
     }
 
-    /// Draws an already interpreted scan (display-only changes reuse the dataset).
-    static func render(
+    /// Draws an already interpreted scan (display-only changes reuse the dataset) and returns a
+    /// complete Candidate ready for display or formal Plot encoding.
+    static func renderCandidate(
         dataset: CanonicalRSMDataset, view: RSMView, title: String, display: DisplayInput
-    ) throws -> HeatmapRenderPipeline.Output {
-        let payload = try payload(dataset: dataset, view: view, title: title, display: display)
+    ) throws -> Candidate {
+        let builtPayload = try payload(dataset: dataset, view: view, title: title, display: display)
         let state = display.displayState
-        return try HeatmapRenderPipeline.render(.init(
-            payload: payload,
+        let output = try HeatmapRenderPipeline.render(.init(
+            payload: builtPayload,
             colorScaleMode: state.colorScaleMode,
             zDomainState: state.zDomainState,
             chartStyle: WorkbenchChartStyle.from(styleParams: display.globalPlotDefaults),
@@ -69,6 +71,10 @@ enum RSMPlotComputation {
             yTickCount: state.yTickCount,
             interpolationMode: state.interpolationMode
         ))
+        return Candidate(
+            dataset: dataset, view: view, payload: builtPayload, display: display,
+            imageData: output.imageData, pdfData: output.pdfData, layout: output.layout
+        )
     }
 
     /// The heatmap data for one view, with the user's label and colormap overrides applied.

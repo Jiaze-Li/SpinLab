@@ -431,8 +431,6 @@
   "property lib @ s:10SpinLabApp20LibraryWorkspaceHostV3lib<LibraryWorkspaceLifecycle.swift>LLAA0D12FeatureStoreCvp": 1,
   "property minimum @ s:10SpinLabApp20WorkbenchControlKindO7minimumSo6CGSizeVvp": 1,
   "property nilIfEmpty @ s:SS10SpinLabAppE10nilIfEmpty<LibraryStore+PathsAndCache.swift>LLSSSgvp": 1,
-  "property openedFormalPlot @ s:10SpinLabApp16FormalPlotSavingP06openeddE0AA0dE13ReplaceTargetVSgvp": 1,
-  "property openedFormalPlot @ s:10SpinLabApp22XYCurvesFormalPlotHostPAAE06openedeF0AA0eF13ReplaceTargetVSgvp": 1,
   "property overlayPackIDs @ s:10SpinLabApp24ThreeOmegaWorkspaceStoreC14overlayPackIDsSay10Foundation4UUIDVGvp": 1,
   "property pendingDrawerMatchByID @ s:10SpinLabApp0abC5StateC22pendingDrawerMatchByIDSDy10Foundation4UUIDVSbGvp": 1,
   "property pendingEmitProjects @ s:10SpinLabApp17LibraryRepositoryC19pendingEmitProjects<DomainRepositories.swift>LLSbvp": 1,

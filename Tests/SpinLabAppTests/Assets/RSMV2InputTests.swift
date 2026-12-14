@@ -62,7 +62,7 @@ struct RSMV2InputTests {
         #expect(originalFileName == "sample_hl_rsm.txt")
     }
 
-    @Test("RSMWorkspaceStore.loadMeasurement reads a confirmed V2 RSM dataset and rejects non-RSM workflow")
+    @Test("RSMFigureInput.load reads a confirmed V2 RSM dataset and rejects non-RSM workflow")
     func loadMeasurementV2AndRejectsOtherWorkflow() throws {
         let env = try WP3CatalogTests.makeEnv()
         defer { try? FileManager.default.removeItem(at: env.s.root) }
@@ -93,15 +93,17 @@ struct RSMV2InputTests {
             originalFileName: "scan_hl.txt",
             channelIDs: []
         )
-        let (measurement, warnings) = try RSMWorkspaceStore.loadMeasurement(
+        let loaded = try RSMFigureInput.load(
             inputRef: rsmRef,
             filePath: "",
             libraryRootPath: env.s.root.path
         )
-        #expect(warnings.isEmpty)
-        #expect(measurement.format == .rsmText)
-        #expect(measurement.rowCount == 4)
-        let dataset = RSMDataParser.interpret(measurement, title: "HL", sourceRef: rsmRef.stableID)
+        #expect(loaded.warnings.isEmpty)
+        #expect(loaded.capture?.datasetID == rsm.datasetIDs[0])
+        #expect(loaded.capture?.sampleUID == env.s.uidA)
+        #expect(loaded.measurement.format == .rsmText)
+        #expect(loaded.measurement.rowCount == 4)
+        let dataset = RSMDataParser.interpret(loaded.measurement, title: "HL", sourceRef: rsmRef.stableID)
         #expect(dataset.points.count == 4)
         #expect(dataset.points[0].detector == 100.0)
         #expect(dataset.points[3].detector == 300.0)
@@ -114,7 +116,7 @@ struct RSMV2InputTests {
             channelIDs: ["ch1"]
         )
         #expect(throws: LibraryAssetError.self) {
-            _ = try RSMWorkspaceStore.loadMeasurement(
+            _ = try RSMFigureInput.load(
                 inputRef: aheRef,
                 filePath: "",
                 libraryRootPath: env.s.root.path

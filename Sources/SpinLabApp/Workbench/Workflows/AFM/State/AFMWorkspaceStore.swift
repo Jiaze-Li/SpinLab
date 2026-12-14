@@ -89,7 +89,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
     private(set) var analysisCapture: AFMAnalysisCapture?
     /// The Plot the user opened from the Library, explicit replace target until Dataset/channel change.
     var openedFormalPlotTarget: FormalPlotReplaceTarget?
-    var openedFormalPlot: FormalPlotReplaceTarget? { openedFormalPlotTarget }
     /// The candidate matching the figure on screen; nil while a render is pending or failed.
     private(set) var latestCandidate: AFMPlotComputation.Candidate?
     var isSavingFormalPlot = false
