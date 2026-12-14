@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:39:08.089Z",
+  "updatedAt": "2026-12-14T10:03:36.669Z",
   "task": {
     "id": "test/load-insensitive-waits",
     "branch": "test/load-insensitive-waits",
@@ -8,12 +8,16 @@
     "task": "Development branch: test/load-insensitive-waits",
     "started": "2026-12-14T17:24:59+08:00",
     "status": "In progress",
-    "current": "Convert test wall-clock wait deadlines to turn budgets and add CI guard",
+    "current": "Merge origin/main into test/load-insensitive-waits",
     "next": "",
     "history": [
       {
         "at": "2026-12-14T17:37:08+08:00",
         "text": "Start making asynchronous test waits independent of machine load"
+      },
+      {
+        "at": "2026-12-14T17:58:06+08:00",
+        "text": "Convert test wall-clock wait deadlines to turn budgets and add CI guard"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "test/load-insensitive-waits",
         "timestamp": "2026-12-14T17:37:08+08:00",
         "message": "Convert test wall-clock wait deadlines to turn budgets and add CI guard"
+      },
+      {
+        "sha": "d8a2fe41e7424f9c728b718e8349635edd04089f",
+        "branch": "test/load-insensitive-waits",
+        "timestamp": "2026-12-14T17:58:06+08:00",
+        "message": "Merge origin/main into test/load-insensitive-waits"
       }
     ],
     "pr": {
