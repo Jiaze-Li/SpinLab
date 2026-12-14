@@ -34,14 +34,18 @@ extension ThreeOmegaPlotRenderer {
             )
         }
 
-        var plotSeries: [WorkbenchPlotSeries] = []
+        // The old single-temperature plot had one series with this id; a Plot saved from it keeps its
+        // hidden/renamed/styled state when that one series is what the comparison draws.
+        let legacyID: String? = view == .byTemperature && result.comparableGroups.count == 1
+            ? (harmonic == 1 ? "rahe-1omega" : "rahe-3omega") : nil
+        let plotSeries: [WorkbenchPlotSeries]
         switch view {
         case .byTemperature:
             plotSeries = result.comparableGroups.enumerated().map { index, group in
                 let points = group.points.filter { $0.angle != nil }.sorted { ($0.angle ?? 0) < ($1.angle ?? 0) }
                 return series(
                     label: ThreeOmegaSampleComparison.conditionText(group, result),
-                    id: String(format: "cmp-byT-%d-T%.4f-I%.6g", index, group.temperatureK, group.currentA),
+                    id: legacyID ?? String(format: "cmp-byT-%d-T%.4f-I%.6g", index, group.temperatureK, group.currentA),
                     points: points
                 ) { $0.angle ?? 0 } tag: { String(format: "%g°", $0.angle ?? 0) }
             }
@@ -55,14 +59,6 @@ extension ThreeOmegaPlotRenderer {
             }
         }
         guard !plotSeries.isEmpty else { return nil }
-
-        // The old single-temperature plot had one series with this id; a Plot saved from it keeps its
-        // hidden/renamed/styled state when that one series is what the comparison draws.
-        if view == .byTemperature, plotSeries.count == 1 {
-            plotSeries[0].metadata = _seriesMetadata(
-                tabKey: identityTab, seriesRole: "series", stableSemanticID: harmonic == 1 ? "rahe-1omega" : "rahe-3omega"
-            )
-        }
 
         return WorkbenchPlotPayload(
             workflowID: workflowID,
