@@ -99,6 +99,47 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
         XCTAssertNotNil(runtime.lastRefreshAt)
     }
 
+    func test_refresh_loadsCoverageFactsByTrimmedSampleKey() async {
+        let measurement = ThreeOmegaCoverageMeasurement(
+            datasetID: "d", sampleKey: " S1 ", sampleName: "S1", batchID: "B", kind: .fieldSweep, devices: ["0deg"], temperatureK: 70,
+            excitationCurrentRmsMA: nil, excitationFrequencyHz: nil, measuredAt: nil, geometry: nil
+        )
+        let runtime = WorkbenchSampleWorkTrackerRuntime(
+            hitsProvider: { [] }, workflowColumnsProvider: { [] }, chartLinkedBasenamesForSample: { _ in [] },
+            coverageProvider: { ThreeOmegaCoverage.facts(for: [measurement]) }
+        )
+        runtime.refresh()
+        await runtime.refreshTask?.value
+        XCTAssertEqual(runtime.coverageBySample["S1"]?.fieldSweepCount, 1)
+    }
+
+    func test_refresh_slowOlderCoverageDoesNotOverwriteNewerFacts() async {
+        @Sendable func facts(_ device: String) -> [ThreeOmegaCoverageFacts] {
+            ThreeOmegaCoverage.facts(for: [ThreeOmegaCoverageMeasurement(
+                datasetID: device, sampleKey: "S1", sampleName: "S1", batchID: "B", kind: .fieldSweep, devices: [device], temperatureK: 70,
+                excitationCurrentRmsMA: nil, excitationFrequencyHz: nil, measuredAt: nil, geometry: nil
+            )])
+        }
+        let counter = CallCounter()
+        let runtime = WorkbenchSampleWorkTrackerRuntime(
+            hitsProvider: { [] }, workflowColumnsProvider: { [] }, chartLinkedBasenamesForSample: { _ in [] },
+            coverageProvider: {
+                if await counter.increment() == 1 {
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    return facts("0deg")
+                }
+                return facts("30deg")
+            }
+        )
+        runtime.refresh()
+        let first = runtime.refreshTask
+        while runtime.isRefreshing { try? await Task.sleep(nanoseconds: 5_000_000) }
+        runtime.refresh()
+        await runtime.refreshTask?.value
+        await first?.value
+        XCTAssertEqual(runtime.coverageBySample["S1"]?.devices.map(\.label), ["30deg"])
+    }
+
     // MARK: - Failure preserves existing summaries
 
     func test_refresh_failure_preservesOldSummaries() async throws {

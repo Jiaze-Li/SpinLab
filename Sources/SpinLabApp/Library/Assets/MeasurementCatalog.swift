@@ -36,6 +36,8 @@ struct MeasurementCatalogEntry: Equatable, Sendable {
     /// The owner Sample's key (`sample.id`), the same key a V1 sidecar hit carries. Display and
     /// cache key only (numeric display, legends); identity stays `sampleUID`.
     var sampleKey: String = ""
+    /// The owner Sample's device table (read-only here), for facts that need to know whether dimensions are entered.
+    var deviceGeometry: SampleDeviceGeometry? = nil
 
     var effectiveChannelIDs: [String]? { effectiveChannels?.map(\.id) }
 
@@ -223,7 +225,8 @@ extension LibraryAssetService {
                 measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
                 sampleDisplayName: owner.displayName, batchID: owner.batchId, substrate: owner.substrateDisplay,
                 sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch },
-                growthLayers: growthLayers(uid, batchID: owner.batchId), sampleKey: owner.id
+                growthLayers: growthLayers(uid, batchID: owner.batchId), sampleKey: owner.id,
+                deviceGeometry: owner.deviceGeometry
             )
             if query.matches(entry) { datasets.append(entry) }
         }

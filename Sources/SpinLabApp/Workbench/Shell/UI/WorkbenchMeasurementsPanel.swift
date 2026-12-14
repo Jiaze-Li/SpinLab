@@ -93,7 +93,7 @@ struct WorkbenchMeasurementsPanel: View {
     private var summaryList: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(sortedSummaries.enumerated()), id: \.element.id) { index, summary in
-                WorkbenchMeasurementsSampleRow(summary: summary)
+                WorkbenchMeasurementsSampleRow(summary: summary, coverage: runtime.coverageBySample[summary.sampleKey])
                 if index < sortedSummaries.count - 1 {
                     Divider()
                 }
