@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T00:37:05.217Z",
+  "updatedAt": "2026-12-14T01:05:07.157Z",
   "task": {
     "id": "feat/workbench-figure-pager",
     "branch": "feat/workbench-figure-pager",
@@ -8,15 +8,46 @@
     "task": "Development branch: feat/workbench-figure-pager",
     "started": "2026-12-14T08:36:48+08:00",
     "status": "In progress",
-    "current": "Initialize draft PR for Workbench figure-set pager (#495)",
+    "current": "Merge remote-tracking branch 'origin/main' into feat/workbench-figure-pager",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-14T08:52:03+08:00",
+        "text": "Initialize draft PR for Workbench figure-set pager (#495)"
+      },
+      {
+        "at": "2026-12-14T08:54:54+08:00",
+        "text": "RSM and AFM draw one figure per selected file, with up/down paging above the canvas"
+      },
+      {
+        "at": "2026-12-14T09:00:35+08:00",
+        "text": "Measurements handoff to RSM/AFM now draws every file of the sample"
+      }
+    ],
     "commits": [
       {
         "sha": "00c4ceef26c3253f77209b9ab5d93223f42b71af",
         "branch": "feat/workbench-figure-pager",
         "timestamp": "2026-12-14T08:36:48+08:00",
         "message": "Initialize draft PR for Workbench figure-set pager (#495)"
+      },
+      {
+        "sha": "a61f35cec1e42e48643dbecd532e10c34c1dd43c",
+        "branch": "feat/workbench-figure-pager",
+        "timestamp": "2026-12-14T08:52:03+08:00",
+        "message": "RSM and AFM draw one figure per selected file, with up/down paging above the canvas"
+      },
+      {
+        "sha": "5d79be9a4e603409721a1f5ac6ef8526531cee93",
+        "branch": "feat/workbench-figure-pager",
+        "timestamp": "2026-12-14T08:54:54+08:00",
+        "message": "Measurements handoff to RSM/AFM now draws every file of the sample"
+      },
+      {
+        "sha": "132cdf480fd592228b3a9642d44e8a3f9799cc61",
+        "branch": "feat/workbench-figure-pager",
+        "timestamp": "2026-12-14T09:00:35+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into feat/workbench-figure-pager"
       }
     ],
     "pr": {
