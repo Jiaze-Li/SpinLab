@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T13:30:11.539Z",
+  "updatedAt": "2026-12-14T13:30:11.031Z",
   "task": {
     "id": "feat/3w-auto-plots",
     "branch": "feat/3w-auto-plots",
@@ -46,7 +46,7 @@
       "title": "3ω automatic plots after filing, on one auto-run setup shared with AFM",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/520",
       "merged": false,
-      "updatedAt": "2026-12-14T10:13:13Z"
+      "updatedAt": "2026-12-14T13:29:52Z"
     },
     "completed": null,
     "outcome": null
