@@ -9,10 +9,18 @@ extension ThreeOmegaWorkspaceStore {
     /// Parse all selected files, fit RAHE/Hc, render tabs 1–5. `selectedHitsSnapshot` is captured once by the
     /// caller before this run starts (`WorkbenchWorkspaceProviding.runAnalysis`) and used as-is for the whole run.
     func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(selectedHits: _sortedSelectedHits(selectedHitsSnapshot.selectedHits))
+        _runAnalysis(selectedHits: Self.sortedSelectedHits(selectedHitsSnapshot.selectedHits))
     }
 
-    private func _sortedSelectedHits(_ selectedHits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
+    /// Title tokens of a run, from its first hit (sorted by path) and that Sample's numeric display values.
+    nonisolated static func titleTokens(hit: WorkflowMeasurementSearchHit, numericDisplay: [String: String]) -> [String: String] {
+        var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
+        for (k, v) in numericDisplay { tokens[k] = v }
+        if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
+        return tokens
+    }
+
+    nonisolated static func sortedSelectedHits(_ selectedHits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
         selectedHits.sorted(by: { $0.measurementFilePath < $1.measurementFilePath })
     }
 
@@ -23,15 +31,7 @@ extension ThreeOmegaWorkspaceStore {
         }
 
         // Build title token dictionary from representative hit (stable: sorted by path)
-        if let hit = selectedHits.first {
-            var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-            let numericDisplay = cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-            for (k, v) in numericDisplay { tokens[k] = v }
-            if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-            _titleTokens = tokens
-        } else {
-            _titleTokens = [:]
-        }
+        _titleTokens = selectedHits.first.map { Self.titleTokens(hit: $0, numericDisplay: cachedSampleNumericDisplay[$0.sampleKey] ?? [:]) } ?? [:]
 
         let inputFiles = Set(selectedHits.map(\.measurementFilePath))
         if !_targetInputFiles.isEmpty, inputFiles != _targetInputFiles { clearScalingTarget() }

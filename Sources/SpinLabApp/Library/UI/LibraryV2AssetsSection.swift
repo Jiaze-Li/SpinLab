@@ -13,6 +13,7 @@ struct LibraryV2AssetsSection: View {
     @State private var reloadToken = 0
     @State private var plots: [FormalPlotSummary] = []
     @State private var showsAutoPlotPreset = false
+    @State private var showsThreeOmegaAutoPlotPreset = false
     @State private var sourceStatuses: [String: SourceStatusSummary] = [:]
     @State private var amendingSource: AssetRecord?
     @State private var correctingDataset: DatasetCorrectionTarget?
@@ -27,10 +28,17 @@ struct LibraryV2AssetsSection: View {
                 Text("Measurements")
                     .font(AppFontScale.sectionHeader)
                 Spacer()
-                Button("AFM Auto Plot…") { showsAutoPlotPreset = true }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .accessibilityIdentifier("library.autoPlotPreset")
+                Menu("Auto Plot") {
+                    Button("AFM…") { showsAutoPlotPreset = true }
+                        .accessibilityIdentifier("library.autoPlotPreset")
+                    Button("3ω…") { showsThreeOmegaAutoPlotPreset = true }
+                        .accessibilityIdentifier("library.autoPlotPreset3w")
+                }
+                .menuStyle(.button)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+                .accessibilityIdentifier("library.autoPlotMenu")
                 Button("Refresh") {
                     reloadToken += 1
                 }
@@ -76,6 +84,9 @@ struct LibraryV2AssetsSection: View {
         }
         .sheet(isPresented: $showsAutoPlotPreset) {
             AFMAutoPlotPresetSheet(isPresented: $showsAutoPlotPreset)
+        }
+        .sheet(isPresented: $showsThreeOmegaAutoPlotPreset) {
+            ThreeOmegaAutoPlotPresetSheet(isPresented: $showsThreeOmegaAutoPlotPreset)
         }
         .onChange(of: appState.autoPlotReportVersion) { _, _ in reloadToken += 1 }
     }

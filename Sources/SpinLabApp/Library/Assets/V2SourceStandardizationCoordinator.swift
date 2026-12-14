@@ -13,11 +13,17 @@ struct V2SourceStandardizationCoordinator {
         let autoPlotTrigger: AutoPlotTrigger?
     }
 
-    /// The applied AFM preset as the coordinator sees it now; unreadable or off means no intent.
+    /// The applied preset of the confirmed workflow as the coordinator sees it now; no workflow, no
+    /// preset or automation off means no intent. Any workflow with a preset file plots automatically.
     func currentAutoPlotIntent(workflowID: String?) -> AutoPlotIntent? {
-        guard workflowID?.lowercased() == "afm",
-              let preset = try? service.currentAutoPlotPreset(rootURL: rootURL).load.effective, preset.enabled else { return nil }
-        return AutoPlotIntent(presetVersionID: preset.presetVersionID)
+        guard let workflowID, !workflowID.isEmpty else { return nil }
+        return service.autoPlotPresets.currentAutoPlotIntent(workflowID: workflowID, rootURL: rootURL)
+    }
+
+    /// AFM plots one Dataset of the AFM container; another workflow's intent applies to whatever its adapter makes.
+    private func intentApplies(_ intent: AutoPlotIntent, to adapter: (any AssetStandardizationAdapter)?) -> Bool {
+        guard let adapter else { return false }
+        return intent.workflowID != nil || adapter is AFMIBWStandardizationAdapter
     }
 
     /// An already standardized Source never gets a new follow-up: a repeat must not plot again.
@@ -31,7 +37,7 @@ struct V2SourceStandardizationCoordinator {
         confirmedWorkflowID: String?, autoPlotIntent: AutoPlotIntent?, mappingProfileID: String? = nil
     ) throws -> Outcome {
         let adapter = StandardizationAdapterRegistry.adapter(fileName: fileName, confirmedWorkflowID: confirmedWorkflowID)
-        if let autoPlotIntent, adapter is AFMIBWStandardizationAdapter,
+        if let autoPlotIntent, intentApplies(autoPlotIntent, to: adapter),
            try !service.standardizeOperationExists(operationID, rootURL: rootURL),
            try !hasDatasets(sourceID: sourceID, sampleUID: sampleUID) {
             // Written before the standardize call so a crash in between never forgets the intent.
@@ -50,7 +56,8 @@ struct V2SourceStandardizationCoordinator {
         return Outcome(
             result: result,
             autoPlotTrigger: AutoPlotTrigger(
-                datasetIDs: datasetIDs, datasetRevision: revision, sampleUID: sampleUID, intent: stored, rootURL: rootURL
+                datasetIDs: datasetIDs, datasetRevision: revision, sampleUID: sampleUID, intent: stored, rootURL: rootURL,
+                standardizeOperationID: operationID
             )
         )
     }
@@ -64,4 +71,6 @@ struct AutoPlotTrigger: Equatable, Sendable {
     let sampleUID: String
     let intent: AutoPlotIntent
     let rootURL: URL
+    /// The standardize step whose follow-up row this trigger fulfils (closed by per-Sample workflows).
+    var standardizeOperationID: String? = nil
 }

@@ -83,6 +83,9 @@ protocol LibraryAppContext: AnyObject {
     func autoPlotDraftFromWorkbench() -> AFMAutoPlotPreset?
     func runAutoPlot(datasetID: String)
 
+    /// Automatic 3ω plots (#452) of the open standard Library, or nil when none is open.
+    var threeOmegaAutoPlotPresets: (any AutoPlotPresetEditing)? { get }
+
     // Standard (V2) Library assets
     func loadV2SourceGroups(for sample: LibrarySample) -> Result<[SampleSourceGroup], Error>
     func loadV2SourceStatuses(for sample: LibrarySample) -> [String: SourceStatusSummary]
@@ -107,4 +110,16 @@ protocol LibraryAppContext: AnyObject {
     @discardableResult func commitV2PermanentSampleDeletion(
         plan: PermanentDeletionPlan, operationPrefix: String, successMessage: (PermanentDeletionResult) -> String
     ) -> Bool
+}
+
+/// One workflow's automatic-plot preset as the Library sheet edits it (#452). The values are the workflow's
+/// own (taken from its Workbench page), so the Library only sees an overview and an opaque draft.
+@MainActor
+protocol AutoPlotPresetEditing {
+    /// The applied preset, nil when none was applied; an unreadable file is an error that says why.
+    func load() async -> Result<AutoPlotPresetOverview?, Error>
+    /// The Workbench page's current settings; nothing is applied until `apply`.
+    func draftFromWorkbench() -> AutoPlotPresetDraft?
+    func apply(_ draft: AutoPlotPresetDraft, enabled: Bool) async -> Result<AutoPlotPresetOverview, Error>
+    func setEnabled(_ enabled: Bool) async -> Result<AutoPlotPresetOverview, Error>
 }

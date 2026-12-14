@@ -204,8 +204,10 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMPlotComputation.swift` — computes an AFM plot candidate from a standard matrix and explicit configuration
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMSaveProjection.swift` — carries the metadata needed to save an AFM heatmap
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/AFMScaleBarSetting+Overlay.swift` — resolves the AFM scale bar choice into a heatmap overlay
-- `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotRunner.swift` — runs automatic AFM plot attempts and reports what the user sees
+- `Sources/SpinLabApp/Workbench/Shell/Logic/AutoPlotRunner.swift` — runs automatic plot attempts for every workflow with an auto-plot preset (AFM, 3ω) and reports what the user sees
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift` — produces the automatic AFM plot for one Dataset and records its final state
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/Automation/ThreeOmegaAutoPlotPreset.swift` — holds the 3ω automatic-plot preset taken from the Workbench settings
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaAutoPlotWorkflow.swift` — draws and saves the automatic 3ω per-device and Sample comparison Plots through the Workbench figure path
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMLineFlattenProcessor.swift` — fits and subtracts a polynomial from each fast-scan row
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMPlaneLevelProcessor.swift` — fits and subtracts a least-squares plane
 - `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Processing/AFMProcessingPipeline.swift` — applies AFM processing steps in fixed order from the immutable source channel
@@ -260,6 +262,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardRun.swift` — holds what a 3ω run on standard Datasets keeps besides its sweeps
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardRun+Inputs.swift` — reads device dimensions and RT for a standard run and offers α/β for a Sample Result
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardRun+FormalPlot.swift` — saves, reopens and redraws the 3ω field-sweep figures as formal Plots
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaFormalFigure.swift` — prepares, records and captures the 3ω figures saved as formal Plots, shared by the page and automatic plotting
 - `Sources/SpinLabApp/Workbench/Shell/State/FormalPlotReopening.swift` — what a store offers so the Library can reopen a stored Plot into it
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaStandardControls.swift` — shows what α/β still needs and offers α/β to the Sample Result panel
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift` — defines the 3ω transport geometry

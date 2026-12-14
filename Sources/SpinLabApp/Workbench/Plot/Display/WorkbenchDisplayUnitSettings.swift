@@ -51,6 +51,13 @@ struct WorkbenchDisplayUnitSettings: Sendable, Equatable {
 
     /// Replaces the units from persisted text; unknown keys and entries that no longer validate
     /// are dropped so legacy packs/snapshots decode safely.
+    /// The units persisted text names, as `restore` reads them.
+    static func restored(_ raw: [String: String]?) -> [WorkbenchPhysicalQuantity: String] {
+        var settings = WorkbenchDisplayUnitSettings()
+        settings.restore(raw)
+        return settings.units
+    }
+
     mutating func restore(_ raw: [String: String]?) {
         units = [:]
         for (key, unit) in raw ?? [:] {

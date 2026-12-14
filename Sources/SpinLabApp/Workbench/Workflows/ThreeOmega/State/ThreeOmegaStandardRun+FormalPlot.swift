@@ -1,30 +1,44 @@
 import Foundation
 import SpinLabDomain
 
-/// Task 11 P5b: the 3ω field-sweep figures (1ω and nω) as formal Plots (`xy_curves_plot_v1`). Each curve is one
-/// Dataset; the Plot also declares what is not a Dataset (harmonic, the device dimensions, the RT curve) so a
-/// change of one makes it out of date (K10).
+/// Task 11 P5b: the 3ω field-sweep figures (1ω and nω) and, since #452, the Sample comparison as formal Plots
+/// (`xy_curves_plot_v1`). What each records is `ThreeOmegaFormalFigure`'s; the Plot also declares what is not a
+/// Dataset (harmonic, the device dimensions, the RT curve) so a change of one makes it out of date (K10).
 extension ThreeOmegaWorkspaceStore {
 
     static let formalWorkflowID = "3w"
-    static let formalTabs: [ThreeOmegaWorkbenchTab] = [.fieldSweep1omega, .fieldSweep3omega]
 
     /// Redraws a stored field-sweep figure from its curves alone (no Dataset needed): used for PDF export.
     @MainActor
     static func renderStored(_ stored: XYCurvesPlotCodec.StoredPlot, styleDefaults: [String: String]) throws -> WorkbenchRenderPipeline.Output {
         let m = stored.manifest
-        let tab: ThreeOmegaWorkbenchTab = m.science.methodID.hasSuffix("1omega_v1") ? .fieldSweep1omega : .fieldSweep3omega
-        let plan = SeriesVisualPlanner.plan(
-            SeriesVisualPlanningInput(
-                series: stored.series, visualSeriesOrder: m.display.seriesOrder, hiddenSeriesKeys: m.display.hiddenSeriesKeys,
-                stackingPolicy: .uniformGapVertical(gapFraction: m.science.minGapFraction)
+        let tab = ThreeOmegaFormalFigure.tab(methodID: m.science.methodID)
+        let payload: WorkbenchPlotPayload
+        if tab == .rahe1omegaVsDevice || tab == .rahe3omegaVsDevice {
+            // Comparison points are drawn as they were: scattered, unstacked, in the stored order.
+            let series = stored.series.map { curve -> WorkbenchPlotSeries in
+                var point = curve
+                point.renderMode = .scatter
+                point.renderModeLocked = true
+                return point
+            }
+            payload = WorkbenchPlotPayload(
+                workflowID: formalWorkflowID, workflowDisplayName: "3w", title: m.resolvedTitle,
+                axisMapping: WorkbenchAxisMapping(xField: m.xAxisLabel, yField: m.yAxisLabel), series: series
             )
-        )
-        let payload = WorkbenchPlotPayload(
-            workflowID: formalWorkflowID, workflowDisplayName: "3w", title: m.resolvedTitle,
-            axisMapping: WorkbenchAxisMapping(xField: m.xAxisLabel, yField: m.yAxisLabel),
-            series: plan.displaySeries, reverseSeriesForLegend: false, seriesReorderable: true
-        )
+        } else {
+            let plan = SeriesVisualPlanner.plan(
+                SeriesVisualPlanningInput(
+                    series: stored.series, visualSeriesOrder: m.display.seriesOrder, hiddenSeriesKeys: m.display.hiddenSeriesKeys,
+                    stackingPolicy: .uniformGapVertical(gapFraction: m.science.minGapFraction)
+                )
+            )
+            payload = WorkbenchPlotPayload(
+                workflowID: formalWorkflowID, workflowDisplayName: "3w", title: m.resolvedTitle,
+                axisMapping: WorkbenchAxisMapping(xField: m.xAxisLabel, yField: m.yAxisLabel),
+                series: plan.displaySeries, reverseSeriesForLegend: false, seriesReorderable: true
+            )
+        }
         let tabs = TabRenderManager<ThreeOmegaWorkbenchTab>(defaultTab: tab, showPlotGrid: m.showPlotGrid)
         tabs.chartStyleOverrides = m.chartStyleOverrides
         tabs.legendAnchor = m.legendAnchor
@@ -34,48 +48,12 @@ extension ThreeOmegaWorkspaceStore {
         )
     }
 
-    /// nil unless the figure shown is a field-sweep tab made only from standard Datasets.
+    /// nil unless the figure shown is a savable tab made only from standard Datasets.
     var analysisCapture: XYCurvesAnalysisCapture? {
-        guard !lastLibraryRootPath.isEmpty, Self.formalTabs.contains(tabs.activeTab), let result = ingestionResult,
-              let payload = tabs.activeManifestPayload, !payload.series.isEmpty,
-              result.fieldSweeps.allSatisfy({ $0.standardInput != nil }) else { return nil }
-        var byDataset: [String: ThreeOmegaStandardInput] = [:]
-        for sweep in result.fieldSweeps { if let input = sweep.standardInput { byDataset[input.datasetID] = input } }
-        var inputs: [PlotInputRef] = []
-        var samples: [String: String] = [:]
-        var bindings: [XYCurvesPlotCodec.CurveBinding] = []
-        for series in payload.series {
-            guard let identity = series.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey],
-                  let ref = series.sourceRef, let input = byDataset[ref] else { return nil }
-            inputs.append(PlotInputRef(datasetID: input.datasetID, channelID: measurementFileChannelID, revision: input.revision))
-            samples[input.datasetID] = input.sampleUID
-            bindings.append(.init(identityKey: identity, sampleUID: input.sampleUID, datasetID: input.datasetID, channelID: measurementFileChannelID))
-        }
-        var auxiliary: [PlotInputRef] = []
-        if let rt = cachedRTResult?.standardInput {
-            let ref = PlotInputRef(datasetID: rt.datasetID, channelID: rt.channelID, revision: rt.revision)
-            auxiliary.append(ref)
-            inputs.append(ref)
-            samples[rt.datasetID] = rt.sampleUID
-        }
-        return XYCurvesAnalysisCapture(
-            libraryRootPath: lastLibraryRootPath, inputs: inputs, sampleUIDsByDataset: samples, bindings: bindings, auxiliaryInputs: auxiliary
+        guard let result = ingestionResult, let payload = tabs.activeManifestPayload else { return nil }
+        return ThreeOmegaFormalFigure.capture(
+            tabs.activeTab, ingestion: result, manifestPayload: payload, libraryRootPath: lastLibraryRootPath, rt: cachedRTResult
         )
-    }
-
-    /// What the figure declares besides its Datasets.
-    var declaredFormalInputs: [String: String] {
-        var declared = ["harmonic": "\(shownHarmonic)"]
-        var seen = Set<String>()
-        let tables = deviceTables.bySample
-        for sweep in ingestionResult?.fieldSweeps ?? [] {
-            guard let input = sweep.standardInput, let device = input.device, seen.insert(input.sampleUID + device).inserted else { continue }
-            let table = tables[input.sampleUID] ?? nil
-            declared[SampleDeviceGeometry.declarationKey(sampleUID: input.sampleUID, device: device)] = SampleDeviceGeometry.declaration(table, device: device)
-        }
-        if let rt = cachedRTResult?.standardInput { declared["rt.dataset"] = rt.datasetID }
-        if let focusKey = standardPlan?.focusKey { declared["focusedDevice"] = focusKey }
-        return declared
     }
 
     /// Loads a stored Plot's settings before re-running Analyze on its Datasets; its RT choice is used without asking again.
@@ -86,7 +64,14 @@ extension ThreeOmegaWorkspaceStore {
         tabs.showPlotGrid = manifest.showPlotGrid
         tabs.legendAnchor = manifest.legendAnchor
         tabs.chartStyleOverrides = manifest.chartStyleOverrides
-        let tab: ThreeOmegaWorkbenchTab = manifest.science.methodID.hasSuffix("1omega_v1") ? .fieldSweep1omega : .fieldSweep3omega
+        let tab = ThreeOmegaFormalFigure.tab(methodID: manifest.science.methodID)
+        if let view = manifest.science.declaredInputs?["comparison.view"].flatMap(ThreeOmegaSampleComparison.View.init(rawValue:)) {
+            comparisonView = view
+        }
+        if let method = manifest.science.declaredInputs?["comparison.method"].flatMap(ThreeOmegaV3Method.init(rawValue:)) {
+            if tab == .rahe1omegaVsDevice { rahe1omegaVsDeviceMethod = method }
+            if tab == .rahe3omegaVsDevice { rahe3omegaVsDeviceMethod = method }
+        }
         tabs.activeTab = tab
         tabs.restoreStates([tab.stableKey: manifest.display], keepTitles: true) { key in ThreeOmegaWorkbenchTab.allCases.first { $0.stableKey == key } }
         if let id = manifest.science.declaredInputs?["rt.dataset"] { standardRun.restoredRTDatasetID = id }
@@ -106,8 +91,11 @@ extension ThreeOmegaWorkspaceStore: XYCurvesFormalPlotHost {
     }
     var formalPlotScience: XYCurvesPlotCodec.ScienceParameters {
         XYCurvesPlotCodec.ScienceParameters(
-            methodID: tabs.activeTab == .fieldSweep1omega ? "3w_field_sweep_1omega_v1" : "3w_field_sweep_nomega_v1",
-            fieldUnit: nil, minGapFraction: minGapFraction, declaredInputs: declaredFormalInputs
+            methodID: ThreeOmegaFormalFigure.methodID(tabs.activeTab), fieldUnit: nil, minGapFraction: minGapFraction,
+            declaredInputs: ThreeOmegaFormalFigure.declaredInputs(
+                tabs.activeTab, harmonic: shownHarmonic, ingestion: ingestionResult, deviceTables: deviceTables.bySample,
+                rt: cachedRTResult, focusKey: standardPlan?.focusKey, methods: computationMethods
+            )
         )
     }
 }

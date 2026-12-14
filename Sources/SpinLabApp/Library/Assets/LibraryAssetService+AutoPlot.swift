@@ -1,26 +1,40 @@
 import Foundation
 import SpinLabCore
 
-// MARK: - Task 7: automatic AFM plotting — durable intent, receipts, commit guard
+// MARK: - Automatic plotting — durable intent, receipts, commit guard (AFM since Task 7, 3ω since #452)
 //
 // Storage-layer pieces only. The service owns no analysis: it persists the user's intent with the
-// ingest commit, answers "is there already a committed publish for this Dataset revision", withdraws
-// a publish at the commit point when the preset/session changed, and lists unfinished intents.
-// Everything runs under the same `commitLock` as every other asset commit.
+// ingest commit, answers "is there already a committed publish for this identity", withdraws a
+// publish at the commit point when the preset/session changed, and lists unfinished intents.
+// Everything runs under the same `commitLock` as every other asset commit. The per-workflow preset
+// file and gate are in `LibraryAssetService+AutoPlotPreset.swift`.
 
 /// Persisted with the ingest commit when automation was enabled: which applied preset the user had.
 struct AutoPlotIntent: Codable, Equatable, Hashable, Sendable {
     let presetVersionID: String
+    /// The workflow whose preset this is; absent for AFM (every intent written before #452 is AFM).
+    var workflowID: String? = nil
+
+    var effectiveWorkflowID: String { workflowID ?? AFMAutoPlotPreset.workflowID }
 }
 
-/// Stable identity of one automatic plot: the Dataset and its revision only. The preset version is
-/// *not* part of it (it only decides whether publishing is still allowed), so re-delivery after an
-/// Apply hits the same receipt and a manually deleted plot is never redrawn.
+/// Stable identity of one automatic plot: what it is drawn from, never the preset. The preset version
+/// only decides whether publishing is still allowed, so re-delivery after an Apply hits the same receipt
+/// and a plot the user deleted is never redrawn for the same inputs.
 enum AutoPlotIdentity {
     static let operationPrefix = "auto-afm-"
 
+    /// AFM: one Dataset at one revision.
     static func operationID(datasetID: String, revision: Int) -> String {
         "\(operationPrefix)\(datasetID)-r\(revision)"
+    }
+
+    /// A plot over several Datasets (3ω per device, per Sample): the kind of plot, its subject and the
+    /// exact Dataset revisions. New data gives a new identity, so a new plot; the same data never does.
+    static func operationID(workflowID: String, kind: String, subject: String, inputs: [PlotInputRef]) -> String {
+        let set = inputs.map { "\($0.datasetID)@\($0.revision)#\($0.channelID)" }.sorted().joined(separator: ",")
+        let digest = AssetHashing.sha256Hex(Data("\(kind)|\(subject)|\(set)".utf8)).prefix(40)
+        return "auto-\(workflowID)-\(kind)-\(digest)"
     }
 }
 
@@ -45,170 +59,21 @@ struct PendingAutoPlotIntent: Equatable, Sendable {
     let presetVersionID: String
 }
 
+/// A pending follow-up of a workflow that plots per Sample (3ω): the import it belongs to and its Sample.
+struct PendingAutoPlotFollowup: Equatable, Hashable, Sendable {
+    let standardizeOperationID: String
+    let sampleUID: String
+}
+
 /// What an in-process automatic task captured when it started.
 struct AutoPlotTaskContext: Equatable, Sendable {
     let rootPath: String
     let sessionID: String
     let presetVersionID: String
-}
-
-/// Process-wide, per-Library view of the applied preset used by the commit guard. It is only ever
-/// changed while `LibraryAssetService.commitLock` is held and is re-seeded from the preset file
-/// whenever the Library is opened anew (new write-lease session).
-final class AutoPlotGate: @unchecked Sendable {
-    struct Snapshot: Equatable {
-        var sessionID: String
-        var enabled: Bool
-        var presetVersionID: String
-    }
-
-    static let shared = AutoPlotGate()
-    private let lock = NSLock()
-    private var snapshots: [String: Snapshot] = [:]
-
-    func snapshot(rootPath: String) -> Snapshot? {
-        lock.lock(); defer { lock.unlock() }
-        return snapshots[rootPath]
-    }
-
-    func set(_ snapshot: Snapshot?, rootPath: String) {
-        lock.lock(); defer { lock.unlock() }
-        snapshots[rootPath] = snapshot
-    }
+    var workflowID: String = AFMAutoPlotPreset.workflowID
 }
 
 extension LibraryAssetService {
-    static let autoPlotPresetRelativePath = "_spinlab/afm_auto_plot_preset.json"
-
-    // MARK: Preset file + gate
-
-    func autoPlotPresetURL(rootURL: URL) -> URL {
-        rootURL.appending(path: Self.autoPlotPresetRelativePath, directoryHint: .notDirectory)
-    }
-
-    func readAutoPlotPresetFile(rootURL: URL) -> AFMAutoPlotPresetLoad {
-        let url = autoPlotPresetURL(rootURL: rootURL)
-        guard fileManager.fileExists(atPath: url.path) else { return .absent }
-        guard let data = try? Data(contentsOf: url) else { return .unreadable("the preset file cannot be read") }
-        guard let preset = try? JSONDecoder().decode(AFMAutoPlotPreset.self, from: data) else {
-            return .unreadable("the preset file is damaged")
-        }
-        guard preset.schemaVersion == AFMAutoPlotPreset.currentSchemaVersion else {
-            return .unreadable("the preset file has an unknown version \(preset.schemaVersion)")
-        }
-        return .loaded(preset)
-    }
-
-    /// Must hold `commitLock`. Seeds the gate from one read of the file when this open of the Library
-    /// has not been seen yet; returns the load that backs the gate right now.
-    private func seedGateIfNeeded(rootURL: URL) -> (load: AFMAutoPlotPresetLoad, sessionID: String) {
-        let rootPath = LibraryWriteLease.canonicalPath(of: rootURL)
-        let session = writeLease.sessionID ?? "no-session"
-        let load = readAutoPlotPresetFile(rootURL: rootURL)
-        if AutoPlotGate.shared.snapshot(rootPath: rootPath)?.sessionID != session {
-            let effective = load.effective
-            AutoPlotGate.shared.set(
-                .init(sessionID: session, enabled: effective?.enabled ?? false, presetVersionID: effective?.presetVersionID ?? ""),
-                rootPath: rootPath
-            )
-        }
-        return (load, session)
-    }
-
-    /// The applied preset as automation sees it now (one atomic read under the commit lock).
-    func currentAutoPlotPreset(rootURL: URL) throws -> (load: AFMAutoPlotPresetLoad, sessionID: String) {
-        try requireV2(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        return seedGateIfNeeded(rootURL: rootURL)
-    }
-
-    /// Applies new preset content (always a new `presetVersionID`). Gate first, then file; a failed
-    /// write restores the gate. Returns the preset as stored.
-    @discardableResult
-    func applyAutoPlotPreset(_ preset: AFMAutoPlotPreset, rootURL: URL) throws -> AFMAutoPlotPreset {
-        try requireV2(rootURL)
-        try requireAutoPlotWritable(rootURL)
-        guard !preset.enabled || preset.channelRule.isUsable else {
-            throw LibraryAssetError.invalidPayload("an enabled preset needs a channel rule")
-        }
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        var stored = preset
-        stored.schemaVersion = AFMAutoPlotPreset.currentSchemaVersion
-        stored.presetVersionID = AFMAutoPlotPreset.newVersionID()
-        try replaceAutoPlotPreset(stored, rootURL: rootURL)
-        return stored
-    }
-
-    /// Switches automation on or off, keeping the applied values. A new version ID is minted.
-    @discardableResult
-    func setAutoPlotEnabled(_ enabled: Bool, rootURL: URL) throws -> AFMAutoPlotPreset {
-        try requireV2(rootURL)
-        try requireAutoPlotWritable(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        let (load, _) = seedGateIfNeeded(rootURL: rootURL)
-        guard case var .loaded(preset) = load else {
-            if case let .unreadable(reason) = load { throw LibraryAssetError.invalidPayload("preset unusable: \(reason)") }
-            throw LibraryAssetError.invalidPayload("Apply a preset before switching automation on")
-        }
-        guard !enabled || preset.channelRule.isUsable else {
-            throw LibraryAssetError.invalidPayload("an enabled preset needs a channel rule")
-        }
-        preset.enabled = enabled
-        preset.presetVersionID = AFMAutoPlotPreset.newVersionID()
-        try replaceAutoPlotPreset(preset, rootURL: rootURL)
-        return preset
-    }
-
-    /// Must hold `commitLock`.
-    private func replaceAutoPlotPreset(_ preset: AFMAutoPlotPreset, rootURL: URL) throws {
-        _ = seedGateIfNeeded(rootURL: rootURL)
-        let rootPath = LibraryWriteLease.canonicalPath(of: rootURL)
-        let session = writeLease.sessionID ?? "no-session"
-        let previous = AutoPlotGate.shared.snapshot(rootPath: rootPath)
-        AutoPlotGate.shared.set(
-            .init(sessionID: session, enabled: preset.enabled, presetVersionID: preset.presetVersionID), rootPath: rootPath
-        )
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try AtomicFileWriter(fileManager: fileManager).write(
-                try encoder.encode(preset), to: autoPlotPresetURL(rootURL: rootURL)
-            )
-        } catch {
-            AutoPlotGate.shared.set(previous, rootPath: rootPath)
-            throw error
-        }
-    }
-
-    /// Context for a task that starts now, or nil when automation is not currently on.
-    func beginAutoPlotTask(rootURL: URL) throws -> AutoPlotTaskContext? {
-        let (load, session) = try currentAutoPlotPreset(rootURL: rootURL)
-        guard let preset = load.effective, preset.enabled else { return nil }
-        return AutoPlotTaskContext(
-            rootPath: LibraryWriteLease.canonicalPath(of: rootURL), sessionID: session, presetVersionID: preset.presetVersionID
-        )
-    }
-
-    /// Cheap, IO-free check used both as a fast-fail and inside the commit transaction.
-    func autoPlotGuard(_ context: AutoPlotTaskContext) -> () throws -> Void {
-        { [writeLease] in
-            guard writeLease.sessionID == context.sessionID else {
-                throw LibraryAssetError.autoPlotCancelled("the Library was closed or switched")
-            }
-            guard let snapshot = AutoPlotGate.shared.snapshot(rootPath: context.rootPath),
-                  snapshot.sessionID == context.sessionID else {
-                throw LibraryAssetError.autoPlotCancelled("the Library session changed")
-            }
-            guard snapshot.enabled else { throw LibraryAssetError.autoPlotCancelled("automatic plotting was turned off") }
-            guard snapshot.presetVersionID == context.presetVersionID else {
-                throw LibraryAssetError.autoPlotCancelled("the preset was changed")
-            }
-        }
-    }
-
     // MARK: Receipt + publish
 
     /// Read-only: the committed publish for `operationID`, if any. Pending/aborted/other kinds are "none".
@@ -231,9 +96,24 @@ extension LibraryAssetService {
         rootURL: URL,
         context: AutoPlotTaskContext
     ) throws -> AutoPlotPublishOutcome {
-        let operationID = AutoPlotIdentity.operationID(datasetID: input.datasetID, revision: input.revision)
+        try publishAutoPlot(
+            content: content, inputs: [input],
+            operationID: AutoPlotIdentity.operationID(datasetID: input.datasetID, revision: input.revision),
+            capturedRootURL: capturedRootURL, rootURL: rootURL, context: context
+        )
+    }
+
+    /// The same publish for a plot over several inputs, under the identity the caller derived from them.
+    func publishAutoPlot(
+        content: StandardizedDatasetContent,
+        inputs: [PlotInputRef],
+        operationID: String,
+        capturedRootURL: URL,
+        rootURL: URL,
+        context: AutoPlotTaskContext
+    ) throws -> AutoPlotPublishOutcome {
         let outcome = try publishPlotCore(
-            content: content, inputs: [input], operationID: operationID, capturedRootURL: capturedRootURL,
+            content: content, inputs: inputs, operationID: operationID, capturedRootURL: capturedRootURL,
             rootURL: rootURL, onExistingCommit: .returnReceipt, commitGuard: autoPlotGuard(context)
         )
         return outcome.alreadyCommitted ? .alreadyPublished : .published(outcome.result)
@@ -268,6 +148,7 @@ extension LibraryAssetService {
                 CROSS JOIN asset_dependencies dep ON dep.consumer_asset_id = d.asset_id AND dep.dependency_kind = 'dataset_source'
                 CROSS JOIN sample_asset_links l ON l.asset_id = dep.upstream_asset_id AND l.ownership_status = 'active'
                 WHERE f.kind = 'auto_plot' AND f.state = 'pending'
+                  AND json_extract(f.request_json, '$.workflowID') IS NULL
                   AND json_extract(f.request_json, '$.presetVersionID') = ?
                   AND d.current_revision = json_extract(o.payload_json, '$.result.standardized.datasetRevision')
                   AND NOT EXISTS (
@@ -299,25 +180,60 @@ extension LibraryAssetService {
 }
 
 extension LibraryAssetService {
-    /// Task context and the exact preset it belongs to, from one read under the commit lock. Nil when
-    /// automation is off (or the preset is unreadable). The preset's version always equals the context's.
-    func beginAutoPlotRun(rootURL: URL) throws -> (context: AutoPlotTaskContext, preset: AFMAutoPlotPreset)? {
+    /// Unfinished follow-ups of a workflow that plots per Sample, for the applied preset version: the
+    /// standardization committed successfully and the Source still belongs to an active Sample. They stay
+    /// pending until the workflow's run over that Sample finished (`closeAutoPlotFollowups`).
+    func pendingAutoPlotFollowups(workflowID: String, presetVersionID: String, rootURL: URL) throws -> [PendingAutoPlotFollowup] {
         try requireV2(rootURL)
+        if (try? requireWritable(rootURL)) != nil { try? settleFollowups(rootURL: rootURL) }
+        let rows: [SQLRow]
+        do {
+            Self.commitLock.lock()
+            defer { Self.commitLock.unlock() }
+            guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
+                return []
+            }
+            rows = try db.query(
+                """
+                SELECT DISTINCT f.standardize_operation_id AS op, l.sample_uid AS sample_uid
+                FROM coordinator_followup f
+                CROSS JOIN asset_operations o ON o.operation_id = f.standardize_operation_id
+                    AND o.op_type = 'standardize' AND o.state = 'committed'
+                    AND json_extract(o.payload_json, '$.result.standardized') IS NOT NULL
+                CROSS JOIN sample_asset_links l ON l.asset_id = f.source_id AND l.ownership_status = 'active'
+                WHERE f.kind = 'auto_plot' AND f.state = 'pending'
+                  AND json_extract(f.request_json, '$.workflowID') = ?
+                  AND json_extract(f.request_json, '$.presetVersionID') = ?
+                ORDER BY o.created_at, f.standardize_operation_id;
+                """,
+                [.text(workflowID), .text(presetVersionID)]
+            )
+        }
+        var active: [String: Bool] = [:]
+        return rows.compactMap { row in
+            guard let op = row.string("op"), let uid = row.string("sample_uid") else { return nil }
+            if active[uid] == nil { active[uid] = activeSample(uid, rootURL: rootURL) != nil }
+            return active[uid] == true ? PendingAutoPlotFollowup(standardizeOperationID: op, sampleUID: uid) : nil
+        }
+    }
+
+    /// Marks follow-ups finished once their workflow's run over the Sample reached a final result. Safe to repeat.
+    func closeAutoPlotFollowups(standardizeOperationIDs: [String], rootURL: URL) throws {
+        guard !standardizeOperationIDs.isEmpty else { return }
+        try requireV2(rootURL)
+        try requireWritable(rootURL)
         Self.commitLock.lock()
         defer { Self.commitLock.unlock() }
-        guard let context = try beginAutoPlotTask(rootURL: rootURL),
-              let preset = readAutoPlotPresetFile(rootURL: rootURL).effective,
-              preset.presetVersionID == context.presetVersionID else { return nil }
-        return (context, preset)
-    }
-}
-
-extension LibraryAssetService {
-    /// Preset writes need this instance to hold the write lease, not only to avoid a read-only mark.
-    func requireAutoPlotWritable(_ rootURL: URL) throws {
-        try requireWritable(rootURL)
-        guard writeLease.holdsWritableLease(for: rootURL) else {
-            throw LibraryAssetError.libraryContextChanged("this SpinLab does not hold the write lease for the Library")
+        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, upgrade: true, fileManager: fileManager) else {
+            return
+        }
+        try db.transaction {
+            for id in standardizeOperationIDs {
+                try db.execute(
+                    "UPDATE coordinator_followup SET state = 'done' WHERE standardize_operation_id = ? AND kind = 'auto_plot' AND state = 'pending';",
+                    [.text(id)]
+                )
+            }
         }
     }
 }

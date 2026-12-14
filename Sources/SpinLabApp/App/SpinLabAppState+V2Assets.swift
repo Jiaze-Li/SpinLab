@@ -88,7 +88,7 @@ extension SpinLabAppState {
                 autoPlotIntent: coordinator.currentAutoPlotIntent(workflowID: confirmed), mappingProfileID: mappingProfileID
             )
             if let trigger = outcome.autoPlotTrigger {
-                afmAutoPlotRunner.enqueue(triggers: [trigger], libraryStore: libraryFeatureStore.libraryStore)
+                autoPlotRunner.enqueue(triggers: [trigger], libraryStore: libraryFeatureStore.libraryStore)
             }
             return outcome.result
         }

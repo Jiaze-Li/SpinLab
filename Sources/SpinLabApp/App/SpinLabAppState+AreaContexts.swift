@@ -49,15 +49,15 @@ extension SpinLabAppState: RulesAppContext, PublishAppContext, WorkbenchAppConte
     }
 
     var autoPlotReports: [AutoPlotReport] {
-        afmAutoPlotRunner.reports
+        autoPlotRunner.reports
     }
 
     var autoPlotReportVersion: Int {
-        afmAutoPlotRunner.reportVersion
+        autoPlotRunner.reportVersion
     }
 
     func latestAutoPlotReport(datasetID: String) -> AutoPlotReport? {
-        afmAutoPlotRunner.latestReport(datasetID: datasetID)
+        autoPlotRunner.latestReport(datasetID: datasetID)
     }
 
     // The Library calls these without the optional parameters (completion, note, test transports).

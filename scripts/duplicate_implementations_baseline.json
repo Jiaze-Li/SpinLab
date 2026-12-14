@@ -1,6 +1,5 @@
 {
   "func _autoPackLabel()": 2,
-  "func _sortedSelectedHits(_ selectedHits: [WorkflowMeasurementSearchHit])": 1,
   "func applyPersistenceOutcome(_ outcome: PersistenceOutcome)": 6,
   "func autoPackLabel()": 3,
   "func buildActiveChartMetrics()": 4,
@@ -11,7 +10,7 @@
   "func clearResults()": 5,
   "func refreshRelatedCharts()": 2,
   "func rerenderForStyleChange()": 4,
-  "func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot)": 4,
+  "func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot)": 3,
   "func togglePointLabelVisibility(sampleID: String, pointIndex: Int)": 1,
   "func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode)": 1,
   "func updateHeatmapInterpolationMode(_ mode: HeatmapInterpolationMode)": 1,

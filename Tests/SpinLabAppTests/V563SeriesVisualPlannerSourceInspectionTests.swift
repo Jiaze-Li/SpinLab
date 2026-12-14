@@ -65,7 +65,9 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
     @Test("3ω manifest cache ordering derives from planner output")
     func threeOmegaManifestCacheOrderingDerivesFromPlannerOutput() throws {
         let cacheSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+ManifestCache.swift")
-        let buildPayload = try #require(extractFunction("_buildManifestPayload", from: cacheSource))
+        // Field sweeps build their manifest in `fieldSweepManifestPayload`, shared by the page cache and
+        // automatic plotting (#452).
+        let buildPayload = try #require(extractFunction("fieldSweepManifestPayload", from: cacheSource))
         let helper = try #require(extractFunction("_plannedFieldSweepManifestSeries", from: cacheSource))
 
         #expect(buildPayload.contains("_plannedFieldSweepManifestSeries("))
@@ -82,11 +84,13 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
         // fieldSweep1omega/3omega no longer hand-assemble a WorkbenchRenderPipeline.Input
         // via a bespoke `_buildRenderer` + `renderR1omega`/`renderR3omega` pair. They
         // resolve a payload-only display payload and call `tabs.buildPipelineInput(...)`,
-        // the same shared route RAHE/Hc/RT/Scaling (and XYRotation, since v5.5.4) use.
+        // the same shared route RAHE/Hc/RT/Scaling (and XYRotation, since v5.5.4) use. The page and
+        // automatic plotting (#452) prepare them in `ThreeOmegaFormalFigure.prepare`.
         let renderingSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift")
+        let figureSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaFormalFigure.swift")
 
-        #expect(renderingSource.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep1omega,"))
-        #expect(renderingSource.contains("ThreeOmegaPlotComputation.displayPayload(\n                .fieldSweep3omega,"))
-        #expect(renderingSource.contains("tabs.buildPipelineInput("))
+        #expect(renderingSource.contains("ThreeOmegaFormalFigure.prepare("))
+        #expect(figureSource.contains("ThreeOmegaPlotComputation.displayPayload("))
+        #expect(figureSource.contains("tabs.buildPipelineInput("))
     }
 }
