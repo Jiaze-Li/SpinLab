@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T01:15:06.664Z",
+  "updatedAt": "2026-12-14T01:23:13.716Z",
   "task": {
     "id": "feat/workbench-figure-pager",
     "branch": "feat/workbench-figure-pager",
     "title": "feat/workbench-figure-pager",
     "task": "Development branch: feat/workbench-figure-pager",
     "started": "2026-12-14T08:36:48+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep the figure paging in one place for both Workbenches",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 500,
-      "state": "open",
+      "state": "closed",
       "title": "Workbench: one figure per selected file with up/down paging (RSM/AFM)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/500",
-      "merged": false,
-      "updatedAt": "2026-12-14T01:14:54Z"
+      "merged": true,
+      "mergedAt": "2026-12-14T01:23:04Z",
+      "closedAt": "2026-12-14T01:23:04Z",
+      "updatedAt": "2026-12-14T01:23:05Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-14T01:23:04Z",
+    "outcome": "Merged"
   }
 }
