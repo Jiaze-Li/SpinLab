@@ -19,7 +19,14 @@
         "message": "Start making asynchronous test waits independent of machine load"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 518,
+      "state": "open",
+      "title": "Tests wait in main-actor turns, not wall-clock time",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/518",
+      "merged": false,
+      "updatedAt": "2026-12-14T09:25:04Z"
+    },
     "completed": null,
     "outcome": null
   }
