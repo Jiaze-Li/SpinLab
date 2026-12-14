@@ -20,10 +20,14 @@ struct V2SourceStandardizationCoordinator {
         return service.autoPlotPresets.currentAutoPlotIntent(workflowID: workflowID, rootURL: rootURL)
     }
 
-    /// AFM plots one Dataset of the AFM container; another workflow's intent applies to whatever its adapter makes.
-    private func intentApplies(_ intent: AutoPlotIntent, to adapter: (any AssetStandardizationAdapter)?) -> Bool {
+    /// AFM plots one Dataset of the AFM container; another workflow's intent applies only to a file confirmed
+    /// into that same workflow, never to whatever else happens to have an adapter.
+    private func intentApplies(
+        _ intent: AutoPlotIntent, to adapter: (any AssetStandardizationAdapter)?, confirmedWorkflowID: String?
+    ) -> Bool {
         guard let adapter else { return false }
-        return intent.workflowID != nil || adapter is AFMIBWStandardizationAdapter
+        guard let intentWorkflow = intent.workflowID else { return adapter is AFMIBWStandardizationAdapter }
+        return intentWorkflow.lowercased() == confirmedWorkflowID?.lowercased()
     }
 
     /// An already standardized Source never gets a new follow-up: a repeat must not plot again.
@@ -37,7 +41,7 @@ struct V2SourceStandardizationCoordinator {
         confirmedWorkflowID: String?, autoPlotIntent: AutoPlotIntent?, mappingProfileID: String? = nil
     ) throws -> Outcome {
         let adapter = StandardizationAdapterRegistry.adapter(fileName: fileName, confirmedWorkflowID: confirmedWorkflowID)
-        if let autoPlotIntent, intentApplies(autoPlotIntent, to: adapter),
+        if let autoPlotIntent, intentApplies(autoPlotIntent, to: adapter, confirmedWorkflowID: confirmedWorkflowID),
            try !service.standardizeOperationExists(operationID, rootURL: rootURL),
            try !hasDatasets(sourceID: sourceID, sampleUID: sampleUID) {
             // Written before the standardize call so a crash in between never forgets the intent.

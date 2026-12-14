@@ -9,7 +9,7 @@ import Testing
 /// #452: 3ω automatic plots on the shared auto-run setup — one Plot per device, the Sample comparison when
 /// it has a comparable group, the same Plot the Workbench saves, and the AFM-era guarantees (inactive until
 /// Apply, idempotent, a deleted Plot is not redrawn, only Plots are written). Synthetic data only.
-@Suite("3ω automatic plots")
+@Suite("3ω automatic plots", .rulesGlobalState)
 @MainActor
 struct ThreeOmegaAutoPlotTests {
     typealias R = P5bThreeOmegaStandardReadTests
@@ -214,6 +214,29 @@ struct ThreeOmegaAutoPlotTests {
         #expect(try f.service.listPlots(rootURL: f.root).count == 3, "\(restarted.reports.map(\.displayText))")
         #expect(try f.service.pendingAutoPlotFollowups(workflowID: "3w", presetVersionID: on.presetVersionID, rootURL: f.root).isEmpty)
         #expect(try f.service.followupStates(sourceID: source, rootURL: f.root)["ing-452-std"] == "done")
+    }
+
+    @Test("A 3ω intent is not recorded for a file confirmed into another workflow")
+    func intentOnlyForItsWorkflow() throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        let coordinator = V2SourceStandardizationCoordinator(service: f.service, rootURL: f.root)
+        _ = try applyPreset(f)
+        let intent = try #require(coordinator.currentAutoPlotIntent(workflowID: "3w"))
+        Self.steps += 1
+        let file = try WP1SourceIngestTests.writeFile(R.lvm(R.fieldsOe(steps: Self.steps)), name: "SL1_0deg_3w_10K.lvm")
+        let source = try f.service.ingestSource(
+            SourceIngestRequest(
+                sourceFileURL: file, targetSampleUID: f.uid, operationID: "ing-452-other",
+                context: SourceContextInput(workflowID: "3w", workflowOrigin: .manual, conditions: R.conditions(device: "0deg")),
+                effectiveChannels: nil
+            ), rootURL: f.root
+        ).sourceID
+        let outcome = try coordinator.standardize(
+            sourceID: source, sampleUID: f.uid, operationID: "ing-452-other-std", fileName: "SL1_0deg_3w_10K.lvm",
+            confirmedWorkflowID: "RT", autoPlotIntent: intent
+        )
+        #expect(outcome.autoPlotTrigger == nil)
+        #expect(try f.service.pendingAutoPlotFollowups(workflowID: "3w", presetVersionID: intent.presetVersionID, rootURL: f.root).isEmpty)
     }
 
     @Test("An intent written before #452 is AFM's; a 3ω intent keeps its workflow")
