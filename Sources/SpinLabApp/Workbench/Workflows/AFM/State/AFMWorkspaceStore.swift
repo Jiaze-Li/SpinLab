@@ -40,7 +40,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
     var processingConfiguration: AFMProcessingConfiguration = AFMProcessingConfiguration(activeChannelID: "")
     /// The channel the user works with; a file without it shows another one without changing this.
     @ObservationIgnored private var chosenChannelID = ""
-    private(set) var figureSet = WorkbenchFigureSet<AFMFigureInput>()
+    var figureSet = WorkbenchFigureSet<AFMFigureInput>()
 
     // MARK: - Render output
 
@@ -411,8 +411,7 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
         return _renderRevision
     }
 
-    /// Draws the current page's file with the parameters the Workbench has now.
-    private func showCurrentPage() {
+    func showCurrentPage() {
         guard let page = figureSet.current else { return }
         let hit = page.hit
         let revision = beginRender()
@@ -534,15 +533,7 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
 // MARK: - WorkbenchFigurePaging
 
 extension AFMWorkspaceStore: WorkbenchFigurePaging {
-    var figurePageCount: Int { figureSet.pages.count }
-    var figurePageIndex: Int { figureSet.index }
-    var figurePageLabel: String { figureSet.currentLabel }
     var canChangeFigurePage: Bool { !isAnalyzing && !isSavingFormalPlot }
-
-    func showFigurePage(_ index: Int) {
-        guard canChangeFigurePage, figureSet.move(to: index, titleOverride: &heatmapDisplayState.titleOverride) else { return }
-        showCurrentPage()
-    }
 }
 
 // MARK: - ActiveChartProviding

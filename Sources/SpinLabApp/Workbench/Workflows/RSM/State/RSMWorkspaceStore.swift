@@ -136,7 +136,7 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Internal
 
-    private(set) var figureSet = WorkbenchFigureSet<RSMFigureInput>()
+    var figureSet = WorkbenchFigureSet<RSMFigureInput>()
     @ObservationIgnored private var rerenderAfterAnalysis = false
 
     @ObservationIgnored private(set) var cachedInputFiles: [String] = []
@@ -388,8 +388,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         return _renderRevision
     }
 
-    /// Draws the current page's file with the parameters the Workbench has now.
-    private func showCurrentPage() {
+    func showCurrentPage() {
         guard let page = figureSet.current else { return }
         let hit = page.hit
         let revision = beginRender()
@@ -488,17 +487,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
 
 // MARK: - WorkbenchFigurePaging
 
-extension RSMWorkspaceStore: WorkbenchFigurePaging {
-    var figurePageCount: Int { figureSet.pages.count }
-    var figurePageIndex: Int { figureSet.index }
-    var figurePageLabel: String { figureSet.currentLabel }
-    var canChangeFigurePage: Bool { !isAnalyzing }
-
-    func showFigurePage(_ index: Int) {
-        guard canChangeFigurePage, figureSet.move(to: index, titleOverride: &heatmapDisplayState.titleOverride) else { return }
-        showCurrentPage()
-    }
-}
+extension RSMWorkspaceStore: WorkbenchFigurePaging {}
 
 // MARK: - ActiveChartProviding
 

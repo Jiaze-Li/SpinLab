@@ -44,12 +44,27 @@ struct WorkbenchFigureSet<Content: Sendable> {
     init(pages: [Page] = []) { self.pages = pages }
 }
 
-/// What the shared pager above the canvas reads and drives.
+/// What the shared pager above the canvas reads and drives. A store supplies its pages and how the
+/// current one is drawn; the paging itself is the default implementation below.
 @MainActor
 protocol WorkbenchFigurePaging: AnyObject {
-    var figurePageCount: Int { get }
-    var figurePageIndex: Int { get }
-    var figurePageLabel: String { get }
+    associatedtype FigureContent: Sendable
+    var figureSet: WorkbenchFigureSet<FigureContent> { get set }
+    var heatmapDisplayState: HeatmapTabRenderState { get set }
+    var isAnalyzing: Bool { get }
     var canChangeFigurePage: Bool { get }
-    func showFigurePage(_ index: Int)
+    /// Draws the current page's file with the parameters the Workbench has now.
+    func showCurrentPage()
+}
+
+extension WorkbenchFigurePaging {
+    var figurePageCount: Int { figureSet.pages.count }
+    var figurePageIndex: Int { figureSet.index }
+    var figurePageLabel: String { figureSet.currentLabel }
+    var canChangeFigurePage: Bool { !isAnalyzing }
+
+    func showFigurePage(_ index: Int) {
+        guard canChangeFigurePage, figureSet.move(to: index, titleOverride: &heatmapDisplayState.titleOverride) else { return }
+        showCurrentPage()
+    }
 }
