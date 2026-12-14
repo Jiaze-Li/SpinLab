@@ -19,7 +19,14 @@
         "message": "Initialize draft PR for Workbench figure-set pager (#495)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 500,
+      "state": "open",
+      "title": "Workbench: one figure per selected file with up/down paging (RSM/AFM)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/500",
+      "merged": false,
+      "updatedAt": "2026-12-14T00:36:52Z"
+    },
     "completed": null,
     "outcome": null
   }
