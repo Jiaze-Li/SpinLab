@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:53:12.258Z",
+  "updatedAt": "2026-12-14T10:00:21.810Z",
   "task": {
     "id": "test/full-run-machine-coordination",
     "branch": "test/full-run-machine-coordination",
@@ -8,7 +8,7 @@
     "task": "Development branch: test/full-run-machine-coordination",
     "started": "2026-12-14T17:24:52+08:00",
     "status": "In progress",
-    "current": "Merge main to pull in the Rules global-state test isolation fix from #519",
+    "current": "Remove frontmost game app detection from test_machine_guard",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-14T17:49:57+08:00",
         "text": "Require a live gamepolicyd-reported game process before treating Game Mode as on"
+      },
+      {
+        "at": "2026-12-14T17:59:26+08:00",
+        "text": "Merge main to pull in the Rules global-state test isolation fix from #519"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "test/full-run-machine-coordination",
         "timestamp": "2026-12-14T17:49:57+08:00",
         "message": "Merge main to pull in the Rules global-state test isolation fix from #519"
+      },
+      {
+        "sha": "eb77e37d5fb30192a475c85aa62d53dcedd46e40",
+        "branch": "test/full-run-machine-coordination",
+        "timestamp": "2026-12-14T17:59:26+08:00",
+        "message": "Remove frontmost game app detection from test_machine_guard"
       }
     ],
     "pr": {
