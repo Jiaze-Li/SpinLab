@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T00:54:28.915Z",
+  "updatedAt": "2026-12-14T00:58:07.748Z",
   "task": {
     "id": "fix/library-detail-clipping-and-move-sheet",
     "branch": "fix/library-detail-clipping-and-move-sheet",
     "title": "fix/library-detail-clipping-and-move-sheet",
     "task": "Development branch: fix/library-detail-clipping-and-move-sheet",
     "started": "2026-12-14T08:36:53+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Make the Library detail GUI flow open the sidebar tree reliably",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 501,
-      "state": "open",
+      "state": "closed",
       "title": "Library: fix Sample detail pane clipping at 1300 pt and empty batch header in move sheet",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/501",
-      "merged": false,
-      "updatedAt": "2026-12-14T00:54:17Z"
+      "merged": true,
+      "mergedAt": "2026-12-14T00:57:57Z",
+      "closedAt": "2026-12-14T00:57:57Z",
+      "updatedAt": "2026-12-14T00:57:57Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-14T00:57:57Z",
+    "outcome": "Merged"
   }
 }
