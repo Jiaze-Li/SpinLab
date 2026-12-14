@@ -28,7 +28,6 @@
   {"area": "Library", "from": "UI", "to": "Logic", "type": "SamplePlotsOverviewService"},
   {"area": "Library", "from": "UI", "to": "Logic", "type": "WorkflowGalleryQueryService"},
   {"area": "Library", "from": "UI", "to": "Storage", "type": "LibraryAssetService"},
-  {"area": "Library", "from": "UI", "to": "Storage", "type": "LibraryChartIndexStore"},
   {"area": "Library", "from": "UI", "to": "Storage", "type": "LibraryPathResolver"},
   {"area": "Library", "from": "UI", "to": "Storage", "type": "WorkbenchMeasurementDataStore"},
   {"area": "Library", "from": "shared", "to": "Logic", "type": "LibraryFieldOwnershipRuleBook"},

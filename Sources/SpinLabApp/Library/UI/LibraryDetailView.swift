@@ -140,8 +140,12 @@ struct LibraryDetailView: View {
                                 SampleDeviceGeometrySection(sample: sample)
                                     .id(sample.id)
                                 Divider()
-                                LibraryV2AssetsSection(sample: sample)
+                                LibraryV2AssetsSection(sample: sample, onMeasurementsChanged: { state.measurementRevision += 1 })
                                     .id(sample.id)
+                                if case .management = lib.currentRoute {
+                                    SamplePlotPane(sample: sample, measurementRevision: state.measurementRevision, readOnly: true)
+                                        .id(sample.id)
+                                }
 
                                 let measurementGroups = LibraryMeasurementDataPresenter.buildDeviceGroups(
                                     from: appState.library.measurementData

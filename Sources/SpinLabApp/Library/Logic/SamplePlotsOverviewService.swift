@@ -89,7 +89,8 @@ struct SamplePlotsOverviewService: Sendable {
     func loadPlots(
         for sampleKey: String,
         preloadedResults: WorkbenchResultsIndex? = nil,
-        preloadedPlotIndex: MeasurementPlotIndex? = nil
+        preloadedPlotIndex: MeasurementPlotIndex? = nil,
+        onUnreadableIndex: () -> Void = {}
     ) -> [WorkflowGalleryItem] {
         let trimmedKey = sampleKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedKey.isEmpty else { return [] }
@@ -102,6 +103,10 @@ struct SamplePlotsOverviewService: Sendable {
         // 1. Resolve results_index.json
         // Check disk first to catch live external updates; fall back to preloaded if disk is absent or older
         let diskResults = indexStore.loadResultsIndexFailSoft(sampleKey: trimmedKey)
+        if diskResults == nil, let url = try? layout.resultsIndexURL(sampleKey: trimmedKey),
+           fm.fileExists(atPath: url.path) {
+            onUnreadableIndex()
+        }
         let resultsIndex: WorkbenchResultsIndex?
         if let disk = diskResults, let preloaded = preloadedResults, preloaded.sampleKey == trimmedKey {
             resultsIndex = disk.updatedAt >= preloaded.updatedAt ? disk : preloaded

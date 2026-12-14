@@ -16,9 +16,6 @@ struct LibrarySampleWorkspacePrimaryView: View {
     @State private var isShowingCreateSampleSheet = false
     @State private var isShowingEditBatchSheet = false
     @State private var isShowingBatchGrowthSheet = false
-    @State private var formalPlots: [FormalPlotSummary] = []
-    @State private var formalPlotsLoadError: String? = nil
-
     private var lib: LibraryFeatureStore { appState.library }
 
     /// Samples of the route's Batch only; a transient mismatch between the route
@@ -270,48 +267,8 @@ struct LibrarySampleWorkspacePrimaryView: View {
     @ViewBuilder
     private func selectedSampleBody(_ sample: LibrarySample) -> some View {
         Divider()
-        let canDelete = lib.canMutateLibraryDetailSelection && lib.librarySampleEditDraft == nil
-        SamplePlotsOverviewSection(
-            sampleKey: sample.id,
-            sampleUIDText: sample.displaySampleUID,
-            sampleDisplayName: sample.displayName,
-            libraryRootURL: lib.librarySettings.rootPath.map { URL(fileURLWithPath: $0) },
-            workbenchResults: lib.workbenchResults,
-            measurementPlotIndex: lib.measurementPlotIndex,
-            workflowDefinitions: appState.workflowDefinitions,
-            canDeleteChart: canDelete,
-            onDeleteChart: canDelete ? { ref in lib.deleteWorkbenchResult(ref) } : nil,
-            deleteErrorMessage: lib.librarySampleEditError,
-            onDismissDeleteError: { lib.librarySampleEditError = nil },
-            onItemsLoaded: { items in lib.plotsOverviewItems = items },
-            formalPlots: formalPlots,
-            formalPlotsLoadError: formalPlotsLoadError,
-            onOpenFormalPlot: { plot in
-                lib.librarySampleEditError = appState.openFormalPlotInWorkbench(plotID: plot.plotID)
-            }
-        )
-        .task(id: formalPlotReloadKey(sample)) {
-            reloadFormalPlots(for: sample)
-        }
-        // A new identity per Sample resets sheets, pending deletes and cached
-        // grid state so nothing from the previous Sample can linger.
-        .id(sample.id)
-    }
-
-    private func formalPlotReloadKey(_ sample: LibrarySample) -> String {
-        "\(sample.sampleUID ?? sample.id)|\(lib.librarySettings.rootPath ?? "")|\(appState.autoPlotReportVersion)"
-    }
-
-    private func reloadFormalPlots(for sample: LibrarySample) {
-        let uid = sample.sampleUID ?? sample.id
-        switch appState.loadFormalPlotSummaries() {
-        case let .success(all):
-            formalPlots = all.filter { $0.sampleUIDs.contains(uid) }
-            formalPlotsLoadError = nil
-        case let .failure(error):
-            formalPlots = []
-            formalPlotsLoadError = error.localizedDescription
-        }
+        SamplePlotPane(sample: sample, measurementRevision: state.measurementRevision, readOnly: false)
+            .id(sample.id)
     }
 
     private var emptyState: some View {
@@ -335,5 +292,60 @@ struct LibrarySampleWorkspacePrimaryView: View {
         }
         .padding(.top, 24)
         .accessibilityIdentifier("SampleWorkspace.EmptyState")
+    }
+}
+
+/// One owner of the sample's plots, including the read-only Registry preview.
+struct SamplePlotPane: View {
+    @AppContext private var appState: any LibraryAppContext
+    let sample: LibrarySample
+    let measurementRevision: Int
+    let readOnly: Bool
+    @State private var formalPlots: [FormalPlotSummary] = []
+    @State private var formalPlotsLoadError: String? = nil
+
+    private var lib: LibraryFeatureStore { appState.library }
+
+    var body: some View {
+        let canDelete = !readOnly && lib.canMutateLibraryDetailSelection && lib.librarySampleEditDraft == nil
+        SamplePlotsOverviewSection(
+            sampleKey: sample.id,
+            sampleUIDText: sample.displaySampleUID,
+            sampleDisplayName: sample.displayName,
+            libraryRootURL: lib.librarySettings.rootPath.map { URL(fileURLWithPath: $0) },
+            workbenchResults: lib.workbenchResults,
+            measurementPlotIndex: lib.measurementPlotIndex,
+            workflowDefinitions: appState.workflowDefinitions,
+            canDeleteChart: canDelete,
+            onDeleteChart: canDelete ? { ref in lib.deleteWorkbenchResult(ref) } : nil,
+            deleteErrorMessage: lib.librarySampleEditError,
+            onDismissDeleteError: { lib.librarySampleEditError = nil },
+            onItemsLoaded: readOnly ? nil : { items in lib.plotsOverviewItems = items },
+            formalPlots: formalPlots,
+            formalPlotsLoadError: formalPlotsLoadError,
+            onFormalPlotDeleted: { reloadFormalPlots(for: sample) }
+        )
+        .task(id: formalPlotReloadKey(sample)) {
+            reloadFormalPlots(for: sample)
+        }
+        // A new identity per Sample resets sheets, pending deletes and cached
+        // grid state so nothing from the previous Sample can linger.
+        .id(lib.librarySettings.rootPath)
+    }
+
+    private func formalPlotReloadKey(_ sample: LibrarySample) -> String {
+        "\(sample.sampleUID ?? sample.id)|\(lib.librarySettings.rootPath ?? "")|\(appState.autoPlotReportVersion)|\(measurementRevision)"
+    }
+
+    private func reloadFormalPlots(for sample: LibrarySample) {
+        let uid = sample.sampleUID ?? sample.id
+        switch appState.loadFormalPlotSummaries(sampleUID: uid) {
+        case let .success(all):
+            formalPlots = all.sorted { $0.savedAt > $1.savedAt }
+            formalPlotsLoadError = nil
+        case let .failure(error):
+            formalPlots = []
+            formalPlotsLoadError = error.localizedDescription
+        }
     }
 }

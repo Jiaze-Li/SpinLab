@@ -4,13 +4,17 @@ import SwiftUI
 /// How a formal Plot is described in lists (Library assets and the Workbench plot selector).
 enum FormalPlotText {
     static func detail(_ plot: FormalPlotSummary) -> String {
-        let sample = plot.sampleLabels.isEmpty ? plot.sampleUIDs.joined(separator: ", ") : plot.sampleLabels.joined(separator: ", ")
+        let sample = plot.sampleLabels.joined(separator: ", ")
         return [plot.workflowLabel, sample, plot.fileNames.joined(separator: ", "), plot.channelSummary]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     static func savedAt(_ plot: FormalPlotSummary) -> String {
-        plot.savedAt == .distantPast ? "Saved: unknown" : "Saved " + plot.savedAt.formatted(date: .abbreviated, time: .shortened)
+        guard plot.savedAt != .distantPast else { return "Saved: unknown" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return "Saved " + formatter.string(from: plot.savedAt)
     }
 }
 
@@ -18,22 +22,27 @@ enum FormalPlotText {
 struct FormalPlotThumbnail: View {
     @AppContext private var appState: any LibraryAppContext
     let plotID: String
-    let size: CGFloat
+    var size: CGFloat? = nil
+    @State private var unavailable = false
     @State private var image: NSImage?
 
     var body: some View {
         Group {
             if let image {
                 Image(nsImage: image).resizable().scaledToFit()
+            } else if unavailable {
+                Label("Preview unavailable", systemImage: "exclamationmark.triangle")
+                    .font(WorkbenchUIStyle.controlHintFont)
+                    .foregroundStyle(.orange)
             } else {
-                RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.15))
+                ProgressView()
             }
         }
         .frame(width: size, height: size)
         .task(id: plotID) {
-            let id = plotID
-            let data = await Task.detached { await MainActor.run { appState.formalPlotThumbnail(plotID: id) } }.value
-            image = data.flatMap(NSImage.init(data:))
+            guard !Task.isCancelled else { return }
+            image = appState.formalPlotThumbnail(plotID: plotID).flatMap(NSImage.init(data:))
+            unavailable = image == nil
         }
     }
 }

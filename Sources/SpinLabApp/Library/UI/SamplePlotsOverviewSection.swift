@@ -30,7 +30,8 @@ struct SamplePlotsOverviewSection: View {
     var onItemsLoaded: (([WorkflowGalleryItem]) -> Void)? = nil
     var formalPlots: [FormalPlotSummary] = []
     var formalPlotsLoadError: String? = nil
-    var onOpenFormalPlot: ((FormalPlotSummary) -> Void)? = nil
+    var onFormalPlotDeleted: (() -> Void)? = nil
+    @State private var selectedFormalID: String?
 
     @State private var items: [WorkflowGalleryItem] = []
     @State private var isShowingGallerySheet: Bool = false
@@ -53,7 +54,7 @@ struct SamplePlotsOverviewSection: View {
     private let cardWidth: CGFloat = 180
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
             // Section Header
             sectionHeader
 
@@ -72,6 +73,11 @@ struct SamplePlotsOverviewSection: View {
             if items.isEmpty && formalPlots.isEmpty {
                 emptyStateView
             } else {
+                if let warning = partialLoadWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle")
+                        .font(WorkbenchUIStyle.controlHintFont)
+                        .foregroundStyle(.orange)
+                }
                 plotsGridView
             }
         }
@@ -107,13 +113,18 @@ struct SamplePlotsOverviewSection: View {
                 sampleKey: sampleKey,
                 sampleUIDText: sampleUIDText,
                 sampleDisplayName: sampleDisplayName,
+                formalPlots: formalPlots,
+                initialFormalID: selectedFormalID,
+                loadWarning: partialLoadWarning,
+                onFormalPlotDeleted: onFormalPlotDeleted,
                 items: items,
-                initialSelectedItem: selectedItemForSheet ?? items.first,
+                initialSelectedItem: selectedItemForSheet,
                 libraryRootURL: libraryRootURL,
                 canDeleteChart: canDeleteChart,
                 onDeleteChart: onDeleteChart,
                 onDismiss: {
                     isShowingGallerySheet = false
+                    selectedFormalID = nil
                     selectedItemForSheet = nil
                 }
             )
@@ -157,16 +168,16 @@ struct SamplePlotsOverviewSection: View {
     // MARK: - Section Header
 
     private var sectionHeader: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: AppSpacing.md) {
             Text("Plots")
                 .font(AppFontScale.sectionHeader)
 
             let totalCount = items.count + formalPlots.count
             if totalCount > 0 {
                 Text("\(totalCount)")
-                    .font(.caption2.weight(.bold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .font(WorkbenchUIStyle.controlLabelFont)
+                    .padding(.horizontal, AppSpacing.sm)
+                    .padding(.vertical, AppSpacing.xxs)
                     .background(Color.secondary.opacity(0.15))
                     .clipShape(Capsule())
                     .accessibilityIdentifier("SamplePlotsOverview.BadgeCount")
@@ -175,21 +186,23 @@ struct SamplePlotsOverviewSection: View {
 
             Spacer()
 
-            if !items.isEmpty {
+            if totalCount > 0 {
                 Button {
-                    selectedItemForSheet = items.first
+                    selectedItemForSheet = nil
+                    selectedFormalID = nil
                     isShowingGallerySheet = true
                 } label: {
-                    HStack(spacing: 3) {
+                    HStack(spacing: AppSpacing.xs) {
                         Text("View All")
                         Image(systemName: "chevron.right")
-                            .font(.caption2)
+                            .font(WorkbenchUIStyle.controlHintFont)
                     }
-                    .font(.caption.weight(.medium))
+                    .font(WorkbenchUIStyle.controlLabelFont)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
-                .help("Browse all \(items.count) plots for this sample in full gallery")
+                .help("Browse all \(totalCount) plots for this sample in full gallery")
+                .accessibilityLabel("View All")
                 .accessibilityIdentifier("SamplePlotsOverview.ViewAllButton")
             }
         }
@@ -213,7 +226,7 @@ struct SamplePlotsOverviewSection: View {
                 return ("photo.badge.plus", "No plots saved for this sample", "Plots saved from the Workbench will appear here.")
             }
         }()
-        return VStack(spacing: 6) {
+        return VStack(spacing: AppSpacing.sm) {
             Image(systemName: icon)
                 .font(.title2)
                 .foregroundStyle(loadIssue == nil && formalPlotsLoadError == nil ? Color.secondary.opacity(0.6) : Color.orange)
@@ -221,8 +234,8 @@ struct SamplePlotsOverviewSection: View {
             Text(detail).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 12)
+        .padding(.vertical, AppSpacing.xxl)
+        .padding(.horizontal, AppSpacing.lg)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .combine)
@@ -234,9 +247,13 @@ struct SamplePlotsOverviewSection: View {
 
     private var plotsGridView: some View {
         ScrollView(.vertical) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: cardWidth, maximum: 260), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: cardWidth, maximum: 260), spacing: AppSpacing.lg, alignment: .top)], alignment: .leading, spacing: AppSpacing.lg) {
                 ForEach(formalPlots) { plot in
-                    formalPlotCard(plot)
+                    FormalPlotCard(plot: plot, selected: false) {
+                        selectedItemForSheet = nil
+                        selectedFormalID = plot.id
+                        isShowingGallerySheet = true
+                    }
                 }
                 ForEach(items) { item in
                     WorkflowGalleryThumbnailCard(
@@ -244,6 +261,7 @@ struct SamplePlotsOverviewSection: View {
                         isSelected: false,
                         libraryRootURL: libraryRootURL ?? URL(fileURLWithPath: "/"),
                         onSelect: {
+                            selectedFormalID = nil
                             selectedItemForSheet = item
                             isShowingGallerySheet = true
                         },
@@ -253,6 +271,7 @@ struct SamplePlotsOverviewSection: View {
                     )
                     .contextMenu {
                         Button("View Details & Provenance") {
+                            selectedFormalID = nil
                             selectedItemForSheet = item
                             isShowingGallerySheet = true
                         }
@@ -269,33 +288,18 @@ struct SamplePlotsOverviewSection: View {
                     }
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, AppSpacing.xxs)
             .accessibilityIdentifier("SamplePlotsOverview.Grid")
         }
     }
 
-    private func formalPlotCard(_ plot: FormalPlotSummary) -> some View {
-        Button {
-            if plot.inputSet != nil { onOpenFormalPlot?(plot) }
-        } label: {
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                FormalPlotThumbnail(plotID: plot.plotID, size: cardWidth)
-                Text(plot.title)
-                    .font(WorkbenchUIStyle.controlValueFont)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(plot.isStale ? "Out of date" : "Current")
-                    .font(WorkbenchUIStyle.controlHintFont)
-                    .foregroundStyle(plot.isStale ? .orange : .secondary)
-            }
-            .frame(width: cardWidth, alignment: .leading)
-            .padding(AppSpacing.xs)
-            .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.sm))
+    private var partialLoadWarning: String? {
+        if let formalPlotsLoadError { return "Saved plots could not be loaded: " + formalPlotsLoadError }
+        switch loadIssue {
+        case .indexUnreadable: return "The sample’s chart index could not be read."
+        case .libraryRootMissing, .noLibraryRoot: return "The Library folder is unavailable."
+        case nil: return nil
         }
-        .buttonStyle(.plain)
-        .disabled(plot.inputSet == nil || onOpenFormalPlot == nil)
-        .accessibilityIdentifier("SamplePlotsOverview.FormalPlot.\(plot.plotID)")
     }
 
     // MARK: - Helpers
@@ -340,28 +344,16 @@ struct SamplePlotsOverviewSection: View {
             libraryRootURL: rootURL,
             workflowDefinitions: workflowDefinitions
         )
+        var issue: LoadIssue?
         let loaded = service.loadPlots(
             for: sampleKey,
             preloadedResults: workbenchResults,
-            preloadedPlotIndex: measurementPlotIndex
+            preloadedPlotIndex: measurementPlotIndex,
+            onUnreadableIndex: { issue = .indexUnreadable }
         )
         items = loaded
-        loadIssue = loaded.isEmpty ? indexIssue(rootURL: rootURL) : nil
+        loadIssue = issue
         onItemsLoaded?(loaded)
-    }
-
-    /// An index file that exists but cannot be decoded (and no in-memory copy
-    /// covers it) is reported instead of being shown as "no plots".
-    private func indexIssue(rootURL: URL) -> LoadIssue? {
-        let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: rootURL))
-        guard let url = try? layout.resultsIndexURL(sampleKey: sampleKey),
-              FileManager.default.fileExists(atPath: url.path) else { return nil }
-        let store = LibraryChartIndexStore(layout: layout)
-        if store.loadResultsIndexFailSoft(sampleKey: sampleKey) == nil,
-           workbenchResults?.sampleKey != sampleKey {
-            return .indexUnreadable
-        }
-        return nil
     }
 
     private func makeResultReference(from item: WorkflowGalleryItem) -> WorkbenchResultReference? {
