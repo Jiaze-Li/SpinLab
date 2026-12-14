@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T08:30:02.434Z",
+  "updatedAt": "2026-12-14T09:25:13.914Z",
   "task": {
     "id": "feat/3w-sample-comparison",
     "branch": "feat/3w-sample-comparison",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/3w-sample-comparison",
     "started": "2026-12-14T15:41:11+08:00",
     "status": "In progress",
-    "current": "Keep the device-angle provenance test's sweeps at one excitation current",
+    "current": "Keep the manifest hook small and shrink the recorded workspace store size",
     "next": "",
     "history": [
       {
@@ -18,6 +18,18 @@
       {
         "at": "2026-12-14T16:13:11+08:00",
         "text": "Compare 3ω R_AHE across the devices and temperatures of one Sample"
+      },
+      {
+        "at": "2026-12-14T17:18:28+08:00",
+        "text": "Keep the device-angle provenance test's sweeps at one excitation current"
+      },
+      {
+        "at": "2026-12-14T17:21:42+08:00",
+        "text": "Merge main into feat/3w-sample-comparison"
+      },
+      {
+        "at": "2026-12-14T17:22:52+08:00",
+        "text": "Give 3ω comparison series unique keys; manifest lists exactly the plotted sweeps"
       }
     ],
     "commits": [
@@ -38,6 +50,24 @@
         "branch": "feat/3w-sample-comparison",
         "timestamp": "2026-12-14T16:13:11+08:00",
         "message": "Keep the device-angle provenance test's sweeps at one excitation current"
+      },
+      {
+        "sha": "f251221247b029b4d81101479806cdd0259bc0a3",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:18:28+08:00",
+        "message": "Merge main into feat/3w-sample-comparison"
+      },
+      {
+        "sha": "691d4da92bb58a0bdf76a994ee0185bd313f466f",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:21:42+08:00",
+        "message": "Give 3ω comparison series unique keys; manifest lists exactly the plotted sweeps"
+      },
+      {
+        "sha": "c3c88b0f5facbfd41f1b6546bc277e8f14b9df5d",
+        "branch": "feat/3w-sample-comparison",
+        "timestamp": "2026-12-14T17:22:52+08:00",
+        "message": "Keep the manifest hook small and shrink the recorded workspace store size"
       }
     ],
     "pr": {
