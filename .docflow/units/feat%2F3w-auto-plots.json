@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T14:01:30.128Z",
+  "updatedAt": "2026-12-14T14:07:10.849Z",
   "task": {
     "id": "feat/3w-auto-plots",
     "branch": "feat/3w-auto-plots",
     "title": "feat/3w-auto-plots",
     "task": "Development branch: feat/3w-auto-plots",
     "started": "2026-12-14T18:13:08+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Move AutoPlotRunner idle wait into test support; drop its unused-code baseline entry",
     "next": "",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 520,
-      "state": "open",
+      "state": "closed",
       "title": "3ω automatic plots after filing, on one auto-run setup shared with AFM",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/520",
-      "merged": false,
-      "updatedAt": "2026-12-14T14:01:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-14T14:06:50Z",
+      "closedAt": "2026-12-14T14:06:50Z",
+      "updatedAt": "2026-12-14T14:06:50Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-14T14:06:50Z",
+    "outcome": "Merged"
   }
 }
