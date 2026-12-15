@@ -187,7 +187,7 @@ struct ThreeOmegaBatchOverviewTests {
         // Restart: fresh runtime reloads persisted This Import on first refresh
         let rt2 = makeRuntime()
         rt2.refresh(userInitiated: false)
-        try await Task.sleep(for: .milliseconds(100))
+        await rt2.refreshTask?.value
         #expect(rt2.recentImportSourceIDs == ["s1", "s2"])
 
         // Import 2: consecutive multi-file queue (2 Apply clicks) replaces Import 1
@@ -199,6 +199,99 @@ struct ThreeOmegaBatchOverviewTests {
         // Import 3: single Apply after queue emptied replaces Import 2
         rt2.recordRecentImport(sourceIDs: ["s5"], queueStillHasPending: false)
         #expect(rt2.recentImportSourceIDs == ["s5"])
+    }
+
+    @Test("Partial missing 3ω keeps 2ω-only temperatures visible with accurate per-harmonic angles")
+    func partialSignalUnionAndAngleLabels() throws {
+        let e = try P2a.makeEnv(enabled: ["3w", "RT"]); defer { P2a.cleanup(e) }
+        try P2a.writeBook(e, RTFixtures.defaultBookText())
+        let lockDir = FileManager.default.temporaryDirectory.appending(path: "t526union_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let lease = LibraryWriteLease(lockDirectory: lockDir)
+        #expect(lease.acquire(rootURL: e.root) == .writable)
+        defer { lease.release(); try? FileManager.default.removeItem(at: lockDir) }
+        e.service.writeLease = lease
+
+        func ingest(name: String, device: String, v2: Double, v3: Double, temps: [String]) throws {
+            let file = try WP1SourceIngestTests.writeFile(Self.syntheticSR830CSV(v2Scale: v2, v3Scale: v3, temps: temps), name: name)
+            let src = try e.service.ingestSource(
+                SourceIngestRequest(
+                    sourceFileURL: file, targetSampleUID: e.s.uidA, operationID: UUID().uuidString,
+                    context: SourceContextInput(
+                        workflowID: "3w", workflowOrigin: .manual,
+                        conditions: [ConditionFieldCatalog.deviceID: ContextConditionValue(value: device, origin: .manual)]
+                    ),
+                    effectiveChannels: nil
+                ), rootURL: e.root
+            ).sourceID
+            _ = try P2a.standardize(e, src, name: name, adapter: DelimitedTextStandardizationAdapter())
+        }
+
+        // At 70 K, only 0deg and 30deg with 2ω & 3ω; at 30 K, only 0deg exists.
+        try ingest(name: "PPMS_20261215_200000_full.csv", device: "0deg", v2: 1.0, v3: 2.0, temps: ["30", "70"])
+        try ingest(name: "PPMS_20261215_210000_full.csv", device: "30deg", v2: 3.0, v3: 5.0, temps: ["70"])
+
+        let catalog = try e.service.listMeasurementCatalog(includeSourceOnly: false, rootURL: e.root)
+        let snapshot = ThreeOmegaBatchOverview.build(
+            entries: catalog.datasets,
+            recentImportSourceIDs: [],
+            requestedScope: .merged
+        ) { entry in
+            try e.service.resolveMeasurementInput(datasetID: entry.datasetID, rootURL: e.root)
+        }
+        let row = try #require(snapshot.rows.first { $0.sampleKey == e.s.sampleA.id })
+        let cond30 = try #require(row.conditions.first { $0.conditionLabel.contains("30 K") })
+        let cond70 = try #require(row.conditions.first { $0.conditionLabel.contains("70 K") })
+
+        #expect(cond30.angleSummary == "0° only")
+        #expect(cond30.threeOmegaWA.anglesDeg == [0])
+        #expect(cond30.twoOmegaWA.anglesDeg == [0])
+        #expect(cond70.angleSummary == "30° − 0°")
+        #expect(cond70.threeOmegaWA.anglesDeg == [0, 30])
+        #expect(cond70.twoOmegaWA.anglesDeg == [0, 30])
+        #expect(cond70.threeOmegaWA.deltaNV != nil)
+        #expect(cond70.twoOmegaWA.deltaNV != nil)
+
+        // Direct resolver test: drop 3ω (return error for harmonic==3) at 70 K only so 2ω-only condition MUST still appear.
+        let partialSnapshot = ThreeOmegaBatchOverview.build(
+            entries: catalog.datasets,
+            recentImportSourceIDs: [],
+            requestedScope: .merged
+        ) { entry in
+            let resolved = try e.service.resolveMeasurementInput(datasetID: entry.datasetID, rootURL: e.root)
+            // Keep both harmonics for 30 K; remove 3ω X column from 70 K so 2ω-only condition MUST still appear.
+            if case let .standardized(std) = resolved.table,
+               let tempCol = std.columns.first(where: { $0.semantics?.quantity == .temperature }),
+               let firstT = tempCol.values.first, abs(firstT - 70.0) < 1.0 {
+                let filteredStd = StandardizedTableDataset(
+                    loaderFormat: std.loaderFormat,
+                    rowCount: std.rowCount,
+                    columns: std.columns.filter { $0.semantics?.harmonic != .order(3) },
+                    diagnostics: std.diagnostics,
+                    rawMetadata: std.rawMetadata,
+                    mappingProvenance: std.mappingProvenance,
+                    effectiveContext: std.effectiveContext
+                )
+                return ResolvedMeasurement(
+                    table: .standardized(filteredStd),
+                    identity: resolved.identity,
+                    workflowID: resolved.workflowID,
+                    conditions: resolved.conditions,
+                    effectiveChannels: resolved.effectiveChannels,
+                    measuredAt: resolved.measuredAt,
+                    isSampleTrashed: resolved.isSampleTrashed,
+                    sourceAvailability: resolved.sourceAvailability
+                )
+            }
+            return resolved
+        }
+        let pRow = try #require(partialSnapshot.rows.first { $0.sampleKey == e.s.sampleA.id })
+        #expect(pRow.conditions.contains { $0.conditionLabel.contains("30 K") })
+        let p70 = try #require(pRow.conditions.first { $0.conditionLabel.contains("70 K") })
+        #expect(!p70.threeOmegaWA.available && !p70.threeOmegaHFE.available)
+        #expect(p70.flags.contains("no 3ω"))
+        #expect(p70.twoOmegaWA.available && p70.twoOmegaWA.deltaNV != nil)
+        #expect(p70.angleSummary == "30° − 0°")
+        #expect(p70.twoOmegaWA.anglesDeg == [0, 30])
     }
 
     @Test("Switching harmonic recommends New Plot instead of overwriting another harmonic")

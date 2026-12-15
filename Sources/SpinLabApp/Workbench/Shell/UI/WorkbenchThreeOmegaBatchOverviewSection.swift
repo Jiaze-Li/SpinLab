@@ -136,16 +136,30 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.md) {
-                        Text("3ω WA \(formatDelta(cond.threeOmegaWA)) / HFE \(formatDelta(cond.threeOmegaHFE))")
-                            .font(WorkbenchUIStyle.minimumReadableFont)
-                            .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
-                            .lineLimit(1)
-                        Text("2ω WA \(formatDelta(cond.twoOmegaWA)) / HFE \(formatDelta(cond.twoOmegaHFE))")
-                            .font(WorkbenchUIStyle.minimumReadableFont)
-                            .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
+                    let rowHasRepeats = cond.threeOmegaWA.hasRepeats || cond.threeOmegaHFE.hasRepeats || cond.twoOmegaWA.hasRepeats || cond.twoOmegaHFE.hasRepeats
+                    if rowHasRepeats {
+                        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                            Text("3ω WA \(formatDelta(cond.threeOmegaWA, rowAngles: cond.angleSummary)) / HFE \(formatDelta(cond.threeOmegaHFE, rowAngles: cond.angleSummary))")
+                                .font(WorkbenchUIStyle.minimumReadableFont)
+                                .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text("2ω WA \(formatDelta(cond.twoOmegaWA, rowAngles: cond.angleSummary)) / HFE \(formatDelta(cond.twoOmegaHFE, rowAngles: cond.angleSummary))")
+                                .font(WorkbenchUIStyle.minimumReadableFont)
+                                .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.md) {
+                            Text("3ω WA \(formatDelta(cond.threeOmegaWA, rowAngles: cond.angleSummary)) / HFE \(formatDelta(cond.threeOmegaHFE, rowAngles: cond.angleSummary))")
+                                .font(WorkbenchUIStyle.minimumReadableFont)
+                                .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
+                                .lineLimit(1)
+                            Text("2ω WA \(formatDelta(cond.twoOmegaWA, rowAngles: cond.angleSummary)) / HFE \(formatDelta(cond.twoOmegaHFE, rowAngles: cond.angleSummary))")
+                                .font(WorkbenchUIStyle.minimumReadableFont)
+                                .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
             }
@@ -156,16 +170,21 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
         .accessibilityIdentifier("workbench.measurements.batchScreening.sample.\(row.sampleName)")
     }
 
-    private func formatDelta(_ item: ThreeOmegaBatchOverview.HarmonicDelta) -> String {
+    private func formatDelta(_ item: ThreeOmegaBatchOverview.HarmonicDelta, rowAngles: String) -> String {
         guard item.available else { return "missing" }
+        let angleNote: String = {
+            guard !item.anglesDeg.isEmpty else { return "" }
+            let own = ThreeOmegaBatchOverview.formatAngleSummary(item.anglesDeg)
+            return own == rowAngles ? "" : " (\(own))"
+        }()
         if let nv = item.deltaNV {
-            return String(format: "%+.1f nV", nv)
+            return String(format: "%+.1f nV%@", nv, angleNote)
         }
         if !item.lowAngleValuesNV.isEmpty || !item.highAngleValuesNV.isEmpty {
             let hiText = item.highAngleValuesNV.map { String(format: "%+.1f", $0) }.joined(separator: " / ")
             let loText = item.lowAngleValuesNV.map { String(format: "%+.1f", $0) }.joined(separator: " / ")
-            return "repeats [hi: \(hiText); lo: \(loText)] nV"
+            return "repeats [hi: \(hiText); lo: \(loText)] nV\(angleNote)"
         }
-        return "n/a"
+        return "n/a\(angleNote)"
     }
 }

@@ -37,6 +37,10 @@ enum ThreeOmegaBatchOverview {
         let available: Bool
         var lowAngleValuesNV: [Double] = []
         var highAngleValuesNV: [Double] = []
+        /// Actual crystal angles (degrees) present in this harmonic/method group, matching the computed delta/values.
+        var anglesDeg: [Double] = []
+
+        var hasRepeats: Bool { lowAngleValuesNV.count > 1 || highAngleValuesNV.count > 1 }
     }
 
     struct ConditionRow: Equatable, Sendable, Identifiable {
@@ -191,34 +195,34 @@ enum ThreeOmegaBatchOverview {
             let cmp2WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .window)
             let cmp2HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .highField)
 
-            let primaryGroups = (cmp3WA.comparableGroups + cmp3WA.notComparableGroups)
-                .isEmpty ? (cmp2WA.comparableGroups + cmp2WA.notComparableGroups)
-                : (cmp3WA.comparableGroups + cmp3WA.notComparableGroups)
-            let primaryResult = (cmp3WA.comparableGroups + cmp3WA.notComparableGroups).isEmpty ? cmp2WA : cmp3WA
+            let allComparisons = [cmp3WA, cmp3HFE, cmp2WA, cmp2HFE]
+            let refSettings = cmp3WA.settings
+            let hasMultipleCurrents = allComparisons.contains(where: \.hasMultipleCurrents)
+            let hasMultipleFrequencies = allComparisons.contains(where: \.hasMultipleFrequencies)
+            let unionGroups = mergeConditionGroups(
+                from: allComparisons.flatMap { $0.comparableGroups + $0.notComparableGroups },
+                settings: refSettings
+            )
 
             var conditions: [ConditionRow] = []
             var anyRepeats = false
 
-            for group in primaryGroups.sorted(by: { ($0.temperatureK, $0.currentA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentA, $1.frequencyHz ?? -1) }) {
-                let condLabel = ThreeOmegaSampleComparison.conditionText(group, primaryResult)
+            for group in unionGroups.sorted(by: { ($0.temperatureK, $0.currentA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentA, $1.frequencyHz ?? -1) }) {
+                let condLabel = formatConditionLabel(
+                    group,
+                    hasMultipleCurrents: hasMultipleCurrents,
+                    hasMultipleFrequencies: hasMultipleFrequencies
+                )
                 let angles = group.distinctAngles
                 let isComparable = angles.count >= 2
-                let angleSummary: String = {
-                    if let lo = angles.first, let hi = angles.last, angles.count >= 2 {
-                        return String(format: "%g° − %g°", hi, lo)
-                    } else if let only = angles.first {
-                        return String(format: "%g° only", only)
-                    } else {
-                        return "no angle"
-                    }
-                }()
+                let angleSummary = formatAngleSummary(angles)
 
                 let d3WA = extractDelta(in: cmp3WA, matching: group)
                 let d3HFE = extractDelta(in: cmp3HFE, matching: group)
                 let d2WA = extractDelta(in: cmp2WA, matching: group)
                 let d2HFE = extractDelta(in: cmp2HFE, matching: group)
 
-                let maxRepeats = max(d3WA.repeatCount, d2WA.repeatCount)
+                let maxRepeats = max(d3WA.repeatCount, d3HFE.repeatCount, d2WA.repeatCount, d2HFE.repeatCount)
                 if maxRepeats > 0 { anyRepeats = true }
 
                 var flags: [String] = []
@@ -226,8 +230,8 @@ enum ThreeOmegaBatchOverview {
                     flags.append(group.devicesWithAngle.count >= 2 ? "same angle" : "single direction")
                 }
                 if maxRepeats > 0 { flags.append("repeats") }
-                if !d2WA.available { flags.append("no 2ω") }
-                if !d3WA.available { flags.append("no 3ω") }
+                if !d2WA.available && !d2HFE.available { flags.append("no 2ω") }
+                if !d3WA.available && !d3HFE.available { flags.append("no 3ω") }
 
                 conditions.append(ConditionRow(
                     id: "\(sampleKey)|\(condLabel)|\(angleSummary)",
@@ -264,6 +268,62 @@ enum ThreeOmegaBatchOverview {
         )
     }
 
+    static func formatAngleSummary(_ angles: [Double]) -> String {
+        if let lo = angles.first, let hi = angles.last, angles.count >= 2 {
+            return String(format: "%g° − %g°", hi, lo)
+        } else if let only = angles.first {
+            return String(format: "%g° only", only)
+        } else {
+            return "no angle"
+        }
+    }
+
+    private static func formatConditionLabel(
+        _ group: ThreeOmegaSampleComparison.Group,
+        hasMultipleCurrents: Bool,
+        hasMultipleFrequencies: Bool
+    ) -> String {
+        var t = String(format: "%g K", (group.temperatureK * 10).rounded() / 10)
+        let range = group.temperatureRangeK
+        if range.upperBound - range.lowerBound > 0.05 {
+            t += String(format: " (%g–%g K)", (range.lowerBound * 100).rounded() / 100, (range.upperBound * 100).rounded() / 100)
+        }
+        var parts = [t]
+        if hasMultipleCurrents { parts.append(ThreeOmegaSampleComparison.currentText(group.currentA)) }
+        if hasMultipleFrequencies { parts.append(ThreeOmegaSampleComparison.frequencyText(group.frequencyHz)) }
+        return parts.joined(separator: ", ")
+    }
+
+    private static func mergeConditionGroups(
+        from allGroups: [ThreeOmegaSampleComparison.Group],
+        settings: ThreeOmegaSampleComparison.Settings
+    ) -> [ThreeOmegaSampleComparison.Group] {
+        var merged: [ThreeOmegaSampleComparison.Group] = []
+        for candidate in allGroups.sorted(by: { ($0.temperatureK, $0.currentA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentA, $1.frequencyHz ?? -1) }) {
+            if let idx = merged.firstIndex(where: { existing in
+                abs(existing.temperatureK - candidate.temperatureK) <= settings.temperatureToleranceK &&
+                abs(existing.currentA - candidate.currentA) <= settings.currentRelativeTolerance * max(abs(existing.currentA), 1e-12) &&
+                frequenciesMatch(existing.frequencyHz, candidate.frequencyHz, tol: settings.frequencyRelativeTolerance)
+            }) {
+                var existingPoints = merged[idx].points
+                let seen = Set(existingPoints.map { "\($0.sourceRef)|\($0.device)|\($0.temperatureK)" })
+                for p in candidate.points where !seen.contains("\(p.sourceRef)|\(p.device)|\(p.temperatureK)") {
+                    existingPoints.append(p)
+                }
+                let freqs = existingPoints.compactMap(\.frequencyHz)
+                merged[idx] = ThreeOmegaSampleComparison.Group(
+                    temperatureK: existingPoints.map(\.temperatureK).reduce(0, +) / Double(max(existingPoints.count, 1)),
+                    currentA: existingPoints.map(\.currentA).reduce(0, +) / Double(max(existingPoints.count, 1)),
+                    frequencyHz: freqs.isEmpty ? nil : freqs.reduce(0, +) / Double(freqs.count),
+                    points: existingPoints
+                )
+            } else {
+                merged.append(candidate)
+            }
+        }
+        return merged
+    }
+
     private static func extractDelta(
         in result: ThreeOmegaSampleComparison.Result,
         matching target: ThreeOmegaSampleComparison.Group
@@ -280,12 +340,12 @@ enum ThreeOmegaBatchOverview {
         let repeatCount = (result.repeatsByGroup[group] ?? []).count
         let angles = group.distinctAngles
         guard angles.count >= 2, let lo = angles.first, let hi = angles.last else {
-            return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: true)
+            return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: true, anglesDeg: angles)
         }
         let loVals = group.points.filter { abs(($0.angle ?? -999) - lo) < 0.05 }.map { $0.value * $0.currentA * 1e9 }
         let hiVals = group.points.filter { abs(($0.angle ?? -999) - hi) < 0.05 }.map { $0.value * $0.currentA * 1e9 }
         guard !loVals.isEmpty, !hiVals.isEmpty else {
-            return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: true)
+            return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: true, anglesDeg: angles)
         }
         // Keep repeated measurements side-by-side; never average them automatically.
         if loVals.count > 1 || hiVals.count > 1 {
@@ -294,7 +354,8 @@ enum ThreeOmegaBatchOverview {
                 repeatCount: max(repeatCount, max(loVals.count, hiVals.count) - 1),
                 available: true,
                 lowAngleValuesNV: loVals,
-                highAngleValuesNV: hiVals
+                highAngleValuesNV: hiVals,
+                anglesDeg: angles
             )
         }
         return HarmonicDelta(
@@ -302,7 +363,8 @@ enum ThreeOmegaBatchOverview {
             repeatCount: repeatCount,
             available: true,
             lowAngleValuesNV: loVals,
-            highAngleValuesNV: hiVals
+            highAngleValuesNV: hiVals,
+            anglesDeg: angles
         )
     }
 
