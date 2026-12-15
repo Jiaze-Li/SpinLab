@@ -84,7 +84,7 @@ struct FormalPlotSaveBar: View {
 
     private func reload() {
         guard appState.isV2LibraryLayout else { summaries = []; return }
-        switch appState.loadFormalPlotSummaries() {
+        switch appState.loadFormalPlotSummaries(sampleUID: nil) {
         case let .success(list): summaries = list; loadError = nil
         case let .failure(error): summaries = []; loadError = error.localizedDescription
         }

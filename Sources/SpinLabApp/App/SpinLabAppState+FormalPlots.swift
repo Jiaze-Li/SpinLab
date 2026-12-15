@@ -10,10 +10,6 @@ extension SpinLabAppState {
         LibraryAssetService(libraryStore: libraryFeatureStore.libraryStore)
     }
 
-    func loadFormalPlotSummaries() -> Result<[FormalPlotSummary], Error> {
-        loadFormalPlotSummaries(sampleUID: nil)
-    }
-
     func loadFormalPlotSummaries(sampleUID: String?) -> Result<[FormalPlotSummary], Error> {
         guard let rootURL = v2LibraryRootURL else { return .success([]) }
         let service = formalPlotService
