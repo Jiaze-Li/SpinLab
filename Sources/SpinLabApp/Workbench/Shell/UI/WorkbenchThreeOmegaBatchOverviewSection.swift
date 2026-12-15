@@ -1,0 +1,164 @@
+import SwiftUI
+import SpinLabDomain
+
+/// Compact batch-screening table inside the Measurements overview: shows 2ω and 3ω crystal-orientation
+/// differences across Samples in the active scope (This Import / Historical / All) and drills directly into
+/// the 3ω Workbench with only that Sample's scoped Datasets selected.
+struct WorkbenchThreeOmegaBatchOverviewSection: View {
+    let runtime: WorkbenchSampleWorkTrackerRuntime
+    @AppContext private var appState: any WorkbenchAppContext
+    @State private var isExpanded: Bool = true
+    @State private var handoffMessage: String?
+
+    var body: some View {
+        let snapshot = runtime.threeOmegaOverview
+        if !snapshot.rows.isEmpty {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                CollapsibleSectionHeader(
+                    title: "2ω / 3ω Batch Screening",
+                    isExpanded: $isExpanded,
+                    titleFont: AppFontScale.groupHeader
+                ) {
+                    Text("\(snapshot.rows.count) sample(s)")
+                        .font(WorkbenchUIStyle.minimumReadableFont)
+                        .foregroundStyle(WorkbenchUIStyle.secondaryTextColor)
+                }
+                .accessibilityIdentifier("workbench.measurements.batchScreening.header")
+
+                if isExpanded {
+                    if snapshot.scopeChoices.count > 1 {
+                        scopePicker(snapshot)
+                    }
+                    if let handoffMessage {
+                        Text(handoffMessage)
+                            .font(WorkbenchUIStyle.minimumReadableFont)
+                            .foregroundStyle(WorkbenchUIStyle.warningColor)
+                    }
+                    VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                        ForEach(snapshot.rows) { row in
+                            sampleCard(row, activeScope: snapshot.activeScope)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, AppSpacing.sm)
+        }
+    }
+
+    private func scopePicker(_ snapshot: ThreeOmegaBatchOverview.Snapshot) -> some View {
+        Picker("Batch Scope", selection: Binding(
+            get: { snapshot.activeScope },
+            set: { runtime.setThreeOmegaScope($0) }
+        )) {
+            ForEach(snapshot.scopeChoices) { choice in
+                Text("\(choice.title) (\(choice.datasetCount))").tag(choice.kind)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("workbench.measurements.batchScreening.scopePicker")
+    }
+
+    private func sampleCard(
+        _ row: ThreeOmegaBatchOverview.SampleRow,
+        activeScope: ThreeOmegaBatchOverview.ScopeKind
+    ) -> some View {
+        let scopeSourceIDs: Set<String>? = activeScope == .merged ? nil : row.sourceIDs
+        let scopeTitle = runtime.threeOmegaOverview.scopeChoices.first { $0.kind == activeScope }?.title ?? "All"
+        return VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            HStack(alignment: .center, spacing: AppSpacing.sm) {
+                Text(row.sampleName)
+                    .font(WorkbenchUIStyle.controlLabelFont)
+                    .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(row.deviceLabels.isEmpty ? "no device" : row.deviceLabels.joined(separator: ", "))
+                    .font(WorkbenchUIStyle.minimumReadableFont)
+                    .foregroundStyle(WorkbenchUIStyle.secondaryTextColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if row.hasRepeats {
+                    Text("repeats")
+                        .font(WorkbenchUIStyle.minimumReadableFont)
+                        .foregroundStyle(WorkbenchUIStyle.warningColor)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: AppSpacing.xs)
+                Button("3ω") {
+                    handoffMessage = WorkbenchSampleHandoffCoordinator(context: appState).openForSample(
+                        sampleKey: row.sampleKey,
+                        workflowID: WorkflowKey.threeOmega.rawValue,
+                        sourceIDs: scopeSourceIDs,
+                        harmonic: 3,
+                        scopeLabel: scopeTitle
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityIdentifier("workbench.measurements.batchScreening.open3w.\(row.sampleName)")
+                Button("2ω") {
+                    handoffMessage = WorkbenchSampleHandoffCoordinator(context: appState).openForSample(
+                        sampleKey: row.sampleKey,
+                        workflowID: WorkflowKey.threeOmega.rawValue,
+                        sourceIDs: scopeSourceIDs,
+                        harmonic: 2,
+                        scopeLabel: scopeTitle
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityIdentifier("workbench.measurements.batchScreening.open2w.\(row.sampleName)")
+            }
+
+            if let note = row.statusNote {
+                Text(note)
+                    .font(WorkbenchUIStyle.minimumReadableFont)
+                    .foregroundStyle(WorkbenchUIStyle.warningColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            ForEach(row.conditions) { cond in
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                        Text("\(cond.conditionLabel) · \(cond.angleSummary)")
+                            .font(WorkbenchUIStyle.minimumReadableFont)
+                            .foregroundStyle(WorkbenchUIStyle.secondaryTextColor)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        if !cond.flags.isEmpty {
+                            Text(cond.flags.joined(separator: " · "))
+                                .font(WorkbenchUIStyle.minimumReadableFont)
+                                .foregroundStyle(WorkbenchUIStyle.warningColor)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.md) {
+                        Text("3ω WA \(formatDelta(cond.threeOmegaWA)) / HFE \(formatDelta(cond.threeOmegaHFE))")
+                            .font(WorkbenchUIStyle.minimumReadableFont)
+                            .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
+                            .lineLimit(1)
+                        Text("2ω WA \(formatDelta(cond.twoOmegaWA)) / HFE \(formatDelta(cond.twoOmegaHFE))")
+                            .font(WorkbenchUIStyle.minimumReadableFont)
+                            .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(AppSpacing.sm)
+        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: WorkbenchUIStyle.chipCornerRadius, style: .continuous))
+        .accessibilityIdentifier("workbench.measurements.batchScreening.sample.\(row.sampleName)")
+    }
+
+    private func formatDelta(_ item: ThreeOmegaBatchOverview.HarmonicDelta) -> String {
+        guard item.available else { return "missing" }
+        guard let nv = item.deltaNV else { return "n/a" }
+        return String(format: "%+.1f nV", nv)
+    }
+}

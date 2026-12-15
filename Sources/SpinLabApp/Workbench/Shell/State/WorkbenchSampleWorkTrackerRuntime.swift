@@ -7,6 +7,12 @@ final class WorkbenchSampleWorkTrackerRuntime {
     private(set) var summaries: [SampleWorkSummary] = []
     /// 3ω coverage facts by Sample key, read from the Library with each refresh; never stored.
     private(set) var coverageBySample: [String: ThreeOmegaCoverageFacts] = [:]
+    /// Scoped 2ω / 3ω batch-screening overview computed from standard Datasets; never stored.
+    private(set) var threeOmegaOverview = ThreeOmegaBatchOverview.Snapshot(
+        activeScope: .merged, scopeChoices: [], rows: []
+    )
+    private(set) var recentImportSourceIDs: Set<String> = []
+    private var requestedThreeOmegaScope: ThreeOmegaBatchOverview.ScopeKind?
     private(set) var isRefreshing: Bool = false
     private(set) var lastRefreshAt: Date? = nil
     private(set) var lastErrorMessage: String? = nil
@@ -15,6 +21,7 @@ final class WorkbenchSampleWorkTrackerRuntime {
     private let workflowColumnsProvider: @Sendable () -> [BuildSampleWorkSummariesUseCase.WorkflowColumn]
     private let chartLinkedBasenamesForSample: @Sendable (String) async throws -> Set<String>
     private let coverageProvider: @Sendable () async -> [ThreeOmegaCoverageFacts]
+    private let overviewProvider: @Sendable (Set<String>, ThreeOmegaBatchOverview.ScopeKind?) async -> ThreeOmegaBatchOverview.Snapshot
 
     /// Counts refreshes; a slow coverage read of an older refresh must not overwrite a newer one's facts.
     @ObservationIgnored
@@ -27,12 +34,36 @@ final class WorkbenchSampleWorkTrackerRuntime {
         hitsProvider: @escaping @Sendable () async throws -> [WorkflowMeasurementSearchHit],
         workflowColumnsProvider: @escaping @Sendable () -> [BuildSampleWorkSummariesUseCase.WorkflowColumn],
         chartLinkedBasenamesForSample: @escaping @Sendable (String) async throws -> Set<String>,
-        coverageProvider: @escaping @Sendable () async -> [ThreeOmegaCoverageFacts] = { [] }
+        coverageProvider: @escaping @Sendable () async -> [ThreeOmegaCoverageFacts] = { [] },
+        overviewProvider: @escaping @Sendable (Set<String>, ThreeOmegaBatchOverview.ScopeKind?) async -> ThreeOmegaBatchOverview.Snapshot = { _, _ in
+            ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
+        }
     ) {
         self.hitsProvider = hitsProvider
         self.workflowColumnsProvider = workflowColumnsProvider
         self.chartLinkedBasenamesForSample = chartLinkedBasenamesForSample
         self.coverageProvider = coverageProvider
+        self.overviewProvider = overviewProvider
+    }
+
+    func recordRecentImport(sourceIDs: Set<String>) {
+        guard !sourceIDs.isEmpty else { return }
+        recentImportSourceIDs.formUnion(sourceIDs)
+        requestedThreeOmegaScope = .activeRound
+        refresh(userInitiated: true)
+    }
+
+    func setThreeOmegaScope(_ scope: ThreeOmegaBatchOverview.ScopeKind) {
+        guard requestedThreeOmegaScope != scope || threeOmegaOverview.activeScope != scope else { return }
+        requestedThreeOmegaScope = scope
+        let generation = refreshGeneration
+        let recent = recentImportSourceIDs
+        Task(priority: .userInitiated) { [weak self] in
+            guard let self else { return }
+            let snapshot = await self.overviewProvider(recent, scope)
+            guard generation == self.refreshGeneration else { return }
+            self.threeOmegaOverview = snapshot
+        }
     }
 
     func refresh(userInitiated: Bool = false) {
@@ -67,6 +98,9 @@ final class WorkbenchSampleWorkTrackerRuntime {
                     facts.map { ($0.sampleKey.trimmingCharacters(in: .whitespacesAndNewlines), $0) },
                     uniquingKeysWith: { first, _ in first }
                 )
+                let overview = await overviewProvider(self.recentImportSourceIDs, self.requestedThreeOmegaScope)
+                guard generation == self.refreshGeneration else { return }
+                self.threeOmegaOverview = overview
             } catch {
                 self.lastErrorMessage = error.localizedDescription
                 self.isRefreshing = false

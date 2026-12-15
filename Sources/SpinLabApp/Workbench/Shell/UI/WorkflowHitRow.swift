@@ -52,6 +52,16 @@ struct WorkflowHitRow: View {
                 }
                 .padding(.leading, 19)
             }
+
+            // Line 4: compact source identifier so repeat rounds at identical conditions stay distinguishable
+            if let sourceBadge = v2SourceBadge {
+                Text(sourceBadge)
+                    .font(WorkbenchUIStyle.minimumReadableFont)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.leading, AppSpacing.xl)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -97,6 +107,12 @@ struct WorkflowHitRow: View {
             .sorted { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }
             .prefix(3)
             .map { $0.value }
+    }
+
+    private var v2SourceBadge: String? {
+        guard case let .datasetV2(_, _, _, originalFileName, _)? = hit.inputRef else { return nil }
+        let stem = URL(fileURLWithPath: originalFileName).deletingPathExtension().lastPathComponent
+        return stem.isEmpty ? nil : stem
     }
 
     private var tooltipText: String {

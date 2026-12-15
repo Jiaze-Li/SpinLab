@@ -70,6 +70,7 @@ extension SpinLabAppState {
         )
 
         Task { @MainActor in
+            var appliedSourceIDs: Set<String> = []
             let outcome = await applyCoordinator.apply(
                 scope: scope,
                 context: context,
@@ -81,29 +82,25 @@ extension SpinLabAppState {
                 workflowDefinitions: workflowDefinitions,
                 onProgress: { [weak self] update in
                     self?.applyProgressState = .init(
-                        isRunning: true,
-                        totalCount: update.totalCount,
-                        processedCount: update.processedCount,
-                        appliedCount: update.appliedCount,
-                        skippedCount: update.skippedCount,
-                        failedCount: update.failedCount,
-                        currentFileName: update.currentFileName
+                        isRunning: true, totalCount: update.totalCount, processedCount: update.processedCount,
+                        appliedCount: update.appliedCount, skippedCount: update.skippedCount,
+                        failedCount: update.failedCount, currentFileName: update.currentFileName
                     )
                 },
                 onAutoPlotTriggers: { [weak self] triggers in
-                    guard let self else { return }
-                    self.autoPlotRunner.enqueue(triggers: triggers, libraryStore: self.libraryFeatureStore.libraryStore)
+                    self?.autoPlotRunner.enqueue(triggers: triggers, libraryStore: self?.libraryFeatureStore.libraryStore ?? LibraryStore())
                 },
                 onV2TargetResults: { [weak self] pendingID, results in
+                    appliedSourceIDs.formUnion(results.compactMap(\.sourceID))
                     self?.recordV2TargetResults(pendingID: pendingID, results: results)
                 }
             )
-            finalizeApplyOutcome(outcome)
+            finalizeApplyOutcome(outcome, appliedSourceIDs: appliedSourceIDs)
             applyProgressState = .init()
         }
     }
 
-    private func finalizeApplyOutcome(_ outcome: InboxApplyOutcome) {
+    private func finalizeApplyOutcome(_ outcome: InboxApplyOutcome, appliedSourceIDs: Set<String>) {
         let processedIDs = outcome.processedIDs
 
         inboxFeatureStore.applyPending(processedIDs: processedIDs)
@@ -119,10 +116,12 @@ extension SpinLabAppState {
             if !outcome.addedDevices.isEmpty { libraryFeatureStore.libraryDrawerMessage = outcome.addedDevices.map { "new device \($0)" }.joined(separator: ", ") }
             appLogger.info(.import, "Apply completed", metadata: ["appliedCount": "\(appliedIDs.count)", "skippedCount": "\(skippedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
             if !appliedIDs.isEmpty { libraryFeatureStore.syncLibraryFromFiles() }
+            if !appliedSourceIDs.isEmpty { workbenchFeatureStore.sampleWorkTracker.recordRecentImport(sourceIDs: appliedSourceIDs) }
         case let .partialSuccess(appliedIDs, skippedIDs, failedIDs, _):
             inboxFeatureStore.lastApplySummary = InboxApplySummaryFormatter.summary(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)
             appLogger.warning(.import, "Apply partially completed", metadata: ["appliedCount": "\(appliedIDs.count)", "skippedCount": "\(skippedIDs.count)", "failedCount": "\(failedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
             if !appliedIDs.isEmpty { libraryFeatureStore.syncLibraryFromFiles() }
+            if !appliedSourceIDs.isEmpty { workbenchFeatureStore.sampleWorkTracker.recordRecentImport(sourceIDs: appliedSourceIDs) }
             present(error: .state(InboxApplySummaryFormatter.partialErrorDetail(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)), title: "Apply Partially Completed")
         case let .failure(message):
             inboxFeatureStore.lastApplySummary = "Apply failed: \(message)"

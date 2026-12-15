@@ -6,11 +6,16 @@ import SpinLabDomain
 enum WorkbenchSampleHandoff {
     static func hits(
         in catalog: MeasurementCatalog, sampleKey: String,
-        registration: WorkbenchV2InputRegistration, displayName: String
+        registration: WorkbenchV2InputRegistration, displayName: String,
+        sourceIDs: Set<String>? = nil
     ) -> [WorkflowMeasurementSearchHit] {
         let wanted = sampleKey.trimmingCharacters(in: .whitespacesAndNewlines)
         return catalog.datasets
-            .filter { registration.accepts($0) }
+            .filter { entry in
+                guard registration.accepts(entry) else { return false }
+                if let sourceIDs, !sourceIDs.contains(entry.sourceID) { return false }
+                return true
+            }
             .map { SearchWorkflowMeasurementsUseCase.standardHit(entry: $0, registration: registration, displayName: displayName) }
             .filter { $0.sampleKey.trimmingCharacters(in: .whitespacesAndNewlines) == wanted }
     }

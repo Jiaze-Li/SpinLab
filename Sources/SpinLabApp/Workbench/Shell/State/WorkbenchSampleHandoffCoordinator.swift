@@ -9,7 +9,10 @@ struct WorkbenchSampleHandoffCoordinator {
 
     /// Returns a message to show when nothing was run, or nil when the analysis was started.
     @discardableResult
-    func openForSample(sampleKey: String, workflowID: String) -> String? {
+    func openForSample(
+        sampleKey: String, workflowID: String,
+        sourceIDs: Set<String>? = nil, harmonic: Int? = nil, scopeLabel: String? = nil
+    ) -> String? {
         guard let rootURL = context.v2LibraryRootURL else { return "No standard Library is open." }
         // The registration id is the Workbench workflow id; a Rule Book id or display name is never used as one.
         guard let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: workflowID),
@@ -22,12 +25,18 @@ struct WorkbenchSampleHandoffCoordinator {
         let hits: [WorkflowMeasurementSearchHit]
         do {
             let catalog = try LibraryAssetService(libraryStore: context.library.libraryStore).listMeasurementCatalog(rootURL: rootURL)
-            hits = WorkbenchSampleHandoff.hits(in: catalog, sampleKey: sampleKey, registration: registration, displayName: displayName)
+            hits = WorkbenchSampleHandoff.hits(
+                in: catalog, sampleKey: sampleKey, registration: registration, displayName: displayName, sourceIDs: sourceIDs
+            )
         } catch {
             return error.localizedDescription
         }
-        guard !hits.isEmpty else { return "This sample has no \(displayName) data in the standard Library." }
-        return handOff(hits: hits, workflowID: wf, isAnalyzing: store.isAnalyzing) { snapshot in
+        guard !hits.isEmpty else { return "This sample has no \(displayName) data in the selected scope." }
+        if let harmonic, harmonic >= 2, context.workbench.workflowKind(for: wf) == .threeOmega {
+            context.workbench.threeOmegaWorkspace.standardRun.harmonic = harmonic
+        }
+        let scopeSuffix = scopeLabel.map { " · \($0)" } ?? ""
+        return handOff(hits: hits, workflowID: wf, isAnalyzing: store.isAnalyzing, scopeSuffix: scopeSuffix) { snapshot in
             store.runAnalysis(selectedHitsSnapshot: snapshot)
         }
     }
@@ -35,14 +44,14 @@ struct WorkbenchSampleHandoffCoordinator {
     /// Selection and run decision for a handoff. `run` is the workflow's own analysis entry and the only
     /// action taken after selecting; nothing is saved here.
     func handOff(
-        hits: [WorkflowMeasurementSearchHit], workflowID wf: String, isAnalyzing: Bool,
+        hits: [WorkflowMeasurementSearchHit], workflowID wf: String, isAnalyzing: Bool, scopeSuffix: String = "",
         run: (WorkbenchSelectedHitsSnapshot) -> Void
     ) -> String? {
         if isAnalyzing {
             // Leave the running analysis and its selection untouched.
             return "An analysis is already running in this Workbench; wait for it to finish, then click again."
         }
-        showSelection(hits: hits, selecting: Set(hits.map(\.id)), workflowID: wf, message: "Opened from Measurements (\(hits.count) hit(s)).")
+        showSelection(hits: hits, selecting: Set(hits.map(\.id)), workflowID: wf, message: "Opened from Measurements\(scopeSuffix) (\(hits.count) hit(s)).")
         run(context.workbench.selectedHitsSnapshot(for: wf))
         return nil
     }
