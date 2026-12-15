@@ -19,7 +19,14 @@
         "message": "Handle optional SR830 range wait and carry the selected harmonic through AHE comparison labels (#526)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 527,
+      "state": "open",
+      "title": "2ω / 3ω 晶向比较：兼容 SR830 完整 CSV 并按实际谐波标注图表",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/527",
+      "merged": false,
+      "updatedAt": "2026-12-15T03:41:31Z"
+    },
     "completed": null,
     "outcome": null
   }
