@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T10:09:08.436Z",
+  "updatedAt": "2026-12-15T11:56:35.422Z",
   "task": {
     "id": "feat/529-gui-validation-low-cost",
     "branch": "feat/529-gui-validation-low-cost",
     "title": "feat/529-gui-validation-low-cost",
     "task": "Development branch: feat/529-gui-validation-low-cost",
     "started": "2026-12-15T16:50:58+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Fail closed when virtual display removal fails and test it offline",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 530,
-      "state": "open",
+      "state": "closed",
       "title": "GUI 验收：会话级虚拟屏复用、fail-closed 隔离与单命令执行器 (#529)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/530",
-      "merged": false,
-      "updatedAt": "2026-12-15T10:08:56Z"
+      "merged": true,
+      "mergedAt": "2026-12-15T11:56:25Z",
+      "closedAt": "2026-12-15T11:56:25Z",
+      "updatedAt": "2026-12-15T11:56:25Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-15T11:56:25Z",
+    "outcome": "Merged"
   }
 }
