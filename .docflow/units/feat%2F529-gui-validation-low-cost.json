@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T09:00:56.491Z",
+  "updatedAt": "2026-12-15T09:13:19.167Z",
   "task": {
     "id": "feat/529-gui-validation-low-cost",
     "branch": "feat/529-gui-validation-low-cost",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/529-gui-validation-low-cost",
     "started": "2026-12-15T16:50:58+08:00",
     "status": "In progress",
-    "current": "Fix session VD script parsing, zsh exit cleanup, and skip redundant window moves",
+    "current": "Add mid-flow watchdog, task-scoped VD reuse, explicit phases, and offline tests",
     "next": "",
     "history": [
       {
         "at": "2026-12-15T17:00:41+08:00",
         "text": "Add session-scoped virtual display, fail-closed guards, and single-command GUI runner"
+      },
+      {
+        "at": "2026-12-15T17:13:06+08:00",
+        "text": "Fix session VD script parsing, zsh exit cleanup, and skip redundant window moves"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/529-gui-validation-low-cost",
         "timestamp": "2026-12-15T17:00:41+08:00",
         "message": "Fix session VD script parsing, zsh exit cleanup, and skip redundant window moves"
+      },
+      {
+        "sha": "226a093ea4236e4bf5571293ba94b74848e4b290",
+        "branch": "feat/529-gui-validation-low-cost",
+        "timestamp": "2026-12-15T17:13:06+08:00",
+        "message": "Add mid-flow watchdog, task-scoped VD reuse, explicit phases, and offline tests"
       }
     ],
     "pr": {
