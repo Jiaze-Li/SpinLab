@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T08:09:02.644Z",
+  "updatedAt": "2026-12-15T08:20:37.892Z",
   "task": {
     "id": "fix/526-sr830-harmonic-comparison",
     "branch": "fix/526-sr830-harmonic-comparison",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/526-sr830-harmonic-comparison",
     "started": "2026-12-15T11:41:14+08:00",
     "status": "In progress",
-    "current": "Keep repeats side-by-side, fix import scope, avoid cross-harmonic overwrite",
+    "current": "Verify virtual display placement, fail-closed focus monitor, and union overview conditions",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-15T16:08:33+08:00",
         "text": "Add scoped 2w/3w batch screening overview and native GUI acceptance"
+      },
+      {
+        "at": "2026-12-15T16:20:23+08:00",
+        "text": "Keep repeats side-by-side, fix import scope, avoid cross-harmonic overwrite"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "fix/526-sr830-harmonic-comparison",
         "timestamp": "2026-12-15T16:08:33+08:00",
         "message": "Keep repeats side-by-side, fix import scope, avoid cross-harmonic overwrite"
+      },
+      {
+        "sha": "f9ad90f17f9aec7e487b942ca033c463ead4d922",
+        "branch": "fix/526-sr830-harmonic-comparison",
+        "timestamp": "2026-12-15T16:20:23+08:00",
+        "message": "Verify virtual display placement, fail-closed focus monitor, and union overview conditions"
       }
     ],
     "pr": {
