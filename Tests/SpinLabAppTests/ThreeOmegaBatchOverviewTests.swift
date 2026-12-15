@@ -670,11 +670,14 @@ struct ThreeOmegaBatchOverviewTests {
             entries: [e2_0, e3_30], recentImportSourceIDs: [], requestedScope: .merged
         ) { try #require(map[$0.datasetID]) }
         let row = try #require(snap.rows.first)
-        let cond = try #require(row.conditions.first)
-        #expect(!cond.angleSummary.contains("30° − 0°"))
-        #expect(cond.twoOmegaWA.deltaNV == nil && cond.twoOmegaWA.anglesDeg == [0])
-        #expect(cond.threeOmegaWA.deltaNV == nil && cond.threeOmegaWA.anglesDeg == [30])
-        #expect(cond.flags.contains("single direction"))
+        #expect(row.conditions.count == 2)
+        #expect(row.conditions.allSatisfy { !$0.angleSummary.contains("30° − 0°") && $0.flags.contains("single direction") })
+        let cond2 = try #require(row.conditions.first { $0.twoOmegaWA.available })
+        let cond3 = try #require(row.conditions.first { $0.threeOmegaWA.available })
+        #expect(cond2.twoOmegaWA.deltaNV == nil && cond2.twoOmegaWA.anglesDeg == [0])
+        #expect(cond2.threeOmegaWA.status == .unrecorded)
+        #expect(cond3.threeOmegaWA.deltaNV == nil && cond3.threeOmegaWA.anglesDeg == [30])
+        #expect(cond3.twoOmegaWA.status == .unrecorded)
     }
 
     @Test("Scenario 5: HFE fit failure with valid WA reports missing HFE and never mixes HFE/WA or disguises WA as HFE")
@@ -712,5 +715,160 @@ struct ThreeOmegaBatchOverviewTests {
         #expect(condBoth.threeOmegaHFE.status == .fitFailed)
         #expect(!condBoth.threeOmegaHFE.usedFallback)
         #expect(condBoth.threeOmegaHFE.missingFitAnglesDeg == [0.0, 30.0])
+    }
+
+    @Test("BatchOverview and SampleComparison agree on grouping and delta despite extra harmonics or missing HFE fits")
+    func groupingInputSetConsistencyBetweenOverviewAndSampleComparison() throws {
+        // 70.0 K 0° 2ω only, 70.4 K 0° 3ω 0 nV, 70.6 K 30° 3ω +10 nV, 71.0 K 0° 3ω +100 nV (fixed I, f, 0.5 K tolerance)
+        let e2_70_0 = Self.makeSyntheticEntry(datasetID: "g_2w_700", sourceID: "gs1", device: "0deg")
+        let e3_70_4 = Self.makeSyntheticEntry(datasetID: "g_3w_704", sourceID: "gs2", device: "0deg")
+        let e3_70_6 = Self.makeSyntheticEntry(datasetID: "g_3w_706", sourceID: "gs3", device: "30deg")
+        let e3_71_0 = Self.makeSyntheticEntry(datasetID: "g_3w_710", sourceID: "gs4", device: "0deg")
+        let map: [String: ResolvedMeasurement] = [
+            e2_70_0.datasetID: Self.makeSyntheticResolved(entry: e2_70_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 15, v3OffsetNV: nil),
+            e3_70_4.datasetID: Self.makeSyntheticResolved(entry: e3_70_4, device: "0deg", temperatureK: 70.4, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 0),
+            e3_70_6.datasetID: Self.makeSyntheticResolved(entry: e3_70_6, device: "30deg", temperatureK: 70.6, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10),
+            e3_71_0.datasetID: Self.makeSyntheticResolved(entry: e3_71_0, device: "0deg", temperatureK: 71.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 100),
+        ]
+        let entries = [e2_70_0, e3_70_4, e3_70_6, e3_71_0]
+        let snap = ThreeOmegaBatchOverview.build(
+            entries: entries, recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(map[$0.datasetID]) }
+        let row = try #require(snap.rows.first)
+
+        // Compare directly against SampleComparison on the 3ω sweeps
+        let reader = ThreeOmegaStandardReader()
+        let fitter = ThreeOmegaFitUseCase()
+        let sweeps3: [ThreeOmegaFieldSweepResult] = try entries.compactMap { entry in
+            let resolved = try #require(map[entry.datasetID])
+            do {
+                let reading = try reader.read(resolved, harmonic: 3)
+                var fitted = fitter.process(signals: reading.signals)
+                fitted.standardInput = reading.input
+                fitted.sourceFilePath = entry.datasetID
+                return fitted
+            } catch ThreeOmegaStandardReadError.harmonicNotAvailable {
+                return nil
+            }
+        }
+        let cmpWA = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .window)
+        #expect(cmpWA.comparableGroups.count == 1)
+        let cmpGroup = try #require(cmpWA.comparableGroups.first)
+        let cmpLo = try #require(cmpGroup.points.first { $0.angle == 0 }).value * cmpGroup.currentA * 1e9
+        let cmpHi = try #require(cmpGroup.points.first { $0.angle == 30 }).value * cmpGroup.currentA * 1e9
+        let cmpDeltaNV = cmpHi - cmpLo
+        #expect(abs(cmpDeltaNV - 10.0) < 1.0)
+
+        let ovComparable3WA = row.conditions.filter { $0.threeOmegaWA.status == .comparable }
+        #expect(ovComparable3WA.count == 1)
+        let ovDeltaNV = try #require(ovComparable3WA.first?.threeOmegaWA.deltaNV)
+        #expect(abs(ovDeltaNV - cmpDeltaNV) < 1e-6, "BatchOverview delta \(ovDeltaNV) nV != SampleComparison delta \(cmpDeltaNV) nV")
+        #expect(ovComparable3WA.first?.threeOmegaWA.sourceRefs == Set(cmpGroup.points.map(\.sourceRef)))
+
+        // Also verify a missing-fit 3ω sweep (WA valid, HFE nil) at 70.0 K cannot shift the 3ω HFE grouping/delta
+        let e3_70_0_noHFE = Self.makeSyntheticEntry(datasetID: "g_3w_700_nohfe", sourceID: "gs5", device: "0deg")
+        var mapHFE = map
+        mapHFE.removeValue(forKey: e2_70_0.datasetID)
+        mapHFE[e3_70_0_noHFE.datasetID] = Self.makeSyntheticResolved(
+            entry: e3_70_0_noHFE, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3,
+            v2OffsetNV: nil, v3OffsetNV: 5, omitHighFieldPoints: true
+        )
+        let entriesHFE = [e3_70_0_noHFE, e3_70_4, e3_70_6, e3_71_0]
+        let snapHFE = ThreeOmegaBatchOverview.build(
+            entries: entriesHFE, recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapHFE[$0.datasetID]) }
+        let sweeps3HFE: [ThreeOmegaFieldSweepResult] = try entriesHFE.compactMap { entry in
+            let resolved = try #require(mapHFE[entry.datasetID])
+            let reading = try reader.read(resolved, harmonic: 3)
+            var fitted = fitter.process(signals: reading.signals)
+            fitted.standardInput = reading.input
+            fitted.sourceFilePath = entry.datasetID
+            return fitted
+        }
+        let cmpHFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3HFE, quantity: .rahe3omega, method: .highField)
+        #expect(cmpHFE.comparableGroups.count == 1)
+        let cmpHFEGroup = try #require(cmpHFE.comparableGroups.first)
+        let cmpHFEDeltaNV = (try #require(cmpHFEGroup.points.first { $0.angle == 30 }).value
+            - (try #require(cmpHFEGroup.points.first { $0.angle == 0 }).value)) * cmpHFEGroup.currentA * 1e9
+        #expect(abs(cmpHFEDeltaNV - 10.0) < 1.0)
+
+        let ovComparable3HFE = try #require(snapHFE.rows.first).conditions.filter { $0.threeOmegaHFE.status == .comparable }
+        #expect(ovComparable3HFE.count == 1)
+        let ovHFEDeltaNV = try #require(ovComparable3HFE.first?.threeOmegaHFE.deltaNV)
+        #expect(abs(ovHFEDeltaNV - cmpHFEDeltaNV) < 1e-6, "BatchOverview HFE delta \(ovHFEDeltaNV) nV != SampleComparison HFE delta \(cmpHFEDeltaNV) nV")
+        #expect(ovComparable3HFE.first?.threeOmegaHFE.sourceRefs == Set(cmpHFEGroup.points.map(\.sourceRef)))
+    }
+
+    @Test("Sample-level read failures do not falsely mark unrelated unrecorded temperatures as readFailed")
+    func readFailedVsUnrecordedAttributionPerCondition() throws {
+        // Same sample, 3 temperatures:
+        // - 70 K: normal 2ω and 3ω
+        // - 100 K: normal 3ω, unrecorded 2ω
+        // - 130 K: normal 3ω, corrupted 2ω (read failure attributable to 130 K? or unattributed file-level failure)
+        // - extra entry: resolve failure (no parsed temperature)
+        let e70_0 = Self.makeSyntheticEntry(datasetID: "rf_70_0", sourceID: "rs1", device: "0deg")
+        let e70_30 = Self.makeSyntheticEntry(datasetID: "rf_70_30", sourceID: "rs2", device: "30deg")
+        let e100_0 = Self.makeSyntheticEntry(datasetID: "rf_100_0", sourceID: "rs3", device: "0deg")
+        let e100_30 = Self.makeSyntheticEntry(datasetID: "rf_100_30", sourceID: "rs4", device: "30deg")
+        let eUnk = Self.makeSyntheticEntry(datasetID: "rf_unk", sourceID: "rs5", device: "0deg")
+
+        let base130_0 = Self.makeSyntheticEntry(datasetID: "rf_130_0", sourceID: "rs6", device: "0deg")
+        let resolved130Bad = Self.makeSyntheticResolved(entry: base130_0, device: "0deg", temperatureK: 130.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 10, v3OffsetNV: 20)
+        // Corrupt the 2ω column length so ThreeOmegaStandardReader throws a non-harmonicNotAvailable read error
+        let corrupted130: ResolvedMeasurement = {
+            guard case let .standardized(std) = resolved130Bad.table else { return resolved130Bad }
+            let cols = std.columns.map { col -> SemanticDatasetColumn in
+                guard col.semantics?.harmonic == .order(2) else { return col }
+                return SemanticDatasetColumn(
+                    stableSourceKey: col.stableSourceKey, sourceColumnIndex: col.sourceColumnIndex, rawLabel: col.rawLabel,
+                    instrumentChannelLabel: col.instrumentChannelLabel,
+                    values: Array(repeating: Double.nan, count: col.values.count),
+                    valueUnit: col.valueUnit, sourceUnit: col.sourceUnit, semantics: col.semantics
+                )
+            }
+            let badStd = StandardizedTableDataset(
+                loaderFormat: std.loaderFormat, rowCount: std.rowCount, columns: cols,
+                diagnostics: std.diagnostics, rawMetadata: std.rawMetadata,
+                mappingProvenance: std.mappingProvenance, effectiveContext: std.effectiveContext
+            )
+            return ResolvedMeasurement(
+                table: .standardized(badStd), identity: resolved130Bad.identity, workflowID: resolved130Bad.workflowID,
+                conditions: resolved130Bad.conditions, effectiveChannels: resolved130Bad.effectiveChannels,
+                measuredAt: resolved130Bad.measuredAt, isSampleTrashed: resolved130Bad.isSampleTrashed,
+                sourceAvailability: resolved130Bad.sourceAvailability
+            )
+        }()
+
+        let map: [String: ResolvedMeasurement] = [
+            e70_0.datasetID: Self.makeSyntheticResolved(entry: e70_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 10, v3OffsetNV: 20),
+            e70_30.datasetID: Self.makeSyntheticResolved(entry: e70_30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 30, v3OffsetNV: 60),
+            e100_0.datasetID: Self.makeSyntheticResolved(entry: e100_0, device: "0deg", temperatureK: 100.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 20),
+            e100_30.datasetID: Self.makeSyntheticResolved(entry: e100_30, device: "30deg", temperatureK: 100.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 50),
+            base130_0.datasetID: corrupted130,
+        ]
+        enum SyntheticReadError: Error { case unreadableFile }
+        let snap = ThreeOmegaBatchOverview.build(
+            entries: [e70_0, e70_30, e100_0, e100_30, base130_0, eUnk],
+            recentImportSourceIDs: [],
+            requestedScope: .merged
+        ) { entry in
+            if entry.datasetID == eUnk.datasetID { throw SyntheticReadError.unreadableFile }
+            return try #require(map[entry.datasetID])
+        }
+        let row = try #require(snap.rows.first)
+        let cond70 = try #require(row.conditions.first { $0.conditionLabel.contains("70 K") })
+        let cond100 = try #require(row.conditions.first { $0.conditionLabel.contains("100 K") })
+
+        // 70 K is completely normal
+        #expect(cond70.twoOmegaWA.status == .comparable)
+        #expect(cond70.threeOmegaWA.status == .comparable)
+
+        // 100 K MUST be .unrecorded (NOT falsely blamed as .readFailed by 130 K or eUnk!)
+        #expect(cond100.twoOmegaWA.status == .unrecorded, "Expected 100 K 2ω status .unrecorded, got \(cond100.twoOmegaWA.status)")
+        #expect(cond100.threeOmegaWA.status == .comparable)
+
+        // Sample-level note must explicitly mention the read failure(s) so nothing is silently hidden
+        let note = try #require(row.statusNote)
+        #expect(note.contains("read failed"))
     }
 }
