@@ -191,6 +191,8 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
         switch item.status {
         case .unrecorded:
             return "unrecorded"
+        case .unaligned:
+            return "separate row"
         case .readFailed:
             return "read failed"
         case .fitFailed:

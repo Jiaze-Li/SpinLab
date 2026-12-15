@@ -984,23 +984,74 @@ struct ThreeOmegaBatchOverviewTests {
         #expect(noteD.contains("ambiguous"), "Overlapping tolerance failure must be reported as ambiguous in statusNote: \(noteD)")
         #expect(noteD.contains("rfd_bad_704"))
 
-        // (e) Partial success / partial failure within the same condition (0° 2ω succeeds, 30° 2ω read fails)
-        let e_ok0 = Self.makeSyntheticEntry(datasetID: "rfe_ok0", sourceID: "e1", device: "0deg")
-        let e_bad30 = Self.makeSyntheticEntry(datasetID: "rfe_bad30", sourceID: "e2", device: "30deg")
-        let mapE: [String: ResolvedMeasurement] = [
-            e_ok0.datasetID: Self.makeSyntheticResolved(entry: e_ok0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 15, v3OffsetNV: 20),
-            e_bad30.datasetID: Self.corruptHarmonic2(Self.makeSyntheticResolved(entry: e_bad30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 35, v3OffsetNV: 60)),
-        ]
-        let snapE = ThreeOmegaBatchOverview.build(
-            entries: [e_ok0, e_bad30], recentImportSourceIDs: [], requestedScope: .merged
-        ) { try #require(mapE[$0.datasetID]) }
-        let rowE = try #require(snapE.rows.first)
-        let condE = try #require(rowE.conditions.first { $0.twoOmegaWA.available })
-        // 0° 2ω valid data is preserved
-        #expect(condE.twoOmegaWA.status == .singleAngle)
-        #expect(condE.twoOmegaWA.available)
-        // 30° 2ω read failure is NOT hidden
-        #expect(condE.flags.contains("2ω read failed"), "Partial failure in same condition must be flagged: \(condE.flags)")
+        // (e) Partial success / partial failure within the same condition (symmetric for 2ω and 3ω)
+        for failingHarmonic in [2, 3] {
+            let survivingHarmonic = failingHarmonic == 2 ? 3 : 2
+            let failLabel = "\(failingHarmonic)ω"
+            let survLabel = "\(survivingHarmonic)ω"
+            let e_ok0 = Self.makeSyntheticEntry(datasetID: "rfe_\(failingHarmonic)_ok0", sourceID: "e1_\(failingHarmonic)", device: "0deg")
+            let e_bad30 = Self.makeSyntheticEntry(datasetID: "rfe_\(failingHarmonic)_bad30", sourceID: "e2_\(failingHarmonic)", device: "30deg")
+            let mapE: [String: ResolvedMeasurement] = [
+                e_ok0.datasetID: Self.makeSyntheticResolved(entry: e_ok0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 15, v3OffsetNV: 20),
+                e_bad30.datasetID: Self.corruptHarmonic(
+                    Self.makeSyntheticResolved(entry: e_bad30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 35, v3OffsetNV: 60),
+                    order: failingHarmonic
+                ),
+            ]
+            let snapE = ThreeOmegaBatchOverview.build(
+                entries: [e_ok0, e_bad30], recentImportSourceIDs: [], requestedScope: .merged
+            ) { try #require(mapE[$0.datasetID]) }
+            let rowE = try #require(snapE.rows.first)
+            // Independently grouped: failing harmonic has [0°] only, surviving harmonic has [0°, 30°].
+            #expect(rowE.conditions.count == 2, "Expected 2 unaligned rows for \(failLabel) partial read failure, got \(rowE.conditions.count)")
+
+            let partialRow = try #require(rowE.conditions.first {
+                failingHarmonic == 2 ? $0.twoOmegaWA.available : $0.threeOmegaWA.available
+            })
+            let fullRow = try #require(rowE.conditions.first {
+                survivingHarmonic == 2 ? $0.twoOmegaWA.available : $0.threeOmegaWA.available
+            })
+
+            let partialFailWA = failingHarmonic == 2 ? partialRow.twoOmegaWA : partialRow.threeOmegaWA
+            let partialSurvWA = survivingHarmonic == 2 ? partialRow.twoOmegaWA : partialRow.threeOmegaWA
+            let partialSurvHFE = survivingHarmonic == 2 ? partialRow.twoOmegaHFE : partialRow.threeOmegaHFE
+
+            #expect(partialFailWA.status == .singleAngle)
+            #expect(partialFailWA.available)
+            #expect(partialFailWA.anglesDeg == [0])
+            #expect(partialRow.flags.contains("\(failLabel) read failed"), "Partial failure in same condition must be flagged: \(partialRow.flags)")
+            #expect(partialRow.flags.contains("\(survLabel) unaligned"), "Row with surviving \(survLabel) in another row must flag '\(survLabel) unaligned': \(partialRow.flags)")
+            #expect(!partialRow.flags.contains("no \(survLabel)"), "Must never falsely claim 'no \(survLabel)': \(partialRow.flags)")
+            #expect(partialSurvWA.status == .unaligned, "Expected \(survLabel) WA .unaligned, got \(partialSurvWA.status)")
+            #expect(partialSurvHFE.status == .unaligned, "Expected \(survLabel) HFE .unaligned, got \(partialSurvHFE.status)")
+
+            let fullSurvWA = survivingHarmonic == 2 ? fullRow.twoOmegaWA : fullRow.threeOmegaWA
+            let fullFailWA = failingHarmonic == 2 ? fullRow.twoOmegaWA : fullRow.threeOmegaWA
+            let fullFailHFE = failingHarmonic == 2 ? fullRow.twoOmegaHFE : fullRow.threeOmegaHFE
+
+            #expect(fullSurvWA.status == .comparable)
+            #expect(fullSurvWA.available)
+            #expect(fullSurvWA.anglesDeg == [0, 30])
+            #expect(fullSurvWA.deltaNV != nil)
+            #expect(fullRow.flags.contains("\(failLabel) unaligned"), "Full \(survLabel) row must flag '\(failLabel) unaligned': \(fullRow.flags)")
+            #expect(!fullRow.flags.contains("no \(failLabel)"), "Must never falsely claim 'no \(failLabel)': \(fullRow.flags)")
+            #expect(fullFailWA.status == .unaligned, "Expected \(failLabel) WA .unaligned, got \(fullFailWA.status)")
+            #expect(fullFailHFE.status == .unaligned, "Expected \(failLabel) HFE .unaligned, got \(fullFailHFE.status)")
+
+            // Across ALL rows of the sample, neither harmonic is ever falsely described as absent or unrecorded.
+            for cond in rowE.conditions {
+                #expect(!cond.flags.contains("no 2ω"), "False 'no 2ω' on row \(cond.id): \(cond.flags)")
+                #expect(!cond.flags.contains("no 3ω"), "False 'no 3ω' on row \(cond.id): \(cond.flags)")
+                #expect(cond.twoOmegaWA.status != .unrecorded)
+                #expect(cond.twoOmegaHFE.status != .unrecorded)
+                #expect(cond.threeOmegaWA.status != .unrecorded)
+                #expect(cond.threeOmegaHFE.status != .unrecorded)
+            }
+            let noteE = try #require(rowE.statusNote)
+            #expect(noteE.contains("\(failLabel) read failed"), "Sample note must keep read failure: \(noteE)")
+            #expect(noteE.contains("unaligned"), "Sample note must note unaligned groups: \(noteE)")
+            #expect(!noteE.contains("not recorded"), "Sample note must not say 'not recorded': \(noteE)")
+        }
     }
 
     @Test("Multi-angle partial HFE fit failure preserves valid 60° − 0° comparison and surfaces 30° failure")

@@ -36,6 +36,7 @@ enum ThreeOmegaBatchOverview {
         case sameAngle
         case fitFailed
         case readFailed
+        case unaligned
         case unrecorded
     }
 
@@ -215,11 +216,7 @@ enum ThreeOmegaBatchOverview {
                         if harmonic == 3 { unrecorded3Count += 1 } else { unrecorded2Count += 1 }
                     } catch {
                         if let failure = extractReadFailure(from: resolved, sourceRef: entry.datasetID) {
-                            if harmonic == 3 {
-                                attributedReadFailures3.append(failure)
-                            } else {
-                                attributedReadFailures2.append(failure)
-                            }
+                            if harmonic == 3 { attributedReadFailures3.append(failure) } else { attributedReadFailures2.append(failure) }
                         } else {
                             if harmonic == 3 { unattributedReadFailure3Count += 1 } else { unattributedReadFailure2Count += 1 }
                         }
@@ -272,42 +269,28 @@ enum ThreeOmegaBatchOverview {
             let missing3Refs = Set(res3HFE.missingFitItems.map(\.sourceRef))
             let missing2Refs = Set(res2HFE.missingFitItems.map(\.sourceRef))
 
-            for group in res3HFE.comparableGroups + res3HFE.notComparableGroups {
-                let sig = groupSignature(sampleKey: sampleKey, group: group)
-                if buckets[sig] != nil {
-                    buckets[sig]?.group3HFE = group
-                    continue
-                }
-                let hfeRefs = Set(group.points.map(\.sourceRef))
-                if let parentSig = buckets.values.first(where: { b in
-                    guard let wa = b.group3WA else { return false }
-                    let waRefs = Set(wa.points.map(\.sourceRef))
-                    return hfeRefs.isSubset(of: waRefs) && waRefs.subtracting(hfeRefs).isSubset(of: missing3Refs) && !missing3Refs.isDisjoint(with: waRefs)
-                })?.id {
-                    buckets[parentSig]?.group3HFE = group
-                } else {
-                    let newSig = bucket(for: group)
-                    buckets[newSig]?.group3HFE = group
-                }
-            }
-            for group in res2HFE.comparableGroups + res2HFE.notComparableGroups {
-                let sig = groupSignature(sampleKey: sampleKey, group: group)
-                if buckets[sig] != nil {
-                    buckets[sig]?.group2HFE = group
-                    continue
-                }
-                let hfeRefs = Set(group.points.map(\.sourceRef))
-                if let parentSig = buckets.values.first(where: { b in
-                    guard let wa = b.group2WA else { return false }
-                    let waRefs = Set(wa.points.map(\.sourceRef))
-                    return hfeRefs.isSubset(of: waRefs) && waRefs.subtracting(hfeRefs).isSubset(of: missing2Refs) && !missing2Refs.isDisjoint(with: waRefs)
-                })?.id {
-                    buckets[parentSig]?.group2HFE = group
-                } else {
-                    let newSig = bucket(for: group)
-                    buckets[newSig]?.group2HFE = group
+            func attachHFE(_ res: ThreeOmegaSampleComparison.Result, missingRefs: Set<String>, isThree: Bool) {
+                for group in res.comparableGroups + res.notComparableGroups {
+                    let sig = groupSignature(sampleKey: sampleKey, group: group)
+                    let target: String
+                    if buckets[sig] != nil {
+                        target = sig
+                    } else if let parentSig = buckets.values.first(where: { b in
+                        guard let wa = isThree ? b.group3WA : b.group2WA else { return false }
+                        let waRefs = Set(wa.points.map(\.sourceRef))
+                        return Set(group.points.map(\.sourceRef)).isSubset(of: waRefs)
+                            && waRefs.subtracting(group.points.map(\.sourceRef)).isSubset(of: missingRefs)
+                            && !missingRefs.isDisjoint(with: waRefs)
+                    })?.id {
+                        target = parentSig
+                    } else {
+                        target = bucket(for: group)
+                    }
+                    if isThree { buckets[target]?.group3HFE = group } else { buckets[target]?.group2HFE = group }
                 }
             }
+            attachHFE(res3HFE, missingRefs: missing3Refs, isThree: true)
+            attachHFE(res2HFE, missingRefs: missing2Refs, isThree: false)
 
             let sortedBuckets = buckets.values.sorted { lhs, rhs in
                 let lf = lhs.frequencyHz ?? -1
@@ -317,20 +300,24 @@ enum ThreeOmegaBatchOverview {
 
             var conditions: [ConditionRow] = []
             var anyRepeats = false
+            var anyUnaligned = false
             let attribution3 = attributeFailures(attributedReadFailures3, harmonic: 3, to: sortedBuckets, settings: refSettings)
             let attribution2 = attributeFailures(attributedReadFailures2, harmonic: 2, to: sortedBuckets, settings: refSettings)
 
             for b in sortedBuckets {
-            let condLabel = formatConditionLabel(
-                temperatureK: b.temperatureK, temperatureRangeK: b.temperatureRangeK, currentA: b.currentA, frequencyHz: b.frequencyHz,
-                hasMultipleCurrents: multiplicity.hasMultipleCurrents, hasMultipleFrequencies: multiplicity.hasMultipleFrequencies
-            )
+                let condLabel = formatConditionLabel(
+                    temperatureK: b.temperatureK, temperatureRangeK: b.temperatureRangeK, currentA: b.currentA, frequencyHz: b.frequencyHz,
+                    hasMultipleCurrents: multiplicity.hasMultipleCurrents, hasMultipleFrequencies: multiplicity.hasMultipleFrequencies
+                )
 
                 let rowFailures3 = attribution3.uniqueByBucket[b.id] ?? []
                 let rowFailures2 = attribution2.uniqueByBucket[b.id] ?? []
+                let unaligned3 = b.group3WA == nil && b.group3HFE == nil && hasUnalignedHarmonic(b, harmonic: 3, in: sortedBuckets, settings: refSettings)
+                let unaligned2 = b.group2WA == nil && b.group2HFE == nil && hasUnalignedHarmonic(b, harmonic: 2, in: sortedBuckets, settings: refSettings)
+                if unaligned3 || unaligned2 { anyUnaligned = true }
 
-                let emptyStatus3: DeltaStatus = rowFailures3.isEmpty ? .unrecorded : .readFailed
-                let emptyStatus2: DeltaStatus = rowFailures2.isEmpty ? .unrecorded : .readFailed
+                let emptyStatus3: DeltaStatus = !rowFailures3.isEmpty ? .readFailed : (unaligned3 ? .unaligned : .unrecorded)
+                let emptyStatus2: DeltaStatus = !rowFailures2.isEmpty ? .readFailed : (unaligned2 ? .unaligned : .unrecorded)
 
             let d3WA = deltaFromGroup(b.group3WA, method: .window, emptyStatus: emptyStatus3)
             let d3HFE = deltaFromHFE(hfeGroup: b.group3HFE, waGroup: b.group3WA, missingFitItems: res3HFE.missingFitItems, emptyStatus: emptyStatus3)
@@ -354,16 +341,12 @@ enum ThreeOmegaBatchOverview {
                     flags.append(isSameAngle ? "same angle" : "single direction")
                 }
                 if maxRepeats > 0 { flags.append("repeats") }
-                if !rowFailures2.isEmpty {
-                    flags.append("2ω read failed")
-                } else if b.group2WA == nil && b.group2HFE == nil {
-                    flags.append("no 2ω")
-                }
-                if !rowFailures3.isEmpty {
-                    flags.append("3ω read failed")
-                } else if b.group3WA == nil && b.group3HFE == nil {
-                    flags.append("no 3ω")
-                }
+                if !rowFailures2.isEmpty { flags.append("2ω read failed") }
+                if unaligned2 { flags.append("2ω unaligned") }
+                else if rowFailures2.isEmpty && b.group2WA == nil && b.group2HFE == nil { flags.append("no 2ω") }
+                if !rowFailures3.isEmpty { flags.append("3ω read failed") }
+                if unaligned3 { flags.append("3ω unaligned") }
+                else if rowFailures3.isEmpty && b.group3WA == nil && b.group3HFE == nil { flags.append("no 3ω") }
                 if d3HFE.status == .fitFailed || !d3HFE.missingFitAnglesDeg.isEmpty {
                     flags.append(formatFitFailedFlag(prefix: "3ω HFE fit failed", angles: d3HFE.missingFitAnglesDeg))
                 }
@@ -391,6 +374,7 @@ enum ThreeOmegaBatchOverview {
                 attribution: attribution3, unattributedReadFailureCount: unattributedReadFailure3Count,
                 into: &statusParts
             )
+            if anyUnaligned { statusParts.append("2ω/3ω unaligned (separate rows)") }
             if hasQuadY { statusParts.append("check 2ω/3ω Y phase") }
 
             return SampleRow(
@@ -499,28 +483,37 @@ enum ThreeOmegaBatchOverview {
         )
     }
 
-    private static func failureMatchesBucket(
-        _ failure: AttributedReadFailure,
-        bucket: ConditionBucket,
-        settings: ThreeOmegaSampleComparison.Settings
+    private static func conditionsMatch(
+        tempRange: ClosedRange<Double>, currentA: Double, frequencyHz: Double?,
+        bucket: ConditionBucket, settings: ThreeOmegaSampleComparison.Settings
     ) -> Bool {
-        let tempMatches = failure.temperatureK >= bucket.temperatureRangeK.lowerBound - settings.temperatureToleranceK
-            && failure.temperatureK <= bucket.temperatureRangeK.upperBound + settings.temperatureToleranceK
-        guard tempMatches else { return false }
-
-        guard let failureI = failure.currentA else { return false }
-        let currentTol = settings.currentRelativeTolerance * max(abs(failureI), abs(bucket.currentA))
-        guard abs(failureI - bucket.currentA) <= currentTol else { return false }
-
-        switch (failure.frequencyHz, bucket.frequencyHz) {
-        case (nil, nil):
-            return true
-        case let (ff?, bf?):
-            let freqTol = settings.frequencyRelativeTolerance * max(abs(ff), abs(bf))
-            return abs(ff - bf) <= freqTol
-        default:
-            return false
+        guard tempRange.upperBound >= bucket.temperatureRangeK.lowerBound - settings.temperatureToleranceK,
+              tempRange.lowerBound <= bucket.temperatureRangeK.upperBound + settings.temperatureToleranceK,
+              abs(currentA - bucket.currentA) <= settings.currentRelativeTolerance * max(abs(currentA), abs(bucket.currentA)) else { return false }
+        switch (frequencyHz, bucket.frequencyHz) {
+        case (nil, nil): return true
+        case let (a?, b?): return abs(a - b) <= settings.frequencyRelativeTolerance * max(abs(a), abs(b))
+        default: return false
         }
+    }
+
+    private static func failureMatchesBucket(_ failure: AttributedReadFailure, bucket: ConditionBucket, settings: ThreeOmegaSampleComparison.Settings) -> Bool {
+        guard let failureI = failure.currentA else { return false }
+        return conditionsMatch(tempRange: failure.temperatureK...failure.temperatureK, currentA: failureI, frequencyHz: failure.frequencyHz, bucket: bucket, settings: settings)
+    }
+
+    private static func hasUnalignedHarmonic(_ bucket: ConditionBucket, harmonic: Int, in buckets: [ConditionBucket], settings: ThreeOmegaSampleComparison.Settings) -> Bool {
+        let ownRefs = bucketSourceRefs(bucket)
+        guard !ownRefs.isEmpty else { return false }
+        return buckets.contains { other in
+            guard other.id != bucket.id, (harmonic == 2 ? (other.group2WA != nil || other.group2HFE != nil) : (other.group3WA != nil || other.group3HFE != nil)) else { return false }
+            return conditionsMatch(tempRange: other.temperatureRangeK, currentA: other.currentA, frequencyHz: other.frequencyHz, bucket: bucket, settings: settings)
+                && !ownRefs.isDisjoint(with: bucketSourceRefs(other))
+        }
+    }
+
+    private static func bucketSourceRefs(_ b: ConditionBucket) -> Set<String> {
+        Set([b.group3WA, b.group3HFE, b.group2WA, b.group2HFE].compactMap { $0 }.flatMap { $0.points.map(\.sourceRef) })
     }
 
     private static func attributeFailures(
