@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
 """Offline deterministic tests for SpinLab GUI validation harness logic.
 
-Uses a mock `cua` runtime in Node and local shell checks. NEVER launches
+Calls the real shell/JS implementations directly using a mock `cua` runtime in
+Node and a mock `cua-driver` binary on PATH in a temp directory. NEVER launches
 SpinLabGUITest, NEVER creates virtual displays, and NEVER touches the desktop.
 """
 import json
 import os
+import stat
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELPERS_JS = os.path.join(HERE, "flow_helpers.js")
 GALLERY_JS = os.path.join(HERE, "sample_gallery_flow.js")
 BATCH_JS = os.path.join(HERE, "three_omega_batch_screening_flow.js")
+SAFETY_SH = os.path.join(HERE, "_safety.sh")
+SESSION_VD_SH = os.path.join(HERE, "session_vd.sh")
 RUN_SESSION_SH = os.path.join(HERE, "run_session.sh")
-LAUNCH_SH = os.path.join(HERE, "launch.sh")
+RUN_FLOW_SH = os.path.join(HERE, "run_flow.sh")
 
 
 def run_node(js_code):
-    proc = subprocess.run(
-        ["node", "-e", js_code],
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
+    proc = subprocess.run(["node", "-e", js_code], capture_output=True, text=True, timeout=15)
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
 
 
@@ -69,10 +69,7 @@ def test_assert_all_windows_on_vd():
     ]
     for name, vd, wins, expect_ok in cases:
         js = f"""
-const cua = {{
-  listWindows: async () => ({{ windows: {json.dumps(wins)} }}),
-  sleep: async () => {{}},
-}};
+const cua = {{ listWindows: async () => ({{ windows: {json.dumps(wins)} }}), sleep: async () => {{}} }};
 {helpers}
 (async () => {{
   await SL.assertAllWindowsOnVD(12345, {json.dumps(vd)}, {json.dumps(name)});
@@ -83,7 +80,7 @@ const cua = {{
         assert (rc == 0) == expect_ok, f"VD case {name}: expected ok={expect_ok}, got rc={rc}, out={out}, err={err}"
 
 
-def make_gallery_mock(first_plot_text, gal_bounds=None):
+def make_gallery_mock(first_plot_text, ahe_plot_text="1 plot AHE_10K.dat", gal_bounds=None):
     gb = gal_bounds or {"x": -1400, "y": 50, "width": 920, "height": 600}
     return f"""
 let galleryOpen = false;
@@ -117,7 +114,7 @@ const cua = {{
         return {{
           tree_markdown: currentSample === "PN501"
             ? {json.dumps(first_plot_text)} + " file.lvm"
-            : "1 plot AHE_10K.dat"
+            : {json.dumps(ahe_plot_text)}
         }};
       }}
       return {{
@@ -129,28 +126,32 @@ const cua = {{
 """
 
 
-def test_gallery_phase_and_window_bounds():
-    # Valid launch1 (4 plots)
+def test_gallery_phase_exact_counts_and_window_bounds():
     rc, out, err = run_mock_flow(GALLERY_JS, "launch1", "-1440,0,1440,900", make_gallery_mock("4 plots"))
     assert rc == 0 and '"count":4' in out, f"gallery launch1 failed: {rc} {out} {err}"
 
-    # Valid launch2 (5 plots)
     rc, out, err = run_mock_flow(GALLERY_JS, "launch2", "-1440,0,1440,900", make_gallery_mock("5 plots"))
     assert rc == 0 and '"count":5' in out, f"gallery launch2 failed: {rc} {out} {err}"
 
-    # Counterexample 4->4: launch2 sees only 4 plots
+    # 4->4 and 5->5
     rc, out, err = run_mock_flow(GALLERY_JS, "launch2", "-1440,0,1440,900", make_gallery_mock("4 plots"))
     assert rc != 0 and "Phase mismatch on launch2" in err, f"4->4 not rejected: {rc} {out} {err}"
-
-    # Counterexample 5->5: launch1 sees already 5 plots
     rc, out, err = run_mock_flow(GALLERY_JS, "launch1", "-1440,0,1440,900", make_gallery_mock("5 plots"))
     assert rc != 0 and "Phase mismatch on launch1" in err, f"5->5 not rejected: {rc} {out} {err}"
 
-    # Invalid / missing expected phase
+    # Exact digit counterexamples: 14 plots, 15 plots, 11 plot
+    rc, out, err = run_mock_flow(GALLERY_JS, "launch1", "-1440,0,1440,900", make_gallery_mock("14 plots"))
+    assert rc != 0 and "Phase mismatch on launch1" in err, f"14 plots wrongly passed launch1: {rc} {out} {err}"
+    rc, out, err = run_mock_flow(GALLERY_JS, "launch2", "-1440,0,1440,900", make_gallery_mock("15 plots"))
+    assert rc != 0 and "Phase mismatch on launch2" in err, f"15 plots wrongly passed launch2: {rc} {out} {err}"
+    rc, out, err = run_mock_flow(GALLERY_JS, "launch2", "-1440,0,1440,900", make_gallery_mock("5 plots", ahe_plot_text="11 plot AHE_10K.dat"))
+    assert rc != 0 and "Wrong AHE provenance" in err, f"11 plot wrongly passed AHE check: {rc} {out} {err}"
+
+    # Invalid / missing phase
     rc, out, err = run_mock_flow(GALLERY_JS, "unknown", "-1440,0,1440,900", make_gallery_mock("4 plots"))
     assert rc != 0 and "Invalid or missing expected phase" in err, f"invalid phase not rejected: {rc} {out} {err}"
 
-    # Gallery window spawned outside virtual display (on physical screen)
+    # Gallery window outside VD
     rc, out, err = run_mock_flow(
         GALLERY_JS,
         "launch1",
@@ -160,78 +161,205 @@ def test_gallery_phase_and_window_bounds():
     assert rc != 0 and "Window outside virtual display during gallery_first" in err, f"outside gallery not rejected: {rc} {out} {err}"
 
 
-def make_batch_mock(inbox_text):
-    return f"""
+def test_batch_screening_explicit_phase_and_confirm_sheet_vd():
+    def make_batch_mock(inbox_text, sheet_outside=False):
+        sheet_block = ""
+        if sheet_outside:
+            sheet_block = """
+  if (sheetOpen) {
+    ws.push({ window_id: 9, title: "Confirm", is_on_screen: true, bounds: { x: 300, y: 200, width: 420, height: 220 } });
+  }
+"""
+        return f"""
+let sheetOpen = false;
+let sheetClicked = false;
 const mainWin = {{ window_id: 1, title: "SpinLabGUITest", is_on_screen: true, bounds: {{ x: -1440, y: 30, width: 1440, height: 870 }} }};
 const cua = {{
   sleep: async () => {{}},
-  listWindows: async () => ({{ windows: [mainWin] }}),
-  getApp: async () => ({{
-    query: async ({{ role, name }}) => role === "button" ? [{{ element_token: "m:" + name, label: name }}] : [],
-    click: async () => {{}},
-    getState: async () => ({{ tree_markdown: {json.dumps(inbox_text)} }}),
+  listWindows: async () => {{
+    const ws = [mainWin];
+    {sheet_block}
+    return {{ windows: ws }};
+  }},
+  getApp: async ({{ windowId }}) => ({{
+    query: async ({{ role, name }}) => {{
+      if (windowId === 9) {{
+        return [{{ element_token: "sheet:Confirm", label: "Confirm" }}];
+      }}
+      if (role === "popupbutton") {{
+        return [{{ element_token: "p:add", label: "Add target sample", value: "Add target sample" }}];
+      }}
+      if (role === "menuitem") {{
+        return [{{ element_token: "mi:PN901", label: "PN901 / STO" }}];
+      }}
+      return [{{ element_token: "b:" + name, label: name }}];
+    }},
+    click: async (tok) => {{
+      if (tok === "b:Apply") sheetOpen = true;
+      if (tok === "sheet:Confirm") {{
+        sheetClicked = true;
+        console.log("SHEET_CLICKED_BEFORE_VD_CHECK");
+      }}
+    }},
+    getState: async (opts = {{}}) => {{
+      if (opts.include_screenshot) return {{ screenshot_file_path: opts.screenshot_out_file }};
+      return {{ tree_markdown: {json.dumps(inbox_text)} }};
+    }},
   }}),
 }};
 """
 
-
-def test_batch_screening_explicit_phase():
-    # launch1 on empty Inbox must fail
     rc, out, err = run_mock_flow(BATCH_JS, "launch1", "-1440,0,1440,900", make_batch_mock("No pending files"))
     assert rc != 0 and "Phase mismatch on launch1" in err, f"batch empty launch1 not rejected: {rc} {out} {err}"
 
-    # launch2 with pending files still present must fail
     rc, out, err = run_mock_flow(BATCH_JS, "launch2", "-1440,0,1440,900", make_batch_mock("PPMS_20261215_100000"))
     assert rc != 0 and "Phase mismatch on launch2" in err, f"batch pending launch2 not rejected: {rc} {out} {err}"
 
-    # missing/invalid phase must fail
     rc, out, err = run_mock_flow(BATCH_JS, "", "-1440,0,1440,900", make_batch_mock("No pending files"))
     assert rc != 0 and "Invalid or missing expected phase" in err, f"batch invalid phase not rejected: {rc} {out} {err}"
 
+    # Inbox Apply confirmation sheet spawned outside VD must fail immediately BEFORE clicking it
+    rc, out, err = run_mock_flow(BATCH_JS, "launch1", "-1440,0,1440,900", make_batch_mock("PPMS_20261215_100000", sheet_outside=True))
+    assert rc != 0 and "Window outside virtual display during inbox_confirm_sheet_0" in err, f"outside confirm sheet not rejected: {rc} {out} {err}"
+    assert "SHEET_CLICKED_BEFORE_VD_CHECK" not in out, "confirm sheet was clicked before VD verification!"
 
-def test_pid_identity_guard():
-    script = """
-kill_verified_pid() {
-  local pid="$1" expected_start="$2" expected_exe="$3"
-  [[ -n "$pid" && -n "$expected_start" && -n "$expected_exe" ]] || return 0
-  kill -0 "$pid" 2>/dev/null || return 0
-  local cur_start cur_exe
-  cur_start=$(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//' || true)
-  cur_exe=$(ps -o comm= -p "$pid" 2>/dev/null || true)
-  if [[ "$cur_start" == "$expected_start" && "$cur_exe" == "$expected_exe" ]]; then
-    kill "$pid"
-  else
-    echo "REFUSED_MISMATCH"
-  fi
-}
+
+def test_real_kill_verified_pid_from_safety_sh():
+    # Source the REAL _safety.sh and invoke kill_verified_pid directly.
+    script = f"""
+. "{SAFETY_SH}"
 sleep 5 &
 SPID=$!
-MSG=$(kill_verified_pid "$SPID" "Thu Jan  1 00:00:00 1970" "/nonexistent/SpinLabGUITest")
-echo "MSG=$MSG"
-kill -0 "$SPID" 2>/dev/null && echo "ALIVE=YES" || echo "ALIVE=NO"
-kill "$SPID" 2>/dev/null || true
+kill_verified_pid "$SPID" "Thu Jan  1 00:00:00 1970" "/nonexistent/SpinLabGUITest" && echo "BAD_KILL=1" || echo "REFUSED_MISMATCH=1"
+kill -0 "$SPID" 2>/dev/null && echo "ALIVE_AFTER_MISMATCH=YES" || echo "ALIVE_AFTER_MISMATCH=NO"
+REAL_START=$(ps -o lstart= -p "$SPID" | sed 's/^ *//')
+REAL_EXE=$(ps -o comm= -p "$SPID")
+kill_verified_pid "$SPID" "$REAL_START" "$REAL_EXE"
+sleep 0.1
+kill -0 "$SPID" 2>/dev/null && echo "ALIVE_AFTER_MATCH=YES" || echo "ALIVE_AFTER_MATCH=NO"
 """
     proc = subprocess.run(["zsh", "-c", script], capture_output=True, text=True, timeout=10)
     assert proc.returncode == 0, proc.stderr
-    assert "MSG=REFUSED_MISMATCH" in proc.stdout and "ALIVE=YES" in proc.stdout, proc.stdout
+    assert "REFUSED_MISMATCH=1" in proc.stdout, proc.stdout
+    assert "ALIVE_AFTER_MISMATCH=YES" in proc.stdout, proc.stdout
+    assert "ALIVE_AFTER_MATCH=NO" in proc.stdout, proc.stdout
 
 
-def test_task_scoped_vd_contract():
-    rs = open(RUN_SESSION_SH, "r", encoding="utf-8").read()
-    assert "--vd-state)" in rs, "run_session.sh missing --vd-state"
-    assert "VD_OWNED=0" in rs and "VD_OWNED -eq 1" in rs, "run_session.sh missing VD_OWNED ownership guard"
-    assert "kill_verified_pid" in rs, "run_session.sh missing kill_verified_pid"
-    ls = open(LAUNCH_SH, "r", encoding="utf-8").read()
-    assert "kill_verified_pid" in ls, "launch.sh missing kill_verified_pid"
+def test_real_watchdog_rejects_bad_focus_json():
+    # Extract the real `check_fault` block from run_flow.sh and run it directly.
+    src = open(RUN_FLOW_SH, "r", encoding="utf-8").read()
+    start = src.index("def read_mon_pid():")
+    end = src.index("def terminate_pg(proc):")
+    fn_block = src[start:end]
+
+    with tempfile.TemporaryDirectory() as td:
+        abort_file = os.path.join(td, "a.abort")
+        mon_pid_file = os.path.join(td, "a.pid")
+        open(mon_pid_file, "w").write(str(os.getpid()))
+        focus_json = os.path.join(td, "a.focus.json")
+
+        def eval_case(setup_fn):
+            if os.path.exists(focus_json):
+                os.remove(focus_json)
+            if os.path.exists(abort_file):
+                os.remove(abort_file)
+            setup_fn()
+            code = f"""
+import json, os, time
+abort_file = {json.dumps(abort_file)}
+mon_pid_file = {json.dumps(mon_pid_file)}
+focus_json = {json.dumps(focus_json)}
+{fn_block}
+print(check_fault() or "OK")
+"""
+            p = subprocess.run(["python3", "-I", "-c", code], capture_output=True, text=True, timeout=10)
+            assert p.returncode == 0, p.stderr
+            return p.stdout.strip()
+
+        assert eval_case(lambda: None) == "focus_json_missing"
+        assert eval_case(lambda: open(focus_json, "w").write("{corrupt")) == "focus_json_unparseable:JSONDecodeError"
+        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "preemption_count": 0}))).startswith("focus_json_missing_heartbeat_mono")
+        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "heartbeat_mono": 999999999.0}))).startswith("focus_json_missing_preemption_count")
+        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "heartbeat_mono": 1.0, "preemption_count": 0}))).startswith("focus_monitor_heartbeat_stale")
+
+
+def test_real_task_vd_creator_cleanup_and_shared_reuse():
+    # Use a mock cua-driver binary on PATH (zero real virtual displays!).
+    with tempfile.TemporaryDirectory() as td:
+        bin_dir = os.path.join(td, "bin")
+        os.makedirs(bin_dir)
+        log_file = os.path.join(td, "cua_calls.log")
+        mock_cua = os.path.join(bin_dir, "cua-driver")
+        with open(mock_cua, "w", encoding="utf-8") as f:
+            f.write(f"""#!/usr/bin/env python3
+import json, sys
+with open({json.dumps(log_file)}, "a", encoding="utf-8") as lf:
+    lf.write(" ".join(sys.argv[1:]) + "\\n")
+if len(sys.argv) >= 3 and sys.argv[1] == "call" and sys.argv[2] == "agent_display":
+    args = json.loads(sys.argv[3])
+    act = args.get("action")
+    if act == "create":
+        print(json.dumps({{"display_id": 99, "x": -1440, "y": 0, "width": 1440, "height": 900}}))
+    elif act == "list":
+        print(json.dumps({{"displays": [{{"display_id": 99, "x": -1440, "y": 0, "width": 1440, "height": 900}}]}}))
+    elif act == "remove":
+        print(json.dumps({{"display_id": args.get("display_id")}}))
+elif len(sys.argv) >= 3 and sys.argv[1] == "permissions":
+    print(json.dumps({{"accessibility": True, "screen_recording": True}}))
+else:
+    print(json.dumps({{"ok": True}}))
+""")
+        os.chmod(mock_cua, os.stat(mock_cua).st_mode | stat.S_IXUSR)
+        env = os.environ.copy()
+        env["PATH"] = bin_dir + ":" + env["PATH"]
+
+        # 1. Creator (`session_vd.sh run`) MUST remove VD even when inner command fails (exit 7)
+        vd_state = os.path.join(td, "task_vd.json")
+        p1 = subprocess.run(
+            [SESSION_VD_SH, "run", vd_state, "--session", "mock-task", "--", "zsh", "-c", "exit 7"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert p1.returncode == 7, f"expected exit 7, got {p1.returncode}: {p1.stdout} {p1.stderr}"
+        assert json.load(open(vd_state)).get("removed") is True, "creator did not mark VD removed on failure"
+        calls = open(log_file).read()
+        assert '"action": "create"' in calls and '"action": "remove"' in calls, calls
+
+        # 2. Consumer (`run_session.sh --vd-state`) MUST NOT remove a shared task VD even on failure
+        open(log_file, "w").close()
+        vd_shared = os.path.join(td, "shared_vd.json")
+        subprocess.run([SESSION_VD_SH, "create", vd_shared, "--session", "mock-shared"], env=env, check=True, capture_output=True)
+        run_dir = os.path.join(td, "run1")
+        fake_app = os.path.join(td, "Fake.app")
+        fake_fx = os.path.join(td, "fx")
+        os.makedirs(run_dir)
+        os.makedirs(fake_app)
+        os.makedirs(fake_fx)
+        fake_flow = os.path.join(td, "f.js")
+        open(fake_flow, "w").write("return {pass: true};")
+        p2 = subprocess.run(
+            [RUN_SESSION_SH, "--app", fake_app, "--fixture", fake_fx, "--run-dir", run_dir, "--flow", fake_flow, "--vd-state", vd_shared, "--skip-preflight"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert p2.returncode != 0, "expected fake app launch failure"
+        assert json.load(open(vd_shared)).get("removed") is False, "run_session.sh wrongly removed shared task VD!"
+        calls2 = open(log_file).read()
+        assert '"action": "remove"' not in calls2, f"run_session.sh wrongly called remove: {calls2}"
 
 
 def main():
     tests = [
         test_assert_all_windows_on_vd,
-        test_gallery_phase_and_window_bounds,
-        test_batch_screening_explicit_phase,
-        test_pid_identity_guard,
-        test_task_scoped_vd_contract,
+        test_gallery_phase_exact_counts_and_window_bounds,
+        test_batch_screening_explicit_phase_and_confirm_sheet_vd,
+        test_real_kill_verified_pid_from_safety_sh,
+        test_real_watchdog_rejects_bad_focus_json,
+        test_real_task_vd_creator_cleanup_and_shared_reuse,
     ]
     for fn in tests:
         fn()

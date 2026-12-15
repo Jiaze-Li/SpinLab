@@ -29,7 +29,11 @@ const wait = async (label, read, timeoutMs = 15000) => {
     try {
       const value = await read();
       if (value) return value;
-    } catch (_) {}
+    } catch (e) {
+      if (/Window outside virtual display|No visible windows|Invalid virtual display/.test(String(e && e.message))) {
+        throw e;
+      }
+    }
     await cua.sleep(300);
   }
   throw new Error("Timeout waiting for: " + label);
@@ -157,6 +161,7 @@ if (expectedPhase === "launch1") {
     await wait(`applied ${curTok}`, async () => {
       const sheetWin = (await windows()).find(w => w.window_id !== main.window_id);
       if (sheetWin) {
+        await assertAllWindowsOnVD(`inbox_confirm_sheet_${i}`);
         const sheet = await cua.getApp({ pid, windowId: sheetWin.window_id });
         const btns = (await sheet.query({ role: "button" })) || [];
         const okBtn = btns.find(b => b.label === "Confirm" || b.label === "OK" || (b.label && b.label !== "Cancel"));

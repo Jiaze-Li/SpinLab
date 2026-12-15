@@ -208,18 +208,28 @@ def check_fault():
         os.kill(mpid, 0)
     except OSError:
         return f"focus_monitor_died:pid={mpid}"
-    if os.path.exists(focus_json):
-        try:
-            d = json.load(open(focus_json, "r", encoding="utf-8"))
-            if d.get("status") not in ("running", "ok"):
-                return f"focus_monitor_status:{d.get('status')}"
-            if int(d.get("preemption_count", 0)) > 0:
-                return f"preemption_count:{d.get('preemption_count')}"
-            hb = d.get("heartbeat_mono")
-            if hb is not None and (time.monotonic() - float(hb)) > 15.0:
-                return f"focus_monitor_heartbeat_stale:{time.monotonic() - float(hb):.1f}s"
-        except Exception:
-            pass
+    if not os.path.exists(focus_json):
+        return "focus_json_missing"
+    try:
+        d = json.load(open(focus_json, "r", encoding="utf-8"))
+    except Exception as exc:
+        return f"focus_json_unparseable:{type(exc).__name__}"
+    if not isinstance(d, dict):
+        return "focus_json_not_object"
+    status = d.get("status")
+    if status not in ("running", "ok"):
+        return f"focus_monitor_status:{status}"
+    pc = d.get("preemption_count")
+    if isinstance(pc, bool) or not isinstance(pc, (int, float)):
+        return f"focus_json_missing_preemption_count:{pc}"
+    if int(pc) > 0:
+        return f"preemption_count:{int(pc)}"
+    hb = d.get("heartbeat_mono")
+    if isinstance(hb, bool) or not isinstance(hb, (int, float)):
+        return f"focus_json_missing_heartbeat_mono:{hb}"
+    age = time.monotonic() - float(hb)
+    if age > 15.0:
+        return f"focus_monitor_heartbeat_stale:{age:.1f}s"
     return None
 
 def terminate_pg(proc):

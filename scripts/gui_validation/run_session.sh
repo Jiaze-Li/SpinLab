@@ -12,6 +12,7 @@
 set -euo pipefail
 
 HERE="${0:A:h}"
+. "$HERE/_safety.sh"
 TIMELINE_PY="$HERE/timeline.py"
 
 APP=""
@@ -82,21 +83,6 @@ ACTIVE_PID_START=""
 ACTIVE_PID_EXE=""
 FINISHED_RECORDS=()
 
-kill_verified_pid() {
-  local pid="$1" expected_start="$2" expected_exe="$3"
-  [[ -n "$pid" && -n "$expected_start" && -n "$expected_exe" ]] || return 0
-  kill -0 "$pid" 2>/dev/null || return 0
-  local cur_start cur_exe
-  cur_start=$(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//' || true)
-  cur_exe=$(ps -o comm= -p "$pid" 2>/dev/null || true)
-  if [[ "$cur_start" == "$expected_start" && "$cur_exe" == "$expected_exe" ]]; then
-    kill "$pid" >/dev/null 2>&1 || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-  else
-    echo "WARN: skipped kill for pid $pid (identity mismatch: start='$cur_start' exe='$cur_exe')" >&2
-  fi
-}
-
 log_tl() {
   local event="$1" phase="$2"
   shift 2
@@ -120,7 +106,7 @@ cleanup_all() {
   fi
   # 2. Ensure any owned test PID (identity-verified by start time + executable path) has exited before removing VD.
   if [[ -n "$ACTIVE_PID" ]]; then
-    kill_verified_pid "$ACTIVE_PID" "$ACTIVE_PID_START" "$ACTIVE_PID_EXE"
+    kill_verified_pid "$ACTIVE_PID" "$ACTIVE_PID_START" "$ACTIVE_PID_EXE" || true
   fi
   for rec in "${FINISHED_RECORDS[@]:-}"; do
     [[ -n "$rec" ]] || continue
@@ -128,7 +114,7 @@ cleanup_all() {
     local frest="${rec#*|}"
     local fstart="${frest%%|*}"
     local fexe="${frest#*|}"
-    kill_verified_pid "$fp" "$fstart" "$fexe"
+    kill_verified_pid "$fp" "$fstart" "$fexe" || true
   done
   # 3. Remove virtual display ONLY if THIS session created it (never remove a task-scoped shared VD).
   if [[ $VD_OWNED -eq 1 && -n "$VD_STATE" && -f "$VD_STATE" ]]; then

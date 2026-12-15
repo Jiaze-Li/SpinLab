@@ -11,6 +11,7 @@ set -euo pipefail
 [[ $# -eq 3 ]] || { echo "usage: $0 <app> <fixture-dir> <run.json>" >&2; exit 2; }
 APP="${1:A}"; FX="${2:A}"; RUN="${3:A}"
 HERE="${0:A:h}"
+. "$HERE/_safety.sh"
 TIMELINE_PY="$HERE/timeline.py"
 VD_STATE="${SPINLAB_GUI_VD_STATE:-}"
 TL="${SPINLAB_GUI_TIMELINE:-}"
@@ -31,23 +32,9 @@ print -r -- "$RUN" > "$LOCK/run"
 MON_PID=""
 LAUNCHED_PID=""
 LAUNCHED_START=""
-kill_verified_pid() {
-  local pid="$1" expected_start="$2" expected_exe="$3"
-  [[ -n "$pid" && -n "$expected_start" ]] || return 0
-  kill -0 "$pid" 2>/dev/null || return 0
-  local cur_start cur_exe
-  cur_start=$(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//' || true)
-  cur_exe=$(ps -o comm= -p "$pid" 2>/dev/null || true)
-  if [[ "$cur_start" == "$expected_start" && "$cur_exe" == "$expected_exe" ]]; then
-    kill "$pid" >/dev/null 2>&1 || true
-    for _ in 1 2 3 4 5 6; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-  else
-    echo "WARN: skipped kill for pid $pid (identity mismatch: start='$cur_start' exe='$cur_exe')" >&2
-  fi
-}
 fail() {
   if [[ -n "$LAUNCHED_PID" ]]; then
-    kill_verified_pid "$LAUNCHED_PID" "$LAUNCHED_START" "$APP/Contents/MacOS/SpinLabGUITest"
+    kill_verified_pid "$LAUNCHED_PID" "$LAUNCHED_START" "$APP/Contents/MacOS/SpinLabGUITest" || true
   fi
   if [[ -n "$MON_PID" ]] && kill -0 "$MON_PID" 2>/dev/null; then
     kill -TERM "$MON_PID" >/dev/null 2>&1 || true

@@ -342,8 +342,48 @@ with open(p, "w", encoding="utf-8") as f:
     echo "VD_REMOVED: display_id=$VD_ID"
     ;;
 
+  run)
+    # Creator-owned task-scoped VD wrapper: creates once, exports SPINLAB_GUI_VD_STATE,
+    # runs <cmd...> (which may invoke multiple independent run_session.sh calls), and
+    # ALWAYS removes the created VD on normal exit, failure, INT, or TERM.
+    SESSION="spinlab-task-$$"
+    WIDTH=1440
+    HEIGHT=900
+    TL=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --session) SESSION="$2"; shift 2 ;;
+        --width) WIDTH="$2"; shift 2 ;;
+        --height) HEIGHT="$2"; shift 2 ;;
+        --timeline) TL="$2"; shift 2 ;;
+        --) shift; break ;;
+        *) echo "unknown option before '--': $1" >&2; exit 2 ;;
+      esac
+    done
+    [[ $# -ge 1 ]] || { echo "usage: $0 run <state.json> [--session <name>] [--timeline <jsonl>] -- <cmd...>" >&2; exit 2; }
+    CREATE_ARGS=("$STATE_FILE" --session "$SESSION" --width "$WIDTH" --height "$HEIGHT")
+    [[ -n "$TL" ]] && CREATE_ARGS+=(--timeline "$TL")
+    "$0" create "${CREATE_ARGS[@]}"
+    CLEANED=0
+    cleanup_task_vd() {
+      [[ $CLEANED -eq 1 ]] && return 0
+      CLEANED=1
+      trap - INT TERM
+      set +e
+      local rm_args=("$STATE_FILE")
+      [[ -n "$TL" ]] && rm_args+=(--timeline "$TL")
+      "$HERE/session_vd.sh" remove "${rm_args[@]}"
+    }
+    trap 'cleanup_task_vd; exit 130' INT
+    trap 'cleanup_task_vd; exit 143' TERM
+    CMD_RC=0
+    SPINLAB_GUI_VD_STATE="$STATE_FILE" "$@" || CMD_RC=$?
+    cleanup_task_vd
+    exit "$CMD_RC"
+    ;;
+
   *)
-    echo "usage: $0 <create|verify|status|remove> <state.json> [options]" >&2
+    echo "usage: $0 <create|verify|status|remove|run> <state.json> [options]" >&2
     exit 2
     ;;
 esac
