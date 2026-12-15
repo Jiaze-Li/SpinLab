@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T12:06:55.896Z",
+  "updatedAt": "2026-12-15T12:06:59.480Z",
   "task": {
     "id": "fix/532-ahe-overview-semantics",
     "branch": "fix/532-ahe-overview-semantics",
@@ -19,7 +19,14 @@
         "message": "Start #532 2ω/3ω AHE overview scientific semantics fix"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 533,
+      "state": "open",
+      "title": "Fix 2ω/3ω AHE overview scientific semantics and verify provenance (#532)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/533",
+      "merged": false,
+      "updatedAt": "2026-12-15T12:06:48Z"
+    },
     "completed": null,
     "outcome": null
   }
