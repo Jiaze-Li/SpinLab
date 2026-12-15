@@ -142,6 +142,29 @@ struct ThreeOmegaSampleComparisonTests {
         }
     }
 
+    @Test("A selected second harmonic keeps its physical order across sweep and comparison plots")
+    func secondHarmonicLabels() throws {
+        let sweeps = ["0deg", "45deg"].enumerated().map { index, device in
+            var row = sweep(device, 10, rahe: index == 0 ? -2 : 1)
+            row.standardInput = ThreeOmegaStandardInput(
+                datasetID: "d\(index)", revision: 1, sourceID: "s\(index)", sampleUID: "sample",
+                harmonic: 2, device: device, concerns: []
+            )
+            return row
+        }
+        let input = ThreeOmegaIngestionResult(fieldSweeps: sweeps, device: "D")
+        let compared = try #require(ThreeOmegaPlotComputation.manifestPayload(.rahe3omegaVsDevice, ingestion: input))
+        #expect(compared.axisMapping.yField.contains("2ω"))
+        #expect(compared.semanticParams["harmonic"] == "2ω")
+        #expect(compared.semanticParams["tabKey"] == "rahe3omegaVsDevice")
+        let values = try #require(compared.series.first?.y)
+        #expect(values.count == 2 && values[0] < 0 && values[1] > 0)
+        let fieldInput = ThreeOmegaIngestionResult(fieldSweeps: [sweeps[0]], device: "0deg")
+        let field = try #require(ThreeOmegaPlotComputation.manifestPayload(.fieldSweep3omega, ingestion: fieldInput))
+        #expect(field.axisMapping.yField.contains("2ω"))
+        #expect(ThreeOmegaWorkbenchTab.rahe3omegaVsDevice.displayName(harmonic: 2).contains("2ω"))
+    }
+
     @Test("the RAHE-vs-device tabs keep their stable keys so saved plots still open")
     func legacyKeys() {
         #expect(ThreeOmegaWorkbenchTab.tab(forStableKey: "rahe1omegaVsDevice") == .rahe1omegaVsDevice)
@@ -168,5 +191,67 @@ struct ThreeOmegaSampleComparisonTests {
         let payload = try #require(ThreeOmegaPlotRenderer().makeRAHE1omegaVsDevicePayload(sweeps: many, device: "D", method: .highField))
         #expect(payload.series.count == 2)
         #expect(!payload.series.contains { $0.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey]?.hasSuffix(":rahe-1omega") == true })
+    }
+
+    @Test("different excitation frequencies never merge into one comparable group")
+    func frequenciesStaySeparate() {
+        var s0Fast = sweep("0deg", 70, rahe: 1.0)
+        s0Fast.sourceFilePath = "0-fast"
+        s0Fast.frequencyHz = 317.3
+        var s30Fast = sweep("30deg", 70, rahe: 2.0)
+        s30Fast.sourceFilePath = "30-fast"
+        s30Fast.frequencyHz = 317.5
+        var s0Slow = sweep("0deg", 70, rahe: 3.0)
+        s0Slow.sourceFilePath = "0-slow"
+        s0Slow.frequencyHz = 17.0
+        var s30Unknown = sweep("30deg", 70, rahe: 4.0)
+        s30Unknown.sourceFilePath = "30-unk"
+        s30Unknown.frequencyHz = nil
+
+        let r = ThreeOmegaSampleComparison.compute(
+            sweeps: [s0Fast, s30Fast, s0Slow, s30Unknown], quantity: .rahe3omega, method: .highField
+        )
+        #expect(r.hasMultipleFrequencies)
+        #expect(r.comparableGroups.count == 1)
+        #expect(r.comparableGroups[0].devicesWithAngle == ["0deg", "30deg"])
+        #expect(r.notComparableGroups.count == 2)
+        let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature)
+        #expect(notes.contains { $0.contains("317") })
+        #expect(notes.contains { $0.contains("17") })
+        #expect(notes.contains { $0.contains("freq unknown") })
+    }
+
+    @Test("two distinct devices at the same crystal angle are not treated as a cross-direction comparison")
+    func sameAngleTwoDevicesNotCrossDirection() {
+        var sA = sweep("0deg_A", 70, rahe: 1.0)
+        sA.sourceFilePath = "a"
+        var sB = sweep("0deg_B", 70, rahe: 1.5)
+        sB.sourceFilePath = "b"
+        let r = ThreeOmegaSampleComparison.compute(sweeps: [sA, sB], quantity: .rahe3omega, method: .highField)
+        #expect(r.comparableGroups.isEmpty)
+        #expect(r.notComparableGroups.count == 1)
+        #expect(r.notComparableGroups[0].devicesWithAngle == ["0deg_A", "0deg_B"])
+        #expect(r.notComparableGroups[0].distinctAngles == [0.0])
+        #expect(r.deviceSeries.count == 2)
+        let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature)
+        #expect(notes.contains { $0.contains("one crystal angle only") && $0.contains("0deg_A") && $0.contains("0deg_B") })
+    }
+
+    @Test("saved field-sweep manifest payload carries 2ω title, axis label, and harmonic semantic param")
+    func savedFieldSweepManifestCarriesHarmonic() {
+        var s = sweep("30deg", 70, rahe: -1.2)
+        s.sourceFilePath = "ds-2w"
+        s.standardInput = ThreeOmegaStandardInput(
+            datasetID: "ds-2w", revision: 1, sourceID: "src-1", sampleUID: "smp-1",
+            harmonic: 2, device: "30deg", concerns: []
+        )
+        let manifest2w = ThreeOmegaWorkspaceStore.fieldSweepManifestPayload(
+            .fieldSweep3omega, workflowID: "3w", device: "30deg", deviceMode: "single", devices: ["30deg"],
+            inputFiles: ["ds-2w"], fieldSweeps: [s], seriesOrder: nil,
+            titleTemplate: "#tab #device #sample", titleTokens: ["sample": "S1"]
+        )
+        #expect(manifest2w.title.contains("R(2ω)"))
+        #expect(manifest2w.axisMapping.yField.contains("R(2ω)"))
+        #expect(manifest2w.semanticParams["harmonic"] == "2ω")
     }
 }

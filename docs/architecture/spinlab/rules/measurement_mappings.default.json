@@ -493,7 +493,7 @@
     },
     {
       "id": "threeomega_csv_sr830",
-      "version": 2,
+      "version": 3,
       "displayName": "3ω · CSV, SR830 lock-ins (harmonic read from the file)",
       "deviceScope": "singleDevice",
       "applicability": {
@@ -715,7 +715,8 @@
         "overloaded_sample_count",
         "measured_angle_deg",
         "effective_settle_s",
-        "slowest_lockin_tc_s"
+        "slowest_lockin_tc_s",
+        "range_wait_s"
       ],
       "knownAuxiliaryTemplates": [
         "sr830_{N}_harmonic",

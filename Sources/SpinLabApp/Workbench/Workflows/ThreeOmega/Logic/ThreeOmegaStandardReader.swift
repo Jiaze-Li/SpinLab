@@ -101,9 +101,14 @@ struct ThreeOmegaStandardReader {
         if loops > 2 { concerns.append("the field is swept through \(loops) half-loops; all points are fitted as one loop") }
 
         let iRms = try Self.excitationRmsAmpere(resolved)
+        let frequencyHz = Self.excitationFrequencyHz(resolved)
         let v1Rows = rows.map { v1.values[$0] }
+        let vNRows = rows.map { vN.values[$0] }
         let rHall = hall.map { column in rows.map { column.values[$0] } } ?? v1Rows.map { $0 / iRms }
 
+        if let phaseNote = Self.quadraturePhaseDiagnostic(resolved, harmonic: n, rows: rows, xValues: vNRows) {
+            warnings.append(phaseNote)
+        }
         warnings.append(contentsOf: concerns)
 
         let temperature = try Self.temperature(resolved)
@@ -112,7 +117,7 @@ struct ThreeOmegaStandardReader {
 
         let signals = ThreeOmegaFitUseCase.Signals(
             temperatureK: temperature, device: key?.canonical ?? (deviceText ?? ""),
-            field: h, v1: v1Rows, vN: rows.map { vN.values[$0] }, rHall: rHall, iRms: iRms
+            field: h, v1: v1Rows, vN: vNRows, rHall: rHall, iRms: iRms, frequencyHz: frequencyHz
         )
         return Reading(
             signals: signals,
@@ -165,6 +170,36 @@ struct ThreeOmegaStandardReader {
         guard !finite.isEmpty else { throw ThreeOmegaStandardReadError.missingCurrent }
         let mA = finite.reduce(0, +) / Double(finite.count)
         return column.semantics.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
+    }
+
+    /// Excitation frequency in Hz when the Dataset records a frequency column.
+    private static func excitationFrequencyHz(_ resolved: ResolvedMeasurement) -> Double? {
+        guard let column = try? resolved.matchingColumns(SemanticColumnQuery(quantity: .frequency)).first else { return nil }
+        let finite = column.values.filter { $0.isFinite && $0 > 0 }
+        guard !finite.isEmpty else { return nil }
+        let meanValue = finite.reduce(0, +) / Double(finite.count)
+        switch column.canonicalUnit {
+        case .frequency(.hertz): return meanValue
+        case .frequency(.kilohertz): return meanValue * 1000
+        default: return nil
+        }
+    }
+
+    /// Independent phase diagnostic for quadrature Y at harmonic n: never replaces in-phase X, only flags
+    /// a noticeable out-of-phase swing so the researcher knows to inspect lock-in phase.
+    private static func quadraturePhaseDiagnostic(
+        _ resolved: ResolvedMeasurement, harmonic n: Int, rows: [Int], xValues: [Double]
+    ) -> String? {
+        let query = SemanticColumnQuery(quantity: .voltage, role: .transverse, harmonic: .order(n), component: .y)
+        guard let matches = try? resolved.matchingColumns(query), matches.count == 1,
+              let yCol = matches.first, yCol.canonicalUnit == .voltage(.volt) else { return nil }
+        let yValues = rows.compactMap { $0 < yCol.values.count ? yCol.values[$0] : nil }.filter(\.isFinite)
+        guard let yLo = yValues.min(), let yHi = yValues.max(),
+              let xLo = xValues.min(), let xHi = xValues.max() else { return nil }
+        let ySpan = yHi - yLo
+        let xSpan = xHi - xLo
+        guard ySpan > 1e-12, ySpan >= 0.5 * xSpan else { return nil }
+        return "\(n)ω quadrature Y has a noticeable swing relative to X (phase diagnostic only; only in-phase X is fitted)"
     }
 
     // MARK: Loops

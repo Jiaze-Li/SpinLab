@@ -114,10 +114,11 @@ private struct ThreeOmegaActionBarTabPicker: View {
     var body: some View {
         let store = appState.workbench.threeOmegaWorkspace
 
+        let order = store.hasStandardSweeps ? store.shownHarmonic : 3
         WorkbenchWorkflowTabPicker(
             manager: store.tabs,
             tabs: ThreeOmegaWorkbenchTab.visibleTabs,
-            tabLabel: { $0.rawValue },
+            tabLabel: { $0.displayName(harmonic: order) },
             rerender: { store.rerenderForStyleChange() }
         )
     }

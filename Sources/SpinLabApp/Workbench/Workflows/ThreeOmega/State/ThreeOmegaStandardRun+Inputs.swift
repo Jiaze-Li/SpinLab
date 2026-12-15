@@ -171,6 +171,7 @@ extension ThreeOmegaWorkspaceStore {
     func setStandardHarmonic(_ n: Int) {
         guard n != standardRun.harmonic else { return }
         standardRun.harmonic = n
+        standardRun.openedFormalPlotTarget = nil
         let hits = standardRun.lastAnalyzedHits
         // Not what it showed: a harmonic that gave no sweep must not stop the next one; a run being read is replaced.
         guard hits.contains(where: { $0.inputRef != nil }) else { return }

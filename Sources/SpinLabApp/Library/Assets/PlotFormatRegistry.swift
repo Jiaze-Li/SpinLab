@@ -15,6 +15,9 @@ struct PlotManifestSummary: Equatable, Sendable {
     let channelSummary: String
     /// Set when one format serves several workflows: the manifest then names the one it was made by.
     var workflowLabel: String? = nil
+    /// Optional analysis variant (for example, 3ω methodID + harmonic order) so plots that share the exact
+    /// same Dataset/channel inputs never recommend overwriting one another.
+    var variantKey: String? = nil
 }
 
 struct PlotFormatDescriptor: Sendable {
@@ -62,9 +65,12 @@ enum PlotFormatRegistry {
             workflowLabel: "AHE", inputDatasetFormats: [MeasurementTableCodec.format],
             decodeSummary: { data in
                 let manifest = try XYCurvesPlotCodec.decodeManifest(data)
+                let harmonic = manifest.science.declaredInputs?["harmonic"]
+                let variantKey = harmonic.map { "\(manifest.science.methodID)|harmonic=\($0)" }
                 return PlotManifestSummary(
                     title: manifest.resolvedTitle.isEmpty ? manifest.title : manifest.resolvedTitle,
-                    savedAt: manifest.savedAt, channelSummary: manifest.channelSummary, workflowLabel: manifest.workflowLabel
+                    savedAt: manifest.savedAt, channelSummary: manifest.channelSummary,
+                    workflowLabel: manifest.workflowLabel, variantKey: variantKey
                 )
             }
         ),

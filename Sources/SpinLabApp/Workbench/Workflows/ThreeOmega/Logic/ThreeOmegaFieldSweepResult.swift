@@ -36,6 +36,9 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
     // I_rms — carried from LVM file for RAHE(3ω) derivation.
     var iRms: Double
 
+    /// Excitation frequency in Hz when recorded by the source (nil for legacy LVM without frequency).
+    var frequencyHz: Double? = nil
+
     // Formula: R¹ω_AHE = (b⁺ - b⁻) / 2  (HFE on col9)
     //   b⁺ = linear fit intercept at H=0 for H > 0.7×Hmax
     //   b⁻ = linear fit intercept at H=0 for H < -0.7×Hmax
@@ -68,6 +71,13 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
         let tempTag = String(format: "%.1f", temperatureK)
         if let s = sampleID, !s.isEmpty { return "\(s)|\(device)|\(tempTag)K" }
         return "\(device)|\(tempTag)K"
+    }
+
+    /// The legacy higher-order storage slot contains the selected harmonic for standard sweeps.
+    /// Legacy LVM has no standardInput and always denotes the third harmonic.
+    static func signalHarmonic(_ sweeps: [ThreeOmegaFieldSweepResult]) -> Int? {
+        let orders = Set(sweeps.map { $0.standardInput?.harmonic ?? 3 })
+        return orders.count == 1 ? orders.first : nil
     }
 
     /// Unified RAHE accessor — hides 1ω/3ω data-source asymmetry.

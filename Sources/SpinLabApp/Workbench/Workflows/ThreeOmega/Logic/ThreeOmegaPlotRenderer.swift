@@ -177,7 +177,8 @@ struct ThreeOmegaPlotRenderer {
         seriesOrder: [String]?,
         hiddenSeriesKeys: [String]
     ) -> StackedFieldSweepPayloads? {
-        makeStackedFieldSweepPayloads(
+        guard let order = ThreeOmegaFieldSweepResult.signalHarmonic(sweeps) else { return nil }
+        return makeStackedFieldSweepPayloads(
             sweeps: sweeps,
             device: device,
             yValueForSweep: { $0.r3omega },
@@ -185,7 +186,7 @@ struct ThreeOmegaPlotRenderer {
             hiddenSeriesKeys: hiddenSeriesKeys,
             tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaR3omegaVsH,
             yQuantity: .resistance3omega,
-            plotTitle: "R(3ω)"
+            plotTitle: "R(\(order)ω)"
         )
     }
 
@@ -197,7 +198,7 @@ struct ThreeOmegaPlotRenderer {
         rahe1Method: ThreeOmegaV3Method,
         rahe3Method: ThreeOmegaV3Method
     ) -> StackedFieldSweepPayloads? {
-        guard !sweeps.isEmpty else { return nil }
+        guard let order = ThreeOmegaFieldSweepResult.signalHarmonic(sweeps) else { return nil }
         let xUnit = displayUnits[.temperature], yUnit = displayUnits[.raheCombined]
         let temps1 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
         let vals1  = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.rahe(harmonic: 1, method: rahe1Method) }, for: .raheCombined, to: yUnit)
@@ -220,11 +221,11 @@ struct ThreeOmegaPlotRenderer {
         }
         if !temps3.isEmpty {
             rawSeries.append(WorkbenchPlotSeries(
-                label: Self.rAHE3LegendLabel,
+                label: Self.rAHE3LegendLabel.replacingOccurrences(of: "3ω", with: "\(order)ω"),
                 x: temps3,
                 y: vals3,
                 metadata: _seriesMetadata(
-                    base: ["harmonic": "3ω"],
+                    base: ["harmonic": "\(order)ω"],
                     tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaRAHE,
                     seriesRole: "rahe-3omega",
                     stableSemanticID: "rahe-3omega"
@@ -294,7 +295,9 @@ struct ThreeOmegaPlotRenderer {
         let fieldAxisLabel = displayUnits[.externalMagneticField] != nil
             ? WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: xUnit)
             : WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, unit: fieldUnit)
-        let yAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity, displayUnit: yUnit)
+        let yAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(
+            for: yQuantity, displayUnit: yUnit, signalHarmonic: ThreeOmegaFieldSweepResult.signalHarmonic(sweeps) ?? 3
+        )
 
         // Field-sweep stacked rendering must not order raw sweeps directly.
         // Build real WorkbenchPlotSeries with full identity metadata first, then
@@ -356,6 +359,7 @@ struct ThreeOmegaPlotRenderer {
 
     /// Tab 4: Hc¹ω and Hc³ω vs T
     func makeHcPayload(sweeps: [ThreeOmegaFieldSweepResult], device: String) -> WorkbenchPlotPayload? {
+        guard let order = ThreeOmegaFieldSweepResult.signalHarmonic(sweeps) else { return nil }
         let hcUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
             values: sweeps.compactMap(\.hc1omega) + sweeps.compactMap(\.hc3omega), sourceUnit: .tesla
         )
@@ -386,11 +390,11 @@ struct ThreeOmegaPlotRenderer {
         }
         if !temps3.isEmpty {
             series.append(WorkbenchPlotSeries(
-                label: Self.hc3LegendLabel,
+                label: Self.hc3LegendLabel.replacingOccurrences(of: "3ω", with: "\(order)ω"),
                 x: temps3,
                 y: hc3,
                 metadata: _seriesMetadata(
-                    base: ["harmonic": "3ω"],
+                    base: ["harmonic": "\(order)ω"],
                     tabKey: WorkbenchPlotSeriesIdentityTabKey.threeOmegaHcVsT,
                     seriesRole: "series",
                     stableSemanticID: "hc-3omega"

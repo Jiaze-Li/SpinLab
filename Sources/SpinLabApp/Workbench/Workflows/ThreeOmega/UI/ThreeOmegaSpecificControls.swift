@@ -229,6 +229,7 @@ extension ThreeOmegaWorkspaceStore {
                             value: Binding(get: { self.shownGeometry.dNm }, set: { if store_hasStandard { self.setDeviceDimension(.thickness, to: $0) } else { self.geometry.dNm = $0 } }),
                             onCommit: commitGeometry))
                         WorkbenchSpecificInput.control("v3Method", ThreeOmegaV3MethodInput(
+                            harmonic: self.hasStandardSweeps ? self.shownHarmonic : 3,
                             method: Binding(get: { self.v3Method }, set: { self.v3Method = $0 }),
                             onCommit: commitGeometry))
                     }
@@ -434,12 +435,13 @@ struct ThreeOmegaGeometryNumberInput: WorkbenchLeafInput {
 }
 
 struct ThreeOmegaV3MethodInput: WorkbenchLeafInput {
+    var harmonic: Int = 3
     @Binding var method: ThreeOmegaV3Method
     let onCommit: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-            Text("V(3ω)")
+            Text("V(\(harmonic)ω)")
                 .font(WorkbenchUIStyle.controlLabelFont)
                 .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
                 .fixedSize()
@@ -452,7 +454,7 @@ struct ThreeOmegaV3MethodInput: WorkbenchLeafInput {
             .pickerStyle(.menu)
             .frame(minWidth: 84, idealWidth: 104, maxWidth: 104, alignment: .leading)
             .help(method.rawValue)
-            .accessibilityLabel("V(3ω) method \(method.rawValue)")
+            .accessibilityLabel("V(\(harmonic)ω) method \(method.rawValue)")
             .onChange(of: method) { _, _ in onCommit() }
         }
     }

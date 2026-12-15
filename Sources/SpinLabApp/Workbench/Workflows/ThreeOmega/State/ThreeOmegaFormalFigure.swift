@@ -71,7 +71,8 @@ enum ThreeOmegaFormalFigure {
                 plot, ingestion: ingestion, seriesOrder: visualOrder, methods: methods, renderer: renderer
             ) else { return .empty(warnings: []) }
             manifestPayload.semanticParams = ThreeOmegaWorkspaceStore.fieldSweepSemanticParams(
-                tab: tab, device: ingestion.device, deviceMode: ingestion.deviceMode, devices: ingestion.devices
+                tab: tab, device: ingestion.device, deviceMode: ingestion.deviceMode, devices: ingestion.devices,
+                harmonic: ThreeOmegaFieldSweepResult.signalHarmonic(ingestion.fieldSweeps) ?? 3
             )
             let state = tabs.preparedDisplayState(
                 for: tab, sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: manifestPayload), policy: policy
@@ -242,6 +243,7 @@ enum ThreeOmegaFormalFigure {
             declared["comparison.method"] = (tab == .rahe1omegaVsDevice ? methods.rahe1omegaVsDevice : methods.rahe3omegaVsDevice).rawValue
             declared["comparison.temperatureToleranceK"] = "\(methods.comparisonSettings.temperatureToleranceK)"
             declared["comparison.currentRelativeTolerance"] = "\(methods.comparisonSettings.currentRelativeTolerance)"
+            declared["comparison.frequencyRelativeTolerance"] = "\(methods.comparisonSettings.frequencyRelativeTolerance)"
         }
         return declared
     }

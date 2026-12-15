@@ -148,6 +148,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchTracePanel.swift` — renders the shared run-trace disclosure
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, unknown-workflow warning and the 3ω coverage block
+- `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchThreeOmegaBatchOverviewSection.swift` — displays scoped 2ω / 3ω batch-screening differences across Samples and hands off scoped Datasets to the 3ω Workbench
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchThreeOmegaCoverageView.swift` — shows one Sample's 3ω coverage facts and next-measurement options with their basis (display only)
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count; a cell with data is a button that opens that workflow with the sample selected and analyzed
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchView.swift` — Workbench root shows WorkbenchMeasurementsPanel directly; workflow child selections open the corresponding workspace
@@ -251,6 +252,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPlotRenderer.swift` — builds and renders RT plot payloads
 - `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPPMSDatParser.swift` — interprets PPMS data for RT bridges
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift` — ingests selected 3ω field-sweep and RT files
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaBatchOverview.swift` — computes page-independent scoped 2ω / 3ω batch-screening summaries across Samples and partitions active-round vs historical Sources
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageFacts.swift` — computes per-Sample 3ω coverage facts and basis-carrying next-measurement hints from recorded Dataset facts
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageLoader.swift` — reads the catalog and each 3ω Dataset's excitation columns into coverage input (read-only)
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageText.swift` — words coverage facts plainly and hints as options, never as gaps

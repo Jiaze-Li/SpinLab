@@ -57,14 +57,8 @@ final class WorkbenchFeatureStore {
         return WorkbenchSampleWorkTrackerRuntime(
             hitsProvider: { [weak self] in
                 guard let self else { return [] }
-                let (settings, definitions) = await MainActor.run {
-                    (self.liveLibrarySettingsProvider?() ?? self.trackerLibrarySettings, self.workflowDefinitions)
-                }
-                return try await actor.searchWorkflowMeasurements(
-                    settings: settings,
-                    query: WorkflowSearchQuery(rawText: ""),
-                    workflowDefinitions: definitions
-                )
+                let (settings, definitions) = await MainActor.run { (self.liveLibrarySettingsProvider?() ?? self.trackerLibrarySettings, self.workflowDefinitions) }
+                return try await actor.searchWorkflowMeasurements(settings: settings, query: WorkflowSearchQuery(rawText: ""), workflowDefinitions: definitions)
             },
             workflowColumnsProvider: { [weak self] in
                 MainActor.assumeIsolated {
@@ -88,8 +82,14 @@ final class WorkbenchFeatureStore {
             coverageProvider: { [weak self] in
                 guard let self else { return [] }
                 return await ThreeOmegaCoverageLoader.facts(settings: await MainActor.run { self.liveLibrarySettingsProvider?() ?? self.trackerLibrarySettings })
-            }
-        )
+            },
+            overviewProvider: { [weak self] recent, scope in
+                guard let self else { return .init(activeScope: .merged, scopeChoices: [], rows: []) }
+                return await ThreeOmegaBatchOverviewLoader.load(settings: await MainActor.run { self.liveLibrarySettingsProvider?() ?? self.trackerLibrarySettings }, recentImportSourceIDs: recent, requestedScope: scope)
+            },
+            libraryRootPathProvider: { [weak self] in
+                (self?.liveLibrarySettingsProvider?() ?? self?.trackerLibrarySettings)?.rootPath
+            })
     }()
 
     @ObservationIgnored

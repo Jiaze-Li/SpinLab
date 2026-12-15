@@ -41,6 +41,8 @@ struct ThreeOmegaFitUseCase {
         /// Ohm: the instrument-calculated Hall resistance, or V1ω / I_rms when the file has none.
         var rHall: [Double]
         var iRms: Double
+        /// Hz: excitation frequency when recorded by the source.
+        var frequencyHz: Double? = nil
     }
 
     func process(file: ThreeOmegaLVMFile, deviceOverride: String? = nil) -> ThreeOmegaFieldSweepResult {
@@ -102,6 +104,7 @@ struct ThreeOmegaFitUseCase {
             r1omega: r1Corrected,
             r3omega: r3Corrected,
             iRms: iRms,
+            frequencyHz: signals.frequencyHz,
             rahe1omega: rahe1,
             rahe1omegaWA: rahe1WA,
             hc1omega: hc1,

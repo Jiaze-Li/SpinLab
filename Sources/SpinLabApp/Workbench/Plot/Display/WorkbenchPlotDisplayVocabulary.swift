@@ -171,7 +171,8 @@ enum WorkbenchPlotDisplayVocabulary {
         for quantity: WorkbenchPhysicalQuantity,
         context: WorkbenchDisplayContext,
         currentBasis: WorkbenchCurrentBasis? = nil,
-        displayUnit: String? = nil
+        displayUnit: String? = nil,
+        signalHarmonic: Int = 3
     ) -> String {
         switch quantity {
         case .externalMagneticField:
@@ -209,9 +210,9 @@ enum WorkbenchPlotDisplayVocabulary {
             let unit = resolvedDisplayUnit(for: .resistance3omega, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R^{3ω} (\#(unit))"#
+                return #"math:R^{\#(signalHarmonic)ω} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "R(3ω) (\(unit))"
+                return "R(\(signalHarmonic)ω) (\(unit))"
             }
         case .rahe1omega:
             let unit = resolvedDisplayUnit(for: .rahe1omega, override: displayUnit)
@@ -225,9 +226,9 @@ enum WorkbenchPlotDisplayVocabulary {
             let unit = resolvedDisplayUnit(for: .rahe3omega, override: displayUnit)
             switch context {
             case .plotAxis:
-                return #"math:R_{AHE}^{3ω} (\#(unit))"#
+                return #"math:R_{AHE}^{\#(signalHarmonic)ω} (\#(unit))"#
             case .manifestPlainText, .uiText:
-                return "RAHE(3ω) (\(unit))"
+                return "RAHE(\(signalHarmonic)ω) (\(unit))"
             }
         case .raheCombined:
             let unit = resolvedDisplayUnit(for: .raheCombined, override: displayUnit)
@@ -304,9 +305,10 @@ enum WorkbenchPlotDisplayVocabulary {
     static func plotLabel(
         for quantity: WorkbenchPhysicalQuantity,
         currentBasis: WorkbenchCurrentBasis? = nil,
-        displayUnit: String? = nil
+        displayUnit: String? = nil,
+        signalHarmonic: Int = 3
     ) -> String {
-        label(for: quantity, context: .plotAxis, currentBasis: currentBasis, displayUnit: displayUnit)
+        label(for: quantity, context: .plotAxis, currentBasis: currentBasis, displayUnit: displayUnit, signalHarmonic: signalHarmonic)
     }
 
     private static func resolvedDisplayUnit(for quantity: WorkbenchPhysicalQuantity, override: String?) -> String {
@@ -331,9 +333,10 @@ enum WorkbenchPlotDisplayVocabulary {
     static func plainTextLabel(
         for quantity: WorkbenchPhysicalQuantity,
         currentBasis: WorkbenchCurrentBasis? = nil,
-        displayUnit: String? = nil
+        displayUnit: String? = nil,
+        signalHarmonic: Int = 3
     ) -> String {
-        label(for: quantity, context: .manifestPlainText, currentBasis: currentBasis, displayUnit: displayUnit)
+        label(for: quantity, context: .manifestPlainText, currentBasis: currentBasis, displayUnit: displayUnit, signalHarmonic: signalHarmonic)
     }
 
     /// `plotLabel(for:)` variant for the magnetic-field-unit-aware quantities.

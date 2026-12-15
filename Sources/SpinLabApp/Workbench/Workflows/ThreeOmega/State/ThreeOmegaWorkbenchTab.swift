@@ -15,6 +15,10 @@ enum ThreeOmegaWorkbenchTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    func displayName(harmonic: Int) -> String {
+        rawValue.replacingOccurrences(of: "3ω", with: "\(harmonic)ω")
+    }
+
     /// Tabs shown in the visible 3ω workspace picker.
     /// Legacy RAHE-vs-T tabs stay addressable for restore compatibility, but are hidden from UI.
     static var visibleTabs: [ThreeOmegaWorkbenchTab] {

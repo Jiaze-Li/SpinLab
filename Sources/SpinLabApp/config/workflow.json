@@ -110,6 +110,10 @@
         {
           "type": "equals",
           "value": "3w"
+        },
+        {
+          "type": "equals",
+          "value": "123w"
         }
       ],
       "usesSharedInputs": [

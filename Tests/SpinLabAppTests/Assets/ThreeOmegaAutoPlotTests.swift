@@ -49,9 +49,14 @@ struct ThreeOmegaAutoPlotTests {
             .identity.datasetID
     }
 
-    func applyPreset(_ f: Fixture, enabled: Bool = true, from store: ThreeOmegaWorkspaceStore? = nil) throws -> ThreeOmegaAutoPlotPreset {
+    func applyPreset(_ f: Fixture, enabled: Bool = true, harmonic: Int? = nil, from store: ThreeOmegaWorkspaceStore? = nil) throws -> ThreeOmegaAutoPlotPreset {
         var preset = (store ?? ThreeOmegaWorkspaceStore(workflowID: "3w")).autoPlotPresetDraft()
         preset.enabled = enabled
+        if let harmonic {
+            preset.harmonic = harmonic
+            preset.devicePlot = .fieldSweepNomega
+            preset.comparisonQuantity = .rahe3omega
+        }
         return try f.service.applyAutoPlotPreset(preset, rootURL: f.root)
     }
 
@@ -405,5 +410,155 @@ struct ThreeOmegaAutoPlotTests {
         for (key, value) in counts.sorted(by: { $0.key < $1.key }) { print("T452-REAL count \(key)=\(value)") }
         for (key, value) in reasons.sorted(by: { $0.key < $1.key }) { print("T452-REAL reason \(value)x \(key)") }
         #expect(counts.keys.allSatisfy { !$0.hasSuffix("failed") && !$0.hasSuffix("cancelled") })
+    }
+
+    @Test("2ω and 3ω automatic plots on the same Datasets keep distinct receipts, labels, and reopen settings")
+    func distinctHarmonicsKeepDistinctAutoPlots() async throws {
+        let f = try makeFixture(); defer { cleanup(f) }
+        Self.steps += 1
+        _ = try R.dataset(f.e, csv: R.csv(R.fieldsOe(steps: Self.steps), harmonics: ["1", "2", "3"], temperature: "30"),
+                          conditions: R.conditions(device: "0deg", temperature: "30"))
+        Self.steps += 1
+        _ = try R.dataset(f.e, csv: R.csv(R.fieldsOe(steps: Self.steps), harmonics: ["1", "2", "3"], temperature: "30"),
+                          conditions: R.conditions(device: "30deg", temperature: "30"))
+
+        let p3 = try applyPreset(f, harmonic: 3)
+        let r3 = runner(f)
+        r3.enqueue(triggers: [trigger(f, version: p3.presetVersionID)], libraryStore: f.e.s.store)
+        await r3.waitUntilIdle()
+        let plotsAfter3 = try plots(f)
+        #expect(plotsAfter3.count == 3) // 2 device plots + 1 comparison plot for 3ω
+
+        let p2 = try applyPreset(f, harmonic: 2)
+        let r2 = runner(f)
+        r2.enqueue(triggers: [trigger(f, version: p2.presetVersionID)], libraryStore: f.e.s.store)
+        await r2.waitUntilIdle()
+        let plotsAfter2 = try plots(f)
+        #expect(plotsAfter2.count == 6) // 3 more distinct plots for 2ω; 3ω plots untouched
+        let harmonics = Set(plotsAfter2.compactMap { $0.stored.manifest.science.declaredInputs?["harmonic"] })
+        #expect(harmonics == ["2", "3"])
+
+        // Saved 2ω device & comparison plots carry 2ω labels, renderStored succeeds, and reopen restores harmonic=2.
+        let plots2w = plotsAfter2.filter { $0.stored.manifest.science.declaredInputs?["harmonic"] == "2" }
+        #expect(plots2w.count == 3)
+        for item in plots2w {
+            #expect(item.stored.manifest.yAxisLabel.contains("2ω"))
+            _ = try ThreeOmegaWorkspaceStore.renderStored(item.stored, styleDefaults: [:])
+            let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+            store.prepareToOpenFormalPlot(
+                manifest: item.stored.manifest,
+                target: FormalPlotReplaceTarget(plotID: item.row.record.id, expectedRevision: 1, expectedInputs: []),
+                libraryRootPath: f.root.path
+            )
+            #expect(store.standardRun.harmonic == 2)
+        }
+    }
+
+    /// Opt-in isolated verifier for any local multi-folder 123w/3w batch directory (zero real data in repo).
+    /// Reads the source directory read-only, imports into a fresh temporary V2 Library, verifies slicing,
+    /// dual-harmonic (2ω & 3ω) comparison, formal plot save/reopen, and cleans up the temp Library.
+    @Test(
+        "Isolated local batch verification (opt-in via SPINLAB_THREE_OMEGA_BATCH_DIR)",
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_THREE_OMEGA_BATCH_DIR"] != nil)
+    )
+    func isolatedLocalBatchVerification() async throws {
+        let batchURL = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_THREE_OMEGA_BATCH_DIR"]), isDirectory: true)
+        let filter = InboxImportFilterService()
+        let keptURLs = filter.scanMeasurementSourceFiles(
+            from: [batchURL],
+            allowedFileExtensions: ["csv"],
+            ignoredFileExtensions: ["png", "log", "txt", "json"]
+        )
+        #expect(!keptURLs.isEmpty)
+
+        let f = try makeFixture(); defer { cleanup(f) }
+        var sampleUIDs: [String: String] = [:]
+        var sourceCount = 0
+        var datasetCount = 0
+        var rowCounts: Set<Int> = []
+
+        for fileURL in keptURLs {
+            let parsed = withBundledRules { provider in
+                FilenameRuleParser(ruleSet: provider.ruleSet()).parse(from: fileURL)
+            }
+            let sampleKey = try #require(parsed.folderDerivedSampleKeys.first)
+            let device: String?
+            if case let .text(text)? = parsed.typedConditions["device"] {
+                device = text
+            } else {
+                device = nil
+            }
+            #expect(parsed.workflowID?.lowercased() == "3w")
+            let uid: String
+            if let existing = sampleUIDs[sampleKey] {
+                uid = existing
+            } else {
+                let sample = try AssetTestSupport.makeSample(store: f.e.s.store, root: f.root, batch: sampleKey)
+                uid = try #require(sample.sampleUID)
+                sampleUIDs[sampleKey] = uid
+            }
+
+            var conds: [String: ContextConditionValue] = [:]
+            if let device {
+                conds[ConditionFieldCatalog.deviceID] = ContextConditionValue(value: device, origin: .manual)
+            }
+            let ingested = try f.service.ingestSource(
+                SourceIngestRequest(
+                    sourceFileURL: fileURL, targetSampleUID: uid, operationID: UUID().uuidString,
+                    context: SourceContextInput(workflowID: "3w", workflowOrigin: .manual, conditions: conds),
+                    effectiveChannels: nil
+                ), rootURL: f.root
+            )
+            sourceCount += 1
+            let std = try P2a.standardize(f.e, ingested.sourceID, name: fileURL.lastPathComponent, adapter: DelimitedTextStandardizationAdapter())
+            datasetCount += std.datasetIDs.count
+            for dsID in std.datasetIDs {
+                let resolved = try P2a.resolve(f.e, dsID)
+                if let field = try? resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis)) {
+                    rowCounts.insert(field.values.count)
+                }
+            }
+        }
+
+        print("BATCH-VERIFY samples=\(sampleUIDs.count) sources=\(sourceCount) datasets=\(datasetCount) rowCounts=\(rowCounts.sorted())")
+        for sampleKey in sampleUIDs.keys.sorted() {
+            let uid = sampleUIDs[sampleKey]!
+            let hits = try ThreeOmegaAutoPlotWorkflow.hits(sampleUID: uid, rootURL: f.root, service: f.service)
+            let ing3 = ThreeOmegaPlotComputation.ingest(hits: hits, harmonic: 3, resolveStandard: ThreeOmegaWorkspaceStore.libraryResolver(rootPath: f.root.path))
+            let ing2 = ThreeOmegaPlotComputation.ingest(hits: hits, harmonic: 2, resolveStandard: ThreeOmegaWorkspaceStore.libraryResolver(rootPath: f.root.path))
+            let cmp3WA = ThreeOmegaSampleComparison.compute(sweeps: ing3.fieldSweeps, quantity: .rahe3omega, method: .window)
+            let cmp3HFE = ThreeOmegaSampleComparison.compute(sweeps: ing3.fieldSweeps, quantity: .rahe3omega, method: .highField)
+            let cmp2WA = ThreeOmegaSampleComparison.compute(sweeps: ing2.fieldSweeps, quantity: .rahe3omega, method: .window)
+
+            func diffNV(_ result: ThreeOmegaSampleComparison.Result, targetT: Double) -> String {
+                guard let g = result.comparableGroups.first(where: { abs($0.temperatureK - targetT) < 1.0 }),
+                      let p0 = g.points.first(where: { abs(($0.angle ?? -999) - 0) < 0.5 }),
+                      let p30 = g.points.first(where: { abs(($0.angle ?? -999) - 30) < 0.5 }) else { return "n/a" }
+                // R_AHE (Ohm) * I_rms (A) * 1e9 = V_AHE (nV)
+                let v0 = p0.value * p0.currentA * 1e9
+                let v30 = p30.value * p30.currentA * 1e9
+                return String(format: "%+.1f", v30 - v0)
+            }
+            print("BATCH-SAMPLE \(sampleKey) sweeps=\(ing3.fieldSweeps.count) cmp3=\(cmp3WA.comparableGroups.count) cmp2=\(cmp2WA.comparableGroups.count) | 3w70WA=\(diffNV(cmp3WA, targetT: 70)) 3w70HFE=\(diffNV(cmp3HFE, targetT: 70)) 3w30WA=\(diffNV(cmp3WA, targetT: 30)) 2w70WA=\(diffNV(cmp2WA, targetT: 70))")
+        }
+
+        // Run auto-plot for both 3ω and 2ω across all samples in the isolated copy.
+        let p3 = try applyPreset(f, harmonic: 3)
+        let r3 = runner(f)
+        r3.enqueue(triggers: sampleUIDs.values.sorted().map {
+            AutoPlotTrigger(datasetIDs: [], datasetRevision: 1, sampleUID: $0, intent: AutoPlotIntent(presetVersionID: p3.presetVersionID, workflowID: "3w"), rootURL: f.root)
+        }, libraryStore: f.e.s.store)
+        await r3.waitUntilIdle()
+        let plots3 = try plots(f).count
+
+        let p2 = try applyPreset(f, harmonic: 2)
+        let r2 = runner(f)
+        r2.enqueue(triggers: sampleUIDs.values.sorted().map {
+            AutoPlotTrigger(datasetIDs: [], datasetRevision: 1, sampleUID: $0, intent: AutoPlotIntent(presetVersionID: p2.presetVersionID, workflowID: "3w"), rootURL: f.root)
+        }, libraryStore: f.e.s.store)
+        await r2.waitUntilIdle()
+        let allPlots = try plots(f)
+        print("BATCH-PLOTS after3w=\(plots3) totalAfter2w=\(allPlots.count)")
+        #expect(allPlots.count == plots3 * 2)
     }
 }
