@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T01:02:26.717Z",
+  "updatedAt": "2026-12-15T01:06:11.202Z",
   "task": {
     "id": "ux/325-research-flow",
     "branch": "ux/325-research-flow",
     "title": "ux/325-research-flow",
     "task": "Development branch: ux/325-research-flow",
     "started": "2026-12-15T00:57:07+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Share the sample-scoped plot query across both area contexts",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 523,
-      "state": "open",
+      "state": "closed",
       "title": "科研接手：简化从样品看图、继续分析到找回成果的流程",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/523",
-      "merged": false,
-      "updatedAt": "2026-12-15T01:02:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-15T01:06:01Z",
+      "closedAt": "2026-12-15T01:06:01Z",
+      "updatedAt": "2026-12-15T01:06:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-15T01:06:01Z",
+    "outcome": "Merged"
   }
 }
