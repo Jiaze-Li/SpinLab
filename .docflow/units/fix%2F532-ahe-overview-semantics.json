@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T12:50:15.006Z",
+  "updatedAt": "2026-12-15T13:19:12.743Z",
   "task": {
     "id": "fix/532-ahe-overview-semantics",
     "branch": "fix/532-ahe-overview-semantics",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/532-ahe-overview-semantics",
     "started": "2026-12-15T20:06:43+08:00",
     "status": "In progress",
-    "current": "Align BatchOverview grouping with SampleComparison and scope read-failure attribution",
+    "current": "Attribute 3ω read failures by full condition and preserve partial HFE comparisons",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-15T20:49:14+08:00",
         "text": "Surface method, fallback, and source provenance in 3ω overview and comparison notes"
+      },
+      {
+        "at": "2026-12-15T21:18:12+08:00",
+        "text": "Align BatchOverview grouping with SampleComparison and scope read-failure attribution"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "fix/532-ahe-overview-semantics",
         "timestamp": "2026-12-15T20:49:14+08:00",
         "message": "Align BatchOverview grouping with SampleComparison and scope read-failure attribution"
+      },
+      {
+        "sha": "2916238257444d2709635d6b9dc9ec1a669e2116",
+        "branch": "fix/532-ahe-overview-semantics",
+        "timestamp": "2026-12-15T21:18:12+08:00",
+        "message": "Attribute 3ω read failures by full condition and preserve partial HFE comparisons"
       }
     ],
     "pr": {
