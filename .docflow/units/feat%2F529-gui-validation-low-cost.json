@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T08:51:09.730Z",
+  "updatedAt": "2026-12-15T08:51:15.485Z",
   "task": {
     "id": "feat/529-gui-validation-low-cost",
     "branch": "feat/529-gui-validation-low-cost",
@@ -19,7 +19,14 @@
         "message": "Add session-scoped virtual display, fail-closed guards, and single-command GUI runner"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 530,
+      "state": "open",
+      "title": "GUI 验收：会话级虚拟屏复用、fail-closed 隔离与单命令执行器 (#529)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/530",
+      "merged": false,
+      "updatedAt": "2026-12-15T08:51:06Z"
+    },
     "completed": null,
     "outcome": null
   }
