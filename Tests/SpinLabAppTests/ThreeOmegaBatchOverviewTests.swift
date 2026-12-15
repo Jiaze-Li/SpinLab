@@ -696,9 +696,12 @@ struct ThreeOmegaBatchOverviewTests {
         #expect(condOne.threeOmegaWA.available && condOne.threeOmegaWA.deltaNV != nil)
         #expect(condOne.threeOmegaWA.actualMethod == .window)
         #expect(condOne.threeOmegaHFE.deltaNV == nil)
-        #expect(condOne.threeOmegaHFE.status == .fitFailed)
+        #expect(condOne.threeOmegaHFE.status == .singleAngle)
+        #expect(condOne.threeOmegaHFE.anglesDeg == [30.0])
+        #expect(condOne.threeOmegaHFE.actualMethod == .highField)
         #expect(!condOne.threeOmegaHFE.usedFallback)
         #expect(condOne.threeOmegaHFE.missingFitAnglesDeg == [0.0])
+        #expect(condOne.flags.contains("3ω HFE fit failed (0°)"))
 
         // Both fail HFE while WA succeeds.
         let mapBothFail: [String: ResolvedMeasurement] = [
@@ -870,5 +873,201 @@ struct ThreeOmegaBatchOverviewTests {
         // Sample-level note must explicitly mention the read failure(s) so nothing is silently hidden
         let note = try #require(row.statusNote)
         #expect(note.contains("read failed"))
+    }
+
+    private static func corruptHarmonic2(_ resolved: ResolvedMeasurement) -> ResolvedMeasurement {
+        guard case let .standardized(std) = resolved.table else { return resolved }
+        let cols = std.columns.map { col -> SemanticDatasetColumn in
+            guard col.semantics?.harmonic == .order(2) else { return col }
+            return SemanticDatasetColumn(
+                stableSourceKey: col.stableSourceKey, sourceColumnIndex: col.sourceColumnIndex, rawLabel: col.rawLabel,
+                instrumentChannelLabel: col.instrumentChannelLabel,
+                values: Array(repeating: Double.nan, count: col.values.count),
+                valueUnit: col.valueUnit, sourceUnit: col.sourceUnit, semantics: col.semantics
+            )
+        }
+        let badStd = StandardizedTableDataset(
+            loaderFormat: std.loaderFormat, rowCount: std.rowCount, columns: cols,
+            diagnostics: std.diagnostics, rawMetadata: std.rawMetadata,
+            mappingProvenance: std.mappingProvenance, effectiveContext: std.effectiveContext
+        )
+        return ResolvedMeasurement(
+            table: .standardized(badStd), identity: resolved.identity, workflowID: resolved.workflowID,
+            conditions: resolved.conditions, effectiveChannels: resolved.effectiveChannels,
+            measuredAt: resolved.measuredAt, isSampleTrashed: resolved.isSampleTrashed,
+            sourceAvailability: resolved.sourceAvailability
+        )
+    }
+
+    @Test("Read-failure attribution respects current, frequency, unknown frequency, overlapping temp tolerances, and partial success")
+    func readFailureAttributionBeyondTemperature() throws {
+        // (a) Same temperature (70 K), different current (1 mA vs 2 mA)
+        let a_ok0 = Self.makeSyntheticEntry(datasetID: "rfa_ok0", sourceID: "a1", device: "0deg")
+        let a_ok30 = Self.makeSyntheticEntry(datasetID: "rfa_ok30", sourceID: "a2", device: "30deg")
+        let a_bad = Self.makeSyntheticEntry(datasetID: "rfa_bad_2mA", sourceID: "a3", device: "0deg")
+        let mapA: [String: ResolvedMeasurement] = [
+            a_ok0.datasetID: Self.makeSyntheticResolved(entry: a_ok0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10),
+            a_ok30.datasetID: Self.makeSyntheticResolved(entry: a_ok30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 30),
+            a_bad.datasetID: Self.corruptHarmonic2(Self.makeSyntheticResolved(entry: a_bad, device: "0deg", temperatureK: 70.0, currentMA: 2.0, frequencyHz: 317.3, v2OffsetNV: 10, v3OffsetNV: 20)),
+        ]
+        let snapA = ThreeOmegaBatchOverview.build(
+            entries: [a_ok0, a_ok30, a_bad], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapA[$0.datasetID]) }
+        let rowA = try #require(snapA.rows.first)
+        let condA1mA = try #require(rowA.conditions.first { $0.conditionLabel.contains("1e+03") || $0.conditionLabel.contains("1000") })
+        let condA2mA = try #require(rowA.conditions.first { $0.conditionLabel.contains("2e+03") || $0.conditionLabel.contains("2000") })
+        #expect(condA1mA.twoOmegaWA.status == .unrecorded, "2 mA failure must not mark 1 mA bucket as readFailed")
+        #expect(condA2mA.twoOmegaWA.status == .readFailed, "2 mA failure should attribute to the 2 mA bucket")
+
+        // (b) Same temperature (70 K) and current (1 mA), different frequency (317.3 Hz vs 17 Hz)
+        let b_ok0 = Self.makeSyntheticEntry(datasetID: "rfb_ok0", sourceID: "b1", device: "0deg")
+        let b_ok30 = Self.makeSyntheticEntry(datasetID: "rfb_ok30", sourceID: "b2", device: "30deg")
+        let b_bad = Self.makeSyntheticEntry(datasetID: "rfb_bad_17Hz", sourceID: "b3", device: "0deg")
+        let mapB: [String: ResolvedMeasurement] = [
+            b_ok0.datasetID: Self.makeSyntheticResolved(entry: b_ok0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10),
+            b_ok30.datasetID: Self.makeSyntheticResolved(entry: b_ok30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 30),
+            b_bad.datasetID: Self.corruptHarmonic2(Self.makeSyntheticResolved(entry: b_bad, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 17.0, v2OffsetNV: 10, v3OffsetNV: 20)),
+        ]
+        let snapB = ThreeOmegaBatchOverview.build(
+            entries: [b_ok0, b_ok30, b_bad], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapB[$0.datasetID]) }
+        let rowB = try #require(snapB.rows.first)
+        let condB317 = try #require(rowB.conditions.first { $0.conditionLabel.contains("317") })
+        let condB17 = try #require(rowB.conditions.first { $0.conditionLabel.contains("17 Hz") })
+        #expect(condB317.twoOmegaWA.status == .unrecorded, "17 Hz failure must not mark 317.3 Hz bucket as readFailed")
+        #expect(condB17.twoOmegaWA.status == .readFailed, "17 Hz failure should attribute to the 17 Hz bucket")
+
+        // (c) Known vs unknown frequency
+        let c_ok0 = Self.makeSyntheticEntry(datasetID: "rfc_ok0", sourceID: "c1", device: "0deg")
+        let c_ok30 = Self.makeSyntheticEntry(datasetID: "rfc_ok30", sourceID: "c2", device: "30deg")
+        let c_bad = Self.makeSyntheticEntry(datasetID: "rfc_bad_unkF", sourceID: "c3", device: "0deg")
+        let mapC: [String: ResolvedMeasurement] = [
+            c_ok0.datasetID: Self.makeSyntheticResolved(entry: c_ok0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10),
+            c_ok30.datasetID: Self.makeSyntheticResolved(entry: c_ok30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 30),
+            c_bad.datasetID: Self.corruptHarmonic2(Self.makeSyntheticResolved(entry: c_bad, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: nil, v2OffsetNV: 10, v3OffsetNV: 20)),
+        ]
+        let snapC = ThreeOmegaBatchOverview.build(
+            entries: [c_ok0, c_ok30, c_bad], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapC[$0.datasetID]) }
+        let rowC = try #require(snapC.rows.first)
+        let condC317 = try #require(rowC.conditions.first { $0.conditionLabel.contains("317") })
+        let condCUnk = try #require(rowC.conditions.first { $0.conditionLabel.contains("freq unknown") })
+        #expect(condC317.twoOmegaWA.status == .unrecorded, "unknown-frequency failure must not mark known-frequency bucket as readFailed")
+        #expect(condCUnk.twoOmegaWA.status == .readFailed, "unknown-frequency failure should attribute to the unknown-frequency bucket")
+
+        // (d) Overlapping adjacent temperature tolerances (70.0 K and 70.8 K; failure at 70.4 K matches both within ±0.5 K)
+        let d_70_0 = Self.makeSyntheticEntry(datasetID: "rfd_70_0", sourceID: "d1", device: "0deg")
+        let d_70_30 = Self.makeSyntheticEntry(datasetID: "rfd_70_30", sourceID: "d2", device: "30deg")
+        let d_708_0 = Self.makeSyntheticEntry(datasetID: "rfd_708_0", sourceID: "d3", device: "0deg")
+        let d_708_30 = Self.makeSyntheticEntry(datasetID: "rfd_708_30", sourceID: "d4", device: "30deg")
+        let d_bad = Self.makeSyntheticEntry(datasetID: "rfd_bad_704", sourceID: "d5", device: "0deg")
+        let mapD: [String: ResolvedMeasurement] = [
+            d_70_0.datasetID: Self.makeSyntheticResolved(entry: d_70_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10),
+            d_70_30.datasetID: Self.makeSyntheticResolved(entry: d_70_30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 20),
+            d_708_0.datasetID: Self.makeSyntheticResolved(entry: d_708_0, device: "0deg", temperatureK: 70.8, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 30),
+            d_708_30.datasetID: Self.makeSyntheticResolved(entry: d_708_30, device: "30deg", temperatureK: 70.8, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 40),
+            d_bad.datasetID: Self.corruptHarmonic2(Self.makeSyntheticResolved(entry: d_bad, device: "0deg", temperatureK: 70.4, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 10, v3OffsetNV: nil)),
+        ]
+        let snapD = ThreeOmegaBatchOverview.build(
+            entries: [d_70_0, d_70_30, d_708_0, d_708_30, d_bad], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapD[$0.datasetID]) }
+        let rowD = try #require(snapD.rows.first)
+        let condD70 = try #require(rowD.conditions.first { $0.conditionLabel.contains("70 K") })
+        let condD708 = try #require(rowD.conditions.first { $0.conditionLabel.contains("70.8 K") })
+        #expect(condD70.twoOmegaWA.status == .unrecorded, "Ambiguous 70.4 K failure must not silently attach to 70 K")
+        #expect(condD708.twoOmegaWA.status == .unrecorded, "Ambiguous 70.4 K failure must not silently attach to 70.8 K")
+        let noteD = try #require(rowD.statusNote)
+        #expect(noteD.contains("ambiguous"), "Overlapping tolerance failure must be reported as ambiguous in statusNote: \(noteD)")
+        #expect(noteD.contains("rfd_bad_704"))
+
+        // (e) Partial success / partial failure within the same condition (0° 2ω succeeds, 30° 2ω read fails)
+        let e_ok0 = Self.makeSyntheticEntry(datasetID: "rfe_ok0", sourceID: "e1", device: "0deg")
+        let e_bad30 = Self.makeSyntheticEntry(datasetID: "rfe_bad30", sourceID: "e2", device: "30deg")
+        let mapE: [String: ResolvedMeasurement] = [
+            e_ok0.datasetID: Self.makeSyntheticResolved(entry: e_ok0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 15, v3OffsetNV: 20),
+            e_bad30.datasetID: Self.corruptHarmonic2(Self.makeSyntheticResolved(entry: e_bad30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 35, v3OffsetNV: 60)),
+        ]
+        let snapE = ThreeOmegaBatchOverview.build(
+            entries: [e_ok0, e_bad30], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapE[$0.datasetID]) }
+        let rowE = try #require(snapE.rows.first)
+        let condE = try #require(rowE.conditions.first { $0.twoOmegaWA.available })
+        // 0° 2ω valid data is preserved
+        #expect(condE.twoOmegaWA.status == .singleAngle)
+        #expect(condE.twoOmegaWA.available)
+        // 30° 2ω read failure is NOT hidden
+        #expect(condE.flags.contains("2ω read failed"), "Partial failure in same condition must be flagged: \(condE.flags)")
+    }
+
+    @Test("Multi-angle partial HFE fit failure preserves valid 60° − 0° comparison and surfaces 30° failure")
+    func multiAnglePartialHFEFitFailurePreservesValidComparison() throws {
+        let e0 = Self.makeSyntheticEntry(datasetID: "ma_0", sourceID: "m1", device: "0deg")
+        let e30 = Self.makeSyntheticEntry(datasetID: "ma_30", sourceID: "m2", device: "30deg")
+        let e60 = Self.makeSyntheticEntry(datasetID: "ma_60", sourceID: "m3", device: "60deg")
+        let map: [String: ResolvedMeasurement] = [
+            e0.datasetID: Self.makeSyntheticResolved(entry: e0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10, omitHighFieldPoints: false),
+            e30.datasetID: Self.makeSyntheticResolved(entry: e30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 30, omitHighFieldPoints: true),
+            e60.datasetID: Self.makeSyntheticResolved(entry: e60, device: "60deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 70, omitHighFieldPoints: false),
+        ]
+        let entries = [e0, e30, e60]
+        let snap = ThreeOmegaBatchOverview.build(
+            entries: entries, recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(map[$0.datasetID]) }
+        let cond = try #require(snap.rows.first?.conditions.first)
+
+        // WA succeeds for all three angles
+        #expect(cond.threeOmegaWA.status == .comparable)
+        #expect(cond.threeOmegaWA.anglesDeg == [0, 30, 60])
+        #expect(cond.threeOmegaWA.actualMethod == .window)
+        #expect(cond.threeOmegaWA.deltaNV != nil)
+
+        // Compute SampleComparison directly for HFE parity
+        let reader = ThreeOmegaStandardReader()
+        let fitter = ThreeOmegaFitUseCase()
+        let sweeps3: [ThreeOmegaFieldSweepResult] = try entries.map { entry in
+            let reading = try reader.read(try #require(map[entry.datasetID]), harmonic: 3)
+            var fitted = fitter.process(signals: reading.signals)
+            fitted.standardInput = reading.input
+            fitted.sourceFilePath = entry.datasetID
+            return fitted
+        }
+        let cmpHFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField, allowMethodFallback: false)
+        let cmpGroup = try #require(cmpHFE.comparableGroups.first)
+        let expectedDeltaNV = (try #require(cmpGroup.points.first { $0.angle == 60 }).value
+            - (try #require(cmpGroup.points.first { $0.angle == 0 }).value)) * cmpGroup.currentA * 1e9
+
+        // HFE MUST preserve valid 60° − 0° comparison AND explicitly surface the 30° failure
+        #expect(cond.threeOmegaHFE.status == .comparable)
+        #expect(cond.threeOmegaHFE.available)
+        #expect(cond.threeOmegaHFE.actualMethod == .highField)
+        #expect(!cond.threeOmegaHFE.usedFallback)
+        #expect(cond.threeOmegaHFE.anglesDeg == [0, 60])
+        #expect(cond.threeOmegaHFE.sourceRefs == Set(cmpGroup.points.map(\.sourceRef)))
+        #expect(cond.threeOmegaHFE.missingFitAnglesDeg == [30.0])
+        let actualDeltaNV = try #require(cond.threeOmegaHFE.deltaNV)
+        #expect(abs(actualDeltaNV - expectedDeltaNV) < 1e-6)
+        #expect(cond.flags.contains { $0.contains("3ω HFE fit failed") && $0.contains("30°") })
+
+        // Fewer than 2 valid angles remaining (0° + failed 30°): no delta may be produced
+        let snapTwo = ThreeOmegaBatchOverview.build(
+            entries: [e0, e30], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(map[$0.datasetID]) }
+        let condTwo = try #require(snapTwo.rows.first?.conditions.first)
+        #expect(condTwo.threeOmegaHFE.deltaNV == nil)
+        #expect(condTwo.threeOmegaHFE.missingFitAnglesDeg == [30.0])
+        #expect(condTwo.flags.contains { $0.contains("3ω HFE fit failed") && $0.contains("30°") })
+
+        // Repeats preserved with no automatic averaging when 30° fails HFE
+        let e0Rep = Self.makeSyntheticEntry(datasetID: "ma_0_rep", sourceID: "m4", device: "0deg")
+        var mapRep = map
+        mapRep[e0Rep.datasetID] = Self.makeSyntheticResolved(entry: e0Rep, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 18, omitHighFieldPoints: false)
+        let snapRep = ThreeOmegaBatchOverview.build(
+            entries: [e0, e0Rep, e30, e60], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapRep[$0.datasetID]) }
+        let condRep = try #require(snapRep.rows.first?.conditions.first)
+        #expect(condRep.threeOmegaHFE.status == .repeats)
+        #expect(condRep.threeOmegaHFE.deltaNV == nil)
+        #expect(condRep.threeOmegaHFE.lowAngleValuesNV.count == 2)
+        #expect(condRep.threeOmegaHFE.missingFitAnglesDeg == [30.0])
     }
 }

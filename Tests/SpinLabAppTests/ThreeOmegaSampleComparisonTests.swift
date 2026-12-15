@@ -334,4 +334,34 @@ struct ThreeOmegaSampleComparisonTests {
         )
         #expect(waOK.comparableGroups.count == 1)
     }
+
+    @Test("Multi-angle partial HFE fit failure preserves 60° − 0° group and reports 30° missing fit")
+    func multiAnglePartialHFEFitFailure() throws {
+        var s0 = sweep("0deg", 70.0, rahe: 1.0, current: 1e-3)
+        s0.sourceFilePath = "0-ok"
+        s0.v3omegaWindow = 10e-9
+        s0.v3omegaFit = 12e-9
+
+        var s30Fail = sweep("30deg", 70.0, rahe: 2.0, current: 1e-3)
+        s30Fail.sourceFilePath = "30-fail"
+        s30Fail.v3omegaWindow = 30e-9
+        s30Fail.v3omegaFit = nil
+
+        var s60 = sweep("60deg", 70.0, rahe: 3.0, current: 1e-3)
+        s60.sourceFilePath = "60-ok"
+        s60.v3omegaWindow = 70e-9
+        s60.v3omegaFit = 82e-9
+
+        let hfe = ThreeOmegaSampleComparison.compute(
+            sweeps: [s0, s30Fail, s60], quantity: .rahe3omega, method: .highField, allowMethodFallback: false
+        )
+        let grp = try #require(hfe.comparableGroups.first)
+        #expect(grp.distinctAngles == [0.0, 60.0])
+        #expect(Set(grp.points.map(\.sourceRef)) == ["0-ok", "60-ok"])
+        #expect(hfe.missingFitItems.map(\.sourceRef) == ["30-fail"])
+        #expect(hfe.missingFitItems.first?.angle == 30.0)
+        let notes = ThreeOmegaSampleComparison.notes(hfe, view: .byTemperature).joined(separator: "\n")
+        #expect(notes.contains("30°"))
+        #expect(notes.lowercased().contains("hfe"))
+    }
 }

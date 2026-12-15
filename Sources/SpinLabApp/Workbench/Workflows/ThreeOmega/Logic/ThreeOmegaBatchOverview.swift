@@ -214,8 +214,7 @@ enum ThreeOmegaBatchOverview {
                     } catch ThreeOmegaStandardReadError.harmonicNotAvailable {
                         if harmonic == 3 { unrecorded3Count += 1 } else { unrecorded2Count += 1 }
                     } catch {
-                        if let tempK = extractFiniteTemperatureK(from: resolved) {
-                            let failure = AttributedReadFailure(temperatureK: tempK, sourceRef: entry.datasetID)
+                        if let failure = extractReadFailure(from: resolved, sourceRef: entry.datasetID) {
                             if harmonic == 3 {
                                 attributedReadFailures3.append(failure)
                             } else {
@@ -318,41 +317,25 @@ enum ThreeOmegaBatchOverview {
 
             var conditions: [ConditionRow] = []
             var anyRepeats = false
-            var matchedFailureRefs2 = Set<String>()
-            var matchedFailureRefs3 = Set<String>()
+            let attribution3 = attributeFailures(attributedReadFailures3, harmonic: 3, to: sortedBuckets, settings: refSettings)
+            let attribution2 = attributeFailures(attributedReadFailures2, harmonic: 2, to: sortedBuckets, settings: refSettings)
 
             for b in sortedBuckets {
-                let condLabel = formatConditionLabel(
-                    temperatureK: b.temperatureK,
-                    temperatureRangeK: b.temperatureRangeK,
-                    currentA: b.currentA,
-                    frequencyHz: b.frequencyHz,
-                    hasMultipleCurrents: multiplicity.hasMultipleCurrents,
-                    hasMultipleFrequencies: multiplicity.hasMultipleFrequencies
-                )
+            let condLabel = formatConditionLabel(
+                temperatureK: b.temperatureK, temperatureRangeK: b.temperatureRangeK, currentA: b.currentA, frequencyHz: b.frequencyHz,
+                hasMultipleCurrents: multiplicity.hasMultipleCurrents, hasMultipleFrequencies: multiplicity.hasMultipleFrequencies
+            )
 
-                let rowFailures3 = attributedReadFailures3.filter { failureMatchesBucket($0, bucket: b, toleranceK: refSettings.temperatureToleranceK) }
-                let rowFailures2 = attributedReadFailures2.filter { failureMatchesBucket($0, bucket: b, toleranceK: refSettings.temperatureToleranceK) }
-                for f in rowFailures3 { matchedFailureRefs3.insert(f.sourceRef) }
-                for f in rowFailures2 { matchedFailureRefs2.insert(f.sourceRef) }
+                let rowFailures3 = attribution3.uniqueByBucket[b.id] ?? []
+                let rowFailures2 = attribution2.uniqueByBucket[b.id] ?? []
 
                 let emptyStatus3: DeltaStatus = rowFailures3.isEmpty ? .unrecorded : .readFailed
                 let emptyStatus2: DeltaStatus = rowFailures2.isEmpty ? .unrecorded : .readFailed
 
-                let d3WA = deltaFromGroup(b.group3WA, method: .window, emptyStatus: emptyStatus3)
-                let d3HFE = deltaFromHFE(
-                    hfeGroup: b.group3HFE,
-                    waGroup: b.group3WA,
-                    missingFitItems: res3HFE.missingFitItems,
-                    emptyStatus: emptyStatus3
-                )
-                let d2WA = deltaFromGroup(b.group2WA, method: .window, emptyStatus: emptyStatus2)
-                let d2HFE = deltaFromHFE(
-                    hfeGroup: b.group2HFE,
-                    waGroup: b.group2WA,
-                    missingFitItems: res2HFE.missingFitItems,
-                    emptyStatus: emptyStatus2
-                )
+            let d3WA = deltaFromGroup(b.group3WA, method: .window, emptyStatus: emptyStatus3)
+            let d3HFE = deltaFromHFE(hfeGroup: b.group3HFE, waGroup: b.group3WA, missingFitItems: res3HFE.missingFitItems, emptyStatus: emptyStatus3)
+            let d2WA = deltaFromGroup(b.group2WA, method: .window, emptyStatus: emptyStatus2)
+            let d2HFE = deltaFromHFE(hfeGroup: b.group2HFE, waGroup: b.group2WA, missingFitItems: res2HFE.missingFitItems, emptyStatus: emptyStatus2)
 
                 let maxRepeats = max(d3WA.repeatCount, d3HFE.repeatCount, d2WA.repeatCount, d2HFE.repeatCount)
                 if maxRepeats > 0 { anyRepeats = true }
@@ -373,58 +356,68 @@ enum ThreeOmegaBatchOverview {
                 if maxRepeats > 0 { flags.append("repeats") }
                 if b.group2WA == nil && b.group2HFE == nil { flags.append("no 2ω") }
                 if b.group3WA == nil && b.group3HFE == nil { flags.append("no 3ω") }
-                if d3HFE.status == .fitFailed { flags.append("3ω HFE fit failed") }
-                if d2HFE.status == .fitFailed { flags.append("2ω HFE fit failed") }
+                if !rowFailures2.isEmpty && (b.group2WA != nil || b.group2HFE != nil) {
+                    flags.append("2ω read failed")
+                }
+                if !rowFailures3.isEmpty && (b.group3WA != nil || b.group3HFE != nil) {
+                    flags.append("3ω read failed")
+                }
+                if d3HFE.status == .fitFailed || !d3HFE.missingFitAnglesDeg.isEmpty {
+                    flags.append(formatFitFailedFlag(prefix: "3ω HFE fit failed", angles: d3HFE.missingFitAnglesDeg))
+                }
+                if d2HFE.status == .fitFailed || !d2HFE.missingFitAnglesDeg.isEmpty {
+                    flags.append(formatFitFailedFlag(prefix: "2ω HFE fit failed", angles: d2HFE.missingFitAnglesDeg))
+                }
 
-                conditions.append(ConditionRow(
-                    id: b.id,
-                    conditionLabel: condLabel,
-                    angleSummary: angleSummary,
-                    threeOmegaWA: d3WA,
-                    threeOmegaHFE: d3HFE,
-                    twoOmegaWA: d2WA,
-                    twoOmegaHFE: d2HFE,
-                    flags: flags
-                ))
+            conditions.append(ConditionRow(
+                id: b.id, conditionLabel: condLabel, angleSummary: angleSummary,
+                threeOmegaWA: d3WA, threeOmegaHFE: d3HFE, twoOmegaWA: d2WA, twoOmegaHFE: d2HFE, flags: flags
+            ))
             }
 
             let hasAny2 = !sweeps2.isEmpty
             let hasAny3 = !sweeps3.isEmpty
-            let unmatchedAttributed2 = attributedReadFailures2.filter { !matchedFailureRefs2.contains($0.sourceRef) }
-            let unmatchedAttributed3 = attributedReadFailures3.filter { !matchedFailureRefs3.contains($0.sourceRef) }
+            let unmatchedAttributed2 = attribution2.unmatched
+            let unmatchedAttributed3 = attribution3.unmatched
+            let ambiguousAttributed2 = attribution2.ambiguous
+            let ambiguousAttributed3 = attribution3.ambiguous
             var statusParts: [String] = []
             if resolveFailureCount > 0 {
                 statusParts.append("\(resolveFailureCount) read failed (unattributed)")
             }
+            if !ambiguousAttributed2.isEmpty {
+                let details = ambiguousAttributed2.map(formatReadFailure).sorted().joined(separator: ", ")
+                statusParts.append("2ω read failed (ambiguous: \(details))")
+            }
             if !unmatchedAttributed2.isEmpty {
-                let temps = unmatchedAttributed2.map { String(format: "%g K", ($0.temperatureK * 10).rounded() / 10) }.sorted().joined(separator: ", ")
-                statusParts.append("2ω read failed (\(temps))")
+                let details = unmatchedAttributed2.map(formatReadFailure).sorted().joined(separator: ", ")
+                statusParts.append("2ω read failed (\(details))")
             }
             if unattributedReadFailure2Count > 0 {
                 statusParts.append("2ω read failed (unattributed: \(unattributedReadFailure2Count))")
             }
-            if unrecorded2Count > 0 && !hasAny2 && unmatchedAttributed2.isEmpty && unattributedReadFailure2Count == 0 {
+            if unrecorded2Count > 0 && !hasAny2 && unmatchedAttributed2.isEmpty && ambiguousAttributed2.isEmpty && unattributedReadFailure2Count == 0 {
                 statusParts.append("2ω not recorded")
             }
+            if !ambiguousAttributed3.isEmpty {
+                let details = ambiguousAttributed3.map(formatReadFailure).sorted().joined(separator: ", ")
+                statusParts.append("3ω read failed (ambiguous: \(details))")
+            }
             if !unmatchedAttributed3.isEmpty {
-                let temps = unmatchedAttributed3.map { String(format: "%g K", ($0.temperatureK * 10).rounded() / 10) }.sorted().joined(separator: ", ")
-                statusParts.append("3ω read failed (\(temps))")
+                let details = unmatchedAttributed3.map(formatReadFailure).sorted().joined(separator: ", ")
+                statusParts.append("3ω read failed (\(details))")
             }
             if unattributedReadFailure3Count > 0 {
                 statusParts.append("3ω read failed (unattributed: \(unattributedReadFailure3Count))")
             }
-            if unrecorded3Count > 0 && !hasAny3 && unmatchedAttributed3.isEmpty && unattributedReadFailure3Count == 0 {
+            if unrecorded3Count > 0 && !hasAny3 && unmatchedAttributed3.isEmpty && ambiguousAttributed3.isEmpty && unattributedReadFailure3Count == 0 {
                 statusParts.append("3ω not recorded")
             }
             if hasQuadY { statusParts.append("check 2ω/3ω Y phase") }
 
             return SampleRow(
-                sampleKey: sampleKey,
-                sampleName: sampleName,
-                deviceLabels: devices.sorted(),
-                sourceIDs: Set(sampleEntries.map(\.sourceID)),
-                conditions: conditions,
-                hasRepeats: anyRepeats,
+                sampleKey: sampleKey, sampleName: sampleName, deviceLabels: devices.sorted(),
+                sourceIDs: Set(sampleEntries.map(\.sourceID)), conditions: conditions, hasRepeats: anyRepeats,
                 statusNote: statusParts.isEmpty ? nil : statusParts.joined(separator: " · ")
             )
         }.sorted { ($0.sampleName, $0.sampleKey) < ($1.sampleName, $1.sampleKey) }
@@ -453,7 +446,15 @@ enum ThreeOmegaBatchOverview {
 
     private struct AttributedReadFailure {
         let temperatureK: Double
+        let currentA: Double?
+        let frequencyHz: Double?
         let sourceRef: String
+    }
+
+    private struct FailureAttribution {
+        var uniqueByBucket: [String: [AttributedReadFailure]] = [:]
+        var ambiguous: [AttributedReadFailure] = []
+        var unmatched: [AttributedReadFailure] = []
     }
 
     private struct ConditionBucket {
@@ -468,22 +469,119 @@ enum ThreeOmegaBatchOverview {
         var group2HFE: ThreeOmegaSampleComparison.Group? = nil
     }
 
-    private static func extractFiniteTemperatureK(from resolved: ResolvedMeasurement) -> Double? {
-        guard case let .standardized(std) = resolved.table,
-              let tempCol = std.columns.first(where: { $0.semantics?.quantity == .temperature }) else {
+    private static func extractReadFailure(from resolved: ResolvedMeasurement, sourceRef: String) -> AttributedReadFailure? {
+        guard case let .standardized(std) = resolved.table else { return nil }
+        let tempK: Double? = {
+            for origin in [SignalValueOrigin.setpoint, nil] {
+                if let col = std.columns.first(where: {
+                    $0.semantics?.quantity == .temperature
+                        && (origin == nil || $0.semantics?.valueOrigin == origin)
+                        && $0.valueUnit == .temperature(.kelvin)
+                }) {
+                    let finite = col.values.filter(\.isFinite)
+                    if !finite.isEmpty { return mean(finite) }
+                }
+            }
+            if let fallback = TypedConditionAccessor.temperatureK(conditions: resolved.conditions), fallback.isFinite {
+                return fallback
+            }
             return nil
-        }
-        let finite = tempCol.values.filter(\.isFinite)
-        return finite.isEmpty ? nil : mean(finite)
+        }()
+        guard let temperatureK = tempK else { return nil }
+
+        let currentA: Double? = {
+            guard let col = std.columns.first(where: {
+                $0.semantics?.quantity == .current
+                    && $0.semantics?.role == .excitation
+                    && $0.valueUnit == .current(.milliampere)
+            }) else { return nil }
+            let finite = col.values.filter { $0.isFinite && $0 > 0 }
+            guard !finite.isEmpty else { return nil }
+            let mA = mean(finite)
+            return col.semantics?.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
+        }()
+
+        let frequencyHz: Double? = {
+            guard let col = std.columns.first(where: { $0.semantics?.quantity == .frequency }) else { return nil }
+            let finite = col.values.filter { $0.isFinite && $0 > 0 }
+            guard !finite.isEmpty else { return nil }
+            let avg = mean(finite)
+            switch col.valueUnit {
+            case .frequency(.hertz): return avg
+            case .frequency(.kilohertz): return avg * 1000
+            default: return nil
+            }
+        }()
+
+        return AttributedReadFailure(
+            temperatureK: temperatureK,
+            currentA: currentA,
+            frequencyHz: frequencyHz,
+            sourceRef: sourceRef
+        )
     }
 
     private static func failureMatchesBucket(
         _ failure: AttributedReadFailure,
         bucket: ConditionBucket,
-        toleranceK: Double
+        settings: ThreeOmegaSampleComparison.Settings
     ) -> Bool {
-        failure.temperatureK >= bucket.temperatureRangeK.lowerBound - toleranceK
-            && failure.temperatureK <= bucket.temperatureRangeK.upperBound + toleranceK
+        let tempMatches = failure.temperatureK >= bucket.temperatureRangeK.lowerBound - settings.temperatureToleranceK
+            && failure.temperatureK <= bucket.temperatureRangeK.upperBound + settings.temperatureToleranceK
+        guard tempMatches else { return false }
+
+        guard let failureI = failure.currentA else { return false }
+        let currentTol = settings.currentRelativeTolerance * max(abs(failureI), abs(bucket.currentA))
+        guard abs(failureI - bucket.currentA) <= currentTol else { return false }
+
+        switch (failure.frequencyHz, bucket.frequencyHz) {
+        case (nil, nil):
+            return true
+        case let (ff?, bf?):
+            let freqTol = settings.frequencyRelativeTolerance * max(abs(ff), abs(bf))
+            return abs(ff - bf) <= freqTol
+        default:
+            return false
+        }
+    }
+
+    private static func attributeFailures(
+        _ failures: [AttributedReadFailure],
+        harmonic: Int,
+        to buckets: [ConditionBucket],
+        settings: ThreeOmegaSampleComparison.Settings
+    ) -> FailureAttribution {
+        let sameHarmonicBuckets = buckets.filter {
+            harmonic == 2 ? ($0.group2WA != nil || $0.group2HFE != nil) : ($0.group3WA != nil || $0.group3HFE != nil)
+        }
+        var result = FailureAttribution()
+        for failure in failures {
+            let preferred = sameHarmonicBuckets.filter { failureMatchesBucket(failure, bucket: $0, settings: settings) }
+            let matching = preferred.isEmpty ? buckets.filter { failureMatchesBucket(failure, bucket: $0, settings: settings) } : preferred
+            if matching.count == 1 {
+                result.uniqueByBucket[matching[0].id, default: []].append(failure)
+            } else if matching.count > 1 {
+                result.ambiguous.append(failure)
+            } else {
+                result.unmatched.append(failure)
+            }
+        }
+        return result
+    }
+
+    private static func formatReadFailure(_ failure: AttributedReadFailure) -> String {
+        var parts = [String(format: "%g K", (failure.temperatureK * 10).rounded() / 10)]
+        if let currentA = failure.currentA {
+            parts.append(ThreeOmegaSampleComparison.currentText(currentA))
+        }
+        parts.append(ThreeOmegaSampleComparison.frequencyText(failure.frequencyHz))
+        return "\(parts.joined(separator: ", ")) [\(failure.sourceRef)]"
+    }
+
+    private static func formatFitFailedFlag(prefix: String, angles: [Double]) -> String {
+        guard !angles.isEmpty else { return prefix }
+        let list = angles.map { String(format: "%g°", $0) }.joined(separator: ", ")
+        return "\(prefix) (\(list))"
     }
 
     private static func formatPerHarmonicAngleSummary(angles2: [Double], angles3: [Double]) -> String {
@@ -554,27 +652,36 @@ enum ThreeOmegaBatchOverview {
         missingFitItems: [ThreeOmegaSampleComparison.MissingFitItem],
         emptyStatus: DeltaStatus
     ) -> HarmonicDelta {
-        if let waGroup {
+        let rowMissing: [ThreeOmegaSampleComparison.MissingFitItem] = {
+            guard let waGroup else { return [] }
             let waRefs = Set(waGroup.points.map(\.sourceRef))
-            let rowMissing = missingFitItems.filter { waRefs.contains($0.sourceRef) }
-            if !rowMissing.isEmpty {
-                let missingAngles = Array(Set(rowMissing.compactMap { item in
-                    item.angle.map { ($0 * 10).rounded() / 10.0 }
-                })).sorted()
-                return HarmonicDelta(
-                    deltaNV: nil,
-                    repeatCount: 0,
-                    available: false,
-                    anglesDeg: distinctAngles(in: waGroup.points),
-                    status: .fitFailed,
-                    actualMethod: nil,
-                    usedFallback: false,
-                    missingFitAnglesDeg: missingAngles,
-                    sourceRefs: waRefs
-                )
-            }
+            return missingFitItems.filter { waRefs.contains($0.sourceRef) }
+        }()
+        let missingAngles = Array(Set(rowMissing.compactMap { item in
+            item.angle.map { ($0 * 10).rounded() / 10.0 }
+        })).sorted()
+
+        if let hfeGroup {
+            var delta = deltaFromGroup(hfeGroup, method: .highField, emptyStatus: emptyStatus)
+            delta.missingFitAnglesDeg = missingAngles
+            return delta
         }
-        return deltaFromGroup(hfeGroup, method: .highField, emptyStatus: emptyStatus)
+
+        if let waGroup, !rowMissing.isEmpty {
+            let waRefs = Set(waGroup.points.map(\.sourceRef))
+            return HarmonicDelta(
+                deltaNV: nil,
+                repeatCount: 0,
+                available: false,
+                anglesDeg: distinctAngles(in: waGroup.points),
+                status: .fitFailed,
+                actualMethod: nil,
+                usedFallback: false,
+                missingFitAnglesDeg: missingAngles,
+                sourceRefs: waRefs
+            )
+        }
+        return deltaFromGroup(nil, method: .highField, emptyStatus: emptyStatus)
     }
 
     private static func deltaFromGroup(
@@ -618,43 +725,20 @@ enum ThreeOmegaBatchOverview {
         let loVals = loItems.map(\.valueNV)
         let hiVals = hiItems.map(\.valueNV)
         guard !loVals.isEmpty, !hiVals.isEmpty else {
-            return HarmonicDelta(
-                deltaNV: nil,
-                repeatCount: repeatCount,
-                available: false,
-                anglesDeg: angles,
-                status: .fitFailed,
-                sourceRefs: allSourceRefs
-            )
+            return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: false, anglesDeg: angles, status: .fitFailed, sourceRefs: allSourceRefs)
         }
-
         // Keep repeated measurements side-by-side; never average them automatically.
         if loVals.count > 1 || hiVals.count > 1 {
             return HarmonicDelta(
-                deltaNV: nil,
-                repeatCount: max(repeatCount, max(loVals.count, hiVals.count) - 1),
-                available: true,
-                lowAngleValuesNV: loVals,
-                highAngleValuesNV: hiVals,
-                anglesDeg: angles,
-                status: .repeats,
-                actualMethod: method,
-                usedFallback: false,
-                sourceRefs: Set((loItems + hiItems).map(\.sourceRef))
+                deltaNV: nil, repeatCount: max(repeatCount, max(loVals.count, hiVals.count) - 1), available: true,
+                lowAngleValuesNV: loVals, highAngleValuesNV: hiVals, anglesDeg: angles,
+                status: .repeats, actualMethod: method, usedFallback: false, sourceRefs: Set((loItems + hiItems).map(\.sourceRef))
             )
         }
-
         return HarmonicDelta(
-            deltaNV: hiVals[0] - loVals[0],
-            repeatCount: repeatCount,
-            available: true,
-            lowAngleValuesNV: loVals,
-            highAngleValuesNV: hiVals,
-            anglesDeg: angles,
-            status: .comparable,
-            actualMethod: method,
-            usedFallback: false,
-            sourceRefs: Set((loItems + hiItems).map(\.sourceRef))
+            deltaNV: hiVals[0] - loVals[0], repeatCount: repeatCount, available: true,
+            lowAngleValuesNV: loVals, highAngleValuesNV: hiVals, anglesDeg: angles,
+            status: .comparable, actualMethod: method, usedFallback: false, sourceRefs: Set((loItems + hiItems).map(\.sourceRef))
         )
     }
 
