@@ -171,6 +171,25 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
     }
 
     private func formatDelta(_ item: ThreeOmegaBatchOverview.HarmonicDelta, rowAngles: String) -> String {
+        switch item.status {
+        case .unrecorded:
+            return "unrecorded"
+        case .readFailed:
+            return "read failed"
+        case .fitFailed:
+            let anglesText = item.missingFitAnglesDeg.isEmpty
+                ? ""
+                : " (" + item.missingFitAnglesDeg.map { String(format: "%g°", $0) }.joined(separator: ", ") + ")"
+            return "fit failed\(anglesText)"
+        case .singleAngle:
+            let own = ThreeOmegaBatchOverview.formatAngleSummary(item.anglesDeg)
+            return "n/a (\(own))"
+        case .sameAngle:
+            let own = ThreeOmegaBatchOverview.formatAngleSummary(item.anglesDeg)
+            return "n/a (same angle: \(own))"
+        case .repeats, .comparable:
+            break
+        }
         guard item.available else { return "missing" }
         let angleNote: String = {
             guard !item.anglesDeg.isEmpty else { return "" }
@@ -178,7 +197,8 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
             return own == rowAngles ? "" : " (\(own))"
         }()
         if let nv = item.deltaNV {
-            return String(format: "%+.1f nV%@", nv, angleNote)
+            let fallbackTag = item.usedFallback ? " [fallback]" : ""
+            return String(format: "%+.1f nV%@%@", nv, fallbackTag, angleNote)
         }
         if !item.lowAngleValuesNV.isEmpty || !item.highAngleValuesNV.isEmpty {
             let hiText = item.highAngleValuesNV.map { String(format: "%+.1f", $0) }.joined(separator: " / ")

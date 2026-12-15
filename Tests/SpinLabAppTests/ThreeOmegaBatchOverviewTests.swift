@@ -409,4 +409,308 @@ struct ThreeOmegaBatchOverviewTests {
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(pending).write(to: outDir.appending(path: "pending_imports.json"))
     }
+
+    // MARK: - #532 Synthetic Regression Reproductions
+
+    private static func makeSyntheticEntry(
+        datasetID: String,
+        sourceID: String,
+        sampleKey: String = "PN999",
+        device: String
+    ) -> MeasurementCatalogEntry {
+        MeasurementCatalogEntry(
+            datasetID: datasetID,
+            datasetFormat: MeasurementTableCodec.format,
+            revision: 1,
+            sourceID: sourceID,
+            sampleUID: "smp_\(sampleKey)",
+            originalFileName: "\(datasetID).csv",
+            workflowID: "3w",
+            workflowOrigin: .manual,
+            conditions: [
+                ConditionFieldCatalog.deviceID: ContextConditionValue(value: device, origin: .manual)
+            ],
+            effectiveChannels: nil,
+            datasetChannelIDs: [],
+            measuredAt: nil,
+            measuredAtOrigin: .unknown,
+            sampleDisplayName: sampleKey,
+            batchID: sampleKey,
+            substrate: "SRO110",
+            sampleNumericTags: [:],
+            growthLayers: nil,
+            sampleKey: sampleKey,
+            deviceGeometry: nil
+        )
+    }
+
+    private static func makeSyntheticResolved(
+        entry: MeasurementCatalogEntry,
+        device: String,
+        temperatureK: Double,
+        currentMA: Double,
+        frequencyHz: Double?,
+        v2OffsetNV: Double?,
+        v3OffsetNV: Double?,
+        omitHighFieldPoints: Bool = false
+    ) -> ResolvedMeasurement {
+        // Symmetric field sweep across ±1.2 T. When omitHighFieldPoints == true, keep only |H| <= 0.65 * Hmax
+        // (plus the ±1.2 T endpoints) so window average succeeds while high-field linear fit (|H| > 0.7 * Hmax)
+        // has fewer than the minimum points and fails (v3omegaFit == nil).
+        let fieldsT: [Double] = omitHighFieldPoints
+            ? [-1.2, -0.5, -0.1, 0.0, 0.1, 0.5, 1.2, 0.5, 0.1, 0.0, -0.1, -0.5, -1.2]
+            : [-1.2, -1.1, -1.0, -0.95, -0.9, -0.1, 0.0, 0.1, 0.9, 0.95, 1.0, 1.1, 1.2, 1.1, 1.0, 0.95, 0.9, 0.1, 0.0, -0.1, -0.9, -0.95, -1.0, -1.1, -1.2]
+
+        let n = fieldsT.count
+        let halfAsc = fieldsT.firstIndex(of: 1.2) ?? (n / 2)
+        func makeSignal(offsetNV: Double) -> [Double] {
+            let halfV = offsetNV * 1e-9
+            return fieldsT.enumerated().map { idx, _ in
+                idx <= halfAsc ? -halfV : halfV
+            }
+        }
+        let v1 = fieldsT.map { $0 * 1e-4 }
+        let v2 = v2OffsetNV.map { makeSignal(offsetNV: $0) }
+        let v3 = v3OffsetNV.map { makeSignal(offsetNV: $0) }
+
+        let fileChannel = measurementFileChannelID
+        let confirmedChannels = [EffectiveChannel(id: fileChannel, role: nil)]
+        var cols: [SemanticDatasetColumn] = [
+            SemanticDatasetColumn(
+                stableSourceKey: "temperature_k", sourceColumnIndex: 0, rawLabel: "temperature_k", instrumentChannelLabel: nil,
+                values: Array(repeating: temperatureK, count: n),
+                valueUnit: .temperature(.kelvin), sourceUnit: .temperature(.kelvin),
+                semantics: MeasurementColumnSemantics(quantity: .temperature, role: nil, harmonic: .unspecified, component: nil, amplitudeBasis: nil, valueOrigin: .measured, channelSlot: fileChannel)
+            ),
+            SemanticDatasetColumn(
+                stableSourceKey: "measured_field_oe", sourceColumnIndex: 1, rawLabel: "measured_field_oe", instrumentChannelLabel: nil,
+                values: fieldsT,
+                valueUnit: .magneticField(.tesla), sourceUnit: .magneticField(.oersted),
+                semantics: MeasurementColumnSemantics(quantity: .externalMagneticField, role: .sweepAxis, harmonic: .unspecified, component: nil, amplitudeBasis: nil, valueOrigin: .measured, channelSlot: fileChannel)
+            ),
+            SemanticDatasetColumn(
+                stableSourceKey: "6221_current_rms_ma", sourceColumnIndex: 2, rawLabel: "6221_current_rms_ma", instrumentChannelLabel: nil,
+                values: Array(repeating: currentMA, count: n),
+                valueUnit: .current(.milliampere), sourceUnit: .current(.milliampere),
+                semantics: MeasurementColumnSemantics(quantity: .current, role: .excitation, harmonic: .unspecified, component: nil, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
+            ),
+            SemanticDatasetColumn(
+                stableSourceKey: "sr830_8_x_v", sourceColumnIndex: 3, rawLabel: "sr830_8_x_v", instrumentChannelLabel: "sr830_8",
+                values: v1,
+                valueUnit: .voltage(.volt), sourceUnit: .voltage(.volt),
+                semantics: MeasurementColumnSemantics(quantity: .voltage, role: .transverse, harmonic: .order(1), component: .x, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
+            ),
+        ]
+        if let frequencyHz {
+            cols.append(SemanticDatasetColumn(
+                stableSourceKey: "6221_frequency_hz", sourceColumnIndex: cols.count, rawLabel: "6221_frequency_hz", instrumentChannelLabel: nil,
+                values: Array(repeating: frequencyHz, count: n),
+                valueUnit: .frequency(.hertz), sourceUnit: .frequency(.hertz),
+                semantics: MeasurementColumnSemantics(quantity: .frequency, role: nil, harmonic: .unspecified, component: nil, amplitudeBasis: nil, valueOrigin: .measured, channelSlot: fileChannel)
+            ))
+        }
+        if let v2 {
+            cols.append(SemanticDatasetColumn(
+                stableSourceKey: "sr830_9_x_v", sourceColumnIndex: cols.count, rawLabel: "sr830_9_x_v", instrumentChannelLabel: "sr830_9",
+                values: v2,
+                valueUnit: .voltage(.volt), sourceUnit: .voltage(.volt),
+                semantics: MeasurementColumnSemantics(quantity: .voltage, role: .transverse, harmonic: .order(2), component: .x, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
+            ))
+        }
+        if let v3 {
+            cols.append(SemanticDatasetColumn(
+                stableSourceKey: "sr830_10_x_v", sourceColumnIndex: cols.count, rawLabel: "sr830_10_x_v", instrumentChannelLabel: "sr830_10",
+                values: v3,
+                valueUnit: .voltage(.volt), sourceUnit: .voltage(.volt),
+                semantics: MeasurementColumnSemantics(quantity: .voltage, role: .transverse, harmonic: .order(3), component: .x, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
+            ))
+        }
+
+        let ctx = EffectiveContextSnapshot(
+            workflowID: "3w",
+            conditions: entry.conditions,
+            effectiveChannels: confirmedChannels,
+            deviceScope: .singleDevice
+        )
+        let prov = MappingProvenanceSnapshot(
+            profileID: "synthetic", profileVersion: 1, profileContentHash: "hash",
+            profileSnapshotJSON: "{}", contextDigest: "digest", appliedAt: "2026-12-15T00:00:00Z"
+        )
+        let std = StandardizedTableDataset(
+            loaderFormat: .delimitedText,
+            rowCount: n,
+            columns: cols,
+            diagnostics: [],
+            rawMetadata: nil,
+            mappingProvenance: prov,
+            effectiveContext: ctx
+        )
+        return ResolvedMeasurement(
+            table: .standardized(std),
+            identity: ResolvedMeasurementIdentity(
+                datasetID: entry.datasetID, revision: entry.revision, sourceID: entry.sourceID,
+                sampleUID: entry.sampleUID, originalFileName: entry.originalFileName
+            ),
+            workflowID: "3w",
+            conditions: entry.conditionValues,
+            effectiveChannels: confirmedChannels,
+            measuredAt: nil,
+            isSampleTrashed: false,
+            sourceAvailability: .available
+        )
+    }
+
+    @Test("Scenario 1: Same T/I and 0°/30° with 2ω only at 17 Hz and 3ω only at 317.3 Hz produce distinct labeled rows and IDs")
+    func scenario1DistinctFrequencyPerHarmonic() throws {
+        let e2_0 = Self.makeSyntheticEntry(datasetID: "ds_2w_0", sourceID: "s1", device: "0deg")
+        let e2_30 = Self.makeSyntheticEntry(datasetID: "ds_2w_30", sourceID: "s2", device: "30deg")
+        let e3_0 = Self.makeSyntheticEntry(datasetID: "ds_3w_0", sourceID: "s3", device: "0deg")
+        let e3_30 = Self.makeSyntheticEntry(datasetID: "ds_3w_30", sourceID: "s4", device: "30deg")
+        let map: [String: ResolvedMeasurement] = [
+            e2_0.datasetID: Self.makeSyntheticResolved(entry: e2_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 17.0, v2OffsetNV: 10, v3OffsetNV: nil),
+            e2_30.datasetID: Self.makeSyntheticResolved(entry: e2_30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 17.0, v2OffsetNV: 35, v3OffsetNV: nil),
+            e3_0.datasetID: Self.makeSyntheticResolved(entry: e3_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 20),
+            e3_30.datasetID: Self.makeSyntheticResolved(entry: e3_30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 80),
+        ]
+        let snap = ThreeOmegaBatchOverview.build(
+            entries: [e2_0, e2_30, e3_0, e3_30],
+            recentImportSourceIDs: [],
+            requestedScope: .merged
+        ) { entry in
+            try #require(map[entry.datasetID])
+        }
+        let row = try #require(snap.rows.first)
+        #expect(row.conditions.count == 2)
+        #expect(Set(row.conditions.map(\.id)).count == 2)
+        let r17 = try #require(row.conditions.first { $0.conditionLabel.contains("17") })
+        let r317 = try #require(row.conditions.first { $0.conditionLabel.contains("317") })
+        #expect(r17.id != r317.id)
+        #expect(r17.twoOmegaWA.available && r17.twoOmegaWA.deltaNV != nil)
+        #expect(!r17.threeOmegaWA.available && !r17.threeOmegaHFE.available)
+        #expect(r317.threeOmegaWA.available && r317.threeOmegaWA.deltaNV != nil)
+        #expect(!r317.twoOmegaWA.available && !r317.twoOmegaHFE.available)
+    }
+
+    @Test("Scenario 2: Different current per harmonic, known vs unknown frequency, and reordered inputs keep stable IDs")
+    func scenario2CurrentFrequencyUnknownAndOrderIndependence() throws {
+        // 2a: Two harmonics differ only in current
+        let c2_0 = Self.makeSyntheticEntry(datasetID: "c2_0", sourceID: "c1", device: "0deg")
+        let c2_30 = Self.makeSyntheticEntry(datasetID: "c2_30", sourceID: "c2", device: "30deg")
+        let c3_0 = Self.makeSyntheticEntry(datasetID: "c3_0", sourceID: "c3", device: "0deg")
+        let c3_30 = Self.makeSyntheticEntry(datasetID: "c3_30", sourceID: "c4", device: "30deg")
+        let cmap: [String: ResolvedMeasurement] = [
+            c2_0.datasetID: Self.makeSyntheticResolved(entry: c2_0, device: "0deg", temperatureK: 70.0, currentMA: 0.5, frequencyHz: 317.3, v2OffsetNV: 10, v3OffsetNV: nil),
+            c2_30.datasetID: Self.makeSyntheticResolved(entry: c2_30, device: "30deg", temperatureK: 70.0, currentMA: 0.5, frequencyHz: 317.3, v2OffsetNV: 20, v3OffsetNV: nil),
+            c3_0.datasetID: Self.makeSyntheticResolved(entry: c3_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 30),
+            c3_30.datasetID: Self.makeSyntheticResolved(entry: c3_30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 60),
+        ]
+        let cSnap = ThreeOmegaBatchOverview.build(
+            entries: [c2_0, c2_30, c3_0, c3_30], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(cmap[$0.datasetID]) }
+        let cSnapRev = ThreeOmegaBatchOverview.build(
+            entries: [c3_30, c3_0, c2_30, c2_0], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(cmap[$0.datasetID]) }
+        let cRow = try #require(cSnap.rows.first)
+        let cRowRev = try #require(cSnapRev.rows.first)
+        #expect(cRow.conditions.count == 2)
+        #expect(Set(cRow.conditions.map(\.id)).count == 2)
+        #expect(cRow.conditions.map(\.id) == cRowRev.conditions.map(\.id))
+        #expect(cRow.conditions.contains { $0.conditionLabel.contains("500") })
+        #expect(cRow.conditions.contains { $0.conditionLabel.contains("1e+03") || $0.conditionLabel.contains("1000") })
+
+        // 2b: Known vs unknown frequency coexist
+        let u2_0 = Self.makeSyntheticEntry(datasetID: "u2_0", sourceID: "u1", device: "0deg")
+        let u3_0 = Self.makeSyntheticEntry(datasetID: "u3_0", sourceID: "u2", device: "0deg")
+        let umap: [String: ResolvedMeasurement] = [
+            u2_0.datasetID: Self.makeSyntheticResolved(entry: u2_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 10, v3OffsetNV: nil),
+            u3_0.datasetID: Self.makeSyntheticResolved(entry: u3_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: nil, v2OffsetNV: nil, v3OffsetNV: 20),
+        ]
+        let uSnap = ThreeOmegaBatchOverview.build(
+            entries: [u2_0, u3_0], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(umap[$0.datasetID]) }
+        let uRow = try #require(uSnap.rows.first)
+        #expect(uRow.conditions.count == 2)
+        #expect(uRow.conditions.contains { $0.conditionLabel.contains("freq unknown") })
+        #expect(uRow.conditions.contains { $0.conditionLabel.contains("317") })
+    }
+
+    @Test("Scenario 3: 70.0/70.4 K (+10 nV) and 70.6/70.6 K (-90 nV) remain two distinct rows with exact deltas")
+    func scenario3TemperatureBoundaryNoMeanRematchDrop() throws {
+        let p1_0 = Self.makeSyntheticEntry(datasetID: "p1_0", sourceID: "p1", device: "0deg")
+        let p1_30 = Self.makeSyntheticEntry(datasetID: "p1_30", sourceID: "p2", device: "30deg")
+        let p2_0 = Self.makeSyntheticEntry(datasetID: "p2_0", sourceID: "p3", device: "0deg")
+        let p2_30 = Self.makeSyntheticEntry(datasetID: "p2_30", sourceID: "p4", device: "30deg")
+        let pmap: [String: ResolvedMeasurement] = [
+            p1_0.datasetID: Self.makeSyntheticResolved(entry: p1_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 0),
+            p1_30.datasetID: Self.makeSyntheticResolved(entry: p1_30, device: "30deg", temperatureK: 70.4, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10),
+            p2_0.datasetID: Self.makeSyntheticResolved(entry: p2_0, device: "0deg", temperatureK: 70.6, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 100),
+            p2_30.datasetID: Self.makeSyntheticResolved(entry: p2_30, device: "30deg", temperatureK: 70.6, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10),
+        ]
+        let snap = ThreeOmegaBatchOverview.build(
+            entries: [p1_0, p1_30, p2_0, p2_30], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(pmap[$0.datasetID]) }
+        let row = try #require(snap.rows.first)
+        #expect(row.conditions.count == 2)
+        #expect(Set(row.conditions.map(\.id)).count == 2)
+        let deltas = row.conditions.compactMap(\.threeOmegaWA.deltaNV).sorted()
+        #expect(deltas.count == 2)
+        #expect(abs(deltas[0] - (-90.0)) < 1.0)
+        #expect(abs(deltas[1] - 10.0) < 1.0)
+    }
+
+    @Test("Scenario 4: 2ω only at 0° and 3ω only at 30° must not claim a 30° − 0° comparison")
+    func scenario4CrossHarmonicAnglesNeverImplyComparison() throws {
+        let e2_0 = Self.makeSyntheticEntry(datasetID: "x_2w_0", sourceID: "x1", device: "0deg")
+        let e3_30 = Self.makeSyntheticEntry(datasetID: "x_3w_30", sourceID: "x2", device: "30deg")
+        let map: [String: ResolvedMeasurement] = [
+            e2_0.datasetID: Self.makeSyntheticResolved(entry: e2_0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: 10, v3OffsetNV: nil),
+            e3_30.datasetID: Self.makeSyntheticResolved(entry: e3_30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 50),
+        ]
+        let snap = ThreeOmegaBatchOverview.build(
+            entries: [e2_0, e3_30], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(map[$0.datasetID]) }
+        let row = try #require(snap.rows.first)
+        let cond = try #require(row.conditions.first)
+        #expect(!cond.angleSummary.contains("30° − 0°"))
+        #expect(cond.twoOmegaWA.deltaNV == nil && cond.twoOmegaWA.anglesDeg == [0])
+        #expect(cond.threeOmegaWA.deltaNV == nil && cond.threeOmegaWA.anglesDeg == [30])
+        #expect(cond.flags.contains("single direction"))
+    }
+
+    @Test("Scenario 5: HFE fit failure with valid WA reports missing HFE and never mixes HFE/WA or disguises WA as HFE")
+    func scenario5HFEFitFailureNeverLabelsWAAsHFE() throws {
+        let e0 = Self.makeSyntheticEntry(datasetID: "h_0", sourceID: "h1", device: "0deg")
+        let e30 = Self.makeSyntheticEntry(datasetID: "h_30", sourceID: "h2", device: "30deg")
+        // 0deg omits high-field points so HFE fit fails (v3omegaFit == nil) while WA succeeds; 30deg has both.
+        let mapOneFail: [String: ResolvedMeasurement] = [
+            e0.datasetID: Self.makeSyntheticResolved(entry: e0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10, omitHighFieldPoints: true),
+            e30.datasetID: Self.makeSyntheticResolved(entry: e30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 50, omitHighFieldPoints: false),
+        ]
+        let snapOne = ThreeOmegaBatchOverview.build(
+            entries: [e0, e30], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapOneFail[$0.datasetID]) }
+        let condOne = try #require(snapOne.rows.first?.conditions.first)
+        #expect(condOne.threeOmegaWA.available && condOne.threeOmegaWA.deltaNV != nil)
+        #expect(condOne.threeOmegaWA.actualMethod == .window)
+        #expect(condOne.threeOmegaHFE.deltaNV == nil)
+        #expect(condOne.threeOmegaHFE.status == .fitFailed)
+        #expect(!condOne.threeOmegaHFE.usedFallback)
+        #expect(condOne.threeOmegaHFE.missingFitAnglesDeg == [0.0])
+
+        // Both fail HFE while WA succeeds.
+        let mapBothFail: [String: ResolvedMeasurement] = [
+            e0.datasetID: Self.makeSyntheticResolved(entry: e0, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 10, omitHighFieldPoints: true),
+            e30.datasetID: Self.makeSyntheticResolved(entry: e30, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3, v2OffsetNV: nil, v3OffsetNV: 50, omitHighFieldPoints: true),
+        ]
+        let snapBoth = ThreeOmegaBatchOverview.build(
+            entries: [e0, e30], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(mapBothFail[$0.datasetID]) }
+        let condBoth = try #require(snapBoth.rows.first?.conditions.first)
+        #expect(condBoth.threeOmegaWA.available && condBoth.threeOmegaWA.deltaNV != nil)
+        #expect(condBoth.threeOmegaWA.actualMethod == .window)
+        #expect(condBoth.threeOmegaHFE.deltaNV == nil)
+        #expect(condBoth.threeOmegaHFE.status == .fitFailed)
+        #expect(!condBoth.threeOmegaHFE.usedFallback)
+        #expect(condBoth.threeOmegaHFE.missingFitAnglesDeg == [0.0, 30.0])
+    }
 }

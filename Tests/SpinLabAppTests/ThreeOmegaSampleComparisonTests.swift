@@ -254,4 +254,84 @@ struct ThreeOmegaSampleComparisonTests {
         #expect(manifest2w.axisMapping.yField.contains("R(2ω)"))
         #expect(manifest2w.semanticParams["harmonic"] == "2ω")
     }
+
+    // MARK: - #532 Regression Reproductions
+
+    @Test("T, I, f tolerance boundaries keep two pairs separate and never chain across reordered input")
+    func toleranceBoundariesAndOrderIndependence() {
+        // Scenario 3 (temperature): first pair 70.0/70.4 K, second pair 70.6/70.6 K (existing 0.5 K rule)
+        let pair1_0 = sweep("0deg", 70.0, rahe: 1.0, current: 1e-3)
+        let pair1_30 = sweep("30deg", 70.4, rahe: 1.01, current: 1e-3)
+        let pair2_0 = sweep("0deg", 70.6, rahe: 2.0, current: 1e-3)
+        let pair2_30 = sweep("30deg", 70.6, rahe: 1.91, current: 1e-3)
+
+        let forward = ThreeOmegaSampleComparison.compute(
+            sweeps: [pair1_0, pair1_30, pair2_0, pair2_30], quantity: .rahe3omega, method: .window
+        )
+        let reversed = ThreeOmegaSampleComparison.compute(
+            sweeps: [pair2_30, pair2_0, pair1_30, pair1_0], quantity: .rahe3omega, method: .window
+        )
+        #expect(forward.comparableGroups.count == 2)
+        #expect(reversed.comparableGroups.count == 2)
+        #expect(forward.comparableGroups == reversed.comparableGroups)
+
+        // Current boundary (2%): 1.00 mA / 1.015 mA vs 1.03 mA / 1.03 mA
+        let i1_0 = sweep("0deg", 70.0, rahe: 1.0, current: 1.00e-3)
+        let i1_30 = sweep("30deg", 70.0, rahe: 1.01, current: 1.015e-3)
+        let i2_0 = sweep("0deg", 70.0, rahe: 2.0, current: 1.03e-3)
+        let i2_30 = sweep("30deg", 70.0, rahe: 1.91, current: 1.03e-3)
+        let iResult = ThreeOmegaSampleComparison.compute(
+            sweeps: [i1_0, i1_30, i2_0, i2_30], quantity: .rahe3omega, method: .window
+        )
+        #expect(iResult.comparableGroups.count == 2)
+        #expect(iResult.hasMultipleCurrents)
+
+        // Frequency boundary (2%): 100 Hz / 101.5 Hz vs 103 Hz / 103 Hz
+        var f1_0 = sweep("0deg", 70.0, rahe: 1.0, current: 1e-3); f1_0.frequencyHz = 100.0; f1_0.sourceFilePath = "f1_0"
+        var f1_30 = sweep("30deg", 70.0, rahe: 1.01, current: 1e-3); f1_30.frequencyHz = 101.5; f1_30.sourceFilePath = "f1_30"
+        var f2_0 = sweep("0deg", 70.0, rahe: 2.0, current: 1e-3); f2_0.frequencyHz = 103.0; f2_0.sourceFilePath = "f2_0"
+        var f2_30 = sweep("30deg", 70.0, rahe: 1.91, current: 1e-3); f2_30.frequencyHz = 103.0; f2_30.sourceFilePath = "f2_30"
+        let fResult = ThreeOmegaSampleComparison.compute(
+            sweeps: [f1_0, f1_30, f2_0, f2_30], quantity: .rahe3omega, method: .window
+        )
+        #expect(fResult.comparableGroups.count == 2)
+        #expect(fResult.hasMultipleFrequencies)
+    }
+
+    @Test("HFE fit failure never silently falls back to WA or mixes methods across angles")
+    func hfeFitFailureNeverMixesWithWA() {
+        var s0Failed = sweep("0deg", 70.0, rahe: 1.0, current: 1e-3)
+        s0Failed.sourceFilePath = "0-fail"
+        s0Failed.v3omegaWindow = 10e-9
+        s0Failed.v3omegaFit = nil
+
+        var s30OK = sweep("30deg", 70.0, rahe: 2.0, current: 1e-3)
+        s30OK.sourceFilePath = "30-ok"
+        s30OK.v3omegaWindow = 25e-9
+        s30OK.v3omegaFit = 40e-9
+
+        // One angle fails HFE: HFE comparison must NOT pair 30° HFE with 0° WA
+        let partialHFE = ThreeOmegaSampleComparison.compute(
+            sweeps: [s0Failed, s30OK], quantity: .rahe3omega, method: .highField
+        )
+        #expect(partialHFE.comparableGroups.isEmpty)
+        let notesPartial = ThreeOmegaSampleComparison.notes(partialHFE, view: .byTemperature).joined(separator: "\n")
+        #expect(notesPartial.lowercased().contains("hfe"))
+
+        // Both angles fail HFE: HFE comparison must NOT masquerade WA as HFE
+        var s30Failed = s30OK
+        s30Failed.sourceFilePath = "30-fail"
+        s30Failed.v3omegaFit = nil
+        let bothFailedHFE = ThreeOmegaSampleComparison.compute(
+            sweeps: [s0Failed, s30Failed], quantity: .rahe3omega, method: .highField
+        )
+        #expect(bothFailedHFE.comparableGroups.isEmpty)
+        #expect(bothFailedHFE.notComparableGroups.isEmpty)
+
+        // Meanwhile WA comparison still succeeds with both pure WA values
+        let waOK = ThreeOmegaSampleComparison.compute(
+            sweeps: [s0Failed, s30Failed], quantity: .rahe3omega, method: .window
+        )
+        #expect(waOK.comparableGroups.count == 1)
+    }
 }

@@ -80,21 +80,49 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
         return orders.count == 1 ? orders.first : nil
     }
 
+    /// Extracted RAHE value paired with the method that actually produced it.
+    struct ExtractedRAHE: Sendable, Hashable {
+        let value: Double
+        let actualMethod: ThreeOmegaV3Method
+        let isFallback: Bool
+    }
+
+    /// Unified RAHE accessor with explicit method provenance.
+    /// When `allowFallback` is `false`, 3ω/2ω `.highField` returns `nil` if `v3omegaFit` is missing
+    /// instead of silently falling back to `v3omegaWindow`.
+    func raheExtraction(
+        harmonic: Int,
+        method: ThreeOmegaV3Method,
+        allowFallback: Bool = true
+    ) -> ExtractedRAHE? {
+        switch (harmonic, method) {
+        case (1, .highField):
+            guard let v = rahe1omega, v.isFinite else { return nil }
+            return ExtractedRAHE(value: v, actualMethod: .highField, isFallback: false)
+        case (1, .window):
+            guard let v = rahe1omegaWA, v.isFinite else { return nil }
+            return ExtractedRAHE(value: v, actualMethod: .window, isFallback: false)
+        case (3, .highField):
+            guard abs(iRms) > 1e-30 else { return nil }
+            if let fit = v3omegaFit, fit.isFinite {
+                return ExtractedRAHE(value: fit / iRms, actualMethod: .highField, isFallback: false)
+            }
+            if allowFallback, v3omegaWindow.isFinite {
+                return ExtractedRAHE(value: v3omegaWindow / iRms, actualMethod: .window, isFallback: true)
+            }
+            return nil
+        case (3, .window):
+            guard abs(iRms) > 1e-30, v3omegaWindow.isFinite else { return nil }
+            return ExtractedRAHE(value: v3omegaWindow / iRms, actualMethod: .window, isFallback: false)
+        default:
+            return nil
+        }
+    }
+
     /// Unified RAHE accessor — hides 1ω/3ω data-source asymmetry.
     /// 1ω: directly from col9 (instrument R). 3ω: derived from V_AHE / iRms.
     /// HFE fallback for 3ω: v3omegaFit ?? v3omegaWindow (aligned with Scaling Law).
     func rahe(harmonic: Int, method: ThreeOmegaV3Method) -> Double? {
-        switch (harmonic, method) {
-        case (1, .highField): return rahe1omega
-        case (1, .window):    return rahe1omegaWA
-        case (3, .highField):
-            guard abs(iRms) > 1e-30 else { return nil }
-            let v = v3omegaFit ?? (v3omegaWindow.isNaN ? nil : v3omegaWindow)
-            return v.map { $0 / iRms }
-        case (3, .window):
-            guard abs(iRms) > 1e-30, !v3omegaWindow.isNaN else { return nil }
-            return v3omegaWindow / iRms
-        default: return nil
-        }
+        raheExtraction(harmonic: harmonic, method: method, allowFallback: true)?.value
     }
 }

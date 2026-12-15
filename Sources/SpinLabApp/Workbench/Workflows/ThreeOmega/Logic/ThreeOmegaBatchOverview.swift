@@ -29,9 +29,19 @@ enum ThreeOmegaBatchOverview {
         var id: ScopeKind { kind }
     }
 
+    enum DeltaStatus: String, Equatable, Sendable {
+        case comparable
+        case repeats
+        case singleAngle
+        case sameAngle
+        case fitFailed
+        case readFailed
+        case unrecorded
+    }
+
     struct HarmonicDelta: Equatable, Sendable {
         /// (highAngle - lowAngle) in nV when each angle has a single measurement. Nil when not comparable, missing,
-        /// or when repeats are present (repeats are kept side-by-side and never averaged automatically).
+        /// failed, or when repeats are present (repeats are kept side-by-side and never averaged automatically).
         let deltaNV: Double?
         let repeatCount: Int
         let available: Bool
@@ -39,6 +49,16 @@ enum ThreeOmegaBatchOverview {
         var highAngleValuesNV: [Double] = []
         /// Actual crystal angles (degrees) present in this harmonic/method group, matching the computed delta/values.
         var anglesDeg: [Double] = []
+        /// Explicit provenance status distinguishing unrecorded, read failure, fit failure, and non-comparable states.
+        var status: DeltaStatus = .unrecorded
+        /// Extraction method that actually produced `deltaNV` / values (nil when unavailable or failed).
+        var actualMethod: ThreeOmegaV3Method? = nil
+        /// True only when a fallback method substituted for the requested method (always false under strict overview).
+        var usedFallback: Bool = false
+        /// Crystal angles (degrees) where a sweep existed for this harmonic but the requested method's fit failed.
+        var missingFitAnglesDeg: [Double] = []
+        /// Source references (Dataset IDs) that contributed to this harmonic/method evaluation.
+        var sourceRefs: Set<String> = []
 
         var hasRepeats: Bool { lowAngleValuesNV.count > 1 || highAngleValuesNV.count > 1 }
     }
@@ -157,84 +177,114 @@ enum ThreeOmegaBatchOverview {
         let rows: [SampleRow] = bySample.keys.map { sampleKey -> SampleRow in
             let sampleEntries = bySample[sampleKey] ?? []
             let sampleName = sampleEntries.first?.sampleDisplayName ?? sampleKey
-            var sweeps3: [ThreeOmegaFieldSweepResult] = []
-            var sweeps2: [ThreeOmegaFieldSweepResult] = []
+            var allRecords: [SweepRecord] = []
             var hasQuadY = false
             var devices = Set<String>()
-            var missing2Count = 0
-            var missing3Count = 0
+            var unrecorded2Count = 0
+            var unrecorded3Count = 0
+            var readFailure2Count = 0
+            var readFailure3Count = 0
+            var resolveFailureCount = 0
 
             for entry in sampleEntries {
                 let confirmed = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
                 if let dev = TypedConditionAccessor.deviceName(conditions: confirmed) {
                     devices.insert(SampleDeviceKey(conditionText: dev)?.canonical ?? dev)
                 }
-                guard let resolved = try? resolve(entry) else { continue }
-                if let r3 = try? reader.read(resolved, harmonic: 3) {
-                    var fitted = fitter.process(signals: r3.signals)
-                    fitted.standardInput = r3.input
-                    fitted.sourceFilePath = entry.datasetID
-                    sweeps3.append(fitted)
-                    if r3.warnings.contains(where: { $0.contains("quadrature Y") }) { hasQuadY = true }
-                } else {
-                    missing3Count += 1
+                let resolved: ResolvedMeasurement
+                do {
+                    resolved = try resolve(entry)
+                } catch {
+                    resolveFailureCount += 1
+                    continue
                 }
-                if let r2 = try? reader.read(resolved, harmonic: 2) {
-                    var fitted = fitter.process(signals: r2.signals)
-                    fitted.standardInput = r2.input
-                    fitted.sourceFilePath = entry.datasetID
-                    sweeps2.append(fitted)
-                    if r2.warnings.contains(where: { $0.contains("quadrature Y") }) { hasQuadY = true }
-                } else {
-                    missing2Count += 1
+                for harmonic in [3, 2] {
+                    do {
+                        let reading = try reader.read(resolved, harmonic: harmonic)
+                        var fitted = fitter.process(signals: reading.signals)
+                        fitted.standardInput = reading.input
+                        fitted.sourceFilePath = entry.datasetID
+                        allRecords.append(SweepRecord(harmonic: harmonic, sweep: fitted))
+                        if reading.warnings.contains(where: { $0.contains("quadrature Y") }) { hasQuadY = true }
+                    } catch ThreeOmegaStandardReadError.harmonicNotAvailable {
+                        if harmonic == 3 { unrecorded3Count += 1 } else { unrecorded2Count += 1 }
+                    } catch {
+                        if harmonic == 3 { readFailure3Count += 1 } else { readFailure2Count += 1 }
+                    }
                 }
             }
 
-            let cmp3WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .window)
-            let cmp3HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField)
-            let cmp2WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .window)
-            let cmp2HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .highField)
-
-            let allComparisons = [cmp3WA, cmp3HFE, cmp2WA, cmp2HFE]
-            let refSettings = cmp3WA.settings
-            let hasMultipleCurrents = allComparisons.contains(where: \.hasMultipleCurrents)
-            let hasMultipleFrequencies = allComparisons.contains(where: \.hasMultipleFrequencies)
-            let unionGroups = mergeConditionGroups(
-                from: allComparisons.flatMap { $0.comparableGroups + $0.notComparableGroups },
-                settings: refSettings
-            )
+            let refSettings = ThreeOmegaSampleComparison.Settings()
+            let keyFn: (SweepRecord) -> ThreeOmegaSampleComparison.ConditionKeyInput = { rec in
+                ThreeOmegaSampleComparison.ConditionKeyInput(
+                    temperatureK: rec.sweep.temperatureK,
+                    currentA: abs(rec.sweep.iRms),
+                    frequencyHz: rec.sweep.frequencyHz,
+                    tieBreaker: "\(rec.harmonic)|\(rec.sweep.stableSourceRef)"
+                )
+            }
+            let multiplicity = ThreeOmegaSampleComparison.conditionMultiplicity(allRecords, settings: refSettings, key: keyFn)
+            let clusters = ThreeOmegaSampleComparison.clusterByCondition(allRecords, settings: refSettings, key: keyFn)
+                .sorted { lhs, rhs in
+                    let lt = mean(lhs.map(\.sweep.temperatureK))
+                    let rt = mean(rhs.map(\.sweep.temperatureK))
+                    let li = mean(lhs.map { abs($0.sweep.iRms) })
+                    let ri = mean(rhs.map { abs($0.sweep.iRms) })
+                    let lFreqs = lhs.compactMap(\.sweep.frequencyHz)
+                    let rFreqs = rhs.compactMap(\.sweep.frequencyHz)
+                    let lf = lFreqs.isEmpty ? -1 : mean(lFreqs)
+                    let rf = rFreqs.isEmpty ? -1 : mean(rFreqs)
+                    return (lt, li, lf, canonicalGroupID(sampleKey: sampleKey, records: lhs))
+                        < (rt, ri, rf, canonicalGroupID(sampleKey: sampleKey, records: rhs))
+                }
 
             var conditions: [ConditionRow] = []
             var anyRepeats = false
 
-            for group in unionGroups.sorted(by: { ($0.temperatureK, $0.currentA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentA, $1.frequencyHz ?? -1) }) {
+            for cluster in clusters {
+                let recs3 = cluster.filter { $0.harmonic == 3 }.map(\.sweep)
+                let recs2 = cluster.filter { $0.harmonic == 2 }.map(\.sweep)
+                let freqs = cluster.compactMap(\.sweep.frequencyHz)
+                let temps = cluster.map(\.sweep.temperatureK)
+                let tempRange: ClosedRange<Double> = (temps.min() ?? 0)...(temps.max() ?? 0)
                 let condLabel = formatConditionLabel(
-                    group,
-                    hasMultipleCurrents: hasMultipleCurrents,
-                    hasMultipleFrequencies: hasMultipleFrequencies
+                    temperatureK: mean(temps),
+                    temperatureRangeK: tempRange,
+                    currentA: mean(cluster.map { abs($0.sweep.iRms) }),
+                    frequencyHz: freqs.isEmpty ? nil : mean(freqs),
+                    hasMultipleCurrents: multiplicity.hasMultipleCurrents,
+                    hasMultipleFrequencies: multiplicity.hasMultipleFrequencies
                 )
-                let angles = group.distinctAngles
-                let isComparable = angles.count >= 2
-                let angleSummary = formatAngleSummary(angles)
 
-                let d3WA = extractDelta(in: cmp3WA, matching: group)
-                let d3HFE = extractDelta(in: cmp3HFE, matching: group)
-                let d2WA = extractDelta(in: cmp2WA, matching: group)
-                let d2HFE = extractDelta(in: cmp2HFE, matching: group)
+                let d3WA = computeDelta(sweeps: recs3, method: .window, emptyStatus: readFailure3Count > 0 ? .readFailed : .unrecorded)
+                let d3HFE = computeDelta(sweeps: recs3, method: .highField, emptyStatus: readFailure3Count > 0 ? .readFailed : .unrecorded)
+                let d2WA = computeDelta(sweeps: recs2, method: .window, emptyStatus: readFailure2Count > 0 ? .readFailed : .unrecorded)
+                let d2HFE = computeDelta(sweeps: recs2, method: .highField, emptyStatus: readFailure2Count > 0 ? .readFailed : .unrecorded)
 
                 let maxRepeats = max(d3WA.repeatCount, d3HFE.repeatCount, d2WA.repeatCount, d2HFE.repeatCount)
                 if maxRepeats > 0 { anyRepeats = true }
 
+                let angles3 = distinctAngles(in: recs3)
+                let angles2 = distinctAngles(in: recs2)
+                let devices3 = distinctDevicesWithAngle(in: recs3)
+                let devices2 = distinctDevicesWithAngle(in: recs2)
+                let angleSummary = formatPerHarmonicAngleSummary(angles2: angles2, angles3: angles3)
+
                 var flags: [String] = []
-                if !isComparable {
-                    flags.append(group.devicesWithAngle.count >= 2 ? "same angle" : "single direction")
+                let comparable2 = angles2.count >= 2
+                let comparable3 = angles3.count >= 2
+                if !comparable2 && !comparable3 {
+                    let isSameAngle = (devices2.count >= 2 && angles2.count == 1) || (devices3.count >= 2 && angles3.count == 1)
+                    flags.append(isSameAngle ? "same angle" : "single direction")
                 }
                 if maxRepeats > 0 { flags.append("repeats") }
-                if !d2WA.available && !d2HFE.available { flags.append("no 2ω") }
-                if !d3WA.available && !d3HFE.available { flags.append("no 3ω") }
+                if recs2.isEmpty { flags.append("no 2ω") }
+                if recs3.isEmpty { flags.append("no 3ω") }
+                if d3HFE.status == .fitFailed { flags.append("3ω HFE fit failed") }
+                if d2HFE.status == .fitFailed { flags.append("2ω HFE fit failed") }
 
                 conditions.append(ConditionRow(
-                    id: "\(sampleKey)|\(condLabel)|\(angleSummary)",
+                    id: canonicalGroupID(sampleKey: sampleKey, records: cluster),
                     conditionLabel: condLabel,
                     angleSummary: angleSummary,
                     threeOmegaWA: d3WA,
@@ -245,9 +295,14 @@ enum ThreeOmegaBatchOverview {
                 ))
             }
 
+            let hasAny2 = allRecords.contains { $0.harmonic == 2 }
+            let hasAny3 = allRecords.contains { $0.harmonic == 3 }
             var statusParts: [String] = []
-            if missing2Count > 0 && sweeps2.isEmpty { statusParts.append("2ω not recorded") }
-            if missing3Count > 0 && sweeps3.isEmpty { statusParts.append("3ω not recorded") }
+            if resolveFailureCount > 0 { statusParts.append("\(resolveFailureCount) read failed") }
+            if readFailure2Count > 0 && !hasAny2 { statusParts.append("2ω read failed") }
+            else if unrecorded2Count > 0 && !hasAny2 { statusParts.append("2ω not recorded") }
+            if readFailure3Count > 0 && !hasAny3 { statusParts.append("3ω read failed") }
+            else if unrecorded3Count > 0 && !hasAny3 { statusParts.append("3ω not recorded") }
             if hasQuadY { statusParts.append("check 2ω/3ω Y phase") }
 
             return SampleRow(
@@ -278,75 +333,163 @@ enum ThreeOmegaBatchOverview {
         }
     }
 
+    private struct SweepRecord {
+        let harmonic: Int
+        let sweep: ThreeOmegaFieldSweepResult
+    }
+
+    private static func formatPerHarmonicAngleSummary(angles2: [Double], angles3: [Double]) -> String {
+        let s2 = angles2.isEmpty ? nil : formatAngleSummary(angles2)
+        let s3 = angles3.isEmpty ? nil : formatAngleSummary(angles3)
+        switch (s2, s3) {
+        case let (a?, b?) where a == b: return a
+        case let (a?, b?): return "2ω: \(a) · 3ω: \(b)"
+        case let (a?, nil): return a
+        case let (nil, b?): return b
+        case (nil, nil): return "no angle"
+        }
+    }
+
+    private static func canonicalGroupID(sampleKey: String, records: [SweepRecord]) -> String {
+        let members = records.map { rec in
+            let tBits = String(rec.sweep.temperatureK.bitPattern, radix: 16)
+            let iBits = String(abs(rec.sweep.iRms).bitPattern, radix: 16)
+            let fBits = rec.sweep.frequencyHz.map { String($0.bitPattern, radix: 16) } ?? "nil"
+            return "\(rec.harmonic):\(rec.sweep.stableSourceRef):\(tBits):\(iBits):\(fBits)"
+        }.sorted().joined(separator: ";")
+        return "\(sampleKey)|\(members)"
+    }
+
     private static func formatConditionLabel(
-        _ group: ThreeOmegaSampleComparison.Group,
+        temperatureK: Double,
+        temperatureRangeK: ClosedRange<Double>,
+        currentA: Double,
+        frequencyHz: Double?,
         hasMultipleCurrents: Bool,
         hasMultipleFrequencies: Bool
     ) -> String {
-        var t = String(format: "%g K", (group.temperatureK * 10).rounded() / 10)
-        let range = group.temperatureRangeK
-        if range.upperBound - range.lowerBound > 0.05 {
-            t += String(format: " (%g–%g K)", (range.lowerBound * 100).rounded() / 100, (range.upperBound * 100).rounded() / 100)
+        var t = String(format: "%g K", (temperatureK * 10).rounded() / 10)
+        if temperatureRangeK.upperBound - temperatureRangeK.lowerBound > 0.05 {
+            t += String(format: " (%g–%g K)", (temperatureRangeK.lowerBound * 100).rounded() / 100, (temperatureRangeK.upperBound * 100).rounded() / 100)
         }
         var parts = [t]
-        if hasMultipleCurrents { parts.append(ThreeOmegaSampleComparison.currentText(group.currentA)) }
-        if hasMultipleFrequencies { parts.append(ThreeOmegaSampleComparison.frequencyText(group.frequencyHz)) }
+        if hasMultipleCurrents { parts.append(ThreeOmegaSampleComparison.currentText(currentA)) }
+        if hasMultipleFrequencies { parts.append(ThreeOmegaSampleComparison.frequencyText(frequencyHz)) }
         return parts.joined(separator: ", ")
     }
 
-    private static func mergeConditionGroups(
-        from allGroups: [ThreeOmegaSampleComparison.Group],
-        settings: ThreeOmegaSampleComparison.Settings
-    ) -> [ThreeOmegaSampleComparison.Group] {
-        var merged: [ThreeOmegaSampleComparison.Group] = []
-        for candidate in allGroups.sorted(by: { ($0.temperatureK, $0.currentA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentA, $1.frequencyHz ?? -1) }) {
-            if let idx = merged.firstIndex(where: { existing in
-                abs(existing.temperatureK - candidate.temperatureK) <= settings.temperatureToleranceK &&
-                abs(existing.currentA - candidate.currentA) <= settings.currentRelativeTolerance * max(abs(existing.currentA), 1e-12) &&
-                frequenciesMatch(existing.frequencyHz, candidate.frequencyHz, tol: settings.frequencyRelativeTolerance)
-            }) {
-                var existingPoints = merged[idx].points
-                let seen = Set(existingPoints.map { "\($0.sourceRef)|\($0.device)|\($0.temperatureK)" })
-                for p in candidate.points where !seen.contains("\(p.sourceRef)|\(p.device)|\(p.temperatureK)") {
-                    existingPoints.append(p)
-                }
-                let freqs = existingPoints.compactMap(\.frequencyHz)
-                merged[idx] = ThreeOmegaSampleComparison.Group(
-                    temperatureK: existingPoints.map(\.temperatureK).reduce(0, +) / Double(max(existingPoints.count, 1)),
-                    currentA: existingPoints.map(\.currentA).reduce(0, +) / Double(max(existingPoints.count, 1)),
-                    frequencyHz: freqs.isEmpty ? nil : freqs.reduce(0, +) / Double(freqs.count),
-                    points: existingPoints
-                )
-            } else {
-                merged.append(candidate)
+    private static func distinctAngles(in sweeps: [ThreeOmegaFieldSweepResult]) -> [Double] {
+        var seen = Set<Int>()
+        var result: [Double] = []
+        for angle in sweeps.compactMap({ ThreeOmegaDeviceAngleParser.parseDegrees($0.device) }).sorted() {
+            let bucket = Int((angle * 10).rounded())
+            if seen.insert(bucket).inserted {
+                result.append(Double(bucket) / 10.0)
             }
         }
-        return merged
+        return result
     }
 
-    private static func extractDelta(
-        in result: ThreeOmegaSampleComparison.Result,
-        matching target: ThreeOmegaSampleComparison.Group
+    private static func distinctDevicesWithAngle(in sweeps: [ThreeOmegaFieldSweepResult]) -> [String] {
+        var seen = Set<String>()
+        return sweeps.compactMap { sweep -> (Double, String)? in
+            guard let angle = ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device) else { return nil }
+            return (angle, sweep.device)
+        }
+        .sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+        .compactMap { seen.insert($0.1).inserted ? $0.1 : nil }
+    }
+
+    private static func computeDelta(
+        sweeps: [ThreeOmegaFieldSweepResult],
+        method: ThreeOmegaV3Method,
+        emptyStatus: DeltaStatus
     ) -> HarmonicDelta {
-        let all = result.comparableGroups + result.notComparableGroups
-        guard let group = all.first(where: { candidate in
-            abs(candidate.temperatureK - target.temperatureK) <= result.settings.temperatureToleranceK &&
-            abs(candidate.currentA - target.currentA) <= result.settings.currentRelativeTolerance * max(abs(target.currentA), 1e-12) &&
-            frequenciesMatch(candidate.frequencyHz, target.frequencyHz, tol: result.settings.frequencyRelativeTolerance)
-        }) else {
-            return HarmonicDelta(deltaNV: nil, repeatCount: 0, available: false)
+        guard !sweeps.isEmpty else {
+            return HarmonicDelta(deltaNV: nil, repeatCount: 0, available: false, status: emptyStatus)
+        }
+        let allSourceRefs = Set(sweeps.map(\.stableSourceRef))
+
+        // Extract strictly WITHOUT fallback: HFE must never mix with WA or label WA as HFE.
+        var extractedPoints: [(device: String, angle: Double?, valueNV: Double, sourceRef: String, actualMethod: ThreeOmegaV3Method, isFallback: Bool)] = []
+        var missingFitAngles: [Double] = []
+        for sweep in sweeps {
+            let angle = ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device)
+            if let extracted = sweep.raheExtraction(harmonic: 3, method: method, allowFallback: false),
+               extracted.value.isFinite {
+                extractedPoints.append((
+                    device: sweep.device,
+                    angle: angle,
+                    valueNV: extracted.value * abs(sweep.iRms) * 1e9,
+                    sourceRef: sweep.stableSourceRef,
+                    actualMethod: extracted.actualMethod,
+                    isFallback: extracted.isFallback
+                ))
+            } else if method == .highField,
+                      sweep.raheExtraction(harmonic: 3, method: .window, allowFallback: false) != nil {
+                if let angle {
+                    missingFitAngles.append((angle * 10).rounded() / 10.0)
+                }
+            }
+        }
+        missingFitAngles = Array(Set(missingFitAngles)).sorted()
+
+        // If any sweep failed HFE fit, report fitFailed explicitly so a single surviving angle or a missing pair
+        // is never silently confused with a pure comparable HFE delta or a WA fallback.
+        if !missingFitAngles.isEmpty {
+            return HarmonicDelta(
+                deltaNV: nil,
+                repeatCount: 0,
+                available: false,
+                anglesDeg: distinctAngles(in: sweeps),
+                status: .fitFailed,
+                actualMethod: nil,
+                usedFallback: false,
+                missingFitAnglesDeg: missingFitAngles,
+                sourceRefs: allSourceRefs
+            )
         }
 
-        let repeatCount = (result.repeatsByGroup[group] ?? []).count
-        let angles = group.distinctAngles
-        guard angles.count >= 2, let lo = angles.first, let hi = angles.last else {
-            return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: true, anglesDeg: angles)
+        var angleBuckets: [Int: [(device: String, valueNV: Double, sourceRef: String)]] = [:]
+        for p in extractedPoints {
+            guard let angle = p.angle else { continue }
+            let bucket = Int((angle * 10).rounded())
+            angleBuckets[bucket, default: []].append((p.device, p.valueNV, p.sourceRef))
         }
-        let loVals = group.points.filter { abs(($0.angle ?? -999) - lo) < 0.05 }.map { $0.value * $0.currentA * 1e9 }
-        let hiVals = group.points.filter { abs(($0.angle ?? -999) - hi) < 0.05 }.map { $0.value * $0.currentA * 1e9 }
+        let angles = angleBuckets.keys.sorted().map { Double($0) / 10.0 }
+        let deviceCounts = Dictionary(grouping: extractedPoints, by: \.device).mapValues(\.count)
+        let repeatCount = deviceCounts.values.filter { $0 >= 2 }.map { $0 - 1 }.reduce(0, +)
+
+        guard angles.count >= 2, let loBucket = angleBuckets.keys.sorted().first, let hiBucket = angleBuckets.keys.sorted().last else {
+            let devicesWithAngle = Set(extractedPoints.filter { $0.angle != nil }.map(\.device))
+            let status: DeltaStatus = extractedPoints.isEmpty ? .fitFailed : (devicesWithAngle.count >= 2 ? .sameAngle : .singleAngle)
+            return HarmonicDelta(
+                deltaNV: nil,
+                repeatCount: repeatCount,
+                available: !extractedPoints.isEmpty,
+                anglesDeg: angles,
+                status: status,
+                actualMethod: extractedPoints.isEmpty ? nil : method,
+                usedFallback: false,
+                sourceRefs: Set(extractedPoints.map(\.sourceRef))
+            )
+        }
+
+        let loItems = (angleBuckets[loBucket] ?? []).sorted { ($0.sourceRef, $0.device) < ($1.sourceRef, $1.device) }
+        let hiItems = (angleBuckets[hiBucket] ?? []).sorted { ($0.sourceRef, $0.device) < ($1.sourceRef, $1.device) }
+        let loVals = loItems.map(\.valueNV)
+        let hiVals = hiItems.map(\.valueNV)
         guard !loVals.isEmpty, !hiVals.isEmpty else {
-            return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: true, anglesDeg: angles)
+            return HarmonicDelta(
+                deltaNV: nil,
+                repeatCount: repeatCount,
+                available: false,
+                anglesDeg: angles,
+                status: .fitFailed,
+                sourceRefs: allSourceRefs
+            )
         }
+
         // Keep repeated measurements side-by-side; never average them automatically.
         if loVals.count > 1 || hiVals.count > 1 {
             return HarmonicDelta(
@@ -355,25 +498,30 @@ enum ThreeOmegaBatchOverview {
                 available: true,
                 lowAngleValuesNV: loVals,
                 highAngleValuesNV: hiVals,
-                anglesDeg: angles
+                anglesDeg: angles,
+                status: .repeats,
+                actualMethod: method,
+                usedFallback: false,
+                sourceRefs: Set((loItems + hiItems).map(\.sourceRef))
             )
         }
+
         return HarmonicDelta(
             deltaNV: hiVals[0] - loVals[0],
             repeatCount: repeatCount,
             available: true,
             lowAngleValuesNV: loVals,
             highAngleValuesNV: hiVals,
-            anglesDeg: angles
+            anglesDeg: angles,
+            status: .comparable,
+            actualMethod: method,
+            usedFallback: false,
+            sourceRefs: Set((loItems + hiItems).map(\.sourceRef))
         )
     }
 
-    private static func frequenciesMatch(_ a: Double?, _ b: Double?, tol: Double) -> Bool {
-        switch (a, b) {
-        case (nil, nil): return true
-        case let (x?, y?): return abs(x - y) <= tol * max(abs(y), 1e-12)
-        default: return false
-        }
+    private static func mean(_ values: [Double]) -> Double {
+        values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
     }
 }
 
