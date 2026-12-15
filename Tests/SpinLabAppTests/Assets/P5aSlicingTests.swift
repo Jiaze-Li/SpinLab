@@ -98,6 +98,27 @@ struct P5aSlicingTests {
         return nil
     }
 
+    @Test("An optional range wait preserves both temperature slices and all harmonics; unrecognized fields still fail")
+    func rangeWaitIsAuxiliary() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let input = Self.csv([Run(temperature: "20"), Run(temperature: "60")])
+        func adding(_ header: String) -> Data {
+            let lines = String(decoding: input, as: UTF8.self).components(separatedBy: "\r\n")
+            let updated = lines.enumerated().map { index, line in
+                line.isEmpty ? line : line + "," + (index == 0 ? header : "0.25")
+            }
+            return Data(updated.joined(separator: "\r\n").utf8)
+        }
+        let (_, accepted) = try Self.standardize(e, adding("range_wait_s"))
+        #expect(accepted.datasetIDs.count == 2)
+        for id in accepted.datasetIDs {
+            let resolved = try P.resolve(e, id)
+            #expect(ThreeOmegaStandardReader.availableHarmonics(resolved) == [1, 2, 3])
+        }
+        let (_, refused) = try Self.standardize(e, adding("unmapped_timing"), name: "other.csv")
+        #expect(refusalCode(refused) == "undeclared_columns")
+    }
+
     @Test("Three temperatures become three Datasets in file order, each with every lock-in and the original values")
     func threeDatasets() throws {
         let e = try Self.env(); defer { P.cleanup(e) }

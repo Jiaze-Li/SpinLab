@@ -70,6 +70,13 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
         return "\(device)|\(tempTag)K"
     }
 
+    /// The legacy higher-order storage slot contains the selected harmonic for standard sweeps.
+    /// Legacy LVM has no standardInput and always denotes the third harmonic.
+    static func signalHarmonic(_ sweeps: [ThreeOmegaFieldSweepResult]) -> Int? {
+        let orders = Set(sweeps.map { $0.standardInput?.harmonic ?? 3 })
+        return orders.count == 1 ? orders.first : nil
+    }
+
     /// Unified RAHE accessor — hides 1ω/3ω data-source asymmetry.
     /// 1ω: directly from col9 (instrument R). 3ω: derived from V_AHE / iRms.
     /// HFE fallback for 3ω: v3omegaFit ?? v3omegaWindow (aligned with Scaling Law).

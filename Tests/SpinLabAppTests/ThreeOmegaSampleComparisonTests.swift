@@ -142,6 +142,29 @@ struct ThreeOmegaSampleComparisonTests {
         }
     }
 
+    @Test("A selected second harmonic keeps its physical order across sweep and comparison plots")
+    func secondHarmonicLabels() throws {
+        let sweeps = ["0deg", "45deg"].enumerated().map { index, device in
+            var row = sweep(device, 10, rahe: index == 0 ? -2 : 1)
+            row.standardInput = ThreeOmegaStandardInput(
+                datasetID: "d\(index)", revision: 1, sourceID: "s\(index)", sampleUID: "sample",
+                harmonic: 2, device: device, concerns: []
+            )
+            return row
+        }
+        let input = ThreeOmegaIngestionResult(fieldSweeps: sweeps, device: "D")
+        let compared = try #require(ThreeOmegaPlotComputation.manifestPayload(.rahe3omegaVsDevice, ingestion: input))
+        #expect(compared.axisMapping.yField.contains("2ω"))
+        #expect(compared.semanticParams["harmonic"] == "2ω")
+        #expect(compared.semanticParams["tabKey"] == "rahe3omegaVsDevice")
+        let values = try #require(compared.series.first?.y)
+        #expect(values.count == 2 && values[0] < 0 && values[1] > 0)
+        let fieldInput = ThreeOmegaIngestionResult(fieldSweeps: [sweeps[0]], device: "0deg")
+        let field = try #require(ThreeOmegaPlotComputation.manifestPayload(.fieldSweep3omega, ingestion: fieldInput))
+        #expect(field.axisMapping.yField.contains("2ω"))
+        #expect(ThreeOmegaWorkbenchTab.rahe3omegaVsDevice.displayName(harmonic: 2).contains("2ω"))
+    }
+
     @Test("the RAHE-vs-device tabs keep their stable keys so saved plots still open")
     func legacyKeys() {
         #expect(ThreeOmegaWorkbenchTab.tab(forStableKey: "rahe1omegaVsDevice") == .rahe1omegaVsDevice)

@@ -87,6 +87,8 @@ enum ThreeOmegaSampleComparison {
 
     struct Result: Sendable, Hashable {
         var quantity: Quantity
+        /// Physical order of the selected signal, independent of the legacy storage key.
+        var signalHarmonic: Int? = 3
         var settings: Settings
         /// Groups where at least two devices with an angle took part: the by-temperature comparisons.
         var comparableGroups: [Group]
@@ -180,6 +182,7 @@ enum ThreeOmegaSampleComparison {
         let currents = cluster(points, key: \.currentA, tolerance: { settings.currentRelativeTolerance * abs($0) })
         return Result(
             quantity: quantity,
+            signalHarmonic: quantity == .rahe1omega ? 1 : ThreeOmegaFieldSweepResult.signalHarmonic(sweeps),
             settings: settings,
             comparableGroups: comparable,
             notComparableGroups: groups.filter { $0.devicesWithAngle.count < 2 },
