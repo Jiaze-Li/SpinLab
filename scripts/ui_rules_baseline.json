@@ -78,14 +78,6 @@
   "Library/UI/RegistryGrowthImportSheet.swift": {
     "numeric-spacing": 12
   },
-  "Library/UI/SamplePlotsOverviewSection.swift": {
-    "numeric-spacing": 11,
-    "small-text": 3
-  },
-  "Library/UI/WorkflowGallery/SamplePlotsGallerySheet.swift": {
-    "numeric-spacing": 17,
-    "small-text": 5
-  },
   "Library/UI/WorkflowGallery/WorkflowGalleryDetailView.swift": {
     "numeric-spacing": 31,
     "small-text": 18

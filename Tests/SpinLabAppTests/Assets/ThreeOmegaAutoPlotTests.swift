@@ -25,8 +25,8 @@ struct ThreeOmegaAutoPlotTests {
 
     private static var steps = 24
 
-    func makeFixture() throws -> Fixture {
-        let e = try P2a.makeEnv(enabled: ["3w", "RT"])
+    func makeFixture(enabled: Set<String> = ["3w", "RT"]) throws -> Fixture {
+        let e = try P2a.makeEnv(enabled: enabled)
         try P2a.writeBook(e, RTFixtures.defaultBookText())
         let lockDir = FileManager.default.temporaryDirectory.appending(path: "t452lease_\(UUID().uuidString)", directoryHint: .isDirectory)
         let lease = LibraryWriteLease(lockDirectory: lockDir)

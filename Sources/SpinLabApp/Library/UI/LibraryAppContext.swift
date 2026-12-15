@@ -69,7 +69,7 @@ protocol LibraryAppContext: AnyObject {
     // Results and formal plots
     func libraryResultContext() -> (service: LibraryResultService, rootURL: URL)?
     func refreshLibraryAfterResultChange()
-    func loadFormalPlotSummaries() -> Result<[FormalPlotSummary], Error>
+    func loadFormalPlotSummaries(sampleUID: String?) -> Result<[FormalPlotSummary], Error>
     func formalPlotThumbnail(plotID: String) -> Data?
     func planFormalPlotDeletion(plotID: String) -> Result<PermanentDeletionPlan, Error>
     func commitFormalPlotDeletion(plotID: String, plan: PermanentDeletionPlan) -> Result<PermanentDeletionResult, Error>

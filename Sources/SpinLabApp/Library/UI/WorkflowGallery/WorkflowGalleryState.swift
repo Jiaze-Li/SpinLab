@@ -349,3 +349,54 @@ final class WorkflowGalleryState {
         }
     }
 }
+
+/// A view of the two existing record types. No conversion between their deletion
+/// paths, input identities or storage formats.
+enum SampleGalleryEntry: Identifiable {
+    case formal(FormalPlotSummary)
+    case chart(WorkflowGalleryItem)
+
+    var id: String {
+        switch self {
+        case let .formal(plot): return "plot:" + plot.id
+        case let .chart(item): return item.id
+        }
+    }
+
+    var savedAt: Date {
+        switch self {
+        case let .formal(plot): return plot.savedAt
+        case let .chart(item): return item.generatedAt
+        }
+    }
+
+    var sample: String {
+        switch self {
+        case let .formal(plot): return plot.sampleLabels.first ?? ""
+        case let .chart(item): return item.associatedSampleKeys.first ?? ""
+        }
+    }
+}
+
+extension WorkflowGalleryState {
+    func sampleEntries(formalPlots: [FormalPlotSummary]) -> [SampleGalleryEntry] {
+        var entries = displayItems.map(SampleGalleryEntry.chart)
+        guard !formalPlots.isEmpty else { return entries }
+        // File availability is known up front only for the legacy index.
+        guard filterOption == .all || filterOption == .multiSampleOnly else { return entries }
+        let matches = FormalPlotRanker.matcher(query: searchText)
+        for plot in formalPlots where matches(plot) {
+            if filterOption == .multiSampleOnly, Set(plot.sampleUIDs).count < 2 { continue }
+            entries.append(.formal(plot))
+        }
+        return entries.sorted { a, b in
+            if sortOrder == .bySample {
+                let order = a.sample.localizedStandardCompare(b.sample)
+                if order != .orderedSame { return order == .orderedAscending }
+            } else if a.savedAt != b.savedAt {
+                return sortOrder == .newestFirst ? a.savedAt > b.savedAt : a.savedAt < b.savedAt
+            }
+            return a.id < b.id
+        }
+    }
+}

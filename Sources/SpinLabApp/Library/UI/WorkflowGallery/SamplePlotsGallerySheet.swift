@@ -13,6 +13,10 @@ struct SamplePlotsGallerySheet: View {
     let sampleKey: String
     var sampleUIDText: String = "Not issued yet"
     let sampleDisplayName: String
+    var formalPlots: [FormalPlotSummary] = []
+    var initialFormalID: String?
+    var loadWarning: String?
+    var onFormalPlotDeleted: (() -> Void)?
     let items: [WorkflowGalleryItem]
     let initialSelectedItem: WorkflowGalleryItem?
     let libraryRootURL: URL?
@@ -26,12 +30,16 @@ struct SamplePlotsGallerySheet: View {
     @State private var isShowingDeleteConfirm: Bool = false
     @State private var deleteErrorMessage: String? = nil
 
+    @State private var selectedID: String?
+
     var body: some View {
+        let entries = galleryState.sampleEntries(formalPlots: formalPlots)
+        let selection = entries.first { $0.id == selectedID } ?? entries.first
         VStack(spacing: 0) {
             // Header Bar
             headerBar
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.horizontal, AppSpacing.xl)
+                .padding(.vertical, AppSpacing.md)
                 .background(Color(nsColor: .windowBackgroundColor))
 
             Divider()
@@ -47,72 +55,73 @@ struct SamplePlotsGallerySheet: View {
             }
 
             // Main Content Area
-            if galleryState.items.isEmpty {
+            if let loadWarning {
+                Label(loadWarning, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            }
+            if galleryState.items.isEmpty && formalPlots.isEmpty && loadWarning == nil {
                 emptyStateView
             } else {
                 HSplitView {
                     // Left: Plots Grid
                     VStack(spacing: 0) {
                         filterToolbar
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, AppSpacing.lg)
+                            .padding(.vertical, AppSpacing.md)
                             .background(Color(nsColor: .controlBackgroundColor).opacity(0.4))
 
                         Divider()
 
                         ScrollView(.vertical) {
-                            if galleryState.displayItems.isEmpty {
+                            if entries.isEmpty {
                                 ContentUnavailableView(
                                     "No Matching Plots",
                                     systemImage: "magnifyingglass",
                                     description: Text("Try adjusting your search query or filter options.")
                                 )
-                                .padding(.top, 40)
+                                .padding(.top, AppSpacing.xxl)
                             } else {
                                 LazyVGrid(
-                                    columns: [GridItem(.adaptive(minimum: 180, maximum: 240), spacing: 12)],
-                                    spacing: 12
+                                    columns: [GridItem(.adaptive(minimum: 180, maximum: 240), spacing: AppSpacing.lg)],
+                                    spacing: AppSpacing.lg
                                 ) {
-                                    ForEach(galleryState.displayItems) { item in
-                                        WorkflowGalleryThumbnailCard(
-                                            item: item,
-                                            isSelected: galleryState.selectedItem?.id == item.id,
-                                            libraryRootURL: libraryRootURL ?? URL(fileURLWithPath: "/"),
-                                            onSelect: {
-                                                galleryState.selectItem(item)
-                                            },
-                                            onDoubleClick: {
-                                                fullScreenItem = item
+                                    ForEach(entries) { entry in
+                                        switch entry {
+                                        case .formal(let plot):
+                                            FormalPlotCard(plot: plot, selected: selection?.id == entry.id) {
+                                                selectedID = entry.id
                                             }
-                                        )
-                                        .contextMenu {
-                                            Button("Full Screen") {
-                                                fullScreenItem = item
-                                            }
-                                            if canDeleteChart, let ref = makeResultReference(from: item) {
-                                                Divider()
-                                                Button("Delete Chart...", role: .destructive) {
-                                                    pendingDeleteRef = ref
-                                                    isShowingDeleteConfirm = true
-                                                }
-                                            }
+                                        case .chart(let item):
+                                            chartCard(item, selected: selection?.id == entry.id)
                                         }
                                     }
                                 }
-                                .padding(14)
+                                .padding(AppSpacing.lg)
                             }
                         }
                     }
                     .frame(minWidth: 420, maxWidth: .infinity)
 
                     // Right: Inspector / Detail Pane
-                    WorkflowGalleryDetailView(galleryState: galleryState)
-                        .frame(minWidth: 340, idealWidth: 380, maxWidth: 500)
+                    Group {
+                        if case let .formal(plot) = selection {
+                            FormalPlotPreview(
+                                plot: plot, canDelete: canDeleteChart,
+                                onDismiss: onDismiss, onDeleted: onFormalPlotDeleted
+                            )
+                            .id("\(plot.id):\(plot.revision)")
+                        } else if case let .chart(item) = selection {
+                            WorkflowGalleryDetailView(galleryState: galleryState)
+                                .onChange(of: item, initial: true) { _, chart in galleryState.selectItem(chart) }
+                        }
+                    }
+                    .frame(minWidth: 340, idealWidth: 410, maxWidth: .infinity)
                 }
             }
         }
         .frame(minWidth: 880, minHeight: 620)
         .onAppear {
+            selectedID = initialFormalID.map { "plot:" + $0 } ?? initialSelectedItem?.id
             galleryState.configureForSample(
                 items: items,
                 libraryRootURL: libraryRootURL,
@@ -120,6 +129,9 @@ struct SamplePlotsGallerySheet: View {
             )
         }
         .onChange(of: items) { _, newItems in
+            if newItems.isEmpty && (galleryState.filterOption == .validOnly || galleryState.filterOption == .missingOnly) {
+                galleryState.filterOption = .all
+            }
             deleteErrorMessage = nil
             galleryState.configureForSample(
                 items: newItems,
@@ -182,24 +194,51 @@ struct SamplePlotsGallerySheet: View {
         }
     }
 
+    private func chartCard(_ item: WorkflowGalleryItem, selected: Bool) -> some View {
+        WorkflowGalleryThumbnailCard(
+            item: item,
+            isSelected: selected,
+            libraryRootURL: libraryRootURL ?? URL(fileURLWithPath: "/"),
+            onSelect: {
+                selectedID = item.id
+            },
+            onDoubleClick: {
+                fullScreenItem = item
+            }
+        )
+        .contextMenu {
+            Button("Full Screen") {
+                fullScreenItem = item
+            }
+            if canDeleteChart, let ref = makeResultReference(from: item) {
+                Divider()
+                Button("Delete Chart...", role: .destructive) {
+                    pendingDeleteRef = ref
+                    isShowingDeleteConfirm = true
+                }
+            }
+        }
+    }
+
     // MARK: - Header Bar
 
     private var headerBar: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
+        HStack(spacing: AppSpacing.lg) {
+            VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                HStack(spacing: AppSpacing.md) {
                     Text("Plots for \(sampleDisplayName)")
                         .font(.headline)
                         .lineLimit(1)
-                    Text("\(items.count) \(items.count == 1 ? "plot" : "plots")")
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
+                    let count = galleryState.items.count + formalPlots.count
+                    Text("\(count) \(count == 1 ? "plot" : "plots")")
+                        .font(WorkbenchUIStyle.controlLabelFont)
+                        .padding(.horizontal, AppSpacing.sm)
+                        .padding(.vertical, AppSpacing.xxs)
                         .background(Color.secondary.opacity(0.15))
                         .clipShape(Capsule())
                 }
                 Text("Sample UID: \(sampleUIDText)")
-                    .font(.caption)
+                    .font(WorkbenchUIStyle.controlHintFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -216,27 +255,27 @@ struct SamplePlotsGallerySheet: View {
     // MARK: - Filter Toolbar
 
     private var filterToolbar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 6) {
+        HStack(spacing: AppSpacing.md) {
+            HStack(spacing: AppSpacing.sm) {
                 Image(systemName: "magnifyingglass")
-                    .font(.caption)
+                    .font(WorkbenchUIStyle.controlHintFont)
                     .foregroundStyle(.secondary)
                 TextField("Search plots...", text: $galleryState.searchText)
                     .textFieldStyle(.plain)
-                    .font(.caption)
+                    .font(WorkbenchUIStyle.controlValueFont)
                 if !galleryState.searchText.isEmpty {
                     Button {
                         galleryState.searchText = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
+                            .font(WorkbenchUIStyle.controlHintFont)
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, AppSpacing.md)
+            .padding(.vertical, AppSpacing.xs)
             .background(Color(nsColor: .controlBackgroundColor))
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(
@@ -247,8 +286,8 @@ struct SamplePlotsGallerySheet: View {
             Spacer()
 
             Picker("Filter", selection: $galleryState.filterOption) {
-                ForEach(WorkflowGalleryFilter.allCases) { opt in
-                    Text(opt.rawValue).tag(opt)
+                ForEach(WorkflowGalleryFilter.allCases.filter { !galleryState.items.isEmpty || $0 == .all || $0 == .multiSampleOnly }) { opt in
+                    Text(filterLabel(opt)).tag(opt)
                 }
             }
             .pickerStyle(.menu)
@@ -261,6 +300,15 @@ struct SamplePlotsGallerySheet: View {
             }
             .pickerStyle(.menu)
             .controlSize(.small)
+        }
+    }
+
+    private func filterLabel(_ option: WorkflowGalleryFilter) -> String {
+        switch option {
+        case .all: return "All Plots"
+        case .multiSampleOnly: return option.rawValue
+        case .validOnly: return "Available legacy charts"
+        case .missingOnly: return "Missing legacy files"
         }
     }
 

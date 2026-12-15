@@ -12,5 +12,5 @@ protocol WorkbenchAppContext: AnyObject {
     func refreshLibraryAfterResultChange()
     /// Navigates to the Workbench page of a workflow.
     func showWorkbenchWorkflow(id: String)
-    func loadFormalPlotSummaries() -> Result<[FormalPlotSummary], Error>
+    func loadFormalPlotSummaries(sampleUID: String?) -> Result<[FormalPlotSummary], Error>
 }

@@ -99,11 +99,16 @@ enum FormalPlotRanker {
 
     /// Case-insensitive match over title, sample, batch, workflow and original file names; empty query keeps all.
     static func filter(_ plots: [RankedFormalPlot], query: String) -> [RankedFormalPlot] {
+        let matches = matcher(query: query)
+        return plots.filter { matches($0.summary) }
+    }
+
+    static func matcher(query: String) -> (FormalPlotSummary) -> Bool {
         let tokens = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        guard !tokens.isEmpty else { return plots }
-        return plots.filter { item in
-            let haystack = ([item.summary.title, item.summary.workflowLabel, item.summary.channelSummary]
-                + item.summary.sampleLabels + item.summary.batchLabels + item.summary.fileNames).joined(separator: " ").lowercased()
+        return { plot in
+            guard !tokens.isEmpty else { return true }
+            let haystack = ([plot.title, plot.workflowLabel, plot.channelSummary]
+                + plot.sampleLabels + plot.batchLabels + plot.fileNames).joined(separator: " ").lowercased()
             return tokens.allSatisfy { haystack.contains($0) }
         }
     }
@@ -121,8 +126,12 @@ enum FormalPlotRanker {
 struct FormalPlotLibrary {
     let service: LibraryAssetService
 
-    func summaries(rootURL: URL) throws -> [FormalPlotSummary] {
-        let rows = try service.listPlots(rootURL: rootURL)
+    func summaries(rootURL: URL, sampleUID: String? = nil) throws -> [FormalPlotSummary] {
+        let rows = try service.listPlots(rootURL: rootURL).filter { row in
+            guard let sampleUID else { return true }
+            return row.sampleUIDs.contains(sampleUID)
+        }
+        guard !rows.isEmpty else { return [] }
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         let byDataset = Dictionary(catalog.datasets.map { ($0.datasetID, $0) }, uniquingKeysWith: { a, _ in a })
         return rows.map { row in

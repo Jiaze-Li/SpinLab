@@ -481,7 +481,9 @@ struct SamplePlotsOverviewTests {
         fix.createSample(sampleKey: "S_CORRUPT", isCorruptIndex: true)
 
         let service = SamplePlotsOverviewService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions())
-        let plots = service.loadPlots(for: "S_CORRUPT")
+        var warned = false
+        let plots = service.loadPlots(for: "S_CORRUPT", onUnreadableIndex: { warned = true })
+        #expect(warned)
 
         #expect(plots.isEmpty)
     }

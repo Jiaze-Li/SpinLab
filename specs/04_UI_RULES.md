@@ -10,7 +10,7 @@ Concrete values for any rule live only in the token files named below (and the S
 
 ## Core Design Philosophy
 
-- **Scientific-task centred, high effective information density.** SpinLab UI serves research workflows first: keep critical content readable, actions reachable, and visual hierarchy clear while delivering high effective information density.
+- **Scientific-task centred, high effective information density.** SpinLab UI serves research workflows first. Reuse known context across views and remove duplicate decisions before adding controls. Reading a saved figure must not start a new analysis. Show its sources and make recomputation an explicit action. Across the workflow, keep critical content readable, actions reachable, and visual hierarchy clear while delivering high effective information density.
 - **Native macOS baseline, content-adaptive layout.** Prefer native macOS interactions and existing design tokens (`AppFontScale`, `AppSpacing`, `FlowLayout`, `MetadataViews`). Layouts must adapt to their content and the container's actual offered width rather than forcing content into rigid single-line widths. Unify design logic and visual language, not every screen's structure.
 - **Proportional governance.** Minor visual differences that do not affect comprehension or operability are acceptable. Extract shared components or add automated checks only when a pattern or defect recurs and the maintenance/false-positive cost is clearly lower than the defect prevention value.
 
