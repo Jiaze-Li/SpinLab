@@ -32,6 +32,7 @@ FLOW_NAME="$(basename "$FLOW")"
 RUN_VD_STATE=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("vd_state") or "")' "$RUN_ABS")
 RUN_TL=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("timeline") or "")' "$RUN_ABS")
 RUN_PHASE=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("phase") or "flow")' "$RUN_ABS")
+EXPECTED_PHASE="${SPINLAB_GUI_EXPECTED_PHASE:-$RUN_PHASE}"
 VD_STATE="${SPINLAB_GUI_VD_STATE:-$RUN_VD_STATE}"
 TL="${SPINLAB_GUI_TIMELINE:-$RUN_TL}"
 
@@ -154,7 +155,7 @@ check_focus_gate "flow_start" || exit 1
 [[ -f "$ACTION_LOG" ]] && print -r -- "flow:${FLOW_NAME}" >> "$ACTION_LOG"
 log_tl "flow_start" --detail "$FLOW_NAME"
 
-ARGS=$(PID="$PID" FLOW="$FLOW" HELPERS="$HERE/flow_helpers.js" SHOTS="$SHOTS" ACTION_LOG="$ACTION_LOG" python3 -I - <<'PY'
+ARGS=$(PID="$PID" FLOW="$FLOW" HELPERS="$HERE/flow_helpers.js" SHOTS="$SHOTS" ACTION_LOG="$ACTION_LOG" VD_BOUNDS="$VD_BOUNDS" EXPECTED_PHASE="$EXPECTED_PHASE" python3 -I - <<'PY'
 import json, os
 src = open(os.environ["FLOW"], "r", encoding="utf-8").read()
 if "// @use-helpers" in src and os.path.isfile(os.environ["HELPERS"]):
@@ -164,15 +165,114 @@ script = (
     src.replace("__PID__", os.environ["PID"])
     .replace("__SHOTS_DIR__", os.environ["SHOTS"])
     .replace("__ACTION_LOG__", os.environ["ACTION_LOG"])
+    .replace("__VD_BOUNDS__", os.environ["VD_BOUNDS"])
+    .replace("__EXPECTED_PHASE__", os.environ["EXPECTED_PHASE"])
 )
 print(json.dumps({"timeout_ms": 120000, "max_calls": 500, "script": script}))
 PY
 )
 START_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
 CUA_RC=0
-RAW=$(perl -e 'alarm 180; exec @ARGV' cua-driver call run_script "$ARGS") || CUA_RC=$?
+WATCHDOG_OUT="${BASE}.run_script.out"
+WATCHDOG_ERR="${BASE}.run_script.err"
+WATCHDOG_REASON="${BASE}.watchdog.reason"
+rm -f "$WATCHDOG_OUT" "$WATCHDOG_ERR" "$WATCHDOG_REASON"
+ARGS="$ARGS" FOCUS_ABORT_FILE="$FOCUS_ABORT_FILE" FOCUS_PID_FILE="$FOCUS_PID_FILE" FOCUS_JSON="$FOCUS_JSON" WATCHDOG_OUT="$WATCHDOG_OUT" WATCHDOG_ERR="$WATCHDOG_ERR" WATCHDOG_REASON="$WATCHDOG_REASON" python3 -I - <<'PY' || CUA_RC=$?
+import json, os, signal, subprocess, sys, time
+
+abort_file = os.environ["FOCUS_ABORT_FILE"]
+mon_pid_file = os.environ["FOCUS_PID_FILE"]
+focus_json = os.environ["FOCUS_JSON"]
+out_path = os.environ["WATCHDOG_OUT"]
+err_path = os.environ["WATCHDOG_ERR"]
+reason_path = os.environ["WATCHDOG_REASON"]
+timeout_sec = 180.0
+
+def read_mon_pid():
+    try:
+        return int(open(mon_pid_file, "r", encoding="utf-8").read().strip())
+    except Exception:
+        return None
+
+def check_fault():
+    if os.path.exists(abort_file):
+        try:
+            detail = open(abort_file, "r", encoding="utf-8").read().strip()
+        except Exception:
+            detail = "abort_file_present"
+        return f"preemption_abort:{detail}"
+    mpid = read_mon_pid()
+    if mpid is None:
+        return "focus_monitor_pid_missing"
+    try:
+        os.kill(mpid, 0)
+    except OSError:
+        return f"focus_monitor_died:pid={mpid}"
+    if os.path.exists(focus_json):
+        try:
+            d = json.load(open(focus_json, "r", encoding="utf-8"))
+            if d.get("status") not in ("running", "ok"):
+                return f"focus_monitor_status:{d.get('status')}"
+            if int(d.get("preemption_count", 0)) > 0:
+                return f"preemption_count:{d.get('preemption_count')}"
+            hb = d.get("heartbeat_mono")
+            if hb is not None and (time.monotonic() - float(hb)) > 15.0:
+                return f"focus_monitor_heartbeat_stale:{time.monotonic() - float(hb):.1f}s"
+        except Exception:
+            pass
+    return None
+
+def terminate_pg(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except OSError:
+        pass
+    deadline = time.monotonic() + 0.5
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            return
+        time.sleep(0.05)
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=2)
+    except Exception:
+        pass
+
+with open(out_path, "wb") as fout, open(err_path, "wb") as ferr:
+    proc = subprocess.Popen(
+        ["cua-driver", "call", "run_script", os.environ["ARGS"]],
+        stdout=fout,
+        stderr=ferr,
+        start_new_session=True,
+    )
+    deadline = time.monotonic() + timeout_sec
+    while proc.poll() is None:
+        fault = check_fault()
+        if fault:
+            terminate_pg(proc)
+            with open(reason_path, "w", encoding="utf-8") as rf:
+                rf.write(fault)
+            sys.stderr.write(f"FAIL-CLOSED: mid-flow watchdog stopped run_script ({fault})\n")
+            sys.exit(98)
+        if time.monotonic() >= deadline:
+            terminate_pg(proc)
+            with open(reason_path, "w", encoding="utf-8") as rf:
+                rf.write("timeout_180s")
+            sys.stderr.write("FAIL-CLOSED: mid-flow watchdog timed out run_script (180s)\n")
+            sys.exit(124)
+        time.sleep(0.1)
+    sys.exit(proc.returncode or 0)
+PY
+RAW=$(cat "$WATCHDOG_OUT" 2>/dev/null || true)
 END_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
 DUR_MS=$((END_MS - START_MS))
+if [[ -f "$WATCHDOG_REASON" ]]; then
+  W_REASON=$(cat "$WATCHDOG_REASON" 2>/dev/null || echo "watchdog_abort")
+  log_tl "mid_flow_abort" --ok=false --detail="$W_REASON"
+fi
 
 # Check focus abort immediately after flow execution as well (do not report pass if preempted mid-flow).
 POST_FOCUS_OK=1

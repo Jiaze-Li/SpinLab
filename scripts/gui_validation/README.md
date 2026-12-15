@@ -11,6 +11,22 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 | Existing user flow regression (save/reopen, multi-page, real AppKit layout) | Single-command `run_session.sh` replaying an existing scripted flow | Reuses one session-scoped virtual display across dual launches |
 | New visible UI or interaction not covered above | Write a short scripted flow using `// @use-helpers` (`flow_helpers.js`), replay via `run_session.sh` | One run, zero model polling; never use ad-hoc clicks as final evidence |
 
+## Development vs Final Delivery Policy (Avoid Screen Flashing)
+
+`agent_display create` / `remove` calls macOS WindowServer `CGXVirtualDisplayCreate` / `CGXVirtualDisplayDestroy`, which can visibly flash physical monitors on every create/remove cycle. Follow this lifecycle:
+
+- **Development & debugging**: run `python3 scripts/gui_validation/test_harness_offline.py` (mock `cua` runtime, zero virtual displays, zero app launches) to verify phase checks, window-bounds logic, and cleanup guards. Never create/destroy a virtual display per retry.
+- **Multiple GUI flows within one task (task-scoped virtual display)**: create **one** virtual display at the start of the task, pass `--vd-state "$TASK_VD"` to each independent `run_session.sh` call (each keeps its own process, fixture, lock, and timeline isolated; `run_session.sh` will NOT remove a shared display), and remove it **once** after all flows finish:
+  ```zsh
+  TASK_VD="$WORK/task_vd.json"
+  ./scripts/gui_validation/session_vd.sh create "$TASK_VD" --session "spinlab-task"
+  # ... run one or more isolated sessions reusing $TASK_VD ...
+  ./scripts/gui_validation/run_session.sh --vd-state "$TASK_VD" --app "$APP" --fixture "$FX" --run-dir "$RUN1" --flow ... --flow2 ...
+  ./scripts/gui_validation/session_vd.sh remove "$TASK_VD"
+  ```
+- **Final delivery**: batch all genuinely required real-GUI acceptance runs into one task-scoped virtual display lifecycle (`1 create + 1 remove` total), then verify zero leaked displays/processes/locks.
+- **Dual-launch flows**: always pass explicit `--phase1 launch1 --phase2 launch2` (defaults in `run_session.sh`); flows must never guess their phase from current data.
+
 ## Single-Command Session Runner (`run_session.sh`)
 
 Runs preflight, production fingerprint, session-scoped virtual display creation (before Launch 1), launch(es), flow(s), fail-closed focus/isolation checks, cleanup, and a unified `timeline.jsonl` summary in one command (zero model polling).

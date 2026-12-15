@@ -30,16 +30,30 @@ fi
 print -r -- "$RUN" > "$LOCK/run"
 MON_PID=""
 LAUNCHED_PID=""
+LAUNCHED_START=""
+kill_verified_pid() {
+  local pid="$1" expected_start="$2" expected_exe="$3"
+  [[ -n "$pid" && -n "$expected_start" ]] || return 0
+  kill -0 "$pid" 2>/dev/null || return 0
+  local cur_start cur_exe
+  cur_start=$(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//' || true)
+  cur_exe=$(ps -o comm= -p "$pid" 2>/dev/null || true)
+  if [[ "$cur_start" == "$expected_start" && "$cur_exe" == "$expected_exe" ]]; then
+    kill "$pid" >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+  else
+    echo "WARN: skipped kill for pid $pid (identity mismatch: start='$cur_start' exe='$cur_exe')" >&2
+  fi
+}
 fail() {
-  if [[ -n "$LAUNCHED_PID" ]] && kill -0 "$LAUNCHED_PID" 2>/dev/null; then
-    kill "$LAUNCHED_PID" >/dev/null 2>&1 || true
-    for _ in 1 2 3 4 5 6; do kill -0 "$LAUNCHED_PID" 2>/dev/null || break; sleep 0.2; done
+  if [[ -n "$LAUNCHED_PID" ]]; then
+    kill_verified_pid "$LAUNCHED_PID" "$LAUNCHED_START" "$APP/Contents/MacOS/SpinLabGUITest"
   fi
   if [[ -n "$MON_PID" ]] && kill -0 "$MON_PID" 2>/dev/null; then
     kill -TERM "$MON_PID" >/dev/null 2>&1 || true
   fi
   rm -rf "$LOCK"
-  log_tl "launch_failed" --ok false --detail "$1"
+  log_tl "launch_failed" --ok=false --detail="$1"
   echo "$1" >&2
   exit 1
 }
@@ -86,8 +100,9 @@ ARGS=$(APP="$APP" FX="$FX" python3 -I -c 'import json,os;print(json.dumps({"name
 PID=$(cua-driver call launch_app "$ARGS" | python3 -I -c 'import json,sys;print(json.load(sys.stdin)["pid"])') || fail "launch failed"
 LAUNCHED_PID="$PID"
 print -r -- "$PID" > "$TARGET_PID_FILE"
-kill -0 "$MON_PID" 2>/dev/null || fail "focus_monitor exited prematurely after launch"
 START=$(ps -o lstart= -p "$PID" | sed 's/^ *//')
+LAUNCHED_START="$START"
+kill -0 "$MON_PID" 2>/dev/null || fail "focus_monitor exited prematurely after launch"
 [[ -n "$START" ]] || fail "pid $PID not running after launch"
 log_tl "app_launched" --pid "$PID" --ok true
 

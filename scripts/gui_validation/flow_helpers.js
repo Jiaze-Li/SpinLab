@@ -93,5 +93,31 @@ const SL = (() => {
     return state.screenshot_file_path;
   };
 
-  return { windows, waitFor, mainWindow, treeState, tree, shows, findById, button, press, pressById, shot };
+  const assertAllWindowsOnVD = async (pid, vdBounds, label = "windows") => {
+    if (!vdBounds) return [];
+    const parts = String(vdBounds).split(",").map(Number);
+    if (parts.length !== 4 || parts.some(n => !Number.isFinite(n))) {
+      throw new Error(`Invalid virtual display bounds for ${label}: ${vdBounds}`);
+    }
+    const [dx, dy, dw, dh] = parts;
+    const ws = await windows(pid);
+    const visible = ws.filter(w => w.is_on_screen !== false && w.bounds);
+    if (visible.length === 0) {
+      throw new Error(`No visible windows found while checking VD bounds (${label})`);
+    }
+    const checked = [];
+    for (const w of visible) {
+      const b = w.bounds;
+      const wx = Number(b.x), wy = Number(b.y), ww = Number(b.width), wh = Number(b.height);
+      const desc = `${w.window_id}:${Math.round(wx)},${Math.round(wy)},${Math.round(ww)},${Math.round(wh)}`;
+      checked.push(desc);
+      const ok = wx >= dx && wy >= dy && (wx + ww) <= (dx + dw) && (wy + wh) <= (dy + dh);
+      if (!ok) {
+        throw new Error(`Window outside virtual display during ${label}: ${desc} not inside ${vdBounds}`);
+      }
+    }
+    return checked;
+  };
+
+  return { windows, waitFor, mainWindow, treeState, tree, shows, findById, button, press, pressById, shot, assertAllWindowsOnVD };
 })();

@@ -6,8 +6,9 @@
 # Usage:
 #   run_session.sh --app <SpinLabGUITest.app> --fixture <dir> --run-dir <dir> \
 #     --flow <flow1.js> [--flow2 <flow2.js>] [--preset <empty|library|rt|3w>] \
-#     [--mode <virtual-display|background>] [--shots <dir>] [--shots2 <dir>] \
-#     [--require-mappings] [--skip-preflight] [--label <name>]
+#     [--mode <virtual-display|background>] [--vd-state <task_vd.json>] \
+#     [--phase1 <launch1|launch2>] [--phase2 <launch1|launch2>] \
+#     [--shots <dir>] [--shots2 <dir>] [--require-mappings] [--skip-preflight] [--label <name>]
 set -euo pipefail
 
 HERE="${0:A:h}"
@@ -20,6 +21,9 @@ FLOW1=""
 FLOW2=""
 PRESET=""
 MODE="virtual-display"
+SHARED_VD_STATE="${SPINLAB_GUI_VD_STATE:-}"
+PHASE1="launch1"
+PHASE2="launch2"
 SHOTS1=""
 SHOTS2=""
 REQUIRE_MAPPINGS=0
@@ -35,6 +39,9 @@ while [[ $# -gt 0 ]]; do
     --flow2) FLOW2="${2:A}"; shift 2 ;;
     --preset) PRESET="$2"; shift 2 ;;
     --mode) MODE="$2"; shift 2 ;;
+    --vd-state) SHARED_VD_STATE="${2:A}"; shift 2 ;;
+    --phase1) PHASE1="$2"; shift 2 ;;
+    --phase2) PHASE2="$2"; shift 2 ;;
     --shots) SHOTS1="${2:A}"; shift 2 ;;
     --shots2) SHOTS2="${2:A}"; shift 2 ;;
     --require-mappings) REQUIRE_MAPPINGS=1; shift ;;
@@ -59,11 +66,36 @@ mkdir -p "$RUN_DIR"
 TIMELINE="$RUN_DIR/timeline.jsonl"
 : > "$TIMELINE"
 VD_STATE=""
-[[ "$MODE" == "virtual-display" ]] && VD_STATE="$RUN_DIR/vd_state.json"
+VD_OWNED=0
+if [[ -n "$SHARED_VD_STATE" ]]; then
+  VD_STATE="$SHARED_VD_STATE"
+  VD_OWNED=0
+  MODE="virtual-display"
+elif [[ "$MODE" == "virtual-display" ]]; then
+  VD_STATE="$RUN_DIR/vd_state.json"
+  VD_OWNED=1
+fi
 PROD_BEFORE="$RUN_DIR/prod_before.txt"
 ACTIVE_RUN_JSON=""
 ACTIVE_PID=""
-FINISHED_PIDS=()
+ACTIVE_PID_START=""
+ACTIVE_PID_EXE=""
+FINISHED_RECORDS=()
+
+kill_verified_pid() {
+  local pid="$1" expected_start="$2" expected_exe="$3"
+  [[ -n "$pid" && -n "$expected_start" && -n "$expected_exe" ]] || return 0
+  kill -0 "$pid" 2>/dev/null || return 0
+  local cur_start cur_exe
+  cur_start=$(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//' || true)
+  cur_exe=$(ps -o comm= -p "$pid" 2>/dev/null || true)
+  if [[ "$cur_start" == "$expected_start" && "$cur_exe" == "$expected_exe" ]]; then
+    kill "$pid" >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+  else
+    echo "WARN: skipped kill for pid $pid (identity mismatch: start='$cur_start' exe='$cur_exe')" >&2
+  fi
+}
 
 log_tl() {
   local event="$1" phase="$2"
@@ -86,20 +118,20 @@ cleanup_all() {
       "$HERE/finish.sh" "$ACTIVE_RUN_JSON" "$PROD_BEFORE" >/dev/null 2>&1 || true
     fi
   fi
-  # 2. Ensure any owned test PID has exited before removing the virtual display.
-  if [[ -n "$ACTIVE_PID" ]] && kill -0 "$ACTIVE_PID" 2>/dev/null; then
-    kill "$ACTIVE_PID" >/dev/null 2>&1 || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$ACTIVE_PID" 2>/dev/null || break; sleep 0.2; done
+  # 2. Ensure any owned test PID (identity-verified by start time + executable path) has exited before removing VD.
+  if [[ -n "$ACTIVE_PID" ]]; then
+    kill_verified_pid "$ACTIVE_PID" "$ACTIVE_PID_START" "$ACTIVE_PID_EXE"
   fi
-  for p in "${FINISHED_PIDS[@]:-}"; do
-    [[ -n "$p" ]] || continue
-    if kill -0 "$p" 2>/dev/null; then
-      kill "$p" >/dev/null 2>&1 || true
-      for _ in 1 2 3 4 5; do kill -0 "$p" 2>/dev/null || break; sleep 0.2; done
-    fi
+  for rec in "${FINISHED_RECORDS[@]:-}"; do
+    [[ -n "$rec" ]] || continue
+    local fp="${rec%%|*}"
+    local frest="${rec#*|}"
+    local fstart="${frest%%|*}"
+    local fexe="${frest#*|}"
+    kill_verified_pid "$fp" "$fstart" "$fexe"
   done
-  # 3. Remove session virtual display ONLY if this session created it.
-  if [[ -n "$VD_STATE" && -f "$VD_STATE" ]]; then
+  # 3. Remove virtual display ONLY if THIS session created it (never remove a task-scoped shared VD).
+  if [[ $VD_OWNED -eq 1 && -n "$VD_STATE" && -f "$VD_STATE" ]]; then
     "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE" || true
   fi
   if [[ $rc -ne 0 ]]; then
@@ -127,10 +159,19 @@ fi
 "$HERE/prod_fingerprint.sh" > "$PROD_BEFORE"
 log_tl "prod_fingerprint_before" "session" --ok true
 
-# 3. Create ONE session-scoped virtual display BEFORE Launch 1 (when mode=virtual-display).
+# 3. Reuse a task-scoped virtual display if provided, OR create ONE session-scoped display.
 if [[ "$MODE" == "virtual-display" ]]; then
-  rm -f "$VD_STATE"
-  "$HERE/session_vd.sh" create "$VD_STATE" --session "spinlab-sess-${LABEL}-$$" --timeline "$TIMELINE"
+  if [[ $VD_OWNED -eq 0 ]]; then
+    "$HERE/session_vd.sh" status "$VD_STATE" || {
+      log_tl "vd_shared_not_alive" "session" --ok=false --detail="$VD_STATE"
+      echo "FAIL: shared task virtual display not ready: $VD_STATE" >&2
+      exit 1
+    }
+    log_tl "vd_shared_reused" "session" --ok=true --detail="$VD_STATE"
+  else
+    rm -f "$VD_STATE"
+    "$HERE/session_vd.sh" create "$VD_STATE" --session "spinlab-sess-${LABEL}-$$" --timeline "$TIMELINE"
+  fi
 fi
 
 run_one_phase() {
@@ -152,11 +193,14 @@ run_one_phase() {
     return 1
   }
   ACTIVE_PID="$pid"
+  ACTIVE_PID_START=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("start") or "")' "$run_json" 2>/dev/null || true)
+  ACTIVE_PID_EXE="$APP/Contents/MacOS/SpinLabGUITest"
   echo "PHASE[$phase_name]: launched pid=$pid"
 
   local flow_env=(
     "SPINLAB_GUI_TIMELINE=$TIMELINE"
     "SPINLAB_GUI_PHASE=$phase_name"
+    "SPINLAB_GUI_EXPECTED_PHASE=$phase_name"
   )
   [[ -n "$VD_STATE" ]] && flow_env+=("SPINLAB_GUI_VD_STATE=$VD_STATE")
   [[ -n "$shots_dir" ]] && { mkdir -p "$shots_dir"; flow_env+=("SPINLAB_GUI_SHOTS_DIR=$shots_dir"); }
@@ -166,9 +210,11 @@ run_one_phase() {
 
   local finish_rc=0
   "$HERE/finish.sh" "$run_json" "$PROD_BEFORE" || finish_rc=$?
-  FINISHED_PIDS+=("$pid")
+  FINISHED_RECORDS+=("${pid}|${ACTIVE_PID_START}|${ACTIVE_PID_EXE}")
   ACTIVE_RUN_JSON=""
   ACTIVE_PID=""
+  ACTIVE_PID_START=""
+  ACTIVE_PID_EXE=""
 
   if [[ $flow_rc -ne 0 ]]; then
     echo "PHASE[$phase_name]: FAILED (flow_rc=$flow_rc, finish_rc=$finish_rc)" >&2
@@ -184,13 +230,13 @@ run_one_phase() {
 
 SESSION_RC=0
 # 4. Run Launch 1.
-run_one_phase "launch1" "$FLOW1" "$SHOTS1" || SESSION_RC=$?
+run_one_phase "$PHASE1" "$FLOW1" "$SHOTS1" || SESSION_RC=$?
 # 5. Optional Launch 2 (reuses the SAME fixture and SAME virtual display).
 if [[ $SESSION_RC -eq 0 && -n "$FLOW2" ]]; then
-  run_one_phase "launch2" "$FLOW2" "${SHOTS2:-$SHOTS1}" || SESSION_RC=$?
+  run_one_phase "$PHASE2" "$FLOW2" "${SHOTS2:-$SHOTS1}" || SESSION_RC=$?
 fi
-# 6. Remove session virtual display AFTER all test processes have exited.
-if [[ $SESSION_RC -eq 0 && -n "$VD_STATE" && -f "$VD_STATE" ]]; then
+# 6. Remove virtual display ONLY if THIS session created it (task-scoped VDs are removed once at task end).
+if [[ $SESSION_RC -eq 0 && $VD_OWNED -eq 1 && -n "$VD_STATE" && -f "$VD_STATE" ]]; then
   "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE" || SESSION_RC=$?
 fi
 if [[ $SESSION_RC -eq 0 ]]; then
