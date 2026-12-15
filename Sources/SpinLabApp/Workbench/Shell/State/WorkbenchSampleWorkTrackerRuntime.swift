@@ -12,6 +12,8 @@ final class WorkbenchSampleWorkTrackerRuntime {
         activeScope: .merged, scopeChoices: [], rows: []
     )
     private(set) var recentImportSourceIDs: Set<String> = []
+    private var recentImportRootPath: String?
+    private var activeImportQueueOpen: Bool = false
     private var requestedThreeOmegaScope: ThreeOmegaBatchOverview.ScopeKind?
     private(set) var isRefreshing: Bool = false
     private(set) var lastRefreshAt: Date? = nil
@@ -22,10 +24,14 @@ final class WorkbenchSampleWorkTrackerRuntime {
     private let chartLinkedBasenamesForSample: @Sendable (String) async throws -> Set<String>
     private let coverageProvider: @Sendable () async -> [ThreeOmegaCoverageFacts]
     private let overviewProvider: @Sendable (Set<String>, ThreeOmegaBatchOverview.ScopeKind?) async -> ThreeOmegaBatchOverview.Snapshot
+    private let libraryRootPathProvider: @MainActor () -> String?
+    private let recentImportDefaults: UserDefaults
 
     /// Counts refreshes; a slow coverage read of an older refresh must not overwrite a newer one's facts.
     @ObservationIgnored
     private var refreshGeneration = 0
+    @ObservationIgnored
+    private var pendingRefreshAfterCurrent = false
 
     @ObservationIgnored
     var refreshTask: Task<Void, Never>?
@@ -37,23 +43,54 @@ final class WorkbenchSampleWorkTrackerRuntime {
         coverageProvider: @escaping @Sendable () async -> [ThreeOmegaCoverageFacts] = { [] },
         overviewProvider: @escaping @Sendable (Set<String>, ThreeOmegaBatchOverview.ScopeKind?) async -> ThreeOmegaBatchOverview.Snapshot = { _, _ in
             ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
-        }
+        },
+        libraryRootPathProvider: @escaping @MainActor () -> String? = { nil },
+        recentImportDefaults: UserDefaults = .standard
     ) {
         self.hitsProvider = hitsProvider
         self.workflowColumnsProvider = workflowColumnsProvider
         self.chartLinkedBasenamesForSample = chartLinkedBasenamesForSample
         self.coverageProvider = coverageProvider
         self.overviewProvider = overviewProvider
+        self.libraryRootPathProvider = libraryRootPathProvider
+        self.recentImportDefaults = recentImportDefaults
     }
 
-    func recordRecentImport(sourceIDs: Set<String>) {
+    private func recentImportStorageKey(for rootPath: String) -> String {
+        "spinlab.workbench.recentImportSourceIDs.\(rootPath)"
+    }
+
+    private func syncRecentImportFromPersistence() {
+        guard let rootPath = libraryRootPathProvider(), !rootPath.isEmpty else { return }
+        if recentImportRootPath == rootPath { return }
+        recentImportRootPath = rootPath
+        activeImportQueueOpen = false
+        let saved = recentImportDefaults.stringArray(forKey: recentImportStorageKey(for: rootPath)) ?? []
+        recentImportSourceIDs = Set(saved)
+    }
+
+    private func persistRecentImport() {
+        guard let rootPath = recentImportRootPath ?? libraryRootPathProvider(), !rootPath.isEmpty else { return }
+        recentImportRootPath = rootPath
+        recentImportDefaults.set(recentImportSourceIDs.sorted(), forKey: recentImportStorageKey(for: rootPath))
+    }
+
+    func recordRecentImport(sourceIDs: Set<String>, queueStillHasPending: Bool = false) {
         guard !sourceIDs.isEmpty else { return }
-        recentImportSourceIDs.formUnion(sourceIDs)
+        syncRecentImportFromPersistence()
+        if activeImportQueueOpen {
+            recentImportSourceIDs.formUnion(sourceIDs)
+        } else {
+            recentImportSourceIDs = sourceIDs
+        }
+        activeImportQueueOpen = queueStillHasPending
+        persistRecentImport()
         requestedThreeOmegaScope = .activeRound
         refresh(userInitiated: true)
     }
 
     func setThreeOmegaScope(_ scope: ThreeOmegaBatchOverview.ScopeKind) {
+        syncRecentImportFromPersistence()
         guard requestedThreeOmegaScope != scope || threeOmegaOverview.activeScope != scope else { return }
         requestedThreeOmegaScope = scope
         let generation = refreshGeneration
@@ -67,8 +104,12 @@ final class WorkbenchSampleWorkTrackerRuntime {
     }
 
     func refresh(userInitiated: Bool = false) {
-        guard !isRefreshing else { return }
+        if isRefreshing {
+            if userInitiated { pendingRefreshAfterCurrent = true }
+            return
+        }
         isRefreshing = true
+        pendingRefreshAfterCurrent = false
         lastErrorMessage = nil
         refreshGeneration += 1
         let generation = refreshGeneration
@@ -98,12 +139,21 @@ final class WorkbenchSampleWorkTrackerRuntime {
                     facts.map { ($0.sampleKey.trimmingCharacters(in: .whitespacesAndNewlines), $0) },
                     uniquingKeysWith: { first, _ in first }
                 )
+                self.syncRecentImportFromPersistence()
                 let overview = await overviewProvider(self.recentImportSourceIDs, self.requestedThreeOmegaScope)
                 guard generation == self.refreshGeneration else { return }
                 self.threeOmegaOverview = overview
+                if self.pendingRefreshAfterCurrent {
+                    self.pendingRefreshAfterCurrent = false
+                    self.refresh(userInitiated: true)
+                }
             } catch {
                 self.lastErrorMessage = error.localizedDescription
                 self.isRefreshing = false
+                if self.pendingRefreshAfterCurrent {
+                    self.pendingRefreshAfterCurrent = false
+                    self.refresh(userInitiated: true)
+                }
             }
         }
     }

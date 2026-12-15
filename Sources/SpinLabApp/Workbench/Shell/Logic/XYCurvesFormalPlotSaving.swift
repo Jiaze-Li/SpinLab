@@ -31,6 +31,7 @@ protocol XYCurvesFormalPlotHost: FormalPlotCommitting {
     var globalPlotDefaults: [String: String] { get }
     var formalPlotWorkflowID: String { get }
     var formalPlotWorkflowLabel: String { get }
+    var formalPlotVariantKey: String? { get }
     var formalPlotScience: XYCurvesPlotCodec.ScienceParameters { get }
     var formalPlotSampleNames: [String] { get }
 }
@@ -47,6 +48,7 @@ extension XYCurvesFormalPlotHost where Self: WorkbenchTabRenderedPlotStore {
 
 extension XYCurvesFormalPlotHost {
     var figureOutOfDateReason: String { "The preview is out of date. Wait for it to render, then save." }
+    var formalPlotVariantKey: String? { nil }
 
     func usesFormalPlotSave(isV2Library: Bool) -> Bool { isV2Library && analysisCapture != nil }
 
@@ -62,7 +64,8 @@ extension XYCurvesFormalPlotHost {
         return FormalPlotSaveSubject(
             inputs: Set(capture.inputs.map { PlotInputKey(datasetID: $0.datasetID, channelID: $0.channelID) }),
             sampleUIDs: Set(capture.sampleUIDsByDataset.values), workflowLabel: formalPlotWorkflowLabel,
-            openedPlotID: openedFormalPlotTarget?.plotID
+            openedPlotID: openedFormalPlotTarget?.plotID,
+            variantKey: formalPlotVariantKey
         )
     }
 

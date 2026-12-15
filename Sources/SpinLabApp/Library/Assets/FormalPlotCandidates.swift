@@ -15,6 +15,8 @@ struct FormalPlotSummary: Identifiable, Equatable, Sendable {
     let batchLabels: [String]
     let fileNames: [String]
     let channelSummary: String
+    /// Optional analysis variant (e.g. methodID + harmonic order) so switching harmonics defaults to New Plot.
+    var variantKey: String? = nil
     var id: String { plotID }
 
     /// Stored Dataset/channel identity; nil when the registration is corrupt (never matched or replaced silently).
@@ -30,6 +32,8 @@ struct FormalPlotSaveSubject: Equatable, Sendable {
     let workflowLabel: String
     /// The Plot the user explicitly opened from the Library, if still the analysis target.
     let openedPlotID: String?
+    /// Optional analysis variant (e.g. methodID + harmonic order) required to match for replace recommendations.
+    var variantKey: String? = nil
 }
 
 enum FormalPlotRelevance: Int, Comparable, CaseIterable, Sendable {
@@ -63,7 +67,7 @@ enum FormalPlotRanker {
         plots.compactMap { plot -> RankedFormalPlot? in
             guard let set = plot.inputSet else { return nil }
             let relevance: FormalPlotRelevance
-            if set == subject.inputs {
+            if set == subject.inputs, variantMatches(plotVariant: plot.variantKey, subjectVariant: subject.variantKey) {
                 relevance = .sameInputs
             } else if !set.map(\.datasetID).filter({ id in subject.inputs.contains { $0.datasetID == id } }).isEmpty {
                 relevance = .sharesDataset
@@ -88,7 +92,8 @@ enum FormalPlotRanker {
     /// Default action from the Library record alone (never from session memory): an explicitly opened and still
     /// valid Plot first, else the most recently saved Plot with the identical Dataset set and channel, else New.
     static func recommend(_ plots: [FormalPlotSummary], subject: FormalPlotSaveSubject) -> FormalPlotRecommendation {
-        if let opened = subject.openedPlotID, plots.contains(where: { $0.plotID == opened && $0.inputSet != nil }) {
+        if let opened = subject.openedPlotID,
+           plots.contains(where: { $0.plotID == opened && $0.inputSet != nil && variantMatches(plotVariant: $0.variantKey, subjectVariant: subject.variantKey) }) {
             return .replace(plotID: opened)
         }
         if let best = rank(plots, subject: subject).first(where: { $0.relevance == .sameInputs }) {
@@ -111,6 +116,11 @@ enum FormalPlotRanker {
                 + plot.sampleLabels + plot.batchLabels + plot.fileNames).joined(separator: " ").lowercased()
             return tokens.allSatisfy { haystack.contains($0) }
         }
+    }
+
+    private static func variantMatches(plotVariant: String?, subjectVariant: String?) -> Bool {
+        guard let subjectVariant else { return true }
+        return plotVariant == subjectVariant
     }
 
     private static func overlap(_ plot: FormalPlotSummary, _ subject: FormalPlotSaveSubject) -> Int {
@@ -149,7 +159,8 @@ struct FormalPlotLibrary {
                 sampleLabels: Array(Set(info.map(\.sampleDisplayName))).sorted(),
                 batchLabels: Array(Set(info.map(\.batchID))).sorted(),
                 fileNames: info.map(\.originalFileName),
-                channelSummary: summary?.channelSummary ?? ""
+                channelSummary: summary?.channelSummary ?? "",
+                variantKey: summary?.variantKey
             )
         }
     }

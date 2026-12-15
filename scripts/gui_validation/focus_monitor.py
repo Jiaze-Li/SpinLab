@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Event-driven foreground preemption monitor for SpinLab GUI validation.
+
+Subscribes to NSWorkspaceDidActivateApplicationNotification (zero polling) and
+records every activation of the target app (by PID, or by bundle id / executable
+name before PID is known during launch) along with its duration and the latest
+trigger action marker from --action-log.
+"""
+import argparse
+import datetime
+import json
+import os
+import signal
+import sys
+import time
+
+from AppKit import NSWorkspace, NSWorkspaceDidActivateApplicationNotification, NSWorkspaceApplicationKey
+from Foundation import NSObject, NSRunLoop, NSDate, NSDefaultRunLoopMode
+
+
+def iso_now():
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="milliseconds")
+
+
+def read_last_action(path):
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if ln.strip()]
+        return lines[-1] if lines else None
+    except Exception:
+        return None
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", required=True, help="Output JSON summary path")
+    parser.add_argument("--bundle-id", default="com.spinlab.guitest")
+    parser.add_argument("--pid-file", default=None, help="Optional file containing target PID")
+    parser.add_argument("--action-log", default=None, help="Optional file whose last line names the trigger action")
+    args = parser.parse_args()
+
+    state = {
+        "bundle_id": args.bundle_id,
+        "started_at": iso_now(),
+        "stopped_at": None,
+        "target_pid": None,
+        "active_since": None,
+        "active_since_iso": None,
+        "active_trigger": None,
+        "active_previous_app": None,
+        "last_app": None,
+        "events": [],
+    }
+
+    def current_target_pid():
+        if state["target_pid"] is not None:
+            return state["target_pid"]
+        if args.pid_file and os.path.exists(args.pid_file):
+            try:
+                val = int(open(args.pid_file, "r", encoding="utf-8").read().strip())
+                state["target_pid"] = val
+                return val
+            except Exception:
+                return None
+        return None
+
+    def is_target(app):
+        if app is None:
+            return False
+        tpid = current_target_pid()
+        if tpid is not None and int(app.processIdentifier()) == tpid:
+            return True
+        bid = str(app.bundleIdentifier() or "")
+        return bid == args.bundle_id
+
+    def app_desc(app):
+        if app is None:
+            return None
+        return {
+            "name": str(app.localizedName() or ""),
+            "bundle_id": str(app.bundleIdentifier() or ""),
+            "pid": int(app.processIdentifier()),
+        }
+
+    def close_active(next_app_info, now_mono, now_iso):
+        if state["active_since"] is None:
+            return
+        dur_ms = round((now_mono - state["active_since"]) * 1000, 1)
+        state["events"].append({
+            "activated_at": state["active_since_iso"],
+            "deactivated_at": now_iso,
+            "duration_ms": dur_ms,
+            "trigger_action": state["active_trigger"],
+            "previous_app": state["active_previous_app"],
+            "next_app": next_app_info,
+        })
+        state["active_since"] = None
+        state["active_since_iso"] = None
+        state["active_trigger"] = None
+        state["active_previous_app"] = None
+
+    def write_summary():
+        total_ms = round(sum(e["duration_ms"] for e in state["events"]), 1)
+        summary = {
+            "bundle_id": state["bundle_id"],
+            "target_pid": current_target_pid(),
+            "started_at": state["started_at"],
+            "stopped_at": state["stopped_at"],
+            "preemption_count": len(state["events"]),
+            "total_foreground_ms": total_ms,
+            "events": state["events"],
+        }
+        tmp = args.out + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(summary, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, args.out)
+
+    class Observer(NSObject):
+        def appActivated_(self, note):
+            info = note.userInfo()
+            app = info.get(NSWorkspaceApplicationKey) if info else None
+            now_mono = time.monotonic()
+            now_iso = iso_now()
+            desc = app_desc(app)
+            if is_target(app):
+                if state["active_since"] is None:
+                    state["active_since"] = now_mono
+                    state["active_since_iso"] = now_iso
+                    state["active_trigger"] = read_last_action(args.action_log) or "launch_or_unknown"
+                    state["active_previous_app"] = state["last_app"]
+            else:
+                if state["active_since"] is not None:
+                    close_active(desc, now_mono, now_iso)
+                state["last_app"] = desc
+
+    ws = NSWorkspace.sharedWorkspace()
+    front = ws.frontmostApplication()
+    if is_target(front):
+        state["active_since"] = time.monotonic()
+        state["active_since_iso"] = iso_now()
+        state["active_trigger"] = "already_frontmost_at_monitor_start"
+    else:
+        state["last_app"] = app_desc(front)
+
+    observer = Observer.alloc().init()
+    nc = ws.notificationCenter()
+    nc.addObserver_selector_name_object_(
+        observer,
+        "appActivated:",
+        NSWorkspaceDidActivateApplicationNotification,
+        None,
+    )
+
+    running = [True]
+
+    def stop(_signum, _frame):
+        running[0] = False
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    # Flush initial empty summary so callers know the monitor is ready
+    write_summary()
+
+    rl = NSRunLoop.currentRunLoop()
+    while running[0]:
+        rl.runMode_beforeDate_(NSDefaultRunLoopMode, NSDate.dateWithTimeIntervalSinceNow_(1.0))
+
+    now_mono = time.monotonic()
+    now_iso = iso_now()
+    if state["active_since"] is not None:
+        close_active(None, now_mono, now_iso)
+    state["stopped_at"] = now_iso
+    nc.removeObserver_(observer)
+    write_summary()
+
+
+if __name__ == "__main__":
+    main()

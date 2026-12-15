@@ -158,7 +158,14 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
 
     private func formatDelta(_ item: ThreeOmegaBatchOverview.HarmonicDelta) -> String {
         guard item.available else { return "missing" }
-        guard let nv = item.deltaNV else { return "n/a" }
-        return String(format: "%+.1f nV", nv)
+        if let nv = item.deltaNV {
+            return String(format: "%+.1f nV", nv)
+        }
+        if !item.lowAngleValuesNV.isEmpty || !item.highAngleValuesNV.isEmpty {
+            let hiText = item.highAngleValuesNV.map { String(format: "%+.1f", $0) }.joined(separator: " / ")
+            let loText = item.lowAngleValuesNV.map { String(format: "%+.1f", $0) }.joined(separator: " / ")
+            return "repeats [hi: \(hiText); lo: \(loText)] nV"
+        }
+        return "n/a"
     }
 }

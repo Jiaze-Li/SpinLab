@@ -14,6 +14,20 @@ if [[ $RUN_ALIVE == 1 ]]; then
   kill "$PID"; for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
   kill -0 "$PID" 2>/dev/null && { echo "FAIL: pid $PID still running (lock kept)" >&2; exit 1; }
 fi
+BASE="${RUN%.json}"
+FOCUS_PID_FILE="${BASE}.focus.pid"
+FOCUS_JSON="${BASE}.focus.json"
+if [[ -f "$FOCUS_PID_FILE" ]]; then
+  MON_PID=$(cat "$FOCUS_PID_FILE" 2>/dev/null || true)
+  if [[ -n "$MON_PID" ]] && kill -0 "$MON_PID" 2>/dev/null; then
+    kill -TERM "$MON_PID" 2>/dev/null || true
+    for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$MON_PID" 2>/dev/null || break; sleep 0.2; done
+  fi
+  rm -f "$FOCUS_PID_FILE" "${BASE}.pid" "${BASE}.action.log"
+fi
+if [[ -f "$FOCUS_JSON" ]]; then
+  python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print("FOCUS: preemptions=" + str(d.get("preemption_count",0)) + " total_foreground_ms=" + str(d.get("total_foreground_ms",0)) + " details=" + json.dumps(d.get("events",[]), ensure_ascii=False))' "$FOCUS_JSON" || true
+fi
 [[ $RUN_PREF_PRE == 0 ]] && rm -f "$HOME/Library/Preferences/com.spinlab.guitest.plist"
 rm -rf "$LOCK"
 AFTER="${BEFORE:r}_after.txt"

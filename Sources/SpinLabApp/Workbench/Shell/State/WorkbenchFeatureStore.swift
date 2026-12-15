@@ -86,6 +86,9 @@ final class WorkbenchFeatureStore {
             overviewProvider: { [weak self] recent, scope in
                 guard let self else { return .init(activeScope: .merged, scopeChoices: [], rows: []) }
                 return await ThreeOmegaBatchOverviewLoader.load(settings: await MainActor.run { self.liveLibrarySettingsProvider?() ?? self.trackerLibrarySettings }, recentImportSourceIDs: recent, requestedScope: scope)
+            },
+            libraryRootPathProvider: { [weak self] in
+                (self?.liveLibrarySettingsProvider?() ?? self?.trackerLibrarySettings)?.rootPath
             })
     }()
 

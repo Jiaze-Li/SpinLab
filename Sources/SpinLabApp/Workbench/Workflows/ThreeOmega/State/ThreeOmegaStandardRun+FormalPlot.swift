@@ -85,6 +85,7 @@ extension ThreeOmegaWorkspaceStore: XYCurvesFormalPlotHost {
     var isFigureOutOfDate: Bool { isAnalyzing || isRefreshingTransportDerivedPlots || isAnalyzingRT }
     var formalPlotWorkflowID: String { Self.formalWorkflowID }
     var formalPlotWorkflowLabel: String { "3ω" }
+    var formalPlotVariantKey: String? { "\(ThreeOmegaFormalFigure.methodID(tabs.activeTab))|harmonic=\(shownHarmonic)" }
     var formalPlotSampleNames: [String] {
         var seen = Set<String>()
         return (ingestionResult?.fieldSweeps ?? []).compactMap { $0.sampleID?.components(separatedBy: "#").first }.filter { seen.insert($0).inserted }

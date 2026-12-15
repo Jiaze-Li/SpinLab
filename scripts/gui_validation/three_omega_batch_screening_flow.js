@@ -184,6 +184,7 @@ if (!isRestart) {
   stepStart = Date.now();
   await selectScope("All (Merged)");
   await shows(app, "repeats", 10000);
+  await shows(app, "repeats [hi:", 10000);
   mark("scopeMerged", stepStart);
   await shot(app, "04_batch_overview_merged");
 
@@ -239,6 +240,11 @@ if (!isRestart) {
   await clickToken(app, harm2.element_token);
   await cua.sleep(2000);
   await shows(app, "Analyzed 4 field-sweep file(s)", 20000);
+  await shows(app, "Recommended: save as a new plot.", 12000);
+  const switched2wTree = await tree(app);
+  if (switched2wTree.includes("Recommended: replace")) {
+    throw new Error("Switching from 3ω to 2ω wrongly recommended replacing the 3ω plot");
+  }
   mark("workbench2wSwitch", stepStart);
   await shot(app, "06_workbench_2w_comparison");
 

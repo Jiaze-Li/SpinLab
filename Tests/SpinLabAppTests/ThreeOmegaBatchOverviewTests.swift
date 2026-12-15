@@ -134,7 +134,7 @@ struct ThreeOmegaBatchOverviewTests {
         #expect(d3Hist > 0 && d3Import > d3Hist * 3) // Round 2 delta is 5x Round 1; no dilution
         #expect(d2Hist > 0 && d2Import < 0)         // Opposite 2ω sign proves Round 1 & Round 2 stay isolated
 
-        // 3. Merged scope sees BOTH rounds together and flags repeats explicitly
+        // 3. Merged scope sees BOTH rounds together, flags repeats explicitly, and never averages them automatically
         let merged = ThreeOmegaBatchOverview.build(
             entries: catalog.datasets, recentImportSourceIDs: recentSources, requestedScope: .merged, resolve: resolve
         )
@@ -142,6 +142,13 @@ struct ThreeOmegaBatchOverviewTests {
         #expect(rowAMerged.sourceIDs.count == 4)
         #expect(rowAMerged.hasRepeats)
         #expect(rowAMerged.conditions.allSatisfy { $0.flags.contains("repeats") })
+        let cond70Merged = try #require(rowAMerged.conditions.first { $0.conditionLabel.contains("70 K") })
+        #expect(cond70Merged.threeOmegaWA.deltaNV == nil)
+        #expect(cond70Merged.threeOmegaWA.lowAngleValuesNV.count == 2)
+        #expect(cond70Merged.threeOmegaWA.highAngleValuesNV.count == 2)
+        #expect(cond70Merged.twoOmegaWA.deltaNV == nil)
+        #expect(cond70Merged.twoOmegaWA.lowAngleValuesNV.count == 2)
+        #expect(cond70Merged.twoOmegaWA.highAngleValuesNV.count == 2)
 
         // 4. Scoped handoff passes ONLY Round 2 Datasets to Workbench (no historical leakage)
         let reg = try #require(WorkbenchV2InputRegistry.registration(forWorkflowID: "3w"))
@@ -153,6 +160,71 @@ struct ThreeOmegaBatchOverviewTests {
             in: catalog, sampleKey: e.s.sampleA.id, registration: reg, displayName: "3w", sourceIDs: nil
         )
         #expect(mergedHits.count == 8)
+    }
+
+    @Test("This Import tracks consecutive imports separately and survives restart")
+    func recentImportConsecutiveAndRestart() async throws {
+        let suiteName = "spinlab.test.recentImport.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let rootPath = "/tmp/spinlab-test-lib-\(UUID().uuidString)"
+
+        func makeRuntime() -> WorkbenchSampleWorkTrackerRuntime {
+            WorkbenchSampleWorkTrackerRuntime(
+                hitsProvider: { [] },
+                workflowColumnsProvider: { [] },
+                chartLinkedBasenamesForSample: { _ in [] },
+                libraryRootPathProvider: { rootPath },
+                recentImportDefaults: defaults
+            )
+        }
+
+        // Import 1: complete batch of 2 sources
+        let rt1 = makeRuntime()
+        rt1.recordRecentImport(sourceIDs: ["s1", "s2"], queueStillHasPending: false)
+        #expect(rt1.recentImportSourceIDs == ["s1", "s2"])
+
+        // Restart: fresh runtime reloads persisted This Import on first refresh
+        let rt2 = makeRuntime()
+        rt2.refresh(userInitiated: false)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rt2.recentImportSourceIDs == ["s1", "s2"])
+
+        // Import 2: consecutive multi-file queue (2 Apply clicks) replaces Import 1
+        rt2.recordRecentImport(sourceIDs: ["s3"], queueStillHasPending: true)
+        #expect(rt2.recentImportSourceIDs == ["s3"])
+        rt2.recordRecentImport(sourceIDs: ["s4"], queueStillHasPending: false)
+        #expect(rt2.recentImportSourceIDs == ["s3", "s4"])
+
+        // Import 3: single Apply after queue emptied replaces Import 2
+        rt2.recordRecentImport(sourceIDs: ["s5"], queueStillHasPending: false)
+        #expect(rt2.recentImportSourceIDs == ["s5"])
+    }
+
+    @Test("Switching harmonic recommends New Plot instead of overwriting another harmonic")
+    func harmonicVariantPreventsCrossHarmonicReplaceRecommendation() {
+        let inputs = [PlotInputKey(datasetID: "ds1", channelID: measurementFileChannelID)]
+        let plot3w = FormalPlotSummary(
+            plotID: "plot-3w", revision: 1, isStale: false, title: "R(3ω) vs Device",
+            workflowLabel: "3ω", savedAt: Date(), inputs: inputs, sampleUIDs: ["u1"],
+            sampleLabels: ["PN902"], batchLabels: ["PN902"], fileNames: ["f.csv"],
+            channelSummary: measurementFileChannelID,
+            variantKey: "3w_rahe_nomega_vs_device_v1|harmonic=3"
+        )
+        let subject2w = FormalPlotSaveSubject(
+            inputs: Set(inputs), sampleUIDs: ["u1"], workflowLabel: "3ω",
+            openedPlotID: "plot-3w",
+            variantKey: "3w_rahe_nomega_vs_device_v1|harmonic=2"
+        )
+        #expect(FormalPlotRanker.recommend([plot3w], subject: subject2w) == .new)
+        #expect(FormalPlotRanker.rank([plot3w], subject: subject2w).first?.relevance == .sharesDataset)
+
+        let subject3w = FormalPlotSaveSubject(
+            inputs: Set(inputs), sampleUIDs: ["u1"], workflowLabel: "3ω",
+            openedPlotID: "plot-3w",
+            variantKey: "3w_rahe_nomega_vs_device_v1|harmonic=3"
+        )
+        #expect(FormalPlotRanker.recommend([plot3w], subject: subject3w) == .replace(plotID: "plot-3w"))
     }
 
     /// Exports a synthetic V2 Library (with Historical Round 1 on PN901 + empty PN902/PN903) and a matching

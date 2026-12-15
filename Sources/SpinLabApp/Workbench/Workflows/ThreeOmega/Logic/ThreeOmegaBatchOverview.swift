@@ -30,10 +30,13 @@ enum ThreeOmegaBatchOverview {
     }
 
     struct HarmonicDelta: Equatable, Sendable {
-        /// (highAngle - lowAngle) in nV, computed as (R_AHE * I_rms * 1e9). Nil when not comparable or missing.
+        /// (highAngle - lowAngle) in nV when each angle has a single measurement. Nil when not comparable, missing,
+        /// or when repeats are present (repeats are kept side-by-side and never averaged automatically).
         let deltaNV: Double?
         let repeatCount: Int
         let available: Bool
+        var lowAngleValuesNV: [Double] = []
+        var highAngleValuesNV: [Double] = []
     }
 
     struct ConditionRow: Equatable, Sendable, Identifiable {
@@ -284,12 +287,22 @@ enum ThreeOmegaBatchOverview {
         guard !loVals.isEmpty, !hiVals.isEmpty else {
             return HarmonicDelta(deltaNV: nil, repeatCount: repeatCount, available: true)
         }
-        let loMean = loVals.reduce(0, +) / Double(loVals.count)
-        let hiMean = hiVals.reduce(0, +) / Double(hiVals.count)
+        // Keep repeated measurements side-by-side; never average them automatically.
+        if loVals.count > 1 || hiVals.count > 1 {
+            return HarmonicDelta(
+                deltaNV: nil,
+                repeatCount: max(repeatCount, max(loVals.count, hiVals.count) - 1),
+                available: true,
+                lowAngleValuesNV: loVals,
+                highAngleValuesNV: hiVals
+            )
+        }
         return HarmonicDelta(
-            deltaNV: hiMean - loMean,
+            deltaNV: hiVals[0] - loVals[0],
             repeatCount: repeatCount,
-            available: true
+            available: true,
+            lowAngleValuesNV: loVals,
+            highAngleValuesNV: hiVals
         )
     }
 
