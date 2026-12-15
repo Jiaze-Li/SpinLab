@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T08:51:15.485Z",
+  "updatedAt": "2026-12-15T09:00:52.638Z",
   "task": {
     "id": "feat/529-gui-validation-low-cost",
     "branch": "feat/529-gui-validation-low-cost",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/529-gui-validation-low-cost",
     "started": "2026-12-15T16:50:58+08:00",
     "status": "In progress",
-    "current": "Add session-scoped virtual display, fail-closed guards, and single-command GUI runner",
+    "current": "Fix session VD script parsing, zsh exit cleanup, and skip redundant window moves",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-15T17:00:41+08:00",
+        "text": "Add session-scoped virtual display, fail-closed guards, and single-command GUI runner"
+      }
+    ],
     "commits": [
       {
         "sha": "34be2d2cdacdaf219526c9f0e3ad404a54f0e4d4",
         "branch": "feat/529-gui-validation-low-cost",
         "timestamp": "2026-12-15T16:50:58+08:00",
         "message": "Add session-scoped virtual display, fail-closed guards, and single-command GUI runner"
+      },
+      {
+        "sha": "563f2b32b506e8d066e92c052c9a11e5dc3c0f34",
+        "branch": "feat/529-gui-validation-low-cost",
+        "timestamp": "2026-12-15T17:00:41+08:00",
+        "message": "Fix session VD script parsing, zsh exit cleanup, and skip redundant window moves"
       }
     ],
     "pr": {
