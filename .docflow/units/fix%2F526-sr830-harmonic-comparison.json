@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T04:22:53.294Z",
+  "updatedAt": "2026-12-15T04:22:57.181Z",
   "task": {
     "id": "fix/526-sr830-harmonic-comparison",
     "branch": "fix/526-sr830-harmonic-comparison",
@@ -36,7 +36,7 @@
       "title": "2ω / 3ω 晶向比较：兼容 SR830 完整 CSV 并按实际谐波标注图表",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/527",
       "merged": false,
-      "updatedAt": "2026-12-15T03:41:31Z"
+      "updatedAt": "2026-12-15T04:22:44Z"
     },
     "completed": null,
     "outcome": null
