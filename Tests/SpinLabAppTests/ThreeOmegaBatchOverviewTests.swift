@@ -800,6 +800,28 @@ struct ThreeOmegaBatchOverviewTests {
         let ovHFEDeltaNV = try #require(ovComparable3HFE.first?.threeOmegaHFE.deltaNV)
         #expect(abs(ovHFEDeltaNV - cmpHFEDeltaNV) < 1e-6, "BatchOverview HFE delta \(ovHFEDeltaNV) nV != SampleComparison HFE delta \(cmpHFEDeltaNV) nV")
         #expect(ovComparable3HFE.first?.threeOmegaHFE.sourceRefs == Set(cmpHFEGroup.points.map(\.sourceRef)))
+
+        // Inspect ALL condition rows of snapHFE (Finding F-625d3bc8):
+        // Standalone HFE-only rows must report WA as .unaligned (never .unrecorded) when WA has real sources elsewhere;
+        // WA rows without missing-fit items must report HFE as .unaligned; the WA row holding g_3w_700_nohfe must keep .fitFailed.
+        let hfeSampleRow = try #require(snapHFE.rows.first)
+        #expect(hfeSampleRow.conditions.count == 4, "Expected 2 WA rows + 2 standalone HFE rows, got \(hfeSampleRow.conditions.count)")
+        for cond in hfeSampleRow.conditions {
+            let hasWA = cond.threeOmegaWA.available
+            let hasHFE = cond.threeOmegaHFE.available
+            if !hasWA && hasHFE {
+                #expect(cond.threeOmegaWA.status == .unaligned, "HFE-only standalone row '\(cond.conditionLabel)' mislabeled WA as \(cond.threeOmegaWA.status)")
+            } else if hasWA && !hasHFE {
+                if cond.threeOmegaWA.sourceRefs.contains(e3_70_0_noHFE.datasetID) {
+                    #expect(cond.threeOmegaHFE.status == .fitFailed, "WA row containing missing-fit sweep must keep .fitFailed, got \(cond.threeOmegaHFE.status)")
+                    #expect(cond.threeOmegaHFE.missingFitAnglesDeg == [0.0])
+                } else {
+                    #expect(cond.threeOmegaHFE.status == .unaligned, "WA-only row '\(cond.conditionLabel)' without missing fit mislabeled HFE as \(cond.threeOmegaHFE.status)")
+                }
+            }
+        }
+        let hfeNote = try #require(hfeSampleRow.statusNote)
+        #expect(hfeNote.contains("unaligned"), "Sample note must mention unaligned rows: \(hfeNote)")
     }
 
     @Test("Sample-level read failures do not falsely mark unrelated unrecorded temperatures as readFailed")
@@ -1195,5 +1217,57 @@ struct ThreeOmegaBatchOverviewTests {
             #expect(mixParts.contains("\(blanketUnrecorded) (1)"), "Mixed state must preserve unrecorded count cleanly: \(mixNote)")
             #expect(!mixParts.contains(blanketUnrecorded), "Mixed state must not emit blanket '\(blanketUnrecorded)': \(mixNote)")
         }
+    }
+
+    @Test("Known excitation current and missingCurrent read failure remain distinguishable")
+    func unknownCurrentCoexistsWithKnownCurrent() throws {
+        let knownEntry = Self.makeSyntheticEntry(datasetID: "cur_known", sourceID: "cs1", device: "0deg")
+        let missingEntry = Self.makeSyntheticEntry(datasetID: "cur_missing", sourceID: "cs2", device: "30deg")
+        let knownResolved = Self.makeSyntheticResolved(
+            entry: knownEntry, device: "0deg", temperatureK: 100.0, currentMA: 1.0, frequencyHz: 317.3,
+            v2OffsetNV: nil, v3OffsetNV: 20
+        )
+        let baseMissing = Self.makeSyntheticResolved(
+            entry: missingEntry, device: "30deg", temperatureK: 100.0, currentMA: 1.0, frequencyHz: 317.3,
+            v2OffsetNV: nil, v3OffsetNV: 25
+        )
+        // Strip the excitation current column so ThreeOmegaStandardReader throws .missingCurrent (never filled with 0).
+        let missingResolved: ResolvedMeasurement = {
+            guard case let .standardized(std) = baseMissing.table else { return baseMissing }
+            let cols = std.columns.filter {
+                !($0.semantics?.quantity == .current && $0.semantics?.role == .excitation)
+            }
+            let badStd = StandardizedTableDataset(
+                loaderFormat: std.loaderFormat, rowCount: std.rowCount, columns: cols,
+                diagnostics: std.diagnostics, rawMetadata: std.rawMetadata,
+                mappingProvenance: std.mappingProvenance, effectiveContext: std.effectiveContext
+            )
+            return ResolvedMeasurement(
+                table: .standardized(badStd), identity: baseMissing.identity, workflowID: baseMissing.workflowID,
+                conditions: baseMissing.conditions, effectiveChannels: baseMissing.effectiveChannels,
+                measuredAt: baseMissing.measuredAt, isSampleTrashed: baseMissing.isSampleTrashed,
+                sourceAvailability: baseMissing.sourceAvailability
+            )
+        }()
+        let map: [String: ResolvedMeasurement] = [
+            knownEntry.datasetID: knownResolved,
+            missingEntry.datasetID: missingResolved,
+        ]
+        let snap = ThreeOmegaBatchOverview.build(
+            entries: [knownEntry, missingEntry], recentImportSourceIDs: [], requestedScope: .merged
+        ) { try #require(map[$0.datasetID]) }
+        let row = try #require(snap.rows.first)
+        #expect(row.conditions.count == 1)
+        let cond = try #require(row.conditions.first)
+        // Missing current must never be converted to 0 or included as a comparable point.
+        #expect(cond.threeOmegaWA.status == .singleAngle)
+        #expect(cond.threeOmegaWA.sourceRefs == Set([knownEntry.datasetID]))
+        // Known-current row must display its current when an unknown-current failure coexists.
+        #expect(cond.conditionLabel.contains("μA"), "Expected current label to disambiguate known vs unknown current: \(cond.conditionLabel)")
+        // Read-failure note must explicitly label the missing current as unknown (never omit or fill 0).
+        let note = try #require(row.statusNote)
+        #expect(note.contains("current unknown"), "Expected 'current unknown' in statusNote: \(note)")
+        #expect(note.contains(missingEntry.datasetID), "Expected failed dataset ref in statusNote: \(note)")
+        #expect(!note.contains("0 μA"), "Must never fill missing current with 0: \(note)")
     }
 }

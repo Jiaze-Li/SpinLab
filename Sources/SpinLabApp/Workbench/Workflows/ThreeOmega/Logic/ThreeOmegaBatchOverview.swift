@@ -234,6 +234,8 @@ enum ThreeOmegaBatchOverview {
                 )
             }
             let multiplicity = ThreeOmegaSampleComparison.conditionMultiplicity(allRecords, settings: refSettings, key: keyFn)
+            let hasMultipleCurrents = multiplicity.hasMultipleCurrents
+                || (!allRecords.isEmpty && (attributedReadFailures2 + attributedReadFailures3).contains { $0.currentA == nil })
 
             // Cluster each (harmonic, method) independently via ThreeOmegaSampleComparison.compute so
             // BatchOverview, Workbench SampleComparison, formal plot, and reopen share identical group
@@ -301,28 +303,31 @@ enum ThreeOmegaBatchOverview {
             var conditions: [ConditionRow] = []
             var anyRepeats = false
             var anyUnaligned = false
+            var anyUnalignedMethod = false
             let attribution3 = attributeFailures(attributedReadFailures3, harmonic: 3, to: sortedBuckets, settings: refSettings)
             let attribution2 = attributeFailures(attributedReadFailures2, harmonic: 2, to: sortedBuckets, settings: refSettings)
 
             for b in sortedBuckets {
                 let condLabel = formatConditionLabel(
                     temperatureK: b.temperatureK, temperatureRangeK: b.temperatureRangeK, currentA: b.currentA, frequencyHz: b.frequencyHz,
-                    hasMultipleCurrents: multiplicity.hasMultipleCurrents, hasMultipleFrequencies: multiplicity.hasMultipleFrequencies
+                    hasMultipleCurrents: hasMultipleCurrents, hasMultipleFrequencies: multiplicity.hasMultipleFrequencies
                 )
 
                 let rowFailures3 = attribution3.uniqueByBucket[b.id] ?? []
                 let rowFailures2 = attribution2.uniqueByBucket[b.id] ?? []
-                let unaligned3 = b.group3WA == nil && b.group3HFE == nil && hasUnalignedHarmonic(b, harmonic: 3, in: sortedBuckets, settings: refSettings)
-                let unaligned2 = b.group2WA == nil && b.group2HFE == nil && hasUnalignedHarmonic(b, harmonic: 2, in: sortedBuckets, settings: refSettings)
+                let unaligned3 = b.group3WA == nil && b.group3HFE == nil && hasUnalignedSlot(b, harmonic: 3, method: nil, in: sortedBuckets, settings: refSettings)
+                let unaligned2 = b.group2WA == nil && b.group2HFE == nil && hasUnalignedSlot(b, harmonic: 2, method: nil, in: sortedBuckets, settings: refSettings)
+                let unaligned3WA = b.group3WA == nil && hasUnalignedSlot(b, harmonic: 3, method: .window, in: sortedBuckets, settings: refSettings)
+                let unaligned3HFE = b.group3HFE == nil && hasUnalignedSlot(b, harmonic: 3, method: .highField, in: sortedBuckets, settings: refSettings)
+                let unaligned2WA = b.group2WA == nil && hasUnalignedSlot(b, harmonic: 2, method: .window, in: sortedBuckets, settings: refSettings)
+                let unaligned2HFE = b.group2HFE == nil && hasUnalignedSlot(b, harmonic: 2, method: .highField, in: sortedBuckets, settings: refSettings)
                 if unaligned3 || unaligned2 { anyUnaligned = true }
+                if unaligned3WA || unaligned3HFE || unaligned2WA || unaligned2HFE { anyUnalignedMethod = true }
 
-                let emptyStatus3: DeltaStatus = !rowFailures3.isEmpty ? .readFailed : (unaligned3 ? .unaligned : .unrecorded)
-                let emptyStatus2: DeltaStatus = !rowFailures2.isEmpty ? .readFailed : (unaligned2 ? .unaligned : .unrecorded)
-
-            let d3WA = deltaFromGroup(b.group3WA, method: .window, emptyStatus: emptyStatus3)
-            let d3HFE = deltaFromHFE(hfeGroup: b.group3HFE, waGroup: b.group3WA, missingFitItems: res3HFE.missingFitItems, emptyStatus: emptyStatus3)
-            let d2WA = deltaFromGroup(b.group2WA, method: .window, emptyStatus: emptyStatus2)
-            let d2HFE = deltaFromHFE(hfeGroup: b.group2HFE, waGroup: b.group2WA, missingFitItems: res2HFE.missingFitItems, emptyStatus: emptyStatus2)
+                let d3WA = deltaFromGroup(b.group3WA, method: .window, emptyStatus: !rowFailures3.isEmpty ? .readFailed : (unaligned3WA ? .unaligned : .unrecorded))
+                let d3HFE = deltaFromHFE(hfeGroup: b.group3HFE, waGroup: b.group3WA, missingFitItems: res3HFE.missingFitItems, emptyStatus: !rowFailures3.isEmpty ? .readFailed : (unaligned3HFE ? .unaligned : .unrecorded))
+                let d2WA = deltaFromGroup(b.group2WA, method: .window, emptyStatus: !rowFailures2.isEmpty ? .readFailed : (unaligned2WA ? .unaligned : .unrecorded))
+                let d2HFE = deltaFromHFE(hfeGroup: b.group2HFE, waGroup: b.group2WA, missingFitItems: res2HFE.missingFitItems, emptyStatus: !rowFailures2.isEmpty ? .readFailed : (unaligned2HFE ? .unaligned : .unrecorded))
 
                 let maxRepeats = max(d3WA.repeatCount, d3HFE.repeatCount, d2WA.repeatCount, d2HFE.repeatCount)
                 if maxRepeats > 0 { anyRepeats = true }
@@ -375,6 +380,7 @@ enum ThreeOmegaBatchOverview {
                 into: &statusParts
             )
             if anyUnaligned { statusParts.append("2ω/3ω unaligned (separate rows)") }
+            else if anyUnalignedMethod { statusParts.append("WA/HFE unaligned (separate rows)") }
             if hasQuadY { statusParts.append("check 2ω/3ω Y phase") }
 
             return SampleRow(
@@ -502,13 +508,28 @@ enum ThreeOmegaBatchOverview {
         return conditionsMatch(tempRange: failure.temperatureK...failure.temperatureK, currentA: failureI, frequencyHz: failure.frequencyHz, bucket: bucket, settings: settings)
     }
 
-    private static func hasUnalignedHarmonic(_ bucket: ConditionBucket, harmonic: Int, in buckets: [ConditionBucket], settings: ThreeOmegaSampleComparison.Settings) -> Bool {
+    private static func slotRefs(_ b: ConditionBucket, harmonic: Int, method: ThreeOmegaV3Method?) -> Set<String> {
+        let groups: [ThreeOmegaSampleComparison.Group?] = switch (harmonic, method) {
+        case (3, .window): [b.group3WA]
+        case (3, .highField): [b.group3HFE]
+        case (3, nil): [b.group3WA, b.group3HFE]
+        case (2, .window): [b.group2WA]
+        case (2, .highField): [b.group2HFE]
+        case (2, nil): [b.group2WA, b.group2HFE]
+        default: []
+        }
+        return Set(groups.compactMap { $0 }.flatMap { $0.points.map(\.sourceRef) })
+    }
+
+    private static func hasUnalignedSlot(_ bucket: ConditionBucket, harmonic: Int, method: ThreeOmegaV3Method?, in buckets: [ConditionBucket], settings: ThreeOmegaSampleComparison.Settings) -> Bool {
         let ownRefs = bucketSourceRefs(bucket)
         guard !ownRefs.isEmpty else { return false }
         return buckets.contains { other in
-            guard other.id != bucket.id, (harmonic == 2 ? (other.group2WA != nil || other.group2HFE != nil) : (other.group3WA != nil || other.group3HFE != nil)) else { return false }
-            return conditionsMatch(tempRange: other.temperatureRangeK, currentA: other.currentA, frequencyHz: other.frequencyHz, bucket: bucket, settings: settings)
-                && !ownRefs.isDisjoint(with: bucketSourceRefs(other))
+            guard other.id != bucket.id else { return false }
+            let otherRefs = slotRefs(other, harmonic: harmonic, method: method)
+            return !otherRefs.isEmpty
+                && conditionsMatch(tempRange: other.temperatureRangeK, currentA: other.currentA, frequencyHz: other.frequencyHz, bucket: bucket, settings: settings)
+                && !ownRefs.isDisjoint(with: otherRefs)
         }
     }
 
@@ -568,12 +589,9 @@ enum ThreeOmegaBatchOverview {
     }
 
     private static func formatReadFailure(_ failure: AttributedReadFailure) -> String {
-        var parts = [String(format: "%g K", (failure.temperatureK * 10).rounded() / 10)]
-        if let currentA = failure.currentA {
-            parts.append(ThreeOmegaSampleComparison.currentText(currentA))
-        }
-        parts.append(ThreeOmegaSampleComparison.frequencyText(failure.frequencyHz))
-        return "\(parts.joined(separator: ", ")) [\(failure.sourceRef)]"
+        let temp = String(format: "%g K", (failure.temperatureK * 10).rounded() / 10)
+        let current = failure.currentA.map(ThreeOmegaSampleComparison.currentText) ?? "current unknown"
+        return "\(temp), \(current), \(ThreeOmegaSampleComparison.frequencyText(failure.frequencyHz)) [\(failure.sourceRef)]"
     }
 
     private static func formatFitFailedFlag(prefix: String, angles: [Double]) -> String {
