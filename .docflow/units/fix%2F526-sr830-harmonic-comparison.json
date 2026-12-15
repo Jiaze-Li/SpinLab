@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-15T03:41:45.895Z",
+  "task": {
+    "id": "fix/526-sr830-harmonic-comparison",
+    "branch": "fix/526-sr830-harmonic-comparison",
+    "title": "fix/526-sr830-harmonic-comparison",
+    "task": "Development branch: fix/526-sr830-harmonic-comparison",
+    "started": "2026-12-15T11:41:14+08:00",
+    "status": "In progress",
+    "current": "Handle optional SR830 range wait and carry the selected harmonic through AHE comparison labels (#526)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "1fcf8eb11a4a5ddbc1863a584f8aac6a3f1c07ed",
+        "branch": "fix/526-sr830-harmonic-comparison",
+        "timestamp": "2026-12-15T11:41:14+08:00",
+        "message": "Handle optional SR830 range wait and carry the selected harmonic through AHE comparison labels (#526)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
