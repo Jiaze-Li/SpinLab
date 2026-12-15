@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T09:55:06.761Z",
+  "updatedAt": "2026-12-15T10:09:05.083Z",
   "task": {
     "id": "feat/529-gui-validation-low-cost",
     "branch": "feat/529-gui-validation-low-cost",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/529-gui-validation-low-cost",
     "started": "2026-12-15T16:50:58+08:00",
     "status": "In progress",
-    "current": "Harden sheet VD checks, fail-closed watchdog, exact plot counts, and creator VD cleanup",
+    "current": "Fail closed when virtual display removal fails and test it offline",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-15T17:54:46+08:00",
         "text": "Add mid-flow watchdog, task-scoped VD reuse, explicit phases, and offline tests"
+      },
+      {
+        "at": "2026-12-15T18:08:53+08:00",
+        "text": "Harden sheet VD checks, fail-closed watchdog, exact plot counts, and creator VD cleanup"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/529-gui-validation-low-cost",
         "timestamp": "2026-12-15T17:54:46+08:00",
         "message": "Harden sheet VD checks, fail-closed watchdog, exact plot counts, and creator VD cleanup"
+      },
+      {
+        "sha": "6dbd493eee3dbee1fa02cac98c2f86c40b7dbbdf",
+        "branch": "feat/529-gui-validation-low-cost",
+        "timestamp": "2026-12-15T18:08:53+08:00",
+        "message": "Fail closed when virtual display removal fails and test it offline"
       }
     ],
     "pr": {
