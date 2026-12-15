@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T13:32:41.393Z",
+  "updatedAt": "2026-12-15T15:30:56.612Z",
   "task": {
     "id": "fix/532-ahe-overview-semantics",
     "branch": "fix/532-ahe-overview-semantics",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/532-ahe-overview-semantics",
     "started": "2026-12-15T20:06:43+08:00",
     "status": "In progress",
-    "current": "Keep 2ω/3ω read-failure flags and sample notes consistent",
+    "current": "Mark unaligned 2w/3w rows explicitly instead of claiming missing or unrecorded",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-15T21:31:35+08:00",
         "text": "Attribute 3ω read failures by full condition and preserve partial HFE comparisons"
+      },
+      {
+        "at": "2026-12-15T23:29:56+08:00",
+        "text": "Keep 2ω/3ω read-failure flags and sample notes consistent"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "fix/532-ahe-overview-semantics",
         "timestamp": "2026-12-15T21:31:35+08:00",
         "message": "Keep 2ω/3ω read-failure flags and sample notes consistent"
+      },
+      {
+        "sha": "3802b83e78d54abceab5cb046cad11b232e19d2a",
+        "branch": "fix/532-ahe-overview-semantics",
+        "timestamp": "2026-12-15T23:29:56+08:00",
+        "message": "Mark unaligned 2w/3w rows explicitly instead of claiming missing or unrecorded"
       }
     ],
     "pr": {
