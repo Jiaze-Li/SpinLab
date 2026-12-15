@@ -251,4 +251,49 @@ struct P5aSlicingTests {
         let (_, ragged) = try Self.standardize(e, Data("a,b\n1,2\n3\n".utf8), name: "ragged.csv")
         #expect(refusalCode(ragged) == "parse_error")
     }
+
+    @Test("Nested 123w PPMS/details layout deduplicates slim CSV, reads ancestor sample/device/workflow, and reads swapped harmonics")
+    func nested123wDetailsLayoutAndSwappedHarmonics() throws {
+        let tmp = FileManager.default.temporaryDirectory.appending(path: "p5a_nested_\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let runDir = tmp.appending(path: "PN901_SUB_30deg_123w/PPMS_20261215_120000", directoryHint: .isDirectory)
+        let detailsDir = runDir.appending(path: "details", directoryHint: .isDirectory)
+        let rootOnlyDir = tmp.appending(path: "PN901_SUB_0deg_123w/PPMS_20261215_100000", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: detailsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: rootOnlyDir, withIntermediateDirectories: true)
+
+        let slimURL = runDir.appending(path: "PPMS_20261215_120000.csv")
+        let fullURL = detailsDir.appending(path: "PPMS_20261215_120000_full.csv")
+        let rootFullURL = rootOnlyDir.appending(path: "PPMS_20261215_100000.csv")
+        try Data("stub".utf8).write(to: slimURL)
+        try Data("stub".utf8).write(to: fullURL)
+        try Data("stub".utf8).write(to: rootFullURL)
+
+        let kept = InboxImportFilterService.droppingSlimCopiesOfFullExports([slimURL, fullURL, rootFullURL])
+        #expect(kept.map(\.lastPathComponent).sorted() == ["PPMS_20261215_100000.csv", "PPMS_20261215_120000_full.csv"])
+
+        // Ancestor folder across details/PPMS_... provides sample, device crystal orientation (30deg), and 123w -> 3w.
+        let parsed = withBundledRules { provider in
+            FilenameRuleParser(ruleSet: provider.ruleSet()).parse(from: fullURL)
+        }
+        #expect(parsed.folderDerivedSampleKeys.contains("PN901"))
+        #expect(parsed.typedConditions["device"] == .text("30deg"))
+        #expect(parsed.workflowID?.lowercased() == "3w")
+
+        // Swapped lock-in harmonic order (8=1ω, 9=3ω, 10=2ω) with optional range_wait_s and rotator target_angle_deg=0.
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let bytes = P5bThreeOmegaStandardReadTests.csv(
+            P5bThreeOmegaStandardReadTests.fieldsOe(steps: 12),
+            harmonics: ["1", "3", "2"],
+            temperature: "70"
+        )
+        let resolved = try P5bThreeOmegaStandardReadTests.dataset(
+            e, csv: bytes, conditions: P5bThreeOmegaStandardReadTests.conditions(device: "30deg", temperature: "70")
+        )
+        let read2 = try ThreeOmegaStandardReader().read(resolved, harmonic: 2)
+        let read3 = try ThreeOmegaStandardReader().read(resolved, harmonic: 3)
+        #expect(read2.input.harmonic == 2 && read3.input.harmonic == 3)
+        #expect(read2.signals.device == "30deg")
+        #expect(read2.signals.frequencyHz != nil)
+    }
 }

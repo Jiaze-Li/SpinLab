@@ -36,6 +36,9 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
     // I_rms — carried from LVM file for RAHE(3ω) derivation.
     var iRms: Double
 
+    /// Excitation frequency in Hz when recorded by the source (nil for legacy LVM without frequency).
+    var frequencyHz: Double? = nil
+
     // Formula: R¹ω_AHE = (b⁺ - b⁻) / 2  (HFE on col9)
     //   b⁺ = linear fit intercept at H=0 for H > 0.7×Hmax
     //   b⁻ = linear fit intercept at H=0 for H < -0.7×Hmax

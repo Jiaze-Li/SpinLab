@@ -208,14 +208,15 @@ extension ThreeOmegaWorkspaceStore {
         titleTokens: [String: String]
     ) -> WorkbenchPlotPayload {
         let isOne = tab == .fieldSweep1omega
+        let harmonic = ThreeOmegaFieldSweepResult.signalHarmonic(fieldSweeps) ?? 3
         let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(values: fieldSweeps.flatMap(\.hField), sourceUnit: .tesla)
         var payload = WorkbenchPlotPayload(
             workflowID: workflowID,
             workflowDisplayName: "3w",
-            title: manifestTitle(isOne ? "R(1ω)" : "R(3ω)", device: device, deviceMode: deviceMode, titleTemplate: titleTemplate, titleTokens: titleTokens),
+            title: manifestTitle(isOne ? "R(1ω)" : "R(\(harmonic)ω)", device: device, deviceMode: deviceMode, titleTemplate: titleTemplate, titleTokens: titleTokens),
             axisMapping: WorkbenchAxisMapping(
                 xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
-                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: isOne ? .resistance1omega : .resistance3omega)
+                yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: isOne ? .resistance1omega : .resistance3omega, signalHarmonic: harmonic)
             ),
             series: _plannedFieldSweepManifestSeries(
                 workflowID: workflowID,
@@ -225,7 +226,7 @@ extension ThreeOmegaWorkspaceStore {
                 yValues: isOne ? \.r1omega : \.r3omega,
                 tabKey: isOne ? WorkbenchPlotSeriesIdentityTabKey.threeOmegaR1omegaVsH : WorkbenchPlotSeriesIdentityTabKey.threeOmegaR3omegaVsH
             ),
-            semanticParams: fieldSweepSemanticParams(tab: tab, device: device, deviceMode: deviceMode, devices: devices),
+            semanticParams: fieldSweepSemanticParams(tab: tab, device: device, deviceMode: deviceMode, devices: devices, harmonic: harmonic),
             seriesReorderable: true
         )
         _ = WorkbenchRenderPipeline.applyLegendDimensionResolution(to: &payload)
@@ -414,15 +415,12 @@ extension ThreeOmegaWorkspaceStore {
     /// Single source of truth for field-sweep manifest `semanticParams`, shared by
     /// `_buildManifestPayload` and `renderThreeOmegaTab` so rerenders never drop `tabKey` or `device`.
     nonisolated static func fieldSweepSemanticParams(
-        tab: ThreeOmegaWorkbenchTab,
-        device: String,
-        deviceMode: String,
-        devices: [String]
+        tab: ThreeOmegaWorkbenchTab, device: String, deviceMode: String, devices: [String], harmonic: Int = 3
     ) -> [String: String] {
-        if deviceMode == "angleSweep" {
-            let devicesToken = devices.isEmpty ? "" : devices.joined(separator: ",")
-            return ["tabKey": tab.stableKey, "deviceMode": "angleSweep", "devices": devicesToken]
-        }
-        return ["device": device, "tabKey": tab.stableKey]
+        var params: [String: String] = deviceMode == "angleSweep"
+            ? ["tabKey": tab.stableKey, "deviceMode": "angleSweep", "devices": devices.joined(separator: ",")]
+            : ["device": device, "tabKey": tab.stableKey]
+        if tab == .fieldSweep3omega, harmonic != 3 { params["harmonic"] = "\(harmonic)ω" }
+        return params
     }
 }

@@ -333,9 +333,10 @@ enum WorkbenchPlotDisplayVocabulary {
     static func plainTextLabel(
         for quantity: WorkbenchPhysicalQuantity,
         currentBasis: WorkbenchCurrentBasis? = nil,
-        displayUnit: String? = nil
+        displayUnit: String? = nil,
+        signalHarmonic: Int = 3
     ) -> String {
-        label(for: quantity, context: .manifestPlainText, currentBasis: currentBasis, displayUnit: displayUnit)
+        label(for: quantity, context: .manifestPlainText, currentBasis: currentBasis, displayUnit: displayUnit, signalHarmonic: signalHarmonic)
     }
 
     /// `plotLabel(for:)` variant for the magnetic-field-unit-aware quantities.

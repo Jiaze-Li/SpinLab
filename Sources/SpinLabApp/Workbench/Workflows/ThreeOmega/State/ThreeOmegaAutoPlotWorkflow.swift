@@ -125,7 +125,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         case let .made(made): content = made
         }
         return await Task.detached(priority: .utility) {
-            Self.publish(content, subject: subject, context: started.context, rootURL: rootURL, service: service)
+            Self.publish(content, subject: subject, harmonic: started.preset.harmonic, context: started.context, rootURL: rootURL, service: service)
         }.value
     }
 
@@ -183,7 +183,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         let prepared: ThreeOmegaFormalFigure.Prepared
         switch figure.outcome {
         case let .prepared(made): prepared = made
-        case let .empty(warnings):
+        case .empty:
             if tab == .rahe1omegaVsDevice || tab == .rahe3omegaVsDevice {
                 return .ended(.skipped("No temperature was measured on two or more devices with a readable angle, so there is nothing to compare."))
             }
@@ -308,12 +308,13 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
     // MARK: Save
 
     static func publish(
-        _ content: Content, subject: Subject, context: AutoPlotTaskContext, rootURL: URL, service: LibraryAssetService
+        _ content: Content, subject: Subject, harmonic: Int = 3, context: AutoPlotTaskContext, rootURL: URL, service: LibraryAssetService
     ) -> AutoPlotRunResult {
+        let harmonicSuffix = harmonic == 3 ? "" : "_n\(harmonic)"
         let (kind, key): (String, String) = {
             switch subject {
-            case let .device(uid, device): return ("dev", "\(uid)|\(device)")
-            case let .sample(uid): return ("cmp", uid)
+            case let .device(uid, device): return ("dev\(harmonicSuffix)", "\(uid)|\(device)")
+            case let .sample(uid): return ("cmp\(harmonicSuffix)", uid)
             }
         }()
         let operationID = AutoPlotIdentity.operationID(workflowID: ThreeOmegaAutoPlotPreset.workflowID, kind: kind, subject: key, inputs: content.inputs)

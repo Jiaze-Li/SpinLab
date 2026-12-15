@@ -43,17 +43,23 @@ extension ThreeOmegaPlotRenderer {
         case .byTemperature:
             plotSeries = result.comparableGroups.enumerated().map { index, group in
                 let points = group.points.filter { $0.angle != nil }.sorted { ($0.angle ?? 0) < ($1.angle ?? 0) }
+                let freqSuffix = result.hasMultipleFrequencies
+                    ? group.frequencyHz.map { String(format: "-F%.4g", $0) } ?? "-Funknown"
+                    : ""
                 return series(
                     label: ThreeOmegaSampleComparison.conditionText(group, result),
-                    id: legacyID ?? String(format: "cmp-byT-%d-T%.4f-I%.6g", index, group.temperatureK, group.currentA),
+                    id: legacyID ?? String(format: "cmp-byT-%d-T%.4f-I%.6g%@", index, group.temperatureK, group.currentA, freqSuffix),
                     points: points
                 ) { $0.angle ?? 0 } tag: { String(format: "%g°", $0.angle ?? 0) }
             }
         case .byDevice:
             plotSeries = result.deviceSeries.enumerated().map { index, item in
-                series(
+                let freqSuffix = result.hasMultipleFrequencies
+                    ? item.frequencyHz.map { String(format: "-F%.4g", $0) } ?? "-Funknown"
+                    : ""
+                return series(
                     label: ThreeOmegaSampleComparison.seriesText(item, result),
-                    id: "cmp-byD-\(index)-\(item.device)-I\(String(format: "%.6g", item.currentA))",
+                    id: "cmp-byD-\(index)-\(item.device)-I\(String(format: "%.6g", item.currentA))\(freqSuffix)",
                     points: item.points
                 ) { $0.temperatureK } tag: { String(format: "%g K", ($0.temperatureK * 10).rounded() / 10) }
             }
