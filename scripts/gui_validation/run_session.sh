@@ -71,9 +71,13 @@ log_tl() {
   python3 "$TIMELINE_PY" log "$TIMELINE" --event "$event" --phase "$phase" "$@" >/dev/null 2>&1 || true
 }
 
+CLEANUP_DONE=0
 cleanup_all() {
-  local rc=$?
-  trap - EXIT INT TERM
+  local rc="${1:-$?}"
+  [[ $CLEANUP_DONE -eq 1 ]] && return 0
+  CLEANUP_DONE=1
+  trap - INT TERM
+  set +e
   # 1. If a launch is still active and has a run.json, finish it cleanly (releases lock & stops monitor).
   if [[ -n "$ACTIVE_RUN_JSON" && -f "$ACTIVE_RUN_JSON" ]]; then
     local lock_owner
@@ -96,15 +100,15 @@ cleanup_all() {
   done
   # 3. Remove session virtual display ONLY if this session created it.
   if [[ -n "$VD_STATE" && -f "$VD_STATE" ]]; then
-    "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE" >/dev/null 2>&1 || true
+    "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE" || true
   fi
   if [[ $rc -ne 0 ]]; then
-    log_tl "session_aborted" "session" --ok false --detail "exit_code=$rc"
+    log_tl "session_aborted" "session" --ok=false --detail="exit_code=$rc"
   fi
   python3 "$TIMELINE_PY" summary "$TIMELINE" || true
-  exit $rc
 }
-trap cleanup_all EXIT INT TERM
+trap 'cleanup_all 130; exit 130' INT
+trap 'cleanup_all 143; exit 143' TERM
 
 T_START_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
 log_tl "session_start" "session" --ok true --detail "label=$LABEL mode=$MODE"
@@ -143,7 +147,10 @@ run_one_phase() {
   [[ -n "$VD_STATE" ]] && launch_env+=("SPINLAB_GUI_VD_STATE=$VD_STATE")
 
   local pid
-  pid=$(env "${launch_env[@]}" "$HERE/launch.sh" "$APP" "$FX" "$run_json")
+  pid=$(env "${launch_env[@]}" "$HERE/launch.sh" "$APP" "$FX" "$run_json") || {
+    echo "PHASE[$phase_name]: FAILED during launch" >&2
+    return 1
+  }
   ACTIVE_PID="$pid"
   echo "PHASE[$phase_name]: launched pid=$pid"
 
@@ -175,20 +182,22 @@ run_one_phase() {
   return 0
 }
 
+SESSION_RC=0
 # 4. Run Launch 1.
-run_one_phase "launch1" "$FLOW1" "$SHOTS1"
-
+run_one_phase "launch1" "$FLOW1" "$SHOTS1" || SESSION_RC=$?
 # 5. Optional Launch 2 (reuses the SAME fixture and SAME virtual display).
-if [[ -n "$FLOW2" ]]; then
-  run_one_phase "launch2" "$FLOW2" "${SHOTS2:-$SHOTS1}"
+if [[ $SESSION_RC -eq 0 && -n "$FLOW2" ]]; then
+  run_one_phase "launch2" "$FLOW2" "${SHOTS2:-$SHOTS1}" || SESSION_RC=$?
 fi
-
 # 6. Remove session virtual display AFTER all test processes have exited.
-if [[ -n "$VD_STATE" && -f "$VD_STATE" ]]; then
-  "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE"
+if [[ $SESSION_RC -eq 0 && -n "$VD_STATE" && -f "$VD_STATE" ]]; then
+  "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE" || SESSION_RC=$?
 fi
-
-T_END_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
-WALL_MS=$((T_END_MS - T_START_MS))
-log_tl "session_passed" "session" --ok true --detail "wall_ms=$WALL_MS"
-echo "SESSION: PASS label=$LABEL mode=$MODE wall_ms=$WALL_MS"
+if [[ $SESSION_RC -eq 0 ]]; then
+  T_END_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
+  WALL_MS=$((T_END_MS - T_START_MS))
+  log_tl "session_passed" "session" --ok=true --detail="wall_ms=$WALL_MS"
+  echo "SESSION: PASS label=$LABEL mode=$MODE wall_ms=$WALL_MS"
+fi
+cleanup_all "$SESSION_RC"
+exit "$SESSION_RC"

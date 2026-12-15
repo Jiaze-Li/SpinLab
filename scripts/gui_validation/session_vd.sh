@@ -85,7 +85,7 @@ PY
     print -r -- "$STATE_JSON" > "$STATE_FILE"
     VD_ID=$(print -r -- "$STATE_JSON" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["display_id"])')
     VD_BOUNDS=$(print -r -- "$STATE_JSON" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["bounds"])')
-    log_tl "$TL" "vd_created" --phase "session" --display-id "$VD_ID" --bounds "$VD_BOUNDS" --ok true --detail "session=$SESSION"
+    log_tl "$TL" "vd_created" --phase="session" --display-id="$VD_ID" --bounds="$VD_BOUNDS" --ok=true --detail="session=$SESSION"
     echo "VD_CREATED: display_id=$VD_ID bounds=$VD_BOUNDS session=$SESSION"
     ;;
 
@@ -138,7 +138,10 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 if d.get("removed"):
     sys.exit(1)
-print(f"{d[\"session\"]}|{d[\"display_id\"]}|{d[\"x\"]},{d[\"y\"]},{d[\"width\"]},{d[\"height\"]}")
+sess = d["session"]
+did = d["display_id"]
+bounds = ",".join(str(d[k]) for k in ("x", "y", "width", "height"))
+print(f"{sess}|{did}|{bounds}")
 ' "$STATE_FILE") || {
       log_tl "$TL" "vd_verify_failed" --phase "$PHASE" --pid "$PID" --ok false --detail "state_removed_or_invalid"
       echo "FAIL: virtual display state removed or invalid" >&2
@@ -178,12 +181,37 @@ ws = d if isinstance(d, list) else d.get("windows", [])
 parts = []
 for w in ws:
     b = w.get("bounds") or {}
-    parts.append(f"{w.get(\"window_id\")}:{int(b.get(\"x\",0))},{int(b.get(\"y\",0))},{int(b.get(\"width\",0))},{int(b.get(\"height\",0))}")
+    wid = w.get("window_id")
+    coords = ",".join(str(int(b.get(k, 0))) for k in ("x", "y", "width", "height"))
+    parts.append(f"{wid}:{coords}")
 print(";".join(parts))
 ')
-      log_tl "$TL" "window_observed_before_move" --phase "$PHASE" --pid "$PID" --display-id "$VD_ID" --bounds "$INIT_SUMMARY"
+      log_tl "$TL" "window_observed_before_move" --phase="$PHASE" --pid="$PID" --display-id="$VD_ID" --bounds="$INIT_SUMMARY"
 
-      WIN_IDS=$(WIN_RAW="$WIN_RAW" python3 -I -c '
+      # Check if all visible windows are already fully contained on the virtual display; skip redundant move.
+      ALREADY_CONTAINED=$(WIN_RAW="$WIN_RAW" VD_BOUNDS="$VD_BOUNDS" TOL="$TOLERANCE" python3 -I - <<'PY'
+import json, os, sys
+d = json.loads(os.environ["WIN_RAW"])
+ws = d if isinstance(d, list) else d.get("windows", [])
+dx, dy, dw, dh = [float(v) for v in os.environ["VD_BOUNDS"].split(",")]
+tol = float(os.environ["TOL"])
+visible = [w for w in ws if w.get("is_on_screen", True) and w.get("bounds")]
+if not visible:
+    print("0")
+    sys.exit(0)
+for w in visible:
+    b = w["bounds"]
+    wx, wy, ww, wh = float(b["x"]), float(b["y"]), float(b["width"]), float(b["height"])
+    if not (wx >= dx - tol and wy >= dy - tol and (wx + ww) <= (dx + dw + tol) and (wy + wh) <= (dy + dh + tol)):
+        print("0")
+        sys.exit(0)
+print("1")
+PY
+)
+      if [[ "$ALREADY_CONTAINED" == "1" ]]; then
+        MOVED=0
+      else
+        WIN_IDS=$(WIN_RAW="$WIN_RAW" python3 -I -c '
 import json, os
 d = json.loads(os.environ["WIN_RAW"])
 ws = d if isinstance(d, list) else d.get("windows", [])
@@ -192,13 +220,13 @@ for w in ws:
     if wid is not None:
         print(wid)
 ')
-      if [[ -z "$WIN_IDS" ]]; then
-        log_tl "$TL" "vd_verify_failed" --phase "$PHASE" --pid "$PID" --display-id "$VD_ID" --ok false --detail "no_windows_to_move"
-        echo "VD_STATUS: requested=1 created=1 moved=0 verified=0 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=none error=window_not_found"
-        exit 1
-      fi
-      for WID in ${(f)WIN_IDS}; do
-        MOVE_ARGS=$(PID="$PID" WIN_ID="$WID" BOUNDS="$VD_BOUNDS" SESSION="$SESSION" python3 -I -c '
+        if [[ -z "$WIN_IDS" ]]; then
+          log_tl "$TL" "vd_verify_failed" --phase="$PHASE" --pid="$PID" --display-id="$VD_ID" --ok=false --detail="no_windows_to_move"
+          echo "VD_STATUS: requested=1 created=1 moved=0 verified=0 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=none error=window_not_found"
+          exit 1
+        fi
+        for WID in ${(f)WIN_IDS}; do
+          MOVE_ARGS=$(PID="$PID" WIN_ID="$WID" BOUNDS="$VD_BOUNDS" SESSION="$SESSION" python3 -I -c '
 import json, os
 x, y, w, h = [int(v) for v in os.environ["BOUNDS"].split(",")]
 print(json.dumps({
@@ -207,19 +235,20 @@ print(json.dumps({
     "x": x, "y": y, "width": min(w, 1440), "height": min(h, 900),
     "session": os.environ["SESSION"],
 }))')
-        cua-driver call set_window_frame "$MOVE_ARGS" >/dev/null 2>&1 || {
-          log_tl "$TL" "vd_move_failed" --phase "$PHASE" --pid "$PID" --display-id "$VD_ID" --ok false --detail "window_id=$WID"
-          echo "VD_STATUS: requested=1 created=1 moved=0 verified=0 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=none error=move_failed_window_$WID"
+          cua-driver call set_window_frame "$MOVE_ARGS" >/dev/null 2>&1 || {
+            log_tl "$TL" "vd_move_failed" --phase="$PHASE" --pid="$PID" --display-id="$VD_ID" --ok=false --detail="window_id=$WID"
+            echo "VD_STATUS: requested=1 created=1 moved=0 verified=0 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=none error=move_failed_window_$WID"
+            exit 1
+          }
+          MOVED=1
+        done
+        log_tl "$TL" "window_moved" --phase="$PHASE" --pid="$PID" --display-id="$VD_ID" --ok=true
+        WIN_RAW=$(cua-driver call list_windows "{\"pid\":$PID,\"session\":\"$SESSION\"}" 2>&1) || {
+          log_tl "$TL" "vd_verify_failed" --phase="$PHASE" --pid="$PID" --display-id="$VD_ID" --ok=false --detail="verify_list_windows_failed"
+          echo "VD_STATUS: requested=1 created=1 moved=$MOVED verified=0 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=none error=verify_list_windows_failed"
           exit 1
         }
-        MOVED=1
-      done
-      log_tl "$TL" "window_moved" --phase "$PHASE" --pid "$PID" --display-id "$VD_ID" --ok true
-      WIN_RAW=$(cua-driver call list_windows "{\"pid\":$PID,\"session\":\"$SESSION\"}" 2>&1) || {
-        log_tl "$TL" "vd_verify_failed" --phase "$PHASE" --pid "$PID" --display-id "$VD_ID" --ok false --detail "verify_list_windows_failed"
-        echo "VD_STATUS: requested=1 created=1 moved=$MOVED verified=0 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=none error=verify_list_windows_failed"
-        exit 1
-      }
+      fi
     fi
 
     # Verify FULL containment (all 4 edges) of EVERY visible/on-screen window of this PID.
@@ -259,11 +288,11 @@ PY
     V_BOUNDS="${V_REST%%|*}"
     V_ERR="${V_REST#*|}"
     if [[ "$V_STATUS" == "OK" ]]; then
-      log_tl "$TL" "vd_verified" --phase "$PHASE" --pid "$PID" --display-id "$VD_ID" --bounds "$V_BOUNDS" --ok true
+      log_tl "$TL" "vd_verified" --phase="$PHASE" --pid="$PID" --display-id="$VD_ID" --bounds="$V_BOUNDS" --ok=true
       echo "VD_STATUS: requested=1 created=1 moved=$MOVED verified=1 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=$V_BOUNDS"
       exit 0
     else
-      log_tl "$TL" "vd_verify_failed" --phase "$PHASE" --pid "$PID" --display-id "$VD_ID" --bounds "$V_BOUNDS" --ok false --detail "$V_ERR"
+      log_tl "$TL" "vd_verify_failed" --phase="$PHASE" --pid="$PID" --display-id="$VD_ID" --bounds="$V_BOUNDS" --ok=false --detail="$V_ERR"
       echo "VD_STATUS: requested=1 created=1 moved=$MOVED verified=0 display_id=$VD_ID display_bounds=$VD_BOUNDS actual_window_bounds=$V_BOUNDS error=$V_ERR"
       exit 1
     fi
@@ -281,7 +310,10 @@ PY
     VD_INFO=$(python3 -I -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
-print(f"{d[\"session\"]}|{d[\"display_id\"]}|{\"1\" if d.get(\"removed\") else \"0\"}")
+sess = d["session"]
+did = d["display_id"]
+rem = "1" if d.get("removed") else "0"
+print(f"{sess}|{did}|{rem}")
 ' "$STATE_FILE") || { echo "FAIL: invalid state file $STATE_FILE" >&2; exit 1; }
     SESSION="${VD_INFO%%|*}"
     REST="${VD_INFO#*|}"
@@ -306,7 +338,7 @@ d["removed_at"] = datetime.datetime.now(datetime.timezone.utc).astimezone().isof
 with open(p, "w", encoding="utf-8") as f:
     json.dump(d, f, indent=2)
 ' "$STATE_FILE"
-    log_tl "$TL" "vd_removed" --phase "session" --display-id "$VD_ID" --ok true
+    log_tl "$TL" "vd_removed" --phase="session" --display-id="$VD_ID" --ok=true
     echo "VD_REMOVED: display_id=$VD_ID"
     ;;
 
