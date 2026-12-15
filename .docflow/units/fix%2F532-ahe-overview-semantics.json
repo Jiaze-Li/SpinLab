@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T12:06:59.480Z",
+  "updatedAt": "2026-12-15T12:20:43.564Z",
   "task": {
     "id": "fix/532-ahe-overview-semantics",
     "branch": "fix/532-ahe-overview-semantics",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/532-ahe-overview-semantics",
     "started": "2026-12-15T20:06:43+08:00",
     "status": "In progress",
-    "current": "Start #532 2ω/3ω AHE overview scientific semantics fix",
+    "current": "Fix 2ω/3ω AHE overview grouping, row identity, angle summary, and HFE/WA provenance (#532)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-15T20:19:44+08:00",
+        "text": "Start #532 2ω/3ω AHE overview scientific semantics fix"
+      }
+    ],
     "commits": [
       {
         "sha": "7488f7a77d32170d5e7bc7ed9f72800fcafc82ac",
         "branch": "fix/532-ahe-overview-semantics",
         "timestamp": "2026-12-15T20:06:43+08:00",
         "message": "Start #532 2ω/3ω AHE overview scientific semantics fix"
+      },
+      {
+        "sha": "41a8d2de9521b8aafe4c326eca289fd7e54dbbf0",
+        "branch": "fix/532-ahe-overview-semantics",
+        "timestamp": "2026-12-15T20:19:44+08:00",
+        "message": "Fix 2ω/3ω AHE overview grouping, row identity, angle summary, and HFE/WA provenance (#532)"
       }
     ],
     "pr": {
