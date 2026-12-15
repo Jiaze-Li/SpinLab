@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T13:19:12.743Z",
+  "updatedAt": "2026-12-15T13:32:33.601Z",
   "task": {
     "id": "fix/532-ahe-overview-semantics",
     "branch": "fix/532-ahe-overview-semantics",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/532-ahe-overview-semantics",
     "started": "2026-12-15T20:06:43+08:00",
     "status": "In progress",
-    "current": "Attribute 3ω read failures by full condition and preserve partial HFE comparisons",
+    "current": "Keep 2ω/3ω read-failure flags and sample notes consistent",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-15T21:18:12+08:00",
         "text": "Align BatchOverview grouping with SampleComparison and scope read-failure attribution"
+      },
+      {
+        "at": "2026-12-15T21:31:35+08:00",
+        "text": "Attribute 3ω read failures by full condition and preserve partial HFE comparisons"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "fix/532-ahe-overview-semantics",
         "timestamp": "2026-12-15T21:18:12+08:00",
         "message": "Attribute 3ω read failures by full condition and preserve partial HFE comparisons"
+      },
+      {
+        "sha": "94d49a32979732754963574a5ac4d6cd2a5a07ad",
+        "branch": "fix/532-ahe-overview-semantics",
+        "timestamp": "2026-12-15T21:31:35+08:00",
+        "message": "Keep 2ω/3ω read-failure flags and sample notes consistent"
       }
     ],
     "pr": {
