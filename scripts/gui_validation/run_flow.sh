@@ -1,10 +1,15 @@
 #!/bin/zsh
 # Run a cua run_script flow against this run's verified test instance (single session, bounded).
-# Usage: [SPINLAB_GUI_SHOTS_DIR=<dir>] run_flow.sh <run.json> <flow.js>   (run record from launch.sh; pid, start time,
-# bundle and fixture must match and the run must hold the GUI lock.)
+# Fail-closed rules:
+#   - Refuses to execute input if virtual display isolation is requested and NOT verified (full containment).
+#   - Refuses to execute input if focus_monitor is dead, stale, or recorded a preemption abort signal.
+#   - Reuses a session-scoped virtual display (SPINLAB_GUI_VD_STATE) without creating/removing per flow.
+# Usage: [SPINLAB_GUI_SHOTS_DIR=<dir>] run_flow.sh <run.json> <flow.js>
 set -euo pipefail
 [[ $# -eq 2 ]] || { echo "usage: $0 <run.json> <flow.js>" >&2; exit 2; }
-. "${0:A:h}/_verify_run.sh"; FLOW="$2"
+HERE="${0:A:h}"
+. "$HERE/_verify_run.sh"; FLOW="$2"
+TIMELINE_PY="$HERE/timeline.py"
 verify_run "$1" || exit 1
 [[ $RUN_ALIVE == 1 ]] || { echo "refuse: test instance not running" >&2; exit 1; }
 LOCKRUN=$(cat "$HOME/Library/Caches/spinlab-gui-validation.lock/run" 2>/dev/null || true)
@@ -17,11 +22,73 @@ SHOTS="${SPINLAB_GUI_SHOTS_DIR:-}"
 RUN_ABS="${1:A}"
 BASE="${RUN_ABS%.json}"
 ACTION_LOG="${BASE}.action.log"
+FOCUS_PID_FILE="${BASE}.focus.pid"
+FOCUS_JSON="${BASE}.focus.json"
+FOCUS_ABORT_FILE="${BASE}.focus.abort"
 METRICS_FILE="${SPINLAB_GUI_METRICS_FILE:-${BASE}.metrics.jsonl}"
 RETRY_ATTEMPT="${SPINLAB_GUI_RETRY_ATTEMPT:-0}"
 MODEL_NAME="${SPINLAB_GUI_MODEL:-}"
 FLOW_NAME="$(basename "$FLOW")"
+RUN_VD_STATE=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("vd_state") or "")' "$RUN_ABS")
+RUN_TL=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("timeline") or "")' "$RUN_ABS")
+RUN_PHASE=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("phase") or "flow")' "$RUN_ABS")
+VD_STATE="${SPINLAB_GUI_VD_STATE:-$RUN_VD_STATE}"
+TL="${SPINLAB_GUI_TIMELINE:-$RUN_TL}"
+
+log_tl() {
+  local event="$1"
+  shift
+  [[ -n "$TL" && -f "$TIMELINE_PY" ]] || return 0
+  python3 "$TIMELINE_PY" log "$TL" --event "$event" --phase "$RUN_PHASE" --pid "$PID" "$@" >/dev/null 2>&1 || true
+}
+
+# Fail-closed focus monitor health & preemption check before sending any input.
+check_focus_gate() {
+  local stage="$1"
+  if [[ -f "$FOCUS_ABORT_FILE" ]]; then
+    local info
+    info=$(cat "$FOCUS_ABORT_FILE" 2>/dev/null || echo "unknown")
+    log_tl "focus_abort_blocked_input" --ok false --detail "$stage:$info"
+    echo "FAIL-CLOSED: preemption detected before $stage; refusing to execute input ($info)" >&2
+    return 1
+  fi
+  if [[ -f "$FOCUS_PID_FILE" ]]; then
+    local mon_pid
+    mon_pid=$(cat "$FOCUS_PID_FILE" 2>/dev/null || true)
+    if [[ -z "$mon_pid" ]] || ! kill -0 "$mon_pid" 2>/dev/null; then
+      log_tl "focus_monitor_dead_blocked_input" --ok false --detail "$stage"
+      echo "FAIL-CLOSED: focus_monitor not alive before $stage; refusing to execute input" >&2
+      return 1
+    fi
+  else
+    log_tl "focus_monitor_missing_blocked_input" --ok false --detail "$stage"
+    echo "FAIL-CLOSED: focus_monitor pid file missing before $stage; refusing to execute input" >&2
+    return 1
+  fi
+  if [[ -f "$FOCUS_JSON" ]]; then
+    python3 -I -c '
+import json, sys, time
+d = json.load(open(sys.argv[1]))
+if d.get("status") not in ("running", "ok"):
+    sys.stderr.write("FAIL-CLOSED: focus_monitor status=" + str(d.get("status")) + "\n")
+    sys.exit(1)
+if int(d.get("preemption_count", 0)) > 0:
+    sys.stderr.write("FAIL-CLOSED: preemption_count=" + str(d.get("preemption_count")) + "\n")
+    sys.exit(1)
+hb = d.get("heartbeat_mono")
+if hb is not None and (time.monotonic() - float(hb)) > 15.0:
+    sys.stderr.write(f"FAIL-CLOSED: focus_monitor heartbeat stale ({time.monotonic()-float(hb):.1f}s)\n")
+    sys.exit(1)
+' "$FOCUS_JSON" || {
+      log_tl "focus_state_invalid_blocked_input" --ok false --detail "$stage"
+      return 1
+    }
+  fi
+  return 0
+}
+
 VD_ENABLED="${SPINLAB_GUI_VIRTUAL_DISPLAY:-0}"
+[[ -n "$VD_STATE" ]] && VD_ENABLED="1"
 VD_REQUESTED=0
 VD_CREATED=0
 VD_MOVED=0
@@ -30,130 +97,104 @@ VD_ID=""
 VD_BOUNDS=""
 VD_ACTUAL_BOUNDS=""
 VD_ERROR=""
+OWN_TEMP_VD=""
+
 cleanup_vd() {
-  if [[ -n "$VD_ID" ]]; then
-    cua-driver call agent_display "{\"action\":\"remove\",\"display_id\":$VD_ID,\"session\":\"spinlab-gui\"}" >/dev/null 2>&1 || true
+  if [[ -n "$OWN_TEMP_VD" && -f "$OWN_TEMP_VD" ]]; then
+    "$HERE/session_vd.sh" remove "$OWN_TEMP_VD" --timeline "$TL" >/dev/null 2>&1 || true
+    rm -f "$OWN_TEMP_VD"
   fi
 }
 trap cleanup_vd EXIT
+
 if [[ "$VD_ENABLED" == "1" ]]; then
   VD_REQUESTED=1
-  [[ -f "$ACTION_LOG" ]] && print -r -- "agent_display:create" >> "$ACTION_LOG"
-  VD_RAW=""
-  if VD_RAW=$(cua-driver call agent_display '{"action":"create","width":1440,"height":900,"name":"SpinLabGUI","session":"spinlab-gui"}' 2>&1); then
-    VD_PARSE=$(print -r -- "$VD_RAW" | python3 -I -c '
-import json, sys
-d = json.loads(sys.stdin.read())
-did = d.get("display_id")
-if did is None or "x" not in d or "y" not in d or "width" not in d or "height" not in d:
-    print("ERR:missing_fields:" + json.dumps(d))
-    sys.exit(1)
-x, y, w, h = int(d["x"]), int(d["y"]), int(d["width"]), int(d["height"])
-print(f"{did}|{x},{y},{w},{h}")
-' 2>&1) || { VD_ERROR="create_parse_failed:${VD_PARSE}"; VD_PARSE=""; }
-    if [[ -n "$VD_PARSE" ]]; then
-      VD_ID="${VD_PARSE%%|*}"
-      VD_BOUNDS="${VD_PARSE#*|}"
+  if [[ -z "$VD_STATE" ]]; then
+    # Standalone per-flow mode: create a temporary session VD and clean it up on exit.
+    OWN_TEMP_VD="${BASE}.temp_vd.json"
+    rm -f "$OWN_TEMP_VD"
+    if "$HERE/session_vd.sh" create "$OWN_TEMP_VD" --session "spinlab-flow-$$" --timeline "$TL" >/dev/null; then
+      VD_STATE="$OWN_TEMP_VD"
       VD_CREATED=1
+    else
+      VD_ERROR="create_failed"
     fi
   else
-    VD_ERROR="create_failed:${VD_RAW}"
+    VD_CREATED=1
   fi
 
   if [[ $VD_CREATED -eq 1 ]]; then
-    [[ -f "$ACTION_LOG" ]] && print -r -- "agent_display:move_window" >> "$ACTION_LOG"
-    WIN_RAW=""
-    if WIN_RAW=$(cua-driver call list_windows "{\"pid\":$PID,\"session\":\"spinlab-gui\"}" 2>&1); then
-      WIN_ID=$(print -r -- "$WIN_RAW" | python3 -I -c '
-import json, sys
-d = json.loads(sys.stdin.read())
-ws = d if isinstance(d, list) else d.get("windows", [])
-w = next((x for x in ws if x.get("title") == "SpinLabGUITest"), ws[0] if ws else None)
-print(w.get("window_id", "") if w else "")
-' 2>&1) || { VD_ERROR="list_windows_parse_failed:${WIN_ID}"; WIN_ID=""; }
+    VD_LINE=$("$HERE/session_vd.sh" verify "$VD_STATE" --pid "$PID" --move --timeline "$TL" --phase "$RUN_PHASE" 2>&1) || true
+    echo "$VD_LINE"
+    VD_ID=$(print -r -- "$VD_LINE" | sed -n 's/.*display_id=\([^ ]*\).*/\1/p')
+    VD_BOUNDS=$(print -r -- "$VD_LINE" | sed -n 's/.*display_bounds=\([^ ]*\).*/\1/p')
+    VD_ACTUAL_BOUNDS=$(print -r -- "$VD_LINE" | sed -n 's/.*actual_window_bounds=\([^ ]*\).*/\1/p')
+    if print -r -- "$VD_LINE" | grep -q 'verified=1'; then
+      VD_VERIFIED=1
+      print -r -- "$VD_LINE" | grep -q 'moved=1' && VD_MOVED=1 || true
     else
-      VD_ERROR="list_windows_failed:${WIN_RAW}"
-      WIN_ID=""
+      VD_ERROR=$(print -r -- "$VD_LINE" | sed -n 's/.*error=\(.*\)$/\1/p')
+      [[ -z "$VD_ERROR" ]] && VD_ERROR="verify_failed"
     fi
-
-    if [[ -n "$WIN_ID" ]]; then
-      MOVE_ARGS=$(PID="$PID" WIN_ID="$WIN_ID" BOUNDS="$VD_BOUNDS" python3 -I -c '
-import json, os
-x, y, w, h = [int(v) for v in os.environ["BOUNDS"].split(",")]
-print(json.dumps({
-    "pid": int(os.environ["PID"]),
-    "window_id": int(os.environ["WIN_ID"]),
-    "x": x, "y": y, "width": min(w, 1440), "height": min(h, 900),
-    "session": "spinlab-gui"
-}))')
-      if VD_MOVE_RAW=$(cua-driver call set_window_frame "$MOVE_ARGS" 2>&1); then
-        VD_MOVED=1
-        [[ -f "$ACTION_LOG" ]] && print -r -- "agent_display:verify_window" >> "$ACTION_LOG"
-        if VERIFY_RAW=$(cua-driver call list_windows "{\"pid\":$PID,\"session\":\"spinlab-gui\"}" 2>&1); then
-          VERIFY_RES=$(print -r -- "$VERIFY_RAW" | WIN_ID="$WIN_ID" VD_BOUNDS="$VD_BOUNDS" python3 -I -c '
-import json, os, sys
-d = json.loads(sys.stdin.read())
-ws = d if isinstance(d, list) else d.get("windows", [])
-target_id = int(os.environ["WIN_ID"])
-w = next((x for x in ws if x.get("window_id") == target_id), None)
-if not w or "bounds" not in w:
-    print("FAIL||window_missing_on_readback")
-    sys.exit(1)
-b = w["bounds"]
-wx, wy, ww, wh = float(b["x"]), float(b["y"]), float(b["width"]), float(b["height"])
-dx, dy, dw, dh = [float(v) for v in os.environ["VD_BOUNDS"].split(",")]
-cx, cy = wx + ww / 2.0, wy + wh / 2.0
-inside = (dx <= cx < dx + dw) and (dy <= cy < dy + dh)
-actual = f"{int(wx)},{int(wy)},{int(ww)},{int(wh)}"
-if inside:
-    print(f"OK|{actual}|")
-else:
-    print(f"FAIL|{actual}|window_center_outside_virtual_display")
-    sys.exit(1)
-' 2>&1) || true
-          V_STATUS="${VERIFY_RES%%|*}"
-          V_REST="${VERIFY_RES#*|}"
-          VD_ACTUAL_BOUNDS="${V_REST%%|*}"
-          V_ERR="${V_REST#*|}"
-          if [[ "$V_STATUS" == "OK" ]]; then
-            VD_VERIFIED=1
-          else
-            VD_ERROR="verify_failed:${V_ERR:-$VERIFY_RES}"
-          fi
-        else
-          VD_ERROR="verify_list_windows_failed:${VERIFY_RAW}"
-        fi
-      else
-        VD_ERROR="move_failed:${VD_MOVE_RAW}"
-      fi
-    elif [[ -z "$VD_ERROR" ]]; then
-      VD_ERROR="window_not_found"
-    fi
+  else
+    echo "VD_STATUS: requested=1 created=0 moved=0 verified=0 display_id=none display_bounds=none actual_window_bounds=none error=$VD_ERROR"
   fi
-  echo "VD_STATUS: requested=$VD_REQUESTED created=$VD_CREATED moved=$VD_MOVED verified=$VD_VERIFIED display_id=${VD_ID:-none} display_bounds=${VD_BOUNDS:-none} actual_window_bounds=${VD_ACTUAL_BOUNDS:-none}${VD_ERROR:+ error=$VD_ERROR}"
+
+  # FAIL-CLOSED: never execute flow input if virtual display isolation was requested but unverified.
+  if [[ $VD_VERIFIED -ne 1 ]]; then
+    log_tl "vd_unverified_blocked_input" --ok false --detail "$VD_ERROR"
+    echo "FAIL-CLOSED: virtual display isolation requested but not verified ($VD_ERROR); refusing to execute input" >&2
+    exit 1
+  fi
 fi
+
+# FAIL-CLOSED: check focus monitor & preemption before sending input.
+check_focus_gate "flow_start" || exit 1
+
 [[ -f "$ACTION_LOG" ]] && print -r -- "flow:${FLOW_NAME}" >> "$ACTION_LOG"
-ARGS=$(PID="$PID" FLOW="$FLOW" SHOTS="$SHOTS" ACTION_LOG="$ACTION_LOG" python3 -I -c 'import json,os;print(json.dumps({"timeout_ms":120000,"max_calls":500,"script":open(os.environ["FLOW"]).read().replace("__PID__",os.environ["PID"]).replace("__SHOTS_DIR__",os.environ["SHOTS"]).replace("__ACTION_LOG__",os.environ["ACTION_LOG"])}))')
+log_tl "flow_start" --detail "$FLOW_NAME"
+
+ARGS=$(PID="$PID" FLOW="$FLOW" HELPERS="$HERE/flow_helpers.js" SHOTS="$SHOTS" ACTION_LOG="$ACTION_LOG" python3 -I - <<'PY'
+import json, os
+src = open(os.environ["FLOW"], "r", encoding="utf-8").read()
+if "// @use-helpers" in src and os.path.isfile(os.environ["HELPERS"]):
+    helpers = open(os.environ["HELPERS"], "r", encoding="utf-8").read()
+    src = helpers + "\n" + src
+script = (
+    src.replace("__PID__", os.environ["PID"])
+    .replace("__SHOTS_DIR__", os.environ["SHOTS"])
+    .replace("__ACTION_LOG__", os.environ["ACTION_LOG"])
+)
+print(json.dumps({"timeout_ms": 120000, "max_calls": 500, "script": script}))
+PY
+)
 START_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
 CUA_RC=0
 RAW=$(perl -e 'alarm 180; exec @ARGV' cua-driver call run_script "$ARGS") || CUA_RC=$?
 END_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
 DUR_MS=$((END_MS - START_MS))
+
+# Check focus abort immediately after flow execution as well (do not report pass if preempted mid-flow).
+POST_FOCUS_OK=1
+check_focus_gate "flow_end" || POST_FOCUS_OK=0
+
 # drop the inline screenshot/call log; print only the script result, record metrics, fail unless it says pass
 FLOW_RC=0
-print -r -- "$RAW" | METRICS_FILE="$METRICS_FILE" FLOW_NAME="$FLOW_NAME" DUR_MS="$DUR_MS" CUA_RC="$CUA_RC" RETRY_ATTEMPT="$RETRY_ATTEMPT" MODEL_NAME="$MODEL_NAME" VD_REQUESTED="$VD_REQUESTED" VD_CREATED="$VD_CREATED" VD_MOVED="$VD_MOVED" VD_VERIFIED="$VD_VERIFIED" VD_ID="$VD_ID" VD_BOUNDS="$VD_BOUNDS" VD_ACTUAL_BOUNDS="$VD_ACTUAL_BOUNDS" VD_ERROR="$VD_ERROR" python3 -I -c '
+print -r -- "$RAW" | METRICS_FILE="$METRICS_FILE" FLOW_NAME="$FLOW_NAME" DUR_MS="$DUR_MS" CUA_RC="$CUA_RC" RETRY_ATTEMPT="$RETRY_ATTEMPT" MODEL_NAME="$MODEL_NAME" VD_REQUESTED="$VD_REQUESTED" VD_CREATED="$VD_CREATED" VD_MOVED="$VD_MOVED" VD_VERIFIED="$VD_VERIFIED" VD_ID="$VD_ID" VD_BOUNDS="$VD_BOUNDS" VD_ACTUAL_BOUNDS="$VD_ACTUAL_BOUNDS" VD_ERROR="$VD_ERROR" POST_FOCUS_OK="$POST_FOCUS_OK" python3 -I -c '
 import json,os,sys,datetime
 raw=sys.stdin.read()
 e=os.environ
 ts=datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
-def record(ok, reason, flow_metrics=None):
+def record(ok, reason, flow_metrics=None, driver_calls=None):
     rec={
         "timestamp": ts,
         "flow": e["FLOW_NAME"],
         "duration_ms": int(e["DUR_MS"]),
+        "driver_calls": driver_calls,
         "ok": ok,
         "cua_exit_code": int(e["CUA_RC"]),
         "retry_attempt": int(e["RETRY_ATTEMPT"]),
+        "focus_ok_after_flow": e["POST_FOCUS_OK"]=="1",
         "virtual_display": {
             "requested": e["VD_REQUESTED"]=="1",
             "created": e["VD_CREATED"]=="1",
@@ -179,12 +220,18 @@ except Exception:
     record(False, "invalid_json_output")
     print(raw.strip(), file=sys.stderr)
     sys.exit(1)
+dc = d.get("driver_calls")
 for k in ("screenshot_png_b64","calls"): d.pop(k,None)
 print(json.dumps(d,indent=1,ensure_ascii=False))
 r=d.get("value")
-passed=bool(d.get("ok") and isinstance(r,dict) and r.get("pass") is True)
-reason=None if passed else (d.get("error") or (r.get("error") if isinstance(r,dict) else None) or "flow_did_not_pass")
+passed=bool(d.get("ok") and isinstance(r,dict) and r.get("pass") is True and e["POST_FOCUS_OK"]=="1")
+reason=None if passed else (
+    "focus_preemption_or_monitor_failure" if e["POST_FOCUS_OK"]!="1"
+    else (d.get("error") or (r.get("error") if isinstance(r,dict) else None) or "flow_did_not_pass")
+)
 fm=r.get("metrics") if isinstance(r,dict) else None
-record(passed, reason, fm)
+record(passed, reason, fm, dc)
 sys.exit(0 if passed else 1)' || FLOW_RC=$?
-[[ $FLOW_RC -eq 0 && $CUA_RC -eq 0 ]]
+
+log_tl "flow_end" --ok "$([[ $FLOW_RC -eq 0 && $CUA_RC -eq 0 && $POST_FOCUS_OK -eq 1 ]] && echo true || echo false)" --detail "$FLOW_NAME dur_ms=$DUR_MS"
+[[ $FLOW_RC -eq 0 && $CUA_RC -eq 0 && $POST_FOCUS_OK -eq 1 ]]

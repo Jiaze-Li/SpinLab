@@ -2,6 +2,38 @@
 
 Isolated macOS GUI validation harness using `cua-driver` in the background against an independent `SpinLabGUITest.app` bundle (`com.spinlab.guitest`). Isolation rules live in [`docs/architecture/ISOLATED_LAUNCH.md`](../../docs/architecture/ISOLATED_LAUNCH.md); agent operational rules live in the shared `spinlab-gui-validation` skill.
 
+## Choosing the Minimum Sufficient Verification
+
+| Change type | Verification method | Notes |
+| --- | --- | --- |
+| Calculations, parsing, grouping, sorting, persistence model | Deterministic `swift test` | Zero user interference, fastest feedback |
+| Plot pixels, figure layout math, sheet geometry | Offline rendering / `CGImage` / `NSHostingView` tests (e.g. `AFMFigureFormatTests`, `AdaptiveSheetGeometryTests`) | Zero user interference, avoids launching the desktop app |
+| Existing user flow regression (save/reopen, multi-page, real AppKit layout) | Single-command `run_session.sh` replaying an existing scripted flow | Reuses one session-scoped virtual display across dual launches |
+| New visible UI or interaction not covered above | Write a short scripted flow using `// @use-helpers` (`flow_helpers.js`), replay via `run_session.sh` | One run, zero model polling; never use ad-hoc clicks as final evidence |
+
+## Single-Command Session Runner (`run_session.sh`)
+
+Runs preflight, production fingerprint, session-scoped virtual display creation (before Launch 1), launch(es), flow(s), fail-closed focus/isolation checks, cleanup, and a unified `timeline.jsonl` summary in one command (zero model polling).
+
+```zsh
+# Single launch
+./scripts/gui_validation/run_session.sh \
+  --app "$APP" --fixture "$FX" --run-dir "$RUN_DIR" \
+  --preset 3w --flow scripts/gui_validation/three_omega_units_flow.js \
+  --shots "$RUN_DIR/shots" --label 3w-units
+
+# Dual launch (reuses the SAME fixture and SAME virtual display; removes VD only after Launch 2 exits)
+./scripts/gui_validation/run_session.sh \
+  --app "$APP" --fixture "$FX" --run-dir "$RUN_DIR" \
+  --flow scripts/gui_validation/sample_gallery_flow.js \
+  --flow2 scripts/gui_validation/sample_gallery_flow.js \
+  --shots "$RUN_DIR/shots1" --shots2 "$RUN_DIR/shots2" --label gallery
+```
+
+- **Isolation mode**: default `--mode virtual-display` creates one virtual display per session, verifies full 4-edge containment for every on-screen window of the test PID, and refuses to send input if isolation is unverified, `focus_monitor.py` is unhealthy, or a preemption abort file is present. Use `--mode background` only when explicitly testing normal background mode without a virtual display.
+- **Pre-launch mapping check**: pass `--require-mappings` to `preflight.sh` or `run_session.sh` when a flow requires `measurement_mappings.json` in the fixture Rules Book; missing or corrupt files fail before the app launches.
+- **Shared helpers**: add `// @use-helpers` to new flows to get `SL` (`windows`, `waitFor`, `mainWindow`, `tree`, `shows`, `findById`, `button`, `press`, `pressById`, `shot`) injected by `run_flow.sh`.
+
 ## Presets (`prepare_fixture.sh`)
 
 - **Legacy empty fixture** (compatible with existing callers):

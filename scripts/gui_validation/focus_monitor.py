@@ -40,7 +40,50 @@ def main():
     parser.add_argument("--bundle-id", default="com.spinlab.guitest")
     parser.add_argument("--pid-file", default=None, help="Optional file containing target PID")
     parser.add_argument("--action-log", default=None, help="Optional file whose last line names the trigger action")
+    parser.add_argument("--abort-file", default=None, help="Optional path created atomically on target preemption")
+    parser.add_argument("--timeline", default=None, help="Optional timeline.jsonl path")
+    parser.add_argument("--inject-preemption", action="store_true", help="Fault injection: simulate one target preemption event without activating any app")
     args = parser.parse_args()
+
+    def log_timeline(event, ok=None, detail=None):
+        if not args.timeline:
+            return
+        try:
+            rec = {
+                "ts": iso_now(),
+                "mono_ms": int(time.monotonic() * 1000),
+                "phase": "focus_monitor",
+                "event": event,
+            }
+            tpid = current_target_pid()
+            if tpid is not None:
+                rec["pid"] = int(tpid)
+            if ok is not None:
+                rec["ok"] = bool(ok)
+            if detail:
+                rec["detail"] = detail
+            with open(args.timeline, "a", encoding="utf-8") as tf:
+                tf.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+
+    def write_abort(reason, trigger):
+        if not args.abort_file:
+            return
+        try:
+            payload = {
+                "ts": iso_now(),
+                "reason": reason,
+                "trigger_action": trigger,
+                "target_pid": current_target_pid(),
+                "bundle_id": args.bundle_id,
+            }
+            tmp = args.abort_file + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as af:
+                json.dump(payload, af, ensure_ascii=False)
+            os.replace(tmp, args.abort_file)
+        except Exception:
+            pass
 
     state = {
         "status": "running",
@@ -118,6 +161,8 @@ def main():
             "target_pid": current_target_pid(),
             "pid_matched": state["pid_matched"],
             "started_at": state["started_at"],
+            "heartbeat_at": iso_now(),
+            "heartbeat_mono": round(time.monotonic(), 3),
             "stopped_at": state["stopped_at"],
             "stopped_cleanly": state["stopped_cleanly"],
             "preemption_count": len(state["events"]),
@@ -145,6 +190,9 @@ def main():
                         state["active_since_iso"] = now_iso
                         state["active_trigger"] = read_last_action(args.action_log) or "launch_or_unknown"
                         state["active_previous_app"] = state["last_app"]
+                        write_abort("target_app_activated", state["active_trigger"])
+                        log_timeline("focus_preemption", ok=False, detail=f"trigger={state['active_trigger']}")
+                        write_summary()
                 else:
                     if state["active_since"] is not None:
                         close_active(desc, now_mono, now_iso)
@@ -156,8 +204,22 @@ def main():
             state["active_since"] = time.monotonic()
             state["active_since_iso"] = iso_now()
             state["active_trigger"] = "already_frontmost_at_monitor_start"
+            write_abort("already_frontmost_at_monitor_start", state["active_trigger"])
+            log_timeline("focus_preemption", ok=False, detail="already_frontmost_at_monitor_start")
         else:
             state["last_app"] = app_desc(front)
+
+        if args.inject_preemption:
+            state["events"].append({
+                "activated_at": iso_now(),
+                "deactivated_at": iso_now(),
+                "duration_ms": 0.0,
+                "trigger_action": "injected_fault",
+                "previous_app": state["last_app"],
+                "next_app": {"name": "InjectedFault", "bundle_id": args.bundle_id, "pid": current_target_pid()},
+            })
+            write_abort("injected_preemption", "injected_fault")
+            log_timeline("focus_preemption", ok=False, detail="injected_preemption")
 
         observer = Observer.alloc().init()
         nc = ws.notificationCenter()
@@ -181,6 +243,7 @@ def main():
         rl = NSRunLoop.currentRunLoop()
         while running[0]:
             rl.runMode_beforeDate_(NSDefaultRunLoopMode, NSDate.dateWithTimeIntervalSinceNow_(1.0))
+            write_summary()
 
         now_mono = time.monotonic()
         now_iso = iso_now()

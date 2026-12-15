@@ -1,0 +1,97 @@
+// Shared helpers for SpinLab cua-driver run_script flows.
+// Opt in by placing `// @use-helpers` near the top of a flow; run_flow.sh prepends
+// this file cleanly without polluting legacy flows that define their own locals.
+const SL = (() => {
+  const windows = async (pid) => {
+    const r = await cua.listWindows({ pid });
+    return Array.isArray(r) ? r : (r.windows || []);
+  };
+
+  const waitFor = async (label, read, { timeoutMs = 12000, intervalMs = 300 } = {}) => {
+    const deadline = Date.now() + timeoutMs;
+    let lastErr = null;
+    while (Date.now() < deadline) {
+      try {
+        const value = await read();
+        if (value) return value;
+      } catch (e) {
+        lastErr = e;
+      }
+      await cua.sleep(intervalMs);
+    }
+    throw new Error(`timeout waiting for ${label}` + (lastErr ? `: ${lastErr.message}` : ""));
+  };
+
+  const mainWindow = async (pid, title = "SpinLabGUITest", timeoutMs = 12000) => {
+    return waitFor(
+      `${title} main window`,
+      async () => (await windows(pid)).find(w => w.title === title),
+      { timeoutMs }
+    );
+  };
+
+  const treeState = async (view, maxElements = 1100) => {
+    return view.getState({ include_screenshot: false, max_elements: maxElements });
+  };
+
+  const tree = async (view, maxElements = 1100) => {
+    return (await treeState(view, maxElements)).tree_markdown || "";
+  };
+
+  const shows = async (view, text, timeoutMs = 12000, maxElements = 1100) => {
+    return waitFor(
+      `text "${text}"`,
+      async () => ((await tree(view, maxElements)).includes(text) ? true : null),
+      { timeoutMs }
+    );
+  };
+
+  const findById = async (view, id, { enabledOnly = false, prefix = false, textIncludes = null, maxElements = 1100 } = {}) => {
+    const st = await treeState(view, maxElements);
+    const md = st.tree_markdown || "";
+    const lines = md.split("\n");
+    for (const line of lines) {
+      const matched = prefix
+        ? line.includes(`[id=${id}`)
+        : (line.includes(`[id=${id}]`) || line.includes(`[id=${id} `));
+      if (!matched) continue;
+      if (enabledOnly && /\benabled=false\b/i.test(line)) continue;
+      if (textIncludes && !line.includes(textIncludes)) continue;
+      const m = line.match(/^\s*-\s*\[(\d+)\]/);
+      if (m && st.snapshot_id) {
+        return { token: `${st.snapshot_id}:${m[1]}`, line, tree: md };
+      }
+    }
+    return null;
+  };
+
+  const button = async (view, label) => {
+    const matches = (await view.query({ role: "button", name: label })) || [];
+    return matches.find(b => b.label === label) || null;
+  };
+
+  const press = async (view, label, timeoutMs = 12000) => {
+    const b = await waitFor(`button "${label}"`, () => button(view, label), { timeoutMs });
+    await view.click(b.element_token);
+    return b;
+  };
+
+  const pressById = async (view, id, opts = {}) => {
+    const item = await waitFor(`id "${id}"`, () => findById(view, id, { enabledOnly: true, ...opts }), { timeoutMs: opts.timeoutMs || 12000 });
+    await view.click(item.token);
+    return item;
+  };
+
+  const shot = async (view, shotsDir, name, maxElements = 500) => {
+    if (!shotsDir) throw new Error("Set SPINLAB_GUI_SHOTS_DIR");
+    const state = await view.getState({
+      include_screenshot: true,
+      max_elements: maxElements,
+      screenshot_out_file: `${shotsDir}/${name}.png`,
+    });
+    if (!state.screenshot_file_path) throw new Error(`No screenshot for ${name}`);
+    return state.screenshot_file_path;
+  };
+
+  return { windows, waitFor, mainWindow, treeState, tree, shows, findById, button, press, pressById, shot };
+})();

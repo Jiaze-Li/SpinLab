@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Pre-flight checks before launching or driving SpinLabGUITest.app.
 # Usage:
-#   preflight.sh [--preset <empty|library|rt|3w>] [<SpinLabGUITest.app> <fixture-dir>]
+#   preflight.sh [--preset <empty|library|rt|3w>] [--require-mappings] [<SpinLabGUITest.app> <fixture-dir>]
 set -euo pipefail
 
 HERE="${0:A:h}"
@@ -9,12 +9,17 @@ HERE="${0:A:h}"
 REPO_ROOT="$(gui_val_repo_root "$HERE")"
 
 PRESET=""
+REQUIRE_MAPPINGS=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --preset)
-      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt|3w>] [<app> <fixture-dir>]" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt|3w>] [--require-mappings] [<app> <fixture-dir>]" >&2; exit 2; }
       PRESET="$2"
       shift 2
+      ;;
+    --require-mappings)
+      REQUIRE_MAPPINGS=1
+      shift
       ;;
     -*)
       echo "unknown option: $1" >&2
@@ -178,11 +183,12 @@ for r in config library; do
 done
 
 # Validate no symlinks inside fixture and check preset-specific requirements
-SAFE_FX="$SAFE_FX" PRESET="$PRESET" python3 -I - <<'PY'
+SAFE_FX="$SAFE_FX" PRESET="$PRESET" REQUIRE_MAPPINGS="$REQUIRE_MAPPINGS" python3 -I - <<'PY'
 import json, os, sys
 
 fx = os.environ["SAFE_FX"]
 preset = os.environ["PRESET"]
+require_mappings = os.environ["REQUIRE_MAPPINGS"] == "1"
 
 for root, dirs, files in os.walk(fx, followlinks=False):
     for name in dirs + files:
@@ -216,6 +222,20 @@ if preset in ("library", "rt", "3w") or os.path.exists(rules_cfg):
             sys.exit(1)
         with open(rp, "r", encoding="utf-8") as rf:
             json.load(rf)
+    mappings_path = os.path.join(book_path, "measurement_mappings.json")
+    if require_mappings or os.path.exists(mappings_path):
+        if not os.path.isfile(mappings_path):
+            sys.stderr.write(
+                f"FAIL: missing required mapping file measurement_mappings.json in {book_path}. "
+                "Install or seed measurement_mappings.json in the fixture Rules Book before launching.\n"
+            )
+            sys.exit(1)
+        try:
+            with open(mappings_path, "r", encoding="utf-8") as mf:
+                json.load(mf)
+        except Exception as exc:
+            sys.stderr.write(f"FAIL: invalid JSON in {mappings_path}: {exc}\n")
+            sys.exit(1)
 
 if preset in ("rt", "3w"):
     lib_root = os.path.realpath(os.path.join(fx, "library"))
