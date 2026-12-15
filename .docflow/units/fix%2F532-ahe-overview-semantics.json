@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-15T12:06:55.896Z",
+  "task": {
+    "id": "fix/532-ahe-overview-semantics",
+    "branch": "fix/532-ahe-overview-semantics",
+    "title": "fix/532-ahe-overview-semantics",
+    "task": "Development branch: fix/532-ahe-overview-semantics",
+    "started": "2026-12-15T20:06:43+08:00",
+    "status": "In progress",
+    "current": "Start #532 2ω/3ω AHE overview scientific semantics fix",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "7488f7a77d32170d5e7bc7ed9f72800fcafc82ac",
+        "branch": "fix/532-ahe-overview-semantics",
+        "timestamp": "2026-12-15T20:06:43+08:00",
+        "message": "Start #532 2ω/3ω AHE overview scientific semantics fix"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
