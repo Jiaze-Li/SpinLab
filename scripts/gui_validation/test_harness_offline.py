@@ -352,6 +352,42 @@ else:
         assert '"action": "remove"' not in calls2, f"run_session.sh wrongly called remove: {calls2}"
 
 
+def test_real_task_vd_remove_failure_exits_nonzero():
+    # Mock cua-driver where agent_display remove FAILS; inner command succeeds (exit 0).
+    # session_vd.sh run MUST exit non-zero and NOT mark removed=True.
+    with tempfile.TemporaryDirectory() as td:
+        bin_dir = os.path.join(td, "bin")
+        os.makedirs(bin_dir)
+        mock_cua = os.path.join(bin_dir, "cua-driver")
+        with open(mock_cua, "w", encoding="utf-8") as f:
+            f.write("""#!/usr/bin/env python3
+import json, sys
+if len(sys.argv) >= 3 and sys.argv[1] == "call" and sys.argv[2] == "agent_display":
+    args = json.loads(sys.argv[3])
+    if args.get("action") == "create":
+        print(json.dumps({"display_id": 77, "x": -1440, "y": 0, "width": 1440, "height": 900}))
+        sys.exit(0)
+    if args.get("action") == "remove":
+        sys.stderr.write("mock remove failure\\n")
+        sys.exit(2)
+sys.exit(0)
+""")
+        os.chmod(mock_cua, os.stat(mock_cua).st_mode | stat.S_IXUSR)
+        env = os.environ.copy()
+        env["PATH"] = bin_dir + ":" + env["PATH"]
+        vd_state = os.path.join(td, "vd_fail_rm.json")
+        p = subprocess.run(
+            [SESSION_VD_SH, "run", vd_state, "--session", "mock-rm-fail", "--", "zsh", "-c", "exit 0"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert p.returncode != 0, f"remove failure wrongly returned 0: {p.stdout} {p.stderr}"
+        assert "virtual display removal failed" in p.stderr, p.stderr
+        assert json.load(open(vd_state)).get("removed") is False, "VD wrongly marked removed on failure"
+
+
 def main():
     tests = [
         test_assert_all_windows_on_vd,
@@ -360,6 +396,7 @@ def main():
         test_real_kill_verified_pid_from_safety_sh,
         test_real_watchdog_rejects_bad_focus_json,
         test_real_task_vd_creator_cleanup_and_shared_reuse,
+        test_real_task_vd_remove_failure_exits_nonzero,
     ]
     for fn in tests:
         fn()

@@ -365,6 +365,7 @@ with open(p, "w", encoding="utf-8") as f:
     [[ -n "$TL" ]] && CREATE_ARGS+=(--timeline "$TL")
     "$0" create "${CREATE_ARGS[@]}"
     CLEANED=0
+    RM_RC=0
     cleanup_task_vd() {
       [[ $CLEANED -eq 1 ]] && return 0
       CLEANED=1
@@ -372,14 +373,21 @@ with open(p, "w", encoding="utf-8") as f:
       set +e
       local rm_args=("$STATE_FILE")
       [[ -n "$TL" ]] && rm_args+=(--timeline "$TL")
-      "$HERE/session_vd.sh" remove "${rm_args[@]}"
+      "$HERE/session_vd.sh" remove "${rm_args[@]}" || RM_RC=$?
     }
     trap 'cleanup_task_vd; exit 130' INT
     trap 'cleanup_task_vd; exit 143' TERM
     CMD_RC=0
     SPINLAB_GUI_VD_STATE="$STATE_FILE" "$@" || CMD_RC=$?
     cleanup_task_vd
-    exit "$CMD_RC"
+    if [[ $CMD_RC -ne 0 ]]; then
+      exit "$CMD_RC"
+    fi
+    if [[ $RM_RC -ne 0 ]]; then
+      echo "FAIL: task virtual display removal failed (display may still be active): $STATE_FILE" >&2
+      exit "$RM_RC"
+    fi
+    exit 0
     ;;
 
   *)

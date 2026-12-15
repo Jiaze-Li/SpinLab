@@ -90,6 +90,7 @@ log_tl() {
 }
 
 CLEANUP_DONE=0
+CLEANUP_RM_RC=0
 cleanup_all() {
   local rc="${1:-$?}"
   [[ $CLEANUP_DONE -eq 1 ]] && return 0
@@ -118,10 +119,12 @@ cleanup_all() {
   done
   # 3. Remove virtual display ONLY if THIS session created it (never remove a task-scoped shared VD).
   if [[ $VD_OWNED -eq 1 && -n "$VD_STATE" && -f "$VD_STATE" ]]; then
-    "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE" || true
+    "$HERE/session_vd.sh" remove "$VD_STATE" --timeline "$TIMELINE" || CLEANUP_RM_RC=$?
   fi
   if [[ $rc -ne 0 ]]; then
     log_tl "session_aborted" "session" --ok=false --detail="exit_code=$rc"
+  elif [[ $CLEANUP_RM_RC -ne 0 ]]; then
+    log_tl "session_aborted" "session" --ok=false --detail="vd_remove_failed_exit_code=$CLEANUP_RM_RC"
   fi
   python3 "$TIMELINE_PY" summary "$TIMELINE" || true
 }
@@ -232,4 +235,7 @@ if [[ $SESSION_RC -eq 0 ]]; then
   echo "SESSION: PASS label=$LABEL mode=$MODE wall_ms=$WALL_MS"
 fi
 cleanup_all "$SESSION_RC"
+if [[ $SESSION_RC -eq 0 && $CLEANUP_RM_RC -ne 0 ]]; then
+  exit "$CLEANUP_RM_RC"
+fi
 exit "$SESSION_RC"
