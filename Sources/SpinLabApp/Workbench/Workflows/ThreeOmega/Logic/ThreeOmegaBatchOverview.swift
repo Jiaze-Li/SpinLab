@@ -354,13 +354,15 @@ enum ThreeOmegaBatchOverview {
                     flags.append(isSameAngle ? "same angle" : "single direction")
                 }
                 if maxRepeats > 0 { flags.append("repeats") }
-                if b.group2WA == nil && b.group2HFE == nil { flags.append("no 2ω") }
-                if b.group3WA == nil && b.group3HFE == nil { flags.append("no 3ω") }
-                if !rowFailures2.isEmpty && (b.group2WA != nil || b.group2HFE != nil) {
+                if !rowFailures2.isEmpty {
                     flags.append("2ω read failed")
+                } else if b.group2WA == nil && b.group2HFE == nil {
+                    flags.append("no 2ω")
                 }
-                if !rowFailures3.isEmpty && (b.group3WA != nil || b.group3HFE != nil) {
+                if !rowFailures3.isEmpty {
                     flags.append("3ω read failed")
+                } else if b.group3WA == nil && b.group3HFE == nil {
+                    flags.append("no 3ω")
                 }
                 if d3HFE.status == .fitFailed || !d3HFE.missingFitAnglesDeg.isEmpty {
                     flags.append(formatFitFailedFlag(prefix: "3ω HFE fit failed", angles: d3HFE.missingFitAnglesDeg))
@@ -375,44 +377,20 @@ enum ThreeOmegaBatchOverview {
             ))
             }
 
-            let hasAny2 = !sweeps2.isEmpty
-            let hasAny3 = !sweeps3.isEmpty
-            let unmatchedAttributed2 = attribution2.unmatched
-            let unmatchedAttributed3 = attribution3.unmatched
-            let ambiguousAttributed2 = attribution2.ambiguous
-            let ambiguousAttributed3 = attribution3.ambiguous
             var statusParts: [String] = []
             if resolveFailureCount > 0 {
                 statusParts.append("\(resolveFailureCount) read failed (unattributed)")
             }
-            if !ambiguousAttributed2.isEmpty {
-                let details = ambiguousAttributed2.map(formatReadFailure).sorted().joined(separator: ", ")
-                statusParts.append("2ω read failed (ambiguous: \(details))")
-            }
-            if !unmatchedAttributed2.isEmpty {
-                let details = unmatchedAttributed2.map(formatReadFailure).sorted().joined(separator: ", ")
-                statusParts.append("2ω read failed (\(details))")
-            }
-            if unattributedReadFailure2Count > 0 {
-                statusParts.append("2ω read failed (unattributed: \(unattributedReadFailure2Count))")
-            }
-            if unrecorded2Count > 0 && !hasAny2 && unmatchedAttributed2.isEmpty && ambiguousAttributed2.isEmpty && unattributedReadFailure2Count == 0 {
-                statusParts.append("2ω not recorded")
-            }
-            if !ambiguousAttributed3.isEmpty {
-                let details = ambiguousAttributed3.map(formatReadFailure).sorted().joined(separator: ", ")
-                statusParts.append("3ω read failed (ambiguous: \(details))")
-            }
-            if !unmatchedAttributed3.isEmpty {
-                let details = unmatchedAttributed3.map(formatReadFailure).sorted().joined(separator: ", ")
-                statusParts.append("3ω read failed (\(details))")
-            }
-            if unattributedReadFailure3Count > 0 {
-                statusParts.append("3ω read failed (unattributed: \(unattributedReadFailure3Count))")
-            }
-            if unrecorded3Count > 0 && !hasAny3 && unmatchedAttributed3.isEmpty && ambiguousAttributed3.isEmpty && unattributedReadFailure3Count == 0 {
-                statusParts.append("3ω not recorded")
-            }
+            appendHarmonicStatus(
+                label: "2ω", hasAny: !sweeps2.isEmpty, unrecordedCount: unrecorded2Count,
+                attribution: attribution2, unattributedReadFailureCount: unattributedReadFailure2Count,
+                into: &statusParts
+            )
+            appendHarmonicStatus(
+                label: "3ω", hasAny: !sweeps3.isEmpty, unrecordedCount: unrecorded3Count,
+                attribution: attribution3, unattributedReadFailureCount: unattributedReadFailure3Count,
+                into: &statusParts
+            )
             if hasQuadY { statusParts.append("check 2ω/3ω Y phase") }
 
             return SampleRow(
@@ -567,6 +545,33 @@ enum ThreeOmegaBatchOverview {
             }
         }
         return result
+    }
+
+    private static func appendHarmonicStatus(
+        label: String,
+        hasAny: Bool,
+        unrecordedCount: Int,
+        attribution: FailureAttribution,
+        unattributedReadFailureCount: Int,
+        into parts: inout [String]
+    ) {
+        let unique = attribution.uniqueByBucket.values.flatMap { $0 }
+        let hasReadFailure = !unique.isEmpty || !attribution.ambiguous.isEmpty || !attribution.unmatched.isEmpty || unattributedReadFailureCount > 0
+        if !attribution.ambiguous.isEmpty {
+            parts.append("\(label) read failed (ambiguous: \(attribution.ambiguous.map(formatReadFailure).sorted().joined(separator: ", ")))")
+        }
+        if !attribution.unmatched.isEmpty {
+            parts.append("\(label) read failed (\(attribution.unmatched.map(formatReadFailure).sorted().joined(separator: ", ")))")
+        }
+        if !unique.isEmpty {
+            parts.append("\(label) read failed (\(unique.map(formatReadFailure).sorted().joined(separator: ", ")))")
+        }
+        if unattributedReadFailureCount > 0 {
+            parts.append("\(label) read failed (unattributed: \(unattributedReadFailureCount))")
+        }
+        if unrecordedCount > 0 && !hasAny {
+            parts.append(hasReadFailure ? "\(label) not recorded (\(unrecordedCount))" : "\(label) not recorded")
+        }
     }
 
     private static func formatReadFailure(_ failure: AttributedReadFailure) -> String {

@@ -875,10 +875,10 @@ struct ThreeOmegaBatchOverviewTests {
         #expect(note.contains("read failed"))
     }
 
-    private static func corruptHarmonic2(_ resolved: ResolvedMeasurement) -> ResolvedMeasurement {
+    private static func corruptHarmonic(_ resolved: ResolvedMeasurement, order: Int) -> ResolvedMeasurement {
         guard case let .standardized(std) = resolved.table else { return resolved }
         let cols = std.columns.map { col -> SemanticDatasetColumn in
-            guard col.semantics?.harmonic == .order(2) else { return col }
+            guard col.semantics?.harmonic == .order(order) else { return col }
             return SemanticDatasetColumn(
                 stableSourceKey: col.stableSourceKey, sourceColumnIndex: col.sourceColumnIndex, rawLabel: col.rawLabel,
                 instrumentChannelLabel: col.instrumentChannelLabel,
@@ -897,6 +897,10 @@ struct ThreeOmegaBatchOverviewTests {
             measuredAt: resolved.measuredAt, isSampleTrashed: resolved.isSampleTrashed,
             sourceAvailability: resolved.sourceAvailability
         )
+    }
+
+    private static func corruptHarmonic2(_ resolved: ResolvedMeasurement) -> ResolvedMeasurement {
+        corruptHarmonic(resolved, order: 2)
     }
 
     @Test("Read-failure attribution respects current, frequency, unknown frequency, overlapping temp tolerances, and partial success")
@@ -1069,5 +1073,76 @@ struct ThreeOmegaBatchOverviewTests {
         #expect(condRep.threeOmegaHFE.deltaNV == nil)
         #expect(condRep.threeOmegaHFE.lowAngleValuesNV.count == 2)
         #expect(condRep.threeOmegaHFE.missingFitAnglesDeg == [30.0])
+    }
+
+    @Test("Pure attributed read failure and mixed unrecorded + read failure emit consistent 2ω/3ω wording")
+    func readFailureAndMixedStatusWordingSymmetry() throws {
+        for targetHarmonic in [2, 3] {
+            let label = "\(targetHarmonic)ω"
+            let noFlag = "no \(label)"
+            let failFlag = "\(label) read failed"
+            let blanketUnrecorded = "\(label) not recorded"
+
+            // (a) Pure attributed read failure: surviving other harmonic creates the condition bucket;
+            //     target harmonic fails to read and has zero unrecorded entries.
+            let pureEntry = Self.makeSyntheticEntry(datasetID: "pure_\(targetHarmonic)", sourceID: "p_\(targetHarmonic)", device: "0deg")
+            let pureBase = Self.makeSyntheticResolved(
+                entry: pureEntry, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3,
+                v2OffsetNV: 10, v3OffsetNV: 20
+            )
+            let pureMap: [String: ResolvedMeasurement] = [
+                pureEntry.datasetID: Self.corruptHarmonic(pureBase, order: targetHarmonic)
+            ]
+            let pureSnap = ThreeOmegaBatchOverview.build(
+                entries: [pureEntry], recentImportSourceIDs: [], requestedScope: .merged
+            ) { try #require(pureMap[$0.datasetID]) }
+            let pureRow = try #require(pureSnap.rows.first)
+            let pureCond = try #require(pureRow.conditions.first)
+            let pureTargetWA = targetHarmonic == 2 ? pureCond.twoOmegaWA : pureCond.threeOmegaWA
+            let pureTargetHFE = targetHarmonic == 2 ? pureCond.twoOmegaHFE : pureCond.threeOmegaHFE
+            #expect(pureTargetWA.status == .readFailed)
+            #expect(pureTargetHFE.status == .readFailed)
+            #expect(pureCond.flags.contains(failFlag), "Expected \(failFlag) in \(pureCond.flags)")
+            #expect(!pureCond.flags.contains(noFlag), "Must not emit \(noFlag) on read-failure row: \(pureCond.flags)")
+            let pureNote = try #require(pureRow.statusNote)
+            #expect(pureNote.contains(failFlag), "Expected \(failFlag) in statusNote: \(pureNote)")
+            #expect(pureNote.contains("pure_\(targetHarmonic)"), "Expected dataset ref in statusNote: \(pureNote)")
+            #expect(!pureNote.contains("not recorded"), "Pure read failure must never say 'not recorded': \(pureNote)")
+
+            // (b) Mixed unrecorded + attributed read failure with no surviving sweeps for target harmonic.
+            let badEntry = Self.makeSyntheticEntry(datasetID: "mix_bad_\(targetHarmonic)", sourceID: "mb_\(targetHarmonic)", device: "0deg")
+            let unrecEntry = Self.makeSyntheticEntry(datasetID: "mix_unrec_\(targetHarmonic)", sourceID: "mu_\(targetHarmonic)", device: "30deg")
+            let badResolved = Self.corruptHarmonic(
+                Self.makeSyntheticResolved(
+                    entry: badEntry, device: "0deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3,
+                    v2OffsetNV: 10, v3OffsetNV: 20
+                ),
+                order: targetHarmonic
+            )
+            let unrecResolved = Self.makeSyntheticResolved(
+                entry: unrecEntry, device: "30deg", temperatureK: 70.0, currentMA: 1.0, frequencyHz: 317.3,
+                v2OffsetNV: targetHarmonic == 2 ? nil : 15,
+                v3OffsetNV: targetHarmonic == 3 ? nil : 25
+            )
+            let mixMap: [String: ResolvedMeasurement] = [
+                badEntry.datasetID: badResolved,
+                unrecEntry.datasetID: unrecResolved,
+            ]
+            let mixSnap = ThreeOmegaBatchOverview.build(
+                entries: [badEntry, unrecEntry], recentImportSourceIDs: [], requestedScope: .merged
+            ) { try #require(mixMap[$0.datasetID]) }
+            let mixRow = try #require(mixSnap.rows.first)
+            let mixCond = try #require(mixRow.conditions.first)
+            let mixTargetWA = targetHarmonic == 2 ? mixCond.twoOmegaWA : mixCond.threeOmegaWA
+            #expect(mixTargetWA.status == .readFailed)
+            #expect(mixCond.flags.contains(failFlag))
+            #expect(!mixCond.flags.contains(noFlag))
+            let mixNote = try #require(mixRow.statusNote)
+            let mixParts = mixNote.components(separatedBy: " · ")
+            #expect(mixNote.contains(failFlag), "Mixed state must report \(failFlag): \(mixNote)")
+            #expect(mixNote.contains("mix_bad_\(targetHarmonic)"), "Mixed state must identify failed dataset: \(mixNote)")
+            #expect(mixParts.contains("\(blanketUnrecorded) (1)"), "Mixed state must preserve unrecorded count cleanly: \(mixNote)")
+            #expect(!mixParts.contains(blanketUnrecorded), "Mixed state must not emit blanket '\(blanketUnrecorded)': \(mixNote)")
+        }
     }
 }
