@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T13:32:33.601Z",
+  "updatedAt": "2026-12-15T13:32:41.393Z",
   "task": {
     "id": "fix/532-ahe-overview-semantics",
     "branch": "fix/532-ahe-overview-semantics",
@@ -76,7 +76,7 @@
       "title": "Fix 2ω/3ω AHE overview scientific semantics and verify provenance (#532)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/533",
       "merged": false,
-      "updatedAt": "2026-12-15T13:18:59Z"
+      "updatedAt": "2026-12-15T13:32:26Z"
     },
     "completed": null,
     "outcome": null
