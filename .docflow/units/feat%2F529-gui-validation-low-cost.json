@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T09:13:21.089Z",
+  "updatedAt": "2026-12-15T09:54:59.745Z",
   "task": {
     "id": "feat/529-gui-validation-low-cost",
     "branch": "feat/529-gui-validation-low-cost",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/529-gui-validation-low-cost",
     "started": "2026-12-15T16:50:58+08:00",
     "status": "In progress",
-    "current": "Add mid-flow watchdog, task-scoped VD reuse, explicit phases, and offline tests",
+    "current": "Harden sheet VD checks, fail-closed watchdog, exact plot counts, and creator VD cleanup",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-15T17:13:06+08:00",
         "text": "Fix session VD script parsing, zsh exit cleanup, and skip redundant window moves"
+      },
+      {
+        "at": "2026-12-15T17:54:46+08:00",
+        "text": "Add mid-flow watchdog, task-scoped VD reuse, explicit phases, and offline tests"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/529-gui-validation-low-cost",
         "timestamp": "2026-12-15T17:13:06+08:00",
         "message": "Add mid-flow watchdog, task-scoped VD reuse, explicit phases, and offline tests"
+      },
+      {
+        "sha": "169cd82f5524f7ebdbb1b77e6f9a8aeb20ee3359",
+        "branch": "feat/529-gui-validation-low-cost",
+        "timestamp": "2026-12-15T17:54:46+08:00",
+        "message": "Harden sheet VD checks, fail-closed watchdog, exact plot counts, and creator VD cleanup"
       }
     ],
     "pr": {
