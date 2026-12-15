@@ -8,9 +8,14 @@
 // Records clicks, repeated inputs, cross-page round-trips, timings, and screenshots in __SHOTS_DIR__.
 const pid = __PID__;
 const shots = "__SHOTS_DIR__";
+const vdBounds = "__VD_BOUNDS__";
+const expectedPhase = "__EXPECTED_PHASE__";
 if (!shots) throw new Error("Set SPINLAB_GUI_SHOTS_DIR");
+if (expectedPhase !== "launch1" && expectedPhase !== "launch2") {
+  throw new Error(`Invalid or missing expected phase: "${expectedPhase}" (expected "launch1" or "launch2")`);
+}
 
-const metrics = { clicks: 0, repeatedInputs: 0, crossPageRoundTrips: 0, timingsMs: {} };
+const metrics = { clicks: 0, repeatedInputs: 0, crossPageRoundTrips: 0, timingsMs: {}, verifiedWindowBounds: {} };
 const t0 = Date.now();
 const mark = (name, start) => { metrics.timingsMs[name] = Date.now() - start; };
 
@@ -24,7 +29,11 @@ const wait = async (label, read, timeoutMs = 15000) => {
     try {
       const value = await read();
       if (value) return value;
-    } catch (_) {}
+    } catch (e) {
+      if (/Window outside virtual display|No visible windows|Invalid virtual display/.test(String(e && e.message))) {
+        throw e;
+      }
+    }
     await cua.sleep(300);
   }
   throw new Error("Timeout waiting for: " + label);
@@ -64,16 +73,42 @@ const shot = async (view, name) => {
   return state.screenshot_file_path;
 };
 
+const assertAllWindowsOnVD = async (label) => {
+  if (!vdBounds) return [];
+  const [dx, dy, dw, dh] = String(vdBounds).split(",").map(Number);
+  const ws = (await windows()).filter(w => w.is_on_screen !== false && w.bounds);
+  if (ws.length === 0) throw new Error(`No visible windows found while checking VD bounds (${label})`);
+  const checked = [];
+  for (const w of ws) {
+    const b = w.bounds;
+    const wx = Number(b.x), wy = Number(b.y), ww = Number(b.width), wh = Number(b.height);
+    const desc = `${w.window_id}:${Math.round(wx)},${Math.round(wy)},${Math.round(ww)},${Math.round(wh)}`;
+    checked.push(desc);
+    if (!(wx >= dx && wy >= dy && (wx + ww) <= (dx + dw) && (wy + wh) <= (dy + dh))) {
+      throw new Error(`Window outside virtual display during ${label}: ${desc} not inside ${vdBounds}`);
+    }
+  }
+  metrics.verifiedWindowBounds[label] = checked;
+  return checked;
+};
+
 const main = await wait("SpinLabGUITest window", async () => (await windows()).find(w => w.title === "SpinLabGUITest"));
+await assertAllWindowsOnVD("main_window");
 const app = await cua.getApp({ pid, windowId: main.window_id });
 
-// Detect whether this is Launch 1 (pending imports in Inbox) or Launch 2 (after restart, Inbox empty)
+// Explicitly enforce expected phase; never guess launch1 vs launch2 from current data.
 await press(app, "Inbox");
 await cua.sleep(800);
 const inboxText = await tree(app);
-const isRestart = !inboxText.includes("PPMS_20261215_");
+const hasPending = inboxText.includes("PPMS_20261215_");
+if (expectedPhase === "launch1" && !hasPending) {
+  throw new Error('Phase mismatch on launch1: expected pending "PPMS_20261215_" files in Inbox');
+}
+if (expectedPhase === "launch2" && hasPending) {
+  throw new Error('Phase mismatch on launch2: expected Inbox empty after launch1, found pending "PPMS_20261215_" files');
+}
 
-if (!isRestart) {
+if (expectedPhase === "launch1") {
   // === LAUNCH 1: Inbox Apply -> Batch Overview (3 scopes) -> 3ω/2ω Workbench -> Save both Plots ===
   let stepStart = Date.now();
   // Confirm target sample and click Apply for each of the 5 pending Round 2 files (each Apply accumulates into This Import).
@@ -126,6 +161,7 @@ if (!isRestart) {
     await wait(`applied ${curTok}`, async () => {
       const sheetWin = (await windows()).find(w => w.window_id !== main.window_id);
       if (sheetWin) {
+        await assertAllWindowsOnVD(`inbox_confirm_sheet_${i}`);
         const sheet = await cua.getApp({ pid, windowId: sheetWin.window_id });
         const btns = (await sheet.query({ role: "button" })) || [];
         const okBtn = btns.find(b => b.label === "Confirm" || b.label === "OK" || (b.label && b.label !== "Cancel"));
@@ -270,6 +306,7 @@ if (!isRestart) {
   await shows(app, "SamplePlotsOverview.FormalPlot.", 12000);
   await press(app, "View All");
   const galWin = await wait("gallery window", async () => (await windows()).find(w => w.window_id !== main.window_id && w.bounds.width >= 800));
+  await assertAllWindowsOnVD("gallery_window");
   const gal = await cua.getApp({ pid, windowId: galWin.window_id });
   await shows(gal, "2 plots", 12000);
   mark("galleryAfterRestart", stepStart);
