@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T08:20:44.265Z",
+  "updatedAt": "2026-12-15T08:37:32.577Z",
   "task": {
     "id": "fix/526-sr830-harmonic-comparison",
     "branch": "fix/526-sr830-harmonic-comparison",
     "title": "fix/526-sr830-harmonic-comparison",
     "task": "Development branch: fix/526-sr830-harmonic-comparison",
     "started": "2026-12-15T11:41:14+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Verify virtual display placement, fail-closed focus monitor, and union overview conditions",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 527,
-      "state": "open",
+      "state": "closed",
       "title": "2ω / 3ω 晶向比较：兼容 SR830 完整 CSV 并按实际谐波标注图表",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/527",
-      "merged": false,
-      "updatedAt": "2026-12-15T08:20:29Z"
+      "merged": true,
+      "mergedAt": "2026-12-15T08:37:22Z",
+      "closedAt": "2026-12-15T08:37:22Z",
+      "updatedAt": "2026-12-15T08:37:22Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-15T08:37:22Z",
+    "outcome": "Merged"
   }
 }
