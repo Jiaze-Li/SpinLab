@@ -345,9 +345,27 @@ enum ThreeOmegaSampleComparison {
                 for rep in result.repeatsBySeries[series] ?? [] { lines.append(repeatText(rep, at: seriesText(series, result))) }
             }
         }
+        let plottedPoints: [Point] = {
+            switch view {
+            case .byTemperature:
+                return result.comparableGroups.flatMap(\.points).filter { $0.angle != nil }
+            case .byDevice:
+                return result.deviceSeries.flatMap(\.points)
+            }
+        }()
+        for p in plottedPoints where p.isFallback {
+            var parts = [String(format: "%g K", (p.temperatureK * 10).rounded() / 10), "device \(p.device)"]
+            if result.hasMultipleCurrents { parts.append(currentText(p.currentA)) }
+            if result.hasMultipleFrequencies { parts.append(frequencyText(p.frequencyHz)) }
+            let methodName = p.actualMethod?.rawValue ?? "fallback"
+            lines.append("\(parts.joined(separator: ", ")): used \(methodName) fallback")
+        }
         for item in result.missingFitItems {
-            let tStr = String(format: "%g K", (item.temperatureK * 10).rounded() / 10)
-            lines.append("\(tStr), device \(item.device): \(item.reason)")
+            var parts = [String(format: "%g K", (item.temperatureK * 10).rounded() / 10), "device \(item.device)"]
+            if let angle = item.angle { parts.append(String(format: "%g°", angle)) }
+            if result.hasMultipleCurrents { parts.append(currentText(item.currentA)) }
+            if result.hasMultipleFrequencies { parts.append(frequencyText(item.frequencyHz)) }
+            lines.append("\(parts.joined(separator: ", ")): \(item.requestedMethod.rawValue) — \(item.reason)")
         }
         lines.append(String(
             format: "Same temperature: within %g K; same excitation current: within %g%%; same frequency: within %g%%",
