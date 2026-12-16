@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T12:03:55.969Z",
+  "updatedAt": "2026-12-16T14:00:37.229Z",
   "task": {
     "id": "gui/535-scripted-replay",
     "branch": "gui/535-scripted-replay",
     "title": "gui/535-scripted-replay",
     "task": "Development branch: gui/535-scripted-replay",
     "started": "2026-12-16T17:56:20+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Record full screenshot SHA-256 in report.json and generate evidence table from it",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 541,
-      "state": "open",
+      "state": "closed",
       "title": "GUI 验收 PR 1：纯脚本回放、失败不误报、harness 修复",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/541",
-      "merged": false,
-      "updatedAt": "2026-12-16T12:03:43Z"
+      "merged": true,
+      "mergedAt": "2026-12-16T14:00:24Z",
+      "closedAt": "2026-12-16T14:00:24Z",
+      "updatedAt": "2026-12-16T14:00:25Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-16T14:00:24Z",
+    "outcome": "Merged"
   }
 }
