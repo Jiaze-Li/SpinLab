@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T10:07:54.231Z",
+  "updatedAt": "2026-12-16T10:31:37.967Z",
   "task": {
     "id": "gui/535-scripted-replay",
     "branch": "gui/535-scripted-replay",
@@ -8,12 +8,16 @@
     "task": "Development branch: gui/535-scripted-replay",
     "started": "2026-12-16T17:56:20+08:00",
     "status": "In progress",
-    "current": "Add scripted GUI replay, fail-closed verifier, and harness fixes for round 1",
+    "current": "Enforce non-empty flows and area_smoke screenshot verification in GUI replay",
     "next": "",
     "history": [
       {
         "at": "2026-12-16T18:06:39+08:00",
         "text": "Start scripted GUI replay and harness reliability fixes (#535)"
+      },
+      {
+        "at": "2026-12-16T18:27:40+08:00",
+        "text": "Add scripted GUI replay, fail-closed verifier, and harness fixes for round 1"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "gui/535-scripted-replay",
         "timestamp": "2026-12-16T18:06:39+08:00",
         "message": "Add scripted GUI replay, fail-closed verifier, and harness fixes for round 1"
+      },
+      {
+        "sha": "87f541db153f3b62885369ce13227b6967c77785",
+        "branch": "gui/535-scripted-replay",
+        "timestamp": "2026-12-16T18:27:40+08:00",
+        "message": "Enforce non-empty flows and area_smoke screenshot verification in GUI replay"
       }
     ],
     "pr": {
