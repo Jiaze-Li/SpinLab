@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T07:53:55.754Z",
+  "updatedAt": "2026-12-16T07:53:58.456Z",
   "task": {
     "id": "pilot/535-tart-gui-vm",
     "branch": "pilot/535-tart-gui-vm",
@@ -19,7 +19,14 @@
         "message": "Start Tart VM GUI acceptance pilot (#535)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 536,
+      "state": "open",
+      "title": "GUI 验收体系试点：Tart 虚拟机 + 返工调查 + 异步队列设计",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/536",
+      "merged": false,
+      "updatedAt": "2026-12-16T07:53:47Z"
+    },
     "completed": null,
     "outcome": null
   }
