@@ -7,12 +7,15 @@ timeline integrity, and PNG screenshot presence/non-emptiness/dimensions.
 Outputs machine-readable JSON and exits 0 only when every check passes.
 """
 import argparse
+import hashlib
 import json
 import os
+import re
 import struct
 import sys
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 
 FLOW_SPECS = {
     "area_smoke": {
@@ -52,6 +55,17 @@ FLOW_SPECS = {
 }
 
 
+def compute_file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def check_png(path):
     if os.path.islink(path):
         return False, "symlink_not_allowed", None
@@ -67,7 +81,13 @@ def check_png(path):
     width, height = struct.unpack(">II", header[16:24])
     if width <= 0 or height <= 0:
         return False, f"invalid_dimensions:{width}x{height}", None
-    return True, None, {"size_bytes": size, "width": width, "height": height}
+    sha256 = compute_file_sha256(path)
+    return True, None, {
+        "size_bytes": size,
+        "width": width,
+        "height": height,
+        "sha256": sha256,
+    }
 
 
 def verify_manifest(manifest, allow_dirty=False):
@@ -244,12 +264,149 @@ def verify_manifest(manifest, allow_dirty=False):
     }
 
 
+def verify_report_screenshots(report, check_files=True):
+    failures = []
+    if not isinstance(report, dict):
+        return False, ["report: not a JSON object"]
+    if report.get("pass") is not True:
+        failures.append(f"report pass={report.get('pass')!r} (expected True)")
+    screenshots = report.get("screenshots")
+    if not isinstance(screenshots, dict) or not screenshots:
+        failures.append("report screenshots missing or empty")
+        return False, failures
+
+    count = 0
+    for flow_name, phases in screenshots.items():
+        if not isinstance(phases, dict) or not phases:
+            failures.append(f"flow {flow_name}: phases missing or empty")
+            continue
+        for phase, shots in phases.items():
+            if not isinstance(shots, dict) or not shots:
+                failures.append(f"flow {flow_name}/{phase}: shots missing or empty")
+                continue
+            for shot_name, meta in shots.items():
+                count += 1
+                label = f"{flow_name}/{phase}/{shot_name}"
+                if not isinstance(meta, dict):
+                    failures.append(f"{label}: metadata is not an object")
+                    continue
+                sha = meta.get("sha256")
+                if not isinstance(sha, str) or not sha:
+                    failures.append(f"{label}: missing sha256")
+                elif not SHA256_HEX_RE.match(sha):
+                    failures.append(f"{label}: invalid sha256 format/length (len={len(sha)})")
+
+                size_bytes = meta.get("size_bytes")
+                width = meta.get("width")
+                height = meta.get("height")
+                if not isinstance(size_bytes, int) or size_bytes <= 0:
+                    failures.append(f"{label}: invalid size_bytes={size_bytes!r}")
+                if not isinstance(width, int) or width <= 0 or not isinstance(height, int) or height <= 0:
+                    failures.append(f"{label}: invalid dimensions={width!r}x{height!r}")
+
+                if check_files:
+                    spath = meta.get("path")
+                    if not isinstance(spath, str) or not spath:
+                        failures.append(f"{label}: missing path")
+                        continue
+                    ok_png, err_png, actual = check_png(spath)
+                    if not ok_png:
+                        failures.append(f"{label}: file invalid ({err_png})")
+                        continue
+                    if isinstance(sha, str) and SHA256_HEX_RE.match(sha) and actual["sha256"] != sha:
+                        failures.append(
+                            f"{label}: sha256 mismatch (report={sha}, file={actual['sha256']})"
+                        )
+                    if actual["size_bytes"] != size_bytes:
+                        failures.append(
+                            f"{label}: size_bytes mismatch (report={size_bytes!r}, file={actual['size_bytes']})"
+                        )
+                    if actual["width"] != width or actual["height"] != height:
+                        failures.append(
+                            f"{label}: dimensions mismatch (report={width}x{height}, file={actual['width']}x{actual['height']})"
+                        )
+
+    if count == 0:
+        failures.append("report contains 0 screenshots")
+    return len(failures) == 0, failures
+
+
+def format_evidence_markdown(report, check_files=True):
+    ok, failures = verify_report_screenshots(report, check_files=check_files)
+    if not ok:
+        raise ValueError("; ".join(failures))
+
+    rows = []
+    screenshots = report["screenshots"]
+    for flow_name in sorted(screenshots.keys()):
+        phases = screenshots[flow_name]
+        for phase in sorted(phases.keys()):
+            shots = phases[phase]
+            for shot_name in sorted(shots.keys()):
+                meta = shots[shot_name]
+                rows.append((flow_name, phase, shot_name, meta))
+
+    lines = [
+        f"- **HEAD**: `{report.get('head_sha', '')}` | **Bundle**: `{report.get('bundle_version', '')}` | **Mode**: `{report.get('mode', '')}` | **Flows**: `{', '.join(report.get('requested_flows') or [])}`",
+        f"- **Result**: `pass={str(report.get('pass')).lower()}`, `failure_count={report.get('failure_count')}`, **Screenshots**: `{len(rows)}` verified",
+        "",
+        "| Flow | Phase | Screenshot | Size | Bytes | SHA-256 |",
+        "| --- | --- | --- | --- | ---: | --- |",
+    ]
+    for flow_name, phase, shot_name, meta in rows:
+        dims = f"{meta['width']}x{meta['height']}"
+        lines.append(
+            f"| `{flow_name}` | `{phase}` | `{shot_name}` | `{dims}` | `{meta['size_bytes']}` | `{meta['sha256']}` |"
+        )
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Objective evidence verifier for SpinLab scripted GUI replay")
-    parser.add_argument("--manifest", required=True, help="Path to replay manifest.json")
-    parser.add_argument("--out", default=None, help="Optional output path for JSON report")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--manifest", help="Path to replay manifest.json")
+    group.add_argument("--verify-report", help="Verify an existing report.json (hashes, sizes, dimensions against files)")
+    group.add_argument("--format-evidence", help="Verify report.json and print a Markdown screenshot table from it")
+    parser.add_argument("--out", default=None, help="Optional output path for JSON report (--manifest mode)")
     parser.add_argument("--allow-dirty", action="store_true", help="Allow -dirty CFBundleVersion (dev only)")
     args = parser.parse_args()
+
+    if args.verify_report or args.format_evidence:
+        report_path = args.verify_report or args.format_evidence
+        try:
+            with open(report_path, "r", encoding="utf-8") as f:
+                report = json.load(f)
+        except Exception as exc:
+            err_report = {
+                "pass": False,
+                "failure_count": 1,
+                "failures": [f"unreadable report {report_path}: {exc}"],
+            }
+            if args.format_evidence:
+                print(f"ERROR: {err_report['failures'][0]}", file=sys.stderr)
+            else:
+                print(json.dumps(err_report, indent=2, ensure_ascii=False))
+            sys.exit(1)
+
+        if args.format_evidence:
+            try:
+                md = format_evidence_markdown(report, check_files=True)
+            except ValueError as exc:
+                print(f"ERROR: report verification failed: {exc}", file=sys.stderr)
+                sys.exit(1)
+            print(md)
+            sys.exit(0)
+
+        ok, failures = verify_report_screenshots(report, check_files=True)
+        out = {
+            "pass": ok,
+            "report_path": report_path,
+            "head_sha": report.get("head_sha") if isinstance(report, dict) else None,
+            "failure_count": len(failures),
+            "failures": failures,
+        }
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        sys.exit(0 if ok else 1)
 
     try:
         with open(args.manifest, "r", encoding="utf-8") as f:

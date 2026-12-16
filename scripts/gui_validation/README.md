@@ -35,7 +35,7 @@ For deterministic regression of mature flows (`area_smoke`, `sample_gallery`, `t
   --out "$WORK_DIR/report.json"
 ```
 
-- **Fail-closed verification (`verify_replay.py`)**: checks `manifest.json`, exit codes, HEAD/bundle identity, per-phase `metrics.jsonl`, `focus.json` (zero preemption), `timeline.jsonl`, virtual-display isolation (when requested), and PNG existence/non-emptiness/IHDR dimensions. Any step failure, assertion failure, missing screenshot, timeout, signal interruption (`SIGINT`/`SIGTERM`), or app crash produces `"pass": false` and a non-zero exit code.
+- **Fail-closed verification (`verify_replay.py`)**: checks `manifest.json`, exit codes, HEAD/bundle identity, per-phase `metrics.jsonl`, `focus.json` (zero preemption), `timeline.jsonl`, virtual-display isolation (when requested), and PNG existence/non-emptiness/IHDR dimensions/SHA-256 (recording `sha256`, `size_bytes`, `width`, `height` in `report.json`). Use `--verify-report <report.json>` to re-verify hashes/sizes/dimensions against files on disk, and `--format-evidence <report.json>` to generate the Markdown screenshot evidence table directly from `report.json` (never hand-copied). Any step failure, assertion failure, missing screenshot, hash mismatch, timeout, signal interruption (`SIGINT`/`SIGTERM`), or app crash produces `"pass": false` and a non-zero exit code.
 - **Visual review reuse**: screenshots are written under `<work-dir>/screenshots/<flow>/<phase>/<name>.png` (e.g. `sample_gallery/launch1/gallery.png`, `three_omega_batch_screening/launch1/02_batch_overview_this_import.png`) so independent visual review inspects those captures directly without re-running the suite.
 
 ## Single-Command Session Runner (`run_session.sh`)

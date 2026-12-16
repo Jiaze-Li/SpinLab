@@ -708,6 +708,72 @@ def test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots():
         assert p_ok.returncode == 0 and json.loads(p_ok.stdout)["pass"] is True, f"area_smoke valid failed: {p_ok.stdout}"
 
 
+def test_verify_report_sha256_and_evidence_formatting():
+    import hashlib
+    with tempfile.TemporaryDirectory() as td:
+        mpath, _, _, shots_l1 = _build_valid_replay_fixture(td)
+        rpath = os.path.join(td, "report.json")
+        p = subprocess.run(
+            [sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath, "--out", rpath],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert p.returncode == 0, f"manifest verification failed: {p.stdout} {p.stderr}"
+        report = json.load(open(rpath, "r", encoding="utf-8"))
+        shot_meta = report["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]
+        actual_sha = hashlib.sha256(open(os.path.join(shots_l1, "gallery.png"), "rb").read()).hexdigest()
+        assert shot_meta["sha256"] == actual_sha and len(shot_meta["sha256"]) == 64, shot_meta
+        assert shot_meta["size_bytes"] > 0 and shot_meta["width"] == 1 and shot_meta["height"] == 1, shot_meta
+
+        # Positive: --verify-report and --format-evidence succeed
+        p_vr = subprocess.run(
+            [sys.executable, VERIFY_REPLAY_PY, "--verify-report", rpath],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert p_vr.returncode == 0 and json.loads(p_vr.stdout)["pass"] is True, p_vr.stdout
+
+        p_fmt = subprocess.run(
+            [sys.executable, VERIFY_REPLAY_PY, "--format-evidence", rpath],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert p_fmt.returncode == 0, p_fmt.stderr
+        assert actual_sha in p_fmt.stdout and "`7` verified" in p_fmt.stdout, p_fmt.stdout
+
+        # Negative 1: missing sha256
+        bad_missing = os.path.join(td, "report_missing_sha.json")
+        r_missing = json.loads(json.dumps(report))
+        del r_missing["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]["sha256"]
+        open(bad_missing, "w", encoding="utf-8").write(json.dumps(r_missing))
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, bad_missing], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed with missing sha256"
+
+        # Negative 2: wrong sha256 length (e.g. 49 chars)
+        bad_len = os.path.join(td, "report_bad_len.json")
+        r_len = json.loads(json.dumps(report))
+        r_len["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]["sha256"] = actual_sha[:49]
+        open(bad_len, "w", encoding="utf-8").write(json.dumps(r_len))
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, bad_len], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed with 49-char sha256"
+
+        # Negative 3: sha256 mismatch (64 hex chars, wrong digest)
+        bad_mismatch = os.path.join(td, "report_mismatch.json")
+        r_mis = json.loads(json.dumps(report))
+        flipped = ("0" if actual_sha[0] != "0" else "1") + actual_sha[1:]
+        r_mis["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]["sha256"] = flipped
+        open(bad_mismatch, "w", encoding="utf-8").write(json.dumps(r_mis))
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, bad_mismatch], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed with mismatched sha256"
+
+        # Negative 4: PNG file on disk modified after report.json was generated
+        with open(os.path.join(shots_l1, "gallery.png"), "ab") as gf:
+            gf.write(b"\x00")
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, rpath], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed after PNG file modification"
+
+
 def main():
     tests = [
         test_assert_all_windows_on_vd,
@@ -722,6 +788,7 @@ def main():
         test_prepare_fixture_3w_batch_recipe,
         test_failure_injection_matrix,
         test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots,
+        test_verify_report_sha256_and_evidence_formatting,
     ]
     for fn in tests:
         fn()
