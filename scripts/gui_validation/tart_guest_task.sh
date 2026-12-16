@@ -17,7 +17,7 @@ ARGS=(--app "$APP" --work-dir "$W" --mode background --flows "$FLOWS" --out "$W/
 [[ -d "$K/exp_3w" ]] && ARGS+=(--3w-export "$K/exp_3w")
 export SPINLAB_REPLAY_HEAD_SHA="$SHA"
 T0=$(date +%s)
-"$G/replay.sh" "${ARGS[@]}" > "$OUT/replay.log" 2>&1; RC=$?
+caffeinate -dimsu "$G/replay.sh" "${ARGS[@]}" > "$OUT/replay.log" 2>&1; RC=$?
 mkdir -p "$OUT/work"
 for f in manifest.json report.json runs screenshots; do [[ -e "$W/$f" ]] && cp -R "$W/$f" "$OUT/work/"; done
 HV=$(sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)
