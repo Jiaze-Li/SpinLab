@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T10:31:42.926Z",
+  "updatedAt": "2026-12-16T12:03:53.870Z",
   "task": {
     "id": "gui/535-scripted-replay",
     "branch": "gui/535-scripted-replay",
@@ -8,7 +8,7 @@
     "task": "Development branch: gui/535-scripted-replay",
     "started": "2026-12-16T17:56:20+08:00",
     "status": "In progress",
-    "current": "Enforce non-empty flows and area_smoke screenshot verification in GUI replay",
+    "current": "Record full screenshot SHA-256 in report.json and generate evidence table from it",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-16T18:27:40+08:00",
         "text": "Add scripted GUI replay, fail-closed verifier, and harness fixes for round 1"
+      },
+      {
+        "at": "2026-12-16T20:02:35+08:00",
+        "text": "Enforce non-empty flows and area_smoke screenshot verification in GUI replay"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "gui/535-scripted-replay",
         "timestamp": "2026-12-16T18:27:40+08:00",
         "message": "Enforce non-empty flows and area_smoke screenshot verification in GUI replay"
+      },
+      {
+        "sha": "5379044c3801c5eb5b39b996231549516b0a0d99",
+        "branch": "gui/535-scripted-replay",
+        "timestamp": "2026-12-16T20:02:35+08:00",
+        "message": "Record full screenshot SHA-256 in report.json and generate evidence table from it"
       }
     ],
     "pr": {
