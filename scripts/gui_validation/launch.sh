@@ -12,6 +12,7 @@ set -euo pipefail
 APP="${1:A}"; FX="${2:A}"; RUN="${3:A}"
 HERE="${0:A:h}"
 . "$HERE/_safety.sh"
+gui_val_require_guest_or_host_auth "launch SpinLabGUITest on the host desktop" || exit 77
 TIMELINE_PY="$HERE/timeline.py"
 VD_STATE="${SPINLAB_GUI_VD_STATE:-}"
 TL="${SPINLAB_GUI_TIMELINE:-}"

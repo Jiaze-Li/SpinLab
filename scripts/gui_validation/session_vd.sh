@@ -11,6 +11,7 @@
 set -euo pipefail
 
 HERE="${0:A:h}"
+. "$HERE/_safety.sh"
 TIMELINE_PY="$HERE/timeline.py"
 
 log_tl() {
@@ -40,6 +41,7 @@ case "$CMD" in
         *) echo "unknown option: $1" >&2; exit 2 ;;
       esac
     done
+    gui_val_require_guest_or_host_auth "host virtual display create" || exit 77
     if [[ -f "$STATE_FILE" ]]; then
       echo "refuse: virtual display state file already exists: $STATE_FILE" >&2
       exit 1

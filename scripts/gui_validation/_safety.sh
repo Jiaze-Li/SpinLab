@@ -181,3 +181,34 @@ kill_verified_pid() {
     return 1
   fi
 }
+
+# Bottom-level execution guard. GUI input, host desktop apps and virtual displays are only allowed
+# (a) inside a Tart guest (the hypervisor flag is set; the guest display is isolated from the host), or
+# (b) on the host with an explicit authorization record written by Jack, named by
+#     SPINLAB_HOST_GUI_AUTH_FILE (JSON with non-empty authorized_by, reason, granted_at). Every use is appended to
+#     "<record>.uses.log". There is no default and no automatic fallback: every entry point (replay.sh,
+#     run_session.sh, launch.sh, session_vd.sh create) calls this first, so retries and rework go through it too.
+# Returns 0 when allowed; otherwise prints the reason and returns 77.
+gui_val_require_guest_or_host_auth() {
+  local what="${1:-host GUI}"
+  local vmm
+  vmm=$(/usr/sbin/sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)
+  [[ "$vmm" == "1" ]] && return 0
+  local rec="${SPINLAB_HOST_GUI_AUTH_FILE:-}"
+  if [[ -z "$rec" ]]; then
+    echo "refuse: $what on the host needs explicit authorization from Jack (not inside a Tart guest, SPINLAB_HOST_GUI_AUTH_FILE unset). Use scripts/gui_validation/gui_queue.py for the default Tart path." >&2
+    return 77
+  fi
+  REC="$rec" python3 -I - <<'PY' || { echo "refuse: $what: invalid host authorization record: $rec" >&2; return 77; }
+import json, os, sys
+try:
+    d = json.load(open(os.environ["REC"], "r", encoding="utf-8"))
+except Exception:
+    sys.exit(1)
+ok = isinstance(d, dict) and all(isinstance(d.get(k), str) and d[k].strip() for k in ("authorized_by", "reason", "granted_at"))
+sys.exit(0 if ok else 1)
+PY
+  print -r -- "$(date -u +%Y-%m-%dT%H:%M:%SZ) $what pid=$$" >> "$rec.uses.log" 2>/dev/null || {
+    echo "refuse: $what: cannot record authorization use" >&2; return 77; }
+  return 0
+}
