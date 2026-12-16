@@ -45,6 +45,32 @@ enum ThreeOmegaSampleComparison {
         var frequencyHz: Double? = nil
         var value: Double
         var sourceRef: String
+        /// Actual extraction method that produced `value` (nil only for legacy synthetic callers).
+        var actualMethod: ThreeOmegaV3Method? = nil
+        /// True only when a fallback method substituted for the requested method.
+        var isFallback: Bool = false
+    }
+
+    /// Key used by the single canonical anchor-based condition clustering shared with `ThreeOmegaBatchOverview`.
+    struct ConditionKeyInput: Sendable {
+        var temperatureK: Double
+        var currentA: Double
+        var frequencyHz: Double?
+        /// Deterministic tie-breaker so identical (T, I, f) values never depend on input array order.
+        var tieBreaker: String
+    }
+
+    /// A sweep whose requested extraction method failed (e.g. HFE fit unavailable while WA succeeded) and was
+    /// excluded instead of silently falling back to another method.
+    struct MissingFitItem: Sendable, Hashable {
+        var device: String
+        var angle: Double?
+        var temperatureK: Double
+        var currentA: Double
+        var frequencyHz: Double?
+        var sourceRef: String
+        var requestedMethod: ThreeOmegaV3Method
+        var reason: String
     }
 
     /// Several points of one device under one condition. All stay in the plot; this reports how far apart they are.
@@ -122,6 +148,8 @@ enum ThreeOmegaSampleComparison {
         var hasMultipleCurrents: Bool
         /// More than one excitation frequency (or mixed known/unknown frequency) is present, so labels must say which.
         var hasMultipleFrequencies: Bool = false
+        /// Sweeps excluded because the requested method's fit was unavailable (never silently substituted).
+        var missingFitItems: [MissingFitItem] = []
 
         /// Source references of exactly the sweeps the chosen view draws (the plot and its manifest share this).
         func plottedSourceRefs(view: View) -> Set<String> {
@@ -140,48 +168,70 @@ enum ThreeOmegaSampleComparison {
         sweeps: [ThreeOmegaFieldSweepResult],
         quantity: Quantity,
         method: ThreeOmegaV3Method,
-        settings: Settings = Settings()
+        settings: Settings = Settings(),
+        allowMethodFallback: Bool = false
     ) -> Result {
-        let points: [Point] = sweeps.compactMap { sweep in
-            guard let value = sweep.rahe(harmonic: quantity.harmonic, method: method), value.isFinite else { return nil }
-            return Point(
-                device: sweep.device,
-                angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
-                temperatureK: sweep.temperatureK,
-                currentA: abs(sweep.iRms),
-                frequencyHz: sweep.frequencyHz,
-                value: value,
-                sourceRef: sweep.stableSourceRef
-            )
-        }
-
-        var groups: [Group] = []
-        for temperatureCluster in cluster(points, key: \.temperatureK, tolerance: { _ in settings.temperatureToleranceK }) {
-            for currentCluster in cluster(temperatureCluster, key: \.currentA, tolerance: { settings.currentRelativeTolerance * abs($0) }) {
-                for freqCluster in clusterByFrequency(currentCluster, relativeTolerance: settings.frequencyRelativeTolerance) {
-                    let freqs = freqCluster.compactMap(\.frequencyHz)
-                    groups.append(Group(
-                        temperatureK: mean(freqCluster.map(\.temperatureK)),
-                        currentA: mean(freqCluster.map(\.currentA)),
-                        frequencyHz: freqs.isEmpty ? nil : mean(freqs),
-                        points: freqCluster
-                    ))
-                }
+        var points: [Point] = []
+        var missingFitItems: [MissingFitItem] = []
+        for sweep in sweeps {
+            if let extracted = sweep.raheExtraction(harmonic: quantity.harmonic, method: method, allowFallback: allowMethodFallback),
+               extracted.value.isFinite {
+                points.append(Point(
+                    device: sweep.device,
+                    angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
+                    temperatureK: sweep.temperatureK,
+                    currentA: abs(sweep.iRms),
+                    frequencyHz: sweep.frequencyHz,
+                    value: extracted.value,
+                    sourceRef: sweep.stableSourceRef,
+                    actualMethod: extracted.actualMethod,
+                    isFallback: extracted.isFallback
+                ))
+            } else if !allowMethodFallback,
+                      method == .highField,
+                      sweep.raheExtraction(harmonic: quantity.harmonic, method: .window, allowFallback: false) != nil {
+                missingFitItems.append(MissingFitItem(
+                    device: sweep.device,
+                    angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
+                    temperatureK: sweep.temperatureK,
+                    currentA: abs(sweep.iRms),
+                    frequencyHz: sweep.frequencyHz,
+                    sourceRef: sweep.stableSourceRef,
+                    requestedMethod: method,
+                    reason: "HFE fit unavailable; excluded rather than falling back to WA"
+                ))
             }
         }
-        groups.sort { ($0.temperatureK, $0.currentA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentA, $1.frequencyHz ?? -1) }
+
+        let groups: [Group] = clusterByCondition(points, settings: settings) {
+            ConditionKeyInput(temperatureK: $0.temperatureK, currentA: $0.currentA, frequencyHz: $0.frequencyHz, tieBreaker: $0.sourceRef)
+        }.map { freqCluster in
+            let freqs = freqCluster.compactMap(\.frequencyHz)
+            return Group(
+                temperatureK: mean(freqCluster.map(\.temperatureK)),
+                currentA: mean(freqCluster.map(\.currentA)),
+                frequencyHz: freqs.isEmpty ? nil : mean(freqs),
+                points: freqCluster
+            )
+        }.sorted { ($0.temperatureK, $0.currentA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentA, $1.frequencyHz ?? -1) }
 
         var deviceSeries: [DeviceSeries] = []
         let devices = Dictionary(grouping: points, by: \.device)
         for device in devices.keys.sorted() {
-            for currentCluster in cluster(devices[device] ?? [], key: \.currentA, tolerance: { settings.currentRelativeTolerance * abs($0) }) {
-                for freqCluster in clusterByFrequency(currentCluster, relativeTolerance: settings.frequencyRelativeTolerance) {
+            let devicePoints = devices[device] ?? []
+            for currentCluster in cluster(
+                devicePoints,
+                key: \.currentA,
+                tieBreaker: \.sourceRef,
+                tolerance: { settings.currentRelativeTolerance * abs($0) }
+            ) {
+                for freqCluster in clusterByFrequency(currentCluster, relativeTolerance: settings.frequencyRelativeTolerance, frequency: \.frequencyHz, tieBreaker: \.sourceRef) {
                     let freqs = freqCluster.compactMap(\.frequencyHz)
                     deviceSeries.append(DeviceSeries(
                         device: device,
                         currentA: mean(freqCluster.map(\.currentA)),
                         frequencyHz: freqs.isEmpty ? nil : mean(freqs),
-                        points: freqCluster.sorted { $0.temperatureK < $1.temperatureK }
+                        points: freqCluster.sorted { ($0.temperatureK, $0.sourceRef) < ($1.temperatureK, $1.sourceRef) }
                     ))
                 }
             }
@@ -202,15 +252,21 @@ enum ThreeOmegaSampleComparison {
         for series in deviceSeries {
             // Repeats of a device at one temperature inside this series.
             var found: [Repeat] = []
-            for temperatureCluster in cluster(series.points, key: \.temperatureK, tolerance: { _ in settings.temperatureToleranceK }) {
+            for temperatureCluster in cluster(
+                series.points,
+                key: \.temperatureK,
+                tieBreaker: \.sourceRef,
+                tolerance: { _ in settings.temperatureToleranceK }
+            ) {
                 found += repeats(in: temperatureCluster)
             }
             if !found.isEmpty { repeatsBySeries[series] = found }
         }
 
         let comparable = groups.filter { $0.distinctAngles.count >= 2 }
-        let currents = cluster(points, key: \.currentA, tolerance: { settings.currentRelativeTolerance * abs($0) })
-        let frequencies = clusterByFrequency(points, relativeTolerance: settings.frequencyRelativeTolerance)
+        let multiplicity = conditionMultiplicity(points, settings: settings) {
+            ConditionKeyInput(temperatureK: $0.temperatureK, currentA: $0.currentA, frequencyHz: $0.frequencyHz, tieBreaker: $0.sourceRef)
+        }
         return Result(
             signalHarmonic: quantity == .rahe1omega ? 1 : ThreeOmegaFieldSweepResult.signalHarmonic(sweeps),
             settings: settings,
@@ -220,9 +276,41 @@ enum ThreeOmegaSampleComparison {
             excludedFromAngleView: excluded,
             repeatsByGroup: repeatsByGroup,
             repeatsBySeries: repeatsBySeries,
-            hasMultipleCurrents: currents.count > 1,
-            hasMultipleFrequencies: frequencies.count > 1
+            hasMultipleCurrents: multiplicity.hasMultipleCurrents,
+            hasMultipleFrequencies: multiplicity.hasMultipleFrequencies,
+            missingFitItems: missingFitItems.sorted { ($0.temperatureK, $0.device, $0.sourceRef) < ($1.temperatureK, $1.device, $1.sourceRef) }
         )
+    }
+
+    /// Canonical anchor-based condition clustering (T -> I -> f), deterministic regardless of input array order.
+    /// Reused directly by `ThreeOmegaBatchOverview` so no second grouping or mean-based re-matching exists.
+    static func clusterByCondition<T>(
+        _ items: [T],
+        settings: Settings,
+        key: (T) -> ConditionKeyInput
+    ) -> [[T]] {
+        var result: [[T]] = []
+        for temperatureCluster in cluster(items, key: { key($0).temperatureK }, tieBreaker: { key($0).tieBreaker }, tolerance: { _ in settings.temperatureToleranceK }) {
+            for currentCluster in cluster(temperatureCluster, key: { key($0).currentA }, tieBreaker: { key($0).tieBreaker }, tolerance: { settings.currentRelativeTolerance * abs($0) }) {
+                for freqCluster in clusterByFrequency(currentCluster, relativeTolerance: settings.frequencyRelativeTolerance, frequency: { key($0).frequencyHz }, tieBreaker: { key($0).tieBreaker }) {
+                    result.append(freqCluster)
+                }
+            }
+        }
+        return result
+    }
+
+    /// Returns whether a collection of items spans more than one excitation current or frequency cluster
+    /// (including mixed known/unknown frequency). Used across all harmonics/methods so distinct single-value
+    /// groups never lose their distinguishing labels.
+    static func conditionMultiplicity<T>(
+        _ items: [T],
+        settings: Settings,
+        key: (T) -> ConditionKeyInput
+    ) -> (hasMultipleCurrents: Bool, hasMultipleFrequencies: Bool) {
+        let currents = cluster(items, key: { key($0).currentA }, tieBreaker: { key($0).tieBreaker }, tolerance: { settings.currentRelativeTolerance * abs($0) })
+        let frequencies = clusterByFrequency(items, relativeTolerance: settings.frequencyRelativeTolerance, frequency: { key($0).frequencyHz }, tieBreaker: { key($0).tieBreaker })
+        return (currents.count > 1, frequencies.count > 1)
     }
 
     // MARK: - Notes shown with the plot
@@ -256,6 +344,28 @@ enum ThreeOmegaSampleComparison {
                 lines.append("\(seriesText(series, result)): \(series.points.count) points")
                 for rep in result.repeatsBySeries[series] ?? [] { lines.append(repeatText(rep, at: seriesText(series, result))) }
             }
+        }
+        let plottedPoints: [Point] = {
+            switch view {
+            case .byTemperature:
+                return result.comparableGroups.flatMap(\.points).filter { $0.angle != nil }
+            case .byDevice:
+                return result.deviceSeries.flatMap(\.points)
+            }
+        }()
+        for p in plottedPoints where p.isFallback {
+            var parts = [String(format: "%g K", (p.temperatureK * 10).rounded() / 10), "device \(p.device)"]
+            if result.hasMultipleCurrents { parts.append(currentText(p.currentA)) }
+            if result.hasMultipleFrequencies { parts.append(frequencyText(p.frequencyHz)) }
+            let methodName = p.actualMethod?.rawValue ?? "fallback"
+            lines.append("\(parts.joined(separator: ", ")): used \(methodName) fallback")
+        }
+        for item in result.missingFitItems {
+            var parts = [String(format: "%g K", (item.temperatureK * 10).rounded() / 10), "device \(item.device)"]
+            if let angle = item.angle { parts.append(String(format: "%g°", angle)) }
+            if result.hasMultipleCurrents { parts.append(currentText(item.currentA)) }
+            if result.hasMultipleFrequencies { parts.append(frequencyText(item.frequencyHz)) }
+            lines.append("\(parts.joined(separator: ", ")): \(item.requestedMethod.rawValue) — \(item.reason)")
         }
         lines.append(String(
             format: "Same temperature: within %g K; same excitation current: within %g%%; same frequency: within %g%%",
@@ -327,10 +437,15 @@ enum ThreeOmegaSampleComparison {
     }
 
     /// Sorted single pass: an item joins the open cluster while it is within tolerance of the cluster's first item.
-    private static func cluster<T>(_ items: [T], key: (T) -> Double, tolerance: (Double) -> Double) -> [[T]] {
+    private static func cluster<T>(
+        _ items: [T],
+        key: (T) -> Double,
+        tieBreaker: (T) -> String,
+        tolerance: (Double) -> Double
+    ) -> [[T]] {
         var result: [[T]] = []
         var anchor = 0.0
-        for item in items.sorted(by: { key($0) < key($1) }) {
+        for item in items.sorted(by: { (key($0), tieBreaker($0)) < (key($1), tieBreaker($1)) }) {
             if let last = result.last, abs(key(item) - anchor) <= tolerance(anchor) {
                 result[result.count - 1] = last + [item]
             } else {
@@ -343,10 +458,16 @@ enum ThreeOmegaSampleComparison {
 
     /// Known frequencies cluster within relativeTolerance; sweeps with unknown frequency stay separate
     /// so an unrecorded frequency is never silently merged with a known one.
-    private static func clusterByFrequency(_ items: [Point], relativeTolerance: Double) -> [[Point]] {
-        let known = items.filter { $0.frequencyHz != nil }
-        let unknown = items.filter { $0.frequencyHz == nil }
-        var clusters = cluster(known, key: { $0.frequencyHz ?? 0 }, tolerance: { relativeTolerance * abs($0) })
+    private static func clusterByFrequency<T>(
+        _ items: [T],
+        relativeTolerance: Double,
+        frequency: (T) -> Double?,
+        tieBreaker: (T) -> String
+    ) -> [[T]] {
+        let known = items.filter { frequency($0) != nil }
+        let unknown = items.filter { frequency($0) == nil }
+            .sorted { tieBreaker($0) < tieBreaker($1) }
+        var clusters = cluster(known, key: { frequency($0) ?? 0 }, tieBreaker: tieBreaker, tolerance: { relativeTolerance * abs($0) })
         if !unknown.isEmpty { clusters.append(unknown) }
         return clusters
     }

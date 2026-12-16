@@ -137,16 +137,26 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
                         Spacer(minLength: 0)
                     }
                     let rowHasRepeats = cond.threeOmegaWA.hasRepeats || cond.threeOmegaHFE.hasRepeats || cond.twoOmegaWA.hasRepeats || cond.twoOmegaHFE.hasRepeats
+                    let threeOmegaHelp = [
+                        deltaProvenanceHelp(cond.threeOmegaWA, label: "3ω WA"),
+                        deltaProvenanceHelp(cond.threeOmegaHFE, label: "3ω HFE"),
+                    ].joined(separator: "\n")
+                    let twoOmegaHelp = [
+                        deltaProvenanceHelp(cond.twoOmegaWA, label: "2ω WA"),
+                        deltaProvenanceHelp(cond.twoOmegaHFE, label: "2ω HFE"),
+                    ].joined(separator: "\n")
                     if rowHasRepeats {
                         VStack(alignment: .leading, spacing: AppSpacing.xs) {
                             Text("3ω WA \(formatDelta(cond.threeOmegaWA, rowAngles: cond.angleSummary)) / HFE \(formatDelta(cond.threeOmegaHFE, rowAngles: cond.angleSummary))")
                                 .font(WorkbenchUIStyle.minimumReadableFont)
                                 .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .help(threeOmegaHelp)
                             Text("2ω WA \(formatDelta(cond.twoOmegaWA, rowAngles: cond.angleSummary)) / HFE \(formatDelta(cond.twoOmegaHFE, rowAngles: cond.angleSummary))")
                                 .font(WorkbenchUIStyle.minimumReadableFont)
                                 .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .help(twoOmegaHelp)
                         }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.md) {
@@ -154,10 +164,12 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
                                 .font(WorkbenchUIStyle.minimumReadableFont)
                                 .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
                                 .lineLimit(1)
+                                .help(threeOmegaHelp)
                             Text("2ω WA \(formatDelta(cond.twoOmegaWA, rowAngles: cond.angleSummary)) / HFE \(formatDelta(cond.twoOmegaHFE, rowAngles: cond.angleSummary))")
                                 .font(WorkbenchUIStyle.minimumReadableFont)
                                 .foregroundStyle(WorkbenchUIStyle.primaryTextColor)
                                 .lineLimit(1)
+                                .help(twoOmegaHelp)
                             Spacer(minLength: 0)
                         }
                     }
@@ -171,6 +183,32 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
     }
 
     private func formatDelta(_ item: ThreeOmegaBatchOverview.HarmonicDelta, rowAngles: String) -> String {
+        let missingFitNote: String = {
+            guard !item.missingFitAnglesDeg.isEmpty else { return "" }
+            let list = item.missingFitAnglesDeg.map { String(format: "%g°", $0) }.joined(separator: ", ")
+            return " [fit failed: \(list)]"
+        }()
+        switch item.status {
+        case .unrecorded:
+            return "unrecorded"
+        case .unaligned:
+            return "separate row"
+        case .readFailed:
+            return "read failed"
+        case .fitFailed:
+            let anglesText = item.missingFitAnglesDeg.isEmpty
+                ? ""
+                : " (" + item.missingFitAnglesDeg.map { String(format: "%g°", $0) }.joined(separator: ", ") + ")"
+            return "fit failed\(anglesText)"
+        case .singleAngle:
+            let own = ThreeOmegaBatchOverview.formatAngleSummary(item.anglesDeg)
+            return "n/a (\(own))\(missingFitNote)"
+        case .sameAngle:
+            let own = ThreeOmegaBatchOverview.formatAngleSummary(item.anglesDeg)
+            return "n/a (same angle: \(own))\(missingFitNote)"
+        case .repeats, .comparable:
+            break
+        }
         guard item.available else { return "missing" }
         let angleNote: String = {
             guard !item.anglesDeg.isEmpty else { return "" }
@@ -178,13 +216,32 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
             return own == rowAngles ? "" : " (\(own))"
         }()
         if let nv = item.deltaNV {
-            return String(format: "%+.1f nV%@", nv, angleNote)
+            let fallbackTag = item.usedFallback ? " [fallback]" : ""
+            return String(format: "%+.1f nV%@%@%@", nv, fallbackTag, angleNote, missingFitNote)
         }
         if !item.lowAngleValuesNV.isEmpty || !item.highAngleValuesNV.isEmpty {
             let hiText = item.highAngleValuesNV.map { String(format: "%+.1f", $0) }.joined(separator: " / ")
             let loText = item.lowAngleValuesNV.map { String(format: "%+.1f", $0) }.joined(separator: " / ")
-            return "repeats [hi: \(hiText); lo: \(loText)] nV\(angleNote)"
+            return "repeats [hi: \(hiText); lo: \(loText)] nV\(angleNote)\(missingFitNote)"
         }
-        return "n/a\(angleNote)"
+        return "n/a\(angleNote)\(missingFitNote)"
+    }
+
+    private func deltaProvenanceHelp(_ item: ThreeOmegaBatchOverview.HarmonicDelta, label: String) -> String {
+        var parts: [String] = []
+        if let method = item.actualMethod {
+            let fallbackSuffix = item.usedFallback ? " (fallback)" : ""
+            parts.append("method: \(method.rawValue)\(fallbackSuffix)")
+        } else {
+            parts.append("status: \(item.status.rawValue)")
+        }
+        if !item.missingFitAnglesDeg.isEmpty {
+            let list = item.missingFitAnglesDeg.map { String(format: "%g°", $0) }.joined(separator: ", ")
+            parts.append("missing fit: \(list)")
+        }
+        if !item.sourceRefs.isEmpty {
+            parts.append("sources: \(item.sourceRefs.sorted().joined(separator: ", "))")
+        }
+        return "\(label): \(parts.joined(separator: " · "))"
     }
 }
