@@ -23,6 +23,11 @@ def iso_now():
     return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="milliseconds")
 
 
+def mono_now():
+    """System-wide monotonic clock shared across processes (CLT Python 3.9 and Homebrew Python 3.11+)."""
+    return time.clock_gettime(time.CLOCK_MONOTONIC)
+
+
 def read_last_action(path):
     if not path or not os.path.exists(path):
         return None
@@ -51,7 +56,7 @@ def main():
         try:
             rec = {
                 "ts": iso_now(),
-                "mono_ms": int(time.monotonic() * 1000),
+                "mono_ms": int(mono_now() * 1000),
                 "phase": "focus_monitor",
                 "event": event,
             }
@@ -162,7 +167,7 @@ def main():
             "pid_matched": state["pid_matched"],
             "started_at": state["started_at"],
             "heartbeat_at": iso_now(),
-            "heartbeat_mono": round(time.monotonic(), 3),
+            "heartbeat_mono": round(mono_now(), 3),
             "stopped_at": state["stopped_at"],
             "stopped_cleanly": state["stopped_cleanly"],
             "preemption_count": len(state["events"]),
@@ -181,7 +186,7 @@ def main():
             def appActivated_(self, note):
                 info = note.userInfo()
                 app = info.get(NSWorkspaceApplicationKey) if info else None
-                now_mono = time.monotonic()
+                now_mono = mono_now()
                 now_iso = iso_now()
                 desc = app_desc(app)
                 if is_target(app):
@@ -201,7 +206,7 @@ def main():
         ws = NSWorkspace.sharedWorkspace()
         front = ws.frontmostApplication()
         if is_target(front):
-            state["active_since"] = time.monotonic()
+            state["active_since"] = mono_now()
             state["active_since_iso"] = iso_now()
             state["active_trigger"] = "already_frontmost_at_monitor_start"
             write_abort("already_frontmost_at_monitor_start", state["active_trigger"])
@@ -245,7 +250,7 @@ def main():
             rl.runMode_beforeDate_(NSDefaultRunLoopMode, NSDate.dateWithTimeIntervalSinceNow_(1.0))
             write_summary()
 
-        now_mono = time.monotonic()
+        now_mono = mono_now()
         now_iso = iso_now()
         if state["active_since"] is not None:
             close_active(None, now_mono, now_iso)

@@ -77,8 +77,12 @@ if int(d.get("preemption_count", 0)) > 0:
     sys.stderr.write("FAIL-CLOSED: preemption_count=" + str(d.get("preemption_count")) + "\n")
     sys.exit(1)
 hb = d.get("heartbeat_mono")
-if hb is not None and (time.monotonic() - float(hb)) > 15.0:
-    sys.stderr.write(f"FAIL-CLOSED: focus_monitor heartbeat stale ({time.monotonic()-float(hb):.1f}s)\n")
+if isinstance(hb, bool) or not isinstance(hb, (int, float)):
+    sys.stderr.write(f"FAIL-CLOSED: focus_monitor missing/invalid heartbeat_mono ({hb})\n")
+    sys.exit(1)
+age = time.clock_gettime(time.CLOCK_MONOTONIC) - float(hb)
+if age > 15.0 or age < -5.0:
+    sys.stderr.write(f"FAIL-CLOSED: focus_monitor heartbeat stale ({age:.1f}s)\n")
     sys.exit(1)
 ' "$FOCUS_JSON" || {
       log_tl "focus_state_invalid_blocked_input" --ok false --detail "$stage"
@@ -227,8 +231,8 @@ def check_fault():
     hb = d.get("heartbeat_mono")
     if isinstance(hb, bool) or not isinstance(hb, (int, float)):
         return f"focus_json_missing_heartbeat_mono:{hb}"
-    age = time.monotonic() - float(hb)
-    if age > 15.0:
+    age = time.clock_gettime(time.CLOCK_MONOTONIC) - float(hb)
+    if age > 15.0 or age < -5.0:
         return f"focus_monitor_heartbeat_stale:{age:.1f}s"
     return None
 

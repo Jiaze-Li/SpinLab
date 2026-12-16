@@ -1,0 +1,347 @@
+#!/bin/zsh
+# Single-command pure-scripted GUI replay & objective verification runner.
+# Environment-agnostic: works with host background Cua (--mode virtual-display)
+# or inside a Tart guest (--mode background). Zero LLM involvement.
+#
+# Fail-closed: any failed step, timeout, signal interruption (SIGINT/SIGTERM),
+# missing artifact/screenshot, or focus/isolation violation exits non-zero.
+#
+# Usage:
+#   replay.sh --app <SpinLabGUITest.app> --work-dir <dir> \
+#     [--mode <virtual-display|background>] \
+#     [--flows <all|area_smoke,sample_gallery,three_omega_batch_screening>] \
+#     [--gallery-export <dir>] [--3w-export <dir>] \
+#     [--out <report.json>] [--timeout-sec <N>] [--allow-dirty] [--skip-preflight]
+set -euo pipefail
+
+HERE="${0:A:h}"
+. "$HERE/_safety.sh"
+REPO_ROOT="$(gui_val_repo_root "$HERE")"
+
+APP=""
+WORK_DIR=""
+MODE="virtual-display"
+FLOWS_ARG="all"
+GALLERY_EXPORT=""
+THREEW_EXPORT=""
+OUT_REPORT=""
+TIMEOUT_SEC=420
+ALLOW_DIRTY=0
+SKIP_PREFLIGHT=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --app) APP="${2:A}"; shift 2 ;;
+    --work-dir) WORK_DIR="${2:A}"; shift 2 ;;
+    --mode) MODE="$2"; shift 2 ;;
+    --flows) FLOWS_ARG="$2"; shift 2 ;;
+    --gallery-export) GALLERY_EXPORT="${2:A}"; shift 2 ;;
+    --3w-export) THREEW_EXPORT="${2:A}"; shift 2 ;;
+    --out) OUT_REPORT="${2:A}"; shift 2 ;;
+    --timeout-sec) TIMEOUT_SEC="$2"; shift 2 ;;
+    --allow-dirty) ALLOW_DIRTY=1; shift ;;
+    --skip-preflight) SKIP_PREFLIGHT=1; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+[[ -n "$APP" && -n "$WORK_DIR" ]] || {
+  echo "usage: $0 --app <SpinLabGUITest.app> --work-dir <dir> [--mode <virtual-display|background>] [--flows <all|...>]" >&2
+  exit 2
+}
+case "$MODE" in
+  virtual-display|background) ;;
+  *) echo "refuse: unknown --mode '$MODE'" >&2; exit 2 ;;
+esac
+
+SAFE_WORK=$(gui_val_assert_safe_dir "$WORK_DIR" "$REPO_ROOT") || exit 1
+mkdir -p "$SAFE_WORK/fixtures" "$SAFE_WORK/runs" "$SAFE_WORK/screenshots" "$SAFE_WORK/exports"
+
+MANIFEST="$SAFE_WORK/manifest.json"
+[[ -n "$OUT_REPORT" ]] || OUT_REPORT="$SAFE_WORK/report.json"
+
+HEAD_SHA=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo "")
+BUNDLE_VER=""
+if [[ -f "$APP/Contents/Info.plist" ]]; then
+  BUNDLE_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist" 2>/dev/null || true)
+fi
+
+if [[ "$FLOWS_ARG" == "all" ]]; then
+  SELECTED_FLOWS=(area_smoke sample_gallery three_omega_batch_screening)
+else
+  SELECTED_FLOWS=("${(@s:,:)FLOWS_ARG}")
+fi
+[[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
+for fl in "${SELECTED_FLOWS[@]}"; do
+  case "$fl" in
+    area_smoke|sample_gallery|three_omega_batch_screening) ;;
+    *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
+  esac
+done
+
+# Initialize manifest (fail-closed defaults: status=running, exit_code=1).
+MANIFEST="$MANIFEST" HEAD_SHA="$HEAD_SHA" BUNDLE_VER="$BUNDLE_VER" MODE="$MODE" FLOWS_CSV="${(j:,:)SELECTED_FLOWS}" python3 -I - <<'PY'
+import json, os
+manifest = {
+    "status": "running",
+    "aborted": False,
+    "signal": None,
+    "exit_code": 1,
+    "head_sha": os.environ["HEAD_SHA"],
+    "bundle_version": os.environ["BUNDLE_VER"],
+    "mode": os.environ["MODE"],
+    "requested_flows": [x for x in os.environ["FLOWS_CSV"].split(",") if x],
+    "flows": {},
+}
+with open(os.environ["MANIFEST"], "w", encoding="utf-8") as f:
+    json.dump(manifest, f, indent=2, ensure_ascii=False)
+PY
+
+ABORT_HANDLED=0
+ACTIVE_CHILD_PG_PID_FILE="$SAFE_WORK/.active_child.pid"
+rm -f "$ACTIVE_CHILD_PG_PID_FILE"
+
+handle_signal() {
+  local sig_name="$1"
+  local sig_code="$2"
+  [[ $ABORT_HANDLED -eq 1 ]] && exit "$sig_code"
+  ABORT_HANDLED=1
+  trap - INT TERM
+  set +e
+  if [[ -f "$ACTIVE_CHILD_PG_PID_FILE" ]]; then
+    local cpid
+    cpid=$(cat "$ACTIVE_CHILD_PG_PID_FILE" 2>/dev/null || true)
+    if [[ -n "$cpid" ]]; then
+      kill -TERM -- "-$cpid" 2>/dev/null || kill -TERM "$cpid" 2>/dev/null || true
+      sleep 0.3
+      kill -KILL -- "-$cpid" 2>/dev/null || kill -KILL "$cpid" 2>/dev/null || true
+    fi
+  fi
+  if [[ -n "${VD_SHARED_STATE:-}" && -f "${VD_SHARED_STATE:-}" ]]; then
+    "$HERE/session_vd.sh" remove "$VD_SHARED_STATE" >/dev/null 2>&1 || true
+  fi
+  MANIFEST="$MANIFEST" SIG_NAME="$sig_name" SIG_CODE="$sig_code" python3 -I - <<'PY'
+import json, os
+m_path = os.environ["MANIFEST"]
+try:
+    m = json.load(open(m_path, "r", encoding="utf-8"))
+except Exception:
+    m = {}
+m["status"] = "aborted"
+m["aborted"] = True
+m["signal"] = os.environ["SIG_NAME"]
+m["exit_code"] = int(os.environ["SIG_CODE"])
+with open(m_path, "w", encoding="utf-8") as f:
+    json.dump(m, f, indent=2, ensure_ascii=False)
+PY
+  python3 "$HERE/verify_replay.py" --manifest "$MANIFEST" --out "$OUT_REPORT" >/dev/null 2>&1 || true
+  exit "$sig_code"
+}
+trap 'handle_signal INT 130' INT
+trap 'handle_signal TERM 143' TERM
+
+# Step 0: Environment preflight (includes lock-screen detection #537) BEFORE launching anything.
+if [[ $SKIP_PREFLIGHT -eq 0 ]]; then
+  "$HERE/preflight.sh" || {
+    MANIFEST="$MANIFEST" python3 -I - <<'PY'
+import json, os
+m = json.load(open(os.environ["MANIFEST"], "r", encoding="utf-8"))
+m["status"] = "preflight_failed"
+m["exit_code"] = 1
+with open(os.environ["MANIFEST"], "w", encoding="utf-8") as f:
+    json.dump(m, f, indent=2, ensure_ascii=False)
+PY
+    python3 "$HERE/verify_replay.py" --manifest "$MANIFEST" --out "$OUT_REPORT" || true
+    exit 1
+  }
+fi
+
+run_bounded_cmd() {
+  local timeout_s="$1"
+  shift
+  TIMEOUT_S="$timeout_s" PID_FILE="$ACTIVE_CHILD_PG_PID_FILE" python3 -I - "$@" <<'PY'
+import os, signal, subprocess, sys, time
+
+timeout_s = float(os.environ["TIMEOUT_S"])
+pid_file = os.environ["PID_FILE"]
+cmd = sys.argv[1:]
+
+proc = subprocess.Popen(cmd, start_new_session=True)
+with open(pid_file, "w", encoding="utf-8") as pf:
+    pf.write(str(proc.pid))
+
+deadline = time.clock_gettime(time.CLOCK_MONOTONIC) + timeout_s
+try:
+    while proc.poll() is None:
+        if time.clock_gettime(time.CLOCK_MONOTONIC) >= deadline:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
+            time.sleep(0.3)
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            proc.wait(timeout=2)
+            sys.exit(124)
+        time.sleep(0.1)
+    sys.exit(proc.returncode if proc.returncode is not None else 1)
+finally:
+    try:
+        os.remove(pid_file)
+    except OSError:
+        pass
+PY
+}
+
+prepare_flow_fixture() {
+  local flow_name="$1"
+  local fx_dir="$SAFE_WORK/fixtures/$flow_name"
+  rm -rf "$fx_dir"
+  case "$flow_name" in
+    area_smoke)
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      ;;
+    sample_gallery)
+      local gexp="$GALLERY_EXPORT"
+      if [[ -z "$gexp" ]]; then
+        gexp="$SAFE_WORK/exports/gallery"
+        rm -rf "$gexp"
+        (cd "$REPO_ROOT" && SPINLAB_GALLERY_GUI_EXPORT_DIR="$gexp" swift test --filter SampleGalleryTests >/dev/null)
+      fi
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      rm -rf "$fx_dir/library/batches"
+      cp -R "$gexp/." "$fx_dir/library/"
+      print -rn -- "spinlab-isolated-test-root-v1" > "$fx_dir/library/.spinlab-isolated-test-root"
+      ;;
+    three_omega_batch_screening)
+      if [[ -n "$THREEW_EXPORT" ]]; then
+        "$HERE/prepare_fixture.sh" --preset 3w-batch --export-dir "$THREEW_EXPORT" "$fx_dir" >/dev/null
+      else
+        "$HERE/prepare_fixture.sh" --preset 3w-batch "$fx_dir" >/dev/null
+      fi
+      ;;
+  esac
+  print -r -- "$fx_dir"
+}
+
+run_one_flow() {
+  local flow_name="$1"
+  local vd_state_arg="${2:-}"
+  local fx_dir
+  fx_dir=$(prepare_flow_fixture "$flow_name")
+  local run_dir="$SAFE_WORK/runs/$flow_name"
+  local shots_root="$SAFE_WORK/screenshots/$flow_name"
+  rm -rf "$run_dir" "$shots_root"
+  mkdir -p "$run_dir" "$shots_root"
+
+  local sess_args=(
+    "${SPINLAB_GUI_RUN_SESSION_SH:-$HERE/run_session.sh}"
+    --app "$APP"
+    --fixture "$fx_dir"
+    --run-dir "$run_dir"
+    --mode "$MODE"
+    --label "$flow_name"
+  )
+  [[ -n "$vd_state_arg" ]] && sess_args+=(--vd-state "$vd_state_arg")
+  [[ $SKIP_PREFLIGHT -eq 1 ]] && sess_args+=(--skip-preflight)
+
+  local shots_json="{}"
+  case "$flow_name" in
+    area_smoke)
+      mkdir -p "$shots_root/launch1"
+      sess_args+=(--preset library --flow "$HERE/area_smoke_flow.js" --shots "$shots_root/launch1")
+      shots_json="{\"launch1\":\"$shots_root/launch1\"}"
+      ;;
+    sample_gallery)
+      mkdir -p "$shots_root/launch1" "$shots_root/launch2"
+      sess_args+=(
+        --preset library
+        --flow "$HERE/sample_gallery_flow.js"
+        --flow2 "$HERE/sample_gallery_flow.js"
+        --shots "$shots_root/launch1"
+        --shots2 "$shots_root/launch2"
+      )
+      shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
+      ;;
+    three_omega_batch_screening)
+      mkdir -p "$shots_root/launch1" "$shots_root/launch2"
+      sess_args+=(
+        --preset 3w-batch
+        --require-mappings
+        --flow "$HERE/three_omega_batch_screening_flow.js"
+        --flow2 "$HERE/three_omega_batch_screening_flow.js"
+        --shots "$shots_root/launch1"
+        --shots2 "$shots_root/launch2"
+      )
+      shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
+      ;;
+  esac
+
+  local rc=0
+  run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?
+  local timed_out=0
+  [[ $rc -eq 124 ]] && timed_out=1
+
+  MANIFEST="$MANIFEST" FLOW_NAME="$flow_name" RUN_DIR="$run_dir" SHOTS_JSON="$shots_json" FLOW_RC="$rc" TIMED_OUT="$timed_out" python3 -I - <<'PY'
+import json, os
+m_path = os.environ["MANIFEST"]
+m = json.load(open(m_path, "r", encoding="utf-8"))
+m["flows"][os.environ["FLOW_NAME"]] = {
+    "run_dir": os.environ["RUN_DIR"],
+    "shots_dirs": json.loads(os.environ["SHOTS_JSON"]),
+    "exit_code": int(os.environ["FLOW_RC"]),
+    "timed_out": os.environ["TIMED_OUT"] == "1",
+    "aborted": False,
+}
+with open(m_path, "w", encoding="utf-8") as f:
+    json.dump(m, f, indent=2, ensure_ascii=False)
+PY
+  return $rc
+}
+
+SUITE_RC=0
+VD_SHARED_STATE=""
+if [[ "$MODE" == "virtual-display" ]]; then
+  VD_SHARED_STATE="$SAFE_WORK/task_vd.json"
+  rm -f "$VD_SHARED_STATE"
+  "$HERE/session_vd.sh" create "$VD_SHARED_STATE" --session "spinlab-replay-$$" || exit 1
+fi
+
+cleanup_suite_vd() {
+  if [[ -n "$VD_SHARED_STATE" && -f "$VD_SHARED_STATE" ]]; then
+    "$HERE/session_vd.sh" remove "$VD_SHARED_STATE" || true
+  fi
+}
+
+for fl in "${SELECTED_FLOWS[@]}"; do
+  run_one_flow "$fl" "$VD_SHARED_STATE" || {
+    SUITE_RC=$?
+    break
+  }
+done
+
+cleanup_suite_vd
+
+MANIFEST="$MANIFEST" SUITE_RC="$SUITE_RC" python3 -I - <<'PY'
+import json, os
+m_path = os.environ["MANIFEST"]
+rc = int(os.environ["SUITE_RC"])
+m = json.load(open(m_path, "r", encoding="utf-8"))
+m["status"] = "ok" if rc == 0 else "failed"
+m["exit_code"] = rc
+with open(m_path, "w", encoding="utf-8") as f:
+    json.dump(m, f, indent=2, ensure_ascii=False)
+PY
+
+VERIFY_ARGS=(--manifest "$MANIFEST" --out "$OUT_REPORT")
+[[ $ALLOW_DIRTY -eq 1 ]] && VERIFY_ARGS+=(--allow-dirty)
+
+VERIFY_RC=0
+python3 "$HERE/verify_replay.py" "${VERIFY_ARGS[@]}" || VERIFY_RC=$?
+
+if [[ $SUITE_RC -ne 0 ]]; then
+  exit "$SUITE_RC"
+fi
+exit "$VERIFY_RC"

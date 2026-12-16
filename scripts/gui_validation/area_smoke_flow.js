@@ -2,6 +2,7 @@
 // Visits Inbox, Library (+ New Sample sheet), Workbench, Publish and opens the Rules window.
 // Run through run_flow.sh (single cua session; __PID__ is substituted).
 const PID = __PID__;
+const SHOTS_DIR = "__SHOTS_DIR__";
 const wins = async () => { const r = await cua.listWindows({pid: PID}); return Array.isArray(r) ? r : (r.windows || []); };
 const out = {checks: {}, elements: {}};
 const MAIN = (await wins()).find(w => w.title === "SpinLabGUITest").window_id;
@@ -30,4 +31,8 @@ out.rulesWindowTitle = rules ? rules.title : null;
 out.checks.rulesWindowRenders = !!rules && (await count(await cua.getApp({pid: PID, windowId: rules.window_id}))) > 10;
 out.checks.mainStillAlive = (await wins()).some(w => w.window_id === MAIN);
 out.pass = Object.values(out.checks).every(Boolean);
+if (SHOTS_DIR) {
+  await main.getState({include_screenshot: true, screenshot_out_file: `${SHOTS_DIR}/area_smoke.png`});
+  out.screenshot = `${SHOTS_DIR}/area_smoke.png`;
+}
 return out;
