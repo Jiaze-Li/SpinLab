@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T09:56:32.606Z",
+  "updatedAt": "2026-12-16T09:56:40.639Z",
   "task": {
     "id": "gui/535-scripted-replay",
     "branch": "gui/535-scripted-replay",
@@ -19,7 +19,14 @@
         "message": "Start scripted GUI replay and harness reliability fixes (#535)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 541,
+      "state": "open",
+      "title": "GUI 验收 PR 1：纯脚本回放、失败不误报、harness 修复",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/541",
+      "merged": false,
+      "updatedAt": "2026-12-16T09:56:26Z"
+    },
     "completed": null,
     "outcome": null
   }
