@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T09:56:48.775Z",
+  "updatedAt": "2026-12-16T15:29:28.279Z",
   "task": {
     "id": "gui/535-tart-queue",
     "branch": "gui/535-tart-queue",
@@ -8,15 +8,56 @@
     "task": "Development branch: gui/535-tart-queue",
     "started": "2026-12-16T17:56:27+08:00",
     "status": "In progress",
-    "current": "Start Tart default GUI runner and local acceptance queue (#535)",
+    "current": "Keep Tart guest awake with caffeinate during replay",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-16T22:01:24+08:00",
+        "text": "Start Tart default GUI runner and local acceptance queue (#535)"
+      },
+      {
+        "at": "2026-12-16T22:32:21+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into gui/535-tart-queue"
+      },
+      {
+        "at": "2026-12-16T22:52:13+08:00",
+        "text": "Add Tart guest default execution, host auth guard, and local acceptance queue"
+      },
+      {
+        "at": "2026-12-16T23:27:31+08:00",
+        "text": "Fix zsh :ro modifier expansion and fast-fail on VM exit in tart_batch.sh"
+      }
+    ],
     "commits": [
       {
         "sha": "8b99f6ed4228bbd094958f0a0eceec908df388eb",
         "branch": "gui/535-tart-queue",
         "timestamp": "2026-12-16T17:56:27+08:00",
         "message": "Start Tart default GUI runner and local acceptance queue (#535)"
+      },
+      {
+        "sha": "2d7828ef7fe7ffb3802f95446c146ff2de07b284",
+        "branch": "gui/535-tart-queue",
+        "timestamp": "2026-12-16T22:01:24+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into gui/535-tart-queue"
+      },
+      {
+        "sha": "d1cf9966f61fa97c96e43a84a73d273875734852",
+        "branch": "gui/535-tart-queue",
+        "timestamp": "2026-12-16T22:32:21+08:00",
+        "message": "Add Tart guest default execution, host auth guard, and local acceptance queue"
+      },
+      {
+        "sha": "52d09376a0942af3f68ff61d84a210f7394d0edd",
+        "branch": "gui/535-tart-queue",
+        "timestamp": "2026-12-16T22:52:13+08:00",
+        "message": "Fix zsh :ro modifier expansion and fast-fail on VM exit in tart_batch.sh"
+      },
+      {
+        "sha": "4378e5a2a9dc0d4cd71f88078b7b8bb1e68e5272",
+        "branch": "gui/535-tart-queue",
+        "timestamp": "2026-12-16T23:27:31+08:00",
+        "message": "Keep Tart guest awake with caffeinate during replay"
       }
     ],
     "pr": {
