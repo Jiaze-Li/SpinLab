@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T15:46:57.128Z",
+  "updatedAt": "2026-12-16T01:04:55.398Z",
   "task": {
     "id": "fix/532-ahe-overview-semantics",
     "branch": "fix/532-ahe-overview-semantics",
     "title": "fix/532-ahe-overview-semantics",
     "task": "Development branch: fix/532-ahe-overview-semantics",
     "started": "2026-12-15T20:06:43+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Distinguish unknown excitation current and unaligned WA/HFE slots in 3w batch overview",
     "next": "",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 533,
-      "state": "open",
+      "state": "closed",
       "title": "Fix 2ω/3ω AHE overview scientific semantics and verify provenance (#532)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/533",
-      "merged": false,
-      "updatedAt": "2026-12-15T15:46:44Z"
+      "merged": true,
+      "mergedAt": "2026-12-16T01:04:44Z",
+      "closedAt": "2026-12-16T01:04:44Z",
+      "updatedAt": "2026-12-16T01:04:45Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-16T01:04:44Z",
+    "outcome": "Merged"
   }
 }
