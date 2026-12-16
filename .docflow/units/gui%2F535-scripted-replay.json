@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T10:31:37.967Z",
+  "updatedAt": "2026-12-16T10:31:42.926Z",
   "task": {
     "id": "gui/535-scripted-replay",
     "branch": "gui/535-scripted-replay",
@@ -46,7 +46,7 @@
       "title": "GUI 验收 PR 1：纯脚本回放、失败不误报、harness 修复",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/541",
       "merged": false,
-      "updatedAt": "2026-12-16T10:07:40Z"
+      "updatedAt": "2026-12-16T10:31:27Z"
     },
     "completed": null,
     "outcome": null
