@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T15:45:07.804Z",
+  "updatedAt": "2026-12-16T16:05:15.348Z",
   "task": {
     "id": "gui/535-tart-queue",
     "branch": "gui/535-tart-queue",
     "title": "gui/535-tart-queue",
     "task": "Development branch: gui/535-tart-queue",
     "started": "2026-12-16T17:56:27+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Bind host GUI authorization to Jack and preflight Tart availability before mutating queue state",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 542,
-      "state": "open",
+      "state": "closed",
       "title": "GUI 验收 PR 2：Tart 默认执行 + 本地异步验收队列",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/542",
-      "merged": false,
-      "updatedAt": "2026-12-16T15:44:53Z"
+      "merged": true,
+      "mergedAt": "2026-12-16T16:04:53Z",
+      "closedAt": "2026-12-16T16:04:53Z",
+      "updatedAt": "2026-12-16T16:04:56Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-16T16:04:53Z",
+    "outcome": "Merged"
   }
 }
