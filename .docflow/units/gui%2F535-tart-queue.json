@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T09:56:44.413Z",
+  "updatedAt": "2026-12-16T09:56:48.775Z",
   "task": {
     "id": "gui/535-tart-queue",
     "branch": "gui/535-tart-queue",
@@ -19,7 +19,14 @@
         "message": "Start Tart default GUI runner and local acceptance queue (#535)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 542,
+      "state": "open",
+      "title": "GUI 验收 PR 2：Tart 默认执行 + 本地异步验收队列",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/542",
+      "merged": false,
+      "updatedAt": "2026-12-16T09:56:32Z"
+    },
     "completed": null,
     "outcome": null
   }
