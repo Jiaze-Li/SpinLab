@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T09:56:40.639Z",
+  "updatedAt": "2026-12-16T10:07:49.486Z",
   "task": {
     "id": "gui/535-scripted-replay",
     "branch": "gui/535-scripted-replay",
@@ -8,15 +8,26 @@
     "task": "Development branch: gui/535-scripted-replay",
     "started": "2026-12-16T17:56:20+08:00",
     "status": "In progress",
-    "current": "Start scripted GUI replay and harness reliability fixes (#535)",
+    "current": "Add scripted GUI replay, fail-closed verifier, and harness fixes for round 1",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-16T18:06:39+08:00",
+        "text": "Start scripted GUI replay and harness reliability fixes (#535)"
+      }
+    ],
     "commits": [
       {
         "sha": "8be22a206c4063f46926d8dfb28db04164de2790",
         "branch": "gui/535-scripted-replay",
         "timestamp": "2026-12-16T17:56:20+08:00",
         "message": "Start scripted GUI replay and harness reliability fixes (#535)"
+      },
+      {
+        "sha": "6583d447a46fd4561fa651a500cf7d10e7bb70f4",
+        "branch": "gui/535-scripted-replay",
+        "timestamp": "2026-12-16T18:06:39+08:00",
+        "message": "Add scripted GUI replay, fail-closed verifier, and harness fixes for round 1"
       }
     ],
     "pr": {
