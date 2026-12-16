@@ -36,7 +36,7 @@ Register the gate with the delivery tool: `delivery.js check -- python3 scripts/
 
 ### Host execution needs Jack's explicit authorization
 
-The lowest-level entry points (`replay.sh`, `run_session.sh`, `launch.sh`, `session_vd.sh create`) call `gui_val_require_guest_or_host_auth` first: they run only inside a Tart guest (hypervisor flag set) or when `SPINLAB_HOST_GUI_AUTH_FILE` (or `replay.sh --host-auth FILE`) names a JSON record with non-empty `authorized_by`, `reason`, `granted_at`; every use is appended to `<record>.uses.log`. Otherwise they exit 77 before any display, app or Cua call. Direct calls, rework rounds and retries all go through the same guard. Agents never create the record.
+The lowest-level entry points (`replay.sh`, `run_session.sh`, `launch.sh`, `session_vd.sh create`) call `gui_val_require_guest_or_host_auth` first: they run only inside a Tart guest (hypervisor flag set) or when `SPINLAB_HOST_GUI_AUTH_FILE` (or `replay.sh --host-auth FILE`) names a regular non-symlink file inside `~/.config/spinlab/` owned by the current user (`0600`/`0400`) with JSON `authorized_by == "Jack"`, non-empty `reason`, and ISO date/timestamp `granted_at`; every use is appended to `<record>.uses.log`. Otherwise they exit 77 before any display, app or Cua call. Direct calls, rework rounds and retries all go through the same guard. Agents never create the record.
 
 ## Development vs Final Delivery Policy (Avoid Screen Flashing)
 

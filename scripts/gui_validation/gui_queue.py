@@ -37,6 +37,7 @@ MAX_ATTEMPTS = 3
 
 EXIT_PENDING = 3
 EXIT_BUSY = 75
+EXIT_TART_UNAVAILABLE = 76
 EXIT_REFUSED = 77
 
 SOURCE_PATHS = ["Sources", "Package.swift", "Package.resolved", "Resources"]
@@ -363,6 +364,11 @@ def cmd_run(a):
             print(f"BUSY: host heavy job running ({why}); not starting a batch")
             return EXIT_BUSY
         time.sleep(5)
+    pre = subprocess.run([exe, "preflight"], env=env, capture_output=True, text=True)
+    if pre.returncode != 0:
+        detail = (pre.stderr or pre.stdout).strip() or f"preflight exited {pre.returncode}"
+        print(f"PENDING_ACCEPTANCE: Tart unavailable ({detail}); {len(pending)} task(s) stay queued")
+        return EXIT_PENDING
     batch_id = time.strftime("b%Y%m%d%H%M%S")
     env["SPINLAB_GUI_BATCH_ID"] = batch_id
     with locked():
@@ -390,13 +396,20 @@ def cmd_run(a):
         for tid in ids:
             t = load_task(tid)
             if t["status"] == "running":
-                t["status"] = "pending" if t["attempts"] < MAX_ATTEMPTS else "failed"
-                log_event(t, "released", f"batch {batch_id} ended (rc={rc}) before this task finished")
+                if rc == EXIT_TART_UNAVAILABLE:
+                    t["attempts"] = max(0, t["attempts"] - 1)
+                    t["status"] = "pending"
+                    log_event(t, "released", f"batch {batch_id} Tart unavailable (rc={rc}); attempt not counted")
+                else:
+                    t["status"] = "pending" if t["attempts"] < MAX_ATTEMPTS else "failed"
+                    log_event(t, "released", f"batch {batch_id} ended (rc={rc}) before this task finished")
                 save_task(t)
     if os.path.isfile(_batch_path()):
         os.remove(_batch_path())
     summary = {ids_t: load_task(ids_t)["status"] for ids_t in ids}
     print(json.dumps({"batch_id": batch_id, "executor_rc": rc, "total_s": total, "tasks": summary}, indent=2))
+    if rc == EXIT_TART_UNAVAILABLE:
+        return EXIT_PENDING
     ok = rc == 0 and all(s == "passed" for s in summary.values())
     return 0 if ok else 1
 

@@ -821,16 +821,49 @@ def test_host_execution_refused_without_authorization_on_every_entry_point():
         assert not os.path.exists(vd_state), "a virtual display state file was created without authorization"
         assert not os.path.exists(cua_log), f"cua-driver was reached without authorization: {open(cua_log).read()}"
 
-        # An empty or incomplete record is not an authorization either.
-        bad = os.path.join(td, "bad_auth.json")
-        open(bad, "w").write(json.dumps({"authorized_by": "", "reason": "x", "granted_at": "now"}))
+        # An empty, non-Jack, untrusted-path, symlink, or loose-permission record is not an authorization either.
+        trusted_dir = os.path.join(td, "fake_home", ".config", "spinlab")
+        os.makedirs(trusted_dir, mode=0o700, exist_ok=True)
+        env["HOME"] = os.path.join(td, "fake_home")
+
+        bad = os.path.join(trusted_dir, "bad_auth.json")
+        open(bad, "w").write(json.dumps({"authorized_by": "", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(bad, 0o600)
         env["SPINLAB_HOST_GUI_AUTH_FILE"] = bad
         p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
         assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
 
-        # A complete record lets the mock through, and every use is logged.
-        good = os.path.join(td, "good_auth.json")
+        non_jack = os.path.join(trusted_dir, "non_jack.json")
+        open(non_jack, "w").write(json.dumps({"authorized_by": "offline-mock-tests", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(non_jack, 0o600)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = non_jack
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        outside = os.path.join(td, "outside_auth.json")
+        open(outside, "w").write(json.dumps({"authorized_by": "Jack", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(outside, 0o600)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = outside
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        loose = os.path.join(trusted_dir, "loose_auth.json")
+        open(loose, "w").write(json.dumps({"authorized_by": "Jack", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(loose, 0o644)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = loose
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        good = os.path.join(trusted_dir, "good_auth.json")
         open(good, "w").write(json.dumps({"authorized_by": "Jack", "reason": "mock test", "granted_at": "2026-12-16"}))
+        os.chmod(good, 0o600)
+        sym = os.path.join(trusted_dir, "sym_auth.json")
+        os.symlink(good, sym)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = sym
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        # A valid record in the trusted location with 0600 permissions and authorized_by=="Jack" lets the mock through.
         env["SPINLAB_HOST_GUI_AUTH_FILE"] = good
         p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
         assert p.returncode == 0, p.stderr
@@ -854,12 +887,21 @@ def _commit(repo, rel, text, msg):
 
 MOCK_EXECUTOR = r"""#!/usr/bin/env python3
 import json, os, subprocess, sys, struct, zlib
-cmd, batch, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
+cmd = sys.argv[1]
 q = os.environ["SPINLAB_GUI_QUEUE_DIR"]
+if cmd == "preflight":
+    if os.environ.get("MOCK_PREFLIGHT_UNAVAILABLE") == "1":
+        sys.stderr.write("master VM 'spinlab-master' not found\n")
+        sys.exit(76)
+    sys.exit(0)
+batch, ids = sys.argv[2], sys.argv[3:]
 with open(os.path.join(q, "executor_calls.log"), "a") as f:
     f.write(json.dumps([cmd, batch] + ids) + "\n")
 if cmd == "cleanup":
     sys.exit(0)
+if os.environ.get("MOCK_RUN_UNAVAILABLE") == "1":
+    sys.stderr.write("guest did not become ready\n")
+    sys.exit(76)
 
 def png(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1063,6 +1105,30 @@ def test_verify_replay_path_map_for_guest_evidence():
 
 
 
+def test_queue_tart_unavailable_does_not_burn_attempts():
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        sha = _commit(qe.repo, "Sources/T.swift", "t1", "tart unavail")
+        assert qe.q_run("enqueue", "--pr", "30", "--sha", sha, "--flows", "sample_gallery").returncode == 3
+
+        # 4 consecutive runs with preflight reporting Tart unavailable: must stay pending with 0 attempts.
+        env_pre = dict(qe.env, MOCK_PREFLIGHT_UNAVAILABLE="1")
+        for _ in range(4):
+            p = qe.q_run("run", env=env_pre)
+            assert p.returncode == 3 and "Tart unavailable" in p.stdout, p.stdout + p.stderr
+        assert qe.calls() == [], f"executor run must not be invoked when preflight fails: {qe.calls()}"
+        t = json.loads(qe.q_run("status", "--pr", "30").stdout)[0]
+        assert t["status"] == "pending" and t["attempts"] == 0, t
+
+        # 4 consecutive runs where preflight passes but VM clone/boot exits 76: attempts must roll back to 0.
+        env_run = dict(qe.env, MOCK_RUN_UNAVAILABLE="1")
+        for _ in range(4):
+            p = qe.q_run("run", env=env_run)
+            assert p.returncode == 3, p.stdout + p.stderr
+        t = json.loads(qe.q_run("status", "--pr", "30").stdout)[0]
+        assert t["status"] == "pending" and t["attempts"] == 0, t
+
+
 def main():
     tests = [
         test_assert_all_windows_on_vd,
@@ -1082,12 +1148,17 @@ def main():
         test_verify_replay_path_map_for_guest_evidence,
         test_queue_offline_pending_supersede_batch_and_delivery_check,
         test_queue_interruption_recovery_and_host_load,
+        test_queue_tart_unavailable_does_not_burn_attempts,
     ]
     # The mock-driven suites above run the real scripts against a logging fake cua-driver (no display, no app).
-    # They need the host guard satisfied; the guard tests below remove this record on purpose.
+    # They need the host guard satisfied in an isolated fake HOME; the guard tests above remove/break this record.
     with tempfile.TemporaryDirectory() as auth_td:
-        auth = os.path.join(auth_td, "mock_only_auth.json")
-        json.dump({"authorized_by": "offline-mock-tests", "reason": "mock cua-driver only", "granted_at": "n/a"}, open(auth, "w"))
+        trusted_dir = os.path.join(auth_td, ".config", "spinlab")
+        os.makedirs(trusted_dir, mode=0o700, exist_ok=True)
+        auth = os.path.join(trusted_dir, "mock_only_auth.json")
+        json.dump({"authorized_by": "Jack", "reason": "mock cua-driver only", "granted_at": "2026-12-16"}, open(auth, "w"))
+        os.chmod(auth, 0o600)
+        os.environ["HOME"] = auth_td
         os.environ["SPINLAB_HOST_GUI_AUTH_FILE"] = auth
         _run_all(tests)
 
