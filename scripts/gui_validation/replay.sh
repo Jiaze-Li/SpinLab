@@ -12,6 +12,7 @@
 #     [--flows <all|area_smoke,sample_gallery,three_omega_batch_screening>] \
 #     [--gallery-export <dir>] [--3w-export <dir>] \
 #     [--out <report.json>] [--timeout-sec <N>] [--allow-dirty] [--skip-preflight]
+#     [--host-auth <authorization-record.json>]   host runs only, with Jack's explicit authorization (see _safety.sh)
 set -euo pipefail
 
 HERE="${0:A:h}"
@@ -41,6 +42,7 @@ while [[ $# -gt 0 ]]; do
     --timeout-sec) TIMEOUT_SEC="$2"; shift 2 ;;
     --allow-dirty) ALLOW_DIRTY=1; shift ;;
     --skip-preflight) SKIP_PREFLIGHT=1; shift ;;
+    --host-auth) export SPINLAB_HOST_GUI_AUTH_FILE="${2:A}"; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -49,6 +51,7 @@ done
   echo "usage: $0 --app <SpinLabGUITest.app> --work-dir <dir> [--mode <virtual-display|background>] [--flows <all|...>]" >&2
   exit 2
 }
+gui_val_require_guest_or_host_auth "replay ($MODE)" || exit 77
 case "$MODE" in
   virtual-display|background) ;;
   *) echo "refuse: unknown --mode '$MODE'" >&2; exit 2 ;;
@@ -60,7 +63,8 @@ mkdir -p "$SAFE_WORK/fixtures" "$SAFE_WORK/runs" "$SAFE_WORK/screenshots" "$SAFE
 MANIFEST="$SAFE_WORK/manifest.json"
 [[ -n "$OUT_REPORT" ]] || OUT_REPORT="$SAFE_WORK/report.json"
 
-HEAD_SHA=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo "")
+# SPINLAB_REPLAY_HEAD_SHA: inside a guest there is no checkout; the queue binds the commit and re-checks it on the host.
+HEAD_SHA="${SPINLAB_REPLAY_HEAD_SHA:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo "")}"
 BUNDLE_VER=""
 if [[ -f "$APP/Contents/Info.plist" ]]; then
   BUNDLE_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist" 2>/dev/null || true)

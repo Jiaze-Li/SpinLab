@@ -28,6 +28,8 @@ PREFLIGHT_SH = os.path.join(HERE, "preflight.sh")
 PREPARE_FIXTURE_SH = os.path.join(HERE, "prepare_fixture.sh")
 VERIFY_REPLAY_PY = os.path.join(HERE, "verify_replay.py")
 REPLAY_SH = os.path.join(HERE, "replay.sh")
+LAUNCH_SH = os.path.join(HERE, "launch.sh")
+GUI_QUEUE_PY = os.path.join(HERE, "gui_queue.py")
 
 
 def run_node(js_code):
@@ -773,6 +775,359 @@ def test_verify_report_sha256_and_evidence_formatting():
             pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, rpath], capture_output=True, text=True, timeout=10)
             assert pf.returncode != 0, f"{flag} wrongly passed after PNG file modification"
 
+# ---------------------------------------------------------------- host execution guard (#535 PR 2)
+
+def _env_without_host_auth():
+    env = os.environ.copy()
+    env.pop("SPINLAB_HOST_GUI_AUTH_FILE", None)
+    return env
+
+
+def _mock_cua_bin(td):
+    """A cua-driver that only logs. If any guarded entry point reached it, the log would be non-empty."""
+    bin_dir = os.path.join(td, "bin")
+    os.makedirs(bin_dir)
+    log = os.path.join(td, "cua_calls.log")
+    path = os.path.join(bin_dir, "cua-driver")
+    with open(path, "w") as f:
+        f.write("#!/bin/sh\necho \"$@\" >> %s\necho '{\"display_id\": 5, \"x\": 0, \"y\": 0, \"width\": 1, \"height\": 1, \"accessibility\": true, \"screen_recording\": true}'\n" % log)
+    os.chmod(path, 0o755)
+    return bin_dir, log
+
+
+def test_host_execution_refused_without_authorization_on_every_entry_point():
+    with tempfile.TemporaryDirectory() as td:
+        bin_dir, cua_log = _mock_cua_bin(td)
+        env = _env_without_host_auth()
+        env["PATH"] = bin_dir + ":" + env["PATH"]
+        fake_app = os.path.join(td, "SpinLabGUITest.app")
+        os.makedirs(os.path.join(fake_app, "Contents"))
+        flow = os.path.join(td, "flow.js")
+        open(flow, "w").write("return {}")
+        vd_state = os.path.join(td, "vd.json")
+        attempts = {
+            "replay virtual-display": [REPLAY_SH, "--app", fake_app, "--work-dir", os.path.join(td, "w1"), "--mode", "virtual-display", "--flows", "area_smoke"],
+            "replay background (host desktop)": [REPLAY_SH, "--app", fake_app, "--work-dir", os.path.join(td, "w2"), "--mode", "background", "--flows", "area_smoke"],
+            "replay rework retry": [REPLAY_SH, "--app", fake_app, "--work-dir", os.path.join(td, "w2"), "--mode", "background", "--flows", "area_smoke", "--skip-preflight"],
+            "run_session virtual-display": [RUN_SESSION_SH, "--app", fake_app, "--fixture", td, "--run-dir", os.path.join(td, "r1"), "--flow", flow],
+            "run_session background": [RUN_SESSION_SH, "--app", fake_app, "--fixture", td, "--run-dir", os.path.join(td, "r2"), "--flow", flow, "--mode", "background"],
+            "launch": [LAUNCH_SH, fake_app, td, os.path.join(td, "run.json")],
+            "session_vd create": [SESSION_VD_SH, "create", vd_state],
+        }
+        for label, cmd in attempts.items():
+            p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=20)
+            assert p.returncode == 77, f"{label}: expected refusal 77, got {p.returncode}: {p.stdout} {p.stderr}"
+            assert "authorization" in p.stderr, f"{label}: {p.stderr}"
+        assert not os.path.exists(vd_state), "a virtual display state file was created without authorization"
+        assert not os.path.exists(cua_log), f"cua-driver was reached without authorization: {open(cua_log).read()}"
+
+        # An empty, non-Jack, untrusted-path, symlink, or loose-permission record is not an authorization either.
+        trusted_dir = os.path.join(td, "fake_home", ".config", "spinlab")
+        os.makedirs(trusted_dir, mode=0o700, exist_ok=True)
+        env["HOME"] = os.path.join(td, "fake_home")
+
+        bad = os.path.join(trusted_dir, "bad_auth.json")
+        open(bad, "w").write(json.dumps({"authorized_by": "", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(bad, 0o600)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = bad
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        non_jack = os.path.join(trusted_dir, "non_jack.json")
+        open(non_jack, "w").write(json.dumps({"authorized_by": "offline-mock-tests", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(non_jack, 0o600)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = non_jack
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        outside = os.path.join(td, "outside_auth.json")
+        open(outside, "w").write(json.dumps({"authorized_by": "Jack", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(outside, 0o600)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = outside
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        loose = os.path.join(trusted_dir, "loose_auth.json")
+        open(loose, "w").write(json.dumps({"authorized_by": "Jack", "reason": "x", "granted_at": "2026-12-16"}))
+        os.chmod(loose, 0o644)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = loose
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        good = os.path.join(trusted_dir, "good_auth.json")
+        open(good, "w").write(json.dumps({"authorized_by": "Jack", "reason": "mock test", "granted_at": "2026-12-16"}))
+        os.chmod(good, 0o600)
+        sym = os.path.join(trusted_dir, "sym_auth.json")
+        os.symlink(good, sym)
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = sym
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 77 and not os.path.exists(cua_log), p.stderr
+
+        # A valid record in the trusted location with 0600 permissions and authorized_by=="Jack" lets the mock through.
+        env["SPINLAB_HOST_GUI_AUTH_FILE"] = good
+        p = subprocess.run([SESSION_VD_SH, "create", vd_state], env=env, capture_output=True, text=True, timeout=20)
+        assert p.returncode == 0, p.stderr
+        assert "session_vd" in open(good + ".uses.log").read() or "virtual display" in open(good + ".uses.log").read()
+
+
+# ---------------------------------------------------------------- local acceptance queue
+
+def _git(repo, *args):
+    subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True)
+
+
+def _commit(repo, rel, text, msg):
+    path = os.path.join(repo, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").write(text)
+    _git(repo, "add", rel)
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg)
+    return subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+
+MOCK_EXECUTOR = r"""#!/usr/bin/env python3
+import json, os, subprocess, sys, struct, zlib
+cmd = sys.argv[1]
+q = os.environ["SPINLAB_GUI_QUEUE_DIR"]
+if cmd == "preflight":
+    if os.environ.get("MOCK_PREFLIGHT_UNAVAILABLE") == "1":
+        sys.stderr.write("master VM 'spinlab-master' not found\n")
+        sys.exit(76)
+    sys.exit(0)
+batch, ids = sys.argv[2], sys.argv[3:]
+with open(os.path.join(q, "executor_calls.log"), "a") as f:
+    f.write(json.dumps([cmd, batch] + ids) + "\n")
+if cmd == "cleanup":
+    sys.exit(0)
+if os.environ.get("MOCK_RUN_UNAVAILABLE") == "1":
+    sys.stderr.write("guest did not become ready\n")
+    sys.exit(76)
+
+def png(path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                           + chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00")) + chunk(b"IEND", b""))
+
+finalized = 0
+for tid in ids:
+    info = json.loads(subprocess.check_output([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "task-info", "--id", tid]))
+    if subprocess.check_output([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "task-status", "--id", tid]).decode().strip() != "running":
+        continue
+    rd = os.path.join(q, "evidence", f"{tid}-{batch}")
+    guest = "/guest/work"
+    work = os.path.join(rd, "work")
+    run_dir = os.path.join(work, "runs", "sample_gallery")
+    os.makedirs(run_dir, exist_ok=True)
+    for ph in ("launch1", "launch2"):
+        json.dump({"status": "ok", "stopped_cleanly": True, "preemption_count": 0, "total_foreground_ms": 0.0}, open(os.path.join(run_dir, f"{ph}.focus.json"), "w"))
+        open(os.path.join(run_dir, f"{ph}.metrics.jsonl"), "w").write(json.dumps({"flow": "x", "duration_ms": 1, "ok": True, "cua_exit_code": 0, "focus_ok_after_flow": True, "virtual_display": {"requested": False, "verified": False, "error": None}, "failure_reason": None}) + "\n")
+    open(os.path.join(run_dir, "timeline.jsonl"), "w").write(json.dumps({"event": "session_start", "ok": True}) + "\n" + json.dumps({"event": "session_passed", "ok": True}) + "\n")
+    shots = {"launch1": ["sample.png", "gallery.png", "threeOmegaWorkbench.png"], "launch2": ["sample.png", "gallery.png", "ahe.png", "aheWorkbench.png"]}
+    sdirs = {}
+    for ph, names in shots.items():
+        d = os.path.join(work, "screenshots", "sample_gallery", ph)
+        for n in names:
+            png(os.path.join(d, n + ("" if True else "")))
+            # make every screenshot of a run distinct, like real ones
+            with open(os.path.join(d, n), "ab") as f:
+                f.write(tid.encode())
+        sdirs[ph] = d.replace(work, guest)
+    rel = lambda p: p.replace(work, guest)
+    manifest = {"status": "ok", "aborted": False, "signal": None, "exit_code": 0, "head_sha": info["sha"],
+                "bundle_version": info["sha"][:12], "mode": "background", "requested_flows": info["flows"],
+                "flows": {"sample_gallery": {"run_dir": rel(run_dir), "shots_dirs": sdirs, "exit_code": 0, "timed_out": False, "aborted": False}}}
+    json.dump(manifest, open(os.path.join(work, "manifest.json"), "w"))
+    json.dump({"hv_vmm_present": 1, "guest_prefix": guest}, open(os.path.join(rd, "guest_meta.json"), "w"))
+    env = json.loads(subprocess.check_output([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "env"]))
+    json.dump({"guest_hv_vmm_present": 1, "bundle_fp": "b" * 64, "env": env}, open(os.path.join(rd, "meta.json"), "w"))
+    subprocess.run([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "finalize", "--id", tid, "--result-dir", rd, "--guest-prefix", guest], check=False)
+    finalized += 1
+    if os.environ.get("MOCK_CRASH_AFTER") and finalized >= int(os.environ["MOCK_CRASH_AFTER"]):
+        os.kill(int(os.environ["SPINLAB_GUI_QUEUE_RUNNER_PID"]), 9)
+        os.kill(os.getpid(), 9)
+"""
+
+
+class _QueueEnv:
+    def __init__(self, td, storage_online=True):
+        self.q = os.path.join(td, "queue")
+        os.makedirs(self.q)
+        self.repo = os.path.join(td, "repo")
+        os.makedirs(self.repo)
+        _git(self.repo, "init", "-q")
+        self.sha1 = _commit(self.repo, "Sources/App.swift", "v1", "one")
+        _commit(self.repo, "scripts/gui_validation/flow.js", "f1", "flow")
+        self.sha1 = _commit(self.repo, "docs/x.md", "d1", "docs")
+        self.marker = os.path.join(td, "storage_marker")
+        if storage_online:
+            open(self.marker, "w").write("x")
+        json.dump({"storage_marker": self.marker, "home": os.path.join(td, "home")}, open(os.path.join(self.q, "config.json"), "w"))
+        self.exe = os.path.join(td, "mock_executor.py")
+        open(self.exe, "w").write(MOCK_EXECUTOR)
+        os.chmod(self.exe, 0o755)
+        self.env = os.environ.copy()
+        self.env.update({"SPINLAB_GUI_QUEUE_DIR": self.q, "SPINLAB_GUI_QUEUE_EXECUTOR": self.exe,
+                         "SPINLAB_GUI_QUEUE_CUA_VERSION": "cua-1", "SPINLAB_GUI_QUEUE_TART_VERSION": "tart-1",
+                         "SPINLAB_GUI_QUEUE_HEAVY_REGEX": r"heavy-job-marker"})
+        json.dump({"guest_image": "img-1"}, open(os.path.join(self.q, "env_current.json"), "w"))
+
+    def q_run(self, *args, env=None, timeout=60):
+        return subprocess.run([sys.executable, GUI_QUEUE_PY, *args, "--repo", self.repo] if args[0] in ("enqueue", "check") else [sys.executable, GUI_QUEUE_PY, *args],
+                              env=env or self.env, capture_output=True, text=True, timeout=timeout)
+
+    def calls(self):
+        p = os.path.join(self.q, "executor_calls.log")
+        return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
+
+    def statuses(self):
+        return {t["id"]: t["status"] for t in json.loads(self.q_run("status").stdout)}
+
+
+def test_queue_offline_pending_supersede_batch_and_delivery_check():
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td, storage_online=False)
+        # SSD offline: queued, explicitly "pending acceptance", delivery check fails.
+        p = qe.q_run("enqueue", "--pr", "7", "--sha", qe.sha1, "--flows", "sample_gallery")
+        assert p.returncode == 3 and "PENDING_ACCEPTANCE" in p.stdout, p.stdout + p.stderr
+        assert qe.q_run("check", "--pr", "7", "--sha", qe.sha1, "--flows", "sample_gallery").returncode == 1
+        p = qe.q_run("run")
+        assert p.returncode == 3 and "offline" in p.stdout and qe.calls() == [], p.stdout
+        assert list(qe.statuses().values()) == ["pending"]
+
+        # A new commit of the same PR voids the old task; it is never executed.
+        sha2 = _commit(qe.repo, "Sources/App.swift", "v2", "two")
+        p = qe.q_run("enqueue", "--pr", "7", "--sha", sha2, "--flows", "sample_gallery")
+        assert p.returncode == 3, p.stdout
+        sts = sorted(qe.statuses().values())
+        assert sts == ["pending", "superseded"], sts
+        # A second PR at another commit joins the same batch.
+        sha3 = _commit(qe.repo, "Sources/Other.swift", "v3", "three")
+        assert qe.q_run("enqueue", "--pr", "8", "--sha", sha3, "--flows", "sample_gallery").returncode == 3
+
+        # Disk comes online: one executor call for both tasks, both accepted, delivery check passes.
+        open(qe.marker, "w").write("x")
+        p = qe.q_run("run")
+        assert p.returncode == 0, p.stdout + p.stderr
+        runs = [c for c in qe.calls() if c[0] == "run"]
+        assert len(runs) == 1 and len(runs[0]) == 4, f"expected one VM batch with 2 tasks: {qe.calls()}"
+        assert sorted(qe.statuses().values()) == ["passed", "passed", "superseded"]
+        c = qe.q_run("check", "--pr", "7", "--sha", sha2, "--flows", "sample_gallery")
+        assert c.returncode == 0 and "ACCEPTED" in c.stdout and "report_sha256=" in c.stdout, c.stdout + c.stderr
+        # the superseded commit never gets accepted
+        assert qe.q_run("check", "--pr", "7", "--sha", qe.sha1, "--flows", "sample_gallery").returncode == 1
+
+        # Evidence is bound to inputs: docs-only change keeps it valid, source / fixture / environment changes do not.
+        docs = _commit(qe.repo, "docs/y.md", "d2", "docs only")
+        assert qe.q_run("check", "--pr", "8", "--sha", docs, "--flows", "sample_gallery").returncode == 0
+        fx = _commit(qe.repo, "scripts/gui_validation/flow.js", "f2", "fixture/flow change")
+        r = qe.q_run("check", "--pr", "8", "--sha", fx, "--flows", "sample_gallery")
+        assert r.returncode == 1 and "fixture/flow/harness fingerprint changed" in r.stdout, r.stdout
+        src = _commit(qe.repo, "Sources/Other.swift", "v9", "source change")
+        r = qe.q_run("check", "--pr", "8", "--sha", src, "--flows", "sample_gallery")
+        assert r.returncode == 1 and "sources changed" in r.stdout, r.stdout
+        # environment fingerprint changed (guest image rebuilt)
+        back = qe.q_run("check", "--pr", "7", "--sha", sha2, "--flows", "sample_gallery")
+        assert back.returncode == 0
+        json.dump({"guest_image": "img-2"}, open(os.path.join(qe.q, "env_current.json"), "w"))
+        r = qe.q_run("check", "--pr", "7", "--sha", sha2, "--flows", "sample_gallery")
+        assert r.returncode == 1 and "environment changed" in r.stdout, r.stdout
+        json.dump({"guest_image": "img-1"}, open(os.path.join(qe.q, "env_current.json"), "w"))
+        env2 = dict(qe.env, SPINLAB_GUI_QUEUE_CUA_VERSION="cua-2")
+        r = qe.q_run("check", "--pr", "7", "--sha", sha2, "--flows", "sample_gallery", env=env2)
+        assert r.returncode == 1 and "environment changed" in r.stdout, r.stdout
+        # tampered screenshot
+        t = [x for x in json.loads(qe.q_run("status", "--pr", "7").stdout) if x["status"] == "passed"][0]
+        shot = os.path.join(qe.q, "evidence", f"{t['id']}-{[d for d in os.listdir(os.path.join(qe.q, 'evidence')) if d.startswith(t['id'])][0].split('-')[-1]}",
+                            "work", "screenshots", "sample_gallery", "launch1", "sample.png")
+        with open(shot, "ab") as f:
+            f.write(b"x")
+        r = qe.q_run("check", "--pr", "7", "--sha", sha2, "--flows", "sample_gallery")
+        assert r.returncode == 1 and "changed" in r.stdout, r.stdout
+
+
+def test_queue_interruption_recovery_and_host_load():
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        shas = []
+        for i in range(3):
+            shas.append(_commit(qe.repo, f"Sources/F{i}.swift", f"x{i}", f"c{i}"))
+            assert qe.q_run("enqueue", "--pr", str(20 + i), "--sha", shas[-1], "--flows", "sample_gallery").returncode == 3
+
+        # A heavy host job (full test run) is running: no batch is started.
+        heavy = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "heavy-job-marker"])
+        try:
+            time.sleep(0.3)
+            p = qe.q_run("run")
+            assert p.returncode == 75 and "BUSY" in p.stdout and qe.calls() == [], p.stdout + p.stderr
+        finally:
+            heavy.kill()
+            heavy.wait()
+
+        # Host dies after the first task: the runner is killed hard, nothing is cleaned.
+        env = dict(qe.env, MOCK_CRASH_AFTER="1")
+        p = qe.q_run("run", env=env)
+        assert p.returncode != 0
+        before = qe.statuses()
+        assert sorted(before.values()) == ["passed", "running", "running"], before
+        passed_id = [k for k, v in before.items() if v == "passed"][0]
+        assert os.path.exists(os.path.join(qe.q, "batch.json")), "crash should leave the batch record for recovery"
+
+        # Re-run: leftover cleaned, finished task is not repeated, unfinished tasks rerun, evidence kept.
+        p = qe.q_run("run")
+        assert p.returncode == 0, p.stdout + p.stderr
+        assert "recover" in p.stdout
+        calls = qe.calls()
+        assert [c[0] for c in calls] == ["run", "cleanup", "run"], calls
+        assert passed_id not in calls[-1], "a finished task must not run again"
+        assert len(calls[-1]) == 4
+        after = qe.statuses()
+        assert sorted(after.values()) == ["passed", "passed", "passed"]
+        tasks = {t["id"]: t for t in json.loads(qe.q_run("status").stdout)}
+        assert tasks[passed_id]["attempts"] == 1
+        assert sorted(t["attempts"] for t in tasks.values()) == [1, 2, 2]
+        for sha, pr in zip(shas, (20, 21, 22)):
+            assert qe.q_run("check", "--pr", str(pr), "--sha", sha, "--flows", "sample_gallery").returncode == 0
+
+
+def test_verify_replay_path_map_for_guest_evidence():
+    with tempfile.TemporaryDirectory() as td:
+        mpath, m, run_dir, shots = _build_valid_replay_fixture(td)
+        guest = "/guest/work"
+        text = open(mpath).read().replace(td, guest)
+        gm = os.path.join(td, "guest_manifest.json")
+        open(gm, "w").write(text)
+        p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", gm], capture_output=True, text=True, timeout=10)
+        assert p.returncode != 0, "guest paths must not verify on the host without a mapping"
+        p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", gm, "--path-map", f"{guest}={td}"], capture_output=True, text=True, timeout=10)
+        assert p.returncode == 0, p.stdout + p.stderr
+
+
+
+def test_queue_tart_unavailable_does_not_burn_attempts():
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        sha = _commit(qe.repo, "Sources/T.swift", "t1", "tart unavail")
+        assert qe.q_run("enqueue", "--pr", "30", "--sha", sha, "--flows", "sample_gallery").returncode == 3
+
+        # 4 consecutive runs with preflight reporting Tart unavailable: must stay pending with 0 attempts.
+        env_pre = dict(qe.env, MOCK_PREFLIGHT_UNAVAILABLE="1")
+        for _ in range(4):
+            p = qe.q_run("run", env=env_pre)
+            assert p.returncode == 3 and "Tart unavailable" in p.stdout, p.stdout + p.stderr
+        assert qe.calls() == [], f"executor run must not be invoked when preflight fails: {qe.calls()}"
+        t = json.loads(qe.q_run("status", "--pr", "30").stdout)[0]
+        assert t["status"] == "pending" and t["attempts"] == 0, t
+
+        # 4 consecutive runs where preflight passes but VM clone/boot exits 76: attempts must roll back to 0.
+        env_run = dict(qe.env, MOCK_RUN_UNAVAILABLE="1")
+        for _ in range(4):
+            p = qe.q_run("run", env=env_run)
+            assert p.returncode == 3, p.stdout + p.stderr
+        t = json.loads(qe.q_run("status", "--pr", "30").stdout)[0]
+        assert t["status"] == "pending" and t["attempts"] == 0, t
+
 
 def main():
     tests = [
@@ -789,7 +1144,26 @@ def main():
         test_failure_injection_matrix,
         test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots,
         test_verify_report_sha256_and_evidence_formatting,
+        test_host_execution_refused_without_authorization_on_every_entry_point,
+        test_verify_replay_path_map_for_guest_evidence,
+        test_queue_offline_pending_supersede_batch_and_delivery_check,
+        test_queue_interruption_recovery_and_host_load,
+        test_queue_tart_unavailable_does_not_burn_attempts,
     ]
+    # The mock-driven suites above run the real scripts against a logging fake cua-driver (no display, no app).
+    # They need the host guard satisfied in an isolated fake HOME; the guard tests above remove/break this record.
+    with tempfile.TemporaryDirectory() as auth_td:
+        trusted_dir = os.path.join(auth_td, ".config", "spinlab")
+        os.makedirs(trusted_dir, mode=0o700, exist_ok=True)
+        auth = os.path.join(trusted_dir, "mock_only_auth.json")
+        json.dump({"authorized_by": "Jack", "reason": "mock cua-driver only", "granted_at": "2026-12-16"}, open(auth, "w"))
+        os.chmod(auth, 0o600)
+        os.environ["HOME"] = auth_td
+        os.environ["SPINLAB_HOST_GUI_AUTH_FILE"] = auth
+        _run_all(tests)
+
+
+def _run_all(tests):
     for fn in tests:
         fn()
         print(f"PASS: {fn.__name__}")

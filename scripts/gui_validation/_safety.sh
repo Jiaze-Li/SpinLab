@@ -181,3 +181,93 @@ kill_verified_pid() {
     return 1
   fi
 }
+
+# Bottom-level execution guard. GUI input, host desktop apps and virtual displays are only allowed
+# (a) inside a Tart guest (the hypervisor flag is set; the guest display is isolated from the host), or
+# (b) on the host with an explicit authorization record written by Jack in ~/.config/spinlab/
+#     (regular non-symlink file, owned by current user, 0600/0400 permissions, JSON with
+#     authorized_by=="Jack", non-empty reason, ISO date/timestamp granted_at), named by
+#     SPINLAB_HOST_GUI_AUTH_FILE. Every use is appended to "<record>.uses.log".
+#     There is no default and no automatic fallback: every entry point (replay.sh,
+#     run_session.sh, launch.sh, session_vd.sh create) calls this first, so retries and rework go through it too.
+# Returns 0 when allowed; otherwise prints the reason and returns 77.
+gui_val_require_guest_or_host_auth() {
+  local what="${1:-host GUI}"
+  local vmm
+  vmm=$(/usr/sbin/sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)
+  [[ "$vmm" == "1" ]] && return 0
+  local rec="${SPINLAB_HOST_GUI_AUTH_FILE:-}"
+  if [[ -z "$rec" ]]; then
+    echo "refuse: $what on the host needs explicit authorization from Jack (not inside a Tart guest, SPINLAB_HOST_GUI_AUTH_FILE unset). Use scripts/gui_validation/gui_queue.py for the default Tart path." >&2
+    return 77
+  fi
+  local real_rec
+  real_rec=$(REC="$rec" python3 -I - <<'PY'
+import json, os, re, sys
+
+rec = os.environ["REC"]
+if not os.path.isabs(rec):
+    sys.stderr.write("refuse: host authorization path must be absolute\n")
+    sys.exit(1)
+
+trusted_raw = os.path.expanduser("~/.config/spinlab")
+if not os.path.isdir(trusted_raw) or os.path.islink(trusted_raw):
+    sys.stderr.write(f"refuse: trusted authorization directory missing or symlink: {trusted_raw}\n")
+    sys.exit(1)
+trusted_dir = os.path.realpath(trusted_raw)
+dir_st = os.stat(trusted_dir)
+if dir_st.st_uid != os.getuid() or (dir_st.st_mode & 0o022) != 0:
+    sys.stderr.write(f"refuse: trusted authorization directory must be owned by user and not group/world writable: {trusted_dir}\n")
+    sys.exit(1)
+
+if not os.path.lexists(rec) or os.path.islink(rec) or not os.path.isfile(rec):
+    sys.stderr.write(f"refuse: host authorization record must be a regular non-symlink file: {rec}\n")
+    sys.exit(1)
+
+real = os.path.realpath(rec)
+if not real.startswith(trusted_dir + "/"):
+    sys.stderr.write(f"refuse: host authorization record must live under {trusted_dir}: {real}\n")
+    sys.exit(1)
+
+st = os.stat(real)
+if st.st_uid != os.getuid() or (st.st_mode & 0o077) != 0:
+    sys.stderr.write(f"refuse: host authorization record must be owned by user with 0600/0400 permissions: {real}\n")
+    sys.exit(1)
+
+try:
+    with open(real, "r", encoding="utf-8") as fh:
+        d = json.load(fh)
+except Exception as e:
+    sys.stderr.write(f"refuse: unreadable host authorization record {real}: {e}\n")
+    sys.exit(1)
+
+if not isinstance(d, dict):
+    sys.stderr.write("refuse: host authorization record must be a JSON object\n")
+    sys.exit(1)
+
+if d.get("authorized_by") != "Jack":
+    sys.stderr.write("refuse: host authorization must have authorized_by == 'Jack'\n")
+    sys.exit(1)
+
+reason = d.get("reason")
+if not isinstance(reason, str) or not reason.strip():
+    sys.stderr.write("refuse: host authorization must have a non-empty reason\n")
+    sys.exit(1)
+
+granted_at = d.get("granted_at")
+if not isinstance(granted_at, str) or not re.match(r"^\d{4}-\d{2}-\d{2}(T[0-9:.+-Z]+)?$", granted_at.strip()):
+    sys.stderr.write("refuse: host authorization must have an ISO date/timestamp granted_at\n")
+    sys.exit(1)
+
+log_path = real + ".uses.log"
+if os.path.islink(log_path):
+    sys.stderr.write(f"refuse: host authorization log must not be a symlink: {log_path}\n")
+    sys.exit(1)
+
+print(real)
+PY
+) || { echo "refuse: $what: invalid host authorization record: $rec" >&2; return 77; }
+  print -r -- "$(date -u +%Y-%m-%dT%H:%M:%SZ) $what pid=$$" >> "$real_rec.uses.log" 2>/dev/null || {
+    echo "refuse: $what: cannot record authorization use" >&2; return 77; }
+  return 0
+}

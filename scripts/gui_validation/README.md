@@ -11,9 +11,36 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 | Existing user flow regression (save/reopen, multi-page, real AppKit layout) | Single-command `run_session.sh` replaying an existing scripted flow | Reuses one session-scoped virtual display across dual launches |
 | New visible UI or interaction not covered above | Write a short scripted flow using `// @use-helpers` (`flow_helpers.js`), replay via `run_session.sh` | One run, zero model polling; never use ad-hoc clicks as final evidence |
 
+## Default execution: Tart guest + local acceptance queue (`scripts/gui_validation/gui_queue.py`)
+
+Real GUI acceptance runs in a disposable Tart guest (2 vCPU / 4 GB, clone of a prepared master image on external storage). The host only compiles. Nothing is created on, or driven from, the host desktop.
+
+```zsh
+python3 scripts/gui_validation/gui_queue.py enqueue --pr 542 --sha HEAD     # prints PENDING_ACCEPTANCE (exit 3); works with the disk unplugged
+python3 scripts/gui_validation/gui_queue.py run [--wait-busy 600]            # one batch = one VM for every pending task, then shut down + delete the clone + unmount
+python3 scripts/gui_validation/gui_queue.py check --pr 542 --sha HEAD       # exit 0 only with valid evidence: this is the deliver gate
+python3 scripts/gui_validation/gui_queue.py status [--pr 542]                # tasks, attempts, superseded_by, failures
+python3 scripts/gui_validation/gui_queue.py retry --id <task>                # failed -> pending (same commit only)
+```
+
+Register the gate with the delivery tool: `delivery.js check -- python3 scripts/gui_validation/gui_queue.py check --pr <N> --sha HEAD`. A PR that needs GUI acceptance cannot be delivered while this check fails (queued, failed, stale or never queued).
+
+- **State** lives in `~/Library/Caches/spinlab-gui-queue` (override `SPINLAB_GUI_QUEUE_DIR`): one JSON per task, evidence per task, `batch.json` for the running batch. No daemon and no timer: every command runs once and exits.
+- **Configuration** is the untracked `config.json` in that folder (machine paths never go in the repo): `bin` (tart binary), `home` (Tart storage folder on the external volume), `image` (sparse image holding it), `master_vm`, `storage_marker` (a path that exists only while the storage is online; the image path works).
+- **Task** = PR + exact commit + flows + fingerprints: `source_fp` (app sources), `fixture_fp` (fixture, flows and replay harness; not docs, offline tests or the queue itself), environment (`guest image`, Cua version, Tart version) and `bundle_fp` (hash of the test executable), plus the verifier's `report.json` and a SHA-256 list of every evidence file.
+- **Superseding**: enqueueing a new commit of a PR voids that PR's unfinished/failed older tasks; they are never run. A passed task stays valid for later commits only while `source_fp`, `fixture_fp`, the environment fingerprint and the evidence files are all unchanged (a docs-only commit does not need a new run); otherwise `check` says STALE.
+- **Interruption**: a task is finalized (verified on the host by `verify_replay.py` with the guest paths mapped, then hashed) right after it ends, so a crash/unplug/power loss only loses the unfinished tasks. The next `run` removes the leftover clone, unmounts the image, keeps the finished results, and reruns the rest (max 3 attempts).
+- **Host load**: no batch starts, and none continues between tasks, while a host full test run (`swift test`, `xctest`, `xcodebuild`, `run_full_tests.sh`) is active: `run` exits 75 (`--wait-busy N` waits up to N seconds).
+- **Batch record**: `evidence/batch-<id>/batch_report.json` (program-measured build/boot/test time, memory-free minimum, swap before/after/delta, host display change, frontmost-app changes, leftover VM processes/clone/mount) next to the sampler CSV.
+- **Never a silent fallback**: if the storage or Tart is unavailable the tasks stay queued; nothing falls back to the host.
+
+### Host execution needs Jack's explicit authorization
+
+The lowest-level entry points (`replay.sh`, `run_session.sh`, `launch.sh`, `session_vd.sh create`) call `gui_val_require_guest_or_host_auth` first: they run only inside a Tart guest (hypervisor flag set) or when `SPINLAB_HOST_GUI_AUTH_FILE` (or `replay.sh --host-auth FILE`) names a regular non-symlink file inside `~/.config/spinlab/` owned by the current user (`0600`/`0400`) with JSON `authorized_by == "Jack"`, non-empty `reason`, and ISO date/timestamp `granted_at`; every use is appended to `<record>.uses.log`. Otherwise they exit 77 before any display, app or Cua call. Direct calls, rework rounds and retries all go through the same guard. Agents never create the record.
+
 ## Development vs Final Delivery Policy (Avoid Screen Flashing)
 
-`agent_display create` / `remove` calls macOS WindowServer `CGXVirtualDisplayCreate` / `CGXVirtualDisplayDestroy`, which can visibly flash physical monitors on every create/remove cycle. Follow this lifecycle:
+On the host (only with the authorization above), `agent_display create` / `remove` calls macOS WindowServer `CGXVirtualDisplayCreate` / `CGXVirtualDisplayDestroy`, which can visibly flash physical monitors on every create/remove cycle. Follow this lifecycle:
 
 - **Development & debugging**: run `python3 scripts/gui_validation/test_harness_offline.py` (mock `cua` runtime, zero virtual displays, zero app launches) to verify phase checks, window-bounds logic, and cleanup guards. Never create/destroy a virtual display per retry.
 - **Multiple GUI flows within one task (task-scoped virtual display)**: wrap the task's acceptance command(s) in `session_vd.sh run` so the creator creates **one** virtual display, exports `SPINLAB_GUI_VD_STATE`, and **always** removes it on normal exit, failure, `INT`, or `TERM`. Each independent `run_session.sh` call keeps its own process, fixture, lock, and timeline isolated:

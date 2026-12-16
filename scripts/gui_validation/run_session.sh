@@ -63,6 +63,7 @@ esac
 [[ -f "$FLOW1" ]] || { echo "refuse: missing flow $FLOW1" >&2; exit 2; }
 [[ -z "$FLOW2" || -f "$FLOW2" ]] || { echo "refuse: missing flow2 $FLOW2" >&2; exit 2; }
 
+gui_val_require_guest_or_host_auth "run_session ($MODE)" || exit 77
 mkdir -p "$RUN_DIR"
 TIMELINE="$RUN_DIR/timeline.jsonl"
 : > "$TIMELINE"

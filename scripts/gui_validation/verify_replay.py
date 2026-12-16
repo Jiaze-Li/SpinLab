@@ -361,6 +361,35 @@ def format_evidence_markdown(report, check_files=True):
     return "\n".join(lines)
 
 
+def remap_manifest_paths(manifest, path_maps):
+    """Rewrite guest path prefixes to host paths so evidence copied out of a guest is checked in place."""
+    pairs = []
+    for item in path_maps or []:
+        old, sep, new = item.partition("=")
+        if not sep or not old:
+            raise SystemExit(f"invalid --path-map {item!r} (expected OLD=NEW)")
+        pairs.append((old.rstrip("/"), new.rstrip("/")))
+    if not pairs or not isinstance(manifest, dict):
+        return manifest
+
+    def fix(path):
+        if not isinstance(path, str):
+            return path
+        for old, new in pairs:
+            if path == old or path.startswith(old + "/"):
+                return new + path[len(old):]
+        return path
+
+    for frec in (manifest.get("flows") or {}).values():
+        if not isinstance(frec, dict):
+            continue
+        if "run_dir" in frec:
+            frec["run_dir"] = fix(frec["run_dir"])
+        if isinstance(frec.get("shots_dirs"), dict):
+            frec["shots_dirs"] = {k: fix(v) for k, v in frec["shots_dirs"].items()}
+    return manifest
+
+
 def main():
     parser = argparse.ArgumentParser(description="Objective evidence verifier for SpinLab scripted GUI replay")
     group = parser.add_mutually_exclusive_group(required=True)
@@ -368,6 +397,8 @@ def main():
     group.add_argument("--verify-report", help="Verify an existing report.json (hashes, sizes, dimensions against files)")
     group.add_argument("--format-evidence", help="Verify report.json and print a Markdown screenshot table from it")
     parser.add_argument("--out", default=None, help="Optional output path for JSON report (--manifest mode)")
+    parser.add_argument("--path-map", action="append", default=[], metavar="OLD=NEW",
+                        help="(--manifest mode) rewrite a path prefix in run_dir/shots_dirs, for evidence copied out of a guest")
     parser.add_argument("--allow-dirty", action="store_true", help="Allow -dirty CFBundleVersion (dev only)")
     args = parser.parse_args()
 
@@ -419,6 +450,7 @@ def main():
             "screenshots": {},
         }
     else:
+        manifest = remap_manifest_paths(manifest, args.path_map)
         report = verify_manifest(manifest, allow_dirty=args.allow_dirty)
 
     out_text = json.dumps(report, indent=2, ensure_ascii=False)
