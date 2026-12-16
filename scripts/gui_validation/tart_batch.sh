@@ -146,10 +146,11 @@ VMPROCS_BEFORE=$(ps -axo comm | grep -c -E '/tart$|Virtualization\.VirtualMachin
 T0=$(date +%s)
 "$TART" delete "$VM" >/dev/null 2>&1 || true
 "$TART" clone "$MASTER" "$VM" || exit 1
-"$TART" run --no-graphics --dir "kit:$SHARE:ro" --dir "out:$OUT" "$VM" > "$METRICS/tart_run.log" 2>&1 &
+"$TART" run --no-graphics --dir "kit:${SHARE}:ro" --dir "out:$OUT" "$VM" > "$METRICS/tart_run.log" 2>&1 &
 print $! > "$VM_PID_FILE"
 BOOT_OK=0
 for i in {1..180}; do
+  kill -0 "$(cat "$VM_PID_FILE")" 2>/dev/null || break
   "$TART" exec "$VM" true >/dev/null 2>&1 && { BOOT_OK=1; break; }
   sleep 1
 done
