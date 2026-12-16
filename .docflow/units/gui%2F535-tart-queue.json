@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T15:45:02.537Z",
+  "updatedAt": "2026-12-16T15:45:07.804Z",
   "task": {
     "id": "gui/535-tart-queue",
     "branch": "gui/535-tart-queue",
@@ -76,7 +76,7 @@
       "title": "GUI 验收 PR 2：Tart 默认执行 + 本地异步验收队列",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/542",
       "merged": false,
-      "updatedAt": "2026-12-16T15:29:14Z"
+      "updatedAt": "2026-12-16T15:44:53Z"
     },
     "completed": null,
     "outcome": null
