@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-16T07:53:55.754Z",
+  "task": {
+    "id": "pilot/535-tart-gui-vm",
+    "branch": "pilot/535-tart-gui-vm",
+    "title": "pilot/535-tart-gui-vm",
+    "task": "Development branch: pilot/535-tart-gui-vm",
+    "started": "2026-12-16T15:53:41+08:00",
+    "status": "In progress",
+    "current": "Start Tart VM GUI acceptance pilot (#535)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "2576c2b5a410f1020170e23f61392e39d8aaf69d",
+        "branch": "pilot/535-tart-gui-vm",
+        "timestamp": "2026-12-16T15:53:41+08:00",
+        "message": "Start Tart VM GUI acceptance pilot (#535)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
