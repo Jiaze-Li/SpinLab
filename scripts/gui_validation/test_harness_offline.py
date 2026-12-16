@@ -635,6 +635,79 @@ def test_failure_injection_matrix():
         assert json.load(open(os.path.join(work_sig, "report.json")))["pass"] is False
 
 
+def test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots():
+    # P2: replay.sh rejects --flows none, empty --flows, trailing comma, or unknown flow.
+    with tempfile.TemporaryDirectory() as td:
+        real_td = os.path.realpath(td)
+        fake_app = os.path.join(real_td, "SpinLabGUITest.app")
+        os.makedirs(os.path.join(fake_app, "Contents"))
+        for bad_flows in ("none", "", "area_smoke,", "unknown_flow"):
+            work_dir = os.path.join(real_td, f"work_{bad_flows or 'empty'}")
+            p = subprocess.run(
+                [REPLAY_SH, "--app", fake_app, "--work-dir", work_dir, "--mode", "background", "--flows", bad_flows],
+                capture_output=True, text=True, timeout=10,
+            )
+            assert p.returncode == 2, f"--flows {bad_flows!r} should exit 2, got {p.returncode}: {p.stdout} {p.stderr}"
+            assert "refuse: unknown flow" in p.stderr or "refuse: no flows selected" in p.stderr, p.stderr
+
+        # verify_replay.py also rejects requested_flows=['none'] or []
+        for req_flows in (["none"], []):
+            mpath, m, _, _ = _build_valid_replay_fixture(os.path.join(real_td, f"vr_{len(req_flows)}"))
+            m["requested_flows"] = req_flows
+            open(mpath, "w").write(json.dumps(m))
+            p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+            assert p.returncode != 0 and json.loads(p.stdout)["pass"] is False, f"requested_flows={req_flows} wrongly passed"
+
+    # P3: area_smoke requires launch1 screenshot directory and area_smoke.png
+    with tempfile.TemporaryDirectory() as td:
+        run_dir = os.path.join(td, "runs", "area_smoke")
+        shots_l1 = os.path.join(td, "screenshots", "area_smoke", "launch1")
+        os.makedirs(run_dir)
+        open(os.path.join(run_dir, "launch1.focus.json"), "w").write(json.dumps({
+            "status": "ok", "stopped_cleanly": True, "preemption_count": 0, "total_foreground_ms": 0.0,
+        }))
+        open(os.path.join(run_dir, "launch1.metrics.jsonl"), "w").write(json.dumps({
+            "flow": "area_smoke_flow.js", "duration_ms": 1200, "ok": True,
+            "cua_exit_code": 0, "focus_ok_after_flow": True,
+            "virtual_display": {"requested": True, "verified": True, "error": None},
+            "failure_reason": None,
+        }) + "\n")
+        open(os.path.join(run_dir, "timeline.jsonl"), "w").write(
+            json.dumps({"event": "session_start", "ok": True}) + "\n"
+            + json.dumps({"event": "session_passed", "ok": True}) + "\n"
+        )
+        mpath = os.path.join(td, "manifest.json")
+        manifest = {
+            "status": "ok", "aborted": False, "signal": None, "exit_code": 0,
+            "head_sha": "abc1234", "bundle_version": "7.13.2-abc1234",
+            "mode": "virtual-display", "requested_flows": ["area_smoke"],
+            "flows": {
+                "area_smoke": {
+                    "run_dir": run_dir,
+                    "shots_dirs": {},
+                    "exit_code": 0, "timed_out": False, "aborted": False,
+                }
+            },
+        }
+        open(mpath, "w").write(json.dumps(manifest))
+
+        # Missing shots_dirs -> must fail
+        p_miss_dir = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p_miss_dir.returncode != 0 and json.loads(p_miss_dir.stdout)["pass"] is False
+
+        # Empty shots_dirs -> must fail
+        os.makedirs(shots_l1)
+        manifest["flows"]["area_smoke"]["shots_dirs"] = {"launch1": shots_l1}
+        open(mpath, "w").write(json.dumps(manifest))
+        p_miss_png = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p_miss_png.returncode != 0 and json.loads(p_miss_png.stdout)["pass"] is False
+
+        # Valid area_smoke.png -> must pass
+        _write_minimal_png(os.path.join(shots_l1, "area_smoke.png"))
+        p_ok = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p_ok.returncode == 0 and json.loads(p_ok.stdout)["pass"] is True, f"area_smoke valid failed: {p_ok.stdout}"
+
+
 def main():
     tests = [
         test_assert_all_windows_on_vd,
@@ -648,6 +721,7 @@ def main():
         test_preflight_lock_screen_detection,
         test_prepare_fixture_3w_batch_recipe,
         test_failure_injection_matrix,
+        test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots,
     ]
     for fn in tests:
         fn()

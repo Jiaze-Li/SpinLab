@@ -17,7 +17,9 @@ PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 FLOW_SPECS = {
     "area_smoke": {
         "phases": ["launch1"],
-        "screenshots": {},
+        "screenshots": {
+            "launch1": ["area_smoke.png"],
+        },
         "max_duration_ms": 120000,
     },
     "sample_gallery": {
@@ -210,8 +212,10 @@ def verify_manifest(manifest, allow_dirty=False):
                         if vd.get("requested") is not True or vd.get("verified") is not True or vd.get("error") is not None:
                             failures.append(f"flow {flow_name}/{phase}: virtual display not verified ({vd})")
 
-            req_shots = spec["screenshots"].get(phase, [])
-            if req_shots:
+            req_shots = spec["screenshots"].get(phase)
+            if not req_shots:
+                failures.append(f"flow {flow_name}/{phase}: spec missing required screenshots")
+            else:
                 sdir = shots_by_phase.get(phase) or ""
                 if not sdir or not os.path.isdir(sdir):
                     failures.append(f"flow {flow_name}/{phase}: missing shots directory {sdir!r}")

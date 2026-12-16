@@ -71,6 +71,7 @@ if [[ "$FLOWS_ARG" == "all" ]]; then
 else
   SELECTED_FLOWS=("${(@s:,:)FLOWS_ARG}")
 fi
+[[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
     area_smoke|sample_gallery|three_omega_batch_screening) ;;
@@ -249,7 +250,9 @@ run_one_flow() {
   local shots_json="{}"
   case "$flow_name" in
     area_smoke)
-      sess_args+=(--preset library --flow "$HERE/area_smoke_flow.js")
+      mkdir -p "$shots_root/launch1"
+      sess_args+=(--preset library --flow "$HERE/area_smoke_flow.js" --shots "$shots_root/launch1")
+      shots_json="{\"launch1\":\"$shots_root/launch1\"}"
       ;;
     sample_gallery)
       mkdir -p "$shots_root/launch1" "$shots_root/launch2"
