@@ -7,10 +7,14 @@ SpinLabGUITest, NEVER creates virtual displays, and NEVER touches the desktop.
 """
 import json
 import os
+import plistlib
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
+import time
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELPERS_JS = os.path.join(HERE, "flow_helpers.js")
@@ -20,6 +24,10 @@ SAFETY_SH = os.path.join(HERE, "_safety.sh")
 SESSION_VD_SH = os.path.join(HERE, "session_vd.sh")
 RUN_SESSION_SH = os.path.join(HERE, "run_session.sh")
 RUN_FLOW_SH = os.path.join(HERE, "run_flow.sh")
+PREFLIGHT_SH = os.path.join(HERE, "preflight.sh")
+PREPARE_FIXTURE_SH = os.path.join(HERE, "prepare_fixture.sh")
+VERIFY_REPLAY_PY = os.path.join(HERE, "verify_replay.py")
+REPLAY_SH = os.path.join(HERE, "replay.sh")
 
 
 def run_node(js_code):
@@ -272,15 +280,37 @@ focus_json = {json.dumps(focus_json)}
 {fn_block}
 print(check_fault() or "OK")
 """
-            p = subprocess.run(["python3", "-I", "-c", code], capture_output=True, text=True, timeout=10)
+            p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=10)
             assert p.returncode == 0, p.stderr
             return p.stdout.strip()
 
+        now_clk = time.clock_gettime(time.CLOCK_MONOTONIC)
         assert eval_case(lambda: None) == "focus_json_missing"
         assert eval_case(lambda: open(focus_json, "w").write("{corrupt")) == "focus_json_unparseable:JSONDecodeError"
         assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "preemption_count": 0}))).startswith("focus_json_missing_heartbeat_mono")
-        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "heartbeat_mono": 999999999.0}))).startswith("focus_json_missing_preemption_count")
-        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "heartbeat_mono": 1.0, "preemption_count": 0}))).startswith("focus_monitor_heartbeat_stale")
+        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "heartbeat_mono": now_clk}))).startswith("focus_json_missing_preemption_count")
+        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "heartbeat_mono": now_clk - 20.0, "preemption_count": 0}))).startswith("focus_monitor_heartbeat_stale")
+        assert eval_case(lambda: open(focus_json, "w").write(json.dumps({"status": "running", "heartbeat_mono": now_clk, "preemption_count": 0}))) == "OK"
+
+
+def test_cross_process_clock_shared_between_pythons():
+    # #539: verify heartbeat_mono written by one Python process is comparable in another
+    # (including /usr/bin/python3 CLT 3.9 if present) and that stale age is caught.
+    pythons = [sys.executable]
+    if os.path.exists("/usr/bin/python3") and os.path.realpath("/usr/bin/python3") != os.path.realpath(sys.executable):
+        pythons.append("/usr/bin/python3")
+    values = []
+    for py in pythons:
+        p = subprocess.run(
+            [py, "-c", "import time; print(time.clock_gettime(time.CLOCK_MONOTONIC))"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        values.append(float(p.stdout.strip()))
+    for a, b in zip(values, values[1:]):
+        assert -1.0 <= (b - a) < 5.0, f"cross-process clock mismatch: {values}"
 
 
 def test_real_task_vd_creator_cleanup_and_shared_reuse():
@@ -388,6 +418,362 @@ sys.exit(0)
         assert json.load(open(vd_state)).get("removed") is False, "VD wrongly marked removed on failure"
 
 
+def test_preflight_lock_screen_detection():
+    # #537: mock ioreg on PATH to verify lock-screen / inactive-console fail-closed behavior.
+    with tempfile.TemporaryDirectory() as td:
+        bin_dir = os.path.join(td, "bin")
+        os.makedirs(bin_dir)
+        plist_file = os.path.join(td, "ioreg.plist")
+        mock_ioreg = os.path.join(bin_dir, "ioreg")
+        with open(mock_ioreg, "w", encoding="utf-8") as f:
+            f.write(f"""#!/usr/bin/env python3
+import sys
+sys.stdout.buffer.write(open({json.dumps(plist_file)}, "rb").read())
+""")
+        os.chmod(mock_ioreg, os.stat(mock_ioreg).st_mode | stat.S_IXUSR)
+        env = os.environ.copy()
+        env["PATH"] = bin_dir + ":" + env["PATH"]
+
+        cases = [
+            ({"IOConsoleUsers": [{"kCGSSessionOnConsoleKey": True, "kCGSSessionLoginDoneKey": True, "CGSSessionScreenIsLocked": True}]}, False, "screen is locked"),
+            ({"IOConsoleUsers": [{"kCGSSessionOnConsoleKey": True, "kCGSSessionLoginDoneKey": False}]}, False, "login not complete"),
+            ({"IOConsoleUsers": [{"kCGSSessionOnConsoleKey": False, "kCGSSessionLoginDoneKey": True}]}, False, "console session not active"),
+            ({"IOConsoleUsers": []}, False, "no active console session"),
+            ({"IOConsoleUsers": [{"kCGSSessionOnConsoleKey": True, "kCGSSessionLoginDoneKey": True}]}, True, "PASS: environment ready"),
+        ]
+        for payload, expect_ok, needle in cases:
+            with open(plist_file, "wb") as pf:
+                plistlib.dump(payload, pf)
+            p = subprocess.run([PREFLIGHT_SH, "--check-screen-unlocked"], env=env, capture_output=True, text=True, timeout=10)
+            assert (p.returncode == 0) == expect_ok, f"case {needle}: rc={p.returncode} out={p.stdout} err={p.stderr}"
+            combined = p.stdout + p.stderr
+            assert needle in combined, f"expected {needle!r} in {combined!r}"
+
+
+def test_prepare_fixture_3w_batch_recipe():
+    # #540: verify --preset 3w-batch --export-dir builds isolated fixture and rewrites pending_imports.json paths.
+    with tempfile.TemporaryDirectory() as td:
+        real_td = os.path.realpath(td)
+        exp = os.path.join(real_td, "export")
+        os.makedirs(os.path.join(exp, "library", "batches", "PN", "PN901"))
+        open(os.path.join(exp, "library", "batches", "PN", "PN901", "batch.json"), "w").write("{}")
+        inc_file = os.path.join(exp, "incoming_batch", "PN901_SUB", "run1.csv")
+        os.makedirs(os.path.dirname(inc_file))
+        open(inc_file, "w").write("a,b\n1,2\n")
+        pending = [{"id": "1", "sourceFilePath": inc_file}]
+        open(os.path.join(exp, "pending_imports.json"), "w").write(json.dumps(pending))
+
+        fx = os.path.join(real_td, "fx_3w_batch")
+        p = subprocess.run(
+            [PREPARE_FIXTURE_SH, "--preset", "3w-batch", "--export-dir", exp, fx],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert p.returncode == 0, f"prepare_fixture failed: {p.stdout} {p.stderr}"
+        assert os.path.isfile(os.path.join(fx, "config", "rules_book", "measurement_mappings.json"))
+        assert os.path.isfile(os.path.join(fx, "library", ".spinlab-isolated-test-root"))
+        rewritten = json.load(open(os.path.join(fx, "config", "pending_imports.json")))
+        new_src = rewritten[0]["sourceFilePath"]
+        assert new_src == os.path.join(fx, "incoming_batch", "PN901_SUB", "run1.csv"), new_src
+        assert os.path.isfile(new_src)
+
+
+def _write_minimal_png(path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    sig = b"\x89PNG\r\n\x1a\n"
+    ihdr_data = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    ihdr = struct.pack(">I", len(ihdr_data)) + b"IHDR" + ihdr_data + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr_data) & 0xFFFFFFFF)
+    idat_data = zlib.compress(b"\x00\x00\x00\x00")
+    idat = struct.pack(">I", len(idat_data)) + b"IDAT" + idat_data + struct.pack(">I", zlib.crc32(b"IDAT" + idat_data) & 0xFFFFFFFF)
+    iend = struct.pack(">I", 0) + b"IEND" + struct.pack(">I", zlib.crc32(b"IEND") & 0xFFFFFFFF)
+    with open(path, "wb") as f:
+        f.write(sig + ihdr + idat + iend)
+
+
+def _build_valid_replay_fixture(td):
+    run_dir = os.path.join(td, "runs", "sample_gallery")
+    shots_l1 = os.path.join(td, "screenshots", "sample_gallery", "launch1")
+    shots_l2 = os.path.join(td, "screenshots", "sample_gallery", "launch2")
+    os.makedirs(run_dir)
+    for p, sdir in [("launch1", shots_l1), ("launch2", shots_l2)]:
+        open(os.path.join(run_dir, f"{p}.focus.json"), "w").write(json.dumps({
+            "status": "ok",
+            "stopped_cleanly": True,
+            "preemption_count": 0,
+            "total_foreground_ms": 0.0,
+        }))
+        open(os.path.join(run_dir, f"{p}.metrics.jsonl"), "w").write(json.dumps({
+            "flow": "sample_gallery_flow.js",
+            "duration_ms": 1500,
+            "ok": True,
+            "cua_exit_code": 0,
+            "focus_ok_after_flow": True,
+            "virtual_display": {"requested": True, "verified": True, "error": None},
+            "failure_reason": None,
+        }) + "\n")
+    open(os.path.join(run_dir, "timeline.jsonl"), "w").write(
+        json.dumps({"event": "session_start", "ok": True}) + "\n"
+        + json.dumps({"event": "session_passed", "ok": True}) + "\n"
+    )
+    for name in ("sample.png", "gallery.png", "threeOmegaWorkbench.png"):
+        _write_minimal_png(os.path.join(shots_l1, name))
+    for name in ("sample.png", "gallery.png", "ahe.png", "aheWorkbench.png"):
+        _write_minimal_png(os.path.join(shots_l2, name))
+
+    manifest = {
+        "status": "ok",
+        "aborted": False,
+        "signal": None,
+        "exit_code": 0,
+        "head_sha": "abc1234",
+        "bundle_version": "7.13.2-abc1234",
+        "mode": "virtual-display",
+        "requested_flows": ["sample_gallery"],
+        "flows": {
+            "sample_gallery": {
+                "run_dir": run_dir,
+                "shots_dirs": {"launch1": shots_l1, "launch2": shots_l2},
+                "exit_code": 0,
+                "timed_out": False,
+                "aborted": False,
+            }
+        },
+    }
+    manifest_path = os.path.join(td, "manifest.json")
+    open(manifest_path, "w").write(json.dumps(manifest))
+    return manifest_path, manifest, run_dir, shots_l1
+
+
+def test_failure_injection_matrix():
+    # Positive baseline
+    with tempfile.TemporaryDirectory() as td:
+        mpath, _, _, _ = _build_valid_replay_fixture(td)
+        p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p.returncode == 0, f"valid replay failed: {p.stdout} {p.stderr}"
+        assert json.loads(p.stdout)["pass"] is True
+
+    # 1. Step failure
+    with tempfile.TemporaryDirectory() as td:
+        mpath, m, _, _ = _build_valid_replay_fixture(td)
+        m["status"] = "failed"
+        m["exit_code"] = 1
+        m["flows"]["sample_gallery"]["exit_code"] = 1
+        open(mpath, "w").write(json.dumps(m))
+        p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p.returncode != 0 and json.loads(p.stdout)["pass"] is False
+
+    # 2. Assertion failure (metrics ok=False)
+    with tempfile.TemporaryDirectory() as td:
+        mpath, _, run_dir, _ = _build_valid_replay_fixture(td)
+        open(os.path.join(run_dir, "launch1.metrics.jsonl"), "w").write(json.dumps({
+            "ok": False, "cua_exit_code": 0, "focus_ok_after_flow": True, "duration_ms": 1000,
+            "virtual_display": {"requested": True, "verified": True, "error": None},
+            "failure_reason": "Phase mismatch on launch1",
+        }) + "\n")
+        p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p.returncode != 0 and json.loads(p.stdout)["pass"] is False
+
+    # 3. Screenshot / evidence missing
+    with tempfile.TemporaryDirectory() as td:
+        mpath, _, _, shots_l1 = _build_valid_replay_fixture(td)
+        os.remove(os.path.join(shots_l1, "gallery.png"))
+        p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p.returncode != 0 and json.loads(p.stdout)["pass"] is False
+
+    # 4. App crash / focus unclean / session_aborted in timeline
+    with tempfile.TemporaryDirectory() as td:
+        mpath, _, run_dir, _ = _build_valid_replay_fixture(td)
+        open(os.path.join(run_dir, "launch1.focus.json"), "w").write(json.dumps({
+            "status": "running", "stopped_cleanly": False, "preemption_count": 0, "total_foreground_ms": 0.0,
+        }))
+        open(os.path.join(run_dir, "timeline.jsonl"), "w").write(
+            json.dumps({"event": "session_aborted", "ok": False}) + "\n"
+        )
+        p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p.returncode != 0 and json.loads(p.stdout)["pass"] is False
+
+    # 5 & 6. Timeout and SIGTERM interruption in replay.sh using a mock run_session.sh
+    with tempfile.TemporaryDirectory() as td:
+        real_td = os.path.realpath(td)
+        mock_rs = os.path.join(real_td, "mock_run_session.sh")
+        open(mock_rs, "w").write("#!/bin/zsh\nsleep 10\n")
+        os.chmod(mock_rs, 0o755)
+        fake_app = os.path.join(real_td, "SpinLabGUITest.app")
+        os.makedirs(os.path.join(fake_app, "Contents"))
+        open(os.path.join(fake_app, "Contents", "Info.plist"), "w").write(
+            '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleVersion</key><string>7.13.2-test</string></dict></plist>'
+        )
+        env = os.environ.copy()
+        env["SPINLAB_GUI_RUN_SESSION_SH"] = mock_rs
+
+        # 5. Timeout injection
+        work_to = os.path.join(real_td, "work_timeout")
+        p_to = subprocess.run(
+            [REPLAY_SH, "--app", fake_app, "--work-dir", work_to,
+             "--mode", "background", "--flows", "area_smoke", "--timeout-sec", "1", "--skip-preflight"],
+            env=env, capture_output=True, text=True, timeout=15,
+        )
+        assert p_to.returncode != 0, f"timeout wrongly passed: {p_to.stdout} {p_to.stderr}"
+        m_to = json.load(open(os.path.join(work_to, "manifest.json")))
+        assert m_to["flows"]["area_smoke"]["timed_out"] is True, m_to
+        assert json.load(open(os.path.join(work_to, "report.json")))["pass"] is False
+
+        # 6. Signal interruption (SIGTERM)
+        work_sig = os.path.join(real_td, "work_sig")
+        proc = subprocess.Popen(
+            [REPLAY_SH, "--app", fake_app, "--work-dir", work_sig,
+             "--mode", "background", "--flows", "area_smoke", "--timeout-sec", "30", "--skip-preflight"],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(1.0)
+        proc.terminate()
+        proc.communicate(timeout=10)
+        assert proc.returncode != 0, f"SIGTERM wrongly returned 0: {proc.returncode}"
+        m_sig = json.load(open(os.path.join(work_sig, "manifest.json")))
+        assert m_sig["aborted"] is True and m_sig["signal"] == "TERM", m_sig
+        assert json.load(open(os.path.join(work_sig, "report.json")))["pass"] is False
+
+
+def test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots():
+    # P2: replay.sh rejects --flows none, empty --flows, trailing comma, or unknown flow.
+    with tempfile.TemporaryDirectory() as td:
+        real_td = os.path.realpath(td)
+        fake_app = os.path.join(real_td, "SpinLabGUITest.app")
+        os.makedirs(os.path.join(fake_app, "Contents"))
+        for bad_flows in ("none", "", "area_smoke,", "unknown_flow"):
+            work_dir = os.path.join(real_td, f"work_{bad_flows or 'empty'}")
+            p = subprocess.run(
+                [REPLAY_SH, "--app", fake_app, "--work-dir", work_dir, "--mode", "background", "--flows", bad_flows],
+                capture_output=True, text=True, timeout=10,
+            )
+            assert p.returncode == 2, f"--flows {bad_flows!r} should exit 2, got {p.returncode}: {p.stdout} {p.stderr}"
+            assert "refuse: unknown flow" in p.stderr or "refuse: no flows selected" in p.stderr, p.stderr
+
+        # verify_replay.py also rejects requested_flows=['none'] or []
+        for req_flows in (["none"], []):
+            mpath, m, _, _ = _build_valid_replay_fixture(os.path.join(real_td, f"vr_{len(req_flows)}"))
+            m["requested_flows"] = req_flows
+            open(mpath, "w").write(json.dumps(m))
+            p = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+            assert p.returncode != 0 and json.loads(p.stdout)["pass"] is False, f"requested_flows={req_flows} wrongly passed"
+
+    # P3: area_smoke requires launch1 screenshot directory and area_smoke.png
+    with tempfile.TemporaryDirectory() as td:
+        run_dir = os.path.join(td, "runs", "area_smoke")
+        shots_l1 = os.path.join(td, "screenshots", "area_smoke", "launch1")
+        os.makedirs(run_dir)
+        open(os.path.join(run_dir, "launch1.focus.json"), "w").write(json.dumps({
+            "status": "ok", "stopped_cleanly": True, "preemption_count": 0, "total_foreground_ms": 0.0,
+        }))
+        open(os.path.join(run_dir, "launch1.metrics.jsonl"), "w").write(json.dumps({
+            "flow": "area_smoke_flow.js", "duration_ms": 1200, "ok": True,
+            "cua_exit_code": 0, "focus_ok_after_flow": True,
+            "virtual_display": {"requested": True, "verified": True, "error": None},
+            "failure_reason": None,
+        }) + "\n")
+        open(os.path.join(run_dir, "timeline.jsonl"), "w").write(
+            json.dumps({"event": "session_start", "ok": True}) + "\n"
+            + json.dumps({"event": "session_passed", "ok": True}) + "\n"
+        )
+        mpath = os.path.join(td, "manifest.json")
+        manifest = {
+            "status": "ok", "aborted": False, "signal": None, "exit_code": 0,
+            "head_sha": "abc1234", "bundle_version": "7.13.2-abc1234",
+            "mode": "virtual-display", "requested_flows": ["area_smoke"],
+            "flows": {
+                "area_smoke": {
+                    "run_dir": run_dir,
+                    "shots_dirs": {},
+                    "exit_code": 0, "timed_out": False, "aborted": False,
+                }
+            },
+        }
+        open(mpath, "w").write(json.dumps(manifest))
+
+        # Missing shots_dirs -> must fail
+        p_miss_dir = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p_miss_dir.returncode != 0 and json.loads(p_miss_dir.stdout)["pass"] is False
+
+        # Empty shots_dirs -> must fail
+        os.makedirs(shots_l1)
+        manifest["flows"]["area_smoke"]["shots_dirs"] = {"launch1": shots_l1}
+        open(mpath, "w").write(json.dumps(manifest))
+        p_miss_png = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p_miss_png.returncode != 0 and json.loads(p_miss_png.stdout)["pass"] is False
+
+        # Valid area_smoke.png -> must pass
+        _write_minimal_png(os.path.join(shots_l1, "area_smoke.png"))
+        p_ok = subprocess.run([sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath], capture_output=True, text=True, timeout=10)
+        assert p_ok.returncode == 0 and json.loads(p_ok.stdout)["pass"] is True, f"area_smoke valid failed: {p_ok.stdout}"
+
+
+def test_verify_report_sha256_and_evidence_formatting():
+    import hashlib
+    with tempfile.TemporaryDirectory() as td:
+        mpath, _, _, shots_l1 = _build_valid_replay_fixture(td)
+        rpath = os.path.join(td, "report.json")
+        p = subprocess.run(
+            [sys.executable, VERIFY_REPLAY_PY, "--manifest", mpath, "--out", rpath],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert p.returncode == 0, f"manifest verification failed: {p.stdout} {p.stderr}"
+        report = json.load(open(rpath, "r", encoding="utf-8"))
+        shot_meta = report["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]
+        actual_sha = hashlib.sha256(open(os.path.join(shots_l1, "gallery.png"), "rb").read()).hexdigest()
+        assert shot_meta["sha256"] == actual_sha and len(shot_meta["sha256"]) == 64, shot_meta
+        assert shot_meta["size_bytes"] > 0 and shot_meta["width"] == 1 and shot_meta["height"] == 1, shot_meta
+
+        # Positive: --verify-report and --format-evidence succeed
+        p_vr = subprocess.run(
+            [sys.executable, VERIFY_REPLAY_PY, "--verify-report", rpath],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert p_vr.returncode == 0 and json.loads(p_vr.stdout)["pass"] is True, p_vr.stdout
+
+        p_fmt = subprocess.run(
+            [sys.executable, VERIFY_REPLAY_PY, "--format-evidence", rpath],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert p_fmt.returncode == 0, p_fmt.stderr
+        assert actual_sha in p_fmt.stdout and "`7` verified" in p_fmt.stdout, p_fmt.stdout
+
+        # Negative 1: missing sha256
+        bad_missing = os.path.join(td, "report_missing_sha.json")
+        r_missing = json.loads(json.dumps(report))
+        del r_missing["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]["sha256"]
+        open(bad_missing, "w", encoding="utf-8").write(json.dumps(r_missing))
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, bad_missing], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed with missing sha256"
+
+        # Negative 2: wrong sha256 length (e.g. 49 chars)
+        bad_len = os.path.join(td, "report_bad_len.json")
+        r_len = json.loads(json.dumps(report))
+        r_len["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]["sha256"] = actual_sha[:49]
+        open(bad_len, "w", encoding="utf-8").write(json.dumps(r_len))
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, bad_len], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed with 49-char sha256"
+
+        # Negative 3: sha256 mismatch (64 hex chars, wrong digest)
+        bad_mismatch = os.path.join(td, "report_mismatch.json")
+        r_mis = json.loads(json.dumps(report))
+        flipped = ("0" if actual_sha[0] != "0" else "1") + actual_sha[1:]
+        r_mis["screenshots"]["sample_gallery"]["launch1"]["gallery.png"]["sha256"] = flipped
+        open(bad_mismatch, "w", encoding="utf-8").write(json.dumps(r_mis))
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, bad_mismatch], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed with mismatched sha256"
+
+        # Negative 4: PNG file on disk modified after report.json was generated
+        with open(os.path.join(shots_l1, "gallery.png"), "ab") as gf:
+            gf.write(b"\x00")
+        for flag in ("--verify-report", "--format-evidence"):
+            pf = subprocess.run([sys.executable, VERIFY_REPLAY_PY, flag, rpath], capture_output=True, text=True, timeout=10)
+            assert pf.returncode != 0, f"{flag} wrongly passed after PNG file modification"
+
+
 def main():
     tests = [
         test_assert_all_windows_on_vd,
@@ -395,8 +781,14 @@ def main():
         test_batch_screening_explicit_phase_and_confirm_sheet_vd,
         test_real_kill_verified_pid_from_safety_sh,
         test_real_watchdog_rejects_bad_focus_json,
+        test_cross_process_clock_shared_between_pythons,
         test_real_task_vd_creator_cleanup_and_shared_reuse,
         test_real_task_vd_remove_failure_exits_nonzero,
+        test_preflight_lock_screen_detection,
+        test_prepare_fixture_3w_batch_recipe,
+        test_failure_injection_matrix,
+        test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots,
+        test_verify_report_sha256_and_evidence_formatting,
     ]
     for fn in tests:
         fn()

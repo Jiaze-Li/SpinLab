@@ -6,6 +6,16 @@ repo_root="$(cd "$script_dir/.." && pwd)"
 
 cd "$repo_root"
 app_path="${SPINLAB_APP_BUNDLE_PATH:-/Applications/SpinLab.app}"
+force_unused_code="${SPINLAB_CHECK_UNUSED_CODE:-0}"
+for arg in "$@"; do
+  case "$arg" in
+    --unused-code) force_unused_code=1 ;;
+    *)
+      echo "Usage: $0 [--unused-code]" >&2
+      exit 2
+      ;;
+  esac
+done
 
 # Guard against accidental deletion of the tracked desktop app icon source.
 if [[ ! -f "Resources/AppIcon.icns" ]]; then
@@ -16,6 +26,14 @@ fi
 requires_build=false
 requires_publish=false
 recommends_publish=false
+requires_unused_code=false
+
+base_ref=""
+if git rev-parse --verify origin/main >/dev/null 2>&1; then
+  base_ref="origin/main"
+elif git rev-parse --verify main >/dev/null 2>&1; then
+  base_ref="main"
+fi
 
 while IFS= read -r path; do
   [[ -z "$path" ]] && continue
@@ -33,6 +51,30 @@ done < <(
     git ls-files --others --exclude-standard
   } | awk '!seen[$0]++'
 )
+
+while IFS= read -r path; do
+  [[ -z "$path" ]] && continue
+  case "$path" in
+    Sources/*.swift|Package.swift|scripts/check_unused_code.py|scripts/unused_code_baseline.json|scripts/unused_code_allowlist.json)
+      requires_unused_code=true
+      ;;
+  esac
+done < <(
+  {
+    git diff --name-only HEAD
+    git ls-files --others --exclude-standard
+    if [[ -n "$base_ref" ]]; then
+      mb="$(git merge-base "$base_ref" HEAD 2>/dev/null || true)"
+      if [[ -n "$mb" ]]; then
+        git diff --name-only "$mb"..HEAD
+      fi
+    fi
+  } | awk '!seen[$0]++'
+)
+
+if [[ "$force_unused_code" == "1" ]]; then
+  requires_unused_code=true
+fi
 
 # Rebuild is decided from the build inputs, not from timestamps or commit dates.
 build_state="$(./scripts/app_build_state.sh needs-build "$app_path")"
@@ -69,3 +111,20 @@ fi
 
 echo "Real app: $app_path"
 echo "Desktop app: none"
+
+if [[ "$requires_unused_code" == true ]]; then
+  if [[ -n "${PERIPHERY:-}" ]] && [[ -x "${PERIPHERY}" ]]; then
+    periphery_ok=1
+  elif command -v periphery >/dev/null 2>&1; then
+    periphery_ok=1
+  else
+    periphery_ok=0
+  fi
+  if [[ "$periphery_ok" -ne 1 ]]; then
+    echo "Unused-code check: 未运行 (periphery not found; install with 'brew install periphery' or set PERIPHERY)" >&2
+    exit 2
+  fi
+  python3 scripts/check_unused_code.py
+else
+  echo "Unused-code check: skipped (no Sources/ or unused-code inputs changed)"
+fi

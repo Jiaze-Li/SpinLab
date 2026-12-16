@@ -24,6 +24,20 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 - **Final delivery**: batch all genuinely required real-GUI acceptance runs into one task-scoped virtual display lifecycle (`1 create + 1 remove` total), then verify zero leaked displays/processes/locks.
 - **Dual-launch flows**: always pass explicit `--phase1 launch1 --phase2 launch2` (defaults in `run_session.sh`); flows must never guess their phase from current data.
 
+## Single-Command Pure-Scripted Suite Replay (`replay.sh` + `verify_replay.py`)
+
+For deterministic regression of mature flows (`area_smoke`, `sample_gallery`, `three_omega_batch_screening`), run `replay.sh` once on the target `SpinLabGUITest.app` (no model polling; works identically with `--mode virtual-display` on the host or `--mode background` inside a guest VM):
+
+```zsh
+./scripts/gui_validation/replay.sh \
+  --app "$APP" --work-dir "$WORK_DIR" \
+  --mode virtual-display --flows all \
+  --out "$WORK_DIR/report.json"
+```
+
+- **Fail-closed verification (`verify_replay.py`)**: checks `manifest.json`, exit codes, HEAD/bundle identity, per-phase `metrics.jsonl`, `focus.json` (zero preemption), `timeline.jsonl`, virtual-display isolation (when requested), and PNG existence/non-emptiness/IHDR dimensions/SHA-256 (recording `sha256`, `size_bytes`, `width`, `height` in `report.json`). Use `--verify-report <report.json>` to re-verify hashes/sizes/dimensions against files on disk, and `--format-evidence <report.json>` to generate the Markdown screenshot evidence table directly from `report.json` (never hand-copied). Any step failure, assertion failure, missing screenshot, hash mismatch, timeout, signal interruption (`SIGINT`/`SIGTERM`), or app crash produces `"pass": false` and a non-zero exit code.
+- **Visual review reuse**: screenshots are written under `<work-dir>/screenshots/<flow>/<phase>/<name>.png` (e.g. `sample_gallery/launch1/gallery.png`, `three_omega_batch_screening/launch1/02_batch_overview_this_import.png`) so independent visual review inspects those captures directly without re-running the suite.
+
 ## Single-Command Session Runner (`run_session.sh`)
 
 Runs preflight, production fingerprint, session-scoped virtual display creation (before Launch 1), launch(es), flow(s), fail-closed focus/isolation checks, cleanup, and a unified `timeline.jsonl` summary in one command (zero model polling).
@@ -59,6 +73,8 @@ Runs preflight, production fingerprint, session-scoped virtual display creation 
 - **3w preset** (`library` preset + synthetic PPMS RT curve and eight multi-temperature (10-300 K) Zurich LVM 3ω field sweeps with sidecars, device `0deg`; the Library is already condition-converted so the #407 review sheet stays closed):
   `./scripts/gui_validation/prepare_fixture.sh --preset 3w <fixture-dir>`
   It uses the file layout, not standard Datasets, so the device dimensions are typed in the flow instead of read from a Sample device table.
+- **3w-batch preset** (`three_omega_batch_screening_flow.js`): exports `ThreeOmegaBatchOverviewTests` (or reuses `--export-dir <dir>`), replaces `library/batches`, installs `docs/architecture/spinlab/rules/measurement_mappings.default.json` as `measurement_mappings.json`, copies `incoming_batch/`, and rewrites `pending_imports.json` paths to the isolated fixture:
+  `./scripts/gui_validation/prepare_fixture.sh --preset 3w-batch [--export-dir <dir>] <fixture-dir>`
 
 Target directories must be empty or non-existent, non-symlink, and outside the repo and real Application Support paths.
 
@@ -94,6 +110,7 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 
 ## Diagnosing Failures
 
+- **Preflight fails on locked screen**: `preflight.sh` checks `IOConsoleUsers` via `ioreg` before launching Cua or the app (`--check-screen-unlocked` tests this directly). Unlock the macOS session before running GUI validation.
 - **Preflight fails on GUI lock**: Another GUI run is active (`cat ~/Library/Caches/spinlab-gui-validation.lock/run`). Confirm with `ps aux | grep SpinLabGUITest` before ever removing the lock manually.
 - **Preflight fails on permissions**: Grant Accessibility and Screen Recording to `CuaDriver.app` (`cua-driver permissions status --json`).
 - **Selftest exits 78**: Isolated launch refused a path (symlink, missing `.spinlab-isolated-test-root`, or overlap with real settings). Re-run `selftest.sh <app> <fixture>` directly to read the JSON refusal reason.
