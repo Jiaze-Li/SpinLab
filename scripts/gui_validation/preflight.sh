@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Pre-flight checks before launching or driving SpinLabGUITest.app.
 # Usage:
-#   preflight.sh [--preset <empty|library|rt|3w>] [--require-mappings] [<SpinLabGUITest.app> <fixture-dir>]
+#   preflight.sh [--preset <empty|library|rt|3w|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<SpinLabGUITest.app> <fixture-dir>]
 set -euo pipefail
 
 HERE="${0:A:h}"
@@ -10,15 +10,20 @@ REPO_ROOT="$(gui_val_repo_root "$HERE")"
 
 PRESET=""
 REQUIRE_MAPPINGS=0
+CHECK_SCREEN_ONLY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --preset)
-      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt|3w>] [--require-mappings] [<app> <fixture-dir>]" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt|3w|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<app> <fixture-dir>]" >&2; exit 2; }
       PRESET="$2"
       shift 2
       ;;
     --require-mappings)
       REQUIRE_MAPPINGS=1
+      shift
+      ;;
+    --check-screen-unlocked)
+      CHECK_SCREEN_ONLY=1
       shift
       ;;
     -*)
@@ -32,7 +37,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -ne 0 && $# -ne 2 ]]; then
-  echo "usage: $0 [--preset <empty|library|rt|3w>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
+  echo "usage: $0 [--preset <empty|library|rt|3w|3w-batch>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
   exit 2
 fi
 
@@ -42,6 +47,44 @@ if [[ -e "$LOCK" ]]; then
   OWNER=$(cat "$LOCK/run" 2>/dev/null || echo "owner unknown")
   echo "FAIL: GUI lock exists ($OWNER). Confirm no GUI run is active before removing: rm -rf '$LOCK'" >&2
   exit 1
+fi
+
+# 1b. Environment readiness: fail-closed if macOS screen is locked or no active console session (#537).
+check_screen_unlocked() {
+  python3 -I - <<'PY'
+import plistlib, subprocess, sys
+
+try:
+    raw = subprocess.check_output(["ioreg", "-n", "Root", "-d1", "-a"], stderr=subprocess.PIPE, timeout=5)
+    data = plistlib.loads(raw)
+except Exception as exc:
+    sys.stderr.write(f"FAIL: environment not ready (unable to query console lock state: {exc})\n")
+    sys.exit(1)
+
+users = data.get("IOConsoleUsers") if isinstance(data, dict) else None
+if not isinstance(users, list) or not users:
+    sys.stderr.write("FAIL: environment not ready (no active console session in IOConsoleUsers)\n")
+    sys.exit(1)
+
+console_users = [u for u in users if isinstance(u, dict) and u.get("kCGSSessionOnConsoleKey") is True]
+if not console_users:
+    sys.stderr.write("FAIL: environment not ready (console session not active; kCGSSessionOnConsoleKey != True)\n")
+    sys.exit(1)
+
+for u in console_users:
+    if u.get("CGSSessionScreenIsLocked") is True:
+        sys.stderr.write("FAIL: environment not ready (screen is locked; CGSSessionScreenIsLocked=True)\n")
+        sys.exit(1)
+    if u.get("kCGSSessionLoginDoneKey") is False:
+        sys.stderr.write("FAIL: environment not ready (login not complete; kCGSSessionLoginDoneKey=False)\n")
+        sys.exit(1)
+PY
+}
+
+check_screen_unlocked || exit 1
+if [[ $CHECK_SCREEN_ONLY -eq 1 ]]; then
+  echo "PASS: environment ready (screen unlocked)"
+  exit 0
 fi
 
 # 2. Ensure Cua Driver daemon is running (reuse live, start on demand via cua-driver itself)
@@ -198,7 +241,7 @@ for root, dirs, files in os.walk(fx, followlinks=False):
             sys.exit(1)
 
 rules_cfg = os.path.join(fx, "config", "rules_book.json")
-if preset in ("library", "rt", "3w") or os.path.exists(rules_cfg):
+if preset in ("library", "rt", "3w", "3w-batch") or os.path.exists(rules_cfg):
     if not os.path.isfile(rules_cfg):
         sys.stderr.write(f"FAIL: missing rules_book.json for preset '{preset}' at {rules_cfg}\n")
         sys.exit(1)
@@ -223,7 +266,7 @@ if preset in ("library", "rt", "3w") or os.path.exists(rules_cfg):
         with open(rp, "r", encoding="utf-8") as rf:
             json.load(rf)
     mappings_path = os.path.join(book_path, "measurement_mappings.json")
-    if require_mappings or os.path.exists(mappings_path):
+    if require_mappings or preset == "3w-batch" or os.path.exists(mappings_path):
         if not os.path.isfile(mappings_path):
             sys.stderr.write(
                 f"FAIL: missing required mapping file measurement_mappings.json in {book_path}. "
@@ -236,6 +279,17 @@ if preset in ("library", "rt", "3w") or os.path.exists(rules_cfg):
         except Exception as exc:
             sys.stderr.write(f"FAIL: invalid JSON in {mappings_path}: {exc}\n")
             sys.exit(1)
+
+if preset == "3w-batch":
+    pending_path = os.path.join(fx, "config", "pending_imports.json")
+    if not os.path.isfile(pending_path):
+        sys.stderr.write(f"FAIL: 3w-batch preset missing pending_imports.json at {pending_path}\n")
+        sys.exit(1)
+    with open(pending_path, "r", encoding="utf-8") as pf:
+        pending_data = json.load(pf)
+    if not isinstance(pending_data, list) or len(pending_data) < 1:
+        sys.stderr.write("FAIL: 3w-batch pending_imports.json must be a non-empty list\n")
+        sys.exit(1)
 
 if preset in ("rt", "3w"):
     lib_root = os.path.realpath(os.path.join(fx, "library"))
@@ -291,7 +345,7 @@ if issues:
     sys.exit(1)
 
 sample_count = report.get("sampleCount", 0)
-if preset in ("library", "rt", "3w") and sample_count < 1:
+if preset in ("library", "rt", "3w", "3w-batch") and sample_count < 1:
     sys.stderr.write(f"FAIL: selftest sampleCount={sample_count} for preset '{preset}' (expected >= 1)\n")
     sys.exit(1)
 PY

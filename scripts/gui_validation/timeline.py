@@ -20,7 +20,7 @@ def append_event(path, event, phase="", pid=None, display_id=None, bounds=None, 
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     rec = {
         "ts": iso_now(),
-        "mono_ms": int(time.monotonic() * 1000),
+        "mono_ms": int(time.clock_gettime(time.CLOCK_MONOTONIC) * 1000),
         "phase": phase or "",
         "event": event,
     }

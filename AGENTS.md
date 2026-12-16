@@ -50,7 +50,7 @@ The seven project-wide rules are listed in `docs/architecture/INDEX.md` under **
 
 ## Testing
 
-For real desktop GUI acceptance (screenshots, clicks, UI checks), use the shared `spinlab-gui-validation` skill from any agent harness. Its default backend is the Cua Driver CLI running in the background on the host, against a test bundle built from the delivered HEAD and the isolated synthetic fixture ([isolated launch](docs/architecture/ISOLATED_LAUNCH.md)); the repo harness lives in `scripts/gui_validation/`. The UTM VM is a fallback only on Jack's explicit say-so and is never started automatically. Non-GUI work does not use Cua. The entry must not depend on Claude-specific instructions.
+For real desktop GUI acceptance (screenshots, clicks, UI checks), use the shared `spinlab-gui-validation` skill from any agent harness. Its default backend is the Cua Driver CLI running in the background on the host, against a test bundle built from the delivered HEAD and the isolated synthetic fixture ([isolated launch](docs/architecture/ISOLATED_LAUNCH.md)); the repo harness lives in `scripts/gui_validation/` (use `scripts/gui_validation/replay.sh` and `scripts/gui_validation/verify_replay.py` for deterministic pure-scripted replay and objective verification, keeping screenshots organized for independent visual review). The UTM VM is a fallback only on Jack's explicit say-so and is never started automatically. Non-GUI work does not use Cua. The entry must not depend on Claude-specific instructions.
 
 When adding, changing, moving or removing tests, or changing product behavior or contracts, follow the [Test Suite Lifecycle](docs/architecture/TESTING_STRATEGY.md#test-suite-lifecycle) rules. Review affected existing coverage and references in the same PR; do not accumulate obsolete checks or silently pass unverified tests.
 
@@ -91,7 +91,7 @@ Before running checks for any change, use [Test Selection Rule](docs/architectur
 
 After any code change:
 
-- Always run `./scripts/check_required_actions.sh`.
+- Always run `./scripts/check_required_actions.sh`. It also runs `python3 scripts/check_unused_code.py` (Periphery) whenever `Sources/` or unused-code inputs change, and fails with `未运行` if Periphery is missing.
 - If the output requires `./scripts/build_desktop_app.sh debug`, run that command; otherwise do not rebuild or reinstall. `scripts/app_build_state.sh` decides from the inputs that go into the app bundle, so docs, test and CI-only branches need no install. A new file or resource that the build compiles or copies must be added to its input list.
 - The build refuses to replace an installed app that this checkout would roll back or cannot place (older state, another branch without the latest `main`, unknown source, higher major version). Update from `main` and retry. `SPINLAB_FORCE_INSTALL=1` needs Jack's explicit say-so; automatic steps never set it.
 - If `Resources/WebLibraryTemplate/` or `scripts/export_static_library.py` changed, run `./scripts/publish_web_library.sh` within the applicable publication authorization and validation boundaries. If both desktop and web changes require actions, complete both.
