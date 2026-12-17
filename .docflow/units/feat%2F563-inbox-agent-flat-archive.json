@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T11:42:30.124Z",
+  "task": {
+    "id": "feat/563-inbox-agent-flat-archive",
+    "branch": "feat/563-inbox-agent-flat-archive",
+    "title": "feat/563-inbox-agent-flat-archive",
+    "task": "Development branch: feat/563-inbox-agent-flat-archive",
+    "started": "2026-12-17T19:42:15+08:00",
+    "status": "In progress",
+    "current": "Plan: archive flat Inbox Agent input by rule and clean verified input (#563)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6a322e150e5f9ecb619aded053f66f6f7fce7d2d",
+        "branch": "feat/563-inbox-agent-flat-archive",
+        "timestamp": "2026-12-17T19:42:15+08:00",
+        "message": "Plan: archive flat Inbox Agent input by rule and clean verified input (#563)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
