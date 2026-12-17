@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T10:33:39.981Z",
+  "updatedAt": "2026-12-17T10:38:17.508Z",
   "task": {
     "id": "feat/528-batch-plots",
     "branch": "feat/528-batch-plots",
@@ -19,7 +19,14 @@
         "message": "Test: spell out the declared harmonics"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 560,
+      "state": "open",
+      "title": "Inbox Agent: plot a confirmed batch's 3ω measurements (#528 phase 3)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/560",
+      "merged": false,
+      "updatedAt": "2026-12-17T10:38:06Z"
+    },
     "completed": null,
     "outcome": null
   }
