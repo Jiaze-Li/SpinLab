@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T11:55:50.520Z",
+  "updatedAt": "2026-12-17T12:01:27.597Z",
   "task": {
     "id": "feat/563-inbox-agent-flat-archive",
     "branch": "feat/563-inbox-agent-flat-archive",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/563-inbox-agent-flat-archive",
     "started": "2026-12-17T19:42:15+08:00",
     "status": "In progress",
-    "current": "Inbox Agent: place flat input in the archive by rule and delete verified input (#563)",
+    "current": "Inbox Agent: verify an emptied input before reporting done (#563)",
     "next": "",
     "history": [
       {
         "at": "2026-12-17T19:54:53+08:00",
         "text": "Plan: archive flat Inbox Agent input by rule and clean verified input (#563)"
+      },
+      {
+        "at": "2026-12-17T19:59:55+08:00",
+        "text": "Inbox Agent: place flat input in the archive by rule and delete verified input (#563)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/563-inbox-agent-flat-archive",
         "timestamp": "2026-12-17T19:54:53+08:00",
         "message": "Inbox Agent: place flat input in the archive by rule and delete verified input (#563)"
+      },
+      {
+        "sha": "b8c53fc7f7240762adab302022eb51daf00b2a01",
+        "branch": "feat/563-inbox-agent-flat-archive",
+        "timestamp": "2026-12-17T19:59:55+08:00",
+        "message": "Inbox Agent: verify an emptied input before reporting done (#563)"
       }
     ],
     "pr": {
