@@ -151,6 +151,10 @@ struct RegistryWorkspaceSectionView: View {
     let syncStatusSymbol: (LibrarySyncBatchStatus) -> String
     let syncStatusColor: (LibrarySyncBatchStatus) -> Color
 
+    /// A V2 Library no longer offers Registry entries (load / sync / pending queue /
+    /// pre-fill / Obsidian import); a V1 Library keeps them (#580).
+    static func isOffered(inV2Library: Bool) -> Bool { !inV2Library }
+
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             CollapsibleSectionHeader(title: "Registry Operations", isExpanded: $isExpanded)

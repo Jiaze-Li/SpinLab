@@ -32,6 +32,7 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         let compiledTreatments: [FilenameRuleSet.CompiledSubstrateEntry]
         let compiledMaterials: [FilenameRuleSet.CompiledSubstrateEntry]
         let compiledOrientations: [FilenameRuleSet.CompiledSubstrateEntry]
+        let classifier: SubstrateSemanticClassifier
 
         init(ruleSet: FilenameRuleSet) {
             tokenSeparators = CharacterSet(charactersIn: ruleSet.tokenization.separators)
@@ -40,6 +41,7 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
             compiledMaterials = compiled.substrateMaterialEntries
             compiledOrientations = compiled.substrateOrientationEntries
             originTreatmentDisplayNames = compiled.originTreatmentDisplayNames
+            classifier = SubstrateSemanticClassifier(compiled: compiled)
         }
     }
 
@@ -161,7 +163,7 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         let constraints = substrateConstraints(from: normalizedTags, allowsOriginToken: allowsOriginToken, compiled: compiled)
         let candidates = variants.map { parseSubstrateCandidate($0, compiled: compiled) }
         let matches = candidates.filter { candidate in
-            substrateCandidate(candidate, satisfies: constraints)
+            substrateCandidate(candidate, satisfies: constraints, compiled: compiled)
         }
 
         if matches.count == 1 {
@@ -215,17 +217,26 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         return constraints
     }
 
+    /// A Registry candidate is a compound cell such as `STO 110`, `o STO(110)` or `HF STO(111)`, so it is read
+    /// through the shared segment classifier, the same entry point Registry sync and sample creation use (#575).
+    /// Reading the whole cell as one token missed the face whenever the Rules Book has no `STO<face>` alias for it
+    /// (`STO 110` normalised to `STO110`, which no orientation rule names), which raised a false "No substrate
+    /// candidate" warning for every STO(110) measurement (#577).
     private func parseSubstrateCandidate(_ substrate: String, compiled: Compiled) -> SubstrateCandidate {
-        var candidate = SubstrateCandidate(raw: substrate, treatment: nil, material: nil, orientation: nil)
-        candidate.treatment = matchedTreatment(from: substrate, allowsOriginToken: true, compiled: compiled)
-        candidate.orientation = extractOrientation(from: substrate, compiled: compiled)
-        candidate.material = conservativeMaterial(from: substrate, compiled: compiled)
-        return candidate
+        SubstrateCandidate(
+            raw: substrate,
+            treatment: compiled.classifier.treatment(inSegment: substrate),
+            material: compiled.classifier.material(inSegment: substrate),
+            orientation: compiled.classifier.orientation(inSegment: substrate)
+        )
     }
 
-    private func substrateCandidate(_ candidate: SubstrateCandidate, satisfies constraints: SubstrateConstraints) -> Bool {
+    /// A candidate with no treatment written is the original substrate: no treatment ≡ the Rules Book's origin
+    /// treatment (#575), so a file tagged with the origin treatment matches it.
+    private func substrateCandidate(_ candidate: SubstrateCandidate, satisfies constraints: SubstrateConstraints, compiled: Compiled) -> Bool {
         if !constraints.treatments.isEmpty {
-            guard let treatment = candidate.treatment, constraints.treatments.contains(treatment) else {
+            let treatments = candidate.treatment.map { Set([$0]) } ?? compiled.originTreatmentDisplayNames
+            guard !treatments.isDisjoint(with: constraints.treatments) else {
                 return false
             }
         }
