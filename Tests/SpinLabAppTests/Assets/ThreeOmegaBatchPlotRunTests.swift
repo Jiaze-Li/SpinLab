@@ -57,7 +57,8 @@ struct ThreeOmegaBatchPlotRunTests {
         let stored = try base.plots(f)
         #expect(stored.count == 8)
         #expect(stored.allSatisfy { !$0.row.inputs.map(\.datasetID).contains(older.dataset) })
-        #expect(Set(stored.compactMap { $0.stored.manifest.science.declaredInputs?["harmonic"] }).isSuperset(of: ["2", "3"]))
+        let declared: Set<String> = Set(stored.compactMap { $0.stored.manifest.science.declaredInputs?["harmonic"] })
+        #expect(declared.isSuperset(of: ["2", "3"]))
 
         let again = await ThreeOmegaBatchPlotRun.run(batch: [f.uid: [a.source, b.source]], rootURL: f.root, service: f.service)
         #expect(again.state == "done")
