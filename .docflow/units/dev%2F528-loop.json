@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T10:33:29.762Z",
+  "updatedAt": "2026-12-17T10:43:54.094Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "Test: spell out the declared harmonics",
+    "current": "wip: mac test script 560",
     "next": "",
     "history": [
       {
@@ -102,6 +102,10 @@
       {
         "at": "2026-12-17T10:33:16Z",
         "text": "wip: dev loop"
+      },
+      {
+        "at": "2026-12-17T10:43:38Z",
+        "text": "Test: spell out the declared harmonics"
       }
     ],
     "commits": [
@@ -248,6 +252,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T10:33:16Z",
         "message": "Test: spell out the declared harmonics"
+      },
+      {
+        "sha": "fc87385636177de950b9bdfb6a6c4a3aa6df0585",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T10:43:38Z",
+        "message": "wip: mac test script 560"
       }
     ],
     "pr": null,
