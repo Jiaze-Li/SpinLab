@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T12:51:05.183Z",
+  "task": {
+    "id": "fix/567-inbox-sro-and-layered-archive",
+    "branch": "fix/567-inbox-sro-and-layered-archive",
+    "title": "fix/567-inbox-sro-and-layered-archive",
+    "task": "Development branch: fix/567-inbox-sro-and-layered-archive",
+    "started": "2026-12-17T20:50:43+08:00",
+    "status": "In progress",
+    "current": "Plan: read SRO001/SRO110 as STO substrate and archive layered input by rule (#567)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6785176d49899fa2ca61208bf111d3cc2b92f883",
+        "branch": "fix/567-inbox-sro-and-layered-archive",
+        "timestamp": "2026-12-17T20:50:43+08:00",
+        "message": "Plan: read SRO001/SRO110 as STO substrate and archive layered input by rule (#567)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
