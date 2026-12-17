@@ -121,8 +121,9 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
 
     /// Unified RAHE accessor — hides 1ω/3ω data-source asymmetry.
     /// 1ω: directly from col9 (instrument R). 3ω: derived from V_AHE / iRms.
-    /// HFE fallback for 3ω: v3omegaFit ?? v3omegaWindow (aligned with Scaling Law).
+    /// 3ω/2ω `.highField` returns `nil` when the high-field fit failed: no window-average
+    /// substitution, the same as the sample comparison and the screening overview.
     func rahe(harmonic: Int, method: ThreeOmegaV3Method) -> Double? {
-        raheExtraction(harmonic: harmonic, method: method, allowFallback: true)?.value
+        raheExtraction(harmonic: harmonic, method: method, allowFallback: false)?.value
     }
 }

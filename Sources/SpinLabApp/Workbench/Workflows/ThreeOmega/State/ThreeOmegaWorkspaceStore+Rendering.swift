@@ -119,7 +119,7 @@ extension ThreeOmegaWorkspaceStore {
                 legendAnchor: globalSettings.legendAnchor,
                 for: tab
             )
-            preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: [])
+            preparedRender = .xy(input, manifestPayload: payload, displayPayload: payload, warnings: ThreeOmegaPlotComputation.raheNotes(ingestion: ingestion, methods: methods))
         case .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsDevice, .rahe3omegaVsDevice:
             switch ThreeOmegaFormalFigure.prepare(
                 tab, ingestion: ingestion, globalSettings: globalSettings, methods: methods, tabs: tabs,

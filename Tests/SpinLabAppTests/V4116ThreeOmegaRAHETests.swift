@@ -56,13 +56,27 @@ struct V4116ThreeOmegaRAHETests {
         #expect(s.rahe(harmonic: 3, method: .window) == expected)
     }
 
-    // MARK: - 3ω HFE fallback (aligned with Scaling Law)
+    // MARK: - 3ω HFE failure: no window fallback
 
-    @Test("rahe(3, .highField) falls back to v3omegaWindow / iRms when v3omegaFit is nil")
-    func rahe3HFEFallback() {
+    @Test("rahe(3, .highField) returns nil when v3omegaFit is nil, even with a window value")
+    func rahe3HFEFailedNoFallback() {
         let s = makeSweep(iRms: 1e-4, v3window: 2e-5, v3fit: nil)
-        let expected = 2e-5 / 1e-4
-        #expect(s.rahe(harmonic: 3, method: .highField) == expected)
+        #expect(s.rahe(harmonic: 3, method: .highField) == nil)
+        #expect(s.rahe(harmonic: 3, method: .window) == 2e-5 / 1e-4)
+    }
+
+    @Test("R_AHE–T notes list temperatures whose HFE fit failed")
+    func raheNotesListMissingFits() {
+        let ok = makeSweep(v3fit: 1.8e-5)
+        let failed = ThreeOmegaFieldSweepResult(
+            temperatureK: 50, device: "0deg", hField: [-100, 0, 100], r1omega: [-1, 0, 1], r3omega: [0, 0, 0],
+            iRms: 1e-4, rahe1omega: 0.5, rahe1omegaWA: 0.48, hc1omega: nil, hc3omega: nil,
+            v3omegaWindow: 2e-5, v3omegaFit: nil
+        )
+        let notes = ThreeOmegaPlotComputation.raheNotesForSweeps([ok, failed], method: .highField)
+        #expect(notes.count == 1)
+        #expect(notes.first?.hasPrefix("50 K: High-field extrapolation") == true)
+        #expect(ThreeOmegaPlotComputation.raheNotesForSweeps([ok, failed], method: .window).isEmpty)
     }
 
     // MARK: - Edge cases
