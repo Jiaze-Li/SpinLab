@@ -192,6 +192,14 @@ struct FilenameRuleSet: Decodable {
         return warnings
     }
 
+    /// `SRO001` / `SRO110` names a film on its substrate (STO with that face), never a sample key (#572, #590), even
+    /// when a Rules Book lists `SRO` as a batch prefix. Every sample-key reader goes through `sampleIDMatch`, so the
+    /// file parser, the Registry lookup and the fallback `SampleIDParser` all set it aside. A short alias such as
+    /// `SRO1` (one digit) is not a face and stays a sample key.
+    static func isSROSubstrateToken(_ token: String) -> Bool {
+        token.range(of: #"^SRO\d{3,4}$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     func sampleIDs(from tokens: [String]) -> [String] {
         var seen: Set<String> = []
         return tokens.compactMap { token in
@@ -452,6 +460,7 @@ struct FilenameRuleSet: Decodable {
     /// Sample IDs stay token-based, but we also accept glued tokens like
     /// `20260430140313PN80` by scanning for a prefix + digits fragment.
     private func sampleIDMatch(in token: String) -> (value: String, ruleRef: String)? {
+        guard !Self.isSROSubstrateToken(token) else { return nil }
         let uppercased = token.uppercased()
         let usesBatchPrefixes = sampleId.matches.contains { $0.type == .startsWith }
 
