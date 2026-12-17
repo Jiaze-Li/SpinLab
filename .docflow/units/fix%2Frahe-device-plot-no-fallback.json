@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T16:05:01.550Z",
+  "updatedAt": "2026-12-17T16:11:14.840Z",
   "task": {
     "id": "fix/rahe-device-plot-no-fallback",
     "branch": "fix/rahe-device-plot-no-fallback",
@@ -36,7 +36,7 @@
       "title": "3ω: leave out temperatures whose HFE fit failed (R_AHE–T plot and Scaling Law)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/593",
       "merged": false,
-      "updatedAt": "2026-12-17T16:04:49Z"
+      "updatedAt": "2026-12-17T16:10:59Z"
     },
     "completed": null,
     "outcome": null
