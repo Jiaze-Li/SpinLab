@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T16:23:22.461Z",
+  "updatedAt": "2026-12-17T16:33:49.756Z",
   "task": {
     "id": "fix/576-inbox-other-files",
     "branch": "fix/576-inbox-other-files",
     "title": "fix/576-inbox-other-files",
     "task": "Development branch: fix/576-inbox-other-files",
     "started": "2026-12-17T15:21:21Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Plan: place loose input files with their measurement, remove emptied input folders, report unreadable folders (#576, #592, #587)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 594,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox Agent: place loose files with their measurement, remove emptied input folders, report unreadable folders",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/594",
-      "merged": false,
-      "updatedAt": "2026-12-17T16:23:06Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T16:33:37Z",
+      "closedAt": "2026-12-17T16:33:37Z",
+      "updatedAt": "2026-12-17T16:33:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T16:33:37Z",
+    "outcome": "Merged"
   }
 }
