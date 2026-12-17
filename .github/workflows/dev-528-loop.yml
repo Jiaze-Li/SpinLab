@@ -1,0 +1,32 @@
+name: Dev 528 loop (temporary, never merged)
+on:
+  push:
+    branches: ['dev/528-**']
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+      - name: Cache
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: dev528-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: dev528-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-
+      - name: Restore mtimes
+        run: python3 -I scripts/ci_source_mtimes.py || true
+      - name: Build (app + tests)
+        run: |
+          status=0
+          swift build --build-tests > build.log 2>&1 || status=$?
+          grep -E "error:" -A4 build.log | grep -v "^\s*|" | head -200 || true
+          tail -5 build.log
+          exit $status
+      - name: Tests
+        run: |
+          filter="$(cat .dev528-filter 2>/dev/null || true)"
+          if [ -n "$filter" ]; then set -o pipefail; status=0; SPINLAB_SKIP_MACHINE_GUARD=1 swift test --skip-build $( [ "$filter" = ALL ] || echo --filter "$filter" ) > test.log 2>&1 || status=$?; { grep -E "recorded an issue|✘" -A3 test.log | head -150; grep -E "Test run with|Executed [0-9]+ test" test.log; tail -3 test.log; } || true; exit $status; fi
