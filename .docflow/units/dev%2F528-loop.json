@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T09:49:10.713Z",
+  "updatedAt": "2026-12-17T10:03:44.255Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: empty file",
+    "current": "wip: mac test script",
     "next": "",
     "history": [
       {
@@ -86,6 +86,10 @@
       {
         "at": "2026-12-17T09:48:50Z",
         "text": "wip filter"
+      },
+      {
+        "at": "2026-12-17T10:03:26Z",
+        "text": "wip: empty file"
       }
     ],
     "commits": [
@@ -208,6 +212,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T09:48:50Z",
         "message": "wip: empty file"
+      },
+      {
+        "sha": "9504e91b1b47129c4f50a0375797d2a2dcbdaad0",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T10:03:26Z",
+        "message": "wip: mac test script"
       }
     ],
     "pr": null,
