@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T13:02:21.550Z",
+  "updatedAt": "2026-12-17T13:02:24.957Z",
   "task": {
     "id": "fix/registry-sync-partial",
     "branch": "fix/registry-sync-partial",
@@ -19,7 +19,14 @@
         "message": "Plan: keep Registry sync going past a duplicate sample key"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 570,
+      "state": "open",
+      "title": "Keep Registry sync going past a duplicate sample key",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/570",
+      "merged": false,
+      "updatedAt": "2026-12-17T13:02:14Z"
+    },
     "completed": null,
     "outcome": null
   }
