@@ -291,7 +291,6 @@
   "property (set but never read) pendingID @ s:10SpinLabApp24PendingRoutePresentationV9pendingID10Foundation4UUIDVvp": 1,
   "property (set but never read) persistence @ s:10SpinLabApp0abC5StateC11persistence<SpinLabAppState.swift>LLAA0aB11Persistence_pvp": 1,
   "property (set but never read) phoneQualifier @ s:10SpinLabApp21PhoneHeldResultDetailV14phoneQualifierSSvp": 1,
-  "property (set but never read) plot @ s:10SpinLabApp19V2TargetApplyResultV4plotAC4PlotOvp": 1,
   "property (set but never read) png @ s:10SpinLabApp12AFMPlotCodecV10StoredPlotV3png10Foundation4DataVvp": 1,
   "property (set but never read) png @ s:10SpinLabApp17XYCurvesPlotCodecV06StoredE0V3png10Foundation4DataVvp": 1,
   "property (set but never read) pointLabelHitTargets @ s:10SpinLabApp19WorkbenchPlotLayoutV20pointLabelHitTargetsSayAC05PointI6TargetVGvp": 1,
