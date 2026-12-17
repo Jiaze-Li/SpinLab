@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T11:38:23.417Z",
+  "updatedAt": "2026-12-17T11:38:29.959Z",
   "task": {
     "id": "ci/cloud-test-workflow",
     "branch": "ci/cloud-test-workflow",
@@ -19,7 +19,14 @@
         "message": "Add a shared Cloud Test workflow for agents without a Mac"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 562,
+      "state": "open",
+      "title": "Add a shared Cloud Test workflow for agents without a Mac",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/562",
+      "merged": false,
+      "updatedAt": "2026-12-17T11:38:14Z"
+    },
     "completed": null,
     "outcome": null
   }
