@@ -4,6 +4,12 @@ Purpose: make repository-wide engineering constraints automatically discoverable
 
 Start with [CLAUDE.md](CLAUDE.md): one page with SpinLab's structure and key rules, each pointing to the document that owns it (Claude loads it automatically, and it loads this file). This file holds the engineering mechanics: where code goes, checks, tests, docs and versioning. Product and data requirements belong to the owning specs; task requirements belong to the task's PR or issue.
 
+## Default delivery
+
+For a clear request to implement, fix or deliver a change, explicitly invoke the `deliver` skill by default, even when the user omits its name. This includes an approved goal that authorizes implementation. A dispatched worker stays in its assigned role and never starts a second controller. If the skill is unavailable, report the blocker and do not silently switch workflows.
+
+Respect the user's scope, stage and opt-outs. Questions, feasibility checks, design discussions and read-only investigations alone never authorize implementation. An explicit Draft-only request stops at the Draft.
+
 ## Workbench controls
 
 - Every measurement type follows the layers and the per-type contract in `specs/02_STRUCTURE.md`: its calculation is one page-independent computation entry in `Workbench/Workflows/<Type>/Logic/` (like `AFMPlotComputation`), and the Workbench page only calls it, with a parity test.
