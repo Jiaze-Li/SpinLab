@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T06:45:10.198Z",
+  "updatedAt": "2026-12-17T06:51:11.397Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: fix types, better build log",
+    "current": "wip: import domain in tests",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-17T06:44:55Z",
         "text": "wip 528 phase 1"
+      },
+      {
+        "at": "2026-12-17T06:50:54Z",
+        "text": "wip: fix types, better build log"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T06:44:55Z",
         "message": "wip: fix types, better build log"
+      },
+      {
+        "sha": "c6892e6e0ecd961d4bf0e00d00f9e6887e48a150",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T06:50:54Z",
+        "message": "wip: import domain in tests"
       }
     ],
     "pr": null,
