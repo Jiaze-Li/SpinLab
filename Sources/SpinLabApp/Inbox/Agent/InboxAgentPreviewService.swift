@@ -62,13 +62,16 @@ struct InboxAgentPreviewService {
                 routeStatus: presentation.verdict.rawValue,
                 warnings: presentation.warningItems.map { .init(message: $0.message, source: $0.source.rawValue, code: $0.reasonCode) },
                 library: .init(plan: "notChecked", detail: nil),
-                personalArchive: archive.plan(for: files, folder: scanned.folder),
+                personalArchive: scanned.folder == "." && archive.state == "given" ? Self.pendingPlan : archive.plan(for: files, folder: scanned.folder),
                 questionIDs: [], status: "ready"
             )
             // An empty file cannot become a Source, so it raises no question about its sample: it is only archived.
             let isEmpty = input.state == "local" && input.bytes == 0
             if !isEmpty {
                 askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
+            }
+            if InboxAgentPreviewService.isFlat(measurement), archive.state == "given", measurement.status != "skipped" {
+                placeByRule(&questions, measurement: &measurement, archive: archive, library: library, answers: request.answers)
             }
             askAboutArchive(&questions, about: &measurement, answers: request.answers)
 
@@ -88,7 +91,11 @@ struct InboxAgentPreviewService {
         }
 
         let otherFiles = scan.otherFiles.map(hashedEntry)
-        for conflict in archive.conflicts(in: otherFiles) {
+        // Flat input is placed by rule, and a loose file beside the measurements belongs to no measurement: it has no
+        // destination, so it stays where it is.
+        let unplaced = archive.state == "given" && measurements.contains(where: Self.isFlat)
+            ? Set(otherFiles.filter { !$0.path.contains("/") }.map(\.path)) : []
+        for conflict in archive.conflicts(in: otherFiles.filter { !unplaced.contains($0.path) }) {
             var unused = InboxAgentPreview.Measurement.placeholder
             _ = questions.ask(
                 .init(id: "archive-conflict:\(conflict.path)", kind: "archiveConflict", subject: conflict.path,
@@ -103,7 +110,9 @@ struct InboxAgentPreviewService {
             library: .init(state: library.state, activeSampleCount: library.samples.count, detail: library.detail, libraryID: library.libraryID),
             archive: .init(state: archive.state),
             counts: Self.counts(measurements, otherFiles: otherFiles, fileCount: scan.fileCount, questions: open),
-            measurements: measurements, otherFiles: otherFiles, questions: open,
+            measurements: measurements, otherFiles: otherFiles, unplacedFiles: unplaced.sorted(),
+            inputCleanup: InboxAgentInputCleanup.plan(measurements: measurements, otherFiles: otherFiles, unplaced: unplaced, archive: archive),
+            questions: open,
             unusedAnswers: questions.unusedAnswers(request.answers),
             notes: Self.notes(measurements: measurements, otherFiles: otherFiles)
         )

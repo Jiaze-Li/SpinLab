@@ -1,6 +1,6 @@
 # Inbox Agent Command Line
 
-> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots).
+> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots; #563: flat input placed by rule, verified input deleted).
 > **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`,
 > `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift`.
 
@@ -18,7 +18,7 @@ The commands run inside the app binary, with no window and no app state:
 SpinLab --inbox-agent preview --input <folder> [--library <folder>] [--archive-root <folder>] \
         [--answers <answers.json>] [--out <preview.json>]
 SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> [--library <folder>] \
-        [--archive-root <folder>] [--answers <answers.json>] [--out <result.json>]
+        [--archive-root <folder>] [--answers <answers.json>] [--clean-input] [--out <result.json>]
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 ```
@@ -49,9 +49,23 @@ SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <p
 - **status** per measurement: `ready`, `needsAnswer`, `alreadyInLibrary`, `duplicateInBatch` (same bytes as
   another file of this batch), `emptyFile` (0 bytes: archived as it is, never stored and never asked about),
   `notDownloaded`, `unreadable` or `skipped`. Duplicates are judged by content, never by name.
-- **personalArchive**: the destination keeps the input folder's layout under `--archive-root`. An existing file
+- **personalArchive** (input already in folders): the destination keeps the input folder's layout under `--archive-root`. An existing file
   counts as archived only when its bytes match; a different file under the same name is a conflict, and neither file
   is touched. An input folder inside the archive is reused in place; an archive inside the input folder is refused.
+- **Flat input** (a measurement whose run folder is the input folder itself) is placed by rule instead, under
+  `--archive-root`: `<type folder>/<batch face>/<device>/<original file name>`, e.g.
+  `3w/PN999 001/0deg/PN999_STO001_0deg_123w.csv`. `personalArchive.segments` gives each folder with its source:
+  `folder` (an existing archive folder is reused; names compare by letters and digits only, so `3W` and `3-w`
+  are one), `rule` (made from the confirmed Library sample as `<batch> <face>`, or the device the Inbox rule read
+  from the file name) or `answer`. The type folder is the workflow's ID or display name among the archive root's
+  folders. Anything the rule and the archive cannot settle is a question (`archiveTypeFolder`,
+  `archiveSampleFolder` when no or several folders fit or the sample shows no face, `archiveDevice`), answered with
+  `{"question": "<id>", "archiveFolder": "<one folder name>"}`. Until it is settled the measurement is `pending`: no
+  destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
+  File names and bytes stay as they are. Files that sit loose beside flat measurements and belong to none
+  (`unplacedFiles`) have no destination: they stay in the input folder.
+- **inputCleanup**: for every input file, `clean` (a `--clean-input` run may delete it once it is checked) or `keep`
+  with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination).
 - **otherFiles**: files that belong to no single measurement. They are archived with their folder, not imported.
 - **questions**: each doubt once, with every measurement it affects. Its `id` (kind plus subject) stays the same
   across previews, so an answer written for one preview fits the next.
@@ -100,6 +114,14 @@ conditions, archive destination, which measurements are stored), not how far an 
   reading, so running the same plan again answers from the stored receipt and never stores a second Source. A
   Source stored earlier by anything else is reported as `alreadyStored` and left alone. Measurements that still
   wait for an answer are archived but not stored.
+- **Input cleanup** (`--clean-input`, only after the researcher confirmed the preview's `inputCleanup`): an input
+  file is deleted only when, in this run, its archive copy was added or is present and reads back with the planned
+  bytes at its planned path, the input file still has those bytes, and, for a measurement that is stored, its Source is
+  in the Library (empty files and files kept only in the archive need the archive check alone). It is a plain delete of the
+  input file; the archive is never changed. Unverified, conflicting, waiting, skipped and unplaced files, and every
+  file when the input folder is inside the archive or no archive root is given, are not touched, and `cleanup` lists each
+  with its reason. The result's `cleanup` reports `deleted`, `kept` and `failed` (run again). Running the same confirmed
+  plan again after everything was cleaned reports `done` with nothing written; if some files remain, preview again.
 - The result reports the archive, Source and Dataset separately per measurement and keeps what succeeded.
   `partial` means part of it is missing; running the same plan again finishes it without redoing finished steps.
   New auto plots are reported as `queued`; the run does not draw them.

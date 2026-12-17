@@ -61,6 +61,9 @@ struct InboxAgentMeasurementScanner {
                     // `.name.csv.icloud` is how iCloud Drive shows a file it has not downloaded.
                     if values?.isRegularFile == true, let shown = Self.iCloudStubName(name) {
                         let visible = url.deletingLastPathComponent().appending(path: shown, directoryHint: .notDirectory)
+                        // A folder that happens to carry a file's name is never a measurement.
+                        var isFolder: ObjCBool = false
+                        if FileManager.default.fileExists(atPath: visible.path, isDirectory: &isFolder), isFolder.boolValue { continue }
                         all.append(file(visible, root: root, bytes: nil, state: .notDownloaded))
                     }
                     if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { enumerator.skipDescendants() }

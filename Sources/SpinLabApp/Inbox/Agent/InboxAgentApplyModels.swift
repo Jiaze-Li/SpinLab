@@ -20,6 +20,8 @@ struct InboxAgentApplyResult: Codable, Equatable {
     var library: LibrarySummary
     var measurements: [Measurement]
     var otherFiles: [ArchivedFile]
+    /// What happened to the input files (nil in a result written before input cleaning existed).
+    var cleanup: Cleanup? = nil
     var notes: [String]
 
     struct Change: Codable, Equatable {
@@ -68,9 +70,29 @@ struct InboxAgentApplyResult: Codable, Equatable {
 
     struct ArchivedFile: Codable, Equatable {
         var path: String
-        /// "added", "alreadyPresent", "conflict", "failed", "notDownloaded" or "notRun".
+        /// "added", "alreadyPresent", "conflict", "failed", "notDownloaded", "notRun" or "notPlaced" (flat input
+        /// with no rule destination: left in the input folder).
         var outcome: String
         var detail: String?
+        /// Where the file is in the archive, relative to the archive root, when it is not its input path.
+        var archivedAs: String? = nil
+    }
+
+    /// Deleting verified input files (`--clean-input`). A file is moved only when the archive holds the
+    /// same bytes at its planned path and, if it was to be stored, its Source is in the Library.
+    struct Cleanup: Codable, Equatable {
+        var requested: Bool
+        var deleted = 0
+        var kept = 0
+        var failed = 0
+        var files: [Entry]
+
+        struct Entry: Codable, Equatable {
+            var path: String
+            /// "deleted", "kept" (with the reason) or "failed" (could not be deleted; run again).
+            var outcome: String
+            var reason: String?
+        }
     }
 
     struct LibraryStep: Codable, Equatable {

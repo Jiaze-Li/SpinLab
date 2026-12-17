@@ -21,6 +21,11 @@ struct InboxAgentPreview: Codable, Equatable {
     /// Files under the input folder that belong to no measurement (unsupported formats in a folder
     /// with several measurements). They still go to the personal archive; SpinLab does not import them.
     var otherFiles: [FileEntry]
+    /// With flat input and an archive root: input files that have no rule destination (they sit next to the
+    /// measurements and belong to none). They stay where they are: not archived, not cleaned.
+    var unplacedFiles: [String] = []
+    /// What a run with `--clean-input` would do with every input file: delete it after checking, or keep it.
+    var inputCleanup: [CleanupEntry] = []
     var questions: [Question]
     /// Answer IDs that matched no question of this preview.
     var unusedAnswers: [String]
@@ -83,6 +88,19 @@ struct InboxAgentPreview: Codable, Equatable {
         /// "local", "notDownloaded" (cloud placeholder: never read, never judged missing) or "unreadable".
         var state: String
         var sha256: String?
+        /// Where the file goes under the archive root when that is not its input path (flat input is placed by
+        /// rule: `<type>/<batch face>/<device>/<file name>`). nil: the input path.
+        var archivePath: String? = nil
+
+        var archivedAs: String { archivePath ?? path }
+    }
+
+    /// One input file and what a cleaning run would do with it: "clean" (Delete it once the archive copy and the
+    /// Library Source are checked at run time) or "keep" (with the reason).
+    struct CleanupEntry: Codable, Equatable {
+        var path: String
+        var action: String
+        var reason: String?
     }
 
     /// A value and where it came from: "rule" (a Rules Book rule), "registry", "folder" (folder-name
@@ -123,11 +141,22 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct ArchivePlan: Codable, Equatable {
-        /// "copy", "alreadyArchived", "conflict", "inputIsArchive" or "noArchiveRoot".
+        /// "copy", "alreadyArchived", "conflict", "inputIsArchive", "noArchiveRoot", or "pending" (flat input whose
+        /// type, sample or device is not settled yet, so there is no destination).
         var plan: String
         /// Folder relative to the archive root that would receive the measurement's files.
         var destination: String?
         var detail: String?
+        /// With flat input: the three folders of the destination, each with where it came from.
+        var segments: Segments? = nil
+
+        struct Segments: Codable, Equatable {
+            /// "rule" (made from the confirmed sample or the file name), "folder" (an existing archive folder is
+            /// reused) or "answer".
+            var typeFolder: Value
+            var sampleFolder: Value
+            var deviceFolder: Value
+        }
     }
 
     struct Question: Codable, Equatable, Identifiable {
@@ -135,12 +164,12 @@ struct InboxAgentPreview: Codable, Equatable {
         /// written for one preview still fits the next.
         var id: String
         /// "sampleNotInLibrary", "sampleSeveralInLibrary", "sampleAmbiguous", "sampleUnknown", "workflowUnknown",
-        /// "archiveRoot" or "archiveConflict".
+        /// "archiveRoot", "archiveConflict", "archiveTypeFolder", "archiveSampleFolder" or "archiveDevice".
         var kind: String
         var subject: String
         var why: String
         var measurementIDs: [String]
-        /// What an answer may say, as answer fields: "sampleUID", "workflowID", "skip".
+        /// What an answer may say, as answer fields: "sampleUID", "workflowID", "archiveFolder", "skip".
         var accepts: [String]
         var candidates: [Candidate]
     }
@@ -164,6 +193,8 @@ struct InboxAgentAnswers: Codable, Equatable {
         var sampleUID: String?
         var workflowID: String?
         var skip: Bool?
+        /// For the archive-folder questions: the one folder name to use.
+        var archiveFolder: String?
     }
 
     func answer(for questionID: String) -> Answer? {

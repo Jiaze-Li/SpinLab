@@ -43,7 +43,7 @@ struct InboxAgentArchivePlanner {
             break
         }
         let outcomes = files.map(outcome(for:))
-        let conflicts = zip(files, outcomes).filter { $0.1 == .conflict }.map { $0.0.path }
+        let conflicts = zip(files, outcomes).filter { $0.1 == .conflict }.map { $0.0.archivedAs }
         if !conflicts.isEmpty {
             let names = conflicts.prefix(3).joined(separator: ", ") + (conflicts.count > 3 ? " and \(conflicts.count - 3) more" : "")
             return .init(plan: "conflict", destination: folder, detail: "\(conflicts.count) file(s) already exist in the archive with different or unverifiable content: \(names).")
@@ -60,6 +60,19 @@ struct InboxAgentArchivePlanner {
         return files.filter { outcome(for: $0) == .conflict }
     }
 
+    /// The real folders directly inside `relative` (an archive-root-relative path; "" is the root), hidden ones left out.
+    func subfolders(at relative: String) -> [String] {
+        guard let archiveRoot else { return [] }
+        let folder = relative.isEmpty ? archiveRoot : archiveRoot.appending(path: relative, directoryHint: .isDirectory)
+        guard Self.isInside(folder, of: archiveRoot),
+              let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else { return [] }
+        return urls.compactMap { url -> String? in
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values?.isDirectory == true, values?.isSymbolicLink != true, !url.lastPathComponent.hasPrefix(".") else { return nil }
+            return url.lastPathComponent
+        }.sorted()
+    }
+
     enum Outcome: Equatable {
         case missing
         case sameContent
@@ -69,7 +82,7 @@ struct InboxAgentArchivePlanner {
     /// Same name is never enough: an existing file counts as already archived only when its bytes match.
     func outcome(for file: InboxAgentPreview.FileEntry) -> Outcome {
         guard let archiveRoot else { return .missing }
-        let destination = archiveRoot.appending(path: file.path, directoryHint: .notDirectory)
+        let destination = archiveRoot.appending(path: file.archivedAs, directoryHint: .notDirectory)
         guard FileManager.default.fileExists(atPath: destination.path) else { return .missing }
         guard let sha = file.sha256, probe.state(destination) == .local,
               let data = try? Data(contentsOf: destination, options: .mappedIfSafe) else { return .conflict }
