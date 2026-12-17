@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T08:53:43.919Z",
+  "updatedAt": "2026-12-17T08:55:18.412Z",
   "task": {
     "id": "feat/528-inbox-agent-apply",
     "branch": "feat/528-inbox-agent-apply",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/528-inbox-agent-apply",
     "started": "2026-12-17T08:37:23Z",
     "status": "In progress",
-    "current": "Inbox agent CLI: one run entry, no test-only wrapper",
+    "current": "Inbox agent: keeping both files after a name conflict finishes the run",
     "next": "",
     "history": [
       {
         "at": "2026-12-17T08:53:17Z",
         "text": "test: fixture order"
+      },
+      {
+        "at": "2026-12-17T08:55:03Z",
+        "text": "Inbox agent CLI: one run entry, no test-only wrapper"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/528-inbox-agent-apply",
         "timestamp": "2026-12-17T08:53:17Z",
         "message": "Inbox agent CLI: one run entry, no test-only wrapper"
+      },
+      {
+        "sha": "f3522808100b55fdf8da3b11ee707489313ed149",
+        "branch": "feat/528-inbox-agent-apply",
+        "timestamp": "2026-12-17T08:55:03Z",
+        "message": "Inbox agent: keeping both files after a name conflict finishes the run"
       }
     ],
     "pr": {
