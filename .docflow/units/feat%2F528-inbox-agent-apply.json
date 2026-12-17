@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T09:06:57.612Z",
+  "updatedAt": "2026-12-17T09:16:54.909Z",
   "task": {
     "id": "feat/528-inbox-agent-apply",
     "branch": "feat/528-inbox-agent-apply",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/528-inbox-agent-apply",
     "started": "2026-12-17T08:37:23Z",
     "status": "In progress",
-    "current": "Inbox agent CLI: print the apply result when --out cannot be written",
+    "current": "Unused-code baseline: V2TargetApplyResult.plot is read now",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-17T09:06:38Z",
         "text": "Inbox agent: keeping both files after a name conflict finishes the run"
+      },
+      {
+        "at": "2026-12-17T09:16:39Z",
+        "text": "Inbox agent CLI: print the apply result when --out cannot be written"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/528-inbox-agent-apply",
         "timestamp": "2026-12-17T09:06:38Z",
         "message": "Inbox agent CLI: print the apply result when --out cannot be written"
+      },
+      {
+        "sha": "a19a63b092bb2e7c7bd91e91e05a132dc9043aa4",
+        "branch": "feat/528-inbox-agent-apply",
+        "timestamp": "2026-12-17T09:16:39Z",
+        "message": "Unused-code baseline: V2TargetApplyResult.plot is read now"
       }
     ],
     "pr": {
