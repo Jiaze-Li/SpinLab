@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T11:54:39.677Z",
+  "updatedAt": "2026-12-17T12:11:48.843Z",
   "task": {
     "id": "ci/cloud-test-on-mac",
     "branch": "ci/cloud-test-on-mac",
     "title": "ci/cloud-test-on-mac",
     "task": "Development branch: ci/cloud-test-on-mac",
     "started": "2026-12-17T11:54:14Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Run Cloud Test on Jack's Mac runner, GitHub runner as fallback",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 565,
-      "state": "open",
+      "state": "closed",
       "title": "Cloud Test: run on Jack's Mac runner, GitHub as fallback",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/565",
-      "merged": false,
-      "updatedAt": "2026-12-17T11:54:25Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T12:11:32Z",
+      "closedAt": "2026-12-17T12:11:32Z",
+      "updatedAt": "2026-12-17T12:11:32Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T12:11:32Z",
+    "outcome": "Merged"
   }
 }
