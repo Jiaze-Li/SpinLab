@@ -1,6 +1,6 @@
 # Inbox Agent Command Line
 
-> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots; #563: flat input placed by rule, verified input deleted).
+> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots; #563: flat input placed by rule, verified input deleted; #567: SRO substrate names, layered input placed by rule).
 > **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`,
 > `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift`.
 
@@ -49,12 +49,15 @@ SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <p
 - **status** per measurement: `ready`, `needsAnswer`, `alreadyInLibrary`, `duplicateInBatch` (same bytes as
   another file of this batch), `emptyFile` (0 bytes: archived as it is, never stored and never asked about),
   `notDownloaded`, `unreadable` or `skipped`. Duplicates are judged by content, never by name.
-- **personalArchive** (input already in folders): the destination keeps the input folder's layout under `--archive-root`. An existing file
-  counts as archived only when its bytes match; a different file under the same name is a conflict, and neither file
-  is touched. An input folder inside the archive is reused in place; an archive inside the input folder is refused.
-- **Flat input** (a measurement whose run folder is the input folder itself) is placed by rule instead, under
-  `--archive-root`: `<type folder>/<batch face>/<device>/<original file name>`, e.g.
-  `3w/PN999 001/0deg/PN999_STO001_0deg_123w.csv`. `personalArchive.segments` gives each folder with its source:
+- **personalArchive**: with `--archive-root`, every measurement whose type, sample and device are settled goes to
+  `<type folder>/<batch face>/<device>/` under the archive root, whatever layout the input has. A flat file keeps its
+  name: `3w/PN999 001/0deg/PN999_STO001_0deg_123w.csv`. A measurement inside an instrument output folder keeps that
+  folder and everything in it (companion files, `details/`) unchanged below the device folder:
+  `3w/PN999 001/0deg/PPMS_<time>/PN999_..._123w.csv`. An input already laid out as `<type>/<batch face>/<device>/…`
+  (an earlier staging) keeps that layout and result. An existing file counts as archived only when its bytes match; a
+  different file under the same name is a conflict, and neither file is touched. An input folder inside the archive is
+  reused in place; an archive inside the input folder is refused.
+- **Destination parts**: `personalArchive.segments` gives each folder with its source:
   `folder` (an existing archive folder is reused; names compare by letters and digits only, so `3W` and `3-w`
   are one), `rule` (made from the confirmed Library sample as `<batch> <face>`, or the device the Inbox rule read
   from the file name) or `answer`. The type folder is the workflow's ID or display name among the archive root's
@@ -62,7 +65,8 @@ SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <p
   `archiveSampleFolder` when no or several folders fit or the sample shows no face, `archiveDevice`), answered with
   `{"question": "<id>", "archiveFolder": "<one folder name>"}`. Until it is settled the measurement is `pending`: no
   destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
-  File names and bytes stay as they are. Files that sit loose beside flat measurements and belong to none
+  File names and bytes stay as they are. When a folder name and the file name read different samples, the file name
+  decides and the preview warns. Files that sit loose in the input root beside measurements and belong to none
   (`unplacedFiles`) have no destination: they stay in the input folder.
 - **inputCleanup**: for every input file, `clean` (a `--clean-input` run may delete it once it is checked) or `keep`
   with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination).
@@ -86,6 +90,14 @@ Cloud placeholders (a File Provider file without its content, an iCloud `.name.i
 The Agent writes this file from the researcher's plain-language replies and runs the preview again. Answers hold
 for that batch only and are never saved as rules. An answer that names no active Sample or no Rules Book workflow
 keeps its question open; an answer that matches no question is listed in `unusedAnswers`.
+
+## Substrate written as SRO001 / SRO110
+
+A file name `PN999_SRO110_0deg_123w` reads sample `PN999` on the substrate STO(110), and `SRO001` on STO(001): the
+filename parser turns `SRO<face>` into the substrate tokens `STO` and `<face>` (`RULES_AUTHORING.md`). The preview and
+the Inbox page share this reading, so the Library match picks the sample of that batch with that face. A batch with
+other faces only does not match (`sampleNotInLibrary`), and with no substrate in the name several fitting samples are
+still asked.
 
 ## Several samples fit
 

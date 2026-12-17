@@ -1,11 +1,24 @@
 import Foundation
 
-/// Where a flat input's measurements go in the personal archive (#563):
-/// `<type folder>/<batch face>/<device>/<original file name>`, each folder an existing one when there is one.
-/// Only a measurement whose run folder is the input folder itself is placed this way; input that is already
-/// laid out in folders keeps that layout (`InboxAgentArchivePlanner.plan`).
+/// Where a measurement goes in the personal archive (#563, #567):
+/// `<type folder>/<batch face>/<device>/…`, each folder an existing one when there is one.
+/// A flat file keeps its name; a measurement that sits in an instrument output folder (`PPMS_<time>/` with its
+/// companion files and `details/`) keeps that folder and everything in it unchanged below the device folder.
+/// An input already laid out as `<type>/<batch face>/<device>/…` keeps that layout.
 extension InboxAgentPreviewService {
-    static func isFlat(_ measurement: InboxAgentPreview.Measurement) -> Bool { measurement.folder == "." }
+    /// The archive path of an input file below `destination`: its instrument output folder and what is inside it
+    /// stay as they are. A folder that already starts with the destination (an input laid out by the archive's
+    /// own convention) adds nothing twice.
+    static func placedPath(of path: String, folder: String, destination: String) -> String {
+        let parts = path.split(separator: "/").map(String.init)
+        let folderParts = folder == "." ? [] : folder.split(separator: "/").map(String.init)
+        let destParts = destination.split(separator: "/").map(String.init)
+        let laidOut = folderParts.count >= destParts.count
+            && zip(folderParts, destParts).allSatisfy { looseKey($0) == looseKey($1) }
+        if laidOut { return (destParts + parts.dropFirst(destParts.count)).joined(separator: "/") }
+        let keep = folderParts.isEmpty ? parts : Array(parts.dropFirst(folderParts.count - 1))
+        return (destParts + keep).joined(separator: "/")
+    }
 
     static let pendingPlan = InboxAgentPreview.ArchivePlan(
         plan: "pending", destination: nil,
@@ -101,7 +114,7 @@ extension InboxAgentPreviewService {
         let destination = samplePath + "/" + (device.value ?? "")
         m.files = m.files.map { file in
             var placed = file
-            placed.archivePath = destination + "/" + file.path
+            placed.archivePath = Self.placedPath(of: file.path, folder: m.folder, destination: destination)
             return placed
         }
         var plan = archive.plan(for: m.files, folder: destination)

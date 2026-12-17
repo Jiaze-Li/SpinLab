@@ -159,6 +159,7 @@ struct InboxAgentApplyTests {
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.writeBatch(in: input)
+            try Self.write("x", "3w/readme.txt", in: archive)
             let service = Self.makeService()
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
             let plan = service.preview(request)
@@ -173,10 +174,12 @@ struct InboxAgentApplyTests {
             #expect(first.state == "done")
             #expect(Self.treeState(input) == inputBefore)
             // Every measurement that is not skipped is archived with its companion files, original names and bytes.
-            for path in ["run1/PN501_001_0deg_3w_FT_5K.csv", "run1/details/PN501_001_0deg_3w_FT_5K.log", "run2/PN501_001_0deg_3w_FT_5K.csv", "other/PN999_001_0deg_3w_FT_5K.csv"] {
-                #expect(Self.read(path, in: archive) == Self.read(path, in: input))
+            // They are placed by rule under the sample and device folders; the measurement waiting for an answer is not.
+            for path in ["run1/PN501_001_0deg_3w_FT_5K.csv", "run1/details/PN501_001_0deg_3w_FT_5K.log", "run2/PN501_001_0deg_3w_FT_5K.csv"] {
+                #expect(Self.read("3w/PN501 001/0deg/" + path, in: archive) == Self.read(path, in: input))
             }
-            #expect(first.archive.added == 4)
+            #expect(Self.read("other/PN999_001_0deg_3w_FT_5K.csv", in: archive) == nil)
+            #expect(first.archive.added == 3)
             let stored = try #require(first.measurements.first { $0.id == main.id })
             #expect(stored.archive.state == "done")
             #expect(stored.library.source == "stored")
@@ -193,7 +196,7 @@ struct InboxAgentApplyTests {
             let second = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
             #expect(second.state == "done")
             #expect(second.archive.added == 0)
-            #expect(second.archive.alreadyPresent == 4)
+            #expect(second.archive.alreadyPresent == 3)
             #expect(second.measurements.first { $0.id == main.id }?.library.sourceIDs == stored.library.sourceIDs)
             #expect(try scenario.service.findSources(sha256: shaMain, ownedBySampleUID: scenario.uidA, rootURL: scenario.root).count == 1)
             #expect(Self.treeState(archive) == archiveAfter)
@@ -210,6 +213,7 @@ struct InboxAgentApplyTests {
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.writeBatch(in: input)
+            try Self.write("x", "3w/readme.txt", in: archive)
             try Self.write("", "empty/PN501_001_30deg_3w_FT_5K.csv", in: input)
             try Self.write("", "empty/PN999_001_30deg_3w_FT_5K.csv", in: input)
             let service = Self.makeService()
@@ -224,9 +228,9 @@ struct InboxAgentApplyTests {
             let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
 
             #expect(result.state == "done")
-            for path in ["empty/PN501_001_30deg_3w_FT_5K.csv", "empty/PN999_001_30deg_3w_FT_5K.csv"] {
-                #expect(Self.read(path, in: archive) == "")
-            }
+            // The empty file of a Library sample is placed by rule; the one of an unknown sample has no destination yet.
+            #expect(Self.read("3w/PN501 001/30deg/empty/PN501_001_30deg_3w_FT_5K.csv", in: archive) == "")
+            #expect(Self.read("empty/PN999_001_30deg_3w_FT_5K.csv", in: archive) == nil)
             let steps = result.measurements.filter { $0.analysisInput.hasPrefix("empty/") }
             #expect(steps.allSatisfy { $0.decision == "archiveOnly" && $0.library.source == "notRun" && $0.library.detail?.contains("empty") == true })
             #expect(result.library.failed == 0)
@@ -241,7 +245,8 @@ struct InboxAgentApplyTests {
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.writeBatch(in: input)
-            try Self.write("older version", "run1/PN501_001_0deg_3w_FT_5K.csv", in: archive)
+            try Self.write("x", "3w/readme.txt", in: archive)
+            try Self.write("older version", "3w/PN501 001/0deg/run1/PN501_001_0deg_3w_FT_5K.csv", in: archive)
             let service = Self.makeService()
             var request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
 
@@ -250,10 +255,10 @@ struct InboxAgentApplyTests {
             let pending = try #require(waiting.measurements.first { $0.analysisInput.hasPrefix("run1/") })
             #expect(pending.archive.state == "conflict")
             #expect(pending.library.source == "notRun")
-            #expect(Self.read("run1/details/PN501_001_0deg_3w_FT_5K.log", in: archive) == nil)
-            #expect(Self.read("run1/PN501_001_0deg_3w_FT_5K.csv", in: archive) == "older version")
+            #expect(Self.read("3w/PN501 001/0deg/run1/details/PN501_001_0deg_3w_FT_5K.log", in: archive) == nil)
+            #expect(Self.read("3w/PN501 001/0deg/run1/PN501_001_0deg_3w_FT_5K.csv", in: archive) == "older version")
 
-            request.answers = .init(answers: [.init(question: "archive-conflict:run1", sampleUID: nil, workflowID: nil, skip: true)])
+            request.answers = .init(answers: [.init(question: "archive-conflict:3w/PN501 001/0deg", sampleUID: nil, workflowID: nil, skip: true)])
             let plan = service.preview(request)
             let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
 
@@ -261,8 +266,8 @@ struct InboxAgentApplyTests {
             let main = try #require(result.measurements.first { $0.analysisInput.hasPrefix("run1/") })
             #expect(main.archive.state == "doneSkippingConflicts")
             #expect(main.library.source == "stored")
-            #expect(Self.read("run1/PN501_001_0deg_3w_FT_5K.csv", in: archive) == "older version")
-            #expect(Self.read("run1/details/PN501_001_0deg_3w_FT_5K.log", in: archive) == "log")
+            #expect(Self.read("3w/PN501 001/0deg/run1/PN501_001_0deg_3w_FT_5K.csv", in: archive) == "older version")
+            #expect(Self.read("3w/PN501 001/0deg/run1/details/PN501_001_0deg_3w_FT_5K.log", in: archive) == "log")
             #expect(!result.notes.contains { $0.contains("Run the same plan again") })
         }
     }
@@ -275,6 +280,7 @@ struct InboxAgentApplyTests {
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.writeBatch(in: input)
+            try Self.write("x", "3w/readme.txt", in: archive)
             let service = Self.makeService()
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
             let plan = service.preview(request)
@@ -302,6 +308,7 @@ struct InboxAgentApplyTests {
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, archive, locks, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.writeBatch(in: input)
+            try Self.write("x", "3w/readme.txt", in: archive)
             let app = LibraryWriteLease(lockDirectory: locks)
             #expect(app.acquire(rootURL: scenario.root) == .writable)
             defer { app.release() }
@@ -319,7 +326,7 @@ struct InboxAgentApplyTests {
 
             #expect(result.state == "partial")
             #expect(result.library.state == "readOnly")
-            #expect(result.archive.added == 4)
+            #expect(result.archive.added == 3)
             #expect(Self.treeState(scenario.root) == libraryBefore)
             #expect(result.measurements.first { $0.analysisInput.hasPrefix("run1/") }?.library.source == "readOnly")
         }
@@ -371,6 +378,8 @@ struct InboxAgentApplyTests {
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, archive, out, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.writeBatch(in: input)
+            try Self.write("x", "3w/readme.txt", in: archive)
+            let seeded = Self.treeState(archive)
             var environment = InboxAgentCommandLine.Environment()
             environment.configureRules = { "seeded" }
             environment.isolation = nil
@@ -385,13 +394,13 @@ struct InboxAgentApplyTests {
             #expect(throws: (any Error).self) {
                 _ = try InboxAgentCommandLine.run(command: "apply", arguments: ["SpinLab", "--inbox-agent", "apply", "--plan", planURL.path] + common + ["--out", archive.appending(path: "result.json").path], environment: environment)
             }
-            #expect(Self.treeState(archive).isEmpty)
+            #expect(Self.treeState(archive) == seeded)
 
             try Self.write("t,v\n7,7\n", "other/PN999_001_0deg_3w_FT_5K.csv", in: input)
             let stale = try InboxAgentCommandLine.run(command: "apply", arguments: ["SpinLab", "--inbox-agent", "apply", "--plan", planURL.path] + common, environment: environment)
             #expect(stale.exitCode == 3)
             #expect(stale.output?.contains("\"stale\"") == true)
-            #expect(Self.treeState(archive).isEmpty)
+            #expect(Self.treeState(archive) == seeded)
         }
     }
 }
