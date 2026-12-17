@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T09:16:54.909Z",
+  "updatedAt": "2026-12-17T10:02:16.792Z",
   "task": {
     "id": "feat/528-inbox-agent-apply",
     "branch": "feat/528-inbox-agent-apply",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/528-inbox-agent-apply",
     "started": "2026-12-17T08:37:23Z",
     "status": "In progress",
-    "current": "Unused-code baseline: V2TargetApplyResult.plot is read now",
+    "current": "Inbox Agent: an empty file is archived only, never stored or asked about",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-17T09:16:39Z",
         "text": "Inbox agent CLI: print the apply result when --out cannot be written"
+      },
+      {
+        "at": "2026-12-17T09:48:39Z",
+        "text": "Unused-code baseline: V2TargetApplyResult.plot is read now"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "feat/528-inbox-agent-apply",
         "timestamp": "2026-12-17T09:16:39Z",
         "message": "Unused-code baseline: V2TargetApplyResult.plot is read now"
+      },
+      {
+        "sha": "ffca9dfbed3bbe5a8ed16d3d6cda219d6d29ee21",
+        "branch": "feat/528-inbox-agent-apply",
+        "timestamp": "2026-12-17T09:48:39Z",
+        "message": "Inbox Agent: an empty file is archived only, never stored or asked about"
       }
     ],
     "pr": {
