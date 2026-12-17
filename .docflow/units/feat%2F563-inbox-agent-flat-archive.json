@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T11:55:41.771Z",
+  "updatedAt": "2026-12-17T11:55:50.520Z",
   "task": {
     "id": "feat/563-inbox-agent-flat-archive",
     "branch": "feat/563-inbox-agent-flat-archive",
@@ -36,7 +36,7 @@
       "title": "Inbox Agent: archive flat input by rule and clean verified input (#563)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/564",
       "merged": false,
-      "updatedAt": "2026-12-17T11:42:19Z"
+      "updatedAt": "2026-12-17T11:55:33Z"
     },
     "completed": null,
     "outcome": null
