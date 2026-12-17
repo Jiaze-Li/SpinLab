@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T06:21:46.443Z",
+  "updatedAt": "2026-12-17T06:22:45.721Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,15 +8,26 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "dev loop probe",
+    "current": "fix yaml",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T06:22:26Z",
+        "text": "dev loop probe"
+      }
+    ],
     "commits": [
       {
         "sha": "2d9c8b0430e0d058265d23460e6c29d756667356",
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T06:21:35Z",
         "message": "dev loop probe"
+      },
+      {
+        "sha": "e5807bfd54b1c0fbd84ea79ae378699884b3152b",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T06:22:26Z",
+        "message": "fix yaml"
       }
     ],
     "pr": null,
