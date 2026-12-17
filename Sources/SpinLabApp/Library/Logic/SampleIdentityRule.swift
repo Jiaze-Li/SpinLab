@@ -83,4 +83,38 @@ enum SampleLegacyKeyMapping {
     static func findRegistryMatch(forIncomingCue cue: String, batchId: String? = nil, in index: LibraryIndex) -> LibrarySample? {
         findRegistryMatch(forIncomingCue: cue, batchId: batchId, in: index.samples)
     }
+
+    /// What a sample physically is, for telling whether a Registry row and a stored sample are the same substrate:
+    /// treatment set, material and orientation (case-insensitive). No treatment written means the original
+    /// substrate, so an empty treatment set and any of `originTreatmentNames` (taken from the Rules Book, never
+    /// hard-coded) are the same treatment. nil when the substrate is unspecified (no material and no orientation).
+    static func substrateIdentity(of sample: LibrarySample, originTreatmentNames: Set<String>) -> String? {
+        let tokens = sample.substrateTokens
+        guard tokens.count >= 2 else { return nil }
+        func normalized(_ value: String) -> String {
+            value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        }
+        let material = normalized(tokens[tokens.count - 2])
+        let orientation = normalized(tokens[tokens.count - 1])
+        guard material != "UNKNOWN" || orientation != "UNKNOWN" else { return nil }
+        let origin = Set(originTreatmentNames.map(normalized))
+        var treatments = Set(tokens.dropLast(2).map(normalized).map { origin.contains($0) ? "" : $0 })
+        if treatments.isEmpty { treatments = [""] }
+        return ([treatments.sorted().joined(separator: "+"), material, orientation]).joined(separator: "|")
+    }
+
+    /// The stored, non-trashed samples of the incoming row's batch that are the same substrate, whatever their
+    /// origin (registry, native, manual). `excluding` holds ids already taken by another row.
+    static func findSubstrateMatches(
+        forIncoming incoming: LibrarySample,
+        in samples: [LibrarySample],
+        excluding: Set<String> = [],
+        originTreatmentNames: Set<String>
+    ) -> [LibrarySample] {
+        guard let key = substrateIdentity(of: incoming, originTreatmentNames: originTreatmentNames) else { return [] }
+        return samples.filter { sample in
+            sample.batchId == incoming.batchId && !sample.isTrashed && !excluding.contains(sample.id)
+                && substrateIdentity(of: sample, originTreatmentNames: originTreatmentNames) == key
+        }
+    }
 }

@@ -1,10 +1,35 @@
 import Foundation
 
 final class LibraryDiffEngine {
+    private let ruleProvider: any SpinLabRuleProviding
+
+    /// `ruleProvider` supplies the origin treatment (what "no treatment written" means) when a Registry row is
+    /// matched to a stored sample by substrate.
+    init(ruleProvider: any SpinLabRuleProviding = SpinLabRuleProvider.shared) {
+        self.ruleProvider = ruleProvider
+    }
+
+    /// Registry rows that refer to a stored sample without sharing its key, found by substrate.
+    private struct SubstrateResolution {
+        /// Row id -> id of the one stored Registry-managed sample it is.
+        var remap: [String: String] = [:]
+        /// Rows that are already held by a native / manual sample or by several samples: left out of the review.
+        var dropped: Set<String> = []
+        /// Stored samples those rows stand for: never removed, and their batch keeps listing them.
+        var claimedStoredIds: Set<String> = []
+        var warnings: [LibraryWarning] = []
+    }
+
     /// For every incoming Registry sample that refers to an already stored Registry-managed sample (found through
-    /// `SampleLegacyKeyMapping`, never a hand-made / phone one): incoming id -> stored id. Samples whose id already
-    /// equals the stored one are not listed.
+    /// `SampleLegacyKeyMapping`, never a hand-made / phone one, or by equal substrate in the same batch): incoming
+    /// id -> stored id. Samples whose id already equals the stored one are not listed.
     func identityRemap(current: LibraryIndex, updated: LibraryIndex) -> [String: String] {
+        let legacy = legacyIdentityRemap(current: current, updated: updated)
+        let afterLegacy = applying(legacy, to: updated)
+        return legacy.merging(substrateResolution(current: current, updated: afterLegacy).remap) { first, _ in first }
+    }
+
+    private func legacyIdentityRemap(current: LibraryIndex, updated: LibraryIndex) -> [String: String] {
         var remap: [String: String] = [:]
         for incoming in updated.samples {
             let cue = incoming.legacySampleKey ?? incoming.id
@@ -15,35 +40,68 @@ final class LibraryDiffEngine {
         return remap
     }
 
-    /// Re-keys the incoming Registry samples onto their stored ids so the rest of the diff sees one sample whether it
-    /// is an un-backfilled legacy sample or an already issued `smp_` one.
-    private func resolvingStoredIdentities(current: LibraryIndex, updated: LibraryIndex) -> LibraryIndex {
-        let remap = identityRemap(current: current, updated: updated)
-        guard !remap.isEmpty else { return updated }
-        var result = updated
-        for index in result.samples.indices {
-            if let stored = remap[result.samples[index].id] { result.samples[index].id = stored }
+    private func applying(_ remap: [String: String], dropping dropped: Set<String> = [], to index: LibraryIndex) -> LibraryIndex {
+        guard !remap.isEmpty || !dropped.isEmpty else { return index }
+        var result = index
+        result.samples = result.samples.filter { !dropped.contains($0.id) }
+        for i in result.samples.indices {
+            if let stored = remap[result.samples[i].id] { result.samples[i].id = stored }
         }
-        for index in result.batches.indices {
-            result.batches[index].sampleKeys = result.batches[index].sampleKeys.map { remap[$0] ?? $0 }
+        for i in result.batches.indices {
+            result.batches[i].sampleKeys = result.batches[i].sampleKeys.filter { !dropped.contains($0) }.map { remap[$0] ?? $0 }
+        }
+        return result
+    }
+
+    /// Rows not stored under their own id that are the same substrate as stored samples of their batch. One
+    /// stored Registry sample: it is that sample. A native / manual sample, or several samples: the row is
+    /// not new and nothing is written; several is reported, never guessed.
+    private func substrateResolution(current: LibraryIndex, updated: LibraryIndex) -> SubstrateResolution {
+        var result = SubstrateResolution()
+        let origin = ruleProvider.ruleSet().compiled.originTreatmentDisplayNames
+        let storedIds = Set(current.samples.map(\.id))
+        var taken = Set(updated.samples.map(\.id))
+        for incoming in updated.samples where !storedIds.contains(incoming.id) {
+            let matches = SampleLegacyKeyMapping.findSubstrateMatches(
+                forIncoming: incoming, in: current.samples, excluding: taken, originTreatmentNames: origin
+            )
+            guard let first = matches.first else { continue }
+            taken.formUnion(matches.map(\.id))
+            if matches.count == 1, !first.isNativeOrManual {
+                result.remap[incoming.id] = first.id
+                continue
+            }
+            result.dropped.insert(incoming.id)
+            result.claimedStoredIds.formUnion(matches.map(\.id))
+            if matches.count > 1 {
+                let names = matches.map { "'\($0.displayName)' (\($0.id))" }.joined(separator: ", ")
+                result.warnings.append(LibraryWarning(
+                    message: "Registry row '\(incoming.displayName)' in batch \(incoming.batchId) matches \(matches.count) existing samples: \(names). It is not treated as new and nothing was changed; remove the duplicate or fix the Registry.",
+                    affectedSampleKey: incoming.id,
+                    severity: .warning
+                ))
+            }
         }
         return result
     }
 
     func diff(current: LibraryIndex, updated rawUpdated: LibraryIndex) -> LibraryDiff {
-        let updated = resolvingStoredIdentities(current: current, updated: rawUpdated)
+        let legacy = legacyIdentityRemap(current: current, updated: rawUpdated)
+        let afterLegacy = applying(legacy, to: rawUpdated)
+        let substrate = substrateResolution(current: current, updated: afterLegacy)
+        let updated = applying(substrate.remap, dropping: substrate.dropped, to: afterLegacy)
         var newSamples: [LibrarySample] = []
         var changed: [LibrarySampleChange] = []
         var removedSamples: [LibrarySample] = []
         var changedBatches: [LibraryBatchChange] = []
         var removedBatches: [LibraryBatch] = []
-        var warnings: [LibraryWarning] = []
+        var warnings: [LibraryWarning] = substrate.warnings
 
-        // Keys the registry defines twice: no guessing, so the stored Sample (under its legacy or issued id) is
-        // neither changed nor removed, and its batch keeps listing it.
+        // Keys the registry defines twice, and stored samples a matched row stands for: no guessing, so the stored
+        // Sample (under its legacy or issued id) is neither changed nor removed, and its batch keeps listing it.
         let conflictedStoredIds = Set(rawUpdated.registryConflicts.compactMap { key, batchId in
             SampleLegacyKeyMapping.findRegistryMatch(forIncomingCue: key, batchId: batchId, in: current)?.id
-        })
+        }).union(substrate.claimedStoredIds)
 
         let currentSamples = Dictionary(uniqueKeysWithValues: current.samples.map { ($0.id, $0) })
         let updatedSamples = Dictionary(uniqueKeysWithValues: updated.samples.map { ($0.id, $0) })
