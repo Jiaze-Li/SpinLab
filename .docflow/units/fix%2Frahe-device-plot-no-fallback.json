@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T15:49:54.173Z",
+  "task": {
+    "id": "fix/rahe-device-plot-no-fallback",
+    "branch": "fix/rahe-device-plot-no-fallback",
+    "title": "fix/rahe-device-plot-no-fallback",
+    "task": "Development branch: fix/rahe-device-plot-no-fallback",
+    "started": "2026-12-17T15:49:38Z",
+    "status": "In progress",
+    "current": "3ω Scaling Law: skip temperatures whose HFE fit failed instead of using the window value",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "1e4ff172a9dd82a689f46030fde9b3a7e46d4375",
+        "branch": "fix/rahe-device-plot-no-fallback",
+        "timestamp": "2026-12-17T15:49:38Z",
+        "message": "3ω Scaling Law: skip temperatures whose HFE fit failed instead of using the window value"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
