@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T06:37:40.179Z",
+  "updatedAt": "2026-12-17T06:45:10.198Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip 528 phase 1",
+    "current": "wip: fix types, better build log",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-17T06:37:29Z",
         "text": "fix yaml"
+      },
+      {
+        "at": "2026-12-17T06:44:55Z",
+        "text": "wip 528 phase 1"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T06:37:29Z",
         "message": "wip 528 phase 1"
+      },
+      {
+        "sha": "0f5a3f473a9e1d699afd135e4df12cf2ad4463a5",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T06:44:55Z",
+        "message": "wip: fix types, better build log"
       }
     ],
     "pr": null,
