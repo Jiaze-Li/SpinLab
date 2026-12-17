@@ -1,13 +1,14 @@
 # Inbox Agent Command Line
 
-> **Status**: current (#528 phases 1 and 2: read-only preview and confirmed run).
-> **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`.
+> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots).
+> **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`,
+> `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift`.
 
 The local Agent organizes a folder of measurements and asks SpinLab what an import would do. SpinLab
 answers in JSON from the same logic the Inbox page uses, so the Agent never reimplements parsing,
 matching or duplicate checks, and never writes Library files or the database itself. Once the researcher has
 confirmed a preview, `apply` runs that plan: the personal archive copy, then the Source and Dataset through the
-Inbox's own apply path.
+Inbox's own apply path. `plot` then draws that batch's 3ω Plots with the Workbench's own computation and save.
 
 ## Commands
 
@@ -19,12 +20,14 @@ SpinLab --inbox-agent preview --input <folder> [--library <folder>] [--archive-r
 SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> [--library <folder>] \
         [--archive-root <folder>] [--answers <answers.json>] [--out <result.json>]
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
+SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
 - Output goes to stdout unless `--out` is given. `--out` may not point into the input folder, the archive or the Library.
 - In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library, and `--out` and `--archive-root` must be inside the isolated folders.
 - `apply` exits with 0 when everything finished, 1 when part of it did (run it again), 3 when nothing was written (stale or refused).
+- `plot` exits with 0 when every figure has a final result, 1 when a figure failed or was cancelled (run it again), 3 when nothing could be drawn.
 
 ## What a preview reuses
 
@@ -100,6 +103,30 @@ conditions, archive destination, which measurements are stored), not how far an 
 - The result reports the archive, Source and Dataset separately per measurement and keeps what succeeded.
   `partial` means part of it is missing; running the same plan again finishes it without redoing finished steps.
   New auto plots are reported as `queued`; the run does not draw them.
+
+## Batch 3ω plots (`spinlab.inbox-agent.plot/v1`)
+
+`plot` takes the result of a confirmed run and draws the 3ω Plots of the measurements it stored (or found
+already stored), Sample by Sample. It reads only the Datasets of those Sources, so earlier measurements of the
+same Sample join a figure only when their Sources are in the result. The figures are those of the 3ω automatic
+plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal Plot save as the Workbench.
+
+- **Settings**: the 3ω plot settings applied under Automatic plots in the 3ω Workbench, whether or not automatic
+  plotting is switched on. They are read, never changed, and the report shows them. With none applied the state is
+  `needsPreset` and nothing is drawn: there are no built-in analysis defaults.
+- **Figures**: each device gets a 1ω reference field sweep and one nω field sweep per harmonic (2 or more) that its
+  Datasets declare. Each harmonic gets the orientation comparison when the settings compare R_AHE(nω), or the batch
+  gets one R_AHE(1ω) comparison when they compare that. A figure that cannot be drawn (a harmonic missing on a
+  device, no temperature measured on two devices with a readable angle) is `skipped` with the reason, and the rest
+  goes on.
+- **Identity**: a Plot's identity is what it shows and its Datasets at their revisions. Running again reports
+  `alreadyPublished` and adds nothing; a Plot the researcher saved is never touched, and one they deleted is not
+  drawn again.
+- **Report**: per Sample its Datasets, harmonics, devices and warnings; per figure its kind, device, harmonic,
+  method, state, Plot ID and Datasets; per harmonic the comparison's comparable and not comparable groups, missing
+  fits and notes. Ingest, archive and Source results stay in the run's result; this report is about plots only.
+- The run holds the Library write lease (`readOnly` when the app holds it) and writes Plots only: no Sample
+  Result, nothing published.
 
 ## Limits
 

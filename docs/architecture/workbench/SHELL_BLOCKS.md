@@ -122,6 +122,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/RT/State/RTWorkspaceStore+FormalPlot.swift` — gives the RT workspace its formal Plot input capture and Open-target restore on standard Datasets
 - `Sources/SpinLabApp/Workbench/Shell/Logic/XYCurvesFormalPlotSaving.swift` — shares formal XY-curves Plot save, replace and retry identity between the workflows that store that format
 - `Sources/SpinLabApp/Workbench/Workflows/RT/UI/RTWorkspaceView.swift` — mounts the RT workflow shell and workflow-specific plot controls
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift` — plots one inbox batch's 3ω Datasets with the applied plot settings and reports each figure
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkbenchTab.swift` — defines 3ω tab identities and stable persistence keys
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift` — runs 3ω selection ingestion, rendering, and trace capture
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+FitRanges.swift` — manages 3ω fit range rows
