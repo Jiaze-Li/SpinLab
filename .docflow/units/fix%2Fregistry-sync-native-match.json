@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T13:33:14.249Z",
+  "updatedAt": "2026-12-17T13:33:17.377Z",
   "task": {
     "id": "fix/registry-sync-native-match",
     "branch": "fix/registry-sync-native-match",
@@ -19,7 +19,14 @@
         "message": "Plan: match registry rows to samples created in the app"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 575,
+      "state": "open",
+      "title": "Match registry rows to samples created in the app",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/575",
+      "merged": false,
+      "updatedAt": "2026-12-17T13:33:07Z"
+    },
     "completed": null,
     "outcome": null
   }
