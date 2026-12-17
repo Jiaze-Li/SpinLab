@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T05:03:18.855Z",
+  "updatedAt": "2026-12-17T05:03:42.163Z",
   "task": {
     "id": "ci-scratch/551-verify",
     "branch": "ci-scratch/551-verify",
@@ -8,15 +8,26 @@
     "task": "Development branch: ci-scratch/551-verify",
     "started": "2026-12-17T05:03:06Z",
     "status": "In progress",
-    "current": "scratch: verify #551 fix on macOS runner (not for merge)",
+    "current": "scratch: compare against main source",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T05:03:25Z",
+        "text": "scratch: verify #551 fix on macOS runner (not for merge)"
+      }
+    ],
     "commits": [
       {
         "sha": "59c094db8126a92c0030eb2e39edd62a7879d766",
         "branch": "ci-scratch/551-verify",
         "timestamp": "2026-12-17T05:03:06Z",
         "message": "scratch: verify #551 fix on macOS runner (not for merge)"
+      },
+      {
+        "sha": "f993f02e92a9a0eb8a6202be6c8ee2efec8d2043",
+        "branch": "ci-scratch/551-verify",
+        "timestamp": "2026-12-17T05:03:25Z",
+        "message": "scratch: compare against main source"
       }
     ],
     "pr": null,
