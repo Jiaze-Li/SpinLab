@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T07:13:51.077Z",
+  "updatedAt": "2026-12-17T07:31:04.913Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: full suite",
+    "current": "wip: full suite with fixes",
     "next": "",
     "history": [
       {
@@ -42,6 +42,14 @@
       {
         "at": "2026-12-17T07:13:40Z",
         "text": "wip: drop debug prints"
+      },
+      {
+        "at": "2026-12-17T07:30:46Z",
+        "text": "wip: full suite"
+      },
+      {
+        "at": "2026-12-17T07:30:54Z",
+        "text": "wip: sync review fixes"
       }
     ],
     "commits": [
@@ -98,6 +106,18 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T07:13:40Z",
         "message": "wip: full suite"
+      },
+      {
+        "sha": "f4611a37b4172f4fa55ef1d0eb41ad607b1f332e",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T07:30:46Z",
+        "message": "wip: sync review fixes"
+      },
+      {
+        "sha": "ab0e8d019a558b877f1b758a895ef39d0e9c3504",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T07:30:54Z",
+        "message": "wip: full suite with fixes"
       }
     ],
     "pr": null,
