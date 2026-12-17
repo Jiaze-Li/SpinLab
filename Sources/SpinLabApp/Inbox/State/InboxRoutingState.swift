@@ -351,3 +351,4 @@ final class InboxRoutingState {
 
 // EXP ci-speed P3 (temporary branch, never merged)
 extension InboxRoutingState { static let ciSpeedExpP3 = 1 }
+extension InboxRoutingState { static let ciSpeedExpP5 = 1 }
