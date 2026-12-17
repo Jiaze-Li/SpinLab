@@ -99,6 +99,16 @@ After any code change:
 - Retain the exact check output, changed areas, required actions and their completion status, installed app version and `CFBundleVersion`, Desktop-copy status, and applicable site result as traceable evidence in existing authorized records. Keep private paths and sensitive output out of public evidence; disclose missing verification.
 - User-facing reporting follows [Deliver §6](https://github.com/Jiaze-Li/agent-delivery/blob/main/skill/deliver.md). Evidence requirements in task briefs and historical closeout checklists do not create a second mandatory chat-report format.
 
+### Lightweight independent review pilot (#546)
+
+While the latest `architecture-checkup` issue (open or closed) is #524, the Deliver controller requests one advisory review when a code PR first reaches merge audit (including tests and tooling). Reuse an equivalent independent review. On resume or rework, check the PR record first.
+
+- A fresh read-only reviewer starts from the linked goal, constraints, candidate SHA, short delivery summary and evidence links. Pick one consequential scenario the checklist leaves unproven, including what happens next after a failure or a success. State the expected outcome before inspecting up to three relevant code or evidence excerpts. No full rerun or GUI session for this probe.
+- The controller records the SHA, scenario, evidence, outcome, extra time and measured token usage (unknown if unavailable) in the existing PR evidence. Zero findings are fine. If the reviewer is unavailable, record “not run”. This adds no gate and replaces no required check.
+- Send confirmed in-scope defects through normal repair and verify the specific scenario on the revised SHA. For later pushes, check only the affected assumptions against the new SHA for this pilot. Track unrelated findings under the existing issue rules.
+
+Stop at the first checkup after #524. In that report compare eligible PRs since adoption with completed and missed reviews. Summarize confirmed new findings, known misses, rework and cost. Recommend keeping, narrowing or dropping the pilot without automatically renewing it.
+
 ## Versioning
 
 This section is the single source of the version rules. Other places (version file comment, Version Guard messages) only point here.
