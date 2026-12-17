@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T13:22:17.595Z",
+  "task": {
+    "id": "fix/572-sro-substrate-real-library",
+    "branch": "fix/572-sro-substrate-real-library",
+    "title": "fix/572-sro-substrate-real-library",
+    "task": "Development branch: fix/572-sro-substrate-real-library",
+    "started": "2026-12-17T21:22:05+08:00",
+    "status": "In progress",
+    "current": "Plan: match SRO110/SRO001 files to STO substrate samples in a real Library (#572)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "febbb29539496ece78e7e2823f979b3984bb717a",
+        "branch": "fix/572-sro-substrate-real-library",
+        "timestamp": "2026-12-17T21:22:05+08:00",
+        "message": "Plan: match SRO110/SRO001 files to STO substrate samples in a real Library (#572)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
