@@ -39,6 +39,12 @@ final class LibraryDiffEngine {
         var removedBatches: [LibraryBatch] = []
         var warnings: [LibraryWarning] = []
 
+        // Keys the registry defines twice: no guessing, so the stored Sample (under its legacy or issued id) is
+        // neither changed nor removed, and its batch keeps listing it.
+        let conflictedStoredIds = Set(rawUpdated.registryConflicts.compactMap { key, batchId in
+            SampleLegacyKeyMapping.findRegistryMatch(forIncomingCue: key, batchId: batchId, in: current)?.id
+        })
+
         let currentSamples = Dictionary(uniqueKeysWithValues: current.samples.map { ($0.id, $0) })
         let updatedSamples = Dictionary(uniqueKeysWithValues: updated.samples.map { ($0.id, $0) })
         for sample in updated.samples {
@@ -79,6 +85,9 @@ final class LibraryDiffEngine {
             }
         }
         for sample in current.samples where updatedSamples[sample.id] == nil {
+            guard !conflictedStoredIds.contains(sample.id) else {
+                continue
+            }
             // Trashed samples must neither resurrect nor trigger unauthorized removal / physical deletion.
             guard !sample.isTrashed else {
                 continue
@@ -94,7 +103,7 @@ final class LibraryDiffEngine {
         let updatedBatches = Dictionary(uniqueKeysWithValues: updated.batches.map { ($0.id, $0) })
         let currentProtectedSampleKeys = Set(
             current.samples.filter { $0.isNativeOrManual || $0.isTrashed }.map(\.id)
-        )
+        ).union(conflictedStoredIds)
 
         for batch in updated.batches {
             guard let existing = currentBatches[batch.id] else {

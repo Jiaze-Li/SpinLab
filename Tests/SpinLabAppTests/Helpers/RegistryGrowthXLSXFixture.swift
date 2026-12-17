@@ -292,6 +292,26 @@ enum RegistryGrowthXLSXFixture {
         try assemble(sheetOrder: sheetOrder, docs: docs, to: url)
     }
 
+    /// LNO1 and LNO3 are ordinary rows. Batch LNO2 has `STO(001)` and `LAO(001)` rows, plus (when `duplicate`) a
+    /// second `STO(001)` row with a different remark, so the sample key of LNO2 / STO(001) is defined twice.
+    static func buildForDuplicateSampleKey(duplicate: Bool, to url: URL) throws {
+        func row(_ id: String, _ substrate: String, remark: String) -> [FixtureCell] {
+            [FixtureCell("编号", id), FixtureCell("substrate", substrate), FixtureCell("remark", remark)]
+        }
+        var rows = [
+            row("LNO1", "STO(001)", remark: "ok"),
+            row("LNO2", "STO(001)", remark: "first"),
+            row("LNO2", "LAO(001)", remark: "second"),
+            row("LNO3", "STO(001)", remark: "ok")
+        ]
+        if duplicate { rows.append(row("LNO2", "STO(001)", remark: "repeated")) }
+        var docs: [String: XMLDocument] = [:]
+        docs["LNO"] = try sheetDoc(headers: materialSheetHeaders, rows: rows)
+        for name in ["NCO", "NNO", "LSMO"] { docs[name] = try sheetDoc(headers: materialSheetHeaders, rows: []) }
+        docs["PLD-N样品"] = try sheetDoc(headers: pldnHeaders, rows: [])
+        try assemble(sheetOrder: ["LNO", "NCO", "NNO", "LSMO", "PLD-N样品"], docs: docs, to: url)
+    }
+
     /// A seventh fixture: `PLD-N样品` carries a fully *populated* row whose
     /// identifier cell is `"PN110/???"` — a valid `PN110` identifier plus a
     /// malformed fragment. Used to prove a populated Registry row with a
