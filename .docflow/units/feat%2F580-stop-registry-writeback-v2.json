@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:42:30.996Z",
+  "updatedAt": "2026-12-17T15:50:05.186Z",
   "task": {
     "id": "feat/580-stop-registry-writeback-v2",
     "branch": "feat/580-stop-registry-writeback-v2",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/580-stop-registry-writeback-v2",
     "started": "2026-12-17T23:27:53+08:00",
     "status": "In progress",
-    "current": "Keep LibraryFeatureStore from growing in the V2 write-back fix",
+    "current": "Test the real V2 wiring of the Registry write-back and section gate",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-17T23:40:07+08:00",
         "text": "Stop V2 Library from writing or offering the Registry spreadsheet"
+      },
+      {
+        "at": "2026-12-17T23:49:03+08:00",
+        "text": "Keep LibraryFeatureStore from growing in the V2 write-back fix"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/580-stop-registry-writeback-v2",
         "timestamp": "2026-12-17T23:40:07+08:00",
         "message": "Keep LibraryFeatureStore from growing in the V2 write-back fix"
+      },
+      {
+        "sha": "325857e856b6135961c201d963a739dc8fb17dbf",
+        "branch": "feat/580-stop-registry-writeback-v2",
+        "timestamp": "2026-12-17T23:49:03+08:00",
+        "message": "Test the real V2 wiring of the Registry write-back and section gate"
       }
     ],
     "pr": {
