@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T15:28:05.397Z",
+  "task": {
+    "id": "feat/580-stop-registry-writeback-v2",
+    "branch": "feat/580-stop-registry-writeback-v2",
+    "title": "feat/580-stop-registry-writeback-v2",
+    "task": "Development branch: feat/580-stop-registry-writeback-v2",
+    "started": "2026-12-17T23:27:53+08:00",
+    "status": "In progress",
+    "current": "Stop V2 sample edits from rewriting the Registry spreadsheet",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ce5a2f56c0051dfc6c1858ecbcde322ea4efd5a1",
+        "branch": "feat/580-stop-registry-writeback-v2",
+        "timestamp": "2026-12-17T23:27:53+08:00",
+        "message": "Stop V2 sample edits from rewriting the Registry spreadsheet"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
