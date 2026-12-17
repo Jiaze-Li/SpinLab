@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T11:38:23.417Z",
+  "task": {
+    "id": "ci/cloud-test-workflow",
+    "branch": "ci/cloud-test-workflow",
+    "title": "ci/cloud-test-workflow",
+    "task": "Development branch: ci/cloud-test-workflow",
+    "started": "2026-12-17T11:38:11Z",
+    "status": "In progress",
+    "current": "Add a shared Cloud Test workflow for agents without a Mac",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e41f7e9b105e8aec5f887216ce24a77e051f06f1",
+        "branch": "ci/cloud-test-workflow",
+        "timestamp": "2026-12-17T11:38:11Z",
+        "message": "Add a shared Cloud Test workflow for agents without a Mac"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
