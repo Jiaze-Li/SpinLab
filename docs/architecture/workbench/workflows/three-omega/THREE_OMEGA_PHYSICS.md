@@ -341,6 +341,11 @@ r3omega = col5 / iRms → centering → bg subtraction
 
 不新增独立字段，使用处直接算。现有 `rahe3omega` 字段冗余，可移除。
 
+**HFE 失败时不回退（Jack 2026-12-17 确定）：** 高场点数不足、`v3omegaFit` 为 nil 时，
+V^(3ω)_AHE 的 HFE 值就是没有，所有用到它的地方都不拿 WA 值顶替：R_AHE–T 图不画这个温度点，
+并在图旁注明哪个温度因 HFE 拟合失败未画；样品对比图和筛选总览同样排除并注明；Scaling Law
+跳过这个温度点，并在警告里注明。
+
 **新增字段汇总：**
 
 | 字段 | 加在 | 说明 |
@@ -364,7 +369,7 @@ func rahe(harmonic: 1|3, method: HFE|WA) → Double?
 - [ ] 代码 bug：现有 Exx 用了 iAmp（iRms × √2），应改为 iRms
 - [ ] 量纲与文献核对
 - [ ] 高场阈值 f=0.70 是否需要用户可调
-- [ ] V3w_AHE 高场点数不足时的 fallback 策略
+- [x] V3w_AHE 高场点数不足时的 fallback 策略：所有地方都不回退，跳过并注明（见 §4.5）
 
 ---
 

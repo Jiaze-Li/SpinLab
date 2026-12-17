@@ -583,7 +583,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         func sweep(_ iRms: Double) -> ThreeOmegaFieldSweepResult {
             ThreeOmegaFieldSweepResult(
                 temperatureK: 10, device: "0deg", hField: [], r1omega: [], r3omega: [], iRms: iRms,
-                v3omegaWindow: 1e-6)
+                v3omegaWindow: 1e-6, v3omegaFit: 1e-6)
         }
         // As saved before: one current per temperature, and a stored fit built from it.
         let ingestion = ThreeOmegaIngestionResult(

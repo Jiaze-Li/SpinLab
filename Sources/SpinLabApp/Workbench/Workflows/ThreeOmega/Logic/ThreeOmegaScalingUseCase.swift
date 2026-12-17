@@ -42,6 +42,12 @@ struct ThreeOmegaScalingUseCase {
         var warnings: [String] = []
 
         for sweep in fieldSweeps {
+            // The selected method decides first whether this sweep has a V^(3ω)_AHE at all:
+            // a failed HFE fit is skipped, never replaced by the window average.
+            guard let v3ahe = v3Method.v3ahe(from: sweep) else {
+                warnings.append("T=\(Int(sweep.temperatureK))K: \(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; skipped (no window-average fallback).")
+                continue
+            }
             // Look up Rxx at this temperature via nearest-neighbour interpolation
             guard let rxx = _interpolateRxx(temperatureK: sweep.temperatureK, rtResult: rtResult) else {
                 warnings.append("No RT data near T=\(Int(sweep.temperatureK))K — skipping.")
@@ -73,16 +79,7 @@ struct ThreeOmegaScalingUseCase {
 
             // Formula: E^(3ω)_AHE = V^(3ω)_AHE / L_xy_m   (V/m)
             // Method selected by user: high-field extrapolation or window-average near H=0.
-            let v3ahe = v3Method.v3ahe(from: sweep)
             let E3w_AHE = v3ahe / lxy_m
-
-            // Cross-check: flag divergence between the two extraction methods.
-            if let fit = sweep.v3omegaFit, !fit.isNaN, !sweep.v3omegaWindow.isNaN, abs(fit) > 1e-30 {
-                let pct = abs(fit - sweep.v3omegaWindow) / abs(fit) * 100
-                if pct > 20 {
-                    warnings.append(String(format: "T=%dK: V3ω extraction methods diverge by %.0f%% — check data quality.", Int(sweep.temperatureK), pct))
-                }
-            }
 
             // X-axis: σ²_xx(T)   (S/m)²
             let sigma2xx = sigma_xx * sigma_xx
@@ -95,6 +92,15 @@ struct ThreeOmegaScalingUseCase {
             guard scalingY.isFinite && sigma2xx.isFinite else {
                 warnings.append("Non-finite scaling value at T=\(Int(sweep.temperatureK))K — skipping.")
                 continue
+            }
+
+            // Cross-check: flag divergence between the two extraction methods, only for sweeps that
+            // become points (a skipped sweep contributes nothing, not even this warning).
+            if let fit = sweep.v3omegaFit, !fit.isNaN, !sweep.v3omegaWindow.isNaN, abs(fit) > 1e-30 {
+                let pct = abs(fit - sweep.v3omegaWindow) / abs(fit) * 100
+                if pct > 20 {
+                    warnings.append(String(format: "T=%dK: V3ω extraction methods diverge by %.0f%% — check data quality.", Int(sweep.temperatureK), pct))
+                }
             }
 
             points.append(ThreeOmegaScalingPoint(

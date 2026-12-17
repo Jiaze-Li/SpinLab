@@ -142,12 +142,31 @@ enum ThreeOmegaPlotComputation {
         case .rahe1omegaVsDevice, .rahe3omegaVsDevice:
             return manifestPayload(plot, ingestion: ingestion, methods: methods, renderer: renderer)
                 .map { ($0, comparisonNotes(plot, ingestion: ingestion, methods: methods)) }
+        case .rahe:
+            return manifestPayload(plot, ingestion: ingestion, seriesOrder: seriesOrder, methods: methods, renderer: renderer)
+                .map { ($0, raheNotes(ingestion: ingestion, methods: methods)) }
         default:
             return manifestPayload(
                 plot, ingestion: ingestion, scaling: scaling, seriesOrder: seriesOrder,
                 methods: methods, renderer: renderer
             ).map { ($0, []) }
         }
+    }
+
+    /// Temperatures left off the R_AHE–T plot because the high-field fit failed (no window fallback).
+    static func raheNotes(ingestion: ThreeOmegaIngestionResult, methods: Methods = Methods()) -> [String] {
+        raheNotesForSweeps(ingestion.fieldSweeps, method: methods.rahe3omega)
+    }
+
+    static func raheNotesForSweeps(_ sweeps: [ThreeOmegaFieldSweepResult], method: ThreeOmegaV3Method) -> [String] {
+        guard method == .highField else { return [] }
+        return sweeps
+            .filter { abs($0.iRms) > 1e-30 && !($0.v3omegaFit?.isFinite ?? false) }
+            .sorted { $0.temperatureK < $1.temperatureK }
+            .map {
+                String(format: "%g K: ", ($0.temperatureK * 10).rounded() / 10)
+                    + "\(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; not drawn (no window-average fallback)"
+            }
     }
 
     // MARK: - Sample comparison (#508)

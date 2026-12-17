@@ -6,7 +6,7 @@ import Testing
 //
 // Coverage:
 //   - .highField uses v3omegaFit when present
-//   - .highField falls back to v3omegaWindow when v3omegaFit is nil
+//   - .highField skips a sweep (with a warning) when v3omegaFit is nil; no window fallback
 //   - .window always uses v3omegaWindow regardless of v3omegaFit
 //   - Cross-check warning emitted when fit and window diverge > 20%
 //   - No warning when divergence ≤ 20%
@@ -98,10 +98,10 @@ struct V4112ThreeOmegaV3MethodTests {
         }
     }
 
-    // MARK: - .highField falls back when v3omegaFit is nil
+    // MARK: - .highField skips sweeps whose fit is nil
 
-    @Test("highField method falls back to v3omegaWindow when fit is nil")
-    func highFieldFallsBackToWindow() {
+    @Test("highField method skips sweeps without a fit instead of using v3omegaWindow")
+    func highFieldSkipsMissingFit() {
         let sweeps = zip(temps, zip(rxxValues, v3window)).map { (t, pair) in
             let (rxx, w) = pair
             return makeSweepWithFit(t: t, v3window: w, v3fit: nil, rxx: rxx)
@@ -114,12 +114,9 @@ struct V4112ThreeOmegaV3MethodTests {
             v3Method: .highField
         )
 
-        #expect(result.points.count == 2)
-        for (i, pt) in result.points.enumerated() {
-            let expected = expectedScalingY(v3ahe: v3window[i], rxx: rxxValues[i])
-            #expect(abs(pt.scalingY - expected) / abs(expected) < 1e-9,
-                    "Point \(i): scalingY should fall back to v3omegaWindow")
-        }
+        #expect(result.points.isEmpty)
+        let skipped = result.warnings.filter { $0.contains("HFE fit unavailable") }
+        #expect(skipped.count == sweeps.count)
     }
 
     // MARK: - .window ignores v3omegaFit
