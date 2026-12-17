@@ -202,6 +202,40 @@ struct InboxAgentApplyTests {
         }
     }
 
+    @Test("a same-name file with other bytes is left alone; once the researcher keeps both, the run is finished")
+    func archiveConflictKeepsBoth() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.tempFolder("input")
+            let archive = try Self.tempFolder("archive")
+            let scenario = try AssetTestSupport.makeScenario()
+            defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
+            try Self.writeBatch(in: input)
+            try Self.write("older version", "run1/PN501_001_0deg_3w_FT_5K.csv", in: archive)
+            let service = Self.makeService()
+            var request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
+
+            // Not answered yet: nothing of that measurement is copied and it is not stored.
+            let waiting = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: service.preview(request)))
+            let pending = try #require(waiting.measurements.first { $0.analysisInput.hasPrefix("run1/") })
+            #expect(pending.archive.state == "conflict")
+            #expect(pending.library.source == "notRun")
+            #expect(Self.read("run1/details/PN501_001_0deg_3w_FT_5K.log", in: archive) == nil)
+            #expect(Self.read("run1/PN501_001_0deg_3w_FT_5K.csv", in: archive) == "older version")
+
+            request.answers = .init(answers: [.init(question: "archive-conflict:run1", sampleUID: nil, workflowID: nil, skip: true)])
+            let plan = service.preview(request)
+            let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
+
+            #expect(result.state == "done")
+            let main = try #require(result.measurements.first { $0.analysisInput.hasPrefix("run1/") })
+            #expect(main.archive.state == "doneSkippingConflicts")
+            #expect(main.library.source == "stored")
+            #expect(Self.read("run1/PN501_001_0deg_3w_FT_5K.csv", in: archive) == "older version")
+            #expect(Self.read("run1/details/PN501_001_0deg_3w_FT_5K.log", in: archive) == "log")
+            #expect(!result.notes.contains { $0.contains("Run the same plan again") })
+        }
+    }
+
     @Test("a file changed after the confirmation writes nothing under the old plan and lists the change")
     func stalePlanWritesNothing() throws {
         try withSeededRulesBook { _, _ in

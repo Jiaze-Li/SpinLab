@@ -87,6 +87,9 @@ struct InboxAgentApplyService {
                 state = "failed"
             } else if outcomes.contains("conflict"), measurement.personalArchive.plan != "copySkippingConflicts" {
                 state = "conflict"
+            } else if outcomes.isSubset(of: ["added", "alreadyPresent", "conflict"]) {
+                // The researcher chose to keep both: the conflicting names stay as they are, which a rerun never changes.
+                state = "doneSkippingConflicts"
             } else {
                 state = "partial"
             }
@@ -307,7 +310,7 @@ struct InboxAgentApplyService {
         result.finishedAt = now()
         if result.state == "done" {
             let unfinished = result.measurements.contains { m in
-                (m.decision != "skip" && !["done", "inputIsArchive", "notRun"].contains(m.archive.state))
+                (m.decision != "skip" && !["done", "doneSkippingConflicts", "inputIsArchive", "notRun"].contains(m.archive.state))
                     || (m.decision == "apply" && !(["stored", "alreadyStored"].contains(m.library.source) && ["standardized", "notStandardized"].contains(m.library.dataset)))
             } || result.otherFiles.contains { !["added", "alreadyPresent"].contains($0.outcome) }
             if unfinished { result.state = "partial" }

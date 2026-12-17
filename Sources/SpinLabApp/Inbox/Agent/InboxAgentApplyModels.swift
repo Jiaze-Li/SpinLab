@@ -60,7 +60,8 @@ struct InboxAgentApplyResult: Codable, Equatable {
     }
 
     struct ArchiveStep: Codable, Equatable {
-        /// "done", "partial", "conflict", "failed", "notRun" or "inputIsArchive".
+        /// "done", "doneSkippingConflicts" (the researcher chose to keep both files where a name was taken),
+        /// "partial", "conflict", "failed", "notRun" or "inputIsArchive".
         var state: String
         var files: [ArchivedFile]
     }

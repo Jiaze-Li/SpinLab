@@ -88,7 +88,8 @@ conditions, archive destination, which measurements are stored), not how far an 
   both stay. A copy goes to a hidden staging name in the destination folder, is checked against the planned hash,
   and is then renamed with an atomic no-replace rename (`renamex_np` with `RENAME_EXCL`), so nothing existing is
   ever replaced. The run never changes, moves or deletes a file of the archive or the input folder; it removes
-  only its own staging copy.
+  only its own staging copy. A run stopped between copy and rename can leave such a hidden staging copy; it never
+  gets an archive name and is not cleaned up automatically.
 - **SpinLab Library** (measurements whose plan is `apply`, a V2 Library only): the run holds the Library write lease;
   when the app holds it, the Library part reports `readOnly` and the archive part still runs. Each file is stored
   through `InboxArchiveApplyService` with an operation ID derived from the Library, measurement, sample, bytes and
