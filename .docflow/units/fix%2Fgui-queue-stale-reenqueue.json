@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T02:02:03.917Z",
+  "updatedAt": "2026-12-17T02:05:30.149Z",
   "task": {
     "id": "fix/gui-queue-stale-reenqueue",
     "branch": "fix/gui-queue-stale-reenqueue",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/gui-queue-stale-reenqueue",
     "started": "2026-12-17T10:01:40+08:00",
     "status": "In progress",
-    "current": "Start fix for gui_queue.py STALE re-enqueue (#547)",
+    "current": "Re-enqueue GUI acceptance when recorded evidence is STALE, sharing check's validity rule",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T10:03:46+08:00",
+        "text": "Start fix for gui_queue.py STALE re-enqueue (#547)"
+      }
+    ],
     "commits": [
       {
         "sha": "3dd8500cf450c9b2bdf16d836851e6d3195de054",
         "branch": "fix/gui-queue-stale-reenqueue",
         "timestamp": "2026-12-17T10:01:40+08:00",
         "message": "Start fix for gui_queue.py STALE re-enqueue (#547)"
+      },
+      {
+        "sha": "cd7a190ede224c4f8f2b6de8067448637027bb31",
+        "branch": "fix/gui-queue-stale-reenqueue",
+        "timestamp": "2026-12-17T10:03:46+08:00",
+        "message": "Re-enqueue GUI acceptance when recorded evidence is STALE, sharing check's validity rule"
       }
     ],
     "pr": {
