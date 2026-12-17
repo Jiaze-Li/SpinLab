@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:38:41.357Z",
+  "updatedAt": "2026-12-17T15:42:30.996Z",
   "task": {
     "id": "feat/580-stop-registry-writeback-v2",
     "branch": "feat/580-stop-registry-writeback-v2",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/580-stop-registry-writeback-v2",
     "started": "2026-12-17T23:27:53+08:00",
     "status": "In progress",
-    "current": "Stop V2 Library from writing or offering the Registry spreadsheet",
+    "current": "Keep LibraryFeatureStore from growing in the V2 write-back fix",
     "next": "",
     "history": [
       {
         "at": "2026-12-17T23:37:48+08:00",
         "text": "Stop V2 sample edits from rewriting the Registry spreadsheet"
+      },
+      {
+        "at": "2026-12-17T23:40:07+08:00",
+        "text": "Stop V2 Library from writing or offering the Registry spreadsheet"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/580-stop-registry-writeback-v2",
         "timestamp": "2026-12-17T23:37:48+08:00",
         "message": "Stop V2 Library from writing or offering the Registry spreadsheet"
+      },
+      {
+        "sha": "4ee1016d83312398c6565281a8393221ef18db26",
+        "branch": "feat/580-stop-registry-writeback-v2",
+        "timestamp": "2026-12-17T23:40:07+08:00",
+        "message": "Keep LibraryFeatureStore from growing in the V2 write-back fix"
       }
     ],
     "pr": {
