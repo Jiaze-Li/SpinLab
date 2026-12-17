@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T11:00:07.416Z",
+  "updatedAt": "2026-12-17T11:28:28.108Z",
   "task": {
     "id": "exp/ci-speed",
     "branch": "exp/ci-speed",
@@ -8,7 +8,7 @@
     "task": "Development branch: exp/ci-speed",
     "started": "2026-12-17T09:16:39Z",
     "status": "In progress",
-    "current": "EXP ci speed P5 (never merged)",
+    "current": "EXP ci speed P6 full suite (never merged)",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-17T10:59:53Z",
         "text": "EXP ci speed P4: fail (never merged)"
+      },
+      {
+        "at": "2026-12-17T11:28:17Z",
+        "text": "EXP ci speed P5 (never merged)"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "exp/ci-speed",
         "timestamp": "2026-12-17T10:59:53Z",
         "message": "EXP ci speed P5 (never merged)"
+      },
+      {
+        "sha": "1cb0650e2f0a400c4e5ef293d273b29e3b6db385",
+        "branch": "exp/ci-speed",
+        "timestamp": "2026-12-17T11:28:17Z",
+        "message": "EXP ci speed P6 full suite (never merged)"
       }
     ],
     "pr": null,
