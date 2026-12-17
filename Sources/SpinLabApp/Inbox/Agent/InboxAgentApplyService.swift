@@ -13,6 +13,8 @@ struct InboxAgentApplyService {
     struct Request {
         var preview: InboxAgentPreviewService.Request
         var confirmedPlan: InboxAgentPreview
+        /// Delete the input files that the archive and the Library now hold (the plan's `inputCleanup`).
+        var cleanInput = false
     }
 
     var previewService: InboxAgentPreviewService
@@ -20,6 +22,7 @@ struct InboxAgentApplyService {
     var applyService = InboxArchiveApplyService()
     var lease: LibraryWriteLease = .shared
     var now: () -> Date = Date.init
+    var removeInputFile: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
 
     func apply(_ request: Request) -> InboxAgentApplyResult {
         let fresh = previewService.preview(request.preview)
@@ -30,6 +33,12 @@ struct InboxAgentApplyService {
         )
         if request.confirmedPlan.schema != InboxAgentPreview.schemaName {
             return refused(result, "The plan is not a \(InboxAgentPreview.schemaName) file.")
+        }
+        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, !request.confirmedPlan.measurements.isEmpty {
+            // An earlier run archived, stored and cleaned everything: there is nothing left to do, and nothing to redo.
+            result.detail = "Nothing is left in the input folder: an earlier run finished and cleaned it. Nothing was written."
+            result.cleanup = .init(requested: true, files: [])
+            return finish(result)
         }
         if fresh.planDigest != request.confirmedPlan.planDigest {
             result.state = "stale"
@@ -65,7 +74,17 @@ struct InboxAgentApplyService {
             result.measurements.append(.init(id: measurement.id, analysisInput: measurement.analysisInput, decision: decision, archive: archive, library: library))
         }
         if let writer, fresh.archive.state == "given" {
-            result.otherFiles = fresh.otherFiles.map { add($0, inputRoot: inputRoot, writer: writer, summary: &result.archive) }
+            let unplaced = Set(fresh.unplacedFiles)
+            result.otherFiles = fresh.otherFiles.map { file in
+                unplaced.contains(file.path)
+                    ? .init(path: file.path, outcome: "notPlaced", detail: "Flat input has no archive destination for a file that belongs to no measurement: it stays in the input folder.")
+                    : add(file, inputRoot: inputRoot, writer: writer, summary: &result.archive)
+            }
+        }
+        if request.cleanInput, let writer, fresh.archive.state == "given" {
+            result.cleanup = InboxAgentInputCleanup.Runner(inputRoot: inputRoot, writer: writer, remove: removeInputFile).run(plan: fresh, result: result)
+        } else {
+            result.cleanup = .init(requested: false, files: [])
         }
         return finish(result)
     }
@@ -115,19 +134,20 @@ struct InboxAgentApplyService {
             return .init(path: file.path, outcome: file.state == "notDownloaded" ? "notDownloaded" : "failed",
                          detail: file.state == "notDownloaded" ? "A cloud placeholder: download it, then run again." : "The file could not be read.")
         }
-        switch writer.add(source: inputRoot.appending(path: file.path, directoryHint: .notDirectory), expectedSHA256: sha, at: file.path) {
+        let placed = file.archivePath
+        switch writer.add(source: inputRoot.appending(path: file.path, directoryHint: .notDirectory), expectedSHA256: sha, at: file.archivedAs) {
         case .added:
             summary.added += 1
-            return .init(path: file.path, outcome: "added", detail: nil)
+            return .init(path: file.path, outcome: "added", detail: nil, archivedAs: placed)
         case .alreadyPresent:
             summary.alreadyPresent += 1
-            return .init(path: file.path, outcome: "alreadyPresent", detail: nil)
+            return .init(path: file.path, outcome: "alreadyPresent", detail: nil, archivedAs: placed)
         case .conflict:
             summary.conflicts += 1
-            return .init(path: file.path, outcome: "conflict", detail: "The archive holds a file of this name with other content. Both are left as they are.")
+            return .init(path: file.path, outcome: "conflict", detail: "The archive holds a file of this name with other content. Both are left as they are.", archivedAs: placed)
         case let .failed(reason):
             summary.failed += 1
-            return .init(path: file.path, outcome: "failed", detail: reason)
+            return .init(path: file.path, outcome: "failed", detail: reason, archivedAs: placed)
         }
     }
 
@@ -315,11 +335,15 @@ struct InboxAgentApplyService {
             let unfinished = result.measurements.contains { m in
                 (m.decision != "skip" && !["done", "doneSkippingConflicts", "inputIsArchive", "notRun"].contains(m.archive.state))
                     || (m.decision == "apply" && !(["stored", "alreadyStored"].contains(m.library.source) && ["standardized", "notStandardized"].contains(m.library.dataset)))
-            } || result.otherFiles.contains { !["added", "alreadyPresent"].contains($0.outcome) }
+            } || result.otherFiles.contains { !["added", "alreadyPresent", "notPlaced"].contains($0.outcome) }
+                || (result.cleanup?.failed ?? 0) > 0
             if unfinished { result.state = "partial" }
         }
         result.notes = [
-            "Personal archive: files were only added. Nothing in the archive was changed, replaced, moved or deleted, and the input folder was only read.",
+            "Personal archive: files were only added. Nothing in the archive was changed, replaced, moved or deleted.",
+            result.cleanup?.requested == true
+                ? "Input folder: only files whose archive copy and Library Source were checked in this run were deleted; see cleanup."
+                : "Input folder: only read. Run again with --clean-input to delete the files the archive and the Library now hold.",
             "A file added to a synced folder (OneDrive, iCloud) is on this Mac now; whether the cloud copy has finished syncing is not checked.",
             "Measurements that still wait for an answer were not stored in SpinLab. Answer them, preview again, and run the new plan.",
         ]

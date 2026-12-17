@@ -88,6 +88,12 @@ struct InboxAgentArchiveWriter {
         return url.lastPathComponent.hasPrefix(Self.stagingPrefix) ? nil : url
     }
 
+    /// True when the archive holds `relativePath` as a regular file with exactly these bytes.
+    func holdsSameBytes(at relativePath: String, sha256: String) -> Bool {
+        guard let url = destination(for: relativePath), InboxAgentArchivePlanner.isInside(url.deletingLastPathComponent(), of: archiveRoot) else { return false }
+        return sameBytes(url, sha256)
+    }
+
     private func sameBytes(_ url: URL, _ sha: String) -> Bool {
         guard !isSymlink(url), let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return false }
         return AssetHashing.sha256Hex(data) == sha

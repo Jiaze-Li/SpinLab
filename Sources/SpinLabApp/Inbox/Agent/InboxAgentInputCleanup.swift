@@ -1,0 +1,91 @@
+import Foundation
+
+/// Deleting input files once they are safe elsewhere (#563). The personal archive is never changed:
+/// only files of the input folder are removed, and only after the archive and the Library are checked again.
+enum InboxAgentInputCleanup {
+    /// What a cleaning run would do with every input file, from the plan alone. The checks of the run itself
+    /// (archive bytes, Source in the Library) come on top of this at run time.
+    static func plan(
+        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unplaced: Set<String>,
+        archive: InboxAgentArchivePlanner
+    ) -> [InboxAgentPreview.CleanupEntry] {
+        var entries: [InboxAgentPreview.CleanupEntry] = []
+        func keep(_ file: InboxAgentPreview.FileEntry, _ reason: String) {
+            entries.append(.init(path: file.path, action: "keep", reason: reason))
+        }
+        func decide(_ file: InboxAgentPreview.FileEntry, archivePlan: String) {
+            if archive.state != "given" { return keep(file, "There is no separate personal archive to hold a copy.") }
+            if unplaced.contains(file.path) { return keep(file, "It has no archive destination; it stays in the input folder.") }
+            guard ["copy", "alreadyArchived", "copySkippingConflicts"].contains(archivePlan) else {
+                return keep(file, "Its archive copy is not planned (\(archivePlan)).")
+            }
+            guard file.state == "local", file.sha256 != nil else { return keep(file, "The file is not on this Mac or cannot be read.") }
+            if archive.outcome(for: file) == .conflict { return keep(file, "The archive holds a different file of this name.") }
+            entries.append(.init(path: file.path, action: "clean", reason: nil))
+        }
+        for measurement in measurements {
+            switch InboxAgentPreviewService.decision(of: measurement) {
+            case "apply", "archiveOnly":
+                measurement.files.forEach { decide($0, archivePlan: measurement.personalArchive.plan) }
+            case "skip":
+                measurement.files.forEach { keep($0, "Skipped by an answer.") }
+            default:
+                measurement.files.forEach { keep($0, "It waits for an answer or for the file itself.") }
+            }
+        }
+        otherFiles.forEach { decide($0, archivePlan: archive.state == "given" ? "copy" : "noArchiveRoot") }
+        return entries.sorted { $0.path < $1.path }
+    }
+
+    /// Runs the cleaning of a confirmed run, after its archive and Library steps.
+    struct Runner {
+        let inputRoot: URL
+        let writer: InboxAgentArchiveWriter
+        var remove: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+
+        func run(plan: InboxAgentPreview, result: InboxAgentApplyResult) -> InboxAgentApplyResult.Cleanup {
+            var cleanup = InboxAgentApplyResult.Cleanup(requested: true, files: [])
+            let byPath = Dictionary((plan.measurements.flatMap(\.files) + plan.otherFiles).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
+            var ownerOf: [String: InboxAgentApplyResult.Measurement] = [:]
+            for measurement in result.measurements { for file in measurement.archive.files { ownerOf[file.path] = measurement } }
+            let archived = Dictionary(
+                (result.measurements.flatMap(\.archive.files) + result.otherFiles).map { ($0.path, $0.outcome) }, uniquingKeysWith: { a, _ in a }
+            )
+            func record(_ path: String, _ outcome: String, _ reason: String?) {
+                cleanup.files.append(.init(path: path, outcome: outcome, reason: reason))
+                switch outcome {
+                case "deleted": cleanup.deleted += 1
+                case "failed": cleanup.failed += 1
+                default: cleanup.kept += 1
+                }
+            }
+            for entry in plan.inputCleanup {
+                guard entry.action == "clean" else { record(entry.path, "kept", entry.reason); continue }
+                guard let file = byPath[entry.path], let sha = file.sha256 else { record(entry.path, "kept", "The plan holds no bytes for it."); continue }
+                guard ["added", "alreadyPresent"].contains(archived[entry.path] ?? "") else {
+                    record(entry.path, "kept", "It was not added to the archive in this run."); continue
+                }
+                if let owner = ownerOf[entry.path], owner.decision == "apply",
+                   !(["stored", "alreadyStored"].contains(owner.library.source) && !owner.library.sourceIDs.isEmpty) {
+                    record(entry.path, "kept", "Its Source is not in the Library yet."); continue
+                }
+                guard writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else {
+                    record(entry.path, "kept", "The archive does not hold the same bytes at \(file.archivedAs)."); continue
+                }
+                let url = inputRoot.appending(path: file.path, directoryHint: .notDirectory)
+                guard InboxAgentArchivePlanner.isInside(url.deletingLastPathComponent(), of: inputRoot),
+                      let type = try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType, type == .typeRegular,
+                      let data = try? Data(contentsOf: url, options: .mappedIfSafe), AssetHashing.sha256Hex(data) == sha else {
+                    record(entry.path, "kept", "The input file changed or cannot be read."); continue
+                }
+                do {
+                    try remove(url)
+                    record(entry.path, "deleted", nil)
+                } catch {
+                    record(entry.path, "failed", error.localizedDescription)
+                }
+            }
+            return cleanup
+        }
+    }
+}

@@ -104,7 +104,8 @@ extension InboxAgentPreviewService {
             )
         case "conflict":
             let answer = book.ask(
-                .init(id: "archive-conflict:\(measurement.folder)", kind: "archiveConflict", subject: measurement.folder,
+                .init(id: "archive-conflict:\(measurement.personalArchive.destination ?? measurement.folder)", kind: "archiveConflict",
+                      subject: measurement.personalArchive.destination ?? measurement.folder,
                       why: (measurement.personalArchive.detail ?? "") + " Neither file is changed; answering skip leaves those files out of the archive copy.",
                       measurementIDs: [], accepts: ["skip"], candidates: []),
                 for: &measurement, answers: answers
@@ -225,7 +226,7 @@ extension InboxAgentPreviewService {
     /// What the plan decides, hashed with sorted keys: the same inputs and answers give the same digest,
     /// and a run that already stored or archived part of the batch does not change it.
     static func digest(of preview: InboxAgentPreview) -> String {
-        struct File: Encodable { var path, role, state: String; var sha256: String? }
+        struct File: Encodable { var path, role, state: String; var sha256, archivePath: String? }
         struct Item: Encodable {
             var id, analysisInput, measurementName, decision, archive: String
             var archiveDestination, workflow, sampleUID, sampleName: String?
@@ -237,10 +238,12 @@ extension InboxAgentPreviewService {
             var libraryID: String?
             var items: [Item]
             var otherFiles: [File]
+            var unplaced: [String]
+            var cleanup: [InboxAgentPreview.CleanupEntry]
             var openQuestions: [String]
         }
         func file(_ entry: InboxAgentPreview.FileEntry) -> File {
-            File(path: entry.path, role: entry.role, state: entry.state, sha256: entry.sha256)
+            File(path: entry.path, role: entry.role, state: entry.state, sha256: entry.sha256, archivePath: entry.archivePath)
         }
         let items = preview.measurements.map { m in
             Item(
@@ -254,6 +257,7 @@ extension InboxAgentPreviewService {
         let plan = Plan(
             rulesBook: preview.rulesBook, libraryState: preview.library.state, archiveState: preview.archive.state,
             libraryID: preview.library.libraryID, items: items, otherFiles: preview.otherFiles.map(file),
+            unplaced: preview.unplacedFiles, cleanup: preview.inputCleanup,
             openQuestions: preview.questions.map(\.id).sorted()
         )
         let encoder = JSONEncoder()

@@ -7,7 +7,7 @@ import SpinLabCore
 ///     SpinLab --inbox-agent preview --input <folder> [--library <folder>] [--archive-root <folder>]
 ///             [--answers <answers.json>] [--out <preview.json>]
 ///     SpinLab --inbox-agent apply --plan <preview.json> --input <folder> [--library <folder>]
-///             [--archive-root <folder>] [--answers <answers.json>] [--out <result.json>]
+///             [--archive-root <folder>] [--answers <answers.json>] [--clean-input] [--out <result.json>]
 ///     SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 ///     SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 ///
@@ -119,7 +119,7 @@ enum InboxAgentCommandLine {
             }
             try checkOutput()
             let applier = InboxAgentApplyService(previewService: service, workflowDefinitions: environment.workflowDefinitions(), lease: environment.lease)
-            let result = applier.apply(.init(preview: request, confirmedPlan: plan))
+            let result = applier.apply(.init(preview: request, confirmedPlan: plan, cleanInput: arguments.contains("--clean-input")))
             exitCode = result.state == "done" ? 0 : result.state == "partial" ? 1 : 3
             data = try encoder.encode(result)
         case "samples":
