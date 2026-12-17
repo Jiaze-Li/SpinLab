@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T13:05:06.785Z",
+  "updatedAt": "2026-12-17T13:13:01.835Z",
   "task": {
     "id": "fix/567-inbox-sro-and-layered-archive",
     "branch": "fix/567-inbox-sro-and-layered-archive",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/567-inbox-sro-and-layered-archive",
     "started": "2026-12-17T20:50:43+08:00",
     "status": "In progress",
-    "current": "Inbox: read SRO001/SRO110 as STO substrate and place layered input by the archive convention (#567)",
+    "current": "Inbox: never repeat a loosely spelled destination prefix when placing layered input (#567)",
     "next": "",
     "history": [
       {
         "at": "2026-12-17T21:03:05+08:00",
         "text": "Plan: read SRO001/SRO110 as STO substrate and archive layered input by rule (#567)"
+      },
+      {
+        "at": "2026-12-17T21:10:25+08:00",
+        "text": "Inbox: read SRO001/SRO110 as STO substrate and place layered input by the archive convention (#567)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/567-inbox-sro-and-layered-archive",
         "timestamp": "2026-12-17T21:03:05+08:00",
         "message": "Inbox: read SRO001/SRO110 as STO substrate and place layered input by the archive convention (#567)"
+      },
+      {
+        "sha": "f59dd8034ced5260824ab3876c3d823f63746aaf",
+        "branch": "fix/567-inbox-sro-and-layered-archive",
+        "timestamp": "2026-12-17T21:10:25+08:00",
+        "message": "Inbox: never repeat a loosely spelled destination prefix when placing layered input (#567)"
       }
     ],
     "pr": {
