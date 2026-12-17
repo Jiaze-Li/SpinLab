@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T04:22:33.710Z",
+  "updatedAt": "2026-12-17T05:07:13.823Z",
   "task": {
     "id": "fix/551-excitation-coverage",
     "branch": "fix/551-excitation-coverage",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/551-excitation-coverage",
     "started": "2026-12-17T12:21:13+08:00",
     "status": "In progress",
-    "current": "fix: distinguish unknown 3ω current and frequency from agreement across devices (#551)",
+    "current": "fix: use the comparison frequency label in 3ω coverage, including partial groups",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T13:06:59+08:00",
+        "text": "fix: distinguish unknown 3ω current and frequency from agreement across devices (#551)"
+      }
+    ],
     "commits": [
       {
         "sha": "f546931183f1fb9ce46e0139d6478d7227fb471e",
         "branch": "fix/551-excitation-coverage",
         "timestamp": "2026-12-17T12:21:13+08:00",
         "message": "fix: distinguish unknown 3ω current and frequency from agreement across devices (#551)"
+      },
+      {
+        "sha": "10d4ebcdf6a8c9f451f9dc3b2d492379d160ef93",
+        "branch": "fix/551-excitation-coverage",
+        "timestamp": "2026-12-17T13:06:59+08:00",
+        "message": "fix: use the comparison frequency label in 3ω coverage, including partial groups"
       }
     ],
     "pr": {
