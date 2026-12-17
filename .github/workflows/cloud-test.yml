@@ -1,23 +1,36 @@
 name: Cloud Test
 
-# A development aid for agents without a Mac: builds the app and its tests on a GitHub macOS
-# runner and runs the tests you pick. It is not a check, and it does not replace the local full
+# A development aid for agents without a Mac: builds the app and its tests on Jack's Mac (the
+# self-hosted runner labelled `spinlab-mac`) or, as a fallback, a GitHub macOS runner, and runs the
+# tests you pick. It is not a check, and it does not replace the local full
 # run (`./scripts/run_full_tests.sh`): real-data AFM tests and tests that need Jack's fonts cannot
 # pass here. "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
 #
-# Start it by pushing to a branch named `cloud-test/<task>`; the file `.cloud-test-filter` in that
-# commit picks the tests (empty or missing: build only; `ALL`: every test; anything else: passed to
-# `swift test --filter`). Or dispatch it on any branch with the `filter` input.
+# Start it by pushing to a branch named `cloud-test/<task>` (runs on Jack's Mac) or
+# `cloud-test-github/<task>` (runs on GitHub's Mac); the file `.cloud-test-filter` in that commit
+# picks the tests (empty or missing: build only; `ALL`: every test; anything else: passed to
+# `swift test --filter`). Or dispatch it on any branch with the `filter` and `runner` inputs.
+#
+# Safety: the self-hosted runner is on a public repository. This workflow has no pull_request
+# trigger and runs only in Jiaze-Li/SpinLab, so a fork can never start it. A fork pull request could
+# still add its own workflow that targets the runner; the repository setting "Require approval for
+# all external contributors" (Settings > Actions > General) stops that from running unapproved.
 on:
   push:
     branches:
       - 'cloud-test/**'
+      - 'cloud-test-github/**'
   workflow_dispatch:
     inputs:
       filter:
         description: 'Empty: build only. ALL: every test. Otherwise: swift test --filter value.'
         required: false
         default: ''
+      runner:
+        description: 'mac: Jack''s Mac (spinlab-mac). github: a GitHub macOS runner.'
+        type: choice
+        options: [mac, github]
+        default: mac
 
 # A newer push to the same branch cancels the older run.
 concurrency:
@@ -27,22 +40,32 @@ concurrency:
 jobs:
   build-and-test:
     name: Cloud Test
-    runs-on: macos-latest
+    if: github.repository == 'Jiaze-Li/SpinLab'
+    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'macos-latest' || fromJSON('["self-hosted", "spinlab-mac"]') }}
     timeout-minutes: 90
+    env:
+      # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
+      # download is needed; GitHub's runners start empty and use the Actions cache instead.
+      ON_GITHUB: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'true' || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           # Enough history to find where the branch left main (the cache key below).
           fetch-depth: 100
+          # Keep .build on Jack's Mac (git clean -x would delete it and force a cold build).
+          clean: ${{ env.ON_GITHUB == 'true' }}
 
       # Same Xcode as the Controls Contract job, so its build cache on main can be reused.
+      # Jack's Mac uses its own selected Xcode, the one his local full run uses.
       - name: Select Xcode
+        if: env.ON_GITHUB == 'true'
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '26.6'
 
       - name: Cache keys
+        if: env.ON_GITHUB == 'true'
         id: keys
         run: |
           git fetch -q --no-tags --depth=100 origin main
@@ -58,6 +81,7 @@ jobs:
       # 1. This branch's newest build on the same main commit. It gets its own step: when one step
       #    lists both, an exact match on main's key wins over a newer match on this branch.
       - name: Restore build cache (this branch)
+        if: env.ON_GITHUB == 'true'
         id: own
         uses: actions/cache/restore@v4
         with:
@@ -67,7 +91,7 @@ jobs:
 
       # 2. Otherwise main's build (Controls Contract Guard), so a new branch does not start cold.
       - name: Restore build cache (main)
-        if: steps.own.outputs.cache-matched-key == ''
+        if: env.ON_GITHUB == 'true' && steps.own.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v4
         with:
           path: .build
@@ -75,6 +99,7 @@ jobs:
           restore-keys: ${{ steps.keys.outputs.main_any }}
 
       - name: Restore source timestamps so the cached build is reused
+        if: env.ON_GITHUB == 'true'
         run: python3 -I scripts/ci_source_mtimes.py
 
       - name: Build (app and tests)
@@ -91,17 +116,24 @@ jobs:
 
       # Saved even when the build or the tests fail, so the next push rebuilds only what it changed.
       - name: Save build cache
-        if: always() && steps.build.outcome != 'skipped'
+        if: always() && env.ON_GITHUB == 'true' && steps.build.outcome != 'skipped'
         uses: actions/cache/save@v4
         with:
           path: .build
           key: ${{ steps.keys.outputs.own }}${{ github.sha }}
 
+      # On Jack's Mac the tests run under scripts/test_machine_guard.py, like his local full run:
+      # they wait for his own full run (one at a time per Mac) and for Game Mode, at lower priority.
       - name: Tests
         env:
-          SPINLAB_SKIP_MACHINE_GUARD: '1'
           INPUT_FILTER: ${{ inputs.filter }}
         run: |
+          guard=()
+          if [[ "$ON_GITHUB" == "true" ]]; then
+            export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3
+          else
+            guard=(python3 -u scripts/test_machine_guard.py --)
+          fi
           filter="$INPUT_FILTER"
           if [[ "${{ github.event_name }}" == "push" ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
           filter="$(printf '%s' "$filter" | tr -d '\r\n')"
@@ -109,11 +141,11 @@ jobs:
           start=$SECONDS
           status=0
           if [[ "$filter" == "ALL" ]]; then
-            # The runner has 3 cores; the script's default (half the cores) would use one process.
-            SPINLAB_TEST_WORKERS=3 python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
+            # GitHub's runner has 3 cores, so 3 processes there; on the Mac the script's default.
+            "${guard[@]}" python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
             grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
           else
-            swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
+            "${guard[@]}" swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
             grep -E "Test run with|Executed [0-9]+ test" test.log | tail -3 || true
           fi
           grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
