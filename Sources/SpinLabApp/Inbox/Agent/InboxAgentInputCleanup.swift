@@ -6,8 +6,8 @@ enum InboxAgentInputCleanup {
     /// What a cleaning run would do with every input file, from the plan alone. The checks of the run itself
     /// (archive bytes, Source in the Library) come on top of this at run time.
     static func plan(
-        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unplaced: Set<String>,
-        archive: InboxAgentArchivePlanner
+        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unplaced: [String: String],
+        unreadable: [String] = [], archive: InboxAgentArchivePlanner
     ) -> [InboxAgentPreview.CleanupEntry] {
         var entries: [InboxAgentPreview.CleanupEntry] = []
         func keep(_ file: InboxAgentPreview.FileEntry, _ reason: String) {
@@ -15,7 +15,7 @@ enum InboxAgentInputCleanup {
         }
         func decide(_ file: InboxAgentPreview.FileEntry, archivePlan: String) {
             if archive.state != "given" { return keep(file, "There is no separate personal archive to hold a copy.") }
-            if unplaced.contains(file.path) { return keep(file, "It has no archive destination; it stays in the input folder.") }
+            if let reason = unplaced[file.path] { return keep(file, reason) }
             guard ["copy", "alreadyArchived", "copySkippingConflicts"].contains(archivePlan) else {
                 return keep(file, "Its archive copy is not planned (\(archivePlan)).")
             }
@@ -34,6 +34,9 @@ enum InboxAgentInputCleanup {
             }
         }
         otherFiles.forEach { decide($0, archivePlan: archive.state == "given" ? "copy" : "noArchiveRoot") }
+        for path in unreadable {
+            entries.append(.init(path: path, action: "keep", reason: "It cannot be read, so what it holds is not known. It and the folders above it are kept."))
+        }
         return entries.sorted { $0.path < $1.path }
     }
 
@@ -85,6 +88,8 @@ enum InboxAgentInputCleanup {
                     record(entry.path, "failed", error.localizedDescription)
                 }
             }
+            let deleted = cleanup.files.filter { $0.outcome == "deleted" }.map(\.path)
+            cleanup.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: deleted, unreadable: plan.unreadable)
             return cleanup
         }
     }

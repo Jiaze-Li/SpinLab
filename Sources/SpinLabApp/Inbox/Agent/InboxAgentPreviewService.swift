@@ -90,12 +90,11 @@ struct InboxAgentPreviewService {
             measurements.append(measurement)
         }
 
-        let otherFiles = scan.otherFiles.map(hashedEntry)
-        // Measurements are placed by rule, and a loose file beside the measurements belongs to no measurement: it has no
-        // destination, so it stays where it is.
-        let unplaced = archive.state == "given" && !measurements.isEmpty
-            ? Set(otherFiles.filter { !$0.path.contains("/") }.map(\.path)) : []
-        for conflict in archive.conflicts(in: otherFiles.filter { !unplaced.contains($0.path) }) {
+        // A file of no single measurement goes where the measurements at its nearest folder level go, or stays (#576).
+        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.map(hashedEntry), measurements: measurements, archiveState: archive.state)
+        let otherFiles = placement.files
+        let unplaced = placement.unplaced
+        for conflict in archive.conflicts(in: otherFiles.filter { unplaced[$0.path] == nil }) {
             var unused = InboxAgentPreview.Measurement.placeholder
             _ = questions.ask(
                 .init(id: "archive-conflict:\(conflict.path)", kind: "archiveConflict", subject: conflict.path,
@@ -109,12 +108,15 @@ struct InboxAgentPreviewService {
             planDigest: "", generatedAt: now(), rulesBook: request.rulesBook,
             library: .init(state: library.state, activeSampleCount: library.samples.count, detail: library.detail, libraryID: library.libraryID),
             archive: .init(state: archive.state),
-            counts: Self.counts(measurements, otherFiles: otherFiles, fileCount: scan.fileCount, questions: open),
-            measurements: measurements, otherFiles: otherFiles, unplacedFiles: unplaced.sorted(),
-            inputCleanup: InboxAgentInputCleanup.plan(measurements: measurements, otherFiles: otherFiles, unplaced: unplaced, archive: archive),
+            counts: Self.counts(measurements, otherFiles: otherFiles, fileCount: scan.fileCount, questions: open, unreadable: scan.unreadable),
+            measurements: measurements, otherFiles: otherFiles, unplacedFiles: unplaced.keys.sorted(),
+            unreadable: scan.unreadable,
+            inputCleanup: InboxAgentInputCleanup.plan(
+                measurements: measurements, otherFiles: otherFiles, unplaced: unplaced, unreadable: scan.unreadable, archive: archive
+            ),
             questions: open,
             unusedAnswers: questions.unusedAnswers(request.answers),
-            notes: Self.notes(measurements: measurements, otherFiles: otherFiles)
+            notes: Self.notes(measurements: measurements, otherFiles: otherFiles, unreadable: scan.unreadable)
         )
         preview.planDigest = Self.digest(of: preview)
         return preview
