@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T13:33:17.377Z",
+  "updatedAt": "2026-12-17T13:45:00.334Z",
   "task": {
     "id": "fix/registry-sync-native-match",
     "branch": "fix/registry-sync-native-match",
@@ -8,15 +8,36 @@
     "task": "Development branch: fix/registry-sync-native-match",
     "started": "2026-12-17T21:33:03+08:00",
     "status": "In progress",
-    "current": "Plan: match registry rows to samples created in the app",
+    "current": "Merge main into fix/registry-sync-native-match",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T21:41:47+08:00",
+        "text": "Plan: match registry rows to samples created in the app"
+      },
+      {
+        "at": "2026-12-17T21:41:50+08:00",
+        "text": "Match registry rows to samples created in the app by substrate"
+      }
+    ],
     "commits": [
       {
         "sha": "75e9f6801b15c696ad83d214d92aff1e2fcdcf6c",
         "branch": "fix/registry-sync-native-match",
         "timestamp": "2026-12-17T21:33:03+08:00",
         "message": "Plan: match registry rows to samples created in the app"
+      },
+      {
+        "sha": "898a899be7049f198c2d398fc54a819052eaf3f5",
+        "branch": "fix/registry-sync-native-match",
+        "timestamp": "2026-12-17T21:41:47+08:00",
+        "message": "Match registry rows to samples created in the app by substrate"
+      },
+      {
+        "sha": "4706764171de3598965c79a6d9c63daec46609c9",
+        "branch": "fix/registry-sync-native-match",
+        "timestamp": "2026-12-17T21:41:50+08:00",
+        "message": "Merge main into fix/registry-sync-native-match"
       }
     ],
     "pr": {
