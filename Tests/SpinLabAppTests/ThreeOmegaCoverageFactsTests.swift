@@ -52,9 +52,9 @@ struct ThreeOmegaCoverageFactsTests {
 
     @Test("current and frequency: one group when they match, several (with devices) when they differ")
     func excitationConsistency() throws {
-        let same = try #require(facts([m("S1", "0deg", 70), m("S1", "30deg", 70)]))
+        let same = try #require(facts([m("S1", "0deg", 70, frequency: 317.3), m("S1", "30deg", 70, frequency: 317.3)]))
         #expect(same.excitation.currentGroups.count == 1 && same.excitation.frequencyGroups.count == 1)
-        #expect(try excitationLine(same) == "current 1 mA rms on every device · frequency 317 Hz on every device")
+        #expect(try excitationLine(same) == "current 1 mA rms on every device · frequency 317.3 Hz on every device")
         let differ = try #require(facts([m("S1", "0deg", 70, current: 1), m("S1", "30deg", 70, current: 2), m("S1", "60deg", 70, current: 2, frequency: 13)]))
         #expect(differ.excitation.currentGroups.count == 2)
         #expect(differ.excitation.currentGroups.map(\.devices) == [["0deg"], ["30deg", "60deg"]])
@@ -98,10 +98,10 @@ struct ThreeOmegaCoverageFactsTests {
         let a = m("S1", "0deg", 70, current: nil, frequency: nil)
         let empty = try #require(facts([a]))
         #expect(try excitationLine(empty).hasPrefix("current unknown · frequency unknown"))
-        let mixed = try #require(facts([a, m("S1", "30deg", 70, frequency: 17), m("S1", "60deg", 70)]))
+        let mixed = try #require(facts([a, m("S1", "30deg", 70, frequency: 17), m("S1", "60deg", 70, frequency: 317.3)]))
         let line = try excitationLine(mixed)
-        #expect(line.contains("frequency differs") && line.contains("17 Hz (30deg)") && line.contains("317 Hz (60deg)"))
-        #expect(line.contains("317 Hz (60deg), unknown (0deg)"))
+        #expect(line.contains("frequency differs") && line.contains("17 Hz (30deg)"))
+        #expect(line.contains("317.3 Hz (60deg), unknown (0deg)"))
     }
 
     @Test("last measured date is the latest recorded one; none recorded gives nil")
