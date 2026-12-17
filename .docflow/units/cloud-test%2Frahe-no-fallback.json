@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T16:05:01.600Z",
+  "updatedAt": "2026-12-17T16:11:09.885Z",
   "task": {
     "id": "cloud-test/rahe-no-fallback",
     "branch": "cloud-test/rahe-no-fallback",
@@ -30,6 +30,14 @@
       {
         "at": "2026-12-17T16:04:48Z",
         "text": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
+      },
+      {
+        "at": "2026-12-17T16:10:57Z",
+        "text": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
+      },
+      {
+        "at": "2026-12-17T16:10:58Z",
+        "text": "Scaling Law: emit the fit/window divergence warning only for sweeps that become points"
       }
     ],
     "commits": [
@@ -67,6 +75,18 @@
         "sha": "312c84140431319e0c613170f07f70ecf9f14a45",
         "branch": "cloud-test/rahe-no-fallback",
         "timestamp": "2026-12-17T16:04:48Z",
+        "message": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
+      },
+      {
+        "sha": "5b69b7d572692289335d7e6a25a58cf800c6c42f",
+        "branch": "cloud-test/rahe-no-fallback",
+        "timestamp": "2026-12-17T16:10:57Z",
+        "message": "Scaling Law: emit the fit/window divergence warning only for sweeps that become points"
+      },
+      {
+        "sha": "a4bec267fccbfb06ded19577ed2a32f8599719ce",
+        "branch": "cloud-test/rahe-no-fallback",
+        "timestamp": "2026-12-17T16:10:58Z",
         "message": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
       }
     ],
