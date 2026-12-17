@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T04:21:24.000Z",
+  "updatedAt": "2026-12-17T04:22:33.710Z",
   "task": {
     "id": "fix/551-excitation-coverage",
     "branch": "fix/551-excitation-coverage",
@@ -19,7 +19,14 @@
         "message": "fix: distinguish unknown 3ω current and frequency from agreement across devices (#551)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 554,
+      "state": "open",
+      "title": "修正 3ω 总览把部分已知的频率或电流写成所有器件一致",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/554",
+      "merged": false,
+      "updatedAt": "2026-12-17T04:22:22Z"
+    },
     "completed": null,
     "outcome": null
   }
