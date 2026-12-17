@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T09:16:51.054Z",
+  "task": {
+    "id": "exp/ci-speed",
+    "branch": "exp/ci-speed",
+    "title": "exp/ci-speed",
+    "task": "Development branch: exp/ci-speed",
+    "started": "2026-12-17T09:16:39Z",
+    "status": "In progress",
+    "current": "EXP ci speed P1 (never merged)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3f4ba1b0bbd8ff0d9547901f7ac92e109b4ff989",
+        "branch": "exp/ci-speed",
+        "timestamp": "2026-12-17T09:16:39Z",
+        "message": "EXP ci speed P1 (never merged)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
