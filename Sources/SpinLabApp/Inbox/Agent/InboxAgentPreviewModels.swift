@@ -48,6 +48,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var needsAnswer = 0
         var alreadyInLibrary = 0
         var duplicateInBatch = 0
+        var emptyFile = 0
         var notDownloaded = 0
         var unreadable = 0
         var skipped = 0
@@ -112,7 +113,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct LibraryPlan: Codable, Equatable {
-        /// "newSource", "reuseExistingSource", "duplicateInBatch", "skipped", "notChecked" or "unknown".
+        /// "newSource", "reuseExistingSource", "duplicateInBatch", "emptyFile", "skipped", "notChecked" or "unknown".
         var plan: String
         var detail: String?
         /// With "reuseExistingSource": the stored Sources of this sample that hold the same bytes.

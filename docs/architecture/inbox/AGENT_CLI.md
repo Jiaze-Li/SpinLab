@@ -44,7 +44,8 @@ SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samp
   `slimCopy`, `companion`). Each value carries its source: `rule` (with the rule reference), `registry`,
   `folder` (folder-name fallback), `default`, `answer` or `none`. A guess is never labelled `rule`.
 - **status** per measurement: `ready`, `needsAnswer`, `alreadyInLibrary`, `duplicateInBatch` (same bytes as
-  another file of this batch), `notDownloaded`, `unreadable` or `skipped`. Duplicates are judged by content, never by name.
+  another file of this batch), `emptyFile` (0 bytes: archived as it is, never stored and never asked about),
+  `notDownloaded`, `unreadable` or `skipped`. Duplicates are judged by content, never by name.
 - **personalArchive**: the destination keeps the input folder's layout under `--archive-root`. An existing file
   counts as archived only when its bytes match; a different file under the same name is a conflict, and neither file
   is touched. An input folder inside the archive is reused in place; an archive inside the input folder is refused.

@@ -65,10 +65,16 @@ struct InboxAgentPreviewService {
                 personalArchive: archive.plan(for: files, folder: scanned.folder),
                 questionIDs: [], status: "ready"
             )
-            askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
+            // An empty file cannot become a Source, so it raises no question about its sample: it is only archived.
+            let isEmpty = input.state == "local" && input.bytes == 0
+            if !isEmpty {
+                askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
+            }
             askAboutArchive(&questions, about: &measurement, answers: request.answers)
 
-            if measurement.status == "skipped" {
+            if isEmpty {
+                measurement.library = .init(plan: "emptyFile", detail: "The file is empty (0 bytes): it is archived as it is, and nothing is stored in the Library.")
+            } else if measurement.status == "skipped" {
                 // A skipped file is not imported, so it never stands in for a later copy of the same bytes.
                 measurement.library = .init(plan: "skipped", detail: nil)
             } else if let sha = input.sha256, let first = firstPathBySHA[sha] {

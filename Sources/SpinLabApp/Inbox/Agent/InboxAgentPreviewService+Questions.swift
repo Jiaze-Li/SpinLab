@@ -177,6 +177,7 @@ extension InboxAgentPreviewService {
     static func status(of measurement: InboxAgentPreview.Measurement, input: InboxAgentPreview.FileEntry) -> String {
         if measurement.status == "skipped" { return "skipped" }
         if input.state != "local" { return input.state }
+        if measurement.library.plan == "emptyFile" { return "emptyFile" }
         if measurement.library.plan == "duplicateInBatch" { return "duplicateInBatch" }
         if !measurement.questionIDs.isEmpty { return "needsAnswer" }
         if measurement.library.plan == "reuseExistingSource" { return "alreadyInLibrary" }
@@ -197,6 +198,7 @@ extension InboxAgentPreviewService {
             case "needsAnswer": counts.needsAnswer += 1
             case "alreadyInLibrary": counts.alreadyInLibrary += 1
             case "duplicateInBatch": counts.duplicateInBatch += 1
+            case "emptyFile": counts.emptyFile += 1
             case "skipped": counts.skipped += 1
             default: break
             }
@@ -262,11 +264,11 @@ extension InboxAgentPreviewService {
 
     /// What a confirmed run does with a measurement: "apply" (archive it and store it in SpinLab, or
     /// confirm it is already there), "archiveOnly" (the same bytes are stored once, from another
-    /// measurement of this batch), "skip" or "wait" (it still needs an answer or the file itself).
+    /// measurement of this batch, or the file is empty), "skip" or "wait" (it still needs an answer or the file itself).
     static func decision(of measurement: InboxAgentPreview.Measurement) -> String {
         switch measurement.status {
         case "ready", "alreadyInLibrary": return "apply"
-        case "duplicateInBatch": return "archiveOnly"
+        case "duplicateInBatch", "emptyFile": return "archiveOnly"
         case "skipped": return "skip"
         default: return "wait"
         }

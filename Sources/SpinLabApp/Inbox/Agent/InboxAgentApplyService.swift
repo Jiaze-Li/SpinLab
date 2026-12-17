@@ -58,6 +58,9 @@ struct InboxAgentApplyService {
             var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
             if decision == "apply" {
                 library = libraryStep(measurement, plan: fresh, inputRoot: inputRoot, run: libraryWriter, summary: &result.library)
+            } else if decision == "archiveOnly" {
+                // Why it is not stored: the same bytes come from another file of this batch, or the file is empty.
+                library.detail = measurement.library.detail
             }
             result.measurements.append(.init(id: measurement.id, analysisInput: measurement.analysisInput, decision: decision, archive: archive, library: library))
         }

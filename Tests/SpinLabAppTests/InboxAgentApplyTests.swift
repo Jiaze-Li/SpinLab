@@ -202,6 +202,37 @@ struct InboxAgentApplyTests {
         }
     }
 
+    @Test("an empty file is archived as it is, raises no question and is never stored, so the run still finishes")
+    func emptyFileIsArchivedOnly() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.tempFolder("input")
+            let archive = try Self.tempFolder("archive")
+            let scenario = try AssetTestSupport.makeScenario()
+            defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
+            try Self.writeBatch(in: input)
+            try Self.write("", "empty/PN501_001_30deg_3w_FT_5K.csv", in: input)
+            try Self.write("", "empty/PN999_001_30deg_3w_FT_5K.csv", in: input)
+            let service = Self.makeService()
+            let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
+            let plan = service.preview(request)
+            let empties = plan.measurements.filter { $0.folder == "empty" }
+            #expect(empties.count == 2)
+            #expect(empties.allSatisfy { $0.status == "emptyFile" && $0.library.plan == "emptyFile" && $0.questionIDs.isEmpty })
+            #expect(plan.counts.emptyFile == 2)
+            #expect(!plan.questions.contains { $0.measurementIDs.contains { id in empties.contains { $0.id == id } } })
+
+            let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
+
+            #expect(result.state == "done")
+            for path in ["empty/PN501_001_30deg_3w_FT_5K.csv", "empty/PN999_001_30deg_3w_FT_5K.csv"] {
+                #expect(Self.read(path, in: archive) == "")
+            }
+            let steps = result.measurements.filter { $0.analysisInput.hasPrefix("empty/") }
+            #expect(steps.allSatisfy { $0.decision == "archiveOnly" && $0.library.source == "notRun" && $0.library.detail?.contains("empty") == true })
+            #expect(result.library.failed == 0)
+        }
+    }
+
     @Test("a same-name file with other bytes is left alone; once the researcher keeps both, the run is finished")
     func archiveConflictKeepsBoth() throws {
         try withSeededRulesBook { _, _ in
