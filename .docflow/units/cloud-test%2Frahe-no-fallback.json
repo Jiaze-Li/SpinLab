@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:15:15.957Z",
+  "updatedAt": "2026-12-17T15:49:54.704Z",
   "task": {
     "id": "cloud-test/rahe-no-fallback",
     "branch": "cloud-test/rahe-no-fallback",
@@ -8,12 +8,16 @@
     "task": "Development branch: cloud-test/rahe-no-fallback",
     "started": "2026-12-17T15:15:02Z",
     "status": "In progress",
-    "current": "cloud test: ALL",
+    "current": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback",
     "next": "",
     "history": [
       {
         "at": "2026-12-17T15:15:02Z",
         "text": "3ω R_AHE–T plot: drop points whose HFE fit failed instead of using the window value"
+      },
+      {
+        "at": "2026-12-17T15:49:40Z",
+        "text": "cloud test: ALL"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "cloud-test/rahe-no-fallback",
         "timestamp": "2026-12-17T15:15:02Z",
         "message": "cloud test: ALL"
+      },
+      {
+        "sha": "063bca1fa8f25ce73fadd80dbecab92a7684ca21",
+        "branch": "cloud-test/rahe-no-fallback",
+        "timestamp": "2026-12-17T15:49:40Z",
+        "message": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
       }
     ],
     "pr": null,
