@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T09:06:15.215Z",
+  "updatedAt": "2026-12-17T02:01:55.111Z",
   "task": {
     "id": "pilot/535-tart-gui-vm",
     "branch": "pilot/535-tart-gui-vm",
     "title": "pilot/535-tart-gui-vm",
     "task": "Development branch: pilot/535-tart-gui-vm",
     "started": "2026-12-16T15:53:41+08:00",
-    "status": "In progress",
+    "status": "Abandoned",
     "current": "Add Tart VM GUI acceptance pilot scripts (not wired into the formal flow)",
     "next": "",
     "history": [
@@ -32,13 +32,14 @@
     ],
     "pr": {
       "number": 536,
-      "state": "open",
+      "state": "closed",
       "title": "GUI 验收体系试点：Tart 虚拟机 + 返工调查 + 异步队列设计",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/536",
       "merged": false,
-      "updatedAt": "2026-12-16T09:06:04Z"
+      "closedAt": "2026-12-17T02:01:35Z",
+      "updatedAt": "2026-12-17T02:01:35Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T02:01:35Z",
+    "outcome": "Closed without merge"
   }
 }
