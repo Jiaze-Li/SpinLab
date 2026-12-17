@@ -214,6 +214,29 @@ struct InboxAgentPreviewTests {
         }
     }
 
+    @Test("a skipped file does not make a later copy of the same bytes a duplicate")
+    func skippedFileIsNotTheBatchCopy() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.tempFolder("input")
+            let scenario = try AssetTestSupport.makeScenario()
+            defer { [input, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
+            try Self.write("same,1\n", "a/PN999_001_0deg_3w_FT_5K.csv", in: input)
+            try Self.write("same,1\n", "b/PN501_001_0deg_3w_FT_5K.csv", in: input)
+            let service = Self.makeService()
+            var request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: nil, answers: nil, rulesBook: "seeded")
+            let first = service.preview(request)
+            #expect(first.measurements.first { $0.folder == "b" }?.status == "duplicateInBatch")
+            let question = try #require(first.questions.first { $0.kind == "sampleNotInLibrary" })
+
+            request.answers = .init(answers: [.init(question: question.id, sampleUID: nil, workflowID: nil, skip: true)])
+            let skipped = service.preview(request)
+            #expect(skipped.measurements.first { $0.folder == "a" }?.status == "skipped")
+            #expect(skipped.measurements.first { $0.folder == "a" }?.library.plan == "skipped")
+            #expect(skipped.measurements.first { $0.folder == "b" }?.status != "duplicateInBatch")
+            #expect(skipped.measurements.first { $0.folder == "b" }?.library.plan == "newSource")
+        }
+    }
+
     @Test("an input folder inside the archive is reused in place, and an archive inside the input is refused")
     func archiveContainment() throws {
         try withSeededRulesBook { _, _ in
@@ -288,6 +311,20 @@ struct InboxAgentPreviewTests {
             #expect(throws: (any Error).self) {
                 _ = try InboxAgentCommandLine.execute(command: "preview", arguments: base + ["--out", input.appending(path: "plan.json").path], environment: environment)
             }
+            // Without --library the Library comes from the app's settings, and it is protected the same way.
+            let settings = try Self.tempFolder("settings")
+            defer { try? FileManager.default.removeItem(at: settings) }
+            var withSettings = environment
+            withSettings.settingsStore = LibrarySettingsStore(settingsURL: settings.appending(path: "library_settings.json"))
+            var stored = withSettings.settingsStore.load()
+            stored.rootPath = library.path
+            withSettings.settingsStore.save(stored)
+            let fromSettings = ["SpinLab", "--inbox-agent", "preview", "--input", input.path]
+            #expect(throws: (any Error).self) {
+                _ = try InboxAgentCommandLine.execute(command: "preview", arguments: fromSettings + ["--out", library.appending(path: "plan.json").path], environment: withSettings)
+            }
+            #expect(!FileManager.default.fileExists(atPath: library.appending(path: "plan.json").path))
+
             let before = Self.treeState(input)
             let target = out.appending(path: "plan.json")
             #expect(try InboxAgentCommandLine.execute(command: "preview", arguments: base + ["--out", target.path], environment: environment) == nil)

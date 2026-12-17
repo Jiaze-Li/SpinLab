@@ -106,7 +106,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct LibraryPlan: Codable, Equatable {
-        /// "newSource", "reuseExistingSource", "notChecked" or "unknown".
+        /// "newSource", "reuseExistingSource", "duplicateInBatch", "skipped", "notChecked" or "unknown".
         var plan: String
         var detail: String?
     }

@@ -76,8 +76,14 @@ struct InboxAgentArchivePlanner {
         return AssetHashing.sha256Hex(data) == sha ? .sameContent : .conflict
     }
 
+    /// Foundation resolves symlinks only on a path that exists, so a file not written yet (an `--out`
+    /// target) is resolved through its folder; otherwise /var and /private/var would compare unequal.
     static func canonical(_ url: URL) -> URL {
-        url.standardizedFileURL.resolvingSymlinksInPath()
+        let standardized = url.standardizedFileURL
+        if FileManager.default.fileExists(atPath: standardized.path) { return standardized.resolvingSymlinksInPath() }
+        let parent = standardized.deletingLastPathComponent()
+        guard parent.path != standardized.path else { return standardized }
+        return canonical(parent).appending(path: standardized.lastPathComponent)
     }
 
     static func isInside(_ url: URL, of root: URL) -> Bool {

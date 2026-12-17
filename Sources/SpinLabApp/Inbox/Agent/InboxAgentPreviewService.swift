@@ -73,7 +73,10 @@ struct InboxAgentPreviewService {
             askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
             askAboutArchive(&questions, about: &measurement, answers: request.answers)
 
-            if let sha = input.sha256, let first = firstPathBySHA[sha] {
+            if measurement.status == "skipped" {
+                // A skipped file is not imported, so it never stands in for a later copy of the same bytes.
+                measurement.library = .init(plan: "skipped", detail: nil)
+            } else if let sha = input.sha256, let first = firstPathBySHA[sha] {
                 measurement.library = .init(plan: "duplicateInBatch", detail: "Same content as \(first) in this batch: imported once.")
             } else {
                 if let sha = input.sha256 { firstPathBySHA[sha] = input.path }
