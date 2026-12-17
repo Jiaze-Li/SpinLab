@@ -91,7 +91,7 @@ struct InboxAgentPreviewService {
         }
 
         // A file of no single measurement goes where the measurements at its nearest folder level go, or stays (#576).
-        let placement = Self.placeOtherFiles(scan.otherFiles.map(hashedEntry), measurements: measurements, archiveState: archive.state)
+        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.map(hashedEntry), measurements: measurements, archiveState: archive.state)
         let otherFiles = placement.files
         let unplaced = placement.unplaced
         for conflict in archive.conflicts(in: otherFiles.filter { unplaced[$0.path] == nil }) {

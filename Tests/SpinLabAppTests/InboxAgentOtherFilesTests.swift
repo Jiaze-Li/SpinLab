@@ -280,7 +280,7 @@ struct InboxAgentOtherFilesTests {
             .init(path: path, role: "other", bytes: 1, state: "local", sha256: "x")
         }
         let measurements = [measurement("B/run/\(Self.ts)", Self.dest)]
-        let placed = InboxAgentPreviewService.placeOtherFiles(
+        let placed = InboxAgentOtherFilePlacement.place(
             [file("B/run/\(Self.ts)/extra.log"), file("B/notes/a.txt"), file("B/run/a.txt"), file("elsewhere.txt")],
             measurements: measurements, archiveState: "given"
         )
@@ -291,20 +291,20 @@ struct InboxAgentOtherFilesTests {
         // At the root, the one measurement is still the nearest one.
         #expect(paths["elsewhere.txt"] == "\(Self.dest)/elsewhere.txt")
 
-        let colliding = InboxAgentPreviewService.placeOtherFiles(
+        let colliding = InboxAgentOtherFilePlacement.place(
             [file("B/a.log"), file("B/run/A.log")], measurements: measurements, archiveState: "given"
         )
         #expect(Set(colliding.unplaced.keys) == ["B/a.log", "B/run/A.log"])
         #expect(colliding.files.allSatisfy { $0.archivePath == nil })
 
-        let waiting = InboxAgentPreviewService.placeOtherFiles(
+        let waiting = InboxAgentOtherFilePlacement.place(
             [file("B/a.log")], measurements: measurements + [measurement("B/other", nil)], archiveState: "given"
         )
         #expect(waiting.unplaced["B/a.log"]?.contains("no archive destination yet") == true)
 
-        let none = InboxAgentPreviewService.placeOtherFiles([file("a.log")], measurements: [], archiveState: "given")
+        let none = InboxAgentOtherFilePlacement.place([file("a.log")], measurements: [], archiveState: "given")
         #expect(none.unplaced["a.log"]?.contains("No measurement") == true)
         // Without a separate archive nothing is placed by this rule.
-        #expect(InboxAgentPreviewService.placeOtherFiles([file("a.log")], measurements: [], archiveState: "notGiven").unplaced.isEmpty)
+        #expect(InboxAgentOtherFilePlacement.place([file("a.log")], measurements: [], archiveState: "notGiven").unplaced.isEmpty)
     }
 }

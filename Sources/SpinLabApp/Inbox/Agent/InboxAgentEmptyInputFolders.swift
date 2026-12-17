@@ -25,17 +25,17 @@ struct InboxAgentEmptyInputFolders {
     func removeEmptied(after deleted: [String], unreadable: [String]) -> [String] {
         var candidates = Set<String>()
         for path in deleted {
-            var folder = InboxAgentPreviewService.parentFolder(of: path)
+            var folder = InboxAgentOtherFilePlacement.parentFolder(of: path)
             while true {
                 candidates.insert(folder)
                 if folder == "." { break }
-                folder = InboxAgentPreviewService.parentFolder(of: folder)
+                folder = InboxAgentOtherFilePlacement.parentFolder(of: folder)
             }
         }
         func depth(_ path: String) -> Int { path == "." ? 0 : path.split(separator: "/").count }
         var removed: [String] = []
         for candidate in candidates.sorted(by: { (depth($0), $0) > (depth($1), $1) }) {
-            guard !unreadable.contains(where: { InboxAgentPreviewService.isWithin($0, level: candidate) }) else { continue }
+            guard !unreadable.contains(where: { InboxAgentOtherFilePlacement.isWithin($0, level: candidate) }) else { continue }
             let url = candidate == "." ? inputRoot : inputRoot.appending(path: candidate, directoryHint: .isDirectory)
             guard isRealFolder(url), InboxAgentArchivePlanner.isInside(url, of: inputRoot), holdsNothing(url, depth: 0) else { continue }
             removed += removeTree(url, relative: candidate)

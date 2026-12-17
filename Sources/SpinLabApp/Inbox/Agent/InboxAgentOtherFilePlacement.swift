@@ -8,17 +8,15 @@ import Foundation
 /// the measurement keeps it (`3w/PN999 110/0deg/PPMS_<time>/x.log`). When they go to different folders, or one has no
 /// destination yet, the file has none: it stays in the input folder, with the reason. It is never placed at the archive
 /// root in the input's own layout.
-extension InboxAgentPreviewService {
-    struct OtherFilePlacement {
-        /// The other files, each with its archive path where it has one.
-        var files: [InboxAgentPreview.FileEntry]
-        /// Input path → why it has no archive destination.
-        var unplaced: [String: String]
-    }
+struct InboxAgentOtherFilePlacement {
+    /// The other files, each with its archive path where it has one.
+    var files: [InboxAgentPreview.FileEntry]
+    /// Input path → why it has no archive destination.
+    var unplaced: [String: String]
 
-    static func placeOtherFiles(
+    static func place(
         _ files: [InboxAgentPreview.FileEntry], measurements: [InboxAgentPreview.Measurement], archiveState: String
-    ) -> OtherFilePlacement {
+    ) -> Self {
         guard archiveState == "given" else { return .init(files: files, unplaced: [:]) }
         var placed: [InboxAgentPreview.FileEntry] = []
         var unplaced: [String: String] = [:]
@@ -80,7 +78,7 @@ extension InboxAgentPreviewService {
         }
         if measurements.contains(where: { $0.folder == level }) {
             // The level is a measurement's own instrument folder: kept exactly as the measurement keeps it.
-            return .success(placedPath(of: path, folder: level, destination: destination))
+            return .success(InboxAgentPreviewService.placedPath(of: path, folder: level, destination: destination))
         }
         let relative = level == "." ? path : String(path.dropFirst(level.count + 1))
         return .success(destination + "/" + relative)
