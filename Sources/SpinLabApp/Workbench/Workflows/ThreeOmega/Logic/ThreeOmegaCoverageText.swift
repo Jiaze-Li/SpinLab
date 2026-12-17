@@ -23,7 +23,7 @@ struct ThreeOmegaCoverageText: Equatable, Sendable {
         if !facts.sharedTemperatures.isEmpty {
             lines.append(Line(title: "Shared temperatures", text: facts.sharedTemperatures.map { "\(Self.kelvin($0.kelvin)) (\($0.devices.joined(separator: ", ")))" }.joined(separator: " · ")))
         }
-        lines.append(Line(title: "Excitation", text: Self.excitationText(facts.excitation)))
+        lines.append(Line(title: "Excitation", text: Self.excitationText(facts)))
         if !facts.repeats.isEmpty {
             lines.append(Line(title: "Repeated", text: facts.repeats.map { "\($0.device) at \(Self.kelvin($0.kelvin)) ×\($0.count)" }.joined(separator: " · ")))
         }
@@ -47,21 +47,34 @@ struct ThreeOmegaCoverageText: Equatable, Sendable {
         values.map(kelvin).joined(separator: ", ")
     }
 
-    private static func number(_ value: Double, unit: String) -> String {
+    private static func currentText(_ value: Double) -> String {
         let text = abs(value) >= 100 ? String(format: "%.0f", value) : String(format: "%.3g", value)
-        return "\(text) \(unit)"
+        return "\(text) mA rms"
     }
 
-    private static func excitationText(_ excitation: ThreeOmegaCoverageFacts.Excitation) -> String {
-        func part(_ name: String, _ groups: [ThreeOmegaCoverageFacts.ConditionGroup], unit: String) -> String? {
-            guard let first = groups.first else { return nil }
-            if groups.count == 1 { return "\(name) \(number(first.value, unit: unit)) on every device" }
-            return "\(name) differs: " + groups.map { "\(number($0.value, unit: unit)) (\($0.devices.joined(separator: ", ")))" }.joined(separator: "; ")
+    private static func excitationText(_ facts: ThreeOmegaCoverageFacts) -> String {
+        let excitation = facts.excitation
+        func part(_ name: String, _ groups: [ThreeOmegaCoverageFacts.ConditionGroup], unknown: [String], format: (Double) -> String) -> String {
+            guard let first = groups.first else { return "\(name) unknown" }
+            if groups.count == 1 && unknown.isEmpty && facts.unplacedCount == 0 {
+                return "\(name) \(format(first.value)) on every device"
+            }
+            let label = groups.count > 1 ? "\(name) differs: " : "\(name) "
+            let known = groups.map { "\(format($0.value)) (\($0.devices.joined(separator: ", ")))" }
+            let tail = unknown.isEmpty ? "" : ", unknown (\(unknown.joined(separator: ", ")))"
+            return label + known.joined(separator: "; ") + tail
         }
-        let parts = [part("current", excitation.currentGroups, unit: "mA rms"), part("frequency", excitation.frequencyGroups, unit: "Hz")].compactMap { $0 }
-        if parts.isEmpty { return "current and frequency not read from these files" }
-        let tail = excitation.notRecordedCount > 0 ? " (\(excitation.notRecordedCount) file(s) not read)" : ""
-        return parts.joined(separator: " · ") + tail
+        var parts = [
+            part("current", excitation.currentGroups, unknown: excitation.unknownCurrentDevices, format: currentText),
+            part("frequency", excitation.frequencyGroups, unknown: excitation.unknownFrequencyDevices) {
+                ThreeOmegaSampleComparison.frequencyText($0)
+            },
+        ]
+        let count = excitation.notRecordedCount
+        if count > 0 {
+            parts.append("\(count) \(count == 1 ? "dataset" : "datasets") with unknown values")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private static func needsText(_ facts: ThreeOmegaCoverageFacts) -> String {

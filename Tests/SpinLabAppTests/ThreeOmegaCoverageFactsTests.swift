@@ -23,6 +23,11 @@ struct ThreeOmegaCoverageFactsTests {
         ThreeOmegaCoverage.facts(for: items).first { $0.sampleKey == sample }
     }
 
+    private func excitationLine(_ facts: ThreeOmegaCoverageFacts) throws -> String {
+        let lines = ThreeOmegaCoverageText(facts).facts
+        return try #require(lines.first { $0.title == "Excitation" }).text
+    }
+
     @Test("angles and temperatures measured, ordered by angle then temperature")
     func coverageGrid() throws {
         let f = try #require(facts([m("S1", "30deg", 90), m("S1", "0deg", 70), m("S1", "0deg", 50), m("S1", "30deg", 70)]))
@@ -47,12 +52,16 @@ struct ThreeOmegaCoverageFactsTests {
 
     @Test("current and frequency: one group when they match, several (with devices) when they differ")
     func excitationConsistency() throws {
-        let same = try #require(facts([m("S1", "0deg", 70), m("S1", "30deg", 70)]))
+        let same = try #require(facts([m("S1", "0deg", 70, frequency: 317.3), m("S1", "30deg", 70, frequency: 317.3)]))
         #expect(same.excitation.currentGroups.count == 1 && same.excitation.frequencyGroups.count == 1)
+        #expect(try excitationLine(same) == "current 1 mA rms on every device · frequency 317.3 Hz on every device")
         let differ = try #require(facts([m("S1", "0deg", 70, current: 1), m("S1", "30deg", 70, current: 2), m("S1", "60deg", 70, current: 2, frequency: 13)]))
         #expect(differ.excitation.currentGroups.count == 2)
         #expect(differ.excitation.currentGroups.map(\.devices) == [["0deg"], ["30deg", "60deg"]])
         #expect(differ.excitation.frequencyGroups.count == 2)
+        let line = try excitationLine(differ)
+        #expect(line.contains("current differs") && line.contains("frequency differs"))
+        #expect(!line.contains("unknown"))
     }
 
     @Test("an unread current or frequency is counted, not reported as a mismatch")
@@ -60,6 +69,39 @@ struct ThreeOmegaCoverageFactsTests {
         let f = try #require(facts([m("S1", "0deg", 70, current: nil, frequency: nil), m("S1", "30deg", 70)]))
         #expect(f.excitation.currentGroups.count == 1 && f.excitation.frequencyGroups.count == 1)
         #expect(f.excitation.notRecordedCount == 1)
+        let line = try excitationLine(f)
+        #expect(!line.contains("every device") && !line.contains("differs"))
+        #expect(line.contains("1 dataset with unknown values"))
+    }
+
+    @Test("partial frequency coverage names the known device and leaves current independent")
+    func partialFrequency() throws {
+        for (known, unknown) in [("0deg", "30deg"), ("30deg", "0deg")] {
+            let f = try #require(facts([m("S1", known, 70, frequency: 17), m("S1", unknown, 70, frequency: nil)]))
+            let line = try excitationLine(f)
+            #expect(line.contains("current 1 mA rms on every device"))
+            #expect(line.contains("frequency 17 Hz (\(known)), unknown (\(unknown))"))
+            #expect(!line.contains("file(s) not read"))
+        }
+    }
+
+    @Test("a known repeat does not fill in its device's unknown current")
+    func partialCurrentOnRepeat() throws {
+        let f = try #require(facts([m("S1", "0deg", 70), m("S1", "0deg", 70, current: nil)]))
+        let line = try excitationLine(f)
+        #expect(line.contains("current 1 mA rms (0deg), unknown (0deg)"))
+        #expect(line.contains("frequency 317 Hz on every device"))
+    }
+
+    @Test("unknown values neither hide measured differences nor imply a mismatch by themselves")
+    func unknownAndDifferentExcitations() throws {
+        let a = m("S1", "0deg", 70, current: nil, frequency: nil)
+        let empty = try #require(facts([a]))
+        #expect(try excitationLine(empty).hasPrefix("current unknown · frequency unknown"))
+        let mixed = try #require(facts([a, m("S1", "30deg", 70, frequency: 17), m("S1", "60deg", 70, frequency: 317.3)]))
+        let line = try excitationLine(mixed)
+        #expect(line.contains("frequency differs") && line.contains("17 Hz (30deg)"))
+        #expect(line.contains("317.3 Hz (60deg), unknown (0deg)"))
     }
 
     @Test("last measured date is the latest recorded one; none recorded gives nil")
@@ -86,9 +128,11 @@ struct ThreeOmegaCoverageFactsTests {
 
     @Test("Datasets without a device or temperature are counted, never placed")
     func unplaced() throws {
-        let f = try #require(facts([m("S1", "0deg", 70), m("S1", nil, 70), m("S1", "0deg", nil)]))
+        let f = try #require(facts([m("S1", "0deg", 70), m("S1", nil, 70), m("S1", "30deg", nil, frequency: nil)]))
         #expect(f.unplacedCount == 2)
         #expect(f.devices.count == 1 && f.devices[0].temperatures.count == 1)
+        let line = try excitationLine(f)
+        #expect(line.contains("frequency 317 Hz (0deg)") && !line.contains("every device"))
     }
 
     @Test("a Sample without any 3ω field sweep has no facts (RT alone does not make one)")
