@@ -42,11 +42,7 @@ enum InboxAgentCommandLine {
         var lease: LibraryWriteLease = .shared
     }
 
-    /// Returns the JSON to print, or nil when it was written to `--out`.
-    static func execute(command: String, arguments: [String], environment: Environment = Environment()) throws -> String? {
-        try run(command: command, arguments: arguments, environment: environment).output
-    }
-
+    /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
     static func run(command: String, arguments: [String], environment: Environment = Environment()) throws -> (output: String?, exitCode: Int32) {
         func value(_ name: String) -> String? {
             guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
