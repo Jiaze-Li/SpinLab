@@ -9,12 +9,18 @@ import SpinLabCore
 ///     SpinLab --inbox-agent apply --plan <preview.json> --input <folder> [--library <folder>]
 ///             [--archive-root <folder>] [--answers <answers.json>] [--out <result.json>]
 ///     SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
+///     SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 ///
 /// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still
 /// has that plan's digest. Its exit code is 0 when everything finished, 1 when something is left to
 /// finish (run it again) and 3 when the plan is stale or the run was refused, with nothing written.
 /// Without `--library` the Library the app uses is read. Output goes to stdout unless `--out` is given,
 /// and `--out` may not point into the input folder, the archive or the Library.
+///
+/// `plot` draws the 3ω Plots of the measurements a confirmed run stored (`--result` is that run's result)
+/// with the 3ω plot settings applied in the Library, and reports each figure. It writes Plots only; its exit
+/// code is 0 when every figure has a final result, 1 when one failed (run it again) and 3 when nothing could
+/// be drawn (no 3ω plot settings applied, or the Library is open in SpinLab).
 enum InboxAgentCommandLine {
     static let flag = "--inbox-agent"
 
@@ -118,8 +124,23 @@ enum InboxAgentCommandLine {
             data = try encoder.encode(result)
         case "samples":
             data = try encoder.encode(service.sampleList(libraryRoot: libraryRoot, query: value("--query")))
+        case "plot":
+            guard let resultPath = value("--result") else {
+                throw AppError.validation("plot needs --result <result.json>, the result of the confirmed run")
+            }
+            guard let libraryRoot else { throw AppError.validation("plot needs a Library: give --library or choose one in SpinLab") }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let applied = try decoder.decode(InboxAgentApplyResult.self, from: Data(contentsOf: URL(fileURLWithPath: resultPath)))
+            guard applied.schema == InboxAgentApplyResult.schemaName else {
+                throw AppError.validation("--result is not a \(InboxAgentApplyResult.schemaName) file")
+            }
+            try checkOutput()
+            let report = plotBatch(Self.storedBatch(applied), libraryRoot: libraryRoot, service: service, lease: environment.lease)
+            exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
+            data = try encoder.encode(report)
         default:
-            throw AppError.validation("Use --inbox-agent preview, --inbox-agent apply or --inbox-agent samples")
+            throw AppError.validation("Use --inbox-agent preview, apply, plot or samples")
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()
@@ -131,6 +152,48 @@ enum InboxAgentCommandLine {
             return (String(decoding: data, as: UTF8.self), max(exitCode, 1))
         }
         return (nil, exitCode)
+    }
+
+    /// Sample UID → the Source IDs a confirmed run stored (or found stored) for it.
+    static func storedBatch(_ result: InboxAgentApplyResult) -> [String: Set<String>] {
+        var batch: [String: Set<String>] = [:]
+        for measurement in result.measurements where ["stored", "alreadyStored"].contains(measurement.library.source) {
+            guard let uid = measurement.library.sampleUID, !measurement.library.sourceIDs.isEmpty else { continue }
+            batch[uid, default: []].formUnion(measurement.library.sourceIDs)
+        }
+        return batch
+    }
+
+    /// Holds the Library's write lease for the run, then draws on the main actor while the main run loop
+    /// turns: the Agent runs from the app's launch, before the app's own run loop has started.
+    static func plotBatch(
+        _ batch: [String: Set<String>], libraryRoot: URL, service previewService: InboxAgentPreviewService, lease: LibraryWriteLease
+    ) -> ThreeOmegaBatchPlotRun.Report {
+        guard case .v2 = LibraryLayoutRouter.resolve(rootURL: libraryRoot) else {
+            return .init(state: "refused", detail: "Only a SpinLab V2 Library can be plotted into.")
+        }
+        guard Thread.isMainThread else {
+            return .init(state: "refused", detail: "Plotting runs on the main thread only.")
+        }
+        switch LibraryMigrationGuard.acquire(lease, rootURL: libraryRoot) {
+        case .writable:
+            break
+        case let .readOnly(reason):
+            lease.release()
+            return .init(state: "readOnly", detail: "\(reason). Close SpinLab, or open another Library in it, then run again.")
+        default:
+            lease.release()
+            return .init(state: "readOnly", detail: "The Library could not be opened for writing.")
+        }
+        defer { lease.release() }
+        let service = LibraryAssetService(libraryStore: previewService.libraryStore)
+        service.writeLease = lease
+        return MainActor.assumeIsolated {
+            let box = MainRunLoopResult<ThreeOmegaBatchPlotRun.Report>()
+            Task { @MainActor in box.value = await ThreeOmegaBatchPlotRun.run(batch: batch, rootURL: libraryRoot, service: service) }
+            while box.value == nil { RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05)) }
+            return box.value!
+        }
     }
 
     /// The same parts the app builds at launch: the default workflow bundle's import pipeline, the
@@ -150,4 +213,10 @@ enum InboxAgentCommandLine {
             )
         )
     }
+}
+
+/// A result written by a main-actor task while the main run loop waits for it.
+@MainActor
+private final class MainRunLoopResult<Value> {
+    var value: Value?
 }

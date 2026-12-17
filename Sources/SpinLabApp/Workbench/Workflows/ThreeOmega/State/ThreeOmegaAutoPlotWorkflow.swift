@@ -125,7 +125,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         case let .made(made): content = made
         }
         return await Task.detached(priority: .utility) {
-            Self.publish(content, subject: subject, harmonic: started.preset.harmonic, context: started.context, rootURL: rootURL, service: service)
+            Self.publish(content, subject: subject, preset: started.preset, context: started.context, rootURL: rootURL, service: service)
         }.value
     }
 
@@ -145,7 +145,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
     /// Workbench's formal Plot. A skip says why in plain language.
     @MainActor
     static func figure(
-        subject: Subject, preset: ThreeOmegaAutoPlotPreset, rootURL: URL, service: LibraryAssetService
+        subject: Subject, preset: ThreeOmegaAutoPlotPreset, rootURL: URL, service: LibraryAssetService, sourceIDs: Set<String>? = nil
     ) async -> Figure {
         let tab: ThreeOmegaWorkbenchTab
         let sampleUID: String
@@ -161,7 +161,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         let loaded: Loaded
         do {
             loaded = try await Task.detached(priority: .utility) {
-                try Self.load(subject: subject, harmonic: preset.harmonic, rootURL: rootURL, service: service)
+                try Self.load(subject: subject, harmonic: preset.harmonic, rootURL: rootURL, service: service, sourceIDs: sourceIDs)
             }.value
         } catch let error as LibraryAssetError {
             switch error {
@@ -263,13 +263,25 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         let deviceTables: [String: SampleDeviceGeometry?]
     }
 
-    /// The Sample's 3ω Datasets as the Workbench search lists them.
-    static func hits(sampleUID: String, rootURL: URL, service: LibraryAssetService) throws -> [WorkflowMeasurementSearchHit] {
+    /// The Sample's 3ω Datasets as the Workbench search lists them; with `sourceIDs`, only those Sources' Datasets.
+    static func hits(
+        sampleUID: String, rootURL: URL, service: LibraryAssetService, sourceIDs: Set<String>? = nil
+    ) throws -> [WorkflowMeasurementSearchHit] {
+        try entries(sampleUID: sampleUID, rootURL: rootURL, service: service, sourceIDs: sourceIDs).map { entry, registration in
+            SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: registration.defaultDisplayName)
+        }
+    }
+
+    /// The catalog rows behind `hits`, with the Workbench registration that reads each one.
+    static func entries(
+        sampleUID: String, rootURL: URL, service: LibraryAssetService, sourceIDs: Set<String>? = nil
+    ) throws -> [(entry: MeasurementCatalogEntry, registration: WorkbenchV2InputRegistration)] {
         let catalog = try service.listMeasurementCatalog(query: MeasurementCatalogQuery(sampleUID: sampleUID), includeSourceOnly: false, rootURL: rootURL)
         return catalog.datasets.compactMap { entry in
-            guard entry.sampleUID == sampleUID, let registration = WorkbenchV2InputRegistry.registration(for: entry),
+            guard entry.sampleUID == sampleUID, sourceIDs.map({ $0.contains(entry.sourceID) }) ?? true,
+                  let registration = WorkbenchV2InputRegistry.registration(for: entry),
                   registration.workflowID.lowercased() == ThreeOmegaAutoPlotPreset.workflowID else { return nil }
-            return SearchWorkflowMeasurementsUseCase.standardHit(entry: entry, registration: registration, displayName: registration.defaultDisplayName)
+            return (entry, registration)
         }
     }
 
@@ -279,16 +291,16 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         return text.flatMap { SampleDeviceKey(conditionText: $0)?.canonical } ?? (text ?? "")
     }
 
-    static func load(subject: Subject, harmonic: Int, rootURL: URL, service: LibraryAssetService) throws -> Loaded {
+    static func load(subject: Subject, harmonic: Int, rootURL: URL, service: LibraryAssetService, sourceIDs: Set<String>? = nil) throws -> Loaded {
         let sampleUID: String
         var hits: [WorkflowMeasurementSearchHit]
         switch subject {
         case let .device(uid, device):
             sampleUID = uid
-            hits = try Self.hits(sampleUID: uid, rootURL: rootURL, service: service).filter { deviceKey($0) == device }
+            hits = try Self.hits(sampleUID: uid, rootURL: rootURL, service: service, sourceIDs: sourceIDs).filter { deviceKey($0) == device }
         case let .sample(uid):
             sampleUID = uid
-            hits = try Self.hits(sampleUID: uid, rootURL: rootURL, service: service)
+            hits = try Self.hits(sampleUID: uid, rootURL: rootURL, service: service, sourceIDs: sourceIDs)
         }
         guard !hits.isEmpty else { throw LibraryAssetError.assetNotFound(sampleUID) }
         hits = ThreeOmegaWorkspaceStore.sortedSelectedHits(hits)
@@ -307,22 +319,35 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
 
     // MARK: Save
 
+    /// Saves the figure under an identity of what it shows and what it is drawn from. A 1ω figure has its
+    /// own kind, so it never shares an identity with the nω figure of the same Datasets. Without a
+    /// context (an explicit run, not the automatic one) only the write lease guards the commit.
     static func publish(
-        _ content: Content, subject: Subject, harmonic: Int = 3, context: AutoPlotTaskContext, rootURL: URL, service: LibraryAssetService
+        _ content: Content, subject: Subject, preset: ThreeOmegaAutoPlotPreset, context: AutoPlotTaskContext?, rootURL: URL, service: LibraryAssetService
     ) -> AutoPlotRunResult {
-        let harmonicSuffix = harmonic == 3 ? "" : "_n\(harmonic)"
+        let harmonicSuffix = preset.harmonic == 3 ? "" : "_n\(preset.harmonic)"
         let (kind, key): (String, String) = {
             switch subject {
-            case let .device(uid, device): return ("dev\(harmonicSuffix)", "\(uid)|\(device)")
-            case let .sample(uid): return ("cmp\(harmonicSuffix)", uid)
+            case let .device(uid, device): return (preset.devicePlot == .fieldSweep1omega ? "dev1w" : "dev\(harmonicSuffix)", "\(uid)|\(device)")
+            case let .sample(uid): return (preset.comparisonQuantity == .rahe1omega ? "cmp1w" : "cmp\(harmonicSuffix)", uid)
             }
         }()
         let operationID = AutoPlotIdentity.operationID(workflowID: ThreeOmegaAutoPlotPreset.workflowID, kind: kind, subject: key, inputs: content.inputs)
         do {
-            switch try service.publishAutoPlot(
-                content: content.encoded, inputs: content.inputs, operationID: operationID,
-                capturedRootURL: rootURL, rootURL: rootURL, context: context
-            ) {
+            let outcome: AutoPlotPublishOutcome
+            if let context {
+                outcome = try service.publishAutoPlot(
+                    content: content.encoded, inputs: content.inputs, operationID: operationID,
+                    capturedRootURL: rootURL, rootURL: rootURL, context: context
+                )
+            } else {
+                let core = try service.publishPlotCore(
+                    content: content.encoded, inputs: content.inputs, operationID: operationID, capturedRootURL: rootURL,
+                    rootURL: rootURL, onExistingCommit: .returnReceipt, commitGuard: nil
+                )
+                outcome = core.alreadyCommitted ? .alreadyPublished : .published(core.result)
+            }
+            switch outcome {
             case let .published(result): return .published(plotID: result.plotID)
             case .alreadyPublished: return .alreadyPublished
             }
