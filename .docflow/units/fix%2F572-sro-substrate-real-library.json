@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T13:32:09.596Z",
+  "updatedAt": "2026-12-17T13:36:47.813Z",
   "task": {
     "id": "fix/572-sro-substrate-real-library",
     "branch": "fix/572-sro-substrate-real-library",
     "title": "fix/572-sro-substrate-real-library",
     "task": "Development branch: fix/572-sro-substrate-real-library",
     "started": "2026-12-17T21:22:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Inbox: SRO001/SRO110 are never a sample key, so they match the STO substrate sample (#572)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 573,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox: match SRO110/SRO001 files to STO substrate samples (#572)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/573",
-      "merged": false,
-      "updatedAt": "2026-12-17T13:31:57Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T13:36:34Z",
+      "closedAt": "2026-12-17T13:36:35Z",
+      "updatedAt": "2026-12-17T13:36:35Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T13:36:34Z",
+    "outcome": "Merged"
   }
 }
