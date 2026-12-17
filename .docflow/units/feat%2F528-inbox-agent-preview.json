@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T07:15:59.438Z",
+  "updatedAt": "2026-12-17T07:31:01.398Z",
   "task": {
     "id": "feat/528-inbox-agent-preview",
     "branch": "feat/528-inbox-agent-preview",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/528-inbox-agent-preview",
     "started": "2026-12-17T07:15:03Z",
     "status": "In progress",
-    "current": "Inbox Agent read-only preview command (#528 phase 1)",
+    "current": "Inbox Agent preview: skipped files never stand in for a batch copy; protect --out targets not written yet",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T07:30:44Z",
+        "text": "Inbox Agent read-only preview command (#528 phase 1)"
+      }
+    ],
     "commits": [
       {
         "sha": "c3865d47b003c5785657d3673a9e7caed3c1a3e9",
         "branch": "feat/528-inbox-agent-preview",
         "timestamp": "2026-12-17T07:15:03Z",
         "message": "Inbox Agent read-only preview command (#528 phase 1)"
+      },
+      {
+        "sha": "efc33b25bfcbdf6a50f68e698f98f21514545acd",
+        "branch": "feat/528-inbox-agent-preview",
+        "timestamp": "2026-12-17T07:30:44Z",
+        "message": "Inbox Agent preview: skipped files never stand in for a batch copy; protect --out targets not written yet"
       }
     ],
     "pr": {
