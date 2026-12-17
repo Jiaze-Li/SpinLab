@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:29:27.988Z",
+  "updatedAt": "2026-12-17T15:44:47.109Z",
   "task": {
     "id": "ci-scratch/pr594",
     "branch": "ci-scratch/pr594",
@@ -8,15 +8,26 @@
     "task": "Development branch: ci-scratch/pr594",
     "started": "2026-12-17T15:29:06Z",
     "status": "In progress",
-    "current": "Inbox Agent: place other files by their nearest measurement, remove emptied input folders, report unreadable folders, point to a new preview after a partial cleanup (#576, #592, #587)",
+    "current": "Inbox Agent: other-file placement as its own type (file-size rule)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T15:44:34Z",
+        "text": "Inbox Agent: place other files by their nearest measurement, remove emptied input folders, report unreadable folders, point to a new preview after a partial cleanup (#576, #592, #587)"
+      }
+    ],
     "commits": [
       {
         "sha": "574c69c5ae2286ba98104155f25940e3de89d47b",
         "branch": "ci-scratch/pr594",
         "timestamp": "2026-12-17T15:29:06Z",
         "message": "Inbox Agent: place other files by their nearest measurement, remove emptied input folders, report unreadable folders, point to a new preview after a partial cleanup (#576, #592, #587)"
+      },
+      {
+        "sha": "391f50a7befe4ba1bd2f1b1e896a6d280d659d7a",
+        "branch": "ci-scratch/pr594",
+        "timestamp": "2026-12-17T15:44:34Z",
+        "message": "Inbox Agent: other-file placement as its own type (file-size rule)"
       }
     ],
     "pr": null,
