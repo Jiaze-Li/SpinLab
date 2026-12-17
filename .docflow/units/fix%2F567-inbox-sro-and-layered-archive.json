@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T13:13:05.333Z",
+  "updatedAt": "2026-12-17T13:18:57.596Z",
   "task": {
     "id": "fix/567-inbox-sro-and-layered-archive",
     "branch": "fix/567-inbox-sro-and-layered-archive",
     "title": "fix/567-inbox-sro-and-layered-archive",
     "task": "Development branch: fix/567-inbox-sro-and-layered-archive",
     "started": "2026-12-17T20:50:43+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Inbox: never repeat a loosely spelled destination prefix when placing layered input (#567)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 568,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox: read SRO001/SRO110 as STO substrate; archive layered input by rule (#567)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/568",
-      "merged": false,
-      "updatedAt": "2026-12-17T13:12:54Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T13:18:47Z",
+      "closedAt": "2026-12-17T13:18:47Z",
+      "updatedAt": "2026-12-17T13:18:47Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T13:18:47Z",
+    "outcome": "Merged"
   }
 }
