@@ -11,6 +11,8 @@ struct SaveLibrarySampleEditsUseCase {
         var rootPath: String?
         var draft: LibrarySampleEditDraft?
         var baseSample: LibrarySample?
+        /// V2 Library: the Registry spreadsheet is no longer written by SpinLab (#580).
+        var isV2Library: Bool = false
     }
 
     struct Output {
@@ -64,7 +66,7 @@ struct SaveLibrarySampleEditsUseCase {
             var syncError: AppError?
 
             let isNative = current.origin == "native"
-            if !isNative {
+            if !isNative && !input.isV2Library {
                 if let registrySourceURL = resolveRegistrySourceURL() {
                     do {
                         let syncResult = try syncRegistrySource(current, updated, registrySourceURL)
