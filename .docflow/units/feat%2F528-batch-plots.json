@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T10:33:39.981Z",
+  "task": {
+    "id": "feat/528-batch-plots",
+    "branch": "feat/528-batch-plots",
+    "title": "feat/528-batch-plots",
+    "task": "Development branch: feat/528-batch-plots",
+    "started": "2026-12-17T10:33:12Z",
+    "status": "In progress",
+    "current": "Test: spell out the declared harmonics",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b60cd18939909f70951218ae1114866a7061d2eb",
+        "branch": "feat/528-batch-plots",
+        "timestamp": "2026-12-17T10:33:12Z",
+        "message": "Test: spell out the declared harmonics"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
