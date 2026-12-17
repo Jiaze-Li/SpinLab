@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T07:31:04.913Z",
+  "updatedAt": "2026-12-17T07:41:55.590Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: full suite with fixes",
+    "current": "wip: log fix",
     "next": "",
     "history": [
       {
@@ -50,6 +50,10 @@
       {
         "at": "2026-12-17T07:30:54Z",
         "text": "wip: sync review fixes"
+      },
+      {
+        "at": "2026-12-17T07:41:32Z",
+        "text": "wip: full suite with fixes"
       }
     ],
     "commits": [
@@ -118,6 +122,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T07:30:54Z",
         "message": "wip: full suite with fixes"
+      },
+      {
+        "sha": "139a4e35fa3ff05628d6dc6a7a2bab32b947163a",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T07:41:32Z",
+        "message": "wip: log fix"
       }
     ],
     "pr": null,
