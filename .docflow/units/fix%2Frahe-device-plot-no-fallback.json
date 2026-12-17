@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T16:01:41.423Z",
+  "updatedAt": "2026-12-17T16:04:57.410Z",
   "task": {
     "id": "fix/rahe-device-plot-no-fallback",
     "branch": "fix/rahe-device-plot-no-fallback",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/rahe-device-plot-no-fallback",
     "started": "2026-12-17T15:49:38Z",
     "status": "In progress",
-    "current": "3ω Scaling Law: skip temperatures whose HFE fit failed instead of using the window value",
+    "current": "Scaling Law: decide the HFE skip before the other per-sweep checks",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T16:04:47Z",
+        "text": "3ω Scaling Law: skip temperatures whose HFE fit failed instead of using the window value"
+      }
+    ],
     "commits": [
       {
         "sha": "1e4ff172a9dd82a689f46030fde9b3a7e46d4375",
         "branch": "fix/rahe-device-plot-no-fallback",
         "timestamp": "2026-12-17T15:49:38Z",
         "message": "3ω Scaling Law: skip temperatures whose HFE fit failed instead of using the window value"
+      },
+      {
+        "sha": "66cc3e759168860add4fb749266239331257b3b1",
+        "branch": "fix/rahe-device-plot-no-fallback",
+        "timestamp": "2026-12-17T16:04:47Z",
+        "message": "Scaling Law: decide the HFE skip before the other per-sweep checks"
       }
     ],
     "pr": {
