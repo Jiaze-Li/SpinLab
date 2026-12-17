@@ -101,13 +101,14 @@ After any code change:
 
 ### Lightweight independent review pilot (#546)
 
-While the latest `architecture-checkup` issue (open or closed) is #524, the Deliver controller requests one advisory review when a code PR first reaches merge audit (including tests and tooling). Reuse an equivalent independent review. On resume or rework, check the PR record first.
+From adoption on main until the next `architecture-checkup` after #524 opens or 30 days elapse, whichever comes first, the Deliver controller initiates one advisory review per user task, including tests and tooling. Start at the first usable result before merge, earlier if a step could mislead research, lose data or falsely pass acceptance. Check existing task and PR evidence first on resume. Reuse an equivalent independent review. Keep every PR's required checks and approvals unchanged.
 
-- A fresh read-only reviewer starts from the linked goal, constraints, candidate SHA, short delivery summary and evidence links. Pick one consequential scenario the checklist leaves unproven, including what happens next after a failure or a success. State the expected outcome before inspecting up to three relevant code or evidence excerpts. No full rerun or GUI session for this probe.
-- The controller records the SHA, scenario, evidence, outcome, extra time and measured token usage (unknown if unavailable) in the existing PR evidence. Zero findings are fine. If the reviewer is unavailable, record “not run”. This adds no gate and replaces no required check.
-- Send confirmed in-scope defects through normal repair and verify the specific scenario on the revised SHA. For later pushes, check only the affected assumptions against the new SHA for this pilot. Track unrelated findings under the existing issue rules.
+- Give a fresh read-only reviewer only the original goal and constraints first. Before seeing the implementation, checklist or delivery report, state one consequential scenario and the expected observable result, including what happens next after success or failure.
+- Then inspect up to three relevant excerpts from the candidate SHA or its evidence. Stop when sufficient. Only a concrete contradiction warrants one focused follow-up. No new GUI run or full rerun for this probe.
+- Record the task, SHA, scenario, evidence, result, any manual handoff, extra wait, model calls and measured tokens (unknown if unavailable) in existing PR evidence. Distinguish defects from missing evidence. Zero findings are fine. Mark unavailable reviews as not run.
+- Route confirmed defects through normal repair and recheck the failing scenario on the revised SHA. Across PRs, verify the complete user journey on the final candidate before closing the task. Recheck affected assumptions only, without restarting this review for each push or refactor.
 
-Stop at the first checkup after #524. In that report compare eligible PRs since adoption with completed and missed reviews. Summarize confirmed new findings, known misses, rework and cost. Recommend keeping, narrowing or dropping the pilot without automatically renewing it.
+At the next checkup compare all eligible tasks with completed and missed reviews, confirmed new findings, known misses, manual handoffs, rework and cost. Recommend keeping, narrowing or dropping the pilot. No automatic renewal.
 
 ## Versioning
 
