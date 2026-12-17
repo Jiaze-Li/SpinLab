@@ -26,7 +26,8 @@ private func makeSweep(t: Double, v3w: Double, rxx: Double, iRms: Double) -> Thr
         iRms: iRms,
         rahe1omega: nil, rahe1omegaWA: nil,
         hc1omega: nil, hc3omega: nil,
-        v3omegaWindow: v3w
+        v3omegaWindow: v3w,
+        v3omegaFit: v3w  // HFE succeeded; the default method reads the fit
     )
 }
 
