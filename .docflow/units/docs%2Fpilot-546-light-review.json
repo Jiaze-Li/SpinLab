@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T04:17:07.461Z",
+  "updatedAt": "2026-12-17T05:46:03.972Z",
   "task": {
     "id": "docs/pilot-546-light-review",
     "branch": "docs/pilot-546-light-review",
     "title": "docs/pilot-546-light-review",
     "task": "Development branch: docs/pilot-546-light-review",
     "started": "2026-12-17T12:07:31+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "docs: check each task against its original goal before reading the delivery report",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 550,
-      "state": "open",
-      "title": "试点：合并前轻量独立复核一个清单外场景（仅 AGENTS.md）",
+      "state": "closed",
+      "title": "试点：每个用户任务先独立判断预期，再核对交付结果（仅 AGENTS.md）",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/550",
-      "merged": false,
-      "updatedAt": "2026-12-17T04:16:58Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T05:45:53Z",
+      "closedAt": "2026-12-17T05:45:53Z",
+      "updatedAt": "2026-12-17T05:45:53Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T05:45:53Z",
+    "outcome": "Merged"
   }
 }
