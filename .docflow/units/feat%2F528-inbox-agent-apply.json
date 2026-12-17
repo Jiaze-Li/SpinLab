@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T08:53:28.595Z",
+  "task": {
+    "id": "feat/528-inbox-agent-apply",
+    "branch": "feat/528-inbox-agent-apply",
+    "title": "feat/528-inbox-agent-apply",
+    "task": "Development branch: feat/528-inbox-agent-apply",
+    "started": "2026-12-17T08:37:23Z",
+    "status": "In progress",
+    "current": "Inbox agent CLI: one run entry, no test-only wrapper",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-17T08:53:17Z",
+        "text": "test: fixture order"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "ba939e98540a056cbb162a04580e17cfb11ba38d",
+        "branch": "feat/528-inbox-agent-apply",
+        "timestamp": "2026-12-17T08:37:23Z",
+        "message": "test: fixture order"
+      },
+      {
+        "sha": "e5bbbafd8745ac3975bcf8034a1c1c5bd636abea",
+        "branch": "feat/528-inbox-agent-apply",
+        "timestamp": "2026-12-17T08:53:17Z",
+        "message": "Inbox agent CLI: one run entry, no test-only wrapper"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
