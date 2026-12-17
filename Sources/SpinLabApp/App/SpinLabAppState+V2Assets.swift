@@ -1,16 +1,7 @@
 import Foundation
 
 extension SpinLabAppState {
-    var isV2LibraryLayout: Bool {
-        guard let rootPath = libraryFeatureStore.librarySettings.rootPath, !rootPath.isEmpty else {
-            return false
-        }
-        let rootURL = URL(fileURLWithPath: rootPath)
-        if case .v2 = LibraryLayoutRouter.resolve(rootURL: rootURL) {
-            return true
-        }
-        return false
-    }
+    var isV2LibraryLayout: Bool { libraryFeatureStore.isV2LibraryLayout }
 
     var v2LibraryRootURL: URL? {
         guard let rootPath = libraryFeatureStore.librarySettings.rootPath, !rootPath.isEmpty else {
