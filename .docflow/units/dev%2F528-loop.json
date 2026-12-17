@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T06:59:01.331Z",
+  "updatedAt": "2026-12-17T07:05:25.071Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: seeded rules for page test, fuller test log",
+    "current": "wip: relative path for missing files",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-17T06:58:48Z",
         "text": "wip: import domain in tests"
+      },
+      {
+        "at": "2026-12-17T07:05:13Z",
+        "text": "wip: seeded rules for page test, fuller test log"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T06:58:48Z",
         "message": "wip: seeded rules for page test, fuller test log"
+      },
+      {
+        "sha": "6dc1d86e866514592f4221965da54683745b7e45",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T07:05:13Z",
+        "message": "wip: relative path for missing files"
       }
     ],
     "pr": null,
