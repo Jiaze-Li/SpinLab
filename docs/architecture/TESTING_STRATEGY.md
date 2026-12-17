@@ -37,14 +37,19 @@ full run on it: one build and one test run instead of one per pull request.
 
 ### Cloud Test
 
-Without a Mac, build and run tests on a GitHub macOS runner with `.github/workflows/cloud-test.yml`
-instead of writing a temporary workflow: push to a branch named `cloud-test/<task>` with the test
-selection in `.cloud-test-filter` (empty: build only; `ALL`: every test, in 3 processes; otherwise a
-`swift test --filter` value), or dispatch it with the `filter` input. It reuses main's build cache on
-a new branch and saves its own cache even when the build or tests fail. It is a development aid, not
-a check: real-data AFM tests and tests that need local fonts fail there, it never replaces the local
-full run, and its result is not merge evidence. Runner queues are GitHub's: a job can wait 5 to 15
-minutes, or be cancelled after 15 minutes without a runner.
+Without a Mac, build and run tests with `.github/workflows/cloud-test.yml` instead of writing a
+temporary workflow: push to a branch named `cloud-test/<task>` with the test selection in
+`.cloud-test-filter` (empty: build only; `ALL`: every test; otherwise a `swift test --filter` value),
+or dispatch it with the `filter` input. A `cloud-test/<task>` branch runs on Jack's Mac, the
+self-hosted runner labelled `spinlab-mac`: its checkout keeps `.build` between runs, so builds are
+incremental, and its tests run under `scripts/test_machine_guard.py` like a local full run (one at a
+time per Mac, waiting for Game Mode). When the Mac is off, push to `cloud-test-github/<task>` (or
+dispatch with `runner: github`) to use a GitHub macOS runner, which reuses main's build cache on a new
+branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes; its
+queue is GitHub's (5 to 15 minutes, or cancelled after 15 minutes without a runner) and real-data AFM
+tests and tests that need local fonts fail there. The workflow runs only in this repository and has no
+pull request trigger, so forks cannot reach the Mac. It is a development aid, not a check: it never
+replaces the local full run, and its result is not merge evidence.
 
 `./scripts/run_full_tests.sh` coordinates runs on a shared Mac via `scripts/test_machine_guard.py`:
 - **Single full run per Mac**: an `fcntl.flock` lock (`~/.cache/spinlab/full-test-run.lock`,
