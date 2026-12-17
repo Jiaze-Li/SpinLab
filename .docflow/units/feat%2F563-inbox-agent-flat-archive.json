@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T12:01:27.597Z",
+  "updatedAt": "2026-12-17T12:21:11.092Z",
   "task": {
     "id": "feat/563-inbox-agent-flat-archive",
     "branch": "feat/563-inbox-agent-flat-archive",
     "title": "feat/563-inbox-agent-flat-archive",
     "task": "Development branch: feat/563-inbox-agent-flat-archive",
     "started": "2026-12-17T19:42:15+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Inbox Agent: verify an emptied input before reporting done (#563)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 564,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox Agent: archive flat input by rule and clean verified input (#563)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/564",
-      "merged": false,
-      "updatedAt": "2026-12-17T12:01:07Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T12:21:02Z",
+      "closedAt": "2026-12-17T12:21:02Z",
+      "updatedAt": "2026-12-17T12:21:02Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T12:21:02Z",
+    "outcome": "Merged"
   }
 }
