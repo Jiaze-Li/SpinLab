@@ -4,22 +4,6 @@ import SpinLabCore
 extension LibraryFeatureStore {
     // MARK: - Sample Edit Operations
 
-    /// True when the configured Library root resolves to the V2 layout. The one source for
-    /// the save path and for `SpinLabAppState.isV2LibraryLayout` (the Registry UI gate).
-    var isV2LibraryLayout: Bool {
-        guard let rootPath = librarySettings.rootPath, !rootPath.isEmpty else { return false }
-        return LibraryLayoutRouter.resolve(rootURL: URL(fileURLWithPath: rootPath)).isV2
-    }
-
-    func sampleEditSaveInput() -> SaveLibrarySampleEditsUseCase.Input {
-        SaveLibrarySampleEditsUseCase.Input(
-            rootPath: librarySettings.rootPath,
-            draft: librarySampleEditDraft,
-            baseSample: libraryState.sampleEditBaseSample,
-            isV2Library: isV2LibraryLayout
-        )
-    }
-
     func saveLibrarySampleEdits(
         useCase: SaveLibrarySampleEditsUseCase,
         resolveRegistrySourceURL: () -> URL?
@@ -40,7 +24,11 @@ extension LibraryFeatureStore {
         defer { librarySampleEditIsSaving = false }
 
         let result = useCase.execute(
-            input: sampleEditSaveInput(),
+            input: SaveLibrarySampleEditsUseCase.Input(
+                rootPath: librarySettings.rootPath,
+                draft: librarySampleEditDraft,
+                baseSample: libraryState.sampleEditBaseSample
+            ),
             snapshotIndexFromFilesystem: { [libraryStore] rootURL in
                 libraryStore.snapshotIndexFromFilesystem(rootURL: rootURL)
             },

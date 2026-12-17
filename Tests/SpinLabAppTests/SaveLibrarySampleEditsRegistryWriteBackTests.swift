@@ -27,9 +27,11 @@ struct SaveLibrarySampleEditsRegistryWriteBackTests {
             createdAt: baseDate, updatedAt: baseDate, registryInternalPath: nil, registrySourcePath: nil,
             batches: [], samples: [base]
         )
+        let root = try! libraryRoot(v2: isV2)
+        defer { try? FileManager.default.removeItem(at: root) }
         var calls = 0
         let result = SaveLibrarySampleEditsUseCase().execute(
-            input: .init(rootPath: "/tmp/spinlab-registry-writeback", draft: draft, baseSample: base, isV2Library: isV2),
+            input: .init(rootPath: root.path, draft: draft, baseSample: base),
             snapshotIndexFromFilesystem: { _ in index },
             applyDraft: { _, current in current },
             updateSample: { _, _ in },
@@ -120,32 +122,19 @@ struct SaveLibrarySampleEditsRegistryWriteBackTests {
         return root
     }
 
-    /// The Registry section's gate and the save path read the same store state, from the real Library root.
-    @Test("Store reports V2 from the real Library root; Registry section follows it")
-    @MainActor func storeLayoutDrivesVisibility() throws {
+    /// SpinLabAppState.isV2LibraryLayout (the Registry section gate) and the save input both
+    /// use LibraryLayoutRouter.isV2(rootPath:) on the real Library root.
+    @Test("Layout from the real Library root drives the Registry section and the save input")
+    func layoutDrivesVisibilityAndSave() throws {
         let v2 = try libraryRoot(v2: true)
         let v1 = try libraryRoot(v2: false)
         defer { try? FileManager.default.removeItem(at: v2); try? FileManager.default.removeItem(at: v1) }
-        let store = LibraryFeatureStore()
-        store.librarySettings.rootPath = v2.path
-        #expect(store.isV2LibraryLayout)
-        #expect(!RegistryWorkspaceSectionView.isOffered(inV2Library: store.isV2LibraryLayout))
-        store.librarySettings.rootPath = v1.path
-        #expect(!store.isV2LibraryLayout)
-        #expect(RegistryWorkspaceSectionView.isOffered(inV2Library: store.isV2LibraryLayout))
-        store.librarySettings.rootPath = nil
-        #expect(!store.isV2LibraryLayout)
-    }
-
-    /// The input the store hands the save use case carries the real Library layout.
-    @Test("Store save input takes isV2Library from the Library root")
-    @MainActor func storeSavePathUsesRealLayout() throws {
-        for isV2 in [true, false] {
-            let root = try libraryRoot(v2: isV2)
-            defer { try? FileManager.default.removeItem(at: root) }
-            let store = LibraryFeatureStore()
-            store.librarySettings.rootPath = root.path
-            #expect(store.sampleEditSaveInput().isV2Library == isV2)
+        for (root, isV2) in [(v2.path, true), (v1.path, false)] {
+            #expect(LibraryLayoutRouter.isV2(rootPath: root) == isV2)
+            #expect(RegistryWorkspaceSectionView.isOffered(inV2Library: LibraryLayoutRouter.isV2(rootPath: root)) == !isV2)
+            #expect(SaveLibrarySampleEditsUseCase.Input(rootPath: root).isV2Library == isV2)
         }
+        #expect(!LibraryLayoutRouter.isV2(rootPath: nil))
+        #expect(!SaveLibrarySampleEditsUseCase.Input(rootPath: nil).isV2Library)
     }
 }

@@ -12,7 +12,8 @@ struct SaveLibrarySampleEditsUseCase {
         var draft: LibrarySampleEditDraft?
         var baseSample: LibrarySample?
         /// V2 Library: the Registry spreadsheet is no longer written by SpinLab (#580).
-        var isV2Library: Bool = false
+        /// Derived from the real Library root, so no caller can pass a wrong default.
+        var isV2Library: Bool { LibraryLayoutRouter.isV2(rootPath: rootPath) }
     }
 
     struct Output {
