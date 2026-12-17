@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T15:21:43.098Z",
+  "task": {
+    "id": "fix/577-substrate-warning",
+    "branch": "fix/577-substrate-warning",
+    "title": "fix/577-substrate-warning",
+    "task": "Development branch: fix/577-substrate-warning",
+    "started": "2026-12-17T15:21:23Z",
+    "status": "In progress",
+    "current": "Plan: no false substrate warning for a matched sample; SRO face names never a sample key (#577, #590)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "2ba39241bea6c51abbec6d715f59fd562a59ab58",
+        "branch": "fix/577-substrate-warning",
+        "timestamp": "2026-12-17T15:21:23Z",
+        "message": "Plan: no false substrate warning for a matched sample; SRO face names never a sample key (#577, #590)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
