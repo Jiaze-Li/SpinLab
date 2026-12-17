@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T07:31:01.527Z",
+  "updatedAt": "2026-12-17T08:00:05.580Z",
   "task": {
     "id": "feat/528-inbox-agent-preview",
     "branch": "feat/528-inbox-agent-preview",
     "title": "feat/528-inbox-agent-preview",
     "task": "Development branch: feat/528-inbox-agent-preview",
     "started": "2026-12-17T07:15:03Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Inbox Agent preview: skipped files never stand in for a batch copy; protect --out targets not written yet",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 557,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox Agent: read-only import preview command (#528 phase 1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/557",
-      "merged": false,
-      "updatedAt": "2026-12-17T07:30:47Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T07:59:56Z",
+      "closedAt": "2026-12-17T07:59:56Z",
+      "updatedAt": "2026-12-17T07:59:57Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T07:59:56Z",
+    "outcome": "Merged"
   }
 }
