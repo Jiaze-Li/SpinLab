@@ -85,3 +85,4 @@ package struct AnalysisPack: Codable, Hashable, Sendable, Identifiable {
 
 // EXP ci-speed P2 (temporary branch, never merged)
 extension AnalysisPack { package static let ciSpeedExpP2 = 1 }
+extension AnalysisPack { package static let ciSpeedExpP4 = 1 }
