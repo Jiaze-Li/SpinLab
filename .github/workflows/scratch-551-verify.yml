@@ -1,0 +1,36 @@
+name: scratch-551-verify
+on:
+  push:
+    branches: [ci-scratch/551-verify]
+jobs:
+  targeted:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+      - name: Fix commit - ThreeOmegaCoverageFactsTests
+        run: swift test --filter ThreeOmegaCoverageFactsTests 2>&1 | tee fix.log | tail -60
+      - name: Old source with new tests (expect failures)
+        run: |
+          git checkout HEAD~1 -- Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageFacts.swift Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageText.swift
+          set +e
+          swift test --filter ThreeOmegaCoverageFactsTests 2>&1 | tee old.log | grep -E "✘|recorded an issue|Test run with" | head -60
+          echo "exit=${PIPESTATUS[0]}"
+          exit 0
+  full:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+      - name: Full suite
+        env:
+          SPINLAB_SKIP_MACHINE_GUARD: "1"
+        run: ./scripts/run_full_tests.sh 2>&1 | tee full.log | tail -150
