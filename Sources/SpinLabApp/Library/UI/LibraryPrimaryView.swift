@@ -57,7 +57,9 @@ struct LibraryPrimaryView: View {
                 libraryColumnHeader
 
                 librarySettingsSection
-                registryWorkspaceSection
+                if RegistryWorkspaceSectionView.isOffered(inV2Library: appState.isV2LibraryLayout) {
+                    registryWorkspaceSection
+                }
             }
             .frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)

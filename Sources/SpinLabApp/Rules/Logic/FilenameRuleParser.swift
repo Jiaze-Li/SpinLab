@@ -68,10 +68,10 @@ struct FilenameRuleParser {
             grandparentTokens: grandparentTokens
         )
 
-        let fileSampleIDs = sampleIDs(from: fileScopeTokens)
+        let fileSampleIDs = ruleSet.sampleIDs(from: fileScopeTokens)
         // The nearest folder that names a sample decides; farther folders only add a warning (below).
-        let sampleLayerIndex = sampleLayers.firstIndex { !sampleIDs(from: $0.tokens).isEmpty }
-        let folderSampleIDs = sampleLayerIndex.map { uniquePreservingOrder(sampleIDs(from: sampleLayers[$0].tokens)) } ?? []
+        let sampleLayerIndex = sampleLayers.firstIndex { !ruleSet.sampleIDs(from: $0.tokens).isEmpty }
+        let folderSampleIDs = sampleLayerIndex.map { uniquePreservingOrder(ruleSet.sampleIDs(from: sampleLayers[$0].tokens)) } ?? []
         let layerWarnings = outerLayerWarnings(layers: sampleLayers, decidingLayer: sampleLayerIndex, fileSampleIDs: fileSampleIDs)
         let allSampleIDs = uniquePreservingOrder(fileSampleIDs + folderSampleIDs)
 
@@ -263,23 +263,13 @@ struct FilenameRuleParser {
         return collected
     }
 
-    /// `SRO001` / `SRO110` is a film on its substrate, never a sample key (#572): a Rules Book that lists `SRO` as a
-    /// batch prefix would otherwise read it as a second sample next to `PN130` and leave the sample key empty.
-    private func sampleIDs(from tokens: [String]) -> [String] {
-        ruleSet.sampleIDs(from: tokens.filter { !Self.isSROSubstrateToken($0) })
-    }
-
-    private static func isSROSubstrateToken(_ token: String) -> Bool {
-        token.range(of: #"^SRO\d{3,4}$"#, options: [.regularExpression, .caseInsensitive]) != nil
-    }
-
     /// The tokens substrate rules read. `SRO001` / `SRO110` in a name is the film's substrate, STO with that face
     /// (a SRO film grown on STO(001) / STO(110), #567), so it is read as the two tokens `STO` and `001` / `110`.
     private func substrateTokens(from tokens: [String]) -> [String] {
         tokens.filter { token in
             !isDecimalNumericToken(token)
         }.flatMap { token -> [String] in
-            guard Self.isSROSubstrateToken(token) else { return [token] }
+            guard FilenameRuleSet.isSROSubstrateToken(token) else { return [token] }
             return ["STO", String(token.dropFirst(3))]
         }
     }
@@ -311,7 +301,7 @@ struct FilenameRuleParser {
 
             let tags = uniquePreservingOrder(ruleSet.substrateTags(from: substrateTokens(from: collected)))
             let sampleID = sampleName(
-                fileSampleKey: sampleIDs(from: collected).first,
+                fileSampleKey: ruleSet.sampleIDs(from: collected).first,
                 substrateTags: tags
             )
             let rawTestInfo = collected.filter { !isSampleSignalToken($0) }
@@ -337,7 +327,7 @@ struct FilenameRuleParser {
     }
 
     private func isSampleSignalToken(_ token: String) -> Bool {
-        if !sampleIDs(from: [token]).isEmpty {
+        if !ruleSet.sampleIDs(from: [token]).isEmpty {
             return true
         }
         return !ruleSet.substrateTags(from: substrateTokens(from: [token])).isEmpty
@@ -491,11 +481,11 @@ struct FilenameRuleParser {
     ) -> [String] {
         var warnings: [String] = []
         let deciding: [String] = !fileSampleIDs.isEmpty
-            ? fileSampleIDs : (decidingLayer.map { sampleIDs(from: layers[$0].tokens) } ?? [])
+            ? fileSampleIDs : (decidingLayer.map { ruleSet.sampleIDs(from: layers[$0].tokens) } ?? [])
         let decidingSet = Set(deciding.map { $0.uppercased() })
         guard !decidingSet.isEmpty else { return [] }
         for (index, layer) in layers.enumerated() where index != decidingLayer || !fileSampleIDs.isEmpty {
-            let ids = uniquePreservingOrder(sampleIDs(from: layer.tokens))
+            let ids = uniquePreservingOrder(ruleSet.sampleIDs(from: layer.tokens))
             guard !ids.isEmpty, Set(ids.map { $0.uppercased() }).isDisjoint(with: decidingSet) else { continue }
             let nearer = fileSampleIDs.isEmpty ? "A nearer folder" : "The file name"
             warnings.append("Folder '\(layer.name)' names \(ids.joined(separator: ", ")), which conflicts with \(deciding.joined(separator: ", ")) from \(nearer.lowercased()); the nearer one decides.")
