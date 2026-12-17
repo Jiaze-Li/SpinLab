@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T14:50:15.154Z",
+  "task": {
+    "id": "docs/default-deliver-for-implementation",
+    "branch": "docs/default-deliver-for-implementation",
+    "title": "docs/default-deliver-for-implementation",
+    "task": "Development branch: docs/default-deliver-for-implementation",
+    "started": "2026-12-17T22:50:04+08:00",
+    "status": "In progress",
+    "current": "Use Deliver by default for clear implementation requests",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ab77a20482af2cf888a447042c3aedf099c37990",
+        "branch": "docs/default-deliver-for-implementation",
+        "timestamp": "2026-12-17T22:50:04+08:00",
+        "message": "Use Deliver by default for clear implementation requests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
