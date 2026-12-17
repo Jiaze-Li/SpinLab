@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T07:41:55.590Z",
+  "updatedAt": "2026-12-17T08:23:47.804Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: log fix",
+    "current": "Inbox agent: confirmed run (archive add-only, Source and Dataset), several-sample question (#528)",
     "next": "",
     "history": [
       {
@@ -54,6 +54,10 @@
       {
         "at": "2026-12-17T07:41:32Z",
         "text": "wip: full suite with fixes"
+      },
+      {
+        "at": "2026-12-17T08:23:20Z",
+        "text": "wip: log fix"
       }
     ],
     "commits": [
@@ -128,6 +132,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T07:41:32Z",
         "message": "wip: log fix"
+      },
+      {
+        "sha": "2da19b4b7ce22f3c1233bead75fcd2df8338facc",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T08:23:20Z",
+        "message": "Inbox agent: confirmed run (archive add-only, Source and Dataset), several-sample question (#528)"
       }
     ],
     "pr": null,
