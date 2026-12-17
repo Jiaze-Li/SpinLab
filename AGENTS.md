@@ -99,6 +99,17 @@ After any code change:
 - Retain the exact check output, changed areas, required actions and their completion status, installed app version and `CFBundleVersion`, Desktop-copy status, and applicable site result as traceable evidence in existing authorized records. Keep private paths and sensitive output out of public evidence; disclose missing verification.
 - User-facing reporting follows [Deliver §6](https://github.com/Jiaze-Li/agent-delivery/blob/main/skill/deliver.md). Evidence requirements in task briefs and historical closeout checklists do not create a second mandatory chat-report format.
 
+### Lightweight independent review pilot (#546)
+
+From adoption on main until the next `architecture-checkup` after #524 opens or 30 days elapse, whichever comes first, the Deliver controller initiates one advisory review per user task, including tests and tooling. Start at the first usable result before merge, earlier if a step could mislead research, lose data or falsely pass acceptance. Check existing task and PR evidence first on resume. Reuse an equivalent independent review. Keep every PR's required checks and approvals unchanged.
+
+- Give a fresh read-only reviewer only the original goal and constraints first. Before seeing the implementation, checklist or delivery report, state one consequential scenario and the expected observable result, including what happens next after success or failure.
+- Then inspect up to three relevant excerpts from the candidate SHA or its evidence. Stop when sufficient. Only a concrete contradiction warrants one focused follow-up. No new GUI run or full rerun for this probe.
+- Record the task, SHA, scenario, evidence, result, any manual handoff, extra wait, model calls and measured tokens (unknown if unavailable) in existing PR evidence. Distinguish defects from missing evidence. Zero findings are fine. Mark unavailable reviews as not run.
+- Route confirmed defects through normal repair and recheck the failing scenario on the revised SHA. Across PRs, verify the complete user journey on the final candidate before closing the task. Recheck affected assumptions only, without restarting this review for each push or refactor.
+
+At the next checkup compare all eligible tasks with completed and missed reviews, confirmed new findings, known misses, manual handoffs, rework and cost. Recommend keeping, narrowing or dropping the pilot. No automatic renewal.
+
 ## Versioning
 
 This section is the single source of the version rules. Other places (version file comment, Version Guard messages) only point here.
