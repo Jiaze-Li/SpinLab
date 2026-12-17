@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T14:50:59.747Z",
+  "updatedAt": "2026-12-17T15:15:04.967Z",
   "task": {
     "id": "docs/default-deliver-for-implementation",
     "branch": "docs/default-deliver-for-implementation",
     "title": "docs/default-deliver-for-implementation",
     "task": "Development branch: docs/default-deliver-for-implementation",
     "started": "2026-12-17T22:50:04+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Use Deliver by default for clear implementation requests",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 589,
-      "state": "open",
+      "state": "closed",
       "title": "Use Deliver by default for clear implementation requests",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/589",
-      "merged": false,
-      "updatedAt": "2026-12-17T14:50:48Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T15:14:49Z",
+      "closedAt": "2026-12-17T15:14:49Z",
+      "updatedAt": "2026-12-17T15:14:51Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T15:14:49Z",
+    "outcome": "Merged"
   }
 }
