@@ -197,6 +197,72 @@ struct InboxAgentOtherFilesTests {
         }
     }
 
+    @Test("a hidden folder in the input is never removed: it and every folder above it stay; .DS_Store is still ignored")
+    func hiddenFolderStays() throws {
+        try withSeededRulesBook { _, _ in
+            let f = try Self.folders()
+            defer { f.remove() }
+            try Self.writeLayered(in: f.input)
+            try Self.write("", "BATCH/PN999_run/\(Self.ts)/details/.DS_Store", in: f.input)
+            try FileManager.default.createDirectory(
+                at: f.input.appending(path: "BATCH/PN999_run/\(Self.ts)/.Trashes", directoryHint: .isDirectory), withIntermediateDirectories: true
+            )
+            try FileManager.default.createDirectory(at: f.input.appending(path: ".Spotlight-V100", directoryHint: .isDirectory), withIntermediateDirectories: true)
+            let service = Self.makeService()
+            let plan = service.preview(f.request)
+            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            #expect(result.cleanup?.deleted == 6)
+            #expect(Self.exists("BATCH/PN999_run/\(Self.ts)/.Trashes", in: f.input))
+            #expect(Self.exists(".Spotlight-V100", in: f.input))
+            #expect(!Self.exists("BATCH/PN999_run/\(Self.ts)/details", in: f.input))
+            #expect(Set(result.cleanup?.removedFolders ?? []) == ["BATCH/PN999_run/\(Self.ts)/details"])
+        }
+    }
+
+    @Test("input already in the archive layout: a file at a level with no single measurement keeps its path and is cleaned")
+    func archiveLayoutKeepsItsPath() throws {
+        try withSeededRulesBook { _, _ in
+            let f = try Self.folders()
+            defer { f.remove() }
+            try Self.write("t,v\n1,2\n", "3w/PN999 110/0deg/\(Self.ts)/PN999_SRO110_0deg_123w.csv", in: f.input)
+            try Self.write("t,v\n3,4\n", "3w/PN999 110/90deg/PPMS_20260102_0305/PN999_SRO110_90deg_123w.csv", in: f.input)
+            try Self.write("notes", "3w/PN999 110/notes.txt", in: f.input)
+            let service = Self.makeService()
+
+            let plan = service.preview(f.request)
+            #expect(Set(plan.measurements.compactMap(\.personalArchive.destination)) == ["3w/PN999 110/0deg", "3w/PN999 110/90deg"])
+            #expect(plan.unplacedFiles.isEmpty)
+            #expect(plan.otherFiles.first { $0.path == "3w/PN999 110/notes.txt" }?.archivePath == "3w/PN999 110/notes.txt")
+            #expect(plan.inputCleanup.first { $0.path == "3w/PN999 110/notes.txt" }?.action == "clean")
+
+            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            #expect(result.state == "done")
+            #expect(Self.read("3w/PN999 110/notes.txt", in: f.archive) == "notes")
+            #expect(!Self.exists("3w/PN999 110/notes.txt", in: f.input))
+        }
+    }
+
+    @Test("input whose outer folders are not the measurements' type and batch face: a shared-level file stays with its reason")
+    func otherLayoutSharedFileIsKept() throws {
+        try withSeededRulesBook { _, _ in
+            let f = try Self.folders()
+            defer { f.remove() }
+            try Self.write("t,v\n1,2\n", "3w/PN999 001/r0/PN999_SRO110_0deg_123w.csv", in: f.input)
+            try Self.write("t,v\n3,4\n", "3w/PN999 001/r90/PN999_SRO110_90deg_123w.csv", in: f.input)
+            try Self.write("notes", "3w/PN999 001/notes.txt", in: f.input)
+            let service = Self.makeService()
+
+            let plan = service.preview(f.request)
+            #expect(plan.unplacedFiles == ["3w/PN999 001/notes.txt"])
+            let entry = try #require(plan.inputCleanup.first { $0.path == "3w/PN999 001/notes.txt" })
+            #expect(entry.action == "keep" && entry.reason?.contains("different archive folders") == true)
+            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            #expect(Self.read("3w/PN999 001/notes.txt", in: f.input) == "notes")
+            #expect(!Self.exists("3w/PN999 001", in: f.archive))
+            #expect(result.otherFiles.first { $0.path == "3w/PN999 001/notes.txt" }?.outcome == "notPlaced")
+        }
+    }
+
     // MARK: - #592 unreadable folders are reported
 
     @Test("an unreadable subfolder is listed, never cleaned, and its parents stay", .enabled(if: getuid() != 0))
@@ -301,6 +367,15 @@ struct InboxAgentOtherFilesTests {
             [file("B/a.log")], measurements: measurements + [measurement("B/other", nil)], archiveState: "given"
         )
         #expect(waiting.unplaced["B/a.log"]?.contains("no archive destination yet") == true)
+
+        // Already in the archive layout: the first two folders are every measurement's type folder and batch face.
+        let staged = [measurement("3w/PN999 110/0deg/\(Self.ts)", Self.dest), measurement("3w/PN999 110/90deg/r", "3w/PN999 110/90deg")]
+        #expect(InboxAgentOtherFilePlacement.isArchiveLayout("3w/PN999 110/notes.txt", measurements: staged))
+        #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3W/PN999 110/notes.txt", measurements: [measurement("3W/PN999 110/0deg/r", Self.dest)]))
+        #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3w/notes.txt", measurements: staged))
+        #expect(!InboxAgentOtherFilePlacement.isArchiveLayout(
+            "3w/PN999 110/notes.txt", measurements: staged + [measurement("3w/PN999 110/x", nil)]
+        ))
 
         let none = InboxAgentOtherFilePlacement.place([file("a.log")], measurements: [], archiveState: "given")
         #expect(none.unplaced["a.log"]?.contains("No measurement") == true)

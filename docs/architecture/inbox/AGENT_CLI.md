@@ -76,7 +76,8 @@ SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <p
   measurement keeps it (`3w/PN999 110/0deg/PPMS_<time>/x.log`). When they go to different folders (two devices or
   samples), one has no destination yet, there are none, or two files would land on one path, the file has no
   destination (`unplacedFiles`), stays in the input folder and is `keep` with the reason. It is never archived in the
-  input's own layout.
+  input's own layout, unless that layout already is the archive's: when the file's first two folders are exactly the
+  type folder and batch face of every measurement below them (an earlier staging), it keeps its input path.
 - **unreadable**: folders and entries under the input folder that could not be read (counted in `counts.unreadable`).
   What they hold is not planned and never deleted, and the folders above them are kept.
 - **questions**: each doubt once, with every measurement it affects. Its `id` (kind plus subject) stays the same
@@ -142,7 +143,8 @@ conditions, archive destination, which measurements are stored), not how far an 
   file when the input folder is inside the archive or no archive root is given, are not touched, and `cleanup` lists each
   with its reason. After deleting, the run removes each input folder its deletions left empty or holding only
   `.DS_Store`, up to and including the input folder itself (`cleanup.removedFolders`). A folder that still holds any
-  other file, or an unreadable entry, stays with every folder above it; the home folder, Desktop, Downloads,
+  other file, a hidden folder (`.Trashes`, `.Spotlight-V100`) or an unreadable entry, stays with every folder above
+  it; a hidden folder is never removed; the home folder, Desktop, Downloads,
   Documents, a cloud drive's root and a volume root are never removed. The result's `cleanup` reports `deleted`,
   `kept` and `failed`. Running the same confirmed plan again after everything was cleaned (also when the input
   folder itself was removed) reports `done` with nothing written; if some files remain, preview again.

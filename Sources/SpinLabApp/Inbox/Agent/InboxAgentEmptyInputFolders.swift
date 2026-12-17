@@ -4,7 +4,8 @@ import Darwin
 #endif
 
 /// Removes the input folders a cleaning run emptied (#576): a folder that held a deleted file, and each folder above
-/// it up to and including the input root, once it holds nothing or only `.DS_Store` (also in folders below it).
+/// it up to and including the input root, once it holds nothing or only `.DS_Store` (also in folders below it). A hidden
+/// folder is never removed and counts as content.
 ///
 /// Only the input side is touched, never the personal archive. A folder that still holds any other file, a link or an
 /// entry that cannot be read stays, and so does every folder above it. A folder is removed with `rmdir`, which refuses
@@ -35,7 +36,8 @@ struct InboxAgentEmptyInputFolders {
         func depth(_ path: String) -> Int { path == "." ? 0 : path.split(separator: "/").count }
         var removed: [String] = []
         for candidate in candidates.sorted(by: { (depth($0), $0) > (depth($1), $1) }) {
-            guard !unreadable.contains(where: { InboxAgentOtherFilePlacement.isWithin($0, level: candidate) }) else { continue }
+            guard !unreadable.contains(where: { InboxAgentOtherFilePlacement.isWithin($0, level: candidate) }),
+                  !candidate.split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { continue }
             let url = candidate == "." ? inputRoot : inputRoot.appending(path: candidate, directoryHint: .isDirectory)
             guard isRealFolder(url), InboxAgentArchivePlanner.isInside(url, of: inputRoot), holdsNothing(url, depth: 0) else { continue }
             removed += removeTree(url, relative: candidate)
@@ -49,7 +51,8 @@ struct InboxAgentEmptyInputFolders {
         return names.allSatisfy { name in
             let child = folder.appending(path: name)
             if name == Self.finderFile { return isRegularFile(child) }
-            return isRealFolder(child) && holdsNothing(child, depth: depth + 1)
+            // A hidden folder (`.Trashes`, `.Spotlight-V100`, a backup's folder) is content: it and its parents stay.
+            return !name.hasPrefix(".") && isRealFolder(child) && holdsNothing(child, depth: depth + 1)
         }
     }
 

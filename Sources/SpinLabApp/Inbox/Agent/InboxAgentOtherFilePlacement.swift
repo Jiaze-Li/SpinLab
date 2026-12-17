@@ -7,7 +7,7 @@ import Foundation
 /// its name and its path below that level; a level that is a measurement's own instrument folder is kept the same way
 /// the measurement keeps it (`3w/PN999 110/0deg/PPMS_<time>/x.log`). When they go to different folders, or one has no
 /// destination yet, the file has none: it stays in the input folder, with the reason. It is never placed at the archive
-/// root in the input's own layout.
+/// root in the input's own layout, unless that layout already is the archive's (`isArchiveLayout`).
 struct InboxAgentOtherFilePlacement {
     /// The other files, each with its archive path where it has one.
     var files: [InboxAgentPreview.FileEntry]
@@ -55,13 +55,34 @@ struct InboxAgentOtherFilePlacement {
     /// The archive path of one other file, or why it has none.
     static func destination(of path: String, measurements: [InboxAgentPreview.Measurement]) -> Result<String, NoDestination> {
         var level = parentFolder(of: path)
+        var result: Result<String, NoDestination> = .failure(.init(
+            text: "No measurement is in its folder or in a folder above it, so it has no archive destination. It stays in the input folder."
+        ))
         while true {
             let below = measurements.filter { isWithin($0.folder, level: level) }
-            if !below.isEmpty { return destination(of: path, level: level, measurements: below) }
+            if !below.isEmpty {
+                result = destination(of: path, level: level, measurements: below)
+                break
+            }
             if level == "." { break }
             level = parentFolder(of: level)
         }
-        return .failure(.init(text: "No measurement is in its folder or in a folder above it, so it has no archive destination. It stays in the input folder."))
+        if case .failure = result, isArchiveLayout(path, measurements: measurements) { return .success(path) }
+        return result
+    }
+
+    /// True when the input is already laid out as `<type>/<batch face>/…` (an earlier staging): the file's first two
+    /// folders are, exactly, the type folder and batch face of every measurement below them, and each of those has a
+    /// destination. Such a file keeps its input path in the archive, as it did before the nearest rule.
+    static func isArchiveLayout(_ path: String, measurements: [InboxAgentPreview.Measurement]) -> Bool {
+        let parts = path.split(separator: "/").map(String.init)
+        guard parts.count >= 3 else { return false }
+        let prefix = parts[0] + "/" + parts[1]
+        let below = measurements.filter { isWithin($0.folder, level: prefix) }
+        return !below.isEmpty && below.allSatisfy { m in
+            guard let destination = m.personalArchive.destination else { return false }
+            return destination.split(separator: "/").prefix(2).map(String.init) == [parts[0], parts[1]]
+        }
     }
 
     private static func destination(
