@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T02:05:33.899Z",
+  "updatedAt": "2026-12-17T02:28:42.206Z",
   "task": {
     "id": "fix/gui-queue-stale-reenqueue",
     "branch": "fix/gui-queue-stale-reenqueue",
     "title": "fix/gui-queue-stale-reenqueue",
     "task": "Development branch: fix/gui-queue-stale-reenqueue",
     "started": "2026-12-17T10:01:40+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Re-enqueue GUI acceptance when recorded evidence is STALE, sharing check's validity rule",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 548,
-      "state": "open",
+      "state": "closed",
       "title": "修复 gui_queue.py 证据失效后无法重新入队的问题",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/548",
-      "merged": false,
-      "updatedAt": "2026-12-17T02:05:21Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T02:28:25Z",
+      "closedAt": "2026-12-17T02:28:25Z",
+      "updatedAt": "2026-12-17T02:28:25Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T02:28:25Z",
+    "outcome": "Merged"
   }
 }
