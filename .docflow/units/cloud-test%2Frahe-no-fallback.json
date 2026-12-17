@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T15:15:15.957Z",
+  "task": {
+    "id": "cloud-test/rahe-no-fallback",
+    "branch": "cloud-test/rahe-no-fallback",
+    "title": "cloud-test/rahe-no-fallback",
+    "task": "Development branch: cloud-test/rahe-no-fallback",
+    "started": "2026-12-17T15:15:02Z",
+    "status": "In progress",
+    "current": "cloud test: ALL",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-17T15:15:02Z",
+        "text": "3ω R_AHE–T plot: drop points whose HFE fit failed instead of using the window value"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "1abc2b8145246e88815e3c939428b0c579ecb5f5",
+        "branch": "cloud-test/rahe-no-fallback",
+        "timestamp": "2026-12-17T15:15:02Z",
+        "message": "3ω R_AHE–T plot: drop points whose HFE fit failed instead of using the window value"
+      },
+      {
+        "sha": "4399a97330cf8f776b5eaa870fae7198f918a998",
+        "branch": "cloud-test/rahe-no-fallback",
+        "timestamp": "2026-12-17T15:15:02Z",
+        "message": "cloud test: ALL"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
