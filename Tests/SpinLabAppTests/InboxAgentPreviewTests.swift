@@ -309,7 +309,7 @@ struct InboxAgentPreviewTests {
             let base = ["SpinLab", "--inbox-agent", "preview", "--input", input.path, "--library", library.path]
 
             #expect(throws: (any Error).self) {
-                _ = try InboxAgentCommandLine.execute(command: "preview", arguments: base + ["--out", input.appending(path: "plan.json").path], environment: environment)
+                _ = try InboxAgentCommandLine.run(command: "preview", arguments: base + ["--out", input.appending(path: "plan.json").path], environment: environment).output
             }
             // Without --library the Library comes from the app's settings, and it is protected the same way.
             let settings = try Self.tempFolder("settings")
@@ -321,18 +321,18 @@ struct InboxAgentPreviewTests {
             withSettings.settingsStore.save(stored)
             let fromSettings = ["SpinLab", "--inbox-agent", "preview", "--input", input.path]
             #expect(throws: (any Error).self) {
-                _ = try InboxAgentCommandLine.execute(command: "preview", arguments: fromSettings + ["--out", library.appending(path: "plan.json").path], environment: withSettings)
+                _ = try InboxAgentCommandLine.run(command: "preview", arguments: fromSettings + ["--out", library.appending(path: "plan.json").path], environment: withSettings).output
             }
             #expect(!FileManager.default.fileExists(atPath: library.appending(path: "plan.json").path))
 
             let before = Self.treeState(input)
             let target = out.appending(path: "plan.json")
-            #expect(try InboxAgentCommandLine.execute(command: "preview", arguments: base + ["--out", target.path], environment: environment) == nil)
+            #expect(try InboxAgentCommandLine.run(command: "preview", arguments: base + ["--out", target.path], environment: environment).output == nil)
             let written = try JSONDecoder.iso8601().decode(InboxAgentPreview.self, from: Data(contentsOf: target))
             #expect(written.schema == InboxAgentPreview.schemaName)
             #expect(Self.treeState(input) == before)
 
-            let printed = try #require(try InboxAgentCommandLine.execute(command: "samples", arguments: ["SpinLab", "--inbox-agent", "samples", "--library", library.path], environment: environment))
+            let printed = try #require(try InboxAgentCommandLine.run(command: "samples", arguments: ["SpinLab", "--inbox-agent", "samples", "--library", library.path], environment: environment).output)
             #expect(printed.contains(InboxAgentSampleList.schemaName))
         }
     }

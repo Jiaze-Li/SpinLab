@@ -1,0 +1,377 @@
+import Foundation
+import SpinLabCore
+import SpinLabDomain
+
+/// Runs a confirmed import plan (#528 phase 2): the personal archive copy first, then the SpinLab
+/// Source and Dataset through the Inbox's own apply path.
+///
+/// A plan runs only when a fresh preview of the same inputs, answers, archive and Library still has
+/// the confirmed digest, so a file changed or added after the confirmation is never written under the
+/// old plan. Every step can be run again: the archive writer keeps a file that is already there, and
+/// the Library ingest uses an operation ID derived from the plan, which answers from its stored receipt.
+struct InboxAgentApplyService {
+    struct Request {
+        var preview: InboxAgentPreviewService.Request
+        var confirmedPlan: InboxAgentPreview
+    }
+
+    var previewService: InboxAgentPreviewService
+    var workflowDefinitions: [WorkflowDefinition]
+    var applyService = InboxArchiveApplyService()
+    var lease: LibraryWriteLease = .shared
+    var now: () -> Date = Date.init
+
+    func apply(_ request: Request) -> InboxAgentApplyResult {
+        let fresh = previewService.preview(request.preview)
+        var result = InboxAgentApplyResult(
+            state: "done", planDigest: fresh.planDigest, finishedAt: now(), detail: nil, changes: [],
+            archive: .init(state: fresh.archive.state), library: .init(state: "notNeeded"),
+            measurements: [], otherFiles: [], notes: []
+        )
+        if request.confirmedPlan.schema != InboxAgentPreview.schemaName {
+            return refused(result, "The plan is not a \(InboxAgentPreview.schemaName) file.")
+        }
+        if fresh.planDigest != request.confirmedPlan.planDigest {
+            result.state = "stale"
+            result.changes = Self.changes(from: request.confirmedPlan, to: fresh)
+            result.detail = "The files, answers or Library changed since the plan was confirmed. Nothing was written. Preview again and confirm the new plan."
+            return finish(result)
+        }
+        if fresh.archive.state == "archiveInsideInput" {
+            return refused(result, "The personal archive root is inside the input folder.")
+        }
+
+        let inputRoot = InboxAgentArchivePlanner.canonical(request.preview.inputRoot)
+        let writer = request.preview.archiveRoot.map { InboxAgentArchiveWriter(archiveRoot: $0) }
+        let toStore = fresh.measurements.filter { $0.decisionForRun == "apply" }
+        var libraryWriter = LibraryRun(root: request.preview.libraryRoot, needed: !toStore.isEmpty, lease: lease)
+        result.library.state = libraryWriter.state
+        result.library.detail = libraryWriter.detail
+        defer { libraryWriter.close() }
+
+        for measurement in fresh.measurements {
+            let decision = measurement.decisionForRun
+            var archive = InboxAgentApplyResult.ArchiveStep(state: "notRun", files: [])
+            if decision != "skip" {
+                archive = archiveStep(measurement, inputRoot: inputRoot, writer: writer, summary: &result.archive)
+            }
+            var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
+            if decision == "apply" {
+                library = libraryStep(measurement, plan: fresh, inputRoot: inputRoot, run: libraryWriter, summary: &result.library)
+            } else if decision == "archiveOnly" {
+                // Why it is not stored: the same bytes come from another file of this batch, or the file is empty.
+                library.detail = measurement.library.detail
+            }
+            result.measurements.append(.init(id: measurement.id, analysisInput: measurement.analysisInput, decision: decision, archive: archive, library: library))
+        }
+        if let writer, fresh.archive.state == "given" {
+            result.otherFiles = fresh.otherFiles.map { add($0, inputRoot: inputRoot, writer: writer, summary: &result.archive) }
+        }
+        return finish(result)
+    }
+
+    // MARK: - Personal archive
+
+    private func archiveStep(
+        _ measurement: InboxAgentPreview.Measurement, inputRoot: URL, writer: InboxAgentArchiveWriter?,
+        summary: inout InboxAgentApplyResult.ArchiveSummary
+    ) -> InboxAgentApplyResult.ArchiveStep {
+        switch measurement.personalArchive.plan {
+        case "inputIsArchive":
+            return .init(state: "inputIsArchive", files: [])
+        case "copy", "alreadyArchived", "copySkippingConflicts":
+            guard let writer else { return .init(state: "notRun", files: []) }
+            let files = measurement.files.map { add($0, inputRoot: inputRoot, writer: writer, summary: &summary) }
+            let outcomes = Set(files.map(\.outcome))
+            let state: String
+            if outcomes.isSubset(of: ["added", "alreadyPresent"]) {
+                state = "done"
+            } else if outcomes.contains("failed") {
+                state = "failed"
+            } else if outcomes.contains("conflict"), measurement.personalArchive.plan != "copySkippingConflicts" {
+                state = "conflict"
+            } else if outcomes.isSubset(of: ["added", "alreadyPresent", "conflict"]) {
+                // The researcher chose to keep both: the conflicting names stay as they are, which a rerun never changes.
+                state = "doneSkippingConflicts"
+            } else {
+                state = "partial"
+            }
+            return .init(state: state, files: files)
+        case "conflict":
+            // Not answered yet: nothing of this measurement is added, so its folder is never half copied.
+            return .init(state: "conflict", files: measurement.files.map { .init(path: $0.path, outcome: "notRun", detail: nil) })
+        default:
+            return .init(state: "notRun", files: [])
+        }
+    }
+
+    private func add(
+        _ file: InboxAgentPreview.FileEntry, inputRoot: URL, writer: InboxAgentArchiveWriter,
+        summary: inout InboxAgentApplyResult.ArchiveSummary
+    ) -> InboxAgentApplyResult.ArchivedFile {
+        guard file.state == "local", let sha = file.sha256 else {
+            summary.notDownloaded += file.state == "notDownloaded" ? 1 : 0
+            summary.failed += file.state == "notDownloaded" ? 0 : 1
+            return .init(path: file.path, outcome: file.state == "notDownloaded" ? "notDownloaded" : "failed",
+                         detail: file.state == "notDownloaded" ? "A cloud placeholder: download it, then run again." : "The file could not be read.")
+        }
+        switch writer.add(source: inputRoot.appending(path: file.path, directoryHint: .notDirectory), expectedSHA256: sha, at: file.path) {
+        case .added:
+            summary.added += 1
+            return .init(path: file.path, outcome: "added", detail: nil)
+        case .alreadyPresent:
+            summary.alreadyPresent += 1
+            return .init(path: file.path, outcome: "alreadyPresent", detail: nil)
+        case .conflict:
+            summary.conflicts += 1
+            return .init(path: file.path, outcome: "conflict", detail: "The archive holds a file of this name with other content. Both are left as they are.")
+        case let .failed(reason):
+            summary.failed += 1
+            return .init(path: file.path, outcome: "failed", detail: reason)
+        }
+    }
+
+    // MARK: - SpinLab Library
+
+    /// The Library side of one run: the write lease is held from the first write to the end of the run.
+    struct LibraryRun {
+        var root: URL?
+        var state: String
+        var detail: String?
+        let lease: LibraryWriteLease
+        private var holds = false
+
+        init(root: URL?, needed: Bool, lease: LibraryWriteLease) {
+            self.root = root
+            self.lease = lease
+            guard needed else { state = "notNeeded"; return }
+            guard let root else { state = "notConfigured"; detail = "No Library was given."; return }
+            guard case .v2 = LibraryLayoutRouter.resolve(rootURL: root) else {
+                state = "refused"
+                detail = "Only a SpinLab V2 Library can be written by a confirmed run."
+                return
+            }
+            switch LibraryMigrationGuard.acquire(lease, rootURL: root) {
+            case .writable:
+                state = "written"
+                holds = true
+            case let .readOnly(reason):
+                state = "readOnly"
+                detail = "\(reason). Close SpinLab, or open another Library in it, then run again."
+                lease.release()
+            default:
+                state = "readOnly"
+                detail = "The Library could not be opened for writing."
+                lease.release()
+            }
+        }
+
+        var canWrite: Bool { holds }
+
+        mutating func close() {
+            guard holds else { return }
+            lease.release()
+            holds = false
+        }
+    }
+
+    private func libraryStep(
+        _ measurement: InboxAgentPreview.Measurement, plan: InboxAgentPreview, inputRoot: URL, run: LibraryRun,
+        summary: inout InboxAgentApplyResult.LibrarySummary
+    ) -> InboxAgentApplyResult.LibraryStep {
+        var step = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
+        guard run.canWrite, let root = run.root else {
+            // "readOnly", "refused" or "notConfigured", as the run's Library part says.
+            step.source = run.state
+            step.detail = run.detail
+            return step
+        }
+        guard let uid = measurement.sample.sampleUID,
+              let input = measurement.files.first(where: { $0.role == "analysisInput" }), let sha = input.sha256 else {
+            summary.failed += 1
+            step.source = "failed"
+            step.detail = "The sample or the file's bytes are not settled in the plan."
+            return step
+        }
+        let service = LibraryAssetService(libraryStore: previewService.libraryStore)
+        let operationID = Self.ingestOperationID(libraryID: plan.library.libraryID, measurement: measurement, sampleUID: uid, sha256: sha)
+        let ownRunStarted = (try? service.operationExists(operationID, rootURL: root)) ?? false
+        if !ownRunStarted, measurement.library.plan == "reuseExistingSource" {
+            // Stored before, by the Inbox page or another plan: nothing is stored twice.
+            summary.alreadyStored += 1
+            step.source = "alreadyStored"
+            step.sourceIDs = measurement.library.sourceIDs ?? []
+            step.dataset = measurement.library.standardized == true ? "standardized" : "notStandardized"
+            step.detail = measurement.library.standardized == true ? nil : "Stored before without a Dataset. Open it under the sample in the Library to standardize it."
+            return step
+        }
+        guard ownRunStarted || measurement.library.plan == "newSource" else {
+            summary.failed += 1
+            step.source = "failed"
+            step.detail = measurement.library.detail ?? "The Library could not be checked for an existing copy."
+            return step
+        }
+        let url = inputRoot.appending(path: measurement.analysisInput, directoryHint: .notDirectory)
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), AssetHashing.sha256Hex(data) == sha else {
+            summary.failed += 1
+            step.source = "failed"
+            step.detail = "The original file changed or cannot be read since the plan was confirmed. Nothing was stored."
+            return step
+        }
+        guard let pending = previewService.pendingImport(for: url) else {
+            summary.failed += 1
+            step.source = "failed"
+            step.detail = "The Inbox no longer reads this file."
+            return step
+        }
+        var draft = previewService.draftBuilder.draft(for: pending, suggestedProjectName: nil)
+        if let workflow = measurement.workflow.value { draft.workflowID = workflow }
+        draft.v2Targets = [V2IngestTarget(sampleUID: uid, ingestOperationID: operationID)]
+        do {
+            let applied = try applyService.apply(
+                pending: pending, targets: [], libraryIndex: Self.unusedV1Index, libraryStore: previewService.libraryStore,
+                libraryRootURL: root, draft: draft, workflowDefinitions: workflowDefinitions
+            )
+            guard let target = applied.v2TargetResults.first else {
+                summary.failed += 1
+                step.source = "failed"
+                step.detail = "The Library gave no result for this file."
+                return step
+            }
+            return Self.step(from: target, summary: &summary)
+        } catch {
+            summary.failed += 1
+            step.source = "failed"
+            step.detail = error.localizedDescription
+            return step
+        }
+    }
+
+    /// The V2 apply reads its targets from the draft; the V1 index argument is not used.
+    private static let unusedV1Index = LibraryIndex(
+        createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: 0), registryInternalPath: nil,
+        registrySourcePath: nil, metadataColumnOrder: [], batches: [], samples: []
+    )
+
+    static func step(from target: V2TargetApplyResult, summary: inout InboxAgentApplyResult.LibrarySummary) -> InboxAgentApplyResult.LibraryStep {
+        var step = InboxAgentApplyResult.LibraryStep(source: "failed", sourceIDs: [], sampleUID: target.sampleUID, dataset: "notReached")
+        switch target.ingest {
+        case let .applied(sourceID):
+            summary.stored += 1
+            step.source = "stored"
+            step.sourceIDs = [sourceID]
+        case let .failed(message):
+            summary.failed += 1
+            step.detail = message
+            return step
+        }
+        switch target.standardize {
+        case .standardized:
+            summary.standardized += 1
+            step.dataset = "standardized"
+        case let .notStandardized(code):
+            summary.notStandardized += 1
+            step.dataset = "notStandardized"
+            step.detail = "No Dataset was made (\(StandardizationRefusalText.reason(code)))."
+        case let .pending(message):
+            step.dataset = "pending"
+            step.detail = message
+        case let .sourceUnavailable(message):
+            step.dataset = "sourceUnavailable"
+            step.detail = message
+        case let .conflict(message):
+            step.dataset = "conflict"
+            step.detail = message
+        case .notReached:
+            step.dataset = "notReached"
+        }
+        if let notice = target.notice { step.detail = [step.detail, notice].compactMap { $0 }.joined(separator: " ") }
+        if target.plot == .queued { step.plot = "queued" }
+        return step
+    }
+
+    /// Stable for the same Library, measurement, sample, bytes and confirmed reading, so running the
+    /// same plan again answers from the stored receipt instead of storing the file a second time.
+    static func ingestOperationID(libraryID: String?, measurement: InboxAgentPreview.Measurement, sampleUID: String, sha256: String) -> String {
+        let conditions = measurement.conditions.compactMapValues(\.value).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        let key = (["inbox-agent", libraryID ?? "", measurement.id, sampleUID, sha256, measurement.workflow.value ?? "", measurement.measurementName] + conditions)
+            .joined(separator: "\u{1F}")
+        return "agent-" + String(AssetHashing.sha256Hex(Data(key.utf8)).prefix(40))
+    }
+
+    // MARK: - Result
+
+    private func refused(_ result: InboxAgentApplyResult, _ reason: String) -> InboxAgentApplyResult {
+        var result = result
+        result.state = "refused"
+        result.detail = reason + " Nothing was written."
+        return finish(result)
+    }
+
+    private func finish(_ result: InboxAgentApplyResult) -> InboxAgentApplyResult {
+        var result = result
+        result.finishedAt = now()
+        if result.state == "done" {
+            let unfinished = result.measurements.contains { m in
+                (m.decision != "skip" && !["done", "doneSkippingConflicts", "inputIsArchive", "notRun"].contains(m.archive.state))
+                    || (m.decision == "apply" && !(["stored", "alreadyStored"].contains(m.library.source) && ["standardized", "notStandardized"].contains(m.library.dataset)))
+            } || result.otherFiles.contains { !["added", "alreadyPresent"].contains($0.outcome) }
+            if unfinished { result.state = "partial" }
+        }
+        result.notes = [
+            "Personal archive: files were only added. Nothing in the archive was changed, replaced, moved or deleted, and the input folder was only read.",
+            "A file added to a synced folder (OneDrive, iCloud) is on this Mac now; whether the cloud copy has finished syncing is not checked.",
+            "Measurements that still wait for an answer were not stored in SpinLab. Answer them, preview again, and run the new plan.",
+        ]
+        if result.state == "partial" { result.notes.append("Run the same plan again to finish what is missing. Finished steps are not redone.") }
+        return result
+    }
+
+    /// The differences a person needs to re-confirm, measurement by measurement.
+    static func changes(from old: InboxAgentPreview, to new: InboxAgentPreview) -> [InboxAgentApplyResult.Change] {
+        var changes: [InboxAgentApplyResult.Change] = []
+        if old.library.libraryID != new.library.libraryID || old.library.state != new.library.state {
+            changes.append(.init(measurementID: "batch", what: "The Library is not the one the plan was made for."))
+        }
+        if old.archive.state != new.archive.state {
+            changes.append(.init(measurementID: "batch", what: "The personal archive root is different."))
+        }
+        if old.rulesBook != new.rulesBook {
+            changes.append(.init(measurementID: "batch", what: "The Rules Book changed."))
+        }
+        let oldByID = Dictionary(old.measurements.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let newByID = Dictionary(new.measurements.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for id in Set(oldByID.keys).subtracting(newByID.keys).sorted() {
+            changes.append(.init(measurementID: id, what: "This measurement is no longer in the input folder."))
+        }
+        for m in new.measurements {
+            guard let before = oldByID[m.id] else {
+                changes.append(.init(measurementID: m.id, what: "A new measurement appeared: \(m.analysisInput)."))
+                continue
+            }
+            if before.files.map(\.path) != m.files.map(\.path) || before.files.map(\.sha256) != m.files.map(\.sha256) || before.files.map(\.state) != m.files.map(\.state) {
+                changes.append(.init(measurementID: m.id, what: "Its files or their content changed."))
+            }
+            if before.sample.sampleUID != m.sample.sampleUID || before.sample.name != m.sample.name {
+                changes.append(.init(measurementID: m.id, what: "Its sample is different now."))
+            }
+            if before.workflow.value != m.workflow.value || before.conditions.mapValues(\.value) != m.conditions.mapValues(\.value) || before.measurementName != m.measurementName {
+                changes.append(.init(measurementID: m.id, what: "Its measurement type or conditions read differently now."))
+            }
+            if before.decisionForRun != m.decisionForRun {
+                changes.append(.init(measurementID: m.id, what: "It was \(before.decisionForRun) and is \(m.decisionForRun) now."))
+            }
+        }
+        if old.otherFiles.map(\.path) != new.otherFiles.map(\.path) || old.otherFiles.map(\.sha256) != new.otherFiles.map(\.sha256) {
+            changes.append(.init(measurementID: "batch", what: "Files outside any measurement changed."))
+        }
+        if changes.isEmpty {
+            changes.append(.init(measurementID: "batch", what: "The open questions or the archive plan changed."))
+        }
+        return changes
+    }
+}
+
+extension InboxAgentPreview.Measurement {
+    var decisionForRun: String { InboxAgentPreviewService.decision(of: self) }
+}

@@ -7,8 +7,10 @@ struct InboxAgentPreview: Codable, Equatable {
     static let schemaName = "spinlab.inbox-agent.preview/v1"
 
     var schema: String = Self.schemaName
-    /// Stable hash of the plan itself (not of when it was made). Phase 2 executes a plan only when
-    /// a fresh preview of the same inputs still has this digest.
+    /// Stable hash of what the plan decides (files and their bytes, sample, workflow, conditions, where
+    /// each goes, what is still open), not of when it was made or of how far a run got. A confirmed run
+    /// executes only when a fresh preview of the same inputs still has this digest, and a retry after a
+    /// partly finished run still matches it.
     var planDigest: String
     var generatedAt: Date
     var rulesBook: String
@@ -29,6 +31,8 @@ struct InboxAgentPreview: Codable, Equatable {
         var state: String
         var activeSampleCount: Int
         var detail: String?
+        /// The Library's own stable ID, so a confirmed plan is only ever run against the Library it was made for.
+        var libraryID: String? = nil
     }
 
     struct ArchiveSummary: Codable, Equatable {
@@ -44,6 +48,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var needsAnswer = 0
         var alreadyInLibrary = 0
         var duplicateInBatch = 0
+        var emptyFile = 0
         var notDownloaded = 0
         var unreadable = 0
         var skipped = 0
@@ -93,10 +98,12 @@ struct InboxAgentPreview: Codable, Equatable {
         var batch: String?
         var source: String
         var rule: String?
-        /// "matched", "notInLibrary", "answered", "unknown" or "noLibrary".
+        /// "matched", "notInLibrary", "severalInLibrary", "ambiguous", "answered", "unknown" or "noLibrary".
         var match: String
         var sampleUID: String?
         var libraryDisplayName: String?
+        /// With "severalInLibrary": every active Library sample the file's sample name fits.
+        var candidateSampleUIDs: [String]? = nil
     }
 
     struct Warning: Codable, Equatable {
@@ -106,9 +113,13 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct LibraryPlan: Codable, Equatable {
-        /// "newSource", "reuseExistingSource", "duplicateInBatch", "skipped", "notChecked" or "unknown".
+        /// "newSource", "reuseExistingSource", "duplicateInBatch", "emptyFile", "skipped", "notChecked" or "unknown".
         var plan: String
         var detail: String?
+        /// With "reuseExistingSource": the stored Sources of this sample that hold the same bytes.
+        var sourceIDs: [String]? = nil
+        /// With "reuseExistingSource": whether one of them already has a standardized Dataset.
+        var standardized: Bool? = nil
     }
 
     struct ArchivePlan: Codable, Equatable {
@@ -123,7 +134,8 @@ struct InboxAgentPreview: Codable, Equatable {
         /// Stable across previews: kind plus subject, so the same doubt is asked once and an answer
         /// written for one preview still fits the next.
         var id: String
-        /// "sampleNotInLibrary", "sampleUnknown", "workflowUnknown", "archiveRoot" or "archiveConflict".
+        /// "sampleNotInLibrary", "sampleSeveralInLibrary", "sampleAmbiguous", "sampleUnknown", "workflowUnknown",
+        /// "archiveRoot" or "archiveConflict".
         var kind: String
         var subject: String
         var why: String

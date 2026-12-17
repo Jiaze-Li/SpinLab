@@ -45,12 +45,7 @@ struct InboxAgentPreviewService {
             let files = scanned.files.map(hashedEntry)
             let input = files.first { $0.role == "analysisInput" } ?? hashedEntry(scanned.analysisInput)
             let id = Self.measurementID(for: scanned.analysisInput.relativePath)
-            let imported = ImportedMeasurementFile(
-                fileName: scanned.analysisInput.url.lastPathComponent,
-                sourceFileURL: scanned.analysisInput.url,
-                originalFileURL: scanned.analysisInput.url
-            )
-            guard let pending = importPipeline.importFiles([imported]).first else { continue }
+            guard let pending = pendingImport(for: scanned.analysisInput.url) else { continue }
             let lookup = draftBuilder.registryLookup(for: pending)
             let draft = draftBuilder.draft(for: pending, suggestedProjectName: nil)
             let snapshot = routing.pendingRoutingSnapshot(for: pending)
@@ -61,7 +56,7 @@ struct InboxAgentPreviewService {
             var measurement = InboxAgentPreview.Measurement(
                 id: id, folder: scanned.folder, analysisInput: scanned.analysisInput.relativePath, files: files,
                 workflow: workflowValue(draft: draft, hints: pending.parsedHints),
-                sample: sampleTarget(draft: draft, hints: pending.parsedHints, lookup: lookup, snapshot: snapshot, library: library),
+                sample: sampleTarget(draft: draft, hints: pending.parsedHints, lookup: lookup, snapshot: snapshot, library: library, routing: routing),
                 measurementName: draft.measurementName,
                 conditions: conditionValues(draft: draft, hints: pending.parsedHints),
                 routeStatus: presentation.verdict.rawValue,
@@ -70,10 +65,16 @@ struct InboxAgentPreviewService {
                 personalArchive: archive.plan(for: files, folder: scanned.folder),
                 questionIDs: [], status: "ready"
             )
-            askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
+            // An empty file cannot become a Source, so it raises no question about its sample: it is only archived.
+            let isEmpty = input.state == "local" && input.bytes == 0
+            if !isEmpty {
+                askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
+            }
             askAboutArchive(&questions, about: &measurement, answers: request.answers)
 
-            if measurement.status == "skipped" {
+            if isEmpty {
+                measurement.library = .init(plan: "emptyFile", detail: "The file is empty (0 bytes): it is archived as it is, and nothing is stored in the Library.")
+            } else if measurement.status == "skipped" {
                 // A skipped file is not imported, so it never stands in for a later copy of the same bytes.
                 measurement.library = .init(plan: "skipped", detail: nil)
             } else if let sha = input.sha256, let first = firstPathBySHA[sha] {
@@ -99,7 +100,7 @@ struct InboxAgentPreviewService {
         let open = questions.questions
         var preview = InboxAgentPreview(
             planDigest: "", generatedAt: now(), rulesBook: request.rulesBook,
-            library: .init(state: library.state, activeSampleCount: library.samples.count, detail: library.detail),
+            library: .init(state: library.state, activeSampleCount: library.samples.count, detail: library.detail, libraryID: library.libraryID),
             archive: .init(state: archive.state),
             counts: Self.counts(measurements, otherFiles: otherFiles, fileCount: scan.fileCount, questions: open),
             measurements: measurements, otherFiles: otherFiles, questions: open,
@@ -108,6 +109,12 @@ struct InboxAgentPreviewService {
         )
         preview.planDigest = Self.digest(of: preview)
         return preview
+    }
+
+    /// The Inbox's own reading of one file, as the Inbox page builds it when the file is dropped in.
+    func pendingImport(for url: URL) -> SpinLabDomain.PendingImport? {
+        let imported = ImportedMeasurementFile(fileName: url.lastPathComponent, sourceFileURL: url, originalFileURL: url)
+        return importPipeline.importFiles([imported]).first
     }
 
     func sampleList(libraryRoot: URL?, query: String?) -> InboxAgentSampleList {
@@ -130,6 +137,7 @@ struct InboxAgentPreviewService {
         var state: String
         var detail: String?
         var samples: [LibrarySample]
+        var libraryID: String? = nil
 
         func sample(id: String) -> LibrarySample? { samples.first { $0.id == id } }
         func sample(uid: String) -> LibrarySample? { samples.first { $0.sampleUID == uid } }
@@ -144,7 +152,7 @@ struct InboxAgentPreviewService {
         let scan = libraryStore.scanIndexFromFilesystem(rootURL: root)
         let samples = scan.index.samples.filter { !$0.isTrashed }
         let detail = scan.issues.isEmpty ? nil : "\(scan.issues.count) problem(s) while reading the Library index."
-        return LoadedLibrary(root: root, state: "ready", detail: detail, samples: samples)
+        return LoadedLibrary(root: root, state: "ready", detail: detail, samples: samples, libraryID: try? LibraryIdentityService.readLibraryId(rootURL: root))
     }
 
     private func libraryPlan(
@@ -159,7 +167,7 @@ struct InboxAgentPreviewService {
             return .init(plan: "newSource", detail: nil)
         case let .duplicate(sources, standardized)?:
             let detail = "Already stored as \(sources.count) Source(s) of this sample" + (standardized ? ", with a standardized Dataset." : ", not standardized yet.")
-            return .init(plan: "reuseExistingSource", detail: detail)
+            return .init(plan: "reuseExistingSource", detail: detail, sourceIDs: sources.map(\.id).sorted(), standardized: standardized)
         case let .unknown(reason)?:
             return .init(plan: "unknown", detail: "Could not check for an existing copy: \(reason)")
         case nil:
@@ -178,7 +186,8 @@ struct InboxAgentPreviewService {
 
     private func sampleTarget(
         draft: PendingImportConfirmationDraft, hints: SpinLabDomain.ParsedFilenameHints,
-        lookup: SampleRegistryLookupResult?, snapshot: SpinLabDomain.PendingRoutingSnapshot, library: LoadedLibrary
+        lookup: SampleRegistryLookupResult?, snapshot: SpinLabDomain.PendingRoutingSnapshot, library: LoadedLibrary,
+        routing: InboxRoutingState
     ) -> InboxAgentPreview.SampleTarget {
         let name = draft.sampleName.trimmingCharacters(in: .whitespacesAndNewlines)
         let batch = draft.batchName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -210,7 +219,16 @@ struct InboxAgentPreviewService {
         } else if matched.count > 1 {
             target.match = "ambiguous"
         } else {
-            target.match = name.isEmpty ? "unknown" : "notInLibrary"
+            // The Inbox match answers only when exactly one sample fits; several fitting is not "not in the Library".
+            let keys = Set(snapshot.scopes.compactMap(\.sampleId))
+            let fitting = Set(keys.flatMap { routing.matchingLibraryDrawers(sampleInput: $0) })
+                .compactMap { library.sample(id: $0)?.sampleUID }.sorted()
+            if fitting.count > 1 {
+                target.match = "severalInLibrary"
+                target.candidateSampleUIDs = fitting
+            } else {
+                target.match = name.isEmpty ? "unknown" : "notInLibrary"
+            }
         }
         return target
     }

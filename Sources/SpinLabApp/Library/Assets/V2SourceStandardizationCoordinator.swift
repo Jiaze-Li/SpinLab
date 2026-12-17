@@ -42,7 +42,7 @@ struct V2SourceStandardizationCoordinator {
     ) throws -> Outcome {
         let adapter = StandardizationAdapterRegistry.adapter(fileName: fileName, confirmedWorkflowID: confirmedWorkflowID)
         if let autoPlotIntent, intentApplies(autoPlotIntent, to: adapter, confirmedWorkflowID: confirmedWorkflowID),
-           try !service.standardizeOperationExists(operationID, rootURL: rootURL),
+           try !service.operationExists(operationID, rootURL: rootURL),
            try !hasDatasets(sourceID: sourceID, sampleUID: sampleUID) {
             // Written before the standardize call so a crash in between never forgets the intent.
             try service.recordFollowup(

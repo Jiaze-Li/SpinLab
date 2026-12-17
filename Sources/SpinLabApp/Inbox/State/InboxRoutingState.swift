@@ -184,6 +184,12 @@ final class InboxRoutingState {
         return routingCapabilities.matcher.match(sampleInput: sampleInput, index: drawerMatchIndex)
     }
 
+    /// Every Library sample the input could name (the match above only answers when exactly one fits).
+    func matchingLibraryDrawers(sampleInput: String) -> [String] {
+        ensureDrawerMatchIndexUsesCurrentRules()
+        return routingCapabilities.matcher.candidates(sampleInput: sampleInput, index: drawerMatchIndex)
+    }
+
     func rebuildDrawerMatchCandidates(from samples: [LibrarySample]) {
         drawerMatchSamples = samples
         drawerMatchIndex = routingCapabilities.matcher.makeIndex(from: samples)

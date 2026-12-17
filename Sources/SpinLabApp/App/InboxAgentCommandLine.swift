@@ -2,12 +2,17 @@ import Foundation
 import SpinLabCore
 
 /// Headless entry for the local Agent (#528), the same binary as the app. No window or app state exists
-/// in this mode. Phase 1 offers two read-only commands:
+/// in this mode. `preview` and `samples` only read; `apply` runs a confirmed preview:
 ///
 ///     SpinLab --inbox-agent preview --input <folder> [--library <folder>] [--archive-root <folder>]
 ///             [--answers <answers.json>] [--out <preview.json>]
+///     SpinLab --inbox-agent apply --plan <preview.json> --input <folder> [--library <folder>]
+///             [--archive-root <folder>] [--answers <answers.json>] [--out <result.json>]
 ///     SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 ///
+/// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still
+/// has that plan's digest. Its exit code is 0 when everything finished, 1 when something is left to
+/// finish (run it again) and 3 when the plan is stale or the run was refused, with nothing written.
 /// Without `--library` the Library the app uses is read. Output goes to stdout unless `--out` is given,
 /// and `--out` may not point into the input folder, the archive or the Library.
 enum InboxAgentCommandLine {
@@ -18,9 +23,9 @@ enum InboxAgentCommandLine {
         guard let index = arguments.firstIndex(of: flag) else { return nil }
         let command = arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
         do {
-            let output = try execute(command: command, arguments: arguments)
-            if let output { print(output) }
-            return 0
+            let outcome = try run(command: command, arguments: arguments)
+            if let output = outcome.output { print(output) }
+            return outcome.exitCode
         } catch {
             // failure-handled: reported on stderr with a non-zero exit code
             fputs("SpinLab inbox-agent error: \(error.localizedDescription)\n", stderr)
@@ -33,10 +38,12 @@ enum InboxAgentCommandLine {
         var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
         var settingsStore = LibrarySettingsStore()
         var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
+        var workflowDefinitions: () -> [WorkflowDefinition] = { WorkflowDefinitionStore().loadResult().definitions }
+        var lease: LibraryWriteLease = .shared
     }
 
-    /// Returns the JSON to print, or nil when it was written to `--out`.
-    static func execute(command: String, arguments: [String], environment: Environment = Environment()) throws -> String? {
+    /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
+    static func run(command: String, arguments: [String], environment: Environment = Environment()) throws -> (output: String?, exitCode: Int32) {
         func value(_ name: String) -> String? {
             guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
             return arguments[index + 1]
@@ -62,13 +69,16 @@ enum InboxAgentCommandLine {
         encoder.dateEncodingStrategy = .iso8601
 
         let data: Data
+        var exitCode: Int32 = 0
         var protected: [URL] = libraryRoot.map { [$0] } ?? []
-        switch command {
-        case "preview":
-            guard let input = try folder("--input") else { throw AppError.validation("preview needs --input <folder>") }
+        func previewRequest() throws -> InboxAgentPreviewService.Request {
+            guard let input = try folder("--input") else { throw AppError.validation("\(command) needs --input <folder>") }
             let archive = try folder("--archive-root")
             if let libraryRoot, InboxAgentArchivePlanner.isInside(input, of: libraryRoot) || InboxAgentArchivePlanner.isInside(libraryRoot, of: input) {
                 throw AppError.validation("--input and the Library may not contain each other")
+            }
+            if let archive, let libraryRoot, InboxAgentArchivePlanner.isInside(archive, of: libraryRoot) || InboxAgentArchivePlanner.isInside(libraryRoot, of: archive) {
+                throw AppError.validation("--archive-root and the Library may not contain each other")
             }
             var answers: InboxAgentAnswers?
             if let path = value("--answers") {
@@ -78,22 +88,49 @@ enum InboxAgentCommandLine {
                 }
             }
             protected += [input] + (archive.map { [$0] } ?? [])
-            let preview = service.preview(.init(inputRoot: input, libraryRoot: libraryRoot, archiveRoot: archive, answers: answers, rulesBook: rulesBook))
-            data = try encoder.encode(preview)
+            return .init(inputRoot: input, libraryRoot: libraryRoot, archiveRoot: archive, answers: answers, rulesBook: rulesBook)
+        }
+        func checkOutput() throws {
+            guard let output else { return }
+            if protected.contains(where: { InboxAgentArchivePlanner.isInside(output, of: $0) }) {
+                throw AppError.validation("--out may not point into the input folder, the archive or the Library")
+            }
+            if let isolation = environment.isolation, !isolation.authorizes(output) {
+                throw AppError.validation("Isolated test mode: --out must be inside the isolated folders")
+            }
+        }
+        switch command {
+        case "preview":
+            data = try encoder.encode(service.preview(try previewRequest()))
+        case "apply":
+            guard let planPath = value("--plan") else { throw AppError.validation("apply needs --plan <preview.json>, the preview that was confirmed") }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let plan = try decoder.decode(InboxAgentPreview.self, from: Data(contentsOf: URL(fileURLWithPath: planPath)))
+            let request = try previewRequest()
+            if let isolation = environment.isolation, let archive = request.archiveRoot, !isolation.authorizes(archive) {
+                throw AppError.validation("Isolated test mode: --archive-root must be inside the isolated folders")
+            }
+            try checkOutput()
+            let applier = InboxAgentApplyService(previewService: service, workflowDefinitions: environment.workflowDefinitions(), lease: environment.lease)
+            let result = applier.apply(.init(preview: request, confirmedPlan: plan))
+            exitCode = result.state == "done" ? 0 : result.state == "partial" ? 1 : 3
+            data = try encoder.encode(result)
         case "samples":
             data = try encoder.encode(service.sampleList(libraryRoot: libraryRoot, query: value("--query")))
         default:
-            throw AppError.validation("Use --inbox-agent preview or --inbox-agent samples")
+            throw AppError.validation("Use --inbox-agent preview, --inbox-agent apply or --inbox-agent samples")
         }
-        guard let output else { return String(decoding: data, as: UTF8.self) }
-        if protected.contains(where: { InboxAgentArchivePlanner.isInside(output, of: $0) }) {
-            throw AppError.validation("--out may not point into the input folder, the archive or the Library")
+        guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
+        try checkOutput()
+        do {
+            try data.write(to: output, options: .atomic)
+        } catch where command == "apply" {
+            // The run has already written what it reports: print the result rather than lose it.
+            FileHandle.standardError.write(Data("--out could not be written (\(error.localizedDescription)); the result follows on stdout.\n".utf8))
+            return (String(decoding: data, as: UTF8.self), max(exitCode, 1))
         }
-        if let isolation = environment.isolation, !isolation.authorizes(output) {
-            throw AppError.validation("Isolated test mode: --out must be inside the isolated folders")
-        }
-        try data.write(to: output, options: .atomic)
-        return nil
+        return (nil, exitCode)
     }
 
     /// The same parts the app builds at launch: the default workflow bundle's import pipeline, the

@@ -35,7 +35,7 @@ extension LibraryAssetService {
         )
         let standardizeOp = Self.standardizeOperationID(forIngest: operationID)
         // A replay keeps the intent persisted by the first attempt and ignores a newly supplied one.
-        if let autoPlotIntent, try !standardizeOperationExists(standardizeOp, rootURL: rootURL) {
+        if let autoPlotIntent, try !operationExists(standardizeOp, rootURL: rootURL) {
             try recordFollowup(
                 standardizeOperationID: standardizeOp, sourceID: receipt.sourceID,
                 kind: Self.autoPlotFollowupKind, requestJSON: encodeJSON(autoPlotIntent), rootURL: rootURL
@@ -60,9 +60,9 @@ extension LibraryAssetService {
         }
     }
 
-    // MARK: Follow-up rows (coordinator-owned)
+    // MARK: Follow-up rows (coordinator-owned); whether an operation with this ID was ever started
 
-    func standardizeOperationExists(_ operationID: String, rootURL: URL) throws -> Bool {
+    func operationExists(_ operationID: String, rootURL: URL) throws -> Bool {
         try requireV2(rootURL)
         Self.commitLock.lock()
         defer { Self.commitLock.unlock() }
