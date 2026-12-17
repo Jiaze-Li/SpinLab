@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T05:07:16.133Z",
+  "updatedAt": "2026-12-17T05:43:14.660Z",
   "task": {
     "id": "fix/551-excitation-coverage",
     "branch": "fix/551-excitation-coverage",
     "title": "fix/551-excitation-coverage",
     "task": "Development branch: fix/551-excitation-coverage",
     "started": "2026-12-17T12:21:13+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "fix: use the comparison frequency label in 3ω coverage, including partial groups",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 554,
-      "state": "open",
+      "state": "closed",
       "title": "修正 3ω 总览把部分已知的频率或电流写成所有器件一致",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/554",
-      "merged": false,
-      "updatedAt": "2026-12-17T05:07:03Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T05:43:05Z",
+      "closedAt": "2026-12-17T05:43:05Z",
+      "updatedAt": "2026-12-17T05:43:06Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T05:43:05Z",
+    "outcome": "Merged"
   }
 }
