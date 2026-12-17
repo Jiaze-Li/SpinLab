@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T16:13:51.647Z",
+  "updatedAt": "2026-12-17T16:16:13.401Z",
   "task": {
     "id": "ci-scratch/pr594",
     "branch": "ci-scratch/pr594",
@@ -8,7 +8,7 @@
     "task": "Development branch: ci-scratch/pr594",
     "started": "2026-12-17T15:29:06Z",
     "status": "In progress",
-    "current": "Inbox Agent: keep hidden input folders; keep the input path for input already in the archive layout (#576)",
+    "current": "Inbox Agent tests: hidden folders and archive layout (#576)",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-17T16:13:40Z",
         "text": "Inbox Agent: other-file placement as its own type (file-size rule)"
+      },
+      {
+        "at": "2026-12-17T16:15:53Z",
+        "text": "Inbox Agent: keep hidden input folders; keep the input path for input already in the archive layout (#576)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "ci-scratch/pr594",
         "timestamp": "2026-12-17T16:13:40Z",
         "message": "Inbox Agent: keep hidden input folders; keep the input path for input already in the archive layout (#576)"
+      },
+      {
+        "sha": "853326db467f79e3e26cb489b585ea0d3387af8e",
+        "branch": "ci-scratch/pr594",
+        "timestamp": "2026-12-17T16:15:53Z",
+        "message": "Inbox Agent tests: hidden folders and archive layout (#576)"
       }
     ],
     "pr": null,
