@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:49:54.704Z",
+  "updatedAt": "2026-12-17T15:54:42.090Z",
   "task": {
     "id": "cloud-test/rahe-no-fallback",
     "branch": "cloud-test/rahe-no-fallback",
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-17T15:49:40Z",
         "text": "cloud test: ALL"
+      },
+      {
+        "at": "2026-12-17T15:54:31Z",
+        "text": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
+      },
+      {
+        "at": "2026-12-17T15:54:31Z",
+        "text": "Tests: give Scaling Law fixtures an HFE fit where the default method reads it"
       }
     ],
     "commits": [
@@ -37,6 +45,18 @@
         "sha": "063bca1fa8f25ce73fadd80dbecab92a7684ca21",
         "branch": "cloud-test/rahe-no-fallback",
         "timestamp": "2026-12-17T15:49:40Z",
+        "message": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
+      },
+      {
+        "sha": "cd5a63d9fe921275df55a57d9289e656526f5ae6",
+        "branch": "cloud-test/rahe-no-fallback",
+        "timestamp": "2026-12-17T15:54:31Z",
+        "message": "Tests: give Scaling Law fixtures an HFE fit where the default method reads it"
+      },
+      {
+        "sha": "695dcdbeda7e2f98d9c4608f0d9c969066174c86",
+        "branch": "cloud-test/rahe-no-fallback",
+        "timestamp": "2026-12-17T15:54:31Z",
         "message": "Merge branch 'fix/rahe-device-plot-no-fallback' into cloud-test/rahe-no-fallback"
       }
     ],
