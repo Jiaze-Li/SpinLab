@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T12:51:08.855Z",
+  "updatedAt": "2026-12-17T13:05:00.231Z",
   "task": {
     "id": "fix/567-inbox-sro-and-layered-archive",
     "branch": "fix/567-inbox-sro-and-layered-archive",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/567-inbox-sro-and-layered-archive",
     "started": "2026-12-17T20:50:43+08:00",
     "status": "In progress",
-    "current": "Plan: read SRO001/SRO110 as STO substrate and archive layered input by rule (#567)",
+    "current": "Inbox: read SRO001/SRO110 as STO substrate and place layered input by the archive convention (#567)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T21:03:05+08:00",
+        "text": "Plan: read SRO001/SRO110 as STO substrate and archive layered input by rule (#567)"
+      }
+    ],
     "commits": [
       {
         "sha": "6785176d49899fa2ca61208bf111d3cc2b92f883",
         "branch": "fix/567-inbox-sro-and-layered-archive",
         "timestamp": "2026-12-17T20:50:43+08:00",
         "message": "Plan: read SRO001/SRO110 as STO substrate and archive layered input by rule (#567)"
+      },
+      {
+        "sha": "28b28b4dd71b68bee8df46d896d5aaed8c1f8921",
+        "branch": "fix/567-inbox-sro-and-layered-archive",
+        "timestamp": "2026-12-17T21:03:05+08:00",
+        "message": "Inbox: read SRO001/SRO110 as STO substrate and place layered input by the archive convention (#567)"
       }
     ],
     "pr": {
