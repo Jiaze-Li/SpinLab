@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T11:38:41.057Z",
+  "task": {
+    "id": "cloud-test/verify-562",
+    "branch": "cloud-test/verify-562",
+    "title": "cloud-test/verify-562",
+    "task": "Development branch: cloud-test/verify-562",
+    "started": "2026-12-17T11:38:29Z",
+    "status": "In progress",
+    "current": "Verify Cloud Test workflow (temporary branch, never merged)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "255e36f91ccad21ed40c36ff419051292914a1c5",
+        "branch": "cloud-test/verify-562",
+        "timestamp": "2026-12-17T11:38:29Z",
+        "message": "Verify Cloud Test workflow (temporary branch, never merged)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
