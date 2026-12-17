@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T07:31:01.398Z",
+  "updatedAt": "2026-12-17T07:31:01.527Z",
   "task": {
     "id": "feat/528-inbox-agent-preview",
     "branch": "feat/528-inbox-agent-preview",
@@ -36,7 +36,7 @@
       "title": "Inbox Agent: read-only import preview command (#528 phase 1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/557",
       "merged": false,
-      "updatedAt": "2026-12-17T07:15:22Z"
+      "updatedAt": "2026-12-17T07:30:47Z"
     },
     "completed": null,
     "outcome": null
