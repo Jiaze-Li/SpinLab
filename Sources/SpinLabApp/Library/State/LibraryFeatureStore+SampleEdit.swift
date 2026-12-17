@@ -27,8 +27,7 @@ extension LibraryFeatureStore {
             input: SaveLibrarySampleEditsUseCase.Input(
                 rootPath: librarySettings.rootPath,
                 draft: librarySampleEditDraft,
-                baseSample: libraryState.sampleEditBaseSample,
-                isV2Library: librarySettings.rootPath.map { libraryStore.resolveLayout(at: URL(fileURLWithPath: $0)).isV2 } ?? false
+                baseSample: libraryState.sampleEditBaseSample, isV2Library: librarySettings.rootPath.map { LibraryLayoutRouter.resolve(rootURL: URL(fileURLWithPath: $0)).isV2 } ?? false
             ),
             snapshotIndexFromFilesystem: { [libraryStore] rootURL in
                 libraryStore.snapshotIndexFromFilesystem(rootURL: rootURL)
