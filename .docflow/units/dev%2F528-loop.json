@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T07:05:25.071Z",
+  "updatedAt": "2026-12-17T07:12:57.346Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: relative path for missing files",
+    "current": "wip: drop debug prints",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-17T07:05:13Z",
         "text": "wip: seeded rules for page test, fuller test log"
+      },
+      {
+        "at": "2026-12-17T07:12:46Z",
+        "text": "wip: relative path for missing files"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T07:05:13Z",
         "message": "wip: relative path for missing files"
+      },
+      {
+        "sha": "657caff880aaaef519e0bb8fe6c9b6f52280b7ce",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T07:12:46Z",
+        "message": "wip: drop debug prints"
       }
     ],
     "pr": null,
