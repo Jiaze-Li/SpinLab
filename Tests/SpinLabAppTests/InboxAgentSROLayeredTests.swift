@@ -90,6 +90,38 @@ struct InboxAgentSROLayeredTests {
         }
     }
 
+    /// The Rules Book a researcher has lists `SRO` as a batch prefix next to `PN`, so `SRO110` also reads as a
+    /// sample key unless the parser sets it aside (#572). The bundled book does not list it, so add it here.
+    private static func listSROAsBatchPrefix(in paths: RulesConfigPaths) throws {
+        let url = paths.configDirectoryURL.appending(path: "sample_identification.json")
+        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var sampleId = try #require(root["sampleId"] as? [String: Any])
+        var matches = try #require(sampleId["matches"] as? [[String: Any]])
+        matches.append(["type": "starts-with", "value": "SRO"])
+        sampleId["matches"] = matches
+        root["sampleId"] = sampleId
+        try JSONSerialization.data(withJSONObject: root).write(to: url)
+        _ = RuleLoader.shared.reloadCached()
+    }
+
+    @Test("a batch folder PN999_SRO110_0deg_123w holding PPMS_<time>/PPMS_<time>.csv matches the STO(110) sample when the Rules Book lists SRO as a prefix (#572)")
+    func sroInFolderNameWithSROPrefixRule() throws {
+        try withSeededRulesBook { paths, _ in
+            try Self.listSROAsBatchPrefix(in: paths)
+            let input = try Self.tempFolder("input")
+            let library = try Self.makeLibrary(["PN999 STO(110)", "PN999 STO(001)"])
+            defer { [input, library].forEach { try? FileManager.default.removeItem(at: $0) } }
+            try Self.write("t,v\n1,2\n", "20261212_SRO110/PN999_SRO110_0deg_123w/PPMS_20261212_130547/PPMS_20261212_130547.csv", in: input)
+            try Self.write("t,v\n1,3\n", "20261126_SRO001/PN999_SRO001_0deg_123w/PPMS_20261126_100000/PPMS_20261126_100000.csv", in: input)
+            let plan = Self.preview(Self.makeService(), input: input, library: library)
+            func sample(_ part: String) throws -> InboxAgentPreview.SampleTarget { try #require(plan.measurements.first { $0.analysisInput.contains(part) }).sample }
+            #expect(try sample("SRO110").libraryDisplayName == "PN999 - STO(110)")
+            #expect(try sample("SRO001").libraryDisplayName == "PN999 - STO(001)")
+            #expect(try sample("SRO110").match == "matched")
+            #expect(!plan.questions.contains { $0.kind == "sampleNotInLibrary" || $0.kind == "sampleSeveralInLibrary" })
+        }
+    }
+
     @Test("without a substrate written in the name, several samples of a batch are still asked")
     func severalCandidatesStillAsked() throws {
         try withSeededRulesBook { _, _ in

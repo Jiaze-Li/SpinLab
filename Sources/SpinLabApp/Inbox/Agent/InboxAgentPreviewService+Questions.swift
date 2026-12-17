@@ -125,10 +125,13 @@ extension InboxAgentPreviewService {
         switch target.match {
         case "notInLibrary":
             let key = target.name ?? ""
+            let near = candidates(near: key, batch: target.batch, library: library)
             return .init(
                 id: "sample:\(key.lowercased())", kind: "sampleNotInLibrary", subject: key,
-                why: "The file names sample \(key), and no active Library sample matches it.",
-                measurementIDs: [], accepts: ["sampleUID", "skip"], candidates: candidates(near: key, batch: target.batch, library: library)
+                why: near.isEmpty
+                    ? "The file names sample \(key), and no active Library sample matches it."
+                    : "The file names sample \(key), and the names do not point to exactly one active Library sample. The listed samples share its batch.",
+                measurementIDs: [], accepts: ["sampleUID", "skip"], candidates: near
             )
         case "severalInLibrary":
             let key = target.name ?? ""
