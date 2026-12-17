@@ -1,0 +1,121 @@
+name: Cloud Test
+
+# A development aid for agents without a Mac: builds the app and its tests on a GitHub macOS
+# runner and runs the tests you pick. It is not a check, and it does not replace the local full
+# run (`./scripts/run_full_tests.sh`): real-data AFM tests and tests that need Jack's fonts cannot
+# pass here. "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
+#
+# Start it by pushing to a branch named `cloud-test/<task>`; the file `.cloud-test-filter` in that
+# commit picks the tests (empty or missing: build only; `ALL`: every test; anything else: passed to
+# `swift test --filter`). Or dispatch it on any branch with the `filter` input.
+on:
+  push:
+    branches:
+      - 'cloud-test/**'
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: 'Empty: build only. ALL: every test. Otherwise: swift test --filter value.'
+        required: false
+        default: ''
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: cloud-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Cloud Test
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # Enough history to find where the branch left main (the cache key below).
+          fetch-depth: 100
+
+      # Same Xcode as the Controls Contract job, so its build cache on main can be reused.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+
+      - name: Cache keys
+        id: keys
+        run: |
+          git fetch -q --no-tags --depth=100 origin main
+          base="$(git merge-base HEAD origin/main 2>/dev/null || echo none)"
+          swift="$(swift --version 2>&1 | head -n 1 | tr -c 'A-Za-z0-9.\n' '_')"
+          pkg="${{ hashFiles('Package.swift', 'Package.resolved') }}"
+          prefix="${{ runner.os }}-${{ runner.arch }}-$swift-$pkg"
+          echo "own=cloud-test-$prefix-$base-" >> "$GITHUB_OUTPUT"
+          echo "main_base=controls-contract-$prefix-$base" >> "$GITHUB_OUTPUT"
+          echo "main_any=controls-contract-$prefix-" >> "$GITHUB_OUTPUT"
+          echo "branch leaves main at $base"
+
+      # 1. This branch's newest build on the same main commit. It gets its own step: when one step
+      #    lists both, an exact match on main's key wins over a newer match on this branch.
+      - name: Restore build cache (this branch)
+        id: own
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: ${{ steps.keys.outputs.own }}${{ github.sha }}
+          restore-keys: ${{ steps.keys.outputs.own }}
+
+      # 2. Otherwise main's build (Controls Contract Guard), so a new branch does not start cold.
+      - name: Restore build cache (main)
+        if: steps.own.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: ${{ steps.keys.outputs.main_base }}
+          restore-keys: ${{ steps.keys.outputs.main_any }}
+
+      - name: Restore source timestamps so the cached build is reused
+        run: python3 -I scripts/ci_source_mtimes.py
+
+      - name: Build (app and tests)
+        id: build
+        run: |
+          set -o pipefail
+          start=$SECONDS
+          status=0
+          swift build --build-tests > build.log 2>&1 || status=$?
+          grep -E "error:" -A4 build.log | head -200 || true
+          tail -3 build.log
+          echo "build took $((SECONDS - start))s"
+          exit $status
+
+      # Saved even when the build or the tests fail, so the next push rebuilds only what it changed.
+      - name: Save build cache
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: .build
+          key: ${{ steps.keys.outputs.own }}${{ github.sha }}
+
+      - name: Tests
+        env:
+          SPINLAB_SKIP_MACHINE_GUARD: '1'
+          INPUT_FILTER: ${{ inputs.filter }}
+        run: |
+          filter="$INPUT_FILTER"
+          if [[ "${{ github.event_name }}" == "push" ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
+          filter="$(printf '%s' "$filter" | tr -d '\r\n')"
+          if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
+          start=$SECONDS
+          status=0
+          if [[ "$filter" == "ALL" ]]; then
+            # The runner has 3 cores; the script's default (half the cores) would use one process.
+            SPINLAB_TEST_WORKERS=3 python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
+            grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
+          else
+            swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
+            grep -E "Test run with|Executed [0-9]+ test" test.log | tail -3 || true
+          fi
+          grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
+          echo "tests took $((SECONDS - start))s"
+          exit $status

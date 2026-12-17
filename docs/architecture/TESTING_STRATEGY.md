@@ -35,6 +35,17 @@ Each check runs in exactly one place: the whole `swift test` suite runs on a Mac
 To test several pull requests at once, merge their branches into one temporary branch and do one
 full run on it: one build and one test run instead of one per pull request.
 
+### Cloud Test
+
+Without a Mac, build and run tests on a GitHub macOS runner with `.github/workflows/cloud-test.yml`
+instead of writing a temporary workflow: push to a branch named `cloud-test/<task>` with the test
+selection in `.cloud-test-filter` (empty: build only; `ALL`: every test, in 3 processes; otherwise a
+`swift test --filter` value), or dispatch it with the `filter` input. It reuses main's build cache on
+a new branch and saves its own cache even when the build or tests fail. It is a development aid, not
+a check: real-data AFM tests and tests that need local fonts fail there, it never replaces the local
+full run, and its result is not merge evidence. Runner queues are GitHub's: a job can wait 5 to 15
+minutes, or be cancelled after 15 minutes without a runner.
+
 `./scripts/run_full_tests.sh` coordinates runs on a shared Mac via `scripts/test_machine_guard.py`:
 - **Single full run per Mac**: an `fcntl.flock` lock (`~/.cache/spinlab/full-test-run.lock`,
   override `SPINLAB_TEST_LOCK_FILE`) serializes concurrent runs across worktrees. The waiter
