@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T08:46:21.673Z",
+  "updatedAt": "2026-12-17T08:55:18.981Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: wider filter",
+    "current": "wip filter",
     "next": "",
     "history": [
       {
@@ -70,6 +70,18 @@
       {
         "at": "2026-12-17T08:46:08Z",
         "text": "test: fixture order"
+      },
+      {
+        "at": "2026-12-17T08:55:05Z",
+        "text": "wip: wider filter"
+      },
+      {
+        "at": "2026-12-17T08:55:05Z",
+        "text": "Inbox agent CLI: one run entry, no test-only wrapper"
+      },
+      {
+        "at": "2026-12-17T08:55:05Z",
+        "text": "Inbox agent: keeping both files after a name conflict finishes the run"
       }
     ],
     "commits": [
@@ -168,6 +180,24 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T08:46:08Z",
         "message": "wip: wider filter"
+      },
+      {
+        "sha": "6919df7b673a0d071255c1f6cfa8da2548348294",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T08:55:05Z",
+        "message": "Inbox agent CLI: one run entry, no test-only wrapper"
+      },
+      {
+        "sha": "9b0ce36009be51d76d117a737ab38536d0644f8a",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T08:55:05Z",
+        "message": "Inbox agent: keeping both files after a name conflict finishes the run"
+      },
+      {
+        "sha": "8fc1565baba208ffc8328b6ee7df86bcb863ec5f",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T08:55:05Z",
+        "message": "wip filter"
       }
     ],
     "pr": null,
