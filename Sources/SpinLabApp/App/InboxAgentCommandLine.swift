@@ -78,7 +78,13 @@ enum InboxAgentCommandLine {
         var exitCode: Int32 = 0
         var protected: [URL] = libraryRoot.map { [$0] } ?? []
         func previewRequest() throws -> InboxAgentPreviewService.Request {
-            guard let input = try folder("--input") else { throw AppError.validation("\(command) needs --input <folder>") }
+            // A cleaning run removes the input folder it emptied; running that plan again then finds no folder, which
+            // reads as an empty one (nothing is written unless the plan's files are verifiably archived and stored).
+            let removedInput = command == "apply" && arguments.contains("--clean-input")
+                && value("--input").map { !FileManager.default.fileExists(atPath: $0) } == true
+            guard let input = removedInput ? value("--input").map({ URL(fileURLWithPath: $0, isDirectory: true) }) : try folder("--input") else {
+                throw AppError.validation("\(command) needs --input <folder>")
+            }
             let archive = try folder("--archive-root")
             if let libraryRoot, InboxAgentArchivePlanner.isInside(input, of: libraryRoot) || InboxAgentArchivePlanner.isInside(libraryRoot, of: input) {
                 throw AppError.validation("--input and the Library may not contain each other")

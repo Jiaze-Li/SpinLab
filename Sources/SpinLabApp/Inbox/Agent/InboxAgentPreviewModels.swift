@@ -18,12 +18,17 @@ struct InboxAgentPreview: Codable, Equatable {
     var archive: ArchiveSummary
     var counts: Counts
     var measurements: [Measurement]
-    /// Files under the input folder that belong to no measurement (unsupported formats in a folder
-    /// with several measurements). They still go to the personal archive; SpinLab does not import them.
+    /// Files under the input folder that belong to no single measurement (a `.log` at a batch or measurement folder
+    /// level, unsupported formats in a folder with several measurements). SpinLab does not import them. With an
+    /// archive root they go where the measurements at their nearest folder level go (`archivePath`).
     var otherFiles: [FileEntry]
-    /// With flat input and an archive root: input files that have no rule destination (they sit next to the
-    /// measurements and belong to none). They stay where they are: not archived, not cleaned.
+    /// With an archive root: other files that have no archive destination (the measurements at their nearest level go
+    /// to different folders, have none yet, or there are none). They stay where they are: not archived, not cleaned;
+    /// `inputCleanup` gives the reason.
     var unplacedFiles: [String] = []
+    /// Folders and entries under the input folder that could not be read. Their content is unknown: it is not planned,
+    /// not cleaned, and the folders above them are never removed.
+    var unreadable: [String] = []
     /// What a run with `--clean-input` would do with every input file: delete it after checking, or keep it.
     var inputCleanup: [CleanupEntry] = []
     var questions: [Question]
@@ -88,8 +93,8 @@ struct InboxAgentPreview: Codable, Equatable {
         /// "local", "notDownloaded" (cloud placeholder: never read, never judged missing) or "unreadable".
         var state: String
         var sha256: String?
-        /// Where the file goes under the archive root when that is not its input path (flat input is placed by
-        /// rule: `<type>/<batch face>/<device>/<file name>`). nil: the input path.
+        /// Where the file goes under the archive root when that is not its input path (input is placed by rule:
+        /// `<type>/<batch face>/<device>/…`). nil: the input path, or, for an unplaced other file, nowhere.
         var archivePath: String? = nil
 
         var archivedAs: String { archivePath ?? path }

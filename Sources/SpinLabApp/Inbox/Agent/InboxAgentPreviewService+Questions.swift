@@ -190,7 +190,7 @@ extension InboxAgentPreviewService {
 
     static func counts(
         _ measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], fileCount: Int,
-        questions: [InboxAgentPreview.Question]
+        questions: [InboxAgentPreview.Question], unreadable: [String] = []
     ) -> InboxAgentPreview.Counts {
         var counts = InboxAgentPreview.Counts()
         counts.measurements = measurements.count
@@ -209,11 +209,13 @@ extension InboxAgentPreviewService {
         }
         let files = measurements.flatMap(\.files) + otherFiles
         counts.notDownloaded = files.filter { $0.state == "notDownloaded" }.count
-        counts.unreadable = files.filter { $0.state == "unreadable" }.count
+        counts.unreadable = files.filter { $0.state == "unreadable" }.count + unreadable.count
         return counts
     }
 
-    static func notes(measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry]) -> [String] {
+    static func notes(
+        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unreadable: [String] = []
+    ) -> [String] {
         var notes = [
             "Read-only preview: nothing was copied, imported, moved or changed.",
             "Answers in an answers file hold for this batch only; none is saved as a rule.",
@@ -222,6 +224,9 @@ extension InboxAgentPreviewService {
         let placeholders = (measurements.flatMap(\.files) + otherFiles).filter { $0.state == "notDownloaded" }.count
         if placeholders > 0 {
             notes.append("\(placeholders) file(s) are cloud placeholders. They were not downloaded or read, and are not treated as missing.")
+        }
+        if !unreadable.isEmpty {
+            notes.append("\(unreadable.count) folder(s) or file(s) in the input folder could not be read (see unreadable). What is inside is not in this plan, is never deleted, and the folders above them are kept.")
         }
         return notes
     }
@@ -242,6 +247,7 @@ extension InboxAgentPreviewService {
             var items: [Item]
             var otherFiles: [File]
             var unplaced: [String]
+            var unreadable: [String]
             var cleanup: [InboxAgentPreview.CleanupEntry]
             var openQuestions: [String]
         }
@@ -260,7 +266,7 @@ extension InboxAgentPreviewService {
         let plan = Plan(
             rulesBook: preview.rulesBook, libraryState: preview.library.state, archiveState: preview.archive.state,
             libraryID: preview.library.libraryID, items: items, otherFiles: preview.otherFiles.map(file),
-            unplaced: preview.unplacedFiles, cleanup: preview.inputCleanup,
+            unplaced: preview.unplacedFiles, unreadable: preview.unreadable, cleanup: preview.inputCleanup,
             openQuestions: preview.questions.map(\.id).sorted()
         )
         let encoder = JSONEncoder()

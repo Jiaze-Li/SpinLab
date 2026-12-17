@@ -86,6 +86,9 @@ struct InboxAgentApplyResult: Codable, Equatable {
         var kept = 0
         var failed = 0
         var files: [Entry]
+        /// Input folders this run removed because its deletions left them empty (or holding only `.DS_Store`),
+        /// relative to the input folder ("." is the input folder itself), deepest first.
+        var removedFolders: [String] = []
 
         struct Entry: Codable, Equatable {
             var path: String

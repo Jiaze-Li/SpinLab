@@ -34,7 +34,8 @@ struct InboxAgentApplyService {
         if request.confirmedPlan.schema != InboxAgentPreview.schemaName {
             return refused(result, "The plan is not a \(InboxAgentPreview.schemaName) file.")
         }
-        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, !request.confirmedPlan.measurements.isEmpty,
+        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, fresh.unreadable.isEmpty,
+           !request.confirmedPlan.measurements.isEmpty,
            earlierRunVerified(request) {
             // An earlier run archived, stored and cleaned everything, and the archive and Library still hold it:
             // there is nothing left to do, and nothing to redo.
@@ -77,9 +78,10 @@ struct InboxAgentApplyService {
         }
         if let writer, fresh.archive.state == "given" {
             let unplaced = Set(fresh.unplacedFiles)
+            let reasons = Dictionary(fresh.inputCleanup.map { ($0.path, $0.reason) }, uniquingKeysWith: { a, _ in a })
             result.otherFiles = fresh.otherFiles.map { file in
                 unplaced.contains(file.path)
-                    ? .init(path: file.path, outcome: "notPlaced", detail: "Flat input has no archive destination for a file that belongs to no measurement: it stays in the input folder.")
+                    ? .init(path: file.path, outcome: "notPlaced", detail: (reasons[file.path] ?? nil) ?? "It has no archive destination: it stays in the input folder.")
                     : add(file, inputRoot: inputRoot, writer: writer, summary: &result.archive)
             }
         }
@@ -372,7 +374,13 @@ struct InboxAgentApplyService {
             "A file added to a synced folder (OneDrive, iCloud) is on this Mac now; whether the cloud copy has finished syncing is not checked.",
             "Measurements that still wait for an answer were not stored in SpinLab. Answer them, preview again, and run the new plan.",
         ]
-        if result.state == "partial" { result.notes.append("Run the same plan again to finish what is missing. Finished steps are not redone.") }
+        if result.state == "partial", (result.cleanup?.deleted ?? 0) > 0 {
+            // Input files are gone now, so this plan's digest no longer matches the input folder (#587).
+            result.detail = "Some input files were deleted and others were not. The input folder changed, so this plan no longer fits it: preview again and confirm the new plan. Running this plan again only reports it as stale."
+            result.notes.append("Preview the input folder again and confirm the new plan to finish. Finished steps are not redone: nothing is archived or stored twice.")
+        } else if result.state == "partial" {
+            result.notes.append("Run the same plan again to finish what is missing. Finished steps are not redone.")
+        }
         return result
     }
 

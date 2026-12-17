@@ -45,18 +45,36 @@ struct InboxAgentMeasurementScanner {
         var measurements: [ScannedMeasurement]
         var otherFiles: [ScannedFile]
         var fileCount: Int
+        /// Folders (and entries) under the input root that could not be read: their content is unknown, so it is
+        /// neither planned nor cleaned, and the folders above them are never treated as empty (#592).
+        var unreadable: [String] = []
     }
 
     var probe = InboxAgentFileProbe()
 
     func scan(inputRoot: URL, supportedExtensions: Set<String>, ignoredExtensions: Set<String>) -> Scan {
         let root = inputRoot.standardizedFileURL.resolvingSymlinksInPath()
+        // An input folder an earlier cleaning run removed holds nothing, and is not an unreadable folder.
+        guard FileManager.default.fileExists(atPath: root.path) else { return Scan(measurements: [], otherFiles: [], fileCount: 0) }
         var all: [ScannedFile] = []
-        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
-        if let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: []) {
+        var unreadable = Set<String>()
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+        // An entry the enumerator cannot open is reported, never skipped in silence.
+        let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: []) { url, _ in
+            let path = Self.relativePath(of: url, root: root)
+            if path != "." { unreadable.insert(path) }
+            return true
+        }
+        if let enumerator {
             for case let url as URL in enumerator {
                 let name = url.lastPathComponent
                 let values = try? url.resourceValues(forKeys: Set(keys))
+                if values?.isDirectory == true, values?.isSymbolicLink != true, !name.hasPrefix("."),
+                   access(url.path, R_OK | X_OK) != 0 {
+                    unreadable.insert(Self.relativePath(of: url, root: root))
+                    enumerator.skipDescendants()
+                    continue
+                }
                 if name.hasPrefix(".") {
                     // `.name.csv.icloud` is how iCloud Drive shows a file it has not downloaded.
                     if values?.isRegularFile == true, let shown = Self.iCloudStubName(name) {
@@ -117,7 +135,7 @@ struct InboxAgentMeasurementScanner {
             other.role = slims.contains(entry.url.standardizedFileURL.path) ? "slimCopy" : "other"
             return other
         }
-        return Scan(measurements: measurements, otherFiles: others, fileCount: all.count)
+        return Scan(measurements: measurements, otherFiles: others, fileCount: all.count, unreadable: unreadable.sorted())
     }
 
     /// The instrument run folder of a file: its folder, or the folder above `details/` (PPMS).

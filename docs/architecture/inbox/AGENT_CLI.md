@@ -66,11 +66,19 @@ SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <p
   `{"question": "<id>", "archiveFolder": "<one folder name>"}`. Until it is settled the measurement is `pending`: no
   destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
   File names and bytes stay as they are. When a folder name and the file name read different samples, the file name
-  decides and the preview warns. Files that sit loose in the input root beside measurements and belong to none
-  (`unplacedFiles`) have no destination: they stay in the input folder.
+  decides and the preview warns.
 - **inputCleanup**: for every input file, `clean` (a `--clean-input` run may delete it once it is checked) or `keep`
-  with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination).
-- **otherFiles**: files that belong to no single measurement. They are archived with their folder, not imported.
+  with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination, unreadable).
+- **otherFiles**: files that belong to no single measurement (a `.log` at a batch or measurement folder level). They are
+  archived, not imported, by the nearest rule of `specs/01_PRODUCT_RULES.md`: the nearest folder level, from the file's
+  own folder upwards, that holds measurements decides. When they all go to one archive folder, the file goes there too
+  (`archivePath`), keeping its name and its path below that level; a measurement's own instrument folder is kept as the
+  measurement keeps it (`3w/PN999 110/0deg/PPMS_<time>/x.log`). When they go to different folders (two devices or
+  samples), one has no destination yet, there are none, or two files would land on one path, the file has no
+  destination (`unplacedFiles`), stays in the input folder and is `keep` with the reason. It is never archived in the
+  input's own layout.
+- **unreadable**: folders and entries under the input folder that could not be read (counted in `counts.unreadable`).
+  What they hold is not planned and never deleted, and the folders above them are kept.
 - **questions**: each doubt once, with every measurement it affects. Its `id` (kind plus subject) stays the same
   across previews, so an answer written for one preview fits the next.
 - **planDigest**: hash of the plan without its time. The same inputs give the same digest; changed input bytes change it.
@@ -132,10 +140,17 @@ conditions, archive destination, which measurements are stored), not how far an 
   in the Library (empty files and files kept only in the archive need the archive check alone). It is a plain delete of the
   input file; the archive is never changed. Unverified, conflicting, waiting, skipped and unplaced files, and every
   file when the input folder is inside the archive or no archive root is given, are not touched, and `cleanup` lists each
-  with its reason. The result's `cleanup` reports `deleted`, `kept` and `failed` (run again). Running the same confirmed
-  plan again after everything was cleaned reports `done` with nothing written; if some files remain, preview again.
+  with its reason. After deleting, the run removes each input folder its deletions left empty or holding only
+  `.DS_Store`, up to and including the input folder itself (`cleanup.removedFolders`). A folder that still holds any
+  other file, or an unreadable entry, stays with every folder above it; the home folder, Desktop, Downloads,
+  Documents, a cloud drive's root and a volume root are never removed. The result's `cleanup` reports `deleted`,
+  `kept` and `failed`. Running the same confirmed plan again after everything was cleaned (also when the input
+  folder itself was removed) reports `done` with nothing written; if some files remain, preview again.
 - The result reports the archive, Source and Dataset separately per measurement and keeps what succeeded.
   `partial` means part of it is missing; running the same plan again finishes it without redoing finished steps.
+  When the run deleted some input files and others not (a delete failed), the input folder changed and the plan no
+  longer fits it: the result says to preview again and confirm the new plan; the old plan only reports `stale`.
+  The new plan finds what is archived and stored already and does not add it twice.
   New auto plots are reported as `queued`; the run does not draw them.
 
 ## Batch 3ω plots (`spinlab.inbox-agent.plot/v1`)
