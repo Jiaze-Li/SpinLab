@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T13:02:21.550Z",
+  "task": {
+    "id": "fix/registry-sync-partial",
+    "branch": "fix/registry-sync-partial",
+    "title": "fix/registry-sync-partial",
+    "task": "Development branch: fix/registry-sync-partial",
+    "started": "2026-12-17T21:02:08+08:00",
+    "status": "In progress",
+    "current": "Plan: keep Registry sync going past a duplicate sample key",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "96f1b575930a1f675d63e621c163a2e6be5b3855",
+        "branch": "fix/registry-sync-partial",
+        "timestamp": "2026-12-17T21:02:08+08:00",
+        "message": "Plan: keep Registry sync going past a duplicate sample key"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
