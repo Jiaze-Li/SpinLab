@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T10:49:49.030Z",
+  "updatedAt": "2026-12-17T10:51:57.881Z",
   "task": {
     "id": "exp/ci-speed",
     "branch": "exp/ci-speed",
@@ -8,7 +8,7 @@
     "task": "Development branch: exp/ci-speed",
     "started": "2026-12-17T09:16:39Z",
     "status": "In progress",
-    "current": "EXP cache probe [probe] (never merged)",
+    "current": "EXP ci speed P4: fail (never merged)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-17T10:49:28Z",
         "text": "EXP ci speed P3 (never merged)"
+      },
+      {
+        "at": "2026-12-17T10:51:28Z",
+        "text": "EXP cache probe [probe] (never merged)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "exp/ci-speed",
         "timestamp": "2026-12-17T10:49:28Z",
         "message": "EXP cache probe [probe] (never merged)"
+      },
+      {
+        "sha": "6625f59c22290bdc5b9e3b7443835d9256370611",
+        "branch": "exp/ci-speed",
+        "timestamp": "2026-12-17T10:51:28Z",
+        "message": "EXP ci speed P4: fail (never merged)"
       }
     ],
     "pr": null,
