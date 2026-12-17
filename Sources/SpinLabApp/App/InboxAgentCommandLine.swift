@@ -123,7 +123,13 @@ enum InboxAgentCommandLine {
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()
-        try data.write(to: output, options: .atomic)
+        do {
+            try data.write(to: output, options: .atomic)
+        } catch where command == "apply" {
+            // The run has already written what it reports: print the result rather than lose it.
+            FileHandle.standardError.write(Data("--out could not be written (\(error.localizedDescription)); the result follows on stdout.\n".utf8))
+            return (String(decoding: data, as: UTF8.self), max(exitCode, 1))
+        }
         return (nil, exitCode)
     }
 
