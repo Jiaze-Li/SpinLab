@@ -226,19 +226,19 @@ struct InboxAgentOtherFilesTests {
             defer { f.remove() }
             try Self.write("t,v\n1,2\n", "3w/PN999 110/0deg/\(Self.ts)/PN999_SRO110_0deg_123w.csv", in: f.input)
             try Self.write("t,v\n3,4\n", "3w/PN999 110/90deg/PPMS_20260102_0305/PN999_SRO110_90deg_123w.csv", in: f.input)
-            try Self.write("notes", "3w/PN999 110/notes.txt", in: f.input)
+            try Self.write("notes", "3w/PN999 110/notes.log", in: f.input)
             let service = Self.makeService()
 
             let plan = service.preview(f.request)
             #expect(Set(plan.measurements.compactMap(\.personalArchive.destination)) == ["3w/PN999 110/0deg", "3w/PN999 110/90deg"])
-            #expect(plan.unplacedFiles.isEmpty)
-            #expect(plan.otherFiles.first { $0.path == "3w/PN999 110/notes.txt" }?.archivePath == "3w/PN999 110/notes.txt")
-            #expect(plan.inputCleanup.first { $0.path == "3w/PN999 110/notes.txt" }?.action == "clean")
+            #expect(plan.unplacedFiles.isEmpty, "\(plan.unplacedFiles) \(plan.otherFiles.map(\.path))")
+            #expect(plan.otherFiles.first { $0.path == "3w/PN999 110/notes.log" }?.archivePath == "3w/PN999 110/notes.log")
+            #expect(plan.inputCleanup.first { $0.path == "3w/PN999 110/notes.log" }?.action == "clean")
 
             let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
             #expect(result.state == "done")
-            #expect(Self.read("3w/PN999 110/notes.txt", in: f.archive) == "notes")
-            #expect(!Self.exists("3w/PN999 110/notes.txt", in: f.input))
+            #expect(Self.read("3w/PN999 110/notes.log", in: f.archive) == "notes")
+            #expect(!Self.exists("3w/PN999 110/notes.log", in: f.input))
         }
     }
 
@@ -249,17 +249,17 @@ struct InboxAgentOtherFilesTests {
             defer { f.remove() }
             try Self.write("t,v\n1,2\n", "3w/PN999 001/r0/PN999_SRO110_0deg_123w.csv", in: f.input)
             try Self.write("t,v\n3,4\n", "3w/PN999 001/r90/PN999_SRO110_90deg_123w.csv", in: f.input)
-            try Self.write("notes", "3w/PN999 001/notes.txt", in: f.input)
+            try Self.write("notes", "3w/PN999 001/notes.log", in: f.input)
             let service = Self.makeService()
 
             let plan = service.preview(f.request)
-            #expect(plan.unplacedFiles == ["3w/PN999 001/notes.txt"])
-            let entry = try #require(plan.inputCleanup.first { $0.path == "3w/PN999 001/notes.txt" })
+            #expect(plan.unplacedFiles == ["3w/PN999 001/notes.log"], "\(plan.otherFiles.map(\.path)) \(plan.measurements.compactMap(\.personalArchive.destination))")
+            let entry = try #require(plan.inputCleanup.first { $0.path == "3w/PN999 001/notes.log" })
             #expect(entry.action == "keep" && entry.reason?.contains("different archive folders") == true)
             let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(Self.read("3w/PN999 001/notes.txt", in: f.input) == "notes")
+            #expect(Self.read("3w/PN999 001/notes.log", in: f.input) == "notes")
             #expect(!Self.exists("3w/PN999 001", in: f.archive))
-            #expect(result.otherFiles.first { $0.path == "3w/PN999 001/notes.txt" }?.outcome == "notPlaced")
+            #expect(result.otherFiles.first { $0.path == "3w/PN999 001/notes.log" }?.outcome == "notPlaced")
         }
     }
 
@@ -370,11 +370,11 @@ struct InboxAgentOtherFilesTests {
 
         // Already in the archive layout: the first two folders are every measurement's type folder and batch face.
         let staged = [measurement("3w/PN999 110/0deg/\(Self.ts)", Self.dest), measurement("3w/PN999 110/90deg/r", "3w/PN999 110/90deg")]
-        #expect(InboxAgentOtherFilePlacement.isArchiveLayout("3w/PN999 110/notes.txt", measurements: staged))
+        #expect(InboxAgentOtherFilePlacement.isArchiveLayout("3w/PN999 110/notes.log", measurements: staged))
         #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3W/PN999 110/notes.txt", measurements: [measurement("3W/PN999 110/0deg/r", Self.dest)]))
         #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3w/notes.txt", measurements: staged))
         #expect(!InboxAgentOtherFilePlacement.isArchiveLayout(
-            "3w/PN999 110/notes.txt", measurements: staged + [measurement("3w/PN999 110/x", nil)]
+            "3w/PN999 110/notes.log", measurements: staged + [measurement("3w/PN999 110/x", nil)]
         ))
 
         let none = InboxAgentOtherFilePlacement.place([file("a.log")], measurements: [], archiveState: "given")

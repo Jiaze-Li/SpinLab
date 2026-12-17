@@ -37,7 +37,7 @@ struct InboxAgentEmptyInputFolders {
         var removed: [String] = []
         for candidate in candidates.sorted(by: { (depth($0), $0) > (depth($1), $1) }) {
             guard !unreadable.contains(where: { InboxAgentOtherFilePlacement.isWithin($0, level: candidate) }),
-                  !candidate.split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { continue }
+                  candidate == "." || !candidate.split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { continue }
             let url = candidate == "." ? inputRoot : inputRoot.appending(path: candidate, directoryHint: .isDirectory)
             guard isRealFolder(url), InboxAgentArchivePlanner.isInside(url, of: inputRoot), holdsNothing(url, depth: 0) else { continue }
             removed += removeTree(url, relative: candidate)
