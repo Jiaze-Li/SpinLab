@@ -215,4 +215,31 @@ struct InboxAgentSROLayeredTests {
             #expect(m.files.map(\.archivedAs) == ["3w/PN999 110/0deg/\(Self.csv)"])
         }
     }
+
+    // MARK: - placedPath never repeats a segment or leaves the destination (F-04ce5eb4, F-de836e21)
+
+    @Test("placedPath: a loosely spelled or partial destination prefix is not repeated")
+    func placedPathNeverRepeatsOrEscapes() {
+        let dest = "3w/PN999 110/0deg"
+        func placed(_ path: String, _ folder: String) -> String {
+            InboxAgentPreviewService.placedPath(of: path, folder: folder, destination: dest)
+        }
+        // Same folders, different spelling of the type and batch folders.
+        #expect(placed("3W/PN999_110/0deg/\(Self.ts)/a.csv", "3W/PN999_110/0deg/\(Self.ts)") == "\(dest)/\(Self.ts)/a.csv")
+        #expect(placed("3w /pn999-110/0deg/a.csv", "3w /pn999-110/0deg") == "\(dest)/a.csv")
+        // Input folder is only the start of the destination.
+        #expect(placed("3w/PN999_110/a.csv", "3w/PN999_110") == "\(dest)/a.csv")
+        #expect(placed("3W/a.csv", "3W") == "\(dest)/a.csv")
+        // Partly matching prefix: no segment is taken as the destination's own.
+        #expect(placed("3w/PN998 110/\(Self.ts)/a.csv", "3w/PN998 110/\(Self.ts)") == "\(dest)/\(Self.ts)/a.csv")
+        // Flat, and a generic instrument folder, stay as they are.
+        #expect(placed("a.csv", ".") == "\(dest)/a.csv")
+        #expect(placed("run/flat/a.csv", "run/flat") == "\(dest)/flat/a.csv")
+        for path in ["3W/PN999_110/0deg/x/a.csv", "3w/PN999_110/a.csv", "q/3w/PN999 110/0deg/a.csv", "3w/PN998 110/a.csv"] {
+            let folder = path.split(separator: "/").dropLast().joined(separator: "/")
+            let result = placed(path, folder)
+            #expect(result.hasPrefix(dest + "/") && !result.contains(".."))
+            #expect(!result.dropFirst(dest.count + 1).lowercased().hasPrefix("3w/"))
+        }
+    }
 }

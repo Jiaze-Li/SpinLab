@@ -13,9 +13,12 @@ extension InboxAgentPreviewService {
         let parts = path.split(separator: "/").map(String.init)
         let folderParts = folder == "." ? [] : folder.split(separator: "/").map(String.init)
         let destParts = destination.split(separator: "/").map(String.init)
-        let laidOut = folderParts.count >= destParts.count
-            && zip(folderParts, destParts).allSatisfy { looseKey($0) == looseKey($1) }
-        if laidOut { return (destParts + parts.dropFirst(destParts.count)).joined(separator: "/") }
+        // A folder that spells (loosely) the destination, or the start of it, adds nothing: "3W/PN999_110" in
+        // front of destination "3w/PN999 110/0deg" is the same place, never a second "PN999 110" below it.
+        let shared = zip(folderParts, destParts).prefix { looseKey($0) == looseKey($1) }.count
+        if shared > 0, shared == min(folderParts.count, destParts.count) {
+            return (destParts + parts.dropFirst(shared)).joined(separator: "/")
+        }
         let keep = folderParts.isEmpty ? parts : Array(parts.dropFirst(folderParts.count - 1))
         return (destParts + keep).joined(separator: "/")
     }
