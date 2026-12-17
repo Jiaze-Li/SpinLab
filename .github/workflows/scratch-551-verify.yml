@@ -17,7 +17,7 @@ jobs:
         run: swift test --filter ThreeOmegaCoverageFactsTests 2>&1 | tee fix.log | tail -60
       - name: Old source with new tests (expect failures)
         run: |
-          git checkout HEAD~1 -- Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageFacts.swift Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageText.swift
+          git fetch -q --depth=1 origin 16ebc903a33db3bf30a6fdc87d8096ea963b597a && git checkout 16ebc903a33db3bf30a6fdc87d8096ea963b597a -- Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageFacts.swift Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageText.swift
           set +e
           swift test --filter ThreeOmegaCoverageFactsTests 2>&1 | tee old.log | grep -E "✘|recorded an issue|Test run with" | head -60
           echo "exit=${PIPESTATUS[0]}"
