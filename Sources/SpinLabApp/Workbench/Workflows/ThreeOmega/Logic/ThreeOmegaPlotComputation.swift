@@ -165,7 +165,7 @@ enum ThreeOmegaPlotComputation {
             .sorted { $0.temperatureK < $1.temperatureK }
             .map {
                 String(format: "%g K: ", ($0.temperatureK * 10).rounded() / 10)
-                    + "\(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; not drawn rather than falling back to WA"
+                    + "\(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; not drawn (no window-average fallback)"
             }
     }
 

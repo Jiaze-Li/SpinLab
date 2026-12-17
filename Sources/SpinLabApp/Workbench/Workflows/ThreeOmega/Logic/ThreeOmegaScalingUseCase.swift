@@ -42,6 +42,12 @@ struct ThreeOmegaScalingUseCase {
         var warnings: [String] = []
 
         for sweep in fieldSweeps {
+            // The selected method decides first whether this sweep has a V^(3ω)_AHE at all:
+            // a failed HFE fit is skipped, never replaced by the window average.
+            guard let v3ahe = v3Method.v3ahe(from: sweep) else {
+                warnings.append("T=\(Int(sweep.temperatureK))K: \(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; skipped (no window-average fallback).")
+                continue
+            }
             // Look up Rxx at this temperature via nearest-neighbour interpolation
             guard let rxx = _interpolateRxx(temperatureK: sweep.temperatureK, rtResult: rtResult) else {
                 warnings.append("No RT data near T=\(Int(sweep.temperatureK))K — skipping.")
@@ -73,10 +79,6 @@ struct ThreeOmegaScalingUseCase {
 
             // Formula: E^(3ω)_AHE = V^(3ω)_AHE / L_xy_m   (V/m)
             // Method selected by user: high-field extrapolation or window-average near H=0.
-            guard let v3ahe = v3Method.v3ahe(from: sweep) else {
-                warnings.append("T=\(Int(sweep.temperatureK))K: \(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; skipping rather than falling back to WA.")
-                continue
-            }
             let E3w_AHE = v3ahe / lxy_m
 
             // Cross-check: flag divergence between the two extraction methods.
