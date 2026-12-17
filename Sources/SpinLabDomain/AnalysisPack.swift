@@ -82,3 +82,6 @@ package struct AnalysisPack: Codable, Hashable, Sendable, Identifiable {
         try JSONDecoder().decode(type, from: result)
     }
 }
+
+// EXP ci-speed P2 (temporary branch, never merged)
+extension AnalysisPack { package static let ciSpeedExpP2 = 1 }
