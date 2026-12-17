@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T06:51:11.397Z",
+  "updatedAt": "2026-12-17T06:59:01.331Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: import domain in tests",
+    "current": "wip: seeded rules for page test, fuller test log",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-17T06:50:54Z",
         "text": "wip: fix types, better build log"
+      },
+      {
+        "at": "2026-12-17T06:58:48Z",
+        "text": "wip: import domain in tests"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T06:50:54Z",
         "message": "wip: import domain in tests"
+      },
+      {
+        "sha": "08c70aaeafffc9819b9c975142d3d8dc645b00cc",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T06:58:48Z",
+        "message": "wip: seeded rules for page test, fuller test log"
       }
     ],
     "pr": null,
