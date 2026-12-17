@@ -27,17 +27,17 @@ extension SpinLabAppState {
         }
     }
 
-    func defaultConfirmationDraft(for pending: SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft {
-        let resolvedSampleID = pending.parsedHints.sampleIDs.first ?? sampleRegistry.sampleID(from: pending.fileName)
-        var draft = importPipeline.metadataExtension.defaultConfirmationDraft(
-            pending: pending,
-            suggestedProjectName: suggestedProject(for: pending)?.name,
-            registryLookup: registryLookup(for: pending),
-            fallbackSampleID: resolvedSampleID
+    /// The same builder the local Agent preview uses (#528), so both suggest the same draft.
+    var confirmationDraftBuilder: InboxConfirmationDraftBuilder {
+        InboxConfirmationDraftBuilder(
+            metadataExtension: importPipeline.metadataExtension,
+            sampleRegistry: sampleRegistry,
+            workflowDefinitions: workflowDefinitions
         )
-        let rawDraftWorkflow = draft.workflowID.trimmingCharacters(in: .whitespacesAndNewlines)
-        draft.workflowID = canonicalWorkflowID(from: rawDraftWorkflow) ?? rawDraftWorkflow
-        return draft
+    }
+
+    func defaultConfirmationDraft(for pending: SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft {
+        confirmationDraftBuilder.draft(for: pending, suggestedProjectName: suggestedProject(for: pending)?.name)
     }
 
     func pendingDisplayDraft(for pending: SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft {
@@ -184,10 +184,7 @@ extension SpinLabAppState {
     }
 
     func registryLookup(for pending: SpinLabDomain.PendingImport) -> SampleRegistryLookupResult? {
-        if let sampleID = pending.parsedHints.sampleIDs.first {
-            return sampleRegistry.lookup(sampleID: sampleID)
-        }
-        return sampleRegistry.lookup(from: pending.fileName)
+        confirmationDraftBuilder.registryLookup(for: pending)
     }
 
     func clearActiveAlert() {
@@ -280,10 +277,7 @@ extension SpinLabAppState {
     }
 
     private func canonicalWorkflowID(from rawWorkflow: String?) -> String? {
-        guard let normalizedRaw = normalized(rawWorkflow) else { return nil }
-        return workflowDefinitions.first(where: {
-            $0.id.caseInsensitiveCompare(normalizedRaw) == .orderedSame
-        })?.id
+        confirmationDraftBuilder.canonicalWorkflowID(from: rawWorkflow)
     }
 
     private func makeArchivedRecord(

@@ -12,6 +12,7 @@
 | `RULES_AUTHORING.md` | Edit | Rules Panel 5-section structure, Save semantics, Auto-Sync engine, Bootstrap |
 | `CONFIRM_AND_APPLY.md` | Workflow | Pending queue, draft confirm, Apply/Apply All, Clear Imports, audit timing |
 | `OUTPUT_CONTRACTS.md` | Contract | Sidecar fields, tag normalization, registry lookup, Inbox→Library write boundary |
+| `AGENT_CLI.md` | Workflow | Headless commands for the local Agent: read-only preview, questions and answers, sample lookup |
 
 ## Reading Order
 
@@ -19,6 +20,7 @@
 2. **RULES_AUTHORING.md** — how routing rules are configured and persisted
 3. **CONFIRM_AND_APPLY.md** — how the user commits or discards pending items
 4. **OUTPUT_CONTRACTS.md** — what gets written to disk when apply completes
+5. **AGENT_CLI.md** — how the local Agent previews a folder without the GUI
 
 ## Cross-Domain Boundaries
 

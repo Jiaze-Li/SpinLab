@@ -1,0 +1,150 @@
+import Foundation
+
+/// Whether a file's bytes are on this Mac. A cloud placeholder (OneDrive, iCloud Drive) is reported,
+/// never read: reading it would start a download, and an undownloaded file is not a missing file.
+struct InboxAgentFileProbe {
+    enum State: String {
+        case local
+        case notDownloaded
+        case unreadable
+    }
+
+    var state: (URL) -> State = InboxAgentFileProbe.liveState
+
+    /// `SF_DATALESS`: the File Provider has the name and size but not the content.
+    private static let datalessFlag: UInt32 = 0x4000_0000
+
+    static func liveState(_ url: URL) -> State {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return .unreadable }
+        if UInt32(info.st_flags) & datalessFlag != 0 { return .notDownloaded }
+        return access(url.path, R_OK) == 0 ? .local : .unreadable
+    }
+}
+
+/// Groups the files under an input folder into measurements without reading their content.
+/// One measurement is one analysis input (the file the Inbox would import) and the other files of
+/// its instrument run folder. The analysis inputs are exactly the ones the Inbox page picks for the
+/// same folder (same extensions, same PPMS slim/full pairing).
+struct InboxAgentMeasurementScanner {
+    struct ScannedFile: Equatable {
+        var url: URL
+        var relativePath: String
+        var role: String
+        var bytes: Int64?
+        var state: InboxAgentFileProbe.State
+    }
+
+    struct ScannedMeasurement: Equatable {
+        var analysisInput: ScannedFile
+        var folder: String
+        var files: [ScannedFile]
+    }
+
+    struct Scan: Equatable {
+        var measurements: [ScannedMeasurement]
+        var otherFiles: [ScannedFile]
+        var fileCount: Int
+    }
+
+    var probe = InboxAgentFileProbe()
+
+    func scan(inputRoot: URL, supportedExtensions: Set<String>, ignoredExtensions: Set<String>) -> Scan {
+        let root = inputRoot.standardizedFileURL.resolvingSymlinksInPath()
+        var all: [ScannedFile] = []
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
+        if let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: []) {
+            for case let url as URL in enumerator {
+                let name = url.lastPathComponent
+                let values = try? url.resourceValues(forKeys: Set(keys))
+                if name.hasPrefix(".") {
+                    // `.name.csv.icloud` is how iCloud Drive shows a file it has not downloaded.
+                    if values?.isRegularFile == true, let shown = Self.iCloudStubName(name) {
+                        let visible = url.deletingLastPathComponent().appending(path: shown, directoryHint: .notDirectory)
+                        all.append(file(visible, root: root, bytes: nil, state: .notDownloaded))
+                    }
+                    if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { enumerator.skipDescendants() }
+                    continue
+                }
+                guard values?.isRegularFile == true else { continue }
+                all.append(file(url, root: root, bytes: values?.fileSize.map { Int64($0) }, state: probe.state(url)))
+            }
+        }
+        all.sort { $0.relativePath < $1.relativePath }
+
+        func isMeasurementFile(_ url: URL) -> Bool {
+            let ext = url.pathExtension.lowercased()
+            return !ext.isEmpty && !ignoredExtensions.contains(ext) && supportedExtensions.contains(ext)
+        }
+        let candidates = all.filter { isMeasurementFile($0.url) }.map(\.url)
+        let inputs = Set(InboxImportFilterService.droppingSlimCopiesOfFullExports(candidates).map(\.standardizedFileURL.path))
+        let slims = Set(candidates.map(\.standardizedFileURL.path)).subtracting(inputs)
+
+        var inputsByRunFolder: [String: [ScannedFile]] = [:]
+        for entry in all where inputs.contains(entry.url.standardizedFileURL.path) {
+            inputsByRunFolder[Self.runFolder(of: entry.url).path, default: []].append(entry)
+        }
+        var measurements: [ScannedMeasurement] = []
+        var claimed = Set<String>()
+        for (folderPath, folderInputs) in inputsByRunFolder {
+            for input in folderInputs {
+                var analysis = input
+                analysis.role = "analysisInput"
+                var files = [analysis]
+                claimed.insert(input.url.standardizedFileURL.path)
+                if folderInputs.count == 1 {
+                    for entry in all where Self.runFolder(of: entry.url).path == folderPath
+                        && !inputs.contains(entry.url.standardizedFileURL.path) {
+                        var companion = entry
+                        companion.role = slims.contains(entry.url.standardizedFileURL.path) ? "slimCopy" : "companion"
+                        files.append(companion)
+                        claimed.insert(entry.url.standardizedFileURL.path)
+                    }
+                }
+                measurements.append(.init(
+                    analysisInput: analysis,
+                    folder: Self.relativePath(of: URL(fileURLWithPath: folderPath, isDirectory: true), root: root),
+                    files: files.sorted { $0.relativePath < $1.relativePath }
+                ))
+            }
+        }
+        measurements.sort { $0.analysisInput.relativePath < $1.analysisInput.relativePath }
+        let others = all.filter { !claimed.contains($0.url.standardizedFileURL.path) }.map { entry -> ScannedFile in
+            var other = entry
+            other.role = slims.contains(entry.url.standardizedFileURL.path) ? "slimCopy" : "other"
+            return other
+        }
+        return Scan(measurements: measurements, otherFiles: others, fileCount: all.count)
+    }
+
+    /// The instrument run folder of a file: its folder, or the folder above `details/` (PPMS).
+    static func runFolder(of url: URL) -> URL {
+        let parent = url.deletingLastPathComponent().standardizedFileURL
+        if parent.lastPathComponent == InboxImportFilterService.fullExportFolderName {
+            return parent.deletingLastPathComponent().standardizedFileURL
+        }
+        return parent
+    }
+
+    static func relativePath(of url: URL, root: URL) -> String {
+        // Resolve the folder, not the file: a file iCloud has not downloaded does not exist under its
+        // shown name, and Foundation leaves a path it cannot find unresolved (/var vs /private/var).
+        let standardized = url.standardizedFileURL
+        let path = standardized.deletingLastPathComponent().resolvingSymlinksInPath()
+            .appending(path: standardized.lastPathComponent, directoryHint: .notDirectory).path
+        let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path
+        guard path != rootPath else { return "." }
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : url.lastPathComponent
+    }
+
+    static func iCloudStubName(_ hiddenName: String) -> String? {
+        guard hiddenName.hasPrefix("."), hiddenName.hasSuffix(".icloud"), hiddenName.count > ".x.icloud".count - 1 else { return nil }
+        let shown = String(hiddenName.dropFirst().dropLast(".icloud".count))
+        return shown.isEmpty ? nil : shown
+    }
+
+    private func file(_ url: URL, root: URL, bytes: Int64?, state: InboxAgentFileProbe.State) -> ScannedFile {
+        ScannedFile(url: url, relativePath: Self.relativePath(of: url, root: root), role: "other", bytes: bytes, state: state)
+    }
+}
