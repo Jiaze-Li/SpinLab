@@ -70,6 +70,12 @@ enum LibraryLayoutRouter {
         rootURL.appending(path: markerRelativePath)
     }
 
+    /// True when `rootPath` is a Library root that resolves to the V2 layout.
+    static func isV2(rootPath: String?) -> Bool {
+        guard let rootPath, !rootPath.isEmpty else { return false }
+        return resolve(rootURL: URL(fileURLWithPath: rootPath)).isV2
+    }
+
     static func resolve(rootURL: URL, fileManager: FileManager = .default) -> LibraryLayoutResolution {
         var isRootDir: ObjCBool = false
         let rootExists = fileManager.fileExists(atPath: rootURL.path, isDirectory: &isRootDir)
