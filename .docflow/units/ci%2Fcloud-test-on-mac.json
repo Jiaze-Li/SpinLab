@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T11:54:26.028Z",
+  "task": {
+    "id": "ci/cloud-test-on-mac",
+    "branch": "ci/cloud-test-on-mac",
+    "title": "ci/cloud-test-on-mac",
+    "task": "Development branch: ci/cloud-test-on-mac",
+    "started": "2026-12-17T11:54:14Z",
+    "status": "In progress",
+    "current": "Run Cloud Test on Jack's Mac runner, GitHub runner as fallback",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "aadb42dd3b8376c5f3145f8983e5194a2875b250",
+        "branch": "ci/cloud-test-on-mac",
+        "timestamp": "2026-12-17T11:54:14Z",
+        "message": "Run Cloud Test on Jack's Mac runner, GitHub runner as fallback"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
