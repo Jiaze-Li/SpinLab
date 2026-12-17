@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T02:05:30.149Z",
+  "updatedAt": "2026-12-17T02:05:33.899Z",
   "task": {
     "id": "fix/gui-queue-stale-reenqueue",
     "branch": "fix/gui-queue-stale-reenqueue",
@@ -36,7 +36,7 @@
       "title": "修复 gui_queue.py 证据失效后无法重新入队的问题",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/548",
       "merged": false,
-      "updatedAt": "2026-12-17T02:01:44Z"
+      "updatedAt": "2026-12-17T02:05:21Z"
     },
     "completed": null,
     "outcome": null
