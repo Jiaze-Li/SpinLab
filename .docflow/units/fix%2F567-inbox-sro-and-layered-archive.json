@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T12:51:05.183Z",
+  "updatedAt": "2026-12-17T12:51:08.855Z",
   "task": {
     "id": "fix/567-inbox-sro-and-layered-archive",
     "branch": "fix/567-inbox-sro-and-layered-archive",
@@ -19,7 +19,14 @@
         "message": "Plan: read SRO001/SRO110 as STO substrate and archive layered input by rule (#567)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 568,
+      "state": "open",
+      "title": "Inbox: read SRO001/SRO110 as STO substrate; archive layered input by rule (#567)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/568",
+      "merged": false,
+      "updatedAt": "2026-12-17T12:50:56Z"
+    },
     "completed": null,
     "outcome": null
   }
