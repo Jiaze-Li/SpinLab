@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T06:21:46.443Z",
+  "task": {
+    "id": "dev/528-loop",
+    "branch": "dev/528-loop",
+    "title": "dev/528-loop",
+    "task": "Development branch: dev/528-loop",
+    "started": "2026-12-17T06:21:35Z",
+    "status": "In progress",
+    "current": "dev loop probe",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "2d9c8b0430e0d058265d23460e6c29d756667356",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T06:21:35Z",
+        "message": "dev loop probe"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
