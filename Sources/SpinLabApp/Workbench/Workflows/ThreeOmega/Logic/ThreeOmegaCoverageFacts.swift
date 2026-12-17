@@ -59,7 +59,10 @@ struct ThreeOmegaCoverageFacts: Equatable, Sendable, Identifiable {
     struct Excitation: Equatable, Sendable {
         let currentGroups: [ConditionGroup]
         let frequencyGroups: [ConditionGroup]
-        /// Datasets whose current or frequency was not recorded; they are left out of the groups, not flagged.
+        /// A device can have both a known value and a repeat with that field unknown.
+        let unknownCurrentDevices: [String]
+        let unknownFrequencyDevices: [String]
+        /// Count each affected Dataset once, even across several devices or two unknown fields.
         let notRecordedCount: Int
     }
 
@@ -233,23 +236,32 @@ enum ThreeOmegaCoverage {
     }
 
     private static func excitation(placed: Placed, deviceKeys: [String]) -> ThreeOmegaCoverageFacts.Excitation {
-        func groups(_ value: (ThreeOmegaCoverageMeasurement) -> Double?) -> [ThreeOmegaCoverageFacts.ConditionGroup] {
+        var unseen = Set<String>()
+        func groups(_ value: (ThreeOmegaCoverageMeasurement) -> Double?) -> (known: [ThreeOmegaCoverageFacts.ConditionGroup], unknown: [String]) {
             var groups: [(value: Double, devices: Set<String>)] = []
+            var unknown = Set<String>()
             for row in placed.rows {
-                guard let v = value(row.measurement) else { continue }
+                guard let v = value(row.measurement) else {
+                    unknown.insert(row.device)
+                    unseen.insert(row.measurement.datasetID)
+                    continue
+                }
                 if let index = groups.firstIndex(where: { abs($0.value - v) <= 0.005 * max(abs($0.value), abs(v)) }) {
                     groups[index].devices.insert(row.device)
                 } else {
                     groups.append((v, [row.device]))
                 }
             }
-            return groups.sorted { $0.value < $1.value }.map { group in
+            let known: [ThreeOmegaCoverageFacts.ConditionGroup] = groups.sorted { $0.value < $1.value }.map { group in
                 .init(value: group.value, devices: deviceKeys.filter { group.devices.contains($0) })
             }
+            return (known, deviceKeys.filter { unknown.contains($0) })
         }
-        let unseen = Set(placed.rows.filter { $0.measurement.excitationCurrentRmsMA == nil || $0.measurement.excitationFrequencyHz == nil }.map(\.measurement.datasetID))
+        let current = groups(\.excitationCurrentRmsMA)
+        let frequency = groups(\.excitationFrequencyHz)
         return .init(
-            currentGroups: groups(\.excitationCurrentRmsMA), frequencyGroups: groups(\.excitationFrequencyHz),
+            currentGroups: current.known, frequencyGroups: frequency.known,
+            unknownCurrentDevices: current.unknown, unknownFrequencyDevices: frequency.unknown,
             notRecordedCount: unseen.count
         )
     }
