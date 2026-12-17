@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T08:37:41.656Z",
+  "updatedAt": "2026-12-17T08:46:21.673Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "test: fixture order",
+    "current": "wip: wider filter",
     "next": "",
     "history": [
       {
@@ -66,6 +66,10 @@
       {
         "at": "2026-12-17T08:37:27Z",
         "text": "wip: dev loop"
+      },
+      {
+        "at": "2026-12-17T08:46:08Z",
+        "text": "test: fixture order"
       }
     ],
     "commits": [
@@ -158,6 +162,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T08:37:27Z",
         "message": "test: fixture order"
+      },
+      {
+        "sha": "a321ac36e4183c35be3460c363b2fbaf6aa1464b",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T08:46:08Z",
+        "message": "wip: wider filter"
       }
     ],
     "pr": null,
