@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T04:07:47.161Z",
+  "updatedAt": "2026-12-17T04:08:23.796Z",
   "task": {
     "id": "docs/pilot-546-light-review",
     "branch": "docs/pilot-546-light-review",
@@ -19,7 +19,14 @@
         "message": "docs: try one bounded independent outcome check at SpinLab merge audit"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 550,
+      "state": "open",
+      "title": "试点：合并前轻量独立复核一个清单外场景（仅 AGENTS.md）",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/550",
+      "merged": false,
+      "updatedAt": "2026-12-17T04:08:12Z"
+    },
     "completed": null,
     "outcome": null
   }
