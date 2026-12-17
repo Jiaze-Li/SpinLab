@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:38:36.901Z",
+  "updatedAt": "2026-12-17T15:38:41.357Z",
   "task": {
     "id": "feat/580-stop-registry-writeback-v2",
     "branch": "feat/580-stop-registry-writeback-v2",
@@ -36,7 +36,7 @@
       "title": "Stop V2 sample edits from rewriting the Registry spreadsheet and hide V2 Registry entries (#580 stage 1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/596",
       "merged": false,
-      "updatedAt": "2026-12-17T15:28:11Z"
+      "updatedAt": "2026-12-17T15:38:28Z"
     },
     "completed": null,
     "outcome": null
