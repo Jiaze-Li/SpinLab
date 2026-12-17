@@ -263,9 +263,14 @@ struct FilenameRuleParser {
         return collected
     }
 
+    /// The tokens substrate rules read. `SRO001` / `SRO110` in a name is the film's substrate, STO with that face
+    /// (a SRO film grown on STO(001) / STO(110), #567), so it is read as the two tokens `STO` and `001` / `110`.
     private func substrateTokens(from tokens: [String]) -> [String] {
         tokens.filter { token in
             !isDecimalNumericToken(token)
+        }.flatMap { token -> [String] in
+            guard token.range(of: #"^SRO\d{3,4}$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return [token] }
+            return ["STO", String(token.dropFirst(3))]
         }
     }
 

@@ -35,6 +35,7 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 - **"b" and "baked" are separate treatment entries**: "b" maps to `equals "b"`; "baked" maps to `contains "bake"`. Not aliases — intentional v4 behavioral separation.
 - **Origin treatment detection**: compile phase detects treatment entries whose `normalize(displayName)` or any match value normalizes to "o"; stored in `compiledOriginTreatmentDisplayNames`; no longer hardcoded to treatment id == "o".
 - **Composite token behavior**: a token like "STO111" can simultaneously match a Material entry (STO) and an Orientation entry (111) via `contains` probes → two substrate tags emitted; accepted behavioral change from v3.
+- **`SRO001` / `SRO110` in a name** (#567): a SRO film grown on STO(001) / STO(110). `FilenameRuleParser.substrateTokens` reads such a token (`SRO` plus three or four digits, any case) as the two tokens `STO` and the digits before substrate rules apply, so the Inbox page and `--inbox-agent` get the same substrate tags (STO material, that orientation) and the same Library match. It is built into the parser, not an entry of the Rules Book; the Rules Book's own substrate entries still decide what `STO` and the digits mean.
 - **Runtime migration**: v3 `sample_identification.json` is migrated to v4 on first app launch via `RulesBootstrapper`; backup written to `<config_dir>/.backup-<timestamp>/`.
 
 ---

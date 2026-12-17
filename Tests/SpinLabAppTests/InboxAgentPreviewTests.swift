@@ -80,7 +80,7 @@ struct InboxAgentPreviewTests {
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.writeBatch(in: input)
-            try Self.write("different", "flat/PN999_001_0deg_3w_FT_100K.csv", in: archive)
+            try Self.write("different", "3w/PN501 001/0deg/\(Self.run)/\(Self.run).csv", in: archive)
             try Self.write("note", "flat/notes.pdf", in: archive)
             let before = [Self.treeState(input), Self.treeState(archive), Self.treeState(scenario.root)]
 
@@ -98,12 +98,12 @@ struct InboxAgentPreviewTests {
             #expect(Set(full.files.filter { $0.role == "companion" }.map(\.path)) == [
                 "123w/\(Self.run)/details/\(Self.run).log", "123w/\(Self.run)/\(Self.run)_plots_snapshot.png",
             ])
-            #expect(full.personalArchive.plan == "copy")
-            #expect(full.personalArchive.destination == "123w/\(Self.run)")
-            let conflicting = try #require(preview.measurements.first { $0.analysisInput == "flat/PN999_001_0deg_3w_FT_100K.csv" })
-            #expect(conflicting.personalArchive.plan == "conflict")
-            #expect(conflicting.status == "needsAnswer")
-            #expect(preview.questions.contains { $0.id == "archive-conflict:flat" && $0.measurementIDs.contains(conflicting.id) })
+            // The run is placed by rule; the archive holds other bytes under one of its names, so that is asked, not replaced.
+            #expect(full.personalArchive.plan == "conflict")
+            #expect(full.personalArchive.destination == "3w/PN501 001/0deg")
+            #expect(full.files.first { $0.path.hasSuffix("details/\(Self.run).log") }?.archivePath == "3w/PN501 001/0deg/\(Self.run)/details/\(Self.run).log")
+            #expect(full.status == "needsAnswer")
+            #expect(preview.questions.contains { $0.id == "archive-conflict:3w/PN501 001/0deg" && $0.measurementIDs.contains(full.id) })
             // The note in a folder with several measurements is archived, not imported; the archived copy is identical.
             #expect(preview.otherFiles.map(\.path).contains("flat/notes.pdf"))
             #expect(!preview.questions.contains { $0.subject == "flat/notes.pdf" })
