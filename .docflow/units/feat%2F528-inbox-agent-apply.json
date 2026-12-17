@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T10:02:16.792Z",
+  "updatedAt": "2026-12-17T10:13:18.685Z",
   "task": {
     "id": "feat/528-inbox-agent-apply",
     "branch": "feat/528-inbox-agent-apply",
     "title": "feat/528-inbox-agent-apply",
     "task": "Development branch: feat/528-inbox-agent-apply",
     "started": "2026-12-17T08:37:23Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Inbox Agent: an empty file is archived only, never stored or asked about",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 559,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox agent: run a confirmed plan (add-only archive, Source, Dataset)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/559",
-      "merged": false,
-      "updatedAt": "2026-12-17T10:02:05Z"
+      "merged": true,
+      "mergedAt": "2026-12-17T10:13:00Z",
+      "closedAt": "2026-12-17T10:13:00Z",
+      "updatedAt": "2026-12-17T10:13:00Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-17T10:13:00Z",
+    "outcome": "Merged"
   }
 }
