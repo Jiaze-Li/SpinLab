@@ -263,11 +263,11 @@ def cmd_enqueue(a):
     sha = resolve_sha(repo, a.sha)
     flows = parse_flows(a.flows)
     sfp, ffp = source_fp(repo, sha), fixture_fp(repo, sha)
+    env_now = current_env()
     with locked():
         tasks = all_tasks()
-        for t in tasks:  # already accepted with the same inputs?
-            if t["pr"] == a.pr and t["status"] == "passed" and set(flows) <= set(t["flows"]) \
-                    and t["source_fp"] == sfp and t["fixture_fp"] == ffp:
+        for t in tasks:  # already accepted with valid evidence? (same rule as check; STALE evidence is re-queued)
+            if t["pr"] == a.pr and passed_task_stale_reason(t, flows, sfp, ffp, env_now) is None:
                 print(f"ACCEPTED id={t['id']} (evidence of the same inputs already valid)")
                 return 0
         for t in tasks:
@@ -280,7 +280,10 @@ def cmd_enqueue(a):
                 t["superseded_by"] = sha
                 log_event(t, "superseded", f"newer commit {sha[:12]}")
                 save_task(t)
-        tid = f"pr{a.pr}-{sha[:12]}-{int(time.time())}"
+        stamp = int(time.time())
+        while os.path.exists(task_path(f"pr{a.pr}-{sha[:12]}-{stamp}")):
+            stamp += 1  # re-enqueue within the same second as an older task of this commit
+        tid = f"pr{a.pr}-{sha[:12]}-{stamp}"
         t = {"id": tid, "pr": a.pr, "sha": sha, "flows": flows, "status": "pending", "attempts": 0,
              "source_fp": sfp, "fixture_fp": ffp, "created_at": now_iso(), "history": []}
         log_event(t, "enqueued", "")
@@ -515,6 +518,27 @@ def validate_evidence(t):
     return why
 
 
+def passed_task_stale_reason(t, flows, sfp, ffp, env_now):
+    """The one rule for whether a passed task still counts as acceptance for these inputs.
+
+    Returns None when it does, else a string saying why not (a task that is not a passed task
+    covering `flows`, or the reason its evidence is STALE).
+    """
+    if t["status"] != "passed" or not set(flows) <= set(t["flows"]):
+        return "not a passed task for these flows"
+    if t["source_fp"] != sfp:
+        return f"{t['id']}: app sources changed since that run"
+    if t["fixture_fp"] != ffp:
+        return f"{t['id']}: fixture/flow/harness fingerprint changed"
+    old = (t.get("env") or {})
+    if not env_now.get("guest_image") or old.get("fingerprint") != env_now["fingerprint"]:
+        return f"{t['id']}: environment changed or unverifiable (guest image, Cua or Tart version)"
+    bad = validate_evidence(t)
+    if bad:
+        return f"{t['id']}: " + "; ".join(bad)
+    return None
+
+
 def cmd_check(a):
     repo = os.path.realpath(a.repo)
     sha = resolve_sha(repo, a.sha)
@@ -526,19 +550,9 @@ def cmd_check(a):
     for t in tasks:
         if t["status"] != "passed" or not set(flows) <= set(t["flows"]):
             continue
-        if t["source_fp"] != sfp:
-            reasons.append(f"{t['id']}: app sources changed since that run")
-            continue
-        if t["fixture_fp"] != ffp:
-            reasons.append(f"{t['id']}: fixture/flow/harness fingerprint changed")
-            continue
-        old = (t.get("env") or {})
-        if not env_now.get("guest_image") or old.get("fingerprint") != env_now["fingerprint"]:
-            reasons.append(f"{t['id']}: environment changed or unverifiable (guest image, Cua or Tart version)")
-            continue
-        bad = validate_evidence(t)
-        if bad:
-            reasons.append(f"{t['id']}: " + "; ".join(bad))
+        why = passed_task_stale_reason(t, flows, sfp, ffp, env_now)
+        if why:
+            reasons.append(why)
             continue
         print(f"ACCEPTED id={t['id']} run_sha={t['sha'][:12]} head={sha[:12]} flows={','.join(t['flows'])} "
               f"report_sha256={t['report_sha256']} screenshots={t.get('screenshot_count')}")

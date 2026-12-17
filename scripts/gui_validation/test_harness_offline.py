@@ -1047,6 +1047,48 @@ def test_queue_offline_pending_supersede_batch_and_delivery_check():
         assert r.returncode == 1 and "changed" in r.stdout, r.stdout
 
 
+def _shot_path(qe, pr):
+    t = [x for x in json.loads(qe.q_run("status", "--pr", str(pr)).stdout) if x["status"] == "passed"][-1]
+    rd = [d for d in os.listdir(os.path.join(qe.q, "evidence")) if d.startswith(t["id"])][0]
+    return os.path.join(qe.q, "evidence", rd, "work", "screenshots", "sample_gallery", "launch1", "sample.png")
+
+
+def test_queue_stale_evidence_is_reenqueued_and_reaccepted():
+    args = ("--pr", "9", "--flows", "sample_gallery")
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        sha = qe.sha1
+        assert qe.q_run("enqueue", *args, "--sha", sha).returncode == 3
+        assert qe.q_run("run").returncode == 0
+        assert qe.q_run("check", *args, "--sha", sha).returncode == 0
+        p = qe.q_run("enqueue", *args, "--sha", sha)
+        assert p.returncode == 0 and "ACCEPTED" in p.stdout, p.stdout  # valid evidence: no new task
+        assert list(qe.statuses().values()) == ["passed"]
+
+        # 1) guest image fingerprint changes -> STALE -> enqueue re-queues -> run -> accepted again
+        json.dump({"guest_image": "img-2"}, open(os.path.join(qe.q, "env_current.json"), "w"))
+        r = qe.q_run("check", *args, "--sha", sha)
+        assert r.returncode == 1 and "STALE" in r.stdout, r.stdout
+        p = qe.q_run("enqueue", *args, "--sha", sha)
+        assert p.returncode == 3 and "PENDING_ACCEPTANCE" in p.stdout, p.stdout
+        assert sorted(qe.statuses().values()) == ["passed", "pending"]
+        assert qe.q_run("run").returncode == 0
+        c = qe.q_run("check", *args, "--sha", sha)
+        assert c.returncode == 0 and "ACCEPTED" in c.stdout, c.stdout + c.stderr
+        assert sorted(qe.statuses().values()) == ["passed", "passed"]
+
+        # 2) an original screenshot goes missing from the newest evidence -> STALE -> re-queue -> accepted
+        os.remove(_shot_path(qe, 9))
+        r = qe.q_run("check", *args, "--sha", sha)
+        assert r.returncode == 1 and "STALE" in r.stdout, r.stdout
+        p = qe.q_run("enqueue", *args, "--sha", sha)
+        assert p.returncode == 3 and "PENDING_ACCEPTANCE" in p.stdout, p.stdout
+        assert qe.q_run("run").returncode == 0
+        c = qe.q_run("check", *args, "--sha", sha)
+        assert c.returncode == 0 and "ACCEPTED" in c.stdout, c.stdout + c.stderr
+        assert sorted(qe.statuses().values()) == ["passed", "passed", "passed"]
+
+
 def test_queue_interruption_recovery_and_host_load():
     with tempfile.TemporaryDirectory() as td:
         qe = _QueueEnv(td)
@@ -1147,6 +1189,7 @@ def main():
         test_host_execution_refused_without_authorization_on_every_entry_point,
         test_verify_replay_path_map_for_guest_evidence,
         test_queue_offline_pending_supersede_batch_and_delivery_check,
+        test_queue_stale_evidence_is_reenqueued_and_reaccepted,
         test_queue_interruption_recovery_and_host_load,
         test_queue_tart_unavailable_does_not_burn_attempts,
     ]
