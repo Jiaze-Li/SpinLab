@@ -19,12 +19,7 @@ actor SpinLabDataActor: SpinLabDataActing {
         }
         let parser = LibraryRegistryParser()
         let result = try parser.parse(xlsxURL: URL(fileURLWithPath: registryPath), settings: settings)
-        if result.warnings.contains(where: { $0.severity == .error }) {
-            let message = result.warnings
-                .first(where: { $0.severity == .error })?
-                .message ?? "Failed to parse library preview from registry."
-            throw AppError.io(message)
-        }
+        // Error-level warnings are per-sample registry conflicts: reported, and those keys are left untouched.
         return LibraryPreviewParseSnapshot(index: result.index, warnings: result.warnings)
     }
 

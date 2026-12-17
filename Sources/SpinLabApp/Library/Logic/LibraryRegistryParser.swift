@@ -83,6 +83,7 @@ final class LibraryRegistryParser {
         let now = Date()
         var batchesByID: [String: LibraryBatch] = [:]
         var samplesByKey: [String: LibrarySample] = [:]
+        var conflictedKeys: [String: String] = [:]
         var globalMetadataColumnOrder: [String] = []
         var seenMetadataColumns: Set<String> = []
 
@@ -167,9 +168,26 @@ final class LibraryRegistryParser {
 
                 for substrate in substrates {
                     let sampleKey = substrateParser.sampleKey(batchId: batchId, substrate: substrate)
-                    if samplesByKey[sampleKey] != nil {
-                        let warning = LibraryWarning(message: "Duplicate sampleKey \(sampleKey) in registry.", affectedSampleKey: sampleKey, severity: .error)
-                        warnings.append(warning)
+                    if conflictedKeys[sampleKey] != nil {
+                        // A third or later row of an already conflicting key: name it too, keep nothing.
+                        warnings.append(LibraryWarning(
+                            message: "Duplicate sampleKey \(sampleKey) in registry also on sheet \(sheetName), row \(rowIndex + 2). Not synced until the registry is fixed.",
+                            affectedSampleKey: sampleKey,
+                            severity: .error
+                        ))
+                        continue
+                    }
+                    if let first = samplesByKey[sampleKey] {
+                        // No guessing: neither row is used, and the stored Sample (if any) stays untouched.
+                        conflictedKeys[sampleKey] = batchId
+                        samplesByKey[sampleKey] = nil
+                        batchesByID[batchId]?.sampleKeys.removeAll { $0 == sampleKey }
+                        updatedBatch.sampleKeys.removeAll { $0 == sampleKey }
+                        warnings.append(LibraryWarning(
+                            message: "Duplicate sampleKey \(sampleKey) in registry: sheet \(first.sourceSheetName ?? "?"), row \(first.sourceRowNumber.map(String.init) ?? "?") and sheet \(sheetName), row \(rowIndex + 2). Not synced until the registry is fixed.",
+                            affectedSampleKey: sampleKey,
+                            severity: .error
+                        ))
                         continue
                     }
                     let displayName = "\(batchId) - \(substrate.display)"
@@ -201,7 +219,7 @@ final class LibraryRegistryParser {
             }
         }
 
-        let index = LibraryIndex(
+        var index = LibraryIndex(
             createdAt: now,
             updatedAt: now,
             registryInternalPath: xlsxURL.path,
@@ -210,6 +228,7 @@ final class LibraryRegistryParser {
             batches: Array(batchesByID.values).sorted { $0.id < $1.id },
             samples: Array(samplesByKey.values).sorted { $0.displayName < $1.displayName }
         )
+        index.registryConflicts = conflictedKeys
 
         return ParsedResult(index: index, warnings: warnings)
     }

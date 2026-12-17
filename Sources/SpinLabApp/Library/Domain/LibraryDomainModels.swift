@@ -51,6 +51,9 @@ struct LibraryIndex: Codable, Hashable, Sendable {
     var metadataColumnOrder: [String]
     var batches: [LibraryBatch]
     var samples: [LibrarySample]
+    /// Registry sample keys (-> batch id) that the registry defines more than once. They are left out of
+    /// `samples`, never persisted, and the diff leaves any stored Sample with such a key untouched.
+    var registryConflicts: [String: String] = [:]
 
     init(
         version: Int = 1,
