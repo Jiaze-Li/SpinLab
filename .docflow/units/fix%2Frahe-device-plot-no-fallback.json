@@ -19,7 +19,14 @@
         "message": "3ω Scaling Law: skip temperatures whose HFE fit failed instead of using the window value"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 593,
+      "state": "open",
+      "title": "3ω R_AHE–T plot: leave out points whose HFE fit failed",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/593",
+      "merged": false,
+      "updatedAt": "2026-12-17T15:49:41Z"
+    },
     "completed": null,
     "outcome": null
   }
