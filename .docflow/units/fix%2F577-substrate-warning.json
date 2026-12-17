@@ -19,7 +19,14 @@
         "message": "Plan: no false substrate warning for a matched sample; SRO face names never a sample key (#577, #590)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 595,
+      "state": "open",
+      "title": "Inbox: no false substrate warning for a matched sample; SRO face names never a sample key",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/595",
+      "merged": false,
+      "updatedAt": "2026-12-17T15:21:28Z"
+    },
     "completed": null,
     "outcome": null
   }
