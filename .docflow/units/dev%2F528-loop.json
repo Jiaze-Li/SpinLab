@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T10:25:12.766Z",
+  "updatedAt": "2026-12-17T10:33:29.762Z",
   "task": {
     "id": "dev/528-loop",
     "branch": "dev/528-loop",
@@ -8,7 +8,7 @@
     "task": "Development branch: dev/528-loop",
     "started": "2026-12-17T06:21:35Z",
     "status": "In progress",
-    "current": "wip: dev loop",
+    "current": "Test: spell out the declared harmonics",
     "next": "",
     "history": [
       {
@@ -98,6 +98,10 @@
       {
         "at": "2026-12-17T10:24:49Z",
         "text": "Inbox Agent: plot a confirmed batch's 3ω Datasets with the applied settings (#528 phase 3)"
+      },
+      {
+        "at": "2026-12-17T10:33:16Z",
+        "text": "wip: dev loop"
       }
     ],
     "commits": [
@@ -238,6 +242,12 @@
         "branch": "dev/528-loop",
         "timestamp": "2026-12-17T10:24:49Z",
         "message": "wip: dev loop"
+      },
+      {
+        "sha": "b4abf79ffeaaf83b64560ea0934df04c0939634f",
+        "branch": "dev/528-loop",
+        "timestamp": "2026-12-17T10:33:16Z",
+        "message": "Test: spell out the declared harmonics"
       }
     ],
     "pr": null,
