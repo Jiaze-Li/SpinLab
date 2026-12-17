@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T15:26:11.359Z",
+  "task": {
+    "id": "ci-scratch/pr595",
+    "branch": "ci-scratch/pr595",
+    "title": "ci-scratch/pr595",
+    "task": "Development branch: ci-scratch/pr595",
+    "started": "2026-12-17T15:25:58Z",
+    "status": "In progress",
+    "current": "Read Registry substrate cells through the shared classifier; SRO faces never a sample key (#577, #590)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ad0d084711cda9523ad4c83621d12b98df1cb2c3",
+        "branch": "ci-scratch/pr595",
+        "timestamp": "2026-12-17T15:25:58Z",
+        "message": "Read Registry substrate cells through the shared classifier; SRO faces never a sample key (#577, #590)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
