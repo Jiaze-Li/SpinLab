@@ -145,3 +145,6 @@ struct DrawerMatchEngine {
         return tokens
     }
 }
+
+// EXP ci-speed P1 (temporary branch, never merged)
+extension DrawerMatchEngine { static let ciSpeedExpP1 = 1 }
