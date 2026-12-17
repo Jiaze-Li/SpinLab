@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T13:22:22.920Z",
+  "updatedAt": "2026-12-17T13:32:07.263Z",
   "task": {
     "id": "fix/572-sro-substrate-real-library",
     "branch": "fix/572-sro-substrate-real-library",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/572-sro-substrate-real-library",
     "started": "2026-12-17T21:22:05+08:00",
     "status": "In progress",
-    "current": "Plan: match SRO110/SRO001 files to STO substrate samples in a real Library (#572)",
+    "current": "Inbox: SRO001/SRO110 are never a sample key, so they match the STO substrate sample (#572)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-17T21:31:31+08:00",
+        "text": "Plan: match SRO110/SRO001 files to STO substrate samples in a real Library (#572)"
+      }
+    ],
     "commits": [
       {
         "sha": "febbb29539496ece78e7e2823f979b3984bb717a",
         "branch": "fix/572-sro-substrate-real-library",
         "timestamp": "2026-12-17T21:22:05+08:00",
         "message": "Plan: match SRO110/SRO001 files to STO substrate samples in a real Library (#572)"
+      },
+      {
+        "sha": "544f33bb51586f49b653c8c4c08aa4747819403d",
+        "branch": "fix/572-sro-substrate-real-library",
+        "timestamp": "2026-12-17T21:31:31+08:00",
+        "message": "Inbox: SRO001/SRO110 are never a sample key, so they match the STO substrate sample (#572)"
       }
     ],
     "pr": {
