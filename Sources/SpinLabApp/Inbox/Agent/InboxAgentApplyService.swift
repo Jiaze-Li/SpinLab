@@ -34,8 +34,10 @@ struct InboxAgentApplyService {
         if request.confirmedPlan.schema != InboxAgentPreview.schemaName {
             return refused(result, "The plan is not a \(InboxAgentPreview.schemaName) file.")
         }
-        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, !request.confirmedPlan.measurements.isEmpty {
-            // An earlier run archived, stored and cleaned everything: there is nothing left to do, and nothing to redo.
+        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, !request.confirmedPlan.measurements.isEmpty,
+           earlierRunVerified(request) {
+            // An earlier run archived, stored and cleaned everything, and the archive and Library still hold it:
+            // there is nothing left to do, and nothing to redo.
             result.detail = "Nothing is left in the input folder: an earlier run finished and cleaned it. Nothing was written."
             result.cleanup = .init(requested: true, files: [])
             return finish(result)
@@ -87,6 +89,29 @@ struct InboxAgentApplyService {
             result.cleanup = .init(requested: false, files: [])
         }
         return finish(result)
+    }
+
+    /// An empty input folder only means "already done" when the confirmed plan's files are still in the archive
+    /// with the same bytes and its stored measurements still have their Source; otherwise the plan is stale.
+    private func earlierRunVerified(_ request: Request) -> Bool {
+        let plan = request.confirmedPlan
+        guard let archiveRoot = request.preview.archiveRoot, plan.archive.state == "given" else { return false }
+        let writer = InboxAgentArchiveWriter(archiveRoot: archiveRoot)
+        let files = Dictionary((plan.measurements.flatMap(\.files) + plan.otherFiles).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
+        let cleaned = plan.inputCleanup.filter { $0.action == "clean" }
+        guard !cleaned.isEmpty else { return false }
+        for entry in cleaned {
+            guard let file = files[entry.path], let sha = file.sha256, writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else { return false }
+        }
+        for measurement in plan.measurements where measurement.decisionForRun == "apply" {
+            guard let root = request.preview.libraryRoot, let uid = measurement.sample.sampleUID,
+                  let sha = measurement.files.first(where: { $0.role == "analysisInput" })?.sha256 else { return false }
+            let operationID = Self.ingestOperationID(libraryID: plan.library.libraryID, measurement: measurement, sampleUID: uid, sha256: sha)
+            let service = LibraryAssetService(libraryStore: previewService.libraryStore)
+            let stored = (try? service.operationExists(operationID, rootURL: root)) ?? false
+            guard stored || measurement.library.plan == "reuseExistingSource" else { return false }
+        }
+        return true
     }
 
     // MARK: - Personal archive

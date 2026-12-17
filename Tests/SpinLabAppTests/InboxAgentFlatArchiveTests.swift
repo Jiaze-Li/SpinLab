@@ -217,6 +217,40 @@ struct InboxAgentFlatArchiveTests {
         }
     }
 
+    @Test("an emptied input does not read as done when the archive no longer holds the confirmed files")
+    func emptyInputWithMissingArchiveIsStale() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.tempFolder("input")
+            let archive = try Self.tempFolder("archive")
+            let scenario = try AssetTestSupport.makeScenario()
+            defer { [input, archive, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
+            try Self.write("t,v\n1,2\n", Self.main, in: input)
+            let service = Self.makeService()
+            let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
+            try FileManager.default.createDirectory(at: archive.appending(path: "3w"), withIntermediateDirectories: true)
+            let plan = service.preview(request)
+            #expect(Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true)).cleanup?.deleted == 1)
+
+            try FileManager.default.removeItem(at: archive.appending(path: "3w/PN501 001"))
+            let again = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true))
+            #expect(again.state == "stale")
+        }
+    }
+
+    @Test("a folder named like a measurement file is never an input and never deleted")
+    func folderWithMeasurementNameIsNotAnInput() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.tempFolder("input")
+            let archive = try Self.tempFolder("archive")
+            defer { [input, archive].forEach { try? FileManager.default.removeItem(at: $0) } }
+            try FileManager.default.createDirectory(at: input.appending(path: Self.main), withIntermediateDirectories: true)
+            try Self.write("", ".\(Self.main).icloud", in: input)
+            let plan = Self.makeService().preview(.init(inputRoot: input, libraryRoot: nil, archiveRoot: archive, answers: nil, rulesBook: "seeded"))
+            #expect(plan.measurements.isEmpty)
+            #expect(plan.inputCleanup.allSatisfy { $0.action != "clean" })
+        }
+    }
+
     private static func tree(_ root: URL) throws -> [String] {
         let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])?.compactMap { $0 as? URL } ?? []
         return files.compactMap { url -> String? in
