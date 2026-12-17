@@ -82,6 +82,7 @@
       "rank": 4,
       "roots": ["Sources/SpinLabApp/Inbox"],
       "subdirs": [
+        "Agent",
         "Logic",
         "Logic/Evaluate",
         "Logic/Match",
@@ -92,6 +93,7 @@
         "UI"
       ],
       "sublayers": {
+        "Agent": "State",
         "Logic": "Logic",
         "Logic/Evaluate": "Logic",
         "Logic/Match": "Logic",

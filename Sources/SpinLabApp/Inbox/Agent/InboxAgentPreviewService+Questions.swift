@@ -1,0 +1,224 @@
+import Foundation
+import SpinLabDomain
+
+/// The doubts of a preview, each asked once for every measurement it affects (#528: "同一歧义只问一次").
+struct InboxAgentQuestionBook {
+    private(set) var questions: [InboxAgentPreview.Question] = []
+    private var usedAnswerIDs = Set<String>()
+
+    /// Asks `question` for `measurement`, unless an answer settles it. Returns the answer that settled it.
+    mutating func ask(
+        _ question: InboxAgentPreview.Question, for measurement: inout InboxAgentPreview.Measurement,
+        answers: InboxAgentAnswers?, isValid: (InboxAgentAnswers.Answer) -> Bool = { _ in true }
+    ) -> InboxAgentAnswers.Answer? {
+        var question = question
+        if let answer = answers?.answer(for: question.id) {
+            if answer.skip == true, question.accepts.contains("skip") {
+                usedAnswerIDs.insert(question.id)
+                return answer
+            }
+            if isValid(answer) {
+                usedAnswerIDs.insert(question.id)
+                return answer
+            }
+            usedAnswerIDs.insert(question.id)
+            question.why += " The answer given does not fit: it names nothing in the Library or the Rules Book."
+        }
+        if !measurement.id.isEmpty, !measurement.questionIDs.contains(question.id) {
+            measurement.questionIDs.append(question.id)
+        }
+        if let index = questions.firstIndex(where: { $0.id == question.id }) {
+            if !measurement.id.isEmpty, !questions[index].measurementIDs.contains(measurement.id) {
+                questions[index].measurementIDs.append(measurement.id)
+            }
+        } else {
+            if !measurement.id.isEmpty { question.measurementIDs = [measurement.id] }
+            questions.append(question)
+        }
+        return nil
+    }
+
+    func unusedAnswers(_ answers: InboxAgentAnswers?) -> [String] {
+        guard let answers else { return [] }
+        return Array(Set(answers.answers.map(\.question)).subtracting(usedAnswerIDs)).sorted()
+    }
+}
+
+extension InboxAgentPreviewService {
+    typealias QuestionBook = InboxAgentQuestionBook
+
+    func askAboutTarget(
+        _ book: inout QuestionBook, about measurement: inout InboxAgentPreview.Measurement,
+        snapshot: SpinLabDomain.PendingRoutingSnapshot, library: LoadedLibrary, answers: InboxAgentAnswers?
+    ) {
+        if let question = sampleQuestion(for: measurement, snapshot: snapshot, library: library) {
+            let answer = book.ask(question, for: &measurement, answers: answers) { answer in
+                answer.sampleUID.flatMap { library.sample(uid: $0) } != nil
+            }
+            if answer?.skip == true {
+                measurement.status = "skipped"
+            } else if let uid = answer?.sampleUID, let sample = library.sample(uid: uid) {
+                measurement.sample.match = "answered"
+                measurement.sample.source = "answer"
+                measurement.sample.rule = nil
+                measurement.sample.sampleUID = uid
+                measurement.sample.libraryDisplayName = sample.displayName
+            }
+        }
+        let definitions = draftBuilder.workflowDefinitions
+        let known = measurement.workflow.value.flatMap { draftBuilder.canonicalWorkflowID(from: $0) } != nil
+        guard !known else { return }
+        let question = InboxAgentPreview.Question(
+            id: "workflow:\(measurement.folder)", kind: "workflowUnknown", subject: measurement.folder,
+            why: measurement.workflow.value == nil
+                ? "No Rules Book rule names the measurement type of these files."
+                : "The measurement type \(measurement.workflow.value ?? "") is not one the Rules Book defines.",
+            measurementIDs: [], accepts: ["workflowID", "skip"],
+            candidates: definitions.map { InboxAgentPreview.Candidate(value: $0.id, label: $0.displayName) }
+        )
+        let answer = book.ask(question, for: &measurement, answers: answers) { answer in
+            answer.workflowID.flatMap { draftBuilder.canonicalWorkflowID(from: $0) } != nil
+        }
+        if answer?.skip == true {
+            measurement.status = "skipped"
+        } else if let id = answer?.workflowID.flatMap { draftBuilder.canonicalWorkflowID(from: $0) } {
+            measurement.workflow = .init(value: id, source: "answer", rule: nil)
+        }
+    }
+
+    func askAboutArchive(_ book: inout QuestionBook, about measurement: inout InboxAgentPreview.Measurement, answers: InboxAgentAnswers?) {
+        switch measurement.personalArchive.plan {
+        case "noArchiveRoot":
+            _ = book.ask(
+                .init(id: InboxAgentArchivePlanner.rootQuestionID, kind: "archiveRoot", subject: "personal archive root",
+                      why: "No personal archive root was given, so no archive destination can be planned. Run the preview again with --archive-root.",
+                      measurementIDs: [], accepts: [], candidates: []),
+                for: &measurement, answers: answers
+            )
+        case "blocked":
+            _ = book.ask(
+                .init(id: InboxAgentArchivePlanner.rootQuestionID, kind: "archiveRoot", subject: "personal archive root",
+                      why: measurement.personalArchive.detail ?? "The personal archive root cannot be used.",
+                      measurementIDs: [], accepts: [], candidates: []),
+                for: &measurement, answers: answers
+            )
+        case "conflict":
+            let answer = book.ask(
+                .init(id: "archive-conflict:\(measurement.folder)", kind: "archiveConflict", subject: measurement.folder,
+                      why: (measurement.personalArchive.detail ?? "") + " Neither file is changed; answering skip leaves those files out of the archive copy.",
+                      measurementIDs: [], accepts: ["skip"], candidates: []),
+                for: &measurement, answers: answers
+            )
+            if answer?.skip == true {
+                measurement.personalArchive.plan = "copySkippingConflicts"
+            }
+        default:
+            break
+        }
+    }
+
+    private func sampleQuestion(
+        for measurement: InboxAgentPreview.Measurement, snapshot: SpinLabDomain.PendingRoutingSnapshot, library: LoadedLibrary
+    ) -> InboxAgentPreview.Question? {
+        let target = measurement.sample
+        switch target.match {
+        case "notInLibrary":
+            let key = target.name ?? ""
+            return .init(
+                id: "sample:\(key.lowercased())", kind: "sampleNotInLibrary", subject: key,
+                why: "The file names sample \(key), and no active Library sample matches it.",
+                measurementIDs: [], accepts: ["sampleUID", "skip"], candidates: candidates(near: key, batch: target.batch, library: library)
+            )
+        case "unknown":
+            return .init(
+                id: "sample-unknown:\(measurement.folder)", kind: "sampleUnknown", subject: measurement.folder,
+                why: "No Rules Book rule finds a sample in these file names.",
+                measurementIDs: [], accepts: ["sampleUID", "skip"], candidates: []
+            )
+        case "ambiguous":
+            let samples = Set(snapshot.scopes.compactMap(\.matchedDrawer)).compactMap { library.sample(id: $0) }
+            return .init(
+                id: "sample-ambiguous:\(measurement.analysisInput)", kind: "sampleAmbiguous", subject: measurement.analysisInput,
+                why: "Different parts of this file match different Library samples.",
+                measurementIDs: [], accepts: ["sampleUID", "skip"],
+                candidates: samples.compactMap { sample in sample.sampleUID.map { InboxAgentPreview.Candidate(value: $0, label: sample.displayName) } }
+                    .sorted { $0.label < $1.label }
+            )
+        default:
+            return nil
+        }
+    }
+
+    private func candidates(near key: String, batch: String?, library: LoadedLibrary) -> [InboxAgentPreview.Candidate] {
+        let needle = key.lowercased()
+        let batchNeedle = batch?.lowercased()
+        let close = library.samples.filter { sample in
+            let name = sample.displayName.lowercased()
+            return (!needle.isEmpty && (name.contains(needle) || needle.contains(name)))
+                || (batchNeedle.map { !$0.isEmpty && sample.batchId.lowercased() == $0 } ?? false)
+        }
+        return close.compactMap { sample in sample.sampleUID.map { InboxAgentPreview.Candidate(value: $0, label: sample.displayName) } }
+            .sorted { $0.label < $1.label }
+            .prefix(8).map { $0 }
+    }
+
+    // MARK: - Summary
+
+    static func status(of measurement: InboxAgentPreview.Measurement, input: InboxAgentPreview.FileEntry) -> String {
+        if measurement.status == "skipped" { return "skipped" }
+        if input.state != "local" { return input.state }
+        if measurement.library.plan == "duplicateInBatch" { return "duplicateInBatch" }
+        if !measurement.questionIDs.isEmpty { return "needsAnswer" }
+        if measurement.library.plan == "reuseExistingSource" { return "alreadyInLibrary" }
+        return "ready"
+    }
+
+    static func counts(
+        _ measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], fileCount: Int,
+        questions: [InboxAgentPreview.Question]
+    ) -> InboxAgentPreview.Counts {
+        var counts = InboxAgentPreview.Counts()
+        counts.measurements = measurements.count
+        counts.files = fileCount
+        counts.questions = questions.count
+        for measurement in measurements {
+            switch measurement.status {
+            case "ready": counts.ready += 1
+            case "needsAnswer": counts.needsAnswer += 1
+            case "alreadyInLibrary": counts.alreadyInLibrary += 1
+            case "duplicateInBatch": counts.duplicateInBatch += 1
+            case "skipped": counts.skipped += 1
+            default: break
+            }
+        }
+        let files = measurements.flatMap(\.files) + otherFiles
+        counts.notDownloaded = files.filter { $0.state == "notDownloaded" }.count
+        counts.unreadable = files.filter { $0.state == "unreadable" }.count
+        return counts
+    }
+
+    static func notes(measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry]) -> [String] {
+        var notes = [
+            "Read-only preview: nothing was copied, imported, moved or changed.",
+            "Answers in an answers file hold for this batch only; none is saved as a rule.",
+            "SpinLab cannot stop the local Agent's own shell from writing files directly. Until the confirmed-run entry exists, only this preview is offered.",
+        ]
+        let placeholders = (measurements.flatMap(\.files) + otherFiles).filter { $0.state == "notDownloaded" }.count
+        if placeholders > 0 {
+            notes.append("\(placeholders) file(s) are cloud placeholders. They were not downloaded or read, and are not treated as missing.")
+        }
+        return notes
+    }
+
+    /// The plan without its time, hashed with sorted keys: the same inputs give the same digest.
+    static func digest(of preview: InboxAgentPreview) -> String {
+        var stable = preview
+        stable.planDigest = ""
+        stable.generatedAt = Date(timeIntervalSince1970: 0)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(stable) else { return "" }
+        return AssetHashing.sha256Hex(data)
+    }
+}
