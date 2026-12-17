@@ -66,11 +66,13 @@ enum ThreeOmegaV3Method: String, CaseIterable, Codable, Hashable, Identifiable, 
 
     var id: String { rawValue }
 
-    /// Pick the appropriate value from a field-sweep result.
-    func v3ahe(from sweep: ThreeOmegaFieldSweepResult) -> Double {
+    /// Pick the appropriate value from a field-sweep result. `.highField` returns `nil` when the
+    /// high-field fit failed: no window-average substitution (same rule as the RAHE plots).
+    func v3ahe(from sweep: ThreeOmegaFieldSweepResult) -> Double? {
         switch self {
         case .highField:
-            return sweep.v3omegaFit ?? sweep.v3omegaWindow
+            guard let fit = sweep.v3omegaFit, fit.isFinite else { return nil }
+            return fit
         case .window:
             return sweep.v3omegaWindow
         }

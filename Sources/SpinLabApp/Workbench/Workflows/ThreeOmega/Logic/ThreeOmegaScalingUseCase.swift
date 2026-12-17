@@ -73,7 +73,10 @@ struct ThreeOmegaScalingUseCase {
 
             // Formula: E^(3ω)_AHE = V^(3ω)_AHE / L_xy_m   (V/m)
             // Method selected by user: high-field extrapolation or window-average near H=0.
-            let v3ahe = v3Method.v3ahe(from: sweep)
+            guard let v3ahe = v3Method.v3ahe(from: sweep) else {
+                warnings.append("T=\(Int(sweep.temperatureK))K: \(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; skipping rather than falling back to WA.")
+                continue
+            }
             let E3w_AHE = v3ahe / lxy_m
 
             // Cross-check: flag divergence between the two extraction methods.
