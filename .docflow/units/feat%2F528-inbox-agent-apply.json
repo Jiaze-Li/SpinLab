@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T08:53:28.595Z",
+  "updatedAt": "2026-12-17T08:53:43.919Z",
   "task": {
     "id": "feat/528-inbox-agent-apply",
     "branch": "feat/528-inbox-agent-apply",
@@ -30,7 +30,14 @@
         "message": "Inbox agent CLI: one run entry, no test-only wrapper"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 559,
+      "state": "open",
+      "title": "Inbox agent: run a confirmed plan (add-only archive, Source, Dataset)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/559",
+      "merged": false,
+      "updatedAt": "2026-12-17T08:53:33Z"
+    },
     "completed": null,
     "outcome": null
   }
