@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:50:09.059Z",
+  "updatedAt": "2026-12-17T15:54:05.790Z",
   "task": {
     "id": "feat/580-stop-registry-writeback-v2",
     "branch": "feat/580-stop-registry-writeback-v2",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/580-stop-registry-writeback-v2",
     "started": "2026-12-17T23:27:53+08:00",
     "status": "In progress",
-    "current": "Test the real V2 wiring of the Registry write-back and section gate",
+    "current": "Derive V2 from the Library root in one place so the save path and Registry gate cannot diverge",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-17T23:49:03+08:00",
         "text": "Keep LibraryFeatureStore from growing in the V2 write-back fix"
+      },
+      {
+        "at": "2026-12-17T23:52:54+08:00",
+        "text": "Test the real V2 wiring of the Registry write-back and section gate"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/580-stop-registry-writeback-v2",
         "timestamp": "2026-12-17T23:49:03+08:00",
         "message": "Test the real V2 wiring of the Registry write-back and section gate"
+      },
+      {
+        "sha": "99ff8528757382d0bd4c36a25ecb7e32f88397f3",
+        "branch": "feat/580-stop-registry-writeback-v2",
+        "timestamp": "2026-12-17T23:52:54+08:00",
+        "message": "Derive V2 from the Library root in one place so the save path and Registry gate cannot diverge"
       }
     ],
     "pr": {
