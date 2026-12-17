@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:21:43.098Z",
+  "updatedAt": "2026-12-17T15:40:06.055Z",
   "task": {
     "id": "fix/577-substrate-warning",
     "branch": "fix/577-substrate-warning",
@@ -25,7 +25,7 @@
       "title": "Inbox: no false substrate warning for a matched sample; SRO face names never a sample key",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/595",
       "merged": false,
-      "updatedAt": "2026-12-17T15:21:28Z"
+      "updatedAt": "2026-12-17T15:39:49Z"
     },
     "completed": null,
     "outcome": null
