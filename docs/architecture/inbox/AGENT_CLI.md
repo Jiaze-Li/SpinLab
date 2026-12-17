@@ -1,11 +1,13 @@
 # Inbox Agent Command Line
 
-> **Status**: current (#528 phase 1: read-only preview).
+> **Status**: current (#528 phases 1 and 2: read-only preview and confirmed run).
 > **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`.
 
 The local Agent organizes a folder of measurements and asks SpinLab what an import would do. SpinLab
 answers in JSON from the same logic the Inbox page uses, so the Agent never reimplements parsing,
-matching or duplicate checks, and never writes Library files or the database itself.
+matching or duplicate checks, and never writes Library files or the database itself. Once the researcher has
+confirmed a preview, `apply` runs that plan: the personal archive copy, then the Source and Dataset through the
+Inbox's own apply path.
 
 ## Commands
 
@@ -14,12 +16,15 @@ The commands run inside the app binary, with no window and no app state:
 ```sh
 SpinLab --inbox-agent preview --input <folder> [--library <folder>] [--archive-root <folder>] \
         [--answers <answers.json>] [--out <preview.json>]
+SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> [--library <folder>] \
+        [--archive-root <folder>] [--answers <answers.json>] [--out <result.json>]
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
 - Output goes to stdout unless `--out` is given. `--out` may not point into the input folder, the archive or the Library.
-- In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library and `--out` must be inside the isolated folders.
+- In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library, and `--out` and `--archive-root` must be inside the isolated folders.
+- `apply` exits with 0 when everything finished, 1 when part of it did (run it again), 3 when nothing was written (stale or refused).
 
 ## What a preview reuses
 
@@ -64,8 +69,42 @@ The Agent writes this file from the researcher's plain-language replies and runs
 for that batch only and are never saved as rules. An answer that names no active Sample or no Rules Book workflow
 keeps its question open; an answer that matches no question is listed in `unusedAnswers`.
 
+## Several samples fit
+
+When a file names a sample that several active Library samples fit (for example two `PN120` samples on
+`o STO(001)`), the preview does not pick one. It asks `sampleSeveralInLibrary` with the fitting samples as
+candidates; an answer naming one of them settles it.
+
+## The confirmed run (`spinlab.inbox-agent.apply/v1`)
+
+`apply` takes the preview the researcher confirmed, previews the same inputs, answers, archive and Library again, and
+compares the plan digests. The digest covers what the plan decides (files and their bytes, sample, workflow,
+conditions, archive destination, which measurements are stored), not how far an earlier run got.
+
+- **stale**: something changed after the confirmation. Nothing is written; `changes` lists, measurement by
+  measurement, what is different, so it can be confirmed again.
+- **Personal archive** (every measurement that is not skipped, and `otherFiles`): each file is added under its
+  planned path. A file already there with the same bytes counts as present; one with other bytes is a conflict and
+  both stay. A copy goes to a hidden staging name in the destination folder, is checked against the planned hash,
+  and is then renamed with an atomic no-replace rename (`renamex_np` with `RENAME_EXCL`), so nothing existing is
+  ever replaced. The run never changes, moves or deletes a file of the archive or the input folder; it removes
+  only its own staging copy.
+- **SpinLab Library** (measurements whose plan is `apply`, a V2 Library only): the run holds the Library write lease;
+  when the app holds it, the Library part reports `readOnly` and the archive part still runs. Each file is stored
+  through `InboxArchiveApplyService` with an operation ID derived from the Library, measurement, sample, bytes and
+  reading, so running the same plan again answers from the stored receipt and never stores a second Source. A
+  Source stored earlier by anything else is reported as `alreadyStored` and left alone. Measurements that still
+  wait for an answer are archived but not stored.
+- The result reports the archive, Source and Dataset separately per measurement and keeps what succeeded.
+  `partial` means part of it is missing; running the same plan again finishes it without redoing finished steps.
+  New auto plots are reported as `queued`; the run does not draw them.
+
 ## Limits
 
 A preview reads the input folder, the archive root and the Library, and writes none of them. Reading the Library
-database may create SQLite's transient `-wal`/`-shm` side files, as the app does. SpinLab cannot stop the Agent's own
-shell from writing files directly, so until the confirmed-run entry exists only the preview is offered.
+database may create SQLite's transient `-wal`/`-shm` side files, as the app does.
+
+The confirmed run only adds files, and it does not check whether a synced folder (OneDrive, iCloud) has finished
+uploading them. SpinLab cannot stop the Agent's own shell from writing files directly: these rules hold for what
+SpinLab writes, not for anything the Agent writes by other means. Moving files into new folders inside the archive
+is not offered.

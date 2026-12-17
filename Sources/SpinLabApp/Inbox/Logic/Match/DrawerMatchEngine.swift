@@ -47,25 +47,32 @@ struct DrawerMatchEngine {
         return index
     }
 
+    /// The one Library sample the input names, or nil when none or several fit.
     func match(sampleInput: String, index: DrawerMatchIndex) -> String? {
+        let fitting = candidates(sampleInput: sampleInput, index: index)
+        return fitting.count == 1 ? fitting[0] : nil
+    }
+
+    /// Every Library sample the input could name, so a caller can tell "none" from "several" (#528).
+    func candidates(sampleInput: String, index: DrawerMatchIndex) -> [String] {
         let trimmed = sampleInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return nil
+            return []
         }
 
         if let canonical = canonicalKey(fromSampleInput: trimmed),
            let exactMatches = index.sampleIDsByCanonicalKey[canonical],
            exactMatches.count == 1 {
-            return exactMatches[0]
+            return exactMatches
         }
 
         guard !index.candidates.isEmpty else {
-            return nil
+            return []
         }
 
         let inputTokens = Set(SampleTokenization.matchingTokens(from: trimmed))
         guard !inputTokens.isEmpty else {
-            return nil
+            return []
         }
 
         let inputDescriptor = sampleKeyNormalizer.descriptor(from: trimmed)
@@ -92,10 +99,7 @@ struct DrawerMatchEngine {
             }
             return true
         }
-        guard matched.count == 1, let unique = matched.first else {
-            return nil
-        }
-        return unique.sampleID
+        return matched.map(\.sampleID)
     }
 
     /// Batch names admit partial input (a filename may only carry "PN110" while the

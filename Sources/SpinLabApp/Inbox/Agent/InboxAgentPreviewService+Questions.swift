@@ -129,6 +129,16 @@ extension InboxAgentPreviewService {
                 why: "The file names sample \(key), and no active Library sample matches it.",
                 measurementIDs: [], accepts: ["sampleUID", "skip"], candidates: candidates(near: key, batch: target.batch, library: library)
             )
+        case "severalInLibrary":
+            let key = target.name ?? ""
+            let samples = (target.candidateSampleUIDs ?? []).compactMap { library.sample(uid: $0) }
+            return .init(
+                id: "sample:\(key.lowercased())", kind: "sampleSeveralInLibrary", subject: key,
+                why: "The file names sample \(key), and \(samples.count) active Library samples fit it. SpinLab does not pick one.",
+                measurementIDs: [], accepts: ["sampleUID", "skip"],
+                candidates: samples.compactMap { sample in sample.sampleUID.map { InboxAgentPreview.Candidate(value: $0, label: sample.displayName) } }
+                    .sorted { $0.label < $1.label }
+            )
         case "unknown":
             return .init(
                 id: "sample-unknown:\(measurement.folder)", kind: "sampleUnknown", subject: measurement.folder,
@@ -201,7 +211,7 @@ extension InboxAgentPreviewService {
         var notes = [
             "Read-only preview: nothing was copied, imported, moved or changed.",
             "Answers in an answers file hold for this batch only; none is saved as a rule.",
-            "SpinLab cannot stop the local Agent's own shell from writing files directly. Until the confirmed-run entry exists, only this preview is offered.",
+            "Run the confirmed plan with --inbox-agent apply, which can only add files to the personal archive. SpinLab cannot stop the local Agent's own shell from writing files directly.",
         ]
         let placeholders = (measurements.flatMap(\.files) + otherFiles).filter { $0.state == "notDownloaded" }.count
         if placeholders > 0 {
@@ -210,15 +220,55 @@ extension InboxAgentPreviewService {
         return notes
     }
 
-    /// The plan without its time, hashed with sorted keys: the same inputs give the same digest.
+    /// What the plan decides, hashed with sorted keys: the same inputs and answers give the same digest,
+    /// and a run that already stored or archived part of the batch does not change it.
     static func digest(of preview: InboxAgentPreview) -> String {
-        var stable = preview
-        stable.planDigest = ""
-        stable.generatedAt = Date(timeIntervalSince1970: 0)
+        struct File: Encodable { var path, role, state: String; var sha256: String? }
+        struct Item: Encodable {
+            var id, analysisInput, measurementName, decision, archive: String
+            var archiveDestination, workflow, sampleUID, sampleName: String?
+            var files: [File]
+            var conditions: [String: String]
+        }
+        struct Plan: Encodable {
+            var rulesBook, libraryState, archiveState: String
+            var libraryID: String?
+            var items: [Item]
+            var otherFiles: [File]
+            var openQuestions: [String]
+        }
+        func file(_ entry: InboxAgentPreview.FileEntry) -> File {
+            File(path: entry.path, role: entry.role, state: entry.state, sha256: entry.sha256)
+        }
+        let items = preview.measurements.map { m in
+            Item(
+                id: m.id, analysisInput: m.analysisInput, measurementName: m.measurementName, decision: decision(of: m),
+                archive: ["copy", "alreadyArchived"].contains(m.personalArchive.plan) ? "archive" : m.personalArchive.plan,
+                archiveDestination: m.personalArchive.destination, workflow: m.workflow.value,
+                sampleUID: m.sample.sampleUID, sampleName: m.sample.name, files: m.files.map(file),
+                conditions: m.conditions.compactMapValues(\.value)
+            )
+        }
+        let plan = Plan(
+            rulesBook: preview.rulesBook, libraryState: preview.library.state, archiveState: preview.archive.state,
+            libraryID: preview.library.libraryID, items: items, otherFiles: preview.otherFiles.map(file),
+            openQuestions: preview.questions.map(\.id).sorted()
+        )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(stable) else { return "" }
+        guard let data = try? encoder.encode(plan) else { return "" }
         return AssetHashing.sha256Hex(data)
+    }
+
+    /// What a confirmed run does with a measurement: "apply" (archive it and store it in SpinLab, or
+    /// confirm it is already there), "archiveOnly" (the same bytes are stored once, from another
+    /// measurement of this batch), "skip" or "wait" (it still needs an answer or the file itself).
+    static func decision(of measurement: InboxAgentPreview.Measurement) -> String {
+        switch measurement.status {
+        case "ready", "alreadyInLibrary": return "apply"
+        case "duplicateInBatch": return "archiveOnly"
+        case "skipped": return "skip"
+        default: return "wait"
+        }
     }
 }

@@ -15,6 +15,7 @@ protocol RouteSnapshotEvaluationCapability {
 protocol DrawerMatchingCapability {
     func makeIndex(from samples: [LibrarySample]) -> DrawerMatchIndex
     func match(sampleInput: String, index: DrawerMatchIndex) -> String?
+    func candidates(sampleInput: String, index: DrawerMatchIndex) -> [String]
 }
 
 protocol RuleRuntimeCapability {
