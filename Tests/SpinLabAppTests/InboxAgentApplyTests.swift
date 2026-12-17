@@ -71,7 +71,7 @@ struct InboxAgentApplyTests {
     private static func writeBatch(in input: URL) throws {
         try write("t,v\n1,2\n", "run1/PN501_001_0deg_3w_FT_5K.csv", in: input)
         try write("log", "run1/details/PN501_001_0deg_3w_FT_5K.log", in: input)
-        try write("t,v\n1,2\n", "copy/PN501_001_0deg_3w_FT_5K.csv", in: input)
+        try write("t,v\n1,2\n", "run2/PN501_001_0deg_3w_FT_5K.csv", in: input)
         try write("t,v\n3,4\n", "other/PN999_001_0deg_3w_FT_5K.csv", in: input)
     }
 
@@ -164,7 +164,7 @@ struct InboxAgentApplyTests {
             let plan = service.preview(request)
             let main = try #require(plan.measurements.first { $0.analysisInput == "run1/PN501_001_0deg_3w_FT_5K.csv" })
             #expect(main.status == "ready")
-            #expect(plan.measurements.first { $0.folder == "copy" }?.status == "duplicateInBatch")
+            #expect(plan.measurements.first { $0.folder == "run2" }?.status == "duplicateInBatch")
             #expect(plan.measurements.first { $0.folder == "other" }?.status == "needsAnswer")
             let inputBefore = Self.treeState(input)
 
@@ -173,7 +173,7 @@ struct InboxAgentApplyTests {
             #expect(first.state == "done")
             #expect(Self.treeState(input) == inputBefore)
             // Every measurement that is not skipped is archived with its companion files, original names and bytes.
-            for path in ["run1/PN501_001_0deg_3w_FT_5K.csv", "run1/details/PN501_001_0deg_3w_FT_5K.log", "copy/PN501_001_0deg_3w_FT_5K.csv", "other/PN999_001_0deg_3w_FT_5K.csv"] {
+            for path in ["run1/PN501_001_0deg_3w_FT_5K.csv", "run1/details/PN501_001_0deg_3w_FT_5K.log", "run2/PN501_001_0deg_3w_FT_5K.csv", "other/PN999_001_0deg_3w_FT_5K.csv"] {
                 #expect(Self.read(path, in: archive) == Self.read(path, in: input))
             }
             #expect(first.archive.added == 4)
@@ -182,7 +182,7 @@ struct InboxAgentApplyTests {
             #expect(stored.library.source == "stored")
             #expect(stored.library.sourceIDs.count == 1)
             // The duplicate copy and the measurement that waits for an answer are archived, not stored.
-            #expect(first.measurements.first { $0.analysisInput.hasPrefix("copy/") }?.library.source == "notRun")
+            #expect(first.measurements.first { $0.analysisInput.hasPrefix("run2/") }?.library.source == "notRun")
             #expect(first.measurements.first { $0.analysisInput.hasPrefix("other/") }?.library.source == "notRun")
             let shaMain = try #require(main.files.first { $0.role == "analysisInput" }?.sha256)
             let sources = try scenario.service.findSources(sha256: shaMain, ownedBySampleUID: scenario.uidA, rootURL: scenario.root)
