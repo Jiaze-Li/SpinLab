@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:25:11.996Z",
+  "updatedAt": "2026-12-18T13:57:12.729Z",
   "task": {
     "id": "docs/647-cross-agent-3w-guide",
     "branch": "docs/647-cross-agent-3w-guide",
@@ -8,12 +8,20 @@
     "task": "Development branch: docs/647-cross-agent-3w-guide",
     "started": "2026-12-18T21:21:35+08:00",
     "status": "In progress",
-    "current": "Add the 3ω scientific operations guide and curation acceptance cases (#647)",
+    "current": "Wire read-only 3ω analyze entry into scientific operations guide (#647)",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T21:24:36+08:00",
         "text": "Start cross-agent 3ω scientific guide and curation acceptance (#647)"
+      },
+      {
+        "at": "2026-12-18T21:51:25+08:00",
+        "text": "Add the 3ω scientific operations guide and curation acceptance cases (#647)"
+      },
+      {
+        "at": "2026-12-18T21:56:39+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into docs/647-cross-agent-3w-guide"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "docs/647-cross-agent-3w-guide",
         "timestamp": "2026-12-18T21:24:36+08:00",
         "message": "Add the 3ω scientific operations guide and curation acceptance cases (#647)"
+      },
+      {
+        "sha": "9efac4a67c642e9aa6adb9d5226bf225b4fe86b4",
+        "branch": "docs/647-cross-agent-3w-guide",
+        "timestamp": "2026-12-18T21:51:25+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into docs/647-cross-agent-3w-guide"
+      },
+      {
+        "sha": "f909c99feb3e63507198fb21e0e3a3c9151d9033",
+        "branch": "docs/647-cross-agent-3w-guide",
+        "timestamp": "2026-12-18T21:56:39+08:00",
+        "message": "Wire read-only 3ω analyze entry into scientific operations guide (#647)"
       }
     ],
     "pr": {
