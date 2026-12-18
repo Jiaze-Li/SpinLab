@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T12:05:38.636Z",
+  "updatedAt": "2026-12-18T12:14:56.128Z",
   "task": {
     "id": "fix/637-alias-batch-archive",
     "branch": "fix/637-alias-batch-archive",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/637-alias-batch-archive",
     "started": "2026-12-18T12:05:03Z",
     "status": "In progress",
-    "current": "Pin threeomega_csv_sr830 version 4",
+    "current": "Tighten the unused-code baseline: HumanIdentifier.raw is now read",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T12:14:39Z",
+        "text": "Pin threeomega_csv_sr830 version 4"
+      }
+    ],
     "commits": [
       {
         "sha": "3da3f10c979a6ac2aade80790e44720159f76019",
         "branch": "fix/637-alias-batch-archive",
         "timestamp": "2026-12-18T12:05:03Z",
         "message": "Pin threeomega_csv_sr830 version 4"
+      },
+      {
+        "sha": "5a38ed7635421d7a06fb668209adf8da5e57b74a",
+        "branch": "fix/637-alias-batch-archive",
+        "timestamp": "2026-12-18T12:14:39Z",
+        "message": "Tighten the unused-code baseline: HumanIdentifier.raw is now read"
       }
     ],
     "pr": {
