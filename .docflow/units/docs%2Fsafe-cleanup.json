@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:23:52.110Z",
+  "updatedAt": "2026-12-18T07:27:01.856Z",
   "task": {
     "id": "docs/safe-cleanup",
     "branch": "docs/safe-cleanup",
     "title": "docs/safe-cleanup",
     "task": "Development branch: docs/safe-cleanup",
     "started": "2026-12-18T07:23:23Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "docs: remove progress history and duplicated search notes",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 622,
-      "state": "open",
+      "state": "closed",
       "title": "docs: remove progress history and duplicated search notes",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/622",
-      "merged": false,
-      "updatedAt": "2026-12-18T07:23:35Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T07:26:46Z",
+      "closedAt": "2026-12-18T07:26:46Z",
+      "updatedAt": "2026-12-18T07:26:46Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T07:26:46Z",
+    "outcome": "Merged"
   }
 }
