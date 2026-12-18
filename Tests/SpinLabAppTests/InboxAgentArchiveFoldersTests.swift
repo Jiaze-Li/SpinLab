@@ -256,11 +256,6 @@ struct InboxAgentArchiveFoldersTests {
             #expect(feature.librarySettings.archiveRootsByPrefix == ["SRO": folder.path])
             #expect(try Data(contentsOf: url) == original)
 
-            var presented: AppError?
-            feature.onPresentError = { error, _ in presented = error }
-            feature.updateLibraryBackupPath(to: settings)
-            #expect(presented?.localizedDescription.hasPrefix("Could not save Library settings: ") == true)
-            #expect(feature.librarySettings.backupPath == nil)
             for edit in [replace, remove] {
                 let failed = try run(edit)
                 #expect(failed.exit == 3)

@@ -33,7 +33,8 @@ import Foundation
     }
 
     func updateObsidianExperimentVaultPath(to url: URL) {
-        saveSettings { $0.obsidianExperimentVaultPath = url.path }
+        librarySettings.obsidianExperimentVaultPath = url.path
+        librarySettingsStore.saveLoggingFailure(librarySettings)
     }
 
     // MARK: - Preview generation

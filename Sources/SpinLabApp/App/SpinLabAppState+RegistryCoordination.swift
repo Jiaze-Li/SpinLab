@@ -47,10 +47,9 @@ extension SpinLabAppState {
     }
 
     private func updateLibraryRegistryPaths(installedURL: URL, sourceURL: URL?) {
-        libraryFeatureStore.saveSettings(derived: true) { settings in
-            settings.registryInternalPath = installedURL.path
-            settings.registrySourcePath = sourceURL?.path
-        }
+        libraryFeatureStore.librarySettings.registryInternalPath = installedURL.path
+        libraryFeatureStore.librarySettings.registrySourcePath = sourceURL?.path
+        libraryFeatureStore.librarySettingsStore.saveLoggingFailure(libraryFeatureStore.librarySettings)
     }
 
     func resolvedLibraryRegistryPath() -> String? {

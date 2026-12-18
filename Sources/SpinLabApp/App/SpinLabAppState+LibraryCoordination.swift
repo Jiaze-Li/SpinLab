@@ -190,7 +190,7 @@ extension SpinLabAppState {
     }
 
     func updateLibraryRoot(to url: URL) {
-        guard libraryFeatureStore.updateLibraryRoot(to: url) else { return }
+        libraryFeatureStore.updateLibraryRoot(to: url)
         lastLibraryCacheValidationRootPath = nil
         lastLibraryCacheValidationAt = nil
         loadExistingDrawers()
@@ -571,7 +571,8 @@ extension SpinLabAppState {
             refreshActionablePreviewGroups()
         }
 
-        libraryFeatureStore.saveSettings(derived: true) { $0.lastRefreshAt = outcome.plan.lastRefreshAt }
+        libraryFeatureStore.librarySettings.lastRefreshAt = outcome.plan.lastRefreshAt
+        libraryFeatureStore.librarySettingsStore.saveLoggingFailure(libraryFeatureStore.librarySettings)
     }
 
     func handleLibrarySelectionChangeOutcome(_ outcome: LibraryFeatureStore.SelectionChangeOutcome) {

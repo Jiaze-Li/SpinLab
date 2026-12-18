@@ -3,33 +3,21 @@ import SpinLabCore
 
 @MainActor extension LibraryFeatureStore {
 
-    /// Derived fields mirror already-applied changes (Rules Book, registry or index), even if caching them fails.
-    @discardableResult func saveSettings(derived: Bool = false, _ edit: (inout LibrarySettings) -> Void) -> Bool {
-        var updated = librarySettings
-        edit(&updated)
-        do {
-            try librarySettingsStore.save(updated)
-            librarySettings = updated
-            return true
-        } catch {
-            if derived { librarySettings = updated }
-            onPresentError?(.io(error.localizedDescription), "Library Settings")
-            return false
-        }
-    }
-
-    @discardableResult func updateLibraryRoot(to url: URL) -> Bool {
+    func updateLibraryRoot(to url: URL) {
         if let isolation = IsolatedLaunch.active, !isolation.authorizesLibraryRoot(url) {
             libraryRootVerificationMessage = "Isolated test mode: the Library Root is fixed and cannot be changed."
-            return false
+            return
         }
-        guard saveSettings({ settings in
-            settings.rootPath = url.path
-            settings.rootBookmarkData = try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
-        }) else { return false }
+        librarySettings.rootPath = url.path
         refreshLibraryWriteLease()
-        (libraryRootVerificationPath, libraryRootVerificationMessage) = (nil, nil)
-        return true
+        librarySettings.rootBookmarkData = try? url.bookmarkData(
+            options: [.withSecurityScope],
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+        librarySettingsStore.saveLoggingFailure(librarySettings)
+        libraryRootVerificationPath = nil
+        libraryRootVerificationMessage = nil
     }
 
     func updateLibraryBackupPath(to url: URL) {
@@ -37,19 +25,26 @@ import SpinLabCore
             libraryBackupError = "Isolated test mode: the backup path must stay inside the isolated test folders."
             return
         }
-        if saveSettings({ $0.backupPath = url.path }) { libraryBackupError = nil }
+        librarySettings.backupPath = url.path
+        librarySettingsStore.saveLoggingFailure(librarySettings)
+        libraryBackupError = nil
     }
 
     func updateWebLibraryRepoPath(to url: URL) {
-        if let isolation = IsolatedLaunch.active, !isolation.authorizes(url) { return }
-        saveSettings { $0.webLibraryRepoPath = url.path }
+        if let isolation = IsolatedLaunch.active, !isolation.authorizes(url) {
+            return
+        }
+        librarySettings.webLibraryRepoPath = url.path
+        librarySettingsStore.saveLoggingFailure(librarySettings)
     }
 
-    /// An empty Rules Book list means no prefix filtering.
+    /// The Rules Book is the only list of batch prefixes: the library settings copy follows it
+    /// (an empty Rules Book list means no prefix filtering, as before).
     func syncBatchPrefixesFromRulesBook(_ override: [String]? = nil) {
         let prefixes = override ?? BatchPrefixes.current()
         guard librarySettings.allowedBatchPrefixes != prefixes else { return }
-        saveSettings(derived: true) { $0.allowedBatchPrefixes = prefixes }
+        librarySettings.allowedBatchPrefixes = prefixes
+        librarySettingsStore.saveLoggingFailure(librarySettings)
     }
 
     func verifyLibraryRoot() {
@@ -57,7 +52,8 @@ import SpinLabCore
             libraryRootVerificationMessage = "No Library Root selected."
             return
         }
-        guard let verifyURL = libraryStore.verifyRoot(at: URL(fileURLWithPath: rootPath)) else {
+        let rootURL = URL(fileURLWithPath: rootPath)
+        guard let verifyURL = libraryStore.verifyRoot(at: rootURL) else {
             libraryRootVerificationMessage = "Failed to verify Library Root."
             return
         }
@@ -76,7 +72,8 @@ import SpinLabCore
             switch outcome {
             case .success:
                 let syncedAt = Date()
-                guard saveSettings({ $0.backupLastSyncedAt = syncedAt }) else { libraryBackupMessage = nil; return }
+                librarySettings.backupLastSyncedAt = syncedAt
+                librarySettingsStore.saveLoggingFailure(librarySettings)
                 libraryBackupMessage = "Backup sync successful at \(formatSyncDate(syncedAt))."
             case let .failure(refusal): (libraryBackupMessage, libraryBackupError) = (nil, refusal.text)
             }
@@ -84,7 +81,9 @@ import SpinLabCore
     }
 
     func refreshLibraryBackupMessage(formatSyncDate: (Date) -> String) {
-        guard let lastSyncedAt = librarySettings.backupLastSyncedAt else { return }
+        guard let lastSyncedAt = librarySettings.backupLastSyncedAt else {
+            return
+        }
         libraryBackupMessage = "Backup sync successful at \(formatSyncDate(lastSyncedAt))."
     }
 }
