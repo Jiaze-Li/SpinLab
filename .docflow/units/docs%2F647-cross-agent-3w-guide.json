@@ -19,7 +19,14 @@
         "message": "Start cross-agent 3ω scientific guide and curation acceptance (#647)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 652,
+      "state": "open",
+      "title": "3ω: repo-owned cross-agent scientific guide and curated brief acceptance (#647)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/652",
+      "merged": false,
+      "updatedAt": "2026-12-18T13:21:41Z"
+    },
     "completed": null,
     "outcome": null
   }
