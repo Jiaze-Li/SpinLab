@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:26:56.636Z",
+  "updatedAt": "2026-12-18T10:44:47.630Z",
   "task": {
     "id": "fix/618-archive-settings-write",
     "branch": "fix/618-archive-settings-write",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/618-archive-settings-write",
     "started": "2026-12-18T15:26:24+08:00",
     "status": "In progress",
-    "current": "plan: verify archive folder updates before reporting success (#618)",
+    "current": "Keep non-archive Library settings saves on their old logged-failure path (#618)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T18:41:42+08:00",
+        "text": "plan: verify archive folder updates before reporting success (#618)"
+      }
+    ],
     "commits": [
       {
         "sha": "8811c6a61a350d26723f336ffc7941918d11b90e",
         "branch": "fix/618-archive-settings-write",
         "timestamp": "2026-12-18T15:26:24+08:00",
         "message": "plan: verify archive folder updates before reporting success (#618)"
+      },
+      {
+        "sha": "cf8d444d6318dcdc426cffb8a85a0d2f62d0b188",
+        "branch": "fix/618-archive-settings-write",
+        "timestamp": "2026-12-18T18:41:42+08:00",
+        "message": "Keep non-archive Library settings saves on their old logged-failure path (#618)"
       }
     ],
     "pr": {
