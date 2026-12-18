@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T16:09:54.416Z",
+  "updatedAt": "2026-12-18T17:01:25.928Z",
   "task": {
     "id": "feature/645-mobile-research-brief",
     "branch": "feature/645-mobile-research-brief",
@@ -8,12 +8,16 @@
     "task": "Development branch: feature/645-mobile-research-brief",
     "started": "2026-12-18T23:48:01+08:00",
     "status": "In progress",
-    "current": "Show a Sample's 3ω finding before its charts on phones and verify it end to end (#645)",
+    "current": "Test that saving a 3ω finding publishes at most once and never from an isolated launch (#645)",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T00:06:49+08:00",
         "text": "Plan isolated mobile verification of curated 3ω findings (#645)"
+      },
+      {
+        "at": "2026-12-19T00:17:55+08:00",
+        "text": "Show a Sample's 3ω finding before its charts on phones and verify it end to end (#645)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feature/645-mobile-research-brief",
         "timestamp": "2026-12-19T00:06:49+08:00",
         "message": "Show a Sample's 3ω finding before its charts on phones and verify it end to end (#645)"
+      },
+      {
+        "sha": "a24680d802e1bd984c4efb73ed2db99de6c4eb6d",
+        "branch": "feature/645-mobile-research-brief",
+        "timestamp": "2026-12-19T00:17:55+08:00",
+        "message": "Test that saving a 3ω finding publishes at most once and never from an isolated launch (#645)"
       }
     ],
     "pr": {
