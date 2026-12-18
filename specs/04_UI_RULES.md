@@ -17,7 +17,7 @@ Concrete values live only in the token files listed under Shared Components, nev
 
 ## Font Readability
 
-- `[HARD][must]` All visible text uses `.callout` or larger (`AppFontScale.minimumReadable`). `.caption`, `.caption2`, `.footnote` and `.subheadline` are not used, except for purely decorative glyphs; existing occurrences are baselined (see Enforcement).
+- `[HARD][must]` All visible text uses `.callout` or larger (`AppFontScale.minimumReadable`). `.caption`, `.caption2`, `.footnote` and `.subheadline` are not used; existing occurrences are baselined (see Enforcement).
 
 ## Readable Text Color
 

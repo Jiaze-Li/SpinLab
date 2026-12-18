@@ -61,7 +61,7 @@ overlapping or degenerate segments.
   another harmonic, fewer temperatures); another device drops it and binds its own RT. Changing
   the harmonic re-analyses the shown selection.
 - An RT Dataset with several channels (specs/03 K7) or no curve is refused, not bound.
-- A doubt never refuses and never waits (specs/01 K9): α/β is computed at once and the doubt shown
+- A doubt never refuses and never waits (specs/01 Core workflow contract; specs/03 K9): α/β is computed at once and the doubt shown
   beside it. Doubts: RT from another device or Sample; harmonic ≠ 3; a sweep with more than one
   loop (fitted as one).
 - Excitation current = the Dataset's excitation-current column (CSV records it; LVM
@@ -89,20 +89,22 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
 
 - Field sweeps stack by temperature, Gap-only: `minGapFraction` (default 0.15) is the only
   spacing parameter; old `stackOffsetMultiplier` is ignored, saved Gap kept (specs/06 CS-35a).
-- Scaling Law: temperature point labels; R² in the title only for one full-range fit.
+- Scaling Law: temperature point labels; R² is added to the plot title (seen on saved Plots) only for one full-range fit; the result panel shows R² for every segment.
 - Default title template `#tab #method #device #sample #氧压 #能量`; series labels default to
   temperature. Render paths pass `tabs.legendAnchor` to `ThreeOmegaPlotRenderer` directly, not via
   `TabRenderManager.buildPipelineInput`.
 - Overlays (`addOverlay`): RAHE overlays are display-only; a Scaling Law overlay takes only packs
   with `scalingResult`, rejects others clearly, never creates a combined pack or changes the
   primary result; overlays are session-only. No UI adds an overlay today; these rules bind
-  re-wiring.
+  re-wiring, and a new overlay must define its saved-manifest and sample-key policy first.
 
 ## Results and Save
 
 - `buildActiveChartMetrics()` emits `alpha`, `beta`, `r_squared` `PendingMetricEntry` only on the
   active Scaling Law tab, for the target `scalingTargetSampleKey` / `scalingTargetDevice`, in the
-  physical units above. Several fit ranges → Save asks which; replacing α/β asks first. Common
+  fixed Sample Result units Ω·μm³·cm²·V⁻²·S⁻² (α_SI × 10²²) and Ω·μm³·V⁻² (β_SI × 10¹⁸)
+  (`ThreeOmegaResultMetric`), independent of the plot's display units; the fit text on the plot
+  uses the axis display units. Several fit ranges → Save asks which; replacing α/β asks first. Common
   save never infers 3ω physics, units or validity.
 - Standard runs save field sweeps and the Sample comparison as formal Plots
   (`ThreeOmegaFormalFigure`) declaring harmonic, dimensions and RT (K10); α/β reach a Sample Result

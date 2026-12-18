@@ -1,6 +1,6 @@
 # Workbench Plot Display Labels and Units — Implementation
 
-What a figure shows (labels, display units, literature conventions, override behavior) is ruled by [specs/05 § Axis Labels and Units](../../../specs/05_PLOT_RULES.md#axis-labels-and-units). This document covers only how the code implements it, for all plot-producing code: payload builders, renderers, axis mapping, label constants and unit conversion.
+What a figure shows (labels, display units, override behavior) is ruled by [specs/05 § Axis Labels and Units](../../../specs/05_PLOT_RULES.md#axis-labels-and-units). This document covers only how the code implements it, for all plot-producing code: payload builders, renderers, axis mapping, label constants and unit conversion.
 
 ## Ownership
 
@@ -28,7 +28,7 @@ Quantities that share a unit stay separate cases (`deviceAngle` / `angleOffset`;
 
 ## Special Cases
 
-- 3ω Scaling Law (`ThreeOmegaPlotRenderer.makeScalingPayload`) and Temperature Dependence (`makeTemperatureDependencePayload`, dual-axis) follow the literature labels and factors of specs/05; Temperature Dependence converts `leftY` / `rightY` through `PlotAxisUnitSpec.convertFromStored` with labels from `plotLabel(for: .temperatureDependenceERatio / .sigmaXX, ...)`. Guard: `V556TemperatureDependenceDisplayConventionTests`.
+- 3ω Scaling Law (`ThreeOmegaPlotRenderer.makeScalingPayload`) and Temperature Dependence (`makeTemperatureDependencePayload`, dual-axis) use the specs/05 default labels and units through `PlotAxisUnitSpec`; Temperature Dependence converts `leftY` / `rightY` through `PlotAxisUnitSpec.convertFromStored` with labels from `plotLabel(for: .temperatureDependenceERatio / .sigmaXX, ...)`. Guard: `V556TemperatureDependenceDisplayConventionTests`.
 - 3ω field sweep `makeR1omegaPayload` and Hc vs T `makeHcPayload` compute only unit and label; values are already Tesla.
 
 ## `math:` Markup

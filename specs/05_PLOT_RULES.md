@@ -14,7 +14,7 @@ Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatm
 
 ## Layout
 
-- The chart title is not bold by default (`WorkbenchChartStyle.titleBold`).
+- Where a title is drawn (the Workbench draws none, specs/06 CS-9; saved Plots keep theirs), it is not bold by default (`WorkbenchChartStyle.titleBold`).
 - Axis titles are centered on the plot drawing area, not the full image.
 - Font sizes are shared global plot defaults, not workflow physics.
 - Tick targets are approximate targets, not guaranteed exact counts.

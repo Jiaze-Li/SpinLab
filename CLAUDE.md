@@ -34,7 +34,7 @@
 9. **界面和图按 specs**：间距和文字用 `AppSpacing` 与文字角色，Workbench 控件按 06，图里的文字按 05。→ [04](specs/04_UI_RULES.md)、[05](specs/05_PLOT_RULES.md)、[06](specs/06_WORKBENCH_CONTROLS_UI.md)
 10. **范围以任务的 issue 或 PR 为准**；进度只记在 GitHub issue（路线图 [#323](https://github.com/Jiaze-Li/SpinLab/issues/323)）；相关小问题由 Agent 修复并复验。需后续处理的，关联到接手任务，执行时核对结果。→ AGENTS.md › Feature and architecture work
 11. **文档只写现行规则**：任务材料放 PR 和 issue；旧资料只在 [docs/HISTORY.md](docs/HISTORY.md)，不是规则。→ AGENTS.md › Documentation
-12. **这些要 Jack 明确同意**：改 specs 里规则的含义（科学或数据语义）、正式写入 Library、真实 Rules Book、major 版本、科学定义和产品方向、`architecture-approved` 标签。→ AGENTS.md › Documentation、Adding Swift code、Versioning
+12. **这些要 Jack 明确同意**：改 specs 里规则的含义（科学或数据语义）、正式写入 Library、真实 Rules Book、major 版本、科学定义和产品方向、`architecture-approved` 标签。→ specs/01（Library 写入）、docs/architecture/rules/RULES_AUTHORING.md（Rules Book）、AGENTS.md › Documentation、Adding Swift code、Versioning
 13. **这些不用问 Jack，做完告诉他**：所有检查通过、审查机器人给出结果后合并（Jack 12-13）；合并后 app 需要更新，就在他的 Mac 上安装并验证（Jack 12-18 设计表）；能做的继续往后做，需要他时才停（Jack 12-12）；技术细节由主控决定（Jack 12-18）。正式写入 Library、真实 Rules Book、major 版本、科学定义和产品方向，仍按第 12 条问他。
 
 ## 去哪找

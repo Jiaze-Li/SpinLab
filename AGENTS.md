@@ -95,7 +95,7 @@ Before fixing tests or changing test expectations:
 - **Markdown lives only in the allowed locations** listed in `scripts/check_docs.py`. Prefer extending an existing document. A new file needs a sentence in the PR description saying what kind of document it is and why no existing one fits; widen the allowed locations only for a lasting new kind of document. The script's exception list only shrinks.
 - **Links and code paths must be real.** When code renames or deletes a file, fix the docs that name it in the same PR. Name a removed file by its type or a commit permalink, not by its old path.
 - **Old material is history, not rules.** Old audits, the D2/D4/D5 decision drafts and completed task execution packs are listed in [docs/HISTORY.md](docs/HISTORY.md) as permalinks: scientific and historical reference only, never current constraints. Where they disagree with a spec, the spec wins.
-- **Deleting obsolete docs is pre-authorized.** Within the task scope, delete or merge completed briefs, audits, superseded designs and stale sections without asking, and fix the links to them (a commit permalink when the history still matters). A change to the *meaning* of a rule in `specs/` (scientific or data semantics) needs Jack to see the diff.
+- **Deleting obsolete docs is pre-authorized.** Within the task scope, delete or merge completed briefs, audits, superseded designs and stale sections without asking, and fix the links to them (a commit permalink when the history still matters). A change to the *meaning* of a rule in `specs/` (scientific or data semantics) needs Jack's explicit approval (CLAUDE.md item 12).
 
 ## Change closeout
 
