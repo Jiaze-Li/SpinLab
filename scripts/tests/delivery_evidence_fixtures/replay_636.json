@@ -1,0 +1,199 @@
+{
+ "note": "Synthetic delivery records for #636 (no real PR). Each PR is one scenario; expected gaps in 'expect'. Read-only: scripts/delivery_evidence.py --records FILE.",
+ "prs": [
+  {
+   "number": 1,
+   "scenario": "normal path (control): Draft -> Ready, bot READY with evidence, map for the merged HEAD",
+   "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "timeline": [
+    {
+     "event": "ready_for_review"
+    }
+   ],
+   "comments": [
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: READY**"
+    },
+    {
+     "user": {
+      "login": "Jiaze-Li"
+     },
+     "body": "<!-- agent-delivery:acceptance-map head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -->\nAcceptance -> Evidence (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa):\n- goal: https://example.invalid/run/1"
+    }
+   ],
+   "expect": []
+  },
+  {
+   "number": 2,
+   "scenario": "old commit with missing evidence: bot READY and map for an older HEAD, a later commit merged unreviewed",
+   "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+   "timeline": [
+    {
+     "event": "ready_for_review"
+    }
+   ],
+   "comments": [
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: READY**"
+    },
+    {
+     "user": {
+      "login": "Jiaze-Li"
+     },
+     "body": "<!-- agent-delivery:acceptance-map head=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -->\nAcceptance -> Evidence (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb):\n- goal: https://example.invalid/run/1"
+    }
+   ],
+   "expect": [
+    "bot",
+    "map"
+   ]
+  },
+  {
+   "number": 3,
+   "scenario": "bot READY while the goal is unmet: opened non-draft, bot READY, no acceptance map (the #611-#635 shape)",
+   "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+   "timeline": [],
+   "comments": [
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"dddddddddddddddddddddddddddddddddddddddd\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"absent\"\n  }\n}\n```\n**Review: READY**"
+    }
+   ],
+   "expect": [
+    "ready",
+    "map",
+    "evidence"
+   ]
+  },
+  {
+   "number": 4,
+   "scenario": "bot READY while the goal is unmet, but a map claims it is met: not detectable from records (checkup reads the goal)",
+   "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "timeline": [
+    {
+     "event": "ready_for_review"
+    }
+   ],
+   "comments": [
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: READY**"
+    },
+    {
+     "user": {
+      "login": "Jiaze-Li"
+     },
+     "body": "<!-- agent-delivery:acceptance-map head=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee -->\nAcceptance -> Evidence (eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee):\n- goal: claimed, not true"
+    }
+   ],
+   "expect": []
+  },
+  {
+   "number": 5,
+   "scenario": "interrupted then resumed: round 1 READY+map on HEAD f, resumed worker pushed g, bot READY on g, map re-posted for g",
+   "head_sha": "0000000000000000000000000000000000000000",
+   "timeline": [
+    {
+     "event": "ready_for_review"
+    }
+   ],
+   "comments": [
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"ffffffffffffffffffffffffffffffffffffffff\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: READY**"
+    },
+    {
+     "user": {
+      "login": "Jiaze-Li"
+     },
+     "body": "<!-- agent-delivery:acceptance-map head=ffffffffffffffffffffffffffffffffffffffff -->\nAcceptance -> Evidence (ffffffffffffffffffffffffffffffffffffffff):\n- goal: https://example.invalid/run/1"
+    },
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"0000000000000000000000000000000000000000\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: READY**"
+    },
+    {
+     "user": {
+      "login": "Jiaze-Li"
+     },
+     "body": "<!-- agent-delivery:acceptance-map head=0000000000000000000000000000000000000000 -->\nAcceptance -> Evidence (0000000000000000000000000000000000000000):\n- goal: https://example.invalid/run/1"
+    }
+   ],
+   "expect": []
+  },
+  {
+   "number": 6,
+   "scenario": "interrupted then resumed, map not re-posted: bot READY on the resumed HEAD, map only for the old HEAD",
+   "head_sha": "1111111111111111111111111111111111111111",
+   "timeline": [
+    {
+     "event": "ready_for_review"
+    }
+   ],
+   "comments": [
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"ffffffffffffffffffffffffffffffffffffffff\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: READY**"
+    },
+    {
+     "user": {
+      "login": "Jiaze-Li"
+     },
+     "body": "<!-- agent-delivery:acceptance-map head=ffffffffffffffffffffffffffffffffffffffff -->\nAcceptance -> Evidence (ffffffffffffffffffffffffffffffffffffffff):\n- goal: https://example.invalid/run/1"
+    },
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"1111111111111111111111111111111111111111\",\n  \"status\": \"READY\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: READY**"
+    }
+   ],
+   "expect": [
+    "map"
+   ]
+  },
+  {
+   "number": 7,
+   "scenario": "bot CHANGES_REQUESTED on the merged HEAD",
+   "head_sha": "2222222222222222222222222222222222222222",
+   "timeline": [
+    {
+     "event": "ready_for_review"
+    }
+   ],
+   "comments": [
+    {
+     "user": {
+      "login": "jiaze-claude-review-bot[bot]"
+     },
+     "body": "<!-- agent-delivery:v1 -->\n```json\n{\n  \"schema_version\": 3,\n  \"head_sha\": \"2222222222222222222222222222222222222222\",\n  \"status\": \"CHANGES_REQUESTED\",\n  \"evidence\": {\n    \"status\": \"used\"\n  }\n}\n```\n**Review: CHANGES_REQUESTED**"
+    },
+    {
+     "user": {
+      "login": "Jiaze-Li"
+     },
+     "body": "<!-- agent-delivery:acceptance-map head=2222222222222222222222222222222222222222 -->\nAcceptance -> Evidence (2222222222222222222222222222222222222222):\n- goal: https://example.invalid/run/1"
+    }
+   ],
+   "expect": [
+    "bot"
+   ]
+  }
+ ]
+}
