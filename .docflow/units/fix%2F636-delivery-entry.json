@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:05:02.547Z",
+  "updatedAt": "2026-12-18T13:09:45.595Z",
   "task": {
     "id": "fix/636-delivery-entry",
     "branch": "fix/636-delivery-entry",
     "title": "fix/636-delivery-entry",
     "task": "Development branch: fix/636-delivery-entry",
     "started": "2026-12-18T19:57:06+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into fix/636-delivery-entry",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 641,
-      "state": "open",
+      "state": "closed",
       "title": "Close the delivery-evidence gap on the real entry (#636)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/641",
-      "merged": false,
-      "updatedAt": "2026-12-18T13:04:47Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T13:09:29Z",
+      "closedAt": "2026-12-18T13:09:29Z",
+      "updatedAt": "2026-12-18T13:09:29Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T13:09:29Z",
+    "outcome": "Merged"
   }
 }
