@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T04:02:40.733Z",
+  "task": {
+    "id": "cloud-test/585-586",
+    "branch": "cloud-test/585-586",
+    "title": "cloud-test/585-586",
+    "task": "Development branch: cloud-test/585-586",
+    "started": "2026-12-18T04:02:26Z",
+    "status": "In progress",
+    "current": "cloud-test: full run for #585/#586",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-18T04:02:27Z",
+        "text": "3ω batch plots and screening: tell read failures apart from missing data (#585, #586)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "ed091d549d849caf5c423ac18ef953f0430806f9",
+        "branch": "cloud-test/585-586",
+        "timestamp": "2026-12-18T04:02:26Z",
+        "message": "3ω batch plots and screening: tell read failures apart from missing data (#585, #586)"
+      },
+      {
+        "sha": "85b6df72aaa89dec20838eb4dc303b97cba677a7",
+        "branch": "cloud-test/585-586",
+        "timestamp": "2026-12-18T04:02:27Z",
+        "message": "cloud-test: full run for #585/#586"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
