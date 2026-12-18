@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T13:42:24.400Z",
+  "task": {
+    "id": "chore/636-pilot-expiry-no-block",
+    "branch": "chore/636-pilot-expiry-no-block",
+    "title": "chore/636-pilot-expiry-no-block",
+    "task": "Development branch: chore/636-pilot-expiry-no-block",
+    "started": "2026-12-18T21:42:07+08:00",
+    "status": "In progress",
+    "current": "Plan dropping the pilot-expiry Docs Guard failure (#636)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "aa65b14f1be7679fc0a993d81338141873d1b38c",
+        "branch": "chore/636-pilot-expiry-no-block",
+        "timestamp": "2026-12-18T21:42:07+08:00",
+        "message": "Plan dropping the pilot-expiry Docs Guard failure (#636)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
