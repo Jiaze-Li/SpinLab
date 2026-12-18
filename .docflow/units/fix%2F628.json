@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T09:42:38.534Z",
+  "task": {
+    "id": "fix/628",
+    "branch": "fix/628",
+    "title": "fix/628",
+    "task": "Development branch: fix/628",
+    "started": "2026-12-18T09:42:16Z",
+    "status": "In progress",
+    "current": "Keep μ₀ on field and Hc labels for every unit; field defaults follow the mT/T policy (#628)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "12b10ed3c43b4e4a1a14f55176669a5f5d72a402",
+        "branch": "fix/628",
+        "timestamp": "2026-12-18T09:42:16Z",
+        "message": "Keep μ₀ on field and Hc labels for every unit; field defaults follow the mT/T policy (#628)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
