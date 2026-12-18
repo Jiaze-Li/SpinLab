@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T14:48:19.646Z",
+  "task": {
+    "id": "fix/647-cross-agent-acceptance",
+    "branch": "fix/647-cross-agent-acceptance",
+    "title": "fix/647-cross-agent-acceptance",
+    "task": "Development branch: fix/647-cross-agent-acceptance",
+    "started": "2026-12-18T22:48:02+08:00",
+    "status": "In progress",
+    "current": "Open draft PR for #647 cross-agent acceptance follow-up",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b99912f13c11fb3ff62f81088bce01c6f2d694a8",
+        "branch": "fix/647-cross-agent-acceptance",
+        "timestamp": "2026-12-18T22:48:02+08:00",
+        "message": "Open draft PR for #647 cross-agent acceptance follow-up"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
