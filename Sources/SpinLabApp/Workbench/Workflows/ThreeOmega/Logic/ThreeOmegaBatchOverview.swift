@@ -90,6 +90,12 @@ enum ThreeOmegaBatchOverview {
         let activeScope: ScopeKind
         let scopeChoices: [ScopeChoice]
         let rows: [SampleRow]
+        /// Why the Library could not be read (#586): its folder cannot be opened, its layout is unreadable or its
+        /// measurements cannot be listed. nil for a Library that was read, even one without 3ω measurements.
+        var loadFailure: String? = nil
+
+        /// Shown when there is a row, or a failure to report; a Library read without 3ω rows hides it.
+        var isShown: Bool { !rows.isEmpty || loadFailure != nil }
     }
 
     /// Partitions 3ω catalog entries into active-round vs historical sources without mutating anything.
@@ -760,40 +766,5 @@ enum ThreeOmegaBatchOverview {
 
     private static func mean(_ values: [Double]) -> Double {
         values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
-    }
-}
-
-/// Read-only loader for `ThreeOmegaBatchOverview` from the open standard (V2) Library.
-struct ThreeOmegaBatchOverviewLoader {
-    let service: LibraryAssetService
-
-    init(service: LibraryAssetService = LibraryAssetService(libraryStore: LibraryStore())) {
-        self.service = service
-    }
-
-    static func load(
-        settings: LibrarySettings,
-        recentImportSourceIDs: Set<String>,
-        requestedScope: ThreeOmegaBatchOverview.ScopeKind?
-    ) async -> ThreeOmegaBatchOverview.Snapshot {
-        guard let rootPath = settings.rootPath, !rootPath.isEmpty else {
-            return ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
-        }
-        return await Task.detached(priority: .utility) {
-            (try? LibraryRootAccess().withAccess(settings: settings) { rootURL in
-                guard case .v2 = LibraryLayoutRouter.resolve(rootURL: rootURL) else {
-                    return ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
-                }
-                let loader = ThreeOmegaBatchOverviewLoader()
-                let catalog = try loader.service.listMeasurementCatalog(includeSourceOnly: false, rootURL: rootURL)
-                return ThreeOmegaBatchOverview.build(
-                    entries: catalog.datasets,
-                    recentImportSourceIDs: recentImportSourceIDs,
-                    requestedScope: requestedScope
-                ) { entry in
-                    try loader.service.resolveMeasurementInput(datasetID: entry.datasetID, rootURL: rootURL)
-                }
-            }) ?? ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
-        }.value
     }
 }

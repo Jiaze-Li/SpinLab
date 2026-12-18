@@ -56,11 +56,10 @@ struct ThreeOmegaStandardReader {
         let warnings: [String]
     }
 
-    /// The harmonics with a transverse in-phase voltage in this Dataset, ascending.
-    static func availableHarmonics(_ resolved: ResolvedMeasurement) -> [Int] {
-        let columns = (try? resolved.matchingColumns(
-            SemanticColumnQuery(quantity: .voltage, role: .transverse, component: .x)
-        )) ?? []
+    /// The harmonics with a transverse in-phase voltage in this Dataset, ascending. A table whose columns
+    /// cannot be looked up throws: that is a read failure, not a Dataset without harmonics.
+    static func availableHarmonics(_ resolved: ResolvedMeasurement) throws -> [Int] {
+        let columns = try resolved.matchingColumns(SemanticColumnQuery(quantity: .voltage, role: .transverse, component: .x))
         return Set(columns.compactMap { column -> Int? in
             if case let .order(n) = column.semantics.harmonic { return n }
             return nil
@@ -72,7 +71,7 @@ struct ThreeOmegaStandardReader {
         guard n >= 2 else { throw ThreeOmegaStandardReadError.harmonicNeedsHigherOrder }
         var warnings: [String] = []
 
-        let available = Self.availableHarmonics(resolved)
+        let available = try Self.availableHarmonics(resolved)
         guard available.contains(n) else {
             throw ThreeOmegaStandardReadError.harmonicNotAvailable(requested: n, available: available)
         }
@@ -136,7 +135,7 @@ struct ThreeOmegaStandardReader {
         let query = SemanticColumnQuery(quantity: .voltage, role: .transverse, harmonic: .order(n), component: .x)
         let matches = try resolved.matchingColumns(query)
         guard let first = matches.first else {
-            throw ThreeOmegaStandardReadError.harmonicNotAvailable(requested: n, available: Self.availableHarmonics(resolved))
+            throw ThreeOmegaStandardReadError.harmonicNotAvailable(requested: n, available: (try? Self.availableHarmonics(resolved)) ?? [])
         }
         guard matches.count == 1 else { throw ThreeOmegaStandardReadError.sameHarmonicTwice(n) }
         guard first.canonicalUnit == .voltage(.volt) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the \(n)ω voltage") }

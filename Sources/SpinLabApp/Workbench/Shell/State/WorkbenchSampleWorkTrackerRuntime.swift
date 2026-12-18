@@ -150,6 +150,11 @@ final class WorkbenchSampleWorkTrackerRuntime {
             } catch {
                 self.lastErrorMessage = error.localizedDescription
                 self.isRefreshing = false
+                // #586: the 3ω screening reads the Library on its own, so it shows its own load failure
+                // (and recovers on retry) instead of keeping a stale or empty list.
+                let overview = await overviewProvider(self.recentImportSourceIDs, self.requestedThreeOmegaScope)
+                guard generation == self.refreshGeneration else { return }
+                self.threeOmegaOverview = overview
                 if self.pendingRefreshAfterCurrent {
                     self.pendingRefreshAfterCurrent = false
                     self.refresh(userInitiated: true)

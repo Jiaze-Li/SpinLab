@@ -254,6 +254,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - `Sources/SpinLabApp/Workbench/Workflows/RT/Logic/RTPPMSDatParser.swift` — interprets PPMS data for RT bridges
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/IngestThreeOmegaSelectionsUseCase.swift` — ingests selected 3ω field-sweep and RT files
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaBatchOverview.swift` — computes page-independent scoped 2ω / 3ω batch-screening summaries across Samples and partitions active-round vs historical Sources
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaBatchOverviewLoader.swift` — reads the batch-screening overview from the Library and reports a folder, layout or catalog that cannot be read instead of an empty list
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageFacts.swift` — computes per-Sample 3ω coverage facts and basis-carrying next-measurement hints from recorded Dataset facts
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageLoader.swift` — reads the catalog and each 3ω Dataset's excitation columns into coverage input (read-only)
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageText.swift` — words coverage facts plainly and hints as options, never as gaps

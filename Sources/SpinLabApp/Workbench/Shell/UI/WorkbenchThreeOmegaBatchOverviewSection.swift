@@ -12,7 +12,7 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
 
     var body: some View {
         let snapshot = runtime.threeOmegaOverview
-        if !snapshot.rows.isEmpty {
+        if snapshot.isShown {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 CollapsibleSectionHeader(
                     title: "2ω / 3ω Batch Screening",
@@ -26,6 +26,9 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
                 .accessibilityIdentifier("workbench.measurements.batchScreening.header")
 
                 if isExpanded {
+                    if let failure = snapshot.loadFailure {
+                        loadFailureRow(failure)
+                    }
                     if snapshot.scopeChoices.count > 1 {
                         scopePicker(snapshot)
                     }
@@ -44,6 +47,23 @@ struct WorkbenchThreeOmegaBatchOverviewSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, AppSpacing.sm)
+        }
+    }
+
+    /// A Library that could not be read is reported, never shown as an empty screening (#586).
+    private func loadFailureRow(_ failure: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+            Text(failure)
+                .font(WorkbenchUIStyle.minimumReadableFont)
+                .foregroundStyle(WorkbenchUIStyle.warningColor)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("workbench.measurements.batchScreening.loadFailure")
+            Spacer(minLength: AppSpacing.xs)
+            Button("Try Again") { runtime.refresh(userInitiated: true) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(runtime.isRefreshing)
+                .accessibilityIdentifier("workbench.measurements.batchScreening.retry")
         }
     }
 
