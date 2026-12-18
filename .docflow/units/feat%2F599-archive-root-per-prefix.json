@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T01:43:54.607Z",
+  "updatedAt": "2026-12-18T01:43:57.195Z",
   "task": {
     "id": "feat/599-archive-root-per-prefix",
     "branch": "feat/599-archive-root-per-prefix",
@@ -126,7 +126,7 @@
       "title": "Remember the personal archive folder for each batch prefix",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/600",
       "merged": false,
-      "updatedAt": "2026-12-18T00:36:04Z"
+      "updatedAt": "2026-12-18T01:43:42Z"
     },
     "completed": null,
     "outcome": null
