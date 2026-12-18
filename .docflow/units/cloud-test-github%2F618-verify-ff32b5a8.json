@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:33:11.058Z",
+  "updatedAt": "2026-12-18T07:34:37.691Z",
   "task": {
     "id": "cloud-test-github/618-verify-ff32b5a8",
     "branch": "cloud-test-github/618-verify-ff32b5a8",
@@ -8,12 +8,20 @@
     "task": "Development branch: cloud-test-github/618-verify-ff32b5a8",
     "started": "2026-12-18T15:32:42+08:00",
     "status": "In progress",
-    "current": "Exercise archive setting writes (verify) #618",
+    "current": "Exercise archive setting writes with a fresh removal editor (#618)",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T15:32:58+08:00",
         "text": "Report failed Library settings writes before confirming archive folder edits (#618)"
+      },
+      {
+        "at": "2026-12-18T15:34:19+08:00",
+        "text": "Exercise archive setting writes (verify) #618"
+      },
+      {
+        "at": "2026-12-18T15:34:20+08:00",
+        "text": "Check archive removal reports its own persistence failure (#618)"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "cloud-test-github/618-verify-ff32b5a8",
         "timestamp": "2026-12-18T15:32:58+08:00",
         "message": "Exercise archive setting writes (verify) #618"
+      },
+      {
+        "sha": "3f02229e50edeb7d16f52f34731cf455293a1675",
+        "branch": "cloud-test-github/618-verify-ff32b5a8",
+        "timestamp": "2026-12-18T15:34:19+08:00",
+        "message": "Check archive removal reports its own persistence failure (#618)"
+      },
+      {
+        "sha": "f98ab9e1a4fee7395db6c57ea46c151c98adf1ad",
+        "branch": "cloud-test-github/618-verify-ff32b5a8",
+        "timestamp": "2026-12-18T15:34:20+08:00",
+        "message": "Exercise archive setting writes with a fresh removal editor (#618)"
       }
     ],
     "pr": null,
