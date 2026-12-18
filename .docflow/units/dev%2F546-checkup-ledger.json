@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T01:44:37.967Z",
+  "updatedAt": "2026-12-18T01:44:50.741Z",
   "task": {
     "id": "dev/546-checkup-ledger",
     "branch": "dev/546-checkup-ledger",
@@ -19,7 +19,14 @@
         "message": "Checkup trigger: count merges as an ordered ledger of 15-PR batches"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 606,
+      "state": "open",
+      "title": "体检计数按合并顺序分批，能恢复、不重复、可逐批核对",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/606",
+      "merged": false,
+      "updatedAt": "2026-12-18T01:44:35Z"
+    },
     "completed": null,
     "outcome": null
   }
