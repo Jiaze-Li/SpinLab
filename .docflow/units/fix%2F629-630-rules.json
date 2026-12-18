@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T10:52:20.389Z",
+  "updatedAt": "2026-12-18T11:13:41.242Z",
   "task": {
     "id": "fix/629-630-rules",
     "branch": "fix/629-630-rules",
     "title": "fix/629-630-rules",
     "task": "Development branch: fix/629-630-rules",
     "started": "2026-12-18T10:51:36Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Rules: V2 multi-target apply is per target; bundled workflow.json gains rsm",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 635,
-      "state": "open",
+      "state": "closed",
       "title": "Rules: V2 per-target apply in specs; rsm in bundled workflow.json",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/635",
-      "merged": false,
-      "updatedAt": "2026-12-18T10:51:46Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T11:13:28Z",
+      "closedAt": "2026-12-18T11:13:28Z",
+      "updatedAt": "2026-12-18T11:13:28Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T11:13:28Z",
+    "outcome": "Merged"
   }
 }
