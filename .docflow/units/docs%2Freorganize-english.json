@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:44:17.463Z",
+  "updatedAt": "2026-12-18T07:44:29.608Z",
   "task": {
     "id": "docs/reorganize-english",
     "branch": "docs/reorganize-english",
@@ -19,7 +19,14 @@
         "message": "Reorganize docs: one workflow guide, English docs, progress-note check"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 626,
+      "state": "open",
+      "title": "Reorganize docs: one workflow guide, English docs, progress-note check",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/626",
+      "merged": false,
+      "updatedAt": "2026-12-18T07:44:14Z"
+    },
     "completed": null,
     "outcome": null
   }
