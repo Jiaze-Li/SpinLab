@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T11:57:26.629Z",
+  "updatedAt": "2026-12-18T11:57:36.525Z",
   "task": {
     "id": "test/636-three-omega-reference",
     "branch": "test/636-three-omega-reference",
@@ -19,7 +19,14 @@
         "message": "Plan a hand-computed 3ω RAHE reference test (#636)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 640,
+      "state": "open",
+      "title": "Test 3ω RAHE against a hand-computed reference (#636)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/640",
+      "merged": false,
+      "updatedAt": "2026-12-18T11:57:19Z"
+    },
     "completed": null,
     "outcome": null
   }
