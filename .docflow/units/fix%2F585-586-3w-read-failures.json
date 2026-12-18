@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T04:08:00.449Z",
+  "task": {
+    "id": "fix/585-586-3w-read-failures",
+    "branch": "fix/585-586-3w-read-failures",
+    "title": "fix/585-586-3w-read-failures",
+    "task": "Development branch: fix/585-586-3w-read-failures",
+    "started": "2026-12-18T04:07:17Z",
+    "status": "In progress",
+    "current": "3ω batch plots and screening: tell read failures apart from missing data (#585, #586)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8d385f44de9d3600a7d9a80ddbf7d723f48833c2",
+        "branch": "fix/585-586-3w-read-failures",
+        "timestamp": "2026-12-18T04:07:17Z",
+        "message": "3ω batch plots and screening: tell read failures apart from missing data (#585, #586)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
