@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T11:54:28.240Z",
+  "task": {
+    "id": "cloud-test/fix-637",
+    "branch": "cloud-test/fix-637",
+    "title": "cloud-test/fix-637",
+    "task": "Development branch: cloud-test/fix-637",
+    "started": "2026-12-18T11:54:12Z",
+    "status": "In progress",
+    "current": "cloud test filter",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-18T11:54:12Z",
+        "text": "Inbox agent: a batch ID with a second name reuses its archive folder (#637)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "ee2a80ce5535241685717c0830ca0f3d90eee882",
+        "branch": "cloud-test/fix-637",
+        "timestamp": "2026-12-18T11:54:12Z",
+        "message": "Inbox agent: a batch ID with a second name reuses its archive folder (#637)"
+      },
+      {
+        "sha": "d155ae278886e3c9427cf5288a595c3f173a00a4",
+        "branch": "cloud-test/fix-637",
+        "timestamp": "2026-12-18T11:54:12Z",
+        "message": "cloud test filter"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
