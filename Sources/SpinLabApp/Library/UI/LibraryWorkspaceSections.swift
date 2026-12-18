@@ -100,6 +100,8 @@ struct LibrarySettingsSectionView: View {
                     Text("Backup")
                         .font(AppFontScale.groupHeader)
                 }
+
+                ArchiveFoldersSettingsGroup(library: library)
             }
         }
         .confirmationDialog(

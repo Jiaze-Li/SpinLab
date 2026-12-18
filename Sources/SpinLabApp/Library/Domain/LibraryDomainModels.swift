@@ -29,6 +29,10 @@ struct LibrarySettings: Codable, Hashable, Sendable {
     /// from source-tree relative paths; nil means "not set" and Publish refuses
     /// to start until chosen.
     var webLibraryRepoPath: String? = nil
+    /// Personal archive folder of each batch prefix (`PN` -> `…/sample from PN`): an explicit list, because a folder's
+    /// name need not match its prefix. The Inbox Agent archives a measurement into the folder of its batch's prefix
+    /// when no `--archive-root` is given. nil or empty means none are set.
+    var archiveRootsByPrefix: [String: String]? = nil
 
     static let `default` = LibrarySettings(
         rootPath: nil,

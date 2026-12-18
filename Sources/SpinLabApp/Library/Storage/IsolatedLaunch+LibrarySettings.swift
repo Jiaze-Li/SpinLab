@@ -17,6 +17,7 @@ extension IsolatedLaunch.Configuration {
         result.backupPath = keepIfAuthorized(result.backupPath)
         result.obsidianExperimentVaultPath = keepIfAuthorized(result.obsidianExperimentVaultPath)
         result.webLibraryRepoPath = keepIfAuthorized(result.webLibraryRepoPath)
+        result.archiveRootsByPrefix = result.archiveRootsByPrefix?.filter { keepIfAuthorized($0.value) != nil }
         return result
     }
 }

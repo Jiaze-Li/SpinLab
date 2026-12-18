@@ -24,8 +24,15 @@ SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <p
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
+- Without `--archive-root` the personal archive folder of each measurement comes from the Library settings' list "batch
+  prefix -> archive folder" (`archiveRootsByPrefix`; the folder's name need not match the prefix), by the prefix of the
+  measurement's batch (`PN117` -> `PN`). One preview may therefore archive into several folders. `--archive-root`, when
+  given, overrides the list for every measurement. A measurement whose prefix has no folder, or whose folder is missing,
+  inside or around the Library, or (isolated launch) outside the isolated folders, has no archive location: it is
+  reported as `noArchiveRoot` with the reason, never guessed. Files that belong to no single measurement are archived
+  only when all placed measurements use one folder; with several folders they stay in the input folder.
 - Output goes to stdout unless `--out` is given. `--out` may not point into the input folder, the archive or the Library.
-- In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library, and `--out` and `--archive-root` must be inside the isolated folders.
+- In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library, and `--out` and `--archive-root` must be inside the isolated folders (so must the settings' archive folders).
 - `apply` exits with 0 when everything finished, 1 when part of it did (run it again), 3 when nothing was written (stale or refused).
 - `plot` exits with 0 when every figure has a final result, 1 when a figure failed or was cancelled (run it again), 3 when nothing could be drawn.
 

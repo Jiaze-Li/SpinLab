@@ -99,8 +99,15 @@ enum InboxAgentCommandLine {
                     throw AppError.validation("--answers is not a \(InboxAgentAnswers.schemaName) file")
                 }
             }
-            protected += [input] + (archive.map { [$0] } ?? [])
-            return .init(inputRoot: input, libraryRoot: libraryRoot, archiveRoot: archive, answers: answers, rulesBook: rulesBook)
+            // Without --archive-root the Library settings' folder of each batch prefix decides (#599).
+            let prefixRoots = archive == nil ? ArchiveRootSettings.urls(environment.settingsStore.load()) : [:]
+            protected += [input] + (archive.map { [$0] } ?? Array(prefixRoots.values))
+            var request = InboxAgentPreviewService.Request(
+                inputRoot: input, libraryRoot: libraryRoot, archiveRoot: archive, prefixArchiveRoots: prefixRoots,
+                answers: answers, rulesBook: rulesBook
+            )
+            if let isolation = environment.isolation { request.archiveRootAllowed = { isolation.authorizes($0) } }
+            return request
         }
         func checkOutput() throws {
             guard let output else { return }
