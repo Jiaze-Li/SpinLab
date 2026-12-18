@@ -46,18 +46,24 @@ const pickFolder = async (triggerId, path) => {
   }
   const win = await SL.waitFor("folder picker window", async () => (await SL.windows(pid)).find(w => !before.includes(w.window_id)), { timeoutMs: 15000 });
   const panel = await cua.getApp({ pid, windowId: win.window_id });
-  await panel.pressKey("cmd+shift+g");
-  await cua.sleep(1000);
-  const sheetTree = await SL.tree(panel, 400);
-  console.log("picker tree tail: " + sheetTree.slice(-2500));
-  await SL.shot(panel, shots, `diag_picker_${triggerId.replace(/\W/g, "_")}`, 300);
-  const input = await SL.waitFor("go-to-folder text field", async () => {
+  // the go-to-folder sheet opens on Cmd+Shift+G (or "/") once the file browser has the keyboard focus
+  const findGoTo = async () => {
     const st = await SL.treeState(panel, 400);
-    const line = (st.tree_markdown || "").split("\n").find(l => /AX(TextField|ComboBox|TextArea)/.test(l) && /Go to/i.test(l + ""))
-      || (st.tree_markdown || "").split("\n").find(l => /AXTextField|AXComboBox/.test(l));
+    const line = (st.tree_markdown || "").split("\n").find(l => /AX(TextField|ComboBox)/.test(l) && !/id=Search/.test(l));
     const m = line && line.match(/^\s*-\s*\[(\d+)\]/);
     return m ? { element_token: `${st.snapshot_id}:${m[1]}`, line } : null;
-  }, { timeoutMs: 8000 });
+  };
+  let input = null;
+  for (const key of ["cmd+shift+g", "/"]) {
+    const browser = await SL.findById(panel, "ColumnView", { maxElements: 400 });
+    await panel.pressKey(key, browser ? browser.token : undefined);
+    input = await SL.waitFor("go-to-folder field", findGoTo, { timeoutMs: 4000 }).catch(() => null);
+    if (input) { out.metrics.goToKey = key; break; }
+  }
+  if (!input) {
+    await SL.shot(panel, shots, `diag_picker_nosheet_${triggerId.replace(/\W/g, "_")}`, 300);
+    throw new Error(`go-to-folder sheet did not open; picker tree tail: ${(await SL.tree(panel, 400)).slice(-1500)}`);
+  }
   console.log("go-to field: " + input.line);
   try {
     await panel.typeText(path, input.element_token);
@@ -71,7 +77,7 @@ const pickFolder = async (triggerId, path) => {
   await cua.sleep(500);
   await panel.pressKey("return");
   await cua.sleep(1200);
-  const choose = await SL.waitFor('picker button "Choose"', () => SL.button(panel, "Choose"), { timeoutMs: 10000 });
+  const choose = await SL.waitFor('picker button "Open" or "Choose"', async () => (await SL.button(panel, "Choose")) || (await SL.button(panel, "Open")), { timeoutMs: 10000 });
   await panel.click(choose.element_token);
   await SL.waitFor("folder picker closed", async () => !(await SL.windows(pid)).some(w => w.window_id === win.window_id), { timeoutMs: 10000 });
   await cua.sleep(500);
