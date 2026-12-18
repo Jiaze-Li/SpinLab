@@ -1,8 +1,6 @@
 # SpinLab Structure
 
-Status: active. This page defines the layers SpinLab is split into from file to result, what each layer may and may not do, and the one contract every measurement type follows. Each of the other specs covers one layer or one part of a layer (see section 4). Every single rule should follow from the layers on this page; if a rule does not follow from them, change this page first.
-
-This page is the target structure; not all current code matches it yet. Section 5 and the linked issue list which measurement types do not match yet.
+This page defines the layers SpinLab is split into from file to result, what each layer may and may not do, and the one contract every measurement type follows. Each of the other specs covers one layer or one part of a layer (section 4). Every rule should follow from these layers; if a rule does not follow from them, change this page first. Known places where code does not match yet are listed in section 5.
 
 ## 1. Six Layers
 
@@ -56,20 +54,8 @@ Use this table when adding a measurement type or checking an existing one.
 | [06 Workbench controls](06_WORKBENCH_CONTROLS_UI.md) | L5 Workbench controls |
 | [Web Library](../docs/WEB_LIBRARY.md) | L6 publishing |
 
-L3 has no spec of its own yet; its contract is section 3 of this page, and AFM's `AFMPlotComputation` is the reference implementation.
+L3 has no spec of its own; its contract is section 3 of this page, with `AFMPlotComputation` as the reference implementation.
 
-## 5. Measurement Types That Do Not Match Yet
+## 5. Known Mismatches
 
-All the math is already in Logic; the difference is whether there is one compute entry point. Without one, the page itself decides what to compute first and next, and which numbers go on which plot.
-
-| Type | State | What is missing |
-|---|---|---|
-| AFM | Matches | The page and automatic plotting both call `AFMPlotComputation` |
-| 3ω | Mostly matches (#451) | Compute entry point `ThreeOmegaPlotComputation`; one place remains where the manifest cache builds RAHE data on its own |
-| AHE | Does not match | The page calls import, background subtraction, plot data and result candidates in turn; needs a compute entry point |
-| IV | Does not match | The fitting hand-off is written in State, and plot data is prepared in the page |
-| RT | Partly matches | The science has one entry point (`AnalyzeRTWorkflowUseCase`); plot data is still prepared in the page |
-| XY rotation | Does not match | The page decides which numbers go on which plot |
-| RSM | Does not match (small) | The page chains parsing and heatmap data; needs a compute entry point |
-
-Change one type at a time, one PR per type, with a comparison test; nothing visible in the interface should change. Progress is tracked in [#455](https://github.com/Jiaze-Li/SpinLab/issues/455).
+Every measurement type (AFM, 3ω, AHE, IV, RT, XY rotation, RSM) has its compute entry point `<Type>PlotComputation` in `Logic/`, with a comparison test. One residue remains: for the 3ω RAHE tab, `ThreeOmegaWorkspaceStore+ManifestCache.swift` (State, L5) builds the plot data itself through `ThreeOmegaPlotRenderer.makeRAHEPayload` instead of through `ThreeOmegaPlotComputation`.

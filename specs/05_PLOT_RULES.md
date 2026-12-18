@@ -1,13 +1,6 @@
 # Plot (Scientific Figure) Rules
 
-Status: active
-Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM) — in the live preview, PNG and PDF.
-Sibling of `04_UI_RULES.md`, which governs app chrome. This file governs what is drawn *inside rendered figures*: text style, axis labels and display units. It does not change the UI font system. How the code implements the labels and units: [`PLOT_DISPLAY_SPEC.md`](../docs/architecture/workbench/PLOT_DISPLAY_SPEC.md).
-
-
-Controls (not figure text) composition and layout: see `06_WORKBENCH_CONTROLS_UI.md`; this file does not define controls.
-
----
+Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM) — in the live preview, PNG and PDF. This file is the single source for what is drawn *inside rendered figures*: text style, axis labels and display units. App chrome is in [04_UI_RULES.md](04_UI_RULES.md), controls in [06_WORKBENCH_CONTROLS_UI.md](06_WORKBENCH_CONTROLS_UI.md); how the code implements labels and units: [`PLOT_DISPLAY_SPEC.md`](../docs/architecture/workbench/PLOT_DISPLAY_SPEC.md).
 
 ## Text Style
 
@@ -21,7 +14,7 @@ Controls (not figure text) composition and layout: see `06_WORKBENCH_CONTROLS_UI
 
 ## Layout
 
-- Chart title is not bold.
+- The chart title is not bold by default (`WorkbenchChartStyle.titleBold`).
 - Axis titles are centered on the plot drawing area, not the full image.
 - Font sizes are shared global plot defaults, not workflow physics.
 - Tick targets are approximate targets, not guaranteed exact counts.
@@ -59,7 +52,7 @@ Controls (not figure text) composition and layout: see `06_WORKBENCH_CONTROLS_UI
 | Concern | Entry point | Location |
 |---|---|---|
 | Font family + text color resolution, shared text line factory | `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/Plot/PlotTextPolicy.swift` |
-| Per-figure style carrier (sizes, font slots, transparent bg) | `WorkbenchChartStyle` (`makeTextLine`, `ctFont`) | `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartStyle.swift` |
+| Per-figure style carrier (sizes, font slots, transparent bg) | `WorkbenchChartStyle` (`ctFont`; `makeTextLine` is its extension in `PlotTextPolicy.swift`) | `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartStyle.swift` |
 | Math markup (sub/superscript, Greek) | `MathMarkupRenderer` — uses `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/Plot/MathMarkupRenderer.swift` |
 
 Rules for code:
