@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:48:12.622Z",
+  "updatedAt": "2026-12-18T10:34:44.406Z",
   "task": {
     "id": "fix/628",
     "branch": "fix/628",
     "title": "fix/628",
     "task": "Development branch: fix/628",
     "started": "2026-12-18T09:42:16Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep μ₀ on field and Hc labels for every unit; field defaults follow the mT/T policy (#628)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 632,
-      "state": "open",
+      "state": "closed",
       "title": "Keep μ₀ on field and Hc axis labels for every unit; field defaults follow mT/T policy",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/632",
-      "merged": false,
-      "updatedAt": "2026-12-18T09:47:58Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T10:34:10Z",
+      "closedAt": "2026-12-18T10:34:10Z",
+      "updatedAt": "2026-12-18T10:34:10Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T10:34:10Z",
+    "outcome": "Merged"
   }
 }
