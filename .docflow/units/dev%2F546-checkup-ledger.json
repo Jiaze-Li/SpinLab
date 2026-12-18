@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T01:44:50.741Z",
+  "updatedAt": "2026-12-18T02:03:03.077Z",
   "task": {
     "id": "dev/546-checkup-ledger",
     "branch": "dev/546-checkup-ledger",
@@ -8,15 +8,26 @@
     "task": "Development branch: dev/546-checkup-ledger",
     "started": "2026-12-18T01:43:47Z",
     "status": "In progress",
-    "current": "Checkup trigger: count merges as an ordered ledger of 15-PR batches",
+    "current": "Checkup ledger: count a batch complete only with a report marker; only #571 maps without a batch marker",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T02:02:08Z",
+        "text": "Checkup trigger: count merges as an ordered ledger of 15-PR batches"
+      }
+    ],
     "commits": [
       {
         "sha": "043247cb894aaf638e6c97b67687b444b01d7e58",
         "branch": "dev/546-checkup-ledger",
         "timestamp": "2026-12-18T01:43:47Z",
         "message": "Checkup trigger: count merges as an ordered ledger of 15-PR batches"
+      },
+      {
+        "sha": "05c3424d10a3782c77c3e94dbd2f1c9fc3560cf5",
+        "branch": "dev/546-checkup-ledger",
+        "timestamp": "2026-12-18T02:02:08Z",
+        "message": "Checkup ledger: count a batch complete only with a report marker; only #571 maps without a batch marker"
       }
     ],
     "pr": {
