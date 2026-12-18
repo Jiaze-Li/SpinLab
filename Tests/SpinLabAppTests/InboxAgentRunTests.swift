@@ -320,7 +320,7 @@ struct InboxAgentRunTests {
 
     // MARK: - Command line (#608 strict words, run, trial)
 
-    private static func environment(_ world: World, settings: URL) -> InboxAgentCommandLine.Environment {
+    private static func environment(_ world: World, settings: URL) throws -> InboxAgentCommandLine.Environment {
         var environment = InboxAgentCommandLine.Environment()
         environment.configureRules = { "seeded" }
         environment.isolation = nil
@@ -333,7 +333,7 @@ struct InboxAgentRunTests {
         }
         var stored = environment.settingsStore.load()
         stored.archiveRootsByPrefix = ["PN": world.archive.path]
-        environment.settingsStore.save(stored)
+        try environment.settingsStore.save(stored)
         return environment
     }
 
@@ -344,7 +344,7 @@ struct InboxAgentRunTests {
             let settings = try Self.tempFolder("settings")
             defer { world.remove(); try? FileManager.default.removeItem(at: settings) }
             try Self.write("t,v\n1,2\n", Self.ready, in: world.input)
-            let environment = Self.environment(world, settings: settings)
+            let environment = try Self.environment(world, settings: settings)
             let base = ["SpinLab", "--inbox-agent", "run", "--input", world.input.path, "--library", world.scenario.root.path]
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
@@ -376,7 +376,7 @@ struct InboxAgentRunTests {
         let world = try Self.world()
         let settings = try Self.tempFolder("settings")
         defer { world.remove(); try? FileManager.default.removeItem(at: settings) }
-        let environment = Self.environment(world, settings: settings)
+        let environment = try Self.environment(world, settings: settings)
         func refused(_ command: String, _ words: [String], says text: String) {
             do {
                 _ = try InboxAgentCommandLine.run(command: command, arguments: ["SpinLab", "--inbox-agent", command] + words, environment: environment)

@@ -63,7 +63,7 @@ enum LibraryRootSwitch {
             try encoder.encode(current).write(to: record, options: .atomic)
         }
         try faultHook?(.beforeSettingsSwitch)
-        store.save(switched)
+        store.saveLoggingFailure(switched)
         try faultHook?(.afterSettingsSwitch)
     }
 
@@ -74,7 +74,7 @@ enum LibraryRootSwitch {
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        store.save(rollback(to: try decoder.decode(LibrarySettings.self, from: Data(contentsOf: url))))
+        store.saveLoggingFailure(rollback(to: try decoder.decode(LibrarySettings.self, from: Data(contentsOf: url))))
         return true
     }
 }

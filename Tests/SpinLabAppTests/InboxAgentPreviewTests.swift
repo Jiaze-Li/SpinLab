@@ -318,7 +318,7 @@ struct InboxAgentPreviewTests {
             withSettings.settingsStore = LibrarySettingsStore(settingsURL: settings.appending(path: "library_settings.json"))
             var stored = withSettings.settingsStore.load()
             stored.rootPath = library.path
-            withSettings.settingsStore.save(stored)
+            try withSettings.settingsStore.save(stored)
             let fromSettings = ["SpinLab", "--inbox-agent", "preview", "--input", input.path]
             #expect(throws: (any Error).self) {
                 _ = try InboxAgentCommandLine.run(command: "preview", arguments: fromSettings + ["--out", library.appending(path: "plan.json").path], environment: withSettings).output

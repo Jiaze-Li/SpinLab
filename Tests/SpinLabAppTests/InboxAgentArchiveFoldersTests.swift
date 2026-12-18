@@ -164,7 +164,7 @@ struct InboxAgentArchiveFoldersTests {
             environment.settingsStore = LibrarySettingsStore(settingsURL: settings.appending(path: "library_settings.json"))
             var stored = environment.settingsStore.load()
             stored.archiveRootsByPrefix = ["PN": pn.path]
-            environment.settingsStore.save(stored)
+            try environment.settingsStore.save(stored)
             let arguments = ["SpinLab", "--inbox-agent", "preview", "--input", input.path, "--library", scenario.root.path]
 
             let output = try #require(try InboxAgentCommandLine.run(command: "preview", arguments: arguments, environment: environment).output)
@@ -189,7 +189,7 @@ struct InboxAgentArchiveFoldersTests {
             Issue.record("a valid folder was refused")
             return
         }
-        store.save(updated)
+        try store.save(updated)
         #expect(LibrarySettingsStore(settingsURL: store.settingsURL).load().archiveRootsByPrefix == ["SRO": folder.path])
         #expect(ArchiveRootSettings.entries(store.load()).map(\.prefix) == ["SRO"])
         #expect(ArchiveRootSettings.removing("sro", from: updated).archiveRootsByPrefix == nil)
@@ -206,7 +206,7 @@ struct InboxAgentArchiveFoldersTests {
     }
 
     @Test("archive-folders list, set and remove read and write the settings with the same checks as the settings screen")
-    func archiveFoldersCommand() throws {
+    @MainActor func archiveFoldersCommand() throws {
         let settings = try Self.tempFolder("settings")
         let folder = try Self.tempFolder("folder")
         let library = try Self.tempFolder("library")
@@ -216,7 +216,7 @@ struct InboxAgentArchiveFoldersTests {
         environment.settingsStore = LibrarySettingsStore(settingsURL: settings.appending(path: "library_settings.json"))
         var current = environment.settingsStore.load()
         current.rootPath = library.path
-        environment.settingsStore.save(current)
+        try environment.settingsStore.save(current)
 
         func run(_ words: [String]) throws -> (report: [String: Any], exit: Int32) {
             let outcome = try InboxAgentCommandLine.run(
@@ -234,7 +234,50 @@ struct InboxAgentArchiveFoldersTests {
         let refused = try run(["set", "--prefix", "PN", "--folder", library.path])
         #expect(refused.exit == 3 && refused.report["state"] as? String == "refused" && listed(refused.report) == ["SRO=\(folder.path)"])
         #expect(try run(["set", "--prefix", "PN", "--folder", library.appending(path: "none").path]).exit == 3)
-        let removed = try run(["remove", "--prefix", "sro"])
+        // Both edits are valid. Deny the final atomic write to an existing settings file.
+        let url = environment.settingsStore.settingsURL
+        let feature = LibraryFeatureStore(librarySettingsStore: environment.settingsStore)
+        var editor = ArchiveFoldersSettingsGroup.Editor()
+        editor.newPrefix = "SRO"
+        let original = try Data(contentsOf: url)
+        let replace = ["set", "--prefix", "SRO", "--folder", settings.path]
+        let remove = ["remove", "--prefix", "sro"]
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: settings.path)
+        do {
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: settings.path) }
+            editor.set(settings, for: "SRO", in: feature)
+            #expect(editor.message?.hasPrefix("Could not save Library settings: ") == true)
+            #expect(editor.newPrefix == "SRO")
+            #expect(feature.librarySettings.archiveRootsByPrefix == ["SRO": folder.path])
+            #expect(try Data(contentsOf: url) == original)
+            var removal = ArchiveFoldersSettingsGroup.Editor()
+            removal.remove("SRO", from: feature)
+            #expect(removal.message?.hasPrefix("Could not save Library settings: ") == true)
+            #expect(feature.librarySettings.archiveRootsByPrefix == ["SRO": folder.path])
+            #expect(try Data(contentsOf: url) == original)
+
+            for edit in [replace, remove] {
+                let failed = try run(edit)
+                #expect(failed.exit == 3)
+                #expect(failed.report["state"] as? String == "refused")
+                #expect((failed.report["refusal"] as? String)?.hasPrefix("Could not save Library settings: ") == true)
+                #expect(listed(failed.report) == ["SRO=\(folder.path)"])
+                #expect(try Data(contentsOf: url) == original)
+                #expect(LibrarySettingsStore(settingsURL: url).load().archiveRootsByPrefix == ["SRO": folder.path])
+            }
+        }
+        editor.set(settings, for: "SRO", in: feature)
+        #expect(editor.message == nil && editor.newPrefix.isEmpty)
+        #expect(feature.librarySettings.archiveRootsByPrefix == ["SRO": settings.path])
+        #expect(LibrarySettingsStore(settingsURL: url).load().archiveRootsByPrefix == ["SRO": settings.path])
+        editor.remove("SRO", from: feature)
+        #expect(editor.message == nil && feature.librarySettings.archiveRootsByPrefix == nil)
+        #expect(LibrarySettingsStore(settingsURL: url).load().archiveRootsByPrefix == nil)
+
+        let replaced = try run(replace)
+        #expect(replaced.exit == 0 && listed(replaced.report) == ["SRO=\(settings.path)"])
+        #expect(LibrarySettingsStore(settingsURL: url).load().archiveRootsByPrefix == ["SRO": settings.path])
+        let removed = try run(remove)
         #expect(removed.exit == 0 && listed(removed.report).isEmpty)
         #expect(LibrarySettingsStore(settingsURL: environment.settingsStore.settingsURL).load().archiveRootsByPrefix == nil)
     }

@@ -60,6 +60,14 @@ FLOW_SPECS = {
         },
         "max_duration_ms": 180000,
     },
+    "archive_folders_failure": {
+        "phases": ["launch1", "launch2"],
+        "screenshots": {
+            "launch1": ["01_seeded_read_only.png", "02_remove_failed.png"],
+            "launch2": ["03_reloaded_after_restore.png", "04_removed_after_restore.png"],
+        },
+        "max_duration_ms": 180000,
+    },
 }
 
 # archive_folders_settings: the settings file as it is after each step (record kept by file_watch.py), by folder name.
@@ -269,6 +277,8 @@ def verify_manifest(manifest, allow_dirty=False):
 
         if flow_name == "archive_folders_settings":
             verify_archive_folders(run_dir, f"flow {flow_name}", failures)
+        if flow_name == "archive_folders_failure":
+            verify_archive_failure(run_dir, f"flow {flow_name}", failures)
 
         # Phase metrics, focus, VD, and screenshots
         shots_by_phase = frec.get("shots_dirs") or {}
@@ -553,6 +563,77 @@ def main():
     print(out_text)
     sys.exit(0 if report["pass"] else 1)
 
+
+# archive_folders_failure (#618): the settings folder is read-only during launch 1 and the command line edits between
+# the launches, so the settings file must not change at all until the permissions are restored.
+AFF_SEEDED = {"PN": "archive/PN_folder", "PT": "archive/PT_folder"}
+AFF_CONTROL = {"PN": "archive/PN_folder", "PT": "archive/PT_folder", "SL": "archive/SL_folder"}
+AFF_REMOVED = {"PT": "archive/PT_folder", "SL": "archive/SL_folder"}
+
+
+def verify_archive_failure(run_dir, label, failures):
+    def load(path):
+        try:
+            return json.load(open(path, "r", encoding="utf-8"))
+        except Exception as exc:
+            failures.append(f"{label}: unreadable {os.path.basename(path)} ({exc})")
+            return None
+
+    def rc(path):
+        try:
+            return int(open(path, "r", encoding="utf-8").read().strip())
+        except Exception as exc:
+            failures.append(f"{label}: unreadable {os.path.basename(path)} ({exc})")
+            return None
+
+    seed = os.path.join(run_dir, "cli_seed")
+    for name in ("set_PN", "set_PT"):
+        d = load(os.path.join(seed, name + ".json"))
+        if d is not None and d.get("state") != "ok":
+            failures.append(f"{label}: cli {name} state={d.get('state')!r} (expected 'ok')")
+
+    between = os.path.join(run_dir, "cli_between")
+    for name in ("failed_set", "failed_remove"):
+        d = load(os.path.join(between, name + ".json"))
+        code = rc(os.path.join(between, name + ".rc"))
+        if d is not None and (d.get("state") != "refused" or not str(d.get("refusal", "")).startswith("Could not save Library settings")):
+            failures.append(f"{label}: cli {name} gave state={d.get('state')!r} refusal={d.get('refusal')!r}, expected a refused save with its reason")
+        if code is not None and code != 3:
+            failures.append(f"{label}: cli {name} exit {code} (expected 3)")
+        if d is not None and _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])}) != AFF_SEEDED:
+            failures.append(f"{label}: cli {name} did not keep the confirmed mapping: {d.get('folders')}")
+    d = load(os.path.join(between, "list_while_read_only.json"))
+    if d is not None and _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])}) != AFF_SEEDED:
+        failures.append(f"{label}: list while read-only is not the seeded mapping: {d.get('folders')}")
+    d = load(os.path.join(between, "control_set.json"))
+    code = rc(os.path.join(between, "control_set.rc"))
+    if d is not None and (d.get("state") != "ok" or _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])}) != AFF_CONTROL):
+        failures.append(f"{label}: control set after restoring permissions gave {d.get('state')!r} {d.get('folders')}")
+    if code not in (None, 0):
+        failures.append(f"{label}: control set exit {code} (expected 0)")
+
+    def watch(phase):
+        path = os.path.join(run_dir, f"{phase}.filewatch.jsonl")
+        try:
+            return [_tail_map(json.loads(ln).get("archiveRootsByPrefix")) for ln in open(path, "r", encoding="utf-8") if ln.strip()]
+        except Exception as exc:
+            failures.append(f"{label}/{phase}: unreadable filewatch.jsonl ({exc})")
+            return None
+
+    seq1 = watch("launch1")
+    if seq1 is not None and seq1 != [AFF_SEEDED]:
+        failures.append(f"{label}/launch1: settings file went through {seq1}, expected it never to leave {AFF_SEEDED}")
+    seq2 = watch("launch2")
+    if seq2 is not None and seq2 != [AFF_CONTROL, AFF_REMOVED]:
+        failures.append(f"{label}/launch2: settings file went through {seq2}, expected {[AFF_CONTROL, AFF_REMOVED]}")
+    for phase, want in (("launch1", ["seeded", "remove_failed"]), ("launch2", ["reloaded", "removed"])):
+        try:
+            m_rows = [json.loads(ln) for ln in open(os.path.join(run_dir, f"{phase}.metrics.jsonl"), "r", encoding="utf-8") if ln.strip()]
+            steps = [s.get("name") for s in ((m_rows[-1].get("flow_metrics") or {}).get("steps")) or []]
+        except Exception:
+            steps = []
+        if steps != want:
+            failures.append(f"{label}/{phase}: flow steps {steps!r} do not match {want!r}")
 
 if __name__ == "__main__":
     main()

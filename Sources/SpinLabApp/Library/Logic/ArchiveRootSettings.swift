@@ -2,16 +2,18 @@ import Foundation
 import SpinLabCore
 
 /// The Library settings' list "batch prefix -> personal archive folder" (#599): which edits are allowed and how the
-/// list reads. Pure, so the settings screen and the Inbox Agent follow the same rules.
+/// list reads. The settings screen and the Inbox Agent share validation and persistence.
 enum ArchiveRootSettings {
     enum Refusal: Error, Equatable {
         case emptyPrefix
         case notAFolder
         case libraryOverlap
         case outsideIsolation
+        case persistence(String)
 
         var text: String {
             switch self {
+            case let .persistence(reason): return reason
             case .emptyPrefix: return "Enter a batch prefix, for example PN."
             case .notAFolder: return "Choose an existing folder."
             case .libraryOverlap: return "The archive folder and the Library may not contain each other."
@@ -69,15 +71,21 @@ enum ArchiveRootSettings {
         _ folder: URL, for prefix: String, in settings: LibrarySettings, store: LibrarySettingsStore,
         isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
     ) -> Result<LibrarySettings, Refusal> {
-        let result = setting(folder, for: prefix, in: settings, isolation: isolation)
-        if case let .success(updated) = result { store.save(updated) }
-        return result
+        setting(folder, for: prefix, in: settings, isolation: isolation).flatMap { persist($0, store: store) }
     }
 
-    /// The matching save entry for removing a prefix.
-    static func saveRemoving(_ prefix: String, from settings: LibrarySettings, store: LibrarySettingsStore) -> LibrarySettings {
-        let updated = removing(prefix, from: settings)
-        store.save(updated)
-        return updated
+    static func saveRemoving(
+        _ prefix: String, from settings: LibrarySettings, store: LibrarySettingsStore
+    ) -> Result<LibrarySettings, Refusal> {
+        persist(removing(prefix, from: settings), store: store)
+    }
+
+    private static func persist(_ updated: LibrarySettings, store: LibrarySettingsStore) -> Result<LibrarySettings, Refusal> {
+        do {
+            try store.save(updated)
+            return .success(updated)
+        } catch {
+            return .failure(.persistence(error.localizedDescription))
+        }
     }
 }

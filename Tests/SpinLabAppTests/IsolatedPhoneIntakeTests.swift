@@ -77,7 +77,7 @@ struct IsolatedPhoneIntakeTests {
         let settingsStore = LibrarySettingsStore(settingsURL: settingsURL)
         var settings = LibrarySettings.default
         settings.rootPath = rootURL.path
-        settingsStore.save(settings)
+        try settingsStore.save(settings)
 
         var env = AppEnvironment.live()
         env.isIsolatedLaunch = { isIsolated }
