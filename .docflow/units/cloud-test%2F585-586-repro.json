@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T03:56:55.790Z",
+  "task": {
+    "id": "cloud-test/585-586-repro",
+    "branch": "cloud-test/585-586-repro",
+    "title": "cloud-test/585-586-repro",
+    "task": "Development branch: cloud-test/585-586-repro",
+    "started": "2026-12-18T03:56:39Z",
+    "status": "In progress",
+    "current": "Repro #585 #586 (temporary, not for merge)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "637f1369715c9bb2c634d6b445436007a3879b2f",
+        "branch": "cloud-test/585-586-repro",
+        "timestamp": "2026-12-18T03:56:39Z",
+        "message": "Repro #585 #586 (temporary, not for merge)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
