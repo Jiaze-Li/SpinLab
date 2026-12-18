@@ -19,7 +19,14 @@
         "message": "CLAUDE.md item 12: list science definitions and product direction"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 613,
+      "state": "open",
+      "title": "CLAUDE.md item 12: list science definitions and product direction",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/613",
+      "merged": false,
+      "updatedAt": "2026-12-18T03:22:31Z"
+    },
     "completed": null,
     "outcome": null
   }
