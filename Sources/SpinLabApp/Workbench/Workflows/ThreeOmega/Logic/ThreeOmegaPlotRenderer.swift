@@ -14,8 +14,6 @@ struct ThreeOmegaPlotRenderer {
     // Keep these in the same lightweight math-text style as the Scaling Law tab.
     // The PlotSystem parser expects the `math:` prefix and understands subscript/superscript
     // fragments such as σ_{xx}^{2}, R_{AHE}^{1ω}, and E_{AHE}^{3ω}.
-    static let hcAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, unit: .millitesla)
-
     static let rAHE1LegendLabel = #"math:R_{AHE}^{1ω}"#
     static let rAHE3LegendLabel = #"math:R_{AHE}^{3ω}"#
     static let hc1LegendLabel = #"math:H_{c}^{1ω}"#
@@ -295,9 +293,7 @@ struct ThreeOmegaPlotRenderer {
         )
         let xUnit = displayUnits[.externalMagneticField] ?? fieldUnit.symbol
         let yUnit = displayUnits[yQuantity]
-        let fieldAxisLabel = displayUnits[.externalMagneticField] != nil
-            ? WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: xUnit)
-            : WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, unit: fieldUnit)
+        let fieldAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: xUnit)
         let yAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(
             for: yQuantity, displayUnit: yUnit, signalHarmonic: ThreeOmegaFieldSweepResult.signalHarmonic(sweeps) ?? 3
         )
@@ -368,9 +364,7 @@ struct ThreeOmegaPlotRenderer {
         )
         let xUnit = displayUnits[.temperature], yUnit = displayUnits[.coerciveField] ?? hcUnit.symbol
         let xAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature, displayUnit: xUnit)
-        let hcAxisLabel = displayUnits[.coerciveField] != nil
-            ? WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, displayUnit: yUnit)
-            : WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, unit: hcUnit)
+        let hcAxisLabel = WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, displayUnit: yUnit)
         let temps1 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc1omega != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)
         let hc1    = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc1omega }, for: .coerciveField, to: yUnit)
         let temps3 = WorkbenchDisplayUnitSettings.convert(sweeps.compactMap { $0.hc3omega != nil ? $0.temperatureK : nil }, for: .temperature, to: xUnit)

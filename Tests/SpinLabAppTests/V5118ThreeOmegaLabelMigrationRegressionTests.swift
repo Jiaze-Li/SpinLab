@@ -11,10 +11,8 @@ struct V5118ThreeOmegaLabelMigrationRegressionTests {
         // Dependence's σxx/E-ratio labels migrated to their approved special-case display
         // convention (v5.5.6); everything else remains the current visible label — Phase 2 only
         // rerouted where they are sourced from.
-        #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(
-            for: .externalMagneticField, context: .plotAxis, unit: .tesla
-        ) == "μ₀H (T)")
-        #expect(ThreeOmegaPlotRenderer.hcAxisLabel == "μ₀Hc (mT)")
+        #expect(V.plotLabel(for: .externalMagneticField, displayUnit: "T") == "μ₀H (T)")
+        #expect(V.plotLabel(for: .coerciveField, displayUnit: "mT") == "μ₀Hc (mT)")
         #expect(V.plotLabel(for: .temperature) == V.label(for: .temperature, context: .plotAxis))
         #expect(V.plotLabel(for: .deviceAngle) == V.label(for: .deviceAngle, context: .plotAxis))
         #expect(V.plotLabel(for: .resistance1omega) == V.label(for: .resistance1omega, context: .plotAxis))

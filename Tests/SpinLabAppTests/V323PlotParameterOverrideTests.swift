@@ -7,7 +7,7 @@ struct V323PlotParameterOverrideTests {
 
     // MARK: - Fixed semantic axes
 
-    @Test("AHE fixed x axis is H (T) converted from Magnetic Field (Oe)")
+    @Test("AHE fixed x axis is μ₀H (T) converted from Magnetic Field (Oe)")
     func fixedXAxisIsHInTesla() throws {
         let fixture = try Fixture323()
         defer { fixture.cleanup() }
@@ -18,7 +18,7 @@ struct V323PlotParameterOverrideTests {
         )
 
         #expect(result.series.count == 1)
-        #expect(result.defaultAxisMapping.xField == "H (T)")
+        #expect(result.defaultAxisMapping.xField == "μ₀H (T)")
         #expect(result.series[0].x == [1.0, 0.5, -0.5])
     }
 
