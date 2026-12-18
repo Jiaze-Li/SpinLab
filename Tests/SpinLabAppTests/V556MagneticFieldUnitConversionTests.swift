@@ -5,7 +5,7 @@ import Testing
 /// v5.5.6 — magnetic-field display unit architecture (H / Hc).
 ///
 /// Locks the conversion factors, the new display labels, and the persisted-key/AHE boundaries
-/// this migration must not cross. See docs/architecture/workbench/PLOT_DISPLAY_SPEC.md §4 and
+/// this migration must not cross. See docs/architecture/workbench/PLOT_DISPLAY_SPEC.md § Magnetic Field and
 /// UNIT_LABEL_AUDIT (docs/HISTORY.md) §5 item 7 for the approved target this test enforces.
 @Suite("v5.5.6 - Magnetic field unit conversion")
 struct V556MagneticFieldUnitConversionTests {

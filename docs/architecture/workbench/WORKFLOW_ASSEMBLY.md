@@ -1,167 +1,74 @@
 # Workbench - Workflow Assembly
 
-> Workflow Assembly is the workflow-owned semantic contract consumed by the Main Board and implemented across workflow code.
+> The workflow-owned semantic contract. Steps for adding a workflow: [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md).
 
-> For the steps of adding or extending a workflow, see [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md).
+## Principle
 
-## Core Principle
+An Assembly declares only what differs per workflow. The Main Board stays generic and mounts common modules; common module behavior is not repeated in any Assembly. There is no runtime Assembly object: a record (`workflows/<id>/ASSEMBLY.md`) points to distributed files, and where code contradicts the model the record states the contradiction instead of inventing a framework.
 
-Workflow declares the analysis title / analysis type.
-The workflow itself is not the Main Board and not a module.
-
-Workflow Assembly declares workflow-specific semantic differences, overrides, contracts, and ownership.
-Main Board stays generic and mounts common modules.
-Common modules execute default shell/module behavior and should not be repeated in every Assembly record.
-
-Adding a workflow means adding a new Workflow Assembly.
-
-## What It Defines
-
-| Contract field | Meaning |
-|---|---|
-| Workflow Identity / Search Hints | Stable workflow identity plus workflow-specific search aliases, prefixes, or optional secondary input search slots |
-| **Input Adapter Contract** | **The adapter surface that converts raw instrument files into the workflow-domain dataset consumed by analysis. See Input Adapter Contract section below.** |
-| Data / Physics Mapping | Raw-file formats, parser entry points, required fields, column/index mapping, unit conversion, derived quantities, and invalid-data behavior |
-| Analysis Pipeline | Workflow-specific parse, ingest, transform/fit/scale, render-payload, metric, warning, and failure stages |
-| Optional Contributions | Workflow-specific panels or module contributions mounted by the shell |
-| Analysis Overlay | Workflow-specific display-only overlays from existing saved analysis packs; the workflow declares eligible tabs, pack/result requirements, labels, warnings, and saved-artifact policy |
-| Plot Semantics / Overrides | Plot meanings that differ from common plot shell behavior: default axes, units, tabs, stacking, normalization, annotations, metrics, titles, and legends |
-| Validation / Warning Policy | Workflow-specific warnings/errors for missing input, skipped series, ambiguous units, and data-quality failures |
-| Persistence / Pack-Restore | Workflow-specific state required to interpret restored workspaces and saved results |
-| Required Behavior Tests | Behavior classes that protect the workflow contract |
-
-## What It Does Not Own
-
-- Main Board layout
-- Readiness
-- Common search logic
-- Selection logic
-- Analyze lifecycle logic
-- Save / Pack implementation
-- Plot module internals
-- Default module ownership
-- Common module behavior and default shell behavior
-- Scientific logic belongs inside the workflow's Physics Function contract, not inside the Main Board or default modules.
-- **Raw file parsing** — the Main Board does not own raw file parsing. It mounts a workflow whose adapter handles file format differences before any common module or analysis pipeline stage sees the data.
-- **Lab-specific column mapping** — instrument-specific column names, positional column indices, unit prefixes, and lab conventions must not leak into the Main Board, common plot shell, or common save module. All such mapping belongs inside the workflow's Input Adapter surface.
-
-## Input Adapter Contract
-
-Every Workflow Assembly must declare an Input Adapter surface. The adapter is the boundary between raw instrument files and the workflow-domain dataset. Workflow analysis (fit, scale, render, save) must only consume the adapter's output — not raw file bytes, raw column names, or instrument-specific units.
-
-### Adapter Surface Fields
+## Contract Fields
 
 | Field | Meaning |
 |---|---|
-| Accepted file formats | File extensions and format variants the adapter recognizes. Unrecognized formats produce adapter warnings, not silent fallback. |
-| Parser entry point | The parser type and function signature that converts a raw file to a typed parsed-file value. |
-| Column / index mapping | How raw column names or positional indices map to workflow-domain semantic names. This mapping is adapter-owned. It must not be re-derived inside the ingestion use case or analysis stages. |
-| Unit conversion | Unit transforms applied at the adapter boundary (e.g. Oe → T, nm → m). The workflow-domain dataset carries post-conversion values in declared units. Common plot and save modules must not perform or assume any additional unit transform. |
-| Sidecar condition injection | How sidecar metadata (temperature override, file-kind override, shift, device) is applied at ingestion, before the workflow-domain dataset is finalized. |
-| Adapter output type | The typed workflow-domain dataset produced by the adapter. This is the contract value consumed by all downstream analysis stages. |
-| Warning policy | How parse errors, ambiguous columns, missing required fields, and fallback paths are surfaced. Adapter warnings must not silently succeed; they must reach the workflow's warning surface. |
+| Identity / search hints | Stable workflow ID (Rule Book `workflow.json` id, typed as a `WorkflowKey` case) and optional secondary input slots |
+| Input Adapter | Raw instrument file → typed workflow-domain dataset (below) |
+| Data / physics mapping | Formats, parser entry, required fields, column mapping, units, derived quantities, invalid-data behavior |
+| Analysis pipeline | Parse → ingest → transform/fit/scale → render payload → metric; warnings and failures per stage |
+| Optional contributions | Workflow panels or module contributions mounted by the shell |
+| Analysis overlays | Display-only overlays from saved packs (below) |
+| Plot semantics | Default axes, units, tabs, stacking, normalization, annotations, metrics, title tokens, legend metadata |
+| Validation / warnings | Missing input, skipped series, ambiguous units, data-quality failures |
+| Persistence | Pack config/result meaning and save metadata projection |
+| Required tests | Behavior classes that protect the contract |
 
-### Invariants
+An Assembly does not own: Main Board layout, readiness, common search, selection, the analyze lifecycle, save/pack mechanics, plot module internals, or any default module. Raw file parsing and lab-specific column names, positional indices, unit prefixes and lab conventions never leak into the Main Board, common plot shell or common save module.
 
-1. **Main Board does not parse.** The Main Board mounts an assembly; it never reads raw instrument file bytes.
-2. **Common modules consume adapter output only.** Common plot, common save, and common pack modules consume the workflow-domain dataset, not the parsed file or intermediate adapter state.
-3. **Column mapping is adapter-owned.** The adapter declares the column mapping once. No other stage re-derives column names from raw headers.
-4. **Unit conversion is adapter-owned.** The adapter emits values in declared workflow-domain units. Downstream stages must not re-apply or assume conversion.
-5. **Warning policy is complete.** Every adapter failure path either produces a typed warning or throws a parse error; silent fallback to a different semantic meaning is forbidden.
+## Input Adapter Contract
 
-A new workflow's ASSEMBLY.md carries this section before any code is written, and names the adapter output type before the parser file exists ([ADDING_WORKFLOW.md](ADDING_WORKFLOW.md) step 4). RSM's adapter rules and `CanonicalRSMDataset` contract are in [`workflows/rsm/DRAFT_ASSEMBLY.md`](workflows/rsm/DRAFT_ASSEMBLY.md).
+Analysis (fit, scale, render, save) consumes only the adapter's output, never raw bytes, raw column names or instrument units.
 
-## Contract Reality
-
-The contract below is idealized. The current repository implementation splits that contract across registry dispatch, workflow views, workflow stores, typed contracts, use cases, and regression tests.
-
-| Layer | What it means |
+| Field | Meaning |
 |---|---|
-| Ideal assembly contract | The abstract per-workflow fields listed above. |
-| Current implementation surface | The concrete files that currently realize the workflow: registry, view, store, contracts, use cases, and tests. |
-| Implicit current behavior | Fields that exist only as conventions or distributed behavior, not as a dedicated provider object or single contract type. |
+| Accepted formats | Recognized extensions and variants; an unrecognized format produces a warning, never a silent fallback |
+| Parser entry point | Parser type and function that yield a typed parsed file |
+| Column / index mapping | Raw names or indices → semantic names, declared once by the adapter, never re-derived downstream |
+| Unit conversion | Done at the adapter boundary (e.g. Oe → T); the dataset carries declared units and no later stage re-applies or assumes conversion |
+| Sidecar condition injection | Temperature, file kind, shift, device applied before the dataset is final |
+| Output type | The typed dataset all downstream stages consume |
+| Warning policy | Every failure path yields a typed warning or a parse error; silently switching to another meaning is forbidden |
 
-## Current Implementation Surface
+Invariants: the Main Board never reads raw file bytes; common plot/save/pack modules consume the dataset, not parser or adapter state.
 
-In this repository, the current implementation surface is realized across a small set of files:
+## Secondary Input Slots
 
-- `Sources/SpinLabApp/Rules/Logic/WorkflowDefinitionStore.swift` and `config/workflow.json` provide workflow display names and condition-field definitions.
-- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` maps workflow IDs to concrete workspace views.
-- `Sources/SpinLabApp/Workbench/Workflows/<Name>/UI/` composes the shared shell with workflow-specific panels.
-- `Sources/SpinLabApp/Workbench/Workflows/<Name>/State/` workspace stores and their extensions own analysis, rendering, persistence, and pack restore.
-- `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/` provides typed workflow snapshots and restore payloads (`*PackContracts.swift`, `*IngestionContracts.swift`) and workflow-specific parsing, ingestion, rendering, fitting, and scaling helpers.
-- `Tests/SpinLabAppTests/*` carries the workflow-specific regression coverage.
+An Assembly may declare auxiliary file selectors that feed analysis but are not Main Search results. `WorkbenchSecondaryInputSearchRuntime` owns slot mechanics; the Assembly owns meaning.
 
-The per-workflow records under `workflows/*/ASSEMBLY.md` map those surfaces to concrete files and call out where the contract is explicit versus implicit.
-
-## Code Map
-
-- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` - IV workflow workspace store owning IV analysis, pack, and render state
-- `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` - IV workflow shell view and workflow-specific control content
-- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVLVMParser.swift` - IV LVM parser that preserves raw channels and audit columns
-- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPlotRenderer.swift` - IV workflow renderer that builds plot payloads from IV sweeps
-- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IngestIVSelectionsUseCase.swift` - IV ingestion use case that derives `IVIngestionResult` from selected hits
-- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVIngestionContracts.swift` - IV ingestion result and sweep contracts
-- `Sources/SpinLabApp/Workbench/Workflows/IV/Logic/IVPackContracts.swift` - IV pack config and pack result contracts
-- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVPowerLawFitAdapter.swift` - IV-owned adapter wiring the generic PowerLawFit module and WorkbenchPlotSeriesOverlay contract into IV: channel selection, Peak/RMS + A→mA/V→mV conversion, IV harmonic labels, and overlay projection
-- `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVAngularFitAdapter.swift` - IV-owned adapter wiring the generic AngularFit module and WorkbenchPlotSeriesOverlay contract into the Angular plot: builds a fit-line overlay anchored to the existing Angular scatter series, additive-only
-- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` - IV registration and shared Workbench state facade wiring
-- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchMainSearchRuntime.swift` - main search orchestration and IV search mirror sync
-- `Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` - dispatches `IVWorkspaceView` for `iv`
-- `Sources/SpinLabApp/Workbench/Shell/UI/NotImplementedWorkflowView.swift` — placeholder view rendered when a Rule Book workflow is recognized but has no workspace implementation yet
-- `Sources/SpinLabApp/Shared/UI/WorkbenchUIStyle.swift` - shared compact Workbench control styling tokens used by IV controls
-
-## Secondary Input Search Slots
-
-A Workflow Assembly may declare optional secondary input search slots. These are auxiliary file selectors that contribute to analysis but are not the Main Search result set. The slot contract is workflow-owned; the module only owns generic auxiliary slot mechanics and UI.
-
-Current runtime behavior:
-- `rtQuery` is passed through the generic `searchWorkflowMeasurements` path.
-- Returned hits are assigned to `rtSearchResults` directly.
-- Restore can rebuild or accept auxiliary sidecars whose workflow is currently `3w` or `rt`.
-
-Target/future contract:
-- A slot may declare allowed workflow IDs, file kinds, and search hints.
-- The 3ω `rt` slot's semantic target is RT/Rxx(T), but runtime filtering and validation are not yet fully enforced.
-- If future extraction depends on strict allowed-kind filtering, add explicit runtime guards and tests first.
-
-| Contract field | Meaning |
+| Field | Rule |
 |---|---|
-| Slot ID | Stable workflow-owned key for the auxiliary slot. The module treats it as an opaque identifier. |
-| Display label | User-facing label owned by the Workflow Assembly. The module must not invent a default semantic label. |
-| Query default / search hint / workflow filter | Workflow-owned query prefix, hint text, and file/workflow filter rules that shape the auxiliary search. Current runtime does not yet enforce a strict RT-only whitelist for the 3ω instance. |
-| Allowed workflow IDs / file kinds | Target contract uses an explicit whitelist of auxiliary hits the slot may accept; current 3ω behavior is still generic and must not be described as already RT-only filtered. |
-| Selection mode | Single-select or multi-select, as declared by the Workflow Assembly. |
-| Requiredness | Optional by default, or required only for workflow tabs/results that depend on the slot. |
-| Analysis contribution | The selected auxiliary hit contributes input data only. It does not trigger analysis by itself and it does not define physics meaning. |
-| Pack fingerprint | Whether auxiliary file identity participates in pack identity. This is workflow-specific and may be false for purely cosmetic auxiliary inputs. |
-| Persisted fields | The slot may persist query text plus selected hit identity or stable sidecar/file identity. Session-only search results, messages, and running flags remain non-persistent unless the workflow explicitly says otherwise. |
-| Restore bridge behavior | Restore may rebind the slot from a saved sidecar/file bridge. If the identity does not resolve, restore leaves the slot unbound and emits a workflow warning. |
-| Warning behavior | Missing or invalid auxiliary input only warns through dependent workflow surfaces. It must not mutate Main Search state or silently fall back to a different semantic role. |
-| Multiple-slot support | A workflow may declare zero, one, or many auxiliary slots. Each slot must remain independent and slot-scoped. |
+| Slot ID, label | Workflow-owned; the runtime treats the ID as opaque and invents no label |
+| Query / hint / filter | Workflow-owned |
+| Selection mode, requiredness | Declared per slot; optional unless a dependent tab/result needs it |
+| Analysis contribution | Input data only; selecting a hit never triggers analysis or defines physics |
+| Pack fingerprint | Auxiliary file identity joins pack identity only when the Assembly says so |
+| Persisted fields | Query text plus selected-hit identity or a stable sidecar/file bridge; results, messages and running flags are session-only |
+| Restore | May rebind from a saved sidecar/file bridge; if identity does not resolve, the slot stays unbound and the workflow warns |
+| Warnings | Only through dependent workflow surfaces; never mutate Main Search or fall back to another role |
+| Multiplicity | Zero, one or many independent slots per workflow |
 
-Current concrete instance: 3ω declares one slot with `slot ID = rt`, `display label = RT / Rxx(T)`, single selection, and auxiliary RT file identity participation in pack fingerprint. This is the current runtime-compatible instance of the general optional Secondary Input Search pattern; runtime filtering is still generic and not yet an RT-only whitelist.
-
-Current implementation surface for the 3ω instance lives in `ThreeOmegaWorkspaceStore.swift`, `ThreeOmegaWorkspaceStore+RTSelection.swift`, `ThreeOmegaWorkspaceView.swift`, `ThreeOmegaPackContracts.swift`, and `ThreeOmegaWorkspaceStore+Pack.swift`. The concrete runtime fields remain `rtQuery`, `rtSearchResults`, `rtSearchMessage`, `isRTSearching`, `selectedRTHit`, `pendingRTSidecarPath`, and `cachedRTFilePath`.
-
-## Assembly Boundary
-
-A Workflow Assembly is the workflow-owned semantic contract for the active workflow. The Main Board uses workflow declarations to mount or call modules, but common module behavior remains outside Assembly. Assembly should name only workflow-specific identity/search hints, data mapping, analysis behavior, optional contributions, plot overrides, persistence metadata, validation policy, and required behavior tests.
-
-The current implementation does not have runtime Assembly objects. A valid Assembly record may therefore point to distributed implementation files instead of a single provider type. If code contradicts the ideal model, the record should state the contradiction rather than inventing a framework.
+The one instance is 3ω: slot `rt`, label `RT / Rxx(T)`, single select, RT file identity in the pack fingerprint. `runSearch` keeps only standard Datasets whose workflow is RT, plus files found by path (`inputRef == nil`); sidecar restore accepts workflow `3w` or `rt`. Files: `WorkbenchSecondaryInputSearchRuntime.swift`, `ThreeOmegaWorkspaceStore+RTSelection.swift`, `ThreeOmegaSpecificControls.swift`, `ThreeOmegaPackContracts.swift`, `ThreeOmegaWorkspaceStore+Pack.swift`.
 
 ## Analysis Overlays
 
-A Workflow Assembly may declare optional analysis overlays. Overlays are display-only contributions from existing saved analysis packs. They do not mutate the primary analysis result, do not create a combined pack, and remain session-only in the first version unless the workflow explicitly declares persistence.
+Display-only series drawn from existing saved packs. They never mutate the primary result, never create a combined pack, and are session-only unless the Assembly declares persistence. The Assembly declares supported tabs, eligible pack workflow IDs and required results (a pack lacking them is disabled or rejected clearly), snapshot-to-series mapping, labels, warnings for missing/invalid/stale packs, whether overlay series and sample keys enter a saved artifact, and whether overlay metrics are excluded from metric persistence.
 
-| Contract field | Meaning |
-|---|---|
-| Supported tabs | Workflow-owned list of tabs that may show overlay chips or overlay series. |
-| Eligible packs / result requirements | Workflow-owned whitelist of pack workflow IDs and result prerequisites. Packs missing required results are disabled or rejected clearly. |
-| Snapshot-to-series mapping | Workflow-owned mapping from overlay result snapshots to plot series, fit lines, or other rendered plot artifacts. |
-| Overlay labels | User-facing labels for overlay chips and series are workflow-owned. |
-| Missing / invalid warnings | Workflow-owned warning policy for absent, invalid, or stale overlay packs. |
-| Saved manifest / sample keys policy | Workflow/tab-specific provenance policy for saved chart artifacts. The Assembly decides whether overlay series or sample provenance participate in the saved artifact/manifest, and future overlay types must declare that policy explicitly before implementation. |
-| Metric persistence policy | Workflow-owned decision on whether overlay-derived metrics are excluded from metric persistence. |
+`WorkbenchAnalysisOverlayRuntime` owns the overlay ID list and chip labels; 3ω keeps `OverlaySnapshot` content and rendering (`ThreeOmegaWorkspaceStore.addOverlay(id:)`).
 
-Current 3ω instance: RAHE tabs use the existing "Add Analysis" overlay surface. Target next instance: Scaling Law overlays that draw scaling data points and fit line(s) from saved 3ω packs with `scalingResult`; packs without that result should be disabled or rejected clearly.
+## Where It Lives in Code
+
+Paths are under `Sources/SpinLabApp/`.
+
+- `Rules/Logic/WorkflowDefinitionStore.swift` + `config/workflow.json` (Rule Book) — display names and condition fields.
+- `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — kind → workspace view.
+- `Workbench/Workflows/<Name>/UI/` — view composition and Specific controls.
+- `Workbench/Workflows/<Name>/State/` — workspace store: analysis, rendering, persistence, restore.
+- `Workbench/Workflows/<Name>/Logic/` — parsing, ingestion, `<Name>PlotComputation`, renderer, `*PackContracts.swift`, `*IngestionContracts.swift`.

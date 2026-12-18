@@ -8,7 +8,7 @@ import SpinLabDomain
 // Tab "1st / I":  1st harmonic selected component vs Current (mA, peak/RMS)
 // Tab "2nd / I":  2nd harmonic selected component vs Current (mA, peak/RMS)
 
-// MARK: - Angle resolution (IV-workflow-owned; see IV_ANGLE_DEPENDENCE.md)
+// MARK: - Angle resolution (IV-workflow-owned; see docs/architecture/workbench/workflows/iv/ASSEMBLY.md)
 //
 // Reuses the existing free-text "device" token convention already produced by
 // IngestIVSelectionsUseCase (e.g. "45deg") and the shared ThreeOmegaDeviceAngleParser
@@ -40,7 +40,7 @@ struct IVPlotRenderer {
     var zeroAtCurrentOrigin: Bool = false
 
     /// Angle-dependence module state (IV-owned; see IVAngleDependence). When true,
-    /// replaces the current tab's V-vs-I^n payload with a_n(Ψ) — see IV_ANGLE_DEPENDENCE.md.
+    /// replaces the current tab's V-vs-I^n payload with a_n(Ψ) — see docs/architecture/workbench/workflows/iv/ASSEMBLY.md.
     var angularPlotEnabled: Bool = false
 
     /// Angular harmonic fit overlay state (IV-owned; see IVAngularFitAdapter). Only

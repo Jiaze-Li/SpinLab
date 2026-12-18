@@ -1,78 +1,44 @@
 # Workbench Plot Display Labels and Units — Implementation
 
-The rules for what a figure shows (which label and unit each quantity uses, the literature conventions, override behaviour) are in [specs/05 § Axis Labels and Units](../../../specs/05_PLOT_RULES.md#axis-labels-and-units). This document covers only how the code implements them.
+What a figure shows (labels, display units, literature conventions, override behavior) is ruled by [specs/05 § Axis Labels and Units](../../../specs/05_PLOT_RULES.md#axis-labels-and-units). This document covers only how the code implements it, for all plot-producing code: payload builders, renderers, axis mapping, label constants and unit conversion.
 
-Scope: all Workbench plot-producing code (payload builders, renderers, axis mapping, label/legend constants, numeric unit conversions).
+## Ownership
 
----
+| Concept | Owner |
+|---|---|
+| Raw data lookup key (column, sidecar condition) and raw unit | Workflow adapter |
+| Physical quantity identity (`WorkbenchPhysicalQuantity` case) | Shared vocabulary |
+| Display unit and numeric scale | Vocabulary default, a per-quantity user choice, or a special-case policy |
+| Default label | Vocabulary |
+| User label override | Plot parameter (`TabRenderState` / renderer override) |
 
-## 1. Entry points
+Quantities that share a unit stay separate cases (`deviceAngle` / `angleOffset`; `externalMagneticField` / `coerciveField`). Data flows one way: adapter → typed result → plot parameters (unit, scale, label) → renderer. Renderers read parameters only; they never re-derive a label or scale and never reach back into the raw mapping. On-screen render and manifest/export read the same vocabulary labels.
 
-- `WorkbenchPlotDisplayVocabulary.label(for:context:)` is the single source of default labels. For the magnetic-field unit dimension, `WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for:context:unit:)` is a separate entry point (see §8 for why). No renderer or use case hardcodes an axis/legend string that the vocabulary already defines for the same quantity.
-- Each quantity is a `WorkbenchPhysicalQuantity` case. Quantities that share a unit (e.g. `deviceAngle` / `angleOffset` in deg, `externalMagneticField` / `coerciveField` through `MagneticFieldUnit`) stay separate cases with separate label entries.
-- Every numeric transform is a named value applied at payload construction, never inside a label string.
+## Entry Points
 
-## 2. Ownership of the display concepts
+- `WorkbenchPlotDisplayVocabulary` (`Plot/Display/WorkbenchPlotDisplayVocabulary.swift`) is the single source of default labels: `label(for:context:)`, `plotLabel(...)`, `plainTextLabel(...)`, `magneticFieldLabel(...)`, `temperatureValueLabel`, `unitSpec(for:)`, `defaultDisplayUnit(for:)`. No renderer hardcodes a label the vocabulary defines.
+- Every convertible quantity has a `PlotAxisUnitSpec` in `axisUnitSpecs`. `validate` accepts or rejects a typed unit; `convertFromStored` converts through `UnitBook.convert`, the one conversion engine. A scale is applied to values at payload construction, never inside a label string.
+- `WorkbenchDisplayUnitSettings` (`Plot/Display/WorkbenchDisplayUnitSettings.swift`) holds the user's per-quantity display-unit choices (non-default only) in each Cartesian XY workflow store; `unit(for:defaultOverride:)` resolves a choice or the default. Only 3ω packs serialize it (`displayUnits`); in AHE, IV, RT and XY Rotation it is session state.
 
-| # | Concept | Question it answers | Owner | Example |
-|---|---|---|---|---|
-| 1 | Workflow data lookup key | Which column/field in the raw or sidecar data does this come from? | Workflow adapter | `rawMagneticFieldColumn`, a sidecar condition name |
-| 2 | Physical quantity identity | What physical quantity is this, independent of file format or workflow? | Shared vocabulary | `externalMagneticField`, `coerciveField` |
-| 3 | Raw unit | What unit is the value in as it comes out of the file/parser? | Workflow adapter | Oe, A, raw ADC counts |
-| 4 | Display unit | What unit should a human see it in? | Vocabulary default or plot parameter override | T, mT, Ω |
-| 5 | Numeric display scale | What converts raw unit → display unit? | Vocabulary default or special-case policy | Oe→T `×1e-4`, T→mT `×1e3` |
-| 6 | Default display label | What string is shown when nobody has customized anything? | Vocabulary | `μ₀H (T)`, `Temperature (K)` |
-| 7 | User display-label override | What did the user type into a label field for this plot? | Plot parameter | a custom axis title |
-| 8 | Special-case policy | Does this quantity opt out of the generic labels? | Vocabulary exception list | Scaling Law, Temperature Dependence (§4) |
+## Magnetic Field
 
-A workflow adapter is responsible only for #1 and #3 and looks up #2 from the vocabulary.
+- Storage unit is Tesla. Raw PPMS fields in Oe are converted once at ingestion by `UnitBook.convert` (`ThreeOmegaFitUseCase.process(file:deviceOverride:)`, `IngestAHESelectionsUseCase`); no render or manifest path converts again.
+- 3ω packs carry `magneticFieldStorageUnit` (`ThreeOmegaIngestionDomain.swift`). A pack without the `"T"` marker is legacy Oe and is converted on restore and overlay load by `normalizedToInternalTesla()`; `normalizedForPackSave()` is a save-time backstop that only converts a result still marked Oe. Guard: `V564ThreeOmegaMagneticFieldStorageUnitTests`.
+- Default display unit: `WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues:)` (`SpinLabDomain/PhysicalQuantity/MagneticFieldUnit.swift`) returns mT when max |B| < 1 T, otherwise T (T for no values); `preferredUnit(values:sourceUnit:)` does the same from another source unit. AHE, the 3ω field sweep and the 3ω Hc-vs-T axis use it unless the user chose a unit. Guards: `V557MagneticFieldMagnitudeDisplayUnitTests`, `V556MagneticFieldUnitConversionTests`.
 
-## 3. Magnetic field
+## Special Cases
 
-- `WorkbenchMagneticFieldUnitConverter.convert(_:from:to:)` (units `MagneticFieldUnit`: `.oersted` / `.tesla` / `.millitesla`; canonical raw unit Oe) and `magneticFieldLabel(for:context:unit:)` implement the field labels.
-- **Storage unit of record is Tesla, for 3ω and AHE.** Raw PPMS field columns may be Oe; each workflow converts Oe→T (`×1e-4`) once at its ingestion boundary (`ThreeOmegaFitUseCase.process()`), and no render or manifest path converts again. New 3ω packs record `magneticFieldStorageUnit = "T"`; a pack without the marker is legacy Oe and is normalised only on restore (`ThreeOmegaIngestionResult.normalizedToInternalTesla()`), never on save. `V564ThreeOmegaMagneticFieldStorageUnitTests.swift` owns the Oe→Tesla assertions.
-- 3ω field-sweep x-axis (`ThreeOmegaPlotRenderer.makeR1omegaPayload`) passes `hField` through (already T); only the label is computed there.
-- 3ω Hc-vs-T y-axis (`ThreeOmegaPlotRenderer.makeHcPayload`) scales `hc1omega`/`hc3omega` T→mT for display. `V556MagneticFieldUnitConversionTests.swift` locks this scaling and the labels.
-- AHE: `AHEAxisDetector.semanticXField` (`"H (T)"`) is not routed through `magneticFieldLabel`, because the same string is a `WorkbenchAxisMapping` lookup key (§7, §8). `V556AHELabelKeyBoundaryRegressionTests.swift` locks this boundary.
+- 3ω Scaling Law (`ThreeOmegaPlotRenderer.makeScalingPayload`) and Temperature Dependence (`makeTemperatureDependencePayload`, dual-axis) follow the literature labels and factors of specs/05; Temperature Dependence converts `leftY` / `rightY` through `PlotAxisUnitSpec.convertFromStored` with labels from `plotLabel(for: .temperatureDependenceERatio / .sigmaXX, ...)`. Guard: `V556TemperatureDependenceDisplayConventionTests`.
+- 3ω field sweep `makeR1omegaPayload` and Hc vs T `makeHcPayload` compute only unit and label; values are already Tesla.
 
-## 4. Special-case policies
+## `math:` Markup
 
-- **Scaling Law** axes: `ThreeOmegaPlotRenderer.makeScalingPayload`. `V556TemperatureDependenceDisplayConventionTests.swift` proves its labels and values are unaffected by the Temperature Dependence implementation.
-- **3ω Temperature Dependence** (dual-axis): `ThreeOmegaPlotRenderer.makeTemperatureDependencePayload` applies the named constants `ThreeOmegaPlotRenderer.temperatureDependenceLeftYDisplayScale` (`1e14`) and `.temperatureDependenceRightYDisplayScale` (`1e-5`) to `leftY`/`rightY` at payload construction. Labels come from `WorkbenchPlotDisplayVocabulary.label(for: .temperatureDependenceERatio, ...)` and `.label(for: .sigmaXX, ...)`; both quantities are used only by this tab. Regression-tested in `V556TemperatureDependenceDisplayConventionTests.swift`.
-- **Device angle vs angle offset**: separate `WorkbenchPhysicalQuantity` cases `deviceAngle` and `angleOffset`.
+`MathMarkupRenderer` is the single parser. `WorkbenchChartRenderer` (`drawLeftAlignedMarkup`, `drawCenteredMarkup`, `drawRotated90Markup`), `HeatmapRenderer` and `DualAxisChartRenderer` (all draw primitives through one `makeLine`) check `isMathLabel`, then use `extractMathMarkup` / `makeLine`. Vocabulary labels keep the `math:` prefix; plain labels are untouched. Guards: `V556DualAxisMathMarkupRenderingTests`, `V820HeatmapRenderPathTests`.
 
-## 5. Dataflow
+## Protected Boundaries
 
-```
-Raw file
-  → Workflow adapter / physics mapping   (owns: lookup key, raw unit)
-  → Typed analysis result                (carries: physical quantity identity + values)
-  → Plot parameters                      (resolves: display unit, scale, label —
-                                           from vocabulary defaults, special-case
-                                           policy, or a stored user override)
-  → Control panel edits                  (writes: user display-label override)
-  → Renderer reads parameters            (read-only: never re-derives a label or scale,
-                                           never reaches back into the raw physics mapping)
-  → Plot / manifest / export
-```
-
-The direction is one-way. The on-screen render and the manifest/export path read the same label constants (`ThreeOmegaPlotRenderer` static labels, sourced from `WorkbenchPlotDisplayVocabulary`), not separate string literals.
-
-## 6. `math:` label markup
-
-`MathMarkupRenderer` is the single parser. `WorkbenchChartRenderer` (`drawLeftAlignedMarkup` / `drawCenteredMarkup` / `drawRotated90Markup`), `HeatmapRenderer` and `DualAxisChartRenderer` all check `MathMarkupRenderer.isMathLabel`, then use `.extractMathMarkup` / `.makeLine`. In `DualAxisChartRenderer`, all four draw primitives (`drawCentered`, `drawLeftAligned`, `drawRightAligned`, `drawRotated`) go through its single `makeLine`. Regression-tested by source scan in `V556DualAxisMathMarkupRenderingTests.swift` and `V820HeatmapRenderPathTests`.
-
-Vocabulary labels keep the `math:` prefix; the renderer interprets it. Plain labels are unaffected because `isMathLabel` only matches the prefix.
-
-## 7. Protected boundaries
-
-- AHE stored metric keys `"Hc"` and `"R_AHE"` (`AHEWorkspaceStore.swift`) are locked by `V556AHELabelKeyBoundaryRegressionTests.persistedMetricKeysRemainLiteral` and `displayLabelsAreDistinctFromPersistedMetricKeys`.
-- Override behaviour: `ThreeOmegaPlotRenderer.yLabelOverride` still wins over the default (`V556TemperatureDependenceDisplayConventionTests.explicitOverrideStillWins`). Renderers re-resolve the default label from the vocabulary at render time instead of storing a resolved string, so older packs without an override show the current default. `V556PhaseA7PackRestoreLabelDefaultTests` and `V563WorkflowStateBoundaryTests` (`_refreshManifestPayloads` / `renderTemperatureDependence`) cover both directions.
-- Label changes are display-layer only (label string + display transform at payload construction); they do not change pack schema, restore contracts or stored keys.
-
-## 8. Known gaps
-
-- **AHE display/key coupling.** `AHEAxisDetector.semanticXField` / `.semanticYField` are both display labels and `WorkbenchAxisMapping` lookup keys. Separating them needs a key/label design first; until then the AHE field label stays as is (§3). Background: [AHE label/key audit](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md).
-- **Two label entry points.** `label(for:context:)` cannot change its output for `.externalMagneticField` / `.coerciveField` without affecting AHE lookup keys, which is why `magneticFieldLabel(for:context:unit:)` exists. New callers use `magneticFieldLabel` for these two quantities.
-- **Run-trace / provenance strings.** `ThreeOmegaWorkspaceStore+Plotting.swift` maps `"H (Oe)"` as a raw provenance record, not a display axis; it is outside the vocabulary.
-- The vocabulary source still carries `// Future target label` comments (e.g. on `.angleOffset`). They are not current labels; the current labels are in specs/05.
+- AHE metric keys `"Hc"` / `"R_AHE"` (`AHEAxisDetector.swift`) stay literal and distinct from display labels. Guard: `V556AHELabelKeyBoundaryRegressionTests`.
+- A user override wins (`V556TemperatureDependenceDisplayConventionTests.explicitOverrideStillWins`). Renderers re-resolve the default at render time instead of storing it, so an old pack without an override shows the current default (`V556PhaseA7PackRestoreLabelDefaultTests`, `V563WorkflowStateBoundaryTests`).
+- Label changes are display-only: no pack schema, restore contract or stored key changes.
+- `AHEAxisDetector.displayXField` / `displayYField` are vocabulary plain-text labels and also `WorkbenchAxisMapping` lookup keys; changing those labels changes AHE axis lookup. `magneticFieldLabel(...)` exists so the field label can change without touching the `label(for:context:)` output those keys use. Background: [AHE label/key audit](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md).
+- `"H (Oe)"` in `ThreeOmegaWorkspaceStore+Plotting.swift` is a raw provenance record, not a display axis, and stays outside the vocabulary. `// Future target label` comments in the vocabulary are not current labels.

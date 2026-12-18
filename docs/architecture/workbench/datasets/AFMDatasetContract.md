@@ -1,122 +1,73 @@
 # AFM Dataset Contract
 
-> Defines the AFM Input Adapter boundary and the canonical, workflow-owned representation
-> everything downstream of it (processing, Heatmap payload building) is built on. Heatmap
-> itself never sees any type defined here.
-
-## Pipeline
+The AFM Input Adapter boundary and the canonical dataset everything downstream builds on.
+Heatmap never sees a type defined here. Workflow use: [workflows/afm/ASSEMBLY.md](../workflows/afm/ASSEMBLY.md).
 
 ```
-Raw .ibw
-    ↓  (IBWReader — pure byte-level decode, no AFM semantics)
-IBWWave
-    ↓  (AFMInputAdapter — unit interpretation, channel identity, provenance extraction)
-CanonicalAFMDataset
-    ↓  (AFM workflow processing)
-ProcessedAFMChannel
-    ↓  (AFMHeatmapPayloadBuilder)
-HeatmapPlotPayload
+.ibw bytes → IBWReader.read(_:) → IBWWave             (byte decode, no AFM meaning)
+           → AFMInputAdapter.build(from:sourceRef:) → CanonicalAFMDataset
+           → AFM processing → ProcessedAFMChannel
+           → AFMHeatmapPayloadBuilder → HeatmapPlotPayload
 ```
 
-`IBWReader` and `IBWWave` (`Sources/SpinLabApp/Library/Assets/AFM/IBWReader.swift`) know the Igor Binary
-Wave v5 binary format and nothing about AFM. `AFMInputAdapter` and `CanonicalAFMDataset`
-(`Sources/SpinLabApp/Library/Assets/AFM/`) are where IBW's raw bytes become an immutable, unit-explicit AFM
-dataset. Everything from `CanonicalAFMDataset` onward is Heatmap-agnostic domain logic; Heatmap
-only ever receives a `HeatmapPlotPayload`.
+Files: `Sources/SpinLabApp/Library/Assets/AFM/` (`IBWReader`, `AFMInputAdapter`,
+`CanonicalAFMDataset`, `AFMLengthUnit`, `AFMNoteFields`, `AFMChannelResolver`,
+`AFMDatasetCodec`).
+
+## IBW Input
+
+- Igor Binary Wave version 5, little-endian, `NT_FP32` only; 384-byte header
+  (`BinHeader5` 64 + `WaveHeader5` 320), checked against Igor's TN003.
+- Shape: dimension 0 = fast-scan X, 1 = slow-scan Y, 2 = channel count (0 or absent = 1).
+  Storage is column-major: index = x + y·nX + channel·nX·nY.
+- Calibration per spatial dimension: `sfA[d]·index + sfB[d]`.
+- Channel labels: dimension-2 labels (32-byte blocks); label 0 is the whole-dimension label
+  (ignored), label k is channel `sourceIndex = k − 1`.
+- Each failure is a distinct `IBWReadError` (truncated, big-endian, version, checksum, numeric
+  type, malformed dimensions, label count); a file is never silently reinterpreted. Preview
+  thumbnails are never read as data.
 
 ## `CanonicalAFMDataset`
 
-```swift
-struct CanonicalAFMDataset: Sendable, Equatable {
-    let sourceRef: String            // file path / stable source identity
-    let title: String                 // IBW wave name, used as default display title
-    let xCoordinates: [Double]        // µm, length == nX, fast-scan axis
-    let yCoordinates: [Double]        // µm, length == nY, slow-scan axis
-    let channels: [CanonicalAFMChannel]
-    let sourceMetadata: AFMSourceProvenance
-}
-```
+`{ sourceRef, title (wave name), xCoordinates, yCoordinates, channels, sourceMetadata }`;
+`CanonicalAFMChannel { id, sourceIndex, sourceLabel, semanticTypeRaw, displayLabel, values,
+canonicalUnit, sourceUnit, provenance }`. All are `let`-only `Codable` value types.
 
-Invariants:
-
-- `xCoordinates`/`yCoordinates` are explicit arrays computed once at adapter time from the
-  IBW dimension calibration (`sfA`/`sfB`) — never re-derived downstream from array length alone.
-- Every `CanonicalAFMChannel.values` matrix is exactly `yCoordinates.count × xCoordinates.count`
-  (`values[y][x]`, `y` = slow-scan / row, `x` = fast-scan / column).
-- `CanonicalAFMDataset` and `CanonicalAFMChannel` are value types with only `let` fields —
-  processing always starts from a fresh copy of the immutable source channel matrix
-  and never mutates a `CanonicalAFMDataset` in place. There is no setter anywhere in this type.
-- Coordinate convention: canonical X is always the fast-scan axis (IBW dimension 0), canonical Y
-  is always the slow-scan axis (IBW dimension 1), matching the raw IBW row/column order — no
-  transpose is applied. Channel (IBW dimension 2) becomes `CanonicalAFMChannel.sourceIndex`.
-
-## `CanonicalAFMChannel`
-
-```swift
-struct CanonicalAFMChannel: Sendable, Equatable, Identifiable {
-    let id: String                          // stable identity — see below
-    let sourceIndex: Int                    // 0-based index into the IBW channel dimension
-    let sourceLabel: String                 // raw IBW dimension label, e.g. "HeightRetrace"
-    let semanticTypeRaw: String?            // e.g. "Height" / "Deflection" / "ZSensor"; nil if
-                                             // absent or explicitly "None" in the source note
-    let displayLabel: String                // user-facing label; defaults to sourceLabel
-    let values: [[Double]]                  // values[y][x], in canonicalUnit
-    let canonicalUnit: String               // e.g. "nm" for length-like channels
-    let sourceUnit: String                  // raw IBW data unit, e.g. "m"
-    let provenance: AFMChannelProvenance
-}
-```
-
-- `id` is derived from `sourceIndex` + `sourceLabel` (both source-derived, immutable for the
-  file's lifetime) — **never** from `displayLabel`, so identity survives a user renaming the
-  channel's display text and survives pack/restore.
-- `semanticTypeRaw` carries the *raw* string from the IBW note's `Channel<N>DataType` field
-  (1-based `N` in the note maps to 0-based `sourceIndex = N - 1`) so provenance/run-trace can
-  show exactly what the instrument reported, distinct from `sourceLabel` (the raw dimension
-  label like `HeightRetrace`).
+- X/Y are explicit µm arrays computed once from the calibration, never re-derived from length.
+- `values[y][x]` is exactly nY × nX (y = slow-scan row, x = fast-scan column); no transpose.
+- `id` comes from `sourceIndex` + `sourceLabel`, never from `displayLabel`, so it survives
+  renaming and pack/restore.
+- `semanticTypeRaw` is the note's `Channel<N>DataType` (1-based N → `sourceIndex = N − 1`);
+  nil when absent or `None`.
+- Processing never mutates the dataset; every reprocess starts from the immutable source matrix.
 
 ## Units
 
-Unit interpretation happens once, at the `AFMInputAdapter` boundary:
+Interpreted once, in `AFMInputAdapter` / `AFMLengthUnit`, only from IBW unit fields — never
+from the file name, label or semantic type.
 
-- X/Y dimension units come from the IBW wave's `dimUnits[0]`/`dimUnits[1]` (defaulting to
-  meters if blank, since that is the IBW/instrument convention for spatial dimensions).
-  `AFMLengthUnit` converts to µm regardless of the source length unit (m, mm, cm, µm, nm, Å).
-- The wave's single `dataUnits` field (shared by every channel in the file — IBW does not carry
-  a per-channel unit) is interpreted the same way: if it resolves to a known length unit, every
-  channel's values are converted to nm and `canonicalUnit = "nm"`. If it is not a recognized
-  length unit, values are passed through unchanged and `canonicalUnit == sourceUnit` — AFM never
-  falsely labels a non-length channel as nm.
-- Unit interpretation never guesses from the filename or from `sourceLabel`/semantic type text —
-  only from the IBW unit fields themselves.
+- X/Y: `dimUnits[0]` / `dimUnits[1]` (blank = metres) converted to µm from m, mm, cm, µm, nm, Å.
+- Values: the wave's single `dataUnit` (shared by all channels). A known length unit converts
+  every channel to nm (`canonicalUnit = "nm"`); anything else passes through unchanged with
+  `canonicalUnit == sourceUnit`. A non-length channel is never labelled nm.
 
-## Channel resolution policy (default active channel)
+## Default Channel (`AFMChannelResolver.resolveDefaultChannel(in:)`)
 
-Implemented in `AFMChannelResolver`, applied by the workflow (not by Heatmap):
-
-1. First channel whose `semanticTypeRaw` case-insensitively equals `"height"`.
-2. Otherwise, first channel whose `sourceLabel`, lowercased, contains `"height"`.
-3. Otherwise, the first channel, with a warning that no Height channel was identified.
-4. Zero channels: no default, warning only.
+1. first channel whose semantic type equals `height` (case-insensitive);
+2. else first channel whose `sourceLabel` contains `height`;
+3. else the first channel, with a warning;
+4. no channels: no default, warning only.
 
 ## Provenance
 
-`AFMSourceProvenance` carries the file-level facts worth showing in run trace / pack metadata:
-source file path, wave name, source width/height, and the full raw IBW note text (for audit —
-the run trace surfaces the fields that matter, not the raw blob).
+`AFMSourceProvenance { sourceFilePath, waveName, sourceWidth, sourceHeight, rawNote }`.
+`AFMChannelProvenance` keeps the note's per-channel `Planefit`, `PlanefitOrder`,
+`FlattenOrder`, `Planefit Offset`, `Planefit X Slope`, `Planefit Y Slope` (0-based index)
+verbatim. Provenance is shown in the run trace only and never seeds processing defaults.
 
-`AFMChannelProvenance` carries the IBW note's per-channel `Planefit <n>` / `PlanefitOrder <n>` /
-`FlattenOrder <n>` / `Planefit Offset <n>` / `Planefit X Slope <n>` / `Planefit Y Slope <n>`
-fields (`<n>` = 0-based `sourceIndex`, matching the note's own indexing) verbatim, as optional
-strings/doubles. This is provenance only — **it must never be read by AFM processing to decide
-default Plane Level / Line Flatten state** (see the AFM processing defaults: always off,
-regardless of what the source note reports).
+## Downstream Must Not
 
-## What downstream code must not do
-
-- AFM processing must never mutate a `CanonicalAFMDataset` or any of its channels —
-  every reprocess starts a fresh transform from the immutable source matrix.
-- Heatmap must never import anything from `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/` — the only contact point is
-  the `HeatmapPlotPayload` that `AFMHeatmapPayloadBuilder` produces.
-- No code may parse IBW units, or decide µm/nm conversions, outside `AFMInputAdapter`/
-  `AFMLengthUnit`.
+- mutate a `CanonicalAFMDataset` or its channels;
+- import anything from `Workbench/Workflows/AFM/Logic/` into Heatmap code — the only contact is
+  `HeatmapPlotPayload`;
+- parse IBW units or decide µm/nm conversion outside `AFMInputAdapter` / `AFMLengthUnit`.
