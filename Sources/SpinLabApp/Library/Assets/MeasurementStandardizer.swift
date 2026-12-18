@@ -36,8 +36,18 @@ struct MeasurementMappingContext: Equatable, Sendable {
 }
 
 enum MeasurementMappingSelector {
+    /// A file with a header and no data row never becomes a Dataset: the Source stays Source-only.
+    /// The one place for this rule; the faithful route (`MeasurementTableAdapterSupport.item`) and the
+    /// mapped route (`preflight`) both call it.
+    static func requireDataRows(_ measurement: LoadedMeasurement) throws {
+        guard measurement.rowCount > 0 else {
+            throw StandardizationRejected(code: "no_data_rows", detail: "the file has a header but no data rows")
+        }
+    }
+
     /// Parser findings that make a table unusable for mapping, whatever profile might apply.
     static func preflight(_ measurement: LoadedMeasurement) throws {
+        try requireDataRows(measurement)
         let fatal: Set<String> = [
             "layout.unsupportedLayout", "malformedRow.dropped", "malformedRow.truncated", "malformedRow.tooManyFields"
         ]

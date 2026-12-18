@@ -31,7 +31,8 @@ enum MeasurementTableAdapterSupport {
     struct TemporaryFileError: Error { let underlying: Error }
 
     static func item(from measurement: LoadedMeasurement) throws -> [StandardizedDatasetItem] {
-        [StandardizedDatasetItem(content: try MeasurementTableCodec.encode(measurement), signalLocators: [])]
+        try MeasurementMappingSelector.requireDataRows(measurement)
+        return [StandardizedDatasetItem(content: try MeasurementTableCodec.encode(measurement), signalLocators: [])]
     }
 }
 
