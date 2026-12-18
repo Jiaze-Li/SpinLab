@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T10:36:17.369Z",
+  "updatedAt": "2026-12-18T10:46:18.219Z",
   "task": {
     "id": "fix/630",
     "branch": "fix/630",
     "title": "fix/630",
     "task": "Development branch: fix/630",
     "started": "2026-12-18T10:21:21Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main into fix/630",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 634,
-      "state": "open",
+      "state": "closed",
       "title": "Workbench cleanup (#630): 3ω RAHE compute entry, overlay removal, restore fixes",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/634",
-      "merged": false,
-      "updatedAt": "2026-12-18T10:35:46Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T10:46:00Z",
+      "closedAt": "2026-12-18T10:46:01Z",
+      "updatedAt": "2026-12-18T10:46:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T10:46:00Z",
+    "outcome": "Merged"
   }
 }
