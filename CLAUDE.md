@@ -41,6 +41,7 @@
 
 | 要做的事 | 先读 |
 |---|---|
+| 回答实测数据问题（分析一批 3ω、下一步测什么） | [科研操作说明](docs/SCIENCE_OPERATIONS.md) |
 | 加或改一种测量类型的分析 | [02](specs/02_STRUCTURE.md) §3 → [Workbench](docs/architecture/workbench/INDEX.md) → [加工作流](docs/architecture/workbench/ADDING_WORKFLOW.md) |
 | 导入、确认、归档 | [01](specs/01_PRODUCT_RULES.md) → [Inbox](docs/architecture/inbox/INDEX.md) |
 | Sample 数据模型、V2 | [03](specs/03_DATA_MODEL.md) → [Library](docs/architecture/library/INDEX.md) |

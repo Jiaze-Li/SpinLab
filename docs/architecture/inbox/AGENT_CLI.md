@@ -25,6 +25,9 @@ SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder>
 SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] \
         [--confirm <planDigest>] [--out <run.json>]
 SpinLab --inbox-agent trial status | reset [--reason <text>]
+SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
+SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
+        [--library <folder>] [--out <analysis.json>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
@@ -251,6 +254,14 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
   fits and notes. Ingest, archive and Source results stay in the run's result; this report is about plots only.
 - The run holds the Library write lease (`readOnly` when the app holds it) and writes Plots only: no Sample
   Result, nothing published.
+
+## Read-only 3ω analysis (`spinlab.inbox-agent.analyze/v1`)
+
+`analyze` (`ThreeOmegaReadOnlyAnalysis`) reads a SpinLab V2 Library without taking a write lease or reading plot settings, and writes nothing except `--out` (which may not point into the Library).
+
+- `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with their standardization `state`).
+- `analyze run` requires at least one of `--dataset`, `--source` or `--sample` (nothing is chosen automatically). It returns `state`: `"done"` (exit 0), `"partial"` (exit 1, at least one input failed or had an unanalyzed harmonic) or `"nothingAnalyzed"` (exit 3).
+- Each selected input ends as `analyzed`, `excluded` or `failed` in `inputs[]` (`counts.selected = analyzed + excluded + failed`). `sweeps[]` reports the 1ω control and nω HFE/WA values, `unavailable` fits (failed HFE is never replaced by WA) and reader `warnings`. `comparisons[]` reports `complete`, `comparableGroups`, `notComparableGroups`, `excludedFromAngleView`, `missingFits` and `noComparisonReason`. `scaling` is `notComputed` because α/β require an explicitly chosen RT Dataset and device dimensions.
 
 ## Limits
 

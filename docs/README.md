@@ -74,6 +74,7 @@ Intended use: after data is copied from the lab computer to the Mac, with no com
 | UI, plots, Workbench controls | [04](../specs/04_UI_RULES.md), [05](../specs/05_PLOT_RULES.md), [06](../specs/06_WORKBENCH_CONTROLS_UI.md) | Each has one owning document |
 | Standard table format | [specs/07_MEASUREMENT_TABLE_FORMAT.md](../specs/07_MEASUREMENT_TABLE_FORMAT.md) | Dataset format for all table-type measurements |
 | How the code is organised | [architecture/INDEX.md](architecture/INDEX.md) | Then each region: Inbox, Library, Rules, Workbench |
+| Answering research questions with an AI | [SCIENCE_OPERATIONS.md](SCIENCE_OPERATIONS.md) | Shared by Claude, Codex and AGY |
 | AI entry point and key rules | [CLAUDE.md](../CLAUDE.md) | Read automatically when an AI opens the repository; engineering rules are in [AGENTS.md](../AGENTS.md), loaded with it |
 | Task order and progress | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues), pinned [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Progress is not recorded in repository files |
 | Repositories and web products | [ECOSYSTEM.md](ECOSYSTEM.md) | SpinLab, Web Library, Web Tools |

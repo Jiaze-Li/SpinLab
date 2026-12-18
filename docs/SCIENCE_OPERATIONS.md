@@ -1,0 +1,64 @@
+# Scientific Operations
+
+How an AI agent (Claude, Codex, AGY or another) answers a research question about measurement data with SpinLab, for example "analyse the latest batch of 3ω data and tell me what to measure next". It covers 3ω. It is for research use, not for changing the code (that is [AGENTS.md](../AGENTS.md)). Everything needed is in this repository: do not rely on a personal skill, private memory or an earlier chat.
+
+## Sources of Truth
+
+This page says how to work. The science and the data rules live in their own documents; read the ones the question touches and never restate or re-derive a formula.
+
+| Question | Document |
+|---|---|
+| What the 3ω analysis computes, AHE methods, scaling law, current convention | [3ω physics](architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md) |
+| Inputs, channels, harmonics, RT, devices, warnings, saved results | [3ω assembly](architecture/workbench/workflows/three-omega/ASSEMBLY.md) |
+| What Batch, Sample and Device mean; unknowns; confirmed writes | [specs/03](../specs/03_DATA_MODEL.md) |
+| How names and folders are read; warnings and refusals | [specs/01](../specs/01_PRODUCT_RULES.md) |
+| Labels and display units | [specs/05](../specs/05_PLOT_RULES.md#axis-labels-and-units) |
+| Commands an agent can run inside the app | [Agent command line](architecture/inbox/AGENT_CLI.md) |
+
+## Boundaries
+
+- **Read only by default.** Of the [agent commands](architecture/inbox/AGENT_CLI.md), `apply`, `run` and `plot` write (`apply` and `run` can also move input files to the Trash, and `apply --clean-input` deletes them), and so do `archive-folders set` / `remove` and `trial reset`. Never use one of them as a way to look at data.
+- A Library write, a Rules Book change and publishing each need the researcher's explicit confirmation for that action. One confirmation does not cover the next.
+- Real file paths, sample IDs, values, plots and conclusions stay on the researcher's machine: never in a commit, issue, PR or other public place.
+
+## Numbers Come From SpinLab
+
+Fits, background removal, HFE, window averages and α/β come from SpinLab's computation. Do not reimplement them in a script or by hand on the raw file.
+
+Use the read-only `analyze` entry ([Agent command line](architecture/inbox/AGENT_CLI.md#read-only-3ω-analysis-spinlabinbox-agentanalyzev1)) on a V2 Library:
+
+```sh
+SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
+SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
+        [--library <folder>] [--out <analysis.json>]
+```
+
+- `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` (with `batchID`, `sample`, `sampleUID`, `measuredAt`, confirmed `conditions`) and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with `state`). Use it to discover candidates before choosing a batch.
+- `analyze run` (`spinlab.inbox-agent.analyze/v1`) requires an explicit `--dataset`, `--source` or `--sample` selection; it takes no Library lease, reads no plot settings, and writes nothing except `--out`.
+- Read `counts` (`selected = analyzed + excluded + failed`), `inputs` (`status`, `reasons`, `declaredHarmonics`, `analyzedHarmonics`, `channels` with `X`/`Y` and `canonicalUnit`), `sweeps` (`rahe1omegaHFEOhm`/`rahe1omegaWAOhm`, `vAHEHFEVolt`/`vAHEWAVolt`, `raheHFEOhm`/`raheWAOhm`, `hcT`, `unavailable`, `warnings`), and `comparisons` (`complete`, `comparableGroups`, `notComparableGroups`, `excludedFromAngleView`, `missingFits`, `noComparisonReason`).
+- Check `scaling` (`state: "notComputed"`): `analyze run` does not compute α/β because they need an explicitly chosen RT Dataset and the device's dimensions. Say so when α/β are asked for; `preview` reports how an input folder would be imported and is not an analysis.
+
+## Steps
+
+1. **Choose the batch in the open.** "Latest" can mean the newest measurement, import or growth, and these can differ. If the request does not settle one batch, list the candidates with what makes each one "latest" and ask once. Never pick silently.
+2. **Establish what was measured.** Names are hints. Check for each input the Sample and device, the actual harmonic, the X or Y component, units, excitation current, frequency, temperature, field sweep and where each came from. Keep an unfamiliar label as written. An ambiguous channel or harmonic stays unknown.
+3. **Separate this batch's circumstances from rules.** A wiring or connection label (for example `isolated`) or a repeated number describes this run until the researcher says what it means. An unmarked file does not thereby have the opposite wiring, and the number of connected instruments does not say which harmonic was recorded. An explanation holds for this batch only; it becomes a rule only if the researcher asks for one.
+4. **Account for every input.** Inputs equal used plus excluded plus failed, each exclusion with its reason. A file that could not be read is not a missing measurement. An HFE value that does not exist is not replaced by a window average ([physics §3](architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md#3-ahe-value-of-one-loop)).
+5. **Compare only comparable things:** same harmonic and component, excitation, phase, temperature, sweep direction and extraction method. Across devices or orientations, say what else differs; if wiring or another factor changed together with the one of interest, the result is confounded. Use 1ω as the control for 2ω and 3ω; the Y component is a phase diagnostic only.
+6. **Look for what argues against the answer:** a local sign reversal under a similar overall shape, repeats that disagree, one temperature that breaks a trend. Not detecting a difference does not show two things are equal.
+
+## The Brief
+
+By default answer in this order, short enough to read at once:
+
+1. **Judgment**, with the scope it applies to. "Cannot be decided yet" is a valid judgment.
+2. **Key evidence:** only what changes the reader's understanding, ranked by effect on the experiment, strength and novelty. Zero plots is fine. Mark a weak lead as to be verified.
+3. **Next action:** what to measure or check next, and what it would settle.
+
+Never compress away an exclusion that could reverse the conclusion, a read failure, an incomparable set, a method fallback, contradicting evidence or an empty set of valid comparisons; say why something is incomparable or empty. Give the full accounting, files and curves when asked. Stop when more evidence would change neither the judgment nor the action.
+
+## Saving and Publishing
+
+When asked to save or publish, first show a preview: what would be written or published, from which inputs, to where, and the doubts that go with it. Then wait for confirmation. A Library change can start the app's automatic publish, so say so in the preview. Publishing and local export are described in [Web Library](WEB_LIBRARY.md). The brief does not depend on any of this: without authorization it is still delivered locally.
+
+The cases used to check an agent's answers are in [curation acceptance](architecture/workbench/workflows/three-omega/CURATION_ACCEPTANCE.md).
