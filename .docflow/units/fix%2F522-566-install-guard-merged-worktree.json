@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T04:19:28.825Z",
+  "updatedAt": "2026-12-18T04:24:45.624Z",
   "task": {
     "id": "fix/522-566-install-guard-merged-worktree",
     "branch": "fix/522-566-install-guard-merged-worktree",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/522-566-install-guard-merged-worktree",
     "started": "2026-12-18T12:18:51+08:00",
     "status": "In progress",
-    "current": "Start fixing the install guard that refuses main builds after a merged PR worktree is removed",
+    "current": "Let main builds replace an app installed from a merged PR worktree that no longer exists",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T12:23:59+08:00",
+        "text": "Start fixing the install guard that refuses main builds after a merged PR worktree is removed"
+      }
+    ],
     "commits": [
       {
         "sha": "03355ccb6c5e6e40546e984e682e1d2df7e3a941",
         "branch": "fix/522-566-install-guard-merged-worktree",
         "timestamp": "2026-12-18T12:18:51+08:00",
         "message": "Start fixing the install guard that refuses main builds after a merged PR worktree is removed"
+      },
+      {
+        "sha": "18147bd4aea8ef8f57d7d11b6d35a3574aa274ca",
+        "branch": "fix/522-566-install-guard-merged-worktree",
+        "timestamp": "2026-12-18T12:23:59+08:00",
+        "message": "Let main builds replace an app installed from a merged PR worktree that no longer exists"
       }
     ],
     "pr": {
