@@ -182,6 +182,51 @@ git checkout -q -b unmarked
 guard "record that does not say it was clean is not trusted" refuse "uncommitted changes"
 git checkout -q -- Sources/SpinLabApp/W.swift
 
+# A PR worktree's closeout build, installed, then the PR is merged and the worktree removed (#522, #566).
+git checkout -q -f main; git clean -fdq
+wt_build() { # <branch> <dirname>: build in a new worktree with an uncommitted change, leave it installed
+  rm -rf "$SPINLAB_APP_BUNDLE_PATH"
+  git worktree add -q -b "$1" "$TMP/$2" main
+  (cd "$TMP/$2" && echo "let $1 = 1" > "Sources/SpinLabApp/${1//-/_}.swift" && git add -A && git commit -qm "$1" \
+    && echo 'let dirty = 1' > Sources/SpinLabApp/Dirty.swift && scripts/build_desktop_app.sh release > "$TMP/build.log" 2>&1) \
+    || bad "worktree build $1" "$(cat "$TMP/build.log")"
+}
+wt_gone() { git worktree remove --force "$TMP/$1"; }
+main_guard() { git checkout -q main; guard "$@"; }
+
+wt_build prm wt-merge-commit
+guard_wt() { out="$(cd "$TMP/$1" && scripts/app_build_state.sh guard-install "$SPINLAB_APP_BUNDLE_PATH" 2>&1)" && got=allow || got=refuse; [[ "$got" == "$2" && "$out" == *"$3"* ]] && ok "$4" || bad "$4 (want $2 $3)" "$out"; }
+git merge -q --no-ff -m "merge prm" prm; git push -q origin main; git fetch -q origin
+main_guard "merged but worktree still there (dirty) is refused" refuse "uncommitted changes"
+wt_gone wt-merge-commit
+main_guard "merge-committed PR with its worktree removed may be replaced from main" allow "worktree of the installed app is gone"
+
+wt_build prs wt-squash
+git checkout -q main; git merge -q --squash prs >/dev/null; save "prs squashed"; git push -q origin main; git fetch -q origin
+wt_gone wt-squash
+main_guard "squash-merged PR with its worktree removed may be replaced from main" allow "worktree of the installed app is gone"
+
+wt_build pru wt-unmerged
+wt_gone wt-unmerged
+main_guard "unmerged PR with its worktree removed is still refused" refuse "uncommitted changes"
+echo changed >> Sources/SpinLabApp/prm.swift; save "later change to what prm added"
+wt_build prl wt-later
+git checkout -q main
+pb2() { /usr/libexec/PlistBuddy -c "$1" "$plist"; }
+pb2 'Set :SpinLabSourceWorktree /nonexistent/never-there'
+git checkout -q -- . 2>/dev/null
+guard "recorded worktree gone but commit not in main is refused" refuse "uncommitted changes"
+wt_gone wt-later
+git checkout -q main
+pb2 'Set :SpinLabSourceCommit 0000000000000000000000000000000000000000'
+guard "unknown source is still refused" refuse "is unknown here"
+rm -rf "$SPINLAB_APP_BUNDLE_PATH"; wt_build prh wt-major; wt_gone wt-major; git checkout -q main; git merge -q --no-ff -m "merge prh" prh; git push -q origin main; git fetch -q origin
+pb2 'Set :CFBundleShortVersionString v9.0.0'
+guard "higher major is still refused after the worktree is gone" refuse "higher major"
+pb2 'Set :CFBundleShortVersionString v6.0.0'
+git checkout -q --detach HEAD~1
+guard "older installed state is still refused" refuse "older state"
+
 rm "$plist"
 guard "remains of a failed build can be replaced" allow
 
