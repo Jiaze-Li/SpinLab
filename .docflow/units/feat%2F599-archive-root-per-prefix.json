@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T00:21:28.042Z",
+  "updatedAt": "2026-12-18T00:36:25.125Z",
   "task": {
     "id": "feat/599-archive-root-per-prefix",
     "branch": "feat/599-archive-root-per-prefix",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/599-archive-root-per-prefix",
     "started": "2026-12-18T08:20:57+08:00",
     "status": "In progress",
-    "current": "Start remembering the personal archive folder for each batch prefix",
+    "current": "Archive each measurement into the folder set for its batch prefix in Library settings",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T08:35:01+08:00",
+        "text": "Start remembering the personal archive folder for each batch prefix"
+      }
+    ],
     "commits": [
       {
         "sha": "cd059b1baf369cdd61caffaee05028979d6c00c2",
         "branch": "feat/599-archive-root-per-prefix",
         "timestamp": "2026-12-18T08:20:57+08:00",
         "message": "Start remembering the personal archive folder for each batch prefix"
+      },
+      {
+        "sha": "232cf4ef07690b4012394837cc65af9745b058ca",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T08:35:01+08:00",
+        "message": "Archive each measurement into the folder set for its batch prefix in Library settings"
       }
     ],
     "pr": {
