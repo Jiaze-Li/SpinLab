@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T14:48:19.646Z",
+  "updatedAt": "2026-12-18T14:48:42.494Z",
   "task": {
     "id": "fix/647-cross-agent-acceptance",
     "branch": "fix/647-cross-agent-acceptance",
@@ -19,7 +19,14 @@
         "message": "Open draft PR for #647 cross-agent acceptance follow-up"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 654,
+      "state": "open",
+      "title": "3ω: fix cross-agent ambiguous-batch confirmation and re-verify (#647)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/654",
+      "merged": false,
+      "updatedAt": "2026-12-18T14:48:07Z"
+    },
     "completed": null,
     "outcome": null
   }
