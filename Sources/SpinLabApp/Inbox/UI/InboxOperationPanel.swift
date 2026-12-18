@@ -89,6 +89,12 @@ struct InboxOperationPanel: View {
                                     .foregroundStyle(.secondary)
                             }
 
+                            if let notice = appState.inbox.skippedEmptyNotice {
+                                Text(notice)
+                                    .font(AppFontScale.minimumReadable)
+                                    .foregroundStyle(.secondary)
+                            }
+
                             if projection.filteredPendingImports.isEmpty {
                                 Text("No pending files for this filter.")
                                     .font(.callout)

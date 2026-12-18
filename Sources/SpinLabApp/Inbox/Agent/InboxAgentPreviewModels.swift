@@ -29,6 +29,9 @@ struct InboxAgentPreview: Codable, Equatable {
     /// Folders and entries under the input folder that could not be read. Their content is unknown: it is not planned,
     /// not cleaned, and the folders above them are never removed.
     var unreadable: [String] = []
+    /// Files SpinLab does not keep (#638): every file of a measurement with no data, and a `.log` that belongs to no
+    /// measurement of its folder. They are not archived and not stored; a confirmed run moves them to the Trash.
+    var discarded: [DiscardedFile] = []
     /// What a run with `--clean-input` would do with every input file: delete it after checking, or keep it.
     var inputCleanup: [CleanupEntry] = []
     var questions: [Question]
@@ -59,6 +62,10 @@ struct InboxAgentPreview: Codable, Equatable {
         var alreadyInLibrary = 0
         var duplicateInBatch = 0
         var emptyFile = 0
+        /// Measurements with no data (every file of them is in `discarded`).
+        var emptyMeasurements = 0
+        /// Files in `discarded`.
+        var discarded = 0
         var notDownloaded = 0
         var unreadable = 0
         var skipped = 0
@@ -100,6 +107,20 @@ struct InboxAgentPreview: Codable, Equatable {
         var archivedAs: String { archivePath ?? path }
     }
 
+    /// One discarded file, with what the confirmed run re-checks before it moves the file to the Trash.
+    struct DiscardedFile: Codable, Equatable {
+        var path: String
+        /// "analysisInput", "slimCopy", "companion" or "other", as for the files of a measurement.
+        var role: String
+        /// "emptyMeasurement" (a file of a measurement whose data file is 0 bytes) or "strayLog".
+        var reason: String
+        /// With "emptyMeasurement": the measurement's analysis input.
+        var measurement: String?
+        var bytes: Int64?
+        var state: String
+        var sha256: String?
+    }
+
     /// One input file and what a cleaning run would do with it: "clean" (Delete it once the archive copy and the
     /// Library Source are checked at run time) or "keep" (with the reason).
     struct CleanupEntry: Codable, Equatable {
@@ -136,7 +157,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct LibraryPlan: Codable, Equatable {
-        /// "newSource", "reuseExistingSource", "duplicateInBatch", "emptyFile", "skipped", "notChecked" or "unknown".
+        /// "newSource", "reuseExistingSource", "duplicateInBatch", "emptyFile" (0-byte full CSV whose slim copy holds data), "skipped", "notChecked" or "unknown".
         var plan: String
         var detail: String?
         /// With "reuseExistingSource": the stored Sources of this sample that hold the same bytes.

@@ -67,7 +67,7 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
   `slimCopy`, `companion`). Each value carries its source: `rule` (with the rule reference), `registry`,
   `folder` (folder-name fallback), `default`, `answer` or `none`. A guess is never labelled `rule`.
 - **status** per measurement: `ready`, `needsAnswer`, `alreadyInLibrary`, `duplicateInBatch` (same bytes as
-  another file of this batch), `emptyFile` (0 bytes: archived as it is, never stored and never asked about),
+  another file of this batch), `emptyFile` (a 0-byte full CSV whose PPMS slim copy holds data: archived as it is, never stored and never asked about),
   `notDownloaded`, `unreadable` or `skipped`. Duplicates are judged by content, never by name.
 - **personalArchive**: with `--archive-root`, every measurement whose type, sample and device are settled goes to
   `<type folder>/<batch face>/<device>/` under the archive root, whatever layout the input has. A flat file keeps its
@@ -87,6 +87,15 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
   destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
   File names and bytes stay as they are. When a folder name and the file name read different samples, the file name
   decides and the preview warns.
+- **discarded**: files SpinLab does not keep ([specs/01](../../../specs/01_PRODUCT_RULES.md), "Empty measurements and stray logs"),
+  listed file by file with `reason`, `bytes`, `sha256` and (for an empty measurement) the `measurement`: `emptyMeasurement`
+  (every file of a measurement whose data file is 0 bytes: analysis input, slim copy, companions, `details/`, pictures) or
+  `strayLog` (a `.log` among the other files when no non-empty measurement lies in its own folder or below it; a log with
+  a non-empty measurement at or below its folder is archived as an other file or companion, as before). They are not measurements, not archived, not
+  stored, never asked about, and not in `otherFiles` or `inputCleanup`; `counts.discarded` and `counts.emptyMeasurements`
+  count them and they are part of the plan digest. The detection is `InboxEmptyMeasurementRule`, the code the Inbox page
+  uses to skip an empty file. With the input folder inside the personal archive nothing is discarded (the archive is
+  never touched). Placeholders (`notDownloaded`) are never discarded: their size is unknown.
 - **inputCleanup**: for every input file, `clean` (a `--clean-input` run may delete it once it is checked) or `keep`
   with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination, unreadable).
 - **otherFiles**: files that belong to no single measurement (a `.log` at a batch or measurement folder level). They are
@@ -155,6 +164,11 @@ conditions, archive destination, which measurements are stored), not how far an 
   reading, so running the same plan again answers from the stored receipt and never stores a second Source. A
   Source stored earlier by anything else is reported as `alreadyStored` and left alone. Measurements that still
   wait for an answer are archived but not stored.
+- **Discard**: every file of `discarded` is moved to the Trash, with or without `--clean-input`, after the run checks that
+  it is still a regular file of the input folder with the planned bytes; a changed file is kept. The result's `discard`
+  reports `movedToTrash`, `kept` and `failed` per file (with the reason). It never touches the personal archive or the
+  Library. Input folders it empties are removed under the same rules as below (`discard.removedFolders`, or
+  `cleanup.removedFolders` when cleaning ran too). A failed move makes the run `partial`.
 - **Input cleanup** (`--clean-input`, only after the researcher confirmed the preview's `inputCleanup`): an input
   file is deleted only when, in this run, its archive copy was added or is present and reads back with the planned
   bytes at its planned path, the input file still has those bytes, and, for a measurement that is stored, its Source is
@@ -182,7 +196,7 @@ researcher, and then either stops once with every problem or runs the plan throu
 copy, Source and Dataset) and moves the checked input files to the Trash. It never plots and never deletes an input
 file. Without `--archive-root` the Library settings' folders decide, as for `preview`.
 
-- **Gate**: a batch runs on its own only when it is entirely `ready`: every measurement `ready`, its sample one Library
+- **Gate**: discarded files never stop a batch by themselves. A batch runs on its own only when it is entirely `ready`: every measurement `ready`, its sample one Library
   sample found by the rules (`matched`, route `library-matched`), a new Source, an archive plan `copy` or
   `alreadyArchived`, no warning, no open question or answer, no unplaced or unreadable file, and every input file
   `clean` in `inputCleanup`. Anything else makes the decision `stop`; `judgment.problems` lists every reason at once.

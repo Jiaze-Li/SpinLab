@@ -23,13 +23,14 @@ struct V5114ManagedStorageSplitIsolationTests {
         }
 
         // A file only in the first directory: a shared cache would leak it into the second scan.
-        try Data().write(to: tmp1.appendingPathComponent("a.dat"))
+        // Not empty: an empty data file is skipped (#638).
+        try Data("x".utf8).write(to: tmp1.appendingPathComponent("a.dat"))
 
         let svc1 = InboxImportFilterService()
         let svc2 = InboxImportFilterService()
 
-        let r1 = svc1.scanMeasurementSourceFiles(from: [tmp1], allowedFileExtensions: ["dat"])
-        let r2 = svc2.scanMeasurementSourceFiles(from: [tmp2], allowedFileExtensions: ["dat"])
+        let r1 = svc1.scanMeasurementSources(from: [tmp1], allowedFileExtensions: ["dat"]).files
+        let r2 = svc2.scanMeasurementSources(from: [tmp2], allowedFileExtensions: ["dat"]).files
 
         #expect(r1.count == 1, "service 1 sees its own directory's file")
         #expect(r2.isEmpty, "service 2 scans an empty directory — no cross-instance state")

@@ -52,7 +52,8 @@ enum InboxAgentInputCleanup {
         /// result then says "movedToTrash".
         var movesToTrash = false
 
-        func run(plan: InboxAgentPreview, result: InboxAgentApplyResult) -> InboxAgentApplyResult.Cleanup {
+        /// `alsoEmptied`: input paths the discard step moved to the Trash, whose folders may be empty now.
+        func run(plan: InboxAgentPreview, result: InboxAgentApplyResult, alsoEmptied: [String] = []) -> InboxAgentApplyResult.Cleanup {
             var cleanup = InboxAgentApplyResult.Cleanup(requested: true, files: [])
             let byPath = Dictionary((plan.measurements.flatMap(\.files) + plan.otherFiles).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
             var ownerOf: [String: InboxAgentApplyResult.Measurement] = [:]
@@ -96,7 +97,7 @@ enum InboxAgentInputCleanup {
                 }
             }
             let deleted = cleanup.files.filter { ["deleted", "movedToTrash"].contains($0.outcome) }.map(\.path)
-            cleanup.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: deleted, unreadable: plan.unreadable)
+            cleanup.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: deleted + alsoEmptied, unreadable: plan.unreadable)
             return cleanup
         }
     }

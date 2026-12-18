@@ -192,9 +192,11 @@ extension InboxAgentPreviewService {
 
     static func counts(
         _ measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], fileCount: Int,
-        questions: [InboxAgentPreview.Question], unreadable: [String] = []
+        questions: [InboxAgentPreview.Question], unreadable: [String] = [], discarded: [InboxAgentPreview.DiscardedFile] = []
     ) -> InboxAgentPreview.Counts {
         var counts = InboxAgentPreview.Counts()
+        counts.discarded = discarded.count
+        counts.emptyMeasurements = Set(discarded.compactMap(\.measurement)).count
         counts.measurements = measurements.count
         counts.files = fileCount
         counts.questions = questions.count
@@ -216,7 +218,8 @@ extension InboxAgentPreviewService {
     }
 
     static func notes(
-        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unreadable: [String] = []
+        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unreadable: [String] = [],
+        discarded: [InboxAgentPreview.DiscardedFile] = []
     ) -> [String] {
         var notes = [
             "Read-only preview: nothing was copied, imported, moved or changed.",
@@ -226,6 +229,9 @@ extension InboxAgentPreviewService {
         let placeholders = (measurements.flatMap(\.files) + otherFiles).filter { $0.state == "notDownloaded" }.count
         if placeholders > 0 {
             notes.append("\(placeholders) file(s) are cloud placeholders. They were not downloaded or read, and are not treated as missing.")
+        }
+        if !discarded.isEmpty {
+            notes.append("\(discarded.count) file(s) of empty measurements or stray logs are discarded (see discarded): they are not archived or stored, and a confirmed run moves them to the Trash.")
         }
         if !unreadable.isEmpty {
             notes.append("\(unreadable.count) folder(s) or file(s) in the input folder could not be read (see unreadable). What is inside is not in this plan, is never deleted, and the folders above them are kept.")
@@ -243,6 +249,7 @@ extension InboxAgentPreviewService {
             var files: [File]
             var conditions: [String: String]
         }
+        struct Discarded: Encodable { var path, role, reason, state: String; var measurement, sha256: String?; var bytes: Int64? }
         struct Plan: Encodable {
             var rulesBook, libraryState, archiveState: String
             var libraryID: String?
@@ -250,6 +257,7 @@ extension InboxAgentPreviewService {
             var otherFiles: [File]
             var unplaced: [String]
             var unreadable: [String]
+            var discarded: [Discarded]
             var cleanup: [InboxAgentPreview.CleanupEntry]
             var openQuestions: [String]
         }
@@ -269,7 +277,11 @@ extension InboxAgentPreviewService {
         let plan = Plan(
             rulesBook: preview.rulesBook, libraryState: preview.library.state, archiveState: preview.archive.state,
             libraryID: preview.library.libraryID, items: items, otherFiles: preview.otherFiles.map(file),
-            unplaced: preview.unplacedFiles, unreadable: preview.unreadable, cleanup: preview.inputCleanup,
+            unplaced: preview.unplacedFiles, unreadable: preview.unreadable,
+            discarded: preview.discarded.map {
+                Discarded(path: $0.path, role: $0.role, reason: $0.reason, state: $0.state, measurement: $0.measurement, sha256: $0.sha256, bytes: $0.bytes)
+            },
+            cleanup: preview.inputCleanup,
             openQuestions: preview.questions.map(\.id).sorted()
         )
         let encoder = JSONEncoder()

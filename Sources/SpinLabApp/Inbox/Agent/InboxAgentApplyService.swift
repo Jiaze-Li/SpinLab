@@ -37,7 +37,7 @@ struct InboxAgentApplyService {
         if request.confirmedPlan.schema != InboxAgentPreview.schemaName {
             return refused(result, "The plan is not a \(InboxAgentPreview.schemaName) file.")
         }
-        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, fresh.unreadable.isEmpty,
+        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, fresh.unreadable.isEmpty, fresh.discarded.isEmpty,
            !request.confirmedPlan.measurements.isEmpty,
            earlierRunVerified(request) {
             // An earlier run archived, stored and cleaned everything, and the archive and Library still hold it:
@@ -91,14 +91,21 @@ struct InboxAgentApplyService {
                     : add(file, inputRoot: inputRoot, writer: otherWriter, summary: &result.archive)
             }
         }
+        // Discarded files go to the Trash on every confirmed run, whether or not input cleaning was asked for.
+        var discard = fresh.discarded.isEmpty ? nil : InboxAgentDiscardRunner(inputRoot: inputRoot, trash: trashInputFile).run(fresh.discarded)
+        let trashed = discard?.files.filter { $0.outcome == "movedToTrash" }.map(\.path) ?? []
         if request.cleanInput, fresh.archive.state == "given" {
             result.cleanup = InboxAgentInputCleanup.Runner(
                 inputRoot: inputRoot, writers: writers.byPath,
                 remove: request.moveInputToTrash ? trashInputFile : removeInputFile, movesToTrash: request.moveInputToTrash
-            ).run(plan: fresh, result: result)
+            ).run(plan: fresh, result: result, alsoEmptied: trashed)
         } else {
             result.cleanup = .init(requested: false, files: [])
+            if !trashed.isEmpty {
+                discard?.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: trashed, unreadable: fresh.unreadable)
+            }
         }
+        result.discard = discard
         return finish(result)
     }
 
@@ -393,6 +400,7 @@ struct InboxAgentApplyService {
                     || (m.decision == "apply" && !(["stored", "alreadyStored"].contains(m.library.source) && ["standardized", "notStandardized"].contains(m.library.dataset)))
             } || result.otherFiles.contains { !["added", "alreadyPresent", "notPlaced"].contains($0.outcome) }
                 || (result.cleanup?.failed ?? 0) > 0
+                || (result.discard?.failed ?? 0) > 0
             if unfinished { result.state = "partial" }
         }
         result.notes = [
@@ -404,7 +412,10 @@ struct InboxAgentApplyService {
             "A file added to a synced folder (OneDrive, iCloud) is on this Mac now; whether the cloud copy has finished syncing is not checked.",
             "Measurements that still wait for an answer were not stored in SpinLab. Answer them, preview again, and run the new plan.",
         ]
-        if result.state == "partial", (result.cleanup.map { $0.deleted + $0.movedToTrash } ?? 0) > 0 {
+        if result.discard != nil {
+            result.notes.append("Discarded files (empty measurements, stray logs) were only moved to the Trash if they still had the planned bytes; the personal archive and the Library are never changed by it.")
+        }
+        if result.state == "partial", (result.cleanup.map { $0.deleted + $0.movedToTrash } ?? 0) + (result.discard?.movedToTrash ?? 0) > 0 {
             // Input files are gone now, so this plan's digest no longer matches the input folder (#587).
             result.detail = "Some input files were deleted and others were not. The input folder changed, so this plan no longer fits it: preview again and confirm the new plan. Running this plan again only reports it as stale."
             result.notes.append("Preview the input folder again and confirm the new plan to finish. Finished steps are not redone: nothing is archived or stored twice.")

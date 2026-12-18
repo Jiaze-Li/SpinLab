@@ -464,11 +464,11 @@ struct ThreeOmegaAutoPlotTests {
     func isolatedLocalBatchVerification() async throws {
         let batchURL = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_THREE_OMEGA_BATCH_DIR"]), isDirectory: true)
         let filter = InboxImportFilterService()
-        let keptURLs = filter.scanMeasurementSourceFiles(
+        let keptURLs = filter.scanMeasurementSources(
             from: [batchURL],
             allowedFileExtensions: ["csv"],
             ignoredFileExtensions: ["png", "log", "txt", "json"]
-        )
+        ).files
         #expect(!keptURLs.isEmpty)
 
         let f = try makeFixture(); defer { cleanup(f) }

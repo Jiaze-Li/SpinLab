@@ -42,12 +42,21 @@ struct InboxAgentPreviewService {
         routing.rebuildDrawerMatchCandidates(from: library.samples)
         let resolver = ArchivedRecordResolverService(registrySubstrateRules: registrySubstrateRules)
         let presentationBuilder = PendingRoutePresentationBuilder()
+        let router = archiveRouter(for: request)
+        // An input folder inside the personal archive holds archived files, which are never trashed.
         let scan = scanner.scan(
             inputRoot: request.inputRoot,
             supportedExtensions: importPipeline.supportedFileExtensions,
-            ignoredExtensions: importPipeline.ignoredFileExtensions
+            ignoredExtensions: importPipeline.ignoredFileExtensions,
+            discardsEmpty: !router.inputIsInsideArchive
         )
-        let router = archiveRouter(for: request)
+        let discarded = scan.discarded.map { item -> InboxAgentPreview.DiscardedFile in
+            let entry = hashedEntry(item.file)
+            return .init(
+                path: entry.path, role: entry.role, reason: item.reason, measurement: item.measurement,
+                bytes: entry.bytes, state: entry.state, sha256: entry.sha256
+            )
+        }
         var planners: [String: InboxAgentArchivePlanner] = [:]
         var questions = QuestionBook()
         var measurements: [InboxAgentPreview.Measurement] = []
@@ -97,7 +106,7 @@ struct InboxAgentPreviewService {
             askAboutArchive(&questions, about: &measurement, answers: request.answers)
 
             if isEmpty {
-                measurement.library = .init(plan: "emptyFile", detail: "The file is empty (0 bytes): it is archived as it is, and nothing is stored in the Library.")
+                measurement.library = .init(plan: "emptyFile", detail: "The file is empty (0 bytes) but its PPMS slim copy holds data: it is archived as it is, and nothing is stored in the Library.")
             } else if measurement.status == "skipped" {
                 // A skipped file is not imported, so it never stands in for a later copy of the same bytes.
                 measurement.library = .init(plan: "skipped", detail: nil)
@@ -131,9 +140,9 @@ struct InboxAgentPreviewService {
             planDigest: "", generatedAt: now(), rulesBook: request.rulesBook,
             library: .init(state: library.state, activeSampleCount: library.samples.count, detail: library.detail, libraryID: library.libraryID),
             archive: .init(state: archiveState),
-            counts: Self.counts(measurements, otherFiles: otherFiles, fileCount: scan.fileCount, questions: open, unreadable: scan.unreadable),
+            counts: Self.counts(measurements, otherFiles: otherFiles, fileCount: scan.fileCount, questions: open, unreadable: scan.unreadable, discarded: discarded),
             measurements: measurements, otherFiles: otherFiles, unplacedFiles: unplaced.keys.sorted(),
-            unreadable: scan.unreadable,
+            unreadable: scan.unreadable, discarded: discarded,
             inputCleanup: InboxAgentInputCleanup.plan(
                 measurements: measurements, otherFiles: otherFiles, unplaced: unplaced, unreadable: scan.unreadable,
                 measurementArchive: { planners[$0.id] ?? InboxAgentArchivePlanner(inputRoot: request.inputRoot, archiveRoot: nil, probe: scanner.probe) },
@@ -141,7 +150,7 @@ struct InboxAgentPreviewService {
             ),
             questions: open,
             unusedAnswers: questions.unusedAnswers(request.answers),
-            notes: Self.notes(measurements: measurements, otherFiles: otherFiles, unreadable: scan.unreadable)
+            notes: Self.notes(measurements: measurements, otherFiles: otherFiles, unreadable: scan.unreadable, discarded: discarded)
                 + (router.usesSeveralFolders(measurements: measurements) && !otherFiles.isEmpty
                     ? ["The measurements go to several archive folders, so the files that belong to no single measurement are not archived and stay in the input folder."] : [])
         )

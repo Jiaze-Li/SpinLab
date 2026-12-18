@@ -24,6 +24,8 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
     private(set) var routingSnapshotRevision: Int = 0
     var importProgressState: ImportProgressState = .init()
     var lastApplySummary: String? = nil
+    /// Which dropped files were left out because their measurement has no data (#638); nil when none was.
+    var skippedEmptyNotice: String? = nil
 
     @ObservationIgnored
     let inboxRoutingState: InboxRoutingState
@@ -158,13 +160,15 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
 
         // Phase 1 (sync): fast scan (path/file-name dedupe only) and initialize progress immediately.
         print("[PERF][inbox] importFiles enumerate/start")
-        let scannedURLs = inboxImportFilter.scanMeasurementSourceFiles(
+        let scan = inboxImportFilter.scanMeasurementSources(
             from: urls,
             allowedFileExtensions: importPipeline.supportedFileExtensions,
             ignoredFileExtensions: importPipeline.ignoredFileExtensions,
             excludedOriginalFilePaths: excludedOriginalFilePaths,
             excludedFileNames: excludedFileNames
         )
+        let scannedURLs = scan.files
+        skippedEmptyNotice = Self.skippedEmptyNotice(for: scan.skippedEmpty)
         print("[PERF][inbox] importFiles enumerate/end count=\(scannedURLs.count)")
         guard !scannedURLs.isEmpty else {
             return
@@ -230,6 +234,14 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
             self.selectedPendingImportID = accumulated.first?.id
             onCompleted(accumulated)
         }
+    }
+
+    /// The page never deletes the user's files: it only says which empty ones it did not import.
+    nonisolated static func skippedEmptyNotice(for skipped: [URL]) -> String? {
+        guard !skipped.isEmpty else { return nil }
+        let names = skipped.prefix(5).map(\.lastPathComponent).joined(separator: ", ")
+        let more = skipped.count > 5 ? " and \(skipped.count - 5) more" : ""
+        return "Skipped \(skipped.count) empty file(s) (0 bytes, no data): \(names)\(more). They were not imported and were not deleted."
     }
 
     func recomputeAllPendingParsedHints(
