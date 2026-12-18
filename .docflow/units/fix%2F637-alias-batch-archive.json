@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T12:14:56.128Z",
+  "updatedAt": "2026-12-18T12:14:57.860Z",
   "task": {
     "id": "fix/637-alias-batch-archive",
     "branch": "fix/637-alias-batch-archive",
@@ -36,7 +36,7 @@
       "title": "Alias batch IDs find their archive folder; 3ω-only CSVs become Datasets",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/643",
       "merged": false,
-      "updatedAt": "2026-12-18T12:05:21Z"
+      "updatedAt": "2026-12-18T12:14:42Z"
     },
     "completed": null,
     "outcome": null
