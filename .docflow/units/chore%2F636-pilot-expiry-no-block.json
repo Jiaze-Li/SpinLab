@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T14:12:20.574Z",
+  "updatedAt": "2026-12-18T14:17:46.808Z",
   "task": {
     "id": "chore/636-pilot-expiry-no-block",
     "branch": "chore/636-pilot-expiry-no-block",
     "title": "chore/636-pilot-expiry-no-block",
     "task": "Development branch: chore/636-pilot-expiry-no-block",
     "started": "2026-12-18T21:42:07+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove the obsolete pilot-expiry API fixture from the review deadline test",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 653,
-      "state": "open",
+      "state": "closed",
       "title": "Checkup pilot: expire without a Docs Guard block (#636)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/653",
-      "merged": false,
-      "updatedAt": "2026-12-18T14:12:04Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T14:17:28Z",
+      "closedAt": "2026-12-18T14:17:28Z",
+      "updatedAt": "2026-12-18T14:17:28Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T14:17:28Z",
+    "outcome": "Merged"
   }
 }
