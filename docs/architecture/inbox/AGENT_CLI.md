@@ -222,10 +222,15 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
   gets one R_AHE(1ω) comparison when they compare that. A figure that cannot be drawn (a harmonic missing on a
   device, no temperature measured on two devices with a readable angle) is `skipped` with the reason, and the rest
   goes on.
+- **Read failures** (#585): a Dataset that cannot be read is never treated as a missing measurement. It is listed
+  under the Sample's `readFailures` with its reason and counted in `counts.readFailures`; its device's figures and
+  the comparisons are `failed` and not saved, the figures of readable devices are drawn, and the state is
+  `partial`. Once the Dataset can be read, running again draws only what is still missing. `nothingToPlot` means
+  the batch has no standardized 3ω Dataset and none failed to read.
 - **Identity**: a Plot's identity is what it shows and its Datasets at their revisions. Running again reports
   `alreadyPublished` and adds nothing; a Plot the researcher saved is never touched, and one they deleted is not
   drawn again.
-- **Report**: per Sample its Datasets, harmonics, devices and warnings; per figure its kind, device, harmonic,
+- **Report**: per Sample its Datasets, harmonics, devices, warnings and read failures; per figure its kind, device, harmonic,
   method, state, Plot ID and Datasets; per harmonic the comparison's comparable and not comparable groups, missing
   fits and notes. Ingest, archive and Source results stay in the run's result; this report is about plots only.
 - The run holds the Library write lease (`readOnly` when the app holds it) and writes Plots only: no Sample

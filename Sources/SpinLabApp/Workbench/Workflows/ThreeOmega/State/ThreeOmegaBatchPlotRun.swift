@@ -12,6 +12,10 @@ import SpinLabDomain
 /// declare; each harmonic gets the orientation comparison when the preset compares R_AHE(nω), or one
 /// R_AHE(1ω) comparison when it compares that. A figure that cannot be drawn says why and the rest goes on.
 ///
+/// A Dataset that cannot be read is a read failure, never a missing measurement (#585): it is listed with its
+/// reason, nothing drawn from it (its device's figures, the comparisons) is saved, the run is `partial`, and
+/// running again once it can be read draws only what is still missing.
+///
 /// The preset is read, never changed, and is used whether or not automatic plotting is switched on.
 /// A Plot's identity is what it shows and its Datasets at their revisions, so a second run adds nothing,
 /// a Plot the researcher saved is never touched and a Plot they deleted is not drawn again. It writes
@@ -22,8 +26,8 @@ enum ThreeOmegaBatchPlotRun {
     struct Report: Codable, Equatable, Sendable {
         var schema: String = ThreeOmegaBatchPlotRun.schemaName
         /// "done" (every figure has a final result and none failed), "partial" (a figure failed or was
-        /// cancelled: run again), "needsPreset" (no usable 3ω preset: nothing was drawn) or "nothingToPlot"
-        /// (the batch has no standardized 3ω Dataset).
+        /// cancelled, or a Dataset could not be read: run again), "needsPreset" (no usable 3ω preset: nothing
+        /// was drawn) or "nothingToPlot" (the batch has no standardized 3ω Dataset, and none failed to read).
         var state: String
         var detail: String?
         var preset: PresetUsed?
@@ -50,6 +54,8 @@ enum ThreeOmegaBatchPlotRun {
         var skipped = 0
         var failed = 0
         var cancelled = 0
+        /// Datasets (or Samples) that could not be read; none of them counts as a missing measurement.
+        var readFailures = 0
     }
 
     struct SampleReport: Codable, Equatable, Sendable {
@@ -64,6 +70,15 @@ enum ThreeOmegaBatchPlotRun {
         var comparisons: [ComparisonReport]
         /// What the 3ω reader reported while reading these Datasets (a missing harmonic, an unreadable column).
         var warnings: [String]
+        /// Datasets that could not be read, so their harmonics are unknown; nothing drawn from them was saved.
+        var readFailures: [ReadFailure] = []
+    }
+
+    /// One Dataset that could not be read (or, with no Dataset, the Sample's list of measurements).
+    struct ReadFailure: Codable, Equatable, Sendable {
+        var datasetID: String?
+        var device: String?
+        var reason: String
     }
 
     struct FigureReport: Codable, Equatable, Sendable {
@@ -118,9 +133,14 @@ enum ThreeOmegaBatchPlotRun {
             let sourceIDs = batch[sampleUID] ?? []
             let sample = await plotSample(sampleUID: sampleUID, sourceIDs: sourceIDs, preset: applied, rootURL: rootURL, service: service)
             for figure in sample.figures { report.counts.add(figure.state) }
+            report.counts.readFailures += sample.readFailures.count
             report.samples.append(sample)
         }
-        if report.counts.figures == 0 {
+        if report.counts.readFailures > 0 {
+            report.state = "partial"
+            report.detail = "\(report.counts.readFailures) measurement(s) could not be read, so nothing drawn from them was saved; "
+                + "once they can be read, running the same command again draws only what is missing."
+        } else if report.counts.figures == 0 {
             report.state = "nothingToPlot"
             report.detail = "No standardized 3ω Dataset of this batch was found in the Library."
         } else if report.counts.failed + report.counts.cancelled > 0 {
@@ -135,6 +155,7 @@ enum ThreeOmegaBatchPlotRun {
         var datasetIDs: [String] = []
         var harmonics: [Int] = []
         var devices: [String] = []
+        var unreadable: [ReadFailure] = []
     }
 
     @MainActor
@@ -151,23 +172,43 @@ enum ThreeOmegaBatchPlotRun {
                 try Self.scan(sampleUID: sampleUID, sourceIDs: sourceIDs, rootURL: rootURL, service: service)
             }.value
         } catch {
-            sample.warnings.append("The Sample's measurements could not be read: \(error.localizedDescription)")
+            let reason = "The Sample's measurements could not be listed: \(error.localizedDescription)"
+            sample.readFailures.append(ReadFailure(datasetID: nil, device: nil, reason: reason))
+            sample.warnings.append(reason)
             return sample
         }
         sample.datasetIDs = scan.datasetIDs
         sample.harmonics = scan.harmonics
         sample.devices = scan.devices
+        sample.readFailures = scan.unreadable
+        sample.warnings += scan.unreadable.map { "Dataset \($0.datasetID ?? "") could not be read: \($0.reason)" }
         guard !scan.datasetIDs.isEmpty else {
             sample.warnings.append("None of this batch's files of this Sample has a standardized 3ω Dataset.")
             return sample
         }
         let orders = scan.harmonics.filter { $0 >= 2 }
         guard let lowest = orders.first else {
-            sample.warnings.append("These Datasets declare no 2ω or 3ω voltage, so they cannot be analysed as 3ω measurements.")
+            if scan.unreadable.isEmpty {
+                sample.warnings.append("These Datasets declare no 2ω or 3ω voltage, so they cannot be analysed as 3ω measurements.")
+            }
             return sample
         }
+        // A figure that would read an unreadable Dataset is not drawn: drawn from the rest it would be saved as complete.
+        let blockedDevices = Set(scan.unreadable.compactMap(\.device).filter { !$0.isEmpty })
+        func blocked(_ kind: String, device: String?, harmonic: Int, tab: ThreeOmegaWorkbenchTab) -> FigureReport {
+            let ids = scan.unreadable.filter { device == nil || $0.device == device }.compactMap(\.datasetID)
+            return FigureReport(
+                kind: kind, device: device, harmonic: harmonic, method: ThreeOmegaFormalFigure.methodID(tab), state: "failed",
+                detail: "Not drawn: \(ids.count) of its Datasets could not be read (\(ids.joined(separator: ", "))). Run again once they can be read.",
+                datasetIDs: []
+            )
+        }
 
-        for device in scan.devices {
+        for device in scan.devices where blockedDevices.contains(device) {
+            sample.figures.append(blocked("device1omega", device: device, harmonic: 1, tab: .fieldSweep1omega))
+            for n in orders { sample.figures.append(blocked("deviceNomega", device: device, harmonic: n, tab: .fieldSweep3omega)) }
+        }
+        for device in scan.devices where !blockedDevices.contains(device) {
             var reference = preset
             reference.devicePlot = .fieldSweep1omega
             reference.harmonic = lowest
@@ -194,6 +235,11 @@ enum ThreeOmegaBatchPlotRun {
             var comparison = preset
             comparison.harmonic = n
             let tab: ThreeOmegaWorkbenchTab = comparesFirstHarmonic ? .rahe1omegaVsDevice : .rahe3omegaVsDevice
+            let kind = comparesFirstHarmonic ? "comparison1omega" : "comparisonNomega"
+            guard scan.unreadable.isEmpty else {
+                sample.figures.append(blocked(kind, device: nil, harmonic: comparesFirstHarmonic ? 1 : n, tab: tab))
+                continue
+            }
             let loaded = try? await Task.detached(priority: .utility) {
                 try ThreeOmegaAutoPlotWorkflow.load(subject: .sample(sampleUID: sampleUID), harmonic: n, rootURL: rootURL, service: service, sourceIDs: sourceIDs)
             }.value
@@ -201,7 +247,7 @@ enum ThreeOmegaBatchPlotRun {
                 for warning in loaded.ingestion.warnings where !sample.warnings.contains(warning) { sample.warnings.append(warning) }
                 sample.comparisons.append(comparisonReport(loaded.ingestion, harmonic: comparesFirstHarmonic ? 1 : n, preset: comparison))
             }
-            sample.figures.append(await figure(.sample(sampleUID: sampleUID), kind: comparesFirstHarmonic ? "comparison1omega" : "comparisonNomega",
+            sample.figures.append(await figure(.sample(sampleUID: sampleUID), kind: kind,
                                                harmonic: comparesFirstHarmonic ? 1 : n, tab: tab, preset: comparison,
                                                sourceIDs: sourceIDs, rootURL: rootURL, service: service))
         }
@@ -209,19 +255,27 @@ enum ThreeOmegaBatchPlotRun {
     }
 
     private static func scan(sampleUID: String, sourceIDs: Set<String>, rootURL: URL, service: LibraryAssetService) throws -> Scan {
-        let hits = try ThreeOmegaAutoPlotWorkflow.hits(sampleUID: sampleUID, rootURL: rootURL, service: service, sourceIDs: sourceIDs)
         var harmonics = Set<Int>()
-        var datasetIDs: [String] = []
-        for entry in try ThreeOmegaAutoPlotWorkflow.entries(sampleUID: sampleUID, rootURL: rootURL, service: service, sourceIDs: sourceIDs) {
-            datasetIDs.append(entry.entry.datasetID)
-            if let resolved = try? service.resolveMeasurementInput(datasetID: entry.entry.datasetID, expectedSampleUID: sampleUID, rootURL: rootURL) {
-                harmonics.formUnion(ThreeOmegaStandardReader.availableHarmonics(resolved))
+        var devices = Set<String>()
+        var scan = Scan()
+        for (entry, registration) in try ThreeOmegaAutoPlotWorkflow.entries(sampleUID: sampleUID, rootURL: rootURL, service: service, sourceIDs: sourceIDs) {
+            let device = ThreeOmegaAutoPlotWorkflow.deviceKey(SearchWorkflowMeasurementsUseCase.standardHit(
+                entry: entry, registration: registration, displayName: registration.defaultDisplayName
+            ))
+            devices.insert(device)
+            scan.datasetIDs.append(entry.datasetID)
+            do {
+                let resolved = try service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: sampleUID, rootURL: rootURL)
+                harmonics.formUnion(try ThreeOmegaStandardReader.availableHarmonics(resolved))
+            } catch {
+                scan.unreadable.append(ReadFailure(datasetID: entry.datasetID, device: device, reason: error.localizedDescription))
             }
         }
-        return Scan(
-            datasetIDs: datasetIDs.sorted(), harmonics: harmonics.sorted(),
-            devices: Set(hits.map(ThreeOmegaAutoPlotWorkflow.deviceKey)).sorted()
-        )
+        scan.datasetIDs.sort()
+        scan.harmonics = harmonics.sorted()
+        scan.devices = devices.sorted()
+        scan.unreadable.sort { ($0.datasetID ?? "") < ($1.datasetID ?? "") }
+        return scan
     }
 
     @MainActor
