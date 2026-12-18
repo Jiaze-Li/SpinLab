@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:16:22.772Z",
+  "updatedAt": "2026-12-18T13:20:57.592Z",
   "task": {
     "id": "fix/618-archive-settings-write",
     "branch": "fix/618-archive-settings-write",
     "title": "fix/618-archive-settings-write",
     "task": "Development branch: fix/618-archive-settings-write",
     "started": "2026-12-18T15:26:24+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Add GUI flow that fails archive folder saves on a read-only settings folder (#618)",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 625,
-      "state": "open",
+      "state": "closed",
       "title": "Report archive folder setting failures before confirming a save or removal",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/625",
-      "merged": false,
-      "updatedAt": "2026-12-18T13:16:08Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T13:20:38Z",
+      "closedAt": "2026-12-18T13:20:38Z",
+      "updatedAt": "2026-12-18T13:20:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T13:20:38Z",
+    "outcome": "Merged"
   }
 }
