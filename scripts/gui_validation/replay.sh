@@ -78,7 +78,7 @@ fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings) ;;
+    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -238,6 +238,17 @@ prepare_flow_fixture() {
       "${cli[@]}" set --prefix XX --folder "$HOME" > "$seed/refused_outside.json" 2> "$seed/refused_outside.err" || true
       "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
       ;;
+    archive_folders_failure)
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      local af="$fx_dir/config/archive" seed="$fx_dir/cli_seed"
+      mkdir -p "$af/PN_folder" "$af/PT_folder" "$af/PT_changed" "$af/SL_folder" "$seed"
+      local cli=("$APP/Contents/MacOS/SpinLabGUITest" --spinlab-isolated-config "$fx_dir/config" --spinlab-isolated-library "$fx_dir/library" --inbox-agent archive-folders)
+      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
+      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
+      "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
+      # Synthetic settings folder only: read-only, so the final settings write fails (restored by the between script).
+      chmod 0500 "$fx_dir/config"
+      ;;
   esac
   print -r -- "$fx_dir"
 }
@@ -310,8 +321,23 @@ run_one_flow() {
     sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_between.sh" "${sess_args[@]}")
   fi
 
+  if [[ "$flow_name" == archive_folders_failure ]]; then
+    shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
+    mkdir -p "$shots_root/launch1" "$shots_root/launch2"
+    sess_args+=(
+      --preset library
+      --flow "$HERE/archive_folders_failure_flow.js"
+      --flow2 "$HERE/archive_folders_failure_flow.js"
+      --shots "$shots_root/launch1"
+      --shots2 "$shots_root/launch2"
+    )
+    sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_failure_between.sh" "${sess_args[@]}")
+  fi
+
   local rc=0
   run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?
+  # a failed run can leave the synthetic settings folder read-only: make it removable again
+  [[ "$flow_name" == archive_folders_failure && -d "$fx_dir/config" ]] && chmod u+rwx "$fx_dir/config"
   local timed_out=0
   [[ $rc -eq 124 ]] && timed_out=1
 
