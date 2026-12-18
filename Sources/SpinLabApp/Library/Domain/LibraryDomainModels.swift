@@ -34,6 +34,12 @@ struct LibrarySettings: Codable, Hashable, Sendable {
     /// when no `--archive-root` is given. nil or empty means none are set.
     var archiveRootsByPrefix: [String: String]? = nil
 
+    /// The configured Library root, or nil when none is set.
+    var rootURL: URL? {
+        guard let path = rootPath?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
     static let `default` = LibrarySettings(
         rootPath: nil,
         rootBookmarkData: nil,

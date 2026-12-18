@@ -21,16 +21,6 @@ private final class MockRuleLoader: @unchecked Sendable, RuleProviding {
     }
 }
 
-private final class FakeAuditLogger: @unchecked Sendable, AuditLogging {
-    private(set) var logImportCallCount = 0
-
-    func logImportEvent(_ event: AuditEvent, libraryRootURL: URL) {
-        logImportCallCount += 1
-    }
-
-    func logRuleWriteEvent(action: String, result: String, sourceFilePath: String, metadata: [String: String]) {}
-}
-
 private struct FakeRuleProvider: SpinLabRuleProviding {
     func loadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
     func reloadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
@@ -70,7 +60,7 @@ struct V5114SharedSingletonAbsenceTests {
     // INV-16b: InboxArchiveApplyService routes audit through injected AuditLogging
     @Test("INV-16b: InboxArchiveApplyService routes audit log through injected AuditLogging")
     func applyAuditUsesInjectedLogger() throws {
-        let fakeAudit = FakeAuditLogger()
+        let fakeAudit = RecordingAuditLogger()
         let service = InboxArchiveApplyService(auditLogger: fakeAudit)
 
         let pending = SpinLabDomain.PendingImport(
@@ -99,7 +89,7 @@ struct V5114SharedSingletonAbsenceTests {
             // Expected: sourceFileNotFound; audit event was logged before throwing
         }
 
-        #expect(fakeAudit.logImportCallCount >= 1,
+        #expect(fakeAudit.importEvents.count >= 1,
                 "injected AuditLogging must receive logImportEvent() instead of AuditLogger.shared")
     }
 
