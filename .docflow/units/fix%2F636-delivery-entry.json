@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T12:05:45.011Z",
+  "updatedAt": "2026-12-18T13:04:54.978Z",
   "task": {
     "id": "fix/636-delivery-entry",
     "branch": "fix/636-delivery-entry",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/636-delivery-entry",
     "started": "2026-12-18T19:57:06+08:00",
     "status": "In progress",
-    "current": "List merged PRs that skipped the deliver merge gate in each checkup",
+    "current": "Merge remote-tracking branch 'origin/main' into fix/636-delivery-entry",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T20:05:12+08:00",
         "text": "Plan closing the delivery-evidence gap on the real entry (#636)"
+      },
+      {
+        "at": "2026-12-18T21:04:18+08:00",
+        "text": "List merged PRs that skipped the deliver merge gate in each checkup"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/636-delivery-entry",
         "timestamp": "2026-12-18T20:05:12+08:00",
         "message": "List merged PRs that skipped the deliver merge gate in each checkup"
+      },
+      {
+        "sha": "44f0d4af41778b3c18d5dba2a191e10f01b74c21",
+        "branch": "fix/636-delivery-entry",
+        "timestamp": "2026-12-18T21:04:18+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into fix/636-delivery-entry"
       }
     ],
     "pr": {
