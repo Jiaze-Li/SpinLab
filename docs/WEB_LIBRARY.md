@@ -127,7 +127,7 @@ and one label/value component system.
 
 ## Sample Notes & Phone Write-Back
 
-- See [`phone_writeback_contract.md`](phone_writeback_contract.md) for the complete field contract, ownership boundaries, and consistency check across the phone New Sample form (`/api/samples`), `NewSampleFields.swift`, `new_sample_form_schema.json`, and Sample Notes (`/api/note`).
+- See [`PHONE_WRITEBACK_CONTRACT.md`](PHONE_WRITEBACK_CONTRACT.md) for the complete field contract, ownership boundaries, and consistency check across the phone New Sample form (`/api/samples`), `NewSampleFields.swift`, `new_sample_form_schema.json`, and Sample Notes (`/api/note`).
 - Notes are sample-scoped plain text, edited from the detail panel, and rendered with escaping.
 - The note API must live under the same Pages app at `GET /api/note?sample_id=...` and `PUT /api/note`.
 - Notes must be stored in Cloudflare D1, not in `public/`, not in `library.json`, and not in the local SpinLab Library snapshot.

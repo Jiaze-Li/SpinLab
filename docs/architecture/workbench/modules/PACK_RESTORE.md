@@ -9,6 +9,38 @@ The Pack/Restore Module manages workspace state persistence across sessions. It 
 - **Save to Library** — writes chart PNG + metrics into `_spinlab/` under the measurement directory. Managed by the Save Module via `SaveActiveChartToLibraryUseCase`. Workflow Assemblies supply the active-chart save metadata projection; the Save Module must not infer metric names, units, or workflow semantics. See "Workbench Write Boundary" below.
 - **Pack/Restore** — saves and restores the full Workbench workspace state (analysis results, UI state, overlays) to/from `AnalysisVault`. The first analysis-overlay version is session-only and does not enter pack content. No Library write occurs during pack/restore.
 
+## Module Boundary
+
+- Target contract owner: Pack/Restore Module
+- Current owner (transition): workflow stores (`AHEWorkspaceStore`, `XYRotationWorkspaceStore`, `ThreeOmegaWorkspaceStore+Pack.swift`)
+
+Pack/Restore is the **only module** allowed to write multiple module states simultaneously, and only through the explicit restore contract documented in this file. This is not a general permission for cross-module mutation — it is a bounded exception for workspace restoration.
+
+### Forbidden restore writes
+
+- Restore must not write `persistenceOutcome`, `saveMessage`, `analysisMessage`, `currentRunTrace`, or `warningLog` — these are session-only and excluded from all pack formats
+- Restore must not write `activePackID` inside `restoreFromPack()` — `activePackID` is set by the `loadPack()` caller after restore returns
+- Restore must not call `runAnalysis()` or `commitRunTrace()` — except the documented AHE legacy exception for packs with nil `ingestionResult`
+- Restore must not treat `cachedSearchResults` as canonical search state — canonical state is written only through the explicit `restoreSearchState` callback to `WorkbenchFeatureStore`
+- Restore must not serialize or restore active PNG / manifest / layout output — these are re-derived by the re-render call at the end of restore
+- Save must not be triggered by restore — no pack format may encode `persistenceOutcome` or save-side state
+
+### What restore is allowed to write (summary)
+
+Full write map: [Restore Write Map](#restore-write-map). Key categories:
+
+- search mirror (`cachedSearchResults`) and canonical search state (via `restoreSearchState` callback)
+- selection IDs (`selectedSearchResultIDs`)
+- analysis result (`ingestionResult`, `scalingResult`)
+- plot preservation state (`tabStates`, `chartStyleOverrides`, `activeTab`, `showPlotGrid`, `legendAnchor`) through `TabRenderManager.restoreStates()`
+- workflow-specific physics parameters (geometry, fit ranges, phi offsets, etc.)
+- local pack inputs (`cachedInputFiles`, `cachedSampleKeys`)
+- library root dependency (`lastLibraryRootPath` from vault)
+
+### Boundary tests
+
+Boundary tests: see [Boundary Test Plan](#boundary-test-plan).
+
 ## Pack Envelope
 
 `AnalysisPack` and `AnalysisVault` are the persistence envelope for a complete analysis session:
@@ -286,7 +318,7 @@ Stale banner and Recompute UI hook: `RecomputeStaleBannerView` / `RecomputePrevi
 
 ### Current Implementation Note
 
-Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspaceStore+Pack.swift`, `AHEWorkspaceStore` + `AHEPackContracts.swift`, `XYRotationWorkspaceStore` + `XYRotationPackContracts.swift`). Phase 5F will extract this into a dedicated Pack/Restore Module.
+Pack/Restore behavior currently lives in each workflow store (`ThreeOmegaWorkspaceStore+Pack.swift`, `AHEWorkspaceStore` + `AHEPackContracts.swift`, `XYRotationWorkspaceStore` + `XYRotationPackContracts.swift`). It has not been extracted into a dedicated Pack/Restore module yet.
 
 ## Per-Workflow Pack Contracts
 

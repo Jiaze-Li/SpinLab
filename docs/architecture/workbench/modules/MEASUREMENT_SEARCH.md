@@ -1,6 +1,6 @@
 # Workbench — Measurement Search
 
-> Search layer: sidecar 字段消费、condition projection、workflow ID alias、search 返回 file list 语义。
+> Search layer: how sidecar fields are consumed, condition projection, workflow ID aliases, and what the file list returned by search means.
 
 ## Search Semantics
 
@@ -42,7 +42,7 @@ Library and Workbench search currently perform workflow ID alias expansion via h
 
 > The Search module is a default Main Board module (formerly referred to as Search Shell).
 
-Canonical base ownership rules (what state Search owns, what it does not own, forbidden mutations) are in [`MODULE_BOUNDARIES.md` § Search Boundary](../MODULE_BOUNDARIES.md#search-boundary). This section covers search-specific semantics: sidecar field consumption, three-layer representation, workflow ID aliasing, and mirror bridge rules.
+The base ownership rules are in [Search Boundary](#search-boundary) and [Selection Boundary](#selection-boundary) below. This section covers search-specific semantics: sidecar field consumption, three-layer representation, workflow ID aliasing, and mirror bridge rules.
 
 - Canonical search lifecycle orchestration lives behind the `WorkbenchFeatureStore` facade in `WorkbenchMainSearchRuntime`:
   - query text
@@ -95,11 +95,128 @@ Forbidden usage:
 - New shell UI paths must not treat `cachedSearchResults` as canonical search results.
 - Plot controls/rerender/preservation paths must not mutate canonical search or `cachedSearchResults`.
 
-The `cachedSearchResults` rename decision, the shell call note and the search and selection regression checks are in [`MODULE_BOUNDARIES.md` § Selection Boundary](../MODULE_BOUNDARIES.md#selection-boundary).
-
 Future test (Save / Pack Module):
 
 - pack-restore isAllSelected reflects restored `cachedSearchResults`, not empty (regression guard against restoreFromPack ordering errors)
+
+## Search Boundary
+
+- Canonical owner: `WorkbenchMainSearchRuntime`, behind the `WorkbenchFeatureStore` facade
+- Canonical state:
+  - `searchQueryTexts`
+  - `searchResults`
+  - `searchMessages`
+  - `searchRunning`
+- Scope model:
+  - all canonical search state is workflow-keyed
+  - route switch preserves per-workflow search state by default
+- Workflow-local projections/caches:
+  - `cachedSearchResults`
+  - `cachedSampleNumericDisplay`
+  - workflow-specific query defaults such as `rtQuery`
+- Canonical read surface for shell-triggered analysis:
+  - `WorkbenchSearchSnapshot` (`queryText`, `results`, `isRunning`, `message`)
+- Read path:
+  - Shell search UI reads `WorkbenchFeatureStore` for query text, result lists, status messages, and running state.
+  - Workflow rows read workflow-local cached results and numeric display projections.
+- Forbidden reverse dependencies:
+  - Workflow stores must not become the source of truth for top-level search status.
+  - Search UI must not infer canonical search results from render output or canvas state.
+  - New analysis paths must not use `cachedSearchResults` as primary analysis input.
+  - New shell UI paths must not treat `cachedSearchResults` as canonical search state.
+  - Plot controls/title/legend/rerender paths must not read/write search query/results/running/message.
+  - Plot controls/title/legend/rerender/preservation paths must not mutate `cachedSearchResults`.
+  - Search state must not depend on `TabRenderState`, `TabRenderOutput`, manifest payload, or image/layout output.
+
+### Search Module does not own
+
+- selection IDs (`selectedSearchResultIDs`)
+- workflow scientific ingestion/analysis state
+- plot payload/layout/image output
+- title/legend/axis override state
+- rerender preservation state
+
+### Search Module reset rules
+
+- canonical reset: `clearSearch` resets query/results/message/running for one workflow key
+- workflow-local `clearResults` is not canonical Search Module clear
+- analysis/rerender must not implicitly clear search state
+
+### Search Module and Selection Module relationship
+
+- Search Module owns hit-list and query lifecycle state
+- Selection Module owns selected IDs
+- Selection Module consumes hit identities from `WorkbenchSearchSnapshot`
+- Selection Module must not mutate query/results/running/message except through explicit Search Module API
+- Select All denominator must be explicit; current transition denominator is workflow-local `cachedSearchResults`
+
+## Selection Boundary
+
+- Canonical owner: `WorkbenchSelectionRuntime`
+- Canonical state:
+  - workflow-keyed `selectedIDsByWorkflow` (private; read through `selectedIDs(for:)`)
+  - selection mutations: `toggle(_:for:)`, `selectAll(for:denominator:)`, `deselectAll(for:)`, `seed(_:for:)` (pack restore path)
+  - `selectedCount(for:)` / `isAllSelected(for:denominator:)`
+  - run-scoped `WorkbenchSelectedHitsSnapshot` (built by `WorkbenchMainSearchRuntime`, read from runtime)
+- Current state:
+  - `WorkbenchSelectionRuntime` is the canonical selection owner; selected IDs no longer live in workflow stores
+  - `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface
+- `cachedSearchResults` remains local mirror / selection denominator / pack compatibility
+  - workflow-local `selectionReading` typed bridge (`weak var selectionReading: (any SelectionReading)?` on each workflow store, injected by `WorkbenchFeatureStore`) is a non-canonical read surface; it does not own selection state. `WorkbenchSelectionRuntime` conforms to `SelectionReading`.
+  - the typed `selectionReading` bridge is intentional and deferred — removal awaits Save / Pack Module work
+
+### Selection Module does not own
+
+- search query text
+- search result generation
+- search running/message state
+- plot output/layout/image state
+- rerender/preservation state
+- workflow scientific ingestion/calculation
+
+### Selection Module and Workflow Function relationship
+
+- Workflow Function should consume a run-scoped `selectedHitsSnapshot`
+- Workflow Function should not read workflow-local `cachedSearchResults` as primary analysis input
+- nil-snapshot analysis entry remains legacy/restore compatibility only
+
+### Clear semantics
+
+- `clearSelection`: clears selected IDs only
+- `clearSearch`: belongs to SearchShell (`query/results/message/running`)
+- current `clearResults` in workflow stores is legacy mixed behavior and must not be treated as Selection Module canonical clear
+- 3ω `clearResults` also resets RT-side state; this is workflow-specific cleanup, not generic Selection Module behavior
+
+### Migration direction
+
+- `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface.
+- `selectAll` / `isAllSelected` denominator remains `cachedSearchResults` — correct by definition; denominator is intrinsically the search result set.
+- `cachedSearchResults` will not be renamed now; deferred to Save / Pack Module (rename requires pack `CodingKey` backward compatibility handling).
+- Possible future name: `searchResultMirror`.
+
+### Selection regression checks
+
+- selection toggle does not mutate search query/results/running/message
+- selectAll uses declared denominator source-of-truth
+- deselectAll clears selected IDs only
+- clearResults behavior remains explicit and workflow-scoped
+- analysis consumes selected-hit snapshot
+- pack restore restores selected IDs without corrupting canonical search state
+
+### Search Module and Workflow Function relationship
+
+- workflow functions consume a selected-hit snapshot
+- workflow functions must not own top-level search query/results/running/message
+- analysis and rerender paths must not mutate Search Module lifecycle state
+
+### Search regression checks
+
+- title edit does not mutate search query/results/running/message
+- legend edit does not mutate search query/results/running/message
+- rerender path does not mutate search query/results/running/message
+- selection toggle does not mutate query text
+- workflow route switch preserves per-workflow search state by default
+- mirror consistency after run/restore/clear while bridge still exists
 
 ## Code Map
 

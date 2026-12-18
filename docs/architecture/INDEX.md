@@ -56,7 +56,7 @@ For a change request, pick the region below by responsibility, then read its dis
 | Inbox | Import, parse, route, match, pending review, apply-to-library | [`architecture/inbox/INDEX.md`](inbox/INDEX.md) |
 | Library | Archived measurement browsing/editing, library persistence, registry sync, sidecar viewing | [`architecture/library/INDEX.md`](library/INDEX.md) |
 | Workbench | Measurement search, workflow analysis, shell blocks, plot shell, chart/metric persistence | [`architecture/workbench/INDEX.md`](workbench/INDEX.md) |
-| Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets, task status, script output, script launcher (Library data stays with Library) | this file; `docs/web_library.md` |
+| Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets, task status, script output, script launcher (Library data stays with Library) | this file; `docs/WEB_LIBRARY.md` |
 | Rules | Runtime rule config, rule loading/migration, RulesPanel UI | [`architecture/rules/INDEX.md`](rules/INDEX.md) |
 | Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | this file; see below |
 

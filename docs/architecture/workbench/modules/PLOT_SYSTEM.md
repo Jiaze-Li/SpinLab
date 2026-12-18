@@ -108,6 +108,93 @@ Rules:
 3. Renderers read captured inputs and return image/layout/warnings. They do not mutate stores or preservation state.
 4. Pack/restore serializes display state and analysis state through their declared owners; rendered PNG bytes are generally re-derived unless a specific export path says otherwise.
 
+## Render, Canvas and Override Boundaries
+
+### Render / Output Boundary
+
+- Canonical owner: `TabRenderManager`
+- Canonical state:
+  - `activeTab`
+  - `tabStates`
+  - `tabOutputs`
+  - shared render settings (`showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`)
+- Projections:
+  - `activeImageData`
+  - `activeLayout`
+  - `activeManifestPayload`
+  - `activeSeriesLabelOverrides`
+- Forbidden reverse dependencies:
+  - Workflow stores must not keep a second canonical copy of rendered image/layout/manifest output.
+  - Plot rendering code must not write directly into canvas UI state.
+  - `activeImageData` must remain a projection over `tabOutputs`.
+
+### Canvas Interaction Boundary
+
+- Canonical owner: `TabRenderManager` for canvas-owned plot state; workflow store for workflow data.
+- Canonical state:
+  - legend position
+  - title / axis / label overrides
+  - per-series ordering
+  - point-label visibility
+- Projections:
+  - `WorkbenchPlotCanvas` receives `imageData`, `layout`, `seriesLabelOverrides`, `seriesPayload`, and related chart data as read-only inputs.
+- Forbidden reverse dependencies:
+  - Canvas must not own canonical plot output or ingestion state.
+  - Canvas must not mutate search results or library storage state.
+
+#### WorkbenchPlottingStore and currentRunTrace
+
+`WorkbenchPlottingStore` is the canvas interaction protocol. It correctly delegates legend drag, title/axis/label edits, point label toggles, and shared display settings to `TabRenderManager`.
+
+`currentRunTrace` is not part of `WorkbenchPlottingStore`:
+
+- `currentRunTrace: WorkbenchRunTraceProjection?` now lives exclusively in `WorkbenchRunTraceProviding`, a dedicated read surface for the Warning Display / Run Trace module.
+- `WorkbenchWorkspaceProviding` composes both `WorkbenchPlottingStore` and `WorkbenchRunTraceProviding`, so all workspace consumers that previously accessed `currentRunTrace` through the combined protocol continue to work without change.
+- Plot System no longer exposes run-trace state through the plot protocol.
+
+#### Main Board Layout is Outside Plot System
+
+`WorkflowWorkspaceShell`, `WorkflowWorkspaceLeftColumn`, and `WorkflowWorkspaceRightColumn` are Main Board shell files that own left/right column structure and ViewBuilder slots. They are not part of the Plot System module group:
+
+- Shell files pass `plotControls` as a ViewBuilder slot; they do not construct workflow-specific plot controls themselves.
+- Shell files must not import or directly manipulate `TabRenderState` / `TabRenderManager` internals.
+- Slot placement and column structure are Main Board / shell concerns, not Plot System concerns.
+
+#### Series Reorder Boundary
+
+Series reorder is a Plot Controls Module concern, not a canvas concern.
+
+- Canvas must not own or trigger series reorder. Direct curve hit-test reorder is forbidden.
+- Reorder intent (`updateSeriesOrder([seriesKey])`) must flow from Plot Controls Module → workflow store → render pipeline.
+- The render pipeline applies order; canvas code must not mutate render geometry to achieve reorder.
+- Reorder identity is the per-series `sourceRef` key, not `sampleID`.
+
+Full series reorder contract and review checklist: [Legend and Series Reorder](#legend-and-series-reorder).
+
+### Plot Preservation Write Boundary
+
+Boundary: no module other than Plot Preservation may write `TabRenderState` override fields or call `clearStates()`. `TabRenderManager` is the single owner of override state and render output.
+
+Tests: `V537WorkflowShellPhase4Tests` (AHE + XY), `V563WorkflowStateBoundaryTests` (TabRenderManager + 3ω).
+
+### Module Override Boundary
+
+- Canonical owners: each override is owned by its respective module; workflow function output is separate.
+- Canonical state:
+  - `defaultPlotPayload` — produced by Workflow Function; read-only input to the composer.
+  - `titleOverride` — owned by the title module.
+  - `legendOverride` — owned by the legend module.
+  - `axisLabelOverride` — owned by the axis-label module.
+  - `seriesOrder` — owned by the series-order module.
+- Composition:
+  - `WorkflowWorkspaceShell` (parent composer) merges `defaultPlotPayload` with the four override layers to produce the final display payload.
+  - No sibling module may perform this merge.
+- Forbidden reverse dependencies:
+  - Plot-control changes must not reset search or selection state.
+  - Title, legend, or axis-label overrides must not depend on each other's state.
+  - Override modules must not read from `tabOutputs` or `activeImageData`.
+  - Workflow Function output (`defaultPlotPayload`) must not be mutated by any module.
+
 ## Copy Graphic Artifact Contract
 
 Copy PNG and Copy PDF are global `WorkbenchPlotCanvas` capabilities, not a Cartesian XY-only feature. Both directly copy current rendered artifacts through a shared, render-path-agnostic envelope. There is no copy-time re-render path for either, for any render path.
@@ -140,10 +227,8 @@ Do not claim vector PDF for any render path without verifying its `drawCanvas`-e
 
 ## Universal Display Rules
 
-- Chart title is not bold.
-- Axis titles are centered on the plot drawing area, not the full image.
-- Font sizes are shared global plot defaults, not workflow physics.
-- Tick targets are approximate targets, not guaranteed exact counts.
+Figure text, layout, labels and units: [specs/05](../../../../specs/05_PLOT_RULES.md).
+
 - Plot canvas interactions must not mutate render geometry directly.
 - Workflow renderers own domain-to-payload conversion and unit/display labels.
 
@@ -303,7 +388,3 @@ Start with:
 - `V710PlotControlsMigrationTests`
 
 Render-path-specific tests live with their corresponding workflow or render-path implementation.
-
-## Historical Notes
-
-Historical gate records and removed implementation details belong in Git history and PR records, not in this active module contract. If a past gate detail becomes a current rule, restate it above as a short rule rather than pasting the old implementation record here.

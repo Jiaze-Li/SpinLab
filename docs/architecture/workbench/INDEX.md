@@ -16,8 +16,7 @@ Active architecture contracts that must be read before making non-trivial change
 | `MAIN_BOARD_READINESS.md` | Readiness contract | Derived readiness ladder and consumers |
 | `WORKFLOW_ASSEMBLY.md` | Workflow contract | Per-workflow integration contract |
 | `MODULE_BOUNDARIES.md` | Ownership authority | Module ownership, read surfaces, forbidden mutations |
-| `ADDING_WORKFLOW.md` | Add-workflow entry | One-sentence model, do-not-change warning, five registration surfaces; links to WORKFLOW_EXTENSION.md for full checklist |
-| `WORKFLOW_EXTENSION.md` | Workflow extension contract | Canonical workflow extension contract: implementation checklist, code placement, Plot System responsibilities, persistence rules, finalization rule |
+| `ADDING_WORKFLOW.md` | Adding a workflow | The single guide: ownership, steps and acceptance points, registration surfaces, code placement, Plot System responsibilities, persistence rules, Main Board invariants |
 | `STATE_OWNERSHIP.md` | Ownership contract | Shared plot defaults, per-tab state, packs, sidecar, and measurement set ownership |
 
 Base module ownership rules, forbidden mutations, and transition state live in [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md). Specialized module docs supplement, not replace, `MODULE_BOUNDARIES.md`.
@@ -45,10 +44,9 @@ Up-to-date reference documents that are not full architecture contracts.
 
 | File | Role | Scope |
 |---|---|---|
-| `WORKFLOW_EXTENSION_PROTOCOL.md` | Conditional workflow-onboarding reference | Read for new reusable module capabilities; `WORKFLOW_EXTENSION.md` remains the canonical workflow onboarding checklist |
 | `MAIN_BOARD_LAYOUT.md` | Placement notes | Current shell injection points and placement names |
 | `MODULE_CAPABILITY_MAP.md` | Capability reverse index | Lookup from capability/task to owning module, start docs, and current files |
-| `PLOT_DISPLAY_SPEC.md` | Display-label/unit architecture | Physical quantity identity vs. unit dimension, magnetic-field display policy, special-case display transforms (Scaling Law, Temperature Dependence), `math:` markup rendering, and protected label/key boundaries — read before adding a quantity to `WorkbenchPlotDisplayVocabulary` or changing an axis/legend label anywhere in Workbench. `UNIT_LABEL_AUDIT.md` and `AHE_LABEL_KEY_AUDIT.md` are its pre-migration audit history, not current-state references. |
+| `PLOT_DISPLAY_SPEC.md` | Display labels and units: implementation | Vocabulary entry points, unit conversion boundary, special-case transforms, protected keys and known gaps; the rules themselves are in specs/05 |
 
 ### Workflow Records
 
@@ -72,7 +70,7 @@ Covers current contracts and references only.
 3. [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) - per-workflow integration contract
 4. [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) - module ownership boundaries and forbidden mutations
 5. [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md) - capability-first reverse lookup for owner/module/file discovery
-6. [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md) - canonical workflow extension contract: implementation checklist, code placement, and rules
+6. [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md) - the single guide for adding or extending a workflow
 7. [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md) - implementation-level placement notes only
 8. [modules/MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) - search semantics and condition projection
 9. [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) - plot system entry contract and routing
@@ -90,16 +88,14 @@ Covers current contracts and references only.
 - If adding or moving plot controls, follow [the Workbench Controls UI specification](../../../specs/06_WORKBENCH_CONTROLS_UI.md) as the sole ownership authority, then read [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) for render-path integration.
 - If changing Heatmap payload, renderer, colorbar, colormap, display state, or RSM heatmap adapter behavior, read [modules/HEATMAP_RENDER_PATH.md](modules/HEATMAP_RENDER_PATH.md) before editing Swift.
 - If changing DualAxis controls, display state, export behavior, or the 3ω Temperature Dependence adapter, read [modules/DUAL_AXIS_CONTROL_CONTRACT.md](modules/DUAL_AXIS_CONTROL_CONTRACT.md) before editing Swift.
-- If adding a physical quantity to `WorkbenchPlotDisplayVocabulary`, changing an axis/legend label, or touching magnetic-field unit conversion, read [PLOT_DISPLAY_SPEC.md](PLOT_DISPLAY_SPEC.md) before editing Swift.
+- If adding a physical quantity to `WorkbenchPlotDisplayVocabulary`, changing an axis/legend label, or touching magnetic-field unit conversion, read [specs/05 § Axis Labels and Units](../../../specs/05_PLOT_RULES.md#axis-labels-and-units) and [PLOT_DISPLAY_SPEC.md](PLOT_DISPLAY_SPEC.md) before editing Swift.
 - If looking for who owns a capability or task, start with [MODULE_CAPABILITY_MAP.md](MODULE_CAPABILITY_MAP.md), then read the owning module/workflow docs it references.
-- If adding a workflow, start with [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md), then [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) and [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md).
+- If adding a workflow, follow [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md); [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) defines the contract fields.
 - If changing implementation injection points or placement details, read [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md).
 
 ## Architecture Usage Rules
 
 Before any non-trivial change, classify the task, record a routing note, and consult the relevant docs above. After implementation, report compliance briefly. If a planned change conflicts with `MAIN_BOARD_READINESS.md`, `WORKFLOW_ASSEMBLY.md`, or `MODULE_BOUNDARIES.md`, stop and report before implementing.
-
-Full rules (routing note format, task routing table, compliance checklist, documentation sync table, deviation rule): see the Architecture Usage Rules section in any workflow doc; the canonical task routing table now lives inline in [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md).
 
 ## First-Read Files
 

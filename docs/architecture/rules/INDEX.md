@@ -1,6 +1,6 @@
 # Rules Architecture — Dispatch Entry
 
-> **Source**: `docs/architecture/INDEX.md` 负责 region 级派发；本文件记录 Rules 区规矩（具体边界风险与测试见 [`../INDEX.md`](../INDEX.md#rules)）。
+> **Source**: `docs/architecture/INDEX.md` routes by region; this file records the Rules region's own rules (boundary risks and tests are in [`../INDEX.md`](../INDEX.md#rules)).
 
 ## Area Rules
 

@@ -11,7 +11,7 @@ redefines a global visual rule; a global rule is cited by ID, not restated.
 This document is the only normative definition of how Workbench controls are
 grouped, owned, laid out and enforced. Other documents (`04_UI_RULES.md`,
 `05_PLOT_RULES.md`, `PLOT_SYSTEM.md`,
-`ADDING_WORKFLOW.md`, `WORKFLOW_EXTENSION.md`, `AGENTS.md`, `CLAUDE.md`) **link here and
+`ADDING_WORKFLOW.md`, `AGENTS.md`, `CLAUDE.md`) **link here and
 must not restate the rules**. Debt status for any
 exception lives only in GitHub issues, never here.
 

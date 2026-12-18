@@ -94,7 +94,7 @@ The XY Rotation Input Adapter converts raw Zurich Instruments `.lvm` files and P
 | State | Current persistence behavior | Trace |
 |---|---|---|
 | Analysis parameters | Saves φ offset overrides, center baseline, and linear detrend. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` |
-| Display state | Saves active tab, title template, Gap fraction, grid flag, and per-tab render states. `legendAnchor` is not serialized in `XYRotationPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is required at Gate 7.8. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` |
+| Display state | Saves active tab, title template, Gap fraction, grid flag, and per-tab render states. `legendAnchor` is not serialized in `XYRotationPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is needed for it. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` |
 | Search/selection state | Saves cached search results, selected IDs, and search query text. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift` |
 | Result snapshot | Saves `XYRotationIngestionResult` so restore can rerender both tabs without re-ingestion. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/Logic/XYRotationPackContracts.swift`; `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
 | Metadata for saved results | Saves chart artifacts from active tab; no XY metrics are currently emitted. | `Sources/SpinLabApp/Workbench/Workflows/XYRotation/State/XYRotationWorkspaceStore.swift` |
@@ -122,7 +122,7 @@ Target owner: XY Assembly owns the current absence of a saved metric contract. T
 | Analysis pipeline | Search snapshot consumption and workflow state boundary tests cover run/restore surfaces. | Add unsupported extension warning coverage before expanding accepted formats. |
 | Warning/failure | Parser failures are represented in parser tests; renderer warning independence is covered. | Rxy-empty-tab behavior is implicit; add a test if UI warning policy changes. |
 | Pack/restore | Pack config/result codable and state-boundary tests cover persisted state. | Add restore assertion for `linearDetrend`, `x=180`, and per-sweep φ offsets if these semantics are refactored. |
-| Plot semantics | Tab display names, series-order alignment, reversed legend index mapping, and state survival are covered. | Add plot payload tests for φ rebasing, ghost points, and `auxVerticalX=180` before Gate 7 extraction. |
+| Plot semantics | Tab display names, series-order alignment, reversed legend index mapping, and state survival are covered. | Add plot payload tests for φ rebasing, ghost points, and `auxVerticalX=180` before the plot code is extracted into a shared module. |
 
 ## Findings Summary
 

@@ -84,7 +84,7 @@ Before fixing tests or changing test expectations:
 
 ## Documentation
 
-`scripts/check_docs.py` (CI: Docs Guard) enforces the location, link and path rules below and the architecture-rule statuses above; run `python3 scripts/check_docs.py` after changing docs or renaming/deleting files.
+`scripts/check_docs.py` (CI: Docs Guard) enforces the location, link and path rules below, the no-progress-notes rule (stage labels such as "Gate N" or "Phase N" and version stamps such as "(vX.Y.Z)" fail outside `docs/HISTORY.md` and code blocks) and the architecture-rule statuses above; run `python3 scripts/check_docs.py` after changing docs or renaming/deleting files.
 
 - **Task material stays out of the repository.** Briefs, designs, plans, audits, evidence, review notes and cross-agent handoffs go in the PR description, PR comments or a GitHub issue. A one-off prompt for another agent goes directly in the reply. The repository is public: no private chat, credentials or unpublished data there either.
 - **Repository docs state current rules and architecture only**: `specs/` (product, data and UI rules), `docs/architecture/` (how the code is organised), this file (agent rules). Mark a rule as implemented or as a target; progress, dates and PR history do not belong in it.

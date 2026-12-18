@@ -9,7 +9,7 @@ This document names the stable top-level model. Detailed contracts live in:
 - [MAIN_BOARD_READINESS.md](MAIN_BOARD_READINESS.md)
 - [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md)
 - [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md)
-- [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md)
+- [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md)
 - [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md) - implementation-level placement notes only
 - `modules/`
 
@@ -73,7 +73,7 @@ Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` a
 - [Main Board Readiness](MAIN_BOARD_READINESS.md)
 - [Module Boundaries](MODULE_BOUNDARIES.md)
 - [Workflow Assembly](WORKFLOW_ASSEMBLY.md)
-- [Workflow Extension](WORKFLOW_EXTENSION.md)
+- [Adding a Workflow](ADDING_WORKFLOW.md)
 - [Main Board layout notes](MAIN_BOARD_LAYOUT.md)
 - `modules/MEASUREMENT_SEARCH.md`
 - `modules/PLOT_SYSTEM.md`

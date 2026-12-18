@@ -90,7 +90,7 @@ The AHE Input Adapter converts raw PPMS `.dat` files into the `AHEIngestionResul
 
 | State | Current persistence behavior | Trace |
 |---|---|---|
-| Display state | Saves title template, grid flag, and per-tab render states. `legendAnchor` is not serialized in `AHEPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is required at Gate 7.8. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` |
+| Display state | Saves title template, grid flag, and per-tab render states. `legendAnchor` is not serialized in `AHEPackConfig` — it resets to `""` after pack restore. This is a known coverage gap (documented in `docs/architecture/workbench/modules/PLOT_SYSTEM.md`); no schema change is needed for it. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` |
 | Search/selection state | Saves cached search results, selected IDs, and common search query text for restore bridging. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` |
 | Result snapshot | Saves `AHEIngestionResult` so restore can rerender without re-ingestion. | `Sources/SpinLabApp/Workbench/Workflows/AHE/Logic/AHEPackContracts.swift` |
 | Metrics | Saved chart metrics are built from active render state at persistence time, including pending Hc/R_AHE overrides if present. | `Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift` |
