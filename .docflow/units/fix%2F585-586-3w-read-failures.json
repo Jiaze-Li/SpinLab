@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T04:08:00.449Z",
+  "updatedAt": "2026-12-18T04:08:28.352Z",
   "task": {
     "id": "fix/585-586-3w-read-failures",
     "branch": "fix/585-586-3w-read-failures",
@@ -19,7 +19,14 @@
         "message": "3ω batch plots and screening: tell read failures apart from missing data (#585, #586)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 616,
+      "state": "open",
+      "title": "3ω batch plots and screening: tell read failures apart from missing data",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/616",
+      "merged": false,
+      "updatedAt": "2026-12-18T04:07:55Z"
+    },
     "completed": null,
     "outcome": null
   }
