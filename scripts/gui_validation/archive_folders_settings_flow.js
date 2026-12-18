@@ -48,23 +48,24 @@ const pickFolder = async (triggerId, path) => {
   const panel = await cua.getApp({ pid, windowId: win.window_id });
   await panel.pressKey("cmd+shift+g");
   await cua.sleep(1000);
+  const sheetTree = await SL.tree(panel, 400);
+  console.log("picker tree tail: " + sheetTree.slice(-2500));
+  await SL.shot(panel, shots, `diag_picker_${triggerId.replace(/\W/g, "_")}`, 300);
   const input = await SL.waitFor("go-to-folder text field", async () => {
-    for (const role of ["combobox", "textfield", "textarea"]) {
-      const found = await panel.query({ role });
-      if (found && found.length) return found[found.length - 1];
-    }
-    return null;
-  }, { timeoutMs: 8000 }).catch(async (e) => {
-    throw new Error(`${e.message}; picker tree: ${(await SL.tree(panel, 300)).slice(0, 2500)}`);
-  });
-  console.log("picker tree: " + (await SL.tree(panel, 300)).slice(0, 3000));
-  console.log("go-to field: " + JSON.stringify(input).slice(0, 400));
+    const st = await SL.treeState(panel, 400);
+    const line = (st.tree_markdown || "").split("\n").find(l => /AX(TextField|ComboBox|TextArea)/.test(l) && /Go to/i.test(l + ""))
+      || (st.tree_markdown || "").split("\n").find(l => /AXTextField|AXComboBox/.test(l));
+    const m = line && line.match(/^\s*-\s*\[(\d+)\]/);
+    return m ? { element_token: `${st.snapshot_id}:${m[1]}`, line } : null;
+  }, { timeoutMs: 8000 });
+  console.log("go-to field: " + input.line);
   try {
     await panel.typeText(path, input.element_token);
     out.metrics.pickerInput = "typeText";
   } catch (e) {
-    // some fields refuse synthesized keys; set the value instead
-    await panel.setValue(input.element_token, path);
+    const fresh = await SL.treeState(panel, 400);
+    const ln = input.line.match(/^\s*-\s*\[(\d+)\]/)[1];
+    await panel.setValue(`${fresh.snapshot_id}:${ln}`, path);
     out.metrics.pickerInput = "setValue";
   }
   await cua.sleep(500);
