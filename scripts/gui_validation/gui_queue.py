@@ -51,7 +51,7 @@ FIXTURE_EXTRA_PATHS = ["docs/architecture/spinlab/rules"]
 FIXTURE_TEST_RE = re.compile(r"(SampleGalleryTests|ThreeOmegaBatchOverviewTests)")
 # Consecutive failures of one flow at the same step (across commits of a PR) that stop it.
 STOP_AFTER_SAME_STEP_FAILURES = 2
-RUN_LEVEL = "(run)"  # failures not tied to one flow (VM, bundle identity, ...); they count for every flow of the task
+RUN_LEVEL = "(run)"  # failures not tied to one flow (VM, bundle identity, ...): kept for diagnosis, never counted
 DEFAULT_HEAVY_RE = r"(^|/)(swift-test|swiftpm-testing-helper|xctest|xcodebuild)( |$)|run_full_tests\.sh|swift test"
 
 
@@ -283,11 +283,13 @@ def _normalize(text):
 
 
 def failed_steps(result_dir, guest_prefix, task_flows, report, task_failures):
-    """{flow: "phase: step"} for every flow this run failed, read from the run's own records.
+    """({flow: "phase: step"}, {flow: why}) read from the run's own records.
 
-    A failure that belongs to no flow (VM proof, bundle identity, ...) is filed under RUN_LEVEL.
+    The first dict holds the steps where a flow itself failed; they count toward a stop. The second holds failures
+    that say nothing about a flow's steps (the flow never started or left no result, or the run failed outside any
+    flow: VM proof, bundle identity, ... under RUN_LEVEL); they are kept for diagnosis and never count.
     """
-    out = {}
+    out, not_counted = {}, {}
     try:
         vr = _verify_replay_module()
         manifest = json.load(open(os.path.join(result_dir, "work", "manifest.json"), "r", encoding="utf-8"))
@@ -301,7 +303,7 @@ def failed_steps(result_dir, guest_prefix, task_flows, report, task_failures):
         run_dir = frec.get("run_dir") if isinstance(frec, dict) else None
         if not run_dir or not os.path.isdir(run_dir):
             if frec is not None or any(f.startswith(f"flow {flow}") for f in report_failures):
-                out[flow] = "-: flow did not start"
+                not_counted[flow] = "-: flow did not start"
             continue
         for phase in (specs.get(flow) or {}).get("phases", []):
             mp = os.path.join(run_dir, f"{phase}.metrics.jsonl")
@@ -310,12 +312,12 @@ def failed_steps(result_dir, guest_prefix, task_flows, report, task_failures):
             except Exception:
                 rows = []
             if not rows:
-                out[flow] = f"{phase}: no flow result"
+                not_counted[flow] = f"{phase}: no flow result"
                 break
             if rows[-1].get("ok") is not True:
                 out[flow] = f"{phase}: {_step_of(rows[-1])}"
                 break
-        if flow not in out:
+        if flow not in out and flow not in not_counted:
             mine = [f for f in report_failures if f.startswith(f"flow {flow}")]
             if mine:
                 phase = mine[0][len(f"flow {flow}"):].lstrip("/").split(":", 1)[0] or "-"
@@ -324,8 +326,8 @@ def failed_steps(result_dir, guest_prefix, task_flows, report, task_failures):
         rest = [f for f in report_failures if not f.startswith("flow ")]
         rest += [f for f in task_failures if not f.startswith("verifier failed")]
         if rest:
-            out[RUN_LEVEL] = f"-: {_normalize(rest[0])}"
-    return out
+            not_counted[RUN_LEVEL] = f"-: {_normalize(rest[0])}"
+    return out, not_counted
 
 
 def _unblocks_path():
@@ -344,7 +346,8 @@ def active_stops(pr, flows, tasks=None):
     """[(flow, step, [task ids])] for flows of `pr` whose last finished runs failed at the same step twice in a row.
 
     Runs are counted across commits (a new commit, a rewritten flow script or a retry does not reset the count);
-    a run where the flow passed, or failed at another step, does. Only `unblock` lifts a stop.
+    a run where the flow passed, or failed at another step, does. A run that says nothing about the flow's steps
+    (it never started, or the run failed outside the flows) is skipped. Only `unblock` lifts a stop.
     """
     tasks = tasks if tasks is not None else all_tasks()
     lifted = {}
@@ -359,7 +362,10 @@ def active_stops(pr, flows, tasks=None):
             if flow not in t["flows"] or t["outcome"]["at_ts"] <= lifted.get(flow, 0):
                 continue
             steps = t["outcome"].get("failed_steps") or {}
-            seq.append((steps.get(flow) or steps.get(RUN_LEVEL), t["id"]))
+            neutral = t["outcome"].get("not_counted") or {}
+            if flow not in steps and (flow in neutral or RUN_LEVEL in neutral):
+                continue
+            seq.append((steps.get(flow), t["id"]))
         tail = seq[-STOP_AFTER_SAME_STEP_FAILURES:]
         if len(tail) == STOP_AFTER_SAME_STEP_FAILURES and tail[0][0] and all(k == tail[0][0] for k, _ in tail):
             stops.append((flow, tail[0][0], [tid for _, tid in tail]))
@@ -635,8 +641,8 @@ def cmd_finalize(a):
         t["status"] = "passed" if not failures else "failed"
         t["failures"] = failures
         # kept when the task is later superseded: the repeated-failure stop counts finished runs across commits
-        t["outcome"] = {"at_ts": time.time(), "status": t["status"],
-                        "failed_steps": failed_steps(rd, a.guest_prefix, t["flows"], report, failures) if failures else {}}
+        counted, neutral = failed_steps(rd, a.guest_prefix, t["flows"], report, failures) if failures else ({}, {})
+        t["outcome"] = {"at_ts": time.time(), "status": t["status"], "failed_steps": counted, "not_counted": neutral}
         log_event(t, t["status"], "; ".join(failures))
         save_task(t)
     print(f"{t['status'].upper()} id={a.id}" + (f" ({'; '.join(failures)})" if failures else ""))
@@ -734,6 +740,7 @@ def cmd_status(a):
     for t in rows:
         row = {k: t.get(k) for k in keys}
         row["failed_steps"] = (t.get("outcome") or {}).get("failed_steps")
+        row["not_counted"] = (t.get("outcome") or {}).get("not_counted")
         out.append(row)
     print(json.dumps(out, indent=2))
     return 0

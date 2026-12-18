@@ -930,6 +930,8 @@ for tid in ids:
     rel = lambda p: p.replace(work, guest)
     flows_rec, any_failed = {}, False
     for flow in info["flows"]:
+        if any_failed and os.environ.get("MOCK_STOP_AFTER_FAIL") == "1":
+            break  # later flows never start after a failed one
         spec = vr.FLOW_SPECS[flow]
         run_dir = os.path.join(work, "runs", flow)
         os.makedirs(run_dir, exist_ok=True)
@@ -958,7 +960,8 @@ for tid in ids:
     json.dump(manifest, open(os.path.join(work, "manifest.json"), "w"))
     json.dump({"hv_vmm_present": 1, "guest_prefix": guest}, open(os.path.join(rd, "guest_meta.json"), "w"))
     env = json.loads(subprocess.check_output([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "env"]))
-    json.dump({"guest_hv_vmm_present": 1, "bundle_fp": "b" * 64, "env": env}, open(os.path.join(rd, "meta.json"), "w"))
+    vmm = 0 if os.environ.get("MOCK_NOT_IN_VM") == "1" else 1
+    json.dump({"guest_hv_vmm_present": vmm, "bundle_fp": "b" * 64, "env": env}, open(os.path.join(rd, "meta.json"), "w"))
     subprocess.run([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "finalize", "--id", tid, "--result-dir", rd, "--guest-prefix", guest], check=False)
     finalized += 1
     if os.environ.get("MOCK_CRASH_AFTER") and finalized >= int(os.environ["MOCK_CRASH_AFTER"]):
@@ -1307,6 +1310,36 @@ def test_queue_stop_counts_only_consecutive_failures_at_one_step():
         once(52, "3", expect=4)
 
 
+def test_queue_stop_ignores_failures_that_say_nothing_about_a_flow():
+    """A flow that never started (another flow failed first) or a run that failed outside the flows is not stopped."""
+    both = ("--flows", "archive_folders_settings,sample_gallery")
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        env = dict(qe.env, MOCK_FAIL=json.dumps(PICKER_FAIL), MOCK_STOP_AFTER_FAIL="1")
+        for tag in ("1", "2"):
+            sha = _commit(qe.repo, "Sources/S.swift", tag, tag)
+            assert qe.q_run("enqueue", "--pr", "70", "--sha", sha, *both).returncode == 3
+            qe.q_run("run", env=env)
+        t = json.loads(qe.q_run("status", "--pr", "70").stdout)[-1]
+        assert t["not_counted"] == {"sample_gallery": "-: flow did not start"}, t
+        sha = _commit(qe.repo, "Sources/S.swift", "3", "3")
+        p = qe.q_run("enqueue", "--pr", "70", "--sha", sha, *both)
+        assert p.returncode == 4 and "flow archive_folders_settings" in p.stdout and "flow sample_gallery" not in p.stdout, p.stdout
+        p = qe.q_run("enqueue", "--pr", "70", "--sha", sha, "--flows", "sample_gallery")
+        assert p.returncode == 3, p.stdout  # the flow that never got its turn can still be verified
+
+        # twice outside any flow (run not proven to be in a VM): not a repeated step, nothing stopped
+        vm_env = dict(qe.env, MOCK_NOT_IN_VM="1")
+        for tag in ("4", "5"):
+            sha = _commit(qe.repo, "Sources/S.swift", tag, tag)
+            assert qe.q_run("enqueue", "--pr", "71", "--sha", sha, "--flows", "sample_gallery").returncode == 3
+            assert qe.q_run("run", env=vm_env).returncode == 1
+        t = json.loads(qe.q_run("status", "--pr", "71").stdout)[-1]
+        assert t["failed_steps"] == {} and "(run)" in t["not_counted"], t
+        sha = _commit(qe.repo, "Sources/S.swift", "6", "6")
+        assert qe.q_run("enqueue", "--pr", "71", "--sha", sha, "--flows", "sample_gallery").returncode == 3
+
+
 def test_queue_run_never_replays_a_stopped_flow():
     """A task queued before the stop (for example by an older queue version) is not replayed."""
     af = ("--flows", "archive_folders_settings")
@@ -1352,6 +1385,7 @@ def main():
         test_queue_reused_evidence_supersedes_intermediate_commit,
         test_queue_stops_a_flow_after_the_same_step_fails_twice,
         test_queue_stop_counts_only_consecutive_failures_at_one_step,
+        test_queue_stop_ignores_failures_that_say_nothing_about_a_flow,
         test_queue_run_never_replays_a_stopped_flow,
     ]
     # The mock-driven suites above run the real scripts against a logging fake cua-driver (no display, no app).
