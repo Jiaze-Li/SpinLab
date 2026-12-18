@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T06:55:02.354Z",
+  "updatedAt": "2026-12-18T07:00:42.264Z",
   "task": {
     "id": "gui-queue/stop-repeat-failures",
     "branch": "gui-queue/stop-repeat-failures",
@@ -8,15 +8,26 @@
     "task": "Development branch: gui-queue/stop-repeat-failures",
     "started": "2026-12-18T06:54:28Z",
     "status": "In progress",
-    "current": "GUI queue: stop a flow after the same step fails twice; reused evidence supersedes older commits",
+    "current": "GUI queue stop: do not count a flow that never started or a failure outside the flows",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T07:00:28Z",
+        "text": "GUI queue: stop a flow after the same step fails twice; reused evidence supersedes older commits"
+      }
+    ],
     "commits": [
       {
         "sha": "0a9f3df1d0b39feb3d36598127189d31d57a785a",
         "branch": "gui-queue/stop-repeat-failures",
         "timestamp": "2026-12-18T06:54:28Z",
         "message": "GUI queue: stop a flow after the same step fails twice; reused evidence supersedes older commits"
+      },
+      {
+        "sha": "c1927279cf8714944ce8ab4f6217112aa74c6e1f",
+        "branch": "gui-queue/stop-repeat-failures",
+        "timestamp": "2026-12-18T07:00:28Z",
+        "message": "GUI queue stop: do not count a flow that never started or a failure outside the flows"
       }
     ],
     "pr": {
