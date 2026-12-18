@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T16:06:15.058Z",
+  "updatedAt": "2026-12-18T16:06:17.099Z",
   "task": {
     "id": "refuse-header-only-dataset",
     "branch": "refuse-header-only-dataset",
@@ -46,7 +46,7 @@
       "title": "Standardization: refuse header-only files instead of committing a 0-row Dataset (#656)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/658",
       "merged": false,
-      "updatedAt": "2026-12-18T15:46:54Z"
+      "updatedAt": "2026-12-18T16:06:02Z"
     },
     "completed": null,
     "outcome": null
