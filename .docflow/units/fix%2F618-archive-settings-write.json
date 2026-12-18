@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T10:44:47.630Z",
+  "updatedAt": "2026-12-18T13:16:20.284Z",
   "task": {
     "id": "fix/618-archive-settings-write",
     "branch": "fix/618-archive-settings-write",
@@ -8,12 +8,20 @@
     "task": "Development branch: fix/618-archive-settings-write",
     "started": "2026-12-18T15:26:24+08:00",
     "status": "In progress",
-    "current": "Keep non-archive Library settings saves on their old logged-failure path (#618)",
+    "current": "Add GUI flow that fails archive folder saves on a read-only settings folder (#618)",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T18:41:42+08:00",
         "text": "plan: verify archive folder updates before reporting success (#618)"
+      },
+      {
+        "at": "2026-12-18T21:00:41+08:00",
+        "text": "Keep non-archive Library settings saves on their old logged-failure path (#618)"
+      },
+      {
+        "at": "2026-12-18T21:02:49+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into fix/618-archive-settings-write"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "fix/618-archive-settings-write",
         "timestamp": "2026-12-18T18:41:42+08:00",
         "message": "Keep non-archive Library settings saves on their old logged-failure path (#618)"
+      },
+      {
+        "sha": "4673d370db11e4dd808a50b79bc21649f3e9ded7",
+        "branch": "fix/618-archive-settings-write",
+        "timestamp": "2026-12-18T21:00:41+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into fix/618-archive-settings-write"
+      },
+      {
+        "sha": "e53816705f45f9bb1625e2c71b2e771adac70bc8",
+        "branch": "fix/618-archive-settings-write",
+        "timestamp": "2026-12-18T21:02:49+08:00",
+        "message": "Add GUI flow that fails archive folder saves on a read-only settings folder (#618)"
       }
     ],
     "pr": {
