@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:43:57.612Z",
+  "updatedAt": "2026-12-18T09:47:21.386Z",
   "task": {
     "id": "cloud-test/fix-629",
     "branch": "cloud-test/fix-629",
@@ -14,6 +14,14 @@
       {
         "at": "2026-12-18T09:43:43Z",
         "text": "Audit edit-confirm actions and Rules Book saves; keep full audit history (#629)"
+      },
+      {
+        "at": "2026-12-18T09:47:07Z",
+        "text": "cloud-test: targeted #629 tests"
+      },
+      {
+        "at": "2026-12-18T09:47:07Z",
+        "text": "Share the audit timestamp format; read routing drafts on the main actor before apply"
       }
     ],
     "commits": [
@@ -27,6 +35,18 @@
         "sha": "f99ddd73d71bf72505cef8f12d78d9436c353a87",
         "branch": "cloud-test/fix-629",
         "timestamp": "2026-12-18T09:43:43Z",
+        "message": "cloud-test: targeted #629 tests"
+      },
+      {
+        "sha": "023d541716c69ad6b1195d832ecfb061ae535aa1",
+        "branch": "cloud-test/fix-629",
+        "timestamp": "2026-12-18T09:47:07Z",
+        "message": "Share the audit timestamp format; read routing drafts on the main actor before apply"
+      },
+      {
+        "sha": "1cfa3f100319e4feab3f3508d98ec62a86792b13",
+        "branch": "cloud-test/fix-629",
+        "timestamp": "2026-12-18T09:47:07Z",
         "message": "cloud-test: targeted #629 tests"
       }
     ],
