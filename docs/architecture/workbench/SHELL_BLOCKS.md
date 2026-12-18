@@ -26,7 +26,7 @@ Adding a workflow: [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md).
 
 Readiness is a derived, read-only, non-persistent projection of module-owned state; it must never become a second canonical state.
 
-`WorkbenchReadinessProjection` (`Shell/State/WorkbenchReadAdapter.swift`) carries `searchResultCount`, `selectedCount`, `isRunning`, `hasResultReady`, `hasSaved`, the flags `hasFoundData` / `hasSelectedData`, and the ladder `WorkbenchReadiness`: `empty` → `foundData` → `selectedData` → `running` → `resultReady` → `saved`.
+`WorkbenchReadinessProjection` (`Shell/State/WorkbenchReadAdapter.swift`) carries `searchResultCount`, `selectedCount`, `isRunning` and the flags `hasFoundData` / `hasSelectedData`. Result and saved state are not part of it: the result header reads the store directly (below).
 
 `WorkflowWorkspaceActionBar` gates Select All on `hasFoundData`, Analyze on `hasSelectedData`, and shows progress on `isRunning`. These stay direct, outside readiness:
 
@@ -57,6 +57,8 @@ Layout is spatial placement only and is not an architecture layer.
 
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceLeftColumn.swift` — composes the shared left workspace column around search, controls, and results
 - `Sources/SpinLabApp/Workbench/Shell/Logic/FormalPlotCommitting.swift` — commits every Workbench formal Plot (New / Replace) and states when a single-figure store may save
+- `Sources/SpinLabApp/Workbench/Shell/Logic/FormalPlotSaveMode.swift` — says whether a formal Plot save makes a new Plot or replaces a chosen one
+- `Sources/SpinLabApp/Workbench/Shell/State/FormalPlotSaving.swift` — what a store offers so the shell shows the formal Plot save actions
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SelectedHitsLayout.swift` — pure responsive width policy computing the Selected Hits pane width from the current Primary pane width
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceSearchSection.swift` — mounts the search field, library-root line, and search-adjacent slot content
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkflowWorkspaceActionBar.swift` — routes search, selection, analyze, and pack-load actions from the shared action row
@@ -82,7 +84,6 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/AHE/UI/AHEResultAssignmentSection.swift` — AHE results area listing each Sample's Hc / R_AHE with an explicit "Write to Sample Result…" action
 - `Sources/SpinLabApp/Workbench/Shell/UI/SampleResultAssignmentSheet.swift` — confirmation panel: pick Definition and value, see unit conversion and old→new, then write through the Result service
 - `Sources/SpinLabApp/Workbench/Shell/State/SampleResultAssignmentHost.swift` — what a Workbench store gives the Sample Result panel
-- `Sources/SpinLabApp/Workbench/Shell/State/OverlaySnapshot.swift` — stores decoupled overlay pack data for RAHE rendering
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchActiveTabPersistence.swift` — stable tab IDs and the single tab-change entry for remembering each workflow's active tab
 - `Sources/SpinLabApp/Workbench/Workflows/IV/State/IVWorkspaceStore.swift` — owns IV search, pack, and display state and calls IVPlotComputation for plot data
 - `Sources/SpinLabApp/Workbench/Workflows/IV/UI/IVWorkspaceView.swift` — mounts the IV workflow shell and workflow-specific control content
@@ -100,7 +101,7 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift` — runs 3ω selection ingestion, rendering, and trace capture
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+FitRanges.swift` — manages 3ω fit range rows
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+ManifestCache.swift` — builds 3ω manifest payloads from rendered analysis state
-- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift` — builds 3ω pack configs, results, and overlays
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift` — builds and restores 3ω pack configs and results
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Persistence.swift` — saves the active 3ω chart to Library
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Plotting.swift` — keeps 3ω series ordering and render-order helpers
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+RTSelection.swift` — manages 3ω RT search selection and sidecar rebuilds
@@ -159,7 +160,6 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift` — resolves title templates against the tokens the current data provides
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchV2InputRegistry.swift` — registers which workflows can consume standard Datasets
 - `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift` — owns saved analysis packs in memory with optional disk persistence
-- `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchAnalysisOverlayRuntime.swift` — owns workflow-agnostic overlay display and control state for the session
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` — coordinates Workbench routing, search, selection, and workspace stores
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchAppContext.swift` — declares what the Workbench reads from the running app; App implements it
 - `Sources/SpinLabApp/Workbench/Shell/State/SpinLabDataActor.swift` — runs registry, Library preview and workflow-search reads off the main thread

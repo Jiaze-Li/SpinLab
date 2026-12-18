@@ -6,36 +6,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
     typealias PackConfig = ThreeOmegaPackConfig
     typealias PackResult = ThreeOmegaPackResult
 
-    // MARK: - Analysis Pack (overlay support)
-
-    /// Adds an overlay from a vault pack onto the current RAHE plots.
-    func addOverlay(id: AnalysisPack.ID) {
-        guard let vault, let pack = vault.get(id: id) else { return }
-        guard let result = try? pack.decodeResult(ThreeOmegaPackResult.self) else { return }
-        guard !overlayPackIDs.contains(id) else { return }
-
-        // Storage-unit compatibility boundary: normalizes to internal-canonical Tesla regardless
-        // of how this overlay pack's magnetic-field values were stored (see
-        // ThreeOmegaIngestionDomain.swift).
-        let ingestionResult = result.ingestionResult.normalizedToInternalTesla()
-
-        // Snapshot content (sweeps, sampleKeys, sourceFiles) stays workflow-owned.
-        overlaySnapshots[id] = OverlaySnapshot(
-            label: pack.label,
-            sweeps: ingestionResult.fieldSweeps,
-            sourceFiles: pack.filePaths,
-            sampleKeys: pack.sampleKeys
-        )
-
-        overlayRuntime?.addEntry(id: id, label: pack.label)
-    }
-
-    /// Removes an overlay.
-    func removeOverlay(id: AnalysisPack.ID) {
-        overlaySnapshots.removeValue(forKey: id)
-        overlayRuntime?.removeEntry(id: id)
-    }
-
     func _buildPackConfig() -> ThreeOmegaPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
         let searchContext = AnalysisPackSearchContext(
@@ -128,6 +98,9 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         rtQuery = config.rtQuery
         persistRTQuery()
         selectedRTHit = config.selectedRTHit
+        // The pack's RT choice wins: drop a pending interaction-restore sidecar so the next
+        // search does not replace (or, for a pack with no RT, add) an RT curve.
+        pendingRTSidecarPath = nil
         if let rtHit = config.selectedRTHit {
             launchRTAnalysis(for: rtHit)
         }
@@ -209,9 +182,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
 
         refreshScalingTargetOptions()
         prefillScalingTarget()
-
-        overlayRuntime?.clear()
-        overlaySnapshots = [:]
 
         // Bridge: restore search results into WorkbenchFeatureStore
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)

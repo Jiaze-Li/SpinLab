@@ -12,9 +12,9 @@
 
 | Workflow | `PackResult` holds | Restore rebuilds output by |
 |---|---|---|
-| AHE | `ingestionResult` (optional) | `_rerenderActiveTab()`; nil result → one `runAnalysis` (legacy exception) |
-| IV, XY Rotation | `ingestionResult` | `_rerenderAllTabs()` (XY also `refreshRelatedCharts()`) |
-| RT | `rtResults` | `_rerenderAllTabs()` |
+| AHE | `ingestionResult` (optional) | `_rerenderActiveTab()`, `refreshRelatedCharts()`; nil result → one `runAnalysis` (legacy exception, which refreshes related charts itself) |
+| IV, XY Rotation | `ingestionResult` | `_rerenderAllTabs()`, `refreshRelatedCharts()` |
+| RT | `rtResults` | `_rerenderAllTabs()`, `refreshRelatedCharts()` |
 | 3ω | `ingestionResult`, optional `scalingResult` | `_rerenderAllTabsFromRestoredState()`, `_snapshotAndCacheManifestPayloads()`, `refreshRelatedCharts()` |
 | RSM | nothing (`RSMPackResult` is empty) | re-reads the source file and runs `RSMPlotComputation` |
 | AFM | `canonicalDataset` | reprocesses the stored dataset with `AFMPackState.processingConfiguration` |
@@ -32,7 +32,7 @@ Restore is the one documented exception to the sibling-mutation rule: it may wri
 | `tabs` display state (`restoreStates`, `activeTab`, `showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`, `legendAnchor`), `titleTemplate`, `minGapFraction` | AHE, IV, RT, XY, 3ω |
 | `heatmapDisplayState`; RSM `activeView`; AFM `processingConfiguration`, `scaleBar` | RSM, AFM |
 | Workflow physics settings: IV `ch1Component`, `ch2Component`, `xCurrentBasis`, fit and angular-fit settings, applied before re-render; XY `phiOffsetOverrides`, `centerBaseline`, `linearDetrend`; 3ω `geometry`, `fitRanges`, methods, scaling target, `temperatureDependenceDisplayState`, display units | per workflow |
-| 3ω `rt` slot: `rtQuery` (then `persistRTQuery()`), `selectedRTHit`, sidecar/file bridge; overlays cleared | 3ω |
+| 3ω `rt` slot: `rtQuery` (then `persistRTQuery()`), `selectedRTHit`, sidecar/file bridge | 3ω |
 | `_titleTokens` rebuilt from restored hits | IV, RT, XY, 3ω |
 
 Restore must not:
@@ -41,8 +41,7 @@ Restore must not:
 - call `runAnalysis()` or `commitRunTrace()` on the Cartesian XY workflows, except the AHE legacy path below — RSM and AFM restore re-run processing and commit a trace;
 - serialize or restore rendered PNG, PDF, manifest or layout — they are re-derived;
 - treat `cachedSearchResults` as canonical search state or as a selected-hit fallback;
-- mutate Main Search through the secondary-slot bridge;
-- persist overlay state (`overlayPackIDs`, snapshots, chips); overlay metrics never enter the sample's metric table.
+- mutate Main Search through the secondary-slot bridge.
 
 `loadPack()` sets `activePackID = id` and `analysisMessage = "Loaded: …"` after `restoreFromPack()` returns, so a legacy `runAnalysis` that clears `activePackID` cannot lose it; a store reporting `packRestoreErrorMessage` (`PackRestoreFailureReporting`) leaves `activePackID` nil. When their async re-read fails, AFM and RSM `restoreFromPack` set `packRestoreErrorMessage`, clear `activePackID` and put the error in `analysisMessage` themselves, correcting the optimistic "Loaded" message.
 
@@ -56,7 +55,7 @@ Restore must not:
 
 Workbench owns artifact generation; Library owns the storage namespace and cleanup. Every path goes through `LibraryPathResolver`. Save is user-triggered only, never on analysis completion. File names and indexes: [ARTIFACTS_AND_PREVIEWS.md](../../library/ARTIFACTS_AND_PREVIEWS.md).
 
-**Formal Plot save.** `WorkflowWorkspaceResultArea` shows `FormalPlotSaveBar` when the store conforms to `FormalPlotSaving` (declared in `AFMWorkspaceStore+FormalPlot.swift` with `FormalPlotSaveMode` and `FormalPlotReplaceTarget`) and `usesFormalPlotSave(isV2Library:)` is true; `WorkbenchResultHeaderShell(usesFormalPlotSave:)` then hides the legacy "Save to Library". `FormalPlotCommitting.commitFormalPlot` publishes a new Plot or replaces an opened one through `LibraryAssetService.publishPlot` / `updatePlot`.
+**Formal Plot save.** `WorkflowWorkspaceResultArea` shows `FormalPlotSaveBar` when the store conforms to `FormalPlotSaving` (`Shell/State/FormalPlotSaving.swift`; `FormalPlotSaveMode` and `FormalPlotReplaceTarget` in `Shell/Logic/FormalPlotSaveMode.swift`) and `usesFormalPlotSave(isV2Library:)` is true; `WorkbenchResultHeaderShell(usesFormalPlotSave:)` then hides the legacy "Save to Library". `FormalPlotCommitting.commitFormalPlot` publishes a new Plot or replaces an opened one through `LibraryAssetService.publishPlot` / `updatePlot`.
 
 | Conformance | Workflows | Formal save shown when |
 |---|---|---|

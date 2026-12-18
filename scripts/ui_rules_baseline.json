@@ -153,9 +153,6 @@
   "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Rendering.swift": {
     "cjk-ui-literal": 1
   },
-  "Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift": {
-    "cjk-ui-literal": 1
-  },
   "Workbench/Workflows/ThreeOmega/UI/ThreeOmegaSpecificControls.swift": {
     "numeric-spacing": 7
   },

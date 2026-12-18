@@ -4,106 +4,65 @@ import Testing
 
 @Suite("Workbench Readiness Projection")
 struct V538WorkbenchReadinessProjectionTests {
-    @Test("Empty readiness when no workflow signals exist")
+    @Test("No gating flags when no workflow signals exist")
     func emptyWhenNoSignalsExist() {
         let projection = WorkbenchReadinessProjection(
             searchResultCount: 0,
             selectedCount: 0,
-            isRunning: false,
-            hasResultReady: false,
-            hasSaved: false
+            isRunning: false
         )
 
-        #expect(projection.readiness == .empty)
         #expect(projection.hasFoundData == false)
         #expect(projection.hasSelectedData == false)
+        #expect(projection.isRunning == false)
     }
 
-    @Test("Found Data readiness when search results exist")
+    @Test("Found data when search results exist")
     func foundDataWhenSearchResultsExist() {
         let projection = WorkbenchReadinessProjection(
             searchResultCount: 4,
             selectedCount: 0,
-            isRunning: false,
-            hasResultReady: false,
-            hasSaved: false
+            isRunning: false
         )
 
-        #expect(projection.readiness == .foundData)
         #expect(projection.hasFoundData)
+        #expect(projection.hasSelectedData == false)
     }
 
-    @Test("Selected Data readiness when selected IDs exist")
+    @Test("Selected data when selected IDs exist")
     func selectedDataWhenSelectionsExist() {
         let projection = WorkbenchReadinessProjection(
             searchResultCount: 4,
             selectedCount: 2,
-            isRunning: false,
-            hasResultReady: false,
-            hasSaved: false
+            isRunning: false
         )
 
-        #expect(projection.readiness == .selectedData)
+        #expect(projection.hasFoundData)
         #expect(projection.hasSelectedData)
     }
 
-    @Test("Running readiness overrides lower states")
-    func runningOverridesOtherStates() {
+    @Test("Running flag is carried through")
+    func runningIsCarried() {
         let projection = WorkbenchReadinessProjection(
             searchResultCount: 4,
             selectedCount: 2,
-            isRunning: true,
-            hasResultReady: true,
-            hasSaved: true
+            isRunning: true
         )
 
-        #expect(projection.readiness == .running)
         #expect(projection.isRunning)
-        #expect(projection.hasResultReady)
-        #expect(projection.hasSaved)
     }
 
-    @Test("Result Ready readiness when render output exists")
-    func resultReadyWhenRenderOutputExists() {
+    @Test("Negative counts clamp to zero")
+    func negativeCountsClamp() {
         let projection = WorkbenchReadinessProjection(
-            searchResultCount: 0,
-            selectedCount: 0,
-            isRunning: false,
-            hasResultReady: true,
-            hasSaved: false
+            searchResultCount: -3,
+            selectedCount: -1,
+            isRunning: false
         )
 
-        #expect(projection.readiness == .resultReady)
-        #expect(projection.hasResultReady)
-    }
-
-    @Test("Saved readiness when persistence outcome exists")
-    func savedWhenPersistenceOutcomeExists() {
-        let projection = WorkbenchReadinessProjection(
-            searchResultCount: 0,
-            selectedCount: 0,
-            isRunning: false,
-            hasResultReady: false,
-            hasSaved: true
-        )
-
-        #expect(projection.readiness == .saved)
-        #expect(projection.hasSaved)
-    }
-
-    @Test("Failed persistence outcome does not count as saved")
-    func failedPersistenceDoesNotCountAsSaved() {
-        #expect(WorkbenchReadinessProjection.hasSavedPersistenceOutcome(.failure("boom")) == false)
-
-        let projection = WorkbenchReadinessProjection(
-            searchResultCount: 0,
-            selectedCount: 0,
-            isRunning: false,
-            hasResultReady: false,
-            hasSaved: WorkbenchReadinessProjection.hasSavedPersistenceOutcome(.failure("boom"))
-        )
-
-        #expect(projection.readiness == .empty)
-        #expect(projection.hasSaved == false)
+        #expect(projection.searchResultCount == 0)
+        #expect(projection.selectedCount == 0)
+        #expect(projection.hasFoundData == false)
+        #expect(projection.hasSelectedData == false)
     }
 }

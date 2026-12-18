@@ -20,8 +20,7 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
                 "ThreeOmegaWorkspaceStore+Pack.swift",
                 "ThreeOmegaWorkspaceStore+Plotting.swift",
                 "ThreeOmegaRenderedPlots.swift",
-                "ThreeOmegaFormalFigure.swift",
-                "OverlaySnapshot.swift"
+                "ThreeOmegaFormalFigure.swift"
             ]
             return try names.map { name in
                 try String(contentsOf: workbenchSourceURL(name, projectRoot: root), encoding: .utf8)

@@ -58,4 +58,4 @@ L3 has no spec of its own; its contract is section 3 of this page, with `AFMPlot
 
 ## 5. Known Mismatches
 
-Every measurement type (AFM, 3ω, AHE, IV, RT, XY rotation, RSM) has its compute entry point `<Type>PlotComputation` in `Logic/`, with a comparison test. One residue remains: for the 3ω RAHE tab, `ThreeOmegaWorkspaceStore+ManifestCache.swift` (State, L5) builds the plot data itself through `ThreeOmegaPlotRenderer.makeRAHEPayload` instead of through `ThreeOmegaPlotComputation`.
+Every measurement type (AFM, 3ω, AHE, IV, RT, XY rotation, RSM) has its compute entry point `<Type>PlotComputation` in `Logic/`, with a comparison test. No known mismatches remain (the last one, the 3ω RAHE tab building its plot data in State, was moved to `ThreeOmegaPlotComputation` in #630).

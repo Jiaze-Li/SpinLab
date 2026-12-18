@@ -114,7 +114,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Related charts (hover popover)
 
     private(set) var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
-    @ObservationIgnored private var relatedChartsTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var relatedChartsTask: Task<Void, Never>?
 
     // MARK: - Analysis Pack (vault integration)
 
@@ -565,6 +565,7 @@ extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
         _rerenderAllTabs()
+        refreshRelatedCharts()
     }
 }
 

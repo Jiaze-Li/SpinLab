@@ -15,7 +15,6 @@ An Assembly declares only what differs per workflow. The Main Board stays generi
 | Data / physics mapping | Formats, parser entry, required fields, column mapping, units, derived quantities, invalid-data behavior |
 | Analysis pipeline | Parse → ingest → transform/fit/scale → render payload → metric; warnings and failures per stage |
 | Optional contributions | Workflow panels or module contributions mounted by the shell |
-| Analysis overlays | Display-only overlays from saved packs (below) |
 | Plot semantics | Default axes, units, tabs, stacking, normalization, annotations, metrics, title tokens, legend metadata |
 | Validation / warnings | Missing input, skipped series, ambiguous units, data-quality failures |
 | Persistence | Pack config/result meaning and save metadata projection |
@@ -56,12 +55,6 @@ An Assembly may declare auxiliary file selectors that feed analysis but are not 
 | Multiplicity | Zero, one or many independent slots per workflow |
 
 The one instance is 3ω: slot `rt`, label `RT / Rxx(T)`, single select, RT file identity in the pack fingerprint. `runSearch` keeps only standard Datasets whose workflow is RT, plus files found by path (`inputRef == nil`); sidecar restore accepts workflow `3w` or `rt`. Files: `WorkbenchSecondaryInputSearchRuntime.swift`, `ThreeOmegaWorkspaceStore+RTSelection.swift`, `ThreeOmegaSpecificControls.swift`, `ThreeOmegaPackContracts.swift`, `ThreeOmegaWorkspaceStore+Pack.swift`.
-
-## Analysis Overlays
-
-Display-only series drawn from existing saved packs. They never mutate the primary result, never create a combined pack, and are session-only unless the Assembly declares persistence. The Assembly declares supported tabs, eligible pack workflow IDs and required results (a pack lacking them is disabled or rejected clearly), snapshot-to-series mapping, labels, warnings for missing/invalid/stale packs, whether overlay series and sample keys enter a saved artifact, and whether overlay metrics are excluded from metric persistence.
-
-`WorkbenchAnalysisOverlayRuntime` owns the overlay ID list and chip labels. 3ω holds the only overlay store wiring (`ThreeOmegaWorkspaceStore.addOverlay(id:)`, `OverlaySnapshot`), but no UI calls it and no render path draws overlays yet.
 
 ## Where It Lives in Code
 

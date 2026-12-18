@@ -93,10 +93,6 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
 - Default title template `#tab #method #device #sample #氧压 #能量`; series labels default to
   temperature. Render paths pass `tabs.legendAnchor` to `ThreeOmegaPlotRenderer` directly, not via
   `TabRenderManager.buildPipelineInput`.
-- Overlays (`addOverlay`): RAHE overlays are display-only; a Scaling Law overlay takes only packs
-  with `scalingResult`, rejects others clearly, never creates a combined pack or changes the
-  primary result; overlays are session-only. No UI adds an overlay today; these rules bind
-  re-wiring, and a new overlay must define its saved-manifest and sample-key policy first.
 
 ## Results and Save
 
@@ -123,7 +119,7 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
 `scalingTargetDevice`. `ThreeOmegaPackResult`: `ingestionResult`, optional `scalingResult`
 (restore rerenders without re-ingesting). RT identity is in the pack fingerprint. Restore rebinds
 the slot from `selectedRTHit` or `pendingRTSidecarPath` (`cachedRTFilePath` is derived), else
-leaves it unbound with a warning. Never packed: `persistenceOutcome`, saved metrics, overlays.
+leaves it unbound with a warning. Never packed: `persistenceOutcome`, saved metrics.
 
 ## Tests
 

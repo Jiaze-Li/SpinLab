@@ -50,8 +50,6 @@ final class WorkbenchFeatureStore {
     @ObservationIgnored
     private lazy var selectionRuntime = WorkbenchSelectionRuntime()
     @ObservationIgnored
-    let overlayRuntime = WorkbenchAnalysisOverlayRuntime()
-    @ObservationIgnored
     private lazy var sampleWorkTrackerRuntimeInstance: WorkbenchSampleWorkTrackerRuntime = {
         let actor = self.dataActor
         return WorkbenchSampleWorkTrackerRuntime(
@@ -140,7 +138,7 @@ final class WorkbenchFeatureStore {
         }
     }
 
-    /// Canonical classification of a raw Rule Book workflow id into one of the six
+    /// Canonical classification of a raw Rule Book workflow id into one of the
     /// concrete Workbench workflows. This is the single owner of that mapping — see
     /// `WorkbenchWorkflowKind`. Downstream call sites (view dispatch, state accessors)
     /// must switch on the returned kind rather than re-deriving their own `workflowID ==`
@@ -209,9 +207,6 @@ final class WorkbenchFeatureStore {
         // Route 3ω RT session state through the secondary input runtime.
         // Forces lazy init of secondaryInputRuntime while self is fully constructed.
         self.threeOmegaWorkspace.secondaryInputRuntime = self.secondaryInputRuntime
-
-        // Route overlay display/control state through the common overlay runtime.
-        self.threeOmegaWorkspace.overlayRuntime = self.overlayRuntime
 
         syncGlobalPlotDefaultsToWorkspaces()
     }
