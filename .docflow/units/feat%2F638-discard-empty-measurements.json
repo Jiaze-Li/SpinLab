@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:00:37.149Z",
+  "updatedAt": "2026-12-18T13:10:32.986Z",
   "task": {
     "id": "feat/638-discard-empty-measurements",
     "branch": "feat/638-discard-empty-measurements",
     "title": "feat/638-discard-empty-measurements",
     "task": "Development branch: feat/638-discard-empty-measurements",
     "started": "2026-12-18T19:54:38+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Discard stray logs by their own folder and the slim copy of an empty measurement (#638)",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 639,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox: discard empty measurements and stray logs (#638)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/639",
-      "merged": false,
-      "updatedAt": "2026-12-18T13:00:22Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T13:10:16Z",
+      "closedAt": "2026-12-18T13:10:16Z",
+      "updatedAt": "2026-12-18T13:10:17Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T13:10:16Z",
+    "outcome": "Merged"
   }
 }
