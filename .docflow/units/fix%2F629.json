@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T10:15:46.056Z",
+  "updatedAt": "2026-12-18T10:15:57.158Z",
   "task": {
     "id": "fix/629",
     "branch": "fix/629",
@@ -19,7 +19,14 @@
         "message": "Tighten the unused-code baseline: rule-write logging and route plan lookup are now used"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 633,
+      "state": "open",
+      "title": "Audit draft edits/confirmations and Rules Book saves; keep full audit history",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/633",
+      "merged": false,
+      "updatedAt": "2026-12-18T10:15:37Z"
+    },
     "completed": null,
     "outcome": null
   }
