@@ -31,6 +31,7 @@ struct V628WorkflowDeclaredInputsTests {
         #expect(byID["XY"]?.declaredInputs.contains(where: { $0.id == "phiOffset" && $0.source == .filenameToken && $0.unit == "deg" }) == true)
         #expect(byID["IV"]?.declaredInputs.contains(where: { $0.id == "field" && $0.source == .instrumentLabel && $0.unit == "T" }) == true)
         #expect(byID["afm"]?.declaredInputs.isEmpty == true)
+        #expect(byID["rsm"]?.declaredInputs.isEmpty == true)
     }
 
     @Test("Instrument-labelled values are recognized by label first and masked from short-token scanning")

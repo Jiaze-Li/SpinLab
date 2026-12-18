@@ -1,6 +1,6 @@
 # Inbox Confirm and Apply
 
-From a pending item to a committed Library write. The product contract (staged processing, user confirmation as the authority, Apply Selected / Apply All, multi-target atomicity, Clear Imports safety, audit) is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md); this file says how the code does it.
+From a pending item to a committed Library write. The product contract (staged processing, user confirmation as the authority, Apply Selected / Apply All, multi-target apply, Clear Imports safety, audit) is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md); this file says how the code does it.
 
 ## Draft
 
@@ -52,8 +52,6 @@ An item stays in the queue until every target has stored its Source and reached 
 - V2 apply writes `apply_import` events per target and stage (`stage` = `ingest` or `standardize`).
 - Rules Book saves write `save_rules_section` to the App Support log only, since a Rules Book belongs to the app, not to a Library ([saving](../rules/RULES_AUTHORING.md#saving)).
 - A log reaching 1 MB moves to the next numbered archive (`import_audit.log.1` is the oldest, then `.2`, ...) and a new file is started. Archives are never replaced or deleted, so the whole history stays. A failed log write is reported through `AppLogger` and does not fail the apply or the save.
-
-Gap against `specs/01_PRODUCT_RULES.md`, tracked as code debt in #629: V2 apply is resumable per target rather than atomic with rollback across targets (the spec's multi-target atomicity holds for V1).
 
 ## UI
 

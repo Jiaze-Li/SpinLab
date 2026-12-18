@@ -14,7 +14,7 @@ Execution details: `docs/architecture/inbox/CONFIRM_AND_APPLY.md`
 
 - Inbox supports staged processing: parse, edit, review, then manual apply.
 - `Apply Selected` is per file. `Apply All` processes library-matched items only and skips review-required items.
-- Multi-target apply for one file must be atomic with rollback.
+- Multi-target apply for one file: in a V1 Library all targets are written together and any failure rolls back every target. In a V2 Library each target Sample is written on its own; a stored target is kept (never rolled back or written again), and the item stays in the queue until every target is done, so the next Apply finishes only what is missing.
 
 ## Value priority for file attribution
 
