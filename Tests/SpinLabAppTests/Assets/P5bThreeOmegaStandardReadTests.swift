@@ -176,7 +176,7 @@ struct P5bThreeOmegaStandardReadTests {
     func harmonicChoice() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         let resolved = try Self.dataset(e, csv: Self.csv(Self.fieldsOe()), conditions: Self.conditions(temperature: nil, current: nil))
-        #expect(ThreeOmegaStandardReader.availableHarmonics(resolved) == [1, 2, 3])
+        #expect(try ThreeOmegaStandardReader.availableHarmonics(resolved) == [1, 2, 3])
         #expect(throws: ThreeOmegaStandardReadError.harmonicNotAvailable(requested: 4, available: [1, 2, 3])) {
             try ThreeOmegaStandardReader().read(resolved, harmonic: 4)
         }

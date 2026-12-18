@@ -113,7 +113,7 @@ struct P5aSlicingTests {
         #expect(accepted.datasetIDs.count == 2)
         for id in accepted.datasetIDs {
             let resolved = try P.resolve(e, id)
-            #expect(ThreeOmegaStandardReader.availableHarmonics(resolved) == [1, 2, 3])
+            #expect(try ThreeOmegaStandardReader.availableHarmonics(resolved) == [1, 2, 3])
         }
         let (_, refused) = try Self.standardize(e, adding("unmapped_timing"), name: "other.csv")
         #expect(refusalCode(refused) == "undeclared_columns")
