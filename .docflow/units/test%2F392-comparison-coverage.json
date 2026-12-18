@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:26:43.898Z",
+  "updatedAt": "2026-12-18T10:40:17.681Z",
   "task": {
     "id": "test/392-comparison-coverage",
     "branch": "test/392-comparison-coverage",
@@ -8,15 +8,26 @@
     "task": "Development branch: test/392-comparison-coverage",
     "started": "2026-12-18T15:26:23+08:00",
     "status": "In progress",
-    "current": "plan: verify meaningful 3ω comparison coverage (#392)",
+    "current": "test: require complete 3ω parity and exercise synthetic coverage failures (#392)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T18:31:47+08:00",
+        "text": "plan: verify meaningful 3ω comparison coverage (#392)"
+      }
+    ],
     "commits": [
       {
         "sha": "7d53e7a867a28fcfb29889575437a7a9b19cc553",
         "branch": "test/392-comparison-coverage",
         "timestamp": "2026-12-18T15:26:23+08:00",
         "message": "plan: verify meaningful 3ω comparison coverage (#392)"
+      },
+      {
+        "sha": "ff140034992008ec14049658b9a9974f418b4c45",
+        "branch": "test/392-comparison-coverage",
+        "timestamp": "2026-12-18T18:31:47+08:00",
+        "message": "test: require complete 3ω parity and exercise synthetic coverage failures (#392)"
       }
     ],
     "pr": {
