@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T03:13:39.177Z",
+  "updatedAt": "2026-12-18T03:13:42.807Z",
   "task": {
     "id": "docs/claude-md-grants",
     "branch": "docs/claude-md-grants",
@@ -19,7 +19,14 @@
         "message": "CLAUDE.md: add item 13, what agents do without asking Jack"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 611,
+      "state": "open",
+      "title": "CLAUDE.md: add item 13, what agents do without asking Jack",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/611",
+      "merged": false,
+      "updatedAt": "2026-12-18T03:13:33Z"
+    },
     "completed": null,
     "outcome": null
   }
