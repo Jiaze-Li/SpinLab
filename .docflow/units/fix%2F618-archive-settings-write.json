@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:26:43.669Z",
+  "updatedAt": "2026-12-18T07:26:56.636Z",
   "task": {
     "id": "fix/618-archive-settings-write",
     "branch": "fix/618-archive-settings-write",
@@ -19,7 +19,14 @@
         "message": "plan: verify archive folder updates before reporting success (#618)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 625,
+      "state": "open",
+      "title": "Report archive folder setting failures before confirming a save or removal",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/625",
+      "merged": false,
+      "updatedAt": "2026-12-18T07:26:32Z"
+    },
     "completed": null,
     "outcome": null
   }
