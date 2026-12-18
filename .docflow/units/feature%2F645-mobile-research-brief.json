@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T15:48:17.390Z",
+  "task": {
+    "id": "feature/645-mobile-research-brief",
+    "branch": "feature/645-mobile-research-brief",
+    "title": "feature/645-mobile-research-brief",
+    "task": "Development branch: feature/645-mobile-research-brief",
+    "started": "2026-12-18T23:48:01+08:00",
+    "status": "In progress",
+    "current": "Plan isolated mobile verification of curated 3ω findings (#645)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "84b74d315e819c626b2dfd2587aaad076709c0cc",
+        "branch": "feature/645-mobile-research-brief",
+        "timestamp": "2026-12-18T23:48:01+08:00",
+        "message": "Plan isolated mobile verification of curated 3ω findings (#645)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
