@@ -250,8 +250,9 @@ struct InboxAgentArchiveFoldersTests {
             #expect(editor.newPrefix == "SRO")
             #expect(feature.librarySettings.archiveRootsByPrefix == ["SRO": folder.path])
             #expect(try Data(contentsOf: url) == original)
-            editor.remove("SRO", from: feature)
-            #expect(editor.message?.hasPrefix("Could not save Library settings: ") == true)
+            var removal = ArchiveFoldersSettingsGroup.Editor()
+            removal.remove("SRO", from: feature)
+            #expect(removal.message?.hasPrefix("Could not save Library settings: ") == true)
             #expect(feature.librarySettings.archiveRootsByPrefix == ["SRO": folder.path])
             #expect(try Data(contentsOf: url) == original)
 
