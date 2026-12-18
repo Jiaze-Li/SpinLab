@@ -48,3 +48,4 @@
 | 界面、图、控件 | [04](specs/04_UI_RULES.md)、[05](specs/05_PLOT_RULES.md)、[06](specs/06_WORKBENCH_CONTROLS_UI.md) |
 | 修 bug、重构 | [架构索引](docs/architecture/INDEX.md) → 所属区域 |
 | 测试 | [测试策略](docs/architecture/TESTING_STRATEGY.md) |
+| 每份文档是干什么的、管哪些代码 | [文档地图](docs/DOCS_MAP.md) |

@@ -117,9 +117,13 @@ comparing α/β with published values.
 
 ## Code Map
 
-- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift` — per-sweep preprocessing, HFE, WA, Hc
-- `Sources/SpinLabApp/Workbench/Shell/Logic/EnvelopeBackgroundSlope.swift` — shared envelope background slope
-- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift` — per-sweep results and RAHE extraction by harmonic and method
-- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingUseCase.swift` — scaling points and α/β segment fits
-- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift` — device geometry
-- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` — scaling fit output
+Each section is implemented in the files named and pinned by the test files named (under `Tests/SpinLabAppTests/`). A change to a formula changes this page, its code and its test together; [docs/DOCS_MAP.md](../../../../DOCS_MAP.md) makes Docs Guard ask for this page whenever these files change.
+
+| Section | Implemented in | Pinned by |
+|---|---|---|
+| §1 Inputs, `I_rms` | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift` | `ThreeOmegaRAHEHandComputedReferenceTests.swift`, `V413ThreeOmegaFitUseCaseTests.swift` |
+| §2 Preprocessing | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift`, `Sources/SpinLabApp/Workbench/Shell/Logic/EnvelopeBackgroundSlope.swift` (shared envelope background slope) | `EnvelopeBackgroundSlopeTests.swift` |
+| §3 HFE and WA | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift`, `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift` (RAHE by harmonic and method) | `ThreeOmegaRAHEHandComputedReferenceTests.swift`, `V413ThreeOmegaFitUseCaseTests.swift` |
+| §3 Hc | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift` | `V413ThreeOmegaHcExtractionTests.swift` |
+| §4 Scaling law, segments, HFE or WA input | `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingUseCase.swift`, `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift`, `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaGeometry.swift` | `V41216ThreeOmegaScalingUseCaseTests.swift`, `V4112ThreeOmegaV3MethodTests.swift` |
+| §6 rms convention | same as §1 and §4 | `V41216ThreeOmegaScalingUseCaseTests.swift` (a real device's Y value) |

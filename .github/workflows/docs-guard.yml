@@ -2,7 +2,7 @@ name: Docs Guard
 
 on:
   pull_request:
-    # edited: a fixed PR description re-runs the issue-link check.
+    # edited: a fixed PR description re-runs the issue-link and docs map checks.
     types: [opened, synchronize, reopened, edited]
   push:
     branches:
@@ -11,6 +11,7 @@ on:
 permissions:
   contents: read
   issues: read
+  pull-requests: read
 
 jobs:
   guard:
@@ -42,7 +43,21 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
 
+      # Every document has a role in docs/DOCS_MAP.md; a PR that changes code a document describes
+      # updates the document or says in its description why it is still true.
+      - name: Docs map
+        run: python3 scripts/check_docs_map.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Test docs guard
         run: |
           python3 -m unittest scripts/tests/test_check_docs.py
           python3 -m unittest scripts/tests/test_check_pr_issue_link.py
+          python3 -m unittest scripts/tests/test_check_docs_map.py
+
+      # Contract tests that rule documents in docs/DOCS_MAP.md name as what keeps them true.
+      - name: Document contract tests
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest -q scripts/tests/test_phone_writeback_contract.py
