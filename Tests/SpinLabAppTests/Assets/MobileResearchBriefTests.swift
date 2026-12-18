@@ -6,7 +6,9 @@ import Testing
 
 /// #645: a curated 3ω finding, saved as the Sample note (plus, when one chart decides it, an existing saved Plot),
 /// from a local preview through an isolated V2 Library. Numbers come from the read-only analysis (#646).
-/// Synthetic data only; no publisher is involved. With `SPINLAB_BRIEF_DEMO_DIR` set, the two Libraries and previews
+/// The confirmed save goes through the app's own save with automatic publishing switched on; the publisher at the end of
+/// that path is an inert recorder, so no script, repository or site is ever reached.
+/// Synthetic data only. With `SPINLAB_BRIEF_DEMO_DIR` set, the two Libraries and previews
 /// are kept there for the static export and phone check (`scripts/tests/mobile_research_brief.mjs`).
 @Suite("Mobile research brief", .rulesGlobalState)
 @MainActor
@@ -67,12 +69,68 @@ struct MobileResearchBriefTests {
         """
     }
 
+    /// The only thing replaced on the save → automatic publish path: records what would have been published.
+    final class InertPublisher: WebLibraryPublishingCapability, @unchecked Sendable {
+        private let lock = NSLock()
+        private var recorded: [(library: String, web: String)] = []
+        var calls: [(library: String, web: String)] { lock.withLock { recorded } }
+
+        func publishWebLibrary(publishRootURL: URL, libraryRootURL: URL, webRepoURL: URL,
+                               onOutput: @escaping @Sendable (WebLibraryPublishOutputKind, String) -> Void) async throws -> Int32 {
+            lock.withLock { recorded.append((libraryRootURL.path, webRepoURL.path)) }
+            return 0
+        }
+    }
+
+    struct App {
+        let state: SpinLabAppState
+        let publisher: InertPublisher
+    }
+
+    /// A real app state on a sandbox Library whose saved settings name a Web Repository (a throwaway folder), with
+    /// automatic publishing on, as in the real window. `isolated` loads those settings the way an isolated launch does.
+    func app(library: URL, webRepo: URL, work: URL, isolated: Bool) throws -> App {
+        let config = IsolatedLaunch.canonical(work.appending(path: isolated ? "isolated-config" : "config", directoryHint: .isDirectory))
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+        let settingsURL = config.appending(path: "library_settings.json")
+        var settings = LibrarySettings.default
+        settings.rootPath = library.path
+        settings.webLibraryRepoPath = webRepo.path
+        try LibrarySettingsStore(settingsURL: settingsURL, isolation: nil).save(settings)
+
+        let rules = RulesBookSettings(internalPaths: AppInternalPaths(appSupportDirectoryURL: config))
+        rules.configure(url: makeSeededRulesTempDirectory(prefix: "SL-brief-rules").directoryURL)
+        let publisher = InertPublisher()
+        let environment = AppEnvironment(
+            persistence: LocalPersistenceStub(),
+            inboxImportFilter: InboxImportFilterService(),
+            libraryArchiveScan: LibraryArchiveScanService(rootURL: work.appending(path: "scan", directoryHint: .isDirectory)),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            registrySubstrateRules: RegistrySubstrateRuleBook(),
+            routingCapabilities: .live,
+            ruleRuntime: DefaultRuleRuntimeCapability(),
+            dataActor: SpinLabDataActor(),
+            webLibraryPublisher: publisher,
+            isIsolatedLaunch: { true }
+        )
+        let isolation = isolated
+            ? IsolatedLaunch.Configuration(configDirectory: config, libraryRoot: IsolatedLaunch.canonical(library))
+            : nil
+        let state = SpinLabAppState(environment: environment, rulesBookSettings: rules,
+                                    librarySettingsStore: LibrarySettingsStore(settingsURL: settingsURL, isolation: isolation))
+        state.publish.autoPublishEnabled = true
+        return App(state: state, publisher: publisher)
+    }
+
+    /// Longer than the automatic publish waits after a change (5 s), so a request still owed would have arrived.
+    func settle() async throws { try await Task.sleep(for: .seconds(7)) }
+
     func sample(_ f: ThreeOmegaAutoPlotTests.Fixture) throws -> LibrarySample {
         let index = try f.e.s.store.syncIndexFromFilesystem(rootURL: f.root)
         return try #require(index.samples.first { $0.sampleUID == f.uid })
     }
 
-    @Test("Preview writes nothing; one confirmed save keeps old results; repeats and failures add nothing", arguments: ["nochart", "chart"])
+    @Test("Preview writes nothing; one confirmed save publishes at most once; repeats and failures add nothing", arguments: ["nochart", "chart"])
     func previewSaveReopen(name: String) async throws {
         let scenario = try #require(Self.cases.first { $0.name == name })
         let base = ThreeOmegaAutoPlotTests()
@@ -118,29 +176,63 @@ struct MobileResearchBriefTests {
         let finding = try Self.finding(report, chartPlotID: chartPlotID)
         #expect(try reader.snapshot(f.root) == before)
 
-        // One confirmed save: the finding goes above the older note.
-        let baseline = LibraryNoteService.notesHash(for: Self.oldNote)
-        let text = finding + "\n\n" + Self.oldNote
+        // Isolation comes before any write: with the same saved settings, an isolated launch has no publish target.
+        let work = FileManager.default.temporaryDirectory.appending(path: "brief-app-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let webRepo = work.appending(path: "web-repo", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: webRepo.appending(path: ".git"), withIntermediateDirectories: true)
+        let untouchedCopy = work.appending(path: "isolated-library", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: f.root, to: untouchedCopy)
+
         let sampleBefore = try sample(f)
+        let text = finding + "\n\n" + Self.oldNote
+
+        let isolated = try app(library: untouchedCopy, webRepo: webRepo, work: work, isolated: true)
+        #expect(isolated.state.library.librarySettings.webLibraryRepoPath == nil)
+        #expect(isolated.state.saveSampleNotes(sample: sampleBefore, notes: text))
+        #expect(!isolated.state.saveSampleNotes(sample: sampleBefore, notes: text))
+        try await settle()
+        #expect(isolated.publisher.calls.isEmpty)
+        #expect(isolated.state.publish.outcome == .idle)
+
+        // The same save where publishing is configured: the preview names where it would go and who would see it.
+        let live = try app(library: f.root, webRepo: webRepo, work: work, isolated: false)
+        let destination = try #require(live.state.library.librarySettings.webLibraryRepoPath)
+        let fullPreview = """
+        Would write: the Note of Sample \(sampleBefore.displayName), above its existing text.
+        Library: \(f.root.path) (synthetic sandbox).
+        Then: the app's automatic publish to the Web Repository \(destination).
+        Visibility: everyone who can open the Web Library site sees the Note.
+        Doubts: synthetic data; the judgment is not confirmed.
+
+        \(finding)
+        """
         let sampleJSON = f.e.s.store.v2SampleDirectoryURL(f.root, sampleUID: f.uid).appending(path: "sample.json")
 
-        // A save that cannot be written fails visibly, changes nothing, and works once the folder is writable again.
+        // A save that cannot be written fails visibly, changes nothing and publishes nothing.
         let folder = sampleJSON.deletingLastPathComponent().path
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
         let unwritten = try Data(contentsOf: sampleJSON)
-        #expect(throws: (any Error).self) {
-            _ = try notes.setNote(sample: sampleBefore, newNotes: text, expectedNotesHash: baseline, rootURL: f.root)
-        }
+        #expect(!live.state.saveSampleNotes(sample: sampleBefore, notes: text))
+        #expect(live.state.library.libraryDrawerError != nil)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
         #expect(try Data(contentsOf: sampleJSON) == unwritten)
-        _ = try notes.setNote(sample: sampleBefore, newNotes: text, expectedNotesHash: baseline, rootURL: f.root)
+        try await settle()
+        #expect(live.publisher.calls.isEmpty)
 
-        // The same confirmation again is refused as stale and adds no second copy.
+        // Recovery: the confirmed save works, and reaches the publisher once, with the previewed destination.
+        #expect(live.state.saveSampleNotes(sample: sampleBefore, notes: text))
+        try await settle()
+        #expect(live.publisher.calls.map(\.web) == [destination])
+        #expect(live.publisher.calls.map(\.library) == [f.root.path])
+
+        // The same confirmation again is refused as stale: no second copy and no second publish.
         let saved = try Data(contentsOf: sampleJSON)
-        #expect(throws: LibraryNoteError.self) {
-            _ = try notes.setNote(sample: sampleBefore, newNotes: text, expectedNotesHash: baseline, rootURL: f.root)
-        }
+        #expect(!live.state.saveSampleNotes(sample: sampleBefore, notes: text))
+        #expect(live.state.library.libraryDrawerError != nil)
+        try await settle()
         #expect(try Data(contentsOf: sampleJSON) == saved)
+        #expect(live.publisher.calls.count == 1)
 
         // Reopened from disk: authorship and confirmation state stay distinct; the old note and Result are intact.
         let reopened = try sample(f)
@@ -154,6 +246,7 @@ struct MobileResearchBriefTests {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: f.root, to: dir.appending(path: "library"))
             try Data(finding.utf8).write(to: dir.appending(path: "preview.txt"))
+            try Data(fullPreview.utf8).write(to: dir.appending(path: "preview-full.txt"))
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(report).write(to: dir.appending(path: "analysis.json"))

@@ -1,10 +1,12 @@
 // #645: phone-viewport check of the two synthetic findings, from a local static export only.
 //   SPINLAB_BRIEF_DEMO_DIR=<dir> swift test --filter MobileResearchBriefTests
 //   node scripts/tests/mobile_research_brief.mjs <dir>
-// Writes <dir>/<case>/public and phone captures to <dir>/captures. Nothing is published or sent anywhere.
+// Writes <dir>/<case>/public and phone captures to <dir>/captures, with manifest.json (commit and SHA-256 of each
+// capture). Nothing is published or sent anywhere.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -13,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const demo = resolve(process.argv[2] ?? '');
 assert.ok(process.argv[2] && existsSync(join(demo, 'chart', 'library')), 'usage: mobile_research_brief.mjs <demo dir>');
+const shots = {};
 const chromePath = process.env.SPINLAB_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const VIEW = { width: 390, height: 844 };
 const captures = join(demo, 'captures');
@@ -71,6 +74,10 @@ try {
       '--rules-book-dir', join(repo, 'Sources/SpinLabApp/config'));
     python('validate_web_library.py', '--output-dir', publicDir);
     const preview = readFileSync(join(demo, name, 'preview.txt'), 'utf8');
+    const fullPreview = readFileSync(join(demo, name, 'preview-full.txt'), 'utf8');
+    assert.match(fullPreview, /to the Web Repository \S+\.\nVisibility: everyone who can open the Web Library site/,
+      `${name}: the preview names the destination and who sees it`);
+    assert.ok(fullPreview.endsWith(preview), `${name}: the preview shows the text to be saved`);
 
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -84,7 +91,9 @@ try {
     };
     const capture = async (label) => {
       const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
-      writeFileSync(join(captures, `${name}-${label}.png`), Buffer.from(shot.data, 'base64'));
+      const png = Buffer.from(shot.data, 'base64');
+      writeFileSync(join(captures, `${name}-${label}.png`), png);
+      shots[`${name}-${label}.png`] = createHash('sha256').update(png).digest('hex');
     };
     await send('Page.navigate', { url: `${base}/index.html` }, sessionId);
     await sleep(1200);
@@ -165,7 +174,9 @@ try {
   const outside = requested.filter((url) => !url.startsWith(base) && !/^(data|about|blob):/.test(url));
   assert.deepEqual(outside, [], 'no request left this machine');
   assert.deepEqual(posts, [], 'nothing was posted');
-  console.log('MOBILE_RESEARCH_BRIEF_PASS');
+  const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  writeFileSync(join(captures, 'manifest.json'), JSON.stringify({ head, viewport: VIEW, captures: shots }, null, 2));
+  console.log(`MOBILE_RESEARCH_BRIEF_PASS head=${head} captures=${captures}`);
 } finally {
   ws?.close();
   chrome.kill('SIGKILL');
