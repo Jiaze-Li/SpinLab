@@ -93,7 +93,7 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
   whose analysis input and PPMS slim copy are all 0 bytes has status `discard` (library and archive plan `discard`, the
   reason in `detail`), and each of its files (analysis input, slim copy, companions, `details/`, pictures) carries
   `discard: "emptyMeasurement"`. A `.log` in `otherFiles` carries `discard: "strayLog"` when no non-empty measurement
-  lies in its folder or below it; a log with a non-empty measurement at or below its folder is archived as before.
+  lies in its own folder; a log with a non-empty measurement in its own folder is archived as before.
   Discarded files are never read for a Sample, asked about, archived or stored, and `inputCleanup` gives them the action
   `discard`; `counts.discarded` counts them and `discard` is part of the plan digest. Detection is per measurement,
   never per folder, so a valid measurement nested in an empty one's folder is untouched. With the input folder inside the

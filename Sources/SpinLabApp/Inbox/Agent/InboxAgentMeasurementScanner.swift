@@ -125,6 +125,16 @@ struct InboxAgentMeasurementScanner {
                         files.append(companion)
                         claimed.insert(entry.url.standardizedFileURL.path)
                     }
+                } else {
+                    // Several inputs share the folder: only the slim copy named after this input is its own.
+                    let inputPath = input.url.standardizedFileURL.path
+                    for entry in all where slims.contains(entry.url.standardizedFileURL.path)
+                        && InboxImportFilterService.fullExportPath(forSlim: entry.url) == inputPath {
+                        var slim = entry
+                        slim.role = "slimCopy"
+                        files.append(slim)
+                        claimed.insert(entry.url.standardizedFileURL.path)
+                    }
                 }
                 measurements.append(.init(
                     analysisInput: analysis,
@@ -146,7 +156,7 @@ struct InboxAgentMeasurementScanner {
 
     /// #638: a measurement is empty when its analysis input and every PPMS slim copy of it are 0 bytes (a file whose
     /// size is unknown, a cloud placeholder, is never empty); all its files are marked "emptyMeasurement". A `.log` of
-    /// no measurement is "strayLog" when no non-empty measurement lies in its folder or below it. Placeholders are
+    /// no measurement is "strayLog" when no non-empty measurement lies in the same folder. Placeholders are
     /// never marked: they cannot be checked again before they are trashed.
     private static func markDiscards(_ scan: inout Scan, root: URL) {
         func isEmptyData(_ file: ScannedFile) -> Bool { file.state == .local && file.bytes == 0 }
@@ -163,7 +173,7 @@ struct InboxAgentMeasurementScanner {
             let file = scan.otherFiles[index]
             let level = relativePath(of: runFolder(of: file.url), root: root)
             guard file.state == .local, file.url.pathExtension.lowercased() == "log",
-                  !dataFolders.contains(where: { InboxAgentOtherFilePlacement.isWithin($0, level: level) }) else { continue }
+                  !dataFolders.contains(level) else { continue }
             scan.otherFiles[index].discard = "strayLog"
         }
     }

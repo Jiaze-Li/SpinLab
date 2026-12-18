@@ -98,8 +98,8 @@ struct InboxAgentOtherFilesTests {
         try write("full\n", "BATCH/PN999_run/\(ts)/details/\(csv.replacingOccurrences(of: ".csv", with: "_full.csv"))", in: input)
         try write("log", "BATCH/PN999_run/\(ts)/details/run.log", in: input)
         try write("png", "BATCH/PN999_run/\(ts)/run_plots_snapshot.png", in: input)
-        try write("batch log", "BATCH/batch.log", in: input)
-        try write("measurement log", "BATCH/PN999_run/measure.log", in: input)
+        try write("batch log", "BATCH/batch.notes", in: input)
+        try write("measurement log", "BATCH/PN999_run/measure.notes", in: input)
     }
 
     // MARK: - #576 other files follow the nearest measurement
@@ -116,15 +116,15 @@ struct InboxAgentOtherFilesTests {
 
             let plan = service.preview(f.request)
             let other = Dictionary(uniqueKeysWithValues: plan.otherFiles.map { ($0.path, $0.archivePath) })
-            #expect(other["BATCH/batch.log"] == "\(Self.dest)/batch.log")
-            #expect(other["BATCH/PN999_run/measure.log"] == "\(Self.dest)/measure.log")
+            #expect(other["BATCH/batch.notes"] == "\(Self.dest)/batch.notes")
+            #expect(other["BATCH/PN999_run/measure.notes"] == "\(Self.dest)/measure.notes")
             #expect(plan.unplacedFiles.isEmpty)
             #expect(plan.inputCleanup.count == 6 && plan.inputCleanup.allSatisfy { $0.action == "clean" })
 
             let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
             #expect(result.state == "done")
-            #expect(Self.read("\(Self.dest)/batch.log", in: f.archive) == "batch log")
-            #expect(Self.read("\(Self.dest)/measure.log", in: f.archive) == "measurement log")
+            #expect(Self.read("\(Self.dest)/batch.notes", in: f.archive) == "batch log")
+            #expect(Self.read("\(Self.dest)/measure.notes", in: f.archive) == "measurement log")
             #expect(Self.read("\(Self.dest)/\(Self.ts)/details/run.log", in: f.archive) == "log")
             #expect((try FileManager.default.contentsOfDirectory(atPath: f.archive.path)).sorted() == ["3w"])
             #expect(result.cleanup?.deleted == 6)
@@ -151,21 +151,21 @@ struct InboxAgentOtherFilesTests {
             defer { f.remove() }
             try Self.write("t,v\n1,2\n", "BATCH/r0/PN999_SRO110_0deg_123w.csv", in: f.input)
             try Self.write("t,v\n3,4\n", "BATCH/r90/PN999_SRO110_90deg_123w.csv", in: f.input)
-            try Self.write("batch log", "BATCH/batch.log", in: f.input)
+            try Self.write("batch log", "BATCH/batch.notes", in: f.input)
             let service = Self.makeService()
 
             let plan = service.preview(f.request)
             #expect(Set(plan.measurements.compactMap(\.personalArchive.destination)) == ["3w/PN999 110/0deg", "3w/PN999 110/90deg"])
-            #expect(plan.unplacedFiles == ["BATCH/batch.log"])
-            #expect(plan.otherFiles.first { $0.path == "BATCH/batch.log" }?.archivePath == nil)
-            let entry = try #require(plan.inputCleanup.first { $0.path == "BATCH/batch.log" })
+            #expect(plan.unplacedFiles == ["BATCH/batch.notes"])
+            #expect(plan.otherFiles.first { $0.path == "BATCH/batch.notes" }?.archivePath == nil)
+            let entry = try #require(plan.inputCleanup.first { $0.path == "BATCH/batch.notes" })
             #expect(entry.action == "keep")
             #expect(entry.reason?.contains("different archive folders") == true)
 
             let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(Self.read("BATCH/batch.log", in: f.input) == "batch log")
-            #expect(result.otherFiles.first { $0.path == "BATCH/batch.log" }?.outcome == "notPlaced")
-            #expect(!Self.exists("BATCH", in: f.archive) && !Self.exists("batch.log", in: f.archive))
+            #expect(Self.read("BATCH/batch.notes", in: f.input) == "batch log")
+            #expect(result.otherFiles.first { $0.path == "BATCH/batch.notes" }?.outcome == "notPlaced")
+            #expect(!Self.exists("BATCH", in: f.archive) && !Self.exists("batch.notes", in: f.archive))
             // Every file: "clean" in the preview is "deleted" in the run, "keep" is "kept".
             let outcomes = Dictionary(uniqueKeysWithValues: (result.cleanup?.files ?? []).map { ($0.path, $0.outcome) })
             #expect(outcomes.count == plan.inputCleanup.count)
@@ -226,19 +226,19 @@ struct InboxAgentOtherFilesTests {
             defer { f.remove() }
             try Self.write("t,v\n1,2\n", "3w/PN999 110/0deg/\(Self.ts)/PN999_SRO110_0deg_123w.csv", in: f.input)
             try Self.write("t,v\n3,4\n", "3w/PN999 110/90deg/PPMS_20260102_0305/PN999_SRO110_90deg_123w.csv", in: f.input)
-            try Self.write("notes", "3w/PN999 110/notes.log", in: f.input)
+            try Self.write("notes", "3w/PN999 110/notes.notes", in: f.input)
             let service = Self.makeService()
 
             let plan = service.preview(f.request)
             #expect(Set(plan.measurements.compactMap(\.personalArchive.destination)) == ["3w/PN999 110/0deg", "3w/PN999 110/90deg"])
             #expect(plan.unplacedFiles.isEmpty, "\(plan.unplacedFiles) \(plan.otherFiles.map(\.path))")
-            #expect(plan.otherFiles.first { $0.path == "3w/PN999 110/notes.log" }?.archivePath == "3w/PN999 110/notes.log")
-            #expect(plan.inputCleanup.first { $0.path == "3w/PN999 110/notes.log" }?.action == "clean")
+            #expect(plan.otherFiles.first { $0.path == "3w/PN999 110/notes.notes" }?.archivePath == "3w/PN999 110/notes.notes")
+            #expect(plan.inputCleanup.first { $0.path == "3w/PN999 110/notes.notes" }?.action == "clean")
 
             let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
             #expect(result.state == "done")
-            #expect(Self.read("3w/PN999 110/notes.log", in: f.archive) == "notes")
-            #expect(!Self.exists("3w/PN999 110/notes.log", in: f.input))
+            #expect(Self.read("3w/PN999 110/notes.notes", in: f.archive) == "notes")
+            #expect(!Self.exists("3w/PN999 110/notes.notes", in: f.input))
         }
     }
 
@@ -249,17 +249,17 @@ struct InboxAgentOtherFilesTests {
             defer { f.remove() }
             try Self.write("t,v\n1,2\n", "3w/PN999 001/r0/PN999_SRO110_0deg_123w.csv", in: f.input)
             try Self.write("t,v\n3,4\n", "3w/PN999 001/r90/PN999_SRO110_90deg_123w.csv", in: f.input)
-            try Self.write("notes", "3w/PN999 001/notes.log", in: f.input)
+            try Self.write("notes", "3w/PN999 001/notes.notes", in: f.input)
             let service = Self.makeService()
 
             let plan = service.preview(f.request)
-            #expect(plan.unplacedFiles == ["3w/PN999 001/notes.log"], "\(plan.otherFiles.map(\.path)) \(plan.measurements.compactMap(\.personalArchive.destination))")
-            let entry = try #require(plan.inputCleanup.first { $0.path == "3w/PN999 001/notes.log" })
+            #expect(plan.unplacedFiles == ["3w/PN999 001/notes.notes"], "\(plan.otherFiles.map(\.path)) \(plan.measurements.compactMap(\.personalArchive.destination))")
+            let entry = try #require(plan.inputCleanup.first { $0.path == "3w/PN999 001/notes.notes" })
             #expect(entry.action == "keep" && entry.reason?.contains("different archive folders") == true)
             let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(Self.read("3w/PN999 001/notes.log", in: f.input) == "notes")
+            #expect(Self.read("3w/PN999 001/notes.notes", in: f.input) == "notes")
             #expect(!Self.exists("3w/PN999 001", in: f.archive))
-            #expect(result.otherFiles.first { $0.path == "3w/PN999 001/notes.log" }?.outcome == "notPlaced")
+            #expect(result.otherFiles.first { $0.path == "3w/PN999 001/notes.notes" }?.outcome == "notPlaced")
         }
     }
 
@@ -370,11 +370,11 @@ struct InboxAgentOtherFilesTests {
 
         // Already in the archive layout: the first two folders are every measurement's type folder and batch face.
         let staged = [measurement("3w/PN999 110/0deg/\(Self.ts)", Self.dest), measurement("3w/PN999 110/90deg/r", "3w/PN999 110/90deg")]
-        #expect(InboxAgentOtherFilePlacement.isArchiveLayout("3w/PN999 110/notes.log", measurements: staged))
-        #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3W/PN999 110/notes.txt", measurements: [measurement("3W/PN999 110/0deg/r", Self.dest)]))
-        #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3w/notes.txt", measurements: staged))
+        #expect(InboxAgentOtherFilePlacement.isArchiveLayout("3w/PN999 110/notes.notes", measurements: staged))
+        #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3W/PN999 110/notes.notes", measurements: [measurement("3W/PN999 110/0deg/r", Self.dest)]))
+        #expect(!InboxAgentOtherFilePlacement.isArchiveLayout("3w/notes.notes", measurements: staged))
         #expect(!InboxAgentOtherFilePlacement.isArchiveLayout(
-            "3w/PN999 110/notes.log", measurements: staged + [measurement("3w/PN999 110/x", nil)]
+            "3w/PN999 110/notes.notes", measurements: staged + [measurement("3w/PN999 110/x", nil)]
         ))
 
         let none = InboxAgentOtherFilePlacement.place([file("a.log")], measurements: [], archiveState: "given")
