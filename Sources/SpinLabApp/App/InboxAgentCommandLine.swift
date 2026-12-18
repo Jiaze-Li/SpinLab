@@ -213,27 +213,30 @@ enum InboxAgentCommandLine {
         }
         let words = try InboxAgentArguments.parse(arguments, after: index, values: allowed, usage: usage)
         func value(_ name: String) -> String? { words[name] }
-        var settings = environment.settingsStore.load()
-        var refusal: String?
+        let current = environment.settingsStore.load()
+        let result: Result<LibrarySettings, ArchiveRootSettings.Refusal>
         switch action {
         case "list":
-            break
+            result = .success(current)
         case "set":
             guard let prefix = value("--prefix"), let path = value("--folder") else {
                 throw AppError.validation("archive-folders set needs --prefix <PN> and --folder <folder>. Usage: \(usage)")
             }
-            switch ArchiveRootSettings.save(
-                URL(fileURLWithPath: path, isDirectory: true), for: prefix, in: settings,
+            result = ArchiveRootSettings.save(
+                URL(fileURLWithPath: path, isDirectory: true), for: prefix, in: current,
                 store: environment.settingsStore, isolation: environment.isolation
-            ) {
-            case let .success(updated): settings = updated
-            case let .failure(error): refusal = error.text
-            }
+            )
         case "remove":
             guard let prefix = value("--prefix") else { throw AppError.validation("archive-folders remove needs --prefix <PN>. Usage: \(usage)") }
-            settings = ArchiveRootSettings.saveRemoving(prefix, from: settings, store: environment.settingsStore)
+            result = ArchiveRootSettings.saveRemoving(prefix, from: current, store: environment.settingsStore)
         default:
             throw AppError.validation("Use --inbox-agent archive-folders list, set or remove")
+        }
+        let settings: LibrarySettings
+        let refusal: String?
+        switch result {
+        case let .success(updated): (settings, refusal) = (updated, nil)
+        case let .failure(error): (settings, refusal) = (current, error.text)
         }
         let report = ArchiveFoldersReport(
             state: refusal == nil ? "ok" : "refused", refusal: refusal,

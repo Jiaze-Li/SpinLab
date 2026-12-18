@@ -109,7 +109,7 @@ final class LibrarySettingsStore {
         }
     }
 
-    func save(_ settings: LibrarySettings) {
+    func save(_ settings: LibrarySettings) throws {
         let data: Data
         do {
             data = try encoder.encode(settings)
@@ -117,7 +117,7 @@ final class LibrarySettingsStore {
             logger.error(.library, "Failed to encode library settings", metadata: [
                 "reason": error.localizedDescription
             ])
-            return
+            throw AppError.io("Could not encode Library settings: \(error.localizedDescription)")
         }
 
         if fileManager.fileExists(atPath: settingsURL.path) {
@@ -142,6 +142,7 @@ final class LibrarySettingsStore {
                 "path": settingsURL.path,
                 "reason": error.localizedDescription
             ])
+            throw AppError.io("Could not save Library settings: \(error.localizedDescription)")
         }
     }
 }
