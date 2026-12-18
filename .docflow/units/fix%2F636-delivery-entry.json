@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T11:57:37.699Z",
+  "updatedAt": "2026-12-18T12:05:42.688Z",
   "task": {
     "id": "fix/636-delivery-entry",
     "branch": "fix/636-delivery-entry",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/636-delivery-entry",
     "started": "2026-12-18T19:57:06+08:00",
     "status": "In progress",
-    "current": "Plan closing the delivery-evidence gap on the real entry (#636)",
+    "current": "List merged PRs that skipped the deliver merge gate in each checkup",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T20:05:12+08:00",
+        "text": "Plan closing the delivery-evidence gap on the real entry (#636)"
+      }
+    ],
     "commits": [
       {
         "sha": "df345ea360b9268e4216675e48f6958ad666b470",
         "branch": "fix/636-delivery-entry",
         "timestamp": "2026-12-18T19:57:06+08:00",
         "message": "Plan closing the delivery-evidence gap on the real entry (#636)"
+      },
+      {
+        "sha": "06adfa058a0418922f7b98849089421164757e79",
+        "branch": "fix/636-delivery-entry",
+        "timestamp": "2026-12-18T20:05:12+08:00",
+        "message": "List merged PRs that skipped the deliver merge gate in each checkup"
       }
     ],
     "pr": {
