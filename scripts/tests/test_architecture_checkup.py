@@ -93,7 +93,7 @@ class LedgerTests(unittest.TestCase):
         self.assertIn("积压 1 个完整批次、余 2 个 PR", body)
         replay.run()  # repeated event while batch 1 is open
         self.assertEqual(len(replay.created()), 1)
-        replay.fake.comment(replay.checkups()[0]["number"], "# 体检报告")
+        replay.fake.comment(replay.checkups()[0]["number"], checkup.REPORT_MARKER + "\n# 体检报告")
         replay.fake.close(replay.checkups()[0]["number"])
         replay.run()  # issue-closed event, no new merge
         self.assertEqual(len(replay.created()), 2)
@@ -184,7 +184,7 @@ class LedgerTests(unittest.TestCase):
         replay = LedgerReplay(synthetic_merges(30))
         replay.run()
         first = replay.checkups()[0]["number"]
-        replay.fake.comment(first, "# 体检报告")
+        replay.fake.comment(first, checkup.REPORT_MARKER + "\n# 体检报告")
         replay.fake.close(first)
         replay.fake.pulls = [pr for pr in replay.fake.pulls if pr["number"] != 1003]  # a page lost a PR
         with self.assertRaises(checkup.LedgerError):
@@ -199,7 +199,7 @@ class LedgerTests(unittest.TestCase):
         replay = LedgerReplay(synthetic_merges(15))
         replay.run()
         number = replay.checkups()[0]["number"]
-        replay.fake.comment(number, "# 体检报告")
+        replay.fake.comment(number, checkup.REPORT_MARKER + "\n# 体检报告")
         replay.fake.close(number)
         replay.fake.failures.append(f"issues/{number}/comments")
         rc, text = replay.status()
@@ -213,15 +213,76 @@ class LedgerTests(unittest.TestCase):
         self.assertIsNone(checkup.next_batch(batches, {}, [{**ORIGIN_ISSUE, "state": "open"}]))
 
     def test_status_states(self):
+        marked = "<!-- checkup-batch: 1 first=#1 last=#15 -->"
+        report = {"body": checkup.REPORT_MARKER + "\n# 报告", "user": {"type": "User"}}
         self.assertEqual(checkup.batch_state(None, None), "应查")
-        issue = {"number": 1, "state": "open"}
+        issue = {"number": 1, "state": "open", "body": marked}
         self.assertEqual(checkup.batch_state(issue, []), "已开单")
         self.assertEqual(checkup.batch_state(issue, [{"body": "x"}]), "已接手")
+        self.assertEqual(checkup.batch_state(issue, [{"body": "x", "user": {"type": "Bot"}}]), "已开单")
         self.assertEqual(checkup.batch_state(issue, None), "未验证")
-        closed = {"number": 1, "state": "closed"}
-        self.assertEqual(checkup.batch_state(closed, [{"body": "r", "user": {"type": "User"}}]), "已完成")
-        self.assertEqual(checkup.batch_state(closed, [{"body": "r", "user": {"type": "Bot"}}]), "失败")
+        closed = {"number": 1, "state": "closed", "body": marked}
+        self.assertEqual(checkup.batch_state(closed, [report]), "已完成")
         self.assertEqual(checkup.batch_state(closed, []), "失败")
+
+    def test_completed_only_with_a_report_comment(self):
+        marked = "<!-- checkup-batch: 1 first=#1 last=#15 -->"
+        closed = {"number": 1, "state": "closed", "body": marked}
+        taken = {"body": "接手", "user": {"type": "User"}}
+        # A person's "taking it" comment is no report: open = taken, closed = failed.
+        self.assertEqual(checkup.batch_state({**closed, "state": "open"}, [taken]), "已接手")
+        self.assertEqual(checkup.batch_state(closed, [taken]), "失败")
+        # A heading without the marker is no report on a marked checkup.
+        self.assertEqual(checkup.batch_state(closed, [{"body": "# 架构体检报告", "user": {"type": "User"}}]), "失败")
+        # A report posted by an App account counts: the marker decides, not who posted.
+        app_report = {"body": checkup.REPORT_MARKER + "\n# 报告", "user": {"type": "Bot"}}
+        self.assertEqual(checkup.batch_state(closed, [taken, app_report]), "已完成")
+        self.assertEqual(checkup.batch_state({**closed, "state": "open"}, [app_report]), "已接手")
+
+    def test_legacy_checkup_report_is_its_heading(self):
+        legacy = {"number": 571, "state": "closed", "body": "由 `scripts/architecture_checkup.py` 自动开出"}
+        report = {"body": "## 12 月 17 日架构体检\n\n对照 #524 的报告", "user": {"type": "User"}}
+        self.assertEqual(checkup.batch_state(legacy, [report]), "已完成")
+        self.assertEqual(checkup.batch_state(legacy, [{"body": "接手架构体检", "user": {"type": "User"}}]), "失败")
+        self.assertEqual(checkup.batch_state(legacy, [{"body": "#\n架构体检", "user": {"type": "User"}}]), "失败")
+
+    def test_report_marker_journey_taken_then_closed_without_report_fails(self):
+        replay = LedgerReplay(synthetic_merges(15))
+        replay.run()
+        number = replay.checkups()[0]["number"]
+        self.assertIn(checkup.REPORT_MARKER, replay.checkups()[0]["body"])  # told in 怎么做
+        replay.fake.comment(number, "接手")
+        self.assertIn(f"体检单 #{number}  已接手", replay.status()[1])
+        replay.fake.close(number)
+        rc, text = replay.status()
+        self.assertEqual(rc, 0)
+        self.assertIn(f"体检单 #{number}  失败", text)
+        self.assertNotIn("已完成", text)
+
+    def test_manual_unmarked_checkup_claims_no_batch(self):
+        ad_hoc = {"number": 990, "state": "open", "created_at": "2026-12-19T00:00:00Z",
+                  "body": "手动开的架构体检", "comments": 0, "labels": [{"name": checkup.LABEL}]}
+        replay = LedgerReplay(synthetic_merges(14), issues=(ORIGIN_ISSUE, ad_hoc))
+        batches, _ = checkup.split_batches(checkup.merge_ledger(replay.fake.pulls))
+        self.assertEqual(checkup.assign_batches([ORIGIN_ISSUE, ad_hoc], batches), {})
+        self.assertIn("to open: none", replay.run())  # no LedgerError while < 15 pending
+        rc, text = replay.status()
+        self.assertEqual(rc, 0)
+        self.assertIn("不计入：体检单 #990", text)
+        replay.fake.merge(1014 + 1, "2026-12-21T00:00:00Z")
+        replay.run()  # batch 1 is due but the hand-opened checkup is still open
+        self.assertEqual(replay.created(), [])
+        replay.fake.close(990)
+        replay.run()
+        self.assertEqual(len(replay.created()), 1)
+        opened = replay.checkups()[-1]
+        self.assertIn("<!-- checkup-batch: 1 first=#1001 last=#1015 -->", opened["body"])
+        rc, text = replay.status()
+        self.assertIn(f"第 1 批  #1001…#1015  体检单 #{opened['number']}  已开单", text)
+        self.assertIn("不计入：体检单 #990", text)
+        # #571 (opened before markers existed) is the only unmarked checkup that claims a batch.
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual([i["number"] for i in checkup.legacy_checkups(data["issues"])], [571])
 
     def test_fixture_journey_from_due_to_report(self):
         data = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -236,7 +297,7 @@ class LedgerTests(unittest.TestCase):
         self.assertIn("run failed, nothing opened", log)
         for state in ("应查", "已开单", "已接手", "已完成", "失败", "未验证"):
             self.assertIn(state, log)
-        self.assertTrue(log.rstrip().endswith("第 3 批  #921…#935  体检单 #936  失败"))
+        self.assertTrue(log.rstrip().endswith("第 3 批  #921…#935  体检单 #936  失败"))  # taken, closed, no report
 
     def test_workflow_runs_when_a_checkup_issue_closes_with_unchanged_permissions(self):
         wf = (SCRIPT.parents[1] / ".github/workflows/architecture-checkup.yml").read_text(encoding="utf-8")

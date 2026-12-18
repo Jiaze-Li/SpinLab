@@ -10,8 +10,10 @@ Merge ledger: every PR merged into main after ``LEDGER_ORIGIN`` (when checkup
 #524 was opened), ordered by ``(merged_at, number)``, is cut into batches of
 ``EVERY``: batch k is items 15(k-1)+1 … 15k; the rest is the remainder. Each new
 checkup issue carries ``<!-- checkup-batch: k first=#A last=#B -->`` naming the
-batch it covers; a checkup opened after the origin without that marker (#571)
-claims the lowest unclaimed batch in opening order. A run opens an issue only
+batch it covers; a checkup opened after the origin but before markers existed
+(``LEGACY_BEFORE``: only #571) claims the lowest unclaimed batch in opening order.
+Any other checkup without a marker (opened by hand) claims nothing and ``--status``
+lists it as not counted. A run opens an issue only
 for the lowest unclaimed full batch, and only while no checkup issue is open,
 so at most one is open and the backlog waits for it. It re-reads the checkup
 issues just before creating one, so a repeated, concurrent or retried run does
@@ -21,8 +23,10 @@ an error and opens nothing. The workflow also runs when a checkup issue is
 closed, so the next batch opens without waiting for another merge.
 
 ``--status`` (read-only) lists every batch: due, opened, taken (the issue has a
-comment), completed (closed with a report comment by a person), failed (closed
-without one) or unverified (the records could not be read completely).
+comment by a person), completed (closed with a report comment: one carrying
+``<!-- checkup-report -->``, whoever posted it, or for the legacy #571 a heading
+naming 架构体检), failed (closed without one) or unverified (the records could not
+be read completely).
 
 It also scans open issues for ``<!-- review-after-merges: N -->``: once at least
 ``N`` PRs have merged into main since the issue was opened, it posts one
@@ -69,8 +73,15 @@ EVERY = 15
 # Checkup #524 was opened here; the merge ledger counts PRs merged into main after it.
 LEDGER_ORIGIN = "2026-12-15T01:06:43Z"
 BATCH_MARKER_RE = re.compile(r"<!--\s*checkup-batch:\s*(\d+)\s+first=#(\d+)\s+last=#(\d+)\s*-->")
+# Batch markers were introduced here; an unmarked checkup opened between the origin and
+# this time (only #571) is the legacy one that claims a batch. Later unmarked ones claim none.
+LEGACY_BEFORE = "2026-12-18T00:00:00Z"
+REPORT_MARKER = "<!-- checkup-report -->"
 DEADLINE_DAYS = 7
 TITLE = "架构体检"
+# A legacy checkup (no batch marker) predates REPORT_MARKER: its report is a comment
+# with a heading that names the checkup, e.g. #571's "## 12 月 17 日架构体检".
+LEGACY_REPORT_RE = re.compile(rf"^#{{1,6}}[ \t]+[^\n]*{TITLE}", re.M)
 STALE_DAYS = 14
 ROADMAP_ISSUE = 323
 PLANNED_RE = re.compile(r"Planned #(\d+)")
@@ -112,18 +123,16 @@ def assign_batches(checkups: list[dict], batches: list[list[dict]],
                    origin: str = LEDGER_ORIGIN) -> dict[int, dict]:
     """Batch number -> the checkup issue that covers it.
 
-    A marked issue claims its batch; an unmarked one opened after ``origin`` (#571,
-    opened before markers existed) claims the lowest unclaimed batch in opening order.
+    A marked issue claims its batch; an unmarked legacy one (#571, see ``legacy_checkups``)
+    claims the lowest unclaimed batch in opening order; any other unmarked one claims none.
     Raises LedgerError when a claim does not match the ledger (a page went missing)."""
     start = _parse_iso(origin)
     claims: dict[int, dict] = {}
-    unmarked = []
     for issue in sorted(checkups, key=lambda i: (_parse_iso(_created_at(i)), i["number"])):
         if _parse_iso(_created_at(issue)) <= start:
             continue
         match = BATCH_MARKER_RE.search(issue.get("body") or "")
         if not match:
-            unmarked.append(issue)
             continue
         k, first, last = (int(g) for g in match.groups())
         if k > len(batches) or (batches[k - 1][0]["number"], batches[k - 1][-1]["number"]) != (first, last):
@@ -131,13 +140,41 @@ def assign_batches(checkups: list[dict], batches: list[list[dict]],
                               f"but the merge ledger read now does not match it")
         claims.setdefault(k, issue)
     k = 1
-    for issue in unmarked:
+    for issue in legacy_checkups(checkups, origin):
         while k in claims:
             k += 1
         if k > len(batches):
             raise LedgerError(f"checkup #{issue['number']} has no full batch in the merge ledger read now")
         claims[k] = issue
     return claims
+
+
+def _unmarked_after_origin(checkups: list[dict], origin: str) -> list[dict]:
+    start = _parse_iso(origin)
+    return sorted((i for i in checkups if _parse_iso(_created_at(i)) > start
+                   and not BATCH_MARKER_RE.search(i.get("body") or "")),
+                  key=lambda i: (_parse_iso(_created_at(i)), i["number"]))
+
+
+def legacy_checkups(checkups: list[dict], origin: str = LEDGER_ORIGIN) -> list[dict]:
+    """Unmarked checkups opened after ``origin`` and before markers existed (#571)."""
+    end = _parse_iso(LEGACY_BEFORE)
+    return [i for i in _unmarked_after_origin(checkups, origin) if _parse_iso(_created_at(i)) < end]
+
+
+def uncounted_checkups(checkups: list[dict], origin: str = LEDGER_ORIGIN) -> list[dict]:
+    """Unmarked checkups opened after markers existed (by hand): they cover no batch."""
+    legacy = {i["number"] for i in legacy_checkups(checkups, origin)}
+    return [i for i in _unmarked_after_origin(checkups, origin) if i["number"] not in legacy]
+
+
+def is_report(issue: dict, comment: dict) -> bool:
+    """A checkup report: it carries REPORT_MARKER (whoever posted it); on a legacy
+    checkup without a batch marker, a heading naming the checkup also counts."""
+    body = comment.get("body") or ""
+    if REPORT_MARKER in body:
+        return True
+    return not BATCH_MARKER_RE.search(issue.get("body") or "") and bool(LEGACY_REPORT_RE.search(body))
 
 
 def next_batch(batches: list[list[dict]], claims: dict[int, dict], checkups: list[dict]) -> int | None:
@@ -152,10 +189,11 @@ def batch_state(issue: dict | None, comments: list[dict] | None) -> str:
         return "应查"
     if comments is None:
         return "未验证"
-    by_person = [c for c in comments if ((c.get("user") or {}).get("type") or "User") != "Bot"]
+    report = any(is_report(issue, c) for c in comments)
     if _is_open(issue):
-        return "已接手" if by_person else "已开单"
-    return "已完成" if by_person else "失败"
+        by_person = any(((c.get("user") or {}).get("type") or "User") != "Bot" for c in comments)
+        return "已接手" if by_person or report else "已开单"
+    return "已完成" if report else "失败"
 
 
 def _parse_iso(ts: str) -> datetime:
@@ -417,7 +455,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
 - 不再起作用的规矩提议删除。
 - 上面列出的可能过期的 issue 逐个核对：已经做完、不再需要或重复的，评论一句理由（重复的指向原 issue）后关闭；仍然有效的留着。拿不准、或关不关涉及产品方向的，在报告里列出来问 Jack。报告写明关了哪些。
-- 报告作为本 issue 的评论，写完关闭本 issue。
+- 报告作为本 issue 的评论，第一行写 `{REPORT_MARKER}`（`--status` 只认带这一行的评论为报告；没有它，本单关闭后本批记为失败），写完关闭本 issue。
 
 本 issue 排在所有其他任务之前；开出 {DEADLINE_DAYS} 天后仍未关闭，所有 PR 的 Docs Guard 都会失败，直到关闭。
 """
@@ -613,6 +651,8 @@ def status() -> int:
         print(f"第 {k} 批  #{batch[0]['number']}…#{batch[-1]['number']}  体检单 {ref}  {state}")
     if remainder:
         print("余数：" + "、".join(f"#{pr['number']}" for pr in remainder))
+    for issue in uncounted_checkups(checkups):
+        print(f"不计入：体检单 #{issue['number']} 没有 checkup-batch 标记（手动开的），不认领任何批次")
     return 1 if incomplete else 0
 
 
