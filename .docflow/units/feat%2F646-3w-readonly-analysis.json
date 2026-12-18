@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:21:58.314Z",
+  "updatedAt": "2026-12-18T13:37:58.299Z",
   "task": {
     "id": "feat/646-3w-readonly-analysis",
     "branch": "feat/646-3w-readonly-analysis",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/646-3w-readonly-analysis",
     "started": "2026-12-18T21:21:35+08:00",
     "status": "In progress",
-    "current": "Start 3ω read-only batch analysis verification (#646)",
+    "current": "Add read-only 3w batch analysis CLI and synthetic verification (#646)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T21:33:47+08:00",
+        "text": "Start 3ω read-only batch analysis verification (#646)"
+      }
+    ],
     "commits": [
       {
         "sha": "9ea583fcd41e77db7c7fca82f4304f36850760b6",
         "branch": "feat/646-3w-readonly-analysis",
         "timestamp": "2026-12-18T21:21:35+08:00",
         "message": "Start 3ω read-only batch analysis verification (#646)"
+      },
+      {
+        "sha": "1923811bed7ec22bf581dba5f0b5681e77a45c74",
+        "branch": "feat/646-3w-readonly-analysis",
+        "timestamp": "2026-12-18T21:33:47+08:00",
+        "message": "Add read-only 3w batch analysis CLI and synthetic verification (#646)"
       }
     ],
     "pr": {
