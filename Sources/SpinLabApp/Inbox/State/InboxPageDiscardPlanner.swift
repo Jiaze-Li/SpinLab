@@ -13,31 +13,56 @@ struct InboxPageDiscardGroup: Equatable, Identifiable {
     }
 }
 
-/// Plans the discards of dropped folders with the agent CLI's own scan (`InboxAgentMeasurementScanner`), so the page
+/// Plans the discards of dropped folders and files with the agent CLI's own scan (`InboxAgentMeasurementScanner`), so the page
 /// and the CLI decide the same for the same folder: empty measurements and stray logs (specs/01), nothing at all for a
 /// folder inside the personal archive.
 struct InboxPageDiscardPlanner {
     var scanner = InboxAgentMeasurementScanner()
 
     func plan(
-        folders: [URL],
+        folders: [URL],  // dropped folders and files
         supportedExtensions: Set<String>,
         ignoredExtensions: Set<String>,
         archiveRoots: [String: URL]
     ) -> [InboxPageDiscardGroup] {
-        folders.compactMap { folder in
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue else { return nil }
-            let router = InboxAgentArchiveRouter(
-                inputRoot: folder, explicit: nil, libraryRoot: nil, byPrefix: archiveRoots, probe: scanner.probe
-            )
-            let scan = scanner.scan(
-                inputRoot: folder, supportedExtensions: supportedExtensions, ignoredExtensions: ignoredExtensions,
-                discardsEmpty: !router.inputIsInsideArchive
-            )
-            let files = scan.discardedFiles.map(\.plannedEntry)
-            return files.isEmpty ? nil : InboxPageDiscardGroup(root: folder, files: files)
+        var groups: [InboxPageDiscardGroup] = []
+        func add(_ group: InboxPageDiscardGroup?) {
+            guard let group else { return }
+            if let index = groups.firstIndex(where: { $0.id == group.id }) {
+                groups[index].files += group.files.filter { file in !groups[index].files.contains { $0.path == file.path } }
+            } else {
+                groups.append(group)
+            }
         }
+        for url in folders {
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { continue }
+            add(isDirectory.boolValue
+                ? planned(root: url, only: nil, supportedExtensions, ignoredExtensions, archiveRoots)
+                : planned(root: InboxAgentMeasurementScanner.runFolder(of: url), only: url, supportedExtensions, ignoredExtensions, archiveRoots))
+        }
+        return groups
+    }
+
+    /// The discards under `root`; for a file dropped on its own (`only`), just that file, decided per measurement from
+    /// its run folder.
+    private func planned(
+        root: URL, only: URL?, _ supportedExtensions: Set<String>, _ ignoredExtensions: Set<String>, _ archiveRoots: [String: URL]
+    ) -> InboxPageDiscardGroup? {
+        let router = InboxAgentArchiveRouter(
+            inputRoot: root, explicit: nil, libraryRoot: nil, byPrefix: archiveRoots, probe: scanner.probe
+        )
+        let scan = scanner.scan(
+            inputRoot: root, supportedExtensions: supportedExtensions, ignoredExtensions: ignoredExtensions,
+            discardsEmpty: !router.inputIsInsideArchive, shallow: only != nil
+        )
+        var discarded = scan.discardedFiles
+        if let only {
+            let target = only.standardizedFileURL.resolvingSymlinksInPath().path
+            discarded = discarded.filter { $0.url.standardizedFileURL.resolvingSymlinksInPath().path == target }
+        }
+        let files = discarded.map(\.plannedEntry)
+        return files.isEmpty ? nil : InboxPageDiscardGroup(root: root, files: files)
     }
 
     /// Moves the planned files to the Trash, each only if it still has the planned bytes. Returns the groups that still

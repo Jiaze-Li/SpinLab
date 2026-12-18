@@ -90,6 +90,42 @@ struct InboxPageDiscardTests {
         }
     }
 
+    @Test("a file dropped on its own is discarded per measurement")
+    func individuallyDroppedFiles() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.scenario()
+            defer { try? FileManager.default.removeItem(at: input) }
+            let pipeline = WorkflowRegistry.shared.defaultBundle().importPipeline
+            func plan(_ paths: [String]) -> [InboxPageDiscardGroup] {
+                InboxPageDiscardPlanner().plan(
+                    folders: paths.map { input.appending(path: $0, directoryHint: .notDirectory) },
+                    supportedExtensions: pipeline.supportedFileExtensions,
+                    ignoredExtensions: pipeline.ignoredFileExtensions, archiveRoots: [:]
+                )
+            }
+            // An empty data file and a stray log dropped alone are planned.
+            #expect(Set(plan(["\(Self.empty)/PN999_SRO110_0deg_123w.csv"]).flatMap(\.files).map(\.path)) == ["PN999_SRO110_0deg_123w.csv"])
+            #expect(Set(plan(["lonely/stray.log"]).flatMap(\.files).map(\.path)) == ["stray.log"])
+            #expect(Set(plan(["\(Self.empty)/details/PN999_SRO110_0deg_123w_full.csv"]).flatMap(\.files).map(\.path)) == ["details/PN999_SRO110_0deg_123w_full.csv"])
+            // A valid measurement and a log kept with a measurement are not.
+            #expect(plan(["good/PN999_SRO110_60deg_123w.csv", "good/good.log", "\(Self.empty)/nested/PN999_SRO110_90deg_123w.csv"]).isEmpty)
+            // Two files of one folder make one group.
+            let both = plan(["\(Self.empty)/PN999_SRO110_0deg_123w.csv", "\(Self.empty)/run.log"])
+            #expect(both.count == 1 && both[0].files.count == 2)
+            #expect(both[0].importPaths.contains(input.appending(path: "\(Self.empty)/run.log").standardizedFileURL.path))
+        }
+    }
+
+    @Test("the test-only seeded drop names only folders inside the isolated config directory")
+    func seededDropStaysInsideConfig() throws {
+        let config = try Self.tempFolder("config")
+        defer { try? FileManager.default.removeItem(at: config) }
+        try FileManager.default.createDirectory(at: config.appending(path: "inbox_drop"), withIntermediateDirectories: true)
+        try Self.write("inbox_drop\n../outside\n/etc\n", InboxSeededDrop.fileName, in: config)
+        #expect(InboxSeededDrop.folders(configDirectory: config).map(\.lastPathComponent) == ["inbox_drop"])
+        #expect(InboxSeededDrop.folders(configDirectory: nil).isEmpty)
+    }
+
     @Test("an input folder inside the personal archive discards nothing")
     func archiveFolderDiscardsNothing() throws {
         try withSeededRulesBook { _, _ in

@@ -114,8 +114,11 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
 
     func addPendingDiscards(_ groups: [InboxPageDiscardGroup]) {
         for group in groups {
-            pendingDiscards.removeAll { $0.id == group.id }
-            pendingDiscards.append(group)
+            if let index = pendingDiscards.firstIndex(where: { $0.id == group.id }) {
+                pendingDiscards[index].files += group.files.filter { file in !pendingDiscards[index].files.contains { $0.path == file.path } }
+            } else {
+                pendingDiscards.append(group)
+            }
         }
         if !groups.isEmpty { lastDiscardSummary = nil }
     }

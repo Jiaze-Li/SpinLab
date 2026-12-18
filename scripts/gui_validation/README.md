@@ -18,7 +18,7 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 - Automated GUI acceptance covers what SpinLab draws itself: what it shows, its buttons and its state.
 - System windows (Open/Save panels, permission prompts) are not automated acceptance steps. Verify the data behind them from the command line or the settings file, then confirm in the GUI that the result is shown.
 - A GUI operation the task asks for that was not verified is listed in the PR as unverified. This is not an exemption.
-- Design principle that makes this possible: every setting has a non-GUI entry (command line or settings file), as the archive folders setting has `--inbox-agent archive-folders`.
+- Design principle that makes this possible: every setting has a non-GUI entry (command line or settings file), as the archive folders setting has `--inbox-agent archive-folders`. The Inbox's folder drop has one for isolated launches only: `seed_inbox_drop.txt` in the config directory (`inbox_discard` flow; see `ISOLATED_LAUNCH.md`).
 
 ## Default execution: Tart guest + local acceptance queue (`scripts/gui_validation/gui_queue.py`)
 

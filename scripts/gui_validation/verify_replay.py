@@ -52,6 +52,13 @@ FLOW_SPECS = {
         },
         "max_duration_ms": 180000,
     },
+    "inbox_discard": {
+        "phases": ["launch1"],
+        "screenshots": {
+            "launch1": ["01_discards_planned.png", "02_after_confirm.png"],
+        },
+        "max_duration_ms": 180000,
+    },
     "archive_folders_settings": {
         "phases": ["launch1", "launch2"],
         "screenshots": {

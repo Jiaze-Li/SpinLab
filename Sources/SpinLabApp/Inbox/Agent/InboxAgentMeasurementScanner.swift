@@ -56,7 +56,12 @@ struct InboxAgentMeasurementScanner {
 
     /// With `discardsEmpty` false (the input folder is inside the personal archive, which is never touched) nothing is
     /// marked for discarding.
-    func scan(inputRoot: URL, supportedExtensions: Set<String>, ignoredExtensions: Set<String>, discardsEmpty: Bool = true) -> Scan {
+    /// With `shallow` true only the root folder and its `details/` folder are read: the run folder of a file dropped on
+    /// its own (#655), not a tree.
+    func scan(
+        inputRoot: URL, supportedExtensions: Set<String>, ignoredExtensions: Set<String>,
+        discardsEmpty: Bool = true, shallow: Bool = false
+    ) -> Scan {
         let root = inputRoot.standardizedFileURL.resolvingSymlinksInPath()
         // An input folder an earlier cleaning run removed holds nothing, and is not an unreadable folder.
         guard FileManager.default.fileExists(atPath: root.path) else { return Scan(measurements: [], otherFiles: [], fileCount: 0) }
@@ -89,6 +94,10 @@ struct InboxAgentMeasurementScanner {
                         all.append(file(visible, root: root, bytes: nil, state: .notDownloaded))
                     }
                     if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { enumerator.skipDescendants() }
+                    continue
+                }
+                if shallow, values?.isDirectory == true, name != InboxImportFilterService.fullExportFolderName {
+                    enumerator.skipDescendants()
                     continue
                 }
                 guard values?.isRegularFile == true else { continue }

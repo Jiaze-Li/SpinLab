@@ -38,6 +38,7 @@ struct InboxDiscardedFilesBox: View {
                         }
                         .frame(maxHeight: 160)
                         Button("Move \(count) File(s) to Trash", role: .destructive) { isConfirming = true }
+                            .accessibilityIdentifier("Inbox.Discarded.Trash")
                     }
                     if let summary = appState.inbox.lastDiscardSummary {
                         Text(summary)
@@ -49,6 +50,7 @@ struct InboxDiscardedFilesBox: View {
             }
             .confirmationDialog("Move discarded files to the Trash?", isPresented: $isConfirming, titleVisibility: .visible) {
                 Button("Move to Trash", role: .destructive) { appState.inbox.trashPendingDiscards() }
+                    .accessibilityIdentifier("Inbox.Discarded.ConfirmTrash")
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Only files that still have the planned bytes are moved. The personal archive and the Library are never changed.")
