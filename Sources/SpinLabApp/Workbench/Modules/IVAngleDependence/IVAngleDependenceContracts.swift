@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - IVAngleDependence Contracts
 //
-// IV-owned module (see IV_ANGLE_DEPENDENCE.md). Pure data types only — no units,
+// IV-owned module (see docs/architecture/workbench/workflows/iv/ASSEMBLY.md). Pure data types only — no units,
 // no labels, no Plot System knowledge. The IV workflow resolves per-sweep angle
 // (from its own sample-metadata convention) and current/voltage arrays (from its
 // own channel/component/basis selection), then hands them to this module.

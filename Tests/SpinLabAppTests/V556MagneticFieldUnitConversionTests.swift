@@ -5,7 +5,7 @@ import Testing
 /// v5.5.6 — magnetic-field display unit architecture (H / Hc).
 ///
 /// Locks the conversion factors, the new display labels, and the persisted-key/AHE boundaries
-/// this migration must not cross. See docs/architecture/workbench/PLOT_DISPLAY_SPEC.md §4 and
+/// this migration must not cross. See docs/architecture/workbench/PLOT_DISPLAY_SPEC.md § Magnetic Field and
 /// UNIT_LABEL_AUDIT (docs/HISTORY.md) §5 item 7 for the approved target this test enforces.
 @Suite("v5.5.6 - Magnetic field unit conversion")
 struct V556MagneticFieldUnitConversionTests {
@@ -48,7 +48,7 @@ struct V556MagneticFieldUnitConversionTests {
     // lock the mT/T display-unit *labeling*, using fixtures that are already in canonical Tesla.
     //
     // The field-sweep axis label itself is computed dynamically per magnitude by
-    // WorkbenchPlotDisplayVocabulary.magneticFieldLabel(unit:) — see
+    // WorkbenchPlotDisplayVocabulary.label(for:context:displayUnit:) — see
     // "externalFieldTeslaLabel" above and "makeR1omegaPayload passes through canonical Tesla
     // hField values unconverted" below for the canonical-Tesla-label and dynamic-unit coverage.
 
@@ -75,11 +75,11 @@ struct V556MagneticFieldUnitConversionTests {
         #expect(series.x == [-1.0, 0.0, 1.0])   // already T, no conversion
     }
 
-    // MARK: - Persisted-key / AHE boundary (must not be touched by this migration)
+    // MARK: - Generic label path (issue #628: one path, always μ₀)
 
-    @Test("WorkbenchPlotDisplayVocabulary.label (generic, non-unit-aware) stays legacy for AHE consumers")
-    func genericLabelStaysLegacy() {
-        #expect(WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .manifestPlainText) == "H (T)")
-        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .manifestPlainText) == "Hc (Oe)")
+    @Test("WorkbenchPlotDisplayVocabulary.label (no unit given) keeps μ₀ and the policy's no-data unit")
+    func genericLabelKeepsMu0() {
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .manifestPlainText) == "μ₀H (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .manifestPlainText) == "μ₀Hc (T)")
     }
 }

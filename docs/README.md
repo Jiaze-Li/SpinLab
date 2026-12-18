@@ -1,97 +1,82 @@
-# SpinLab 总览
+# SpinLab Overview
 
-这是 SpinLab 给人看的总览：讲清 SpinLab 是什么、数据怎么流、每个界面干什么，再指向各主题的权威文档。本页不定义新规则；规则以 `specs/` 为准，两者不一致时以 `specs/` 为准。整体分几层、每层管什么，先看 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md)。
+This is SpinLab's overview for people: what SpinLab is, how data flows, what each screen does, and pointers to the authoritative document for each topic. Apart from the product principles in §5, this page defines no rules; rules live in `specs/`, and where the two disagree, `specs/` wins. For the overall layers and what each one owns, start with [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md).
 
-## 1. SpinLab 是什么
+## 1. What SpinLab Is
 
-一个 macOS 科研 app：收下测量文件，确认它属于哪个样品，归档进 Library，然后看图、分析、保存结果。中心对象是 **Sample**。
+A macOS research app: it takes in measurement files, confirms which sample each belongs to, archives them into the Library, and then lets you view plots, analyse and save results. The central object is the **Sample**.
 
-典型用法：在 PPMS 上测完一批样品的 3ω，把数据拿到 Mac，SpinLab 把每个文件放到对的样品和器件上，然后看整批和单个样品的图，算出 α、β 等结果。
+Typical use: after measuring 3ω for a batch of samples on the PPMS, bring the data to the Mac; SpinLab puts each file on the right sample and device, then you view plots for the whole batch and for single samples and compute results such as α and β.
 
-## 2. 核心对象
+## 2. Core Objects
 
-细则和不变量（K1–K13）见 [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md)。
+Details and invariants (K1–K13) are in [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md).
 
-| 对象 | 例子 | 一句话 |
+| Object | Example | In one sentence |
 |---|---|---|
-| Batch | PN120 | 一次生长 |
-| Sample | PN120 - b STO(001) | Batch + 衬底（处理方式、材料、取向）；ID 永不改变 |
-| Device | 0deg、30deg | Sample 上的器件 |
-| Source | 一个原始文件 | 原样保存，永不改写 |
-| Dataset | 标准化后的一张表 | 每个 Dataset 恰有一个 Source；一个 Source 可按测试条件切成多个（格式见 [specs/07](../specs/07_MEASUREMENT_TABLE_FORMAT.md)） |
-| Plot | RAHE · 0deg | 存进 Library 的正式图 |
-| Sample Result | α、β、Hc | 每个结果定义只有一个当前确认值 |
+| Batch | PN120 | One growth |
+| Sample | PN120 - b STO(001) | Batch + substrate (treatment, material, orientation); its ID never changes |
+| Device | 0deg, 30deg | A device on a Sample |
+| Source | One original file | Stored as is, never rewritten |
+| Dataset | One standardised table | Each Dataset has exactly one Source; one Source can be cut into several by test condition (format in [specs/07](../specs/07_MEASUREMENT_TABLE_FORMAT.md)) |
+| Plot | RAHE · 0deg | A formal plot saved into the Library |
+| Sample Result | α, β, Hc | Each result definition has only one current confirmed value |
 
-## 3. 数据怎么流
+## 3. How Data Flows
 
-导入 → 确认 → 归档 → 看图 → 分析 → 保存（产品规则见 [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md)）。这对应六层：读取、确认和归档、计算、出图、调用方、保存，见 [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md)。
+Import → confirm → archive → view plots → analyse → save (product rules in [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md)). This maps to the six layers: read, confirm and archive, compute, render, callers, save; see [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md).
 
-1. **测量**：PPMS（另一个仓库的 Windows 程序）每次运行写一个文件夹，里面有 CSV 和日志。
-2. **导入**：把文件或文件夹拖进 Inbox。SpinLab 从文件名和文件夹名读出 Sample、Device、测量类型，取值顺序是 文件名 > 最近的文件夹 > 更远的文件夹（目前读到祖父文件夹为止，见 specs/01）。
-3. **确认**：读出来的值只是建议，用户确认后才算数。读不出或有冲突时让用户选，不猜。
-4. **归档**：确认后的文件作为 Source 存进 Library，再按测量类型标准化成 Dataset。
-5. **看图和分析**：在 Library 看样品的数据和图，在 Workbench 分析；结果保存为 Plot 或 Sample Result。
+1. **Measure**: the PPMS (a Windows program in another repository) writes one folder per run, with CSV files and logs.
+2. **Import**: drag files or folders into the Inbox. SpinLab reads Sample, Device and measurement type from the file name and the folder names above it, never from inside the data file; the nearest level that states a value decides (order of precedence in specs/01).
+3. **Confirm**: values read this way are only suggestions and count only after the user confirms them. When a value cannot be read or conflicts, the user chooses; nothing is guessed.
+4. **Archive**: confirmed files are stored in the Library as Sources, then standardised into Datasets by measurement type.
+5. **View and analyse**: view a sample's data and plots in the Library and analyse in the Workbench; results are saved as Plots or Sample Results.
 
-### 适配器和映射
+### Adapters and Mappings
 
-每种文件格式有一个**适配器**负责读文件：`.ibw`（AFM）、`.dat`（PPMS）、`.lvm`（锁相）、`.txt`（RSM）、`.csv`（通用分隔文本），见 `Sources/SpinLabApp/Library/Assets/MeasurementTableAdapters.swift`。每种仪器的列是什么意思，由 Rules Book 里的**映射**说明（例如 3ω 的 SR830 CSV），默认映射在 [docs/architecture/spinlab/rules/](architecture/spinlab/rules/README.md)。新仪器格式只加适配器和映射，不改标准表格格式。
+Each file format has an **adapter** that reads the file: `.ibw` (AFM), `.dat` (PPMS), `.lvm` (lock-in), `.txt` (RSM), `.csv` (generic delimited text); see `Sources/SpinLabApp/Library/Assets/MeasurementTableAdapters.swift`. What each instrument's columns mean is described by a **mapping** in the Rules Book (for example 3ω's SR830 CSV); the default mappings are in [docs/architecture/spinlab/rules/](architecture/spinlab/rules/README.md). A new instrument format adds only an adapter and a mapping and does not change the standard table format.
 
-## 4. 界面和用途
+## 4. Screens and What They Are For
 
-| 界面 | 回答什么问题 | 细节 |
+| Screen | What question it answers | Details |
 |---|---|---|
-| Inbox | 这些文件各属于哪个样品？哪些需要我确认？ | [Inbox 架构](architecture/inbox/INDEX.md) |
-| Rules（独立窗口，从 Inbox 打开） | 文件名怎么拆、属于哪个工作流、单位和映射 | [Rules 架构](architecture/rules/INDEX.md) |
-| Library | 这个 Batch / Sample 测了什么，有哪些图和结果？ | [Library 架构](architecture/library/INDEX.md) |
-| Workbench | 用这些数据分析、出图、算结果 | [Workbench 架构](architecture/workbench/INDEX.md) |
-| Publish | 把选定的数据发布到 Web Library | [Web Library](web_library.md) |
+| Inbox | Which sample does each of these files belong to? Which ones need my confirmation? | [Inbox architecture](architecture/inbox/INDEX.md) |
+| Rules (separate window, opened from the Inbox) | How file names are split, which workflow a file belongs to, units and mappings | [Rules architecture](architecture/rules/INDEX.md) |
+| Library | What was measured for this Batch / Sample, and which plots and results does it have? | [Library architecture](architecture/library/INDEX.md) |
+| Workbench | Analyse, plot and compute results from this data | [Workbench architecture](architecture/workbench/INDEX.md) |
+| Publish | Publish selected data to the Web Library | [Web Library](WEB_LIBRARY.md) |
 
-界面规则：[UI](../specs/04_UI_RULES.md)、[图](../specs/05_PLOT_RULES.md)、[Workbench 控件](../specs/06_WORKBENCH_CONTROLS_UI.md)。
+Screen rules: [UI](../specs/04_UI_RULES.md), [plots](../specs/05_PLOT_RULES.md), [Workbench controls](../specs/06_WORKBENCH_CONTROLS_UI.md).
 
-## 5. 不变的原则
+## 5. Product Principles
 
-关键规则只写在 [CLAUDE.md](../CLAUDE.md) 一处，每条指向负责它的文档。
+The key rules are listed once in [CLAUDE.md](../CLAUDE.md), each pointing to the document that owns it. Jack's standing product principles behind them:
 
-## 6. 自动化和改进方向
+- SpinLab is a research tool: information density over decoration, and as few clicks as safety allows.
+- What you see is what the app is set to: every rule, including rarely changed ones, is visible and editable in the app; no hidden configuration.
+- No silent behaviour: when SpinLab decides something, the user can see why.
 
-### 现在：先把分析做全
+## 6. Automation
 
-现阶段先把每种测量类型的分析在 Workbench 里做全，并按 [specs/02](../specs/02_STRUCTURE.md) 把计算拆成独立的计算入口。怎么自动调用，是 SpinLab 建好之后的使用管线，放到后期。
+Finish the analysis of each measurement type first (one compute entry point per type, [specs/02](../specs/02_STRUCTURE.md) §3 and §5); automation builds on it.
 
-### 后期：自动出图和自动分析
+Automation is not a second plotting pipeline but another caller of the compute entry point ([specs/02](../specs/02_STRUCTURE.md) §2): after an import commits, it uses the preset the user saved in the Workbench to call the same computation and plotting as manual analysis, then saves the Plot into the Library through the same entry point. One runner, `Sources/SpinLabApp/Workbench/Shell/Logic/AutoPlotRunner.swift`, serves every workflow that plugs in; AFM and 3ω do. Saving plots automatically does not mean adopting results automatically: Sample Results such as α and β are still confirmed by the user.
 
-自动化不是另一条出图管线，而是计算入口的另一个调用方：归档后，按用户在 Workbench 里保存的预设，调用手动分析用的同一个计算和出图，再用同一个入口把 Plot 存进 Library。依据：[D5 决策稿](HISTORY.md#早期科研决策稿) §0.1–0.2、§4（参考稿，不是规范）。AFM 已经这样做（`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift`）；其他类型等计算入口都做好后，再建一个所有类型共用的自动运行框架（[#452](https://github.com/Jiaze-Li/SpinLab/issues/452)）。
+Intended use: after data is copied from the lab computer to the Mac, with no command needed, SpinLab processes, plots and publishes it, and a few minutes later the plots can be viewed on the web with the AI's analysis suggestions already written. The fixed parts use scripts and explicit rules rather than the AI, so results do not drift, can be rechecked and save tokens; the AI only adds suggestions on top. Manual analysis stays possible.
 
-设想的用法：数据从实验室电脑拷到 Mac 后，不用发命令，SpinLab 的脚本自动处理、出图、发布，几分钟后就能在网页上看图，AI 的分析建议也写好了。固定的部分用脚本和明确规则，不交给 AI 自由发挥，这样结果不漂移、可复查、省 token；AI 只在这之上写建议。需要时仍能手动分析。
+## 7. Document Map
 
-自动保存图不等于自动采用结果：α、β 等 Sample Result 仍由用户确认。
-
-### 已定（目标，尚未实现）
-
-- 样品和器件只从文件名和文件夹名读，CSV 里不另写。
-- 3ω 的 SR830 CSV 映射要读 PPMS 的完整 CSV（`details/` 里的 `_full.csv`）；这是映射和导入的一个小改动。
-
-### 界面方向（目标，未批准）
-
-- 主路径以 Batch 为中心：导入一批 → 自动放到各样品 → 直接看整批的图；单个样品走 Sample 页。
-- Inbox 对每个文件写明 Ready、需要确认或跳过，并写原因；归档后直接跳到这批的图。
-- 分析从图进入，保存只有一个入口，写清存到哪里、替换什么。
-- Library 路径、备份、Rules、发布等设置移出主路径。
-
-## 7. 文档地图
-
-| 主题 | 权威文档 | 说明 |
+| Topic | Authoritative document | Notes |
 |---|---|---|
-| 整体结构 | [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md) | 六层、每种测量类型的约定、哪些类型还不符合 |
-| 产品规则 | [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md) | 导入、确认、归档的行为 |
-| 数据模型 | [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md) | 新工作的目标模型，不代表都已实现 |
-| UI、图、Workbench 控件 | [04](../specs/04_UI_RULES.md)、[05](../specs/05_PLOT_RULES.md)、[06](../specs/06_WORKBENCH_CONTROLS_UI.md) | 各有一个负责文档 |
-| 标准表格格式 | [specs/07_MEASUREMENT_TABLE_FORMAT.md](../specs/07_MEASUREMENT_TABLE_FORMAT.md) | 所有表格类测量的 Dataset 格式 |
-| 代码怎么组织 | [architecture/INDEX.md](architecture/INDEX.md) | 再进各区域：Inbox、Library、Rules、Workbench |
-| AI 入口和关键规则 | [CLAUDE.md](../CLAUDE.md) | AI 打开仓库自动读；工程规则在 [AGENTS.md](../AGENTS.md)，随它一起加载 |
-| 任务顺序和进度 | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues)，置顶 [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | 仓库文件里不记进度 |
-| Web 版本和导出 | [ecosystem.md](ecosystem.md)、[web_library.md](web_library.md) | |
-| Jack 的开发习惯 | [philosophy.md](philosophy.md) | 理由，不是规则 |
-| 历史与参考 | [HISTORY.md](HISTORY.md) | 旧审计和决策稿的固定链接；只作参考，不约束当前实现 |
-
-任务材料（brief、设计、审计、证据、交接）放在 PR 和 issue 里，不进仓库（见 [AGENTS.md](../AGENTS.md) › Documentation）。
+| Overall structure | [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md) | Six layers, the contract for each measurement type, which types do not match yet |
+| Product rules | [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md) | Import, confirmation and archive behaviour |
+| Data model | [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md) | Target model for new work; not all of it is implemented |
+| UI, plots, Workbench controls | [04](../specs/04_UI_RULES.md), [05](../specs/05_PLOT_RULES.md), [06](../specs/06_WORKBENCH_CONTROLS_UI.md) | Each has one owning document |
+| Standard table format | [specs/07_MEASUREMENT_TABLE_FORMAT.md](../specs/07_MEASUREMENT_TABLE_FORMAT.md) | Dataset format for all table-type measurements |
+| How the code is organised | [architecture/INDEX.md](architecture/INDEX.md) | Then each region: Inbox, Library, Rules, Workbench |
+| AI entry point and key rules | [CLAUDE.md](../CLAUDE.md) | Read automatically when an AI opens the repository; engineering rules are in [AGENTS.md](../AGENTS.md), loaded with it |
+| Task order and progress | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues), pinned [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Progress is not recorded in repository files |
+| Repositories and web products | [ECOSYSTEM.md](ECOSYSTEM.md) | SpinLab, Web Library, Web Tools |
+| Web Library | [WEB_LIBRARY.md](WEB_LIBRARY.md) | Templates, publishing, design principles |
+| Phone write-back | [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md) | Operation queue and field contract |
+| History and reference | [HISTORY.md](HISTORY.md) | Fixed links to old material; reference only |

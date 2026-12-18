@@ -73,27 +73,33 @@ extension InboxAgentPreviewService {
         }
         let typePath = type.value ?? ""
 
-        // 2. The sample's folder: batch and crystal face, as the Library names the sample.
+        // 2. The sample's folder: batch and crystal face, as the Library names the sample. A batch ID that names
+        //    several identifiers ("PN108/SRO3", #637) fits a folder of any of them; a new folder takes the first.
         let facet = Self.facet(of: sample.substrateDisplay)
-        let batchKey = Self.tokens(sample.batchId)
+        let batchNames = Self.batchNames(of: sample.batchId)
+        let batchKeys = batchNames.map(Self.tokens)
         let siblings = archive.subfolders(at: typePath)
         let sampleFolder: InboxAgentPreview.Value
         let reused = siblings.filter { name in
             let tokens = Self.tokens(name)
-            return facet.map { tokens.starts(with: batchKey + Self.tokens($0)) } ?? false
+            return facet.map { facet in batchKeys.contains { tokens.starts(with: $0 + Self.tokens(facet)) } } ?? false
         }
+        let newName = facet.flatMap { facet in batchNames.first.flatMap { Self.safeFolderName("\($0) \(facet)") } }
         if reused.count == 1 {
             sampleFolder = .init(value: reused[0], source: "folder", rule: nil)
-        } else if reused.isEmpty, let facet, let name = Self.safeFolderName("\(sample.batchId) \(facet)") {
-            sampleFolder = .init(value: name, source: "rule", rule: "Library sample \(sample.displayName): batch and crystal face")
+        } else if reused.isEmpty, let newName {
+            sampleFolder = .init(value: newName, source: "rule", rule: "Library sample \(sample.displayName): batch and crystal face")
         } else {
             let why = facet == nil
                 ? "The Library sample \(sample.displayName) shows no crystal face, so its archive folder name cannot be made."
-                : "Several archive folders already belong to \(sample.displayName)."
-            let near = siblings.filter { Self.tokens($0).starts(with: batchKey) }
+                : reused.isEmpty
+                    ? "The batch ID \(sample.batchId) of the Library sample \(sample.displayName) cannot be an archive folder name."
+                    : "Several archive folders already belong to \(sample.displayName)."
+            let near = siblings.filter { name in batchKeys.contains { Self.tokens(name).starts(with: $0) } }
+            let candidates = !reused.isEmpty ? reused : !near.isEmpty ? near : siblings
             guard let answered = ask(.init(
                 id: "archive-sample:\(uid)", kind: "archiveSampleFolder", subject: sample.displayName, why: why,
-                measurementIDs: [], accepts: ["archiveFolder", "skip"], candidates: (reused.isEmpty ? near : reused).map { .init(value: $0, label: $0) }
+                measurementIDs: [], accepts: ["archiveFolder", "skip"], candidates: candidates.map { .init(value: $0, label: $0) }
             )) else { return pending("The archive folder for the sample is not settled yet.") }
             sampleFolder = answered
         }
@@ -123,6 +129,13 @@ extension InboxAgentPreviewService {
         var plan = archive.plan(for: m.files, folder: destination)
         plan.segments = .init(typeFolder: type, sampleFolder: sampleFolder, deviceFolder: device)
         m.personalArchive = plan
+    }
+
+    /// The batch names a Library batch ID gives, in order: each identifier of a cell such as "PN108/SRO3" (the same
+    /// reading as the Registry's), or the whole ID when it names none.
+    static func batchNames(of batchId: String) -> [String] {
+        let names = RegistryIdentifierCell.parse(batchId).identifiers.map(\.raw)
+        return names.isEmpty ? [batchId] : names
     }
 
     /// A single safe folder name: no separators, not hidden, not "." or "..".

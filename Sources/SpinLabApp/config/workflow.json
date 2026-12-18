@@ -245,6 +245,18 @@
         }
       ],
       "usesSharedInputs": []
+    },
+    {
+      "displayName": "RSM",
+      "id": "rsm",
+      "inputs": [],
+      "matchRules": [
+        {
+          "type": "equals",
+          "value": "rsm"
+        }
+      ],
+      "usesSharedInputs": []
     }
   ]
 }

@@ -195,6 +195,49 @@ struct V730SecondaryInputSearchBaselineTests {
                 "Expected pendingRTSidecarPath nil: restoreFromPack does not set it from rtFilePath")
     }
 
+    /// A pending interaction-restore sidecar from before the pack load must not survive it:
+    /// otherwise the next search resolves it and replaces the pack's RT curve (#630).
+    @MainActor
+    @Test("pack restore with selectedRTHit drops a stale pendingRTSidecarPath")
+    func packRestoreWithHitDropsStalePendingSidecar() throws {
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.pendingRTSidecarPath = "/tmp/rt-stale-interaction.spinlab.json"
+        let rtHit = makeHit(id: "rt-hit-pack-wins")
+        let config = makePackConfig(selectedRTHit: rtHit)
+        let pack = try makePack(config: config)
+
+        store.restoreFromPack(
+            config: config,
+            result: makePackResult(),
+            pack: pack,
+            restoreSearchState: { _, _ in },
+            seedSelection: { _, _ in }
+        )
+
+        #expect(store.selectedRTHit?.id == rtHit.id)
+        #expect(store.pendingRTSidecarPath == nil)
+    }
+
+    @MainActor
+    @Test("pack restore without selectedRTHit drops a stale pendingRTSidecarPath")
+    func packRestoreWithoutHitDropsStalePendingSidecar() throws {
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.pendingRTSidecarPath = "/tmp/rt-stale-interaction.spinlab.json"
+        let config = makePackConfig(selectedRTHit: nil)
+        let pack = try makePack(config: config)
+
+        store.restoreFromPack(
+            config: config,
+            result: makePackResult(),
+            pack: pack,
+            restoreSearchState: { _, _ in },
+            seedSelection: { _, _ in }
+        )
+
+        #expect(store.selectedRTHit == nil)
+        #expect(store.pendingRTSidecarPath == nil)
+    }
+
     // MARK: - 2. Isolation Guards
 
     /// RT search results (rtSearchResults) are a workflow-local field on ThreeOmegaWorkspaceStore.

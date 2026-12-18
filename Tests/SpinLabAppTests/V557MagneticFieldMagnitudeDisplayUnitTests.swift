@@ -7,7 +7,8 @@ import Testing
 /// H and Hc share `WorkbenchMagneticFieldDisplayPolicy`, but remain distinct
 /// `WorkbenchPhysicalQuantity` identities (`externalMagneticField` / `coerciveField`). The unit
 /// this policy selects must drive both the numeric conversion and the label — never inferred
-/// from label text. See docs/architecture/workbench/PLOT_DISPLAY_SPEC.md.
+/// from label text. The label keeps μ₀ for every unit, including a unit the user chose, and a
+/// stored field unit choice survives restore. See docs/architecture/workbench/PLOT_DISPLAY_SPEC.md.
 @Suite("v5.5.6 - Magnetic field magnitude-based display unit")
 struct V557MagneticFieldMagnitudeDisplayUnitTests {
 
@@ -45,10 +46,10 @@ struct V557MagneticFieldMagnitudeDisplayUnitTests {
 
     @Test("labels reflect selected unit for both externalMagneticField and coerciveField")
     func labelsMatchSelectedUnit() {
-        #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .externalMagneticField, context: .plotAxis, unit: .millitesla) == "μ₀H (mT)")
-        #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .externalMagneticField, context: .plotAxis, unit: .tesla) == "μ₀H (T)")
-        #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .coerciveField, context: .plotAxis, unit: .millitesla) == "μ₀Hc (mT)")
-        #expect(WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .coerciveField, context: .plotAxis, unit: .tesla) == "μ₀Hc (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: MagneticFieldUnit.millitesla.symbol) == "μ₀H (mT)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: MagneticFieldUnit.tesla.symbol) == "μ₀H (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, displayUnit: MagneticFieldUnit.millitesla.symbol) == "μ₀Hc (mT)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField, displayUnit: MagneticFieldUnit.tesla.symbol) == "μ₀Hc (T)")
     }
 
     // MARK: - 3ω field sweep (H): small range -> mT, large range -> T
@@ -108,15 +109,133 @@ struct V557MagneticFieldMagnitudeDisplayUnitTests {
         #expect(hc3Series.y == [2.0])
     }
 
-    // MARK: - AHE remains unaffected by this policy
+    // MARK: - AHE metric keys remain unaffected by this policy
 
-    @Test("AHE field/Hc identity keys and display label remain unaffected by the magnitude policy")
+    @Test("AHE field/Hc metric identity keys remain unaffected by the magnitude policy")
     func aheUnaffectedByMagnitudePolicy() {
         #expect(AHEDataFieldKey.hc.rawValue == "Hc")
         #expect(AHEDataFieldKey.rAHE.rawValue == "R_AHE")
-        #expect(AHEAxisDetector.displayXField == "H (T)")
-        #expect(AHEAxisDetector.displayXField != "μ₀H (T)")
-        #expect(AHEAxisDetector.displayXField != "μ₀H (mT)")
+        // The display constant has no data to measure, so it shows the policy's no-data unit.
+        #expect(AHEAxisDetector.displayXField == "μ₀H (T)")
+    }
+
+    // MARK: - One label path: μ₀ for every unit, including a user choice (issue #628)
+
+    @Test("Field and Hc labels keep μ₀ for every unit and context", arguments: ["T", "mT", "Oe"])
+    func labelsKeepMu0ForEveryUnit(unit: String) {
+        for context in [WorkbenchDisplayContext.plotAxis, .manifestPlainText, .uiText] {
+            #expect(WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: context, displayUnit: unit) == "μ₀H (\(unit))")
+            #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: context, displayUnit: unit) == "μ₀Hc (\(unit))")
+        }
+    }
+
+    @Test("Typed-unit and string-unit entry points give the same label")
+    func typedAndStringUnitsAgree() {
+        for unit in MagneticFieldUnit.allCases {
+            for quantity in [WorkbenchPhysicalQuantity.externalMagneticField, .coerciveField] {
+                #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: quantity, unit: unit)
+                        == WorkbenchPlotDisplayVocabulary.plainTextLabel(for: quantity, displayUnit: unit.symbol))
+            }
+        }
+    }
+
+    // MARK: - Renderers under a user unit choice
+
+    @Test("3ω field sweep with a user unit keeps μ₀ and converts the values")
+    func threeOmegaFieldSweepOverrideKeepsMu0() throws {
+        var renderer = ThreeOmegaPlotRenderer()
+        renderer.displayUnits = [.externalMagneticField: "Oe"]
+        let payload = try #require(renderer.makeR1omegaPayload(sweeps: [makeSweep(hField: [-0.05, 0, 0.05])], device: "0deg"))
+        let series = try #require(payload.series.first)
+
+        #expect(payload.axisMapping.xField == "μ₀H (Oe)")
+        #expect(series.x.map { $0.rounded() } == [-500.0, 0.0, 500.0])
+    }
+
+    @Test("3ω Hc vs T with a user unit keeps μ₀ and converts the values")
+    func threeOmegaHcOverrideKeepsMu0() throws {
+        var renderer = ThreeOmegaPlotRenderer()
+        renderer.displayUnits = [.coerciveField: "Oe"]
+        let payload = try #require(renderer.makeHcPayload(
+            sweeps: [makeSweep(hField: [-0.1, 0, 0.1], hc1omega: 0.05, hc3omega: 0.025)], device: "0deg"
+        ))
+        let hc1 = try #require(payload.series.first { $0.label == ThreeOmegaPlotRenderer.hc1LegendLabel })
+
+        #expect(payload.axisMapping.yField == "μ₀Hc (Oe)")
+        #expect(hc1.y.map { $0.rounded() } == [500.0])
+    }
+
+    @Test("3ω Hc vs T without a user unit uses the policy unit")
+    func threeOmegaHcDefaultUsesPolicy() throws {
+        let payload = try #require(ThreeOmegaPlotRenderer().makeHcPayload(
+            sweeps: [makeSweep(hField: [-0.1, 0, 0.1], hc1omega: 0.05, hc3omega: 0.025)], device: "0deg"
+        ))
+        #expect(payload.axisMapping.yField == "μ₀Hc (mT)")
+    }
+
+    @Test("AHE field axis with a user unit keeps μ₀ on the chart and in the manifest")
+    func aheOverrideKeepsMu0() {
+        let ingestion = AHEIngestionResult(
+            defaultAxisMapping: WorkbenchAxisMapping(xField: AHEAxisDetector.displayXField, yField: AHEAxisDetector.displayYField),
+            series: [WorkbenchPlotSeries(label: "300 K", x: [-0.05, 0, 0.05], y: [-0.2, 0, 0.2])],
+            sourceFiles: nil,
+            warnings: []
+        )
+        let payloads = BuildAHEPlotPayloadUseCase().executePayloads(
+            ingestion: ingestion, title: "AHE", displayUnits: [.externalMagneticField: "T"]
+        )
+        #expect(payloads.displayPayload.axisMapping.xField == "μ₀H (T)")
+        #expect(payloads.manifestPayload.axisMapping.xField == "μ₀H (T)")
+        #expect(payloads.displayPayload.series[0].x == [-0.05, 0, 0.05])
+    }
+
+    // MARK: - Default unit follows the policy
+
+    @Test("Field and Hc share the policy's no-data default and are marked as magnitude-dependent")
+    func unitSpecDefaultsFollowPolicy() throws {
+        let noDataUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues: []).symbol
+        for quantity in [WorkbenchPhysicalQuantity.externalMagneticField, .coerciveField] {
+            let spec = try #require(WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity))
+            #expect(spec.storedUnit == "T")
+            #expect(spec.defaultDisplayUnit == noDataUnit)
+            #expect(spec.defaultFollowsFieldMagnitude)
+        }
+        let temperature = try #require(WorkbenchPlotDisplayVocabulary.unitSpec(for: .temperature))
+        #expect(!temperature.defaultFollowsFieldMagnitude)
+    }
+
+    @Test("Clearing a field unit choice returns to the policy unit")
+    func clearingReturnsToPolicyUnit() {
+        var settings = WorkbenchDisplayUnitSettings()
+        #expect(settings.update("Oe", for: .coerciveField, defaultOverride: "mT") == .success(true))
+        #expect(settings.unit(for: .coerciveField, defaultOverride: "mT") == "Oe")
+        #expect(settings.update("", for: .coerciveField, defaultOverride: "mT") == .success(true))
+        #expect(settings.unit(for: .coerciveField, defaultOverride: "mT") == "mT")
+        #expect(settings.persisted() == nil)
+    }
+
+    // MARK: - Stored field choices survive restore
+
+    @Test("An explicit T over mT-sized data survives persist and restore")
+    func explicitTeslaSurvivesRestore() {
+        var settings = WorkbenchDisplayUnitSettings()
+        #expect(settings.update("T", for: .externalMagneticField, defaultOverride: "mT") == .success(true))
+        #expect(settings.update("T", for: .coerciveField, defaultOverride: "mT") == .success(true))
+
+        var restored = WorkbenchDisplayUnitSettings()
+        restored.restore(settings.persisted())
+        #expect(restored.unit(for: .externalMagneticField, defaultOverride: "mT") == "T")
+        #expect(restored.unit(for: .coerciveField, defaultOverride: "mT") == "T")
+    }
+
+    @Test("Restore keeps an Oe Hc choice, drops a fixed default, and ignores empty entries")
+    func restoreKeepsFieldChoicesOnly() {
+        let units = WorkbenchDisplayUnitSettings.restored([
+            "coerciveField": "Oe",
+            "externalMagneticField": " ",
+            "temperature": "K",
+        ])
+        #expect(units == [.coerciveField: "Oe"])
     }
 
     // MARK: - Fixtures

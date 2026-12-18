@@ -1,12 +1,11 @@
-# Web Library UI
+# Web Library
 
-This note records the source-of-truth rule for the static Web Library UI.
+How the static Web Library is built, published and edited. Which repository owns what is in [ECOSYSTEM.md](ECOSYSTEM.md); phone write-backs (new samples, growth, results, notes, photos) are in [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md).
 
 ## Source Of Truth
 
-- Web Library UI source lives in `Resources/WebLibraryTemplate/` (and is packaged into `SpinLab.app/Contents/Resources/Publish/WebLibraryTemplate/` when building the desktop app)
-- Generated output lives in `<web_repo>/public/` (inside the local `SpinLab-Web-Library` repository configured in SpinLab)
-- Never treat `<web_repo>/public/` as the source of truth
+- Web Library UI source lives in `Resources/WebLibraryTemplate/` (and is packaged into `SpinLab.app/Contents/Resources/Publish/WebLibraryTemplate/` when building the desktop app).
+- Generated output lives in `<web_repo>/public/` (inside the local `SpinLab-Web-Library` repository configured in SpinLab). It is disposable: it may be replaced on every publish, manual edits there are lost, and it is never the source of truth.
 
 ## Where the web library repo lives
 
@@ -17,7 +16,11 @@ This note records the source-of-truth rule for the static Web Library UI.
 
 - To change Web Library UI, edit `Resources/WebLibraryTemplate/`
 - Do not manually edit `<web_repo>/public/app.js` or `styles.css` as the primary fix
-- Rebuild the desktop app (`./scripts/build_desktop_app.sh debug`) so `SpinLab.app/Contents/Resources/Publish/` carries the updated templates and scripts, or pass explicit paths to `./scripts/publish_web_library.sh`
+- Rebuild the desktop app (`./scripts/build_desktop_app.sh debug`) so `SpinLab.app/Contents/Resources/Publish/` carries the updated templates and scripts, or pass explicit paths to `./scripts/publish_web_library.sh`:
+
+  ```bash
+  ./scripts/publish_web_library.sh --library-root <library_path> --web-repo <web_repo_path>
+  ```
 
 ## Publishing
 
@@ -35,17 +38,6 @@ This note records the source-of-truth rule for the static Web Library UI.
 - Script and stylesheet addresses carry `?v=<content hash>` (from `__ASSET_VERSION__`) and `_headers` sets `Cache-Control: no-cache`; the validator checks both. Keep them when changing the publish flow.
 - A web change is only accepted with a real headless-Chrome run of the page check, not just the static validator.
 
-## Generated Output
-
-- `../SpinLab-Web-Library/public/` is disposable generated output
-- It may be replaced on every publish
-- Manual edits there will be lost
-
-## Future Refactor Note
-
-- If the HTML/CSS/JS templates later move again, that directory becomes the Web Library UI source of truth
-- Until that refactor happens, `Resources/WebLibraryTemplate/` remains authoritative
-
 ## Exporting by hand
 
 The app's Publish area is the normal way. From the command line, with both paths given explicitly:
@@ -62,8 +54,7 @@ python3 scripts/validate_web_library.py --output-dir <web_repo>/public
 
 ## Design principles
 
-These principles govern the SpinLab Web Library UI (`Resources/WebLibraryTemplate/`).
-Any future change to this UI should be checked against this list before merging.
+These principles govern the SpinLab Web Library UI (`Resources/WebLibraryTemplate/`). Check every change to this UI against them before merging.
 
 ### 1. Product identity
 
@@ -125,24 +116,9 @@ Preserve useful scientific information; simplify presentation instead.
 Use one spacing scale, one border language, one radius system, one button language,
 and one label/value component system.
 
-## Sample Notes & Phone Write-Back
+## Sample Notes
 
-- See [`phone_writeback_contract.md`](phone_writeback_contract.md) for the complete field contract, ownership boundaries, and consistency check across the phone New Sample form (`/api/samples`), `NewSampleFields.swift`, `new_sample_form_schema.json`, and Sample Notes (`/api/note`).
-- Notes are sample-scoped plain text, edited from the detail panel, and rendered with escaping.
-- The note API must live under the same Pages app at `GET /api/note?sample_id=...` and `PUT /api/note`.
-- Notes must be stored in Cloudflare D1, not in `public/`, not in `library.json`, and not in the local SpinLab Library snapshot.
-- Required table shape:
-
-  ```sql
-  CREATE TABLE IF NOT EXISTS sample_notes (
-    sample_id TEXT PRIMARY KEY,
-    note_text TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL
-  );
-  ```
-
-- Required v1 deployment setup:
-  - Bind the D1 database into the Pages Function runtime.
-  - Keep the API same-origin with the web app.
-  - Rely on the existing Cloudflare Access protection on the site for v1.
-  - Add explicit Access JWT validation later only if deployment setup requires it.
+- Notes are sample-scoped plain text, edited from the detail panel and rendered with escaping.
+- A note edited on the web is a `noteSet` operation in the phone write-back queue (`POST /api/ops`); the desktop applies it to the Sample's `notes` in `sample.json`, and the exporter publishes `notes` and `notesHash` in `library.json`. Contract: [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md).
+- The queue lives in the same Pages app as the site (same origin) and relies on the site's Cloudflare Access protection.
+- Notes kept in the old Cloudflare D1 `sample_notes` table are moved into `sample.json` by `scripts/migrate_d1_sample_notes.py`, which never changes the D1 rows.

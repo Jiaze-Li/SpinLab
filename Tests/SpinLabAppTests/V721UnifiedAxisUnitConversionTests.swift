@@ -61,9 +61,9 @@ struct V721UnifiedAxisUnitConversionTests {
 
     @Test("Default label outputs are unchanged when displayUnit is nil")
     func defaultLabelsUnchanged() {
-        #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField) == "H (T)")
-        #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .coerciveField) == "Hc (Oe)")
-        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField) == #"math:H_{c} (Oe)"#)
+        #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField) == "μ₀H (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .coerciveField) == "μ₀Hc (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .coerciveField) == "μ₀Hc (T)")
         #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .temperature) == "Temperature (K)")
         #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .deviceAngle) == "Ψ (deg)")
         #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .angleOffset) == "φ (deg)")
@@ -94,9 +94,9 @@ struct V721UnifiedAxisUnitConversionTests {
             title: "AHE Test",
             displayUnits: [.externalMagneticField: "Oe", .raheCombined: "mΩ"]
         )
-        #expect(payloads.displayPayload.axisMapping.xField == "H (Oe)")
+        #expect(payloads.displayPayload.axisMapping.xField == "μ₀H (Oe)")
         #expect(payloads.displayPayload.axisMapping.yField == #"math:R_{AHE} (mΩ)"#)
-        #expect(payloads.manifestPayload.axisMapping.xField == "H (Oe)")
+        #expect(payloads.manifestPayload.axisMapping.xField == "μ₀H (Oe)")
         #expect(payloads.manifestPayload.axisMapping.yField == "RAHE (mΩ)")
         #expect(payloads.displayPayload.series[0].x == [-10_000.0, 0.0, 10_000.0])
         #expect(payloads.displayPayload.series[0].y[0] == -200.0)

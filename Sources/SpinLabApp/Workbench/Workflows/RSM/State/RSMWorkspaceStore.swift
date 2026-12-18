@@ -473,7 +473,6 @@ extension RSMWorkspaceStore: WorkbenchFigurePaging {}
 // MARK: - ActiveChartProviding
 
 extension RSMWorkspaceStore: ActiveChartProviding {
-    var activeChartPNG: Data? { renderedImageData }
     var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
     var activeChartSampleKeys: [String] { cachedSampleKeys }
     func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }

@@ -2,10 +2,10 @@
 
 ## Column Shell
 
-Library renders inside the app-wide `AppWorkspaceShell` (see [SHELL_BLOCKS](../workbench/SHELL_BLOCKS.md)). Never use raw `HSplitView` with hardcoded frames in Library workspace views.
+Library renders inside the app-wide Navigation | Primary | Detail `AppWorkspaceShell` (see [SHELL_BLOCKS](../workbench/SHELL_BLOCKS.md)). Never use raw `HSplitView` with hardcoded frames in Library workspace views.
 
-- Left column width is persisted via `@AppStorage`.
-- The right column is the inspector/output panel: details, measurement conditions, sidecar data, artifact previews.
+- Divider widths are persisted for the whole app by `WorkspaceLayoutState` (UserDefaults), its only writer.
+- Primary holds the Registry/Preview browser, the Existing Drawer and search; Detail shows the selected sample, its measurements, conditions and chart previews.
 
 ## Selection
 
@@ -46,37 +46,23 @@ Interaction-state persistence (`SpinLabInteractionSnapshot` top-level fields, re
 `snapshot.libraryView`, restored via `LibraryViewModel.persistInteractionState` /
 `restoredInteractionState()`) each carry both triples independently.
 
-A legacy on-disk snapshot, written before the split, carried only one shared selection triple plus
-`libraryActiveSelectionSource` recording which pane that triple semantically belonged to.
-`InteractionSnapshotMigration.migrate` reads that recorded source and routes the legacy triple to
-the matching owner, leaving the other triple at its nil/default:
-
-- saved source `.browser` → legacy triple becomes the browser triple; the drawer triple is
-  reconciled to nil/default.
-- saved source `.drawer` → legacy triple becomes the drawer triple; the browser triple is
-  reconciled to nil/default.
-
-In other words, migration preserves the semantic owner the legacy `libraryActiveSelectionSource`
-already recorded — it does not leave the browser fields nil unconditionally. See
-`Tests/SpinLabAppTests/V570LibrarySelectionSnapshotMigrationTests.swift` for the migration
-regression coverage (both source cases, plus a schema-v2 snapshot round-tripping both triples
-unchanged).
+A legacy snapshot written before the split carried one shared triple plus `libraryActiveSelectionSource`. `InteractionSnapshotMigration.migrate` gives that triple to the pane the saved source names (`.browser` or `.drawer`) and leaves the other triple at nil/default (`V570LibrarySelectionSnapshotMigrationTests.swift`).
 
 ## Search and Filter
 
-Search is presented in `LibrarySearchViews.swift`, with search state in `LibraryWorkspaceState+Search.swift`. The ViewModel owns transient filter text; the FeatureStore applies it to the projected item list.
+Search UI is `LibrarySearchViews.swift` and `SearchWorkspaceSectionView`. Filters live in `LibraryWorkspaceState` (`+Search`); `executeSearch` matches samples with `LibraryViewComputationService.matchesSearch`, including Growth layer conditions in a V2 Library.
 
-## Detail Section Ordering
+## Detail Section Order
 
-The detail column (`LibraryDetailView.swift`) renders sections in a fixed order defined by `LibraryWorkspaceSections.swift`. Section order must not vary by selection state or be driven by individual view logic.
+`LibraryDetailView` renders the sample detail sections in one fixed order (header, pending changes, growth, notes, attachments, results, device geometry, V2 assets, measurement data, measurements done, metadata). Section order must not vary by selection state or be driven by individual view logic. `LibraryWorkspaceSections.swift` holds the Settings, Registry and Search section views.
 
 Visual rules (spacing, fonts): `specs/04_UI_RULES.md`.
 
 ## Invariants
 
 - Library workspace views use `AppWorkspaceShell`, never raw `HSplitView`.
-- Left column width persists across sessions.
-- Detail section order is fixed and driven by `LibraryWorkspaceSections`; views must not reorder it locally.
+- Divider widths persist across sessions through `WorkspaceLayoutState` only.
+- Detail section order is fixed in `LibraryDetailView`; views must not reorder it locally.
 
 ## Tests
 
@@ -104,7 +90,13 @@ focus).
 - `Sources/SpinLabApp/Library/State/LibraryInteractionModels.swift` — `LibrarySelectionSource`, `LibraryPendingSelectionChange` and `LibraryInteractionState`
 - `Sources/SpinLabApp/App/InteractionStateModels.swift` — the `SpinLabInteractionSnapshot` fields that persist both selection triples; `Sources/SpinLabApp/App/InteractionSnapshotCapture.swift` copies the Library store's selection into them
 - `Sources/SpinLabApp/Library/UI/LibraryAppContext.swift` — what the Library panes read from and ask of the running app (App implements it)
-- `Sources/SpinLabApp/Library/UI/LibraryWorkspaceSections.swift` — defines and orders detail column sections
+- `Sources/SpinLabApp/Library/UI/LibraryWorkspaceSections.swift` — Settings, Registry and Search section views
+- `Sources/SpinLabApp/Library/UI/LibraryViewComputationService.swift` — detail field grouping, display helpers and search matching
+- `Sources/SpinLabApp/Library/State/LibraryPreviewComputationService.swift` — pure computation of Registry preview groups and the actionable preview index
+- `Sources/SpinLabApp/Library/UI/LibrarySheets.swift` — Library confirmation dialog and log sheets
+- `Sources/SpinLabApp/Library/UI/MeasurementDataSectionView.swift` — latest saved metric values of the selected sample
+- `Sources/SpinLabApp/Library/UI/LibraryMeasurementDataPresenter.swift` — groups stored measurement data into device/method/range rows for display
+- `Sources/SpinLabApp/Library/UI/LibraryMeasurementsDoneSection.swift` — archived measurements list of the selected sample
 - `Sources/SpinLabApp/Library/UI/LibraryViewSupport.swift` — shared view helpers and modifiers
 - `Sources/SpinLabApp/Library/UI/LibrarySampleDetailHeaderView.swift` — sample detail header (name, drawer, status badges)
 - `Sources/SpinLabApp/Shared/UI/MetadataViews.swift` — shared metadata display views (condition chips, tag badges) used in Library panels

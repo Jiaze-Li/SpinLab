@@ -18,9 +18,12 @@ Checks every tracked ``*.md`` file:
    issues must exist and be open (checked through the GitHub API: required in CI,
    skipped with a notice when offline); the tables stay within one page.
 5. Baseline owners: every "only shrinks" baseline (each tracked
-   ``scripts/*baseline*.json`` and GRANDFATHERED above) is listed in BASELINE_OWNERS
+   ``scripts/*baseline*.json``, GRANDFATHERED above and the unused-code allowlist) is listed in BASELINE_OWNERS
    with the issue that clears it. A non-empty baseline needs that issue to exist and
    be open (same GitHub API lookup as Planned issues); an unlisted baseline file fails.
+6. Progress notes: outside docs/HISTORY.md and code blocks, no stage labels
+   ("Gate N", "Phase N") or version stamps ("(vX.Y.Z)", "since vX.Y"). A doc
+   states what is true now; history goes in git, the PR or docs/HISTORY.md.
 
 The rules live in AGENTS.md ("Documentation", "Architecture rules"). Usage:
     python3 scripts/check_docs.py [--root DIR]
@@ -52,7 +55,6 @@ ALLOWED_LOCATIONS = [
     "docs/architecture/workbench/**/*.md",
     "docs/architecture/spinlab/rules/README.md",
     "scripts/gui_validation/README.md",
-    "Tests/SpinLabAppTests/README.md",
 ]
 
 # Task-material names are never allowed, wherever they are.
@@ -75,6 +77,8 @@ BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/sample_edit_entry_baseline.json": None,
     "scripts/ui_rules_baseline.json": 372,
     "scripts/unused_code_baseline.json": 363,
+    # Only shrinks too (scripts/check_unused_code.py --base-allowlist); not matched by BASELINE_FILE.
+    "scripts/unused_code_allowlist.json": 363,
     GRANDFATHERED_KEY: None,
 }
 BASELINE_FILE = re.compile(r"scripts/[^/]*baseline[^/]*\.json\Z")
@@ -137,6 +141,16 @@ def check_path_word(root: Path, word: str, files: list[str]) -> str | None:
     return None
 
 
+# Stage labels and version stamps mark progress notes (AGENTS.md > Documentation).
+PROGRESS_NOTE = re.compile(
+    r"\b(Gate|Phase) [0-9]+(\.[0-9]+)?[A-Z]?\b"
+    r"|\bGate [A-H][0-9]\b"
+    r"|\(v[0-9]+\.[0-9]+(\.[0-9]+)?\+?\)"
+    r"|\b(?i:since|until|as of|added in|introduced in) v[0-9]+\.[0-9]+"
+)
+PROGRESS_NOTE_ALLOWED = {"docs/HISTORY.md"}
+
+
 def check_file(root: Path, rel: str, files: list[str]) -> list[str]:
     problems = []
     base = (root / rel).parent
@@ -147,6 +161,10 @@ def check_file(root: Path, rel: str, files: list[str]) -> list[str]:
             continue
         if in_fence:
             continue
+        note = PROGRESS_NOTE.search(line)
+        if note and rel not in PROGRESS_NOTE_ALLOWED:
+            problems.append(f"{rel}:{lineno}: progress note \"{note.group(0)}\": state what is true "
+                            f"now; history goes in git or docs/HISTORY.md")
         for target in LINK.findall(line):
             if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
                 continue

@@ -18,12 +18,11 @@ extension ThreeOmegaWorkspaceStore {
         isAnalyzing              = false
         analysisMessage          = nil
         saveMessage              = nil
+        resetPersistenceOutcome()
         _titleTokens             = [:]
         tabs.clearAll()
         warningLog.clear()
         activePackID             = nil
-        overlayRuntime?.clear()
-        overlaySnapshots         = [:]
         relatedChartsTask?.cancel()
         relatedChartsTask        = nil
         relatedChartsGrouped     = [:]

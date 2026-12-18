@@ -1,13 +1,6 @@
 # Plot (Scientific Figure) Rules
 
-Status: active
-Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM) — in the live preview, PNG and PDF.
-Sibling of `04_UI_RULES.md`, which governs app chrome. This file governs only text *inside rendered figures*; it does not change the UI font system.
-
-
-Controls (not figure text) composition and layout: see `06_WORKBENCH_CONTROLS_UI.md`; this file does not define controls.
-
----
+Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM) — in the live preview, PNG and PDF. This file is the single source for what is drawn *inside rendered figures*: text style, axis labels and display units. App chrome is in [04_UI_RULES.md](04_UI_RULES.md), controls in [06_WORKBENCH_CONTROLS_UI.md](06_WORKBENCH_CONTROLS_UI.md); how the code implements labels and units: [`PLOT_DISPLAY_SPEC.md`](../docs/architecture/workbench/PLOT_DISPLAY_SPEC.md).
 
 ## Text Style
 
@@ -19,6 +12,37 @@ Controls (not figure text) composition and layout: see `06_WORKBENCH_CONTROLS_UI
 - Curves, markers, colorbar gradients, axis lines, scale-bar bar and auxiliary grid lines are **not** text and keep their own colors.
 - Preview, PNG and PDF share the same text style; no render path may style text on its own.
 
+## Layout
+
+- Where a title is drawn (the Workbench draws none, specs/06 CS-9; saved Plots keep theirs), it is not bold by default (`WorkbenchChartStyle.titleBold`).
+- Axis titles are centered on the plot drawing area, not the full image.
+- Font sizes are shared global plot defaults, not workflow physics.
+- Tick targets are approximate targets, not guaranteed exact counts.
+
+## Axis Labels and Units
+
+- `[HARD][must]` A default label comes from the quantity's physical identity plus display policy, never invented per call site and never chosen by unit alone. Two quantities that share a unit keep separate labels.
+- `[HARD][must]` A label states the unit of a number that is already converted; choosing a label never converts a value. Every scale factor is applied to the values and tested together with its label.
+- `[HARD][must]` Display labels are never used as stored data keys. The AHE stored metric names `"Hc"` and `"R_AHE"` stay exactly as they are and are never derived from display labels.
+- Labels may carry `math:` markup (`_{…}` subscript, `^{…}` superscript). Every render path draws the markup; the `math:` prefix and raw braces never appear in a figure.
+
+Default labels and display units (stored values are SI; the conversion goes through `UnitBook`):
+
+| Quantity | Where | Default label | Default display unit |
+|---|---|---|---|
+| External magnetic field | 3ω field sweep, AHE | `μ₀H (…)` | mT when max \|value\| < 1 T, otherwise T |
+| Coercive field | 3ω Hc vs T | `μ₀Hc (…)` | mT when max \|value\| < 1 T, otherwise T |
+| Device angle | 3ω RAHE vs device angle | `Ψ (deg)` | deg |
+| Angle offset | XY Rotation | `φ (deg)` | deg |
+| Scaling Law x | 3ω Scaling Law | `σ_{xx}^{2} (…)` | kS²/cm² |
+| Scaling Law y | 3ω Scaling Law | `E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) (…)` | mΩ·μm³/V² |
+| Temperature Dependence left | 3ω Temperature Dependence | `E_{AHE}^{3ω} / E_{xx}^{3} (…)` | μm²/V² |
+| Temperature Dependence right | 3ω Temperature Dependence | `σ_{xx} (…)` | kS/cm |
+
+- The user can change the display unit of any convertible axis to another unit of the same dimension. Plotted values, ticks, fit values and the unit in the default label all convert together; stored values never change.
+- The Temperature Dependence left quantity `E_AHE³ω / E_xx³` is a different ratio from the Scaling Law y quantity `E_AHE³ω / (E_xx³·σxx)` and is never merged with it.
+- A label the user typed always wins over the default. A plot with no typed label shows the current default label, also when restored from an older Pack. Changing a default label never rewrites a stored Pack, key or user label.
+
 ## Compatibility
 
 - Old Packs and user settings that carry a non-Arial `plotFontName` / `plotBoldFontName` (e.g. Times New Roman) must still decode. They are resolved to Arial at render time; the stored value is never a reason to emit a non-Arial face.
@@ -29,7 +53,7 @@ Controls (not figure text) composition and layout: see `06_WORKBENCH_CONTROLS_UI
 | Concern | Entry point | Location |
 |---|---|---|
 | Font family + text color resolution, shared text line factory | `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/Plot/PlotTextPolicy.swift` |
-| Per-figure style carrier (sizes, font slots, transparent bg) | `WorkbenchChartStyle` (`makeTextLine`, `ctFont`) | `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartStyle.swift` |
+| Per-figure style carrier (sizes, font slots, transparent bg) | `WorkbenchChartStyle` (`ctFont`; `makeTextLine` is its extension in `PlotTextPolicy.swift`) | `Sources/SpinLabApp/Workbench/Plot/WorkbenchChartStyle.swift` |
 | Math markup (sub/superscript, Greek) | `MathMarkupRenderer` — uses `PlotTextPolicy` | `Sources/SpinLabApp/Workbench/Plot/MathMarkupRenderer.swift` |
 
 Rules for code:

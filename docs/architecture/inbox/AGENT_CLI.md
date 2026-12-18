@@ -1,6 +1,6 @@
 # Inbox Agent Command Line
 
-> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots; #563: flat input placed by rule, verified input deleted; #567: SRO substrate names, layered input placed by rule; #601: one-step run with auto-apply gate and trial record).
+> **Status**: current.
 > **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`,
 > `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift`.
 
@@ -80,9 +80,11 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
 - **Destination parts**: `personalArchive.segments` gives each folder with its source:
   `folder` (an existing archive folder is reused; names compare by letters and digits only, so `3W` and `3-w`
   are one), `rule` (made from the confirmed Library sample as `<batch> <face>`, or the device the Inbox rule read
-  from the file name) or `answer`. The type folder is the workflow's ID or display name among the archive root's
-  folders. Anything the rule and the archive cannot settle is a question (`archiveTypeFolder`,
-  `archiveSampleFolder` when no or several folders fit or the sample shows no face, `archiveDevice`), answered with
+  from the file name) or `answer`. A batch ID that names several identifiers, such as `PN108/SRO3` (read as the Registry
+  reads such a cell), fits an existing folder of any of them (`PN108 110`), and a new folder takes the first. The
+  type folder is the workflow's ID or display name among the archive root's folders. Anything the rule and the archive cannot settle is a question (`archiveTypeFolder`,
+  `archiveSampleFolder` when several folders fit, the sample shows no face or its batch ID cannot be a folder name,
+  `archiveDevice`), each listing the folders that may fit, or every folder there when none does, answered with
   `{"question": "<id>", "archiveFolder": "<one folder name>"}`. Until it is settled the measurement is `pending`: no
   destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
   File names and bytes stay as they are. When a folder name and the file name read different samples, the file name
@@ -123,7 +125,7 @@ keeps its question open; an answer that matches no question is listed in `unused
 ## Substrate written as SRO001 / SRO110
 
 A file name `PN999_SRO110_0deg_123w` reads sample `PN999` on the substrate STO(110), and `SRO001` on STO(001): the
-filename parser turns `SRO<face>` into the substrate tokens `STO` and `<face>` (`RULES_AUTHORING.md`). The preview and
+filename parser turns `SRO<face>` into the substrate tokens `STO` and `<face>` ([RULES_AUTHORING.md](../rules/RULES_AUTHORING.md)). The preview and
 the Inbox page share this reading, so the Library match picks the sample of that batch with that face. A batch with
 other faces only does not match (`sampleNotInLibrary`), and with no substrate in the name several fitting samples are
 still asked.

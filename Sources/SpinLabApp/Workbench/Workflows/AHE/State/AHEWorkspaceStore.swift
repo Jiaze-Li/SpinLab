@@ -126,7 +126,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Related charts (hover popover)
 
     private(set) var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
-    @ObservationIgnored private var relatedChartsTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var relatedChartsTask: Task<Void, Never>?
 
     func refreshRelatedCharts() {
         relatedChartsTask?.cancel()
@@ -666,12 +666,12 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
             lastLibraryRootPath = root
         }
 
-        // Bridge search results
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
 
-        // Re-render from cached ingestion, or full re-analysis for legacy packs
+        // Re-render (and refresh related charts) from cached ingestion, or re-analyse a legacy pack
         if ingestionResult != nil {
             _rerenderActiveTab()
+            refreshRelatedCharts()
         } else {
             // Legacy pack with no cached ingestion result: build a snapshot from the
             // just-restored (and already reconciled) selection/search state and run once,

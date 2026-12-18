@@ -203,7 +203,7 @@ extension ThreeOmegaIngestionResult {
     /// Reads `magneticFieldStorageUnit` — a data field decoded from the pack, never inferred from
     /// a display label — and normalizes `fieldSweeps[].hField`/`.hc1omega`/`.hc3omega` to Tesla,
     /// the canonical internal/runtime representation as of the Oe→Tesla migration. Every
-    /// pack-restore call site (main restore, overlay ingestion) must route decoded results through
+    /// pack-restore call site must route decoded results through
     /// this before the values are used anywhere else, so a legacy-Oe pack is interpreted correctly
     /// instead of silently mis-scaled by 10000x.
     ///

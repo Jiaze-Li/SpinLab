@@ -13,7 +13,6 @@ import Testing
 ///   2. cachedRTFilePath overwrite guard — source inspection pins the derived-output contract
 ///   3. Required field decode failures — 3ω and XY required fields throw on missing input
 ///   4. Optional field backward-compat — AHE and XY optional fields default correctly
-///   5. Overlay runtime cleared on restore — wired WorkbenchAnalysisOverlayRuntime is cleared
 
 // MARK: - Group 1: RT Round-Trip Canonical Path
 
@@ -989,104 +988,6 @@ struct V760OptionalFieldBackwardCompatTests {
         #expect(config.rtQuery == "",
                 "rtQuery must default to empty string when absent from old pack")
     }
-}
-
-// MARK: - Group 5: Overlay Runtime Cleared on Restore (Wired Runtime Case)
-
-@Suite("V760 overlay runtime cleared on restore — wired runtime")
-struct V760OverlayRuntimeClearedOnRestoreTests {
-
-    private func makeMinimalConfig() -> ThreeOmegaPackConfig {
-        ThreeOmegaPackConfig(
-            device: "",
-            geometry: ThreeOmegaGeometry(),
-            fitRanges: [ThreeOmegaFitRange()],
-            v3Method: ThreeOmegaV3Method.highField.rawValue,
-            rahe1Method: ThreeOmegaV3Method.highField.rawValue,
-            rahe3Method: ThreeOmegaV3Method.highField.rawValue,
-            rtFilePath: nil,
-            sampleBatchAndSubstrate: "",
-            activeTab: "fieldSweep1omega",
-            titleTemplate: "",
-            minGapFraction: 0.15,
-            showPlotGrid: false,
-            plotLegendAnchor: ""
-        )
-    }
-
-    private func makeMinimalResult() -> ThreeOmegaPackResult {
-        ThreeOmegaPackResult(
-            ingestionResult: ThreeOmegaIngestionResult(fieldSweeps: [], rtResult: nil, device: ""),
-            scalingResult: nil
-        )
-    }
-
-    private func makePack() throws -> AnalysisPack {
-        try AnalysisPack(
-            label: "Overlay Runtime Fixture",
-            workflowID: "3w",
-            filePaths: [],
-            sampleKeys: [],
-            config: makeMinimalConfig(),
-            result: makeMinimalResult()
-        )
-    }
-
-    /// When a WorkbenchAnalysisOverlayRuntime is wired to the store, restoreFromPack
-    /// must call runtime.clear() — clearing overlayIDs and displayLabels.
-    /// V740 tests cover the _overlayPackIDs standalone fallback; this test covers
-    /// the wired-runtime path.
-    @MainActor
-    @Test("restoreFromPack clears wired WorkbenchAnalysisOverlayRuntime overlayIDs")
-    func restoreFromPackClearsWiredRuntimeOverlayIDs() throws {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        let runtime = WorkbenchAnalysisOverlayRuntime()
-        store.overlayRuntime = runtime
-
-        let idA = AnalysisPack.ID()
-        let idB = AnalysisPack.ID()
-        runtime.addEntry(id: idA, label: "Overlay A")
-        runtime.addEntry(id: idB, label: "Overlay B")
-        #expect(runtime.overlayIDs.count == 2, "Precondition: runtime must have 2 overlay entries before restore")
-
-        let pack = try makePack()
-        store.restoreFromPack(
-            config: makeMinimalConfig(),
-            result: makeMinimalResult(),
-            pack: pack,
-            restoreSearchState: { _, _ in },
-            seedSelection: { _, _ in }
-        )
-
-        #expect(runtime.overlayIDs.isEmpty,
-                "restoreFromPack must call runtime.clear(), leaving overlayIDs empty")
-    }
-
-    /// restoreFromPack must also clear the runtime's displayLabels.
-    @MainActor
-    @Test("restoreFromPack clears wired WorkbenchAnalysisOverlayRuntime displayLabels")
-    func restoreFromPackClearsWiredRuntimeDisplayLabels() throws {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        let runtime = WorkbenchAnalysisOverlayRuntime()
-        store.overlayRuntime = runtime
-
-        let id = AnalysisPack.ID()
-        runtime.addEntry(id: id, label: "Chip Label")
-        #expect(runtime.displayLabels[id] == "Chip Label", "Precondition: display label must be set before restore")
-
-        let pack = try makePack()
-        store.restoreFromPack(
-            config: makeMinimalConfig(),
-            result: makeMinimalResult(),
-            pack: pack,
-            restoreSearchState: { _, _ in },
-            seedSelection: { _, _ in }
-        )
-
-        #expect(runtime.displayLabels.isEmpty,
-                "restoreFromPack must call runtime.clear(), leaving displayLabels empty")
-    }
-
 }
 
 /// Passes only when decoding fails with `keyNotFound` for exactly `key`, so a broken fixture

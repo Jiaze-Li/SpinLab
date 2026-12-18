@@ -274,7 +274,7 @@ final class ThreeOmegaWorkspaceStore {
 
     // MARK: - Plot controls (workflow-specific)
 
-    var titleTemplate: String = "#tab #method #device #sample #氧压 #能量"
+    var titleTemplate: String = ThreeOmegaPlotRenderer.defaultTitleTemplate
     var minGapFraction: Double = 0.15            // Gap: net gap × max peak-to-peak; 0 = not stacked
     var displayUnitSettings = ThreeOmegaDisplayUnitSettings()
 
@@ -291,6 +291,11 @@ final class ThreeOmegaWorkspaceStore {
 
     func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
         persistenceOutcome = outcome
+    }
+
+    /// Called by `clearPlot()`: a cleared plot has no saved state.
+    func resetPersistenceOutcome() {
+        persistenceOutcome = nil
     }
 
     var activeChartPNG: Data? { tabs.activeImageData }
@@ -338,21 +343,6 @@ final class ThreeOmegaWorkspaceStore {
 
     /// ID of the pack that was last saved or loaded. nil = fresh (unsaved) analysis.
     var activePackID: AnalysisPack.ID?
-
-    /// Injected by WorkbenchFeatureStore. When set, overlayPackIDs forwards reads through it
-    /// and all overlay mutations go through WorkbenchAnalysisOverlayRuntime.
-    /// When nil, overlay state is unavailable and overlayPackIDs returns [].
-    @ObservationIgnored weak var overlayRuntime: WorkbenchAnalysisOverlayRuntime?
-
-    /// Ordered overlay IDs — forwarded from overlayRuntime when wired; empty when not wired.
-    var overlayPackIDs: [AnalysisPack.ID] {
-        overlayRuntime?.overlayIDs ?? []
-    }
-
-    /// Decoupled snapshots of overlay data — survive vault deletion.
-    /// Workflow-specific content (sweeps, sampleKeys, sourceFiles) stays here,
-    /// never in WorkbenchAnalysisOverlayRuntime.
-    @ObservationIgnored var overlaySnapshots: [AnalysisPack.ID: OverlaySnapshot] = [:]
 
     var packWorkflowID: String { workflowID }
     var packInputFiles: [String] { cachedInputFiles }

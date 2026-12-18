@@ -1,68 +1,142 @@
-# Adding a New Workflow — Checklist
+# Adding a Workflow
 
-> Start here before writing any code. Read [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) for the contract model, then [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md) for the full implementation checklist. Every workflow also meets the per-type contract in [specs/02_STRUCTURE.md](../../../specs/02_STRUCTURE.md) §3: one computation entry in its `Logic/` folder that the page calls.
+The single guide for adding or extending a Workbench workflow. The contract fields a
+workflow declares are in [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md); every workflow also
+meets the per-type contract in [specs/02_STRUCTURE.md](../../../specs/02_STRUCTURE.md) §3
+(one computation entry, `<Name>PlotComputation`, in its `Logic/` folder). Controls layout
+and ownership: [specs/06](../../../specs/06_WORKBENCH_CONTROLS_UI.md) only — where this doc
+disagrees, specs/06 wins.
 
----
+## Model
 
-## The Model in One Sentence
+A workflow is a new Workflow Assembly wired into a fixed set of registration surfaces.
+Common modules own every shared mechanism; the Main Board stays generic, parses no raw
+files and owns no physics.
 
-The **Workflow Assembly** is the workflow's contract: it declares what this workflow contributes. Common modules own every shared mechanism. Adding a workflow means adding a new Assembly and wiring it into a fixed set of registration surfaces — nothing in the common architecture changes.
+**Reusable Capability Rule.** New reusable capability (a render path, a save path, a slot
+mechanism) is designed as a module from the start, never hidden inside the first workflow
+that needs it. The first workflow validates it; it does not own it.
 
----
+Adding a workflow does **not** change: Main Board layout or readiness; common search
+behavior or result model; plot geometry, legend mechanics or copy behavior; pack schema or
+vault write path; save artifact paths or metric persistence structure; any boundary in
+[MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md). If it seems to, stop and classify the need
+with the dispatch rules in [INDEX.md](INDEX.md): it is either Assembly content or a
+separate architecture change made first.
 
-## Do Not Change Common Workbench Architecture for a New Workflow
+## Steps
 
-Adding a workflow is a content addition, not an architecture change. The following must not change when adding a workflow:
+Steps are conditional (a workflow that never saves skips the save part of step 8; one on an
+existing render path skips most of step 2). Steps 6–9 often overlap; step 4 may be revisited.
 
-- Main Board shell layout or readiness logic
-- Common search module behavior or result model
-- Common plot shell geometry, legend mechanics, or copy-PNG behavior
-- Pack / restore shell schema or vault write path
-- Save / export shell artifact path logic or metric persistence structure
-- Any module boundary in [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md)
+1. **Intake and data probe.** Get at least one representative raw file. Write a
+   one-paragraph experiment summary (quantity measured, conditions, swept parameters). Parse
+   the file into a field map (column → unit → observed range → notes), covering header
+   metadata, segments/blocks, encoding quirks and edge cases (empty sweeps, repeated
+   headers, truncated files). *Accepted when* the product owner confirms the summary and
+   every ambiguous field is resolved.
 
-If the new workflow seems to require a change to common architecture, stop and classify the request using the Dispatch Rules in the Workbench [INDEX.md](INDEX.md). The change belongs either in the workflow's Assembly (workflow-owned content) or in a separate architecture Gate (new module or shell extension). Do not merge workflow content into shared mechanism.
+2. **Capability classification.** Decide: existing render path or a new one; existing save
+   path or a new one; auxiliary input slots; missing modules. Classify each display need as
+   **Covered**, **Workflow-owned** (transform, unit conversion, label wording) or **Common
+   change required**. Every module used must have its read surface, state and pack contract
+   documented in MODULE_BOUNDARIES; a missing module is designed and documented there first.
+   **[HARD]** Any *Common change required* stops this workflow until that common change
+   lands separately.
 
----
+3. **Canonical dataset contract.** Name each domain quantity in plain English, assign
+   units, mark mandatory/optional fields, define sweep identity. Record it as a dataset
+   contract (e.g. [datasets/AFMDatasetContract.md](datasets/AFMDatasetContract.md)) or in
+   the Assembly record. *Accepted when* the product owner accepts it; no ingestion code before.
 
-## Registration Surfaces
+4. **Assembly record.** Write `workflows/<id>/ASSEMBLY.md` before any Swift change, with
+   the WORKFLOW_ASSEMBLY fields: identity (Rule Book id + `WorkflowKey` case), physics, Input
+   Adapter Contract (name the output type before the parser exists), analysis pipeline,
+   optional contributions, plot defaults (including the default title template), save and
+   pack metadata, warnings, required tests. Do not redeclare default modules. **[HARD]**
+   Implementation starts only after the product owner explicitly accepts the Assembly, with
+   the acceptance recorded (PR or issue comment); any deviation returns here.
 
-Adding a workflow requires touching exactly these surfaces. Each surface serves a distinct purpose; none is optional.
+5. **Registration.** There is no plugin mechanism; touch each surface explicitly (paths
+   under `Sources/`):
 
-| Surface | What it registers | File |
-|---|---|---|
-| Workflow identity enum | Typed workflow key; Workbench kind classification | `SpinLabDomain/Workflow/WorkflowKey.swift` + `Workbench/Shell/State/WorkbenchWorkflowKind.swift` |
-| Workflow definition | Display name, condition-field definitions | `Rules/Logic/WorkflowDefinitionStore.swift` + `config/workflow.json` |
-| Workspace registry | Maps workflow ID to the concrete workspace view | `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` |
-| Feature store search dispatch | Adds workflow-ID case to measurement search routing | `Workbench/Shell/State/WorkbenchFeatureStore.swift` |
-| Feature store workspace store | Registers the workflow's workspace store | `Workbench/Shell/State/WorkbenchFeatureStore.swift` |
+   | Surface | File |
+   |---|---|
+   | Typed key | `SpinLabDomain/Workflow/WorkflowKey.swift` |
+   | Rule Book entry (canonical id, display name, condition fields) | `SpinLabApp/config/workflow.json`, read by `WorkflowDefinitionStore` |
+   | Workbench kind + exhaustive switches | `WorkbenchWorkflowKind` (`Shell/State/WorkbenchWorkflowKind.swift`); the compiler then points at each switch |
+   | Store property + kind mapping | `WorkbenchFeatureStore` (`workflowKind(for:)`) |
+   | View dispatch | `WorkflowWorkspaceRegistry` `leftContent` / `rightContent` (unknown IDs show `NotImplementedWorkflowView`) |
+   | Search mirror projection / clear | `WorkbenchMainSearchRuntime` `projectSearchResults` / `clearSearchMirrors` |
+   | Standard Dataset input | `WorkbenchV2InputRegistry` — without it the workflow gets no V2 hits |
+   | Architecture rules | `scripts/architecture_rules.json` `"workflows"` |
+   | Code Map | one line per new file in [SHELL_BLOCKS.md](SHELL_BLOCKS.md) `## Code Map` |
 
-These are five distinct files. There is no plugin or single-file registration mechanism — each surface is explicit.
+   Files under `SpinLabApp/Workbench/Workflows/<Name>/`: `Logic/` — ingestion contracts,
+   `Ingest<Name>SelectionsUseCase`, `<Name>PackContracts` (`PackConfig` + `PackResult`),
+   `<Name>PlotComputation`, renderer; `State/<Name>WorkspaceStore` (`@MainActor @Observable
+   final class` conforming to `WorkbenchWorkspaceProviding`); `UI/<Name>WorkspaceView`
+   composing `WorkflowWorkspaceLeftColumn` and `WorkflowWorkspaceRightColumn`. Wiring stays
+   in shell/registry files; no physics enters the shell.
 
----
+6. **Controls.** Add the case's `controlsPlotModes` and `controlsDescriptor` in
+   `WorkbenchControlsRegistry.swift` (exhaustive, so it won't compile without them); the
+   store's `controlsDescriptor(appState:globalPlotDefaults:)` reuses `standardControlsDescriptor`
+   (Cartesian XY) or `heatmapControlsDescriptor` (Heatmap) and adds only its Specific content
+   (`WorkbenchSpecificContent`: groups → rows → typed inputs, or a `WorkbenchLeafInput` view).
+   Do not place containers or measure width. A new Plot Mode needs its own shared Plot
+   component and contract tests first (specs/06 CS-14). Pass the Controls Contract tests and
+   `scripts/check_controls_contract.sh`.
 
-## Implementation Checklist
+7. **Pipeline and plot.** Input Adapter → typed dataset → `<Name>PlotComputation` →
+   payload → render path. Assembly layers (parse → dataset → payload) stay separate from Plot
+   System layers (payload → output); a workflow never implements colormap, colorbar or canvas
+   geometry. The Plot System owns font rendering, ticks and tick-overlap protection, axis and
+   label drawing, legend layout, PNG/PDF rendering and layout measurement; the workflow
+   renderer owns domain transforms, unit conversion, default labels, workflow controls and
+   pack persistence. Example: IV Peak/RMS basis and A→mA display belong to IV.
 
-Full checklist with file-placement table and persistence rules: [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md).
+   **Cartesian XY payload checklist.** Each `WorkbenchPlotSeries` carries `sourceRef`,
+   `sampleID` and the `metadata` shared features need. `LegendDimensionResolver` reads only
+   metadata; missing metadata is a workflow payload bug — never patch common Plot code to
+   recover it. For reordering, set `seriesReorderable: true`; order lives in `TabRenderState`
+   through `TabRenderManager` and the pipeline applies it.
 
----
+8. **Pack, restore, save.**
+   - Pack: workflow-owned pack state (source identity, parameters, active view) plus the
+     Plot System display-state codec. `PackResult` holds what restore needs to rerender
+     without re-ingesting where possible (`ingestionResult` for AHE/IV/XY/3ω, `rtResults` for
+     RT, a canonical dataset for AFM; RSM re-reads its source). Never persist rendered
+     pixels, layouts or other re-derivable state. Rules: [PACK_RESTORE.md](modules/PACK_RESTORE.md).
+   - Save: the Assembly supplies the save metadata projection (title, semantic params,
+     source identity, axis labels, metrics); the save use case infers nothing. Cartesian XY
+     uses `SaveActiveChartToLibraryUseCase`; a non-Cartesian path gets its own use case
+     (RSM, AFM) and is never merged into the Cartesian one. Every store still conforms to
+     `ActiveChartProviding`.
+   - New controls: decide scope first (global default, workflow, tab, source, sidecar,
+     measurement set) and persist in that owner. New pack fields use `decodeIfPresent` with
+     safe defaults; migrate a legacy label only when it equals a known old auto label, never
+     over a manual override; never change raw data for display units.
 
-## Controls
+9. **Validation.** Run the Assembly's required tests, load the step-1 file and check the
+   physics, round-trip pack/restore, confirm no regressions. Boundary check: no colormap,
+   colorbar, canvas geometry or reorder logic in the Assembly; no physics in the Plot System;
+   no metric names/units derived by save; no pixels, layouts or canvas state in packs;
+   reusable capability extracted to a module. *Accepted when* the tests pass and the product
+   owner confirms the plot on the representative dataset.
 
-> **Controls layout, composition and ownership** (Common / Plot / Workflow Specific, responsive rules, extension rules) are defined solely in [`specs/06_WORKBENCH_CONTROLS_UI.md`](../../../specs/06_WORKBENCH_CONTROLS_UI.md). This document does not restate them; where it disagrees, that spec wins.
+10. **Documentation.** Update the Assembly record, MODULE_BOUNDARIES (new modules or
+    boundary corrections) and WORKFLOW_ASSEMBLY (only for a new contract pattern) to describe
+    what is implemented. Then follow [AGENTS.md › Change closeout](../../../AGENTS.md#change-closeout).
 
-Normal flow: declare Plot Mode → provide the workflow adapter → provide Specific controls → Common/Plot are assembled by `WorkbenchControlsSurface` → pass the Controls Contract tests and `scripts/check_controls_contract.sh`.
+## [HARD] Main Board Invariants
 
-1. Add the case to `WorkbenchWorkflowKind`; the compiler then requires `controlsPlotModes` (a non-empty set of `WorkbenchPlotMode`) and a `controlsDescriptor` adapter in `WorkbenchControlsRegistry.swift`; there is no legacy mount and no allow-list.
-2. In the workflow's `…WorkspaceView`, mount with `WorkflowWorkspaceLeftColumn(…, controls: store.controlsDescriptor(…), …)`. Cartesian XY workflows reuse `standardControlsDescriptor` (`WorkbenchStandardControlsAdapter.swift`) and Heatmap workflows `heatmapControlsDescriptor` (`WorkbenchHeatmapControlsAdapter.swift`), adding only their Specific content; the closures carry the workflow's re-render and snapshot-flush policy.
-3. Put workflow-only inputs into `WorkbenchSpecificContent` (groups → rows → typed inputs, or a `WorkbenchLeafInput` view). Do not place containers or measure width.
-4. A new Plot Mode needs its own shared Plot component and contract tests first (spec CS-14).
-
----
-
-## Cross-Links
-
-- [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) — contract model and field definitions
-- [WORKFLOW_EXTENSION.md](WORKFLOW_EXTENSION.md) — full implementation checklist, code placement table, persistence rules
-- [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) — common module ownership and forbidden mutations
-- `workflows/*/ASSEMBLY.md` — per-workflow Assembly records (AHE, 3ω, XY-Rotation)
+- Workflows compose `WorkflowWorkspaceLeftColumn` / `WorkflowWorkspaceRightColumn` inside
+  the app-wide `AppWorkspaceShell`; never a standalone two-column view.
+- `runAnalysis(selectedHitsSnapshot:)` is the analysis entry and commits the trace.
+  Cartesian XY restore and every rerender never commit a trace (RSM and AFM restore re-run
+  processing and do).
+- Analysis consumes the run-scoped `WorkbenchSelectedHitsSnapshot`, never workflow-local
+  `cachedSearchResults` as input or canonical search state.
+- The physics function owns no running, message, warning or trace state.
+- Analysis never mutates search, selection or tab override state.
