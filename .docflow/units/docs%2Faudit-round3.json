@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T09:23:45.525Z",
+  "task": {
+    "id": "docs/audit-round3",
+    "branch": "docs/audit-round3",
+    "title": "docs/audit-round3",
+    "task": "Development branch: docs/audit-round3",
+    "started": "2026-12-18T08:49:54Z",
+    "status": "In progress",
+    "current": "docs: link audit gaps to #629",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-18T09:05:16Z",
+        "text": "docs(workbench): consolidate and clean up Workbench architecture docs"
+      },
+      {
+        "at": "2026-12-18T09:05:17Z",
+        "text": "docs(specs): verify specs 01-07 against code, remove stale status notes"
+      },
+      {
+        "at": "2026-12-18T09:05:23Z",
+        "text": "docs: clean up top-level docs and fix stale web, GUI and baseline facts"
+      },
+      {
+        "at": "2026-12-18T09:06:00Z",
+        "text": "docs: correct and consolidate Inbox, Library, Rules and testing architecture docs"
+      },
+      {
+        "at": "2026-12-18T09:07:58Z",
+        "text": "docs(workbench): restore lost rules, fix review findings, drop dead SP/G ids"
+      },
+      {
+        "at": "2026-12-18T09:14:09Z",
+        "text": "docs(3w): rewrite 3ω physics to match code, cite literature, state rms convention"
+      },
+      {
+        "at": "2026-12-18T09:14:59Z",
+        "text": "docs(3w): rewrite 3ω ASSEMBLY to match code, point physics and units to their owners"
+      },
+      {
+        "at": "2026-12-18T09:22:50Z",
+        "text": "docs(specs/05): units and labels match the unified UnitBook display units; overlay status"
+      },
+      {
+        "at": "2026-12-18T09:23:28Z",
+        "text": "docs: round-2 review fixes (3ω units/R², audit gaps, unit labels, item-12 pointer)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "1863ed4c007e7b10bed352e39ab8491e8ef3bfe9",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T08:49:54Z",
+        "message": "docs(workbench): consolidate and clean up Workbench architecture docs"
+      },
+      {
+        "sha": "e7bd4c5e8283f803cd2b72784dc039ec3754bf9b",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:05:16Z",
+        "message": "docs(specs): verify specs 01-07 against code, remove stale status notes"
+      },
+      {
+        "sha": "fab63d44bd4903d2d876c144770e74a3296f463e",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:05:17Z",
+        "message": "docs: clean up top-level docs and fix stale web, GUI and baseline facts"
+      },
+      {
+        "sha": "ecf5939e10a5aa226ee274f59289c19b0a2abce6",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:05:23Z",
+        "message": "docs: correct and consolidate Inbox, Library, Rules and testing architecture docs"
+      },
+      {
+        "sha": "a24f58de8117f9233c2b1e1a6f6f132324c030a0",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:06:00Z",
+        "message": "docs(workbench): restore lost rules, fix review findings, drop dead SP/G ids"
+      },
+      {
+        "sha": "94f318bb9da3ccc0c99e3c37a63ed4ca3bd1c7e2",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:07:58Z",
+        "message": "docs(3w): rewrite 3ω physics to match code, cite literature, state rms convention"
+      },
+      {
+        "sha": "88164c363e32fd39b3f7557fe6d1e76e21f53e00",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:14:09Z",
+        "message": "docs(3w): rewrite 3ω ASSEMBLY to match code, point physics and units to their owners"
+      },
+      {
+        "sha": "b9c80a6f8e312ff4a1132716a4303eaff0f34cb3",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:14:59Z",
+        "message": "docs(specs/05): units and labels match the unified UnitBook display units; overlay status"
+      },
+      {
+        "sha": "592763692ab6d1ca24fbac81eb24ac55e8a2fc03",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:22:50Z",
+        "message": "docs: round-2 review fixes (3ω units/R², audit gaps, unit labels, item-12 pointer)"
+      },
+      {
+        "sha": "01e991587fb7a672b96f443f879a720aa51f7b17",
+        "branch": "docs/audit-round3",
+        "timestamp": "2026-12-18T09:23:28Z",
+        "message": "docs: link audit gaps to #629"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
