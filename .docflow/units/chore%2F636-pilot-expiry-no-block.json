@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:43:45.589Z",
+  "updatedAt": "2026-12-18T14:12:15.638Z",
   "task": {
     "id": "chore/636-pilot-expiry-no-block",
     "branch": "chore/636-pilot-expiry-no-block",
@@ -8,12 +8,20 @@
     "task": "Development branch: chore/636-pilot-expiry-no-block",
     "started": "2026-12-18T21:42:07+08:00",
     "status": "In progress",
-    "current": "Drop the Docs Guard failure when the checkup pilot expires (#636)",
+    "current": "Remove the obsolete pilot-expiry API fixture from the review deadline test",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T21:43:16+08:00",
         "text": "Plan dropping the pilot-expiry Docs Guard failure (#636)"
+      },
+      {
+        "at": "2026-12-18T22:10:44+08:00",
+        "text": "Drop the Docs Guard failure when the checkup pilot expires (#636)"
+      },
+      {
+        "at": "2026-12-18T22:11:25+08:00",
+        "text": "Sync the pilot expiry fix with the tighter unused-code baseline from #651"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "chore/636-pilot-expiry-no-block",
         "timestamp": "2026-12-18T21:43:16+08:00",
         "message": "Drop the Docs Guard failure when the checkup pilot expires (#636)"
+      },
+      {
+        "sha": "8883433e06e2b79292b4ed0f37d007ad1776581f",
+        "branch": "chore/636-pilot-expiry-no-block",
+        "timestamp": "2026-12-18T22:10:44+08:00",
+        "message": "Sync the pilot expiry fix with the tighter unused-code baseline from #651"
+      },
+      {
+        "sha": "3b473bf6da90c27750b9aaf5c66c236a3c7213ef",
+        "branch": "chore/636-pilot-expiry-no-block",
+        "timestamp": "2026-12-18T22:11:25+08:00",
+        "message": "Remove the obsolete pilot-expiry API fixture from the review deadline test"
       }
     ],
     "pr": {
