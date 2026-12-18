@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T03:32:44.474Z",
+  "updatedAt": "2026-12-18T03:57:57.821Z",
   "task": {
     "id": "feat/601-inbox-agent-run",
     "branch": "feat/601-inbox-agent-run",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/601-inbox-agent-run",
     "started": "2026-12-18T11:32:21+08:00",
     "status": "In progress",
-    "current": "Start the one-step Inbox Agent run that archives and imports a confident batch",
+    "current": "Add the one-step Inbox Agent run with an auto-apply gate, a 10-batch trial and Trash cleanup",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T11:46:50+08:00",
+        "text": "Start the one-step Inbox Agent run that archives and imports a confident batch"
+      }
+    ],
     "commits": [
       {
         "sha": "4d773d268d87c339079ac0298e07c26ef3f3ff15",
         "branch": "feat/601-inbox-agent-run",
         "timestamp": "2026-12-18T11:32:21+08:00",
         "message": "Start the one-step Inbox Agent run that archives and imports a confident batch"
+      },
+      {
+        "sha": "53e54425631a056539be70f6243220a24873ab72",
+        "branch": "feat/601-inbox-agent-run",
+        "timestamp": "2026-12-18T11:46:50+08:00",
+        "message": "Add the one-step Inbox Agent run with an auto-apply gate, a 10-batch trial and Trash cleanup"
       }
     ],
     "pr": {
