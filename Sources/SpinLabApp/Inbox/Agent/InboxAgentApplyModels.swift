@@ -22,6 +22,8 @@ struct InboxAgentApplyResult: Codable, Equatable {
     var otherFiles: [ArchivedFile]
     /// What happened to the input files (nil in a result written before input cleaning existed).
     var cleanup: Cleanup? = nil
+    /// What happened to the files the plan discards (empty measurements, stray logs); nil when it discards none.
+    var discard: Discard? = nil
     var notes: [String]
 
     struct Change: Codable, Equatable {
@@ -55,7 +57,7 @@ struct InboxAgentApplyResult: Codable, Equatable {
     struct Measurement: Codable, Equatable, Identifiable {
         var id: String
         var analysisInput: String
-        /// The preview's decision: "apply", "archiveOnly", "skip" or "wait".
+        /// The preview's decision: "apply", "archiveOnly", "discard", "skip" or "wait".
         var decision: String
         var archive: ArchiveStep
         var library: LibraryStep
@@ -97,6 +99,27 @@ struct InboxAgentApplyResult: Codable, Equatable {
             /// "deleted", "movedToTrash", "kept" (with the reason) or "failed" (could not be removed; run again).
             var outcome: String
             var reason: String?
+        }
+    }
+
+    /// Moving discarded files to the Trash (#638). A file is moved only when it still has the planned bytes.
+    struct Discard: Codable, Equatable {
+        var movedToTrash = 0
+        /// Files left where they are because they changed since the plan (or cannot be read).
+        var kept = 0
+        var failed = 0
+        var files: [Entry]
+        /// Input folders removed because the discard emptied them, when no input cleaning ran (otherwise
+        /// `cleanup.removedFolders` lists them).
+        var removedFolders: [String] = []
+
+        struct Entry: Codable, Equatable {
+            var path: String
+            /// "emptyMeasurement" or "strayLog".
+            var reason: String
+            /// "movedToTrash", "kept" or "failed".
+            var outcome: String
+            var detail: String?
         }
     }
 

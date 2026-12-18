@@ -183,7 +183,6 @@ extension InboxAgentPreviewService {
     static func status(of measurement: InboxAgentPreview.Measurement, input: InboxAgentPreview.FileEntry) -> String {
         if measurement.status == "skipped" { return "skipped" }
         if input.state != "local" { return input.state }
-        if measurement.library.plan == "emptyFile" { return "emptyFile" }
         if measurement.library.plan == "duplicateInBatch" { return "duplicateInBatch" }
         if !measurement.questionIDs.isEmpty { return "needsAnswer" }
         if measurement.library.plan == "reuseExistingSource" { return "alreadyInLibrary" }
@@ -204,12 +203,12 @@ extension InboxAgentPreviewService {
             case "needsAnswer": counts.needsAnswer += 1
             case "alreadyInLibrary": counts.alreadyInLibrary += 1
             case "duplicateInBatch": counts.duplicateInBatch += 1
-            case "emptyFile": counts.emptyFile += 1
             case "skipped": counts.skipped += 1
             default: break
             }
         }
         let files = measurements.flatMap(\.files) + otherFiles
+        counts.discarded = files.filter { $0.discard != nil }.count
         counts.notDownloaded = files.filter { $0.state == "notDownloaded" }.count
         counts.unreadable = files.filter { $0.state == "unreadable" }.count + unreadable.count
         return counts
@@ -223,6 +222,9 @@ extension InboxAgentPreviewService {
             "Answers in an answers file hold for this batch only; none is saved as a rule.",
             "Run the confirmed plan with --inbox-agent apply, which can only add files to the personal archive. SpinLab cannot stop the local Agent's own shell from writing files directly.",
         ]
+        if measurements.contains(where: { $0.status == "discard" }) || otherFiles.contains(where: { $0.discard != nil }) {
+            notes.append("Files marked discard (empty measurements, stray logs) are not archived or stored; a confirmed run moves them to the Trash.")
+        }
         let placeholders = (measurements.flatMap(\.files) + otherFiles).filter { $0.state == "notDownloaded" }.count
         if placeholders > 0 {
             notes.append("\(placeholders) file(s) are cloud placeholders. They were not downloaded or read, and are not treated as missing.")
@@ -236,7 +238,7 @@ extension InboxAgentPreviewService {
     /// What the plan decides, hashed with sorted keys: the same inputs and answers give the same digest,
     /// and a run that already stored or archived part of the batch does not change it.
     static func digest(of preview: InboxAgentPreview) -> String {
-        struct File: Encodable { var path, role, state: String; var sha256, archivePath: String? }
+        struct File: Encodable { var path, role, state: String; var sha256, archivePath, discard: String? }
         struct Item: Encodable {
             var id, analysisInput, measurementName, decision, archive: String
             var archiveDestination, archivePrefix, archiveRootID, workflow, sampleUID, sampleName: String?
@@ -254,7 +256,7 @@ extension InboxAgentPreviewService {
             var openQuestions: [String]
         }
         func file(_ entry: InboxAgentPreview.FileEntry) -> File {
-            File(path: entry.path, role: entry.role, state: entry.state, sha256: entry.sha256, archivePath: entry.archivePath)
+            File(path: entry.path, role: entry.role, state: entry.state, sha256: entry.sha256, archivePath: entry.archivePath, discard: entry.discard)
         }
         let items = preview.measurements.map { m in
             Item(
@@ -280,12 +282,13 @@ extension InboxAgentPreviewService {
 
     /// What a confirmed run does with a measurement: "apply" (archive it and store it in SpinLab, or
     /// confirm it is already there), "archiveOnly" (the same bytes are stored once, from another
-    /// measurement of this batch, or the file is empty), "skip" or "wait" (it still needs an answer or the file itself).
+    /// measurement of this batch), "discard" (no data: not archived, not stored, moved to the Trash), "skip" or "wait" (it still needs an answer or the file itself).
     static func decision(of measurement: InboxAgentPreview.Measurement) -> String {
         switch measurement.status {
         case "ready", "alreadyInLibrary": return "apply"
-        case "duplicateInBatch", "emptyFile": return "archiveOnly"
+        case "duplicateInBatch": return "archiveOnly"
         case "skipped": return "skip"
+        case "discard": return "discard"
         default: return "wait"
         }
     }

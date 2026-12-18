@@ -58,7 +58,8 @@ struct InboxAgentPreview: Codable, Equatable {
         var needsAnswer = 0
         var alreadyInLibrary = 0
         var duplicateInBatch = 0
-        var emptyFile = 0
+        /// Files SpinLab does not keep: every file of the measurements with status `discard`, and stray logs.
+        var discarded = 0
         var notDownloaded = 0
         var unreadable = 0
         var skipped = 0
@@ -80,7 +81,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var library: LibraryPlan
         var personalArchive: ArchivePlan
         var questionIDs: [String]
-        /// "ready", "needsAnswer", "alreadyInLibrary", "duplicateInBatch", "notDownloaded", "unreadable" or "skipped".
+        /// "ready", "needsAnswer", "alreadyInLibrary", "duplicateInBatch", "notDownloaded", "unreadable", "skipped" or "discard" (no data: the measurement and all its files).
         var status: String
     }
 
@@ -96,6 +97,9 @@ struct InboxAgentPreview: Codable, Equatable {
         /// Where the file goes under the archive root when that is not its input path (input is placed by rule:
         /// `<type>/<batch face>/<device>/…`). nil: the input path, or, for an unplaced other file, nowhere.
         var archivePath: String? = nil
+        /// "emptyMeasurement" (a file of a measurement with no data) or "strayLog" (a `.log` of no measurement): the
+        /// file is not archived or stored, and a confirmed run moves it to the Trash. nil: it is kept as usual.
+        var discard: String? = nil
 
         var archivedAs: String { archivePath ?? path }
     }
@@ -136,7 +140,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct LibraryPlan: Codable, Equatable {
-        /// "newSource", "reuseExistingSource", "duplicateInBatch", "emptyFile", "skipped", "notChecked" or "unknown".
+        /// "newSource", "reuseExistingSource", "duplicateInBatch", "discard", "skipped", "notChecked" or "unknown".
         var plan: String
         var detail: String?
         /// With "reuseExistingSource": the stored Sources of this sample that hold the same bytes.
@@ -146,7 +150,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct ArchivePlan: Codable, Equatable {
-        /// "copy", "alreadyArchived", "conflict", "inputIsArchive", "noArchiveRoot", or "pending" (flat input whose
+        /// "copy", "alreadyArchived", "conflict", "inputIsArchive", "noArchiveRoot", "discard" (not archived), or "pending" (flat input whose
         /// type, sample or device is not settled yet, so there is no destination).
         var plan: String
         /// Folder relative to the archive root that would receive the measurement's files.
