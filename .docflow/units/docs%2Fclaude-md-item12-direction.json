@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T03:22:44.092Z",
+  "updatedAt": "2026-12-18T03:28:42.770Z",
   "task": {
     "id": "docs/claude-md-item12-direction",
     "branch": "docs/claude-md-item12-direction",
     "title": "docs/claude-md-item12-direction",
     "task": "Development branch: docs/claude-md-item12-direction",
     "started": "2026-12-18T03:22:28Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "CLAUDE.md item 12: list science definitions and product direction",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 613,
-      "state": "open",
+      "state": "closed",
       "title": "CLAUDE.md item 12: list science definitions and product direction",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/613",
-      "merged": false,
-      "updatedAt": "2026-12-18T03:22:31Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T03:28:27Z",
+      "closedAt": "2026-12-18T03:28:27Z",
+      "updatedAt": "2026-12-18T03:28:27Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T03:28:27Z",
+    "outcome": "Merged"
   }
 }
