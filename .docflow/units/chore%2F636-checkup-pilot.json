@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:23:55.357Z",
+  "updatedAt": "2026-12-18T13:33:28.476Z",
   "task": {
     "id": "chore/636-checkup-pilot",
     "branch": "chore/636-checkup-pilot",
     "title": "chore/636-checkup-pilot",
     "task": "Development branch: chore/636-checkup-pilot",
     "started": "2026-12-18T21:00:26+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into chore/636-checkup-pilot",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 648,
-      "state": "open",
+      "state": "closed",
       "title": "Run the delivery-gap checkup pilot for batches 3–4 (#636)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/648",
-      "merged": false,
-      "updatedAt": "2026-12-18T13:23:24Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T13:32:56Z",
+      "closedAt": "2026-12-18T13:32:56Z",
+      "updatedAt": "2026-12-18T13:32:56Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T13:32:56Z",
+    "outcome": "Merged"
   }
 }
