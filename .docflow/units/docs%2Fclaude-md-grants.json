@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T03:13:39.177Z",
+  "task": {
+    "id": "docs/claude-md-grants",
+    "branch": "docs/claude-md-grants",
+    "title": "docs/claude-md-grants",
+    "task": "Development branch: docs/claude-md-grants",
+    "started": "2026-12-18T03:13:23Z",
+    "status": "In progress",
+    "current": "CLAUDE.md: add item 13, what agents do without asking Jack",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "cfebdf6084fc659eda00b3bde2bd6fea236f79cf",
+        "branch": "docs/claude-md-grants",
+        "timestamp": "2026-12-18T03:13:23Z",
+        "message": "CLAUDE.md: add item 13, what agents do without asking Jack"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
