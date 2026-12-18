@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T01:44:37.967Z",
+  "task": {
+    "id": "dev/546-checkup-ledger",
+    "branch": "dev/546-checkup-ledger",
+    "title": "dev/546-checkup-ledger",
+    "task": "Development branch: dev/546-checkup-ledger",
+    "started": "2026-12-18T01:43:47Z",
+    "status": "In progress",
+    "current": "Checkup trigger: count merges as an ordered ledger of 15-PR batches",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "043247cb894aaf638e6c97b67687b444b01d7e58",
+        "branch": "dev/546-checkup-ledger",
+        "timestamp": "2026-12-18T01:43:47Z",
+        "message": "Checkup trigger: count merges as an ordered ledger of 15-PR batches"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
