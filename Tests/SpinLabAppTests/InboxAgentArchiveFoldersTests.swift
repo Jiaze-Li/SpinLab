@@ -204,4 +204,38 @@ struct InboxAgentArchiveFoldersTests {
         #expect(LibrarySettingsStore(settingsURL: old).load().archiveRootsByPrefix == nil)
         #expect(LibrarySettingsStore(settingsURL: old).load().allowedBatchPrefixes == ["PN"])
     }
+
+    @Test("archive-folders list, set and remove read and write the settings with the same checks as the settings screen")
+    func archiveFoldersCommand() throws {
+        let settings = try Self.tempFolder("settings")
+        let folder = try Self.tempFolder("folder")
+        let library = try Self.tempFolder("library")
+        defer { [settings, folder, library].forEach { try? FileManager.default.removeItem(at: $0) } }
+        var environment = InboxAgentCommandLine.Environment()
+        environment.isolation = nil
+        environment.settingsStore = LibrarySettingsStore(settingsURL: settings.appending(path: "library_settings.json"))
+        var current = environment.settingsStore.load()
+        current.rootPath = library.path
+        environment.settingsStore.save(current)
+
+        func run(_ words: [String]) throws -> (report: [String: Any], exit: Int32) {
+            let outcome = try InboxAgentCommandLine.run(
+                command: "archive-folders", arguments: ["SpinLab", "--inbox-agent", "archive-folders"] + words, environment: environment)
+            let object = try JSONSerialization.jsonObject(with: Data(try #require(outcome.output).utf8)) as? [String: Any]
+            return (try #require(object), outcome.exitCode)
+        }
+        func listed(_ report: [String: Any]) -> [String] { (report["folders"] as? [[String: Any]] ?? []).map { "\($0["prefix"]!)=\($0["path"]!)" } }
+
+        #expect(listed(try run(["list"]).report).isEmpty)
+        let set = try run(["set", "--prefix", " sro ", "--folder", folder.path])
+        #expect(set.exit == 0 && listed(set.report) == ["SRO=\(folder.path)"])
+        // What the settings screen reads is the saved file.
+        #expect(ArchiveRootSettings.entries(LibrarySettingsStore(settingsURL: environment.settingsStore.settingsURL).load()).map(\.path) == [folder.path])
+        let refused = try run(["set", "--prefix", "PN", "--folder", library.path])
+        #expect(refused.exit == 3 && refused.report["state"] as? String == "refused" && listed(refused.report) == ["SRO=\(folder.path)"])
+        #expect(try run(["set", "--prefix", "PN", "--folder", library.appending(path: "none").path]).exit == 3)
+        let removed = try run(["remove", "--prefix", "sro"])
+        #expect(removed.exit == 0 && listed(removed.report).isEmpty)
+        #expect(LibrarySettingsStore(settingsURL: environment.settingsStore.settingsURL).load().archiveRootsByPrefix == nil)
+    }
 }

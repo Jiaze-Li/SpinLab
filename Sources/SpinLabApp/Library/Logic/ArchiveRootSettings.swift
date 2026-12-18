@@ -62,4 +62,22 @@ enum ArchiveRootSettings {
         result.archiveRootsByPrefix = list.isEmpty ? nil : list
         return result
     }
+
+    /// The one save entry for an edit of the list, used by the settings screen and by `--inbox-agent archive-folders`:
+    /// validates (`setting`), then saves through the Library settings store.
+    static func save(
+        _ folder: URL, for prefix: String, in settings: LibrarySettings, store: LibrarySettingsStore,
+        isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
+    ) -> Result<LibrarySettings, Refusal> {
+        let result = setting(folder, for: prefix, in: settings, isolation: isolation)
+        if case let .success(updated) = result { store.save(updated) }
+        return result
+    }
+
+    /// The matching save entry for removing a prefix.
+    static func saveRemoving(_ prefix: String, from settings: LibrarySettings, store: LibrarySettingsStore) -> LibrarySettings {
+        let updated = removing(prefix, from: settings)
+        store.save(updated)
+        return updated
+    }
 }

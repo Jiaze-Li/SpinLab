@@ -21,6 +21,7 @@ SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> [--
         [--archive-root <folder>] [--answers <answers.json>] [--clean-input] [--out <result.json>]
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
+SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
@@ -31,6 +32,11 @@ SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <p
   inside or around the Library, or (isolated launch) outside the isolated folders, has no archive location: it is
   reported as `noArchiveRoot` with the reason, never guessed. Files that belong to no single measurement are archived
   only when all placed measurements use one folder; with several folders they stay in the input folder.
+- `archive-folders` reads and edits that list without the window, for agents. It prints JSON
+  (`spinlab.inbox-agent.archive-folders.v1`: `state` `ok` or `refused`, `refusal`, and `folders` with `prefix`, `path` and
+  `exists`), also after an edit. `set` and `remove` save through the same entry as the Library settings screen, so the same
+  checks apply (the folder must exist and may not contain or sit inside the Library; in an isolated launch it must be inside
+  the isolated folders). A refused `set` changes nothing and exits 3; otherwise the exit code is 0. Prefixes are upper-cased.
 - Output goes to stdout unless `--out` is given. `--out` may not point into the input folder, the archive or the Library.
 - In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library, and `--out` and `--archive-root` must be inside the isolated folders (so must the settings' archive folders).
 - `apply` exits with 0 when everything finished, 1 when part of it did (run it again), 3 when nothing was written (stale or refused).

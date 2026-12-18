@@ -64,10 +64,9 @@ struct ArchiveFoldersSettingsGroup: View {
         panel.title = "Choose Archive Folder"
         panel.message = "Select the personal archive folder for batch prefix \(ArchiveRootSettings.key(prefix))."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        switch ArchiveRootSettings.setting(url, for: prefix, in: library.librarySettings) {
+        switch ArchiveRootSettings.save(url, for: prefix, in: library.librarySettings, store: library.librarySettingsStore) {
         case let .success(updated):
             library.librarySettings = updated
-            library.librarySettingsStore.save(updated)
             message = nil
             newPrefix = ""
         case let .failure(refusal):
@@ -76,9 +75,7 @@ struct ArchiveFoldersSettingsGroup: View {
     }
 
     private func remove(_ prefix: String) {
-        let updated = ArchiveRootSettings.removing(prefix, from: library.librarySettings)
-        library.librarySettings = updated
-        library.librarySettingsStore.save(updated)
+        library.librarySettings = ArchiveRootSettings.saveRemoving(prefix, from: library.librarySettings, store: library.librarySettingsStore)
         message = nil
     }
 }

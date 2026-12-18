@@ -33,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.realpath(os.path.join(HERE, "..", ".."))
 VERIFY_REPLAY = os.path.join(HERE, "verify_replay.py")
 ALL_FLOWS = ["area_smoke", "sample_gallery", "three_omega_batch_screening"]
+# Flows a task may name with --flows; "all" stays the default three. A change that needs only one of these names it.
+KNOWN_FLOWS = ALL_FLOWS + ["archive_folders_settings"]
 MAX_ATTEMPTS = 3
 
 EXIT_PENDING = 3
@@ -253,7 +255,7 @@ def parse_flows(arg):
     if arg == "all":
         return list(ALL_FLOWS)
     flows = [f for f in arg.split(",") if f]
-    if not flows or any(f not in ALL_FLOWS for f in flows):
+    if not flows or any(f not in KNOWN_FLOWS for f in flows):
         raise SystemExit(f"refuse: invalid --flows {arg!r}")
     return flows
 
