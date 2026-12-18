@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T02:49:31.714Z",
+  "task": {
+    "id": "docs/route-followups-to-work",
+    "branch": "docs/route-followups-to-work",
+    "title": "docs/route-followups-to-work",
+    "task": "Development branch: docs/route-followups-to-work",
+    "started": "2026-12-18T10:47:47+08:00",
+    "status": "In progress",
+    "current": "Carry related fixes through delivery and keep routine issue tracking off the user’s plate",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b922a8a7b1accde96b9d7a1dc3c7a882ea328996",
+        "branch": "docs/route-followups-to-work",
+        "timestamp": "2026-12-18T10:47:47+08:00",
+        "message": "Carry related fixes through delivery and keep routine issue tracking off the user’s plate"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
