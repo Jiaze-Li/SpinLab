@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 @MainActor
 extension ThreeOmegaWorkspaceStore {
@@ -206,12 +207,11 @@ extension ThreeOmegaWorkspaceStore: WorkbenchWorkspaceProviding {
         guard let result = ingestionResult else { return nil }
         let sweepCount = result.fieldSweeps.count
         let device = result.deviceMode == "angleSweep" ? "angle_sweep" : (result.device.isEmpty ? "unknown" : result.device)
-        // Reuse the axis mapping actually rendered for the active tab, rather than
-        // hardcoding a field-sweep-shaped mapping — Scaling/RAHE-vs-Device tabs don't
-        // plot H in Oe. Falls back to the legacy field-sweep labels only when no
-        // manifest payload is available yet (matches the AHE buildRunTrace pattern).
-        let axisMapping = activeChartManifestPayload?.axisMapping
-            ?? WorkbenchAxisMapping(xField: "H (Oe)", yField: "R (Ω)")
+        // The rendered tab's axes; before any payload, the default tab's (as AHE's buildRunTrace).
+        let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues: result.fieldSweeps.flatMap(\.hField))
+        let axisMapping = activeChartManifestPayload?.axisMapping ?? WorkbenchAxisMapping(
+            xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
+            yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .resistance1omega))
         return WorkbenchRunTraceProjection(
             runID: UUID().uuidString,
             workflowID: workflowID,

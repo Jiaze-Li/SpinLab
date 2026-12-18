@@ -8,7 +8,7 @@ import Testing
 /// AHE's data/display decoupling (AHEDataFieldKey, AHEAxisDetector.displayXField/YField) is
 /// already in place (see AHE_LABEL_KEY_AUDIT (docs/HISTORY.md)). This suite locks the follow-on migration:
 /// AHE's rendered field-sweep axis now routes through `WorkbenchMagneticFieldDisplayPolicy` /
-/// `WorkbenchPlotDisplayVocabulary.magneticFieldLabel`, same as 3ω.
+/// `WorkbenchPlotDisplayVocabulary.label(for:context:displayUnit:)`, same as 3ω.
 ///
 /// Key architectural invariant this suite protects: `AHEIngestionResult.series.x` (persisted in
 /// the pack) is always canonical Tesla — `IngestAHESelectionsUseCase` is untouched by this
@@ -60,7 +60,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
         let hcTesla = 0.05
         let unit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues: [-0.05, 0, 0.05])
         let converted = UnitBook.convert(hcTesla, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: unit.symbol)
-        let label = WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .coerciveField, context: .uiText, unit: unit)
+        let label = WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .uiText, displayUnit: unit.symbol)
 
         #expect(unit == .millitesla)
         #expect(converted == 50.0)
@@ -72,7 +72,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
         let hcTesla = 7.0
         let unit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues: [-7, 0, 7])
         let converted = UnitBook.convert(hcTesla, fromSymbol: MagneticFieldUnit.tesla.symbol, toSymbol: unit.symbol)
-        let label = WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for: .coerciveField, context: .uiText, unit: unit)
+        let label = WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .uiText, displayUnit: unit.symbol)
 
         #expect(unit == .tesla)
         #expect(converted == 7.0)

@@ -6,13 +6,13 @@ struct V5117WorkbenchPlotDisplayVocabularyTests {
 
     @Test("current labels are returned verbatim")
     func currentLabels() {
-        #expect(WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .plotAxis) == "H (T)")
-        #expect(WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .manifestPlainText) == "H (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .plotAxis) == "μ₀H (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .manifestPlainText) == "μ₀H (T)")
         #expect(WorkbenchPlotDisplayVocabulary.label(for: .temperature, context: .manifestPlainText) == "Temperature (K)")
         #expect(WorkbenchPlotDisplayVocabulary.label(for: .deviceAngle, context: .manifestPlainText) == "Ψ (deg)")
-        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .plotAxis) == #"math:H_{c} (Oe)"#)
-        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .manifestPlainText) == "Hc (Oe)")
-        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .uiText) == "Hc (Oe)")
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .plotAxis) == "μ₀Hc (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .manifestPlainText) == "μ₀Hc (T)")
+        #expect(WorkbenchPlotDisplayVocabulary.label(for: .coerciveField, context: .uiText) == "μ₀Hc (T)")
         #expect(WorkbenchPlotDisplayVocabulary.label(for: .temperature, context: .plotAxis) == "Temperature (K)")
         #expect(WorkbenchPlotDisplayVocabulary.label(for: .deviceAngle, context: .plotAxis) == "Ψ (deg)")
         #expect(WorkbenchPlotDisplayVocabulary.label(for: .angleOffset, context: .plotAxis) == "φ (deg)")

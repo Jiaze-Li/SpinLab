@@ -39,7 +39,7 @@ struct V321AHEIngestionAxisDetectionTests {
 
     // MARK: - Default axis mapping
 
-    @Test("default x axis is H (T)")
+    @Test("default x axis is μ₀H (T)")
     func defaultXAxisIsMagneticField() throws {
         let fixture = try AHEDatFixture()
         defer { fixture.cleanup() }
@@ -50,7 +50,7 @@ struct V321AHEIngestionAxisDetectionTests {
             parseFile: { try PPMSDATLoader().load(fileURL: $0) }
         )
 
-        #expect(result.defaultAxisMapping.xField == "H (T)")
+        #expect(result.defaultAxisMapping.xField == "μ₀H (T)")
         #expect(result.series[0].x == [1.0, 0.5, -0.5])
     }
 
