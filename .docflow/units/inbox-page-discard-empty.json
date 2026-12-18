@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T16:12:01.515Z",
+  "updatedAt": "2026-12-18T16:15:06.848Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
@@ -8,7 +8,7 @@
     "task": "Development branch: inbox-page-discard-empty",
     "started": "2026-12-18T23:46:34+08:00",
     "status": "In progress",
-    "current": "Inbox page: discard individually dropped files; seeded drop and GUI flow (#655)",
+    "current": "Inbox discard list: show full paths; GUI flow presses the confirm button by name (#655)",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-19T00:11:01+08:00",
         "text": "Inbox page: discard empty measurements and stray logs through the agent CLI's scan (#655)"
+      },
+      {
+        "at": "2026-12-19T00:14:44+08:00",
+        "text": "Inbox page: discard individually dropped files; seeded drop and GUI flow (#655)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "inbox-page-discard-empty",
         "timestamp": "2026-12-19T00:11:01+08:00",
         "message": "Inbox page: discard individually dropped files; seeded drop and GUI flow (#655)"
+      },
+      {
+        "sha": "10d0292787a2e293290d7806d080cf1d892e9b6c",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-19T00:14:44+08:00",
+        "message": "Inbox discard list: show full paths; GUI flow presses the confirm button by name (#655)"
       }
     ],
     "pr": {
