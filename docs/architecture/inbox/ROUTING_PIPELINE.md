@@ -1,195 +1,86 @@
 # Inbox Routing Pipeline
 
-The pipeline transforms a dropped file into a pending routing item with resolved sample targets and queue verdict. It runs in five stages: Parse → Route → Match → Evaluate → Presentation.
+A dropped file becomes a pending item with a parsed reading, a route plan and a queue verdict. Nothing is archived at this point: parsed values are suggestions until the user confirms ([`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md)).
 
----
+## Intake
 
-## Layer Boundaries
+1. `InboxImportFilterService` expands the dropped files and folders (hidden files skipped) and keeps files whose extension is in `import_filters.json` `supportedFileExtensions` and not in `ignoredFileExtensions`; both lists are read live from the active Rules Book.
+2. Duplicates are dropped before a pending item exists. The rule is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Safety contract). Implementation: `DuplicateGuard` refuses a file whose normalised original path, case-insensitive file name or SHA-256 content fingerprint (`ContentFingerprintService`) is already in the pending queue, in the Workbench's archived records, in a V1 Library's `batches/**/measurements/` files or sidecars (`SpinLabAppState+ImportDeduplication.swift`), or earlier in the same drop. In a V2 Library the per-Sample check is `V2DuplicateSourceCheck`, shown when targets are confirmed.
+3. `SpinLabImportPipeline` (`ImportPipeline.swift`) turns each accepted file into a `PendingImport` carrying the filename reading.
 
-Directory contract for `Sources/SpinLabApp/Inbox/Logic`:
+## Layers
 
-- `Parse/`: filename tokenization and semantic extraction only.
-- `Route/`: route planning only (candidate generation, no final verdict).
-- `Match/`: Library drawer matching/indexing only.
-- `Evaluate/`: final routing verdict and warning reasoning only.
-- `Presentation/`: UI-facing route/warning projection only.
-- Rule loading/compilation/runtime metadata lives in the Rules region (`Sources/SpinLabApp/Rules/Logic`), not here.
+`Sources/SpinLabApp/Inbox/Logic` is split by stage. The filename grammar itself (tokenization, sample IDs, substrate, workflow and tag rules) lives in `Rules/Logic` because the Rules Book owns it.
 
-Minimum dependency constraints:
+| Stage | Where | Does only |
+|---|---|---|
+| Parse | `FilenameRuleParser` (Rules); `Parse/SampleKeyNormalizer.swift` (Inbox) | Read sample, substrate, workflow, tags, channels and conditions from the name and folders; normalise a sample key for matching. No routing decision. |
+| Route | `Route/RoutePlanner.swift`, `Route/FileRoutingRuleBook.swift` | Build the candidate `RoutePlan` and per-channel resolutions. No verdict. |
+| Match | `Match/DrawerMatchEngine.swift` | Resolve a sample key to one Library sample. |
+| Evaluate | `Evaluate/PendingRoutingSnapshotEvaluator.swift`, `PendingRoutingRuleBook.swift`, `RoutingExplanationBook.swift` | Build the `PendingRoutingSnapshot` (scopes, warnings, verdict). |
+| Presentation | `Presentation/PendingRoutePresentation.swift` | Turn the snapshot into labels, badges and warnings. |
 
-1. `Route/` can depend on `Parse/` and `Rules/`; it must not depend on `Presentation/`.
-2. `Evaluate/` can depend on `Route/` and `Match/`; it must not call parser internals.
-3. `Presentation/` can depend on `Evaluate/` outputs only; it must not invoke rule loading or matching.
-4. App layer must access routing via `InboxRoutingState` + capability contracts, not concrete internals.
+Dependency limits: Route may use Parse and Rules, never Presentation; Evaluate uses Route and Match outputs, never parser internals; Presentation reads Evaluate outputs only and never loads rules or matches. The App layer reaches routing only through `InboxRoutingState` and the capabilities in `Route/RoutingCapabilities.swift` (`RoutePlanningCapability`, `RouteSnapshotEvaluationCapability`, `DrawerMatchingCapability`, `RuleRuntimeCapability`).
 
-Enforcement in code:
+## Parse
 
-- `InboxRoutingState` is the only App-level routing façade.
-- `RoutingCapabilities` + `RuleRuntimeCapability` are the capability boundaries consumed by App state.
+- Sources: the file name and up to four enclosing folders. A sample is decided by the nearest level that names one; farther levels never override or merge, and a farther level naming a different sample adds a warning. Folder tags and measurement names come only from the levels `filename_tokenization.json` `sources` enables (`parent` = nearest folder, `grandparent` = the next three). The product rule is "Value priority for file attribution" in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md).
+- Sample IDs come from `sample_identification.json` `sampleId.matches` (`starts-with` prefixes); substrate and workflow vocabulary are Rules Book entries ([Rules Book authoring](../rules/RULES_AUTHORING.md)). Patterns are not hard-coded in Swift; the one built-in reading is `SRO<face>`.
+- Channel aliases come from `filename_tokenization.json` `channel.aliases`.
+- Conditions come from workflow-declared inputs and `UnitBook` (`WorkflowInputRecognizer`).
 
----
+## Route
 
-## Five-Stage Evaluate Flow
+Per channel, the sample key is `channelSampleKey ?? fileSampleKey ?? folderSampleKey` (a folder key only when exactly one folder sample was found). Channels are grouped by sample key into route targets, so one rule covers both one file → one sample and one file → several samples.
 
-```mermaid
-flowchart LR
-    A[Parse<br/>FilenameRuleParser] --> B[Route<br/>SpinLabRoutePlanner]
-    B --> C[Match<br/>DrawerMatchEngine]
-    C --> D[Evaluate<br/>PendingRoutingSnapshotEvaluator]
-    D --> E[Presentation<br/>PendingRoutePresentationBuilder]
+- File-level information may fill a missing channel sample key; one channel never fills another.
+- Unresolved or conflicting sample information is never routed silently: it ends as review-required.
 
-    D --> D1[Scope evaluation]
-    D --> D2[Unresolved scope aggregation]
-    D --> D3[Final verdict]
-```
+## Match
 
-### Stage Responsibilities
+`DrawerMatchEngine.candidates` first takes a unique exact canonical-key match. Otherwise the input's matching tokens (`SampleTokenization`) must be a subset of the candidate's tokens, and any batch, orientation or material that both sides resolve must agree. Exactly one candidate matches; zero or several leave the scope unmatched (`?`).
 
-- `Parse`: Tokenization + semantic extraction only. No route verdict.
-- `Route`: Build candidate `RoutePlan` and channel resolutions only.
-- `Match`: Resolve `sampleKey -> drawer` against Library index only.
-- `Evaluate`: Build `PendingRoutingSnapshot` from route + match signals.
-- `Presentation`: Convert evaluated snapshot to UI-facing labels/badges/warnings.
+## Evaluate
 
-### Evaluate Decision Rules
-
-Source of truth:
-- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingSnapshotEvaluator.swift`
-- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingRuleBook.swift`
-- `Sources/SpinLabApp/Inbox/Logic/Evaluate/RoutingExplanationBook.swift`
-
-| Condition | Output |
+| Condition | Result |
 |---|---|
-| `routePlan.channelResolutions` contains non-empty `sampleKey` | Create scope evaluation entries |
-| Scope has `resolution.warning` | `warningReason = upstreamResolutionWarning` |
-| Scope has no `resolution.warning` and no matched drawer | `warningReason = noMatchingLibraryDrawer` |
+| A channel resolution has a non-empty sample key | It becomes a scope |
+| The scope carries a resolution warning | `warningReason = upstreamResolutionWarning` |
+| No resolution warning and no matched sample | `warningReason = noMatchingLibraryDrawer` |
 | Any scope channel is not `file` | `mode = channelLevel` |
-| All scopes are matched and scope list is non-empty | `verdict = libraryMatched` |
-| Otherwise (including empty scopes) | `verdict = reviewRequired` |
-| `routePlan.unresolvedChannels` + unmatched scope names | `unresolvedScopes` (de-duplicated, order preserved) |
+| Scopes non-empty and all matched | `verdict = libraryMatched` |
+| Otherwise, including no scopes | `verdict = reviewRequired` |
+| Unresolved channels plus unmatched scopes | `unresolvedScopes` (de-duplicated, order kept) |
 
-### Why Empty Scope Means Review Required
+No scopes means no reliable sample signal, so the item is review-required. Unresolved route metadata alone does not force review when every scope still matches exactly one sample.
 
-`PendingRoutingRuleBook` treats empty scopes as `reviewRequired` to avoid false-positive auto-routing when parser/route did not produce a reliable sample signal.
+In a V2 Library, Apply eligibility does not use this verdict: it needs the user's explicit V2 targets ([Confirm and apply](CONFIRM_AND_APPLY.md)).
 
----
+## Tests
 
-## Algorithm Rules
-
-### Rule Source
-
-- Filename matching rules live in `filename_rules.json` and are loaded via `RuleLoader.shared`. Do not hard-code patterns in Swift source.
-
-### Parse Sources
-
-- file name
-- parent folder
-- grandparent folder
-
-### File Type Policy
-
-- Included in import/classification: `.dat`, `.lvm`
-- Ignored in classification/routing: `.gph`
-
-### Sample Key Rules
-
-- Sample key prefixes are configured in `config/sample_identification.json` (`sampleId.matches`), not hard-coded in source.
-- Each entry uses an explicit match op: `starts-with` (current canonical), `equals`, or `contains`. Regex patterns are not used since the v4 schema migration.
-- Folder-derived sample is allowed as fallback only when unique.
-
-### Channel Mapping
-
-- Channel aliases: `ch1/c1`, `ch2/c2`, `ch3/c3`.
-- Channel-level mapping has priority over default file-level sample mapping.
-
-### Unified Routing Formula
-
-For each channel, route sample key is:
-```
-channelSampleKey ?? defaultSampleKey ?? folderDerivedSampleKey
-```
-
-Then group channels by sample key into route targets.
-
-This single rule must handle both:
-- one file → one sample
-- one file → multiple samples
-
-### Conflict Behavior
-
-- If sample mapping is unresolved or conflicting, never auto-route silently.
-- Mark as review-required and require manual confirmation.
-
-### Queue Status Rules
-
-Root definition:
-- Queue status is based on whether parsed sample routing can be mapped to the required existing Library drawer target(s).
-
-File-level delivery:
-- If the file-level route maps to an existing drawer, mark as `library-matched`.
-- If not, mark as `review-required`.
-
-Channel-level delivery:
-- Every reported channel must map to its own existing drawer target.
-- If any channel cannot be uniquely mapped to a drawer target, mark as `review-required`.
-- Route unresolved metadata alone does not force review when final drawer mapping is still unique and valid.
-
-Complement policy:
-- File-level sample info may complete missing channel sample info.
-- Channel-to-channel cross-completion is not allowed.
-
-### Drawer Matching
-
-- Matching is token-coverage-based: normalize sample input and drawer keys into uppercase token sets; split alpha-numeric components during tokenization; input token set must be subset of candidate drawer token set.
-- Success contract: exactly one candidate → mapped drawer; zero or multiple candidates → unresolved (`?`).
-
-### Duplicate Import Guard
-
-- Duplicate import match rule: `fileName + contentHash`.
-- If matched, reject duplicate import and do not create a new pending route item.
-
-### Conditions and Tags
-
-Parse and preserve:
-- workflow
-- measurement tags
-- substrate/device-level hints
-- conditions (`temperature`, `current`, `field`)
-
-Persist both raw and normalized values in archive metadata.
-
----
-
-## Pipeline Invariants
-
-- **Parse stage boundary**: Parse stage must never make routing decisions. All routing logic is deferred to Route and later stages.
-- **Suggestion-only metadata**: Parsed metadata is suggestion-only until the user explicitly confirms. Nothing is archived on parse.
-- **Duplicate filename handling**: Duplicate filenames in queue get a sequence suffix appended; they are never silently overwritten.
-- **Token-coverage matching**: Drawer matching uses token-coverage semantics — input token set must be subset of drawer token set. Exactly one candidate = match; zero or multiple = unresolved (`?`).
-- **Route unresolved does not force review**: Unresolved route metadata alone does not force `review-required` when the final drawer mapping is still unique and valid.
-- **Test coverage**: Extensive unit tests cover parse, route, match, and evaluate stages. See `V211RoutePlannerTests.swift`, `V221DrawerMatchEngineTests.swift`, `V221RoutePresentationTests.swift`, `V230ApplyTests.swift`.
-
----
+`V211RoutePlannerTests.swift`, `V221DrawerMatchEngineTests.swift`, `V221RoutePresentationTests.swift`, `V221RoutingExplanationTests.swift`.
 
 ## Code Map
 
-- `Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift` — entry point; orchestrates the 5-stage pipeline
-- `Sources/SpinLabApp/Rules/Logic/FilenameRuleParser.swift` — tokenization and source-filtered semantic extraction (Rules owns the filename grammar)
-- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift` — sample key normalization for drawer matching
-- `Sources/SpinLabApp/Rules/Logic/SampleSemanticDescriptor.swift` — semantic descriptor model for parsed fields
-- `Sources/SpinLabApp/Rules/Logic/SampleTokenization.swift` — token-set construction for coverage matching
-- `Sources/SpinLabApp/Inbox/Logic/Route/RoutePlanner.swift` — builds candidate RoutePlan and channel resolutions
-- `Sources/SpinLabApp/Inbox/Logic/Route/FileRoutingRuleBook.swift` — routing rule evaluation logic
-- `Sources/SpinLabApp/Inbox/Logic/Route/RoutingCapabilities.swift` — capability contract consumed by App layer
-- `Sources/SpinLabApp/Inbox/Logic/Match/DrawerMatchEngine.swift` — token-coverage drawer matching against Library index
-- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingSnapshotEvaluator.swift` — builds PendingRoutingSnapshot from route + match signals
-- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingRuleBook.swift` — verdict rules (empty scope → reviewRequired, etc.)
-- `Sources/SpinLabApp/Inbox/Logic/Evaluate/RoutingExplanationBook.swift` — warning reason construction
-- `Sources/SpinLabApp/Inbox/Logic/Presentation/PendingRoutePresentation.swift` — UI-facing route/warning projection
-- `Sources/SpinLabApp/Inbox/State/InboxRoutingState.swift` — App-level routing façade; sole routing surface for App layer
+- `Sources/SpinLabApp/Inbox/Logic/InboxImportFilterService.swift` — expands drops, filters by extension, runs the duplicate guard
+- `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — refuses a file already known by path, file name or content fingerprint
+- `Sources/SpinLabApp/Inbox/Logic/V2DuplicateSourceCheck.swift` — per-Sample duplicate Source check in a V2 Library
+- `Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift` — extension filter from the Rules Book and `PendingImport` construction
+- `Sources/SpinLabApp/Rules/Logic/FilenameRuleParser.swift` — tokenization and layered semantic extraction
+- `Sources/SpinLabApp/Rules/Logic/SampleSemanticDescriptor.swift` — semantic descriptor of a sample key
+- `Sources/SpinLabApp/Rules/Logic/SampleTokenization.swift` — token sets for coverage matching
+- `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift` — sample-key normalisation for matching
+- `Sources/SpinLabApp/Inbox/Logic/Route/RoutePlanner.swift` — candidate route plan and channel resolutions
+- `Sources/SpinLabApp/Inbox/Logic/Route/FileRoutingRuleBook.swift` — routing rule evaluation
+- `Sources/SpinLabApp/Inbox/Logic/Route/RoutingCapabilities.swift` — capability contracts used by the App layer
+- `Sources/SpinLabApp/Inbox/Logic/Match/DrawerMatchEngine.swift` — sample matching against the Library index
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingSnapshotEvaluator.swift` — snapshot from route and match signals
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingRuleBook.swift` — verdict rule
+- `Sources/SpinLabApp/Inbox/Logic/Evaluate/RoutingExplanationBook.swift` — warning reasons
+- `Sources/SpinLabApp/Inbox/Logic/Presentation/PendingRoutePresentation.swift` — UI-facing route and warning projection
+- `Sources/SpinLabApp/Inbox/State/InboxRoutingState.swift` — the App layer's only routing surface
 - `Sources/SpinLabApp/Rules/Logic/RuleLoader.swift` — runtime rule loading and cache
-- `Sources/SpinLabDomain/Routing/FilenameRuleSetSchema.swift` — Tier 1 pure Codable/Hashable/Sendable schema contracts for filename rule sets; consumed by Inbox routing and Rules authoring <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift` — compiled rule set and evaluator; aliases Tier 1 schema types via typealiases
-- `Sources/SpinLabApp/Rules/Logic/ConditionFieldCatalog.swift` — condition field labels consumed by pipeline
-- `Sources/SpinLabApp/Rules/Logic/WorkflowInputRecognizer.swift` — workflow-declared input and UnitBook recognition
-- `Sources/SpinLabApp/Inbox/Logic/InboxImportFilterService.swift` — file scan, deduplication, and import filtering for inbox ingestion pipeline
+- `Sources/SpinLabDomain/Routing/FilenameRuleSetSchema.swift` — Codable schema of the filename rule set, shared by Inbox routing and Rules authoring
+- `Sources/SpinLabApp/Rules/Logic/FilenameRuleSet.swift` — compiled rule set and evaluator
+- `Sources/SpinLabApp/Rules/Logic/ConditionFieldCatalog.swift` — condition field labels
+- `Sources/SpinLabApp/Rules/Logic/WorkflowInputRecognizer.swift` — workflow-declared inputs and `UnitBook` recognition

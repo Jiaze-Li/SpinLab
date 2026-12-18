@@ -18,7 +18,7 @@ Checks every tracked ``*.md`` file:
    issues must exist and be open (checked through the GitHub API: required in CI,
    skipped with a notice when offline); the tables stay within one page.
 5. Baseline owners: every "only shrinks" baseline (each tracked
-   ``scripts/*baseline*.json`` and GRANDFATHERED above) is listed in BASELINE_OWNERS
+   ``scripts/*baseline*.json``, GRANDFATHERED above and the unused-code allowlist) is listed in BASELINE_OWNERS
    with the issue that clears it. A non-empty baseline needs that issue to exist and
    be open (same GitHub API lookup as Planned issues); an unlisted baseline file fails.
 6. Progress notes: outside docs/HISTORY.md and code blocks, no stage labels
@@ -55,7 +55,6 @@ ALLOWED_LOCATIONS = [
     "docs/architecture/workbench/**/*.md",
     "docs/architecture/spinlab/rules/README.md",
     "scripts/gui_validation/README.md",
-    "Tests/SpinLabAppTests/README.md",
 ]
 
 # Task-material names are never allowed, wherever they are.
@@ -78,6 +77,8 @@ BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/sample_edit_entry_baseline.json": None,
     "scripts/ui_rules_baseline.json": 372,
     "scripts/unused_code_baseline.json": 363,
+    # Only shrinks too (scripts/check_unused_code.py --base-allowlist); not matched by BASELINE_FILE.
+    "scripts/unused_code_allowlist.json": 363,
     GRANDFATHERED_KEY: None,
 }
 BASELINE_FILE = re.compile(r"scripts/[^/]*baseline[^/]*\.json\Z")

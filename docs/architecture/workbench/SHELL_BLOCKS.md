@@ -1,19 +1,8 @@
-# Workbench - Workflow, Assembly, Main Board, Modules
+# Workbench - Shell Blocks
 
-> First-read architecture overview for the Workbench shell.
+> First-read overview of the Workbench: the four-level model, the Main Board (readiness and layout), and the code map of every Shell and Workflow Swift file.
 
-## Purpose
-
-This document names the stable top-level model. Detailed contracts live in:
-
-- [MAIN_BOARD_READINESS.md](MAIN_BOARD_READINESS.md)
-- [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md)
-- [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md)
-- [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md)
-- [MAIN_BOARD_LAYOUT.md](MAIN_BOARD_LAYOUT.md) - implementation-level placement notes only
-- `modules/`
-
-## Architecture Model
+## Model
 
 ```
 Workflow
@@ -22,63 +11,47 @@ Workflow
         └── Modules
 ```
 
-## Workflow
+- **Workflow** — the analysis type (AHE, IV, RT, XY Rotation, 3ω, RSM, AFM). It is neither the Main Board nor a module.
+- **Workflow Assembly** — the workflow-owned semantic contract: identity, data/physics mapping, pipeline, plot semantics, persistence meaning. See [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md); per-workflow records live in `workflows/<id>/ASSEMBLY.md`.
+- **Main Board** — the persistent shell. It owns only readiness, layout and module mounting. It reads the active Assembly, mounts or calls modules, and owns no scientific logic and no Assembly content.
+- **Module** — a reusable capability with its own canonical state and explicit read surfaces. Default modules are always mounted; optional ones are declared by an Assembly. Ownership and forbidden mutations: [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md).
 
-A workflow is the analysis title / analysis type. Examples include AHE, XY Rotation, 3ω, and future SOT.
-It is not the Main Board and not a module.
+Adding a workflow: [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md).
 
-## Workflow Assembly
+## Workflow Dispatch
 
-A Workflow Assembly is the workflow-owned semantic contract for one workflow. It declares workflow-specific differences, overrides, contracts, and ownership; common Main Board and default module behavior stay out of Assembly. Adding a workflow means adding a new Workflow Assembly under that workflow's own docs.
+`WorkbenchWorkflowKind` (7 cases) is the typed identity. `WorkbenchFeatureStore.workflowKind(for:)` is the only mapping from a raw workflow ID to a kind. `WorkflowWorkspaceRegistry.leftContent` / `rightContent` switch on the kind; an ID with no kind shows `NotImplementedWorkflowView`.
 
-It declares:
+## Readiness
 
-- Workflow identity / search hints
-- Data / physics mapping
-- Analysis pipeline
-- Optional workflow contributions
-- Plot semantics / overrides
-- Validation / warning policy
-- Persistence / pack-restore metadata
-- Required behavior tests
+Readiness is a derived, read-only, non-persistent projection of module-owned state; it must never become a second canonical state.
 
-It does not own:
+`WorkbenchReadinessProjection` (`Shell/State/WorkbenchReadAdapter.swift`) carries `searchResultCount`, `selectedCount`, `isRunning`, `hasResultReady`, `hasSaved`, the flags `hasFoundData` / `hasSelectedData`, and the ladder `WorkbenchReadiness`: `empty` → `foundData` → `selectedData` → `running` → `resultReady` → `saved`.
 
-- Main Board layout
-- Readiness
-- Search logic
-- Selection logic
-- Analyze lifecycle logic
-- Save / Pack implementation
-- Plot module internals
+`WorkflowWorkspaceActionBar` gates Select All on `hasFoundData`, Analyze on `hasSelectedData`, and shows progress on `isRunning`. These stay direct, outside readiness:
 
-## Modules
-
-A Module is a reusable capability with explicit ownership and read surfaces. Default modules are always present. Optional panels or contributions are declared by the active Workflow Assembly and mounted by the Main Board. Ownership, forbidden mutations, and module-specific boundaries live in [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md).
-
-## Main Board
-
-The Main Board is the persistent Workbench shell. It owns only readiness, layout, and module mounting. It reads the active Workflow Assembly, mounts or calls modules, and coordinates shell-level decisions across the mounted modules. It does not own scientific workflow logic or workflow assembly content.
+- library-root search preflight and the search-running check in the action bar;
+- `store.hasAnalysisResult` for pack-analysis availability in the result header;
+- `matchingVaultPack`, `activePackID` and vault saved-state logic;
+- Load Pack availability and unsaved-analysis prompts (workflow-local vault behavior).
 
 ## Layout
 
-Layout is pure spatial structure: where things appear. It is implementation-level only. Injection points are shell implementation details, not formal architecture layers. Slot, Region, and Mount Surface are not part of the stable model.
+Layout is spatial placement only and is not an architecture layer.
 
-The app-wide workspace is a stable three-pane `AppWorkspaceShell` (Navigation / Primary / Detail), not a new split container for each workflow. Workflow and area switches replace pane *content*, preserving the same SwiftUI environment and shell identity. `WorkspaceLayoutState` alone persists the left/right user-preferred widths on completed divider drags; window resize, layout observation, and workflow switches use its pure `layout(for:)` projection and never overwrite those preferences. The center pane width is derived, not persisted.
+- The app workspace is one stable three-pane `AppWorkspaceShell` (Navigation / Primary / Detail; `Shared/UI/AppWorkspaceShell.swift`). Workflow and area switches replace pane content and keep the same SwiftUI environment and shell identity; no workflow builds its own split container or standalone two-column view.
+- `WorkspaceLayoutState` alone persists the left/right preferred widths, and only on completed divider drags. Window resize, layout observation and workflow switches use its pure `layout(for:)` projection and never overwrite those preferences. The center width is derived, never persisted. Guards: `AppWorkspaceShellContractTests`, `WorkspaceLayoutStateContractTests`. Retired `AppColumnShell` / `NSSplitView` designs are not requirements ([incident record](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md)).
+- A workflow view composes `WorkflowWorkspaceLeftColumn(workflowID:store:workbench:controls:searchExtra:leftExtra:actionBarTrailing:)` and `WorkflowWorkspaceRightColumn(workflowID:store:workbench:rightExtra:)`. Its only injection points:
 
-Current implementation: `Sources/SpinLabApp/Shared/UI/AppWorkspaceShell.swift` and `WorkspaceLayoutState.swift`; regression coverage: `Tests/SpinLabAppTests/AppWorkspaceShellContractTests.swift` and `WorkspaceLayoutStateContractTests.swift`. The [layout ownership incident record](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md) explains the historical split reconstruction and unbounded AppKit correction-loop failures; its retired `AppColumnShell`/`NSSplitView` APIs are **not** current requirements.
+| Injection point | Placement |
+|---|---|
+| `searchExtra` | inside the search section |
+| `actionBarTrailing` | trailing end of the action bar (e.g. the tab picker `WorkbenchWorkflowTabPicker`) |
+| `leftExtra` | below the search section, above the hit list |
+| `rightExtra` | right column, between the result area and the trace/warning block |
 
-## Cross-Links
-
-- [Main Board Readiness](MAIN_BOARD_READINESS.md)
-- [Module Boundaries](MODULE_BOUNDARIES.md)
-- [Workflow Assembly](WORKFLOW_ASSEMBLY.md)
-- [Adding a Workflow](ADDING_WORKFLOW.md)
-- [Main Board layout notes](MAIN_BOARD_LAYOUT.md)
-- `modules/MEASUREMENT_SEARCH.md`
-- `modules/PLOT_SYSTEM.md`
-- `modules/PACK_RESTORE.md`
-- `workflows/three-omega/THREE_OMEGA_PHYSICS.md`
+- Controls render in the right column's result area: `WorkflowWorkspaceResultArea` gets the descriptor from `WorkbenchWorkflowKind.controlsDescriptor` (`WorkbenchControlsRegistry.swift`) and mounts `WorkbenchControlsSurface`; Controls rules are in [specs/06](../../../specs/06_WORKBENCH_CONTROLS_UI.md).
+- The right column stacks the result area (header, save bars, specific controls, figure pager, plot canvas), `rightExtra`, then `WorkflowWorkspaceStatusBlock` (run trace + warnings).
 
 ## Code Map
 

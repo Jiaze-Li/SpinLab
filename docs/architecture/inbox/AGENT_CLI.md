@@ -123,7 +123,7 @@ keeps its question open; an answer that matches no question is listed in `unused
 ## Substrate written as SRO001 / SRO110
 
 A file name `PN999_SRO110_0deg_123w` reads sample `PN999` on the substrate STO(110), and `SRO001` on STO(001): the
-filename parser turns `SRO<face>` into the substrate tokens `STO` and `<face>` (`RULES_AUTHORING.md`). The preview and
+filename parser turns `SRO<face>` into the substrate tokens `STO` and `<face>` ([RULES_AUTHORING.md](../rules/RULES_AUTHORING.md)). The preview and
 the Inbox page share this reading, so the Library match picks the sample of that batch with that face. A batch with
 other faces only does not match (`sampleNotInLibrary`), and with no substrate in the name several fitting samples are
 still asked.

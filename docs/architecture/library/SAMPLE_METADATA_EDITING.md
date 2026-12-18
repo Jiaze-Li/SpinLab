@@ -1,36 +1,43 @@
 # Library Sample Metadata Editing
 
-## Edit Transaction Model
-
-All sample metadata writes go through `LibrarySampleEditService`. Views must never write directly to the repository or domain models. The edit path is:
+## Edit chain
 
 ```
-View → LibraryFeatureStore+SampleEdit → LibraryMutationService → SaveLibrarySampleEditsUseCase → LibrarySampleEditService → LibraryStore
+LibraryDetailView
+  → LibraryFeatureStore+Facade.saveLibrarySampleEdits()
+  → LibraryFeatureStore+SampleEdit.saveLibrarySampleEdits(useCase:)
+  → SaveLibrarySampleEditsUseCase.execute
+      → LibrarySampleEditService.apply          (field ownership check)
+      → LibraryStore.updateSample(changeSource: "manual_edit")
+      → LibraryRegistrySyncService.syncEditedSample   (V1, non-native samples only)
 ```
 
-`LibraryMutationService` coordinates the edit across FeatureStore, UseCase, and service layers. `SaveLibrarySampleEditsUseCase` validates and persists the changes atomically.
+- Sample metadata is written only through `LibrarySampleEditService`; views never write to the store or domain models. The creation entry (`NativeSampleCreationService`) and the Registry read path are the named exceptions. Enforced by rule 1c (`scripts/check_sample_edit_entry.py`, see [../INDEX.md](../INDEX.md)).
+- `SaveLibrarySampleEditsUseCase` refuses the save when the sample's `updatedAt` differs from the draft's base, checked before and after applying the draft.
+- `LibrarySampleEditService.apply` rejects fields the Sample does not own (`LibraryFieldOwnershipRuleBook`).
+- `LibraryMutationService` is not in this chain; it handles drawers, trash and the Registry refresh review.
+- `LibraryFeatureStore+Logs` shows the sample change log in the UI.
 
-`LibraryFeatureStore+Logs` maintains the edit history visible in the UI audit panel.
+## Display names
 
-## Display Name Protection
+User-defined display names must never be renamed by AI or automated processes (`specs/01_PRODUCT_RULES.md`). The edit draft has no display-name field, so the edit chain cannot rename one.
 
-User-defined display names must never be renamed by AI or automated processes. This is a PO commitment (`specs/01_PRODUCT_RULES.md`) and must be enforced at the service layer, not just the UI.
+## Registry
 
-Execution detail: `LibrarySampleEditService` enforces that any rename attempt is explicit and user-initiated. No normalization, cleanup, or AI-triggered renaming is permitted.
+**Write-back (V1 only).** After a manual edit of a non-native sample in a V1 Library, `LibraryRegistrySyncService.syncEditedSample` writes the change into the Registry XLSX through `LibraryXLSXSyncService`: it checks field ownership again, edits a temporary working copy, backs up the original, refuses if the file's fingerprint changed meanwhile, and replaces the file atomically. It also writes the metadata and numeric log sheets. A V2 Library never writes the Registry XLSX (#580); there the Registry only prefills New Sample.
 
-## Registry Sync
+**Read direction.** `LibraryRegistryParser` parses the XLSX, `LibraryDiffEngine` computes the difference from Library drawers, and the user reviews it before `LibrarySyncService.applyBatch` / `applyAll` writes drawers.
 
-Registry sync aligns Library drawer tags with the XLSX registry. The sync is:
+**Lookup.** `RegistryLookupRuleBook` decides which sheets are searched:
 
-- **One-way**: XLSX registry → Library drawers (tag alignment only, never destructive replacement of archived data).
-- **Atomic with rollback**: `LibraryXLSXSyncService` applies changes via a transaction; on failure, all changes are rolled back.
-- **Diff-driven**: `LibraryDiffEngine` computes the delta between registry state and Library state before any write. `LibraryRegistryParser` parses the XLSX file into the diff input.
+- Sheets prefixed `__` or listed in `excludedSheetNames` are skipped.
+- A sheet is indexed only if it has a sample-ID column matched by `sampleHeaderAliases` in `library_import_rules.json`.
+- A query goes directly from normalised sample ID to the indexed rows.
+- The prefix-to-sheet mapping is display metadata only; lookup does not depend on it.
 
-## Invariants
+## Results
 
-- Edits go through `LibrarySampleEditService`; no direct repository writes from views.
-- User-defined display names must never be renamed by automated processes.
-- Registry sync is one-way (XLSX → drawers) and atomic with rollback.
+`LibraryResultService` is the single write authority for the Result Definition Catalog (`_spinlab/result_definitions.json`) and Sample `results` in `sample.json`. `LibraryStore.updateSample` and `createDrawer` always carry the on-disk `results` forward, so Registry apply and metadata edits never change them.
 
 ## Tests
 
@@ -38,16 +45,26 @@ Start with `V220LibraryDiffEngineTests.swift`.
 
 ## Code Map
 
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+SampleEdit.swift` — FeatureStore edit surface: initiates, validates, and applies sample edits
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Logs.swift` — FeatureStore edit history log for the UI audit panel
-- `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift` — edit transaction execution; enforces display name protection
-- `Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift` — parses XLSX registry file into diff-engine input
-- `Sources/SpinLabApp/Library/Logic/LibraryDiffEngine.swift` — computes delta between XLSX registry state and Library drawer state
-- `Sources/SpinLabApp/Library/Logic/LibraryXLSXSyncService.swift` — atomic XLSX→Library sync with rollback
-- `Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift` — registry XLSX write-back for edited samples; metadata + numeric log dispatch
-- `Sources/SpinLabApp/Library/State/LibraryMutationService.swift` — cross-layer coordinator for metadata edit and registry sync operations
-- `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — validates and persists sample edit batch atomically
-- `Sources/SpinLabApp/Library/Logic/LibraryResultService.swift` — single write authority for the Result Definition Catalog (`_spinlab/result_definitions.json`) and Sample `results` in `sample.json`; `LibraryStore.updateSample`/`createDrawer` always carry disk `results` forward, so Registry Apply and metadata edits never change them
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+SampleEdit.swift` — runs the sample edit use case and refreshes state
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Logs.swift` — sample change log for the UI
+- `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — stale check, apply, store write and V1 Registry write-back for one edit
+- `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift` — the sample-edit entry; rejects fields the Sample does not own
+- `Sources/SpinLabApp/Library/Logic/LibraryFieldOwnership.swift` — which fields belong to Sample, Batch or Registry
+- `Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift` — parses the XLSX Registry into diff input
+- `Sources/SpinLabApp/Library/Logic/LibraryDiffEngine.swift` — computes the difference between Registry and Library drawers
+- `Sources/SpinLabApp/Library/Logic/LibraryXLSXSyncService.swift` — safe XLSX write-back: working copy, backup, fingerprint check, atomic replace
+- `Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift` — Registry write-back for an edited sample; metadata and numeric log sheets
+- `Sources/SpinLabApp/Library/State/LibraryMutationService.swift` — drawer creation and deletion, trash, and Registry refresh review
+- `Sources/SpinLabApp/Library/Registry/SampleRegistry.swift` — Registry lookup entry point
+- `Sources/SpinLabApp/Library/Registry/RegistryLookupRuleBook.swift` — lookup policy: sheet indexing and query path
+- `Sources/SpinLabApp/Library/Registry/RegistrySheetFilter.swift` — sheet inclusion and exclusion
+- `Sources/SpinLabApp/Library/Registry/XLSXSheetValueReader.swift` — reads typed cell values from Registry sheets
+- `Sources/SpinLabApp/Inbox/Logic/RegistrySubstrateRuleBook.swift` — substrate-level Registry rules consumed by Inbox routing
+- `Sources/SpinLabApp/Library/State/RegistryFeatureStore.swift` — Registry feature state
+- `Sources/SpinLabApp/Library/State/RegistryCoordinator.swift` — coordinates Registry sync with Library drawers on load and refresh
+- `Sources/SpinLabApp/Library/State/RegistryFacade.swift` — Registry lookup and sync operations for the App shell
+- `Sources/SpinLabApp/Library/State/RegistryLifecycleService.swift` — Registry load, refresh, and version lifecycle
+- `Sources/SpinLabApp/Library/Logic/LibraryResultService.swift` — single write authority for Result Definitions and Sample `results`
 - `Sources/SpinLabApp/Library/Logic/LibraryResultService+Sources.swift` — checks every source Dataset of a Workbench-written value before the write, and names the source files
 - `Sources/SpinLabApp/Library/UI/SampleResultsSection.swift` — Sample detail Results rows (empty slots, confirm/overwrite/clear; clicking a computed value lists its source files)
 - `Sources/SpinLabApp/Library/UI/ResultDefinitionManagerView.swift` — Library Result Manager (create/edit/delete Definitions), shown in the Library Overview (`LibraryManagementDetailView`)

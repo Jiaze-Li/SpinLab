@@ -1,204 +1,142 @@
 # Adding a Workflow
 
-This is the single guide for adding or extending a Workbench workflow. [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) defines the contract fields a workflow declares. Every workflow also meets the per-type contract in [specs/02_STRUCTURE.md](../../../specs/02_STRUCTURE.md) §3: one computation entry in its `Logic/` folder that the page calls.
+The single guide for adding or extending a Workbench workflow. The contract fields a
+workflow declares are in [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md); every workflow also
+meets the per-type contract in [specs/02_STRUCTURE.md](../../../specs/02_STRUCTURE.md) §3
+(one computation entry, `<Name>PlotComputation`, in its `Logic/` folder). Controls layout
+and ownership: [specs/06](../../../specs/06_WORKBENCH_CONTROLS_UI.md) only — where this doc
+disagrees, specs/06 wins.
 
-> **Controls layout, composition and ownership** (Common / Plot / Workflow Specific, responsive rules, extension rules) are defined solely in [`specs/06_WORKBENCH_CONTROLS_UI.md`](../../../specs/06_WORKBENCH_CONTROLS_UI.md). This document does not restate them; where it disagrees, that spec wins.
+## Model
 
-## The Model in One Sentence
+A workflow is a new Workflow Assembly wired into a fixed set of registration surfaces.
+Common modules own every shared mechanism; the Main Board stays generic, parses no raw
+files and owns no physics.
 
-The **Workflow Assembly** is the workflow's contract: it declares what this workflow contributes. Common modules own every shared mechanism. Adding a workflow means adding a new Assembly and wiring it into a fixed set of registration surfaces; nothing in the common architecture changes.
+**Reusable Capability Rule.** New reusable capability (a render path, a save path, a slot
+mechanism) is designed as a module from the start, never hidden inside the first workflow
+that needs it. The first workflow validates it; it does not own it.
 
-## Ownership
-
-| Owner | Owns |
-|---|---|
-| **Workflow Assembly** | Workflow-specific semantic contract: data interpretation, physics/analysis logic, plot semantics, metric definitions, unit conversions, workflow-specific warnings, and workflow-specific persistence semantics. |
-| **Modules** | Reusable Workbench capabilities mounted and called by the Main Board. A module owns its own canonical state; it does not own workflow physics meaning. |
-| **Main Board** | Mounts and coordinates modules and Workflow Assemblies. Stays generic. Does not parse raw files, does not own workflow physics, does not own module internals. |
-
-**Reusable Capability Rule.** New reusable capability must not be hidden inside the first workflow that needs it. If a step produces something a second workflow could use (a render pipeline, a save path, a slot mechanism), design it as a module boundary from the start. The first workflow is a validation case, not an owner.
-
-### Do Not Change Common Workbench Architecture for a New Workflow
-
-Adding a workflow is a content addition, not an architecture change. The following must not change when adding a workflow:
-
-- Main Board shell layout or readiness logic
-- Common search module behavior or result model
-- Common plot shell geometry, legend mechanics, or copy-PNG behavior
-- Pack / restore shell schema or vault write path
-- Save / export shell artifact path logic or metric persistence structure
-- Any module boundary in [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md)
-
-If the new workflow seems to require a change to common architecture, stop and classify the request using the Dispatch Rules in the Workbench [INDEX.md](INDEX.md). The change belongs either in the workflow's Assembly (workflow-owned content) or in a separate architecture change (new module or shell extension) made first. Do not merge workflow content into shared mechanism.
+Adding a workflow does **not** change: Main Board layout or readiness; common search
+behavior or result model; plot geometry, legend mechanics or copy behavior; pack schema or
+vault write path; save artifact paths or metric persistence structure; any boundary in
+[MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md). If it seems to, stop and classify the need
+with the dispatch rules in [INDEX.md](INDEX.md): it is either Assembly content or a
+separate architecture change made first.
 
 ## Steps
 
-The steps are conditional: a workflow that does not save to the Library skips the save part of step 8, and one that reuses an existing render path with no new module work skips most of step 2. Steps 6–9 often overlap, and step 4 may be revisited when implementation reveals gaps in the adapter contract.
+Steps are conditional (a workflow that never saves skips the save part of step 8; one on an
+existing render path skips most of step 2). Steps 6–9 often overlap; step 4 may be revisited.
 
-### 1. Intake and data probe
+1. **Intake and data probe.** Get at least one representative raw file. Write a
+   one-paragraph experiment summary (quantity measured, conditions, swept parameters). Parse
+   the file into a field map (column → unit → observed range → notes), covering header
+   metadata, segments/blocks, encoding quirks and edge cases (empty sweeps, repeated
+   headers, truncated files). *Accepted when* the product owner confirms the summary and
+   every ambiguous field is resolved.
 
-- Collect at least one representative raw data file from the experimenter.
-- Identify the measurement instrument, file format, and any known format variations.
-- Confirm what physical quantity is measured, under what conditions, with what parameters swept. Write a one-paragraph experiment summary naming the measurement axes and independent variable(s).
-- Parse the file to identify header / metadata fields; column names and units as written; multi-segment or multi-block structure; encoding, delimiter and line-ending quirks; known edge cases (empty sweeps, repeated headers, truncated files). Output a field map (column → unit → observed range → notes).
+2. **Capability classification.** Decide: existing render path or a new one; existing save
+   path or a new one; auxiliary input slots; missing modules. Classify each display need as
+   **Covered**, **Workflow-owned** (transform, unit conversion, label wording) or **Common
+   change required**. Every module used must have its read surface, state and pack contract
+   documented in MODULE_BOUNDARIES; a missing module is designed and documented there first.
+   **[HARD]** Any *Common change required* stops this workflow until that common change
+   lands separately.
 
-**Accepted when** the product owner confirms the experiment summary and every ambiguous field in the field map is resolved.
+3. **Canonical dataset contract.** Name each domain quantity in plain English, assign
+   units, mark mandatory/optional fields, define sweep identity. Record it as a dataset
+   contract (e.g. [datasets/AFMDatasetContract.md](datasets/AFMDatasetContract.md)) or in
+   the Assembly record. *Accepted when* the product owner accepts it; no ingestion code before.
 
-### 2. Capability classification and module readiness
+4. **Assembly record.** Write `workflows/<id>/ASSEMBLY.md` before any Swift change, with
+   the WORKFLOW_ASSEMBLY fields: identity (Rule Book id + `WorkflowKey` case), physics, Input
+   Adapter Contract (name the output type before the parser exists), analysis pipeline,
+   optional contributions, plot defaults (including the default title template), save and
+   pack metadata, warnings, required tests. Do not redeclare default modules. **[HARD]**
+   Implementation starts only after the product owner explicitly accepts the Assembly, with
+   the acceptance recorded (PR or issue comment); any deviation returns here.
 
-Answer before writing code:
+5. **Registration.** There is no plugin mechanism; touch each surface explicitly (paths
+   under `Sources/`):
 
-1. Does this workflow use an existing render path (Cartesian XY) or require a new one (e.g. heatmap)?
-2. Does it require a new save path or can it reuse an existing one?
-3. Does it require auxiliary file slots beyond the primary search?
-4. Does any capability it needs not yet exist as a module?
+   | Surface | File |
+   |---|---|
+   | Typed key | `SpinLabDomain/Workflow/WorkflowKey.swift` |
+   | Rule Book entry (canonical id, display name, condition fields) | `SpinLabApp/config/workflow.json`, read by `WorkflowDefinitionStore` |
+   | Workbench kind + exhaustive switches | `WorkbenchWorkflowKind` (`Shell/State/WorkbenchWorkflowKind.swift`); the compiler then points at each switch |
+   | Store property + kind mapping | `WorkbenchFeatureStore` (`workflowKind(for:)`) |
+   | View dispatch | `WorkflowWorkspaceRegistry` `leftContent` / `rightContent` (unknown IDs show `NotImplementedWorkflowView`) |
+   | Search mirror projection / clear | `WorkbenchMainSearchRuntime` `projectSearchResults` / `clearSearchMirrors` |
+   | Standard Dataset input | `WorkbenchV2InputRegistry` — without it the workflow gets no V2 hits |
+   | Architecture rules | `scripts/architecture_rules.json` `"workflows"` |
+   | Code Map | one line per new file in [SHELL_BLOCKS.md](SHELL_BLOCKS.md) `## Code Map` |
 
-Classify each display need as **Covered** (the Plot System already supports it), **Workflow-owned** (data transform, unit conversion, label wording in the workflow renderer) or **Common change required**.
+   Files under `SpinLabApp/Workbench/Workflows/<Name>/`: `Logic/` — ingestion contracts,
+   `Ingest<Name>SelectionsUseCase`, `<Name>PackContracts` (`PackConfig` + `PackResult`),
+   `<Name>PlotComputation`, renderer; `State/<Name>WorkspaceStore` (`@MainActor @Observable
+   final class` conforming to `WorkbenchWorkspaceProviding`); `UI/<Name>WorkspaceView`
+   composing `WorkflowWorkspaceLeftColumn` and `WorkflowWorkspaceRightColumn`. Wiring stays
+   in shell/registry files; no physics enters the shell.
 
-- For each module the workflow uses, confirm its read surface, state ownership and pack/restore contract are documented in [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md). A module that does not exist yet is designed and documented there before any workflow code is written.
-- **[HARD]** If any item is **Common change required**, stop this workflow. Extend the common Plot System or module in a separate change first; only then resume from step 3.
+6. **Controls.** Add the case's `controlsPlotModes` and `controlsDescriptor` in
+   `WorkbenchControlsRegistry.swift` (exhaustive, so it won't compile without them); the
+   store's `controlsDescriptor(appState:globalPlotDefaults:)` reuses `standardControlsDescriptor`
+   (Cartesian XY) or `heatmapControlsDescriptor` (Heatmap) and adds only its Specific content
+   (`WorkbenchSpecificContent`: groups → rows → typed inputs, or a `WorkbenchLeafInput` view).
+   Do not place containers or measure width. A new Plot Mode needs its own shared Plot
+   component and contract tests first (specs/06 CS-14). Pass the Controls Contract tests and
+   `scripts/check_controls_contract.sh`.
 
-### 3. Canonical dataset contract
+7. **Pipeline and plot.** Input Adapter → typed dataset → `<Name>PlotComputation` →
+   payload → render path. Assembly layers (parse → dataset → payload) stay separate from Plot
+   System layers (payload → output); a workflow never implements colormap, colorbar or canvas
+   geometry. The Plot System owns font rendering, ticks and tick-overlap protection, axis and
+   label drawing, legend layout, PNG/PDF rendering and layout measurement; the workflow
+   renderer owns domain transforms, unit conversion, default labels, workflow controls and
+   pack persistence. Example: IV Peak/RMS basis and A→mA display belong to IV.
 
-Translate the field map into a named, typed domain schema: name each domain quantity in plain English (not raw file-column names), assign SI or display units, decide which fields are mandatory or optional, and define the sweep identity (what uniquely identifies one sweep in a multi-sweep file). Record it as a dataset contract (e.g. [`datasets/AFMDatasetContract.md`](datasets/AFMDatasetContract.md)) or in the workflow's Assembly record.
+   **Cartesian XY payload checklist.** Each `WorkbenchPlotSeries` carries `sourceRef`,
+   `sampleID` and the `metadata` shared features need. `LegendDimensionResolver` reads only
+   metadata; missing metadata is a workflow payload bug — never patch common Plot code to
+   recover it. For reordering, set `seriesReorderable: true`; order lives in `TabRenderState`
+   through `TabRenderManager` and the pipeline applies it.
 
-**Accepted when** the product owner accepts the contract. No ingestion code is written before this.
+8. **Pack, restore, save.**
+   - Pack: workflow-owned pack state (source identity, parameters, active view) plus the
+     Plot System display-state codec. `PackResult` holds what restore needs to rerender
+     without re-ingesting where possible (`ingestionResult` for AHE/IV/XY/3ω, `rtResults` for
+     RT, a canonical dataset for AFM; RSM re-reads its source). Never persist rendered
+     pixels, layouts or other re-derivable state. Rules: [PACK_RESTORE.md](modules/PACK_RESTORE.md).
+   - Save: the Assembly supplies the save metadata projection (title, semantic params,
+     source identity, axis labels, metrics); the save use case infers nothing. Cartesian XY
+     uses `SaveActiveChartToLibraryUseCase`; a non-Cartesian path gets its own use case
+     (RSM, AFM) and is never merged into the Cartesian one. Every store still conforms to
+     `ActiveChartProviding`.
+   - New controls: decide scope first (global default, workflow, tab, source, sidecar,
+     measurement set) and persist in that owner. New pack fields use `decodeIfPresent` with
+     safe defaults; migrate a legacy label only when it equals a known old auto label, never
+     over a manual override; never change raw data for display units.
 
-### 4. Workflow Assembly record
+9. **Validation.** Run the Assembly's required tests, load the step-1 file and check the
+   physics, round-trip pack/restore, confirm no regressions. Boundary check: no colormap,
+   colorbar, canvas geometry or reorder logic in the Assembly; no physics in the Plot System;
+   no metric names/units derived by save; no pixels, layouts or canvas state in packs;
+   reusable capability extracted to a module. *Accepted when* the tests pass and the product
+   owner confirms the plot on the representative dataset.
 
-Write `workflows/<id>/ASSEMBLY.md` before any Swift change. It declares the fields in [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md):
-
-- Workflow Identity: stable workflow id. The canonical value lives in `workflow.json` (Rule Book); the typed code projection is a `WorkflowKey` case.
-- Physics Function: scientific model, measurement inputs, expected outputs.
-- Input Adapter Contract (accepted formats, parser entry point, column/index mapping, unit conversion, sidecar condition injection, adapter output type, warning policy); see [WORKFLOW_ASSEMBLY.md § Input Adapter Contract](WORKFLOW_ASSEMBLY.md#input-adapter-contract). Name the adapter output type before the parser file exists.
-- Analysis pipeline (parse → ingest → transform/fit/scale → render payload → metric).
-- Optional panels / optional contributions beyond the default set.
-- Plot Defaults: how the result is displayed by default.
-- Save Metadata Provider: how a saved chart is interpreted later.
-- Pack Metadata Provider: how the full workspace is restored later (even if deferred).
-- Validation / warning policy and Required Tests.
-
-Default modules attach automatically. Do not redeclare them in the Assembly.
-
-**[HARD]** Implementation does not begin until the product owner explicitly accepts the Assembly, and the acceptance is recorded (e.g. a comment in the PR or issue). Any later deviation from the accepted Assembly returns here for re-acceptance.
-
-### 5. Registration and wiring
-
-Adding a workflow touches exactly these surfaces. There is no plugin or single-file registration mechanism; each surface is explicit.
-
-| Surface | What it registers | File |
-|---|---|---|
-| Workflow identity enum | Typed workflow key; Workbench kind classification | `SpinLabDomain/Workflow/WorkflowKey.swift` + `Workbench/Shell/State/WorkbenchWorkflowKind.swift` |
-| Workflow definition | Display name, condition-field definitions | `Rules/Logic/WorkflowDefinitionStore.swift` + `config/workflow.json` |
-| Workspace registry | Maps workflow ID to the concrete workspace view | `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` |
-| Feature store search dispatch | Adds workflow-ID case to measurement search routing | `Workbench/Shell/State/WorkbenchFeatureStore.swift` |
-| Feature store workspace store | Registers the workflow's workspace store | `Workbench/Shell/State/WorkbenchFeatureStore.swift` |
-
-Implementation checklist:
-
-1. Add the `workflow.json` entry in the Rule Book and the matching `WorkflowKey` case in `WorkflowKey.swift`. The Rule Book `id` is canonical; `WorkflowKey` is its typed code projection. Unregistered keys show `NotImplementedWorkflowView`.
-2. Create `<Name>IngestionContracts.swift`: domain result struct (`Codable`, `Hashable`, `Sendable`).
-3. Create `Ingest<Name>SelectionsUseCase.swift`: stateless ingestion from search hits to result.
-4. Create `<Name>PackContracts.swift`: `PackConfig` (UI state snapshot) + `PackResult` (must include `ingestionResult`). This is the Pack Metadata Provider implementation.
-5. Create `<Name>WorkspaceStore.swift`: `@MainActor @Observable final class` conforming `WorkbenchWorkspaceProviding`.
-6. Create `<Name>WorkspaceView.swift`: thin view wrapping `WorkflowWorkspaceShell` with workflow-specific optional panel or contribution content.
-7. Register the store in `WorkbenchFeatureStore` and the view in `WorkflowWorkspaceRegistry`.
-8. Add the search case in `WorkbenchFeatureStore.runWorkflowMeasurementSearch()`.
-
-| Artifact | Destination |
-|---|---|
-| Workspace store | `Sources/SpinLabApp/Workbench/Workflows/<Name>/State/<Name>WorkspaceStore.swift` conforming `WorkbenchWorkspaceProviding` |
-| Workspace view | `Sources/SpinLabApp/Workbench/Workflows/<Name>/UI/<Name>WorkspaceView.swift` wrapping `WorkflowWorkspaceShell` |
-| Ingestion use case | `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/Ingest<Name>SelectionsUseCase.swift` |
-| Pack contracts | `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/<Name>PackContracts.swift` (`PackConfig` + `PackResult`) |
-| Ingestion contracts | `Sources/SpinLabApp/Workbench/Workflows/<Name>/Logic/<Name>IngestionContracts.swift` |
-
-Main Board wiring stays in shell/registry files. It belongs to no Workflow Assembly or module, and no physics logic enters the shell.
-
-### 6. Controls
-
-Normal flow: declare Plot Mode → provide the workflow adapter → provide Specific controls → Common/Plot are assembled by `WorkbenchControlsSurface` → pass the Controls Contract tests and `scripts/check_controls_contract.sh`.
-
-1. Add the case to `WorkbenchWorkflowKind`; the compiler then requires `controlsPlotModes` (a non-empty set of `WorkbenchPlotMode`) and a `controlsDescriptor` adapter in `WorkbenchControlsRegistry.swift`; there is no legacy mount and no allow-list.
-2. In the workflow's `…WorkspaceView`, mount with `WorkflowWorkspaceLeftColumn(…, controls: store.controlsDescriptor(…), …)`. Cartesian XY workflows reuse `standardControlsDescriptor` (`WorkbenchStandardControlsAdapter.swift`) and Heatmap workflows `heatmapControlsDescriptor` (`WorkbenchHeatmapControlsAdapter.swift`), adding only their Specific content; the closures carry the workflow's re-render and snapshot-flush policy.
-3. Put workflow-only inputs into `WorkbenchSpecificContent` (groups → rows → typed inputs, or a `WorkbenchLeafInput` view). Do not place containers or measure width.
-4. A new Plot Mode needs its own shared Plot component and contract tests first (spec CS-14).
-
-`tickTargetX` and `tickTargetY` are approximate tick targets, not exact tick counts. Preferred UI wording: `X tick target` / `Y tick target`, or `Approx. X ticks` / `Approx. Y ticks`.
-
-### 7. Pipeline and plot
-
-Deliver the Input Adapter producing the typed domain dataset, the analysis/render pipeline from dataset to plot payload, and the render integration (existing module, or the new module from step 2). A new render path is a module owned by Plot System, not by the workflow. Assembly-owned layers (parse → domain dataset → plot payload) stay separate from Plot System-owned layers (plot payload → rendered output); workflow code does not implement colormap, colorbar, or canvas geometry.
-
-| The shared Plot System owns | Workflow renderers own |
-|---|---|
-| font family, font-size rendering | domain-specific data transformations |
-| tick formatting and tick overlap protection | physical unit conversion |
-| axis drawing, label drawing | workflow-specific default labels |
-| legend layout | workflow-specific controls |
-| PNG rendering | workflow-specific pack persistence |
-| layout measurement consistency | data-to-`WorkbenchPlotPayload` conversion |
-
-Examples: the figure font ([specs/05](../../../specs/05_PLOT_RULES.md)), compact scientific tick labels and x-axis tick overlap protection belong to the common Plot System. IV Peak/RMS current basis and IV A-to-mA display conversion belong to the IV workflow. Library workflow override belongs to sidecar. Library set membership belongs to `MeasurementSet`.
-
-**Cartesian XY payload checklist.** Every Cartesian XY renderer that emits `WorkbenchPlotPayload` populates semantic series identity, not only x/y data. Each `WorkbenchPlotSeries` provides, when available:
-
-- `sourceRef`: stable input file path or source reference.
-- `sampleID`: stable sample identifier.
-- `metadata`: workflow/domain metadata needed by shared plot features.
-
-Shared plot modules consume this payload metadata. They do not infer workflow metadata from filenames, sidecars, search hits, or workflow-local state. In particular, `LegendDimensionResolver` reads `WorkbenchPlotSeries.metadata`; if metadata is missing, automatic legend dimension resolution cannot run correctly. Do not patch `LegendDimensionResolver` or common Plot System code to recover missing workflow metadata; missing metadata is a workflow payload bug.
-
-If the workflow supports multi-series reordering: set `seriesReorderable: true` on `WorkbenchPlotPayload`, store order in `TabRenderState` through `TabRenderManager`, and apply `seriesOrder` inside the workflow renderer before calling `WorkbenchRenderPipeline`.
-
-### 8. Pack / restore and save to Library
-
-Pack / restore:
-
-- Workflow-owned pack state model (source file identity, workflow-specific parameters, active view or equivalent).
-- Plot System-owned display state codec (display overrides, not scientific semantics).
-- Restore sequence verified by integration tests.
-- Forbidden persisted state documented: rendered pixels, layout objects, derived state that can be re-derived. Restore re-derives rendered output from the source, not from stored pixels or layout objects.
-
-Save to Library:
-
-- Assembly-owned save metadata projection (title, semantic params, source identity, axis labels).
-- Save use case integration: `SaveActiveChartToLibraryUseCase` for Cartesian XY, or a workflow-specific use case for non-Cartesian paths. The save use case does not infer metric names, units, or semantic identity; these come entirely from the Assembly projection.
-- The Cartesian XY save path and non-Cartesian save paths are not merged. A non-Cartesian workflow uses a dedicated save use case; it does not conform to `ActiveChartProviding` or produce `WorkbenchPlotPayload`.
-
-When adding a new control, decide its scope first (global plot default, per-workflow, per-tab, per-source, sidecar, measurement set), then persist it in that owner:
-
-- Old packs must load safely. Use `decodeIfPresent` with safe defaults for newly added pack fields.
-- Migrate legacy auto-generated labels only when the saved label matches a known old auto label. Never overwrite manual user label overrides silently.
-- Raw imported data is not modified for display-unit changes; do display scaling in workflow renderers.
-
-State scope: global plot defaults are shared across workflows; `chartStyleOverrides` / `styleParams` are render-time transport; `TabRenderState` is per-tab / per-source display state; workflow pack config remains workflow-specific.
-
-### 9. Validation and boundary check
-
-- Run the Required Tests defined in the Assembly.
-- Load the representative data file from step 1 and verify the plot output matches expected physics.
-- Confirm pack/restore round-trips (save a chart, reload, verify identical render) and that existing workflows do not regress.
-- Boundary check: the Assembly implements no colormap, colorbar, canvas geometry or series reorder logic; the Plot System holds no physics assumptions about the workflow; the save use case derives no metric names or units; pack state serializes no rendered pixels, layout objects or canvas state; any reusable capability from step 2 is extracted to a module, not hidden in the workflow store.
-
-**Accepted when** all Required Tests pass and the product owner confirms the plot output on the representative dataset.
-
-### 10. Documentation
-
-The Assembly record, [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) (new module sections or boundary corrections) and [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) (only for a new Assembly contract pattern) describe what is implemented, not what is planned. Then follow [AGENTS.md › Change closeout](../../../AGENTS.md#change-closeout).
+10. **Documentation.** Update the Assembly record, MODULE_BOUNDARIES (new modules or
+    boundary corrections) and WORKFLOW_ASSEMBLY (only for a new contract pattern) to describe
+    what is implemented. Then follow [AGENTS.md › Change closeout](../../../AGENTS.md#change-closeout).
 
 ## [HARD] Main Board Invariants
 
-- New workflows use the Main Board (`WorkflowWorkspaceShell`). Do not build standalone two-column views.
-- `runAnalysis()` is the sole entry point for trace commit. Restore and rerender paths do not commit trace.
-- `PackResult` includes `ingestionResult` so that restore can rerender without re-ingestion.
-- Main Board-triggered analysis entry consumes `WorkbenchSearchSnapshot` as canonical search input.
-- Workflow analysis entry consumes a run-scoped selected-hit snapshot and does not use workflow-local `cachedSearchResults` as primary selection input or treat such mirrors as canonical search state.
-- The Physics Function does not own running / message / warning / trace state. Those belong to the Analysis Lifecycle Module.
-- Analysis does not mutate Search Module state, Selection Module state, or tab override state.
-
-## See also
-
-- [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md): contract model and field definitions
-- [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md): common module ownership and forbidden mutations
-- `workflows/*/ASSEMBLY.md`: per-workflow Assembly records; [RSM](workflows/rsm/DRAFT_ASSEMBLY.md) is an example of a non-Cartesian render path
+- Workflows compose `WorkflowWorkspaceLeftColumn` / `WorkflowWorkspaceRightColumn` inside
+  the app-wide `AppWorkspaceShell`; never a standalone two-column view.
+- `runAnalysis(selectedHitsSnapshot:)` is the analysis entry and commits the trace.
+  Cartesian XY restore and every rerender never commit a trace (RSM and AFM restore re-run
+  processing and do).
+- Analysis consumes the run-scoped `WorkbenchSelectedHitsSnapshot`, never workflow-local
+  `cachedSearchResults` as input or canonical search state.
+- The physics function owns no running, message, warning or trace state.
+- Analysis never mutates search, selection or tab override state.

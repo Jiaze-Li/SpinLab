@@ -1,20 +1,14 @@
 # UI Visual & Interaction Rules
 
-Status: active
+Global visual and interaction standards for the whole app (typography, text colour, control roles/sizing/alignment, spacing, button styles, disclosure, information rules, shell, hover, accessibility). Surface-specific specs inherit these rules and must not redefine them; the Workbench controls surface (organisation, layout, responsive behaviour) is owned by [06_WORKBENCH_CONTROLS_UI.md](06_WORKBENCH_CONTROLS_UI.md).
 
-Scope: global visual and interaction standards for the whole app (typography, text colour, control roles/sizing/alignment, spacing scale, button styles, disclosure, information rules, shell, hover, accessibility). Surface-specific specs inherit these rules and must not redefine them; the Workbench controls surface (organisation, layout, responsive behaviour) is owned by `specs/06_WORKBENCH_CONTROLS_UI.md`.
-
-Concrete values for any rule live only in the token files named below (and the Shared Components table), never in a surface spec.
-
----
+Concrete values live only in the token files listed under Shared Components, never in a spec.
 
 ## Core Design Philosophy
 
 - **Scientific-task centred, high effective information density.** SpinLab UI serves research workflows first. Reuse known context across views and remove duplicate decisions before adding controls. Reading a saved figure must not start a new analysis. Show its sources and make recomputation an explicit action. Across the workflow, keep critical content readable, actions reachable, and visual hierarchy clear while delivering high effective information density.
 - **Native macOS baseline, content-adaptive layout.** Prefer native macOS interactions and existing design tokens (`AppFontScale`, `AppSpacing`, `FlowLayout`, `MetadataViews`). Layouts must adapt to their content and the container's actual offered width rather than forcing content into rigid single-line widths. Unify design logic and visual language, not every screen's structure.
 - **Proportional governance.** Minor visual differences that do not affect comprehension or operability are acceptable. Extract shared components or add automated checks only when a pattern or defect recurs and the maintenance/false-positive cost is clearly lower than the defect prevention value.
-
----
 
 ## Enforcement
 
@@ -23,10 +17,7 @@ Concrete values for any rule live only in the token files named below (and the S
 
 ## Font Readability
 
-- `[HARD][must]` All text intended for primary user reading (status messages, list items, labels, panel content) must use `.callout` or larger.
-- `.caption` is acceptable only for supplementary metadata (timestamps, tolerances, icon badges).
-- `.caption2` is reserved for non-essential decorative hints only.
-- Do not use `.footnote` for content the user needs to read.
+- `[HARD][must]` All visible text uses `.callout` or larger (`AppFontScale.minimumReadable`). `.caption`, `.caption2`, `.footnote` and `.subheadline` are not used; existing occurrences are baselined (see Enforcement).
 
 ## Readable Text Color
 
@@ -58,7 +49,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 | Rule | Implementation | Check |
 |---|---|---|
-| VC-1/2 | `WorkbenchUIStyle` roles; `WorkbenchCheckbox` shared primitive (`Controls/Common`) | `ControlsSurfaceLayoutTests` role probe; AST rule `controls-literal-text-style` |
+| VC-1/2 | `WorkbenchUIStyle` roles; `WorkbenchCheckbox` shared primitive (`WorkbenchControlLayout.swift`) | `ControlsSurfaceLayoutTests` role probe; AST rule `controls-literal-text-style` |
 | VC-3 | same tokens; `scripts/controls_contract_ast.py` | `scripts/test_controls_contract.sh` negative fixture |
 | VC-4 | size tokens in `WorkbenchInputWidth`; per-control probe in `WorkbenchControlLayout.swift` | `ControlsSurfaceLayoutTests` minimum-size problems |
 | VC-5 | `WorkbenchFlowLayout` / `WorkbenchControlRow` baseline placement | `ControlsSurfaceLayoutTests` baseline problems |
@@ -70,26 +61,13 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 ## Font Scale
 
-- `[HARD][must]` Structural heading fonts must use `AppFontScale` constants (defined in `Shared/UI/AppFontScale.swift`), never inline font literals.
-- Three-level hierarchy:
-  - `sectionTitle` = `.title2.bold()` — top-level area titles
-  - `sectionHeader` = `.title3.weight(.semibold)` — collapsible section headers
-  - `groupHeader` = `.headline` — GroupBox labels, subsection headers
-- Adding a new heading level requires updating `AppFontScale` first, then using the new constant.
-- Body/content fonts (.callout, .body, .caption) remain contextual and are not part of the heading scale.
+- `[HARD][must]` Structural heading fonts use the three `AppFontScale` levels (`sectionTitle` for top-level area titles, `sectionHeader` for collapsible section headers, `groupHeader` for GroupBox labels and subsection headers; values in `Shared/UI/AppFontScale.swift`), never inline font literals.
+- A new heading level is added to `AppFontScale` first, then used. Body fonts (`.callout`, `.body`) are contextual and not part of the heading scale.
 
 ## Spacing Scale
 
-- `[HARD][must]` All new layout spacing must use `AppSpacing` constants (defined in `Shared/UI/AppSpacing.swift`), never bare numeric literals.
-- Seven-level scale:
-  - `xxs` = 2 — tight inline elements
-  - `xs` = 4 — compact groups, small padding
-  - `sm` = 6 — icon+text gaps, related items
-  - `md` = 8 — standard stack spacing, standard padding
-  - `lg` = 12 — section body spacing, GroupBox internals
-  - `xl` = 16 — between major sections
-  - `xxl` = 24 — outer margins, dialog padding
-- Legacy values outside the scale (3, 10, 14, 20) should be migrated to the nearest scale value when surrounding code is next modified.
+- `[HARD][must]` All new layout spacing uses the seven `AppSpacing` levels (`xxs` … `xxl`; values and intended uses in `Shared/UI/AppSpacing.swift`), never bare numeric literals.
+- Legacy values outside the scale (3, 10, 14, 20) are migrated to the nearest scale value when surrounding code is next modified.
 
 ## Button Style Convention
 
@@ -133,23 +111,20 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 - `[HARD][must]` **Long forms.** "Sizes to its content" holds only while the content fits the screen. A form taller than the available screen height keeps its title bar and its action buttons (Cancel / confirm) pinned and always visible, and only the middle scrolls; the middle's height is its natural height capped to the screen's visible height minus the pinned bars and a margin. An action button must never be pushed off-screen or under the Dock.
 - `[HARD][must]` **Information density on wide sheets.** A sheet wide enough for two label+control pairs puts two pairs on one line instead of one field per row; label and control columns keep identical edges across rows (VC-9). Wide, long single-field rows are used only for genuinely long input (notes, paths). Density never outranks VC-4/VC-7: when width is short the pairs wrap back to one per line.
 - `[HARD][must]` **Same data, per-device layout.** A form that exists on more than one surface (for example the desktop sheet and the phone web page) shares one definition of its fields, units and required rules, but each surface lays them out for its own screen: desktop uses width (pairs per line, pinned actions); phone uses one scrolling column. Layout is never copied from one surface to the other.
-- Verification: any change to a sheet or dialog is checked on a real screen (real-app GUI validation, Cua Driver first; a UTM VM only when explicitly authorized) with the window fully on screen and its action buttons visible before it is called done.
+- Verification: any change to a sheet or dialog is checked on a real screen (GUI acceptance as in [AGENTS.md](../AGENTS.md) "Testing") with the window fully on screen and its action buttons visible before it is called done.
 
 ## App Shell Layout
 
-- Use a stable three-column app shell as default (`WorkspaceLayoutDefaults.standard`: `leftMin = 180`, `centerMin = 420`, `rightMin = 320`, `WorkspaceDivider.thickness = 9`, total minimum window width **`938 pt`**, enforced by `SpinLabApp` main `WindowGroup` `.frame(minWidth: WorkspaceLayoutDefaults.standard.minimumTotalWindowWidth)`):
+- The app uses one three-pane shell, `AppWorkspaceShell` (navigation | primary | detail); never a raw `HSplitView` with hardcoded frames. Pane minima are in `WorkspaceLayoutDefaults.standard` (`Shared/UI/WorkspaceLayoutState.swift`); the main `WindowGroup` enforces their sum as the minimum window width (`minimumTotalWindowWidth`):
   - left: navigation (with room for future secondary menu)
   - center: workspace/actions (primary operations; in Sample Workspace, batch selector and Sample plots overview)
   - right: inspector/output (details, sample dossier: tags, results, measurement data, measurements done, metadata, previews; Library Overview)
 - Keep critical workflow actions in the center workspace column; sample-level dossier inspection and lightweight current-result entry belong to the right inspector column.
-- **Right-column narrow-width floor (`rightMin = 320 pt`, Sample Detail inner width `264 pt`):** Views mounted in the right inspector column must never place multiple fixed-`minWidth` controls in a single horizontal row whose combined minimum width exceeds the available inner width. When horizontal room is tight, use two-row groupings or `FlowLayout` wrapping so every interactive control and action button remains unclipped and reachable at 320 pt.
-- Never use raw HSplitView with hardcoded frames — use `AppWorkspaceShell`.
-- Workbench controls (Common / Plot / Workflow Specific) are governed by `specs/06_WORKBENCH_CONTROLS_UI.md`, which inherits this document; controls layout rules are not defined here.
+- **Right-column narrow-width floor (`rightMin`):** Views mounted in the right inspector column must never place multiple fixed-`minWidth` controls in a single horizontal row whose combined minimum width exceeds the available inner width. When horizontal room is tight, use two-row groupings or `FlowLayout` wrapping so every interactive control and action button remains unclipped and reachable at `rightMin`.
 
 ## Hover Popover
 
-- Must use `.hoverPopover()` modifier, never custom hover/dismiss implementations.
-- Parameters standardized: showDelay 1s, dismissDelay 500ms.
+- Use the `.hoverPopover()` modifier with its default delays, never custom hover/dismiss implementations.
 
 ## Accessibility
 
@@ -160,7 +135,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 
 | Component | Location | Purpose |
 |---|---|---|
-| `AppWorkspaceShell` | `Shared/UI/AppWorkspaceShell.swift` | Two-column workspace shell |
+| `AppWorkspaceShell` | `Shared/UI/AppWorkspaceShell.swift` | Three-pane workspace shell |
 | `CollapsibleSectionHeader` | `Shared/UI/CollapsibleSectionHeader.swift` | Unified collapsible header |
 | `AdaptiveSheet` | `Shared/UI/AdaptiveSheet.swift` | Sheet layout: pinned header and actions, middle sized to content and capped to the window's screen |
 | `AppFontScale` | `Shared/UI/AppFontScale.swift` | Heading font constants |
@@ -169,4 +144,4 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 | `MetadataViews` | `Shared/UI/MetadataViews.swift` | MetadataValueRow, EditableMetadataField, WrappingValueText |
 | `HoverPopoverModifier` | `Shared/UI/HoverPopoverModifier.swift` | Standardized hover popover |
 | `WorkbenchUIStyle` | `Shared/UI/WorkbenchUIStyle.swift` | Control text-role/colour tokens; composes `AppFontScale` + `AppSpacing`, must obey the rules above |
-| `WorkbenchControlMetrics`, `WorkbenchInputWidth` | `ControlsSurface/WorkbenchControlLayout.swift` | Control sizing and spacing-relation tokens (VC-4, VC-6) |
+| `WorkbenchControlMetrics`, `WorkbenchInputWidth` | `Workbench/Plot/ControlsSurface/WorkbenchControlLayout.swift` | Control sizing and spacing-relation tokens (VC-4, VC-6) |

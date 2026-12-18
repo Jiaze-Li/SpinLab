@@ -1,6 +1,6 @@
 # SpinLab Overview
 
-This is SpinLab's overview for people: what SpinLab is, how data flows, what each screen does, and pointers to the authoritative document for each topic. This page defines no new rules; rules live in `specs/`, and where the two disagree, `specs/` wins. For the overall layers and what each one owns, start with [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md).
+This is SpinLab's overview for people: what SpinLab is, how data flows, what each screen does, and pointers to the authoritative document for each topic. Apart from the product principles in §5, this page defines no rules; rules live in `specs/`, and where the two disagree, `specs/` wins. For the overall layers and what each one owns, start with [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md).
 
 ## 1. What SpinLab Is
 
@@ -27,7 +27,7 @@ Details and invariants (K1–K13) are in [specs/03_DATA_MODEL.md](../specs/03_DA
 Import → confirm → archive → view plots → analyse → save (product rules in [specs/01_PRODUCT_RULES.md](../specs/01_PRODUCT_RULES.md)). This maps to the six layers: read, confirm and archive, compute, render, callers, save; see [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md).
 
 1. **Measure**: the PPMS (a Windows program in another repository) writes one folder per run, with CSV files and logs.
-2. **Import**: drag files or folders into the Inbox. SpinLab reads Sample, Device and measurement type from the file name and folder names, in the order file name > nearest folder > farther folders (currently up to the grandparent folder, see specs/01).
+2. **Import**: drag files or folders into the Inbox. SpinLab reads Sample, Device and measurement type from the file name and the folder names above it, never from inside the data file; the nearest level that states a value decides (order of precedence in specs/01).
 3. **Confirm**: values read this way are only suggestions and count only after the user confirms them. When a value cannot be read or conflicts, the user chooses; nothing is guessed.
 4. **Archive**: confirmed files are stored in the Library as Sources, then standardised into Datasets by measurement type.
 5. **View and analyse**: view a sample's data and plots in the Library and analyse in the Workbench; results are saved as Plots or Sample Results.
@@ -48,35 +48,21 @@ Each file format has an **adapter** that reads the file: `.ibw` (AFM), `.dat` (P
 
 Screen rules: [UI](../specs/04_UI_RULES.md), [plots](../specs/05_PLOT_RULES.md), [Workbench controls](../specs/06_WORKBENCH_CONTROLS_UI.md).
 
-## 5. Fixed Principles
+## 5. Product Principles
 
-The key rules are written in one place only, [CLAUDE.md](../CLAUDE.md), and each points to the document that owns it.
+The key rules are listed once in [CLAUDE.md](../CLAUDE.md), each pointing to the document that owns it. Jack's standing product principles behind them:
 
-## 6. Automation and Direction
+- SpinLab is a research tool: information density over decoration, and as few clicks as safety allows.
+- What you see is what the app is set to: every rule, including rarely changed ones, is visible and editable in the app; no hidden configuration.
+- No silent behaviour: when SpinLab decides something, the user can see why.
 
-### Now: finish the analysis first
+## 6. Automation
 
-At this stage, finish the analysis for each measurement type in the Workbench, and split the computation into standalone compute entry points per [specs/02](../specs/02_STRUCTURE.md). How it is called automatically is the usage pipeline once SpinLab is built, and comes later.
+Finish the analysis of each measurement type first (one compute entry point per type, [specs/02](../specs/02_STRUCTURE.md) §3 and §5); automation builds on it.
 
-### Later: automatic plotting and analysis
+Automation is not a second plotting pipeline but another caller of the compute entry point ([specs/02](../specs/02_STRUCTURE.md) §2): after an import commits, it uses the preset the user saved in the Workbench to call the same computation and plotting as manual analysis, then saves the Plot into the Library through the same entry point. One runner, `Sources/SpinLabApp/Workbench/Shell/Logic/AutoPlotRunner.swift`, serves every workflow that plugs in; AFM and 3ω do. Saving plots automatically does not mean adopting results automatically: Sample Results such as α and β are still confirmed by the user.
 
-Automation is not a second plotting pipeline but another caller of the compute entry point: after archiving, it uses the preset the user saved in the Workbench to call the same computation and plotting used for manual analysis, then saves the Plot into the Library through the same entry point. Basis: [D5 decision draft](HISTORY.md#early-research-decision-drafts) §0.1–0.2, §4 (a reference draft, not a spec). AFM already works this way (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/Automation/AFMAutoPlotService.swift`); once the compute entry points of the other types are done, one automatic run framework shared by all types will be built ([#452](https://github.com/Jiaze-Li/SpinLab/issues/452)).
-
-Intended use: after data is copied from the lab computer to the Mac, with no command needed, SpinLab's scripts process, plot and publish it automatically, and a few minutes later the plots can be viewed on the web with the AI's analysis suggestions already written. The fixed parts use scripts and explicit rules rather than leaving them to the AI, so results do not drift, can be rechecked and save tokens; the AI only writes suggestions on top. Manual analysis is still possible when needed.
-
-Saving plots automatically does not mean adopting results automatically: Sample Results such as α and β are still confirmed by the user.
-
-### Decided (target, not implemented yet)
-
-- Sample and device are read only from the file name and folder names, not written separately in the CSV.
-- The 3ω SR830 CSV mapping should read the PPMS's full CSV (the `_full.csv` in `details/`); this is a small change to the mapping and import.
-
-### Interface direction (target, not approved)
-
-- The main path is Batch-centred: import a batch → files placed on each sample automatically → view the whole batch's plots directly; a single sample goes through its Sample page.
-- The Inbox states Ready, needs confirmation or skipped for each file, with the reason; after archiving it jumps straight to this batch's plots.
-- Analysis starts from a plot; saving has only one entry point and states clearly where it saves and what it replaces.
-- Settings such as the Library path, backup, Rules and publishing move off the main path.
+Intended use: after data is copied from the lab computer to the Mac, with no command needed, SpinLab processes, plots and publishes it, and a few minutes later the plots can be viewed on the web with the AI's analysis suggestions already written. The fixed parts use scripts and explicit rules rather than the AI, so results do not drift, can be rechecked and save tokens; the AI only adds suggestions on top. Manual analysis stays possible.
 
 ## 7. Document Map
 
@@ -90,8 +76,7 @@ Saving plots automatically does not mean adopting results automatically: Sample 
 | How the code is organised | [architecture/INDEX.md](architecture/INDEX.md) | Then each region: Inbox, Library, Rules, Workbench |
 | AI entry point and key rules | [CLAUDE.md](../CLAUDE.md) | Read automatically when an AI opens the repository; engineering rules are in [AGENTS.md](../AGENTS.md), loaded with it |
 | Task order and progress | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues), pinned [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Progress is not recorded in repository files |
-| Web version and export | [ECOSYSTEM.md](ECOSYSTEM.md), [WEB_LIBRARY.md](WEB_LIBRARY.md) | |
-| Jack's development habits | [PHILOSOPHY.md](PHILOSOPHY.md) | Reasons, not rules |
-| History and reference | [HISTORY.md](HISTORY.md) | Fixed links to old audits and decision drafts; reference only, they do not constrain the current implementation |
-
-Task material (briefs, designs, audits, evidence, handoffs) belongs in PRs and issues, not in the repository (see [AGENTS.md](../AGENTS.md) › Documentation).
+| Repositories and web products | [ECOSYSTEM.md](ECOSYSTEM.md) | SpinLab, Web Library, Web Tools |
+| Web Library | [WEB_LIBRARY.md](WEB_LIBRARY.md) | Templates, publishing, design principles |
+| Phone write-back | [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md) | Operation queue and field contract |
+| History and reference | [HISTORY.md](HISTORY.md) | Fixed links to old material; reference only |
