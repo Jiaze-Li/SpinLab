@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T03:22:44.092Z",
+  "task": {
+    "id": "docs/claude-md-item12-direction",
+    "branch": "docs/claude-md-item12-direction",
+    "title": "docs/claude-md-item12-direction",
+    "task": "Development branch: docs/claude-md-item12-direction",
+    "started": "2026-12-18T03:22:28Z",
+    "status": "In progress",
+    "current": "CLAUDE.md item 12: list science definitions and product direction",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "38951e73358602cd4467a429cda6241a64ae3f74",
+        "branch": "docs/claude-md-item12-direction",
+        "timestamp": "2026-12-18T03:22:28Z",
+        "message": "CLAUDE.md item 12: list science definitions and product direction"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
