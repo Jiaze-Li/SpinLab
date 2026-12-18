@@ -1,6 +1,6 @@
 # Inbox Agent Command Line
 
-> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots; #563: flat input placed by rule, verified input deleted; #567: SRO substrate names, layered input placed by rule).
+> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots; #563: flat input placed by rule, verified input deleted; #567: SRO substrate names, layered input placed by rule; #601: one-step run with auto-apply gate and trial record).
 > **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`,
 > `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift`.
 
@@ -22,21 +22,28 @@ SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> [--
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
+SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] \
+        [--confirm <planDigest>] [--out <run.json>]
+SpinLab --inbox-agent trial status | reset [--reason <text>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
 - Without `--archive-root` the personal archive folder of each measurement comes from the Library settings' list "batch
   prefix -> archive folder" (`archiveRootsByPrefix`; the folder's name need not match the prefix), by the prefix of the
   measurement's batch (`PN117` -> `PN`). One preview may therefore archive into several folders. `--archive-root`, when
-  given, overrides the list for every measurement. A measurement whose prefix has no folder, or whose folder is missing,
-  inside or around the Library, or (isolated launch) outside the isolated folders, has no archive location: it is
-  reported as `noArchiveRoot` with the reason, never guessed. Files that belong to no single measurement are archived
+  given, overrides the list for every measurement. The saved folders are checked again at every preview, against the
+  Library and input folder of that preview: a measurement whose prefix has no folder, or whose folder is missing, inside
+  or around the Library, inside the input folder, or (isolated launch) outside the isolated folders, has no archive
+  location: it is reported as `noArchiveRoot` with the reason and the question `archive-root:<prefix>`, never guessed. Files that belong to no single measurement are archived
   only when all placed measurements use one folder; with several folders they stay in the input folder.
 - `archive-folders` reads and edits that list without the window, for agents. It prints JSON
   (`spinlab.inbox-agent.archive-folders.v1`: `state` `ok` or `refused`, `refusal`, and `folders` with `prefix`, `path` and
   `exists`), also after an edit. `set` and `remove` save through the same entry as the Library settings screen, so the same
   checks apply (the folder must exist and may not contain or sit inside the Library; in an isolated launch it must be inside
   the isolated folders). A refused `set` changes nothing and exits 3; otherwise the exit code is 0. Prefixes are upper-cased.
+- `archive-folders`, `run` and `trial` read their words strictly: a missing action or value, an unknown option, a word
+  that belongs to no option and an option given twice are refused with the usage line (exit 2), and nothing is read or
+  written. The isolated launch options may stand anywhere.
 - Output goes to stdout unless `--out` is given. `--out` may not point into the input folder, the archive or the Library.
 - In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library, and `--out` and `--archive-root` must be inside the isolated folders (so must the settings' archive folders).
 - `apply` exits with 0 when everything finished, 1 when part of it did (run it again), 3 when nothing was written (stale or refused).
@@ -167,6 +174,38 @@ conditions, archive destination, which measurements are stored), not how far an 
   longer fits it: the result says to preview again and confirm the new plan; the old plan only reports `stale`.
   The new plan finds what is archived and stored already and does not add it twice.
   New auto plots are reported as `queued`; the run does not draw them.
+
+## The one-step run (`spinlab.inbox-agent.run/v1`)
+
+`run` organizes a batch in one command: it previews the input folder, judges whether the batch may run without the
+researcher, and then either stops once with every problem or runs the plan through the confirmed run above (archive
+copy, Source and Dataset) and moves the checked input files to the Trash. It never plots and never deletes an input
+file. Without `--archive-root` the Library settings' folders decide, as for `preview`.
+
+- **Gate**: a batch runs on its own only when it is entirely `ready`: every measurement `ready`, its sample one Library
+  sample found by the rules (`matched`, route `library-matched`), a new Source, an archive plan `copy` or
+  `alreadyArchived`, no warning, no open question or answer, no unplaced or unreadable file, and every input file
+  `clean` in `inputCleanup`. Anything else makes the decision `stop`; `judgment.problems` lists every reason at once.
+- **Trial record** (`inbox_agent_trial.json` next to the Library settings, the isolated config folder in an isolated
+  launch): every batch needs confirmation until 10 consecutive batches were confirmed exactly as judged; then auto mode
+  is on. The mode follows from `consecutiveMatches` alone. A record that cannot be read refuses the run.
+- **Needs confirmation** (trial): `run` writes nothing to the archive, the Library or the input folder, records the
+  batch's first judgment (by its input folder) and exits 4 with state `needsConfirmation`, the plan (`preview`), the
+  judgment and its `planDigest`. Running `run` again with the same inputs and `--confirm <planDigest>` runs that plan
+  when a fresh preview still has that digest (otherwise `stale`, nothing written), moves its checked input files to the
+  Trash, and records `match` (the first judgment was `autoApply` and this is that same plan) or `mismatch` (any answer or
+  other change in between, or a first judgment of `stop`). A match adds one to the count; a mismatch sets it to 0.
+  `--confirm` without an earlier judgment of that folder is `refused`.
+- **Auto**: a batch judged `autoApply` runs at once (state `applied` or `partial`). Any other batch stops (state
+  `stopped`, exit 4) with nothing written; confirming it later counts as a correction, sets the count to 0 and turns
+  auto mode off.
+- **Trash**: the same checks as `--clean-input` decide which input files go (`cleanup` reports them as `movedToTrash`);
+  emptied input folders are removed as there.
+- **Output**: JSON with `state`, `mode`, `consecutiveMatches`, `threshold`, `planDigest`, `judgment`, `confirmation`,
+  `preview`, `apply` (the confirmed run's result, when it ran) and `summary`, one paragraph a person can read, which is
+  also written to stderr. Exit codes: 0 applied, 1 partial, 3 stale or refused, 4 stopped for a person.
+- `trial status` prints the mode, the count, the threshold, how many batches wait for confirmation and the latest
+  events (`spinlab.inbox-agent.trial-status/v1`). `trial reset` sets the count to 0, for a batch corrected after it ran.
 
 ## Batch 3ω plots (`spinlab.inbox-agent.plot/v1`)
 

@@ -15,6 +15,8 @@ struct InboxAgentApplyService {
         var confirmedPlan: InboxAgentPreview
         /// Delete the input files that the archive and the Library now hold (the plan's `inputCleanup`).
         var cleanInput = false
+        /// With `cleanInput`: move those files to the Trash instead of deleting them (the one-step run, #601).
+        var moveInputToTrash = false
     }
 
     var previewService: InboxAgentPreviewService
@@ -23,6 +25,7 @@ struct InboxAgentApplyService {
     var lease: LibraryWriteLease = .shared
     var now: () -> Date = Date.init
     var removeInputFile: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+    var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
 
     func apply(_ request: Request) -> InboxAgentApplyResult {
         let fresh = previewService.preview(request.preview)
@@ -89,7 +92,10 @@ struct InboxAgentApplyService {
             }
         }
         if request.cleanInput, fresh.archive.state == "given" {
-            result.cleanup = InboxAgentInputCleanup.Runner(inputRoot: inputRoot, writers: writers.byPath, remove: removeInputFile).run(plan: fresh, result: result)
+            result.cleanup = InboxAgentInputCleanup.Runner(
+                inputRoot: inputRoot, writers: writers.byPath,
+                remove: request.moveInputToTrash ? trashInputFile : removeInputFile, movesToTrash: request.moveInputToTrash
+            ).run(plan: fresh, result: result)
         } else {
             result.cleanup = .init(requested: false, files: [])
         }
@@ -392,12 +398,13 @@ struct InboxAgentApplyService {
         result.notes = [
             "Personal archive: files were only added. Nothing in the archive was changed, replaced, moved or deleted.",
             result.cleanup?.requested == true
-                ? "Input folder: only files whose archive copy and Library Source were checked in this run were deleted; see cleanup."
+                ? "Input folder: only files whose archive copy and Library Source were checked in this run were "
+                    + ((result.cleanup?.movedToTrash ?? 0) > 0 ? "moved to the Trash" : "deleted") + "; see cleanup."
                 : "Input folder: only read. Run again with --clean-input to delete the files the archive and the Library now hold.",
             "A file added to a synced folder (OneDrive, iCloud) is on this Mac now; whether the cloud copy has finished syncing is not checked.",
             "Measurements that still wait for an answer were not stored in SpinLab. Answer them, preview again, and run the new plan.",
         ]
-        if result.state == "partial", (result.cleanup?.deleted ?? 0) > 0 {
+        if result.state == "partial", (result.cleanup.map { $0.deleted + $0.movedToTrash } ?? 0) > 0 {
             // Input files are gone now, so this plan's digest no longer matches the input folder (#587).
             result.detail = "Some input files were deleted and others were not. The input folder changed, so this plan no longer fits it: preview again and confirm the new plan. Running this plan again only reports it as stale."
             result.notes.append("Preview the input folder again and confirm the new plan to finish. Finished steps are not redone: nothing is archived or stored twice.")
