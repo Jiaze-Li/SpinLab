@@ -367,6 +367,8 @@ class OverdueTests(unittest.TestCase):
                 return json.dumps(list_reviews)
             if args[:3] == ("api", "--paginate", "--slurp") and "issues/432/comments" in args[3]:
                 return json.dumps(paginated_comments)
+            if args[:3] == ("api", "--paginate", "--slurp") and f"labels={checkup.LABEL}" in args[3]:
+                return json.dumps([[]])  # the pilot-expiry check lists the checkups
             raise AssertionError(f"Unexpected gh call: {args}")
 
         now = datetime(2027, 1, 17, 0, 1, tzinfo=timezone.utc)
@@ -722,6 +724,56 @@ class ReportTests(unittest.TestCase):
         self.assertIn("| Swift 文件数 | 3 |", body)
         self.assertIn("第一次体检", checkup.issue_body({}, 1, batches, remainder, None))
         self.assertIn(f"{checkup.DEADLINE_DAYS} 天", body)
+
+
+class PilotAndStaleCheckoutTests(unittest.TestCase):
+    """Issue #636/#649: pilot text that removes itself, and a delivery failure that is never silent."""
+
+    def _body(self, k):
+        batches = [[{"number": n, "merged_at": "2026-12-20T00:00:00Z"} for n in range(1, 16)]] * k
+        return checkup.issue_body({"x": 1}, k, batches, [], None, [])
+
+    def test_pilot_steps_only_in_pilot_batches(self):
+        for k in (1, 2):
+            self.assertNotIn("试点步骤", self._body(k))
+        self.assertIn("试点步骤", self._body(checkup.PILOT_FIRST_BATCH))
+        last = self._body(checkup.PILOT_LAST_BATCH)
+        self.assertIn("保留 / 收缩 / 撤销", last)
+        self.assertNotIn("保留 / 收缩 / 撤销", self._body(checkup.PILOT_FIRST_BATCH))
+        self.assertEqual(checkup.pilot_section(checkup.PILOT_LAST_BATCH + 1), "")
+
+    def test_pilot_sentence_must_go_after_the_last_batch_report(self):
+        marked = f"text {checkup.PILOT_MARKER} text"
+        issue = {"number": 700, "state": "closed", "body": "<!-- checkup-batch: 4 first=#1 last=#15 -->"}
+        report = [{"body": checkup.REPORT_MARKER, "user": {"type": "User"}}]
+        self.assertIn("700", checkup.pilot_problem(marked, [issue], lambda i: report))
+        self.assertIsNone(checkup.pilot_problem("no mention", [issue], lambda i: report))
+        self.assertIsNone(checkup.pilot_problem(marked, [issue], lambda i: []))
+        self.assertIsNone(checkup.pilot_problem(marked, [{**issue, "state": "open"}], lambda i: report))
+        early = {**issue, "body": "<!-- checkup-batch: 3 first=#1 last=#15 -->"}
+        self.assertIsNone(checkup.pilot_problem(marked, [early], lambda i: report))
+        self.assertIn(checkup.PILOT_MARKER, (SCRIPT.parents[1] / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_any_delivery_failure_is_shown_in_the_issue(self):
+        with mock.patch.object(checkup.delivery_evidence, "fetch_records", side_effect=FileNotFoundError("gh")):
+            text = checkup.delivery_section([{"number": 1}])
+        self.assertIn("未验证：交付记录读取不完整（FileNotFoundError: gh）", text)
+
+    def test_workflow_runs_the_tip_of_main(self):
+        workflow = (SCRIPT.parents[1] / ".github" / "workflows" / "architecture-checkup.yml").read_text(encoding="utf-8")
+        trigger = workflow.split("  trigger:")[1]
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", trigger)
+
+    def test_recovery_demo_replays_offline(self):
+        path = Path(__file__).resolve().parent / "architecture_checkup_fixtures" / "replay_648.json"
+        out = __import__("io").StringIO()
+        with mock.patch("sys.stdout", out):
+            checkup.run_replay(json.loads(path.read_text(encoding="utf-8")))
+        text = out.getvalue()
+        self.assertIn("交付记录读取不完整", text)
+        self.assertIn("has been open 8 days", text)
+        self.assertIn("体检单 #1046  已完成", text)
+        self.assertIn("体检单 #1047  已开单", text)
 
 
 if __name__ == "__main__":

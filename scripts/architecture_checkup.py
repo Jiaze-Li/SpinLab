@@ -92,6 +92,12 @@ LEGACY_REPORT_RE = re.compile(rf"^#{{1,6}}[ \t]+[^\n]*{TITLE}", re.M)
 STALE_DAYS = 14
 ROADMAP_ISSUE = 323
 PLANNED_RE = re.compile(r"Planned #(\d+)")
+# Pilot (issue #636): batches PILOT_FIRST_BATCH..PILOT_LAST_BATCH carry extra steps in the
+# issue body; later batches do not. AGENTS.md names the pilot with PILOT_MARKER, and
+# --check-overdue fails once the last pilot batch has a report while that mention remains.
+PILOT_FIRST_BATCH = 3
+PILOT_LAST_BATCH = 4
+PILOT_MARKER = "checkup-pilot"
 
 
 class LedgerError(RuntimeError):
@@ -429,6 +435,36 @@ def stale_section(candidates: list[dict] | None) -> str:
 """
 
 
+def pilot_section(k: int) -> str:
+    """Extra steps of the pilot for batch ``k``; empty (self-removing) outside the pilot batches."""
+    if not PILOT_FIRST_BATCH <= k <= PILOT_LAST_BATCH:
+        return ""
+    verdict = (f"\n- 这是试点最后一批：报告必须对本试点给出「保留 / 收缩 / 撤销」及理由。试点说明在第 {PILOT_LAST_BATCH} 批之后"
+               f"不再出现在体检单里；AGENTS.md 里含 `{PILOT_MARKER}` 的那句须在同一 PR 删除"
+               "（报告落地后 Docs Guard 会因它失败）。" if k == PILOT_LAST_BATCH else "")
+    return f"""
+## 试点步骤（第 {PILOT_FIRST_BATCH}–{PILOT_LAST_BATCH} 批，`{PILOT_MARKER}`）
+
+- 先核对上一次体检报告的承诺和缺失的证据：兑现了没有；没有就补做或开 issue 接手。
+- 再从本批挑研究影响或人的成本最大的一个异常，只用已有记录。评审耗时、排队（如托管 macOS runner 没抢到）、GUI 重试、返工、人工介入分开记，各与同类普通任务比较；不知道的成本留空。「没有新发现」是允许的结论。
+- 严重的研究风险和空转的任务当场处理。
+- 每批最多再做一项经授权、可撤销、有证据的维护改进。{verdict}
+"""
+
+
+def pilot_problem(agents_text: str, checkups: list[dict], comments_for) -> str | None:
+    """A complaint when the pilot is over (its last batch has a report) but AGENTS.md still names it."""
+    if PILOT_MARKER not in agents_text:
+        return None
+    for issue in checkups:
+        marker = BATCH_MARKER_RE.search(issue.get("body") or "")
+        if (marker and int(marker.group(1)) >= PILOT_LAST_BATCH and not _is_open(issue)
+                and any(is_report(issue, c) for c in comments_for(issue))):
+            return (f"Checkup pilot is over (batch {marker.group(1)} #{issue['number']} has its report): "
+                    f"delete the AGENTS.md sentence that names `{PILOT_MARKER}`.")
+    return None
+
+
 def batch_marker(k: int, batch: list[dict]) -> str:
     return f"<!-- checkup-batch: {k} first=#{batch[0]['number']} last=#{batch[-1]['number']} -->"
 
@@ -455,7 +491,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 | 指标 | 数值 |
 |---|---|
 {table}
-{stale_section(stale)}{delivery}
+{stale_section(stale)}{delivery}{pilot_section(k)}
 ## 怎么做
 
 - 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
@@ -532,9 +568,9 @@ def delivery_section(batch: list[dict]) -> str:
     try:
         records = delivery_evidence.fetch_records([pr["number"] for pr in batch],
                                                   lambda *a: json.loads(gh(*a)))
-    except delivery_evidence.RecordsError as error:
-        return delivery_evidence.section(None, str(error))
-    return delivery_evidence.section(records)
+        return delivery_evidence.section(records)
+    except Exception as error:  # noqa: BLE001  any failure must show in the issue, never vanish
+        return delivery_evidence.section(None, f"{type(error).__name__}: {error}")
 
 
 def check_overdue() -> int:
@@ -548,6 +584,13 @@ def check_overdue() -> int:
             f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
         )
     problems = overdue(checkups, now) + overdue(reviews, now, kind="review-due")
+    agents = ROOT / "AGENTS.md"
+    agents_text = agents.read_text(encoding="utf-8") if agents.exists() else ""
+    if PILOT_MARKER in agents_text:  # only then is there anything to expire (saves API calls otherwise)
+        pilot = pilot_problem(agents_text, fetch_checkups(), lambda i: gh_api_paginated(
+            f"repos/{{owner}}/{{repo}}/issues/{i['number']}/comments?per_page=100"))
+        if pilot:
+            problems.append(pilot)
     for problem in problems:
         print(problem)
     if not problems:
@@ -776,6 +819,17 @@ def run_replay(data: dict, status_only: bool = False) -> int:
                 fake.failures.append(step["what"])
             elif action == "status":
                 rc = status()
+            elif action == "tick":
+                print(f"clock: {fake.tick(step['at'])}")
+            elif action == "show":
+                shown = fake._issue(step["issue"]) if "issue" in step else fake.issues[-1]
+                print(f"--- body of #{shown['number']}\n{shown['body']}")
+            elif action == "overdue":
+                open_now = [{"number": i["number"], "createdAt": i["created_at"]} for i in fake.issues
+                            if LABEL in _issue_labels(i) and _is_open(i)]
+                late = overdue(open_now, _parse_iso(fake.clock))
+                print("\n".join(late) or "none overdue")
+                rc = 1 if late else 0
             elif action == "run":
                 try:
                     rc = open_due_checkup(dry=False)

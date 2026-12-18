@@ -14,6 +14,9 @@ import SpinLabCore
 ///     SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>]
 ///             [--confirm <planDigest>] [--out <run.json>]
 ///     SpinLab --inbox-agent trial status | reset [--reason <text>]
+///     SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
+///     SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--library <folder>]
+///             [--out <analysis.json>]
 ///
 /// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still
 /// has that plan's digest. Its exit code is 0 when everything finished, 1 when something is left to
@@ -31,6 +34,10 @@ import SpinLabCore
 /// refused and 4 when it stopped for a person (needs confirmation, or not ready in auto mode); nothing is written then.
 /// `trial` shows or resets the trial record that decides between those modes. `run`, `trial` and `archive-folders` read
 /// their words strictly (`InboxAgentArguments`).
+///
+/// `analyze` is read-only (#646, `ThreeOmegaReadOnlyAnalysis`): `list` names the 3ω Datasets and `run` analyses the ones
+/// selected. It reads words strictly, takes no Library lease and writes only `--out`. Its exit code is 0 when nothing
+/// failed, 1 when an input could not be read and 3 when nothing selected could be analysed.
 enum InboxAgentCommandLine {
     static let flag = "--inbox-agent"
 
@@ -77,6 +84,7 @@ enum InboxAgentCommandLine {
         }
         if command == "archive-folders" { return try archiveFolders(arguments: arguments, environment: environment) }
         if command == "trial" { return try trial(arguments: arguments, environment: environment) }
+        if command == "analyze" { return try analyze(arguments: arguments, environment: environment) }
         if command == "run" {
             // Strict before anything is read: every later lookup below then sees the one value given (#608).
             _ = try InboxAgentArguments.parse(
@@ -187,7 +195,7 @@ enum InboxAgentCommandLine {
             exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
             data = try encoder.encode(report)
         default:
-            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, samples or archive-folders")
+            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, analyze, samples or archive-folders")
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()
@@ -247,6 +255,58 @@ enum InboxAgentCommandLine {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (String(decoding: try encoder.encode(report), as: UTF8.self), refusal == nil ? 0 : 3)
+    }
+
+    /// `analyze list | run`: read-only 3ω evidence from stored Datasets. It writes nothing but `--out`, which may not be
+    /// inside the Library, and reads no plot setting.
+    static func analyze(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
+        let index = commandIndex(arguments) + 1
+        let action = arguments.indices.contains(index) ? arguments[index] : ""
+        let usage = "--inbox-agent analyze list | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], both with [--library <folder>] [--out <file>]"
+        guard ["list", "run"].contains(action) else {
+            throw AppError.validation((action.isEmpty ? "analyze needs an action" : "Unknown analyze action \(action)") + ". Usage: \(usage)")
+        }
+        let selecting: Set<String> = action == "run" ? ["--dataset", "--source", "--sample"] : []
+        let words = try InboxAgentArguments.parse(arguments, after: index, values: selecting.union(["--library", "--out"]), usage: usage)
+        func ids(_ name: String) -> [String] {
+            (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
+        let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
+        guard action == "list" || !selection.isEmpty else {
+            throw AppError.validation("analyze run needs --dataset, --source or --sample; nothing is chosen for you. Usage: \(usage)")
+        }
+        _ = environment.configureRules()
+        let path = words["--library"] ?? environment.settingsStore.load().rootPath
+        guard let path, !path.isEmpty else { throw AppError.validation("analyze needs a Library: give --library or choose one in SpinLab") }
+        let libraryRoot = URL(fileURLWithPath: path, isDirectory: true)
+        if let isolation = environment.isolation, !isolation.authorizesLibraryRoot(libraryRoot) {
+            throw AppError.validation("Isolated test mode: --library must be the isolated Library")
+        }
+        guard case .v2 = LibraryLayoutRouter.resolve(rootURL: libraryRoot) else {
+            throw AppError.validation("analyze reads a SpinLab V2 Library only")
+        }
+        let output = words["--out"].map { URL(fileURLWithPath: $0, isDirectory: false) }
+        if let output {
+            if InboxAgentArchivePlanner.isInside(output, of: libraryRoot) { throw AppError.validation("--out may not point into the Library") }
+            if let isolation = environment.isolation, !isolation.authorizes(output) {
+                throw AppError.validation("Isolated test mode: --out must be inside the isolated folders")
+            }
+        }
+        let service = LibraryAssetService(libraryStore: LibraryStore())
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let data: Data
+        var exitCode: Int32 = 0
+        if action == "list" {
+            data = try encoder.encode(ThreeOmegaReadOnlyAnalysis.list(rootURL: libraryRoot, service: service))
+        } else {
+            let report = try ThreeOmegaReadOnlyAnalysis.run(selection: selection, rootURL: libraryRoot, service: service)
+            exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
+            data = try encoder.encode(report)
+        }
+        guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
+        try data.write(to: output, options: .atomic)
+        return (nil, exitCode)
     }
 
     static let runUsage = "--inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] [--confirm <planDigest>] [--out <run.json>]"
