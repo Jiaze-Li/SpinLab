@@ -1,6 +1,6 @@
 import Foundation
 
-/// Canonical typed identity for the six concrete Workbench workflows.
+/// Canonical typed identity for the concrete Workbench workflows (one case each).
 ///
 /// `WorkbenchFeatureStore.workflowKind(for:)` is the single owner of the mapping from a
 /// raw Rule Book workflow id string to one of these cases. Both view dispatch

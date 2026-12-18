@@ -30,7 +30,6 @@ other's canonical state. Adding a workflow that needs new capability:
 | Sample Work Tracker | common | `WorkbenchSampleWorkTrackerRuntime` | [SAMPLE_WORK_TRACKER.md](modules/SAMPLE_WORK_TRACKER.md) |
 | Analysis Lifecycle, Warnings / Run Trace | common (state held per store) | workflow stores via `WorkbenchWorkspaceProviding` | below |
 | Secondary Input Search | optional | `WorkbenchSecondaryInputSearchRuntime` | below; slot fields in [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) |
-| Analysis Overlay | optional | `WorkbenchAnalysisOverlayRuntime` | below |
 | PowerLawFit, AngularFit | optional | `Workbench/Modules/PowerLawFit`, `Workbench/Modules/AngularFit` | below |
 
 ## Analysis Lifecycle
@@ -72,14 +71,6 @@ forwarding properties, `pendingRTSidecarPath`, and `cachedRTFilePath` (derived f
   `WorkbenchSelectedHitsSnapshot`.
 - The module owns no physics, never triggers analysis, and is not shaped or named as an
   RT-only default; zero, one or many slots per workflow.
-
-## Analysis Overlay
-
-`WorkbenchAnalysisOverlayRuntime` owns overlay IDs and chip labels. The Assembly owns
-eligibility, labels, snapshot-to-series mapping, warnings, saved-manifest and sample-key
-policy, and metric exclusion ([WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md)). Overlays never
-mutate the primary result or create a combined pack. They are session-only: 3ω restore and
-`clearPlot` clear them. Consumer: 3ω RAHE (`addOverlay(id:)`, `OverlaySnapshot`).
 
 ## Fit Modules
 
@@ -146,7 +137,7 @@ Retained on purpose; remove one only with tests for the old path, the new path a
 | I need to change… | Read |
 |---|---|
 | shell layout, injection slots, dispatch, readiness | [SHELL_BLOCKS.md](SHELL_BLOCKS.md) |
-| what a workflow declares; secondary slots; overlays | [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) |
+| what a workflow declares; secondary slots | [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) |
 | search, selection, select-all denominator | [MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) |
 | payloads, render paths, legend, series order, copy PNG/PDF, controls, display state, titles, global defaults | [PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) |
 | axis labels, units, Tesla storage | [PLOT_DISPLAY_SPEC.md](PLOT_DISPLAY_SPEC.md) and specs/05 |

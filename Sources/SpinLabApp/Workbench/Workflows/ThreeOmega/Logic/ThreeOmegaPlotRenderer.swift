@@ -30,7 +30,10 @@ struct ThreeOmegaPlotRenderer {
     var legendPoint: CGPoint? = nil         // normalized free-position; overrides anchor
     /// The Gap input: net gap between stacked curves = max peak-to-peak × Gap; 0 = not stacked.
     var minGapFraction: Double = 0.15
-    var titleTemplate: String = "#tab #method #device #sample"
+    /// The 3ω default title template; the Workbench page starts from it too.
+    static let defaultTitleTemplate = "#tab #method #device #sample #氧压 #能量"
+
+    var titleTemplate: String = Self.defaultTitleTemplate
     var titleTokens: [String: String] = [:]  // sample, numericDisplay keys
     var displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
 

@@ -41,8 +41,6 @@
   {"area": "Rules", "from": "Storage", "to": "Logic", "type": "RulesBootstrapper"},
   {"area": "Rules", "from": "Storage", "to": "Logic", "type": "RulesConfigPaths"},
   {"area": "Rules", "from": "Storage", "to": "Logic", "type": "WorkflowRegistryRetirementService"},
-  {"area": "Workbench", "from": "Logic", "to": "State", "type": "FormalPlotReplaceTarget"},
-  {"area": "Workbench", "from": "Logic", "to": "State", "type": "FormalPlotSaveMode"},
   {"area": "Workbench", "from": "Logic", "to": "State", "type": "FormalPlotSaving"},
   {"area": "Workbench", "from": "Logic", "to": "State", "type": "IVAngularFitAdapter"},
   {"area": "Workbench", "from": "Logic", "to": "State", "type": "IVPowerLawFitAdapter"},

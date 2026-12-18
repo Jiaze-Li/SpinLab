@@ -23,7 +23,7 @@ Quantities that share a unit stay separate cases (`deviceAngle` / `angleOffset`;
 ## Magnetic Field
 
 - Storage unit is Tesla. Raw PPMS fields in Oe are converted once at ingestion by `UnitBook.convert` (`ThreeOmegaFitUseCase.process(file:deviceOverride:)`, `IngestAHESelectionsUseCase`); no render or manifest path converts again.
-- 3ω packs carry `magneticFieldStorageUnit` (`ThreeOmegaIngestionDomain.swift`). A pack without the `"T"` marker is legacy Oe and is converted on restore and overlay load by `normalizedToInternalTesla()`; `normalizedForPackSave()` is a save-time backstop that only converts a result still marked Oe. Guard: `V564ThreeOmegaMagneticFieldStorageUnitTests`.
+- 3ω packs carry `magneticFieldStorageUnit` (`ThreeOmegaIngestionDomain.swift`). A pack without the `"T"` marker is legacy Oe and is converted on restore by `normalizedToInternalTesla()`; `normalizedForPackSave()` is a save-time backstop that only converts a result still marked Oe. Guard: `V564ThreeOmegaMagneticFieldStorageUnitTests`.
 - Default display unit: `WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues:)` (`SpinLabDomain/PhysicalQuantity/MagneticFieldUnit.swift`) returns mT when max |B| < 1 T, otherwise T (T for no values); `preferredUnit(values:sourceUnit:)` does the same from another source unit. AHE, the 3ω field sweep and the 3ω Hc-vs-T axis use it unless the user chose a unit. Guards: `V557MagneticFieldMagnitudeDisplayUnitTests`, `V556MagneticFieldUnitConversionTests`.
 
 ## Special Cases
