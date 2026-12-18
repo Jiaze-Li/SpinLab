@@ -205,8 +205,8 @@ struct InboxAgentApplyTests {
         }
     }
 
-    @Test("an empty file is archived as it is, raises no question and is never stored, so the run still finishes")
-    func emptyFileIsArchivedOnly() throws {
+    @Test("an empty file is discarded, not archived: it raises no question, is never stored, and the run still finishes")
+    func emptyFileIsDiscarded() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
             let archive = try Self.tempFolder("archive")
@@ -220,19 +220,20 @@ struct InboxAgentApplyTests {
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
             let plan = service.preview(request)
             let empties = plan.measurements.filter { $0.folder == "empty" }
-            #expect(empties.count == 2)
-            #expect(empties.allSatisfy { $0.status == "emptyFile" && $0.library.plan == "emptyFile" && $0.questionIDs.isEmpty })
-            #expect(plan.counts.emptyFile == 2)
-            #expect(!plan.questions.contains { $0.measurementIDs.contains { id in empties.contains { $0.id == id } } })
+            #expect(empties.count == 2 && empties.allSatisfy { $0.status == "discard" && $0.files.allSatisfy { $0.discard == "emptyMeasurement" } })
+            #expect(plan.counts.discarded == 2)
+            #expect(!plan.questions.contains { $0.subject.contains("PN501_001_30deg") || $0.subject.contains("empty") })
 
-            let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
+            var applier = Self.makeApplier(service)
+            var trashed: [String] = []
+            applier.trashInputFile = { trashed.append($0.lastPathComponent); try FileManager.default.removeItem(at: $0) }
+            let result = applier.apply(.init(preview: request, confirmedPlan: plan))
 
             #expect(result.state == "done")
-            // The empty file of a Library sample is placed by rule; the one of an unknown sample has no destination yet.
-            #expect(Self.read("3w/PN501 001/30deg/empty/PN501_001_30deg_3w_FT_5K.csv", in: archive) == "")
+            #expect(trashed.sorted() == ["PN501_001_30deg_3w_FT_5K.csv", "PN999_001_30deg_3w_FT_5K.csv"])
+            #expect(Self.read("3w/PN501 001/30deg/empty/PN501_001_30deg_3w_FT_5K.csv", in: archive) == nil)
             #expect(Self.read("empty/PN999_001_30deg_3w_FT_5K.csv", in: archive) == nil)
-            let steps = result.measurements.filter { $0.analysisInput.hasPrefix("empty/") }
-            #expect(steps.allSatisfy { $0.decision == "archiveOnly" && $0.library.source == "notRun" && $0.library.detail?.contains("empty") == true })
+            #expect(result.measurements.filter { $0.analysisInput.hasPrefix("empty/") }.allSatisfy { $0.decision == "discard" })
             #expect(result.library.failed == 0)
         }
     }

@@ -15,6 +15,8 @@ enum InboxAgentInputCleanup {
             entries.append(.init(path: file.path, action: "keep", reason: reason))
         }
         func decide(_ file: InboxAgentPreview.FileEntry, archivePlan: String, archive: InboxAgentArchivePlanner) {
+            // #638: a discarded file is neither archived nor cleaned; the confirmed run moves it to the Trash.
+            if let reason = file.discard { return entries.append(.init(path: file.path, action: "discard", reason: reason)) }
             if archive.state != "given" { return keep(file, "There is no separate personal archive to hold a copy.") }
             if let reason = unplaced[file.path] { return keep(file, reason) }
             guard ["copy", "alreadyArchived", "copySkippingConflicts"].contains(archivePlan) else {
@@ -29,6 +31,8 @@ enum InboxAgentInputCleanup {
             case "apply", "archiveOnly":
                 let archive = measurementArchive(measurement)
                 measurement.files.forEach { decide($0, archivePlan: measurement.personalArchive.plan, archive: archive) }
+            case "discard":
+                measurement.files.forEach { decide($0, archivePlan: "discard", archive: measurementArchive(measurement)) }
             case "skip":
                 measurement.files.forEach { keep($0, "Skipped by an answer.") }
             default:
@@ -52,7 +56,8 @@ enum InboxAgentInputCleanup {
         /// result then says "movedToTrash".
         var movesToTrash = false
 
-        func run(plan: InboxAgentPreview, result: InboxAgentApplyResult) -> InboxAgentApplyResult.Cleanup {
+        /// `alsoEmptied`: input paths the discard step moved to the Trash, whose folders may be empty now.
+        func run(plan: InboxAgentPreview, result: InboxAgentApplyResult, alsoEmptied: [String] = []) -> InboxAgentApplyResult.Cleanup {
             var cleanup = InboxAgentApplyResult.Cleanup(requested: true, files: [])
             let byPath = Dictionary((plan.measurements.flatMap(\.files) + plan.otherFiles).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
             var ownerOf: [String: InboxAgentApplyResult.Measurement] = [:]
@@ -70,6 +75,7 @@ enum InboxAgentInputCleanup {
                 }
             }
             for entry in plan.inputCleanup {
+                if entry.action == "discard" { continue }
                 guard entry.action == "clean" else { record(entry.path, "kept", entry.reason); continue }
                 guard let file = byPath[entry.path], let sha = file.sha256 else { record(entry.path, "kept", "The plan holds no bytes for it."); continue }
                 guard ["added", "alreadyPresent"].contains(archived[entry.path] ?? "") else {
@@ -96,7 +102,7 @@ enum InboxAgentInputCleanup {
                 }
             }
             let deleted = cleanup.files.filter { ["deleted", "movedToTrash"].contains($0.outcome) }.map(\.path)
-            cleanup.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: deleted, unreadable: plan.unreadable)
+            cleanup.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: deleted + alsoEmptied, unreadable: plan.unreadable)
             return cleanup
         }
     }

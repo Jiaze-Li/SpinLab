@@ -42,12 +42,14 @@ struct InboxAgentPreviewService {
         routing.rebuildDrawerMatchCandidates(from: library.samples)
         let resolver = ArchivedRecordResolverService(registrySubstrateRules: registrySubstrateRules)
         let presentationBuilder = PendingRoutePresentationBuilder()
+        let router = archiveRouter(for: request)
+        // An input folder inside the personal archive holds archived files, which are never trashed.
         let scan = scanner.scan(
             inputRoot: request.inputRoot,
             supportedExtensions: importPipeline.supportedFileExtensions,
-            ignoredExtensions: importPipeline.ignoredFileExtensions
+            ignoredExtensions: importPipeline.ignoredFileExtensions,
+            discardsEmpty: !router.inputIsInsideArchive
         )
-        let router = archiveRouter(for: request)
         var planners: [String: InboxAgentArchivePlanner] = [:]
         var questions = QuestionBook()
         var measurements: [InboxAgentPreview.Measurement] = []
@@ -57,6 +59,16 @@ struct InboxAgentPreviewService {
             let files = scanned.files.map(hashedEntry)
             let input = files.first { $0.role == "analysisInput" } ?? hashedEntry(scanned.analysisInput)
             let id = Self.measurementID(for: scanned.analysisInput.relativePath)
+            if let reason = scanned.analysisInput.discard {
+                // No data: nothing is read, asked, archived or stored; the files are marked and a confirmed run trashes them.
+                var empty = InboxAgentPreview.Measurement.placeholder
+                (empty.id, empty.folder, empty.analysisInput, empty.files, empty.status) = (id, scanned.folder, scanned.analysisInput.relativePath, files, "discard")
+                let detail = "The measurement has no data (\(reason)): it and all its files are discarded, not archived and not stored."
+                empty.library = .init(plan: "discard", detail: detail)
+                empty.personalArchive = .init(plan: "discard", destination: nil, detail: detail)
+                measurements.append(empty)
+                continue
+            }
             guard let pending = pendingImport(for: scanned.analysisInput.url) else { continue }
             let lookup = draftBuilder.registryLookup(for: pending)
             let draft = draftBuilder.draft(for: pending, suggestedProjectName: nil)
@@ -77,11 +89,7 @@ struct InboxAgentPreviewService {
                 personalArchive: .init(plan: "noArchiveRoot", destination: nil, detail: nil),
                 questionIDs: [], status: "ready"
             )
-            // An empty file cannot become a Source, so it raises no question about its sample: it is only archived.
-            let isEmpty = input.state == "local" && input.bytes == 0
-            if !isEmpty {
-                askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
-            }
+            askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
             // The folder follows the batch of the sample as settled just now (a Library sample's own batch wins).
             let batch = measurement.sample.sampleUID.flatMap { library.sample(uid: $0)?.batchId } ?? measurement.sample.batch
             let route = router.route(batch: batch)
@@ -96,9 +104,7 @@ struct InboxAgentPreviewService {
             }
             askAboutArchive(&questions, about: &measurement, answers: request.answers)
 
-            if isEmpty {
-                measurement.library = .init(plan: "emptyFile", detail: "The file is empty (0 bytes): it is archived as it is, and nothing is stored in the Library.")
-            } else if measurement.status == "skipped" {
+            if measurement.status == "skipped" {
                 // A skipped file is not imported, so it never stands in for a later copy of the same bytes.
                 measurement.library = .init(plan: "skipped", detail: nil)
             } else if let sha = input.sha256, let first = firstPathBySHA[sha] {
@@ -114,10 +120,12 @@ struct InboxAgentPreviewService {
         // A file of no single measurement goes where the measurements at its nearest folder level go, or stays (#576).
         let otherArchive = router.otherFilesPlanner(measurements: measurements)
         let archiveState = Self.summaryState(measurements: measurements, explicit: router.explicit != nil, other: otherArchive)
-        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.map(hashedEntry), measurements: measurements, archiveState: otherArchive.state)
-        let otherFiles = placement.files
+        // Stray logs are marked and kept out of the placement: they are not archived.
+        let strayLogs = scan.otherFiles.filter { $0.discard != nil }.map(hashedEntry)
+        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.filter { $0.discard == nil }.map(hashedEntry), measurements: measurements, archiveState: otherArchive.state)
+        let otherFiles = placement.files + strayLogs
         let unplaced = placement.unplaced
-        for conflict in otherArchive.conflicts(in: otherFiles.filter { unplaced[$0.path] == nil }) {
+        for conflict in otherArchive.conflicts(in: placement.files.filter { unplaced[$0.path] == nil }) {
             var unused = InboxAgentPreview.Measurement.placeholder
             _ = questions.ask(
                 .init(id: "archive-conflict:\(conflict.path)", kind: "archiveConflict", subject: conflict.path,
@@ -153,7 +161,7 @@ struct InboxAgentPreviewService {
     /// "given" when any measurement has one.
     static func summaryState(measurements: [InboxAgentPreview.Measurement], explicit: Bool, other: InboxAgentArchivePlanner) -> String {
         if explicit { return other.state }
-        let placed = measurements.filter { $0.personalArchive.plan != "noArchiveRoot" }
+        let placed = measurements.filter { !["noArchiveRoot", "discard"].contains($0.personalArchive.plan) }
         if placed.isEmpty { return "notGiven" }
         if placed.contains(where: { !["blocked", "inputIsArchive"].contains($0.personalArchive.plan) }) { return "given" }
         return placed.allSatisfy { $0.personalArchive.plan == "inputIsArchive" } ? "inputIsArchive" : "given"
@@ -300,7 +308,7 @@ struct InboxAgentPreviewService {
     // MARK: - Files
 
     private func hashedEntry(_ file: InboxAgentMeasurementScanner.ScannedFile) -> InboxAgentPreview.FileEntry {
-        var entry = InboxAgentPreview.FileEntry(path: file.relativePath, role: file.role, bytes: file.bytes, state: file.state.rawValue, sha256: nil)
+        var entry = InboxAgentPreview.FileEntry(path: file.relativePath, role: file.role, bytes: file.bytes, state: file.state.rawValue, sha256: nil, discard: file.discard)
         guard file.state == .local else { return entry }
         do {
             entry.sha256 = AssetHashing.sha256Hex(try Data(contentsOf: file.url, options: .mappedIfSafe))

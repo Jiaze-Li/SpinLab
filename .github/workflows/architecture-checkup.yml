@@ -13,8 +13,11 @@ on:
   pull_request:
     paths:
       - scripts/architecture_checkup.py
+      - scripts/delivery_evidence.py
       - scripts/tests/test_architecture_checkup.py
+      - scripts/tests/test_delivery_evidence.py
       - scripts/tests/architecture_checkup_fixtures/**
+      - scripts/tests/delivery_evidence_fixtures/**
       - scripts/check_docs.py
       - .github/workflows/architecture-checkup.yml
 
@@ -29,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: python3 -m unittest scripts/tests/test_architecture_checkup.py
+      - run: python3 -m unittest scripts/tests/test_architecture_checkup.py scripts/tests/test_delivery_evidence.py
 
   trigger:
     name: Open a checkup issue when due

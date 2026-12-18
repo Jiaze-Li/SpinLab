@@ -81,6 +81,12 @@ struct InboxAgentArchiveRouter {
         explicit == nil && Set(measurements.filter { $0.personalArchive.plan != "noArchiveRoot" }.compactMap(\.personalArchive.prefix)).count > 1
     }
 
+    /// The input folder lies inside a folder that may be the personal archive (the command line's, or any saved one).
+    var inputIsInsideArchive: Bool {
+        let roots = explicit.map { [$0] } ?? Array(byPrefix.values)
+        return roots.contains { InboxAgentArchivePlanner.isInside(inputRoot, of: $0) }
+    }
+
     private func refusal(forPrefix prefix: String) -> String? {
         guard let url = byPrefix[prefix] else { return "No archive folder is set in the Library settings for batch prefix \(prefix)." }
         var isDirectory: ObjCBool = false
