@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:00:53.537Z",
+  "updatedAt": "2026-12-18T07:06:08.691Z",
   "task": {
     "id": "gui-queue/stop-repeat-failures",
     "branch": "gui-queue/stop-repeat-failures",
     "title": "gui-queue/stop-repeat-failures",
     "task": "Development branch: gui-queue/stop-repeat-failures",
     "started": "2026-12-18T06:54:28Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "GUI queue stop: do not count a flow that never started or a failure outside the flows",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 620,
-      "state": "open",
+      "state": "closed",
       "title": "GUI queue: stop a flow after the same step fails twice; reused evidence supersedes older commits",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/620",
-      "merged": false,
-      "updatedAt": "2026-12-18T07:00:31Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T07:05:53Z",
+      "closedAt": "2026-12-18T07:05:54Z",
+      "updatedAt": "2026-12-18T07:05:54Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T07:05:53Z",
+    "outcome": "Merged"
   }
 }
