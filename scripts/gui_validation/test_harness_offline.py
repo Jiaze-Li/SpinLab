@@ -910,34 +910,51 @@ def png(path):
     open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
                            + chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00")) + chunk(b"IEND", b""))
 
+import importlib.util
+_spec = importlib.util.spec_from_file_location("vr", os.path.join(os.path.dirname(os.environ["SPINLAB_GUI_QUEUE_PY"]), "verify_replay.py"))
+vr = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(vr)
+# MOCK_FAIL={"flow": ..., "phase": ..., "reason": ..., "steps": [...]}: that phase of that flow fails as a flow would
+fail = json.loads(os.environ.get("MOCK_FAIL") or "null")
+
 finalized = 0
 for tid in ids:
     info = json.loads(subprocess.check_output([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "task-info", "--id", tid]))
     if subprocess.check_output([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "task-status", "--id", tid]).decode().strip() != "running":
         continue
+    with open(os.path.join(q, "executor_tasks.log"), "a") as f:
+        f.write(tid + "\n")
     rd = os.path.join(q, "evidence", f"{tid}-{batch}")
     guest = "/guest/work"
     work = os.path.join(rd, "work")
-    run_dir = os.path.join(work, "runs", "sample_gallery")
-    os.makedirs(run_dir, exist_ok=True)
-    for ph in ("launch1", "launch2"):
-        json.dump({"status": "ok", "stopped_cleanly": True, "preemption_count": 0, "total_foreground_ms": 0.0}, open(os.path.join(run_dir, f"{ph}.focus.json"), "w"))
-        open(os.path.join(run_dir, f"{ph}.metrics.jsonl"), "w").write(json.dumps({"flow": "x", "duration_ms": 1, "ok": True, "cua_exit_code": 0, "focus_ok_after_flow": True, "virtual_display": {"requested": False, "verified": False, "error": None}, "failure_reason": None}) + "\n")
-    open(os.path.join(run_dir, "timeline.jsonl"), "w").write(json.dumps({"event": "session_start", "ok": True}) + "\n" + json.dumps({"event": "session_passed", "ok": True}) + "\n")
-    shots = {"launch1": ["sample.png", "gallery.png", "threeOmegaWorkbench.png"], "launch2": ["sample.png", "gallery.png", "ahe.png", "aheWorkbench.png"]}
-    sdirs = {}
-    for ph, names in shots.items():
-        d = os.path.join(work, "screenshots", "sample_gallery", ph)
-        for n in names:
-            png(os.path.join(d, n + ("" if True else "")))
-            # make every screenshot of a run distinct, like real ones
-            with open(os.path.join(d, n), "ab") as f:
-                f.write(tid.encode())
-        sdirs[ph] = d.replace(work, guest)
     rel = lambda p: p.replace(work, guest)
-    manifest = {"status": "ok", "aborted": False, "signal": None, "exit_code": 0, "head_sha": info["sha"],
+    flows_rec, any_failed = {}, False
+    for flow in info["flows"]:
+        spec = vr.FLOW_SPECS[flow]
+        run_dir = os.path.join(work, "runs", flow)
+        os.makedirs(run_dir, exist_ok=True)
+        sdirs, failed = {}, False
+        for ph in spec["phases"]:
+            if failed:
+                break  # a later phase never runs after a failed one
+            bad = bool(fail) and fail["flow"] == flow and fail["phase"] == ph
+            json.dump({"status": "ok", "stopped_cleanly": True, "preemption_count": 0, "total_foreground_ms": 0.0}, open(os.path.join(run_dir, f"{ph}.focus.json"), "w"))
+            fm = {"steps": [{"name": n, "t_ms": 1} for n in fail.get("steps", [])]} if bad else None
+            open(os.path.join(run_dir, f"{ph}.metrics.jsonl"), "w").write(json.dumps({"flow": "x", "duration_ms": 1, "ok": not bad, "cua_exit_code": 0, "focus_ok_after_flow": True, "virtual_display": {"requested": False, "verified": False, "error": None}, "failure_reason": fail["reason"] if bad else None, "flow_metrics": fm}) + "\n")
+            d = os.path.join(work, "screenshots", flow, ph)
+            for n in ([] if bad else spec["screenshots"][ph]):
+                png(os.path.join(d, n))
+                # make every screenshot of a run distinct, like real ones
+                with open(os.path.join(d, n), "ab") as f:
+                    f.write(tid.encode())
+            sdirs[ph] = rel(d)
+            failed = bad
+        any_failed = any_failed or failed
+        open(os.path.join(run_dir, "timeline.jsonl"), "w").write(json.dumps({"event": "session_start", "ok": True}) + "\n" + json.dumps({"event": "session_passed" if not failed else "session_failed", "ok": not failed}) + "\n")
+        flows_rec[flow] = {"run_dir": rel(run_dir), "shots_dirs": sdirs, "exit_code": 1 if failed else 0, "timed_out": False, "aborted": False}
+    manifest = {"status": "failed" if any_failed else "ok", "aborted": False, "signal": None, "exit_code": 1 if any_failed else 0, "head_sha": info["sha"],
                 "bundle_version": info["sha"][:12], "mode": "background", "requested_flows": info["flows"],
-                "flows": {"sample_gallery": {"run_dir": rel(run_dir), "shots_dirs": sdirs, "exit_code": 0, "timed_out": False, "aborted": False}}}
+                "flows": flows_rec}
     json.dump(manifest, open(os.path.join(work, "manifest.json"), "w"))
     json.dump({"hv_vmm_present": 1, "guest_prefix": guest}, open(os.path.join(rd, "guest_meta.json"), "w"))
     env = json.loads(subprocess.check_output([sys.executable, os.environ["SPINLAB_GUI_QUEUE_PY"], "env"]))
@@ -1171,6 +1188,146 @@ def test_queue_tart_unavailable_does_not_burn_attempts():
         assert t["status"] == "pending" and t["attempts"] == 0, t
 
 
+def test_queue_reused_evidence_supersedes_intermediate_commit():
+    """#549: A passes, B (other sources) waits, C goes back to A's sources: C reuses A and B never runs."""
+    args = ("--pr", "10", "--flows", "sample_gallery")
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        sha_a = qe.sha1
+        assert qe.q_run("enqueue", *args, "--sha", sha_a).returncode == 3
+        assert qe.q_run("run").returncode == 0
+        sha_b = _commit(qe.repo, "Sources/App.swift", "v2", "B")
+        assert qe.q_run("enqueue", *args, "--sha", sha_b).returncode == 3
+        # another PR's waiting task (here at B's commit) must be left alone
+        sha_o = sha_b
+        assert qe.q_run("enqueue", "--pr", "11", "--sha", sha_o, "--flows", "sample_gallery").returncode == 3
+        sha_c = _commit(qe.repo, "Sources/App.swift", "v1", "C reverts B")
+        assert sha_c != sha_a
+        p = qe.q_run("enqueue", *args, "--sha", sha_c)
+        assert p.returncode == 0 and "ACCEPTED" in p.stdout, p.stdout + p.stderr
+        rows = {(t["pr"], t["sha"]): t for t in json.loads(qe.q_run("status").stdout)}
+        b, a, o = rows[(10, sha_b)], rows[(10, sha_a)], rows[(11, sha_o)]
+        assert b["status"] == "superseded" and b["superseded_by"] == sha_c, b
+        assert a["status"] == "passed" and o["status"] == "pending"
+        before = len(qe.calls())
+        assert qe.q_run("run").returncode == 0
+        ran = open(os.path.join(qe.q, "executor_tasks.log")).read().split()
+        assert b["id"] not in ran, "a superseded intermediate commit must never reach the executor"
+        assert o["id"] in ran and len(qe.calls()) == before + 1
+        c = qe.q_run("check", *args, "--sha", sha_c)
+        assert c.returncode == 0 and f"id={a['id']}" in c.stdout, c.stdout  # C needs no run of its own
+        assert qe.q_run("check", *args, "--sha", sha_a).returncode == 0  # A's evidence kept
+        assert qe.q_run("check", "--pr", "11", "--sha", sha_o, "--flows", "sample_gallery").returncode == 0
+
+
+PICKER_FAIL = {"flow": "archive_folders_settings", "phase": "launch1",
+               "reason": "Error: timeout waiting for folder picker go-to sheet: no element", "steps": ["seeded"]}
+
+
+def test_queue_stops_a_flow_after_the_same_step_fails_twice():
+    """#605, the #600 scenario: the folder picker step keeps failing while the flow script is rewritten."""
+    af = ("--flows", "archive_folders_settings")
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        fail_env = dict(qe.env, MOCK_FAIL=json.dumps(PICKER_FAIL))
+        # first failure
+        c1 = _commit(qe.repo, "scripts/gui_validation/flow.js", "picker try 1", "drive the picker")
+        assert qe.q_run("enqueue", "--pr", "40", "--sha", c1, *af).returncode == 3
+        assert qe.q_run("run", env=fail_env).returncode == 1
+        first = json.loads(qe.q_run("status", "--pr", "40").stdout)[0]
+        assert first["failed_steps"] == {"archive_folders_settings": "launch1: waiting for folder picker go-to sheet"}, first
+        # a new commit with a rewritten flow is still allowed once
+        c2 = _commit(qe.repo, "scripts/gui_validation/flow.js", "picker try 2 (Cmd+Shift+G)", "drive it differently")
+        assert qe.q_run("enqueue", "--pr", "40", "--sha", c2, *af).returncode == 3
+        assert qe.q_run("run", env=fail_env).returncode == 1
+        second = [t for t in json.loads(qe.q_run("status", "--pr", "40").stdout) if t["sha"] == c2][0]
+        # same step twice in a row: no retry of that commit ...
+        r = qe.q_run("retry", "--id", second["id"])
+        assert r.returncode == 4 and "换验证方式或上报" in r.stdout, r.stdout
+        # ... and no third commit of the same flow
+        runs_before = len(qe.calls())
+        c3 = _commit(qe.repo, "scripts/gui_validation/flow.js", "picker try 3", "yet another way")
+        p = qe.q_run("enqueue", "--pr", "40", "--sha", c3, *af)
+        assert p.returncode == 4 and "STOPPED" in p.stdout and "换验证方式或上报" in p.stdout, p.stdout
+        assert first["id"] in p.stdout and second["id"] in p.stdout and "waiting for folder picker go-to sheet" in p.stdout
+        assert "unverified" in p.stdout
+        assert qe.q_run("run").returncode == 0 and len(qe.calls()) == runs_before, "nothing may be replayed"
+        ck = qe.q_run("check", "--pr", "40", "--sha", c3, *af)
+        assert ck.returncode == 1 and "STOPPED" in ck.stdout, ck.stdout
+        # diagnostics kept: both failed runs still name their failures and evidence
+        for t in json.loads(qe.q_run("status", "--pr", "40").stdout):
+            assert t["failures"] and t["evidence_dir"] and os.path.isdir(t["evidence_dir"]), t
+            assert t["failed_steps"]["archive_folders_settings"].endswith("folder picker go-to sheet")
+
+        # another route still goes through: the same PR verifies other flows (CLI and offline tests cover the data)
+        p = qe.q_run("enqueue", "--pr", "40", "--sha", c3, "--flows", "sample_gallery")
+        assert p.returncode == 3, p.stdout
+        assert qe.q_run("run").returncode == 0
+        assert qe.q_run("check", "--pr", "40", "--sha", c3, "--flows", "sample_gallery").returncode == 0
+        # other PRs are not affected
+        o = _commit(qe.repo, "Sources/O.swift", "o", "other")
+        assert qe.q_run("enqueue", "--pr", "41", "--sha", o, *af).returncode == 3
+
+        # only an unblock with a reason lifts the stop, and the count starts again after it
+        assert qe.q_run("unblock", "--pr", "40", *af).returncode == 77
+        u = qe.q_run("unblock", "--pr", "40", *af, "--reason", "picker step removed; mapping checked through the CLI")
+        assert u.returncode == 0 and "UNBLOCKED" in u.stdout, u.stdout
+        assert qe.q_run("enqueue", "--pr", "40", "--sha", c3, *af).returncode == 3
+
+
+def test_queue_stop_counts_only_consecutive_failures_at_one_step():
+    """Progress is not stopped: another step, a pass in between, or an interrupted run resets nothing wrongly."""
+    af = ("--flows", "archive_folders_settings")
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+
+        def once(pr, tag, fail=None, expect=3):
+            sha = _commit(qe.repo, "Sources/S.swift", f"{pr}-{tag}", tag)
+            p = qe.q_run("enqueue", "--pr", str(pr), "--sha", sha, *af)
+            assert p.returncode == expect, p.stdout
+            if expect == 3:
+                qe.q_run("run", env=dict(qe.env, MOCK_FAIL=json.dumps(fail)) if fail else None)
+            return sha
+
+        step_a = dict(PICKER_FAIL)
+        step_b = dict(PICKER_FAIL, phase="launch2", reason="Error: timeout waiting for changed PT row", steps=[])
+        # fails at A, then at B (the first step was fixed): moving on, not stuck
+        once(50, "a", step_a)
+        once(50, "b", step_b)
+        once(50, "c")  # allowed
+        # A, a run where the flow passed the step (fails later only in evidence), A again: not consecutive
+        once(51, "a", step_a)
+        once(51, "pass")  # archive_folders_settings has extra checks the mock does not satisfy: fails at evidence
+        once(51, "a2", step_a)
+        once(51, "next")  # still allowed: the last two differ
+        # a step known only by its last recorded step name is matched as well
+        anon = dict(PICKER_FAIL, reason="Error: picker did not open", steps=["seeded"])
+        once(52, "1", anon)
+        once(52, "2", anon)
+        once(52, "3", expect=4)
+
+
+def test_queue_run_never_replays_a_stopped_flow():
+    """A task queued before the stop (for example by an older queue version) is not replayed."""
+    af = ("--flows", "archive_folders_settings")
+    with tempfile.TemporaryDirectory() as td:
+        qe = _QueueEnv(td)
+        fail_env = dict(qe.env, MOCK_FAIL=json.dumps(PICKER_FAIL))
+        for tag in ("1", "2"):
+            sha = _commit(qe.repo, "Sources/S.swift", tag, tag)
+            assert qe.q_run("enqueue", "--pr", "60", "--sha", sha, *af).returncode == 3
+            qe.q_run("run", env=fail_env)
+        sha3 = _commit(qe.repo, "Sources/S.swift", "3", "3")
+        tid = f"pr60-{sha3[:12]}-1"
+        json.dump({"id": tid, "pr": 60, "sha": sha3, "flows": ["archive_folders_settings"], "status": "pending",
+                   "attempts": 0, "source_fp": "x", "fixture_fp": "y", "created_at": "9999", "history": []},
+                  open(os.path.join(qe.q, "tasks", f"{tid}.json"), "w"))
+        before = len(qe.calls())
+        p = qe.q_run("run")
+        assert "not run" in p.stdout and len(qe.calls()) == before, p.stdout
+        assert qe.statuses()[tid] == "stopped"
+
+
 def main():
     tests = [
         test_assert_all_windows_on_vd,
@@ -1192,6 +1349,10 @@ def main():
         test_queue_stale_evidence_is_reenqueued_and_reaccepted,
         test_queue_interruption_recovery_and_host_load,
         test_queue_tart_unavailable_does_not_burn_attempts,
+        test_queue_reused_evidence_supersedes_intermediate_commit,
+        test_queue_stops_a_flow_after_the_same_step_fails_twice,
+        test_queue_stop_counts_only_consecutive_failures_at_one_step,
+        test_queue_run_never_replays_a_stopped_flow,
     ]
     # The mock-driven suites above run the real scripts against a logging fake cua-driver (no display, no app).
     # They need the host guard satisfied in an isolated fake HOME; the guard tests above remove/break this record.
