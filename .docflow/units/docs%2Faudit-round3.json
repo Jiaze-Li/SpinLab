@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:23:45.525Z",
+  "updatedAt": "2026-12-18T09:24:12.701Z",
   "task": {
     "id": "docs/audit-round3",
     "branch": "docs/audit-round3",
@@ -110,7 +110,14 @@
         "message": "docs: link audit gaps to #629"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 631,
+      "state": "open",
+      "title": "Docs audit round 3: trim and correct docs, 3ω physics checked against literature",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/631",
+      "merged": false,
+      "updatedAt": "2026-12-18T09:23:40Z"
+    },
     "completed": null,
     "outcome": null
   }
