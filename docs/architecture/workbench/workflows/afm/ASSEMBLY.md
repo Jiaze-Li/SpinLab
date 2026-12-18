@@ -1,9 +1,8 @@
 # AFM Workflow — Assembly Record
 
 > AFM V1 is a one-figure-per-file heatmap workflow, architecturally closest to RSM (see
-> `docs/architecture/workbench/workflows/rsm/DRAFT_ASSEMBLY.md`). This record tracks the actual
-> implementation status — sections marked **(Phase N — not yet implemented)** describe accepted
-> design intent, not shipped code; update the status line as each phase lands.
+> `docs/architecture/workbench/workflows/rsm/DRAFT_ASSEMBLY.md`). This record describes the
+> implemented workflow.
 
 ---
 
@@ -14,7 +13,7 @@
 | Workflow ID | `afm` — configured in the active Rule Book's `workflow.json` (`matchRules`: tokens `afm`, `ibw`) |
 | `WorkbenchWorkflowKind` case | `.afm` |
 | Selection mode | Multi-select; one figure per selected file, paged through `WorkbenchFigureSet` — same as RSM |
-| Implementation status | **Phases 2–4 implemented**: Input Adapter Contract, `CanonicalAFMDataset`, processing pipeline, `AFMHeatmapPayloadBuilder`, `AFMWorkspaceStore`/`AFMWorkspaceView`, dispatch/registration, pack/restore, Save to Library. |
+| Implementation status | **Implemented**: Input Adapter Contract, `CanonicalAFMDataset`, processing pipeline, `AFMHeatmapPayloadBuilder`, `AFMWorkspaceStore`/`AFMWorkspaceView`, dispatch/registration, pack/restore, Save to Library. |
 
 ---
 
@@ -60,12 +59,12 @@ See `docs/architecture/workbench/datasets/AFMDatasetContract.md` for the full `C
 The representative probed file (`HeightRetrace`/`DeflectionRetrace`/`ZSensorRetrace`, semantic
 types `Height`/`Deflection`/`ZSensor`) resolves to `HeightRetrace` via rule 1.
 
-Changing the active channel in the UI (Phase 4) never re-reads the source file — it reprocesses
+Changing the active channel in the UI never re-reads the source file — it reprocesses
 from the already-parsed, immutable `CanonicalAFMDataset`.
 
 ---
 
-## Processing (Phase 3 — implemented)
+## Processing
 
 `AFMProcessingConfiguration` (`Sources/SpinLabApp/Library/Assets/AFM/AFMProcessingConfiguration.swift`):
 
@@ -90,7 +89,7 @@ HeatmapPlotPayload (AFMHeatmapPayloadBuilder)
 ```
 
 Source `Planefit`/`Flatten` provenance from the IBW note is surfaced via `CanonicalAFMChannel.
-provenance` (run trace wiring is Phase 4) but is never read by `AFMProcessingPipeline` or used to
+provenance` (shown in the run trace) but is never read by `AFMProcessingPipeline` or used to
 seed `AFMProcessingConfiguration` defaults — SpinLab's own leveling/flattening always starts off
 regardless of what the instrument reports having done at scan time.
 
@@ -101,11 +100,11 @@ Implementation notes:
   equations from actual coordinates, not pixel index, and treat a singular/degenerate system as
   "insufficient data" (warning, values left unchanged) rather than crashing.
 - `AFMProcessingPipeline.process(channel:xCoordinates:yCoordinates:configuration:)` always takes
-  the immutable `CanonicalAFMChannel` as input — callers (Phase 4 workspace store) must never
+  the immutable `CanonicalAFMChannel` as input — callers (the workspace store) must never
   chain a previous `ProcessedAFMChannel` back in, which is what keeps repeated toggling
   non-compounding.
 
-## Heatmap Payload Mapping (Phase 3 — implemented)
+## Heatmap Payload Mapping
 
 `AFMHeatmapPayloadBuilder` (`Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/`, mirroring
 `RSMHeatmapPayloadBuilder`'s placement): `CanonicalAFMDataset` + `ProcessedAFMChannel` → direct
@@ -116,7 +115,7 @@ rendering; no AFM conditional branches exist in Heatmap renderer/pipeline/layout
 `AFMHeatmapPayloadBuilder` and everything above it in `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/` are the only AFM
 code that exists so far, and neither is imported by any Heatmap-module file.
 
-## Workspace / UI (Phase 4 — implemented)
+## Workspace / UI
 
 `AFMWorkspaceStore` (`Sources/SpinLabApp/Workbench/Workflows/AFM/State/AFMWorkspaceStore.swift`) +
 `AFMWorkspaceView`, following RSM's structure exactly (shared search, one figure per selected hit
@@ -134,7 +133,7 @@ components RSM uses — no AFM-specific width constants or layout experiments. `
 and never re-read the source file; Heatmap display-only controls share the same
 `reprocessAndRerender()` path (never mutating `AFMProcessingConfiguration`).
 
-## Pack / Save (Phase 4 — implemented)
+## Pack / Save
 
 `AFMPackConfig`/`AFMPackState` persist selected channel identity + `AFMProcessingConfiguration`
 + `HeatmapTabRenderState` + search/selection state, matching the other five workflows' pack
@@ -151,7 +150,7 @@ underlying Library artifact/index primitives), attaching workflow-owned metadata
 identity, semantic type, processing configuration) into `semanticParams` without teaching the
 common Save module (`SaveActiveChartToLibraryUseCase`) any AFM semantics.
 
-## Run Trace / Warnings (Phase 4 — implemented)
+## Run Trace / Warnings
 
 `AFMWorkspaceStore.buildRunTrace()` records: source file, active channel ID + source label +
 semantic type, source Planefit provenance (when present), and the current Plane Level / Line

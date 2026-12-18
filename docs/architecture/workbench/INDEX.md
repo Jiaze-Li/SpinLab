@@ -35,6 +35,9 @@ Active per-module contracts that supplement `MODULE_BOUNDARIES.md`.
 | `modules/PACK_RESTORE.md` | Pack / restore details | AnalysisPack / AnalysisVault, workspace vs Library save, restore as cross-module op, per-workflow pack contracts |
 | `modules/RENDER_ROUTE.md` | Render route reference | How a plot payload goes from workflow state through `TabRenderManager` to the XY, DualAxis or Heatmap pipeline |
 | `modules/SAMPLE_WORK_TRACKER.md` | Sample work tracker | Read-only per-sample × per-workflow status summary derived from Library facts |
+| `modules/POWER_LAW_FIT.md` | PowerLawFit module | Optional, reusable numeric power-law fit engine |
+| `modules/IV_ANGLE_DEPENDENCE.md` | IVAngleDependence module | IV-owned angle-dependence slope extraction |
+| `datasets/AFMDatasetContract.md` | AFM dataset contract | AFM Input Adapter boundary and `CanonicalAFMDataset` |
 
 ### Current References
 
@@ -54,7 +57,7 @@ Per-workflow assembly specs and physics references.
 | File | Role | Scope |
 |---|---|---|
 | `workflows/ahe/ASSEMBLY.md` | AHE workflow record | AMR/PHE assembly specification |
-| `workflows/iv/ASSEMBLY.md` | IV workflow record | IV assembly specification (Gate 8.1 dry-run workflow) |
+| `workflows/iv/ASSEMBLY.md` | IV workflow record | IV assembly specification |
 | `workflows/three-omega/ASSEMBLY.md` | 3ω workflow record | 3-Omega assembly specification |
 | `workflows/xy-rotation/ASSEMBLY.md` | XY workflow record | XY Rotation assembly specification |
 | `workflows/three-omega/THREE_OMEGA_PHYSICS.md` | 3-Omega physics reference | 3-Omega physical model and derivation notes |

@@ -278,7 +278,7 @@ RAHE_3ω = V3w_AHE / Ixx，其中 Ixx = iRms。
 HFE 下精确成立（线性背底和常数偏移在截距差中完全消去）。
 WA 下近似成立（取最接近 H=0 的单点，残差 ~ k_bg · H_nearest，实际可忽略）。
 
-### 4.3.1 WA 算法定义（v4.1.16 更新）
+### 4.3.1 WA 算法定义
 
 WA (Window Approximation) 不再使用窗口内多点平均，改为零场最近点法：
 
@@ -304,7 +304,7 @@ R_processed(H) = V(H)/I - C - k_bg·H
 
 因此 RAHE(HFE on R) = V_AHE(HFE on V) / I，对任意谐波成立。
 
-### 4.5 实现方案（v4.1.15 确定）
+### 4.5 实现方案
 
 #### 字段与计算路径
 

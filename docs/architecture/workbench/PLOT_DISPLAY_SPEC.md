@@ -1,6 +1,6 @@
 # Workbench Plot Parameter / Display Spec
 
-Status: **implemented (v5.5.6)**. This document describes the display-label/unit
+Status: **implemented**. This document describes the display-label/unit
 architecture as it exists in the codebase today — not a future target. Where an item
 remains partially implemented, that gap is named explicitly rather than implied (§8).
 Scope: all Workbench plot-producing code (payload builders, renderers, axis mapping, label/legend
@@ -85,7 +85,7 @@ override (#7) or special-case policy (#8) says otherwise.
 
 ---
 
-## 3. Magnetic field display policy (implemented, v5.5.6)
+## 3. Magnetic field display policy (implemented)
 
 `WorkbenchMagneticFieldUnitConverter.convert(_:from:to:)` (canonical raw unit: Oe) and
 `WorkbenchPlotDisplayVocabulary.magneticFieldLabel(for:context:unit:)` implement the approved
@@ -97,8 +97,7 @@ target from the original design draft:
 | `coerciveField` | Oe | mT | `μ₀Hc (mT)` | Oe→mT `×0.1` |
 
 Applied at:
-- **Conversion boundary (v5.6.4+, supersedes the "at payload construction" note this section
-  originally shipped with):** `hField`/`hc1omega`/`hc3omega` are converted Oe→Tesla once, at
+- **Conversion boundary:** `hField`/`hc1omega`/`hc3omega` are converted Oe→Tesla once, at
   ingestion (`ThreeOmegaFitUseCase.process()`) or at legacy-pack restore
   (`ThreeOmegaIngestionResult.normalizedToInternalTesla()`) — see
   [MAGNETIC_FIELD_STORAGE_AUDIT.md](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md) and
@@ -152,7 +151,7 @@ code.
     do-not-change literal values, and `V556TemperatureDependenceDisplayConventionTests.swift` for
     the regression proof that Scaling Law's labels/values are unaffected.
 
-- **3ω Temperature Dependence tab (dual-axis) — implemented (v5.5.6).** This tab plots two
+- **3ω Temperature Dependence tab (dual-axis) — implemented.** This tab plots two
   distinct quantities, each its own physical-quantity identity (§2), permanently excluded from
   the generic Display Standard the same way Scaling Law is. It must never be conflated with the
   visually similar Scaling Law y-quantity — the left-axis quantity here is `E_AHE³ω / E_xx³`
@@ -172,7 +171,7 @@ code.
   is affected by their label/transform. Regression-tested in
   `V556TemperatureDependenceDisplayConventionTests.swift`.
 
-- **Coercive field (Hc) — implemented (v5.5.6).** See §3.
+- **Coercive field (Hc) — implemented.** See §3.
 
 - **Device angle vs φ (3ω vs XY Rotation) — partially implemented.** Two distinct
   physical-quantity identities that happen to share the `deg` unit (§2), resolved as separate

@@ -21,7 +21,7 @@
 
 ## Secondary Input Search Slot Contract
 
-Slot state is owned by `WorkbenchSecondaryInputSearchRuntime` (Gate 7.3). `ThreeOmegaWorkspaceStore` retains workflow semantics, RT eligibility/whitelist policy, analysis contribution, and forwarding compatibility properties.
+Slot state is owned by `WorkbenchSecondaryInputSearchRuntime`. `ThreeOmegaWorkspaceStore` retains workflow semantics, RT eligibility/whitelist policy, analysis contribution, and forwarding compatibility properties.
 
 | Contract field | 3ω instance |
 |---|---|
@@ -180,4 +180,4 @@ Target owner: 3ω Assembly owns alpha, beta, R², and any RAHE/Hc semantics wher
 - Common and out of Assembly: common Workbench search, selection, analyze/save lifecycle, plot-canvas internals, common render pipeline, and common pack button mechanics.
 - Assembly-owned: `3w`/`3omega` identity and the `rt` secondary RT/Rxx(T) input contribution, LVM positional mapping, sidecar-driven file kind/device/temperature mapping, 3ω fitting/scaling formulas, geometry/fit-range/method state, multi-tab plot semantics, RAHE overlays, Scaling Law overlay eligibility and warnings, and auxiliary-input restore metadata.
 - Currently implicit/distributed: the 3ω Assembly is partly explicit in physics docs but runtime behavior is spread across parser/use cases/store extensions; secondary input search is workflow-local state rather than a formal optional module; overlay eligibility is still assembly-declared rather than module-owned; scaling availability is warning-driven rather than readiness-gated.
-- Later Gate 3 / Gate 7 consideration: Secondary Input Search may deserve module-boundary treatment, but extraction must preserve the general auxiliary-slot pattern and 3ω Assembly-owned semantics. Scaling warning policy should be locked further before moving analysis or pack/restore behavior into shared coordinators.
+- Later consideration: Secondary Input Search may deserve module-boundary treatment, but extraction must preserve the general auxiliary-slot pattern and 3ω Assembly-owned semantics. Scaling warning policy should be locked further before moving analysis or pack/restore behavior into shared coordinators.

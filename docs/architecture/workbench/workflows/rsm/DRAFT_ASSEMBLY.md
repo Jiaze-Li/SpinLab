@@ -1,6 +1,6 @@
 # RSM Workflow — Draft Assembly Record
 
-> **Status: Gates H1–H6 complete; H7 (protocol formalization) complete.** This file captures adapter rules, the `CanonicalRSMDataset` contract, the heatmap save/pack/restore boundary plan (Gate H0), and the implemented pipeline. RSM is the **first completed validation of the [Workflow Extension Protocol](../../WORKFLOW_EXTENSION_PROTOCOL.md)** for a non-Cartesian render path. See that document for the full conditional lifecycle this workflow traced through.
+> **Status: implemented.** This file captures adapter rules, the `CanonicalRSMDataset` contract, the heatmap save/pack/restore boundary, and the implemented pipeline. For the lifecycle of adding a workflow, see the [Workflow Extension Protocol](../../WORKFLOW_EXTENSION_PROTOCOL.md).
 
 ---
 
@@ -32,7 +32,7 @@ The `CanonicalRSMDataset` does not yet exist. Before any RSM parser is written, 
 
 ---
 
-## Implemented Pipeline (Gates H1–H5)
+## Implemented Pipeline
 
 The following pipeline is fully wired and runtime-verified through restore integration tests:
 
@@ -45,13 +45,13 @@ Selected hit (WorkflowMeasurementSearchHit)
 → HeatmapRenderPipeline       [Plot System — display overrides, colormap, Z-range, colorbar]
 → PNG Data (imageData)        [stored as RSMWorkspaceStore.renderedImageData]
 → WorkbenchPlotCanvas         [workflow-independent PNG display shell; layout: nil]
-→ Save path (Gate H5):
+→ Save path:
     RSMWorkspaceStore.buildSaveProjection()
     → RSMSaveProjection         [RSM Assembly-owned; carries title, view, column name, semantic params]
     → SaveRSMChartToLibraryUseCase
 ```
 
-### Pack / Restore (Gate H4)
+### Pack / Restore
 
 `RSMWorkspaceStore.restoreFromPack()` writes:
 
@@ -66,7 +66,7 @@ Selected hit (WorkflowMeasurementSearchHit)
 
 `activeLayout` is never written — it remains nil. `WorkbenchPlotCanvas` receives `imageData` and `layout: nil`.
 
-### Save-to-Library (Gate H5)
+### Save-to-Library
 
 RSM uses a dedicated save path:
 
@@ -161,13 +161,13 @@ The `CanonicalRSMDataset` is the sole output type. No adapter may produce an int
 
 ---
 
-## Gate H0 - RSM Heatmap Save/Pack/Restore Boundary Plan
+## RSM Heatmap Save/Pack/Restore Boundary
 
-This gate documents the boundary plan for saving, packing, and restoring the RSM heatmap workflow. It is docs-only and does not authorize Swift changes.
+This section documents the boundary for saving, packing, and restoring the RSM heatmap workflow.
 
 ### 1. RSM Workflow-Owned Pack State
 
-Gate H1 is implemented in `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift`. The model carries only:
+The pack state is `Sources/SpinLabApp/Workbench/Workflows/RSM/State/RSMPackState.swift`. The model carries only:
 
 - `schemaVersion`
 - `sourceFileIdentity` / `importedFileReference`
@@ -269,16 +269,3 @@ Restore and re-render failures must be explicit and non-silent:
 - RSM workflow must not serialize heatmap renderer internals, layout internals, or canvas internals.
 - Heatmap display state must not serialize RSM scientific semantics such as adapter logic, detector resolution, or view-selection policy.
 - Cartesian XY render path state and XY `TabRenderState` must not be reused for heatmap.
-
-### 7. Implementation Gate Status
-
-| Gate | Description | Status |
-|---|---|---|
-| H1 | RSM pack state model (`RSMPackState`) | ✅ Complete |
-| H2 | `HeatmapTabRenderState` pack codec | ✅ Complete |
-| H3 | Restore integration tests | ✅ Complete |
-| H3.5 | Additional restore integration coverage | ✅ Complete |
-| H4 | RSM pack/restore runtime integration | ✅ Complete |
-| H5 | RSM save-to-library (`RSMSaveProjection` + `SaveRSMChartToLibraryUseCase`) | ✅ Complete |
-| H6 | Architecture docs sync | ✅ Complete |
-| H7 | Workflow Extension Protocol formalization | ✅ Complete |

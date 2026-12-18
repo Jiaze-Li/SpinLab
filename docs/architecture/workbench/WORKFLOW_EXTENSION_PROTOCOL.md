@@ -1,8 +1,8 @@
 # Workflow Extension Protocol
 
-> This document formalizes the workflow extension lifecycle discovered through the RSM/Heatmap implementation. It is a reference for engineers adding or extending Workbench workflows. The protocol is **conditional** — not every workflow needs every phase.
+> This document describes the workflow extension lifecycle. It is a reference for engineers adding or extending Workbench workflows. The protocol is **conditional** — not every workflow needs every phase.
 
-See also: [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md), [RSM first completed validation](workflows/rsm/DRAFT_ASSEMBLY.md).
+See also: [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md), [RSM assembly record](workflows/rsm/DRAFT_ASSEMBLY.md) (an example of a non-Cartesian render path).
 
 ---
 
@@ -179,23 +179,3 @@ Phase 8  Documentation Closeout       → docs reflect implementation
 The lifecycle is **conditional**. A workflow that does not save to the Library skips Phase 6. A workflow that reuses an existing render path with no new module work skips most of Phase 1. A minimal workflow may proceed directly from Phase 3 to Phase 8 if Phases 4–7 apply trivially.
 
 The phases are not always sequential. Phase 7 boundary work often runs in parallel with Phases 4–6. Phase 2 may be revisited during Phase 4 as implementation reveals gaps in the adapter contract.
-
----
-
-## Validated Instance: RSM
-
-RSM (Reciprocal Space Mapping) is the first workflow to complete this protocol for a **non-Cartesian render path**. It validates:
-
-- Phase 0: Heatmap render path identified as new, requiring a Plot System module
-- Phase 1: Heatmap render pipeline designed as a Plot System module (`HeatmapRenderPipeline`, `HeatmapRenderer`, `HeatmapTabRenderState`) before RSM code was written
-- Phase 2: `CanonicalRSMDataset` contract declared in `DRAFT_ASSEMBLY.md` before parser implementation
-- Phase 3: `RSMWorkspaceStore` registered and wired into the shell
-- Phase 4: `RSMDataParser` → `CanonicalRSMDataset` → `RSMHeatmapPayloadBuilder` → `HeatmapPlotPayload` → `HeatmapRenderPipeline` → PNG
-- Phase 5: `RSMPackState`, `HeatmapTabRenderState` codec, restore integration tests (Gates H1–H4)
-- Phase 6: `RSMSaveProjection` + `SaveRSMChartToLibraryUseCase` (Gate H5)
-- Phase 7: Boundary verified — RSM does not implement colormap or colorbar; Plot System does not contain RSM physics
-- Phase 8: Architecture docs synced (Gate H6); this document is the protocol formalization (Gate H7)
-
-**RSM is not a module.** It is a Workflow Assembly. The heatmap render path it motivated is the module.
-
-Full details: [workflows/rsm/DRAFT_ASSEMBLY.md](workflows/rsm/DRAFT_ASSEMBLY.md).

@@ -1,6 +1,6 @@
 # Workbench Module Capability Map
 
-> Status: reverse lookup map for Gate 8.4 physical-layout work. This document supplements `MODULE_BOUNDARIES.md`; it does not replace ownership authority.
+> Status: reverse lookup map from capability to owning module and code location. This document supplements `MODULE_BOUNDARIES.md`; it does not replace ownership authority.
 
 ## Purpose
 

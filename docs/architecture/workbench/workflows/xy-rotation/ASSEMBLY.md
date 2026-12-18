@@ -129,4 +129,4 @@ Target owner: XY Assembly owns the current absence of a saved metric contract. T
 - Common and out of Assembly: common search, selection, analyze/save lifecycle, plot canvas internals, and shared style/legend mechanics.
 - Assembly-owned: XY identity token, `.lvm` vs `.dat` mapping, sidecar shift-to-φ offset, Rxx/Rxy tab meanings, detrend/center transforms, φ rebasing, 180-degree marker, and XY pack state.
 - Currently implicit/distributed: `xy` search is tokenized from config rather than represented in `WorkflowID`; Rxy-tab empty behavior is silent; no XY metric contract exists yet.
-- Later Gate 3 / Gate 7 consideration: before extracting plot or analysis modules, add tests around φ rebasing, sidecar shift, and Rxy-empty warning policy so workflow semantics do not disappear into common modules.
+- Later consideration: before extracting plot or analysis modules, add tests around φ rebasing, sidecar shift, and Rxy-empty warning policy so workflow semantics do not disappear into common modules.

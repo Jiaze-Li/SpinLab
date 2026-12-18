@@ -298,18 +298,18 @@ condition resolution. Do not run full `swift test` until all targeted tests pass
 
 ```
 Sources/SpinLabDomain/SampleWorkTracker/
-  SampleWorkSummary.swift              — SampleWorkSummary, WorkflowWorkSummary structs (Step 2)
-  SampleWorkStatus.swift               — SampleWorkStatus enum + derivation logic (Step 2)
+  SampleWorkSummary.swift              — SampleWorkSummary, WorkflowWorkSummary structs
+  SampleWorkStatus.swift               — SampleWorkStatus enum + derivation logic
 
 Sources/SpinLabApp/Workbench/Shell/Logic/
-  BuildSampleWorkSummariesUseCase.swift  — groups hits, loads plot indices, derives status (Step 3)
+  BuildSampleWorkSummariesUseCase.swift  — groups hits, loads plot indices, derives status
   LoadSampleWorkSummaryUseCase.swift     — per-sample refresh (post-chart-save path) (deferred)
 
 Sources/SpinLabApp/Workbench/Shell/State/
   WorkbenchSampleWorkTrackerRuntime.swift  — @MainActor @Observable runtime; owns summaries,
                                             isRefreshing, lastRefreshAt, lastErrorMessage;
                                             delegates derivation to BuildSampleWorkSummariesUseCase;
-                                            wired into WorkbenchFeatureStore as lazy private var (Step 4)
+                                            wired into WorkbenchFeatureStore as lazy private var
 
 Sources/SpinLabApp/Workbench/Shell/UI/
   WorkbenchMeasurementsPanel.swift         — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
@@ -317,11 +317,11 @@ Sources/SpinLabApp/Workbench/Shell/UI/
   WorkbenchMeasurementsWorkflowCell.swift  — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
 
 Tests/SpinLabAppTests/SampleWorkTracker/
-  SampleWorkStatusTests.swift              — full derivation truth table + malformed-input guards (Step 2)
-  BuildSampleWorkSummariesUseCaseTests.swift — use case unit tests (Step 3)
-  SampleWorkSummaryIdentityTests.swift     — identity/Hashable/Identifiable checks (Step 2–3)
+  SampleWorkStatusTests.swift              — full derivation truth table + malformed-input guards
+  BuildSampleWorkSummariesUseCaseTests.swift — use case unit tests
+  SampleWorkSummaryIdentityTests.swift     — identity/Hashable/Identifiable checks
   WorkbenchSampleWorkTrackerRuntimeTests.swift — runtime: success, failure-preserve, guard,
-                                                 column propagation, basename loader (Step 4)
+                                                 column propagation, basename loader
 
 Tests/SpinLabAppTests/Support/
   String+WorkflowKeyShims.swift          — test-only String static members for WorkflowKey rawValues
@@ -339,12 +339,3 @@ docs/architecture/workbench/modules/
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsPanel.swift` — renders SampleWorkTracker summaries as a GroupBox panel with refresh, loading, error, and empty states
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsSampleRow.swift` — renders one SampleWorkSummary row: display title, per-workflow cells, and unknown-workflow warning
 - `Sources/SpinLabApp/Workbench/Shell/UI/WorkbenchMeasurementsWorkflowCell.swift` — renders one WorkflowWorkSummary as a status badge (noData/todo/partial/done) with compact file count
-
----
-
-Step 2 complete — domain models created and all 12 SampleWorkStatusTests pass.  
-Step 3 complete — BuildSampleWorkSummariesUseCase implemented and tested.  
-Step 4 complete — WorkbenchSampleWorkTrackerRuntime implemented; 5 targeted tests pass.  
-Step 5 complete — WorkbenchMeasurementsPanel (+ SampleRow + WorkflowCell) mounted in Workbench
-  Measurements section. Runtime wired into WorkbenchFeatureStore as lazy private var with
-  MainActor-safe closures. 5 SampleWorkTracker targeted tests pass; desktop app v5.5.4 built.
