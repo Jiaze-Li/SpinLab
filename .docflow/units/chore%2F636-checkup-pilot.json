@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:00:39.665Z",
+  "updatedAt": "2026-12-18T13:00:53.824Z",
   "task": {
     "id": "chore/636-checkup-pilot",
     "branch": "chore/636-checkup-pilot",
@@ -19,7 +19,14 @@
         "message": "Plan the checkup pilot for delivery gaps and stale roadmap notes (#636)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 648,
+      "state": "open",
+      "title": "Run the delivery-gap checkup pilot for batches 3–4 (#636)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/648",
+      "merged": false,
+      "updatedAt": "2026-12-18T13:00:30Z"
+    },
     "completed": null,
     "outcome": null
   }
