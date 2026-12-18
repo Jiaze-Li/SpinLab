@@ -1,0 +1,327 @@
+{
+ "note": "#648 隔离恢复演示：合成数据，不碰真实 issue；python3 scripts/architecture_checkup.py --replay scripts/tests/architecture_checkup_fixtures/replay_648.json",
+ "now": "2026-12-20T09:00:00Z",
+ "pulls": [
+  {
+   "number": 1001,
+   "merged_at": "2026-12-20T00:00:00Z",
+   "updated_at": "2026-12-20T00:00:00Z"
+  },
+  {
+   "number": 1002,
+   "merged_at": "2026-12-20T00:01:00Z",
+   "updated_at": "2026-12-20T00:01:00Z"
+  },
+  {
+   "number": 1003,
+   "merged_at": "2026-12-20T00:02:00Z",
+   "updated_at": "2026-12-20T00:02:00Z"
+  },
+  {
+   "number": 1004,
+   "merged_at": "2026-12-20T00:03:00Z",
+   "updated_at": "2026-12-20T00:03:00Z"
+  },
+  {
+   "number": 1005,
+   "merged_at": "2026-12-20T00:04:00Z",
+   "updated_at": "2026-12-20T00:04:00Z"
+  },
+  {
+   "number": 1006,
+   "merged_at": "2026-12-20T00:05:00Z",
+   "updated_at": "2026-12-20T00:05:00Z"
+  },
+  {
+   "number": 1007,
+   "merged_at": "2026-12-20T00:06:00Z",
+   "updated_at": "2026-12-20T00:06:00Z"
+  },
+  {
+   "number": 1008,
+   "merged_at": "2026-12-20T00:07:00Z",
+   "updated_at": "2026-12-20T00:07:00Z"
+  },
+  {
+   "number": 1009,
+   "merged_at": "2026-12-20T00:08:00Z",
+   "updated_at": "2026-12-20T00:08:00Z"
+  },
+  {
+   "number": 1010,
+   "merged_at": "2026-12-20T00:09:00Z",
+   "updated_at": "2026-12-20T00:09:00Z"
+  },
+  {
+   "number": 1011,
+   "merged_at": "2026-12-20T00:10:00Z",
+   "updated_at": "2026-12-20T00:10:00Z"
+  },
+  {
+   "number": 1012,
+   "merged_at": "2026-12-20T00:11:00Z",
+   "updated_at": "2026-12-20T00:11:00Z"
+  },
+  {
+   "number": 1013,
+   "merged_at": "2026-12-20T00:12:00Z",
+   "updated_at": "2026-12-20T00:12:00Z"
+  },
+  {
+   "number": 1014,
+   "merged_at": "2026-12-20T00:13:00Z",
+   "updated_at": "2026-12-20T00:13:00Z"
+  },
+  {
+   "number": 1015,
+   "merged_at": "2026-12-20T00:14:00Z",
+   "updated_at": "2026-12-20T00:14:00Z"
+  },
+  {
+   "number": 1016,
+   "merged_at": "2026-12-20T00:15:00Z",
+   "updated_at": "2026-12-20T00:15:00Z"
+  },
+  {
+   "number": 1017,
+   "merged_at": "2026-12-20T00:16:00Z",
+   "updated_at": "2026-12-20T00:16:00Z"
+  },
+  {
+   "number": 1018,
+   "merged_at": "2026-12-20T00:17:00Z",
+   "updated_at": "2026-12-20T00:17:00Z"
+  },
+  {
+   "number": 1019,
+   "merged_at": "2026-12-20T00:18:00Z",
+   "updated_at": "2026-12-20T00:18:00Z"
+  },
+  {
+   "number": 1020,
+   "merged_at": "2026-12-20T00:19:00Z",
+   "updated_at": "2026-12-20T00:19:00Z"
+  },
+  {
+   "number": 1021,
+   "merged_at": "2026-12-20T00:20:00Z",
+   "updated_at": "2026-12-20T00:20:00Z"
+  },
+  {
+   "number": 1022,
+   "merged_at": "2026-12-20T00:21:00Z",
+   "updated_at": "2026-12-20T00:21:00Z"
+  },
+  {
+   "number": 1023,
+   "merged_at": "2026-12-20T00:22:00Z",
+   "updated_at": "2026-12-20T00:22:00Z"
+  },
+  {
+   "number": 1024,
+   "merged_at": "2026-12-20T00:23:00Z",
+   "updated_at": "2026-12-20T00:23:00Z"
+  },
+  {
+   "number": 1025,
+   "merged_at": "2026-12-20T00:24:00Z",
+   "updated_at": "2026-12-20T00:24:00Z"
+  },
+  {
+   "number": 1026,
+   "merged_at": "2026-12-20T00:25:00Z",
+   "updated_at": "2026-12-20T00:25:00Z"
+  },
+  {
+   "number": 1027,
+   "merged_at": "2026-12-20T00:26:00Z",
+   "updated_at": "2026-12-20T00:26:00Z"
+  },
+  {
+   "number": 1028,
+   "merged_at": "2026-12-20T00:27:00Z",
+   "updated_at": "2026-12-20T00:27:00Z"
+  },
+  {
+   "number": 1029,
+   "merged_at": "2026-12-20T00:28:00Z",
+   "updated_at": "2026-12-20T00:28:00Z"
+  },
+  {
+   "number": 1030,
+   "merged_at": "2026-12-20T00:29:00Z",
+   "updated_at": "2026-12-20T00:29:00Z"
+  },
+  {
+   "number": 1031,
+   "merged_at": "2026-12-20T00:30:00Z",
+   "updated_at": "2026-12-20T00:30:00Z"
+  },
+  {
+   "number": 1032,
+   "merged_at": "2026-12-20T00:31:00Z",
+   "updated_at": "2026-12-20T00:31:00Z"
+  },
+  {
+   "number": 1033,
+   "merged_at": "2026-12-20T00:32:00Z",
+   "updated_at": "2026-12-20T00:32:00Z"
+  },
+  {
+   "number": 1034,
+   "merged_at": "2026-12-20T00:33:00Z",
+   "updated_at": "2026-12-20T00:33:00Z"
+  },
+  {
+   "number": 1035,
+   "merged_at": "2026-12-20T00:34:00Z",
+   "updated_at": "2026-12-20T00:34:00Z"
+  },
+  {
+   "number": 1036,
+   "merged_at": "2026-12-20T00:35:00Z",
+   "updated_at": "2026-12-20T00:35:00Z"
+  },
+  {
+   "number": 1037,
+   "merged_at": "2026-12-20T00:36:00Z",
+   "updated_at": "2026-12-20T00:36:00Z"
+  },
+  {
+   "number": 1038,
+   "merged_at": "2026-12-20T00:37:00Z",
+   "updated_at": "2026-12-20T00:37:00Z"
+  },
+  {
+   "number": 1039,
+   "merged_at": "2026-12-20T00:38:00Z",
+   "updated_at": "2026-12-20T00:38:00Z"
+  },
+  {
+   "number": 1040,
+   "merged_at": "2026-12-20T00:39:00Z",
+   "updated_at": "2026-12-20T00:39:00Z"
+  },
+  {
+   "number": 1041,
+   "merged_at": "2026-12-20T00:40:00Z",
+   "updated_at": "2026-12-20T00:40:00Z"
+  },
+  {
+   "number": 1042,
+   "merged_at": "2026-12-20T00:41:00Z",
+   "updated_at": "2026-12-20T00:41:00Z"
+  },
+  {
+   "number": 1043,
+   "merged_at": "2026-12-20T00:42:00Z",
+   "updated_at": "2026-12-20T00:42:00Z"
+  },
+  {
+   "number": 1044,
+   "merged_at": "2026-12-20T00:43:00Z",
+   "updated_at": "2026-12-20T00:43:00Z"
+  },
+  {
+   "number": 1045,
+   "merged_at": "2026-12-20T00:44:00Z",
+   "updated_at": "2026-12-20T00:44:00Z"
+  }
+ ],
+ "issues": [
+  {
+   "number": 524,
+   "title": "架构体检 2026-12-15",
+   "state": "closed",
+   "created_at": "2026-12-15T01:06:43Z",
+   "body": "",
+   "comments": 2,
+   "labels": [
+    {
+     "name": "architecture-checkup"
+    }
+   ]
+  }
+ ],
+ "comments": {
+  "524": [
+   {
+    "body": "<!-- checkup-report -->",
+    "user": {
+     "type": "User"
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "do": "status",
+   "note": "45 个合并 = 3 个完整批次，都应查；没有 agent 在跑"
+  },
+  {
+   "do": "fail",
+   "what": "pull 1003"
+  },
+  {
+   "do": "run",
+   "note": "自动开单（auto-open）：第 1 批；交付记录读不到 #1003，体检单必须写明“未验证”，不能没有这一段"
+  },
+  {
+   "do": "show"
+  },
+  {
+   "do": "status",
+   "note": "没有 agent 接手：只做了自动开单；执行（核对、报告）没人做，状态停在已开单（auto-execute 不存在）"
+  },
+  {
+   "do": "tick",
+   "at": "2026-12-28T10:00:00Z"
+  },
+  {
+   "do": "overdue",
+   "note": "开出 8 天仍未处理：现有 7 天逾期检查报出；不会替人关单，开着的任务保持开着"
+  },
+  {
+   "do": "comment",
+   "issue": 1046,
+   "body": "接手体检（重新开一个会话）",
+   "note": "中断后恢复：新会话接手同一张单"
+  },
+  {
+   "do": "status",
+   "note": "已接手"
+  },
+  {
+   "do": "comment",
+   "issue": 1046,
+   "body": "<!-- checkup-report -->\n# 第 1 批报告：已核对，复测通过"
+  },
+  {
+   "do": "close",
+   "issue": 1046
+  },
+  {
+   "do": "fail",
+   "what": "issue create"
+  },
+  {
+   "do": "run",
+   "note": "关单后开第 2 批，但检查工具本身出错（写入失败）：不开单、不误报，也没有关任何东西"
+  },
+  {
+   "do": "status",
+   "note": "第 1 批已完成；第 2 批仍是应查，未丢"
+  },
+  {
+   "do": "run",
+   "note": "重试恢复：第 2 批开出（无需人工清理）"
+  },
+  {
+   "do": "overdue",
+   "note": "新开的单没有逾期"
+  },
+  {
+   "do": "status"
+  }
+ ]
+}
