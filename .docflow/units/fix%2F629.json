@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T10:15:46.056Z",
+  "task": {
+    "id": "fix/629",
+    "branch": "fix/629",
+    "title": "fix/629",
+    "task": "Development branch: fix/629",
+    "started": "2026-12-18T10:15:34Z",
+    "status": "In progress",
+    "current": "Tighten the unused-code baseline: rule-write logging and route plan lookup are now used",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "4ce614715ee285978449372c0e96487023754561",
+        "branch": "fix/629",
+        "timestamp": "2026-12-18T10:15:34Z",
+        "message": "Tighten the unused-code baseline: rule-write logging and route plan lookup are now used"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
