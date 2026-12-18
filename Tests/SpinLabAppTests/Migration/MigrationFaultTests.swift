@@ -147,7 +147,7 @@ struct MigrationFaultTests {
         original.rootPath = f.source.path
         original.backupPath = f.base.appending(path: "backup-folder").path
         original.allowedBatchPrefixes = ["PN"]
-        store.save(original)
+        try store.save(original)
 
         #expect(throws: Crash.self) {
             try LibraryRootSwitch.apply(newRoot: f.target, reportDirectory: f.report, store: store, faultHook: { if $0 == point { throw Crash() } })

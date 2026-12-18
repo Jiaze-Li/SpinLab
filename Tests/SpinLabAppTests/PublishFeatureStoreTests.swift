@@ -187,7 +187,7 @@ struct PublishFeatureStoreTests {
         var settings = settingsStore.load()
         #expect(settings.webLibraryRepoPath == nil)
         settings.webLibraryRepoPath = validGitWebDir.path
-        settingsStore.save(settings)
+        try settingsStore.save(settings)
         let reloaded = settingsStore.load()
         #expect(reloaded.webLibraryRepoPath == validGitWebDir.path)
 

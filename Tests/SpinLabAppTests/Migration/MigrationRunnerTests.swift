@@ -84,7 +84,7 @@ struct MigrationRunnerTests {
         var original = LibrarySettings.default
         original.rootPath = f.source.path
         original.allowedBatchPrefixes = ["PN"]
-        store.save(original)
+        try store.save(original)
         _ = try LibraryMigrationRunner.execute(
             mode: "--migrate-v1-library", arguments: migrateArguments(f), environment: environment(f, store: store, confirm: { true })
         )
@@ -103,7 +103,7 @@ struct MigrationRunnerTests {
         // The app is pointed at the copy again (as after a first run that died before restoring); a rerun repairs it.
         var stale = store.load()
         stale.rootPath = f.target.path
-        store.save(stale)
+        try store.save(stale)
         let second = try LibraryMigrationRunner.execute(mode: "--rollback-migration", arguments: rollback, environment: environment(f, store: store))
         #expect(second.contains("Already rolled back"))
         #expect(store.load().rootPath == f.source.path)
@@ -198,7 +198,7 @@ struct MigrationRunnerTests {
         var settings = LibrarySettings.default
         settings.registryInternalPath = f.base.appending(path: "registry.xlsx").path
         settings.backupPath = f.base.appending(path: "backups").path
-        store.save(settings)
+        try store.save(settings)
         let items = LibraryMigrationRunner.externalItemsLikeTheApp(settingsStore: store)
         let byName = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.path) })
         #expect(byName["Registry (internal copy)"] == settings.registryInternalPath)

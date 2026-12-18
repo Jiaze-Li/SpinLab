@@ -109,7 +109,7 @@ final class LibrarySettingsStore {
         }
     }
 
-    func save(_ settings: LibrarySettings) {
+    func save(_ settings: LibrarySettings) throws {
         let data: Data
         do {
             data = try encoder.encode(settings)
@@ -117,7 +117,7 @@ final class LibrarySettingsStore {
             logger.error(.library, "Failed to encode library settings", metadata: [
                 "reason": error.localizedDescription
             ])
-            return
+            throw AppError.io("Could not encode Library settings: \(error.localizedDescription)")
         }
 
         if fileManager.fileExists(atPath: settingsURL.path) {
@@ -142,6 +142,14 @@ final class LibrarySettingsStore {
                 "path": settingsURL.path,
                 "reason": error.localizedDescription
             ])
+            throw AppError.io("Could not save Library settings: \(error.localizedDescription)")
         }
+    }
+
+    /// Saves where the caller has no way to tell the user: a failure is only logged (inside `save`), as before #618.
+    /// Every call is a swallowed failure still to be reported; #375 owns clearing them. Only the archive-folder edits
+    /// (Settings and CLI) call `save` and report the error.
+    func saveLoggingFailure(_ settings: LibrarySettings) {
+        try? save(settings)
     }
 }

@@ -572,7 +572,7 @@ extension SpinLabAppState {
         }
 
         libraryFeatureStore.librarySettings.lastRefreshAt = outcome.plan.lastRefreshAt
-        libraryFeatureStore.librarySettingsStore.save(libraryFeatureStore.librarySettings)
+        libraryFeatureStore.librarySettingsStore.saveLoggingFailure(libraryFeatureStore.librarySettings)
     }
 
     func handleLibrarySelectionChangeOutcome(_ outcome: LibraryFeatureStore.SelectionChangeOutcome) {

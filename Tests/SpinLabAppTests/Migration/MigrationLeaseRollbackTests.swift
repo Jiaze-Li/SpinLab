@@ -177,7 +177,7 @@ struct MigrationLeaseRollbackTests {
         var original = LibrarySettings.default
         original.rootPath = f.source.path
         original.allowedBatchPrefixes = ["PN"]
-        store.save(original)
+        try store.save(original)
         try LibraryRootSwitch.apply(newRoot: f.target, reportDirectory: f.report, store: store)
         #expect(store.load().rootPath == f.target.path)
         #expect(store.load().allowedBatchPrefixes == ["PN"])
@@ -197,7 +197,7 @@ struct MigrationLeaseRollbackTests {
             let store = LibrarySettingsStore(settingsURL: f.base.appending(path: "settings/library_settings.json"), isolation: nil)
             var original = LibrarySettings.default
             original.rootPath = f.source.path
-            store.save(original)
+            try store.save(original)
             try LibraryRootSwitch.apply(newRoot: f.target, reportDirectory: f.report, store: store)
             #expect(RuleLoader.currentBookPaths?.configDirectoryURL == pathsBefore?.configDirectoryURL)
             #expect(try M.snapshot(paths.configDirectoryURL) == bookBefore)

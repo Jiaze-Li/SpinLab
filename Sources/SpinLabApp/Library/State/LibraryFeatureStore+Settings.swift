@@ -15,7 +15,7 @@ import SpinLabCore
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
-        librarySettingsStore.save(librarySettings)
+        librarySettingsStore.saveLoggingFailure(librarySettings)
         libraryRootVerificationPath = nil
         libraryRootVerificationMessage = nil
     }
@@ -26,7 +26,7 @@ import SpinLabCore
             return
         }
         librarySettings.backupPath = url.path
-        librarySettingsStore.save(librarySettings)
+        librarySettingsStore.saveLoggingFailure(librarySettings)
         libraryBackupError = nil
     }
 
@@ -35,7 +35,7 @@ import SpinLabCore
             return
         }
         librarySettings.webLibraryRepoPath = url.path
-        librarySettingsStore.save(librarySettings)
+        librarySettingsStore.saveLoggingFailure(librarySettings)
     }
 
     /// The Rules Book is the only list of batch prefixes: the library settings copy follows it
@@ -44,7 +44,7 @@ import SpinLabCore
         let prefixes = override ?? BatchPrefixes.current()
         guard librarySettings.allowedBatchPrefixes != prefixes else { return }
         librarySettings.allowedBatchPrefixes = prefixes
-        librarySettingsStore.save(librarySettings)
+        librarySettingsStore.saveLoggingFailure(librarySettings)
     }
 
     func verifyLibraryRoot() {
@@ -73,7 +73,7 @@ import SpinLabCore
             case .success:
                 let syncedAt = Date()
                 librarySettings.backupLastSyncedAt = syncedAt
-                librarySettingsStore.save(librarySettings)
+                librarySettingsStore.saveLoggingFailure(librarySettings)
                 libraryBackupMessage = "Backup sync successful at \(formatSyncDate(syncedAt))."
             case let .failure(refusal): (libraryBackupMessage, libraryBackupError) = (nil, refusal.text)
             }

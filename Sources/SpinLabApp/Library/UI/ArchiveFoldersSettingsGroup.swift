@@ -5,8 +5,7 @@ import SwiftUI
 /// into the folder of its batch's prefix when no `--archive-root` is given.
 struct ArchiveFoldersSettingsGroup: View {
     let library: LibraryFeatureStore
-    @State private var newPrefix: String = ""
-    @State private var message: String?
+    @State private var editor = Editor()
 
     var body: some View {
         GroupBox {
@@ -27,23 +26,23 @@ struct ArchiveFoldersSettingsGroup: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button("Change…") { chooseFolder(for: entry.prefix) }
                             .accessibilityIdentifier("ArchiveFolders.Change.\(entry.prefix)")
-                        Button("Remove") { remove(entry.prefix) }
+                        Button("Remove") { editor.remove(entry.prefix, from: library) }
                             .accessibilityIdentifier("ArchiveFolders.Remove.\(entry.prefix)")
                     }
                 }
 
                 HStack(spacing: AppSpacing.md) {
-                    TextField("Batch prefix, e.g. PN", text: $newPrefix)
+                    TextField("Batch prefix, e.g. PN", text: $editor.newPrefix)
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: 200)
                         .accessibilityIdentifier("ArchiveFolders.NewPrefix")
-                    Button("Choose Folder…") { chooseFolder(for: newPrefix) }
-                        .disabled(ArchiveRootSettings.key(newPrefix).isEmpty)
+                    Button("Choose Folder…") { chooseFolder(for: editor.newPrefix) }
+                        .disabled(ArchiveRootSettings.key(editor.newPrefix).isEmpty)
                         .accessibilityIdentifier("ArchiveFolders.Add")
                     Spacer()
                 }
 
-                if let message {
+                if let message = editor.message {
                     Text(message)
                         .font(WorkbenchUIStyle.controlHintFont)
                         .foregroundStyle(.red)
@@ -64,18 +63,30 @@ struct ArchiveFoldersSettingsGroup: View {
         panel.title = "Choose Archive Folder"
         panel.message = "Select the personal archive folder for batch prefix \(ArchiveRootSettings.key(prefix))."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        switch ArchiveRootSettings.save(url, for: prefix, in: library.librarySettings, store: library.librarySettingsStore) {
-        case let .success(updated):
-            library.librarySettings = updated
-            message = nil
-            newPrefix = ""
-        case let .failure(refusal):
-            message = refusal.text
-        }
+        editor.set(url, for: prefix, in: library)
     }
 
-    private func remove(_ prefix: String) {
-        library.librarySettings = ArchiveRootSettings.saveRemoving(prefix, from: library.librarySettings, store: library.librarySettingsStore)
-        message = nil
+    @MainActor struct Editor {
+        var newPrefix = ""
+        private(set) var message: String?
+
+        mutating func set(_ url: URL, for prefix: String, in library: LibraryFeatureStore) {
+            apply(ArchiveRootSettings.save(url, for: prefix, in: library.librarySettings, store: library.librarySettingsStore), to: library)
+            if message == nil { newPrefix = "" }
+        }
+
+        mutating func remove(_ prefix: String, from library: LibraryFeatureStore) {
+            apply(ArchiveRootSettings.saveRemoving(prefix, from: library.librarySettings, store: library.librarySettingsStore), to: library)
+        }
+
+        private mutating func apply(_ result: Result<LibrarySettings, ArchiveRootSettings.Refusal>, to library: LibraryFeatureStore) {
+            switch result {
+            case let .success(updated):
+                library.librarySettings = updated
+                message = nil
+            case let .failure(refusal):
+                message = refusal.text
+            }
+        }
     }
 }
