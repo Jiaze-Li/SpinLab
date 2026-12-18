@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T11:57:31.611Z",
+  "task": {
+    "id": "fix/636-delivery-entry",
+    "branch": "fix/636-delivery-entry",
+    "title": "fix/636-delivery-entry",
+    "task": "Development branch: fix/636-delivery-entry",
+    "started": "2026-12-18T19:57:06+08:00",
+    "status": "In progress",
+    "current": "Plan closing the delivery-evidence gap on the real entry (#636)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "df345ea360b9268e4216675e48f6958ad666b470",
+        "branch": "fix/636-delivery-entry",
+        "timestamp": "2026-12-18T19:57:06+08:00",
+        "message": "Plan closing the delivery-evidence gap on the real entry (#636)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
