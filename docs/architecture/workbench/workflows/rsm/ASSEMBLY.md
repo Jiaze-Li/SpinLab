@@ -7,8 +7,9 @@ Lifecycle for new workflows: [ADDING_WORKFLOW.md](../../ADDING_WORKFLOW.md).
 ## Identity
 
 - Workflow ID `rsm` (`WorkflowKey.rsm`). The workspace resolves only when the active Rule Book
-  defines `rsm` (`WorkspaceWorkflowIDResolver`); the bundled `config/workflow.json` has no
-  `rsm` entry.
+  defines `rsm` (`WorkspaceWorkflowIDResolver`). The bundled `config/workflow.json` defines it
+  (file-name token `rsm`), so new Rule Books have it; an existing Rule Book needs it added in
+  the Rules Book.
 - Receives standard Dataset hits (`WorkbenchV2InputRegistry`) and legacy file paths. No
   secondary input slots.
 - Multi-select; one figure per selected hit, paged through `WorkbenchFigureSet`.

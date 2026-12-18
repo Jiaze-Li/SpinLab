@@ -53,6 +53,14 @@ struct V515RulesEngineRegressionTests {
         }
     }
 
+    @Test("RSM filename routes to rsm")
+    func routingRSM() throws {
+        let ruleSet = try loadBundledRuleSet()
+        let parser = FilenameRuleParser(ruleSet: ruleSet)
+        let hints = parser.parse(from: URL(fileURLWithPath: "/data/PN20_RSM_002.txt"))
+        #expect(hints.measurementName == "rsm")
+    }
+
     @Test("IV_1w filename routes to IV with harmonic metadata")
     func routingIV1w() throws {
         try withTempRulesBook(prefix: "SL-route-iv-1w") { paths, _ in
