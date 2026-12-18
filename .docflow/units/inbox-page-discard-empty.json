@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T16:03:49.232Z",
+  "updatedAt": "2026-12-18T16:12:01.515Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
@@ -8,12 +8,16 @@
     "task": "Development branch: inbox-page-discard-empty",
     "started": "2026-12-18T23:46:34+08:00",
     "status": "In progress",
-    "current": "Inbox page: discard empty measurements and stray logs through the agent CLI's scan (#655)",
+    "current": "Inbox page: discard individually dropped files; seeded drop and GUI flow (#655)",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T00:02:59+08:00",
         "text": "Plan: apply the empty-measurement discard rule on the Inbox page (#655)"
+      },
+      {
+        "at": "2026-12-19T00:11:01+08:00",
+        "text": "Inbox page: discard empty measurements and stray logs through the agent CLI's scan (#655)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "inbox-page-discard-empty",
         "timestamp": "2026-12-19T00:02:59+08:00",
         "message": "Inbox page: discard empty measurements and stray logs through the agent CLI's scan (#655)"
+      },
+      {
+        "sha": "b0751c1b757149c661fb1ac9390dd063643b02bf",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-19T00:11:01+08:00",
+        "message": "Inbox page: discard individually dropped files; seeded drop and GUI flow (#655)"
       }
     ],
     "pr": {
