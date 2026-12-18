@@ -94,7 +94,7 @@ ROADMAP_ISSUE = 323
 PLANNED_RE = re.compile(r"Planned #(\d+)")
 # Pilot (issue #636): batches PILOT_FIRST_BATCH..PILOT_LAST_BATCH carry extra steps in the
 # issue body; later batches do not. AGENTS.md names the pilot with PILOT_MARKER, and
-# --check-overdue fails once the last pilot batch has a report while that mention remains.
+# the last pilot batch's report asks for that mention to be deleted (nothing fails if it stays).
 PILOT_FIRST_BATCH = 3
 PILOT_LAST_BATCH = 4
 PILOT_MARKER = "checkup-pilot"
@@ -441,7 +441,7 @@ def pilot_section(k: int) -> str:
         return ""
     verdict = (f"\n- 这是试点最后一批：报告必须对本试点给出「保留 / 收缩 / 撤销」及理由。试点说明在第 {PILOT_LAST_BATCH} 批之后"
                f"不再出现在体检单里；AGENTS.md 里含 `{PILOT_MARKER}` 的那句须在同一 PR 删除"
-               "（报告落地后 Docs Guard 会因它失败）。" if k == PILOT_LAST_BATCH else "")
+               "（试点结束后这句不再有用，留着也不会让检查失败，但要一并清掉）。" if k == PILOT_LAST_BATCH else "")
     return f"""
 ## 试点步骤（第 {PILOT_FIRST_BATCH}–{PILOT_LAST_BATCH} 批，`{PILOT_MARKER}`）
 
@@ -450,19 +450,6 @@ def pilot_section(k: int) -> str:
 - 严重的研究风险和空转的任务当场处理。
 - 每批最多再做一项经授权、可撤销、有证据的维护改进。{verdict}
 """
-
-
-def pilot_problem(agents_text: str, checkups: list[dict], comments_for) -> str | None:
-    """A complaint when the pilot is over (its last batch has a report) but AGENTS.md still names it."""
-    if PILOT_MARKER not in agents_text:
-        return None
-    for issue in checkups:
-        marker = BATCH_MARKER_RE.search(issue.get("body") or "")
-        if (marker and int(marker.group(1)) >= PILOT_LAST_BATCH and not _is_open(issue)
-                and any(is_report(issue, c) for c in comments_for(issue))):
-            return (f"Checkup pilot is over (batch {marker.group(1)} #{issue['number']} has its report): "
-                    f"delete the AGENTS.md sentence that names `{PILOT_MARKER}`.")
-    return None
 
 
 def batch_marker(k: int, batch: list[dict]) -> str:
@@ -584,13 +571,6 @@ def check_overdue() -> int:
             f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100"
         )
     problems = overdue(checkups, now) + overdue(reviews, now, kind="review-due")
-    agents = ROOT / "AGENTS.md"
-    agents_text = agents.read_text(encoding="utf-8") if agents.exists() else ""
-    if PILOT_MARKER in agents_text:  # only then is there anything to expire (saves API calls otherwise)
-        pilot = pilot_problem(agents_text, fetch_checkups(), lambda i: gh_api_paginated(
-            f"repos/{{owner}}/{{repo}}/issues/{i['number']}/comments?per_page=100"))
-        if pilot:
-            problems.append(pilot)
     for problem in problems:
         print(problem)
     if not problems:

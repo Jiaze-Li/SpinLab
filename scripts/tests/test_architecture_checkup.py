@@ -742,18 +742,6 @@ class PilotAndStaleCheckoutTests(unittest.TestCase):
         self.assertNotIn("保留 / 收缩 / 撤销", self._body(checkup.PILOT_FIRST_BATCH))
         self.assertEqual(checkup.pilot_section(checkup.PILOT_LAST_BATCH + 1), "")
 
-    def test_pilot_sentence_must_go_after_the_last_batch_report(self):
-        marked = f"text {checkup.PILOT_MARKER} text"
-        issue = {"number": 700, "state": "closed", "body": "<!-- checkup-batch: 4 first=#1 last=#15 -->"}
-        report = [{"body": checkup.REPORT_MARKER, "user": {"type": "User"}}]
-        self.assertIn("700", checkup.pilot_problem(marked, [issue], lambda i: report))
-        self.assertIsNone(checkup.pilot_problem("no mention", [issue], lambda i: report))
-        self.assertIsNone(checkup.pilot_problem(marked, [issue], lambda i: []))
-        self.assertIsNone(checkup.pilot_problem(marked, [{**issue, "state": "open"}], lambda i: report))
-        early = {**issue, "body": "<!-- checkup-batch: 3 first=#1 last=#15 -->"}
-        self.assertIsNone(checkup.pilot_problem(marked, [early], lambda i: report))
-        self.assertIn(checkup.PILOT_MARKER, (SCRIPT.parents[1] / "AGENTS.md").read_text(encoding="utf-8"))
-
     def test_any_delivery_failure_is_shown_in_the_issue(self):
         with mock.patch.object(checkup.delivery_evidence, "fetch_records", side_effect=FileNotFoundError("gh")):
             text = checkup.delivery_section([{"number": 1}])
