@@ -93,7 +93,7 @@ struct BuildAHEPlotPayloadUseCase {
         styleParams: [String: String] = [:],
         displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
     ) -> AHEPlotPayloads {
-        let xUnit = displayUnits[.externalMagneticField]
+        let xUnit = displayUnits[.externalMagneticField] ?? fieldUnit.symbol
         let yUnit = displayUnits[.raheCombined]
         // Post-correction, the plotted quantity is the anomalous Hall signal R_AHE, not raw
         // R_H — same physical-quantity family as 3ω's R_AHE^{1ω}/R_AHE^{3ω}
@@ -101,13 +101,11 @@ struct BuildAHEPlotPayloadUseCase {
         // rendered chart axis gets the math-markup label so it renders with a subscript,
         // mirroring the 3ω RAHE-vs-Device tab.
         let manifestAxisMapping = WorkbenchAxisMapping(
-            xField: xUnit.map { WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, displayUnit: $0) }
-                ?? WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, unit: fieldUnit),
+            xField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .externalMagneticField, displayUnit: xUnit),
             yField: WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .raheCombined, displayUnit: yUnit)
         )
         let displayAxisMapping = WorkbenchAxisMapping(
-            xField: xUnit.map { WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: $0) }
-                ?? WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, unit: fieldUnit),
+            xField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .externalMagneticField, displayUnit: xUnit),
             yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: .raheCombined, displayUnit: yUnit)
         )
 

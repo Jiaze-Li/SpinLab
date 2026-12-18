@@ -500,7 +500,6 @@
   "static property currentSchemaVersion @ s:10SpinLabApp10RuleLoaderV20currentSchemaVersionSivpZ": 1,
   "static property empty @ s:10SpinLabApp31WorkbenchGraphicExportArtifactsV5emptyACvpZ": 1,
   "static property familyName @ s:10SpinLabApp14PlotTextPolicyO10familyNameSSvpZ": 1,
-  "static property hcAxisLabel @ s:10SpinLabApp22ThreeOmegaPlotRendererV11hcAxisLabelSSvpZ": 1,
   "static property isArialInstalled @ s:10SpinLabApp14PlotTextPolicyO16isArialInstalledSbvpZ": 1,
   "static property sliderMinimum @ s:10SpinLabApp19WorkbenchInputWidthO13sliderMinimum14CoreFoundation7CGFloatVvpZ": 1,
   "struct ArchivedRecordBuildContext @ s:10SpinLabApp26ArchivedRecordBuildContextV": 1,

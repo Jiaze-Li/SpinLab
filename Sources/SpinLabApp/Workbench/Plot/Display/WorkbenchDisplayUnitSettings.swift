@@ -49,8 +49,6 @@ struct WorkbenchDisplayUnitSettings: Sendable, Equatable {
         return raw.isEmpty ? nil : raw
     }
 
-    /// Replaces the units from persisted text; unknown keys and entries that no longer validate
-    /// are dropped so legacy packs/snapshots decode safely.
     /// The units persisted text names, as `restore` reads them.
     static func restored(_ raw: [String: String]?) -> [WorkbenchPhysicalQuantity: String] {
         var settings = WorkbenchDisplayUnitSettings()
@@ -58,13 +56,18 @@ struct WorkbenchDisplayUnitSettings: Sendable, Equatable {
         return settings.units
     }
 
+    /// Replaces the units from persisted text; unknown keys, empty entries and entries that no
+    /// longer validate are dropped so legacy packs/snapshots decode safely. An entry equal to a
+    /// fixed default is dropped too; a magnetic-field choice is kept, because its default depends
+    /// on the data (`PlotAxisUnitSpec.defaultFollowsFieldMagnitude`) and the user chose it.
     mutating func restore(_ raw: [String: String]?) {
         units = [:]
         for (key, unit) in raw ?? [:] {
             guard let quantity = Self.quantityByKey[key],
                   let spec = WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity),
+                  !unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   case .success(let valid) = spec.validate(unit),
-                  valid != spec.defaultDisplayUnit else { continue }
+                  spec.defaultFollowsFieldMagnitude || valid != spec.defaultDisplayUnit else { continue }
             units[quantity] = valid
         }
     }

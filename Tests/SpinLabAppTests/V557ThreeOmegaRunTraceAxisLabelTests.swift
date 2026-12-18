@@ -9,8 +9,8 @@ import Testing
 /// reported regardless of what it plotted (docs/architecture/workbench audit finding D).
 ///
 /// Follows the same pattern as AHEWorkspaceStore.buildRunTrace(): prefer
-/// `activeChartManifestPayload?.axisMapping`, fall back to the legacy literal labels only
-/// when no manifest payload is available yet.
+/// `activeChartManifestPayload?.axisMapping`; only when no manifest payload is available yet,
+/// fall back to the default tab's vocabulary labels (issue #628: μ₀H with the policy unit).
 @Suite("v5.5.7 - 3ω run trace axis label derivation")
 struct V557ThreeOmegaRunTraceAxisLabelTests {
 
@@ -170,8 +170,8 @@ struct V557ThreeOmegaRunTraceAxisLabelTests {
     // MARK: - Absence of a current payload → preserved fallback
 
     @MainActor
-    @Test("No manifest payload available yet falls back to the legacy H (Oe)/R (Ω) labels")
-    func noManifestPayloadFallsBackToLegacyLabels() throws {
+    @Test("No manifest payload available yet falls back to the field-sweep vocabulary labels, not H (Oe)/R (Ω)")
+    func noManifestPayloadFallsBackToVocabularyLabels() throws {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.ingestionResult = ThreeOmegaIngestionResult(
             fieldSweeps: makeSweeps(),
@@ -185,8 +185,26 @@ struct V557ThreeOmegaRunTraceAxisLabelTests {
         #expect(store.activeChartManifestPayload == nil)
 
         let trace = try #require(store.buildRunTrace())
-        #expect(trace.axisMapping.xField == legacyFallbackXField)
-        #expect(trace.axisMapping.yField == legacyFallbackYField)
+        // Fixture fields reach 1000 T, so the magnitude policy picks T.
+        #expect(trace.axisMapping.xField == "μ₀H (T)")
+        #expect(trace.axisMapping.yField == WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .resistance1omega))
+        #expect(trace.axisMapping.xField != legacyFallbackXField)
+        #expect(trace.axisMapping.yField != legacyFallbackYField)
+    }
+
+    @MainActor
+    @Test("Run trace fallback uses mT for a field sweep under 1 T")
+    func noManifestPayloadFallbackUsesMilliteslaForSmallFields() throws {
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        var sweeps = makeSweeps()
+        for index in sweeps.indices { sweeps[index].hField = [-0.05, 0, 0.05] }
+        store.ingestionResult = ThreeOmegaIngestionResult(
+            fieldSweeps: sweeps, rtResult: nil, device: "0deg", iRmsValues: [5.0: 1e-4, 10.0: 1e-4]
+        )
+        #expect(store.activeChartManifestPayload == nil)
+
+        let trace = try #require(store.buildRunTrace())
+        #expect(trace.axisMapping.xField == "μ₀H (mT)")
     }
 
     @MainActor

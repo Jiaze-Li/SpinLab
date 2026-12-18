@@ -28,21 +28,19 @@ struct V556AHELabelKeyBoundaryRegressionTests {
             parseFile: { try PPMSDATLoader().load(fileURL: $0) }
         )
 
-        #expect(result.defaultAxisMapping.xField == "H (T)")
-        #expect(result.defaultAxisMapping.yField == "R_H (\u{03A9})")
-
         // AHEIngestionResult.defaultAxisMapping is a vestigial field — the actually-rendered
-        // chart's axis label comes from BuildAHEPlotPayloadUseCase (migrated to the magnitude
-        // policy, v5.5.6 Phase B — see V558AHEMagneticFieldDisplayMigrationTests), not from this
-        // field. This ingestion-level constant intentionally stays the legacy generic label.
-        #expect(result.defaultAxisMapping.xField != "μ₀H (T)")
+        // chart's axis label comes from BuildAHEPlotPayloadUseCase (magnitude policy, see
+        // V558AHEMagneticFieldDisplayMigrationTests). Its text still comes from the one vocabulary
+        // label path, which always keeps μ₀ (issue #628).
+        #expect(result.defaultAxisMapping.xField == "μ₀H (T)")
+        #expect(result.defaultAxisMapping.yField == "R_H (\u{03A9})")
     }
 
     @Test("AHEAxisDetector display constants source from WorkbenchPlotDisplayVocabulary and match current output exactly")
     func displayConstantsSourceFromVocabularyExactly() {
         #expect(AHEAxisDetector.displayXField == WorkbenchPlotDisplayVocabulary.label(for: .externalMagneticField, context: .manifestPlainText))
         #expect(AHEAxisDetector.displayYField == WorkbenchPlotDisplayVocabulary.label(for: .hallResistance, context: .manifestPlainText))
-        #expect(AHEAxisDetector.displayXField == "H (T)")
+        #expect(AHEAxisDetector.displayXField == "μ₀H (T)")
         #expect(AHEAxisDetector.displayYField == "R_H (\u{03A9})")
         #expect(WorkbenchPlotDisplayVocabulary.plotLabel(for: .hallResistance) == #"math:R_{H} (Ω)"#)
         #expect(WorkbenchPlotDisplayVocabulary.plainTextLabel(for: .hallResistance) == "R_H (\u{03A9})")
