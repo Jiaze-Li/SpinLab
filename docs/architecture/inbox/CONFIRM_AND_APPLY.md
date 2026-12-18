@@ -52,7 +52,7 @@ An item stays in the queue until every target has stored its Source and reached 
 - A log reaching 1 MB is renamed to `import_audit.log.1` (replacing the previous one) and a new file is started. A failed log write is reported through `AppLogger` and does not fail the apply.
 - `AuditLogger.logRuleWriteEvent` exists but nothing calls it: Rules Book saves are not logged.
 
-Gaps against `specs/01_PRODUCT_RULES.md`, tracked as code debt: no event is written when a draft is saved or confirmed (the spec asks for edit-confirm events), rotation keeps only one older file (the spec asks for a full log), and V2 apply is resumable per target rather than atomic with rollback across targets (the spec's multi-target atomicity holds for V1).
+Gaps against `specs/01_PRODUCT_RULES.md`, tracked as code debt in #629: no event is written when a draft is saved or confirmed (the spec asks for edit-confirm events), rotation keeps only one older file (the spec asks for a full log), and V2 apply is resumable per target rather than atomic with rollback across targets (the spec's multi-target atomicity holds for V1).
 
 ## UI
 
