@@ -15,19 +15,296 @@ _spec.loader.exec_module(checkup)
 
 LAST = {"number": 400, "createdAt": "2027-01-01T00:00:00Z", "state": "CLOSED"}
 OPEN = {**LAST, "state": "OPEN"}
+FIXTURE = Path(__file__).resolve().parent / "architecture_checkup_fixtures" / "replay_546.json"
+ORIGIN_ISSUE = {"number": 524, "state": "closed", "created_at": checkup.LEDGER_ORIGIN, "body": "",
+                "comments": 2, "labels": [{"name": checkup.LABEL}]}
 
 
-class TriggerTests(unittest.TestCase):
-    def test_first_run_opens_a_checkup(self):
-        self.assertTrue(checkup.should_open(None, 0))
+def synthetic_merges(count, first=1001, day=20):
+    """``count`` PRs merged after the origin, one minute apart."""
+    return [{"number": first + i, "merged_at": f"2026-12-{day + i // 1440:02d}T{(i // 60) % 24:02d}:{i % 60:02d}:00Z",
+             "updated_at": f"2026-12-{day + i // 1440:02d}T{(i // 60) % 24:02d}:{i % 60:02d}:00Z"}
+            for i in range(count)]
 
-    def test_opens_after_every_fifteen_merged_prs(self):
-        self.assertFalse(checkup.should_open(LAST, checkup.EVERY - 1))
-        self.assertTrue(checkup.should_open(LAST, checkup.EVERY))
-        self.assertEqual(checkup.EVERY, 15)
 
-    def test_no_second_checkup_while_one_is_open(self):
-        self.assertFalse(checkup.should_open(OPEN, 25))
+class LedgerReplay:
+    """Runs the real trigger / --status against checkup.ReplayGitHub; nothing reaches GitHub."""
+
+    def __init__(self, pulls, issues=(ORIGIN_ISSUE,), comments=None, now="2026-12-20T00:00:00Z"):
+        self.fake = checkup.ReplayGitHub({"pulls": pulls, "issues": [dict(i) for i in issues],
+                                          "comments": comments or {}, "now": now})
+
+    def _patched(self):
+        return (mock.patch.object(checkup, "gh", self.fake.gh),
+                mock.patch.object(checkup, "baseline_numbers", return_value={"Swift 文件数": 1}),
+                mock.patch.object(checkup, "fetch_stale_candidates", return_value=[]),
+                mock.patch("sys.stdout", new_callable=__import__("io").StringIO))
+
+    def run(self):
+        a, b, c, out = self._patched()
+        with a, b, c, out as stdout:
+            checkup.open_due_checkup(dry=False)
+            return stdout.getvalue()
+
+    def status(self):
+        a, b, c, out = self._patched()
+        with a, b, c, out as stdout:
+            rc = checkup.status()
+            return rc, stdout.getvalue()
+
+    def checkups(self):
+        return [i for i in self.fake.issues if checkup.LABEL in checkup._issue_labels(i) and i["number"] != 524]
+
+    def created(self):
+        return [w for w in self.fake.writes if w.startswith("issue create")]
+
+
+class LedgerTests(unittest.TestCase):
+    def test_571_records_old_count_left_two_new_ledger_keeps_three(self):
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        pulls, issues = data["pulls"], data["issues"]
+        opened_571 = checkup._parse_iso(next(i for i in issues if i["number"] == 571)["created_at"])
+        # The old trigger counted merges after the newest checkup was opened.
+        old = sum(checkup._parse_iso(pr["merged_at"]) > opened_571 for pr in pulls)
+        self.assertEqual(old, 2)  # #573, #575: #568 (merged 2 s before #571 opened) was lost
+        batches, remainder = checkup.split_batches(checkup.merge_ledger(pulls))
+        self.assertEqual(len(batches), 1)
+        self.assertEqual([pr["number"] for pr in batches[0]],
+                         [527, 530, 533, 541, 542, 548, 554, 550, 557, 559, 560, 562, 565, 564, 570])
+        self.assertEqual([pr["number"] for pr in remainder], [568, 573, 575])
+        claims = checkup.assign_batches(issues, batches)
+        self.assertEqual({k: i["number"] for k, i in claims.items()}, {1: 571})
+
+    def test_ledger_orders_by_merge_time_then_number_and_dedupes(self):
+        pulls = [{"number": 9, "merged_at": "2026-12-16T00:00:00Z"},
+                 {"number": 5, "mergedAt": "2026-12-16T00:00:00Z"},
+                 {"number": 7, "merged_at": "2026-12-15T02:00:00Z"},
+                 {"number": 7, "merged_at": "2026-12-15T02:00:00Z"},
+                 {"number": 3, "merged_at": checkup.LEDGER_ORIGIN},
+                 {"number": 2, "merged_at": None}]
+        self.assertEqual([r["number"] for r in checkup.merge_ledger(pulls)], [7, 5, 9])
+
+    def test_thirty_two_merges_open_batch_one_then_batch_two_after_close(self):
+        replay = LedgerReplay(synthetic_merges(32))
+        replay.run()
+        self.assertEqual(len(replay.created()), 1)
+        body = replay.checkups()[0]["body"]
+        self.assertIn("<!-- checkup-batch: 1 first=#1001 last=#1015 -->", body)
+        self.assertIn("积压 1 个完整批次、余 2 个 PR", body)
+        replay.run()  # repeated event while batch 1 is open
+        self.assertEqual(len(replay.created()), 1)
+        replay.fake.comment(replay.checkups()[0]["number"], checkup.REPORT_MARKER + "\n# 体检报告")
+        replay.fake.close(replay.checkups()[0]["number"])
+        replay.run()  # issue-closed event, no new merge
+        self.assertEqual(len(replay.created()), 2)
+        body = replay.checkups()[1]["body"]
+        self.assertIn("<!-- checkup-batch: 2 first=#1016 last=#1030 -->", body)
+        self.assertIn(f"上次体检：#{replay.checkups()[0]['number']}（第 1 批）", body)
+        self.assertIn("之后余 2 个 PR，不足一批", body)
+        replay.fake.close(replay.checkups()[1]["number"])
+        replay.run()
+        self.assertEqual(len(replay.created()), 2)
+
+    def test_concurrent_runs_open_one_issue(self):
+        replay = LedgerReplay(synthetic_merges(15))
+        inner = []
+
+        def other_run_finishes_first(*_args):
+            # Run B starts and finishes while run A is between reading and writing.
+            if not inner:
+                inner.append("B")
+                checkup.open_due_checkup(dry=False)
+            return []
+
+        a, b, _c, out = replay._patched()
+        with a, b, out as stdout, \
+                mock.patch.object(checkup, "fetch_stale_candidates", side_effect=other_run_finishes_first):
+            checkup.open_due_checkup(dry=False)
+        self.assertEqual(len(replay.created()), 1)
+        self.assertIn("batch 1: opened meanwhile", stdout.getvalue())
+
+    def test_interrupted_after_create_does_not_open_twice(self):
+        replay = LedgerReplay(synthetic_merges(15))
+        real = replay.fake.gh
+
+        def crash_after_create(*args):
+            result = real(*args)
+            if args[:2] == ("issue", "create"):
+                raise subprocess.CalledProcessError(1, ["gh", *args])
+            return result
+
+        replay.fake.gh = crash_after_create
+        with self.assertRaises(subprocess.CalledProcessError):
+            replay.run()
+        replay.fake.gh = real
+        replay.run()
+        self.assertEqual(len(replay.created()), 1)
+
+    def test_failed_create_is_retried(self):
+        replay = LedgerReplay(synthetic_merges(15))
+        replay.fake.failures.append("issue create")
+        with self.assertRaises(subprocess.CalledProcessError):
+            replay.run()
+        self.assertEqual(replay.created(), [])
+        self.assertIn("应查", replay.status()[1])
+        replay.run()
+        self.assertEqual(len(replay.created()), 1)
+
+    def test_batch_closed_without_report_is_failed_and_next_batch_opens(self):
+        replay = LedgerReplay(synthetic_merges(30))
+        replay.run()
+        first = replay.checkups()[0]["number"]
+        replay.fake.comment(first, "bot noise", user_type="Bot")
+        replay.fake.close(first)
+        replay.run()
+        self.assertEqual(len(replay.created()), 2)
+        rc, text = replay.status()
+        self.assertEqual(rc, 0)
+        self.assertIn(f"第 1 批  #1001…#1015  体检单 #{first}  失败", text)
+        self.assertIn("第 2 批  #1016…#1030", text)
+        self.assertIn("已开单", text)
+        self.assertNotIn("已完成", text)
+
+    def test_page_failure_opens_nothing_and_status_is_unverified(self):
+        replay = LedgerReplay(synthetic_merges(130))
+        replay.fake.failures.append("pulls page 2")
+        with self.assertRaises(subprocess.CalledProcessError):
+            replay.run()
+        self.assertEqual(replay.created(), [])
+        replay.fake.failures.append("pulls page 2")
+        rc, text = replay.status()
+        self.assertEqual(rc, 1)
+        self.assertIn("未验证", text)
+        self.assertNotIn("已完成", text)
+        replay.run()  # reads recover: batch 1 of 8 opens
+        self.assertEqual(len(replay.created()), 1)
+        self.assertIn("积压 7 个完整批次、余 10 个 PR", replay.checkups()[0]["body"])
+
+    def test_missing_merge_records_disagree_with_marker_and_open_nothing(self):
+        replay = LedgerReplay(synthetic_merges(30))
+        replay.run()
+        first = replay.checkups()[0]["number"]
+        replay.fake.comment(first, checkup.REPORT_MARKER + "\n# 体检报告")
+        replay.fake.close(first)
+        replay.fake.pulls = [pr for pr in replay.fake.pulls if pr["number"] != 1003]  # a page lost a PR
+        with self.assertRaises(checkup.LedgerError):
+            replay.run()
+        self.assertEqual(len(replay.created()), 1)
+        rc, text = replay.status()
+        self.assertEqual(rc, 1)
+        self.assertIn("未验证", text)
+        self.assertNotIn("已完成", text)
+
+    def test_comment_read_failure_marks_that_batch_unverified(self):
+        replay = LedgerReplay(synthetic_merges(15))
+        replay.run()
+        number = replay.checkups()[0]["number"]
+        replay.fake.comment(number, checkup.REPORT_MARKER + "\n# 体检报告")
+        replay.fake.close(number)
+        replay.fake.failures.append(f"issues/{number}/comments")
+        rc, text = replay.status()
+        self.assertEqual(rc, 1)
+        self.assertIn(f"体检单 #{number}  未验证", text)
+
+    def test_unmarked_checkup_before_origin_claims_nothing(self):
+        batches, _ = checkup.split_batches(checkup.merge_ledger(synthetic_merges(15)))
+        self.assertEqual(checkup.assign_batches([ORIGIN_ISSUE], batches), {})
+        self.assertEqual(checkup.next_batch(batches, {}, [ORIGIN_ISSUE]), 1)
+        self.assertIsNone(checkup.next_batch(batches, {}, [{**ORIGIN_ISSUE, "state": "open"}]))
+
+    def test_status_states(self):
+        marked = "<!-- checkup-batch: 1 first=#1 last=#15 -->"
+        report = {"body": checkup.REPORT_MARKER + "\n# 报告", "user": {"type": "User"}}
+        self.assertEqual(checkup.batch_state(None, None), "应查")
+        issue = {"number": 1, "state": "open", "body": marked}
+        self.assertEqual(checkup.batch_state(issue, []), "已开单")
+        self.assertEqual(checkup.batch_state(issue, [{"body": "x"}]), "已接手")
+        self.assertEqual(checkup.batch_state(issue, [{"body": "x", "user": {"type": "Bot"}}]), "已开单")
+        self.assertEqual(checkup.batch_state(issue, None), "未验证")
+        closed = {"number": 1, "state": "closed", "body": marked}
+        self.assertEqual(checkup.batch_state(closed, [report]), "已完成")
+        self.assertEqual(checkup.batch_state(closed, []), "失败")
+
+    def test_completed_only_with_a_report_comment(self):
+        marked = "<!-- checkup-batch: 1 first=#1 last=#15 -->"
+        closed = {"number": 1, "state": "closed", "body": marked}
+        taken = {"body": "接手", "user": {"type": "User"}}
+        # A person's "taking it" comment is no report: open = taken, closed = failed.
+        self.assertEqual(checkup.batch_state({**closed, "state": "open"}, [taken]), "已接手")
+        self.assertEqual(checkup.batch_state(closed, [taken]), "失败")
+        # A heading without the marker is no report on a marked checkup.
+        self.assertEqual(checkup.batch_state(closed, [{"body": "# 架构体检报告", "user": {"type": "User"}}]), "失败")
+        # A report posted by an App account counts: the marker decides, not who posted.
+        app_report = {"body": checkup.REPORT_MARKER + "\n# 报告", "user": {"type": "Bot"}}
+        self.assertEqual(checkup.batch_state(closed, [taken, app_report]), "已完成")
+        self.assertEqual(checkup.batch_state({**closed, "state": "open"}, [app_report]), "已接手")
+
+    def test_legacy_checkup_report_is_its_heading(self):
+        legacy = {"number": 571, "state": "closed", "body": "由 `scripts/architecture_checkup.py` 自动开出"}
+        report = {"body": "## 12 月 17 日架构体检\n\n对照 #524 的报告", "user": {"type": "User"}}
+        self.assertEqual(checkup.batch_state(legacy, [report]), "已完成")
+        self.assertEqual(checkup.batch_state(legacy, [{"body": "接手架构体检", "user": {"type": "User"}}]), "失败")
+        self.assertEqual(checkup.batch_state(legacy, [{"body": "#\n架构体检", "user": {"type": "User"}}]), "失败")
+
+    def test_report_marker_journey_taken_then_closed_without_report_fails(self):
+        replay = LedgerReplay(synthetic_merges(15))
+        replay.run()
+        number = replay.checkups()[0]["number"]
+        self.assertIn(checkup.REPORT_MARKER, replay.checkups()[0]["body"])  # told in 怎么做
+        replay.fake.comment(number, "接手")
+        self.assertIn(f"体检单 #{number}  已接手", replay.status()[1])
+        replay.fake.close(number)
+        rc, text = replay.status()
+        self.assertEqual(rc, 0)
+        self.assertIn(f"体检单 #{number}  失败", text)
+        self.assertNotIn("已完成", text)
+
+    def test_manual_unmarked_checkup_claims_no_batch(self):
+        ad_hoc = {"number": 990, "state": "open", "created_at": "2026-12-19T00:00:00Z",
+                  "body": "手动开的架构体检", "comments": 0, "labels": [{"name": checkup.LABEL}]}
+        replay = LedgerReplay(synthetic_merges(14), issues=(ORIGIN_ISSUE, ad_hoc))
+        batches, _ = checkup.split_batches(checkup.merge_ledger(replay.fake.pulls))
+        self.assertEqual(checkup.assign_batches([ORIGIN_ISSUE, ad_hoc], batches), {})
+        self.assertIn("to open: none", replay.run())  # no LedgerError while < 15 pending
+        rc, text = replay.status()
+        self.assertEqual(rc, 0)
+        self.assertIn("不计入：体检单 #990", text)
+        replay.fake.merge(1014 + 1, "2026-12-21T00:00:00Z")
+        replay.run()  # batch 1 is due but the hand-opened checkup is still open
+        self.assertEqual(replay.created(), [])
+        replay.fake.close(990)
+        replay.run()
+        self.assertEqual(len(replay.created()), 1)
+        opened = replay.checkups()[-1]
+        self.assertIn("<!-- checkup-batch: 1 first=#1001 last=#1015 -->", opened["body"])
+        rc, text = replay.status()
+        self.assertIn(f"第 1 批  #1001…#1015  体检单 #{opened['number']}  已开单", text)
+        self.assertIn("不计入：体检单 #990", text)
+        # #571 (opened before markers existed) is the only unmarked checkup that claims a batch.
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual([i["number"] for i in checkup.legacy_checkups(data["issues"])], [571])
+
+    def test_fixture_journey_from_due_to_report(self):
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        with mock.patch.object(checkup, "baseline_numbers", return_value={"Swift 文件数": 1}), \
+             mock.patch.object(checkup, "fetch_stale_candidates", return_value=[]), \
+             mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            checkup.run_replay(data)
+        log = out.getvalue()
+        self.assertIn("第 1 批  #527…#570  体检单 #571  已完成", log)
+        self.assertIn("余数：#568、#573、#575", log)
+        self.assertEqual(log.count("issue create #"), 2)  # batch 2 (after one failed try) and batch 3
+        self.assertIn("run failed, nothing opened", log)
+        for state in ("应查", "已开单", "已接手", "已完成", "失败", "未验证"):
+            self.assertIn(state, log)
+        self.assertTrue(log.rstrip().endswith("第 3 批  #921…#935  体检单 #936  失败"))  # taken, closed, no report
+
+    def test_workflow_runs_when_a_checkup_issue_closes_with_unchanged_permissions(self):
+        wf = (SCRIPT.parents[1] / ".github/workflows/architecture-checkup.yml").read_text(encoding="utf-8")
+        self.assertIn("issues:\n    types: [closed]", wf)
+        self.assertIn("contains(github.event.issue.labels.*.name, 'architecture-checkup')", wf)
+        self.assertNotIn("schedule:", wf)
+        self.assertIn("      contents: read\n      issues: write\n      pull-requests: read\n", wf)
 
 
 class OverdueTests(unittest.TestCase):
@@ -435,11 +712,15 @@ class ReportTests(unittest.TestCase):
         for number in filter(None, owners.values()):
             self.assertIn(f"负责 #{number}", labels)
 
-    def test_body_names_the_previous_checkup(self):
-        body = checkup.issue_body({"Swift 文件数": 3}, LAST, 10)
-        self.assertIn("#400", body)
+    def test_body_names_the_batch_and_the_previous_checkup(self):
+        batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(47)))
+        body = checkup.issue_body({"Swift 文件数": 3}, 2, batches, remainder, {"number": 400})
+        self.assertTrue(body.startswith("<!-- checkup-batch: 2 first=#1016 last=#1030 -->\n"))
+        self.assertIn("#400（第 1 批）", body)
+        self.assertIn("积压 1 个完整批次、余 2 个 PR", body)
+        self.assertIn("本批 PR：#1016、#1017", body)
         self.assertIn("| Swift 文件数 | 3 |", body)
-        self.assertIn("第一次体检", checkup.issue_body({}, None, 0))
+        self.assertIn("第一次体检", checkup.issue_body({}, 1, batches, remainder, None))
         self.assertIn(f"{checkup.DEADLINE_DAYS} 天", body)
 
 
@@ -514,9 +795,10 @@ class StaleIssueTests(unittest.TestCase):
 
     def test_body_lists_stale_candidates_and_says_what_to_do(self):
         stale = [{"number": 12, "title": "old thing", "reasons": ["22 天没有动静"]}]
-        body = checkup.issue_body({"Swift 文件数": 3}, LAST, 15, stale)
+        batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(15)))
+        body = checkup.issue_body({"Swift 文件数": 3}, 1, batches, remainder, LAST, stale)
         self.assertIn("可能过期的 open issue（1 个）", body)
         self.assertIn("- [ ] #12 old thing（22 天没有动静）", body)
         self.assertIn("评论一句理由", body)
-        self.assertIn("没有。", checkup.issue_body({}, LAST, 15, []))
-        self.assertNotIn("可能过期的 open issue（", checkup.issue_body({}, LAST, 15))
+        self.assertIn("没有。", checkup.issue_body({}, 1, batches, remainder, LAST, []))
+        self.assertNotIn("可能过期的 open issue（", checkup.issue_body({}, 1, batches, remainder, LAST))

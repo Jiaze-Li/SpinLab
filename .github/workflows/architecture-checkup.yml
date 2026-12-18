@@ -1,16 +1,20 @@
 name: Architecture Checkup
 
-# Opens an "architecture-checkup" issue after every 15 PRs merged into main, and on its
-# first run on main (issue #330). The checkup itself is described in AGENTS.md.
+# Opens one "architecture-checkup" issue per batch of 15 PRs merged into main (issue #546):
+# after a merge, and when a checkup issue is closed so a waiting batch opens without a new
+# merge. The checkup itself is described in AGENTS.md.
 on:
   push:
     branches:
       - main
+  issues:
+    types: [closed]
   workflow_dispatch:
   pull_request:
     paths:
       - scripts/architecture_checkup.py
       - scripts/tests/test_architecture_checkup.py
+      - scripts/tests/architecture_checkup_fixtures/**
       - scripts/check_docs.py
       - .github/workflows/architecture-checkup.yml
 
@@ -29,7 +33,9 @@ jobs:
 
   trigger:
     name: Open a checkup issue when due
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'architecture-checkup'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

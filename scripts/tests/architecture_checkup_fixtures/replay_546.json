@@ -1,0 +1,378 @@
+{
+ "note": "Replay for scripts/architecture_checkup.py (#546): real public merge records #524…#575 from GitHub, then synthetic merges 901+ and a journey from due to report with one failure and recovery. Writes are printed, never sent.",
+ "now": "2026-12-18T00:00:00Z",
+ "pulls": [
+  {
+   "number": 523,
+   "merged_at": "2026-12-15T00:50:00Z",
+   "updated_at": "2026-12-15T00:50:00Z"
+  },
+  {
+   "number": 527,
+   "merged_at": "2026-12-15T08:37:22Z",
+   "updated_at": "2026-12-15T08:37:22Z"
+  },
+  {
+   "number": 530,
+   "merged_at": "2026-12-15T11:56:25Z",
+   "updated_at": "2026-12-15T11:56:25Z"
+  },
+  {
+   "number": 533,
+   "merged_at": "2026-12-16T01:04:44Z",
+   "updated_at": "2026-12-16T01:04:44Z"
+  },
+  {
+   "number": 541,
+   "merged_at": "2026-12-16T14:00:24Z",
+   "updated_at": "2026-12-16T14:00:24Z"
+  },
+  {
+   "number": 542,
+   "merged_at": "2026-12-16T16:04:53Z",
+   "updated_at": "2026-12-16T16:04:53Z"
+  },
+  {
+   "number": 548,
+   "merged_at": "2026-12-17T02:28:25Z",
+   "updated_at": "2026-12-17T02:28:25Z"
+  },
+  {
+   "number": 554,
+   "merged_at": "2026-12-17T05:43:05Z",
+   "updated_at": "2026-12-17T05:43:05Z"
+  },
+  {
+   "number": 550,
+   "merged_at": "2026-12-17T05:45:53Z",
+   "updated_at": "2026-12-17T05:45:53Z"
+  },
+  {
+   "number": 557,
+   "merged_at": "2026-12-17T07:59:56Z",
+   "updated_at": "2026-12-17T07:59:56Z"
+  },
+  {
+   "number": 559,
+   "merged_at": "2026-12-17T10:13:00Z",
+   "updated_at": "2026-12-17T10:13:00Z"
+  },
+  {
+   "number": 560,
+   "merged_at": "2026-12-17T11:22:33Z",
+   "updated_at": "2026-12-17T11:22:33Z"
+  },
+  {
+   "number": 562,
+   "merged_at": "2026-12-17T11:48:13Z",
+   "updated_at": "2026-12-17T11:48:13Z"
+  },
+  {
+   "number": 565,
+   "merged_at": "2026-12-17T12:11:32Z",
+   "updated_at": "2026-12-17T12:11:32Z"
+  },
+  {
+   "number": 564,
+   "merged_at": "2026-12-17T12:21:02Z",
+   "updated_at": "2026-12-17T12:21:02Z"
+  },
+  {
+   "number": 570,
+   "merged_at": "2026-12-17T13:18:01Z",
+   "updated_at": "2026-12-17T13:18:01Z"
+  },
+  {
+   "number": 568,
+   "merged_at": "2026-12-17T13:18:47Z",
+   "updated_at": "2026-12-17T13:18:47Z"
+  },
+  {
+   "number": 573,
+   "merged_at": "2026-12-17T13:36:34Z",
+   "updated_at": "2026-12-17T13:36:34Z"
+  },
+  {
+   "number": 575,
+   "merged_at": "2026-12-17T13:50:40Z",
+   "updated_at": "2026-12-17T13:50:40Z"
+  }
+ ],
+ "issues": [
+  {
+   "number": 524,
+   "title": "架构体检 2026-12-15",
+   "state": "closed",
+   "created_at": "2026-12-15T01:06:43Z",
+   "body": "由 `scripts/architecture_checkup.py` 自动开出：每合并 15 个 PR 体检一次。",
+   "comments": 2,
+   "labels": [
+    {
+     "name": "architecture-checkup"
+    }
+   ]
+  },
+  {
+   "number": 571,
+   "title": "架构体检 2026-12-17",
+   "state": "closed",
+   "created_at": "2026-12-17T13:18:49Z",
+   "body": "由 `scripts/architecture_checkup.py` 自动开出：每合并 15 个 PR 体检一次。上次体检：#524（其后合并了 15 个 PR）。",
+   "comments": 2,
+   "labels": [
+    {
+     "name": "architecture-checkup"
+    }
+   ]
+  }
+ ],
+ "comments": {
+  "524": [
+   {
+    "body": "# 架构体检报告（2026-12-15）",
+    "user": {
+     "type": "User"
+    }
+   },
+   {
+    "body": "体检报告已发布，关闭本轮架构体检。",
+    "user": {
+     "type": "User"
+    }
+   }
+  ],
+  "571": [
+   {
+    "body": "## 12 月 17 日架构体检",
+    "user": {
+     "type": "User"
+    }
+   },
+   {
+    "body": "关闭。",
+    "user": {
+     "type": "User"
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "do": "status",
+   "note": "真实记录 #524…#575：第 1 批止于 #570、由 #571 认领并已完成，余 #568 #573 #575"
+  },
+  {
+   "do": "run",
+   "note": "触发：没有到期的完整批次，不开单"
+  },
+  {
+   "do": "merge",
+   "number": 901,
+   "at": "2026-12-20T09:00:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 902,
+   "at": "2026-12-20T09:01:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 903,
+   "at": "2026-12-20T09:02:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 904,
+   "at": "2026-12-20T09:03:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 905,
+   "at": "2026-12-20T09:04:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 906,
+   "at": "2026-12-20T09:05:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 907,
+   "at": "2026-12-20T09:06:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 908,
+   "at": "2026-12-20T09:07:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 909,
+   "at": "2026-12-20T09:08:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 910,
+   "at": "2026-12-20T09:09:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 911,
+   "at": "2026-12-20T09:10:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 912,
+   "at": "2026-12-20T09:11:00Z"
+  },
+  {
+   "do": "status",
+   "note": "合成：再合并 12 个，第 2 批满 15 个，应查"
+  },
+  {
+   "do": "fail",
+   "what": "issue create"
+  },
+  {
+   "do": "run",
+   "note": "第 2 批开单失败（模拟 GitHub 写入出错）"
+  },
+  {
+   "do": "status",
+   "note": "失败后：第 2 批仍是应查，没有误报"
+  },
+  {
+   "do": "run",
+   "note": "恢复：重试开出第 2 批"
+  },
+  {
+   "do": "run",
+   "note": "重复事件：不再开第二张"
+  },
+  {
+   "do": "status"
+  },
+  {
+   "do": "merge",
+   "number": 921,
+   "at": "2026-12-21T09:00:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 922,
+   "at": "2026-12-21T09:01:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 923,
+   "at": "2026-12-21T09:02:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 924,
+   "at": "2026-12-21T09:03:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 925,
+   "at": "2026-12-21T09:04:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 926,
+   "at": "2026-12-21T09:05:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 927,
+   "at": "2026-12-21T09:06:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 928,
+   "at": "2026-12-21T09:07:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 929,
+   "at": "2026-12-21T09:08:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 930,
+   "at": "2026-12-21T09:09:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 931,
+   "at": "2026-12-21T09:10:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 932,
+   "at": "2026-12-21T09:11:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 933,
+   "at": "2026-12-21T09:12:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 934,
+   "at": "2026-12-21T09:13:00Z"
+  },
+  {
+   "do": "merge",
+   "number": 935,
+   "at": "2026-12-21T09:14:00Z"
+  },
+  {
+   "do": "run",
+   "note": "合成：又满一批（第 3 批），但第 2 批未关：只保留积压"
+  },
+  {
+   "do": "comment",
+   "issue": 913,
+   "body": "接手体检"
+  },
+  {
+   "do": "status",
+   "note": "第 2 批已接手，第 3 批应查"
+  },
+  {
+   "do": "comment",
+   "issue": 913,
+   "body": "<!-- checkup-report -->\n# 体检报告"
+  },
+  {
+   "do": "close",
+   "issue": 913
+  },
+  {
+   "do": "run",
+   "note": "关单事件（无新合并）：开第 3 批"
+  },
+  {
+   "do": "comment",
+   "issue": 936,
+   "body": "接手体检（只有这句，没有报告）"
+  },
+  {
+   "do": "close",
+   "issue": 936
+  },
+  {
+   "do": "fail",
+   "what": "pulls page 1"
+  },
+  {
+   "do": "status",
+   "note": "分页读取失败：整体未验证，不报完成"
+  },
+  {
+   "do": "status",
+   "note": "恢复读取：第 2 批有报告标记=已完成；第 3 批只有接手评论、没有报告就关单=失败"
+  }
+ ]
+}
