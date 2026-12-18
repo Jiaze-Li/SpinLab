@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:42:42.307Z",
+  "updatedAt": "2026-12-18T09:46:17.200Z",
   "task": {
     "id": "cloud-test/fix-628",
     "branch": "cloud-test/fix-628",
@@ -8,15 +8,26 @@
     "task": "Development branch: cloud-test/fix-628",
     "started": "2026-12-18T09:42:25Z",
     "status": "In progress",
-    "current": "cloud-test filter",
+    "current": "cloud-test filter ALL",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T09:46:00Z",
+        "text": "cloud-test filter"
+      }
+    ],
     "commits": [
       {
         "sha": "72f2b4ff802c454cef5442de3e9982ba15d8a803",
         "branch": "cloud-test/fix-628",
         "timestamp": "2026-12-18T09:42:25Z",
         "message": "cloud-test filter"
+      },
+      {
+        "sha": "9a9efbe1e16823dda421ae93c8067ea6592697c1",
+        "branch": "cloud-test/fix-628",
+        "timestamp": "2026-12-18T09:46:00Z",
+        "message": "cloud-test filter ALL"
       }
     ],
     "pr": null,
