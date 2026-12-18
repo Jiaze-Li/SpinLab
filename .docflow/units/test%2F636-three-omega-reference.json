@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:05:43.718Z",
+  "updatedAt": "2026-12-18T13:09:43.456Z",
   "task": {
     "id": "test/636-three-omega-reference",
     "branch": "test/636-three-omega-reference",
     "title": "test/636-three-omega-reference",
     "task": "Development branch: test/636-three-omega-reference",
     "started": "2026-12-18T19:57:06+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into test/636-three-omega-reference",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 640,
-      "state": "open",
+      "state": "closed",
       "title": "Test 3ω RAHE against a hand-computed reference (#636)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/640",
-      "merged": false,
-      "updatedAt": "2026-12-18T13:05:27Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T13:09:24Z",
+      "closedAt": "2026-12-18T13:09:24Z",
+      "updatedAt": "2026-12-18T13:09:24Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T13:09:24Z",
+    "outcome": "Merged"
   }
 }
