@@ -7,13 +7,14 @@ enum InboxAgentInputCleanup {
     /// (archive bytes, Source in the Library) come on top of this at run time.
     static func plan(
         measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unplaced: [String: String],
-        unreadable: [String] = [], archive: InboxAgentArchivePlanner
+        unreadable: [String] = [], measurementArchive: (InboxAgentPreview.Measurement) -> InboxAgentArchivePlanner,
+        otherArchive: InboxAgentArchivePlanner
     ) -> [InboxAgentPreview.CleanupEntry] {
         var entries: [InboxAgentPreview.CleanupEntry] = []
         func keep(_ file: InboxAgentPreview.FileEntry, _ reason: String) {
             entries.append(.init(path: file.path, action: "keep", reason: reason))
         }
-        func decide(_ file: InboxAgentPreview.FileEntry, archivePlan: String) {
+        func decide(_ file: InboxAgentPreview.FileEntry, archivePlan: String, archive: InboxAgentArchivePlanner) {
             if archive.state != "given" { return keep(file, "There is no separate personal archive to hold a copy.") }
             if let reason = unplaced[file.path] { return keep(file, reason) }
             guard ["copy", "alreadyArchived", "copySkippingConflicts"].contains(archivePlan) else {
@@ -26,14 +27,15 @@ enum InboxAgentInputCleanup {
         for measurement in measurements {
             switch InboxAgentPreviewService.decision(of: measurement) {
             case "apply", "archiveOnly":
-                measurement.files.forEach { decide($0, archivePlan: measurement.personalArchive.plan) }
+                let archive = measurementArchive(measurement)
+                measurement.files.forEach { decide($0, archivePlan: measurement.personalArchive.plan, archive: archive) }
             case "skip":
                 measurement.files.forEach { keep($0, "Skipped by an answer.") }
             default:
                 measurement.files.forEach { keep($0, "It waits for an answer or for the file itself.") }
             }
         }
-        otherFiles.forEach { decide($0, archivePlan: archive.state == "given" ? "copy" : "noArchiveRoot") }
+        otherFiles.forEach { decide($0, archivePlan: otherArchive.state == "given" ? "copy" : "noArchiveRoot", archive: otherArchive) }
         for path in unreadable {
             entries.append(.init(path: path, action: "keep", reason: "It cannot be read, so what it holds is not known. It and the folders above it are kept."))
         }
@@ -43,7 +45,8 @@ enum InboxAgentInputCleanup {
     /// Runs the cleaning of a confirmed run, after its archive and Library steps.
     struct Runner {
         let inputRoot: URL
-        let writer: InboxAgentArchiveWriter
+        /// The archive writer of each input path (its measurement's folder, or the other files' folder).
+        let writers: [String: InboxAgentArchiveWriter]
         var remove: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
 
         func run(plan: InboxAgentPreview, result: InboxAgentApplyResult) -> InboxAgentApplyResult.Cleanup {
@@ -72,7 +75,7 @@ enum InboxAgentInputCleanup {
                    !(["stored", "alreadyStored"].contains(owner.library.source) && !owner.library.sourceIDs.isEmpty) {
                     record(entry.path, "kept", "Its Source is not in the Library yet."); continue
                 }
-                guard writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else {
+                guard let writer = writers[entry.path], writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else {
                     record(entry.path, "kept", "The archive does not hold the same bytes at \(file.archivedAs)."); continue
                 }
                 let url = inputRoot.appending(path: file.path, directoryHint: .notDirectory)

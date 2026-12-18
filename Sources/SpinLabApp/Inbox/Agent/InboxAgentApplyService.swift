@@ -54,7 +54,10 @@ struct InboxAgentApplyService {
         }
 
         let inputRoot = InboxAgentArchivePlanner.canonical(request.preview.inputRoot)
-        let writer = request.preview.archiveRoot.map { InboxAgentArchiveWriter(archiveRoot: $0) }
+        let router = previewService.archiveRouter(for: request.preview)
+        let writers = Self.writers(of: fresh, router: router)
+        let otherArchive = router.otherFilesPlanner(measurements: fresh.measurements)
+        let otherWriter = otherArchive.archiveRoot.map { InboxAgentArchiveWriter(archiveRoot: $0) }
         let toStore = fresh.measurements.filter { $0.decisionForRun == "apply" }
         var libraryWriter = LibraryRun(root: request.preview.libraryRoot, needed: !toStore.isEmpty, lease: lease)
         result.library.state = libraryWriter.state
@@ -65,7 +68,7 @@ struct InboxAgentApplyService {
             let decision = measurement.decisionForRun
             var archive = InboxAgentApplyResult.ArchiveStep(state: "notRun", files: [])
             if decision != "skip" {
-                archive = archiveStep(measurement, inputRoot: inputRoot, writer: writer, summary: &result.archive)
+                archive = archiveStep(measurement, inputRoot: inputRoot, writer: writers.measurement[measurement.id], summary: &result.archive)
             }
             var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
             if decision == "apply" {
@@ -76,17 +79,17 @@ struct InboxAgentApplyService {
             }
             result.measurements.append(.init(id: measurement.id, analysisInput: measurement.analysisInput, decision: decision, archive: archive, library: library))
         }
-        if let writer, fresh.archive.state == "given" {
+        if let otherWriter, otherArchive.state == "given" {
             let unplaced = Set(fresh.unplacedFiles)
             let reasons = Dictionary(fresh.inputCleanup.map { ($0.path, $0.reason) }, uniquingKeysWith: { a, _ in a })
             result.otherFiles = fresh.otherFiles.map { file in
                 unplaced.contains(file.path)
                     ? .init(path: file.path, outcome: "notPlaced", detail: (reasons[file.path] ?? nil) ?? "It has no archive destination: it stays in the input folder.")
-                    : add(file, inputRoot: inputRoot, writer: writer, summary: &result.archive)
+                    : add(file, inputRoot: inputRoot, writer: otherWriter, summary: &result.archive)
             }
         }
-        if request.cleanInput, let writer, fresh.archive.state == "given" {
-            result.cleanup = InboxAgentInputCleanup.Runner(inputRoot: inputRoot, writer: writer, remove: removeInputFile).run(plan: fresh, result: result)
+        if request.cleanInput, fresh.archive.state == "given" {
+            result.cleanup = InboxAgentInputCleanup.Runner(inputRoot: inputRoot, writers: writers.byPath, remove: removeInputFile).run(plan: fresh, result: result)
         } else {
             result.cleanup = .init(requested: false, files: [])
         }
@@ -97,13 +100,13 @@ struct InboxAgentApplyService {
     /// with the same bytes and its stored measurements still have their Source; otherwise the plan is stale.
     private func earlierRunVerified(_ request: Request) -> Bool {
         let plan = request.confirmedPlan
-        guard let archiveRoot = request.preview.archiveRoot, plan.archive.state == "given" else { return false }
-        let writer = InboxAgentArchiveWriter(archiveRoot: archiveRoot)
+        guard plan.archive.state == "given" else { return false }
+        let writers = Self.writers(of: plan, router: previewService.archiveRouter(for: request.preview)).byPath
         let files = Dictionary((plan.measurements.flatMap(\.files) + plan.otherFiles).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
         let cleaned = plan.inputCleanup.filter { $0.action == "clean" }
         guard !cleaned.isEmpty else { return false }
         for entry in cleaned {
-            guard let file = files[entry.path], let sha = file.sha256, writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else { return false }
+            guard let file = files[entry.path], let sha = file.sha256, let writer = writers[entry.path], writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else { return false }
         }
         for measurement in plan.measurements where measurement.decisionForRun == "apply" {
             guard let root = request.preview.libraryRoot, let uid = measurement.sample.sampleUID,
@@ -117,6 +120,26 @@ struct InboxAgentApplyService {
     }
 
     // MARK: - Personal archive
+
+    /// The archive writer of each measurement (by its ID) and of each input path: a measurement's files go to the
+    /// folder its plan recorded, the files of no single measurement to the one folder all of them share.
+    private static func writers(
+        of plan: InboxAgentPreview, router: InboxAgentArchiveRouter
+    ) -> (measurement: [String: InboxAgentArchiveWriter], byPath: [String: InboxAgentArchiveWriter]) {
+        var byMeasurement: [String: InboxAgentArchiveWriter] = [:]
+        var byPath: [String: InboxAgentArchiveWriter] = [:]
+        for measurement in plan.measurements {
+            guard let root = router.planner(prefix: measurement.personalArchive.prefix).archiveRoot else { continue }
+            let writer = InboxAgentArchiveWriter(archiveRoot: root)
+            byMeasurement[measurement.id] = writer
+            for file in measurement.files { byPath[file.path] = writer }
+        }
+        if let root = router.otherFilesPlanner(measurements: plan.measurements).archiveRoot {
+            let writer = InboxAgentArchiveWriter(archiveRoot: root)
+            for file in plan.otherFiles where byPath[file.path] == nil { byPath[file.path] = writer }
+        }
+        return (byMeasurement, byPath)
+    }
 
     private func archiveStep(
         _ measurement: InboxAgentPreview.Measurement, inputRoot: URL, writer: InboxAgentArchiveWriter?,

@@ -78,7 +78,7 @@ fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening) ;;
+    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -226,6 +226,18 @@ prepare_flow_fixture() {
         "$HERE/prepare_fixture.sh" --preset 3w-batch "$fx_dir" >/dev/null
       fi
       ;;
+    archive_folders_settings)
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      local af="$fx_dir/config/archive" seed="$fx_dir/cli_seed"
+      mkdir -p "$af/PN_folder" "$af/PT_folder" "$af/PT_changed" "$af/SL_folder" "$seed"
+      # The two starting mappings are written through the command line (#599) and kept as evidence.
+      local cli=("$APP/Contents/MacOS/SpinLabGUITest" --spinlab-isolated-config "$fx_dir/config" --spinlab-isolated-library "$fx_dir/library" --inbox-agent archive-folders)
+      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
+      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
+      "${cli[@]}" set --prefix XX --folder "$fx_dir/library" > "$seed/refused_library.json" 2> "$seed/refused_library.err" || true
+      "${cli[@]}" set --prefix XX --folder "$HOME" > "$seed/refused_outside.json" 2> "$seed/refused_outside.err" || true
+      "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
+      ;;
   esac
   print -r -- "$fx_dir"
 }
@@ -239,6 +251,7 @@ run_one_flow() {
   local shots_root="$SAFE_WORK/screenshots/$flow_name"
   rm -rf "$run_dir" "$shots_root"
   mkdir -p "$run_dir" "$shots_root"
+  [[ -d "$fx_dir/cli_seed" ]] && cp -R "$fx_dir/cli_seed" "$run_dir/cli_seed"
 
   local sess_args=(
     "${SPINLAB_GUI_RUN_SESSION_SH:-$HERE/run_session.sh}"
@@ -282,6 +295,20 @@ run_one_flow() {
       shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
       ;;
   esac
+
+  if [[ "$flow_name" == archive_folders_settings ]]; then
+    shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
+    mkdir -p "$shots_root/launch1" "$shots_root/launch2"
+    sess_args+=(
+      --preset library
+      --flow "$HERE/archive_folders_settings_flow.js"
+      --flow2 "$HERE/archive_folders_settings_flow.js"
+      --shots "$shots_root/launch1"
+      --shots2 "$shots_root/launch2"
+    )
+    # objective record of the settings file while each launch runs (file_watch.py, started by run_flow.sh)
+    sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_between.sh" "${sess_args[@]}")
+  fi
 
   local rc=0
   run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?

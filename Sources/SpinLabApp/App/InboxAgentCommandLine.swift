@@ -9,6 +9,7 @@ import SpinLabCore
 ///     SpinLab --inbox-agent apply --plan <preview.json> --input <folder> [--library <folder>]
 ///             [--archive-root <folder>] [--answers <answers.json>] [--clean-input] [--out <result.json>]
 ///     SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
+///     SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
 ///     SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 ///
 /// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still
@@ -63,6 +64,7 @@ enum InboxAgentCommandLine {
             }
             return url
         }
+        if command == "archive-folders" { return try archiveFolders(arguments: arguments, environment: environment) }
         let rulesBook = environment.configureRules()
         let libraryRoot = try folder("--library") ?? environment.settingsStore.load().rootPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
         if let isolation = environment.isolation, let libraryRoot, !isolation.authorizesLibraryRoot(libraryRoot) {
@@ -99,8 +101,15 @@ enum InboxAgentCommandLine {
                     throw AppError.validation("--answers is not a \(InboxAgentAnswers.schemaName) file")
                 }
             }
-            protected += [input] + (archive.map { [$0] } ?? [])
-            return .init(inputRoot: input, libraryRoot: libraryRoot, archiveRoot: archive, answers: answers, rulesBook: rulesBook)
+            // Without --archive-root the Library settings' folder of each batch prefix decides (#599).
+            let prefixRoots = archive == nil ? ArchiveRootSettings.urls(environment.settingsStore.load()) : [:]
+            protected += [input] + (archive.map { [$0] } ?? Array(prefixRoots.values))
+            var request = InboxAgentPreviewService.Request(
+                inputRoot: input, libraryRoot: libraryRoot, archiveRoot: archive, prefixArchiveRoots: prefixRoots,
+                answers: answers, rulesBook: rulesBook
+            )
+            if let isolation = environment.isolation { request.archiveRootAllowed = { isolation.authorizes($0) } }
+            return request
         }
         func checkOutput() throws {
             guard let output else { return }
@@ -146,7 +155,7 @@ enum InboxAgentCommandLine {
             exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
             data = try encoder.encode(report)
         default:
-            throw AppError.validation("Use --inbox-agent preview, apply, plot or samples")
+            throw AppError.validation("Use --inbox-agent preview, apply, plot, samples or archive-folders")
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()
@@ -158,6 +167,56 @@ enum InboxAgentCommandLine {
             return (String(decoding: data, as: UTF8.self), max(exitCode, 1))
         }
         return (nil, exitCode)
+    }
+
+    /// `archive-folders list | set | remove`: the Library settings' prefix -> archive folder list without the window. Edits go
+    /// through `ArchiveRootSettings.save`, the entry the settings screen uses, so both apply the same checks.
+    static func archiveFolders(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
+        let index = arguments.firstIndex(of: "archive-folders") ?? 0
+        let action = arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
+        func value(_ name: String) -> String? {
+            guard let i = arguments.firstIndex(of: name), arguments.indices.contains(i + 1) else { return nil }
+            return arguments[i + 1]
+        }
+        var settings = environment.settingsStore.load()
+        var refusal: String?
+        switch action {
+        case "list":
+            break
+        case "set":
+            guard let prefix = value("--prefix"), let path = value("--folder") else {
+                throw AppError.validation("archive-folders set needs --prefix <PN> and --folder <folder>")
+            }
+            switch ArchiveRootSettings.save(
+                URL(fileURLWithPath: path, isDirectory: true), for: prefix, in: settings,
+                store: environment.settingsStore, isolation: environment.isolation
+            ) {
+            case let .success(updated): settings = updated
+            case let .failure(error): refusal = error.text
+            }
+        case "remove":
+            guard let prefix = value("--prefix") else { throw AppError.validation("archive-folders remove needs --prefix <PN>") }
+            settings = ArchiveRootSettings.saveRemoving(prefix, from: settings, store: environment.settingsStore)
+        default:
+            throw AppError.validation("Use --inbox-agent archive-folders list, set or remove")
+        }
+        let report = ArchiveFoldersReport(
+            state: refusal == nil ? "ok" : "refused", refusal: refusal,
+            folders: ArchiveRootSettings.entries(settings).map {
+                .init(prefix: $0.prefix, path: $0.path, exists: FileManager.default.fileExists(atPath: $0.path))
+            }
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return (String(decoding: try encoder.encode(report), as: UTF8.self), refusal == nil ? 0 : 3)
+    }
+
+    struct ArchiveFoldersReport: Encodable {
+        struct Folder: Encodable { var prefix: String; var path: String; var exists: Bool }
+        var schema = "spinlab.inbox-agent.archive-folders.v1"
+        var state: String
+        var refusal: String?
+        var folders: [Folder]
     }
 
     /// Sample UID → the Source IDs a confirmed run stored (or found stored) for it.

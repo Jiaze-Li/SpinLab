@@ -12,6 +12,10 @@ struct InboxAgentPreviewService {
         var inputRoot: URL
         var libraryRoot: URL?
         var archiveRoot: URL?
+        /// Batch prefix -> personal archive folder from the Library settings. Used only when `archiveRoot` is nil.
+        var prefixArchiveRoots: [String: URL] = [:]
+        /// Whether a folder from the settings may be used (an isolated launch allows only its own folders).
+        var archiveRootAllowed: (URL) -> Bool = { _ in true }
         var answers: InboxAgentAnswers?
         var rulesBook: String
     }
@@ -25,6 +29,13 @@ struct InboxAgentPreviewService {
     var scanner = InboxAgentMeasurementScanner()
     var now: () -> Date = Date.init
 
+    func archiveRouter(for request: Request) -> InboxAgentArchiveRouter {
+        InboxAgentArchiveRouter(
+            inputRoot: request.inputRoot, explicit: request.archiveRoot, libraryRoot: request.libraryRoot,
+            byPrefix: request.prefixArchiveRoots, allowed: request.archiveRootAllowed, probe: scanner.probe
+        )
+    }
+
     func preview(_ request: Request) -> InboxAgentPreview {
         let library = loadLibrary(request.libraryRoot)
         let routing = InboxRoutingState(routingCapabilities: routingCapabilities, ruleRuntime: ruleRuntime)
@@ -36,7 +47,8 @@ struct InboxAgentPreviewService {
             supportedExtensions: importPipeline.supportedFileExtensions,
             ignoredExtensions: importPipeline.ignoredFileExtensions
         )
-        let archive = InboxAgentArchivePlanner(inputRoot: request.inputRoot, archiveRoot: request.archiveRoot, probe: scanner.probe)
+        let router = archiveRouter(for: request)
+        var planners: [String: InboxAgentArchivePlanner] = [:]
         var questions = QuestionBook()
         var measurements: [InboxAgentPreview.Measurement] = []
         var firstPathBySHA: [String: String] = [:]
@@ -62,7 +74,7 @@ struct InboxAgentPreviewService {
                 routeStatus: presentation.verdict.rawValue,
                 warnings: presentation.warningItems.map { .init(message: $0.message, source: $0.source.rawValue, code: $0.reasonCode) },
                 library: .init(plan: "notChecked", detail: nil),
-                personalArchive: archive.state == "given" ? Self.pendingPlan : archive.plan(for: files, folder: scanned.folder),
+                personalArchive: .init(plan: "noArchiveRoot", destination: nil, detail: nil),
                 questionIDs: [], status: "ready"
             )
             // An empty file cannot become a Source, so it raises no question about its sample: it is only archived.
@@ -70,8 +82,17 @@ struct InboxAgentPreviewService {
             if !isEmpty {
                 askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
             }
+            // The folder follows the batch of the sample as settled just now (a Library sample's own batch wins).
+            let batch = measurement.sample.sampleUID.flatMap { library.sample(uid: $0)?.batchId } ?? measurement.sample.batch
+            let route = router.route(batch: batch)
+            let archive = route.planner
+            planners[id] = archive
+            measurement.personalArchive = archive.state == "given" ? Self.pendingPlan : archive.plan(for: files, folder: scanned.folder)
+            if archive.archiveRoot == nil, let detail = route.detail { measurement.personalArchive.detail = detail }
+            (measurement.personalArchive.prefix, measurement.personalArchive.rootID) = (route.prefix, route.rootID)
             if archive.state == "given", measurement.status != "skipped" {
                 placeByRule(&questions, measurement: &measurement, archive: archive, library: library, answers: request.answers)
+                (measurement.personalArchive.prefix, measurement.personalArchive.rootID) = (route.prefix, route.rootID)
             }
             askAboutArchive(&questions, about: &measurement, answers: request.answers)
 
@@ -91,10 +112,12 @@ struct InboxAgentPreviewService {
         }
 
         // A file of no single measurement goes where the measurements at its nearest folder level go, or stays (#576).
-        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.map(hashedEntry), measurements: measurements, archiveState: archive.state)
+        let otherArchive = router.otherFilesPlanner(measurements: measurements)
+        let archiveState = Self.summaryState(measurements: measurements, explicit: router.explicit != nil, other: otherArchive)
+        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.map(hashedEntry), measurements: measurements, archiveState: otherArchive.state)
         let otherFiles = placement.files
         let unplaced = placement.unplaced
-        for conflict in archive.conflicts(in: otherFiles.filter { unplaced[$0.path] == nil }) {
+        for conflict in otherArchive.conflicts(in: otherFiles.filter { unplaced[$0.path] == nil }) {
             var unused = InboxAgentPreview.Measurement.placeholder
             _ = questions.ask(
                 .init(id: "archive-conflict:\(conflict.path)", kind: "archiveConflict", subject: conflict.path,
@@ -107,19 +130,33 @@ struct InboxAgentPreviewService {
         var preview = InboxAgentPreview(
             planDigest: "", generatedAt: now(), rulesBook: request.rulesBook,
             library: .init(state: library.state, activeSampleCount: library.samples.count, detail: library.detail, libraryID: library.libraryID),
-            archive: .init(state: archive.state),
+            archive: .init(state: archiveState),
             counts: Self.counts(measurements, otherFiles: otherFiles, fileCount: scan.fileCount, questions: open, unreadable: scan.unreadable),
             measurements: measurements, otherFiles: otherFiles, unplacedFiles: unplaced.keys.sorted(),
             unreadable: scan.unreadable,
             inputCleanup: InboxAgentInputCleanup.plan(
-                measurements: measurements, otherFiles: otherFiles, unplaced: unplaced, unreadable: scan.unreadable, archive: archive
+                measurements: measurements, otherFiles: otherFiles, unplaced: unplaced, unreadable: scan.unreadable,
+                measurementArchive: { planners[$0.id] ?? InboxAgentArchivePlanner(inputRoot: request.inputRoot, archiveRoot: nil, probe: scanner.probe) },
+                otherArchive: otherArchive
             ),
             questions: open,
             unusedAnswers: questions.unusedAnswers(request.answers),
             notes: Self.notes(measurements: measurements, otherFiles: otherFiles, unreadable: scan.unreadable)
+                + (router.usesSeveralFolders(measurements: measurements) && !otherFiles.isEmpty
+                    ? ["The measurements go to several archive folders, so the files that belong to no single measurement are not archived and stay in the input folder."] : [])
         )
         preview.planDigest = Self.digest(of: preview)
         return preview
+    }
+
+    /// The summary of where the run archives: the command line's folder decides alone; with the settings' folders it is
+    /// "given" when any measurement has one.
+    static func summaryState(measurements: [InboxAgentPreview.Measurement], explicit: Bool, other: InboxAgentArchivePlanner) -> String {
+        if explicit { return other.state }
+        let placed = measurements.filter { $0.personalArchive.plan != "noArchiveRoot" }
+        if placed.isEmpty { return "notGiven" }
+        if placed.contains(where: { !["blocked", "inputIsArchive"].contains($0.personalArchive.plan) }) { return "given" }
+        return placed.allSatisfy { $0.personalArchive.plan == "inputIsArchive" } ? "inputIsArchive" : "given"
     }
 
     /// The Inbox's own reading of one file, as the Inbox page builds it when the file is dropped in.

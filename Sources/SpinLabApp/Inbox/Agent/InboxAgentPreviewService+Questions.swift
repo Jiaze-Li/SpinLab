@@ -90,8 +90,10 @@ extension InboxAgentPreviewService {
         switch measurement.personalArchive.plan {
         case "noArchiveRoot":
             _ = book.ask(
-                .init(id: InboxAgentArchivePlanner.rootQuestionID, kind: "archiveRoot", subject: "personal archive root",
-                      why: "No personal archive root was given, so no archive destination can be planned. Run the preview again with --archive-root.",
+                .init(id: InboxAgentArchivePlanner.rootQuestionID + (measurement.personalArchive.detail == nil ? "" : ":" + (measurement.personalArchive.prefix ?? "batch")),
+                      kind: "archiveRoot", subject: "personal archive root",
+                      why: measurement.personalArchive.detail.map { $0 + " The measurement has no archive location. Set the folder in the Library settings, or run the preview again with --archive-root." }
+                          ?? "No personal archive root was given, so no archive destination can be planned. Run the preview again with --archive-root.",
                       measurementIDs: [], accepts: [], candidates: []),
                 for: &measurement, answers: answers
             )
@@ -237,7 +239,7 @@ extension InboxAgentPreviewService {
         struct File: Encodable { var path, role, state: String; var sha256, archivePath: String? }
         struct Item: Encodable {
             var id, analysisInput, measurementName, decision, archive: String
-            var archiveDestination, workflow, sampleUID, sampleName: String?
+            var archiveDestination, archivePrefix, archiveRootID, workflow, sampleUID, sampleName: String?
             var files: [File]
             var conditions: [String: String]
         }
@@ -258,7 +260,8 @@ extension InboxAgentPreviewService {
             Item(
                 id: m.id, analysisInput: m.analysisInput, measurementName: m.measurementName, decision: decision(of: m),
                 archive: ["copy", "alreadyArchived"].contains(m.personalArchive.plan) ? "archive" : m.personalArchive.plan,
-                archiveDestination: m.personalArchive.destination, workflow: m.workflow.value,
+                archiveDestination: m.personalArchive.destination, archivePrefix: m.personalArchive.prefix,
+                archiveRootID: m.personalArchive.rootID, workflow: m.workflow.value,
                 sampleUID: m.sample.sampleUID, sampleName: m.sample.name, files: m.files.map(file),
                 conditions: m.conditions.compactMapValues(\.value)
             )

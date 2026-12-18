@@ -110,7 +110,14 @@ cleanup_vd() {
     rm -f "$OWN_TEMP_VD"
   fi
 }
-trap cleanup_vd EXIT
+WATCH_PID=""
+stop_watch() {
+  [[ -n "$WATCH_PID" ]] && kill "$WATCH_PID" 2>/dev/null
+  [[ -n "$WATCH_PID" ]] && { wait "$WATCH_PID" 2>/dev/null || true; }
+  WATCH_PID=""
+}
+cleanup_all_run_flow() { stop_watch; cleanup_vd; }
+trap cleanup_all_run_flow EXIT
 
 if [[ "$VD_ENABLED" == "1" ]]; then
   VD_REQUESTED=1
@@ -159,7 +166,18 @@ check_focus_gate "flow_start" || exit 1
 [[ -f "$ACTION_LOG" ]] && print -r -- "flow:${FLOW_NAME}" >> "$ACTION_LOG"
 log_tl "flow_start" --detail "$FLOW_NAME"
 
-ARGS=$(PID="$PID" FLOW="$FLOW" HELPERS="$HERE/flow_helpers.js" SHOTS="$SHOTS" ACTION_LOG="$ACTION_LOG" VD_BOUNDS="$VD_BOUNDS" EXPECTED_PHASE="$EXPECTED_PHASE" python3 -I - <<'PY'
+# Optional: record the content of one settings file while the flow runs (flows cannot read files themselves).
+WATCH_OUT="${BASE}.filewatch.jsonl"
+if [[ -n "${SPINLAB_GUI_WATCH_FILE:-}" ]]; then
+  rm -f "$WATCH_OUT"
+  python3 -I "$HERE/file_watch.py" "$SPINLAB_GUI_WATCH_FILE" "$WATCH_OUT" &
+  WATCH_PID=$!
+  for _ in {1..40}; do [[ -s "$WATCH_OUT" ]] && break; sleep 0.05; done
+  [[ -s "$WATCH_OUT" ]] || { echo "FAIL-CLOSED: file watcher did not start" >&2; exit 1; }
+fi
+FIXTURE_DIR=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("fixture") or "")' "$RUN_ABS")
+
+ARGS=$(FIXTURE_DIR="$FIXTURE_DIR" PID="$PID" FLOW="$FLOW" HELPERS="$HERE/flow_helpers.js" SHOTS="$SHOTS" ACTION_LOG="$ACTION_LOG" VD_BOUNDS="$VD_BOUNDS" EXPECTED_PHASE="$EXPECTED_PHASE" python3 -I - <<'PY'
 import json, os
 src = open(os.environ["FLOW"], "r", encoding="utf-8").read()
 if "// @use-helpers" in src and os.path.isfile(os.environ["HELPERS"]):
@@ -280,6 +298,8 @@ with open(out_path, "wb") as fout, open(err_path, "wb") as ferr:
         time.sleep(0.1)
     sys.exit(proc.returncode or 0)
 PY
+sleep 0.3
+stop_watch
 RAW=$(cat "$WATCHDOG_OUT" 2>/dev/null || true)
 END_MS=$(python3 -I -c 'import time; print(int(time.time()*1000))')
 DUR_MS=$((END_MS - START_MS))

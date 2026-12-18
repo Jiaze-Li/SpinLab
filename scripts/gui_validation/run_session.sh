@@ -223,6 +223,13 @@ SESSION_RC=0
 run_one_phase "$PHASE1" "$FLOW1" "$SHOTS1" || SESSION_RC=$?
 # 5. Optional Launch 2 (reuses the SAME fixture and SAME virtual display).
 if [[ $SESSION_RC -eq 0 && -n "$FLOW2" ]]; then
+  # optional step between the launches (a script of this folder: edits made while the app is closed)
+  if [[ -n "${SPINLAB_GUI_BETWEEN_SCRIPT:-}" ]]; then
+    [[ "${SPINLAB_GUI_BETWEEN_SCRIPT:h}" == "$HERE" && -x "$SPINLAB_GUI_BETWEEN_SCRIPT" ]] || { echo "refuse: between-script must be an executable in $HERE" >&2; SESSION_RC=1; }
+    [[ $SESSION_RC -ne 0 ]] || "$SPINLAB_GUI_BETWEEN_SCRIPT" "$APP" "$FX" "$RUN_DIR" || SESSION_RC=$?
+  fi
+fi
+if [[ $SESSION_RC -eq 0 && -n "$FLOW2" ]]; then
   run_one_phase "$PHASE2" "$FLOW2" "${SHOTS2:-$SHOTS1}" || SESSION_RC=$?
 fi
 # 6. Remove virtual display ONLY if THIS session created it (task-scoped VDs are removed once at task end).

@@ -154,6 +154,12 @@ struct InboxAgentPreview: Codable, Equatable {
         var detail: String?
         /// With flat input: the three folders of the destination, each with where it came from.
         var segments: Segments? = nil
+        /// With the Library settings' archive folders: the batch prefix whose folder this measurement goes to, or was
+        /// looked up under. nil when `--archive-root` decided or no prefix was found.
+        var prefix: String? = nil
+        /// With `prefix` and a usable folder: a short fingerprint of that folder's path, so the plan changes when the
+        /// folder set for the prefix changes, without writing where it is.
+        var rootID: String? = nil
 
         struct Segments: Codable, Equatable {
             /// "rule" (made from the confirmed sample or the file name), "folder" (an existing archive folder is
