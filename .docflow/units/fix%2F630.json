@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T10:21:38.878Z",
+  "updatedAt": "2026-12-18T10:21:58.317Z",
   "task": {
     "id": "fix/630",
     "branch": "fix/630",
@@ -19,7 +19,14 @@
         "message": "Tighten the duplicate-implementation baseline (activeChartPNG 5 → 4)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 634,
+      "state": "open",
+      "title": "Workbench cleanup (#630): 3ω RAHE compute entry, overlay removal, restore fixes",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/634",
+      "merged": false,
+      "updatedAt": "2026-12-18T10:21:24Z"
+    },
     "completed": null,
     "outcome": null
   }
