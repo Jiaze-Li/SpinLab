@@ -244,7 +244,7 @@ struct P5aSlicingTests {
         let e = try Self.env(); defer { P.cleanup(e) }
         #expect(throws: LibraryAssetError.self) { try P.ingest(e, name: "zero.csv", bytes: Data(), workflow: "3w", channels: nil) }
         let (headerOnly, noRows) = try Self.standardize(e, Self.csv([]), name: "header.csv")
-        #expect(refusalCode(noRows) == "not_a_field_sweep")
+        #expect(refusalCode(noRows) == "no_data_rows")
         _ = try e.service.readSource(sourceID: headerOnly, rootURL: e.root)
         let (_, duplicate) = try Self.standardize(e, Data("a,a\n1,2\n".utf8), name: "dup.csv")
         #expect(refusalCode(duplicate) == "parse_error")
