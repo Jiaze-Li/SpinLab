@@ -26,6 +26,7 @@ Restore the copied-aside `measurement_mappings.json` (or remove `measurement_map
 ## 3ω notes
 
 - `threeomega_csv_sr830` version 3 accepts the optional timing column `range_wait_s` as auxiliary. Both full CSV layouts use the same signals and slice keys. Install the updated profile in the active book before standardizing these files. Keep local customizations. Unknown columns still require review.
+- `threeomega_csv_sr830` version 4 also accepts a CSV that recorded only one harmonic on its lock-ins, such as a single SR830 on 3ω: it requires a transverse in-phase voltage of any harmonic instead of the 1ω one. Every column it reads still needs values. The analysis reads the nω curve of such a Dataset and leaves every 1ω result (R(1ω), R_AHE(1ω), Hc(1ω), α/β) missing, with a warning. To give Datasets to files stored as Sources before, install version 4 in the active book, then use **Standardize again** on those Sources.
 
 - `threeomega_zurich_lvm_1omega_only` is `explicitOnly`: automatic selection never picks it; it applies only to a Source whose own context records it (`standardization.disposition` = `profile:threeomega_zurich_lvm_1omega_only`). A Source recorded as `declined` is never standardized, and no later attempt (Standardize again, a Book update, a correction) may use another profile.
 - `threeomega_csv_sr830` cuts one CSV into one Dataset per combination of `sliceBy` columns; a run must be contiguous, at least 5 rows and a real field sweep, otherwise the whole file stays a Source.
