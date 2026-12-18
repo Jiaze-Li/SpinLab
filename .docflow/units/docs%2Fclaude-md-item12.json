@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T03:20:27.626Z",
+  "updatedAt": "2026-12-18T03:22:35.814Z",
   "task": {
     "id": "docs/claude-md-item12",
     "branch": "docs/claude-md-item12",
     "title": "docs/claude-md-item12",
     "task": "Development branch: docs/claude-md-item12",
     "started": "2026-12-18T03:20:08Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "CLAUDE.md item 12: list formal Library writes and the real Rules Book",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 612,
-      "state": "open",
+      "state": "closed",
       "title": "CLAUDE.md item 12: list formal Library writes and the real Rules Book",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/612",
-      "merged": false,
-      "updatedAt": "2026-12-18T03:20:12Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T03:22:02Z",
+      "closedAt": "2026-12-18T03:22:02Z",
+      "updatedAt": "2026-12-18T03:22:02Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T03:22:02Z",
+    "outcome": "Merged"
   }
 }
