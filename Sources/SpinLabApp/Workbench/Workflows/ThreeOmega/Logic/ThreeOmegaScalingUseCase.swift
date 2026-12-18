@@ -70,7 +70,7 @@ struct ThreeOmegaScalingUseCase {
             let sigma_xx = 1.0 / rho_xx
 
             // Formula: E_xx = Ixx × Rxx(T) / L_xx_m   (V/m)
-            // Ixx = iRms (rms value, per docs/specs/three_omega_physics.md §2.2)
+            // Ixx = iRms (rms value; see THREE_OMEGA_PHYSICS.md §6)
             let E_xx = iRms * rxx / lxx_m
             guard E_xx > 0 else {
                 warnings.append("E_xx ≤ 0 at T=\(Int(sweep.temperatureK))K — skipping.")
