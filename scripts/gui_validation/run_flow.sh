@@ -113,7 +113,7 @@ cleanup_vd() {
 WATCH_PID=""
 stop_watch() {
   [[ -n "$WATCH_PID" ]] && kill "$WATCH_PID" 2>/dev/null
-  [[ -n "$WATCH_PID" ]] && wait "$WATCH_PID" 2>/dev/null
+  [[ -n "$WATCH_PID" ]] && { wait "$WATCH_PID" 2>/dev/null || true; }
   WATCH_PID=""
 }
 cleanup_all_run_flow() { stop_watch; cleanup_vd; }
