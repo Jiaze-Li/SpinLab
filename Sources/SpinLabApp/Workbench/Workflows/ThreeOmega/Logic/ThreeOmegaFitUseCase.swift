@@ -35,7 +35,8 @@ struct ThreeOmegaFitUseCase {
         var device: String
         /// Tesla.
         var field: [Double]
-        /// Volt: 1ω in-phase voltage and the in-phase voltage of the analysed harmonic.
+        /// Volt: 1ω in-phase voltage and the in-phase voltage of the analysed harmonic. A sweep that recorded no
+        /// 1ω carries NaN here (and in `rHall`): its 1ω results are then missing, never estimated.
         var v1: [Double]
         var vN: [Double]
         /// Ohm: the instrument-calculated Hall resistance, or V1ω / I_rms when the file has none.
@@ -77,10 +78,14 @@ struct ThreeOmegaFitUseCase {
         //   raw signal → center/remove DC offset → subtract high-field linear background.
         // After this point, differences between plot/WA/HFE/Hc are extraction choices,
         // not hidden differences in preprocessing.
-        let r1Corrected = _preprocessHysteresisSignal(H: H, values: r1raw, channel: "r1omega")
+        // A channel with no finite value (no 1ω recorded) stays all-missing: nothing is fitted from it.
+        let missing = [Double](repeating: .nan, count: H.count)
+        let has1 = r1raw.contains(where: \.isFinite)
+        let hasHall = rHallRaw.contains(where: \.isFinite)
+        let r1Corrected = has1 ? _preprocessHysteresisSignal(H: H, values: r1raw, channel: "r1omega") : missing
         let r3Corrected = _preprocessHysteresisSignal(H: H, values: r3raw, channel: "r3omega")
         let v3Corrected = _preprocessHysteresisSignal(H: H, values: v3raw, channel: "v3omega")
-        let rHallCorrected = _preprocessHysteresisSignal(H: H, values: rHallRaw, channel: "rHall")
+        let rHallCorrected = hasHall ? _preprocessHysteresisSignal(H: H, values: rHallRaw, channel: "rHall") : missing
 
         // ── Step 3: V3w_AHE extraction for scaling ───────────────────────────
         // Both WA and HFE consume the same corrected V3w voltage.
@@ -92,9 +97,9 @@ struct ThreeOmegaFitUseCase {
         // ── Step 4: 1ω AHE and coercive fields ───────────────────────────────
         // RAHE and WA use the same corrected Hall-resistance channel.
         // Hc uses the corrected 1ω/3ω loop shapes.
-        let rahe1    = _fitRAHE(H: H, R: rHallCorrected)
-        let rahe1WA  = _windowV3w(H: H, V: rHallCorrected)
-        let hc1 = _fitHc(H: H, R: r1Corrected)
+        let rahe1    = hasHall ? _fitRAHE(H: H, R: rHallCorrected) : nil
+        let rahe1WA  = hasHall ? _windowV3w(H: H, V: rHallCorrected) : nil
+        let hc1 = has1 ? _fitHc(H: H, R: r1Corrected) : nil
         let hc3 = _fitHc(H: H, R: r3Corrected)
 
         return ThreeOmegaFieldSweepResult(

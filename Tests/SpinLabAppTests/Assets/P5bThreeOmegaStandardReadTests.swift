@@ -55,9 +55,15 @@ struct P5bThreeOmegaStandardReadTests {
         return Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
     }
 
-    static func csv(_ fields: [Double], harmonics: [String] = ["1", "2", "3"], temperature: String = "10") -> Data {
+    /// `instruments` keeps only those SR830 lock-ins' columns (a file that recorded one lock-in has no others).
+    static func csv(
+        _ fields: [Double], harmonics: [String] = ["1", "2", "3"], temperature: String = "10", instruments: Set<String> = ["8", "9", "10"]
+    ) -> Data {
         let s = signals(fields)
-        let header = P5aSlicingTests.header
+        let header = P5aSlicingTests.header.filter { name in
+            guard name.hasPrefix("sr830_") else { return true }
+            return instruments.contains(String(name.dropFirst("sr830_".count).prefix { $0 != "_" }))
+        }
         var lines = [header.joined(separator: ",")]
         for (row, field) in fields.enumerated() {
             let cells = header.map { name -> String in

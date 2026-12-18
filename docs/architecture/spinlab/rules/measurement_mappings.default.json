@@ -493,7 +493,7 @@
     },
     {
       "id": "threeomega_csv_sr830",
-      "version": 3,
+      "version": 4,
       "displayName": "3ω · CSV, SR830 lock-ins (harmonic read from the file)",
       "deviceScope": "singleDevice",
       "applicability": {
@@ -674,10 +674,6 @@
         {
           "quantity": "voltage",
           "role": "transverse",
-          "harmonic": {
-            "kind": "order",
-            "order": 1
-          },
           "component": "x",
           "scope": "file"
         }
