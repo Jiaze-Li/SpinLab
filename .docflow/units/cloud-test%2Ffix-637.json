@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T12:01:06.718Z",
+  "updatedAt": "2026-12-18T12:05:30.398Z",
   "task": {
     "id": "cloud-test/fix-637",
     "branch": "cloud-test/fix-637",
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-18T12:00:49Z",
         "text": "Give a 3ω CSV that recorded only one harmonic a standard Dataset; its 1ω results stay missing"
+      },
+      {
+        "at": "2026-12-18T12:05:03Z",
+        "text": "Merge branch 'fix/637-alias-batch-archive' into cloud-test/fix-637"
       }
     ],
     "commits": [
@@ -47,6 +51,12 @@
         "sha": "916e478d6abccbf4608244b9d90a9863c6174479",
         "branch": "cloud-test/fix-637",
         "timestamp": "2026-12-18T12:00:49Z",
+        "message": "Merge branch 'fix/637-alias-batch-archive' into cloud-test/fix-637"
+      },
+      {
+        "sha": "35b30b819ec1205165541493eff51337ec802880",
+        "branch": "cloud-test/fix-637",
+        "timestamp": "2026-12-18T12:05:03Z",
         "message": "Merge branch 'fix/637-alias-batch-archive' into cloud-test/fix-637"
       }
     ],
