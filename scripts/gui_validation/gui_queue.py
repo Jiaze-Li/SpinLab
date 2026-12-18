@@ -11,11 +11,12 @@ the verifier. No daemon, no timer: every command runs once and exits.
   check    --pr N --sha <sha|HEAD> [--flows ...]       exit 0 only with valid evidence (the deliver check)
   status   [--pr N]                                    JSON of all tasks
   retry    --id ID                                     failed -> pending (same commit only)
+  unblock  --pr N --flows a,b --reason TEXT            lift a repeated-failure stop (controller only, recorded)
   busy                                                 exit 1 while a host full test run is active
   finalize --id ID --result-dir D --guest-prefix P     (called by the executor after each task)
 
-Exit codes: 0 ok, 1 failed/invalid, 3 queued but not accepted (PENDING_ACCEPTANCE), 75 host busy,
-77 refused. The executor (tart_batch.sh) is the only thing that starts a VM; see README.md.
+Exit codes: 0 ok, 1 failed/invalid, 3 queued but not accepted (PENDING_ACCEPTANCE), 4 stopped (a flow of this
+PR failed twice in a row at the same step: change the verification method or report it), 75 host busy, 77 refused. The executor (tart_batch.sh) is the only thing that starts a VM; see README.md.
 """
 import argparse
 import contextlib
@@ -38,6 +39,7 @@ KNOWN_FLOWS = ALL_FLOWS + ["archive_folders_settings"]
 MAX_ATTEMPTS = 3
 
 EXIT_PENDING = 3
+EXIT_STOPPED = 4
 EXIT_BUSY = 75
 EXIT_TART_UNAVAILABLE = 76
 EXIT_REFUSED = 77
@@ -47,6 +49,9 @@ SOURCE_PATHS = ["Sources", "Package.swift", "Package.resolved", "Resources"]
 HARNESS_EXCLUDE = {"README.md", "test_harness_offline.py", "gui_queue.py", "tart_batch.sh", "tart_guest_task.sh"}
 FIXTURE_EXTRA_PATHS = ["docs/architecture/spinlab/rules"]
 FIXTURE_TEST_RE = re.compile(r"(SampleGalleryTests|ThreeOmegaBatchOverviewTests)")
+# Consecutive failures of one flow at the same step (across commits of a PR) that stop it.
+STOP_AFTER_SAME_STEP_FAILURES = 2
+RUN_LEVEL = "(run)"  # failures not tied to one flow (VM, bundle identity, ...): kept for diagnosis, never counted
 DEFAULT_HEAVY_RE = r"(^|/)(swift-test|swiftpm-testing-helper|xctest|xcodebuild)( |$)|run_full_tests\.sh|swift test"
 
 
@@ -249,6 +254,136 @@ def busy_reason():
     return ""
 
 
+# ---------------------------------------------------------------- repeated-failure stop
+
+def _verify_replay_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("spinlab_verify_replay", VERIFY_REPLAY)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_WAIT_RE = re.compile(r"timeout waiting for ([^:]+)")
+
+
+def _step_of(metrics_row):
+    """The step a failed phase stopped at, from what the flow itself recorded (stable across script edits)."""
+    reason = str(metrics_row.get("failure_reason") or "")
+    hit = _WAIT_RE.search(reason)
+    if hit:
+        return f"waiting for {hit.group(1).strip()}"
+    steps = (metrics_row.get("flow_metrics") or {}).get("steps") or []
+    names = [s.get("name") for s in steps if isinstance(s, dict) and s.get("name")]
+    return f"after step {names[-1]}" if names else "before the first recorded step"
+
+
+def _normalize(text):
+    return re.sub(r"\d+", "N", str(text))[:120]
+
+
+def failed_steps(result_dir, guest_prefix, task_flows, report, task_failures):
+    """({flow: "phase: step"}, {flow: why}) read from the run's own records.
+
+    The first dict holds the steps where a flow itself failed; they count toward a stop. The second holds failures
+    that say nothing about a flow's steps (the flow never started or left no result, or the run failed outside any
+    flow: VM proof, bundle identity, ... under RUN_LEVEL); they are kept for diagnosis and never count.
+    """
+    out, not_counted = {}, {}
+    try:
+        vr = _verify_replay_module()
+        manifest = json.load(open(os.path.join(result_dir, "work", "manifest.json"), "r", encoding="utf-8"))
+        manifest = vr.remap_manifest_paths(manifest, [f"{guest_prefix}={os.path.join(result_dir, 'work')}"])
+        specs = vr.FLOW_SPECS
+    except Exception:
+        manifest, specs = {}, {}
+    report_failures = [str(f) for f in (report.get("failures") or [])]
+    for flow in task_flows:
+        frec = (manifest.get("flows") or {}).get(flow) if isinstance(manifest, dict) else None
+        run_dir = frec.get("run_dir") if isinstance(frec, dict) else None
+        if not run_dir or not os.path.isdir(run_dir):
+            if frec is not None or any(f.startswith(f"flow {flow}") for f in report_failures):
+                not_counted[flow] = "-: flow did not start"
+            continue
+        for phase in (specs.get(flow) or {}).get("phases", []):
+            mp = os.path.join(run_dir, f"{phase}.metrics.jsonl")
+            try:
+                rows = [json.loads(ln) for ln in open(mp, "r", encoding="utf-8") if ln.strip()]
+            except Exception:
+                rows = []
+            if not rows:
+                not_counted[flow] = f"{phase}: no flow result"
+                break
+            if rows[-1].get("ok") is not True:
+                out[flow] = f"{phase}: {_step_of(rows[-1])}"
+                break
+        if flow not in out and flow not in not_counted:
+            mine = [f for f in report_failures if f.startswith(f"flow {flow}")]
+            if mine:
+                phase = mine[0][len(f"flow {flow}"):].lstrip("/").split(":", 1)[0] or "-"
+                out[flow] = f"{phase}: evidence check"
+    if not out:
+        rest = [f for f in report_failures if not f.startswith("flow ")]
+        rest += [f for f in task_failures if not f.startswith("verifier failed")]
+        if rest:
+            not_counted[RUN_LEVEL] = f"-: {_normalize(rest[0])}"
+    return out, not_counted
+
+
+def _unblocks_path():
+    return os.path.join(queue_dir(), "unblocks.json")
+
+
+def _load_unblocks():
+    try:
+        with open(_unblocks_path(), "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+
+def active_stops(pr, flows, tasks=None):
+    """[(flow, step, [task ids])] for flows of `pr` whose last finished runs failed at the same step twice in a row.
+
+    Runs are counted across commits (a new commit, a rewritten flow script or a retry does not reset the count);
+    a run where the flow passed, or failed at another step, does. A run that says nothing about the flow's steps
+    (it never started, or the run failed outside the flows) is skipped. Only `unblock` lifts a stop.
+    """
+    tasks = tasks if tasks is not None else all_tasks()
+    lifted = {}
+    for u in _load_unblocks():
+        if u.get("pr") == pr:
+            lifted[u["flow"]] = max(lifted.get(u["flow"], 0), u.get("at_ts", 0))
+    runs = sorted((t for t in tasks if t["pr"] == pr and t.get("outcome")), key=lambda t: t["outcome"]["at_ts"])
+    stops = []
+    for flow in flows:
+        seq = []
+        for t in runs:
+            if flow not in t["flows"] or t["outcome"]["at_ts"] <= lifted.get(flow, 0):
+                continue
+            steps = t["outcome"].get("failed_steps") or {}
+            neutral = t["outcome"].get("not_counted") or {}
+            if flow not in steps and (flow in neutral or RUN_LEVEL in neutral):
+                continue
+            seq.append((steps.get(flow), t["id"]))
+        tail = seq[-STOP_AFTER_SAME_STEP_FAILURES:]
+        if len(tail) == STOP_AFTER_SAME_STEP_FAILURES and tail[0][0] and all(k == tail[0][0] for k, _ in tail):
+            stops.append((flow, tail[0][0], [tid for _, tid in tail]))
+    return stops
+
+
+def stop_message(pr, stops, tasks=None):
+    by_id = {t["id"]: t for t in (tasks if tasks is not None else all_tasks())}
+    parts = []
+    for flow, step, ids in stops:
+        diag = ", ".join(f"{i} ({by_id.get(i, {}).get('evidence_dir') or 'no evidence dir'})" for i in ids)
+        parts.append(f"flow {flow} failed {len(ids)} times in a row at {step} [{diag}]")
+    return (f"STOPPED: PR {pr}: " + "; ".join(parts) +
+            ". Do not retry this step: change the verification method or report it (换验证方式或上报)."
+            " A GUI operation that stays unverified must be listed as unverified in the PR."
+            " Other flows can still be queued with --flows; lifting the stop is `unblock` (controller only).")
+
+
 # ---------------------------------------------------------------- commands
 
 def parse_flows(arg):
@@ -268,20 +403,28 @@ def cmd_enqueue(a):
     env_now = current_env()
     with locked():
         tasks = all_tasks()
+
+        def supersede_older():  # a newer commit makes older unfinished work worthless, also when evidence is reused
+            for t in tasks:
+                if t["pr"] == a.pr and t["sha"] != sha and t["status"] in ("pending", "running", "failed"):
+                    t["status"] = "superseded"
+                    t["superseded_by"] = sha
+                    log_event(t, "superseded", f"newer commit {sha[:12]}")
+                    save_task(t)
         for t in tasks:  # already accepted with valid evidence? (same rule as check; STALE evidence is re-queued)
             if t["pr"] == a.pr and passed_task_stale_reason(t, flows, sfp, ffp, env_now) is None:
+                supersede_older()
                 print(f"ACCEPTED id={t['id']} (evidence of the same inputs already valid)")
                 return 0
         for t in tasks:
             if t["pr"] == a.pr and t["sha"] == sha and t["status"] in ("pending", "running") and t["flows"] == flows:
                 print(f"PENDING_ACCEPTANCE id={t['id']} (already queued)")
                 return EXIT_PENDING
-        for t in tasks:  # a newer commit makes older unfinished work worthless
-            if t["pr"] == a.pr and t["sha"] != sha and t["status"] in ("pending", "running", "failed"):
-                t["status"] = "superseded"
-                t["superseded_by"] = sha
-                log_event(t, "superseded", f"newer commit {sha[:12]}")
-                save_task(t)
+        supersede_older()
+        stops = active_stops(a.pr, flows, tasks)
+        if stops:
+            print(stop_message(a.pr, stops, tasks))
+            return EXIT_STOPPED
         stamp = int(time.time())
         while os.path.exists(task_path(f"pr{a.pr}-{sha[:12]}-{stamp}")):
             stamp += 1  # re-enqueue within the same second as an older task of this commit
@@ -352,6 +495,15 @@ def cmd_run(a):
         return EXIT_BUSY
     for note in recover(env):
         print(f"recover: {note}")
+    with locked():  # a stopped flow is never replayed again, even by a task queued before the stop
+        tasks = all_tasks()
+        for t in tasks:
+            stops = active_stops(t["pr"], t["flows"], tasks) if t["status"] == "pending" else []
+            if stops:
+                t["status"] = "stopped"
+                log_event(t, "stopped", stop_message(t["pr"], stops, tasks))
+                save_task(t)
+                print(f"not run: {t['id']}: {stop_message(t['pr'], stops, tasks)}")
     pending = [t for t in all_tasks() if t["status"] == "pending"]
     if not pending:
         print("nothing pending")
@@ -488,6 +640,9 @@ def cmd_finalize(a):
             failures.append(f"evidence hashing failed: {exc}")
         t["status"] = "passed" if not failures else "failed"
         t["failures"] = failures
+        # kept when the task is later superseded: the repeated-failure stop counts finished runs across commits
+        counted, neutral = failed_steps(rd, a.guest_prefix, t["flows"], report, failures) if failures else ({}, {})
+        t["outcome"] = {"at_ts": time.time(), "status": t["status"], "failed_steps": counted, "not_counted": neutral}
         log_event(t, t["status"], "; ".join(failures))
         save_task(t)
     print(f"{t['status'].upper()} id={a.id}" + (f" ({'; '.join(failures)})" if failures else ""))
@@ -559,6 +714,10 @@ def cmd_check(a):
         print(f"ACCEPTED id={t['id']} run_sha={t['sha'][:12]} head={sha[:12]} flows={','.join(t['flows'])} "
               f"report_sha256={t['report_sha256']} screenshots={t.get('screenshot_count')}")
         return 0
+    stops = active_stops(a.pr, flows, tasks)
+    if stops:
+        print(stop_message(a.pr, stops, tasks))
+        return 1
     current = [t for t in tasks if t["sha"] == sha and t["status"] in ("pending", "running")]
     if current:
         print(f"PENDING_ACCEPTANCE id={current[0]['id']}: queued, not yet replayed in the Tart guest")
@@ -576,8 +735,14 @@ def cmd_check(a):
 
 def cmd_status(a):
     rows = [t for t in all_tasks() if a.pr is None or t["pr"] == a.pr]
-    print(json.dumps([{k: t.get(k) for k in ("id", "pr", "sha", "flows", "status", "attempts", "superseded_by",
-                                              "failures", "report_sha256")} for t in rows], indent=2))
+    keys = ("id", "pr", "sha", "flows", "status", "attempts", "superseded_by", "failures", "report_sha256", "evidence_dir")
+    out = []
+    for t in rows:
+        row = {k: t.get(k) for k in keys}
+        row["failed_steps"] = (t.get("outcome") or {}).get("failed_steps")
+        row["not_counted"] = (t.get("outcome") or {}).get("not_counted")
+        out.append(row)
+    print(json.dumps(out, indent=2))
     return 0
 
 
@@ -594,12 +759,35 @@ def cmd_retry(a):
             save_task(t)
             print("refuse: superseded by a newer commit")
             return 1
+        stops = active_stops(t["pr"], t["flows"])
+        if stops:
+            print(stop_message(t["pr"], stops))
+            return EXIT_STOPPED
         t["status"] = "pending"
         t["attempts"] = 0
         log_event(t, "retry", "")
         save_task(t)
     print(f"PENDING_ACCEPTANCE id={a.id}")
     return EXIT_PENDING
+
+
+def cmd_unblock(a):
+    reason = (a.reason or "").strip()
+    if not reason:
+        print("refuse: --reason is required (what changed in the verification method, or who decided)")
+        return EXIT_REFUSED
+    flows = parse_flows(a.flows)
+    with locked():
+        stopped = {f for f, _s, _ids in active_stops(a.pr, flows)}
+        if not stopped:
+            print(f"nothing to unblock: PR {a.pr} has no stopped flow among {','.join(flows)}")
+            return 0
+        rows = _load_unblocks()
+        at = time.time()
+        rows += [{"pr": a.pr, "flow": f, "at_ts": at, "at": now_iso(), "reason": reason} for f in sorted(stopped)]
+        atomic_write(_unblocks_path(), rows)
+    print(f"UNBLOCKED PR {a.pr}: {','.join(sorted(stopped))} ({reason})")
+    return 0
 
 
 def cmd_busy(_a):
@@ -644,6 +832,11 @@ def main():
     p = sub.add_parser("run"); p.add_argument("--wait-busy", type=int, default=0); p.set_defaults(fn=cmd_run)
     p = sub.add_parser("status"); p.add_argument("--pr", type=int); p.set_defaults(fn=cmd_status)
     p = sub.add_parser("retry"); p.add_argument("--id", required=True); p.set_defaults(fn=cmd_retry)
+    p = sub.add_parser("unblock")
+    p.add_argument("--pr", type=int, required=True)
+    p.add_argument("--flows", default="all")
+    p.add_argument("--reason", default="")
+    p.set_defaults(fn=cmd_unblock)
     p = sub.add_parser("busy"); p.set_defaults(fn=cmd_busy)
     p = sub.add_parser("finalize")
     p.add_argument("--id", required=True)
