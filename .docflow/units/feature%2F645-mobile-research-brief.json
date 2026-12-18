@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T17:01:25.928Z",
+  "updatedAt": "2026-12-18T17:01:36.768Z",
   "task": {
     "id": "feature/645-mobile-research-brief",
     "branch": "feature/645-mobile-research-brief",
@@ -46,7 +46,7 @@
       "title": "3ω: verify curated findings from local preview to mobile Web Library (#645)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/659",
       "merged": false,
-      "updatedAt": "2026-12-18T16:09:35Z"
+      "updatedAt": "2026-12-18T17:01:12Z"
     },
     "completed": null,
     "outcome": null
