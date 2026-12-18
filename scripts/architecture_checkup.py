@@ -44,6 +44,10 @@ checkup issue has been open—or a ``review-due`` issue has been marked due—fo
 more than ``DEADLINE_DAYS`` days, so neither can be forgotten: closing the
 issue unblocks.
 
+The issue also lists the batch's delivery-evidence gaps (``scripts/delivery_evidence.py``:
+merged PRs without a Draft → Ready event, a pr-bot READY or an acceptance map for the
+merged HEAD); an incomplete read is listed as unverified.
+
 ``--replay FILE`` runs the trigger (or ``--status``) against recorded or
 synthetic data in a JSON file instead of GitHub; writes are printed, never sent.
 
@@ -61,6 +65,9 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import delivery_evidence  # noqa: E402  (scripts/ is not a package)
 
 ROOT = Path(__file__).resolve().parent.parent
 LABEL = "architecture-checkup"
@@ -427,7 +434,8 @@ def batch_marker(k: int, batch: list[dict]) -> str:
 
 
 def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remainder: list[dict],
-               previous: dict | None, stale: list[dict] | None = None) -> str:
+               previous: dict | None, stale: list[dict] | None = None,
+               delivery: str = "") -> str:
     """Body of the checkup issue for batch ``k`` (1-based) of the merge ledger."""
     table = "\n".join(f"| {name} | {value} |" for name, value in numbers.items())
     batch = batches[k - 1]
@@ -447,7 +455,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 | 指标 | 数值 |
 |---|---|
 {table}
-{stale_section(stale)}
+{stale_section(stale)}{delivery}
 ## 怎么做
 
 - 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
@@ -517,6 +525,16 @@ def fetch_stale_candidates(root: Path, since_iso: str | None) -> list[dict]:
         gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues/{i['number']}/timeline?per_page=100"),
         repo, since) for i in issues}
     return stale_issue_candidates(issues, refs, datetime.now(timezone.utc), keep)
+
+
+def delivery_section(batch: list[dict]) -> str:
+    """The batch's delivery-evidence gaps; a failed read is reported as unverified, not as none."""
+    try:
+        records = delivery_evidence.fetch_records([pr["number"] for pr in batch],
+                                                  lambda *a: json.loads(gh(*a)))
+    except delivery_evidence.RecordsError as error:
+        return delivery_evidence.section(None, str(error))
+    return delivery_evidence.section(records)
 
 
 def check_overdue() -> int:
@@ -611,7 +629,7 @@ def open_due_checkup(dry: bool) -> int:
         return 0
     since = batches[k - 2][-1]["merged_at"] if k > 1 else LEDGER_ORIGIN
     body = issue_body(baseline_numbers(ROOT), k, batches, remainder, claims.get(k - 1),
-                      fetch_stale_candidates(ROOT, since))
+                      fetch_stale_candidates(ROOT, since), delivery_section(batches[k - 1]))
     if dry:
         print(body)
         return 0
@@ -664,6 +682,7 @@ class ReplayGitHub:
         self.pulls = [dict(pr) for pr in data.get("pulls", [])]
         self.issues = [dict(i) for i in data.get("issues", [])]
         self.comments = {int(n): list(c) for n, c in data.get("comments", {}).items()}
+        self.timelines = {int(n): list(t) for n, t in data.get("timelines", {}).items()}
         self.clock = data.get("now", LEDGER_ORIGIN)
         self.failures: list[str] = list(data.get("fail", []))
         self.writes: list[str] = []
@@ -694,6 +713,14 @@ class ReplayGitHub:
         return next(i for i in self.issues if i["number"] == number)
 
     def gh(self, *args: str) -> str:
+        pull = re.search(r"/pulls/(\d+)$", args[1]) if args[:1] == ("api",) else None
+        if pull:
+            self._fail_once(f"pull {pull.group(1)}")
+            number = int(pull.group(1))
+            found = next((pr for pr in self.pulls if pr["number"] == number), None)
+            if found is None:
+                raise subprocess.CalledProcessError(1, ["gh", "api", args[1]])
+            return json.dumps({"number": number, "head": {"sha": found.get("head_sha", f"{number:040x}")}})
         if args[:1] == ("api",) and "pulls?" in args[1]:
             page = int(re.search(r"[?&]page=(\d+)", args[1]).group(1))
             self._fail_once(f"pulls page {page}")
@@ -709,7 +736,10 @@ class ReplayGitHub:
             match = re.search(r"issues/(\d+)/comments", endpoint)
             if match:
                 return json.dumps([self.comments.get(int(match.group(1)), [])])
-            return json.dumps([[]])  # timelines
+            match = re.search(r"issues/(\d+)/timeline", endpoint)
+            if match:
+                return json.dumps([self.timelines.get(int(match.group(1)), [])])
+            return json.dumps([[]])
         if args[:2] == ("issue", "create"):
             self._fail_once("issue create")
             number = max([i["number"] for i in self.issues] + [p["number"] for p in self.pulls]) + 1
