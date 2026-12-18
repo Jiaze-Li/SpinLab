@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T13:21:55.325Z",
+  "task": {
+    "id": "docs/647-cross-agent-3w-guide",
+    "branch": "docs/647-cross-agent-3w-guide",
+    "title": "docs/647-cross-agent-3w-guide",
+    "task": "Development branch: docs/647-cross-agent-3w-guide",
+    "started": "2026-12-18T21:21:35+08:00",
+    "status": "In progress",
+    "current": "Start cross-agent 3ω scientific guide and curation acceptance (#647)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "d77938ba7179d4a89dd9af4c12695f5edd074f70",
+        "branch": "docs/647-cross-agent-3w-guide",
+        "timestamp": "2026-12-18T21:21:35+08:00",
+        "message": "Start cross-agent 3ω scientific guide and curation acceptance (#647)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
