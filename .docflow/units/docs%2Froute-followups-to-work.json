@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T02:49:42.961Z",
+  "updatedAt": "2026-12-18T02:54:03.353Z",
   "task": {
     "id": "docs/route-followups-to-work",
     "branch": "docs/route-followups-to-work",
     "title": "docs/route-followups-to-work",
     "task": "Development branch: docs/route-followups-to-work",
     "started": "2026-12-18T10:47:47+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Carry related fixes through delivery and keep routine issue tracking off the user’s plate",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 609,
-      "state": "open",
+      "state": "closed",
       "title": "Carry small fixes through delivery and keep the roadmap focused on research and quality",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/609",
-      "merged": false,
-      "updatedAt": "2026-12-18T02:49:28Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T02:53:33Z",
+      "closedAt": "2026-12-18T02:53:33Z",
+      "updatedAt": "2026-12-18T02:53:33Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T02:53:33Z",
+    "outcome": "Merged"
   }
 }
