@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T09:43:57.612Z",
+  "task": {
+    "id": "cloud-test/fix-629",
+    "branch": "cloud-test/fix-629",
+    "title": "cloud-test/fix-629",
+    "task": "Development branch: cloud-test/fix-629",
+    "started": "2026-12-18T09:43:33Z",
+    "status": "In progress",
+    "current": "cloud-test: targeted #629 tests",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-18T09:43:43Z",
+        "text": "Audit edit-confirm actions and Rules Book saves; keep full audit history (#629)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "1cda70a0d3974ee64a638235acde191159ae90ed",
+        "branch": "cloud-test/fix-629",
+        "timestamp": "2026-12-18T09:43:33Z",
+        "message": "Audit edit-confirm actions and Rules Book saves; keep full audit history (#629)"
+      },
+      {
+        "sha": "f99ddd73d71bf72505cef8f12d78d9436c353a87",
+        "branch": "cloud-test/fix-629",
+        "timestamp": "2026-12-18T09:43:43Z",
+        "message": "cloud-test: targeted #629 tests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
