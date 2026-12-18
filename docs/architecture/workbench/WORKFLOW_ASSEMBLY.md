@@ -61,7 +61,7 @@ The one instance is 3ω: slot `rt`, label `RT / Rxx(T)`, single select, RT file 
 
 Display-only series drawn from existing saved packs. They never mutate the primary result, never create a combined pack, and are session-only unless the Assembly declares persistence. The Assembly declares supported tabs, eligible pack workflow IDs and required results (a pack lacking them is disabled or rejected clearly), snapshot-to-series mapping, labels, warnings for missing/invalid/stale packs, whether overlay series and sample keys enter a saved artifact, and whether overlay metrics are excluded from metric persistence.
 
-`WorkbenchAnalysisOverlayRuntime` owns the overlay ID list and chip labels; 3ω keeps `OverlaySnapshot` content and rendering (`ThreeOmegaWorkspaceStore.addOverlay(id:)`).
+`WorkbenchAnalysisOverlayRuntime` owns the overlay ID list and chip labels. 3ω holds the only overlay store wiring (`ThreeOmegaWorkspaceStore.addOverlay(id:)`, `OverlaySnapshot`), but no UI calls it and no render path draws overlays yet.
 
 ## Where It Lives in Code
 

@@ -26,20 +26,21 @@ Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatm
 - `[HARD][must]` Display labels are never used as stored data keys. The AHE stored metric names `"Hc"` and `"R_AHE"` stay exactly as they are and are never derived from display labels.
 - Labels may carry `math:` markup (`_{…}` subscript, `^{…}` superscript). Every render path draws the markup; the `math:` prefix and raw braces never appear in a figure.
 
-| Quantity | Where | Label | Display unit / factor from stored value |
+Default labels and display units (stored values are SI; the conversion goes through `UnitBook`):
+
+| Quantity | Where | Default label | Default display unit |
 |---|---|---|---|
-| External magnetic field | 3ω field sweep | `μ₀H (T)` | T (stored in T) |
-| Coercive field | 3ω Hc vs T | `μ₀Hc (mT)` | mT (T × 1e3) |
+| External magnetic field | 3ω field sweep, AHE | `μ₀H (…)` | mT when max \|value\| < 1 T, otherwise T |
+| Coercive field | 3ω Hc vs T | `μ₀Hc (…)` | mT when max \|value\| < 1 T, otherwise T |
 | Device angle | 3ω RAHE vs device angle | `Ψ (deg)` | deg |
 | Angle offset | XY Rotation | `φ (deg)` | deg |
-| Scaling Law x | 3ω Scaling Law | `σ_{xx}^{2} × 10^{7} (S² cm⁻²)` | × 1e-11 from (S/m)² |
-| Scaling Law y | 3ω Scaling Law | `E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm³·V⁻²)` | values × 1e20; fit slope × 1e31, intercept × 1e20 |
-| Temperature Dependence left | 3ω Temperature Dependence | `E_AHE^{3ω} / E_xx^3 × 10² (μm² V⁻²)` | × 1e14 from m² V⁻² |
-| Temperature Dependence right | 3ω Temperature Dependence | `σxx × 10³ (S cm⁻¹)` | × 1e-5 from S/m |
+| Scaling Law x | 3ω Scaling Law | `σ_{xx}^{2} (…)` | kS²/cm² |
+| Scaling Law y | 3ω Scaling Law | `E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) (…)` | mΩ·μm³/V² |
+| Temperature Dependence left | 3ω Temperature Dependence | `E_{AHE}^{3ω} / E_{xx}^{3} (…)` | μm²/V² |
+| Temperature Dependence right | 3ω Temperature Dependence | `σ_{xx} (…)` | kS/cm |
 
-- Magnetic field units are fixed per quantity (field in T, coercive field in mT); there is no magnitude-based T/mT switch.
-- Scaling Law and Temperature Dependence follow literature conventions and are excluded from the generic labels. The Temperature Dependence left quantity `E_AHE³ω / E_xx³` is a different ratio from the Scaling Law y quantity `E_AHE³ω / (E_xx³·σxx)` and is never merged with it.
-- The AHE field axis keeps its current label `H (T)` until its label is separated from the AHE axis lookup key.
+- The user can change the display unit of any convertible axis to another unit of the same dimension. Plotted values, ticks, fit values and the unit in the default label all convert together; stored values never change.
+- The Temperature Dependence left quantity `E_AHE³ω / E_xx³` is a different ratio from the Scaling Law y quantity `E_AHE³ω / (E_xx³·σxx)` and is never merged with it.
 - A label the user typed always wins over the default. A plot with no typed label shows the current default label, also when restored from an older Pack. Changing a default label never rewrites a stored Pack, key or user label.
 
 ## Compatibility
