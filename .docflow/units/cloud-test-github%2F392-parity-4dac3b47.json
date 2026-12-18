@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T07:31:43.562Z",
+  "task": {
+    "id": "cloud-test-github/392-parity-4dac3b47",
+    "branch": "cloud-test-github/392-parity-4dac3b47",
+    "title": "cloud-test-github/392-parity-4dac3b47",
+    "task": "Development branch: cloud-test-github/392-parity-4dac3b47",
+    "started": "2026-12-18T15:31:04+08:00",
+    "status": "In progress",
+    "current": "Select isolated 3ω synthetic checks for Cloud Test (#392)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-18T15:31:28+08:00",
+        "text": "test: require complete 3ω parity and exercise synthetic coverage failures (#392)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "4dac3b47fea756438fb70aa84b249b5626485844",
+        "branch": "cloud-test-github/392-parity-4dac3b47",
+        "timestamp": "2026-12-18T15:31:04+08:00",
+        "message": "test: require complete 3ω parity and exercise synthetic coverage failures (#392)"
+      },
+      {
+        "sha": "ec6daa22b783a1c15fd6a3dd2b0cdda1350a3fbc",
+        "branch": "cloud-test-github/392-parity-4dac3b47",
+        "timestamp": "2026-12-18T15:31:28+08:00",
+        "message": "Select isolated 3ω synthetic checks for Cloud Test (#392)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
