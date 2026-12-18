@@ -9,8 +9,6 @@ import SpinLabDomain
 
 @MainActor
 protocol ActiveChartProviding: AnyObject {
-    /// PNG data of the currently active chart (nil = nothing to save).
-    var activeChartPNG: Data? { get }
     /// Manifest payload for the active chart. sourceRef must be populated on all series.
     var activeChartManifestPayload: WorkbenchPlotPayload? { get }
     /// Sample keys associated with the active chart.
@@ -102,10 +100,6 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
     /// Nil when no save has occurred, after `clearPlot()`, or when analysis starts.
     /// Preferred by the shell over `analysisMessage` when non-nil.
     var saveMessage: String? { get }
-
-    /// Save outcome produced by the most recent `persistToLibrary()` call.
-    /// Nil means the current analysis has not been saved yet.
-    var persistenceOutcome: PersistenceOutcome? { get }
 }
 
 
