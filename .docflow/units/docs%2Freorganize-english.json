@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T07:44:17.463Z",
+  "task": {
+    "id": "docs/reorganize-english",
+    "branch": "docs/reorganize-english",
+    "title": "docs/reorganize-english",
+    "task": "Development branch: docs/reorganize-english",
+    "started": "2026-12-18T07:44:01Z",
+    "status": "In progress",
+    "current": "Reorganize docs: one workflow guide, English docs, progress-note check",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "793d433a60a126e5d747f600ce4ac8d455d2a5c0",
+        "branch": "docs/reorganize-english",
+        "timestamp": "2026-12-18T07:44:01Z",
+        "message": "Reorganize docs: one workflow guide, English docs, progress-note check"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
