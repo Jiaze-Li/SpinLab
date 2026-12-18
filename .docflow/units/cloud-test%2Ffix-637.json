@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T11:54:28.240Z",
+  "updatedAt": "2026-12-18T12:01:06.718Z",
   "task": {
     "id": "cloud-test/fix-637",
     "branch": "cloud-test/fix-637",
@@ -8,12 +8,20 @@
     "task": "Development branch: cloud-test/fix-637",
     "started": "2026-12-18T11:54:12Z",
     "status": "In progress",
-    "current": "cloud test filter",
+    "current": "Merge branch 'fix/637-alias-batch-archive' into cloud-test/fix-637",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T11:54:12Z",
         "text": "Inbox agent: a batch ID with a second name reuses its archive folder (#637)"
+      },
+      {
+        "at": "2026-12-18T12:00:49Z",
+        "text": "cloud test filter"
+      },
+      {
+        "at": "2026-12-18T12:00:49Z",
+        "text": "Give a 3ω CSV that recorded only one harmonic a standard Dataset; its 1ω results stay missing"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "cloud-test/fix-637",
         "timestamp": "2026-12-18T11:54:12Z",
         "message": "cloud test filter"
+      },
+      {
+        "sha": "beaadf23d0b468413e7078f6543cdc90b62713cd",
+        "branch": "cloud-test/fix-637",
+        "timestamp": "2026-12-18T12:00:49Z",
+        "message": "Give a 3ω CSV that recorded only one harmonic a standard Dataset; its 1ω results stay missing"
+      },
+      {
+        "sha": "916e478d6abccbf4608244b9d90a9863c6174479",
+        "branch": "cloud-test/fix-637",
+        "timestamp": "2026-12-18T12:00:49Z",
+        "message": "Merge branch 'fix/637-alias-batch-archive' into cloud-test/fix-637"
       }
     ],
     "pr": null,
