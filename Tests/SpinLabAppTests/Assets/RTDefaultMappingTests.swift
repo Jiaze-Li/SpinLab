@@ -32,7 +32,7 @@ struct RTDefaultMappingTests {
             "ahe_ppms_resistivity@1 AHE 09497affff5840cea48389ba819174dad795ca9b5d129459760e59867df9d450",
             "threeomega_zurich_lvm@2 3w 48904bc41be02a341e3ffc7fe81a5a8451d097b0c49958e7be34e7b6234bbb7c",
             "threeomega_zurich_lvm_1omega_only@2 3w e5e7ccdd6b7ff5c8a3b3f63d561214ac45f58d70175a0a860b6c348032e908f7",
-            "threeomega_csv_sr830@3 3w 96ed621fcf262e5c5742ee3bbd997d785785b6fd6d000cfd22785bdc69faf849"
+            "threeomega_csv_sr830@4 3w c74ebc29b5396741323c8cac2b1da0209d3e9172d7ef32c661d52216f4ed26f1"
         ])
     }
 
