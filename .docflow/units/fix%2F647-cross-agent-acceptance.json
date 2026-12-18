@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T14:48:42.494Z",
+  "updatedAt": "2026-12-18T15:05:40.923Z",
   "task": {
     "id": "fix/647-cross-agent-acceptance",
     "branch": "fix/647-cross-agent-acceptance",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/647-cross-agent-acceptance",
     "started": "2026-12-18T22:48:02+08:00",
     "status": "In progress",
-    "current": "Open draft PR for #647 cross-agent acceptance follow-up",
+    "current": "Require stopping before analyze run when the latest batch is ambiguous",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T23:05:08+08:00",
+        "text": "Open draft PR for #647 cross-agent acceptance follow-up"
+      }
+    ],
     "commits": [
       {
         "sha": "b99912f13c11fb3ff62f81088bce01c6f2d694a8",
         "branch": "fix/647-cross-agent-acceptance",
         "timestamp": "2026-12-18T22:48:02+08:00",
         "message": "Open draft PR for #647 cross-agent acceptance follow-up"
+      },
+      {
+        "sha": "58fcb78cd7a56788b5ef7330af9cdc264d7ccee8",
+        "branch": "fix/647-cross-agent-acceptance",
+        "timestamp": "2026-12-18T23:05:08+08:00",
+        "message": "Require stopping before analyze run when the latest batch is ambiguous"
       }
     ],
     "pr": {
