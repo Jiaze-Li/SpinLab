@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:57:15.904Z",
+  "updatedAt": "2026-12-18T14:13:35.235Z",
   "task": {
     "id": "docs/647-cross-agent-3w-guide",
     "branch": "docs/647-cross-agent-3w-guide",
     "title": "docs/647-cross-agent-3w-guide",
     "task": "Development branch: docs/647-cross-agent-3w-guide",
     "started": "2026-12-18T21:21:35+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Wire read-only 3ω analyze entry into scientific operations guide (#647)",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 652,
-      "state": "open",
+      "state": "closed",
       "title": "3ω: repo-owned cross-agent scientific guide and curated brief acceptance (#647)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/652",
-      "merged": false,
-      "updatedAt": "2026-12-18T13:56:59Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T14:13:20Z",
+      "closedAt": "2026-12-18T14:13:20Z",
+      "updatedAt": "2026-12-18T14:13:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T14:13:20Z",
+    "outcome": "Merged"
   }
 }
