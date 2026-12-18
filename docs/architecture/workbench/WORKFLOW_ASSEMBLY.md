@@ -2,7 +2,7 @@
 
 > Workflow Assembly is the workflow-owned semantic contract consumed by the Main Board and implemented across workflow code.
 
-> For the full lifecycle of adding or extending a workflow — capability classification, module readiness, minimal pipeline, pack/restore, save-to-library, and docs closeout — see [WORKFLOW_EXTENSION_PROTOCOL.md](WORKFLOW_EXTENSION_PROTOCOL.md).
+> For the steps of adding or extending a workflow, see [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md).
 
 ## Core Principle
 
@@ -69,15 +69,7 @@ Every Workflow Assembly must declare an Input Adapter surface. The adapter is th
 4. **Unit conversion is adapter-owned.** The adapter emits values in declared workflow-domain units. Downstream stages must not re-apply or assume conversion.
 5. **Warning policy is complete.** Every adapter failure path either produces a typed warning or throws a parse error; silent fallback to a different semantic meaning is forbidden.
 
-### Adding a New Workflow
-
-Adding a new workflow means adding an Input Adapter Contract section to its ASSEMBLY.md before any code is written. The adapter output type (the workflow-domain dataset struct) must be named and described in the ASSEMBLY.md before the parser file exists.
-
----
-
-> **Future workflow:** RSM adapter rules and `CanonicalRSMDataset` contract target are documented in [`workflows/rsm/DRAFT_ASSEMBLY.md`](workflows/rsm/DRAFT_ASSEMBLY.md). No RSM code exists yet; the draft must be filled out before any RSM implementation begins.
-
----
+A new workflow's ASSEMBLY.md carries this section before any code is written, and names the adapter output type before the parser file exists ([ADDING_WORKFLOW.md](ADDING_WORKFLOW.md) step 4). RSM's adapter rules and `CanonicalRSMDataset` contract are in [`workflows/rsm/DRAFT_ASSEMBLY.md`](workflows/rsm/DRAFT_ASSEMBLY.md).
 
 ## Contract Reality
 

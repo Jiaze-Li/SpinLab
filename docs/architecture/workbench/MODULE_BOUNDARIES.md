@@ -2,7 +2,7 @@
 
 This document is the ownership authority for Workbench modules. A module owns concrete capability and state. The Main Board mounts and calls modules, and sibling modules must not mutate each other's canonical state. This is not a process guide.
 
-> For the lifecycle used when a new workflow introduces new module capability, see [WORKFLOW_EXTENSION_PROTOCOL.md](WORKFLOW_EXTENSION_PROTOCOL.md) — in particular the **Reusable Capability Rule** (Phase 0) and **Module Readiness** (Phase 1).
+> For the lifecycle used when a new workflow introduces new module capability, see [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md), in particular the **Reusable Capability Rule** and step 2 (module readiness).
 
 ## Module Concepts
 
@@ -335,7 +335,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - **Layer 3 — inline title override**: `TabRenderState.titleOverride`. Per-tab canvas-edit result. Plot Preservation-owned by `TabRenderManager`. Already correctly owned. Resolution order: Layer 2 template → `WorkbenchTitleResolver.resolve(template:tokens:)` → Layer 3 `titleOverride` per tab.
 - `stackOffsetMultiplier` / `minGapFraction` — ownership: These are **Workflow Assembly-owned plot semantic parameters** exposed through the shared Cartesian XY Plot section. Their defaults, applicability, and numeric meaning are workflow-specific: AHE, XY, RT, and 3ω each declare their own default matched to their data ranges (AHE defaults `stackOffsetMultiplier = 0.0`, i.e. no stacking by default, but the controls are exposed like the other stacked-curve workflows). This document must not classify these as generic Plot System-owned state unless a future gate explicitly revises this claim. The DualAxis renderer does not consume stack/gap, so the DualAxis Plot section does not offer them.
 - Control-path specialization: per-workflow plot-controls panels no longer exist; every stacked-curve workflow, including single-tab AHE, mounts the same Cartesian XY Plot section through its adapter.
-- `legendAnchor` pack coverage gap: `legendAnchor` is stored in `TabRenderManager.legendAnchor` and serialized only in `ThreeOmegaPackConfig` (`plotLegendAnchor`). `AHEPackConfig` and `XYRotationPackConfig` do not include it, so `legendAnchor` resets to `""` after pack restore for AHE and XY. This is a **documentation and coverage gap only** — no pack schema change is required at Gate 7.8.
+- `legendAnchor` pack coverage gap: `legendAnchor` is stored in `TabRenderManager.legendAnchor` and serialized only in `ThreeOmegaPackConfig` (`plotLegendAnchor`). `AHEPackConfig` and `XYRotationPackConfig` do not include it, so `legendAnchor` resets to `""` after pack restore for AHE and XY. This is a **documentation and coverage gap only**; no pack schema change is needed for it.
 
 ### Metric Extraction / Metric Override / Save Metadata
 
@@ -430,140 +430,13 @@ The following surfaces are Assembly-owned and are not module extraction targets:
 - 3ω geometry / fit range / scaling as a common module.
 - Workflow physics panels becoming common Plot System controls.
 
-## Search Boundary
+## Module Details
 
-- Canonical owner: `WorkbenchFeatureStore`
-- Canonical state:
-  - `searchQueryTexts`
-  - `searchResults`
-  - `searchMessages`
-  - `searchRunning`
-- Scope model:
-  - all canonical search state is workflow-keyed
-  - route switch preserves per-workflow search state by default
-- Workflow-local projections/caches:
-  - `cachedSearchResults`
-  - `cachedSampleNumericDisplay`
-  - workflow-specific query defaults such as `rtQuery`
-- Canonical read surface for shell-triggered analysis:
-  - `WorkbenchSearchSnapshot` (`queryText`, `results`, `isRunning`, `message`)
-- Read path:
-  - Shell search UI reads `WorkbenchFeatureStore` for query text, result lists, status messages, and running state.
-  - Workflow rows read workflow-local cached results and numeric display projections.
-- Forbidden reverse dependencies:
-  - Workflow stores must not become the source of truth for top-level search status.
-  - Search UI must not infer canonical search results from render output or canvas state.
-  - New analysis paths must not use `cachedSearchResults` as primary analysis input.
-  - New shell UI paths must not treat `cachedSearchResults` as canonical search state.
-  - Plot controls/title/legend/rerender paths must not read/write search query/results/running/message.
-  - Plot controls/title/legend/rerender/preservation paths must not mutate `cachedSearchResults`.
-  - Search state must not depend on `TabRenderState`, `TabRenderOutput`, manifest payload, or image/layout output.
+Detailed boundaries for single modules live with their module contract:
 
-### Search Module does not own
-
-- selection IDs (`selectedSearchResultIDs`)
-- workflow scientific ingestion/analysis state
-- plot payload/layout/image output
-- title/legend/axis override state
-- rerender preservation state
-
-### Search Module reset rules
-
-- canonical reset: `clearSearch` resets query/results/message/running for one workflow key
-- workflow-local `clearResults` is not canonical Search Module clear
-- analysis/rerender must not implicitly clear search state
-
-### Search Module and Selection Module relationship
-
-- Search Module owns hit-list and query lifecycle state
-- Selection Module owns selected IDs
-- Selection Module consumes hit identities from `WorkbenchSearchSnapshot`
-- Selection Module must not mutate query/results/running/message except through explicit Search Module API
-- Select All denominator must be explicit; current transition denominator is workflow-local `cachedSearchResults`
-
-## Selection Boundary
-
-- Canonical owner: `WorkbenchSelectionRuntime`
-- Canonical state:
-  - workflow-keyed `selectedIDsByWorkflow` (private; read through `selectedIDs(for:)`)
-  - selection mutations: `toggle(_:for:)`, `selectAll(for:denominator:)`, `deselectAll(for:)`, `seed(_:for:)` (pack restore path)
-  - `selectedCount(for:)` / `isAllSelected(for:denominator:)`
-  - run-scoped `WorkbenchSelectedHitsSnapshot` (built by `WorkbenchMainSearchRuntime`, read from runtime)
-- Current state:
-  - `WorkbenchSelectionRuntime` is the canonical selection owner; selected IDs no longer live in workflow stores
-  - `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface
-- `cachedSearchResults` remains local mirror / selection denominator / pack compatibility
-  - workflow-local `selectionReading` typed bridge (`weak var selectionReading: (any SelectionReading)?` on each workflow store, injected by `WorkbenchFeatureStore`) is a non-canonical read surface; it does not own selection state. `WorkbenchSelectionRuntime` conforms to `SelectionReading`. (Gate 7.7B migrated from raw `selectionReader` closure to typed protocol.)
-  - the typed `selectionReading` bridge is intentional and deferred — removal awaits Save / Pack Module work
-
-### Selection Module does not own
-
-- search query text
-- search result generation
-- search running/message state
-- plot output/layout/image state
-- rerender/preservation state
-- workflow scientific ingestion/calculation
-
-### Selection Module and Workflow Function relationship
-
-- Workflow Function should consume a run-scoped `selectedHitsSnapshot`
-- Workflow Function should not read workflow-local `cachedSearchResults` as primary analysis input
-- nil-snapshot analysis entry remains legacy/restore compatibility only
-
-### Clear semantics
-
-- `clearSelection`: clears selected IDs only
-- `clearSearch`: belongs to SearchShell (`query/results/message/running`)
-- current `clearResults` in workflow stores is legacy mixed behavior and must not be treated as Selection Module canonical clear
-- 3ω `clearResults` also resets RT-side state; this is workflow-specific cleanup, not generic Selection Module behavior
-
-### Migration direction
-
-- `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface.
-- `selectAll` / `isAllSelected` denominator remains `cachedSearchResults` — correct by definition; denominator is intrinsically the search result set.
-- `cachedSearchResults` will not be renamed now; deferred to Save / Pack Module (rename requires pack `CodingKey` backward compatibility handling).
-- Possible future name: `searchResultMirror`.
-
-### Selection regression checks
-
-- selection toggle does not mutate search query/results/running/message
-- selectAll uses declared denominator source-of-truth
-- deselectAll clears selected IDs only
-- clearResults behavior remains explicit and workflow-scoped
-- analysis consumes selected-hit snapshot
-- pack restore restores selected IDs without corrupting canonical search state
-
-### Search Module and Workflow Function relationship
-
-- workflow functions consume a selected-hit snapshot
-- workflow functions must not own top-level search query/results/running/message
-- analysis and rerender paths must not mutate Search Module lifecycle state
-
-### Current state and migration direction
-
-- `WorkbenchSearchSnapshot` is the canonical run-scoped search read surface.
-- `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface.
-- `WorkbenchSelectionRuntime` is the canonical selected-IDs owner.
-- `cachedSearchResults` mirrors canonical search results into workflow-local store; also serves as pack-compat field, selection denominator, and nil-snapshot compatibility for direct analysis entry. It does not participate in selected-hit fallback.
-- No current path incorrectly reads `cachedSearchResults` when a snapshot is available.
-- `cachedSearchResults` will not be renamed until Save / Pack Module work; rename requires pack `CodingKey` backward compatibility handling.
-- Search Module remains canonical query/results/running/message owner.
-
-### Current shell invocation note
-
-- AHE / XY / 3ω analysis consumes `WorkbenchSelectedHitsSnapshot` when called from `WorkflowWorkspaceShell`.
-- `WorkbenchSelectedHitsSnapshot` is built from `WorkbenchSearchSnapshot` (canonical) with selected IDs only. It does not fall back to `cachedSearchResults`.
-- Nil-snapshot `runAnalysis()` is legacy/restore compatibility only, but it is not a selected-hit fallback path.
-
-### Search regression checks
-
-- title edit does not mutate search query/results/running/message
-- legend edit does not mutate search query/results/running/message
-- rerender path does not mutate search query/results/running/message
-- selection toggle does not mutate query text
-- workflow route switch preserves per-workflow search state by default
-- mirror consistency after run/restore/clear while bridge still exists
+- Search and Selection: [`modules/MEASUREMENT_SEARCH.md`](modules/MEASUREMENT_SEARCH.md#search-boundary)
+- Pack / Restore: [`modules/PACK_RESTORE.md`](modules/PACK_RESTORE.md#module-boundary)
+- Render output, canvas interaction, plot preservation and overrides: [`modules/PLOT_SYSTEM.md`](modules/PLOT_SYSTEM.md#render-canvas-and-override-boundaries)
 
 ## Analysis / Ingestion Boundary
 
@@ -681,123 +554,6 @@ The following surfaces are Assembly-owned and are not module extraction targets:
 - `persistToLibrary()` remains workflow-local in all three workflow stores
 - `SaveActiveChartToLibraryUseCase` is already a generic, workflow-agnostic write path
 - All three workflow stores now use `saveMessage` field; `refreshRelatedCharts()` called after save in all three
-
-## Pack / Restore Module Boundary
-
-- Target contract owner: Pack/Restore Module
-- Current owner (transition): workflow stores (`AHEWorkspaceStore`, `XYRotationWorkspaceStore`, `ThreeOmegaWorkspaceStore+Pack.swift`)
-
-Pack/Restore is the **only module** allowed to write multiple module states simultaneously, and only through the explicit restore contract documented in [`modules/PACK_RESTORE.md`](modules/PACK_RESTORE.md). This is not a general permission for cross-module mutation — it is a bounded exception for workspace restoration.
-
-### Forbidden mutations
-
-- Restore must not write `persistenceOutcome`, `saveMessage`, `analysisMessage`, `currentRunTrace`, or `warningLog` — these are session-only and excluded from all pack formats
-- Restore must not write `activePackID` inside `restoreFromPack()` — `activePackID` is set by the `loadPack()` caller after restore returns
-- Restore must not call `runAnalysis()` or `commitRunTrace()` — except the documented AHE legacy exception for packs with nil `ingestionResult`
-- Restore must not treat `cachedSearchResults` as canonical search state — canonical state is written only through the explicit `restoreSearchState` callback to `WorkbenchFeatureStore`
-- Restore must not serialize or restore active PNG / manifest / layout output — these are re-derived by the re-render call at the end of restore
-- Save must not be triggered by restore — no pack format may encode `persistenceOutcome` or save-side state
-
-### What restore is allowed to write (summary)
-
-Full write map: [`modules/PACK_RESTORE.md` § Restore Write Map](modules/PACK_RESTORE.md#restore-write-map). Key categories:
-
-- search mirror (`cachedSearchResults`) and canonical search state (via `restoreSearchState` callback)
-- selection IDs (`selectedSearchResultIDs`)
-- analysis result (`ingestionResult`, `scalingResult`)
-- plot preservation state (`tabStates`, `chartStyleOverrides`, `activeTab`, `showPlotGrid`, `legendAnchor`) through `TabRenderManager.restoreStates()`
-- workflow-specific physics parameters (geometry, fit ranges, phi offsets, etc.)
-- local pack inputs (`cachedInputFiles`, `cachedSampleKeys`)
-- library root dependency (`lastLibraryRootPath` from vault)
-
-### Tests
-
-Boundary tests: see [`modules/PACK_RESTORE.md` § Boundary Test Plan](modules/PACK_RESTORE.md#boundary-test-plan).
-
-## Render / Output Boundary
-
-- Canonical owner: `TabRenderManager`
-- Canonical state:
-  - `activeTab`
-  - `tabStates`
-  - `tabOutputs`
-  - shared render settings (`showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`)
-- Projections:
-  - `activeImageData`
-  - `activeLayout`
-  - `activeManifestPayload`
-  - `activeSeriesLabelOverrides`
-- Forbidden reverse dependencies:
-  - Workflow stores must not keep a second canonical copy of rendered image/layout/manifest output.
-  - Plot rendering code must not write directly into canvas UI state.
-  - `activeImageData` must remain a projection over `tabOutputs`.
-
-## Canvas Interaction Boundary
-
-- Canonical owner: `TabRenderManager` for canvas-owned plot state; workflow store for workflow data.
-- Canonical state:
-  - legend position
-  - title / axis / label overrides
-  - per-series ordering
-  - point-label visibility
-- Projections:
-  - `WorkbenchPlotCanvas` receives `imageData`, `layout`, `seriesLabelOverrides`, `seriesPayload`, and related chart data as read-only inputs.
-- Forbidden reverse dependencies:
-  - Canvas must not own canonical plot output or ingestion state.
-  - Canvas must not mutate search results or library storage state.
-
-### WorkbenchPlottingStore and currentRunTrace
-
-`WorkbenchPlottingStore` is the canvas interaction protocol. It correctly delegates legend drag, title/axis/label edits, point label toggles, and shared display settings to `TabRenderManager`.
-
-`currentRunTrace` is not part of `WorkbenchPlottingStore`:
-
-- `currentRunTrace: WorkbenchRunTraceProjection?` now lives exclusively in `WorkbenchRunTraceProviding`, a dedicated read surface for the Warning Display / Run Trace module.
-- `WorkbenchWorkspaceProviding` composes both `WorkbenchPlottingStore` and `WorkbenchRunTraceProviding`, so all workspace consumers that previously accessed `currentRunTrace` through the combined protocol continue to work without change.
-- Plot System no longer exposes run-trace state through the plot protocol.
-
-### Main Board Layout is Outside Plot System
-
-`WorkflowWorkspaceShell`, `WorkflowWorkspaceLeftColumn`, and `WorkflowWorkspaceRightColumn` are Main Board shell files that own left/right column structure and ViewBuilder slots. They are not part of the Plot System module group:
-
-- Shell files pass `plotControls` as a ViewBuilder slot; they do not construct workflow-specific plot controls themselves.
-- Shell files must not import or directly manipulate `TabRenderState` / `TabRenderManager` internals.
-- Slot placement and column structure are Main Board / shell concerns, not Plot System concerns.
-
-### Series Reorder Boundary
-
-Series reorder is a Plot Controls Module concern, not a canvas concern.
-
-- Canvas must not own or trigger series reorder. Direct curve hit-test reorder is forbidden.
-- Reorder intent (`updateSeriesOrder([seriesKey])`) must flow from Plot Controls Module → workflow store → render pipeline.
-- The render pipeline applies order; canvas code must not mutate render geometry to achieve reorder.
-- Reorder identity is the per-series `sourceRef` key, not `sampleID`.
-
-Full series reorder contract and review checklist: [`modules/PLOT_SYSTEM.md` § Series Reorder Contract](modules/PLOT_SYSTEM.md).
-
-## Plot Preservation Module (Plot System Module Group)
-
-Boundary: no module other than Plot Preservation may write `TabRenderState` override fields or call `clearStates()`. `TabRenderManager` is the single owner of override state and render output.
-
-Tests: `V537WorkflowShellPhase4Tests` (AHE + XY), `V563WorkflowStateBoundaryTests` (TabRenderManager + 3ω).
-
-## Module Override Boundary
-
-- Canonical owners: each override is owned by its respective module; workflow function output is separate.
-- Canonical state:
-  - `defaultPlotPayload` — produced by Workflow Function; read-only input to the composer.
-  - `titleOverride` — owned by the title module.
-  - `legendOverride` — owned by the legend module.
-  - `axisLabelOverride` — owned by the axis-label module.
-  - `seriesOrder` — owned by the series-order module.
-- Composition:
-  - `WorkflowWorkspaceShell` (parent composer) merges `defaultPlotPayload` with the four override layers to produce the final display payload.
-  - No sibling module may perform this merge.
-- Forbidden reverse dependencies:
-  - Plot-control changes must not reset search or selection state.
-  - Title, legend, or axis-label overrides must not depend on each other's state.
-  - Override modules must not read from `tabOutputs` or `activeImageData`.
-  - Workflow Function output (`defaultPlotPayload`) must not be mutated by any module.
 
 ## Persistence Boundary
 

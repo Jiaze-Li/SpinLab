@@ -66,7 +66,7 @@ Examples:
 - **Horizontal — shared layout**: `FlowLayout` consolidation — duplicate Wrap implementations merged into one shared component
 - **Horizontal + vertical (intent)**: `WorkbenchPlotCanvas` — provides plot capabilities to 3 workflows (horizontal); intent is internal segmentation by title / grid / legend / font / copy-PNG (vertical)
 
-When architecture mapping (5.1.6 region scan), parallel implementations or bloated shell internals are flagged into the shell-化 candidate list (`REGION_MAP` appendix G), evaluated for extraction in mid-term versions.
+When architecture mapping (5.1.6 region scan), parallel implementations or bloated shell internals are flagged into the shell-extraction candidate list (`REGION_MAP` appendix G), evaluated for extraction in mid-term versions.
 
 ## Collaboration Philosophy
 
@@ -92,12 +92,12 @@ When architecture mapping (5.1.6 region scan), parallel implementations or bloat
 - Implementation path selection when product outcome is equivalent
 - All code-level review findings and fixes
 
-**When AI cannot converge on a technical decision:** translate the disagreement into product-level impact (e.g., "方案 A 启动快但占内存多，方案 B 反过来") and ask Jack to choose on the product axis. Never surface code-level details.
+**When AI cannot converge on a technical decision:** translate the disagreement into product-level impact (e.g., "Option A starts fast but uses more memory; option B is the reverse") and ask Jack to choose on the product axis. Never surface code-level details.
 
-### Execution Gate (需求确认门禁)
+### Execution Gate (Requirement Confirmation)
 - The gate is at **requirement confirmation**, not plan approval.
 - If Jack's intent is clear → AI proceeds directly to design, adversarial review, execution, and cross-review. No technical plan is presented for approval.
-- If Jack's intent is ambiguous → AI confirms in functional language ("你是要实现 XX 效果吗？"), then proceeds upon confirmation.
+- If Jack's intent is ambiguous → AI confirms in functional language ("Do you want it to do XX?"), then proceeds upon confirmation.
 - The gate protects against AI acting prematurely during exploratory discussion. It does NOT require Jack to review or approve technical plans.
 - AI must not present technical implementation details (files, code, variables) for Jack to approve — that is the dual-AI adversarial protocol's job.
 
@@ -109,12 +109,12 @@ When architecture mapping (5.1.6 region scan), parallel implementations or bloat
 
 Because technical execution authority is delegated to AI without human code review, the dual-AI adversarial mechanism is the **sole quality gate**. Every rule below exists to prevent single-AI regression, hallucination, and confirmation bias.
 
-### Core Principle: Independent Thinking (独立思考)
+### Core Principle: Independent Thinking
 - `[HARD]` At every phase, each AI must think **independently**. No leading questions, no suggested focus areas, no pre-formed conclusions passed to the other side.
 - `[HARD]` Information passed between AIs must be **minimal and non-directive**: raw requirements for design, file list + intent for review. Nothing more.
 - `[HARD]` The purpose of two AIs is adversarial diversity of thought. Any communication pattern that causes one AI to follow the other's mental model defeats the mechanism and is forbidden.
 
-### 1. Design Review (方案交叉审核)
+### 1. Design Review (Cross-Review of the Plan)
 - Trigger: cross-module changes, new patterns, persistence format changes, architecture rule changes.
 - `[HARD]` Mode: give each side the **user's original requirement only** (not the other side's proposal). Both independently produce a proposal, then compare, challenge, and merge.
 - `[HARD]` Do NOT share one side's draft with the other before the other has produced its own. This prevents framing bias.
@@ -122,28 +122,28 @@ Because technical execution authority is delegated to AI without human code revi
 - `[HARD]` Do not execute a plan that either side has flagged with unresolved objections. If technical disagreement cannot be resolved, translate into product impact and ask Jack.
 - Purely mechanical tasks (typo fix, single confirmed bug fix, execution of an approved plan) skip this phase.
 
-### 2. Execution (分工并行)
+### 2. Execution (Split and Parallel)
 - Once design review converges, Claude acts as **task coordinator**: splits the approved plan into concrete subtasks and assigns them between Claude and Codex.
 - Example: Claude does subtasks 1/2/3, Codex does subtasks 4/5/6 — both execute in parallel.
 - Codex is a **full implementer**, not just a reviewer. Codex can write code, run commands, execute builds, and perform analysis independently.
 - Each side is responsible for the code it writes. Clear ownership boundaries for cross-review traceability.
 - Execution proceeds once requirement is confirmed and design review converges. No separate user approval needed for the technical plan.
 
-### Workload Balancing (工作量分配)
+### Workload Balancing
 - `[HARD]` Both AIs must be substantively utilized. Do not default to one AI doing all implementation while the other only reviews.
 - `[DIRECTION]` Default workload split: **balanced** — roughly equal implementation effort between Claude and Codex when tasks are divisible.
-- **User-adjustable parameter**: Jack may adjust the balance at any time by stating a preference (e.g., "让 Codex 多做点", "Claude 这轮多承担", "Codex 为主"). AI must respect the current setting until Jack changes it.
+- **User-adjustable parameter**: Jack may adjust the balance at any time by stating a preference (e.g., "let Codex do more", "Claude takes more this round", "Codex leads"). AI must respect the current setting until Jack changes it.
 - Current setting: **balanced** (default).
 - When tasks cannot be meaningfully split (e.g., single-file fix), the primary implementer still changes based on the current balance setting, and the other side handles review.
 
-### 3. Acceptance Review (交叉验收)
+### 3. Acceptance Review (Cross-Acceptance)
 - `[HARD]` The implementer does NOT review their own work. Claude's code → Codex reviews. Codex's code → Claude reviews.
 - `[HARD]` Review brief states **only** what files changed and the intent. Do NOT list verification questions, do NOT suggest what to check, do NOT highlight areas of concern. The reviewer decides independently what to examine.
 - `[HARD]` Findings → implementer fixes → reviewer re-verifies. Loop until reviewer reports no new issues. This loop cannot be skipped or shortened.
 - `[HARD]` A new round is required when: reviewer found issues and implementer fixed them; the fix itself introduced new code that was not yet reviewed; or new user feedback changes the scope.
 - Trigger: after each round of code changes, not after every small edit.
 
-### 4. Single-AI Fallback (单 AI 降级)
+### 4. Single-AI Fallback
 - `[HARD]` If only one AI is available (e.g., Codex unavailable), that AI does **not** have technical autonomy. Technical plans must be described in functional language and confirmed by Jack before execution.
 - Rationale: the adversarial mechanism is the precondition for technical delegation. Without it, human oversight must compensate.
 

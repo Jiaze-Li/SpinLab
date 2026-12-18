@@ -110,6 +110,6 @@ The Web Tools project should preserve the scientific behavior of mature SpinLab 
 
 ## Related Documentation
 
-- Web Library source-of-truth and publishing rules: [`web_library.md`](web_library.md)
+- Web Library source-of-truth and publishing rules: [`WEB_LIBRARY.md`](WEB_LIBRARY.md)
 - Main documentation index: [`README.md`](README.md)
 - Web Tools project design: `Jiaze-Li/SpinLab-Web-Tools` → `PROJECT.md`

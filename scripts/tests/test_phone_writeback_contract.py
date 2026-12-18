@@ -1,11 +1,11 @@
-"""Automated consistency checks for the Phone Write-Back Contract (`docs/phone_writeback_contract.md`).
+"""Automated consistency checks for the Phone Write-Back Contract (`docs/PHONE_WRITEBACK_CONTRACT.md`).
 
 Verifies field parity across:
 1. `Sources/SpinLabApp/config/new_sample_form_schema.json`
 2. `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift`
 3. `Resources/WebLibraryTemplate/new-sample.js`
 4. `Resources/WebLibraryTemplate/` note API usage (`GET/PUT /api/note`)
-5. `docs/phone_writeback_contract.md`
+5. `docs/PHONE_WRITEBACK_CONTRACT.md`
 
 Includes negative fixtures that intentionally introduce field drift and assert that the checker fails.
 """
@@ -23,7 +23,7 @@ SCHEMA_PATH = ROOT / "Sources" / "SpinLabApp" / "config" / "new_sample_form_sche
 SWIFT_FIELDS_PATH = ROOT / "Sources" / "SpinLabApp" / "Library" / "Logic" / "NewSampleFields.swift"
 NEW_SAMPLE_JS_PATH = ROOT / "Resources" / "WebLibraryTemplate" / "new-sample.js"
 TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
-CONTRACT_DOC_PATH = ROOT / "docs" / "phone_writeback_contract.md"
+CONTRACT_DOC_PATH = ROOT / "docs" / "PHONE_WRITEBACK_CONTRACT.md"
 
 FIXED_BASE_FIELDS = {
     "date",
@@ -168,13 +168,13 @@ def check_phone_writeback_consistency(
     all_keys = FIXED_BASE_FIELDS | s["numberFields"] | s["rheedFields"]
     for key in sorted(all_keys):
         if f"`{key}`" not in contract_doc:
-            problems.append(f"docs/phone_writeback_contract.md is missing documented field `{key}`")
+            problems.append(f"docs/PHONE_WRITEBACK_CONTRACT.md is missing documented field `{key}`")
 
     return problems
 
 
 def test_phone_writeback_contract_is_consistent_across_all_layers() -> None:
-    assert CONTRACT_DOC_PATH.is_file(), "docs/phone_writeback_contract.md must exist"
+    assert CONTRACT_DOC_PATH.is_file(), "docs/PHONE_WRITEBACK_CONTRACT.md must exist"
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     swift_source = SWIFT_FIELDS_PATH.read_text(encoding="utf-8")
     js_source = NEW_SAMPLE_JS_PATH.read_text(encoding="utf-8")
@@ -214,7 +214,7 @@ def test_negative_fixture_fails_when_schema_swift_or_js_fields_drift() -> None:
     problems_js = check_phone_writeback_consistency(schema, swift_source, drifted_js, contract_doc)
     assert any("substrateTreatment" in p or "treatmentName" in p for p in problems_js)
 
-    # 4. Drift in contract documentation (a field missing from docs/phone_writeback_contract.md)
+    # 4. Drift in contract documentation (a field missing from docs/PHONE_WRITEBACK_CONTRACT.md)
     drifted_doc = contract_doc.replace("`laserOutputEnergy`", "`removedField`")
     problems_doc = check_phone_writeback_consistency(schema, swift_source, js_source, drifted_doc)
     assert any("laserOutputEnergy" in p for p in problems_doc)

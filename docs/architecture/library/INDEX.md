@@ -1,7 +1,7 @@
 # Library Architecture — Dispatch Entry
 
-> **Status**: current. 本目录按「功能区 × 层」组织，包含 Library 的所有层。
-> **Source**: `docs/architecture/INDEX.md` 负责 region 级派发；本文件负责 Library region 内层级派发。
+> **Status**: current. This folder is organised by region × layer and covers every Library layer.
+> **Source**: `docs/architecture/INDEX.md` routes by region; this file routes by layer inside the Library region.
 
 ## Directory Layout
 

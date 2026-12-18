@@ -1,75 +1,75 @@
-# SpinLab 结构
+# SpinLab Structure
 
-Status: active. 本页定义 SpinLab 从文件到结果分成哪几层、每层能做什么不能做什么，以及每种测量类型都要遵守的同一份约定。其他 specs 各管一层或一层里的一块（见第 4 节）；单条规则应能从本页的分层推出来，推不出来的先改本页。
+Status: active. This page defines the layers SpinLab is split into from file to result, what each layer may and may not do, and the one contract every measurement type follows. Each of the other specs covers one layer or one part of a layer (see section 4). Every single rule should follow from the layers on this page; if a rule does not follow from them, change this page first.
 
-本页是目标结构，不等于当前代码都已符合。哪些测量类型还不符合，见第 5 节和对应 issue。
+This page is the target structure; not all current code matches it yet. Section 5 and the linked issue list which measurement types do not match yet.
 
-## 1. 六层
+## 1. Six Layers
 
-数据只往一个方向走：上一层的输出是下一层的输入。每层只通过下一层的入口拿数据，不跳层，不往回改。
+Data moves in one direction only: the output of one layer is the input of the next. Each layer gets data only through the entry point of the layer below it, never skips a layer and never writes back.
 
-| 层 | 做什么 | 输入 → 输出 | 不能做什么 |
+| Layer | What it does | Input → output | What it must not do |
 |---|---|---|---|
-| L1 读取 | 适配器读文件；从文件名、文件夹名读出 Sample、Device、测量类型 | 文件 → 原始表 + 建议值 | 不改原始文件；读不出的值留空，不猜 |
-| L2 确认和归档 | 用户确认建议值；存 Source；按映射写成标准 Dataset | 原始表 + 用户确认 → Source、Dataset | 没确认的值不入库；不做科学计算 |
-| L3 计算 | 每种测量类型一个计算入口：拟合、提取 α/β/Hc、准备每张图的数据 | Dataset + 明确参数 → 结果 + 图数据 | 不读页面状态、文件路径或"上次用的"设置；不画图 |
-| L4 出图 | 共用的出图管线：把图数据画成图片和 PDF | 图数据 + 显示设置 → 图 | 不改数字；显示设置只影响样子 |
-| L5 调用方 | Workbench 页面（以后还有自动化、发布）选数据、给参数、收结果 | 用户操作或预设 → 调 L3、L4 | 不自己算；不写第二份计算 |
-| L6 保存 | 把 Plot、Sample Result 存进 Library；发布到 Web Library | 图和结果 → Library 记录 | 结果要用户确认才算当前值；每种东西只有一个保存入口 |
+| L1 Read | Adapters read files; read Sample, Device and measurement type from the file name and folder names | File → raw table + suggested values | Never change the raw file; leave a value empty when it cannot be read, never guess |
+| L2 Confirm and archive | The user confirms the suggested values; store the Source; write the standard Dataset through the mapping | Raw table + user confirmation → Source, Dataset | Unconfirmed values never enter the Library; no scientific computation |
+| L3 Compute | One compute entry point per measurement type: fitting, extracting α/β/Hc, preparing the data for each plot | Dataset + explicit parameters → results + plot data | Never read page state, file paths or "last used" settings; never draw plots |
+| L4 Render | The shared rendering pipeline: draws plot data as images and PDF | Plot data + display settings → plot | Never change numbers; display settings only change how it looks |
+| L5 Callers | The Workbench page (later also automation and publishing) picks data, gives parameters and receives results | User action or preset → calls L3, L4 | Never computes on its own; never holds a second copy of a computation |
+| L6 Save | Saves Plots and Sample Results into the Library; publishes to the Web Library | Plots and results → Library records | A result counts as the current value only after the user confirms it; each kind of thing has exactly one save entry point |
 
-代码里的 UI → State → Logic → Storage 是每一层内部怎么写（见 [architecture/INDEX.md](../docs/architecture/INDEX.md)）。L3 计算写在 `Workbench/Workflows/<类型>/Logic/` 里；L5 的页面是同一文件夹的 `UI/` 和 `State/`。
+UI → State → Logic → Storage in the code is how each layer is written internally (see [architecture/INDEX.md](../docs/architecture/INDEX.md)). L3 computation lives in `Workbench/Workflows/<Type>/Logic/`; the L5 page is the `UI/` and `State/` of the same folder.
 
-## 2. 从分层推出来的规则
+## 2. Rules That Follow From the Layers
 
-这些不是另加的规则，是第 1 节的直接结果：
+These are not extra rules; they follow directly from section 1:
 
-- **样品和器件只从文件名和文件夹名读**（L1），数据文件里不另写；取值顺序见 [01](01_PRODUCT_RULES.md)。
-- **解析值只是建议**（L1 → L2 的边界）：确认之后才进 Library。
-- **计算和页面分开**（L3 和 L5 分开）：页面只放显示状态和控件，计算放在计算入口里。
-- **同样的输入得到同样的结果**（L3 不读页面状态）：谁调用都一样，手动和自动的图因此一致。
-- **自动化不是另一条管线**（自动化只是 L5 的另一个调用方）：它调同一个 L3、L4，再用 L6 的同一个保存入口。
-- **新仪器格式只加适配器和映射**（只动 L1、L2）：不改标准表格格式，也不改计算。
-- **不知道就报出来**（每一层）：读不出、有冲突或不确定时停下来问或给出警告。
+- **Sample and device are read only from the file name and folder names** (L1) and are not written separately inside the data file; the order of precedence is in [01](01_PRODUCT_RULES.md).
+- **Parsed values are only suggestions** (the L1 → L2 boundary): they enter the Library only after confirmation.
+- **Computation is separate from the page** (L3 is separate from L5): the page holds only display state and controls; computation lives in the compute entry point.
+- **The same input gives the same result** (L3 does not read page state): whoever calls it gets the same answer, which is why manual and automatic plots match.
+- **Automation is not a second pipeline** (automation is just another L5 caller): it calls the same L3 and L4, then the same L6 save entry point.
+- **A new instrument format adds only an adapter and a mapping** (touches only L1 and L2): it changes neither the standard table format nor the computation.
+- **When unsure, say so** (every layer): when a value cannot be read, conflicts or is uncertain, stop and ask or give a warning.
 
-## 3. 每种测量类型的同一份约定
+## 3. One Contract for Every Measurement Type
 
-加一种测量类型，或检查已有的，都按这张表。
+Use this table when adding a measurement type or checking an existing one.
 
-| 层 | 每种类型要有 |
+| Layer | Every type must have |
 |---|---|
-| L1 | 文件格式的适配器（已有的适配器能读就不新写） |
-| L2 | Rules Book 里的映射：每列是什么意思、单位、需要哪些意思才能分析 |
-| L3 | 一个计算入口 `<类型>PlotComputation`：输入 Dataset 和明确参数，输出结果和每张图的数据；参照 AFM |
-| L4 | 用共用的出图管线，不写自己的画图代码 |
-| L5 | Workbench 页面只调计算入口；有一个对比测试证明页面结果和直接调计算入口一样 |
-| L6 | 用 Library 的保存入口存 Plot 和 Sample Result |
+| L1 | An adapter for the file format (do not write a new one when an existing adapter can read it) |
+| L2 | A mapping in the Rules Book: what each column means, its unit, and which meanings are needed for analysis |
+| L3 | One compute entry point `<Type>PlotComputation`: Dataset and explicit parameters in, results and the data for each plot out; AFM is the reference |
+| L4 | Uses the shared rendering pipeline, with no drawing code of its own |
+| L5 | The Workbench page only calls the compute entry point; a comparison test proves the page result equals a direct call to the compute entry point |
+| L6 | Saves Plots and Sample Results through the Library's save entry point |
 
-## 4. 现有 specs 在哪一层
+## 4. Which Layer Each Spec Covers
 
-| 文档 | 层 |
+| Document | Layer |
 |---|---|
-| [01 产品规则](01_PRODUCT_RULES.md) | L1、L2、L6：导入、确认、归档、取值顺序、单位、审计 |
-| [03 数据模型](03_DATA_MODEL.md) | L2、L6：Sample、Source、Dataset、Plot、Sample Result 和 K1–K13 |
-| [07 标准表格格式](07_MEASUREMENT_TABLE_FORMAT.md) | L2 的输出、L3 的输入 |
-| [05 图的规则](05_PLOT_RULES.md) | L4 |
-| [04 UI 规则](04_UI_RULES.md) | L5 的页面外观 |
-| [06 Workbench 控件](06_WORKBENCH_CONTROLS_UI.md) | L5 的 Workbench 控件 |
-| [Web Library](../docs/web_library.md) | L6 的发布 |
+| [01 Product rules](01_PRODUCT_RULES.md) | L1, L2, L6: import, confirmation, archiving, order of precedence, units, audit |
+| [03 Data model](03_DATA_MODEL.md) | L2, L6: Sample, Source, Dataset, Plot, Sample Result and K1–K13 |
+| [07 Standard table format](07_MEASUREMENT_TABLE_FORMAT.md) | Output of L2, input of L3 |
+| [05 Plot rules](05_PLOT_RULES.md) | L4 |
+| [04 UI rules](04_UI_RULES.md) | Look of the L5 pages |
+| [06 Workbench controls](06_WORKBENCH_CONTROLS_UI.md) | L5 Workbench controls |
+| [Web Library](../docs/WEB_LIBRARY.md) | L6 publishing |
 
-L3 目前没有单独的 spec，约定就是本页第 3 节；AFM 的 `AFMPlotComputation` 是参照实现。
+L3 has no spec of its own yet; its contract is section 3 of this page, and AFM's `AFMPlotComputation` is the reference implementation.
 
-## 5. 现在不符合的测量类型
+## 5. Measurement Types That Do Not Match Yet
 
-数学部分都已经在 Logic 里，差别在于有没有一个计算入口：没有的话，页面自己决定先算什么、再算什么、哪些数字上哪张图。
+All the math is already in Logic; the difference is whether there is one compute entry point. Without one, the page itself decides what to compute first and next, and which numbers go on which plot.
 
-| 类型 | 状态 | 缺什么 |
+| Type | State | What is missing |
 |---|---|---|
-| AFM | 符合 | 页面和自动出图都调 `AFMPlotComputation` |
-| 3ω | 基本符合（#451） | 计算入口 `ThreeOmegaPlotComputation`；还剩 manifest 缓存里单独生成 RAHE 数据的一处 |
-| AHE | 不符合 | 页面依次调导入、背景扣除、图数据和结果候选，需要一个计算入口 |
-| IV | 不符合 | 拟合的衔接写在 State 里，图数据在页面里准备 |
-| RT | 部分符合 | 科学部分有一个入口（`AnalyzeRTWorkflowUseCase`），图数据仍在页面里准备 |
-| XY 转角 | 不符合 | 页面决定哪些数字上哪张图 |
-| RSM | 不符合（小） | 页面把解析和热图数据串起来，需要一个计算入口 |
+| AFM | Matches | The page and automatic plotting both call `AFMPlotComputation` |
+| 3ω | Mostly matches (#451) | Compute entry point `ThreeOmegaPlotComputation`; one place remains where the manifest cache builds RAHE data on its own |
+| AHE | Does not match | The page calls import, background subtraction, plot data and result candidates in turn; needs a compute entry point |
+| IV | Does not match | The fitting hand-off is written in State, and plot data is prepared in the page |
+| RT | Partly matches | The science has one entry point (`AnalyzeRTWorkflowUseCase`); plot data is still prepared in the page |
+| XY rotation | Does not match | The page decides which numbers go on which plot |
+| RSM | Does not match (small) | The page chains parsing and heatmap data; needs a compute entry point |
 
-改的时候一次一种类型，每种一个 PR，带对比测试，界面上看到的不应变化。进度在 [#455](https://github.com/Jiaze-Li/SpinLab/issues/455)。
+Change one type at a time, one PR per type, with a comparison test; nothing visible in the interface should change. Progress is tracked in [#455](https://github.com/Jiaze-Li/SpinLab/issues/455).

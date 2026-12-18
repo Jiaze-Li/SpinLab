@@ -1,6 +1,6 @@
 # RSM Workflow — Draft Assembly Record
 
-> **Status: implemented.** This file captures adapter rules, the `CanonicalRSMDataset` contract, the heatmap save/pack/restore boundary, and the implemented pipeline. For the lifecycle of adding a workflow, see the [Workflow Extension Protocol](../../WORKFLOW_EXTENSION_PROTOCOL.md).
+> **Status: implemented.** This file captures adapter rules, the `CanonicalRSMDataset` contract, the heatmap save/pack/restore boundary, and the implemented pipeline. For the lifecycle of adding a workflow, see [Adding a Workflow](../../ADDING_WORKFLOW.md).
 
 ---
 

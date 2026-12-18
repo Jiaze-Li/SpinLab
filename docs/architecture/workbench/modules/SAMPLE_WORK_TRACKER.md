@@ -213,7 +213,7 @@ Refresh is triggered by (MVP):
 The tracker does **not** auto-refresh on every search query in the workflow panels. Those
 panels have independent state; their completion is not a tracker trigger.
 
-Post-chart-save affected-cell refresh is **deferred to phase 2**. It requires hooking
+Post-chart-save affected-cell refresh is **not implemented yet**. It requires hooking
 into the workflow save-completion notification path; that integration should only be
 added when an existing clean notification can be reused without touching workflow save
 internals.
