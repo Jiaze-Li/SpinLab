@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T15:46:52.599Z",
+  "task": {
+    "id": "inbox-page-discard-empty",
+    "branch": "inbox-page-discard-empty",
+    "title": "inbox-page-discard-empty",
+    "task": "Development branch: inbox-page-discard-empty",
+    "started": "2026-12-18T23:46:34+08:00",
+    "status": "In progress",
+    "current": "Plan: apply the empty-measurement discard rule on the Inbox page (#655)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ea8211880dcc6c70d373f66e4f00c3abb8f53bf7",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-18T23:46:34+08:00",
+        "message": "Plan: apply the empty-measurement discard rule on the Inbox page (#655)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
