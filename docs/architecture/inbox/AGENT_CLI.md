@@ -1,6 +1,6 @@
 # Inbox Agent Command Line
 
-> **Status**: current (#528: read-only preview, confirmed run, batch 3ω plots; #563: flat input placed by rule, verified input deleted; #567: SRO substrate names, layered input placed by rule; #601: one-step run with auto-apply gate and trial record).
+> **Status**: current.
 > **Source**: `Sources/SpinLabApp/App/InboxAgentCommandLine.swift`, `Sources/SpinLabApp/Inbox/Agent/`,
 > `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift`.
 

@@ -12,9 +12,9 @@ Raw .ibw
 IBWWave
     ↓  (AFMInputAdapter — unit interpretation, channel identity, provenance extraction)
 CanonicalAFMDataset
-    ↓  (AFM workflow processing — Phase 3)
+    ↓  (AFM workflow processing)
 ProcessedAFMChannel
-    ↓  (AFMHeatmapPayloadBuilder — Phase 3)
+    ↓  (AFMHeatmapPayloadBuilder)
 HeatmapPlotPayload
 ```
 
@@ -44,7 +44,7 @@ Invariants:
 - Every `CanonicalAFMChannel.values` matrix is exactly `yCoordinates.count × xCoordinates.count`
   (`values[y][x]`, `y` = slow-scan / row, `x` = fast-scan / column).
 - `CanonicalAFMDataset` and `CanonicalAFMChannel` are value types with only `let` fields —
-  processing (Phase 3) always starts from a fresh copy of the immutable source channel matrix
+  processing always starts from a fresh copy of the immutable source channel matrix
   and never mutates a `CanonicalAFMDataset` in place. There is no setter anywhere in this type.
 - Coordinate convention: canonical X is always the fast-scan axis (IBW dimension 0), canonical Y
   is always the slow-scan axis (IBW dimension 1), matching the raw IBW row/column order — no
@@ -103,20 +103,20 @@ Implemented in `AFMChannelResolver`, applied by the workflow (not by Heatmap):
 
 `AFMSourceProvenance` carries the file-level facts worth showing in run trace / pack metadata:
 source file path, wave name, source width/height, and the full raw IBW note text (for audit —
-Phase 4 run trace surfaces the fields that matter, not the raw blob).
+the run trace surfaces the fields that matter, not the raw blob).
 
 `AFMChannelProvenance` carries the IBW note's per-channel `Planefit <n>` / `PlanefitOrder <n>` /
 `FlattenOrder <n>` / `Planefit Offset <n>` / `Planefit X Slope <n>` / `Planefit Y Slope <n>`
 fields (`<n>` = 0-based `sourceIndex`, matching the note's own indexing) verbatim, as optional
 strings/doubles. This is provenance only — **it must never be read by AFM processing to decide
-default Plane Level / Line Flatten state** (see Phase 3 processing defaults: always off,
+default Plane Level / Line Flatten state** (see the AFM processing defaults: always off,
 regardless of what the source note reports).
 
 ## What downstream code must not do
 
-- AFM processing (Phase 3) must never mutate a `CanonicalAFMDataset` or any of its channels —
+- AFM processing must never mutate a `CanonicalAFMDataset` or any of its channels —
   every reprocess starts a fresh transform from the immutable source matrix.
 - Heatmap must never import anything from `Sources/SpinLabApp/Workbench/Workflows/AFM/Logic/` — the only contact point is
-  the `HeatmapPlotPayload` that `AFMHeatmapPayloadBuilder` produces (Phase 3).
+  the `HeatmapPlotPayload` that `AFMHeatmapPayloadBuilder` produces.
 - No code may parse IBW units, or decide µm/nm conversions, outside `AFMInputAdapter`/
   `AFMLengthUnit`.

@@ -124,7 +124,7 @@ These fields are explicitly excluded from pack content and must not be written b
 
 **Normal invariant:** restore must not call `runAnalysis()` or `commitRunTrace()`.
 
-**Exception:** legacy AHE packs have `AHEPackResult.ingestionResult == nil`. These packs predate the ingestion result storage introduced in v5.3.4. When `AHEPackResult.ingestionResult == nil`, AHE's `restoreFromPack()` calls `runAnalysis()` to reconstruct the missing analysis state from the restored `cachedSearchResults` and `selectedSearchResultIDs`.
+**Exception:** legacy AHE packs have `AHEPackResult.ingestionResult == nil`. These packs predate ingestion result storage. When `AHEPackResult.ingestionResult == nil`, AHE's `restoreFromPack()` calls `runAnalysis()` to reconstruct the missing analysis state from the restored `cachedSearchResults` and `selectedSearchResultIDs`.
 
 When the legacy path activates:
 - `runAnalysis()` is called, which calls `commitRunTrace()` — `currentRunTrace` is set
@@ -193,7 +193,7 @@ These are known side effects of the restore contract, not hidden bugs. Future im
 
 **Future workflow requirement:** a new workflow must define its own `PackConfig` and `PackResult` types (conforming to `Codable`, `Hashable`, `Sendable`), implement `AnalysisPackProviding`, and conform `PackConfig` to `SearchQueryTextInjectable` for search query injection. `PackResult` must include `ingestionResult` as a non-optional field.
 
-## Boundary Test Plan (Phase 5F-3)
+## Boundary Test Plan
 
 ### High Priority
 

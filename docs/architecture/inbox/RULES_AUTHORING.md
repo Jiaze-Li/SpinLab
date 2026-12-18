@@ -72,7 +72,7 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 
 ---
 
-## Startup Bootstrap & Registry Retirement (v5.1.5 s7)
+## Startup Bootstrap & Registry Retirement
 
 ### Bootstrapper
 
@@ -101,11 +101,11 @@ Each section maps 1:1 to a JSON config file under `RulesConfigPaths`. `RulesPane
 
 ---
 
-## Rules Panel Tests (v5.1.5)
+## Rules Panel Tests
 
 36 tests across 5 suites: `V515RulesPanelStoreTests`, `V515RulesPanelSaveValidationTests`, `V515RulesPanelCrossSectionTests`, `V515RulesSaveImmediateEffectTests`, `V515RulesEngineRegressionTests`. Also: `V515RulesBootstrapperMigrationTests`.
 
-## Registry Import Tests (v5.4.1)
+## Registry Import Tests
 
 29 tests across 3 suites: `V541LibraryRegistryBootstrapperTests` (seed/repair), `V541LibraryRegistryFallbackRemovalTests` (no-fallback invariant), `V541LibraryRegistryRulesPanelTests` (load/edit/save round-trip). No-fallback invariant: when `library_import_rules.json` is absent, all registry alias lookups return empty — no hardcoded fallback values anywhere in the runtime path.
 

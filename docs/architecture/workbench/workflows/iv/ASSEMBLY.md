@@ -1,6 +1,6 @@
 # IV Workflow — Assembly Record
 
-> Gate 8 dry-run workflow. Purpose: validate that the architecture can accommodate a new workflow using only the Workflow Assembly extension path, without modifying the Main Board or any default module.
+> IV was added using only the Workflow Assembly extension path, without modifying the Main Board or any default module.
 
 ---
 

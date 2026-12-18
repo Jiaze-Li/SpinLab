@@ -38,7 +38,7 @@ Library and Workbench search currently perform workflow ID alias expansion via h
 
 **Risk surface:** `coordination_surface` between the Search module and Rules Book. Any Rules Book change that adds or renames workflow IDs does not automatically update search alias expansion until this debt is resolved.
 
-## Search Module Contract Notes (Phase 5A)
+## Search Module Contract Notes
 
 > The Search module is a default Main Board module (formerly referred to as Search Shell).
 
@@ -68,14 +68,14 @@ Current temporary bridge and risk:
 - this is a known duplicate-state surface and can drift if updates diverge
 - migration direction is a single shell-facing adapter/read surface that replaces mirrored result caches
 
-### Three-Layer Search/Selection Representation (Phase 5C-3)
+### Three-Layer Search/Selection Representation
 
 Search and selection state are represented in three distinct layers:
 
 | Layer | Type | Lifetime | Purpose |
 |---|---|---|---|
 | **Canonical search** | `WorkbenchSearchSnapshot` | Ephemeral; per run | Query text, results, running state, status message — owned by Search Module / `WorkbenchFeatureStore`. |
-| **Run-scoped selected hits** | `WorkbenchSelectedHitsSnapshot` | Ephemeral; per analysis entry | Selected hits for a single analysis run — built from canonical search results plus selected IDs, with explicit `legacyHits` fallback. |
+| **Run-scoped selected hits** | `WorkbenchSelectedHitsSnapshot` | Ephemeral; per analysis entry | Selected hits for a single analysis run — built from canonical search results plus selected IDs; it does not fall back to `cachedSearchResults`. |
 | **Persistent mirror** | `cachedSearchResults` | Persistent; per workflow store | Pack save/restore, selection denominator, auto-label/title context, nil-snapshot legacy fallback. |
 
 `WorkbenchSearchSnapshot` is the canonical run-scoped read surface for query text, results, running state, and status message.
@@ -87,7 +87,7 @@ Search and selection state are represented in three distinct layers:
 - local auto-label/title context
 - nil-snapshot `runAnalysis` legacy/restore fallback
 
-No current path incorrectly reads `cachedSearchResults` instead of a snapshot (verified Phase 5C-3 audit).
+No current path incorrectly reads `cachedSearchResults` instead of a snapshot.
 
 Forbidden usage:
 
@@ -95,41 +95,7 @@ Forbidden usage:
 - New shell UI paths must not treat `cachedSearchResults` as canonical search results.
 - Plot controls/rerender/preservation paths must not mutate canonical search or `cachedSearchResults`.
 
-Bridge rule:
-
-- `legacyHits` passed into `WorkbenchSelectedHitsSnapshot` factory is the explicit bridge from persistent mirror to ephemeral selected snapshot.
-- The bridge selects canonical first; `legacyHits` activates only when canonical search results are empty (e.g., immediately after pack restore).
-- This bridge path must remain explicit and tested.
-
-Rename decision:
-
-- `cachedSearchResults` will not be renamed now.
-- Possible future name: `searchResultMirror`.
-- Rename deferred to Save / Pack Module work: pack `CodingKey` backward compatibility must be handled together with the rename.
-
-Current shell call note:
-
-- AHE / XY / 3ω analysis consumes `WorkbenchSelectedHitsSnapshot` when called from `WorkflowWorkspaceShell` (Phase 5C complete).
-- `WorkbenchSelectedHitsSnapshot` is built from `WorkbenchSearchSnapshot` (canonical) with `cachedSearchResults` as `legacyHits` fallback.
-- Nil-snapshot `runAnalysis()` remains legacy/restore compatibility only.
-
-Phase 5A regression plan:
-
-- title edit does not mutate search state
-- legend edit does not mutate search state
-- rerender does not mutate search state
-- selection toggle does not mutate query text
-- workflow switch preserves per-workflow search state by default
-- run/restore/clear preserve mirror consistency while bridge exists
-
-### Selection Module test additions (Phase 5C — complete)
-
-- selection toggle does not mutate canonical search query/results/running/message ✓
-- selectAll uses declared source-of-truth denominator ✓
-- deselectAll clears selected IDs only ✓
-- clearResults behavior remains explicit (legacy mixed clear vs canonical clearSelection/clearSearch split) ✓
-- analysis consumes selected-hit snapshot ✓
-- pack restore restores selected IDs without corrupting canonical search state ✓
+The `cachedSearchResults` rename decision, the shell call note and the search and selection regression checks are in [`MODULE_BOUNDARIES.md` § Selection Boundary](../MODULE_BOUNDARIES.md#selection-boundary).
 
 Future test (Save / Pack Module):
 

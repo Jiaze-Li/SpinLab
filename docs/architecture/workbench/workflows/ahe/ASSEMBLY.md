@@ -125,4 +125,4 @@ Target owner: AHE Assembly owns Hc and R_AHE meaning, extraction semantics, and 
 - Common and out of Assembly: Workbench search execution, selection toggles, analyze/save buttons, plot-canvas internals, related-chart hover, and render pipeline mechanics.
 - Assembly-owned: `ahe` identity/search aliases, `.dat` variants, fixed semantic axes, bridge-to-channel y mapping, Oe→T conversion, AHE metric extraction, AHE metric override panels, single-tab plot semantics, and pack fields required to rerender/interpret AHE results.
 - Currently implicit/distributed: the semantic `R_H (Ω)` y default is implemented as bridge-column resolution, not a raw column; metric extraction and save metadata are store/use-case behavior, not provider objects.
-- Later Gate 3 / Gate 7 consideration: if module extraction proceeds, preserve the AHE semantic mapping as a workflow-owned contract and do not move bridge resolution or Oe→T conversion into generic plot/search modules.
+- Later consideration: if module extraction proceeds, preserve the AHE semantic mapping as a workflow-owned contract and do not move bridge resolution or Oe→T conversion into generic plot/search modules.

@@ -59,7 +59,7 @@ The sections below document the current boundary contracts for each module and m
 
 ## Module Inventory and Boundary Authority
 
-Status: current module ownership authority. Originally established as the Gate 3 audit; updated through Gate 7.12. This section classifies current Workbench ownership surfaces; it does not authorize extraction or runtime behavior changes beyond what is already complete.
+Status: current module ownership authority. This section classifies current Workbench ownership surfaces; it does not authorize extraction or runtime behavior changes beyond what is already complete.
 
 Classification vocabulary:
 
@@ -96,7 +96,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 ### Selection
 
 - Classification: Module-owned — common module.
-- Canonical owner: `WorkbenchSelectionRuntime` (extracted in Gate 7.2).
+- Canonical owner: `WorkbenchSelectionRuntime`.
 - Current implementation files:
   - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectionRuntime.swift`
   - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSelectedHitsSnapshot.swift`
@@ -106,25 +106,25 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - State it owns: workflow-keyed selected IDs, select/deselect/toggle/selectAll/deselectAll mutations, selectedCount, isAllSelected, and the seed path for pack restore.
 - State it must not own: query text, search execution, search running/message state, ingestion/output, pack vault state, plot output, save state, 3ω RT auxiliary state.
 - How workflow-specific semantics enter: only through selected hits handed to workflow analysis; selection itself must not infer file meaning.
-- Workflow-local `selectionReading` typed bridge: `AHEWorkspaceStore`, `XYRotationWorkspaceStore`, and `ThreeOmegaWorkspaceStore` each hold `weak var selectionReading: (any SelectionReading)?`, injected by `WorkbenchFeatureStore`. `WorkbenchSelectionRuntime` conforms to `SelectionReading`. These are non-canonical compatibility read surfaces for pack serialization and analysis denomination only. (Gate 7.7B migrated from raw `selectionReader: (() -> Set<String>)?` closures to this typed protocol bridge.) They do not own selection state.
+- Workflow-local `selectionReading` typed bridge: `AHEWorkspaceStore`, `XYRotationWorkspaceStore`, and `ThreeOmegaWorkspaceStore` each hold `weak var selectionReading: (any SelectionReading)?`, injected by `WorkbenchFeatureStore`. `WorkbenchSelectionRuntime` conforms to `SelectionReading`. These are non-canonical compatibility read surfaces for pack serialization and analysis denomination only. They do not own selection state.
 - Select-all denominator: passed explicitly to `WorkbenchSelectionRuntime.selectAll(for:denominator:)` by the facade; not independently computed per workflow.
 - Pack/restore implications: pack configs serialize selected IDs; restore writes selected IDs through `WorkbenchFeatureStore.seedSelection()` → `WorkbenchSelectionRuntime.seed()`.
 - Tests currently protecting it: `V537WorkbenchSelectionShellTests`, `V537WorkbenchSelectedHitsSnapshotTests`, `SelectionSemanticsConvergenceGuardTests`, `V537PackRestoreModuleBoundaryTests`, `V537AnalysisLifecycleBoundaryTests`, `V537SaveModuleBoundaryTests`, search snapshot consumption tests for AHE/XY/3ω.
-- Extraction state: complete (Gate 7.2). `WorkbenchSelectionRuntime` is the canonical selection owner.
+- Extraction state: complete. `WorkbenchSelectionRuntime` is the canonical selection owner.
 
 ### Secondary Input Search
 
 - Classification: Module-owned — optional module candidate.
 - Ownership rule: the module owns auxiliary slot state and slot UI only; the Workflow Assembly owns the file meaning, analysis contribution, and requiredness policy.
 - Current implementation files:
-  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSecondaryInputSearchRuntime.swift` — canonical slot-state owner (Gate 7.3)
+  - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchSecondaryInputSearchRuntime.swift` — canonical slot-state owner
   - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore.swift` — forwarding compatibility surface; workflow semantics, RT eligibility/whitelist policy, analysis contribution
   - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+RTSelection.swift`
   - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/UI/ThreeOmegaWorkspaceView.swift`
   - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPackContracts.swift`
   - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Pack.swift`
 - Current consumers: 3ω scaling ingestion/analysis, 3ω view popover, 3ω pack/restore, 3ω search snapshot boundary tests.
-- Slot state owned by `WorkbenchSecondaryInputSearchRuntime` (Gate 7.3): `rtQuery`, `rtSearchResults`, `isRTSearching`, `rtSearchMessage`, `showRTPopover`, `selectedRTHit`. Note: `pendingRTSidecarPath` and `cachedRTFilePath` remain in `ThreeOmegaWorkspaceStore`; `cachedRTFilePath` is derived output, not a standalone restore input.
+- Slot state owned by `WorkbenchSecondaryInputSearchRuntime`: `rtQuery`, `rtSearchResults`, `isRTSearching`, `rtSearchMessage`, `showRTPopover`, `selectedRTHit`. Note: `pendingRTSidecarPath` and `cachedRTFilePath` remain in `ThreeOmegaWorkspaceStore`; `cachedRTFilePath` is derived output, not a standalone restore input.
 - State it must not own: main search query/results/running/message, main selected IDs, primary workflow selection, physics calculations, plot output, generic pack vault orchestration.
 - How workflow-specific semantics enter: the Workflow Assembly declares optional secondary search slots, their slot ID, display label, query hint/default, workflow/file-kind filter, selection cardinality, requiredness, analysis contribution, and fingerprint policy. 3ω RT search is the current `rt` instance of this optional module candidate. The RT/Rxx(T) meaning belongs to the 3ω Assembly, not to the module itself. Future workflows such as SOT may declare multiple auxiliary slots; the default pattern must not be named or shaped as 3ω-only RT search.
 - Pack/restore implications: each declared secondary slot must serialize query text plus selected hit identity or stable sidecar/file identity. Restore may rebuild the selected hit from a slot-scoped sidecar bridge, but it must not infer auxiliary meaning from Main Search state. The pack fingerprint may include auxiliary file identity when the Workflow Assembly says that file changes analysis identity.
@@ -148,16 +148,16 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
   - must not trigger analysis by itself
   - must not be named around RT as a default module
 - Tests currently protecting it: `V537ThreeOmegaSearchSnapshotConsumptionTests`, `V537PackRestoreModuleBoundaryTests`, `V4117AnalysisPackVaultTests`, 3ω ingestion/scaling tests in `V413ThreeOmegaFitUseCaseTests` and `V41216ThreeOmegaScalingUseCaseTests`.
-- Extraction state: runtime slot-state extraction complete (Gate 7.3). `WorkbenchSecondaryInputSearchRuntime` is the canonical owner of all slot state for the `rt` slot. `ThreeOmegaWorkspaceStore` retains workflow semantics, RT eligibility/whitelist policy, analysis contribution, and forwarding compatibility properties.
-- Gate 7.3 closeout state:
-  - Slot state now owned by `WorkbenchSecondaryInputSearchRuntime`: `rtQuery`, `rtSearchResults`, `isRTSearching`, `rtSearchMessage`, `showRTPopover`, `selectedRTHit`.
+- Extraction state: runtime slot-state extraction complete. `WorkbenchSecondaryInputSearchRuntime` is the canonical owner of all slot state for the `rt` slot. `ThreeOmegaWorkspaceStore` retains workflow semantics, RT eligibility/whitelist policy, analysis contribution, and forwarding compatibility properties.
+- Current state:
+  - Slot state owned by `WorkbenchSecondaryInputSearchRuntime`: `rtQuery`, `rtSearchResults`, `isRTSearching`, `rtSearchMessage`, `showRTPopover`, `selectedRTHit`.
   - `ThreeOmegaWorkspaceStore` remaining role: workflow semantics, RT eligibility/whitelist policy, how RT input feeds 3ω scaling/analysis, forwarding compatibility surface.
   - Explicit boundary: secondary input search does not write Main Search state.
   - Explicit boundary: `selectedRTHit` is auxiliary-slot selection, not `WorkbenchSelectionRuntime` selection; the two selection models are fully isolated.
   - Explicit boundary: slot state (`rtQuery`, `rtSearchResults`, `isRTSearching`, `rtSearchMessage`) does not enter `WorkbenchSearchSnapshot`.
   - Explicit boundary: `selectedRTHit` does not enter `WorkbenchSelectedHitsSnapshot`.
   - Pack schema: unchanged. `selectedRTHit` serializes under the existing 3ω pack contract; restore writes through forwarding/runtime path.
-  - Deferred debt: `cachedRTFilePath` standalone rebuild is not implemented. `cachedRTFilePath` is currently derived output from `selectedRTHit` / manifest snapshot, not a standalone restore input. Gate 7.6 Pack/Restore extraction should revisit the secondary input restore bridge.
+  - Deferred debt: `cachedRTFilePath` standalone rebuild is not implemented. `cachedRTFilePath` is currently derived output from `selectedRTHit` / manifest snapshot, not a standalone restore input.
 - Risks if extracted further: freezing a one-slot RT-specific API, blocking SOT-style multiple auxiliary inputs, losing restore sidecar/file bridge behavior, or letting auxiliary search mutate main search/selection state.
 
 ### Plot System
@@ -186,9 +186,9 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - State it must not own: search/selection state, ingestion result, workflow physics parameters, save/pack vault state, metric extraction semantics.
 - How workflow-specific semantics enter: workflow renderer provides payloads, tabs, axis defaults, style parameters, capability flags such as `seriesReorderable`, and semantic labels. Plot System applies common display and preservation rules.
 - **Boundary rule**: Workflow Assembly owns scientific semantics — it interprets measurement data and turns analysis results into a plot input payload (series arrays, axis labels, legend metadata, style hints). Plot System owns generic rendering mechanics, layout geometry, color/legend/colorbar mechanics, canvas display, Copy PNG, and save/restore plot representation. Plot System must not derive or interpret workflow physics; Workflow Assembly must not own rendering, layout, or display state.
-- **Terminology rule (Gate 8.2)**: "XY Rotation" names the angle-sweep measurement *workflow*. "Cartesian XY render path" (or "XY render path") names the Plot System series renderer (`WorkbenchRenderPipeline` / `WorkbenchChartRenderer`). Do not write "XY workflow" when you mean the render path — that phrase is ambiguous and forbidden in architecture docs.
-- **Protocol split (Gate H4)**: `WorkbenchPlottingStore` is now interaction-only — canvas callbacks with no state. `WorkbenchCartesianXYPlottingStore` (extends `WorkbenchPlottingStore`) adds Cartesian XY-specific state (`showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`). `WorkbenchGlobalPlotDefaultsProviding` adds shared font/style defaults. Heatmap workflows must not conform to `WorkbenchCartesianXYPlottingStore` or `WorkbenchGlobalPlotDefaultsProviding`.
-- **Heatmap render path ownership (Gates 8.2 / H1–H5 implemented)**: Heatmap is a Plot System-owned render path. RSM Assembly is the first consumer and is responsible only for scientific semantics — parsing `CanonicalRSMDataset` and building `HeatmapPlotPayload` via `RSMHeatmapPayloadBuilder`. The heatmap renderer (`HeatmapRenderPipeline`, `HeatmapRenderer`), colormap, colorbar, and `HeatmapTabRenderState` are all Plot System-owned. RSM must not implement colormap logic or colorbar geometry. `HeatmapTabRenderState` is the implemented heatmap tab state type (Gate H2 — standalone struct, not an extension of `TabRenderState`). See [`modules/PLOT_SYSTEM.md` § Heatmap Render Path](modules/PLOT_SYSTEM.md#heatmap-render-path-gate-82-architecture).
+- **Terminology rule**: "XY Rotation" names the angle-sweep measurement *workflow*. "Cartesian XY render path" (or "XY render path") names the Plot System series renderer (`WorkbenchRenderPipeline` / `WorkbenchChartRenderer`). Do not write "XY workflow" when you mean the render path — that phrase is ambiguous and forbidden in architecture docs.
+- **Protocol split**: `WorkbenchPlottingStore` is now interaction-only — canvas callbacks with no state. `WorkbenchCartesianXYPlottingStore` (extends `WorkbenchPlottingStore`) adds Cartesian XY-specific state (`showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`). `WorkbenchGlobalPlotDefaultsProviding` adds shared font/style defaults. Heatmap workflows must not conform to `WorkbenchCartesianXYPlottingStore` or `WorkbenchGlobalPlotDefaultsProviding`.
+- **Heatmap render path ownership**: Heatmap is a Plot System-owned render path. RSM Assembly is the first consumer and is responsible only for scientific semantics — parsing `CanonicalRSMDataset` and building `HeatmapPlotPayload` via `RSMHeatmapPayloadBuilder`. The heatmap renderer (`HeatmapRenderPipeline`, `HeatmapRenderer`), colormap, colorbar, and `HeatmapTabRenderState` are all Plot System-owned. RSM must not implement colormap logic or colorbar geometry. `HeatmapTabRenderState` is the implemented heatmap tab state type (a standalone struct, not an extension of `TabRenderState`). See [`modules/HEATMAP_RENDER_PATH.md`](modules/HEATMAP_RENDER_PATH.md).
 - **RSM workflow ownership**: RSM Assembly (`RSMWorkspaceStore`, `RSMDataParser`, `RSMHeatmapPayloadBuilder`) is workflow-owned assembly, not a Plot System module. It produces `HeatmapPlotPayload` as its boundary output. Heatmap rendering itself is Plot System-owned. Do not classify RSM files as Plot System files.
 - Series order identity resolution is owned by the shared Plot System resolver (`WorkbenchSeriesOrderKeyResolver`). It provides stable identity keys for series reordering and restore. `WorkbenchSeriesOrderPanel` and `WorkbenchRenderPipeline` consume it automatically. Workflow stores must not keep separate key-generation logic for the same plot surface.
 - Legend auto-resolution is owned by the shared Plot System resolver (`LegendDimensionResolver`). It resolves legend labels from `WorkbenchPlotSeries.metadata` when the payload leaves `legendDimension` nil. `WorkbenchRenderPipeline` invokes it automatically. Workflow renderers must populate metadata such as `temperature`, `field`, `harmonic`, `device`, `substrate`, and `thickness`; workflow-local legend guessing is forbidden.
@@ -197,12 +197,12 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Tests currently protecting it: `V531SeriesRenderModeTests`, `V532WorkbenchRenderPipelineTests`, `V534LegendDimensionResolverTests`, `V535PointLabelVisibilityTests`, `V535TabRenderStatePackTests`, `V535CopyPNGScaleMenuTests`, `V536CurveDragOrderTests`, `V537WorkflowShellPhase4Tests`, `V563WorkflowStateBoundaryTests`.
 - Extraction readiness: high for display/preservation contracts; medium for controls because workflow stores still host some control state.
 - Risks if extracted too early: moving workflow semantics into common plot code, breaking tab override survival, using sample ID instead of sourceRef for reorder, serializing render output instead of rerendering.
-- Sub-module structure (Gate 7.8 audit): Plot System is a module group with three distinct sub-modules:
+- Sub-module structure: Plot System is a module group with three distinct sub-modules:
   - **Plot Display**: render output (`tabOutputs`, projections `activeImageData` / `activeLayout` / `activeManifestPayload`), active tab switching, and shared display settings (`showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`, `legendAnchor`). Canonical owner: `TabRenderManager`.
 - **Plot Controls**: user-facing display override input components. Every workflow mounts them through `WorkbenchControlsSurface` (Common → Plot → Workflow Specific) under `Workbench/Plot/ControlsSurface/`; layout, ownership and extension rules are defined solely in `specs/06_WORKBENCH_CONTROLS_UI.md`. The Cartesian XY Plot section is `CartesianXYPlotControls`, adapted from stacked-curve workflow stores by `WorkbenchStandardControlsAdapter` (AHE, IV, RT, XY Rotation, 3ω); the shared title input is `WorkbenchTitleTemplateField`'s successor inside the Plot section. Stack offset/gap belong to the Cartesian XY Plot section; the tab picker lives in the workspace action bar (`WorkbenchPlotTabPicker`).
 
 - **Workbench control styling**: `WorkbenchUIStyle` owns the compact control visual tokens used by Workbench control surfaces. It composes `AppSpacing` and `AppFontScale`; those base layers remain the source of truth for spacing and typography scale values.
-  - **Plot Preservation**: per-tab display overrides and pack round-trip. `TabRenderState` stores legend position, title/axis/label overrides, series order, and point label visibility. Canonical owner: `TabRenderManager`. `TabRenderManager` is the **existing extracted** Plot Preservation owner — no new top-level module is introduced by Gate 7.8.
+  - **Plot Preservation**: per-tab display overrides and pack round-trip. `TabRenderState` stores legend position, title/axis/label overrides, series order, and point label visibility. Canonical owner: `TabRenderManager`. `TabRenderManager` is the **existing extracted** Plot Preservation owner.
 
 ### Pack / Restore
 
@@ -242,13 +242,13 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
     - save methods in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore+Persistence.swift`
     - save-metadata builders in `AHEWorkspaceStore.swift`, `XYRotationWorkspaceStore.swift`, and `ThreeOmegaWorkspaceStore+Plotting.swift`
     - metric/provider contracts in `Sources/SpinLabApp/Workbench/Plot/Contracts/WorkbenchResultContracts.swift`; the stored metric records and run manifests in `Sources/SpinLabApp/Library/Storage/WorkbenchResultRecords.swift`
-  - RSM heatmap save path (Gate H5):
+  - RSM heatmap save path:
     - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/SaveRSMChartToLibraryUseCase.swift` — RSM-specific save use case; parallel to `SaveActiveChartToLibraryUseCase`; receives RSMSaveProjection directly
     - `Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMSaveProjection.swift` — RSM Assembly-owned save metadata: title, active view, axis labels, source file identity, semantic params
 - Current consumers: all workflow stores, Library artifact preview/read model, related chart refresh, save boundary tests.
 - Target common save-writer state it would own: save status/message target, `persistenceOutcome`, save-side trace update from `PersistenceOutcome.trace`, and chart/data artifact write orchestration.
 - Target common save-writer state it must not own: search/selection, analysis trigger, ingestion result mutation, tab override state, pack vault state, metric definitions, unit conversions, workflow semantic identity rules, or any physics/analysis interpretation.
-- How workflow-specific semantics enter: workflow Assembly provides active chart PNG/manifest, sample keys, and a workflow save metadata projection. Today that bridge is the `ActiveChartProviding` protocol plus `buildActiveChartMetrics()`, which returns a generic `PendingMetricEntry` array. Save module must not derive physics. **RSM exception (Gate H5)**: RSM uses `SaveRSMChartToLibraryUseCase` + `RSMSaveProjection` instead of `ActiveChartProviding`. The Save Module does not infer RSM metric names or view identity. `PersistChartArtifactUseCase` is not called for RSM.
+- How workflow-specific semantics enter: workflow Assembly provides active chart PNG/manifest, sample keys, and a workflow save metadata projection. Today that bridge is the `ActiveChartProviding` protocol plus `buildActiveChartMetrics()`, which returns a generic `PendingMetricEntry` array. Save module must not derive physics. **RSM exception**: RSM uses `SaveRSMChartToLibraryUseCase` + `RSMSaveProjection` instead of `ActiveChartProviding`. The Save Module does not infer RSM metric names or view identity. `PersistChartArtifactUseCase` is not called for RSM.
 - **Cartesian XY vs RSM save boundary**: The `SaveActiveChartToLibraryUseCase` / `WorkbenchPlotPayload` path is for Cartesian XY workflows only. RSM uses `SaveRSMChartToLibraryUseCase` / `RSMSaveProjection`. These two paths must not be merged. Future heatmap workflows that are not RSM must evaluate which save path applies to them before implementation.
 - Pack/restore implications: restore sets enough library-root and active chart state to allow save after restore, but restore must not persist save outcome or trigger save. Metric override candidates stay save-time only and must not become pack state.
 - Tests currently protecting it: `V537SaveModuleBoundaryTests`, `V4111SaveActiveChartToLibraryUseCaseTests`, `V343DeleteWorkbenchResultTests`, `V41217MeasurementPlotIndexTests`, `V342WorkbenchResultsReadModelTests`, `V5111ExtractAHEMetricsUseCaseTests`, `V5114AHEMetricSourceTests`, `V41216ThreeOmegaScalingUseCaseTests`, `V413ThreeOmegaFitUseCaseTests`, `V420XYRotationTests`.
@@ -329,13 +329,13 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Tests currently protecting it: `V323PlotParameterOverrideTests`, `V328PlotUXFreezeTests`, `V531SeriesRenderModeTests`, `V534LegendDimensionResolverTests`, `V537WorkflowShellPhase4Tests`, `V563WorkflowStateBoundaryTests`.
 - Extraction readiness: medium-high. Common controls exist; workflow stores still host binding endpoints.
 - Risks if extracted too early: default workflow titles lost, display overrides leaking into manifest semantics, tab override survival regression.
-- Title template — three-layer split (Gate 7.8 audit):
+- Title template — three-layer split:
   - **Layer 1 — default title template**: Workflow Assembly-owned. Each workflow declares its own token set reflecting which metadata fields are meaningful. AHE/XY default: `#tab #device #sample`; 3ω default: `#tab #method #device #sample #氧壓 #能量`. These defaults must not migrate into common Plot Controls without a corresponding Assembly declaration contract.
   - **Layer 2 — editable title template state**: Boundary debt; candidate for future common Plot Controls module ownership. Current location: `titleTemplate: String` on each workflow store, serialized in all three pack configs. Extraction gate: (1) boundary tests proving title template changes do not mutate search/selection/ingestion state; (2) backward-compatible `CodingKeys` in all three pack configs. No code moves until both gates are met.
   - **Layer 3 — inline title override**: `TabRenderState.titleOverride`. Per-tab canvas-edit result. Plot Preservation-owned by `TabRenderManager`. Already correctly owned. Resolution order: Layer 2 template → `WorkbenchTitleResolver.resolve(template:tokens:)` → Layer 3 `titleOverride` per tab.
-- `stackOffsetMultiplier` / `minGapFraction` — ownership (Gate 7.8 audit; stack/gap exposure revised post-Gate-7.10): These are **Workflow Assembly-owned plot semantic parameters** exposed through the shared Cartesian XY Plot section. Their defaults, applicability, and numeric meaning are workflow-specific: AHE, XY, RT, and 3ω each declare their own default matched to their data ranges (AHE defaults `stackOffsetMultiplier = 0.0`, i.e. no stacking by default, but the controls are exposed like the other stacked-curve workflows). This document must not classify these as generic Plot System-owned state unless a future gate explicitly revises this claim. The DualAxis renderer does not consume stack/gap, so the DualAxis Plot section does not offer them.
-- Control-path specialization (Gate 7.8 audit; superseded by the Controls Surface migration): per-workflow plot-controls panels no longer exist; every stacked-curve workflow, including single-tab AHE, mounts the same Cartesian XY Plot section through its adapter.
-- `legendAnchor` pack coverage gap (Gate 7.8 audit): `legendAnchor` is stored in `TabRenderManager.legendAnchor` and serialized only in `ThreeOmegaPackConfig` (`plotLegendAnchor`). `AHEPackConfig` and `XYRotationPackConfig` do not include it, so `legendAnchor` resets to `""` after pack restore for AHE and XY. This is a **documentation and coverage gap only** — no pack schema change is required at Gate 7.8.
+- `stackOffsetMultiplier` / `minGapFraction` — ownership: These are **Workflow Assembly-owned plot semantic parameters** exposed through the shared Cartesian XY Plot section. Their defaults, applicability, and numeric meaning are workflow-specific: AHE, XY, RT, and 3ω each declare their own default matched to their data ranges (AHE defaults `stackOffsetMultiplier = 0.0`, i.e. no stacking by default, but the controls are exposed like the other stacked-curve workflows). This document must not classify these as generic Plot System-owned state unless a future gate explicitly revises this claim. The DualAxis renderer does not consume stack/gap, so the DualAxis Plot section does not offer them.
+- Control-path specialization: per-workflow plot-controls panels no longer exist; every stacked-curve workflow, including single-tab AHE, mounts the same Cartesian XY Plot section through its adapter.
+- `legendAnchor` pack coverage gap: `legendAnchor` is stored in `TabRenderManager.legendAnchor` and serialized only in `ThreeOmegaPackConfig` (`plotLegendAnchor`). `AHEPackConfig` and `XYRotationPackConfig` do not include it, so `legendAnchor` resets to `""` after pack restore for AHE and XY. This is a **documentation and coverage gap only** — no pack schema change is required at Gate 7.8.
 
 ### Metric Extraction / Metric Override / Save Metadata
 
@@ -377,7 +377,7 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - How workflow-specific semantics enter: directly; these controls are the 3ω physics contract and remain in the 3ω Assembly/Physics Function.
 - Pack/restore implications: geometry, fit ranges, methods, and scaling result are serialized because they are required to interpret restored scaling charts and chart identity.
 - Tests currently protecting it: `V41216ThreeOmegaScalingUseCaseTests`, `V41216ThreeOmegaPlotRendererTests`, `V4112ThreeOmegaV3MethodTests`, `V413ThreeOmegaFitUseCaseTests`, `V4117AnalysisPackVaultTests`.
-- Extraction readiness: not a Gate 7 common-module extraction target. It may be internally cleaned within 3ω Assembly implementation only.
+- Extraction readiness: not a common-module extraction target. It may be internally cleaned within 3ω Assembly implementation only.
 - Risks if extracted too early: common shell starts owning physics, fit-range identity gets detached from saved chart identity, scaling rerun no longer reflects current geometry/range state.
 
 ### Phi Offset Panel
@@ -398,32 +398,13 @@ Important correction: Assembly-owned surfaces are not modules. AHE Hc / R_AHE ex
 - Extraction readiness: not a common-module extraction target. It may be internally cleaned as an XY Assembly-owned panel only.
 - Risks if extracted too early: offset state treated as generic plot style, restored XY packs rerender with wrong angle alignment, future workflows inherit XY-specific assumptions.
 
-## Historical Notes
-
-### Boundary Closeout Status (Gate 7.12)
-
-This section is a historical record of Gate 7 extraction outcomes. Items are classified as resolved, accepted compatibility bridge, deferred runtime cleanup, or non-candidate. Do not update this section; track new boundary changes in the current ownership sections above.
-
-### Removed by Gate 7.11
-
-- `legacyHits` is removed from selected-hit construction.
-- `legacyMirror` is removed from selected-hit construction.
-- Selected-hit fallback paths are removed from workflow shell analysis entry paths.
-
-### Resolved by Gate 7
-
-- **Selection canonical owner**: `WorkbenchSelectionRuntime` is the canonical owner. Workflow-local `selectionReading` typed bridge (`weak var selectionReading: (any SelectionReading)?`) is the non-canonical compatibility read surface (Gate 7.2 extracted; Gate 7.7B migrated from raw closure to typed `SelectionReading` protocol).
-- **Secondary Input Search slot runtime**: `WorkbenchSecondaryInputSearchRuntime` owns all slot state for the `rt` slot (Gate 7.3).
-- **Save coordinator extraction**: `WorkbenchSaveCoordinating` protocol owns shared async orchestration; workflow stores own metric definitions and override policy (Gate 7.5).
-- **Pack/Restore audit and protection tests**: `V760PackRestoreProtectionTests` (34 tests) cover every restored field; `_overlayPackIDs` standalone fallback removed; `cachedRTFilePath` intermediate overwrite removed (Gate 7.6).
-- **Plot System structural guards**: Main Board layout confirmed outside Plot System; `WorkbenchPlotCanvas` is interaction/display surface only; structural boundary tests added (Gate 7.8).
-- **`currentRunTrace` removed from plot protocol**: now lives exclusively in `WorkbenchRunTraceProviding`; `WorkbenchPlottingStore` no longer exposes run-trace state (Gate 7.8D).
+## Compatibility Bridges
 
 ### Accepted Compatibility Bridges
 
 - `cachedSearchResults` mirror: `cachedSearchResults` is a workflow/search compatibility cache used only where the current UI still needs search-result context; it is not a selected-hit fallback and must not drive restored selection identity. Rename to `searchResultMirror` deferred until pack `CodingKey` backward-compatibility handling is in place.
 - Workflow-local `selectionReading` typed bridge (`AHEWorkspaceStore`, `XYRotationWorkspaceStore`, `ThreeOmegaWorkspaceStore`): `weak var selectionReading: (any SelectionReading)?` non-canonical read surface for pack serialization and analysis denomination. Removal awaits Save / Pack Module cleanup.
-- Workflow-local Assembly-owned plot binding endpoints where semantics are workflow-owned (title token defaults, `stackOffsetMultiplier`, `minGapFraction`, AHE single-tab controls): intentionally retained per Gate 7.8 audit.
+- Workflow-local Assembly-owned plot binding endpoints where semantics are workflow-owned (title token defaults, `stackOffsetMultiplier`, `minGapFraction`, AHE single-tab controls): intentionally retained.
 - Raw `PendingMetricEntry` save metadata bridge: untyped bridge from workflow metric builder to common save writer. Intentionally retained pending typed projection contract.
 - Secondary input restore bridge (`cachedRTFilePath` derivation from `selectedRTHit`): restore path confirmed correct; standalone rebuild not implemented. Retained as documented bridge.
 
@@ -500,7 +481,7 @@ The following surfaces are Assembly-owned and are not module extraction targets:
 - Selection Module must not mutate query/results/running/message except through explicit Search Module API
 - Select All denominator must be explicit; current transition denominator is workflow-local `cachedSearchResults`
 
-## Selection Boundary (Gate 7.2 complete)
+## Selection Boundary
 
 - Canonical owner: `WorkbenchSelectionRuntime`
 - Canonical state:
@@ -508,9 +489,9 @@ The following surfaces are Assembly-owned and are not module extraction targets:
   - selection mutations: `toggle(_:for:)`, `selectAll(for:denominator:)`, `deselectAll(for:)`, `seed(_:for:)` (pack restore path)
   - `selectedCount(for:)` / `isAllSelected(for:denominator:)`
   - run-scoped `WorkbenchSelectedHitsSnapshot` (built by `WorkbenchMainSearchRuntime`, read from runtime)
-- Gate 7.2 state (closed):
+- Current state:
   - `WorkbenchSelectionRuntime` is the canonical selection owner; selected IDs no longer live in workflow stores
-  - `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface (Phase 5C established; Gate 7.2 confirms runtime path)
+  - `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface
 - `cachedSearchResults` remains local mirror / selection denominator / pack compatibility
   - workflow-local `selectionReading` typed bridge (`weak var selectionReading: (any SelectionReading)?` on each workflow store, injected by `WorkbenchFeatureStore`) is a non-canonical read surface; it does not own selection state. `WorkbenchSelectionRuntime` conforms to `SelectionReading`. (Gate 7.7B migrated from raw `selectionReader` closure to typed protocol.)
   - the typed `selectionReading` bridge is intentional and deferred — removal awaits Save / Pack Module work
@@ -539,12 +520,12 @@ The following surfaces are Assembly-owned and are not module extraction targets:
 
 ### Migration direction
 
-- `WorkbenchSelectedHitsSnapshot` is complete (Phase 5C); run-scoped selected-hit read surface is established.
+- `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface.
 - `selectAll` / `isAllSelected` denominator remains `cachedSearchResults` — correct by definition; denominator is intrinsically the search result set.
 - `cachedSearchResults` will not be renamed now; deferred to Save / Pack Module (rename requires pack `CodingKey` backward compatibility handling).
 - Possible future name: `searchResultMirror`.
 
-### Phase 5C selection regression plan
+### Selection regression checks
 
 - selection toggle does not mutate search query/results/running/message
 - selectAll uses declared denominator source-of-truth
@@ -559,23 +540,23 @@ The following surfaces are Assembly-owned and are not module extraction targets:
 - workflow functions must not own top-level search query/results/running/message
 - analysis and rerender paths must not mutate Search Module lifecycle state
 
-### Current state and migration direction (Gate 7.2 complete)
+### Current state and migration direction
 
-- `WorkbenchSearchSnapshot` is the canonical run-scoped search read surface (Phase 5A complete).
-- `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface (Phase 5C established; Gate 7.2 confirms runtime path).
-- `WorkbenchSelectionRuntime` is the canonical selected-IDs owner (Gate 7.2 complete).
+- `WorkbenchSearchSnapshot` is the canonical run-scoped search read surface.
+- `WorkbenchSelectedHitsSnapshot` is the run-scoped selected-hit read surface.
+- `WorkbenchSelectionRuntime` is the canonical selected-IDs owner.
 - `cachedSearchResults` mirrors canonical search results into workflow-local store; also serves as pack-compat field, selection denominator, and nil-snapshot compatibility for direct analysis entry. It does not participate in selected-hit fallback.
-- No current path incorrectly reads `cachedSearchResults` when a snapshot is available (verified Phase 5C-3 audit; confirmed Gate 7.2 audit).
+- No current path incorrectly reads `cachedSearchResults` when a snapshot is available.
 - `cachedSearchResults` will not be renamed until Save / Pack Module work; rename requires pack `CodingKey` backward compatibility handling.
 - Search Module remains canonical query/results/running/message owner.
 
 ### Current shell invocation note
 
-- AHE / XY / 3ω analysis consumes `WorkbenchSelectedHitsSnapshot` when called from `WorkflowWorkspaceShell` (Phase 5C complete).
+- AHE / XY / 3ω analysis consumes `WorkbenchSelectedHitsSnapshot` when called from `WorkflowWorkspaceShell`.
 - `WorkbenchSelectedHitsSnapshot` is built from `WorkbenchSearchSnapshot` (canonical) with selected IDs only. It does not fall back to `cachedSearchResults`.
 - Nil-snapshot `runAnalysis()` is legacy/restore compatibility only, but it is not a selected-hit fallback path.
 
-### Phase 5A test plan
+### Search regression checks
 
 - title edit does not mutate search query/results/running/message
 - legend edit does not mutate search query/results/running/message
@@ -600,7 +581,7 @@ The following surfaces are Assembly-owned and are not module extraction targets:
   - `cachedSampleKeys`
   - `cachedConditionsBySampleKey`
   - `_titleTokens`
-  - `currentRunTrace` (surfaced via `WorkbenchRunTraceProviding`; removed from `WorkbenchPlottingStore` in Gate 7.8D)
+  - `currentRunTrace` (surfaced via `WorkbenchRunTraceProviding`, not `WorkbenchPlottingStore`)
   - `analysisMessage` / `plotMessage`
   - `persistenceOutcome`
 - Forbidden reverse dependencies:
@@ -608,7 +589,7 @@ The following surfaces are Assembly-owned and are not module extraction targets:
   - Canvas interaction must not mutate ingestion contracts.
   - Save-to-Library must not re-run analysis.
 
-## Analysis Lifecycle Module Boundary (Phase 5D)
+## Analysis Lifecycle Module Boundary
 
 - Target contract owner: Analysis Lifecycle Module (default Main Board module)
 - Current owner (transition): workflow stores (`AHEWorkspaceStore`, `XYRotationWorkspaceStore`, `ThreeOmegaWorkspaceStore`)
@@ -650,20 +631,20 @@ The following surfaces are Assembly-owned and are not module extraction targets:
 - Save Module reads stable post-analysis output only
 - Pack/Restore Module target: consume a stable `AnalysisResultSnapshot` envelope (deferred; current implementation reads ad hoc workflow store internals)
 
-### Current transition state (Phase 5D-1 checkpoint)
+### Current transition state
 
 - Analysis lifecycle state remains workflow-local in all three workflow stores
-- `WorkbenchSelectedHitsSnapshot` is the run-scoped analysis input (Phase 5C complete)
-- Phase 5D-1 tests lock current cross-module boundaries: no mutation of Search / Selection / Preservation state during analysis
+- `WorkbenchSelectedHitsSnapshot` is the run-scoped analysis input
+- Boundary tests lock current cross-module boundaries: no mutation of Search / Selection / Preservation state during analysis
 - `AnalysisRunContext` / `AnalysisResultSnapshot` extraction deferred until contract and tests are stable
 
-## Save Module Boundary (Phase 5E)
+## Save Module Boundary
 
 - Target contract owner: Save Module (default Main Board module)
 - Current owner (transition): workflow stores (`AHEWorkspaceStore`, `XYRotationWorkspaceStore`, `ThreeOmegaWorkspaceStore+Persistence`)
 - Canonical state (contract):
   - `persistenceOutcome` — set after each `persistToLibrary()` call; nil on `clearPlot()`
-  - save status / message — current: `plotMessage` (AHE) or `analysisMessage` (XY / 3ω); target: dedicated `saveMessage` field (Phase 5E-3)
+  - save status / message — `saveMessage`
   - `currentRunTrace` — updated from `outcome.trace` after save
 
 ### Save Module does not own
@@ -695,15 +676,13 @@ The following surfaces are Assembly-owned and are not module extraction targets:
 - Save must not call `commitRunTrace()` (analysis-side only)
 - Save must not re-trigger analysis or plot re-render
 
-### Current transition state (Phase 5E-2 checkpoint)
+### Current transition state
 
 - `persistToLibrary()` remains workflow-local in all three workflow stores
 - `SaveActiveChartToLibraryUseCase` is already a generic, workflow-agnostic write path
 - All three workflow stores now use `saveMessage` field; `refreshRelatedCharts()` called after save in all three
-- Phase 5E-2 boundary tests complete
-- Shared save coordinator extraction deferred to Phase 5E-3
 
-## Pack / Restore Module Boundary (Phase 5F)
+## Pack / Restore Module Boundary
 
 - Target contract owner: Pack/Restore Module
 - Current owner (transition): workflow stores (`AHEWorkspaceStore`, `XYRotationWorkspaceStore`, `ThreeOmegaWorkspaceStore+Pack.swift`)
@@ -733,7 +712,7 @@ Full write map: [`modules/PACK_RESTORE.md` § Restore Write Map](modules/PACK_RE
 
 ### Tests
 
-Phase 5F-3 boundary tests: see [`modules/PACK_RESTORE.md` § Boundary Test Plan](modules/PACK_RESTORE.md#boundary-test-plan-phase-5f-3).
+Boundary tests: see [`modules/PACK_RESTORE.md` § Boundary Test Plan](modules/PACK_RESTORE.md#boundary-test-plan).
 
 ## Render / Output Boundary
 
@@ -767,11 +746,11 @@ Phase 5F-3 boundary tests: see [`modules/PACK_RESTORE.md` § Boundary Test Plan]
   - Canvas must not own canonical plot output or ingestion state.
   - Canvas must not mutate search results or library storage state.
 
-### WorkbenchPlottingStore — currentRunTrace (resolved Gate 7.8D)
+### WorkbenchPlottingStore and currentRunTrace
 
 `WorkbenchPlottingStore` is the canvas interaction protocol. It correctly delegates legend drag, title/axis/label edits, point label toggles, and shared display settings to `TabRenderManager`.
 
-`currentRunTrace` has been removed from `WorkbenchPlottingStore` in Gate 7.8D:
+`currentRunTrace` is not part of `WorkbenchPlottingStore`:
 
 - `currentRunTrace: WorkbenchRunTraceProjection?` now lives exclusively in `WorkbenchRunTraceProviding`, a dedicated read surface for the Warning Display / Run Trace module.
 - `WorkbenchWorkspaceProviding` composes both `WorkbenchPlottingStore` and `WorkbenchRunTraceProviding`, so all workspace consumers that previously accessed `currentRunTrace` through the combined protocol continue to work without change.
@@ -796,15 +775,13 @@ Series reorder is a Plot Controls Module concern, not a canvas concern.
 
 Full series reorder contract and review checklist: [`modules/PLOT_SYSTEM.md` § Series Reorder Contract](modules/PLOT_SYSTEM.md).
 
-## Phase 4: Plot Preservation Module (Plot System Module Group)
+## Plot Preservation Module (Plot System Module Group)
 
 Boundary: no module other than Plot Preservation may write `TabRenderState` override fields or call `clearStates()`. `TabRenderManager` is the single owner of override state and render output.
 
-**Enforcement**: `XYRotationWorkspaceStore.runAnalysis()` previously called `tabs.clearStates()` (Phase 4 regression); removed in 5.3.7.
-
 Tests: `V537WorkflowShellPhase4Tests` (AHE + XY), `V563WorkflowStateBoundaryTests` (TabRenderManager + 3ω).
 
-## Module Override Boundary (Phase 3)
+## Module Override Boundary
 
 - Canonical owners: each override is owned by its respective module; workflow function output is separate.
 - Canonical state:
