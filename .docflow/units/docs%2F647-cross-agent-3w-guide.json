@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:25:09.688Z",
+  "updatedAt": "2026-12-18T13:25:11.996Z",
   "task": {
     "id": "docs/647-cross-agent-3w-guide",
     "branch": "docs/647-cross-agent-3w-guide",
@@ -36,7 +36,7 @@
       "title": "3ω: repo-owned cross-agent scientific guide and curated brief acceptance (#647)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/652",
       "merged": false,
-      "updatedAt": "2026-12-18T13:21:41Z"
+      "updatedAt": "2026-12-18T13:24:55Z"
     },
     "completed": null,
     "outcome": null
