@@ -14,7 +14,7 @@ struct ThreeOmegaStandardInput: Codable, Hashable, Sendable {
     let revision: Int
     let sourceID: String
     let sampleUID: String
-    /// The analysed harmonic n (the 1ω signal always takes part as well).
+    /// The analysed harmonic n (the 1ω signal takes part as well when the Dataset records it).
     let harmonic: Int
     /// Normalised device name (`30deg`, `device2`); nil when the Dataset names no readable device.
     let device: String?
@@ -38,7 +38,7 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
         case let .harmonicNotAvailable(requested, available):
             let have = available.isEmpty ? "none" : available.map { "\($0)ω" }.joined(separator: ", ")
             return "the data has no \(requested)ω signal (it has: \(have))"
-        case .harmonicNeedsHigherOrder: return "the analysed harmonic must be 2 or higher (1ω always takes part)"
+        case .harmonicNeedsHigherOrder: return "the analysed harmonic must be 2 or higher (1ω takes part whenever the data records it)"
         case let .sameHarmonicTwice(n): return "two lock-ins record \(n)ω; none is picked"
         case .missingTemperature: return "the data has no temperature and the file carries none"
         case .missingCurrent: return "the data has no excitation current; standardize the file again with the current mapping rules"
@@ -77,8 +77,11 @@ struct ThreeOmegaStandardReader {
         }
         let field = try resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis))
         guard field.canonicalUnit == .magneticField(.tesla) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the field") }
-        let v1 = try voltage(resolved, harmonic: 1)
+        // A file that recorded only the analysed harmonic (one lock-in) has no 1ω: every 1ω result is then
+        // missing, never estimated, and the nω curve is still read.
+        let v1 = available.contains(1) ? try voltage(resolved, harmonic: 1) : nil
         let vN = try voltage(resolved, harmonic: n)
+        if v1 == nil { warnings.append(Self.noFirstHarmonicNote) }
 
         // The Hall resistance the instrument calculated (LVM only); otherwise V1ω / I_rms below.
         let hallQuery = SemanticColumnQuery(quantity: .rxy, role: .transverse, harmonic: .order(1))
@@ -86,9 +89,10 @@ struct ThreeOmegaStandardReader {
         if let hall, hall.canonicalUnit != .resistance(.ohm) { throw ThreeOmegaStandardReadError.unexpectedUnit("the Hall resistance") }
 
         // Same rows for every signal; a row missing any of them is left out (never interpolated).
-        let count = min(field.values.count, v1.values.count, vN.values.count, hall?.values.count ?? Int.max)
+        let count = min(field.values.count, v1?.values.count ?? Int.max, vN.values.count, hall?.values.count ?? Int.max)
         var rows: [Int] = []
-        for i in 0..<count where field.values[i].isFinite && v1.values[i].isFinite && vN.values[i].isFinite {
+        for i in 0..<count where field.values[i].isFinite && vN.values[i].isFinite {
+            if let v1, !v1.values[i].isFinite { continue }
             if let hall, !hall.values[i].isFinite { continue }
             rows.append(i)
         }
@@ -101,7 +105,7 @@ struct ThreeOmegaStandardReader {
 
         let iRms = try Self.excitationRmsAmpere(resolved)
         let frequencyHz = Self.excitationFrequencyHz(resolved)
-        let v1Rows = rows.map { v1.values[$0] }
+        let v1Rows = v1.map { column in rows.map { column.values[$0] } } ?? rows.map { _ in Double.nan }
         let vNRows = rows.map { vN.values[$0] }
         let rHall = hall.map { column in rows.map { column.values[$0] } } ?? v1Rows.map { $0 / iRms }
 
@@ -128,6 +132,10 @@ struct ThreeOmegaStandardReader {
             warnings: warnings
         )
     }
+
+    /// Why a sweep read from a 3ω-only Dataset shows no 1ω result.
+    static let noFirstHarmonicNote =
+        "the data has no 1ω signal, so R(1ω), R_AHE(1ω), Hc(1ω) and α/β are not computed for this sweep"
 
     // MARK: Columns
 

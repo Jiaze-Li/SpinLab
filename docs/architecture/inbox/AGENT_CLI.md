@@ -80,9 +80,11 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
 - **Destination parts**: `personalArchive.segments` gives each folder with its source:
   `folder` (an existing archive folder is reused; names compare by letters and digits only, so `3W` and `3-w`
   are one), `rule` (made from the confirmed Library sample as `<batch> <face>`, or the device the Inbox rule read
-  from the file name) or `answer`. The type folder is the workflow's ID or display name among the archive root's
-  folders. Anything the rule and the archive cannot settle is a question (`archiveTypeFolder`,
-  `archiveSampleFolder` when no or several folders fit or the sample shows no face, `archiveDevice`), answered with
+  from the file name) or `answer`. A batch ID that names several identifiers, such as `PN108/SRO3` (read as the Registry
+  reads such a cell), fits an existing folder of any of them (`PN108 110`), and a new folder takes the first. The
+  type folder is the workflow's ID or display name among the archive root's folders. Anything the rule and the archive cannot settle is a question (`archiveTypeFolder`,
+  `archiveSampleFolder` when several folders fit, the sample shows no face or its batch ID cannot be a folder name,
+  `archiveDevice`), each listing the folders that may fit, or every folder there when none does, answered with
   `{"question": "<id>", "archiveFolder": "<one folder name>"}`. Until it is settled the measurement is `pending`: no
   destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
   File names and bytes stay as they are. When a folder name and the file name read different samples, the file name
