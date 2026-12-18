@@ -8,6 +8,8 @@ final class InboxFacade {
     private let inboxStore: InboxFeatureStore
     private let inboxImportFilter: InboxImportFilterService
     private let importPipeline: SpinLabImportPipeline
+    private let discardPlanner = InboxPageDiscardPlanner()
+    private let archiveRootsByPrefix: () -> [String: URL]
 
     private let existingImportedOriginalPaths: () -> Set<String>
     private let existingImportedContentFingerprints: () -> Set<String>
@@ -30,6 +32,7 @@ final class InboxFacade {
         inboxStore: InboxFeatureStore,
         inboxImportFilter: InboxImportFilterService,
         importPipeline: SpinLabImportPipeline,
+        archiveRootsByPrefix: @escaping () -> [String: URL] = { ArchiveRootSettings.urls(LibrarySettingsStore().load()) },
         existingImportedOriginalPaths: @escaping () -> Set<String>,
         existingImportedContentFingerprints: @escaping () -> Set<String>,
         existingImportedFileNames: @escaping () -> Set<String>,
@@ -50,6 +53,7 @@ final class InboxFacade {
         self.inboxStore = inboxStore
         self.inboxImportFilter = inboxImportFilter
         self.importPipeline = importPipeline
+        self.archiveRootsByPrefix = archiveRootsByPrefix
         self.existingImportedOriginalPaths = existingImportedOriginalPaths
         self.existingImportedContentFingerprints = existingImportedContentFingerprints
         self.existingImportedFileNames = existingImportedFileNames
@@ -70,11 +74,20 @@ final class InboxFacade {
         let sync = syncInboxWorkspaceToPendingImports
         let persist = persistInteractionSnapshotIfReady
         let select = selectFirstImportedPendingAndFocusInbox
+        // Empty measurements and stray logs are planned for discarding with the agent CLI's scan and never imported.
+        let discards = discardPlanner.plan(
+            folders: urls,
+            supportedExtensions: importPipeline.supportedFileExtensions,
+            ignoredExtensions: importPipeline.ignoredFileExtensions,
+            archiveRoots: archiveRootsByPrefix()
+        )
+        inboxStore.addPendingDiscards(discards)
+        let discardedPaths = discards.reduce(into: Set<String>()) { $0.formUnion($1.importPaths) }
         inboxStore.startImportFiles(
             from: urls,
             inboxImportFilter: inboxImportFilter,
             importPipeline: importPipeline,
-            excludedOriginalFilePaths: existingImportedOriginalPaths(),
+            excludedOriginalFilePaths: existingImportedOriginalPaths().union(discardedPaths),
             excludedContentFingerprints: existingImportedContentFingerprints(),
             excludedFileNames: existingImportedFileNames(),
             onCompleted: { imported in

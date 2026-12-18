@@ -308,14 +308,7 @@ struct InboxAgentPreviewService {
     // MARK: - Files
 
     private func hashedEntry(_ file: InboxAgentMeasurementScanner.ScannedFile) -> InboxAgentPreview.FileEntry {
-        var entry = InboxAgentPreview.FileEntry(path: file.relativePath, role: file.role, bytes: file.bytes, state: file.state.rawValue, sha256: nil, discard: file.discard)
-        guard file.state == .local else { return entry }
-        do {
-            entry.sha256 = AssetHashing.sha256Hex(try Data(contentsOf: file.url, options: .mappedIfSafe))
-        } catch {
-            entry.state = InboxAgentFileProbe.State.unreadable.rawValue
-        }
-        return entry
+        file.plannedEntry
     }
 
     static func measurementID(for relativePath: String) -> String {

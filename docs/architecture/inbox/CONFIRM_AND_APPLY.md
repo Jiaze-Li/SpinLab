@@ -10,6 +10,10 @@ From a pending item to a committed Library write. The product contract (staged p
 - Drawer display: a matched sample is shown when exactly one candidate fits; `?` when none or several ([routing](ROUTING_PIPELINE.md#match)).
 - Apply asks for confirmation when required workflow tags are missing (`PendingTagReadiness`).
 
+## Discarded files (page)
+
+Dropping or choosing a folder runs `InboxPageDiscardPlanner`, which uses the agent CLI's scan (`InboxAgentMeasurementScanner`, `discardsEmpty` off for a folder inside a personal archive folder) so page and CLI decide the same ([rule](../../../specs/01_PRODUCT_RULES.md), [CLI](AGENT_CLI.md)). Planned files are kept in `InboxFeatureStore.pendingDiscards`, listed by the Inbox page with their reason, and left out of the import. **Move to Trash** (after a confirmation) runs `InboxAgentDiscardRunner`, which moves a file only if it still has the planned bytes. Files dropped one by one (not as a folder) are not planned.
+
 ## Which items Apply takes
 
 `ApplyCoordinator.matchedPending` decides, per layout of the open Library (`LibraryLayoutRouter`):
