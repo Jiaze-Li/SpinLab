@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:21:51.124Z",
+  "updatedAt": "2026-12-18T13:21:58.314Z",
   "task": {
     "id": "feat/646-3w-readonly-analysis",
     "branch": "feat/646-3w-readonly-analysis",
@@ -19,7 +19,14 @@
         "message": "Start 3ω read-only batch analysis verification (#646)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 651,
+      "state": "open",
+      "title": "3ω: read-only batch analysis, channel verification, and valid comparisons (#646)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/651",
+      "merged": false,
+      "updatedAt": "2026-12-18T13:21:39Z"
+    },
     "completed": null,
     "outcome": null
   }
