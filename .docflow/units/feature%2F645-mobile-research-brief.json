@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T15:48:22.963Z",
+  "updatedAt": "2026-12-18T16:09:54.416Z",
   "task": {
     "id": "feature/645-mobile-research-brief",
     "branch": "feature/645-mobile-research-brief",
@@ -8,15 +8,26 @@
     "task": "Development branch: feature/645-mobile-research-brief",
     "started": "2026-12-18T23:48:01+08:00",
     "status": "In progress",
-    "current": "Plan isolated mobile verification of curated 3ω findings (#645)",
+    "current": "Show a Sample's 3ω finding before its charts on phones and verify it end to end (#645)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T00:06:49+08:00",
+        "text": "Plan isolated mobile verification of curated 3ω findings (#645)"
+      }
+    ],
     "commits": [
       {
         "sha": "84b74d315e819c626b2dfd2587aaad076709c0cc",
         "branch": "feature/645-mobile-research-brief",
         "timestamp": "2026-12-18T23:48:01+08:00",
         "message": "Plan isolated mobile verification of curated 3ω findings (#645)"
+      },
+      {
+        "sha": "7f3131f3db328f20480716ed36ac7441f5b92231",
+        "branch": "feature/645-mobile-research-brief",
+        "timestamp": "2026-12-19T00:06:49+08:00",
+        "message": "Show a Sample's 3ω finding before its charts on phones and verify it end to end (#645)"
       }
     ],
     "pr": {
