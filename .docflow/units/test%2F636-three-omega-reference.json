@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T11:57:36.525Z",
+  "updatedAt": "2026-12-18T12:09:12.846Z",
   "task": {
     "id": "test/636-three-omega-reference",
     "branch": "test/636-three-omega-reference",
@@ -8,15 +8,26 @@
     "task": "Development branch: test/636-three-omega-reference",
     "started": "2026-12-18T19:57:06+08:00",
     "status": "In progress",
-    "current": "Plan a hand-computed 3ω RAHE reference test (#636)",
+    "current": "Test 3ω RAHE against hand-computed reference values (#636)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T20:07:57+08:00",
+        "text": "Plan a hand-computed 3ω RAHE reference test (#636)"
+      }
+    ],
     "commits": [
       {
         "sha": "bf22a1f346ada0751f81947615d253b8d8a7cf37",
         "branch": "test/636-three-omega-reference",
         "timestamp": "2026-12-18T19:57:06+08:00",
         "message": "Plan a hand-computed 3ω RAHE reference test (#636)"
+      },
+      {
+        "sha": "e28a9635ea0ce0a159fe5b98d5fae6479f1344d1",
+        "branch": "test/636-three-omega-reference",
+        "timestamp": "2026-12-18T20:07:57+08:00",
+        "message": "Test 3ω RAHE against hand-computed reference values (#636)"
       }
     ],
     "pr": {
