@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T15:47:08.364Z",
+  "updatedAt": "2026-12-18T16:06:15.058Z",
   "task": {
     "id": "refuse-header-only-dataset",
     "branch": "refuse-header-only-dataset",
@@ -8,15 +8,36 @@
     "task": "Development branch: refuse-header-only-dataset",
     "started": "2026-12-18T23:46:34+08:00",
     "status": "In progress",
-    "current": "Plan: refuse header-only files in standardization (#656)",
+    "current": "Use one no_data_rows refusal for header-only files in slicing too (#656)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T00:00:54+08:00",
+        "text": "Plan: refuse header-only files in standardization (#656)"
+      },
+      {
+        "at": "2026-12-19T00:05:48+08:00",
+        "text": "Refuse header-only measurement files so they stay Source-only (#656)"
+      }
+    ],
     "commits": [
       {
         "sha": "488b6a3deaacae6ac1b905798f014316c6498de2",
         "branch": "refuse-header-only-dataset",
         "timestamp": "2026-12-18T23:46:34+08:00",
         "message": "Plan: refuse header-only files in standardization (#656)"
+      },
+      {
+        "sha": "61c1189fb6b1055d7bec8f5b16a82b94a042d997",
+        "branch": "refuse-header-only-dataset",
+        "timestamp": "2026-12-19T00:00:54+08:00",
+        "message": "Refuse header-only measurement files so they stay Source-only (#656)"
+      },
+      {
+        "sha": "02de44d1b98c1b7c252c68700cb5fc11a4779f05",
+        "branch": "refuse-header-only-dataset",
+        "timestamp": "2026-12-19T00:05:48+08:00",
+        "message": "Use one no_data_rows refusal for header-only files in slicing too (#656)"
       }
     ],
     "pr": {
