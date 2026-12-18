@@ -87,7 +87,7 @@ struct ApplyCoordinator {
         libraryStore: LibraryStore,
         applyService: InboxArchiveApplyService,
         draftFor: (UUID) -> PendingImportConfirmationDraft? = { _ in nil },
-        routingDraftFor: (SpinLabDomain.PendingImport) -> PendingRoutingDraft? = { _ in nil },
+        routingDrafts: [UUID: PendingRoutingDraft] = [:],
         workflowDefinitions: [WorkflowDefinition] = [],
         onProgress: ((ApplyProgressUpdate) -> Void)? = nil,
         onAutoPlotTriggers: (([AutoPlotTrigger]) -> Void)? = nil,
@@ -112,7 +112,7 @@ struct ApplyCoordinator {
             let draft = draftFor(pending.id)
             // Apply is where the user confirms the draft: record what was confirmed before anything is written.
             applyService.draftAudit.record(
-                .confirm, pending: pending, draft: draft, routingDraft: routingDraftFor(pending),
+                .confirm, pending: pending, draft: draft, routingDraft: routingDrafts[pending.id],
                 targets: InboxDraftAuditRecorder.targets(draft: draft, routeTargets: targets),
                 libraryRootURL: context.libraryRootURL
             )

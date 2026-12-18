@@ -386,7 +386,7 @@ struct InboxArchiveApplyService {
     ) {
         let event = AuditEvent(
             eventID: UUID().uuidString,
-            timestamp: Self.auditTimestampFormatter.string(from: Date()),
+            timestamp: InboxDraftAuditRecorder.timestampFormatter.string(from: Date()),
             action: "apply_import",
             sourceFileName: pending.fileName,
             sourceFilePath: sourceURL.path,
@@ -543,14 +543,6 @@ struct InboxArchiveApplyService {
             $0.id.caseInsensitiveCompare(normalized) == .orderedSame
         }
     }
-}
-
-private extension InboxArchiveApplyService {
-    static let auditTimestampFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
 }
 
 private extension InboxArchiveApplyService {

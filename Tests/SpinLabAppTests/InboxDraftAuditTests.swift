@@ -127,7 +127,7 @@ struct InboxDraftAuditTests {
             libraryStore: LibraryStore(),
             applyService: InboxArchiveApplyService(auditLogger: audit),
             draftFor: { $0 == pending.id ? draft : nil },
-            routingDraftFor: { $0.id == pending.id ? routingDraft : nil }
+            routingDrafts: [pending.id: routingDraft]
         )
 
         guard case .failure = outcome else {

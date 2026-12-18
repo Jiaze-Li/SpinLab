@@ -11,11 +11,16 @@ final class RecordingAuditLogger: @unchecked Sendable, AuditLogging {
         let metadata: [String: String]
     }
 
-    private(set) var importEvents: [(event: AuditEvent, libraryRootURL: URL?)] = []
+    struct ImportEvent {
+        let event: AuditEvent
+        let libraryRootURL: URL?
+    }
+
+    private(set) var importEvents: [ImportEvent] = []
     private(set) var ruleWrites: [RuleWrite] = []
 
     func logImportEvent(_ event: AuditEvent, libraryRootURL: URL?) {
-        importEvents.append((event, libraryRootURL))
+        importEvents.append(ImportEvent(event: event, libraryRootURL: libraryRootURL))
     }
 
     func logRuleWriteEvent(action: String, result: String, sourceFilePath: String, metadata: [String: String]) {

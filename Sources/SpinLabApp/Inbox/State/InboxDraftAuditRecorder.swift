@@ -20,6 +20,13 @@ struct InboxDraftAuditRecorder {
         }
     }
 
+    /// Timestamp format of every Inbox audit event, edit-confirm and apply alike.
+    static let timestampFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
     let auditLogger: any AuditLogging
 
     /// `targets` are the Samples the draft points at (V2 target UIDs, or the V1 route's sample IDs).
@@ -34,7 +41,7 @@ struct InboxDraftAuditRecorder {
     ) {
         let event = AuditEvent(
             eventID: UUID().uuidString,
-            timestamp: InboxArchiveApplyService.auditTimestampFormatter.string(from: Date()),
+            timestamp: Self.timestampFormatter.string(from: Date()),
             action: action.rawValue,
             sourceFileName: pending.fileName,
             sourceFilePath: pending.sourceFilePath,

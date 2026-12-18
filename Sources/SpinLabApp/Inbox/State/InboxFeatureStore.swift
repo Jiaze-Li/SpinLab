@@ -355,6 +355,11 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         inboxRoutingState.isRoutingDraftDirty(draft, for: pending)
     }
 
+    /// The routing draft of each item, read on the main actor before an apply runs.
+    func routingDrafts(for pendingImports: [SpinLabDomain.PendingImport]) -> [UUID: PendingRoutingDraft] {
+        Dictionary(pendingImports.map { ($0.id, routingDraft(for: $0)) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// Saving or reverting a draft is an edit-confirm action of the audit log (specs/01); Apply records the
     /// confirmation itself (`ApplyCoordinator`).
     func recordDraftEdit(

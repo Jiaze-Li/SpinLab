@@ -79,7 +79,7 @@ extension SpinLabAppState {
                 draftFor: { pendingID in
                     workspaceByPendingID[InteractionSnapshotKeyCodec.dictionaryKey(for: pendingID)]?.draft
                 },
-                routingDraftFor: { pending in inboxFeatureStore.routingDraft(for: pending) },
+                routingDrafts: inboxFeatureStore.routingDrafts(for: pendingImportsForScope),
                 workflowDefinitions: workflowDefinitions,
                 onProgress: { [weak self] update in
                     self?.applyProgressState = .init(
