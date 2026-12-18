@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T15:52:06.267Z",
+  "updatedAt": "2026-12-18T15:52:07.347Z",
   "task": {
     "id": "docs/docs-map",
     "branch": "docs/docs-map",
@@ -19,7 +19,14 @@
         "message": "Docs map: every document declares its job, and code changes bring up their docs"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 661,
+      "state": "open",
+      "title": "Docs map: every document declares its job, and code changes bring up their docs",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/661",
+      "merged": false,
+      "updatedAt": "2026-12-18T15:51:52Z"
+    },
     "completed": null,
     "outcome": null
   }
