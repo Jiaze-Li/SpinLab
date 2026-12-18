@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T07:23:40.084Z",
+  "task": {
+    "id": "docs/safe-cleanup",
+    "branch": "docs/safe-cleanup",
+    "title": "docs/safe-cleanup",
+    "task": "Development branch: docs/safe-cleanup",
+    "started": "2026-12-18T07:23:23Z",
+    "status": "In progress",
+    "current": "docs: remove progress history and duplicated search notes",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b3cc1a12e725846e2bb57dacc939870b1be0a96a",
+        "branch": "docs/safe-cleanup",
+        "timestamp": "2026-12-18T07:23:23Z",
+        "message": "docs: remove progress history and duplicated search notes"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
