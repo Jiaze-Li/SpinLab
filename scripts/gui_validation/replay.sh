@@ -307,7 +307,7 @@ run_one_flow() {
       --shots2 "$shots_root/launch2"
     )
     # objective record of the settings file while each launch runs (file_watch.py, started by run_flow.sh)
-    sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "${sess_args[@]}")
+    sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_between.sh" "${sess_args[@]}")
   fi
 
   local rc=0

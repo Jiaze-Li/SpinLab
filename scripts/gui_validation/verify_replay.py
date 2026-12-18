@@ -55,13 +55,8 @@ FLOW_SPECS = {
     "archive_folders_settings": {
         "phases": ["launch1", "launch2"],
         "screenshots": {
-            "launch1": [
-                "01_seeded_by_cli.png",
-                "02_changed.png",
-                "03_removed.png",
-                "04_added_by_picker.png",
-            ],
-            "launch2": ["05_after_relaunch.png"],
+            "launch1": ["01_seeded_by_cli.png", "02_removed.png"],
+            "launch2": ["03_after_cli_change_and_add.png"],
         },
         "max_duration_ms": 180000,
     },
@@ -70,10 +65,9 @@ FLOW_SPECS = {
 # archive_folders_settings: the settings file as it is after each step (record kept by file_watch.py), by folder name.
 AF_STEPS = [
     ("seeded", {"PN": "archive/PN_folder", "PT": "archive/PT_folder"}),
-    ("changed", {"PN": "archive/PN_folder", "PT": "archive/PT_changed"}),
-    ("removed", {"PT": "archive/PT_changed"}),
-    ("added", {"PT": "archive/PT_changed", "SL": "archive/SL_folder"}),
+    ("removed", {"PT": "archive/PT_folder"}),
 ]
+AF_AFTER_CLI = {"PT": "archive/PT_changed", "SL": "archive/SL_folder"}
 
 
 def _tail_map(mapping):
@@ -136,8 +130,18 @@ def verify_archive_folders(run_dir, label, failures):
     rows2 = watch("launch2")
     if rows2:
         final = [_tail_map(r.get("archiveRootsByPrefix")) for r in rows2]
-        if final != [AF_STEPS[3][1]]:
-            failures.append(f"{label}/launch2: settings file after relaunch {final}, expected only {AF_STEPS[3][1]}")
+        if final != [AF_AFTER_CLI]:
+            failures.append(f"{label}/launch2: settings file after relaunch {final}, expected only {AF_AFTER_CLI}")
+
+    # the command line edits between the launches: each answer lists the file as it is after the edit
+    between = os.path.join(run_dir, "cli_between")
+    for name, want in (("set_PT", {"PT": "archive/PT_changed"}), ("set_SL", AF_AFTER_CLI)):
+        d = load(os.path.join(between, name + ".json"))
+        if d is None:
+            continue
+        got = _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])})
+        if d.get("state") != "ok" or got != want:
+            failures.append(f"{label}: cli {name} gave state={d.get('state')!r} folders={got}, expected {want}")
 
 
 def compute_file_sha256(path):
