@@ -50,13 +50,7 @@ struct InboxAgentPreviewService {
             ignoredExtensions: importPipeline.ignoredFileExtensions,
             discardsEmpty: !router.inputIsInsideArchive
         )
-        let discarded = scan.discarded.map { item -> InboxAgentPreview.DiscardedFile in
-            let entry = hashedEntry(item.file)
-            return .init(
-                path: entry.path, role: entry.role, reason: item.reason, measurement: item.measurement,
-                bytes: entry.bytes, state: entry.state, sha256: entry.sha256
-            )
-        }
+        let discarded = scan.discarded.map { InboxAgentPreview.DiscardedFile(item: $0, entry: hashedEntry($0.file)) }
         var planners: [String: InboxAgentArchivePlanner] = [:]
         var questions = QuestionBook()
         var measurements: [InboxAgentPreview.Measurement] = []

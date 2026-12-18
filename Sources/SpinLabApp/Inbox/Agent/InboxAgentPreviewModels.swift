@@ -119,6 +119,18 @@ struct InboxAgentPreview: Codable, Equatable {
         var bytes: Int64?
         var state: String
         var sha256: String?
+
+        init(path: String, role: String, reason: String, measurement: String?, bytes: Int64?, state: String, sha256: String?) {
+            (self.path, self.role, self.reason, self.measurement) = (path, role, reason, measurement)
+            (self.bytes, self.state, self.sha256) = (bytes, state, sha256)
+        }
+
+        init(item: InboxAgentMeasurementScanner.DiscardedFile, entry: FileEntry) {
+            self.init(
+                path: entry.path, role: entry.role, reason: item.reason, measurement: item.measurement,
+                bytes: entry.bytes, state: entry.state, sha256: entry.sha256
+            )
+        }
     }
 
     /// One input file and what a cleaning run would do with it: "clean" (Delete it once the archive copy and the
