@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T04:24:45.624Z",
+  "updatedAt": "2026-12-18T04:33:57.941Z",
   "task": {
     "id": "fix/522-566-install-guard-merged-worktree",
     "branch": "fix/522-566-install-guard-merged-worktree",
     "title": "fix/522-566-install-guard-merged-worktree",
     "task": "Development branch: fix/522-566-install-guard-merged-worktree",
     "started": "2026-12-18T12:18:51+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Let main builds replace an app installed from a merged PR worktree that no longer exists",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 617,
-      "state": "open",
+      "state": "closed",
       "title": "Install guard: allow main builds after a merged PR worktree is removed",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/617",
-      "merged": false,
-      "updatedAt": "2026-12-18T04:24:29Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T04:33:42Z",
+      "closedAt": "2026-12-18T04:33:42Z",
+      "updatedAt": "2026-12-18T04:33:42Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T04:33:42Z",
+    "outcome": "Merged"
   }
 }
