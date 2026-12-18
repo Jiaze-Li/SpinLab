@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SpinLabCore
 import SpinLabDomain
 
 struct ImportProgressState {
@@ -30,6 +31,8 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
     @ObservationIgnored
     private let inboxRepository: InboxRepository
     @ObservationIgnored
+    private let draftAudit: InboxDraftAuditRecorder
+    @ObservationIgnored
     private var pendingImportsProjectionTask: Task<Void, Never>?
     @ObservationIgnored
     private var importTask: Task<Void, Never>?
@@ -41,9 +44,11 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
     init(
         inboxRepository: InboxRepository,
         routingCapabilities: RoutingCapabilities,
-        ruleRuntime: any RuleRuntimeCapability
+        ruleRuntime: any RuleRuntimeCapability,
+        auditLogger: (any AuditLogging)? = nil
     ) {
         self.inboxRepository = inboxRepository
+        self.draftAudit = InboxDraftAuditRecorder(auditLogger: auditLogger ?? AuditLogger.shared)
         self.pendingImports = inboxRepository.pendingImports
         self.selectedPendingImportID = inboxRepository.pendingImports.first?.id
         self.inboxRoutingState = InboxRoutingState(
@@ -348,6 +353,22 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
 
     func isRoutingDraftDirty(_ draft: PendingRoutingDraft, for pending: SpinLabDomain.PendingImport) -> Bool {
         inboxRoutingState.isRoutingDraftDirty(draft, for: pending)
+    }
+
+    /// Saving or reverting a draft is an edit-confirm action of the audit log (specs/01); Apply records the
+    /// confirmation itself (`ApplyCoordinator`).
+    func recordDraftEdit(
+        _ action: InboxDraftAuditRecorder.Action,
+        pending: SpinLabDomain.PendingImport,
+        draft: PendingImportConfirmationDraft,
+        routingDraft: PendingRoutingDraft,
+        libraryRootURL: URL?
+    ) {
+        draftAudit.record(
+            action, pending: pending, draft: draft, routingDraft: routingDraft,
+            targets: InboxDraftAuditRecorder.targets(draft: draft, routeTargets: pendingRoutePlan(for: pending).targets),
+            libraryRootURL: libraryRootURL
+        )
     }
 
     func saveRoutingDraft(_ draft: PendingRoutingDraft, for pendingID: UUID) {

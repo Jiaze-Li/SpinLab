@@ -45,14 +45,15 @@ An item stays in the queue until every target has stored its Source and reached 
 
 ## Audit log
 
-`AuditLogger` appends one JSON line per event to `<Library Root>/Logs/import_audit.log` and to `import_audit.log` under the app's `logs/` folder in Application Support.
+`AuditLogger` appends one JSON line per event to `<Library Root>/Logs/import_audit.log` and to `import_audit.log` under the app's `logs/` folder in Application Support. Both edit-confirm and archive-apply actions are logged.
 
-- V1 writes one `apply_import` event per file and attempt, with result `applied`, `skipped_existing` or `failed` (failures carry the reason and whether rollback was complete).
-- V2 writes `apply_import` events per target and stage (`stage` = `ingest` or `standardize`).
-- A log reaching 1 MB is renamed to `import_audit.log.1` (replacing the previous one) and a new file is started. A failed log write is reported through `AppLogger` and does not fail the apply.
-- `AuditLogger.logRuleWriteEvent` exists but nothing calls it: Rules Book saves are not logged.
+- Edit-confirm (`InboxDraftAuditRecorder`): **Save Draft** writes `save_draft`, **Revert Draft** writes `revert_draft`, and Apply writes `confirm_draft` for each item it takes, before any of that item's apply events. Each event carries the draft's workflow, sample, conditions, V2 targets, the routing draft's file sample and channel overrides, and the Samples it points at (V2 targets, else the route's samples); a `confirm_draft` without an edited draft says `parsed values`. With no Library open, a draft event goes to the App Support log only.
+- V1 apply writes one `apply_import` event per file and attempt, with result `applied`, `skipped_existing` or `failed` (failures carry the reason and whether rollback was complete).
+- V2 apply writes `apply_import` events per target and stage (`stage` = `ingest` or `standardize`).
+- Rules Book saves write `save_rules_section` to the App Support log only, since a Rules Book belongs to the app, not to a Library ([saving](../rules/RULES_AUTHORING.md#saving)).
+- A log reaching 1 MB moves to the next numbered archive (`import_audit.log.1` is the oldest, then `.2`, ...) and a new file is started. Archives are never replaced or deleted, so the whole history stays. A failed log write is reported through `AppLogger` and does not fail the apply or the save.
 
-Gaps against `specs/01_PRODUCT_RULES.md`, tracked as code debt in #629: no event is written when a draft is saved or confirmed (the spec asks for edit-confirm events), rotation keeps only one older file (the spec asks for a full log), and V2 apply is resumable per target rather than atomic with rollback across targets (the spec's multi-target atomicity holds for V1).
+Gap against `specs/01_PRODUCT_RULES.md`, tracked as code debt in #629: V2 apply is resumable per target rather than atomic with rollback across targets (the spec's multi-target atomicity holds for V1).
 
 ## UI
 
@@ -60,7 +61,7 @@ Inbox fills the app-wide three-column shell: the queue and the operation panel (
 
 ## Tests
 
-`V230ApplyTests.swift`, `LibraryWriteTransactionRollbackTests.swift`, `V213InboxClosedLoopTests.swift`.
+`V230ApplyTests.swift`, `LibraryWriteTransactionRollbackTests.swift`, `V213InboxClosedLoopTests.swift`, `InboxDraftAuditTests.swift`, `V270AuditLoggerTests.swift`.
 
 ## Code Map
 
@@ -69,6 +70,7 @@ Inbox fills the app-wide three-column shell: the queue and the operation panel (
 - `Sources/SpinLabApp/Inbox/State/ApplyProgressState.swift` — apply progress model
 - `Sources/SpinLabApp/Inbox/State/InboxArchiveApplyService.swift` — V1 transactional copy + sidecar, V2 staged ingest/standardize, audit events
 - `Sources/SpinLabApp/Inbox/State/InboxDeviceTableSyncService.swift` — adds newly seen devices to a Sample's device table on V2 ingest
+- `Sources/SpinLabApp/Inbox/State/InboxDraftAuditRecorder.swift` — edit-confirm audit events (save, revert, confirm)
 - `Sources/SpinLabApp/Inbox/State/PendingTagReadiness.swift` — missing required tags before Apply
 - `Sources/SpinLabApp/Inbox/State/InboxWorkflowService.swift` — import and recompute orchestration over the queue
 - `Sources/SpinLabApp/Inbox/State/InboxFacade.swift` — App-level Inbox capability facade

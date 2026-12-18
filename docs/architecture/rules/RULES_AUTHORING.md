@@ -38,6 +38,7 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 - Each section has one save bar: **Apply** (save, keep the window), **Save** (save and close), **Discard**.
 - The file hash taken when a section opened is checked before writing. A file changed outside the panel fails with `externalConflict`; the user chooses Reload External Changes or Override With My Edits. Never a silent overwrite.
 - After the atomic write, in this order: `RuleLoader` cache reload, rule-set version bump, `onRulesSaved`, `onSectionSaved`, `RulesPersistenceHook.didPersist`. So the new rules are live before anyone is told, with no restart. What `onRulesSaved` refreshes across regions is in [the architecture index](../INDEX.md#rules).
+- Each write of a section is recorded in the audit log (`save_rules_section`, result `saved` or `failed`; [audit log](../inbox/CONFIRM_AND_APPLY.md#audit-log)). A save refused by validation or an external change writes nothing and logs nothing.
 - Closing the window with unsaved sections asks Discard Changes / Cancel / Save All; Save All saves dirty sections in `allCases` order and stops at the first failure.
 - Validation at save (`SectionPersistenceStrategy`): substrate material, treatment and orientation display names must be non-empty and unique; workflow IDs non-empty, without whitespace and unique, display names non-empty, at least one match rule each; every `regex` value must compile.
 
@@ -98,5 +99,5 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 - `Sources/SpinLabApp/Library/Assets/MeasurementMappingConfiguration.swift` — enabled workflows and where the book is read
 - `Sources/SpinLabCore/AppInternalPaths.swift` — Application Support paths for rules state files
 - `Sources/SpinLabDomain/Sidecar/RuleRef.swift` — rule reference recorded in sidecars
-- `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — audit logging capability (rule-write events)
+- `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — audit logging capability (Rules Book save events)
 - `Sources/SpinLabDomain/Capabilities/AppLogging.swift` — injectable general logging capability

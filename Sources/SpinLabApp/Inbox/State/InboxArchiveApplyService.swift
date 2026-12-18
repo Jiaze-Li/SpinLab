@@ -101,6 +101,9 @@ struct InboxArchiveApplyService {
         self.makeAssetService = makeAssetService ?? { LibraryAssetService(libraryStore: $0) }
     }
 
+    /// Edit-confirm events go to the same audit log as this service's apply events.
+    var draftAudit: InboxDraftAuditRecorder { InboxDraftAuditRecorder(auditLogger: auditLogger) }
+
     enum InboxArchiveApplyError: LocalizedError {
         case sourceFileNotFound
         case drawerNotFound(sampleId: String, candidates: Int)

@@ -32,7 +32,12 @@ package final class AuditLogger {
         appSupportLogURL = logDirectory.appending(path: "import_audit.log", directoryHint: .notDirectory)
     }
 
-    package func logImportEvent(_ event: AuditEvent, libraryRootURL: URL) {
+    /// Writes to the App Support mirror and, when a Library is open, to `<Library Root>/Logs`.
+    package func logImportEvent(_ event: AuditEvent, libraryRootURL: URL?) {
+        guard let libraryRootURL else {
+            write(event: event, to: [appSupportLogURL])
+            return
+        }
         let libraryLogURL = libraryRootURL
             .appending(path: "Logs", directoryHint: .isDirectory)
             .appending(path: "import_audit.log", directoryHint: .notDirectory)
@@ -57,7 +62,7 @@ package final class AuditLogger {
             eventID: UUID().uuidString,
             timestamp: ISO8601DateFormatter().string(from: Date()),
             action: action,
-            sourceFileName: "rules_handbook",
+            sourceFileName: URL(fileURLWithPath: sourceFilePath).lastPathComponent,
             sourceFilePath: sourceFilePath,
             targetDrawers: [],
             result: result,
@@ -100,6 +105,8 @@ package final class AuditLogger {
         }
     }
 
+    /// A full log moves to the next numbered archive (`import_audit.log.1` is the oldest); archives are never
+    /// replaced or deleted, so the whole history stays.
     private func rotateIfNeeded(logURL: URL) throws {
         guard fileManager.fileExists(atPath: logURL.path) else {
             return
@@ -109,12 +116,15 @@ package final class AuditLogger {
               fileSize.intValue >= maxLogFileBytes else {
             return
         }
+        try fileManager.moveItem(at: logURL, to: nextArchiveURL(for: logURL))
+    }
 
-        let archivedURL = logURL.deletingPathExtension()
-            .appendingPathExtension(logURL.pathExtension + ".1")
-        if fileManager.fileExists(atPath: archivedURL.path) {
-            try fileManager.removeItem(at: archivedURL)
-        }
-        try fileManager.moveItem(at: logURL, to: archivedURL)
+    private func nextArchiveURL(for logURL: URL) throws -> URL {
+        let directory = logURL.deletingLastPathComponent()
+        let prefix = logURL.lastPathComponent + "."
+        let highest = try fileManager.contentsOfDirectory(atPath: directory.path)
+            .compactMap { name in name.hasPrefix(prefix) ? Int(name.dropFirst(prefix.count)) : nil }
+            .max() ?? 0
+        return directory.appending(path: prefix + String(max(highest, 0) + 1), directoryHint: .notDirectory)
     }
 }

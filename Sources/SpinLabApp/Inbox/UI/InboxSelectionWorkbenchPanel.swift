@@ -244,6 +244,7 @@ struct InboxSelectionWorkbenchPanel: View {
                     appState.saveRoutingDraft(baseline, for: pending.id)
                     routingDraft = baseline
                     persistDraftState()
+                    recordDraftEdit(.revert)
                 }
 
                 Button("Apply") {
@@ -349,7 +350,15 @@ struct InboxSelectionWorkbenchPanel: View {
             await Task.yield()
             try? await Task.sleep(nanoseconds: 60_000_000)
             performSaveDraft()
+            recordDraftEdit(.save)
         }
+    }
+
+    private func recordDraftEdit(_ action: InboxDraftAuditRecorder.Action) {
+        appState.inbox.recordDraftEdit(
+            action, pending: pending, draft: draft, routingDraft: routingDraft,
+            libraryRootURL: appState.library.librarySettings.rootURL
+        )
     }
 
     private func scheduleImmediateApplySelected() {

@@ -87,6 +87,7 @@ struct ApplyCoordinator {
         libraryStore: LibraryStore,
         applyService: InboxArchiveApplyService,
         draftFor: (UUID) -> PendingImportConfirmationDraft? = { _ in nil },
+        routingDraftFor: (SpinLabDomain.PendingImport) -> PendingRoutingDraft? = { _ in nil },
         workflowDefinitions: [WorkflowDefinition] = [],
         onProgress: ((ApplyProgressUpdate) -> Void)? = nil,
         onAutoPlotTriggers: (([AutoPlotTrigger]) -> Void)? = nil,
@@ -108,6 +109,13 @@ struct ApplyCoordinator {
 
         for pending in matched {
             let targets = context.routingSnapshots[pending.id]?.routePlan.targets ?? []
+            let draft = draftFor(pending.id)
+            // Apply is where the user confirms the draft: record what was confirmed before anything is written.
+            applyService.draftAudit.record(
+                .confirm, pending: pending, draft: draft, routingDraft: routingDraftFor(pending),
+                targets: InboxDraftAuditRecorder.targets(draft: draft, routeTargets: targets),
+                libraryRootURL: context.libraryRootURL
+            )
 
             do {
                 let applyResult = try applyService.apply(
@@ -116,7 +124,7 @@ struct ApplyCoordinator {
                     libraryIndex: context.libraryIndex,
                     libraryStore: libraryStore,
                     libraryRootURL: context.libraryRootURL,
-                    draft: draftFor(pending.id),
+                    draft: draft,
                     workflowDefinitions: workflowDefinitions
                 )
                 if !applyResult.autoPlotTriggers.isEmpty { onAutoPlotTriggers?(applyResult.autoPlotTriggers) }
