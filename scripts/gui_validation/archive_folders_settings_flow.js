@@ -57,7 +57,16 @@ const pickFolder = async (triggerId, path) => {
   }, { timeoutMs: 8000 }).catch(async (e) => {
     throw new Error(`${e.message}; picker tree: ${(await SL.tree(panel, 300)).slice(0, 2500)}`);
   });
-  await panel.typeText(path, input.element_token);
+  console.log("picker tree: " + (await SL.tree(panel, 300)).slice(0, 3000));
+  console.log("go-to field: " + JSON.stringify(input).slice(0, 400));
+  try {
+    await panel.typeText(path, input.element_token);
+    out.metrics.pickerInput = "typeText";
+  } catch (e) {
+    // some fields refuse synthesized keys; set the value instead
+    await panel.setValue(input.element_token, path);
+    out.metrics.pickerInput = "setValue";
+  }
   await cua.sleep(500);
   await panel.pressKey("return");
   await cua.sleep(1200);
