@@ -21,12 +21,10 @@ struct InboxDiscardedFilesBox: View {
                             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                                 ForEach(groups) { group in
                                     ForEach(group.files, id: \.path) { file in
-                                        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.md) {
+                                        VStack(alignment: .leading, spacing: AppSpacing.xs) {
                                             Text("\(group.root.lastPathComponent)/\(file.path)")
                                                 .font(AppFontScale.minimumReadable.monospaced())
-                                                .lineLimit(1)
-                                                .truncationMode(.middle)
-                                            Spacer(minLength: AppSpacing.md)
+                                                .fixedSize(horizontal: false, vertical: true)
                                             Text(InboxPageDiscardPlanner.reasonText(file.discard))
                                                 .font(AppFontScale.minimumReadable)
                                                 .foregroundStyle(.secondary)
@@ -36,7 +34,7 @@ struct InboxDiscardedFilesBox: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxHeight: 160)
+                        .frame(maxHeight: 260)
                         Button("Move \(count) File(s) to Trash", role: .destructive) { isConfirming = true }
                             .accessibilityIdentifier("Inbox.Discarded.Trash")
                     }
@@ -50,7 +48,6 @@ struct InboxDiscardedFilesBox: View {
             }
             .confirmationDialog("Move discarded files to the Trash?", isPresented: $isConfirming, titleVisibility: .visible) {
                 Button("Move to Trash", role: .destructive) { appState.inbox.trashPendingDiscards() }
-                    .accessibilityIdentifier("Inbox.Discarded.ConfirmTrash")
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Only files that still have the planned bytes are moved. The personal archive and the Library are never changed.")

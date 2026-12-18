@@ -29,11 +29,12 @@ out.checks.emptyReason = t1.includes("Empty measurement (no data)");
 out.checks.strayReason = t1.includes("Stray log (no measurement in its folder)");
 out.checks.validLogKept = !t1.includes("good.log");
 out.checks.validRunsPending = t1.includes("PN999_SRO110_60deg_123w") && t1.includes("PN999_SRO110_90deg_123w");
+out.metrics.fileLines = t1.split("\n").filter(l => /\.(csv|log)/.test(l)).map(l => l.trim().slice(0, 160));
 await SL.shot(app, shots, "01_discards_planned", MAX);
 step("planned");
 
 await SL.pressById(app, "Inbox.Discarded.Trash", { maxElements: MAX });
-await SL.pressById(app, "Inbox.Discarded.ConfirmTrash", { maxElements: MAX });
+await SL.press(app, "Move to Trash");
 await SL.shows(app, "discarded file(s) moved to the Trash", 20000, MAX);
 const t2 = await text();
 out.checks.summary = t2.includes("4 discarded file(s) moved to the Trash");
