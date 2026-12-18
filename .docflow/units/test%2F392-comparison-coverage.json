@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T07:26:42.292Z",
+  "task": {
+    "id": "test/392-comparison-coverage",
+    "branch": "test/392-comparison-coverage",
+    "title": "test/392-comparison-coverage",
+    "task": "Development branch: test/392-comparison-coverage",
+    "started": "2026-12-18T15:26:23+08:00",
+    "status": "In progress",
+    "current": "plan: verify meaningful 3ω comparison coverage (#392)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "7d53e7a867a28fcfb29889575437a7a9b19cc553",
+        "branch": "test/392-comparison-coverage",
+        "timestamp": "2026-12-18T15:26:23+08:00",
+        "message": "plan: verify meaningful 3ω comparison coverage (#392)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
