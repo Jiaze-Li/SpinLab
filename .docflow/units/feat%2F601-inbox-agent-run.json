@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T03:58:02.682Z",
+  "updatedAt": "2026-12-18T04:07:22.069Z",
   "task": {
     "id": "feat/601-inbox-agent-run",
     "branch": "feat/601-inbox-agent-run",
     "title": "feat/601-inbox-agent-run",
     "task": "Development branch: feat/601-inbox-agent-run",
     "started": "2026-12-18T11:32:21+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Add the one-step Inbox Agent run with an auto-apply gate, a 10-batch trial and Trash cleanup",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 614,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox Agent one-step run: auto-archive and import a confident batch",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/614",
-      "merged": false,
-      "updatedAt": "2026-12-18T03:57:46Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T04:07:04Z",
+      "closedAt": "2026-12-18T04:07:04Z",
+      "updatedAt": "2026-12-18T04:07:04Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T04:07:04Z",
+    "outcome": "Merged"
   }
 }
