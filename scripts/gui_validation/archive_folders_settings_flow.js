@@ -27,6 +27,7 @@ const rowText = async () => await SL.tree(app, 1500);
 const reveal = async () => {
   // the group sits below the Library root and backup groups: go to the bottom of the list, then back up to it
   try {
+    await app.getState({ include_screenshot: true, max_elements: 50 }); // pixel scrolling needs a screenshot read
     await app.scroll([365, 400], "down", 30);
     await cua.sleep(300);
     await app.scroll([365, 400], "up", 8);
@@ -47,7 +48,16 @@ const pickFolder = async (triggerId, path) => {
   const panel = await cua.getApp({ pid, windowId: win.window_id });
   await panel.pressKey("cmd+shift+g");
   await cua.sleep(1000);
-  await panel.typeText(path);
+  const input = await SL.waitFor("go-to-folder text field", async () => {
+    for (const role of ["combobox", "textfield", "textarea"]) {
+      const found = await panel.query({ role });
+      if (found && found.length) return found[found.length - 1];
+    }
+    return null;
+  }, { timeoutMs: 8000 }).catch(async (e) => {
+    throw new Error(`${e.message}; picker tree: ${(await SL.tree(panel, 300)).slice(0, 2500)}`);
+  });
+  await panel.typeText(path, input.element_token);
   await cua.sleep(500);
   await panel.pressKey("return");
   await cua.sleep(1200);
