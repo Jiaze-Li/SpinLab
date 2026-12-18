@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T10:21:38.878Z",
+  "task": {
+    "id": "fix/630",
+    "branch": "fix/630",
+    "title": "fix/630",
+    "task": "Development branch: fix/630",
+    "started": "2026-12-18T10:21:21Z",
+    "status": "In progress",
+    "current": "Tighten the duplicate-implementation baseline (activeChartPNG 5 → 4)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b5ebe95d31116b62361f2a3b1ff8a3549a6031d3",
+        "branch": "fix/630",
+        "timestamp": "2026-12-18T10:21:21Z",
+        "message": "Tighten the duplicate-implementation baseline (activeChartPNG 5 → 4)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
