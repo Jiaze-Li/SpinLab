@@ -118,6 +118,24 @@ version_higher() {
   [[ "$a" != "$b" && "$(printf '%s\n%s\n' "$a" "$b" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" == "$a" ]]
 }
 
+# Is everything <commit> changed in the bundle inputs already in main? True when the commit is
+# reachable from main (merge commit, rebase) or, for a squash merge, when its input changes
+# apply in reverse onto main's tree (checked in a temporary index; nothing is checked out).
+merged_into_main() {
+  local commit="$1" ref base idx ok=1
+  ref="$(main_ref)" || return 1
+  git merge-base --is-ancestor "$commit" "$ref" && return 0
+  base="$(git merge-base "$commit" "$ref")" || return 1
+  idx="$(mktemp)"
+  if GIT_INDEX_FILE="$idx" git read-tree "$ref" 2>/dev/null \
+    && git diff --binary --no-renames "$base" "$commit" -- "${inputs[@]}" \
+      | GIT_INDEX_FILE="$idx" git apply --cached --check -R 2>/dev/null; then
+    ok=0
+  fi
+  rm -f "$idx"
+  return "$ok"
+}
+
 guard_install() {
   local app="$1" commit branch installed mine
   # No Info.plist: nothing installed, or the remains of a failed build. Nothing to protect.
@@ -151,8 +169,14 @@ guard_install() {
     [[ "$(plist_value "$app" SpinLabInputDigest)" != "$(digest)" ]] || return 0
     local worktree
     worktree="$(plist_value "$app" SpinLabSourceWorktree)"
-    [[ "$worktree" == "$repo_root" && "$branch" != "HEAD" && "$branch" == "$(git rev-parse --abbrev-ref HEAD)" ]] \
-      || refuse "it may hold uncommitted changes (branch ${branch:-unknown}, worktree ${worktree:-unknown})"
+    if [[ "$worktree" == "$repo_root" && "$branch" != "HEAD" && "$branch" == "$(git rev-parse --abbrev-ref HEAD)" ]]; then
+      :
+    elif [[ -n "$worktree" && ! -e "$worktree" ]] && merged_into_main "$commit"; then
+      # The worktree is gone, so no uncommitted work can be lost, and its commit is in main.
+      echo "Note: the worktree of the installed app is gone and its changes are in main"
+    else
+      refuse "it may hold uncommitted changes (branch ${branch:-unknown}, worktree ${worktree:-unknown})"
+    fi
   fi
 
   git merge-base --is-ancestor "$commit" HEAD && return 0
