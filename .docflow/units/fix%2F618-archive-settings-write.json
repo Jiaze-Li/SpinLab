@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T07:26:43.669Z",
+  "task": {
+    "id": "fix/618-archive-settings-write",
+    "branch": "fix/618-archive-settings-write",
+    "title": "fix/618-archive-settings-write",
+    "task": "Development branch: fix/618-archive-settings-write",
+    "started": "2026-12-18T15:26:24+08:00",
+    "status": "In progress",
+    "current": "plan: verify archive folder updates before reporting success (#618)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8811c6a61a350d26723f336ffc7941918d11b90e",
+        "branch": "fix/618-archive-settings-write",
+        "timestamp": "2026-12-18T15:26:24+08:00",
+        "message": "plan: verify archive folder updates before reporting success (#618)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
