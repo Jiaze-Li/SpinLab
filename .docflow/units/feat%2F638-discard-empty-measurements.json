@@ -19,7 +19,14 @@
         "message": "Plan discarding empty measurements and stray logs in Inbox (#638)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 639,
+      "state": "open",
+      "title": "Inbox: discard empty measurements and stray logs (#638)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/639",
+      "merged": false,
+      "updatedAt": "2026-12-18T11:54:47Z"
+    },
     "completed": null,
     "outcome": null
   }
