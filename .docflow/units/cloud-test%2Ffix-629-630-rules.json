@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T10:51:53.179Z",
+  "task": {
+    "id": "cloud-test/fix-629-630-rules",
+    "branch": "cloud-test/fix-629-630-rules",
+    "title": "cloud-test/fix-629-630-rules",
+    "task": "Development branch: cloud-test/fix-629-630-rules",
+    "started": "2026-12-18T10:51:38Z",
+    "status": "In progress",
+    "current": "cloud-test: ALL",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "fa5f8fee6ebe9f0534c422ac7b2003ae6a09b9db",
+        "branch": "cloud-test/fix-629-630-rules",
+        "timestamp": "2026-12-18T10:51:38Z",
+        "message": "cloud-test: ALL"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
