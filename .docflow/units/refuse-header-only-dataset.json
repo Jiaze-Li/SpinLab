@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T16:06:17.099Z",
+  "updatedAt": "2026-12-18T16:10:55.371Z",
   "task": {
     "id": "refuse-header-only-dataset",
     "branch": "refuse-header-only-dataset",
     "title": "refuse-header-only-dataset",
     "task": "Development branch: refuse-header-only-dataset",
     "started": "2026-12-18T23:46:34+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Use one no_data_rows refusal for header-only files in slicing too (#656)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 658,
-      "state": "open",
+      "state": "closed",
       "title": "Standardization: refuse header-only files instead of committing a 0-row Dataset (#656)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/658",
-      "merged": false,
-      "updatedAt": "2026-12-18T16:06:02Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T16:10:42Z",
+      "closedAt": "2026-12-18T16:10:42Z",
+      "updatedAt": "2026-12-18T16:10:42Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T16:10:42Z",
+    "outcome": "Merged"
   }
 }
