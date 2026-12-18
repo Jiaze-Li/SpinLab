@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T10:51:51.663Z",
+  "task": {
+    "id": "fix/629-630-rules",
+    "branch": "fix/629-630-rules",
+    "title": "fix/629-630-rules",
+    "task": "Development branch: fix/629-630-rules",
+    "started": "2026-12-18T10:51:36Z",
+    "status": "In progress",
+    "current": "Rules: V2 multi-target apply is per target; bundled workflow.json gains rsm",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e5077f0e51f83a90effdfd055a7719e92a18b598",
+        "branch": "fix/629-630-rules",
+        "timestamp": "2026-12-18T10:51:36Z",
+        "message": "Rules: V2 multi-target apply is per target; bundled workflow.json gains rsm"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
