@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:42:38.534Z",
+  "updatedAt": "2026-12-18T09:48:12.622Z",
   "task": {
     "id": "fix/628",
     "branch": "fix/628",
@@ -19,7 +19,14 @@
         "message": "Keep μ₀ on field and Hc labels for every unit; field defaults follow the mT/T policy (#628)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 632,
+      "state": "open",
+      "title": "Keep μ₀ on field and Hc axis labels for every unit; field defaults follow mT/T policy",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/632",
+      "merged": false,
+      "updatedAt": "2026-12-18T09:47:58Z"
+    },
     "completed": null,
     "outcome": null
   }
