@@ -25,10 +25,11 @@ await SL.shows(app, "Personal Archive Folders", 15000, 1500);
 const hasId = async (id) => !!(await SL.findById(app, id, { maxElements: 1500 }));
 const rowText = async () => await SL.tree(app, 1500);
 const reveal = async () => {
-  // bring the group into view for the screenshot (the settings sit below the Library root and backup groups)
+  // the group sits below the Library root and backup groups: go to the bottom of the list, then back up to it
   try {
-    const f = await SL.findById(app, "ArchiveFolders.NewPrefix", { maxElements: 1500 });
-    if (f) await app.scroll(f.token, "down", 20);
+    await app.scroll([365, 400], "down", 30);
+    await cua.sleep(300);
+    await app.scroll([365, 400], "up", 8);
   } catch (e) { /* scrolling is for the picture only */ }
   await cua.sleep(500);
 };
@@ -36,7 +37,12 @@ const reveal = async () => {
 // Drives the open panel: Cmd+Shift+G, the typed folder, Return to go there, then Choose.
 const pickFolder = async (triggerId, path) => {
   const before = (await SL.windows(pid)).map(w => w.window_id);
-  await SL.pressById(app, triggerId, { maxElements: 1500 });
+  try {
+    await SL.pressById(app, triggerId, { maxElements: 1500 });
+  } catch (e) {
+    // the button's action opens the picker with runModal and only returns once it closes; whether it worked
+    // is decided by the picker window appearing
+  }
   const win = await SL.waitFor("folder picker window", async () => (await SL.windows(pid)).find(w => !before.includes(w.window_id)), { timeoutMs: 15000 });
   const panel = await cua.getApp({ pid, windowId: win.window_id });
   await panel.pressKey("cmd+shift+g");
