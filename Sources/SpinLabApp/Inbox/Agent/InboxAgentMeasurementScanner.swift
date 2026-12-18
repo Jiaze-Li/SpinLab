@@ -33,21 +33,14 @@ struct InboxAgentMeasurementScanner {
         var role: String
         var bytes: Int64?
         var state: InboxAgentFileProbe.State
+        /// "emptyMeasurement" (a file of a measurement with no data) or "strayLog" (#638): SpinLab does not keep it.
+        var discard: String? = nil
     }
 
     struct ScannedMeasurement: Equatable {
         var analysisInput: ScannedFile
         var folder: String
         var files: [ScannedFile]
-    }
-
-    /// A file SpinLab does not keep (#638): a file of a measurement with no data, or a log with no measurement.
-    struct DiscardedFile: Equatable {
-        var file: ScannedFile
-        /// "emptyMeasurement" or "strayLog".
-        var reason: String
-        /// With "emptyMeasurement": the empty measurement's analysis input (input-relative path).
-        var measurement: String?
     }
 
     struct Scan: Equatable {
@@ -57,14 +50,12 @@ struct InboxAgentMeasurementScanner {
         /// Folders (and entries) under the input root that could not be read: their content is unknown, so it is
         /// neither planned nor cleaned, and the folders above them are never treated as empty (#592).
         var unreadable: [String] = []
-        /// Files of empty measurements and stray logs, taken out of `measurements` and `otherFiles`.
-        var discarded: [DiscardedFile] = []
     }
 
     var probe = InboxAgentFileProbe()
 
     /// With `discardsEmpty` false (the input folder is inside the personal archive, which is never touched) nothing is
-    /// taken out: an empty measurement stays a measurement and a stray log stays an other file.
+    /// marked for discarding.
     func scan(inputRoot: URL, supportedExtensions: Set<String>, ignoredExtensions: Set<String>, discardsEmpty: Bool = true) -> Scan {
         let root = inputRoot.standardizedFileURL.resolvingSymlinksInPath()
         // An input folder an earlier cleaning run removed holds nothing, and is not an unreadable folder.
@@ -148,56 +139,33 @@ struct InboxAgentMeasurementScanner {
             other.role = slims.contains(entry.url.standardizedFileURL.path) ? "slimCopy" : "other"
             return other
         }
-        let scan = Scan(measurements: measurements, otherFiles: others, fileCount: all.count, unreadable: unreadable.sorted())
-        guard discardsEmpty else { return scan }
-        let sizes = Dictionary(all.map { ($0.url.standardizedFileURL.path, $0.state == .local ? $0.bytes : nil) }, uniquingKeysWith: { a, _ in a })
-        let empties = InboxEmptyMeasurementRule.emptyMeasurements(candidates: candidates) { sizes[$0.standardizedFileURL.path] ?? nil }
-        return discarding(empties, from: scan, root: root)
+        var scan = Scan(measurements: measurements, otherFiles: others, fileCount: all.count, unreadable: unreadable.sorted())
+        if discardsEmpty { Self.markDiscards(&scan, root: root) }
+        return scan
     }
 
-    /// Takes the files of the empty measurements and the stray logs out of the scan (#638). Local files only: a file
-    /// whose bytes are not on this Mac cannot be checked again before it is trashed, so it is left as an other file.
-    private func discarding(_ empties: [InboxEmptyMeasurementRule.EmptyMeasurement], from scan: Scan, root: URL) -> Scan {
-        var scan = scan
-        let emptyInputs = Dictionary(empties.map { ($0.input.standardizedFileURL.path, $0) }, uniquingKeysWith: { a, _ in a })
-        var slimOwner: [String: String] = [:]
-        for empty in empties {
-            for slim in empty.slimCopies { slimOwner[slim.standardizedFileURL.path] = Self.relativePath(of: empty.input, root: root) }
-        }
-        var kept: [ScannedMeasurement] = []
-        for measurement in scan.measurements {
-            guard emptyInputs[measurement.analysisInput.url.standardizedFileURL.path] != nil else { kept.append(measurement); continue }
-            for file in measurement.files {
-                if file.state == .local {
-                    scan.discarded.append(.init(file: file, reason: "emptyMeasurement", measurement: measurement.analysisInput.relativePath))
-                } else {
-                    var other = file
-                    other.role = "other"
-                    scan.otherFiles.append(other)
-                }
+    /// #638: a measurement is empty when its analysis input and every PPMS slim copy of it are 0 bytes (a file whose
+    /// size is unknown, a cloud placeholder, is never empty); all its files are marked "emptyMeasurement". A `.log` of
+    /// no measurement is "strayLog" when no non-empty measurement lies in its folder or below it. Placeholders are
+    /// never marked: they cannot be checked again before they are trashed.
+    private static func markDiscards(_ scan: inout Scan, root: URL) {
+        func isEmptyData(_ file: ScannedFile) -> Bool { file.state == .local && file.bytes == 0 }
+        for index in scan.measurements.indices {
+            let m = scan.measurements[index]
+            guard isEmptyData(m.analysisInput), m.files.filter({ $0.role == "slimCopy" }).allSatisfy(isEmptyData) else { continue }
+            for fileIndex in m.files.indices where m.files[fileIndex].state == .local {
+                scan.measurements[index].files[fileIndex].discard = "emptyMeasurement"
             }
+            scan.measurements[index].analysisInput.discard = "emptyMeasurement"
         }
-        scan.measurements = kept
-        // A slim copy of an empty measurement that is not among its files (several inputs share the folder).
-        var others: [ScannedFile] = []
-        for file in scan.otherFiles {
-            if file.state == .local, let owner = slimOwner[file.url.standardizedFileURL.path] {
-                scan.discarded.append(.init(file: file, reason: "emptyMeasurement", measurement: owner))
-            } else {
-                others.append(file)
-            }
+        let dataFolders = scan.measurements.filter { $0.analysisInput.discard == nil }.map(\.folder)
+        for index in scan.otherFiles.indices {
+            let file = scan.otherFiles[index]
+            let level = relativePath(of: runFolder(of: file.url), root: root)
+            guard file.state == .local, file.url.pathExtension.lowercased() == "log",
+                  !dataFolders.contains(where: { InboxAgentOtherFilePlacement.isWithin($0, level: level) }) else { continue }
+            scan.otherFiles[index].discard = "strayLog"
         }
-        // A log keeps today's placement (#576) while a non-empty measurement lies in its folder or below it.
-        let foldersWithData = kept.map(\.folder)
-        scan.otherFiles = others.filter { file in
-            let level = Self.relativePath(of: Self.runFolder(of: file.url), root: root)
-            guard file.state == .local, InboxEmptyMeasurementRule.isLog(file.url),
-                  !foldersWithData.contains(where: { InboxAgentOtherFilePlacement.isWithin($0, level: level) }) else { return true }
-            scan.discarded.append(.init(file: file, reason: "strayLog", measurement: nil))
-            return false
-        }
-        scan.discarded.sort { $0.file.relativePath < $1.file.relativePath }
-        return scan
     }
 
     /// The instrument run folder of a file: its folder, or the folder above `details/` (PPMS).

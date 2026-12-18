@@ -8,11 +8,11 @@ struct InboxAgentDiscardRunner {
     let inputRoot: URL
     var trash: (URL) throws -> Void
 
-    func run(_ files: [InboxAgentPreview.DiscardedFile]) -> InboxAgentApplyResult.Discard {
+    func run(_ files: [InboxAgentPreview.FileEntry]) -> InboxAgentApplyResult.Discard {
         var result = InboxAgentApplyResult.Discard(files: [])
         for file in files {
             let (outcome, reason) = discard(file)
-            result.files.append(.init(path: file.path, reason: file.reason, outcome: outcome, detail: reason))
+            result.files.append(.init(path: file.path, reason: file.discard ?? "", outcome: outcome, detail: reason))
             switch outcome {
             case "movedToTrash": result.movedToTrash += 1
             case "failed": result.failed += 1
@@ -22,7 +22,7 @@ struct InboxAgentDiscardRunner {
         return result
     }
 
-    private func discard(_ file: InboxAgentPreview.DiscardedFile) -> (String, String?) {
+    private func discard(_ file: InboxAgentPreview.FileEntry) -> (String, String?) {
         guard file.state == "local", let sha = file.sha256 else { return ("kept", "The plan holds no bytes for it.") }
         let url = inputRoot.appending(path: file.path, directoryHint: .notDirectory)
         guard InboxAgentArchivePlanner.isInside(url.deletingLastPathComponent(), of: inputRoot),

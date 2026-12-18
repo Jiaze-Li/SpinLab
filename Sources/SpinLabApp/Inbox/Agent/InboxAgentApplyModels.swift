@@ -57,7 +57,7 @@ struct InboxAgentApplyResult: Codable, Equatable {
     struct Measurement: Codable, Equatable, Identifiable {
         var id: String
         var analysisInput: String
-        /// The preview's decision: "apply", "archiveOnly", "skip" or "wait".
+        /// The preview's decision: "apply", "archiveOnly", "discard", "skip" or "wait".
         var decision: String
         var archive: ArchiveStep
         var library: LibraryStep

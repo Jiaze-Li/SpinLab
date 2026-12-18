@@ -29,9 +29,6 @@ struct InboxAgentPreview: Codable, Equatable {
     /// Folders and entries under the input folder that could not be read. Their content is unknown: it is not planned,
     /// not cleaned, and the folders above them are never removed.
     var unreadable: [String] = []
-    /// Files SpinLab does not keep (#638): every file of a measurement with no data, and a `.log` that belongs to no
-    /// measurement of its folder. They are not archived and not stored; a confirmed run moves them to the Trash.
-    var discarded: [DiscardedFile] = []
     /// What a run with `--clean-input` would do with every input file: delete it after checking, or keep it.
     var inputCleanup: [CleanupEntry] = []
     var questions: [Question]
@@ -61,10 +58,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var needsAnswer = 0
         var alreadyInLibrary = 0
         var duplicateInBatch = 0
-        var emptyFile = 0
-        /// Measurements with no data (every file of them is in `discarded`).
-        var emptyMeasurements = 0
-        /// Files in `discarded`.
+        /// Files SpinLab does not keep: every file of the measurements with status `discard`, and stray logs.
         var discarded = 0
         var notDownloaded = 0
         var unreadable = 0
@@ -87,7 +81,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var library: LibraryPlan
         var personalArchive: ArchivePlan
         var questionIDs: [String]
-        /// "ready", "needsAnswer", "alreadyInLibrary", "duplicateInBatch", "notDownloaded", "unreadable" or "skipped".
+        /// "ready", "needsAnswer", "alreadyInLibrary", "duplicateInBatch", "notDownloaded", "unreadable", "skipped" or "discard" (no data: the measurement and all its files).
         var status: String
     }
 
@@ -103,34 +97,11 @@ struct InboxAgentPreview: Codable, Equatable {
         /// Where the file goes under the archive root when that is not its input path (input is placed by rule:
         /// `<type>/<batch face>/<device>/…`). nil: the input path, or, for an unplaced other file, nowhere.
         var archivePath: String? = nil
+        /// "emptyMeasurement" (a file of a measurement with no data) or "strayLog" (a `.log` of no measurement): the
+        /// file is not archived or stored, and a confirmed run moves it to the Trash. nil: it is kept as usual.
+        var discard: String? = nil
 
         var archivedAs: String { archivePath ?? path }
-    }
-
-    /// One discarded file, with what the confirmed run re-checks before it moves the file to the Trash.
-    struct DiscardedFile: Codable, Equatable {
-        var path: String
-        /// "analysisInput", "slimCopy", "companion" or "other", as for the files of a measurement.
-        var role: String
-        /// "emptyMeasurement" (a file of a measurement whose data file is 0 bytes) or "strayLog".
-        var reason: String
-        /// With "emptyMeasurement": the measurement's analysis input.
-        var measurement: String?
-        var bytes: Int64?
-        var state: String
-        var sha256: String?
-
-        init(path: String, role: String, reason: String, measurement: String?, bytes: Int64?, state: String, sha256: String?) {
-            (self.path, self.role, self.reason, self.measurement) = (path, role, reason, measurement)
-            (self.bytes, self.state, self.sha256) = (bytes, state, sha256)
-        }
-
-        init(item: InboxAgentMeasurementScanner.DiscardedFile, entry: FileEntry) {
-            self.init(
-                path: entry.path, role: entry.role, reason: item.reason, measurement: item.measurement,
-                bytes: entry.bytes, state: entry.state, sha256: entry.sha256
-            )
-        }
     }
 
     /// One input file and what a cleaning run would do with it: "clean" (Delete it once the archive copy and the
@@ -169,7 +140,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct LibraryPlan: Codable, Equatable {
-        /// "newSource", "reuseExistingSource", "duplicateInBatch", "emptyFile" (0-byte full CSV whose slim copy holds data), "skipped", "notChecked" or "unknown".
+        /// "newSource", "reuseExistingSource", "duplicateInBatch", "discard", "skipped", "notChecked" or "unknown".
         var plan: String
         var detail: String?
         /// With "reuseExistingSource": the stored Sources of this sample that hold the same bytes.
@@ -179,7 +150,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct ArchivePlan: Codable, Equatable {
-        /// "copy", "alreadyArchived", "conflict", "inputIsArchive", "noArchiveRoot", or "pending" (flat input whose
+        /// "copy", "alreadyArchived", "conflict", "inputIsArchive", "noArchiveRoot", "discard" (not archived), or "pending" (flat input whose
         /// type, sample or device is not settled yet, so there is no destination).
         var plan: String
         /// Folder relative to the archive root that would receive the measurement's files.

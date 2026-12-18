@@ -37,7 +37,7 @@ struct InboxAgentApplyService {
         if request.confirmedPlan.schema != InboxAgentPreview.schemaName {
             return refused(result, "The plan is not a \(InboxAgentPreview.schemaName) file.")
         }
-        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, fresh.unreadable.isEmpty, fresh.discarded.isEmpty,
+        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, fresh.unreadable.isEmpty,
            !request.confirmedPlan.measurements.isEmpty,
            earlierRunVerified(request) {
             // An earlier run archived, stored and cleaned everything, and the archive and Library still hold it:
@@ -70,7 +70,7 @@ struct InboxAgentApplyService {
         for measurement in fresh.measurements {
             let decision = measurement.decisionForRun
             var archive = InboxAgentApplyResult.ArchiveStep(state: "notRun", files: [])
-            if decision != "skip" {
+            if !["skip", "discard"].contains(decision) {
                 archive = archiveStep(measurement, inputRoot: inputRoot, writer: writers.measurement[measurement.id], summary: &result.archive)
             }
             var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
@@ -85,14 +85,15 @@ struct InboxAgentApplyService {
         if let otherWriter, otherArchive.state == "given" {
             let unplaced = Set(fresh.unplacedFiles)
             let reasons = Dictionary(fresh.inputCleanup.map { ($0.path, $0.reason) }, uniquingKeysWith: { a, _ in a })
-            result.otherFiles = fresh.otherFiles.map { file in
+            result.otherFiles = fresh.otherFiles.filter { $0.discard == nil }.map { file in
                 unplaced.contains(file.path)
                     ? .init(path: file.path, outcome: "notPlaced", detail: (reasons[file.path] ?? nil) ?? "It has no archive destination: it stays in the input folder.")
                     : add(file, inputRoot: inputRoot, writer: otherWriter, summary: &result.archive)
             }
         }
         // Discarded files go to the Trash on every confirmed run, whether or not input cleaning was asked for.
-        var discard = fresh.discarded.isEmpty ? nil : InboxAgentDiscardRunner(inputRoot: inputRoot, trash: trashInputFile).run(fresh.discarded)
+        let discarded = (fresh.measurements.flatMap(\.files) + fresh.otherFiles).filter { $0.discard != nil }
+        var discard = discarded.isEmpty ? nil : InboxAgentDiscardRunner(inputRoot: inputRoot, trash: trashInputFile).run(discarded)
         let trashed = discard?.files.filter { $0.outcome == "movedToTrash" }.map(\.path) ?? []
         if request.cleanInput, fresh.archive.state == "given" {
             result.cleanup = InboxAgentInputCleanup.Runner(

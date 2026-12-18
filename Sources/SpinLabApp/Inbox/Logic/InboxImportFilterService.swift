@@ -18,13 +18,13 @@ struct InboxImportFilterService: Sendable {
         excludedContentFingerprints: Set<String> = [],
         excludedFileNames: Set<String> = []
     ) -> [ImportedMeasurementFile] {
-        let scannedSourceFiles = scanMeasurementSources(
+        let scannedSourceFiles = scanMeasurementSourceFiles(
             from: urls,
             allowedFileExtensions: allowedFileExtensions,
             ignoredFileExtensions: ignoredFileExtensions,
             excludedOriginalFilePaths: excludedOriginalFilePaths,
             excludedFileNames: excludedFileNames
-        ).files
+        )
         var duplicateGuard = DuplicateGuard(
             excludedOriginalPaths: excludedOriginalFilePaths,
             excludedContentFingerprints: excludedContentFingerprints,
@@ -44,44 +44,25 @@ struct InboxImportFilterService: Sendable {
         }
     }
 
-    /// The files to import, and the empty measurements' data files that were left out (#638: never imported, never asked about).
-    struct MeasurementSourceScan {
-        var files: [URL]
-        var skippedEmpty: [URL]
-    }
-
-    func scanMeasurementSources(
+    func scanMeasurementSourceFiles(
         from urls: [URL],
         allowedFileExtensions: Set<String>,
         ignoredFileExtensions: Set<String> = [],
         excludedOriginalFilePaths: Set<String> = [],
         excludedFileNames: Set<String> = []
-    ) -> MeasurementSourceScan {
-        let expanded = expandMeasurementSourceFiles(
+    ) -> [URL] {
+        let sourceFiles = expandMeasurementSourceFiles(
             from: urls,
             allowedFileExtensions: allowedFileExtensions,
             ignoredFileExtensions: ignoredFileExtensions
         )
-        let empties = InboxEmptyMeasurementRule.emptyMeasurements(candidates: expanded.candidates, bytes: Self.localBytes)
-        let emptyInputs = Set(empties.map { $0.input.standardizedFileURL.path })
         var duplicateGuard = DuplicateGuard(
             excludedOriginalPaths: excludedOriginalFilePaths,
             excludedFileNames: excludedFileNames
         )
-        let files = expanded.inputs.filter { sourceURL in
-            !emptyInputs.contains(sourceURL.standardizedFileURL.path)
-                && duplicateGuard.accepts(originalPath: sourceURL.path, contentFingerprint: nil)
+        return sourceFiles.filter { sourceURL in
+            duplicateGuard.accepts(originalPath: sourceURL.path, contentFingerprint: nil)
         }
-        let skipped = expanded.inputs.filter { emptyInputs.contains($0.standardizedFileURL.path) }
-        return MeasurementSourceScan(files: files, skippedEmpty: skipped)
-    }
-
-    /// The size of a file that is on this Mac and readable; nil otherwise.
-    static func localBytes(_ url: URL) -> Int64? {
-        var info = stat()
-        guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
-              UInt32(info.st_flags) & 0x4000_0000 == 0, access(url.path, R_OK) == 0 else { return nil }
-        return Int64(info.st_size)
     }
 
     func contentFingerprint(for url: URL) -> String? {
@@ -92,7 +73,7 @@ struct InboxImportFilterService: Sendable {
         from urls: [URL],
         allowedFileExtensions: Set<String>,
         ignoredFileExtensions: Set<String>
-    ) -> (candidates: [URL], inputs: [URL]) {
+    ) -> [URL] {
         var collected: [URL] = []
 
         let fm = FileManager.default
@@ -128,8 +109,8 @@ struct InboxImportFilterService: Sendable {
             }
         }
 
-        return (collected, Self.droppingSlimCopiesOfFullExports(collected)
-            .sorted { $0.lastPathComponent < $1.lastPathComponent })
+        return Self.droppingSlimCopiesOfFullExports(collected)
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     /// Folder, inside a PPMS run folder, that holds the run's full CSV.

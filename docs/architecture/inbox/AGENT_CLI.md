@@ -89,15 +89,15 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
   destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
   File names and bytes stay as they are. When a folder name and the file name read different samples, the file name
   decides and the preview warns.
-- **discarded**: files SpinLab does not keep ([specs/01](../../../specs/01_PRODUCT_RULES.md), "Empty measurements and stray logs"),
-  listed file by file with `reason`, `bytes`, `sha256` and (for an empty measurement) the `measurement`: `emptyMeasurement`
-  (every file of a measurement whose data file is 0 bytes: analysis input, slim copy, companions, `details/`, pictures) or
-  `strayLog` (a `.log` among the other files when no non-empty measurement lies in its own folder or below it; a log with
-  a non-empty measurement at or below its folder is archived as an other file or companion, as before). They are not measurements, not archived, not
-  stored, never asked about, and not in `otherFiles` or `inputCleanup`; `counts.discarded` and `counts.emptyMeasurements`
-  count them and they are part of the plan digest. The detection is `InboxEmptyMeasurementRule`, the code the Inbox page
-  uses to skip an empty file. With the input folder inside the personal archive nothing is discarded (the archive is
-  never touched). Placeholders (`notDownloaded`) are never discarded: their size is unknown.
+- **Discard** (#638, [specs/01](../../../specs/01_PRODUCT_RULES.md), "Empty measurements and stray logs"): a measurement
+  whose analysis input and PPMS slim copy are all 0 bytes has status `discard` (library and archive plan `discard`, the
+  reason in `detail`), and each of its files (analysis input, slim copy, companions, `details/`, pictures) carries
+  `discard: "emptyMeasurement"`. A `.log` in `otherFiles` carries `discard: "strayLog"` when no non-empty measurement
+  lies in its folder or below it; a log with a non-empty measurement at or below its folder is archived as before.
+  Discarded files are never read for a Sample, asked about, archived or stored, and `inputCleanup` gives them the action
+  `discard`; `counts.discarded` counts them and `discard` is part of the plan digest. Detection is per measurement,
+  never per folder, so a valid measurement nested in an empty one's folder is untouched. With the input folder inside the
+  personal archive nothing is discarded (the archive is never touched). Placeholders (`notDownloaded`) are never marked.
 - **inputCleanup**: for every input file, `clean` (a `--clean-input` run may delete it once it is checked) or `keep`
   with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination, unreadable).
 - **otherFiles**: files that belong to no single measurement (a `.log` at a batch or measurement folder level). They are

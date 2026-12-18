@@ -219,10 +219,9 @@ struct InboxAgentApplyTests {
             let service = Self.makeService()
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
             let plan = service.preview(request)
-            #expect(!plan.measurements.contains { $0.folder == "empty" })
-            #expect(Set(plan.discarded.map(\.path)) == ["empty/PN501_001_30deg_3w_FT_5K.csv", "empty/PN999_001_30deg_3w_FT_5K.csv"])
-            #expect(plan.discarded.allSatisfy { $0.reason == "emptyMeasurement" })
-            #expect(plan.counts.emptyMeasurements == 2)
+            let empties = plan.measurements.filter { $0.folder == "empty" }
+            #expect(empties.count == 2 && empties.allSatisfy { $0.status == "discard" && $0.files.allSatisfy { $0.discard == "emptyMeasurement" } })
+            #expect(plan.counts.discarded == 2)
             #expect(!plan.questions.contains { $0.subject.contains("PN501_001_30deg") || $0.subject.contains("empty") })
 
             var applier = Self.makeApplier(service)
@@ -234,7 +233,7 @@ struct InboxAgentApplyTests {
             #expect(trashed.sorted() == ["PN501_001_30deg_3w_FT_5K.csv", "PN999_001_30deg_3w_FT_5K.csv"])
             #expect(Self.read("3w/PN501 001/30deg/empty/PN501_001_30deg_3w_FT_5K.csv", in: archive) == nil)
             #expect(Self.read("empty/PN999_001_30deg_3w_FT_5K.csv", in: archive) == nil)
-            #expect(!result.measurements.contains { $0.analysisInput.hasPrefix("empty/") })
+            #expect(result.measurements.filter { $0.analysisInput.hasPrefix("empty/") }.allSatisfy { $0.decision == "discard" })
             #expect(result.library.failed == 0)
         }
     }

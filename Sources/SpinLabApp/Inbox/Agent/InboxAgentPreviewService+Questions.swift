@@ -183,7 +183,6 @@ extension InboxAgentPreviewService {
     static func status(of measurement: InboxAgentPreview.Measurement, input: InboxAgentPreview.FileEntry) -> String {
         if measurement.status == "skipped" { return "skipped" }
         if input.state != "local" { return input.state }
-        if measurement.library.plan == "emptyFile" { return "emptyFile" }
         if measurement.library.plan == "duplicateInBatch" { return "duplicateInBatch" }
         if !measurement.questionIDs.isEmpty { return "needsAnswer" }
         if measurement.library.plan == "reuseExistingSource" { return "alreadyInLibrary" }
@@ -192,11 +191,9 @@ extension InboxAgentPreviewService {
 
     static func counts(
         _ measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], fileCount: Int,
-        questions: [InboxAgentPreview.Question], unreadable: [String] = [], discarded: [InboxAgentPreview.DiscardedFile] = []
+        questions: [InboxAgentPreview.Question], unreadable: [String] = []
     ) -> InboxAgentPreview.Counts {
         var counts = InboxAgentPreview.Counts()
-        counts.discarded = discarded.count
-        counts.emptyMeasurements = Set(discarded.compactMap(\.measurement)).count
         counts.measurements = measurements.count
         counts.files = fileCount
         counts.questions = questions.count
@@ -206,32 +203,31 @@ extension InboxAgentPreviewService {
             case "needsAnswer": counts.needsAnswer += 1
             case "alreadyInLibrary": counts.alreadyInLibrary += 1
             case "duplicateInBatch": counts.duplicateInBatch += 1
-            case "emptyFile": counts.emptyFile += 1
             case "skipped": counts.skipped += 1
             default: break
             }
         }
         let files = measurements.flatMap(\.files) + otherFiles
+        counts.discarded = files.filter { $0.discard != nil }.count
         counts.notDownloaded = files.filter { $0.state == "notDownloaded" }.count
         counts.unreadable = files.filter { $0.state == "unreadable" }.count + unreadable.count
         return counts
     }
 
     static func notes(
-        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unreadable: [String] = [],
-        discarded: [InboxAgentPreview.DiscardedFile] = []
+        measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unreadable: [String] = []
     ) -> [String] {
         var notes = [
             "Read-only preview: nothing was copied, imported, moved or changed.",
             "Answers in an answers file hold for this batch only; none is saved as a rule.",
             "Run the confirmed plan with --inbox-agent apply, which can only add files to the personal archive. SpinLab cannot stop the local Agent's own shell from writing files directly.",
         ]
+        if measurements.contains(where: { $0.status == "discard" }) || otherFiles.contains(where: { $0.discard != nil }) {
+            notes.append("Files marked discard (empty measurements, stray logs) are not archived or stored; a confirmed run moves them to the Trash.")
+        }
         let placeholders = (measurements.flatMap(\.files) + otherFiles).filter { $0.state == "notDownloaded" }.count
         if placeholders > 0 {
             notes.append("\(placeholders) file(s) are cloud placeholders. They were not downloaded or read, and are not treated as missing.")
-        }
-        if !discarded.isEmpty {
-            notes.append("\(discarded.count) file(s) of empty measurements or stray logs are discarded (see discarded): they are not archived or stored, and a confirmed run moves them to the Trash.")
         }
         if !unreadable.isEmpty {
             notes.append("\(unreadable.count) folder(s) or file(s) in the input folder could not be read (see unreadable). What is inside is not in this plan, is never deleted, and the folders above them are kept.")
@@ -242,14 +238,13 @@ extension InboxAgentPreviewService {
     /// What the plan decides, hashed with sorted keys: the same inputs and answers give the same digest,
     /// and a run that already stored or archived part of the batch does not change it.
     static func digest(of preview: InboxAgentPreview) -> String {
-        struct File: Encodable { var path, role, state: String; var sha256, archivePath: String? }
+        struct File: Encodable { var path, role, state: String; var sha256, archivePath, discard: String? }
         struct Item: Encodable {
             var id, analysisInput, measurementName, decision, archive: String
             var archiveDestination, archivePrefix, archiveRootID, workflow, sampleUID, sampleName: String?
             var files: [File]
             var conditions: [String: String]
         }
-        struct Discarded: Encodable { var path, role, reason, state: String; var measurement, sha256: String?; var bytes: Int64? }
         struct Plan: Encodable {
             var rulesBook, libraryState, archiveState: String
             var libraryID: String?
@@ -257,12 +252,11 @@ extension InboxAgentPreviewService {
             var otherFiles: [File]
             var unplaced: [String]
             var unreadable: [String]
-            var discarded: [Discarded]
             var cleanup: [InboxAgentPreview.CleanupEntry]
             var openQuestions: [String]
         }
         func file(_ entry: InboxAgentPreview.FileEntry) -> File {
-            File(path: entry.path, role: entry.role, state: entry.state, sha256: entry.sha256, archivePath: entry.archivePath)
+            File(path: entry.path, role: entry.role, state: entry.state, sha256: entry.sha256, archivePath: entry.archivePath, discard: entry.discard)
         }
         let items = preview.measurements.map { m in
             Item(
@@ -277,11 +271,7 @@ extension InboxAgentPreviewService {
         let plan = Plan(
             rulesBook: preview.rulesBook, libraryState: preview.library.state, archiveState: preview.archive.state,
             libraryID: preview.library.libraryID, items: items, otherFiles: preview.otherFiles.map(file),
-            unplaced: preview.unplacedFiles, unreadable: preview.unreadable,
-            discarded: preview.discarded.map {
-                Discarded(path: $0.path, role: $0.role, reason: $0.reason, state: $0.state, measurement: $0.measurement, sha256: $0.sha256, bytes: $0.bytes)
-            },
-            cleanup: preview.inputCleanup,
+            unplaced: preview.unplacedFiles, unreadable: preview.unreadable, cleanup: preview.inputCleanup,
             openQuestions: preview.questions.map(\.id).sorted()
         )
         let encoder = JSONEncoder()
@@ -292,12 +282,13 @@ extension InboxAgentPreviewService {
 
     /// What a confirmed run does with a measurement: "apply" (archive it and store it in SpinLab, or
     /// confirm it is already there), "archiveOnly" (the same bytes are stored once, from another
-    /// measurement of this batch, or the file is empty), "skip" or "wait" (it still needs an answer or the file itself).
+    /// measurement of this batch), "discard" (no data: not archived, not stored, moved to the Trash), "skip" or "wait" (it still needs an answer or the file itself).
     static func decision(of measurement: InboxAgentPreview.Measurement) -> String {
         switch measurement.status {
         case "ready", "alreadyInLibrary": return "apply"
-        case "duplicateInBatch", "emptyFile": return "archiveOnly"
+        case "duplicateInBatch": return "archiveOnly"
         case "skipped": return "skip"
+        case "discard": return "discard"
         default: return "wait"
         }
     }

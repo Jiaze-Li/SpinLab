@@ -15,6 +15,8 @@ enum InboxAgentInputCleanup {
             entries.append(.init(path: file.path, action: "keep", reason: reason))
         }
         func decide(_ file: InboxAgentPreview.FileEntry, archivePlan: String, archive: InboxAgentArchivePlanner) {
+            // #638: a discarded file is neither archived nor cleaned; the confirmed run moves it to the Trash.
+            if let reason = file.discard { return entries.append(.init(path: file.path, action: "discard", reason: reason)) }
             if archive.state != "given" { return keep(file, "There is no separate personal archive to hold a copy.") }
             if let reason = unplaced[file.path] { return keep(file, reason) }
             guard ["copy", "alreadyArchived", "copySkippingConflicts"].contains(archivePlan) else {
@@ -29,6 +31,8 @@ enum InboxAgentInputCleanup {
             case "apply", "archiveOnly":
                 let archive = measurementArchive(measurement)
                 measurement.files.forEach { decide($0, archivePlan: measurement.personalArchive.plan, archive: archive) }
+            case "discard":
+                measurement.files.forEach { decide($0, archivePlan: "discard", archive: measurementArchive(measurement)) }
             case "skip":
                 measurement.files.forEach { keep($0, "Skipped by an answer.") }
             default:
@@ -71,6 +75,7 @@ enum InboxAgentInputCleanup {
                 }
             }
             for entry in plan.inputCleanup {
+                if entry.action == "discard" { continue }
                 guard entry.action == "clean" else { record(entry.path, "kept", entry.reason); continue }
                 guard let file = byPath[entry.path], let sha = file.sha256 else { record(entry.path, "kept", "The plan holds no bytes for it."); continue }
                 guard ["added", "alreadyPresent"].contains(archived[entry.path] ?? "") else {

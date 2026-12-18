@@ -25,7 +25,9 @@ enum InboxAgentAutoGate {
         var problems: [Problem] = []
         func add(_ kind: String, _ subject: String, _ detail: String) { problems.append(.init(kind: kind, subject: subject, detail: detail)) }
 
-        if preview.measurements.isEmpty {
+        // Discarded files (#638) never stop a batch by themselves.
+        let measurements = preview.measurements.filter { $0.status != "discard" }
+        if measurements.isEmpty {
             add("empty", "batch", "The input folder holds no measurement to import.")
         }
         if preview.library.state != "ready" {
@@ -36,7 +38,7 @@ enum InboxAgentAutoGate {
         if preview.archive.state != "given" {
             add("archive", "batch", "The personal archive is \(preview.archive.state), so the batch cannot be archived and moved out of the input folder.")
         }
-        for m in preview.measurements {
+        for m in measurements {
             let subject = m.analysisInput
             if m.status != "ready" {
                 add("measurement", subject, "Its status is \(m.status), not ready" + (m.library.detail.map { ": \($0)" } ?? "."))
@@ -70,7 +72,7 @@ enum InboxAgentAutoGate {
         for path in preview.unreadable {
             add("unreadable", path, "It cannot be read, so what it holds is not known.")
         }
-        for entry in preview.inputCleanup where entry.action != "clean" {
+        for entry in preview.inputCleanup where !["clean", "discard"].contains(entry.action) {
             add("inputCleanup", entry.path, "It would stay in the input folder: \(entry.reason ?? "no reason given").")
         }
         return Judgment(decision: problems.isEmpty ? "autoApply" : "stop", problems: problems)
