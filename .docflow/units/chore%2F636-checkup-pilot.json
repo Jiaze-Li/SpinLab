@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T13:18:34.397Z",
+  "updatedAt": "2026-12-18T13:23:37.606Z",
   "task": {
     "id": "chore/636-checkup-pilot",
     "branch": "chore/636-checkup-pilot",
@@ -8,7 +8,7 @@
     "task": "Development branch: chore/636-checkup-pilot",
     "started": "2026-12-18T21:00:26+08:00",
     "status": "In progress",
-    "current": "Checkup pilot text that expires, delivery-read failures shown, workflow runs main's tip (#636)",
+    "current": "Merge remote-tracking branch 'origin/main' into chore/636-checkup-pilot",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-18T21:17:54+08:00",
         "text": "Merge remote-tracking branch 'origin/main' into chore/636-checkup-pilot"
+      },
+      {
+        "at": "2026-12-18T21:23:06+08:00",
+        "text": "Checkup pilot text that expires, delivery-read failures shown, workflow runs main's tip (#636)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "chore/636-checkup-pilot",
         "timestamp": "2026-12-18T21:17:54+08:00",
         "message": "Checkup pilot text that expires, delivery-read failures shown, workflow runs main's tip (#636)"
+      },
+      {
+        "sha": "56ab0b9f9e652b14c5340cf076edb78fb7ed9140",
+        "branch": "chore/636-checkup-pilot",
+        "timestamp": "2026-12-18T21:23:06+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into chore/636-checkup-pilot"
       }
     ],
     "pr": {
