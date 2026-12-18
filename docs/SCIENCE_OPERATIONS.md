@@ -25,7 +25,18 @@ This page says how to work. The science and the data rules live in their own doc
 
 Fits, background removal, HFE, window averages and α/β come from SpinLab's computation. Do not reimplement them in a script or by hand on the raw file.
 
-The repository has no verified read-only command that analyses an existing batch. Until one is documented here, say what cannot be computed this way, give only what existing saved results and readable inputs support, and label it as such. `preview` reports how an input folder would be imported; it is not an analysis.
+Use the read-only `analyze` entry ([Agent command line](architecture/inbox/AGENT_CLI.md#read-only-3ω-analysis-spinlabinbox-agentanalyzev1)) on a V2 Library:
+
+```sh
+SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
+SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
+        [--library <folder>] [--out <analysis.json>]
+```
+
+- `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` (with `batchID`, `sample`, `sampleUID`, `measuredAt`, confirmed `conditions`) and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with `state`). Use it to discover candidates before choosing a batch.
+- `analyze run` (`spinlab.inbox-agent.analyze/v1`) requires an explicit `--dataset`, `--source` or `--sample` selection; it takes no Library lease, reads no plot settings, and writes nothing except `--out`.
+- Read `counts` (`selected = analyzed + excluded + failed`), `inputs` (`status`, `reasons`, `declaredHarmonics`, `analyzedHarmonics`, `channels` with `X`/`Y` and `canonicalUnit`), `sweeps` (`rahe1omegaHFEOhm`/`rahe1omegaWAOhm`, `vAHEHFEVolt`/`vAHEWAVolt`, `raheHFEOhm`/`raheWAOhm`, `hcT`, `unavailable`, `warnings`), and `comparisons` (`complete`, `comparableGroups`, `notComparableGroups`, `excludedFromAngleView`, `missingFits`, `noComparisonReason`).
+- Check `scaling` (`state: "notComputed"`): `analyze run` does not compute α/β because they need an explicitly chosen RT Dataset and the device's dimensions. Say so when α/β are asked for; `preview` reports how an input folder would be imported and is not an analysis.
 
 ## Steps
 
