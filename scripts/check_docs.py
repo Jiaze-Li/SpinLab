@@ -55,7 +55,6 @@ ALLOWED_LOCATIONS = [
     "docs/architecture/workbench/**/*.md",
     "docs/architecture/spinlab/rules/README.md",
     "scripts/gui_validation/README.md",
-    "Tests/SpinLabAppTests/README.md",
 ]
 
 # Task-material names are never allowed, wherever they are.

@@ -52,6 +52,8 @@ Forbidden:
   `WorkbenchRenderPipeline` for them;
 - passing a fake `WorkbenchPlotLayout` for a non-Cartesian chart;
 - storing heatmap or dual-axis display fields in `TabRenderState`;
+- workflow stores holding renderer or layout internals beyond the pipeline `Output`
+  (`imageData`, `pdfData`, `layout`);
 - renderers inferring physics from workflow ID, tab name, axis-label text, sample metadata or
   series values;
 - renderers reading live store state or mutating stores, controls or preservation state.
@@ -159,6 +161,9 @@ labels and units, view selection, warnings and pack/save metadata (RSM via
 `yLabelOverride`, `zLabelOverride`, `showColorbar`, `showTitle`, `colorScaleMode`,
 `colormapKey`, `zDomainState`, `tickConfiguration`, `interpolationMode`. X/Y ranges are
 data-derived. The PNG and layout are re-derived on restore, never stored as display state.
+An invalid Z domain falls back to the auto (data) range via `HeatmapZDomain.resolve`; a
+resolved clamp with lower ≥ upper fails that render with `HeatmapRenderError.invalidZRangeClamp`,
+never a partial image.
 Common save code never infers heatmap physics.
 
 ## DualAxis

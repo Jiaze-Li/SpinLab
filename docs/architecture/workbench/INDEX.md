@@ -42,7 +42,8 @@ The model is Workflow → Workflow Assembly → Main Board → Modules. Region-l
   and [PLOT_DISPLAY_SPEC.md](PLOT_DISPLAY_SPEC.md) before editing Swift.
 - Pack save or restore: [modules/PACK_RESTORE.md](modules/PACK_RESTORE.md).
 
-Before a non-trivial change, route through the documents above. If a change conflicts with
+Before a non-trivial change, classify the task and record which documents above it routes
+through; after implementing, report compliance briefly. If a change conflicts with
 [SHELL_BLOCKS.md](SHELL_BLOCKS.md), [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) or
 [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md), stop and report before implementing.
 
@@ -61,11 +62,11 @@ Before a non-trivial change, route through the documents above. If a change conf
 
 | Shared point | Classification | Risk |
 |---|---|---|
-| Condition projection from Rules lives in Workbench store | `coordination_surface` (`SP-002`) | Verify the rule reload path when editing condition definitions or Workbench condition options. |
-| Workbench search reads Library sidecars and Import semantics | `coordination_surface` (`SP-009`) | Sample key semantics affect search, ingestion and drawer matching together. |
-| Workbench writes Library `_spinlab` artifacts/indexes | `coordination_surface` (`SP-007`) | Workbench owns generation; Library owns the storage namespace and cleanup invariants. |
-| `LibraryPathResolver` shared across Library and Workbench | `legitimate_cross_cutting` (`SP-008`) | Use it for root-relative paths; no hand-built absolute/relative path logic. |
-| Shared plot / workflow shells | shell candidates (`G-006`, `G-007`, `G-008`, `G-015`) | Do not extract more shell code without checking semantic equality across workflows. |
+| Condition projection from Rules lives in Workbench store | coordination_surface | Verify the rule reload path when editing condition definitions or Workbench condition options. |
+| Workbench search reads Library sidecars and Import semantics | coordination_surface | Sample key semantics affect search, ingestion and drawer matching together. |
+| Workbench writes Library `_spinlab` artifacts/indexes | coordination_surface | Workbench owns generation; Library owns the storage namespace and cleanup invariants. |
+| `LibraryPathResolver` shared across Library and Workbench | legitimate_cross_cutting | Use it for root-relative paths; no hand-built absolute/relative path logic. |
+| Shared plot / workflow shells | shell candidates | Do not extract more shell code without checking semantic equality across workflows. |
 
 ## Tests
 

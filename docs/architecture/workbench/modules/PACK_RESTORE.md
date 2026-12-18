@@ -44,7 +44,7 @@ Restore must not:
 - mutate Main Search through the secondary-slot bridge;
 - persist overlay state (`overlayPackIDs`, snapshots, chips); overlay metrics never enter the sample's metric table.
 
-`loadPack()` sets `activePackID = id` and `analysisMessage = "Loaded: …"` after `restoreFromPack()` returns, so a legacy `runAnalysis` that clears `activePackID` cannot lose it; a store reporting `packRestoreErrorMessage` (`PackRestoreFailureReporting`) leaves `activePackID` nil. AFM and RSM `restoreFromPack` also write `activePackID` and `analysisMessage` themselves.
+`loadPack()` sets `activePackID = id` and `analysisMessage = "Loaded: …"` after `restoreFromPack()` returns, so a legacy `runAnalysis` that clears `activePackID` cannot lose it; a store reporting `packRestoreErrorMessage` (`PackRestoreFailureReporting`) leaves `activePackID` nil. When their async re-read fails, AFM and RSM `restoreFromPack` set `packRestoreErrorMessage`, clear `activePackID` and put the error in `analysisMessage` themselves, correcting the optimistic "Loaded" message.
 
 **AHE legacy exception.** A pack with `AHEPackResult.ingestionResult == nil` predates stored results. Restore first restores search and selection, then builds a selected-hits snapshot and calls `runAnalysis` once, which commits a trace and writes `analysisMessage`. It is not a template; new AHE packs always store the result.
 
@@ -54,7 +54,7 @@ Restore must not:
 
 ## Save to Library
 
-Workbench owns artifact generation; Library owns the storage namespace and cleanup (`SP-007`). Every path goes through `LibraryPathResolver` (`SP-008`). Save is user-triggered only, never on analysis completion. File names and indexes: [ARTIFACTS_AND_PREVIEWS.md](../../library/ARTIFACTS_AND_PREVIEWS.md).
+Workbench owns artifact generation; Library owns the storage namespace and cleanup. Every path goes through `LibraryPathResolver`. Save is user-triggered only, never on analysis completion. File names and indexes: [ARTIFACTS_AND_PREVIEWS.md](../../library/ARTIFACTS_AND_PREVIEWS.md).
 
 **Formal Plot save.** `WorkflowWorkspaceResultArea` shows `FormalPlotSaveBar` when the store conforms to `FormalPlotSaving` (declared in `AFMWorkspaceStore+FormalPlot.swift` with `FormalPlotSaveMode` and `FormalPlotReplaceTarget`) and `usesFormalPlotSave(isV2Library:)` is true; `WorkbenchResultHeaderShell(usesFormalPlotSave:)` then hides the legacy "Save to Library". `FormalPlotCommitting.commitFormalPlot` publishes a new Plot or replaces an opened one through `LibraryAssetService.publishPlot` / `updatePlot`.
 

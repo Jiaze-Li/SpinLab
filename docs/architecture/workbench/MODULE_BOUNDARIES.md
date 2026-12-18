@@ -16,6 +16,8 @@ other's canonical state. Adding a workflow that needs new capability:
   are never modules, even when the common shell hosts their controls.
 - Cross-module changes flow through the Main Board (`WorkbenchFeatureStore` facade),
   explicit snapshots or provider protocols — never through shared mutable state.
+- `WorkbenchFeatureStore` mixes facade, routing and module wiring by design; do not split it
+  without an explicit decision.
 
 ## Modules
 
@@ -101,7 +103,7 @@ failure result, never a throw.
 | Surface | Owner and rule |
 |---|---|
 | AHE Hc / R_AHE extraction, overrides | AHE (`ExtractAHEMetricsUseCase`); override candidates are save-time only |
-| 3ω geometry, fit ranges, methods, scaling | 3ω (`ThreeOmegaGeometry`, `ThreeOmegaWorkspaceStore+FitRanges`, `+Scaling`, `ThreeOmegaScalingUseCase`, `ThreeOmegaScalingResult`); packed because restored scaling charts need them |
+| 3ω geometry, fit ranges, methods, scaling | 3ω (`ThreeOmegaGeometry`, `ThreeOmegaWorkspaceStore+FitRanges`, `+Scaling`, `ThreeOmegaScalingUseCase`, `ThreeOmegaScalingResult`); packed because restored scaling charts need them; fit ranges and the V3 method are in the scaling chart's `semanticParams`, so different fit configurations are separate chart identities, not overwrites |
 | XY phi offset, centering, detrend | XY Rotation (`phiOffsetOverrides`, `centerBaseline`, `linearDetrend`, `AlignXYSeriesOrderUseCase`); packed and restored before rerender |
 | Default title template, title tokens, Gap (`minGapFraction`) | each workflow; shown through shared controls |
 | IV angle dependence | IV ([workflows/iv/ASSEMBLY.md](workflows/iv/ASSEMBLY.md)) |
@@ -117,7 +119,8 @@ Saved metrics belong to Library artifacts, never to an `AnalysisPack`.
 - `LibraryPathResolver` builds every root-relative path; `LibraryRootAccess` owns root
   discovery and security-scoped access. Search is never the write-path authority; save never
   depends on canvas internals.
-- Identities: series identity for reorder is `sourceRef`-based (see PLOT_SYSTEM);
+- Identities: series identity for reorder comes from `WorkbenchSeriesOrderKeyResolver`
+  (`seriesIdentityKey`, then `sourceRef`, `sampleID`, index; see PLOT_SYSTEM);
   `WorkflowMeasurementSearchHit.id` is a selection/UI identity; persisted charts use
   `WorkbenchChartIdentity.makeIdentityKey(from:)`. Legacy Int-string series keys are
   migrated in `TabRenderManager` (`TabRenderState` migration).
@@ -133,7 +136,8 @@ Retained on purpose; remove one only with tests for the old path, the new path a
 - `cachedSearchResults` — persistent search mirror (see MEASUREMENT_SEARCH); never a
   selected-hit fallback.
 - `selectionReading` — `weak var selectionReading: (any SelectionReading)?` on every store,
-  a non-canonical read for pack serialization.
+  a non-canonical read for pack serialization and restore-time snapshot rebuilds; never live
+  analysis input.
 - `PendingMetricEntry` — untyped metric bridge to the save writer.
 - `cachedRTFilePath` derived from `selectedRTHit`.
 
