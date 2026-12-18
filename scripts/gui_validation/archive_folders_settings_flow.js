@@ -54,11 +54,14 @@ const pickFolder = async (triggerId, path) => {
     return m ? { element_token: `${st.snapshot_id}:${m[1]}`, line } : null;
   };
   let input = null;
-  for (const key of ["cmd+shift+g", "/"]) {
-    const browser = await SL.findById(panel, "ColumnView", { maxElements: 400 });
-    await panel.pressKey(key, browser ? browser.token : undefined);
+  // give the file browser the keyboard focus by clicking its empty area, then open the sheet
+  await panel.getState({ include_screenshot: true, max_elements: 50 });
+  await panel.click([450, 330]);
+  await cua.sleep(600);
+  for (const key of [["cmd", "shift", "g"], ["/"]]) {
+    try { await panel.hotkey(key); } catch (e) { out.metrics.hotkeyError = String(e.message).slice(0, 200); }
     input = await SL.waitFor("go-to-folder field", findGoTo, { timeoutMs: 4000 }).catch(() => null);
-    if (input) { out.metrics.goToKey = key; break; }
+    if (input) { out.metrics.goToKey = key.join("+"); break; }
   }
   if (!input) {
     await SL.shot(panel, shots, `diag_picker_nosheet_${triggerId.replace(/\W/g, "_")}`, 300);
