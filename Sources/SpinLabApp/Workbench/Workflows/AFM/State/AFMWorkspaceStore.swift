@@ -538,7 +538,6 @@ extension AFMWorkspaceStore: WorkbenchFigurePaging {
 // MARK: - ActiveChartProviding
 
 extension AFMWorkspaceStore: ActiveChartProviding {
-    var activeChartPNG: Data? { renderedImageData }
     var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
     var activeChartSampleKeys: [String] { cachedSampleKeys }
     func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }

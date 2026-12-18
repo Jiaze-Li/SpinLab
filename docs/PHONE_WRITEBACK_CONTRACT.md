@@ -1,0 +1,124 @@
+# Phone Write-Back Contract
+
+This document defines the contract for phone writes from the published Web Library (`SpinLab-Web-Library`) back into the desktop `SpinLab` application: new samples, growth, Sample Results, notes and photos. SpinLab owns the canonical field definitions, required-field rules and desktop ingestion semantics. The Cloudflare Pages Functions in `SpinLab-Web-Library` act as transport and storage queues and must remain compatible with this contract.
+
+## 1. Operation Queue
+
+Every phone write goes through one queue: `POST /api/ops` on `SpinLab-Web-Library` stores an
+operation envelope (`operation_id`, `kind`, `schema_version`, `target_library_id`, `target`, `baseline`,
+`payload`, `operation_hash` = JCS SHA-256; built by `Resources/WebLibraryTemplate/mobile-store.js`). The page
+reads each operation's state with `GET /api/ops/status`. Desktop reads `GET /api/desktop/ops`, applies each operation
+through `PhoneSamplePickup.pickUpOperations` (one switch on `kind`, one outcome type, one place that
+records the outcome in `_spinlab/phone_ops_log.json` and ACKs it with `POST /api/desktop/ops/ack`).
+
+| `kind` | Desktop applier | Formal write path |
+| --- | --- | --- |
+| `newSample`, `addLayer`, `editGrowth` | `PhoneGrowthApplier` (or New Sample create) | Growth / Sample services |
+| `resultSet` | `PhoneResultApplier` | Sample Result service |
+| `noteSet` | `PhoneNoteApplier` | `LibraryNoteService.setNote` (Sample `notes` in `sample.json`) |
+| `attachmentAdd` | `PhoneAttachmentApplier` | `SampleAttachmentService.add` (same as Desktop Add Photos) |
+
+Outcomes: `applied` (filed), `held` (visible on Desktop until confirmed, restored or discarded),
+`rejected` (can never be filed; reason sent back), `failed` (retried next pickup, nothing ACKed). An
+unknown `kind` is held, never skipped.
+
+## 2. Ownership Matrix
+
+| Layer / File | Repository | Role & Responsibility |
+| --- | --- | --- |
+| `Sources/SpinLabApp/config/new_sample_form_schema.json` | `SpinLab` | Single source of truth for required keys, numeric growth field keys/tags/units, and RHEED field keys/metadata keys. Bundled into `SpinLab.app` (`SpinLab_SpinLabApp.bundle` and `Contents/Resources/Publish/config/`). |
+| `scripts/export_static_library.py` (`build_new_sample_form`) | `SpinLab` | Combines `new_sample_form_schema.json` with Rules Book option lists (`labs`, `growthMaterials`, `batchPrefixes`, `substrate.{treatments,defaultTreatment,materials,orientations}`) into `<web_repo>/public/data/new_sample_form.json`. |
+| `Resources/WebLibraryTemplate/new-sample.js`, `growth.js` | `SpinLab` | Render the phone forms from `data/new_sample_form.json`, collect raw user entries (no unit conversions) and submit `newSample`, `addLayer` and `editGrowth` operations. |
+| `Resources/WebLibraryTemplate/app-notes-report.js` | `SpinLab` | Edits a Sample's note and submits it as a `noteSet` operation. |
+| `functions/api/ops.js` and `functions/api/desktop/ops*.js` (Cloudflare D1) | `SpinLab-Web-Library` | The operation queue above; the legacy `functions/api/samples.js` queue (§6). |
+| `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift` | `SpinLab` | Decodes New Sample fields, validates required fields and substrate choices, attaches units via `LibraryRegistryParser.numericDisplay`, and produces `CreateNativeSampleDraft`s. |
+| `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Picks up operations with the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`), applies them, creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and drains the legacy queue. |
+
+## 3. New Sample Fields
+
+The `payload` of a contract-1 `newSample` operation (and the `fields` of a legacy `/api/samples` submission) is the object below. All three SpinLab layers (`new_sample_form_schema.json`, `new-sample.js`, `NewSampleFields.swift`) must agree on the exact field names and types:
+
+### Required Text Fields (`schema.required`)
+| Key | Type | Description |
+| --- | --- | --- |
+| `batch` | `String` | Batch identifier (e.g. `PN117`). Required. |
+| `growthMaterial` | `String` | Growth material from Rules Book `growthMaterialOptions`. Required. |
+| `substrateMaterial` | `String` | First substrate material from Rules Book `substrate.materials`. Required. |
+| `substrateOrientation` | `String` | First substrate orientation from Rules Book `substrate.orientations`. Required. |
+
+### Optional Text, Boolean & Structural Fields
+| Key | Type | Description |
+| --- | --- | --- |
+| `date` | `String` | Growth date (`YYYY-MM-DD`, empty string if omitted). |
+| `lab` | `String` | Lab name from Rules Book `labOptions` (empty string if omitted). |
+| `substrateTreatment` | `String` | First substrate treatment (empty string uses `defaultTreatment`). |
+| `extraSubstrates` | `[{ treatment, material, orientation }]` | Optional additional substrates grown in the same batch; each becomes a sample with UID `smp_<submission_id>-2`, `-3`, etc. |
+| `hasAttenuator` | `Bool` | Whether the attenuator is in the beam path (`metadata["attenuator"] = "yes"` when true). |
+| `purpose` | `String` | Sample purpose text (`metadata["purpose"]`). |
+| `note` | `String` | Sample creation note (`metadata["note"]`). |
+| `rheed` | `Object` | Nested RHEED numeric values keyed by `schema.rheedFields` (see below). |
+
+### Numeric Growth Fields (`schema.numberFields`)
+Optional `Double` values on the top-level `fields` object:
+| Key | Registry Tag (`tag`) | Unit (`unit`) |
+| --- | --- | --- |
+| `temperature` | `温度` | `°C` |
+| `pressure` | `氧压` | `mT` |
+| `sampleHeight` | `样品高度` | `mm` |
+| `frontEnergy` | `镜前能量` | `mJ` |
+| `laserVoltage` | `激光器电压` | `kV` |
+| `laserOutputEnergy` | `激光器输出能量` | `mJ` |
+| `prePulseCount` | `预打次数` | `` |
+| `growthPulseCount` | `生长次数` | `` |
+| `frequency` | `频率` | `Hz` |
+
+### RHEED Fields (`schema.rheedFields`)
+Optional `Double` values inside `fields.rheed`:
+| Key | Metadata Key (`metadataKey`) | Label |
+| --- | --- | --- |
+| `grid` | `RHEED Grid` | `Grid` |
+| `focus` | `RHEED Focus` | `Focus` |
+| `x1` | `RHEED X1` | `X1` |
+| `y1` | `RHEED Y1` | `Y1` |
+| `y2` | `RHEED Y2` | `Y2` |
+| `x2` | `RHEED X2` | `X2` |
+
+## 4. Growth Operations (contract 2)
+
+When `new_sample_form.json` has `growthContract: 2`, the form is driven by `growthForms` (Tag IDs, English labels, units; one entry per Growth Type), and the payload carries `kind` and `growthContract: 2`:
+
+| `kind` | Meaning | `target` / `baseline` |
+|---|---|---|
+| `newSample` | New Sample(s) plus their first Growth, written as one recoverable step. | `batch_id` |
+| `addLayer` | One new Growth for the chosen existing Samples of a Batch. | `batch_id`; `observed_tail` |
+| `editGrowth` | Correct one existing Growth (parameters / participants), carrying the fingerprint it was based on. | `batch_id`, `growth_id`; `based_on_fingerprint` |
+
+Growth parameters are sent by Tag ID. The page also fills `growthMaterial`, `substrateMaterial` and `substrateOrientation` with compatibility values for the cloud queue's legacy checks; the desktop ignores them for Growth. The desktop re-validates every submission. A repeated submission is a no-op. An uncertain order, a stale edit, a changed participant set or an invalid target is held until the user confirms or discards it on the desktop. Contract-1 submissions are unchanged.
+
+## 5. Notes and Photos
+
+- **Notes (`noteSet`)**: `target.sample_uid`; `baseline.expected_notes_hash` (the `notesHash` the page showed) and `publish_version`; `payload.note_text`. The desktop writes the Sample's `notes` in `sample.json`; the exporter publishes `notes` and `notesHash` in `library.json`. The templates never call the retired `/api/note` endpoint.
+- **Photos (`attachmentAdd`)**: the phone uploads the bytes first with
+`PUT /api/ops/attachment?operation_id=&sha256=&byte_size=` (kept as sent, JPEG/PNG/HEIC, at most 50 MB),
+then submits the operation; the cloud accepts it only when the upload is there. Desktop downloads with
+`GET /api/desktop/ops/attachment`, checks size and sha256, files the photo, then ACKs. The cloud deletes
+the bytes only after an `applied`, `rejected` or `discarded` ACK. Payload: `target.sample_uid`;
+`payload.sha256`, `payload.byte_size`, `payload.original_filename`, optional `caption`, `taken_at`.
+
+## 6. Legacy New Sample Queue (`/api/samples`)
+
+The older path, kept so nothing sent by an old cached phone page is lost; it is retired once its queue is empty. Desktop drains it on every pickup through `GET /api/desktop/samples` (falling back to `GET /api/samples`) and marks a submission received with `PUT` on the same path only after it has durably created every substrate draft of that submission. The pending-samples list on the web reads `GET /api/ops/pending-samples`, falling back to `GET /api/samples`.
+
+- **`POST /api/samples`**: `{ "submission_id": "<uuid-or-32-hex>", "fields": { ... } }` (fields as in §3). The server checks that `submission_id` is non-empty, `fields` is an object and every key in `REQUIRED_TEXT_FIELDS` (`batch`, `growthMaterial`, `substrateMaterial`, `substrateOrientation`) is a non-empty string. `submission_id` is the primary key of `pending_samples`, so resending it never duplicates samples.
+- **`GET /api/samples`**: `{ "submissions": [ { "submission_id": "...", "fields": { ... } }, ... ] }` for all rows with `received_at IS NULL`.
+- **`PUT /api/samples`**: `{ "submission_id": "<id>" }` sets `received_at`.
+
+## 7. Automated Consistency Check
+
+`scripts/tests/test_phone_writeback_contract.py` enforces field parity across:
+1. `Sources/SpinLabApp/config/new_sample_form_schema.json`
+2. `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift`
+3. `Resources/WebLibraryTemplate/new-sample.js`
+4. this document (every field key in backticks)
+
+and checks that the templates submit notes as `noteSet` operations. Any field addition, rename, or removal that is not synchronized across the schema, Swift model, phone script and this document fails the test suite.

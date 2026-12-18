@@ -3,9 +3,9 @@ import Testing
 
 /// v5.5.6 — 3ω Temperature Dependence special display convention.
 ///
-/// Implements the approved target from docs/architecture/workbench/PLOT_DISPLAY_SPEC.md §4
-/// (approved 2026-07-03): left axis `E_AHE^{3ω} / E_xx^3 × 10² (μm² V⁻²)` (SI ×1e14), right axis
-/// `σxx × 10³ (S cm⁻¹)` (SI ×1e-5). Scope is this plot only — Scaling Law and the magnetic-field
+/// Implements specs/05_PLOT_RULES.md § Axis Labels and Units (code: docs/architecture/workbench/
+/// PLOT_DISPLAY_SPEC.md § Special Cases): left axis `E_AHE^{3ω} / E_xx^3 (μm²/V²)` (SI ×1e12), right axis
+/// `σ_xx (kS/cm)` (SI ×1e-5). Scope is this plot only — Scaling Law and the magnetic-field
 /// (H/Hc) display policy must be provably unaffected.
 @Suite("v5.5.6 - Temperature Dependence display convention")
 struct V556TemperatureDependenceDisplayConventionTests {

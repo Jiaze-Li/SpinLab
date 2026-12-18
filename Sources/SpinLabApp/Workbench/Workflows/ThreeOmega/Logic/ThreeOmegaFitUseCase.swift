@@ -7,7 +7,7 @@ import SpinLabDomain
 // Processes one LVM field-sweep file into a ThreeOmegaFieldSweepResult.
 // All formulas are annotated for auditability.
 //
-// Physics reference: docs/specs/three_omega_physics.md
+// Physics reference: docs/architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md
 
 struct ThreeOmegaFitUseCase {
 

@@ -340,6 +340,18 @@ struct V400WorkspaceStoreTests {
     }
 
     @MainActor
+    @Test("clearPlot resets the saved state (#630)")
+    func clearPlotResetsPersistenceOutcome() {
+        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
+        store.applyPersistenceOutcome(.failure("earlier save"))
+        #expect(store.persistenceOutcome != nil)
+
+        store.clearPlot()
+
+        #expect(store.persistenceOutcome == nil)
+    }
+
+    @MainActor
     @Test("ThreeOmegaWorkspaceStore initial state is zeroed")
     func initialState() {
         let wfs = makeWFS()
@@ -553,6 +565,59 @@ struct V400LVMParserFixtureTests {
         // col0 is sorted by temperature in the fixture; lowest T ≈ 5K, Rxx ≈ 677 Ω
         let idx = file.col0.enumerated().min(by: { $0.element < $1.element })!.offset
         #expect(abs(file.col9[idx] - 677.0) < 1.0)
+    }
+
+    // MARK: Sidecar kind override (#630)
+
+    private func fixtureHit(url: URL, canonicalID: String, conditions: [String: String] = [:]) -> WorkflowMeasurementSearchHit {
+        WorkflowMeasurementSearchHit(
+            sidecarPath: url.path + ".spinlab.json",
+            measurementFilePath: url.path,
+            sourceFilePath: url.path,
+            workflowID: canonicalID,
+            workflowDisplayName: canonicalID,
+            workflowCanonicalID: canonicalID,
+            batchID: "B1",
+            sampleKey: "S1",
+            sampleSubstrate: "",
+            conditions: conditions,
+            channels: [],
+            appliedAt: Date()
+        )
+    }
+
+    @Test("Parser: kindOverride .fieldSweep beats an RT file name")
+    func parserKindOverrideFieldSweepBeatsRTName() throws {
+        let url = try fixtureURL("RT_0deg_H_-0.029814 Oe_Iac_0.000200 A.lvm")
+        let file = try ThreeOmegaLVMParser().parse(fileURL: url, temperatureOverride: 10, kindOverride: .fieldSweep)
+        #expect(file.fileKind == .fieldSweep)
+        #expect(file.temperatureK == 10)
+    }
+
+    @Test("Parser: kindOverride .rtSweep beats a field-sweep file name")
+    func parserKindOverrideRTBeatsSweepName() throws {
+        let url = try fixtureURL("3w_0deg_T_4.999 K_Iac_0.001000 A.lvm")
+        let file = try ThreeOmegaLVMParser().parse(fileURL: url, kindOverride: .rtSweep)
+        #expect(file.fileKind == .rtSweep)
+        #expect(file.temperatureK.isNaN)
+    }
+
+    @Test("Ingestion: a sweep-named file whose sidecar says RT is not analysed as a sweep")
+    func ingestionSidecarRTKindSkipsSweepNamedFile() throws {
+        let url = try fixtureURL("3w_0deg_T_4.999 K_Iac_0.001000 A.lvm")
+        let result = IngestThreeOmegaSelectionsUseCase().execute(hits: [fixtureHit(url: url, canonicalID: "RT")])
+        #expect(result.fieldSweeps.isEmpty)
+        #expect(result.warnings.contains { $0.contains("RT file in the selection is not used") })
+    }
+
+    @Test("Ingestion: an RT-named file whose sidecar says 3w is analysed as a field sweep")
+    func ingestionSidecar3wKindAnalysesRTNamedFile() throws {
+        let url = try fixtureURL("RT_0deg_H_-0.029814 Oe_Iac_0.000200 A.lvm")
+        let hit = fixtureHit(url: url, canonicalID: "3w", conditions: ["temperature": "10K"])
+        let result = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit])
+        #expect(result.fieldSweeps.count == 1)
+        #expect(result.fieldSweeps.first?.temperatureK == 10)
+        #expect(!result.warnings.contains { $0.contains("RT file in the selection is not used") })
     }
 }
 

@@ -107,6 +107,19 @@ struct V41216PlotRendererScalingTests {
         #expect(!payload.title.contains("R²"))
     }
 
+    @Test("A single segment over part of the points uses a temperature label and no R² in the title")
+    func singlePartialSegmentHasNoR2() throws {
+        let xFit: [Double] = [1e11, 2e11]
+        let xAll: [Double] = xFit + [4e11, 5e11]
+        let seg = makeSegment(tLo: 100, tHi: 150, xValues: xFit)
+        let result = ThreeOmegaScalingResult(points: makePoints(sigma2xxValues: xAll), segments: [seg])
+        #expect(!result.isSingleFullRange())
+        let payload = try makePayload(result)
+
+        #expect(payload.series.map(\.label) == ["Experiment Data", "Fit 100K–150K"])
+        #expect(!payload.title.contains("R²"))
+    }
+
     // MARK: empty segments
 
     @Test("No segments renders the scatter series only")

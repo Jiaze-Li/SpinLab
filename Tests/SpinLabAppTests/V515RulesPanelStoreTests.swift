@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import SpinLabApp
@@ -178,6 +179,57 @@ struct V515RulesPanelStoreTests {
 
         let expected = RulesPanelSection.editable.map(\.rawValue)
         #expect(hookOrder == expected)
+    }
+
+    @Test("a Rules Book save is written to the audit log with the section and file")
+    func saveIsAudited() throws {
+        let iso = try acquireIsolation()
+        defer { releaseIsolation(iso) }
+        let paths = try seedAll(in: iso)
+
+        let audit = RecordingAuditLogger()
+        let store = RulesManagementStore(rulesBookPaths: iso.paths, auditLogger: audit)
+        store.present()
+        var draft = try #require(store.importFiltersDraft)
+        draft.config.supportedFileExtensions.append("txt")
+        store.updateImportFilters(draft)
+        store.selectSection(.importFilters)
+        guard case .saved = store.saveCurrent() else {
+            Issue.record("save must succeed before its audit event can be checked")
+            return
+        }
+
+        let written = try Data(contentsOf: paths.importFiltersURL)
+        let writtenHash = SHA256.hash(data: written).map { String(format: "%02x", $0) }.joined()
+        #expect(audit.ruleWrites.count == 1)
+        let event = try #require(audit.ruleWrites.first)
+        #expect(event.action == "save_rules_section")
+        #expect(event.result == "saved")
+        #expect(event.sourceFilePath == paths.importFiltersURL.path)
+        #expect(event.metadata["section"] == "importFilters")
+        #expect(event.metadata["checksum"] == writtenHash)
+        #expect(event.metadata["previousChecksum"]?.isEmpty == false)
+        #expect(audit.importEvents.isEmpty)
+    }
+
+    @Test("a refused validation writes nothing and logs no Rules Book save")
+    func refusedSaveIsNotAuditedAsSaved() throws {
+        let iso = try acquireIsolation()
+        defer { releaseIsolation(iso) }
+        _ = try seedAll(in: iso)
+
+        let audit = RecordingAuditLogger()
+        let store = RulesManagementStore(rulesBookPaths: iso.paths, auditLogger: audit)
+        store.present()
+        var draft = try #require(store.workflowDraft)
+        draft.workflows = draft.workflows.map { var w = $0; w.matchRules = []; return w }
+        store.updateWorkflow(draft)
+        store.selectSection(.workflow)
+        guard case .validationFailed = store.saveCurrent() else {
+            Issue.record("a workflow without match rules must fail validation")
+            return
+        }
+        #expect(audit.ruleWrites.isEmpty)
     }
 
     @Test("persist fires hook, clears dirty, records new hash")

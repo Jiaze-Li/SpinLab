@@ -4,7 +4,7 @@ import Testing
 @testable import SpinLabApp
 
 /// Gate 7.8C — Plot Controls specialization guards that behaviour tests cannot reach.
-/// See MODULE_BOUNDARIES.md (§ Control-path specialization) and PLOT_SYSTEM.md.
+/// See docs/architecture/workbench/modules/PLOT_SYSTEM.md § Controls.
 
 // MARK: - Source helpers
 

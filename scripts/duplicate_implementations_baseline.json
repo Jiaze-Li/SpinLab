@@ -17,7 +17,7 @@
   "func updateHeatmapShowColorbar(_ isShown: Bool)": 1,
   "func updateHeatmapZDomainState(_ state: HeatmapZDomainState)": 1,
   "var activeChartManifestPayload: WorkbenchPlotPayload?": 5,
-  "var activeChartPNG: Data?": 5,
+  "var activeChartPNG: Data?": 4,
   "var activeChartSampleKeys: [String]": 4,
   "var activeImageData: Data?": 5,
   "var activeLayout: WorkbenchPlotLayout?": 5,

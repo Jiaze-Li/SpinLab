@@ -79,6 +79,7 @@ extension SpinLabAppState {
                 draftFor: { pendingID in
                     workspaceByPendingID[InteractionSnapshotKeyCodec.dictionaryKey(for: pendingID)]?.draft
                 },
+                routingDrafts: inboxFeatureStore.routingDrafts(for: pendingImportsForScope),
                 workflowDefinitions: workflowDefinitions,
                 onProgress: { [weak self] update in
                     self?.applyProgressState = .init(
@@ -142,12 +143,10 @@ extension SpinLabAppState {
     }
 
     private func resolvedLibraryRootURLForApply() -> URL? {
-        guard let rootPath = libraryFeatureStore.librarySettings.rootPath?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !rootPath.isEmpty else {
+        guard let rootURL = libraryFeatureStore.librarySettings.rootURL else {
             present(error: .validation("Library Root is not configured."), title: "Apply Failed")
             return nil
         }
-        return URL(fileURLWithPath: rootPath)
+        return rootURL
     }
 }

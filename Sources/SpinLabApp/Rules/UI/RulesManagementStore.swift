@@ -327,6 +327,7 @@ final class RulesManagementStore {
     /// Called after each successful save with the section that was saved.
     @ObservationIgnored private let onSectionSaved: (RulesPanelSection) -> Void
     @ObservationIgnored private let ruleLoader: any RuleProviding
+    @ObservationIgnored private let auditLogger: any AuditLogging
 
     private var paths: RulesConfigPaths? {
         didSet { if paths == nil { libraryRegistryLoadState = .notConfigured } }
@@ -345,13 +346,15 @@ final class RulesManagementStore {
         onSectionSaved: @escaping (RulesPanelSection) -> Void = { _ in },
         rulesBookPaths: RulesConfigPaths? = nil,
         rulesBookLoadProblem: String? = nil,
-        ruleLoader: (any RuleProviding)? = nil
+        ruleLoader: (any RuleProviding)? = nil,
+        auditLogger: (any AuditLogging)? = nil
     ) {
         self.onRulesSaved = onRulesSaved
         self.onSectionSaved = onSectionSaved
         self.paths = rulesBookPaths
         self.rulesBookLoadProblem = rulesBookLoadProblem
         self.ruleLoader = ruleLoader ?? RuleLoader.shared
+        self.auditLogger = auditLogger ?? AuditLogger.shared
         updateRulesBookState()
     }
 
@@ -583,10 +586,18 @@ final class RulesManagementStore {
         do {
             try atomicWriter.write(data, to: url)
         } catch {
+            auditLogger.logRuleWriteEvent(
+                action: "save_rules_section", result: "failed", sourceFilePath: url.path,
+                metadata: ["section": section.rawValue, "reason": error.localizedDescription]
+            )
             return .ioError(error)
         }
 
         let newHash = sha256Hex(of: data)
+        auditLogger.logRuleWriteEvent(
+            action: "save_rules_section", result: "saved", sourceFilePath: url.path,
+            metadata: ["section": section.rawValue, "checksum": newHash, "previousChecksum": openTimeHashes[section] ?? ""]
+        )
         openTimeHashes[section] = newHash
 
         _ = ruleLoader.reloadCached()

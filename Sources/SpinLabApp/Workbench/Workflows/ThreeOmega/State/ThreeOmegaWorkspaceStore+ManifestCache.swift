@@ -102,16 +102,13 @@ extension ThreeOmegaWorkspaceStore {
 
         switch tab {
         case .rahe:
+            guard let ingestion = ingestionResult else { return nil }
             var renderer = ThreeOmegaPlotRenderer()
             renderer.titleTemplate = titleTemplate
             renderer.titleTokens = titleTokens
             renderer.minGapFraction = minGapFraction
-            return renderer.makeRAHEPayload(
-                sweeps: fieldSweeps,
-                device: device,
-                seriesOrder: seriesOrder,
-                rahe1Method: rahe1omegaMethod,
-                rahe3Method: rahe3omegaMethod
+            return ThreeOmegaPlotComputation.manifestPayload(
+                .rahe, ingestion: ingestion, seriesOrder: seriesOrder, methods: computationMethods, renderer: renderer
             )
         case .rahe1omegaVsT, .rahe3omegaVsT:
             return nil
@@ -185,12 +182,7 @@ extension ThreeOmegaWorkspaceStore {
         } else {
             tokens["device"] = device
         }
-        var result = titleTemplate
-        for (key, value) in tokens {
-            result = result.replacingOccurrences(of: "#\(key)", with: value)
-        }
-        result = result.replacingOccurrences(of: "#\\S+", with: "", options: .regularExpression)
-        return result.split(separator: " ").joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return WorkbenchTitleResolver.resolve(template: titleTemplate, tokens: tokens)
     }
 
     /// What a saved field-sweep Plot records (one curve per sweep, unstacked, in the visual order). The page's

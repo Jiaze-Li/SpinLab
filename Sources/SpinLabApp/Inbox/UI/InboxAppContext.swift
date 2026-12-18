@@ -5,6 +5,7 @@ import SpinLabDomain
 @MainActor
 protocol InboxAppContext: AnyObject {
     var inbox: InboxFeatureStore { get }
+    var library: LibraryFeatureStore { get }
     var applyProgressState: ApplyProgressState { get }
     var workflowDefinitions: [WorkflowDefinition] { get }
     var isV2LibraryLayout: Bool { get }

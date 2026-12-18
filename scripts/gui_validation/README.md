@@ -13,7 +13,7 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 
 ## Scope of Automated GUI Acceptance (#605, approved by Jack 2026-12-18)
 
-> 自动 GUI 验收只检查 SpinLab 自己画的界面，也就是显示、按钮和状态。系统窗口（打开/保存面板、权限弹窗）不作为自动验收步骤：背后的数据用命令行或设置文件验证，再在 GUI 里确认显示了结果。任务要求通过 GUI 完成但没验到的操作，要写明未验证，这不算豁免。
+> Automated GUI acceptance checks only the interface SpinLab draws itself: what it shows, its buttons and its states. System windows (open/save panels, permission prompts) are not automated acceptance steps: verify the data behind them from the command line or the settings file, then confirm in the GUI that the result is shown. Any step the task requires to be done through the GUI but that was not verified must be stated as not verified; this is not an exemption.
 
 - Automated GUI acceptance covers what SpinLab draws itself: what it shows, its buttons and its state.
 - System windows (Open/Save panels, permission prompts) are not automated acceptance steps. Verify the data behind them from the command line or the settings file, then confirm in the GUI that the result is shown.

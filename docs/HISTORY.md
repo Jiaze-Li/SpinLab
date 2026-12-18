@@ -1,38 +1,44 @@
-# 历史资料
+# History
 
-本页只列已移出工作区的旧资料，每份给一个固定版本的链接。链接都指向提交 `255d2bf`（`main` 上删除这些文件之前的最后一个提交），那个版本里每份文件都还在。它们不是现行规则，新工作不用读；只在要查某条规则当初为什么这样定时才看。现行规则见 [CLAUDE.md](../CLAUDE.md) 和 `specs/`。
+This page lists only old material that has been moved out of the working tree, each with a link to a fixed version of a commit where the file still exists. None of them are current rules, and new work does not need to read them; look at them only to find out why a rule was decided the way it was. Current rules are in [CLAUDE.md](../CLAUDE.md) and `specs/`.
 
-旧资料不放回仓库：任务材料（brief、设计、审计、证据、交接）放在 PR 和 issue 里，旧版本在 Git 历史里（见 [AGENTS.md](../AGENTS.md) › Documentation）。代码注释里写"(docs/HISTORY.md)"的，就是指本页的某一份。
+Old material does not go back into the repository: task material (briefs, designs, audits, evidence, handoffs) belongs in PRs and issues, and old versions are in Git history (see [AGENTS.md](../AGENTS.md) › Documentation). A code comment that says "(docs/HISTORY.md)" means one of the documents on this page.
 
-## 审计记录
+## Audit Records
 
-| 文档 | 内容 | 现行规则在哪 |
+| Document | Content | Where the current rule is |
 |---|---|---|
-| [Library architecture audit](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/library-architecture-audit.md) | Registry/Obsidian 时期的 Library 审计；§13.6/F1 讲字段归属 | [03 数据模型](../specs/03_DATA_MODEL.md)、`LibraryFieldOwnershipRuleBook` |
-| [Experiment data contract](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/experiment-data-contract.md) | 早期数据契约（`sampleKey` 身份）；上面审计的基准 | [03 数据模型](../specs/03_DATA_MODEL.md)（现行身份是 `smp_` 编号） |
-| [AHE_LABEL_KEY_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md) | AHE 坐标轴文字和数据键 `"Hc"`/`"R_AHE"` 的耦合 | [PLOT_DISPLAY_SPEC](architecture/workbench/PLOT_DISPLAY_SPEC.md) §7 |
-| [MAGNETIC_FIELD_STORAGE_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md) | 磁场存储单位从 Oe 改成 Tesla 的过程 | [PLOT_DISPLAY_SPEC](architecture/workbench/PLOT_DISPLAY_SPEC.md) §3 |
-| [UNIT_LABEL_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/UNIT_LABEL_AUDIT.md) | v5.5.5 时出图单位和标签的状态 | [PLOT_DISPLAY_SPEC](architecture/workbench/PLOT_DISPLAY_SPEC.md) |
-| [WORKBENCH_LAYOUT_OWNERSHIP_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md) | 分栏宽度丢失和 NSSplitView 崩溃的事故记录 | [SHELL_BLOCKS](architecture/workbench/SHELL_BLOCKS.md) |
+| [Library architecture audit](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/library-architecture-audit.md) | Library audit from the Registry/Obsidian period; §13.6/F1 covers field ownership | [03 Data model](../specs/03_DATA_MODEL.md), `LibraryFieldOwnershipRuleBook` |
+| [Experiment data contract](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/experiment-data-contract.md) | Early data contract (`sampleKey` identity); the baseline of the audit above | [03 Data model](../specs/03_DATA_MODEL.md) (current identity is the `smp_` ID) |
+| [AHE_LABEL_KEY_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/AHE_LABEL_KEY_AUDIT.md) | Coupling between AHE axis text and the data keys `"Hc"`/`"R_AHE"` | [PLOT_DISPLAY_SPEC](architecture/workbench/PLOT_DISPLAY_SPEC.md) §7 |
+| [MAGNETIC_FIELD_STORAGE_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/MAGNETIC_FIELD_STORAGE_AUDIT.md) | How magnetic-field storage moved from Oe to Tesla | [PLOT_DISPLAY_SPEC](architecture/workbench/PLOT_DISPLAY_SPEC.md) §3 |
+| [UNIT_LABEL_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/UNIT_LABEL_AUDIT.md) | State of plot units and labels at v5.5.5 | [05 Plot rules](../specs/05_PLOT_RULES.md#axis-labels-and-units), [PLOT_DISPLAY_SPEC](architecture/workbench/PLOT_DISPLAY_SPEC.md) |
+| [WORKBENCH_LAYOUT_OWNERSHIP_AUDIT](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md) | Incident record of lost split widths and an NSSplitView crash | [SHELL_BLOCKS](architecture/workbench/SHELL_BLOCKS.md) |
 
-## 早期科研决策稿
+## Early Research Decision Drafts
 
-科研例子和领域推理，只作参考，不约束实现。
+Research examples and domain reasoning; reference only, they do not constrain the implementation.
 
-| 文档 | 内容 |
+| Document | Content |
 |---|---|
-| [D2 数据接入 v0.1](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/spinlab/decisions/SpinLab_D2_数据接入决策稿_v0.1.md) | PPMS/LVM 通道和实验解释、未知信息与来源规则 |
-| [D4 共享分析能力 v0.1](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/spinlab/decisions/SpinLab_D4_共享分析能力决策稿_v0.1.md) | AFM/AHE 的计算输入、方法、有效配置和 Workbench 边界 |
-| [D5 自动化 v0.2](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/spinlab/decisions/SpinLab_D5_自动化与_Spin_Cat_决策稿_v0.2.md) | 自动化流程、候选和正式结果分开、Spin Cat |
+| [D2 Data intake v0.1](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/spinlab/decisions/SpinLab_D2_数据接入决策稿_v0.1.md) | PPMS/LVM channels and experimental interpretation, unknown information and source rules |
+| [D4 Shared analysis capabilities v0.1](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/spinlab/decisions/SpinLab_D4_共享分析能力决策稿_v0.1.md) | AFM/AHE computation inputs, methods, effective configuration and the Workbench boundary |
+| [D5 Automation v0.2](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/spinlab/decisions/SpinLab_D5_自动化与_Spin_Cat_决策稿_v0.2.md) | Automation flow, keeping candidates separate from formal results, Spin Cat |
 
-更早的设计（D6-A/B、G0、G1-01、新数据库 v0.2）已不在工作区，也不是现行约束。
+Earlier designs (D6-A/B, G0, G1-01, new database v0.2) are no longer in the working tree and are not current constraints either.
 
-## 规则文件里移出的背景
+## Background Removed From the Rule Files
 
-[specs/ 精简前的版本](https://github.com/Jiaze-Li/SpinLab/tree/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/specs)：当时的版本号标注、迁移前后对照表和历史说明。
+[specs/ before it was trimmed](https://github.com/Jiaze-Li/SpinLab/tree/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/specs): the version annotations, before/after migration tables and historical notes of that time.
 
-## 已完成的任务执行包
+## Completed Task Execution Packs
 
-| 文档 | 内容 | 现行规则在哪 |
+| Document | Content | Where the current rule is |
 |---|---|---|
-| [任务 11（V2 迁移，#322）执行包](https://github.com/Jiaze-Li/SpinLab/tree/b9a6d8f40a267768e9e1a87fcdfc7efb201ccc66/docs/architecture/spinlab/execution) | V2 迁移、Growth 数据契约、P2/P3/P5 设计与审计材料（固定指向删除前的 `b9a6d8f4`） | [03 数据模型](../specs/03_DATA_MODEL.md)、[07 标准表格格式](../specs/07_MEASUREMENT_TABLE_FORMAT.md) |
+| [Task 11 (V2 migration, #322) execution pack](https://github.com/Jiaze-Li/SpinLab/tree/b9a6d8f40a267768e9e1a87fcdfc7efb201ccc66/docs/architecture/spinlab/execution) | V2 migration, Growth data contract, P2/P3/P5 designs and audit material (pinned to `b9a6d8f4`, before deletion) | [03 Data model](../specs/03_DATA_MODEL.md), [07 Standard table format](../specs/07_MEASUREMENT_TABLE_FORMAT.md) |
+
+## Retired Guidance
+
+| Document | Content | Where the current rule is |
+|---|---|---|
+| [Development philosophy](https://github.com/Jiaze-Li/SpinLab/blob/28621f2/docs/PHILOSOPHY.md) | Jack's early development habits, the shell-and-composition rationale and a Claude ↔ Codex cross-review protocol, superseded by the deliver workflow | [docs/README.md](README.md) §5 (product principles), [architecture rules](architecture/INDEX.md), [AGENTS.md](../AGENTS.md) › Default delivery, [CLAUDE.md](../CLAUDE.md) items 12 and 13 |

@@ -82,7 +82,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Related charts
 
     private(set) var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
-    @ObservationIgnored private var relatedChartsTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var relatedChartsTask: Task<Void, Never>?
 
     // MARK: - Analysis Pack
 
@@ -399,6 +399,7 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
         _rerenderAllTabs()
+        refreshRelatedCharts()
     }
 }
 

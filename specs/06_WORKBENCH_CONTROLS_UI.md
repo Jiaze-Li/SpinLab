@@ -1,23 +1,12 @@
 # Workbench Controls UI Specification
 
-Status: active (single source of truth for Workbench controls organisation and layout).
-Scope: the left-column **Controls Surface** of every Workbench workflow.
-Inheritance: this document inherits `04_UI_RULES.md` (typography, text colour, spacing scale,
-button styles, accessibility basics, information rules, and the Control Visual Contract VC-1…VC-11:
-text roles, minimum control sizes, baseline alignment, spacing relations, operability-first density, non-redundant labelling).
-It defines only control organisation, ownership, layout and responsive behaviour, and never
-redefines a global visual rule; a global rule is cited by ID, not restated.
-
-This document is the only normative definition of how Workbench controls are
-grouped, owned, laid out and enforced. Other documents (`04_UI_RULES.md`,
-`05_PLOT_RULES.md`, `PLOT_SYSTEM.md`,
-`ADDING_WORKFLOW.md`, `WORKFLOW_EXTENSION.md`, `AGENTS.md`, `CLAUDE.md`) **link here and
-must not restate the rules**. Debt status for any
-exception lives only in GitHub issues, never here.
-
-Rule IDs (`CS-n`) are stable so checks and tests can cite them.
-
----
+Scope: the **Controls Surface** of every Workbench workflow. This document is the only normative
+definition of how Workbench controls are grouped, owned, laid out and enforced; other documents
+(`04_UI_RULES.md`, `05_PLOT_RULES.md`, `PLOT_SYSTEM.md`, `ADDING_WORKFLOW.md`, `AGENTS.md`,
+`CLAUDE.md`) **link here and must not restate the rules**. It inherits `04_UI_RULES.md` (typography,
+text colour, spacing, buttons, accessibility, information rules and the Control Visual Contract
+VC-1…VC-11) and cites a global rule by ID, never restating it. Debt status for any exception lives
+only in GitHub issues. Rule IDs (`CS-n`, `I-n`) are stable so checks and tests can cite them.
 
 ## 1. Three-section contract
 
@@ -60,7 +49,7 @@ Which module each Plot Mode renders. "—" = not rendered (the control would hav
 | Transparent background | Common | ✓ | ✓ | ✓ |
 | Typography (Font row) | Shared | Axis · Ticks · Legend · Point | Axis · Ticks · Legend | Axis · Ticks iff the mode has spatial axes; none otherwise |
 | Axes: labels · ranges · tick counts | Shared | X, Y · labels + ranges + ticks | X, L-Y, R-Y · labels + ranges + ticks | X, Y · labels + ticks (no range, not yet implemented); none for axis-free figures |
-| Curve Appearance: Draw · Line · Scatter/Marker · Grid | Shared | Draw, Line, Scatter, Grid (whole-group + per-series) | Left/Right series line/marker style; Draw/Grid only if the renderer supports them (today: —) | — |
+| Curve Appearance: Draw · Line · Scatter/Marker | Shared | Draw, Line, Scatter (whole-group + per-series) | Left/Right series line/marker style | — |
 | Point Tags | Plot-Specific | capability, default off | — | — |
 | Gap (stacking) | Plot-Specific | ✓ | — (renderer does not consume it) | — |
 | Series order / visibility / rename | Plot-Specific | iff payload has series | — | — |
@@ -80,14 +69,14 @@ Per workflow (Common is identical for all; Specific groups are listed in CS-19):
 Heatmap has two typed capability configurations, chosen by the workflow adapter through the model
 (not by a workflow id): **with spatial axes** (RSM: X/Y) and **axis-free** (AFM: none).
 - **CS-1** A workflow mounts controls only through `WorkbenchControlsSurface`.
-  It supplies: a `WorkbenchControlsPlotAdapter` (which names the Plot Mode and
-  carries state + callbacks), a `WorkbenchCommonControlsModel`, and an optional
-  Specific builder. Nothing else about Common or Plot is a workflow decision.
-  In the Workbench A2 layout (`WorkflowWorkspaceResultArea`), `plotStyleInPopover: true`
-  renders Workflow Specific inline as a params bar above the plot canvas while Common + Plot
-  open inside the **Plot Style** popover triggered from the right-side Result plot action area
-  (`WorkbenchResultHeaderShell` / `WorkbenchPlotStylePopoverButton`); the default (`false`)
-  renders all three sections inline.
+  It supplies one `WorkbenchControlsDescriptor`: a `WorkbenchControlsPlotAdapter` (which names
+  the Plot Mode and carries state + callbacks), a `WorkbenchCommonControlsModel`, and optional
+  Specific content. Nothing else about Common or Plot is a workflow decision.
+  The app mounts the Surface in one way: `WorkflowWorkspaceResultArea` uses
+  `plotStyleInPopover: true`, which renders Workflow Specific inline as a params bar above the plot
+  canvas, while Common + Plot open in the **Plot Style** popover of the Result plot action area
+  (`WorkbenchResultHeaderShell` / `WorkbenchPlotStylePopoverButton`). The default (`false`) renders
+  all three sections inline; only the contract layout tests mount it (the "inline mount" below).
 - **CS-2** Section order is Common → Plot → Specific. It never varies.
 - **CS-3** A workflow without Specific controls shows no Specific section (no
   divider, no empty box).
@@ -102,7 +91,7 @@ Heatmap has two typed capability configurations, chosen by the workflow adapter 
 | Layer | Owns | Must not |
 |---|---|---|
 | Surface / Common / Plot components | Which controls exist, order, labels, spacing, responsive behaviour, local edit drafts and focus | Read a concrete workflow store, branch on workflow id/kind, trigger analysis, persist, decide re-render policy |
-| Workflow adapter (the workflow's `…WorkspaceView`) | Reading its store, building the model (values + callbacks), re-render and snapshot-flush policy, which Plot Mode applies to the active tab | Re-implement or re-arrange Common/Plot controls, add layout containers around them |
+| Workflow adapter (`controlsDescriptor(…)` on the workflow's store, in its `UI/` folder) | Reading its store, building the model (values + callbacks), re-render and snapshot-flush policy, which Plot Mode applies to the active tab | Re-implement or re-arrange Common/Plot controls, add layout containers around them |
 | Specific controls | Workflow-specific inputs, expressed as values + `Binding`s + callbacks | Choose shared layout strategy (GeometryReader, width `@State`, `ViewThatFits`, fixed widths that bypass shared primitives), read the store directly |
 
 - **CS-6** Shared components (`ControlsSurface/`, `Controls/Common`,
@@ -120,8 +109,8 @@ the **Transparent** background checkbox.
 - **CS-8** Same control set, label and interaction semantics for all seven workflows and all three
   Plot Modes.
 - **CS-9** *The Workbench draws no title.* There is no Plot title field, Show Title checkbox, Title
-  template, token list or title font size (removed 2026-12-13, #325: a figure goes into a paper or a
-  slide that has its own caption). A new figure is drawn without a title in every Plot Mode, PNG/PDF
+  template, token list or title font size (a figure goes into a paper or a slide that has its own
+  caption). A new figure is drawn without a title in every Plot Mode, PNG/PDF
   export included.
 - **CS-9a** *Saved names.* The title text still names the Plot a store saves: a manual title kept from
   an older session or Pack > the stored Title template result (one resolver, `WorkbenchTitleResolver`,
@@ -199,8 +188,8 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
 - **CS-38c** *Cartesian XY rows.* On inline mounts, the `cartesianXY` Plot region is three logical rows, each its own
   justified flow so a row wraps by whole groups at narrow widths and aligns to the same right edge when
   it fits: (1) Draw · Line · Scatter · Label (X · Y); (2) Range X/Y · Reset ranges · Ticks X/Y;
-  (3) Font (Axis · Ticks · Legend · Point) · Gap (· Point Tags where enabled). The Grid toggle UI is
-  removed (new figures default to no grid; legacy saved Plots and Analysis Packs still decode cleanly
+  (3) Font (Axis · Ticks · Legend · Point) · Gap (· Point Tags where enabled). There is no Grid
+  control (new figures draw no grid; legacy saved Plots and Analysis Packs still decode cleanly
   and are never rewritten). Inside the Plot Style popover
   (`plotStyleInPopover: true`, mounted in the right-side Result plot action area via
   `WorkbenchPlotStylePopoverButton`), the per-axis parts (Label, Unit, Range, Ticks) are omitted and edited
@@ -270,21 +259,11 @@ modules are implemented once (Typography, Axes, Curve Appearance) and reused by 
 
 ### 4.1 Special cases
 
-- **AFM and RSM** use the identical Common and the same `heatmap` Plot-Specific modules (Color Scale,
-  Interpolation, Colorbar, Z Range) and Typography/Axes **differ only by their declared capability
-  configuration** (CS-15):
-
-  | Control | AFM | RSM | Owner |
-  |---|---|---|---|
-  | Transparent | yes | yes | Common |
-  | Axis / Ticks font sizes | no (no spatial axes) | yes | Shared Typography |
-  | X / Y axis labels, X / Y tick counts | no | yes | Shared Axes |
-  | X / Y ranges | no | no (not implemented) | — |
-  | Color Scale / Interpolation / Colorbar / Z Range | yes | yes | Heatmap Plot-Specific |
-  | Z (colorbar) label override | no (no Z title drawn) | yes | RSM Specific |
-
-  Both configurations are produced by the adapter through typed model parameters; neither the Shared
-  modules nor the Heatmap component test a workflow id (CS-6, CS-16). AFM receives no axis controls.
+- **AFM and RSM** use the identical Common and the same `heatmap` Plot-Specific modules and differ
+  **only by their declared capability configuration** (CS-15; per-control owners in §11). Both
+  configurations come from the adapter through typed model parameters; neither the Shared modules nor
+  the Heatmap component test a workflow id (CS-6, CS-16). AFM receives no axis controls and draws no
+  Z title, so it has no Z label override.
 - **3ω** chooses the Plot Mode from the *rendered* output of the active tab:
   Temperature Dependence → `dualAxis`; every other tab → `cartesianXY`. The
   adapter returns the mode; the Surface swaps the Plot component (CS-17).
@@ -322,7 +301,7 @@ Specific content is grouped by function into **Specific groups**, each containin
 | IV | cartesianXY | Input (current basis) · Channel Assignment · Fitting · Angular Analysis |
 | RT | cartesianXY | none (no Specific section) |
 | XY Rotation | cartesianXY | Data Correction (Center, Detrend) · Plot Annotation (x=180) · Per-file Calibration (φ offset per file) |
-| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry · Fit Range (Scaling tab) · Save α/β To (Scaling tab: result sample and device) · RAHE Method and Compare view, by temperature or by device (RAHE-vs-device tabs) · Auxiliary Input (RT selection search) |
+| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry (Scaling and Temperature Dependence tabs) · Fit Range (Scaling tab) · Standard Datasets (when standard Datasets are loaded: harmonic n, status, and on the Scaling tab the α/β write) · Save α/β To (Scaling tab without standard Datasets: result sample and device) · RAHE Method and Compare view, by temperature or by device (RAHE-vs-device tabs) · Auxiliary Input (RT selection search) |
 | RSM | heatmap | View Selection · Z Label |
 | AFM | heatmap | Data Channel · Processing · Plot Decoration (Scale Bar) |
 
@@ -470,27 +449,30 @@ Adding a workflow (see `ADDING_WORKFLOW.md`):
 
 1. Declare its Plot Mode(s) — `WorkbenchWorkflowKind.controlsPlotModes`
    (compile-time exhaustive).
-2. Provide the adapter (values + callbacks) in its `…WorkspaceView`.
+2. Provide the adapter (`controlsDescriptor(…)`: values + callbacks) and pass it from its
+   `…WorkspaceView` to `WorkflowWorkspaceLeftColumn(controls:)`.
 3. Provide Specific controls (optional) with shared primitives.
 4. Common and Plot are assembled automatically by `WorkbenchControlsSurface`.
 5. Pass the Controls Contract tests (`ControlsContract*Tests`) and
    `scripts/check_controls_contract.sh`.
 
-- **CS-31** `WorkbenchWorkflowKind` is the registry: every case must return a
-  non-empty `controlsPlotModes` and a `controlsSurfaceMount` mapping; the contract
-  test enumerates `allCases`, so a new case is checked without editing a test list.
-- **CS-32** Anything mounting `WorkbenchControlsSurface` is a Workspace view
-  registered in `WorkflowWorkspaceRegistry`. Direct use of a mode component
+- **CS-31** `WorkbenchWorkflowKind` is the registry (`WorkbenchControlsRegistry.swift`): every case
+  must return a non-empty `controlsPlotModes` and a `controlsDescriptor`; both switches are
+  exhaustive, and the contract test enumerates `allCases`, so a new case is checked without editing
+  a test list.
+- **CS-32** A workflow's `…WorkspaceView` (registered in `WorkflowWorkspaceRegistry`) hands its
+  descriptor to `WorkflowWorkspaceLeftColumn(controls:)`; only the Workbench shell mounts
+  `WorkbenchControlsSurface` and `WorkbenchPlotStylePopoverButton`. Direct use of a mode component
   (`CartesianXYPlotControls`, `DualAxisPlotControls`, `HeatmapPlotControls`) or
-  `WorkbenchCommonControls` outside `ControlsSurface/` and the Surface itself is
-  a violation.
+  `WorkbenchCommonControls` outside `ControlsSurface/` and the Surface itself is a violation.
 
 ## 9. Automated invariants (verified by tests + CI)
 
-Where they run: every test named below runs in the local full run
-(`./scripts/run_full_tests.sh`) before merge, and not on GitHub. The GitHub `Controls Contract`
-check runs the AST guard (`scripts/check_controls_contract.sh`) and its self-test, not the Swift
-tests ("Where checks run" in `docs/architecture/TESTING_STRATEGY.md`).
+Where they run ([Where checks run](../docs/architecture/TESTING_STRATEGY.md#where-checks-run)): the
+Swift tests below run in the local full run (`./scripts/run_full_tests.sh`), except
+`ControlsContractGuardTests`, which it skips because the GitHub `Controls Contract` check runs the
+same AST guard (`scripts/check_controls_contract.sh`) and its self-test. That check also runs
+`ControlsSurfaceLayoutTests` after a merge into main and daily.
 
 | ID | Invariant | Verified by |
 |---|---|---|
@@ -507,9 +489,9 @@ tests ("Where checks run" in `docs/architecture/TESTING_STRATEGY.md`).
 | I11 | Results list stays reachable: left column scrolls vertically when controls grow | `ControlsSurfaceLayoutTests` |
 | I12 | Real SwiftUI hosting covers **all seven** full surfaces (and every 3ω tab); source-text checks never substitute | `ControlsSurfaceLayoutTests` |
 | I13 | No-clipping is proven against each group's required minimum size from the shared Layout, not a fixed parent's `fittingSize` | `ControlsSurfaceLayoutTests` + planner unit tests |
-| I14 | No drag oscillation: layout of a given width is deterministic and a width sweep produces monotone row counts; surface body evaluation count is bounded | `ControlsSurfaceLayoutTests` + manual drag record (E7) |
+| I14 | No drag oscillation: layout of a given width is deterministic and a width sweep produces monotone row counts; surface body evaluation count is bounded | `ControlsSurfaceLayoutTests` + a manual drag record |
 | I15 | Every input in every surface has a non-empty accessibility label, a stable identifier of the CS-25a form, and identifiers/focus order are identical at all five widths | `ControlsSurfaceLayoutTests` (accessibility tree walk) |
-| I16 | The Controls Contract CI check is a required status check on protected `main` (AC9). Verified by reading the live ruleset; if it is not configured the state is reported as HUMAN REQUIRED, never as enforced | `scripts/check_main_required_checks.sh` (read-only) |
+| I16 | The Controls Contract CI check is a required status check on protected `main`. Verified by reading the live ruleset; if it is not configured the state is reported as HUMAN REQUIRED, never as enforced | `scripts/check_main_required_checks.sh` (read-only) |
 | I17 | Every interactive control (slider, text field, picker, stepper, icon button) is at or above its VC-4 minimum at all five widths, measured on that control; a deliberately squeezed slider is reported; a compound input wraps internally without shrinking a member | `ControlsSurfaceLayoutTests` (control probe + negative sample) |
 | I18 | Sibling labels (checkbox, field, picker, slider labels) share one text role; Common labels in all seven workflows' surfaces match the shared role; a deliberately mis-styled label is reported | `ControlsSurfaceLayoutTests` + AST rule `controls-literal-text-style` (`scripts/test_controls_contract.sh`) |
 | I19 | Groups on one line share a first-baseline; a deliberately offset group is reported | `ControlsSurfaceLayoutTests` |
@@ -531,7 +513,7 @@ Visual-layout rules → implementation → check (token values stay in code, see
 | CS-22/23/35 (+VC-4, VC-7) | `WorkbenchControlFlow`, `WorkbenchFlowPlanner`, `WorkbenchPlotSpacingInlineControls`, `WorkbenchInputWidth` | I17, I20 |
 | CS-33 (+VC-5) | `WorkbenchFlowLayout` baseline placement, `WorkbenchControlRow` | I19 |
 | CS-34/37 (+VC-1, VC-2) | `WorkbenchCheckbox`, `WorkbenchCommonControls`, `WorkbenchSpecificInput`, `WorkbenchUIStyle` | I18 |
-| CS-36 (+VC-1, VC-3) | `WorkbenchAvailableTokensHint`, `WorkbenchUIStyle` | I18 |
+| CS-36 (+VC-1, VC-3) | `WorkbenchUIStyle.controlHintFont` | I18 |
 
 Source-text checks strip comments and string literals first; they are secondary to
 the type-level and real-layout checks above.
@@ -544,7 +526,7 @@ the whole source tree with no exceptions. A deleted assembler (`WorkbenchStandar
 reappears is rejected by the checker. A test that asserts on source text and contradicts this
 spec is rewritten to the symbol or real-layout checks of §9; comment-matching checks are not used.
 
-## 11. Ownership map of controls (E1)
+## 11. Ownership map of controls
 
 Every control below has exactly one owner.
 
@@ -552,8 +534,8 @@ Every control below has exactly one owner.
 |---|---|
 | Transparent background | Common |
 | Plot title, Show Title, Title Template, title font size | none: removed (CS-9); stored values only name saved Plots |
-| Gap (stacking) | Plot-Specific (`cartesianXY` only). The 3ω Temperature Dependence tab showed it, but the DualAxis renderer does not consume stack/gap (inert control), so it is intentionally not part of `dualAxis`; the 3ω store keeps the values for its Cartesian tabs |
-| Draw / Line / Scatter, Grid | Shared Curve Appearance (cartesianXY; dualAxis series styles) |
+| Gap (stacking) | Plot-Specific (`cartesianXY` only): the DualAxis renderer does not consume it, so `dualAxis` shows none; the 3ω store keeps the value for its Cartesian tabs |
+| Draw / Line / Scatter | Shared Curve Appearance (cartesianXY; dualAxis series styles) |
 | X/Y labels, ranges, ticks, reset | Shared Axes (cartesianXY) |
 | X/L-Y/R-Y labels, ranges, ticks | Shared Axes (dualAxis) |
 | Axis colour policy | Plot-Specific (dualAxis) |
@@ -567,7 +549,9 @@ Every control below has exactly one owner.
 | XY Center, Detrend, x=180 | XY Specific · Data Correction / Plot Annotation |
 | XY φ offset per file | XY Specific · Per-file Calibration |
 | 3ω geometry, fit ranges | 3ω Specific · Transport Geometry / Fit Range |
-| 3ω RAHE method | 3ω Specific · RAHE Method |
+| 3ω standard-Dataset harmonic, status, α/β write | 3ω Specific · Standard Datasets |
+| 3ω α/β result sample and device | 3ω Specific · Save α/β To |
+| 3ω RAHE method, Compare view | 3ω Specific · RAHE Method |
 | 3ω RT selection field | 3ω Specific · Auxiliary Input |
 | RSM view selector | RSM Specific · View Selection |
 | RSM X/Y labels, X/Y ticks | Shared Axes (heatmap with spatial axes) |

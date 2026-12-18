@@ -246,7 +246,7 @@ struct V824RSMSaveToLibraryTests {
     func rsmSaveDoesNotRequireWorkbenchPlotPayload() {
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
         // Without analysis, both PNG and manifest payload are nil
-        #expect(store.activeChartPNG == nil)
+        #expect(store.renderedImageData == nil)
         #expect(store.activeChartManifestPayload == nil)
     }
 

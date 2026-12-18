@@ -54,7 +54,14 @@ enum PlotAxisUnitValidationError: Error, Equatable, Sendable {
 
 struct PlotAxisUnitSpec: Hashable, Sendable {
     let storedUnit: String
+    /// The default display unit. For a quantity whose default follows the field magnitude,
+    /// this is the policy's unit when there are no values yet.
     let defaultDisplayUnit: String
+    /// True for the magnetic-field quantities: their default is mT or T depending on the plotted
+    /// magnitude (`WorkbenchMagneticFieldDisplayPolicy`, specs/05), which callers pass as
+    /// `defaultOverride`. A stored choice therefore can never be recognised as "the default"
+    /// without the data, so `WorkbenchDisplayUnitSettings.restore` keeps it.
+    var defaultFollowsFieldMagnitude = false
 
     /// Accepts any unit with the stored unit's dimension: values are always converted from
     /// `storedUnit` into the accepted unit (`convertFromStored`), so label and values agree.
@@ -80,15 +87,17 @@ struct PlotAxisUnitSpec: Hashable, Sendable {
 }
 
 enum WorkbenchPlotDisplayVocabulary {
+    /// Field and coercive field share one unit spec: stored in T, displayed per the specs/05
+    /// magnitude policy (mT below 1 T, otherwise T; T when there are no values).
+    private static let magneticFieldUnitSpec = PlotAxisUnitSpec(
+        storedUnit: MagneticFieldUnit.tesla.symbol,
+        defaultDisplayUnit: WorkbenchMagneticFieldDisplayPolicy.preferredUnit(canonicalTeslaValues: []).symbol,
+        defaultFollowsFieldMagnitude: true
+    )
+
     static let axisUnitSpecs: [WorkbenchPhysicalQuantity: PlotAxisUnitSpec] = [
-        .externalMagneticField: PlotAxisUnitSpec(
-            storedUnit: "T",
-            defaultDisplayUnit: "T"
-        ),
-        .coerciveField: PlotAxisUnitSpec(
-            storedUnit: "T",
-            defaultDisplayUnit: "Oe"
-        ),
+        .externalMagneticField: magneticFieldUnitSpec,
+        .coerciveField: magneticFieldUnitSpec,
         .temperature: PlotAxisUnitSpec(
             storedUnit: "K",
             defaultDisplayUnit: "K"
@@ -176,18 +185,12 @@ enum WorkbenchPlotDisplayVocabulary {
     ) -> String {
         switch quantity {
         case .externalMagneticField:
+            // specs/05: always μ₀H, whatever the unit (policy default or the user's choice).
             let unit = resolvedDisplayUnit(for: .externalMagneticField, override: displayUnit)
-            // Future target label: "μ₀H (T/mT)"
-            return "H (\(unit))"
+            return "μ₀H (\(unit))"
         case .coerciveField:
             let unit = resolvedDisplayUnit(for: .coerciveField, override: displayUnit)
-            // Future target label: "μ₀Hc (T/mT)"
-            switch context {
-            case .plotAxis:
-                return #"math:H_{c} (\#(unit))"#
-            case .manifestPlainText, .uiText:
-                return "Hc (\(unit))"
-            }
+            return "μ₀Hc (\(unit))"
         case .temperature:
             let unit = resolvedDisplayUnit(for: .temperature, override: displayUnit)
             return "Temperature (\(unit))"
@@ -339,42 +342,9 @@ enum WorkbenchPlotDisplayVocabulary {
         label(for: quantity, context: .manifestPlainText, currentBasis: currentBasis, displayUnit: displayUnit, signalHarmonic: signalHarmonic)
     }
 
-    /// `plotLabel(for:)` variant for the magnetic-field-unit-aware quantities.
-    static func plotLabel(for quantity: WorkbenchPhysicalQuantity, unit: MagneticFieldUnit) -> String {
-        magneticFieldLabel(for: quantity, context: .plotAxis, unit: unit)
-    }
-
-    /// `plainTextLabel(for:)` variant for the magnetic-field-unit-aware quantities.
+    /// `plainTextLabel(for:)` with a typed magnetic-field unit (for example the magnitude policy's choice).
     static func plainTextLabel(for quantity: WorkbenchPhysicalQuantity, unit: MagneticFieldUnit) -> String {
-        magneticFieldLabel(for: quantity, context: .manifestPlainText, unit: unit)
-    }
-
-    /// Magnetic-field-unit-aware label for `.externalMagneticField` / `.coerciveField`.
-    /// Kept separate from `label(for:context:)` because that function's output for these two
-    /// quantities is also consumed by `AHEAxisDetector.displayXField` to feed chart-identity
-    /// hashing (`WorkbenchArtifactIdentity`) — AHE's migration to this policy is a separate,
-    /// not-yet-scheduled phase (see AHE_LABEL_KEY_AUDIT (docs/HISTORY.md)).
-    static func magneticFieldLabel(
-        for quantity: WorkbenchPhysicalQuantity,
-        context: WorkbenchDisplayContext,
-        unit: MagneticFieldUnit
-    ) -> String {
-        let symbol: String
-        switch quantity {
-        case .externalMagneticField:
-            symbol = "μ₀H"
-        case .coerciveField:
-            symbol = "μ₀Hc"
-        default:
-            return label(for: quantity, context: context)
-        }
-        let unitText: String
-        switch unit {
-        case .oersted: unitText = "Oe"
-        case .tesla: unitText = "T"
-        case .millitesla: unitText = "mT"
-        }
-        return "\(symbol) (\(unitText))"
+        plainTextLabel(for: quantity, displayUnit: unit.symbol)
     }
 
     /// Formats a single temperature value (Kelvin) as a compact per-series legend label,

@@ -74,6 +74,20 @@ class CheckDocsTests(unittest.TestCase):
             ),
         })
 
+    def test_progress_note_fails(self):
+        for text, note in [("Owned by the runtime (Gate 7.3).\n", "Gate 7.3"),
+                           ("Phase 5F will extract this.\n", "Phase 5F"),
+                           ("Added (v7.1.0).\n", "(v7.1.0)"),
+                           ("Since v7.2 the plot is shared.\n", "Since v7.2")]:
+            with self.subTest(text=text):
+                self.assertFailsWith({"docs/README.md": text}, f'progress note "{note}"')
+
+    def test_progress_note_allowed_in_history_and_code(self):
+        self.assertPasses({
+            "docs/HISTORY.md": "Gate 7.3 moved search state (v7.1.0).\n",
+            "docs/README.md": "```\nPhase 5F\n```\nThe signal phase 2ω is measured. Pre-v4.1.3 packs load.\n",
+        })
+
     def test_broken_link_fails(self):
         self.assertFailsWith({"docs/README.md": "[x](missing.md)\n"}, "broken link: missing.md")
 
