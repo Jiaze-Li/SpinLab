@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T10:40:17.681Z",
+  "updatedAt": "2026-12-18T10:40:21.405Z",
   "task": {
     "id": "test/392-comparison-coverage",
     "branch": "test/392-comparison-coverage",
@@ -36,7 +36,7 @@
       "title": "Prevent 3ω comparison tests passing without effective comparisons",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/624",
       "merged": false,
-      "updatedAt": "2026-12-18T07:26:30Z"
+      "updatedAt": "2026-12-18T10:40:04Z"
     },
     "completed": null,
     "outcome": null
