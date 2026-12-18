@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T13:00:39.665Z",
+  "task": {
+    "id": "chore/636-checkup-pilot",
+    "branch": "chore/636-checkup-pilot",
+    "title": "chore/636-checkup-pilot",
+    "task": "Development branch: chore/636-checkup-pilot",
+    "started": "2026-12-18T21:00:26+08:00",
+    "status": "In progress",
+    "current": "Plan the checkup pilot for delivery gaps and stale roadmap notes (#636)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8c941de5be1a86abdbc690064712353e522474e9",
+        "branch": "chore/636-checkup-pilot",
+        "timestamp": "2026-12-18T21:00:26+08:00",
+        "message": "Plan the checkup pilot for delivery gaps and stale roadmap notes (#636)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
