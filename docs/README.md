@@ -81,3 +81,4 @@ Intended use: after data is copied from the lab computer to the Mac, with no com
 | Web Library | [WEB_LIBRARY.md](WEB_LIBRARY.md) | Templates, publishing, design principles |
 | Phone write-back | [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md) | Operation queue and field contract |
 | History and reference | [HISTORY.md](HISTORY.md) | Fixed links to old material; reference only |
+| Every document's job and the code it describes | [DOCS_MAP.md](DOCS_MAP.md) | Checked in CI; a code change brings up the documents that describe it |
