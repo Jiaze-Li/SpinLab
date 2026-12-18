@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T17:01:36.768Z",
+  "updatedAt": "2026-12-18T17:26:44.111Z",
   "task": {
     "id": "feature/645-mobile-research-brief",
     "branch": "feature/645-mobile-research-brief",
     "title": "feature/645-mobile-research-brief",
     "task": "Development branch: feature/645-mobile-research-brief",
     "started": "2026-12-18T23:48:01+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Test that saving a 3ω finding publishes at most once and never from an isolated launch (#645)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 659,
-      "state": "open",
+      "state": "closed",
       "title": "3ω: verify curated findings from local preview to mobile Web Library (#645)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/659",
-      "merged": false,
-      "updatedAt": "2026-12-18T17:01:12Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T17:26:29Z",
+      "closedAt": "2026-12-18T17:26:29Z",
+      "updatedAt": "2026-12-18T17:26:29Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T17:26:29Z",
+    "outcome": "Merged"
   }
 }
