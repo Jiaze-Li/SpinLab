@@ -83,6 +83,8 @@ struct InboxAgentApplyResult: Codable, Equatable {
     struct Cleanup: Codable, Equatable {
         var requested: Bool
         var deleted = 0
+        /// Files the one-step run (#601) moved to the Trash instead of deleting them.
+        var movedToTrash = 0
         var kept = 0
         var failed = 0
         var files: [Entry]
@@ -92,7 +94,7 @@ struct InboxAgentApplyResult: Codable, Equatable {
 
         struct Entry: Codable, Equatable {
             var path: String
-            /// "deleted", "kept" (with the reason) or "failed" (could not be deleted; run again).
+            /// "deleted", "movedToTrash", "kept" (with the reason) or "failed" (could not be removed; run again).
             var outcome: String
             var reason: String?
         }

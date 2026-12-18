@@ -48,6 +48,9 @@ enum InboxAgentInputCleanup {
         /// The archive writer of each input path (its measurement's folder, or the other files' folder).
         let writers: [String: InboxAgentArchiveWriter]
         var remove: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        /// The one-step run (#601) moves a checked file to the Trash through `remove` instead of deleting it; the
+        /// result then says "movedToTrash".
+        var movesToTrash = false
 
         func run(plan: InboxAgentPreview, result: InboxAgentApplyResult) -> InboxAgentApplyResult.Cleanup {
             var cleanup = InboxAgentApplyResult.Cleanup(requested: true, files: [])
@@ -61,6 +64,7 @@ enum InboxAgentInputCleanup {
                 cleanup.files.append(.init(path: path, outcome: outcome, reason: reason))
                 switch outcome {
                 case "deleted": cleanup.deleted += 1
+                case "movedToTrash": cleanup.movedToTrash += 1
                 case "failed": cleanup.failed += 1
                 default: cleanup.kept += 1
                 }
@@ -86,12 +90,12 @@ enum InboxAgentInputCleanup {
                 }
                 do {
                     try remove(url)
-                    record(entry.path, "deleted", nil)
+                    record(entry.path, movesToTrash ? "movedToTrash" : "deleted", nil)
                 } catch {
                     record(entry.path, "failed", error.localizedDescription)
                 }
             }
-            let deleted = cleanup.files.filter { $0.outcome == "deleted" }.map(\.path)
+            let deleted = cleanup.files.filter { ["deleted", "movedToTrash"].contains($0.outcome) }.map(\.path)
             cleanup.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: deleted, unreadable: plan.unreadable)
             return cleanup
         }

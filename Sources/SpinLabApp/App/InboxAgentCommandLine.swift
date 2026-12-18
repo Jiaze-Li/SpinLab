@@ -11,6 +11,9 @@ import SpinLabCore
 ///     SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 ///     SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
 ///     SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
+///     SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>]
+///             [--confirm <planDigest>] [--out <run.json>]
+///     SpinLab --inbox-agent trial status | reset [--reason <text>]
 ///
 /// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still
 /// has that plan's digest. Its exit code is 0 when everything finished, 1 when something is left to
@@ -22,6 +25,12 @@ import SpinLabCore
 /// with the 3ω plot settings applied in the Library, and reports each figure. It writes Plots only; its exit
 /// code is 0 when every figure has a final result, 1 when one failed (run it again) and 3 when nothing could
 /// be drawn (no 3ω plot settings applied, or the Library is open in SpinLab).
+///
+/// `run` is the one-step run (#601, `InboxAgentRunService`): preview, judge, then stop once or archive, import and move
+/// the checked input files to the Trash. Its exit code is 0 when it ran, 1 when part of it is left, 3 when it was stale or
+/// refused and 4 when it stopped for a person (needs confirmation, or not ready in auto mode); nothing is written then.
+/// `trial` shows or resets the trial record that decides between those modes. `run`, `trial` and `archive-folders` read
+/// their words strictly (`InboxAgentArguments`).
 enum InboxAgentCommandLine {
     static let flag = "--inbox-agent"
 
@@ -47,6 +56,8 @@ enum InboxAgentCommandLine {
         var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
         var workflowDefinitions: () -> [WorkflowDefinition] = { WorkflowDefinitionStore().loadResult().definitions }
         var lease: LibraryWriteLease = .shared
+        var trialStore: InboxAgentTrialStore = .live()
+        var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     }
 
     /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
@@ -65,6 +76,14 @@ enum InboxAgentCommandLine {
             return url
         }
         if command == "archive-folders" { return try archiveFolders(arguments: arguments, environment: environment) }
+        if command == "trial" { return try trial(arguments: arguments, environment: environment) }
+        if command == "run" {
+            // Strict before anything is read: every later lookup below then sees the one value given (#608).
+            _ = try InboxAgentArguments.parse(
+                arguments, after: commandIndex(arguments), values: ["--input", "--library", "--archive-root", "--answers", "--confirm", "--out"],
+                usage: runUsage
+            )
+        }
         let rulesBook = environment.configureRules()
         let libraryRoot = try folder("--library") ?? environment.settingsStore.load().rootPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
         if let isolation = environment.isolation, let libraryRoot, !isolation.authorizesLibraryRoot(libraryRoot) {
@@ -137,6 +156,19 @@ enum InboxAgentCommandLine {
             let result = applier.apply(.init(preview: request, confirmedPlan: plan, cleanInput: arguments.contains("--clean-input")))
             exitCode = result.state == "done" ? 0 : result.state == "partial" ? 1 : 3
             data = try encoder.encode(result)
+        case "run":
+            let request = try previewRequest()
+            if let isolation = environment.isolation, let archive = request.archiveRoot, !isolation.authorizes(archive) {
+                throw AppError.validation("Isolated test mode: --archive-root must be inside the isolated folders")
+            }
+            try checkOutput()
+            var applier = InboxAgentApplyService(previewService: service, workflowDefinitions: environment.workflowDefinitions(), lease: environment.lease)
+            applier.trashInputFile = environment.trashInputFile
+            let result = try InboxAgentRunService(applier: applier, store: environment.trialStore)
+                .run(.init(preview: request, confirm: value("--confirm")))
+            exitCode = ["applied": 0, "partial": 1, "needsConfirmation": 4, "stopped": 4][result.state] ?? 3
+            FileHandle.standardError.write(Data((result.summary + "\n").utf8))
+            data = try encoder.encode(result)
         case "samples":
             data = try encoder.encode(service.sampleList(libraryRoot: libraryRoot, query: value("--query")))
         case "plot":
@@ -155,13 +187,13 @@ enum InboxAgentCommandLine {
             exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
             data = try encoder.encode(report)
         default:
-            throw AppError.validation("Use --inbox-agent preview, apply, plot, samples or archive-folders")
+            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, samples or archive-folders")
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()
         do {
             try data.write(to: output, options: .atomic)
-        } catch where command == "apply" {
+        } catch where command == "apply" || command == "run" {
             // The run has already written what it reports: print the result rather than lose it.
             FileHandle.standardError.write(Data("--out could not be written (\(error.localizedDescription)); the result follows on stdout.\n".utf8))
             return (String(decoding: data, as: UTF8.self), max(exitCode, 1))
@@ -172,12 +204,15 @@ enum InboxAgentCommandLine {
     /// `archive-folders list | set | remove`: the Library settings' prefix -> archive folder list without the window. Edits go
     /// through `ArchiveRootSettings.save`, the entry the settings screen uses, so both apply the same checks.
     static func archiveFolders(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
-        let index = arguments.firstIndex(of: "archive-folders") ?? 0
-        let action = arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
-        func value(_ name: String) -> String? {
-            guard let i = arguments.firstIndex(of: name), arguments.indices.contains(i + 1) else { return nil }
-            return arguments[i + 1]
+        let index = commandIndex(arguments) + 1
+        let action = arguments.indices.contains(index) ? arguments[index] : ""
+        let usage = "--inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>"
+        let allowed: Set<String> = ["list": [], "set": ["--prefix", "--folder"], "remove": ["--prefix"]][action] ?? []
+        guard ["list", "set", "remove"].contains(action) else {
+            throw AppError.validation((action.isEmpty ? "archive-folders needs an action" : "Unknown archive-folders action \(action)") + ". Usage: \(usage)")
         }
+        let words = try InboxAgentArguments.parse(arguments, after: index, values: allowed, usage: usage)
+        func value(_ name: String) -> String? { words[name] }
         var settings = environment.settingsStore.load()
         var refusal: String?
         switch action {
@@ -185,7 +220,7 @@ enum InboxAgentCommandLine {
             break
         case "set":
             guard let prefix = value("--prefix"), let path = value("--folder") else {
-                throw AppError.validation("archive-folders set needs --prefix <PN> and --folder <folder>")
+                throw AppError.validation("archive-folders set needs --prefix <PN> and --folder <folder>. Usage: \(usage)")
             }
             switch ArchiveRootSettings.save(
                 URL(fileURLWithPath: path, isDirectory: true), for: prefix, in: settings,
@@ -195,7 +230,7 @@ enum InboxAgentCommandLine {
             case let .failure(error): refusal = error.text
             }
         case "remove":
-            guard let prefix = value("--prefix") else { throw AppError.validation("archive-folders remove needs --prefix <PN>") }
+            guard let prefix = value("--prefix") else { throw AppError.validation("archive-folders remove needs --prefix <PN>. Usage: \(usage)") }
             settings = ArchiveRootSettings.saveRemoving(prefix, from: settings, store: environment.settingsStore)
         default:
             throw AppError.validation("Use --inbox-agent archive-folders list, set or remove")
@@ -209,6 +244,44 @@ enum InboxAgentCommandLine {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (String(decoding: try encoder.encode(report), as: UTF8.self), refusal == nil ? 0 : 3)
+    }
+
+    static let runUsage = "--inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] [--confirm <planDigest>] [--out <run.json>]"
+
+    /// The index of the command word (the one after `--inbox-agent`).
+    static func commandIndex(_ arguments: [String]) -> Int { (arguments.firstIndex(of: flag) ?? 0) + 1 }
+
+    /// `trial status | reset`: the trial record of the one-step run without running a batch.
+    static func trial(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
+        let index = commandIndex(arguments) + 1
+        let action = arguments.indices.contains(index) ? arguments[index] : ""
+        let usage = "--inbox-agent trial status | reset [--reason <text>]"
+        guard ["status", "reset"].contains(action) else {
+            throw AppError.validation((action.isEmpty ? "trial needs an action" : "Unknown trial action \(action)") + ". Usage: \(usage)")
+        }
+        let words = try InboxAgentArguments.parse(arguments, after: index, values: action == "reset" ? ["--reason"] : [], usage: usage)
+        var ledger = try environment.trialStore.load()
+        if action == "reset" {
+            ledger.reset(reason: words["--reason"] ?? "Reset from the command line: a batch was corrected after it ran.", at: Date())
+            try environment.trialStore.save(ledger)
+        }
+        let report = TrialReport(
+            mode: ledger.mode, consecutiveMatches: ledger.consecutiveMatches, threshold: InboxAgentTrialLedger.threshold,
+            batchesAwaitingConfirmation: ledger.pending.count, recent: Array(ledger.history.suffix(10))
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        return (String(decoding: try encoder.encode(report), as: UTF8.self), 0)
+    }
+
+    struct TrialReport: Encodable {
+        var schema = "spinlab.inbox-agent.trial-status/v1"
+        var mode: String
+        var consecutiveMatches: Int
+        var threshold: Int
+        var batchesAwaitingConfirmation: Int
+        var recent: [InboxAgentTrialLedger.Event]
     }
 
     struct ArchiveFoldersReport: Encodable {

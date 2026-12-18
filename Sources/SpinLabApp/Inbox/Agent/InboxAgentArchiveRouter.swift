@@ -4,9 +4,9 @@ import Foundation
 ///
 /// A folder given on the command line (`--archive-root`) serves every measurement. Without it, the Library settings'
 /// "batch prefix -> archive folder" list decides, by the prefix of the measurement's batch (`PN117` -> `PN`). A prefix
-/// with no folder, a folder that is missing, or one the safety rules refuse (inside or around the Library, outside the
-/// isolated folders in an isolated launch) gives no root: the measurement reports "no archive location" and nothing is
-/// guessed.
+/// with no folder, a folder that is missing, or one the safety rules refuse (inside or around the Library, inside the
+/// input folder, outside the isolated folders in an isolated launch) gives no root: the measurement reports "no archive
+/// location" and nothing is guessed.
 struct InboxAgentArchiveRouter {
     struct Route {
         var planner: InboxAgentArchivePlanner
@@ -89,6 +89,10 @@ struct InboxAgentArchiveRouter {
         }
         if let libraryRoot, InboxAgentArchivePlanner.isInside(url, of: libraryRoot) || InboxAgentArchivePlanner.isInside(libraryRoot, of: url) {
             return "The archive folder set for batch prefix \(prefix) and the Library may not contain each other."
+        }
+        // Checked here, not when the folder is saved: the input folder is known only now (#607).
+        if InboxAgentArchivePlanner.isInside(url, of: inputRoot) {
+            return "The archive folder set for batch prefix \(prefix) is inside the input folder, so the archive would collect itself."
         }
         if !allowed(url) { return "Isolated test mode: the archive folder set for batch prefix \(prefix) is outside the isolated folders." }
         return nil
