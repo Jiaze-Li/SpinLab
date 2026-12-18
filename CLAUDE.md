@@ -32,7 +32,7 @@
 7. **文件夹就是归属，依赖只往下**：新文件放进它所属区域的文件夹；跑 `python3 scripts/check_architecture.py`。→ AGENTS.md › Adding Swift code
 8. **先找已有实现**：同样的东西出现第二次，就合到一处，不复制。→ [架构规则](docs/architecture/INDEX.md)
 9. **界面和图按 specs**：间距和文字用 `AppSpacing` 与文字角色，Workbench 控件按 06，图里的文字按 05。→ [04](specs/04_UI_RULES.md)、[05](specs/05_PLOT_RULES.md)、[06](specs/06_WORKBENCH_CONTROLS_UI.md)
-10. **范围以任务的 issue 或 PR 为准**；进度只记在 GitHub issue（路线图 [#323](https://github.com/Jiaze-Li/SpinLab/issues/323)）；发现了没修的问题就开 issue。→ AGENTS.md › Feature and architecture work
+10. **范围以任务的 issue 或 PR 为准**；进度只记在 GitHub issue（路线图 [#323](https://github.com/Jiaze-Li/SpinLab/issues/323)）；相关小问题由 Agent 修复并复验。需后续处理的，关联到接手任务，执行时核对结果。→ AGENTS.md › Feature and architecture work
 11. **文档只写现行规则**：任务材料放 PR 和 issue；旧资料只在 [docs/HISTORY.md](docs/HISTORY.md)，不是规则。→ AGENTS.md › Documentation
 12. **这些要 Jack 明确同意**：改 specs 里规则的含义（科学或数据语义）、major 版本、`architecture-approved` 标签。→ AGENTS.md
 
